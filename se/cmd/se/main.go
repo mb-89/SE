@@ -48,11 +48,7 @@ func main() {
 		os.Exit(serveHub(env))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
-		code := module.MainHost(hostParts(), os.Args[2:])
-		if code == 0 { // a hub that ends ends this process first: the hub crashed
-			reviveHub()
-		}
-		os.Exit(code)
+		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub))
 	}
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{})))
@@ -204,11 +200,12 @@ func serveHub(env map[string]string) int {
 }
 
 // reviveHub starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
-// no check. Its values are gone (DEC-U73). A client that starts one at the same moment is no matter: one hub gets
+// no check. Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
+// their values again. A client that starts one at the same moment is no matter: one hub gets
 // the lock.
-func reviveHub() {
-	if env, ok := hub.AgainEnv(os.Environ(), "it crashed, and its values are gone", clock.Real{}.Now()); ok {
-		_ = programs.Process{}.Detached(self(), []string{"hub"}, env)
+func reviveHub(stand []byte) {
+	if env, ok := hub.AgainEnv(os.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
+		_ = programs.Process{}.Successor(self(), []string{"hub"}, env, stand, nil)
 	}
 }
 

@@ -28,6 +28,9 @@ type Left struct {
 	Handed   bool                         `json:"handed"` // a daemon left this and holds the start claim
 	Values   map[string]map[string][]byte `json:"values"` // workspace -> the entries of its bucket
 	Sessions map[string]time.Time         `json:"sessions"`
+	// Open are the top folders of the open workspaces. The next daemon opens them, so that their writers write their
+	// values again: with no hook and no command nobody else would.
+	Open []string `json:"open"`
 }
 
 // The variables of a hub that starts again by itself.
@@ -79,8 +82,9 @@ func putAll(bk Bucket, entries map[string][]byte) error {
 }
 
 // leave gives what the daemon leaves to the next one: the values of each workspace in wss, and the open sessions.
-func leave(wss []string, open func(ws string) (Conn, error), sessions map[string]time.Time) Left {
-	k := Left{Handed: true, Values: map[string]map[string][]byte{}, Sessions: sessions}
+func leave(wss []string, open func(ws string) (Conn, error), stand Left) Left {
+	k := stand
+	k.Handed, k.Values = true, map[string]map[string][]byte{}
 	for _, ws := range wss {
 		c, err := open(ws)
 		if err != nil {

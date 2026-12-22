@@ -86,6 +86,18 @@ func (r *faultRig) run(args ...string) string {
 	return string(out)
 }
 
+// commit commits the project, so that its tree is quiet.
+func (r *faultRig) commit() {
+	r.t.Helper()
+	for _, a := range [][]string{{"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "a"}} {
+		c := exec.Command("git", a...)
+		c.Dir = r.proj
+		if out, err := c.CombinedOutput(); err != nil {
+			r.t.Fatalf("git %v: %v %s", a, err, out)
+		}
+	}
+}
+
 // pid gives the process of the daemon that runs now.
 func (r *faultRig) pid() int {
 	st, _ := r.hub.Standing()

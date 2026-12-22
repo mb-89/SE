@@ -81,11 +81,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return natsConn{nc: c}, nil
 	}
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
+	var stand Left // what the daemon has open at a handover
 	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}, again: make(chan stuck, 1)}
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
-			*d.Left = leave(ph.opened(), values, ph.sessions.kept())
+			*d.Left = leave(ph.opened(), values, stand)
 		}
 	}()
 	a.mu.Lock()
@@ -97,9 +98,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	a.mu.Unlock()
 	handed := false
+	var reopen []string // what the hub before this one had open
 	if d.Left != nil {
 		d.Left.take(values)
 		ph.sessions.take(d.Left.Sessions)
+		reopen = d.Left.Open
 		handed, *d.Left = d.Left.Handed, Left{}
 	}
 	rec := readRecordFile(d, record)
@@ -120,6 +123,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		Up: func(name string) {
 			if name == module.HostName {
 				ph.up()
+				ph.stands() // a new process knows nothing yet
 			}
 		}})
 	ph.hosted = func(ws, name string) bool {
@@ -175,7 +179,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
 	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
-		Each: ph.starts.each, Session: func(id string, open bool) { ph.sessions.seen(id, open, c.Now()) }}
+		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
 	if len(d.ModuleHost) > 0 {
 		hc, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+ModuleAccount(module.HostName, hostVersion),
 			a.admin), nats.Name(hubUser), nats.InProcessServer(s))
@@ -188,12 +192,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return err
 		}
 		fwd.Store(f)
+		ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
 		defer f.close()
 		ph.starts.each(f.starter)
 	}
 	var broke stuck
 	defer func() { // after the door took its last hook, and before the parts and the module host stop
 		if HandsOver(end) {
+			stand = ph.stand()
 			ph.leave(broke.workspace)
 		}
 	}()
@@ -204,6 +210,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 		defer stop()
 	}
+	go ph.reopen(reopen, func(top string) bool {
+		_, err := d.Files(top, nil).List(".")
+		return err == nil
+	})
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
 	pw := newProgramWatch(d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
