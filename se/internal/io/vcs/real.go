@@ -401,6 +401,12 @@ func (r *Real) Branch() (string, error) {
 	return strings.TrimSpace(b), err
 }
 
+// Shallow: see sio.VersionControl. Git answers: in a linked worktree .git is a file, and the mark is in the main one.
+func (r *Real) Shallow() (bool, error) {
+	out, err := r.git("", "rev-parse", "--is-shallow-repository")
+	return strings.TrimSpace(out) == "true", err
+}
+
 // DefaultBranch: see sio.VersionControl.
 func (r *Real) DefaultBranch() (string, string, error) {
 	if _, err := r.Branch(); errors.Is(err, ErrNoRepo) {

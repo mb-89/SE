@@ -214,6 +214,21 @@ func (r *Result) add(more Result) {
 	}
 }
 
+// TreePath is the path of the notes that a check of the whole tree leaves in the open findings: one per rule that it left
+// out, with the reason. The status counts them (state.Part).
+const TreePath = "the whole tree"
+
+// left gives the rules that a check of the whole tree left out, in place of those of the check before.
+func (r Result) left() keptFile {
+	k := keptFile{p: TreePath}
+	for _, m := range r.Missed {
+		for _, id := range m.Rules {
+			k.shaped = append(k.shaped, New(id, "info", TreePath, 0, "", m.Error(), "each rule checks the whole tree", m.Remedy))
+		}
+	}
+	return k
+}
+
 // Tell adds to the answer of a command one warning per missing input: a rule that did not run found nothing.
 func (r Result) Tell(a cli.Answer) cli.Answer {
 	for _, m := range r.Missed {
@@ -253,7 +268,10 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 	if err != nil {
 		return Result{}, errors.Join(err, t.flush(false))
 	}
-	return res, t.flush(whole && t.se()) // only an SE project keeps findings (C13)
+	if whole = whole && t.se(); whole { // only an SE project keeps findings (C13)
+		t.kept = append(t.kept, res.left())
+	}
+	return res, t.flush(whole)
 }
 
 // checkAll runs the checks of ps, and keeps nothing before a flush.
@@ -512,17 +530,22 @@ func (r Result) summary() string {
 		n += len(m.Rules)
 	}
 	head, rest, more := strings.Cut(summary(r.Found), "\n")
-	switch n {
-	case 0:
-	case 1:
-		head += ", 1 rule not checked"
-	default:
-		head += fmt.Sprintf(", %d rules not checked", n)
-	}
+	head += leftOut(n)
 	if more {
 		head += "\n" + rest
 	}
 	return head
+}
+
+// leftOut gives what a count of findings adds when n rules did not run; "" for none.
+func leftOut(n int) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return ", 1 rule not checked"
+	}
+	return fmt.Sprintf(", %d rules not checked", n)
 }
 
 // summary is the answer of a check (C17): the count, then one line per finding with its remedy.

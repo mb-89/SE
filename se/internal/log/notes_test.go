@@ -1,6 +1,7 @@
 package log
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -161,5 +162,37 @@ func TestBadNoteAsks(t *testing.T) {
 	kit.Refused(t, err)
 	if _, err := store.Read("n-1.json"); err == nil {
 		t.Error("a bad ask was kept")
+	}
+}
+
+// N-7 (LN1.6): list gives each kept note by its id and session, never its text. A file that does not read is in the list
+// too: the person's note must not get lost in silence.
+func TestListGivesNoText(t *testing.T) {
+	store := statedir.NewFake()
+	h := notesOn(t, store)
+	list := func() (out []string) {
+		t.Helper()
+		ms, err := h.Ask(NotesName, &msg.Note{Op: "list", ID: NoNote, Session: NoNote})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range ms {
+			n := m.(*msg.Note)
+			out = append(out, n.ID+" "+n.Session+n.Text)
+		}
+		return out
+	}
+	if got := list(); len(got) != 0 {
+		t.Errorf("an empty store lists %q", got)
+	}
+	for _, id := range []string{"n-2", "n-1"} {
+		if _, err := h.Ask(NotesName, &msg.Note{Op: "keep", ID: id, Session: "s-1", Text: "secret"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = store.Write("n-3.json", []byte("{broken"))
+	_ = store.Write("other.txt", []byte("no note"))
+	if got, want := list(), []string{"n-1 s-1", "n-2 s-1", "n-3 *"}; !slices.Equal(got, want) {
+		t.Errorf("list %q; want %q", got, want)
 	}
 }

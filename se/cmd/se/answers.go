@@ -52,7 +52,7 @@ func startAnswers(env map[string]string, top string, h sio.Hub) func() {
 			start(log.ModuleName, log.New(files, clock.Real{}).Serve)
 		}
 	}
-	local, kept, err := openNotes(o, ws, top)
+	local, err := openNotes(o, ws, top)
 	if err != nil {
 		start(learn.ModuleName, func(p sio.HubPort) (func(), error) {
 			return p.Answer(notes.AddName, func(msg.Message) ([]msg.Message, error) {
@@ -65,22 +65,21 @@ func startAnswers(env map[string]string, top string, h sio.Hub) func() {
 	}
 	start(log.ModuleName, local.Serve)
 	start(learn.ModuleName, func(p sio.HubPort) (func(), error) {
-		return notes.NewWith(p, notes.Local{Port: p}, kept).Serve()
+		return notes.NewWith(p, notes.Listed{Local: notes.Local{Port: p}}, nil).Serve()
 	})
 	return stop
 }
 
-// openNotes opens the local notes of the workspace ws at top, and gives the notes of an earlier run without their text.
-func openNotes(o sio.OS, ws, top string) (*log.Notes, []msg.Message, error) {
+// openNotes opens the local notes of the workspace ws at top. An error says that no note can be kept.
+func openNotes(o sio.OS, ws, top string) (*log.Notes, error) {
 	dir, err := logfile.NotesDir(o, ws)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	store, err := statedir.Open(dir, top)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	local := log.NewNotes(store)
-	kept, err := local.Kept()
-	return local, kept, err
+	_, err = store.List() // a folder that opens and does not read
+	return log.NewNotes(store), err
 }
