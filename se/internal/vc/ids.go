@@ -8,8 +8,10 @@ import (
 	"crypto/rand"
 	"errors"
 	"io"
+	"iter"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -381,6 +383,11 @@ func NameID(p string) string {
 	return ""
 }
 
+// IDText is the form of the ID of a requirement.
+const IDText = `[A-Z][A-Za-z]*(?:[-_][A-Z]+)*[-_]?\d+(?:[.-]\d+)*(?:\.?[a-z])?`
+
+var numbered = regexp.MustCompile(`^` + IDText + `$`)
+
 func isBody(s string) bool {
 	for _, r := range strings.ToUpper(s) {
 		if !strings.ContainsRune(crockford+"ILO", r) {
@@ -390,19 +397,64 @@ func isBody(s string) bool {
 	return true
 }
 
-// frontID gives the id of a Markdown file's front matter, or "".
+// frontID gives the id of the item that a Markdown file is, by its front matter, or "". A page of a docs site has an id
+// too, its address there (intro, 1_simple_cli): it names an item only when it has the form of an item's ID or is in
+// capitals, or when the page says what the item is.
 func frontID(b []byte) string {
-	s, ok := strings.CutPrefix(string(b), "---\n")
-	if !ok {
-		return ""
-	}
-	s, _, _ = strings.Cut(s, "\n---")
-	for _, l := range strings.Split(s, "\n") {
-		if k, v, ok := strings.Cut(l, ":"); ok && strings.TrimRight(k, " ") == "id" { // an indented one is of something in the page
-			return strings.Trim(strings.TrimSpace(v), `"'`)
+	id := ""
+	said := false
+	for k, v := range frontKeys(b) {
+		switch k {
+		case "id":
+			id = v
+		case "kind", "template", "state", "traces", "serves":
+			said = true
 		}
 	}
+	if said || ItemForm(id) || id != "" && id[0] >= 'A' && id[0] <= 'Z' && id == strings.ToUpper(id) {
+		return id
+	}
 	return ""
+}
+
+// ItemForm says whether id has the form of an item's ID, which no word of a text has: that of a requirement (R1), or a
+// prefix with a body from the ID service (REQ-7K3MQ), in lower case only with a prefix of SE.
+func ItemForm(id string) bool {
+	up := strings.ToUpper(id)
+	prefix, body, _ := strings.Cut(up, "-")
+	return numbered.MatchString(id) || len(body) >= 5 && NameID(up) != "" && (id == up || Prefixes()[prefix] != "")
+}
+
+// SitePage says whether the Markdown file is a page of a docs site: its front matter says how the site shows it, and
+// it is no item.
+func SitePage(b []byte) bool {
+	if frontID(b) != "" {
+		return false
+	}
+	for k := range frontKeys(b) {
+		switch k {
+		case "id", "title", "authors", "slug", "layout", "permalink", "sidebar_label", "sidebar_position", "hide_title", "nav_order":
+			return true
+		}
+	}
+	return false
+}
+
+// frontKeys gives each top-level key of a Markdown file's front matter with its value; an indented one is of something in
+// the page. None for a file with no front matter.
+func frontKeys(b []byte) iter.Seq2[string, string] {
+	return func(yield func(k, v string) bool) {
+		s, ok := strings.CutPrefix(string(b), "---\n")
+		if !ok {
+			return
+		}
+		s, _, _ = strings.Cut(s, "\n---")
+		for _, l := range strings.Split(s, "\n") {
+			if k, v, ok := strings.Cut(l, ":"); ok && !yield(strings.TrimRight(k, " "), strings.Trim(strings.TrimSpace(v), `"'`)) {
+				return
+			}
+		}
+	}
 }
 
 // Oldest gives ps with the oldest file first, by its first commit in ages (FirstCommits); a file of no commit is the

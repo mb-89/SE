@@ -12,6 +12,7 @@ import (
 	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/vc"
 )
 
 // Module is one module of `modules.yaml` (C17, modules/1): its folder, whether it is an I/O module, its contract
@@ -76,7 +77,7 @@ type item struct {
 	traces          []string
 }
 
-// itemOf reads the front matter of a Markdown file; false when it names no id.
+// itemOf reads the front matter of a Markdown file; false when it is no item (vc.ItemID).
 func itemOf(b []byte) (item, bool) {
 	s, ok := strings.CutPrefix(string(b), "---\n")
 	if !ok {
@@ -98,7 +99,7 @@ func itemOf(b []byte) (item, bool) {
 			it.traces = append(it.traces, state.List(v)...)
 		}
 	}
-	return it, ok && it.id != ""
+	return it, ok && vc.ItemID(b) != ""
 }
 
 // ids splits a list of ids: "R1, R2" or "R1 R2", quotes taken off.
