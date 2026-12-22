@@ -1,0 +1,111 @@
+package hub
+
+// The handover (HUB1.10): a daemon that ends for a new build, or because a part of it is stuck, leaves its values
+// and its open sessions to the daemon that takes its place. They go from memory to memory and are never stored: a hub
+// that is off still starts at the defaults (DEC-U73).
+//
+// The seed of the bucket comes over too, so the new daemon treats the values as those of any other build (seed): its
+// defaults win over the values when they changed; with the same defaults the values stay, and each read checks a value
+// that other contracts wrote.
+
+import (
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// ErrStuck is the end of a daemon with a part that is stuck: Go cannot end a goroutine, so the daemon ends, and a
+// new one starts in its place.
+var ErrStuck = errors.New("a part of the hub is stuck: the hub starts again")
+
+// HandsOver says whether a daemon that ended with err leaves its place to another one.
+func HandsOver(err error) bool { return errors.Is(err, ErrReplaced) || errors.Is(err, ErrStuck) }
+
+// Left is what a daemon leaves to the next one.
+type Left struct {
+	Handed   bool                         `json:"handed"` // a daemon left this and holds the start claim
+	Values   map[string]map[string][]byte `json:"values"` // workspace -> the entries of its bucket
+	Sessions map[string]time.Time         `json:"sessions"`
+}
+
+// The variables of a hub that starts again by itself.
+const (
+	// WhyEnv says why; the hub tells it as a finding.
+	WhyEnv = "SE_HUB_WHY"
+	// againEnv holds the times of the last starts of this kind, as Unix seconds.
+	againEnv = "SE_HUB_AGAIN"
+)
+
+// AgainEnv gives the environment of a hub that starts again by itself at now because of why. false: it did so three
+// times within a minute, so another start would not help.
+func AgainEnv(env []string, why string, now time.Time) ([]string, bool) {
+	var past []string
+	out := slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+		if v, ok := strings.CutPrefix(kv, againEnv+"="); ok {
+			for _, at := range strings.Split(v, ",") {
+				if n, err := strconv.ParseInt(at, 10, 64); err == nil && now.Sub(time.Unix(n, 0)) < faultWindow {
+					past = append(past, at)
+				}
+			}
+			return true
+		}
+		return strings.HasPrefix(kv, WhyEnv+"=")
+	})
+	if len(past) >= maxFaults {
+		return env, false
+	}
+	past = append(past, strconv.FormatInt(now.Unix(), 10))
+	return append(out, WhyEnv+"="+why, againEnv+"="+strings.Join(past, ",")), true
+}
+
+// putAll writes the entries into the bucket bk, the seed last: a bucket that got only a part of them has no seed, and
+// the first bus fills it with the defaults.
+func putAll(bk Bucket, entries map[string][]byte) error {
+	for k, v := range entries {
+		if k == seedKey {
+			continue
+		}
+		if _, err := bk.Put(k, v); err != nil {
+			return err
+		}
+	}
+	if s, ok := entries[seedKey]; ok {
+		_, err := bk.Put(seedKey, s)
+		return err
+	}
+	return nil
+}
+
+// leave gives what the daemon leaves to the next one: the values of each workspace in wss, and the open sessions.
+func leave(wss []string, open func(ws string) (Conn, error), sessions map[string]time.Time) Left {
+	k := Left{Handed: true, Values: map[string]map[string][]byte{}, Sessions: sessions}
+	for _, ws := range wss {
+		c, err := open(ws)
+		if err != nil {
+			continue // this workspace starts at the defaults, as after a crash
+		}
+		if bk, err := c.Bucket(BucketName(ws), Memory); err == nil {
+			if es, err := bk.All(); err == nil {
+				k.Values[ws] = es
+			}
+		}
+		c.Close()
+	}
+	return k
+}
+
+// take writes the values that the last daemon left into the buckets of this one, before anybody opens them.
+func (k Left) take(open func(ws string) (Conn, error)) {
+	for ws, es := range k.Values {
+		c, err := open(ws)
+		if err != nil {
+			continue
+		}
+		if bk, err := c.Bucket(BucketName(ws), Memory); err == nil {
+			_ = putAll(bk, es)
+		}
+		c.Close()
+	}
+}

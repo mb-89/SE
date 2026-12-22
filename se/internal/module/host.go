@@ -378,7 +378,10 @@ func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message,
 		if err != nil {
 			return mustJSON(ErrorReply(err))
 		}
-		ms, err := fn(ask)
+		var ms []msg.Message
+		if broke := Caught(func() { ms, err = fn(ask) }); broke != nil { // one bad ask ends no other part
+			err = broke
+		}
 		if err != nil {
 			return mustJSON(ErrorReply(err))
 		}

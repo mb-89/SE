@@ -7,6 +7,8 @@ package bridgehead
 
 import (
 	"encoding/json"
+	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -85,14 +87,38 @@ func RunAt(stdin []byte, env map[string]string, pl Place) (int, string, string) 
 		}
 		return ad.Answer(a)
 	}
-	p, err := h.Port(Instance)
-	if err != nil { // no hub: the call passes (DEC-U84)
+	a, ok := Action(ev)
+	if !ok {
 		return 0, "", ""
 	}
-	if a, ok := doors.Ask(p, ev); ok { // the verdict, a warning, or a refusal of the ask (AB4.1)
-		return ad.Answer(a)
+	v, err := check(h, a)
+	if err != nil { // no verdict: the call passes (DEC-U84), and says so
+		return ad.Answer(unchecked(ev.Kind, err.Error()))
 	}
-	return 0, "", ""
+	if v.Allow {
+		if v.Guard != "" && v.Cause != "" { // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
+			return ad.Answer(sio.Answer{Event: ev.Kind, Context: v.Reason})
+		}
+		return 0, "", ""
+	}
+	reason := v.Cause
+	if v.Guard != "" {
+		reason = v.Guard + ": " + reason
+	}
+	if v.Expectation != "" {
+		reason += "; expected: " + v.Expectation
+	}
+	return ad.Answer(sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy})
+}
+
+// unchecked is the answer of a tool call that no rule looked at. The call passes: with a broken SE the agent must be
+// able to repair it (the person, PS3.7 S11). The daemon runs, so the band does not show the fault: this text does, to
+// the agent and to the person. A call that was not checked never looks like one that was.
+func unchecked(event, cause string) sio.Answer {
+	return sio.Answer{Event: event, Notice: "SE did not check this tool call, and let it pass: " + cause,
+		Context: "[SE] not checked: the sentinel gave no verdict on this call, so it passes with no check (" + cause +
+			"). No rule of SE looked at it: see for yourself that it forces no push, writes nothing outside the project " +
+			"and blesses nothing, and tell the person when it did."}
 }
 
 // typedAnswer answers the events of AB6: a typed /se: command that does not need the agent, the agent's note on
@@ -189,11 +215,37 @@ func join(context string, lines []string) string {
 
 // write writes the session message on session/events.
 func write(h sio.Hub, s *msg.Session) error {
+	if h == nil {
+		return errors.New("the hub does not open this workspace")
+	}
 	p, err := h.Port(Instance)
 	if err != nil {
 		return err
 	}
 	return p.Write(EventsName, s)
+}
+
+// check asks guard/check for the verdict of a.
+func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
+	if h == nil {
+		return nil, errors.New("the hub does not open this workspace")
+	}
+	p, err := h.Port(Instance)
+	if err != nil {
+		return nil, err
+	}
+	ms, err := p.Call(GuardName, a)
+	if err != nil {
+		return nil, err
+	}
+	if len(ms) != 1 {
+		return nil, errors.New("guard/check gave " + strconv.Itoa(len(ms)) + " messages, want one verdict")
+	}
+	v, ok := ms[0].(*msg.Verdict)
+	if !ok {
+		return nil, errors.New("guard/check gave no verdict")
+	}
+	return v, nil
 }
 
 // session gives the session message of a session event, or false (A3). The role and package come from env (A5).

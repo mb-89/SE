@@ -683,21 +683,29 @@
    "Q11.c"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "suite",
   "setup": [],
   "run": {
-   "args": {
-    "case": "IT28"
-   },
-   "call": "pending"
+   "steps": [
+    {
+     "suite": "contracts",
+     "test": "TestUnmetRelianceFailsOneCase"
+    },
+    {
+     "suite": "contracts",
+     "test": "TestElementTestsImportNoOtherElement"
+    },
+    {
+     "suite": "contracts",
+     "test": "TestContractCases"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "exit": 0
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "no command runs the contract cases: they are rules on SE's own code. The Go tests hold the checks: the unmet field gives one case that names it, the tests of an element use stand-ins, and every reliance in the contracts is met"
  },
  {
   "id": "IT29",
@@ -708,21 +716,29 @@
    "Q11.d"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "suite",
   "setup": [],
   "run": {
-   "args": {
-    "case": "IT29"
-   },
-   "call": "pending"
+   "steps": [
+    {
+     "suite": "boundary",
+     "test": "TestPlantedOsImportIsError"
+    },
+    {
+     "suite": "boundary",
+     "test": "TestEachDoorHasAnOutsideThing"
+    },
+    {
+     "suite": "boundary",
+     "test": "TestTodaysTree"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "exit": 0
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "no command runs the import check: it is a rule on SE's own code. The Go tests hold the checks: the seeded module, the doors with their contracts, and SE's own tree"
  },
  {
   "id": "IT30",

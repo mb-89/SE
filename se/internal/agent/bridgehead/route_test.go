@@ -105,16 +105,16 @@ func TestDefaultIsPass(t *testing.T) {
 	}
 }
 
-// H-4 (route part): a cwd in no workspace of the hub passes; so does a workspace whose hub does not answer.
+// H-4 (route part): a cwd in no workspace of the hub passes; so does a workspace whose hub does not answer, and its
+// answer says that nobody checked the call.
 func TestUnknownCwdPasses(t *testing.T) {
 	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{}, false }}
 	if got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders().Get); string(got) != `{}` {
 		t.Errorf("unknown cwd: %s; want {}", got)
 	}
 	b.At = func(string) (Place, bool) { return Place{Hub: failing{}, Files: barWorld()}, true }
-	if got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders().Get); string(got) != `{}` {
-		t.Errorf("no hub: %s; want {}, with no critical text (DEC-U84)", got)
-	}
+	got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders().Get)
+	saysUnchecked(t, "no hub", got, "no hub answers")
 }
 
 // A refusing verdict is a deny with its reason; a worker's role comes from its header.

@@ -869,6 +869,18 @@
       - kind: rule
         text: The hooks of SE read their port from the file hook.json, which cannot be read. Run the setup of SE again; it writes the file.
         topic: hub.port.config
+      - kind: rule
+        text: A part of SE broke while it worked on one request. SE refused that request and went on. Report the text of the finding as a fault of SE.
+        topic: hub.part.panic
+      - kind: rule
+        text: A part of SE did not come back from a request in its time. SE ends the process of the part and starts it again. A tool call that the part should check passes until then, and its answer says that it was not checked. Report the text of the finding as a fault of SE.
+        topic: hub.part.stuck
+      - kind: rule
+        text: The process that runs some parts of SE ended. SE starts it again. When it ends three times in a minute, SE waits a minute, and those parts do not answer. If it stays down, run the setup of SE again.
+        topic: hub.module.down
+      - kind: rule
+        text: SE's hub ended by itself, or a part of it was stuck, and it started again. The finding says why, and whether the values of SE were lost; SE makes them again as you work.
+        topic: hub.again
     io:
       - local-door
     note: the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)

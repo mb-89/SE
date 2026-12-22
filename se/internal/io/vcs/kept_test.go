@@ -103,8 +103,8 @@ func TestKeptFollowsARepositoryMadeAgain(t *testing.T) {
 	if err := os.Mkdir(r.Dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Init("main"); err != nil {
-		t.Fatal(err)
+	if out, err := exec.Command("git", "-C", r.Dir, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v: %s", err, out)
 	}
 	if err := os.WriteFile(filepath.Join(r.Dir, "b.md"), []byte("b\n"), 0o644); err != nil {
 		t.Fatal(err)

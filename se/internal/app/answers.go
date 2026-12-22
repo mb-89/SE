@@ -24,7 +24,7 @@ type Answerer struct {
 // answered: the hub knows.
 func Answerers() []Answerer {
 	return []Answerer{
-		{work.ModuleName, serveWork},
+		{work.ModuleName, servePush},
 		{pages.ModuleName, serveCockpit},
 		{help.ModuleName, serveHelp},
 		{learn.ModuleName, serveRetro},

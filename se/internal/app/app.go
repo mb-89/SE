@@ -235,7 +235,7 @@ func commandLine(x sio.IO) (cli.Line, error) {
 		return cli.Line{}, err
 	}
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock}
-	if x.Harness != nil {
+	if x.Harness != nil { // an agent's shell call is the agent's
 		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
 	}
 	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)

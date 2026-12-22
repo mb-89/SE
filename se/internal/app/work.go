@@ -2,8 +2,6 @@ package app
 
 import (
 	"maps"
-	"path/filepath"
-	"slices"
 	"strings"
 
 	"se/internal/cli"
@@ -13,16 +11,12 @@ import (
 	"se/internal/work"
 )
 
-// The answers of the Work queue that need this package: next/get with the Work module's writer of
-// work/state (WQ1.2), and the push.
-
-// workInstance is the module of the wiring that answers next/get.
+// workInstance is the module of the wiring that answers push/package.
 const workInstance = work.ModuleName
 
-// serveWork runs the Work queue on the hub of x: its writer of work/state (WQ1.2) and its answers to next/get and
-// push/package. What it reads, vc/read and steps/resolved, the daemon's other parts give (PS1.5). It
-// gives the stop. With no hub, it answers none.
-func serveWork(x sio.IO) (stop func(), err error) {
+// servePush answers push/package on the hub of x. The other answer of the Work queue, next/get, and its writer of
+// work/state are the module's own part (work.Start). With no hub, it answers none.
+func servePush(x sio.IO) (stop func(), err error) {
 	if x.Hub == nil || x.Files == nil || x.VCS == nil || x.Clock == nil {
 		return func() {}, nil
 	}
@@ -30,37 +24,7 @@ func serveWork(x sio.IO) (stop func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &work.Module{Port: p, Files: x.Files}
-	if x.Dir != "" {
-		m.Folder = filepath.Base(filepath.Clean(x.Dir))
-	}
-	var stops []func()
-	stop = func() {
-		for _, s := range slices.Backward(stops) {
-			s()
-		}
-	}
-	for name, fn := range map[string]func(msg.Message) ([]msg.Message, error){
-		work.NextName: func(ask msg.Message) ([]msg.Message, error) {
-			_ = m.Refresh(true) // the files may have changed since the last derivation, and nothing tells the hub
-			return m.Ask(ask)
-		},
-		work.PushName: pushes(x, m),
-	} {
-		s, err := p.Answer(name, fn)
-		if err != nil {
-			stop()
-			return nil, err
-		}
-		stops = append(stops, s)
-	}
-	s, err := m.Run()
-	if err != nil {
-		stop()
-		return nil, err
-	}
-	stops = append(stops, s)
-	return stop, nil
+	return p.Answer(work.PushName, pushes(x, &work.Module{Port: p, Files: x.Files}))
 }
 
 // pushes answers push/package: a worker session pushes the package it claimed (WQ4.2). Any other session, and a

@@ -1,0 +1,187 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/hub"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/localdoor"
+	"se/internal/testkit/real"
+)
+
+// faultRig is a built se with a machine and a project of its own, whose daemon a SessionStart-like call has started.
+type faultRig struct {
+	t             *testing.T
+	se, proj, url string
+	token         string
+	env           []string
+	hub           hub.Real
+}
+
+func newFaultRig(t *testing.T) *faultRig {
+	t.Helper()
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real daemon: SE_REAL=1")
+	}
+	if os.Getenv("SE_HUB_OFF") == "1" {
+		t.Skip("a real hub: not with the hub off (SE_HUB_OFF=1)")
+	}
+	tmp := t.TempDir()
+	r := &faultRig{t: t, se: filepath.Join(tmp, "se"), proj: filepath.Join(tmp, "proj"), token: strings.Repeat("ab", 32)}
+	for _, d := range []string{"xdg", "cfg/se", "home", "proj"} {
+		if err := os.MkdirAll(filepath.Join(tmp, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := exec.Command("go", "build", "-o", r.se, "se/cmd/se").CombinedOutput(); err != nil {
+		t.Fatalf("go build se: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "init", "-q", r.proj).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	_ = l.Close()
+	r.url = "http://" + l.Addr().String() + "/hook/claude"
+	if err := os.WriteFile(filepath.Join(tmp, "cfg/se/hook.json"), localdoor.Config{Port: port, Token: r.token}.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range os.Environ() {
+		if k, _, _ := strings.Cut(kv, "="); k != hub.DirEnv && k != "XDG_RUNTIME_DIR" && k != "XDG_CONFIG_HOME" && k != "HOME" {
+			r.env = append(r.env, kv)
+		}
+	}
+	r.env = append(r.env, "XDG_RUNTIME_DIR="+filepath.Join(tmp, "xdg"), "XDG_CONFIG_HOME="+filepath.Join(tmp, "cfg"),
+		"HOME="+filepath.Join(tmp, "home"))
+	r.hub = hub.Real{Dir: filepath.Join(tmp, "xdg", "se"), Doors: hub.Doors{Files: files.Private, Clock: clock.Real{}}}
+	t.Cleanup(func() { real.StopHub(r.pid()) })
+	r.run("next")
+	r.until("the first hook is checked", 10*time.Second, func() bool { return r.hook() == "deny" })
+	return r
+}
+
+// run gives the output of se with args in the project.
+func (r *faultRig) run(args ...string) string {
+	c := exec.Command(r.se, args...)
+	c.Dir, c.Env = r.proj, r.env
+	out, _ := c.CombinedOutput()
+	return string(out)
+}
+
+// pid gives the process of the daemon that runs now.
+func (r *faultRig) pid() int {
+	st, _ := r.hub.Standing()
+	return st.Pid
+}
+
+// hook posts a force push, as the harness does: "deny" is the guard's answer, "" no answer.
+func (r *faultRig) hook() string {
+	ev, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": r.proj, "hook_event_name": "PreToolUse",
+		"tool_name": "Bash", "tool_input": map[string]any{"command": "git push --force origin main"}})
+	q, _ := http.NewRequest(http.MethodPost, r.url, bytes.NewReader(ev))
+	q.Header.Set("Authorization", "Bearer "+r.token)
+	q.Header.Set("Content-Type", "application/json")
+	res, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}).Do(q)
+	if err != nil {
+		return ""
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	if bytes.Contains(b, []byte(`"deny"`)) {
+		return "deny"
+	}
+	return string(b)
+}
+
+func (r *faultRig) until(what string, limit time.Duration, ok func() bool) {
+	r.t.Helper()
+	for end := time.Now().Add(limit); !ok(); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			r.t.Fatalf("%s: not within %s", what, limit)
+		}
+	}
+}
+
+// kill ends the process pid as a crash does.
+func kill(t *testing.T, pid int) {
+	t.Helper()
+	p, err := os.FindProcess(pid)
+	if err == nil {
+		err = p.Kill()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A hub that crashes starts again by itself, with only hooks to reach it: the next tool calls are checked again.
+func TestRealACrashedHubComesBack(t *testing.T) {
+	r := newFaultRig(t)
+	old := r.pid()
+	kill(t, old)
+	r.until("a hook after the crash is checked", 5*time.Second, func() bool { return r.hook() == "deny" })
+	if r.pid() == old {
+		t.Error("the same daemon still stands")
+	}
+}
+
+// A new build takes over while sessions work: each hook gets the guard's answer, also in the gap, and the values stay.
+func TestRealANewBuildLosesNothing(t *testing.T) {
+	r := newFaultRig(t)
+	r.until("the values are there", 10*time.Second, func() bool { return strings.Contains(r.run("status"), "proj: ") })
+	old := r.pid()
+	b, err := os.ReadFile(r.se)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(r.se+".new", b, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(r.se+".new", r.se); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for end := time.Now().Add(10 * time.Second); r.pid() == old || n%50 != 0; n++ {
+		if got := r.hook(); got != "deny" {
+			t.Fatalf("hook %d in the handover: %q; want the guard's answer", n, got)
+		}
+		if time.Now().After(end) {
+			t.Fatal("no new daemon")
+		}
+	}
+	if s := r.run("status"); !strings.Contains(s, "proj: ") {
+		t.Errorf("se status after the handover: %s; want the values of before", s)
+	}
+}
+
+// The parts of the module host answer again after its process ended.
+func TestRealTheModuleHostComesBack(t *testing.T) {
+	r := newFaultRig(t)
+	answered := func() bool { return strings.Contains(r.run("doc", "get", "nope.md"), "nope.md") }
+	r.until("the documents part answers", 10*time.Second, answered)
+	ps, _ := exec.Command("pgrep", "-P", strconv.Itoa(r.pid()), "-f", " modules ").Output()
+	host, err := strconv.Atoi(strings.TrimSpace(string(ps)))
+	if err != nil {
+		t.Fatalf("no module host under the daemon: %q", ps)
+	}
+	kill(t, host)
+	r.until("the documents part answers after the crash", 5*time.Second, answered)
+}

@@ -67,6 +67,11 @@ How you work:
 - Where the input leaves open only how to read it, take the reading the project's records support. A change record
   names the items it changes, in its `changes:` list. Then write your proposal into the output as an assumption, and
   say so in your answer.
+- A requirement is a line, a table row or a heading with an ID (`- R1: <text>`). Each test names the requirement it
+  checks in a comment line of its own: `serves: R1`.
+- The person changes the text of a requirement by hand, often without a word. Then its test and the code do not fit the
+  text any more. Change its test and the code to the text now, also when the person asked for something else, and say so.
+  The work is not done while a requirement and its test do not agree.
 - Follow the project's house rules (AGENTS.md, CLAUDE.md) and the style of its history. When a rule is unclear,
   ask the person before you act on it.
 - To take back your last local Git step, look at `git reflog -5` first. Then `git switch -` takes back a checkout,

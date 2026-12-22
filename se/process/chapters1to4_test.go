@@ -133,14 +133,18 @@ func boardModels(t *testing.T, text string, from, to int) map[string]map[string]
 	return out
 }
 
-// lines splits a cell at <br> and drops a leading "- " (PS1.3 C3).
+// lines splits a cell at <br> and drops a leading "- " (PS1.3 C3) and the full stop at the end.
 func lines(cell string) []string {
 	var out []string
 	for _, s := range strings.Split(cell, "<br>") {
-		out = append(out, strings.TrimPrefix(strings.TrimSpace(s), "- "))
+		out = append(out, bare(strings.TrimPrefix(strings.TrimSpace(s), "- ")))
 	}
 	return out
 }
+
+// bare gives the text with no full stop at its end: the export ends the items of a long list with one, the model
+// does not, and both say the same.
+func bare(s string) string { return strings.TrimSuffix(s, ".") }
 
 // fields gives a step model's rows by field name.
 func fields(m *process.StepModel) map[string][]string {
@@ -148,6 +152,13 @@ func fields(m *process.StepModel) map[string][]string {
 		"outputs": m.Outputs, "customers": m.Customers, "enablers": m.Enablers, "why": m.Why}
 	if m.Skip != nil {
 		out["skip"] = m.Skip
+	}
+	for f, ls := range out {
+		ls = slices.Clone(ls)
+		for i := range ls {
+			ls[i] = bare(ls[i])
+		}
+		out[f] = ls
 	}
 	return out
 }

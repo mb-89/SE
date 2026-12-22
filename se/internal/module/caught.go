@@ -1,0 +1,36 @@
+package module
+
+import (
+	"fmt"
+	"runtime/debug"
+	"strings"
+)
+
+// Caught runs fn and gives a panic of it as an error, with the place that panicked. It ends the panic for the one ask
+// or value that caused it: the part goes on.
+func Caught(fn func()) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = fmt.Errorf("panic: %v%s", p, place(string(debug.Stack())))
+		}
+	}()
+	fn()
+	return nil
+}
+
+// place gives the file and line of the panic in the stack: the first frame after the one of panic itself.
+func place(stack string) string {
+	_, after, ok := strings.Cut(stack, "\npanic(")
+	if !ok {
+		return ""
+	}
+	lines := strings.Split(after, "\n") // the file of panic, then the function that panicked and its file
+	if len(lines) < 4 {
+		return ""
+	}
+	at, _, _ := strings.Cut(strings.TrimSpace(lines[3]), " +0x")
+	if i := strings.LastIndex(at, "/se/"); i >= 0 {
+		at = at[i+1:]
+	}
+	return " at " + at
+}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
 )
@@ -121,5 +122,20 @@ func TestReservedMatchesTheContracts(t *testing.T) {
 	}
 	if n == 0 {
 		t.Fatal("no example")
+	}
+}
+
+// An agent's call of se in a shell is the agent's, with its chat: SE never takes it for the person's.
+func TestAnAgentsShellCallIsTheAgents(t *testing.T) {
+	h := fakehub.New(t, "shell")
+	reply, _ := sample(t, "settings")
+	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
+	l := cli.Line{Tools: tools(t), Hub: h.Hub(),
+		Caller: func() sio.Caller { return sio.Caller{By: "agent", Chat: "c-1"} }}
+	run(l, "cfg", "set", "finding.no-example", "warn")
+	h.Done()
+	var sent msg.Request
+	if json.Unmarshal(h.Made()[0].Ask, &sent) != nil || sent.Actor != "agent" || sent.Session != "c-1" {
+		t.Errorf("sent %s; want the actor agent and the session c-1", h.Made()[0].Ask)
 	}
 }

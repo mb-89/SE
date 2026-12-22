@@ -6,7 +6,21 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/work"
 )
+
+// The daemon keeps work/state, so the first se status of a project shows the counts, with no se next before it and no
+// chat open.
+func TestStatusNeedsNoNext(t *testing.T) {
+	x, _ := world(t, true)
+	daemon(t, x)
+	if v := workState(t, x); v["steps"] == nil {
+		t.Fatalf("work/state before any command: %v; want the states of the steps", v)
+	}
+	if code, out, errs := run(x, "", "status"); code != 0 || strings.Contains(errs, "work/state is missing") {
+		t.Errorf("se status: %d %q %q", code, out, errs)
+	}
+}
 
 // WQ1.2, contract case "se next": the shell runs the Work module for its ask. In a new SE project the first step
 // of the installed process has no checkpoint, so it is next. Two asks give the same text, and change nothing.
@@ -39,7 +53,7 @@ func TestNextTool(t *testing.T) {
 }
 
 // WQ1.6, WQ1.8, live host: se next runs the Work module, which reads the project's name from se.yaml through
-// settings/effective; se status then names the project, and no iteration (WQ1.8).
+// settings/effective; se status then names the project and its next step, and no iteration (WQ1.8).
 func TestStatusNamesTheProject(t *testing.T) {
 	x, tree := world(t, true)
 	if err := tree.Write("se.yaml", []byte("project:\n  name: brake-test-rig\n"), "settings"); err != nil {
@@ -61,6 +75,7 @@ func TestStatusSaysForeign(t *testing.T) {
 	x, _ := world(t, false)
 	x.Dir = "/work/their-repo"
 	defer answering(t, x)()
+	t.Cleanup(work.Start(x.Dir, x.Files, x.Hub))
 	if code, out, errs := run(x, "", "next"); code == 1 {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
 	}

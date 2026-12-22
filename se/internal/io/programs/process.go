@@ -56,7 +56,7 @@ func (Process) Detached(exe string, args, env []string) error {
 		return fmt.Errorf("no program at %s to start: %w", exe, err)
 	}
 	cmd := detached(exec.Command(exe, args...))
-	cmd.Env, cmd.Dir = env, os.TempDir()
+	cmd.Env, cmd.Dir = env, os.TempDir() // the folder of the caller may go away while the program runs
 	if err := cmd.Start(); err != nil {
 		return err
 	}

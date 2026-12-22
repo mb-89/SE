@@ -39,3 +39,8 @@ func LeadsSession(int) (bool, error) { return false, ErrSessionsUnknown }
 
 // lower leaves the priority as it is on Windows (CK3.3 L5); the background run starts as a normal process.
 func lower(int) {}
+
+// passesHandles: the starter (cmd /c start) passes none on.
+const passesHandles = false
+
+func inherited() *os.File { return nil }

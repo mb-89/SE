@@ -2,6 +2,7 @@ package work
 
 import (
 	"errors"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -18,12 +19,41 @@ import (
 
 // Run is the part of the Work module (MOD1.9.2 H2): it keeps the person's queue, work/packages, in each SE project
 // with a GitHub origin (WQ5.1), at once and then at each clock/minute. Conditional requests make a quiet minute
-// free (DEC18). With no GitHub token the part writes no queue, so Q stays "?": SE cannot know. Its findings,
+// free (DEC18). In each workspace it also runs the module itself (Start). With no GitHub token the part writes no queue, so Q stays "?": SE cannot know. Its findings,
 // findings/work, then name what to set, and the part asks again each minute (MS1.6, WQ5.2).
 func Run(h module.Host) (func(), error) {
 	env := h.Env
 	h.Each(Queuer(func(top string) Source { return sourceOf(env, top) }))
+	h.Each(func(top string, hb sio.Hub) func() { return Start(top, files.Real{Root: top, Clock: clock.Real{}}, hb) })
 	return func() {}, nil
+}
+
+// Start runs the Work module on h for the workspace at top, whose files f reaches (WQ1.2, DEC-U46): the one writer of
+// work/state, and the answer to next/get. It gives the stop. A module that cannot start answers nothing, and a reader
+// of work/state sees that it is not known.
+func Start(top string, f sio.Files, h sio.Hub) func() {
+	p, err := h.Port(ModuleName)
+	if err != nil {
+		return func() {}
+	}
+	m := &Module{Port: p, Files: f}
+	if top != "" {
+		m.Folder = filepath.Base(filepath.Clean(top))
+	}
+	end, err := p.Answer(NextName, func(ask msg.Message) ([]msg.Message, error) {
+		if m.moved() { // a commit of a moment ago: the clock tells it only at the next minute
+			_ = m.Refresh(true)
+		}
+		return m.Ask(ask)
+	})
+	if err != nil {
+		return func() {}
+	}
+	stop, err := m.Run()
+	if err != nil {
+		stop = func() {} // next/get still answers: each ask reads anew
+	}
+	return func() { stop(); end() }
 }
 
 // Source is what the queue of a workspace reads: the forge and the repository, or why there is none.
