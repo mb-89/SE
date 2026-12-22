@@ -2,7 +2,6 @@ package land
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"se/internal/checks"
@@ -26,11 +25,7 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	}
 	if work, err := x.VCS.Branch(); err != nil || work != main {
 		_ = checks.First(x, checks.SmallTree) // Push refuses while the findings are not known, and names the check
-		a := Push(x, schema)
-		if i := slices.IndexFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "; not pushed: ") }); i >= 0 {
-			return cli.Refuse(a.Warnings[i].Cause, a.Warnings[i].Remedy)
-		}
-		return left(x, a, remote, main)
+		return left(x, Push(x, schema), remote, main)
 	}
 	if remote == "" {
 		return cli.Refuse("the project has no remote: the work is committed on this machine only", state.RemoteOffer)

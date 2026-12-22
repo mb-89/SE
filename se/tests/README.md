@@ -32,7 +32,7 @@ number of a turn, or nothing for the end). One walk serves all the cases of its 
 The agent is a recorded stand-in (`walks/<story>.json`): it plays Claude Code and runs the hooks, the MCP server and the
 tools as the installed plugin declares them. What the person says is recorded there too. With `SE_REAL=1` and `claude` on
 `PATH` the agent is the real one, and it costs model calls; `SE_AGENT=recorded` keeps the stand-in, `SE_REAL_MODEL` names a
-model, `SE_TRANSCRIPTS=<folder>` keeps what the agent did. A case about the words of the agent proves the agent only in a
+model, `SE_TRANSCRIPTS=<folder>` keeps what the agent did, `SE_REAL_NAMES=<name,...>` gives names that no file of story 2 may hold. A case about the words of the agent proves the agent only in a
 real walk. Run them with `SE_REAL=1 SE_AGENT=recorded se test se/tests/stories`: a sealed run has no Git and skips them.
 
 `smoke_test.go` runs each shell command and each tool of the agent once. A command that nobody answers has `waits-for` in

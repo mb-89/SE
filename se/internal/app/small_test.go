@@ -473,7 +473,7 @@ func TestARequirementWithNoExampleIsAWarning(t *testing.T) {
 
 // An agent writes its files with shell commands too, which no hook sees: the end of a step checks what it commits, and
 // its answer names what it found.
-func TestTheEndOfAStepChecksItsFiles(t *testing.T) {
+func TestTheEndOfAStepNamesAMissingExample(t *testing.T) {
 	x, write, _ := small(t)
 	write("docs/need.md", strings.Replace(goodNeed, "\n## Not in it", "- R3: It holds the pressure. Check: look whether the rig holds the pressure.\n\n## Not in it", 1))
 	code, out, errs := run(x, "", "need")

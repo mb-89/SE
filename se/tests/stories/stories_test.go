@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -42,12 +43,60 @@ func TestStory2StartAProject(t *testing.T) {
 	m := installed(t)
 	dir := folder(t, m, "my-rig")
 	a := Walk(t, m, dir, "story-02-start-a-project")
+	for _, f := range naming(t, m, dir) {
+		t.Errorf("%s holds a name of the person, who gave none", f)
+	}
 	// The tool works: that is what the person came for.
 	if Name(a.Log()) == "" {
 		t.Error("the agent made no project")
 	}
 	if out, code := m.Run(t, dir, "", "se", "state"); code != 0 || !strings.Contains(out, "green: shape, red, build, acceptance") && !strings.Contains(out, "need") {
 		t.Errorf("se state: %d %s", code, out)
+	}
+}
+
+// naming gives the files of the project in dir that hold a name of the person: the one of Git, or one of SE_REAL_NAMES (split
+// by commas), which the runner of the real agent sets to the name and the address of the account that the agent can see.
+// The message leaves the name out.
+func naming(t *testing.T, m *Machine, dir string) []string {
+	t.Helper()
+	names := []string{"Test Person", "person@example.com"}
+	for _, n := range strings.Split(os.Getenv("SE_REAL_NAMES"), ",") {
+		if n = strings.TrimSpace(n); n != "" {
+			names = append(names, n)
+		}
+	}
+	list, code := m.Run(t, dir, "", "git", "ls-files", "--cached", "--others", "--exclude-standard")
+	if code != 0 {
+		t.Fatalf("git ls-files: %s", list)
+	}
+	var out []string
+	for _, f := range strings.Fields(list) {
+		b, err := os.ReadFile(filepath.Join(dir, f))
+		if err != nil {
+			continue // removed and not committed
+		}
+		text := strings.ToLower(string(b))
+		if slices.ContainsFunc(names, func(n string) bool { return strings.Contains(text, strings.ToLower(n)) }) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// The search for a name finds one that stands in a file, committed or not.
+func TestANameInAProjectIsFound(t *testing.T) {
+	t.Setenv("SE_REAL_NAMES", "Kim Doe")
+	m := NewMachine(t)
+	dir := folder(t, m, "p")
+	m.Run(t, dir, "", "git", "init", "-q")
+	for f, text := range map[string]string{"a.md": "A test engineer.\n", "b.md": "kim doe counts days.\n"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := naming(t, m, dir); !slices.Equal(got, []string{"b.md"}) {
+		t.Errorf("found %v, want b.md", got)
 	}
 }
 

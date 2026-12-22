@@ -249,24 +249,34 @@ func TestPushDevBehind(t *testing.T) {
 	}
 }
 
-// C18 error 3 (C43): the remote refuses the push: the merge stands and the answer says it was not pushed, never
-// "pushed".
+// C18 error 3 (C43): the remote refuses the push: the answer is a refusal that says that the merge stands and is not
+// pushed. The next se push has nothing to merge and pushes what the remote lacks: the way on is no push by hand.
 func TestPushDevRemoteRefuses(t *testing.T) {
 	x, _, g := world(t)
-	g.InitBare("/far").Refuse("denied by policy")
+	far := g.InitBare("/far")
+	far.Refuse("denied by policy")
 	if err := g.AddRemote("origin", "/far"); err != nil {
 		t.Fatal(err)
 	}
 	a := Push(x, schema())
 	head, _ := g.Log("main")
 	id := head[0].ID[:6]
-	if a.Kind != cli.Done || strings.Contains(a.Result, "pushed") || !strings.HasPrefix(a.Result, "merged "+id+" into main: checks 0 error") ||
-		len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "merged "+id+" into main; not pushed: ") ||
-		!strings.Contains(a.Warnings[0].Cause, "denied by policy") {
+	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "merged "+id+" into main; not pushed: ") ||
+		!strings.Contains(a.Note.Cause, "denied by policy") || !strings.HasSuffix(a.Note.Remedy, "then se push") {
 		t.Fatalf("got %+v", a)
 	}
 	if !strings.Contains(head[0].Message, "push work to dev") {
 		t.Fatalf("the merge does not stand: %+v", head[0])
+	}
+	if a = Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "denied by policy") {
+		t.Errorf("again, still refused: %+v", a)
+	}
+	far.Accept()
+	if a = Push(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed "+id+" to main") {
+		t.Errorf("once the remote takes it: %+v", a)
+	}
+	if a = Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "nothing to push") {
+		t.Errorf("and then nothing is left: %+v", a)
 	}
 }
 
