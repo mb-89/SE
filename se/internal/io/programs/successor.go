@@ -5,42 +5,71 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strings"
+	"syscall"
 	"time"
 )
 
-// successorEnv marks a program that takes the place of another one: "door" with a handle on its socket, else "none".
+// successorEnv marks a program that takes the place of another one. It names the handles beyond the standard streams,
+// in their order: "door" is its socket, and "word" takes one byte, which says that the program knows the handover.
 const successorEnv = "SE_SUCCESSOR"
 
-// leaveWait ends the wait for a successor that does not read what it is left.
-const leaveWait = 5 * time.Second
+// takeWait is how long a successor may take to say that it knows the handover, and an older build to end. A new build
+// says it as its first act.
+const takeWait = 3 * time.Second
 
 // Successor starts exe detached, as Detached does, to take the place of this program: exe gets left on its standard
-// input, and a handle on the socket door (nil: none). It gives back once exe has read left. On Windows, whose
-// starter passes no handle, exe starts with neither.
+// input, and a handle on the socket door (nil: none), which it closes here. It gives back once exe has read left. A
+// build that does not know the handover would hold the socket and answer nobody: it is ended and started with neither.
+// On Windows, whose starter passes no handle, exe starts with neither.
 func (p Process) Successor(exe string, args, env []string, left []byte, door *os.File) error {
+	if door != nil {
+		defer door.Close()
+	}
 	if !passesHandles {
 		return p.Detached(exe, args, env)
 	}
-	r, w, err := os.Pipe()
+	in, out, err := os.Pipe()
 	if err != nil {
 		return err
 	}
-	defer w.Close()
+	defer out.Close()
+	word, says, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	defer word.Close()
 	cmd := detached(exec.Command(exe, args...))
-	mark := "none"
+	mark := "word"
 	if door != nil {
-		cmd.ExtraFiles, mark = []*os.File{door}, "door"
+		cmd.ExtraFiles, mark = []*os.File{door}, "door,word"
 	}
+	cmd.ExtraFiles = append(cmd.ExtraFiles, says)
 	cmd.Env = append(slices.Clone(env), successorEnv+"="+mark)
-	cmd.Stdin = r
+	cmd.Stdin = in
 	err = cmd.Start()
-	_ = r.Close()
+	_, _ = in.Close(), says.Close()
 	if err != nil {
 		return err
 	}
-	go func() { _ = cmd.Wait() }()
-	_ = w.SetWriteDeadline(time.Now().Add(leaveWait))
-	_, err = w.Write(left)
+	ended := make(chan struct{})
+	go func() { defer close(ended); _ = cmd.Wait() }()
+	_ = word.SetReadDeadline(time.Now().Add(takeWait))
+	if n, _ := word.Read(make([]byte, 1)); n == 0 {
+		_ = cmd.Process.Signal(syscall.SIGTERM) // it frees the lock and ends its own programs
+		select {
+		case <-ended:
+		case <-time.After(takeWait):
+			_ = cmd.Process.Kill()
+			<-ended
+		}
+		if door != nil {
+			_ = door.Close() // before the next start: it takes the port anew
+		}
+		return p.Detached(exe, args, env)
+	}
+	_ = out.SetWriteDeadline(time.Now().Add(takeWait))
+	_, err = out.Write(left)
 	return err
 }
 
@@ -55,8 +84,15 @@ func (Process) Left() (left []byte, door *os.File, ok bool) {
 		return nil, nil, false
 	}
 	_ = os.Unsetenv(successorEnv)
-	if mark == "door" {
-		door = inherited()
+	for i, name := range strings.Split(mark, ",") {
+		switch name {
+		case "door":
+			door = inherited(3 + i)
+		case "word":
+			says := inherited(3 + i)
+			_, _ = says.Write([]byte{1})
+			_ = says.Close()
+		}
 	}
 	left, _ = io.ReadAll(os.Stdin) // a part of it does not decode, and then counts as nothing
 	return left, door, true

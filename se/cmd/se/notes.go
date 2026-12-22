@@ -19,23 +19,19 @@ import (
 const notesEvery = time.Minute
 
 // bandNotes gives, for the workspace at top, the band's notes (AB5.7): an upgrade on offer and a due retro. They are
-// read at most once per notesEvery and kept between. A foreign project has none.
+// read at most once per notesEvery and kept between; one workspace does not wait for the disk of another. A foreign
+// project has none.
 func bandNotes(env map[string]string, c sio.Clock) func(top string) func() statusbar.Notes {
-	var mu sync.Mutex
-	type kept struct {
-		at time.Time
-		n  statusbar.Notes
-	}
-	cache := map[string]kept{}
 	return func(top string) func() statusbar.Notes {
+		var mu sync.Mutex
+		var at time.Time
+		var n statusbar.Notes
 		return func() statusbar.Notes {
 			mu.Lock()
 			defer mu.Unlock()
-			if k, ok := cache[top]; ok && c.Now().Sub(k.at) < notesEvery {
-				return k.n
+			if at.IsZero() || c.Now().Sub(at) >= notesEvery {
+				at, n = c.Now(), readNotes(env, top)
 			}
-			n := readNotes(env, top)
-			cache[top] = kept{c.Now(), n}
 			return n
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -35,7 +36,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if err := files.Write(jsMark, nil, owner); err != nil {
 		return err
 	}
-	unlock, err := lockHub(d.Lock, dir) // before the port opens: one hub per machine (S1)
+	unlock, err := waitLock(d.Lock, dir, c, func() bool { // before the port opens: one hub per machine (S1)
+		_, err := (Real{Dir: dir, Doors: d}).Standing()
+		return err == nil
+	})
 	if err != nil {
 		return err
 	}
@@ -85,7 +89,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
-			*d.Left = leave(ph.opened(), values, ph.sessions.kept())
+			*d.Left = leave(a.filled(), values, ph.sessions.kept())
 		}
 	}()
 	a.mu.Lock()
@@ -143,17 +147,21 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}, sup)
 	}
 	if why := d.Env[WhyEnv]; why != "" {
+		if !handed { // a crash: nobody knows which sessions are open, so one counts as open (HUB1.11)
+			ph.sessions.seen("open before the crash", true, c.Now())
+		}
 		ph.finding(faultFinding("hub.again", ModuleName, "warning", "SE's hub started again by itself: "+why))
 	}
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
-	if _, err := nc.Subscribe(registerSubject, func(m *nats.Msg) {
-		if reply := ph.register(m.Data); reply != nil {
+	if _, err := (natsConn{nc: nc}).answerEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
+		reply := ph.register(ask)
+		if reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
 			// the responders of the parts (SET1.1).
-			opens(m.Data, reply, ph.workspace)
-			_ = m.Respond(reply)
+			opens(ask, reply, ph.workspace)
 		}
+		return reply
 	}); err != nil {
 		return err
 	}
@@ -191,10 +199,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		defer f.close()
 		ph.starts.each(f.starter)
 	}
-	var broke stuck
-	defer func() { // after the door took its last hook, and before the parts and the module host stop
+	var broken []stuck // the parts that are stuck now
+	defer func() {     // after the door took its last hook, and before the parts and the module host stop
 		if HandsOver(end) {
-			ph.leave(broke.workspace)
+			ph.leave()
 		}
 	}()
 	for _, p := range parts {
@@ -211,7 +219,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		select {
 		case <-done:
 			return nil
-		case broke = <-ph.again:
+		case s := <-ph.again:
+			broken = append(broken, s)
 		case <-c.After(tick):
 			sup.Tick()
 			if t := time.Unix(0, touched.Load()); t.After(w.last) {
@@ -230,14 +239,28 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 				return err
 			}
 		}
-		if broke.why != "" { // else the tries of this minute are used up: the finding stays, and a later tick tries again
-			if _, ok := AgainEnv([]string{againEnv + "=" + d.Env[againEnv]}, broke.why, c.Now()); ok {
+		broken = slices.DeleteFunc(broken, stuck.recovered)
+		if len(broken) > 0 { // else the tries of this minute are used up: the finding stays, and a later tick tries again
+			if _, ok := AgainEnv([]string{againEnv + "=" + d.Env[againEnv]}, broken[0].why, c.Now()); ok {
 				_, _ = Real{Dir: dir, Doors: d}.Claim()
-				ph.drop(broke.workspace)
-				return fmt.Errorf("%w: %s", ErrStuck, broke.why)
+				ph.drop(broken)
+				return fmt.Errorf("%w: %s", ErrStuck, broken[0].why)
 			}
 		}
 	}
+}
+
+// filled gives the workspaces that have values here, also those that came over and that nobody used since.
+func (a *auth) filled() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var out []string
+	for ws := range a.book {
+		if acc, err := a.srv.LookupAccount(accountOf(ws)); err == nil && acc.JetStreamUsage().Streams > 0 {
+			out = append(out, ws)
+		}
+	}
+	return out
 }
 
 // dropClients ends the connection of each client of the server.

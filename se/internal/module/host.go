@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -203,7 +204,7 @@ func Remote(l Link, env map[string]string) Host {
 // remote is the module host's side of Host.
 type remote struct {
 	l      Link
-	mu     sync.Mutex
+	mu     sync.Mutex // held for a moment only: no starter runs under it
 	starts []func(top string, h sio.Hub) func()
 	opens  []Opened
 	seen   map[string]bool
@@ -233,10 +234,11 @@ func (r *remote) workspace(top string) (sio.Hub, bool) {
 func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	r.mu.Lock()
 	r.starts = append(r.starts, start)
-	for _, o := range r.opens {
-		start(o.Top, remoteHub{r: r, ws: o})
-	}
+	opens := slices.Clone(r.opens)
 	r.mu.Unlock()
+	for _, o := range opens {
+		r.start(o, start)
+	}
 	r.once.Do(func() {
 		_, _ = r.l.Subscribe(WorkspacesSubject, func(b []byte) []byte {
 			var o Opened
@@ -258,15 +260,25 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 // opened runs every starter for the workspace o, once.
 func (r *remote) opened(o Opened) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if o.Workspace == "" || r.seen[o.Workspace] {
+		r.mu.Unlock()
 		return
 	}
 	r.seen[o.Workspace] = true
 	r.opens = append(r.opens, o)
-	for _, start := range r.starts {
-		start(o.Top, remoteHub{r: r, ws: o})
-	}
+	starts := slices.Clone(r.starts)
+	r.mu.Unlock()
+	r.start(o, starts...)
+}
+
+// start runs the starters fns for the workspace o. It waits for them as long as the hub does: a project on a disk that
+// does not answer holds no other project.
+func (r *remote) start(o Opened, fns ...func(top string, h sio.Hub) func()) {
+	AtMost(HostWait, func() {
+		for _, fn := range fns {
+			fn(o.Top, remoteHub{r: r, ws: o})
+		}
+	})
 }
 
 // remoteHub is a workspace's hub through the forwarded subjects.

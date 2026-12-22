@@ -43,8 +43,9 @@ type partHost struct {
 	once     sync.Once
 	c        Contracts
 	cerr     error
-	mu       sync.Mutex
-	buses    map[string]*Bus
+	mu       sync.Mutex               // held for a moment only: no starter runs and no file is read under it
+	buses    map[string]*Bus          // by workspace, from its dial on
+	begun    map[string]chan struct{} // by workspace: closed once its starters ran
 	machine  findings
 	starts   starts
 	sessions sessions
@@ -54,8 +55,22 @@ type partHost struct {
 	again    chan stuck                 // the parts of this daemon that are stuck: it starts again
 }
 
-// stuck is a part of the daemon that does not come back: the workspace it served and why.
-type stuck struct{ workspace, why string }
+// stuck is a part of the daemon that does not come back: the workspace it served, why, and a channel that closes when
+// it comes back after all.
+type stuck struct {
+	workspace, why string
+	back           <-chan struct{}
+}
+
+// recovered says whether the part came back.
+func (s stuck) recovered() bool {
+	select {
+	case <-s.back:
+		return true
+	default:
+		return false
+	}
+}
 
 // fault gives the listener of the faults in the workspace ws. A fault is a finding of the machine. A stuck part is
 // ended with its process: the module host, or this daemon, and the hub or the program starts it again.
@@ -73,10 +88,15 @@ func (p *partHost) fault(ws string) func(Fault) {
 			return
 		}
 		select {
-		case p.again <- stuck{ws, why}:
-		default: // one is enough
+		case p.again <- stuck{ws, why, f.Back}:
+		default: // the daemon ends already
 		}
 		p.finding(told)
+		go func() {
+			<-f.Back
+			told.Severity, told.Cause = "warning", told.Cause+"; it came back later"
+			p.finding(told)
+		}()
 	}
 }
 
@@ -116,12 +136,11 @@ func (p *partHost) untilUp(f msg.Finding) {
 	p.finding(f)
 }
 
-// leave makes every bus of the daemon answer what it took and take no more; the one of a stuck part is closed already.
-func (p *partHost) leave(but string) {
+// leave makes every bus of the daemon answer what it took and take no more.
+func (p *partHost) leave() {
 	p.mu.Lock()
 	buses := maps.Clone(p.buses)
 	p.mu.Unlock()
-	delete(buses, but)
 	var wg sync.WaitGroup
 	for _, b := range buses {
 		wg.Go(func() { b.leave(clock.Real{}) })
@@ -129,20 +148,16 @@ func (p *partHost) leave(but string) {
 	wg.Wait()
 }
 
-// drop closes the bus of the workspace ws: the asks that wait for its stuck part get their error at once.
-func (p *partHost) drop(ws string) {
+// drop closes the bus of each workspace with a stuck part: the asks that wait for the part get their error at once.
+func (p *partHost) drop(broken []stuck) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if b := p.buses[ws]; b != nil {
-		b.Close()
+	for _, s := range broken {
+		if b := p.buses[s.workspace]; b != nil {
+			b.Close()
+			delete(p.buses, s.workspace)
+		}
 	}
-}
-
-// opened gives the workspaces whose bus the daemon opened.
-func (p *partHost) opened() []string {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return slices.Sorted(maps.Keys(p.buses))
 }
 
 // compile compiles the contracts once, at the first use (DEC-U84).
@@ -160,7 +175,8 @@ func (p *partHost) waitOf(name string) time.Duration {
 	return names[name].Wait
 }
 
-// workspace gives the bus of the workspace of top.
+// workspace gives the bus of the workspace of top once its starters ran, for no ask may reach the bus before. A
+// project that does not open in PartWait, as on a disk that does not answer, gives none: its start goes on by itself.
 func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	if top == "" {
 		return nil, false
@@ -180,23 +196,63 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 		return nil, false
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if b, ok := p.buses[ws]; ok {
-		return keptBus{b}, true
+	ready, ok := p.begun[ws]
+	if !ok {
+		ready = make(chan struct{})
+		if p.begun == nil {
+			p.begun = map[string]chan struct{}{}
+		}
+		p.begun[ws] = ready
+		go p.begin(ws, top, ready)
+		go p.late(top, ready, clock.Real{}.After(stuckWait))
 	}
+	p.mu.Unlock()
+	select {
+	case <-ready:
+	case <-clock.Real{}.After(PartWait):
+		return nil, false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	b, ok := p.buses[ws]
+	return keptBus{b}, ok
+}
+
+// begin opens the bus of the workspace ws and runs its starters, then closes ready.
+func (p *partHost) begin(ws, top string, ready chan struct{}) {
+	defer close(ready)
 	open := p.open
 	if open == nil {
 		open = p.dial
 	}
 	b, err := open(ws)
+	p.mu.Lock()
 	if err != nil {
-		return nil, false
+		delete(p.begun, ws) // the next ask tries again
+		p.mu.Unlock()
+		return
 	}
 	p.buses[ws] = b
-	p.starts.opened(top, keptBus{b}) // under p.mu: no ask reaches the bus before its starters ran
+	p.mu.Unlock()
+	if err := module.Caught(func() { p.starts.opened(top, keptBus{b}) }); err != nil {
+		p.fault(ws)(Fault{Name: "the project " + top, Cause: err.Error()})
+	}
 	b.onReset(func() { p.starts.again(top) })
 	_ = b.conn.Flush() // a client asks on another connection: its first ask finds the responders
-	return keptBus{b}, true
+}
+
+// late tells of the project at top when it is not ready at limit, until it is.
+func (p *partHost) late(top string, ready <-chan struct{}, limit <-chan time.Time) {
+	select {
+	case <-ready:
+		return
+	case <-limit:
+	}
+	f := faultFinding("hub.part.stuck", top, "critical", "the project "+top+" does not open: a part still starts in it")
+	f.Remedy = "look whether the disk of the project answers; if it does, report this text as a fault of SE"
+	p.finding(f)
+	<-ready
+	p.clear(f.ID)
 }
 
 // dial opens the daemon's own bus into the account of the workspace ws, on the in-process server.
@@ -303,12 +359,7 @@ const stopWait = time.Second
 // close stops the starts and closes the buses of the parts. A part that does not come back from its stop, or an item
 // index that still reads the project, ends with the process.
 func (p *partHost) close() {
-	stopped := make(chan struct{})
-	go func() { defer close(stopped); _ = module.Caught(p.starts.stop) }()
-	select {
-	case <-stopped:
-	case <-clock.Real{}.After(stopWait):
-	}
+	module.AtMost(stopWait, func() { _ = module.Caught(p.starts.stop) })
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, b := range p.buses {
@@ -327,9 +378,10 @@ func (keptBus) Close()                                      {}
 
 // starts are the starters that parts gave Host.Each (PS3.7): each runs once for every workspace bus the daemon
 // opens, before the bus is given out, and its stop runs when the daemon ends. They run again when another build resets
-// the values of the workspace: a writer writes only what changed since its last write.
+// the values of the workspace: a writer writes only what changed since its last write. A starter that does not come
+// back holds its own workspace only.
 type starts struct {
-	mu    sync.Mutex
+	mu    sync.Mutex // held for a moment only: no starter runs under it
 	fns   []func(top string, h sio.Hub) func()
 	opens []*opened
 }
@@ -338,10 +390,18 @@ type starts struct {
 type opened struct {
 	top   string
 	h     sio.Hub
+	mu    sync.Mutex // held while its starters or its stops run
 	stops []func()
 }
 
-// stop runs the stops, the last first.
+// start runs the starters fns (o.mu held).
+func (o *opened) start(fns ...func(top string, h sio.Hub) func()) {
+	for _, fn := range fns {
+		o.stops = append(o.stops, fn(o.top, o.h))
+	}
+}
+
+// stop runs the stops, the last first (o.mu held).
 func (o *opened) stop() {
 	stops := o.stops
 	o.stops = nil
@@ -355,37 +415,42 @@ func (o *opened) stop() {
 // each adds start and runs it for every workspace that is open already.
 func (s *starts) each(start func(top string, h sio.Hub) func()) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.fns = append(s.fns, start)
-	for _, o := range s.opens {
-		o.stops = append(o.stops, start(o.top, o.h))
+	opens := slices.Clone(s.opens)
+	s.mu.Unlock()
+	for _, o := range opens {
+		module.AtMost(PartWait, func() {
+			o.mu.Lock()
+			defer o.mu.Unlock()
+			o.start(start)
+		})
 	}
 }
 
 // opened runs every starter for the new workspace bus h of top.
 func (s *starts) opened(top string, h sio.Hub) {
+	o := &opened{top: top, h: h}
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.opens = append(s.opens, &opened{top: top, h: h})
-	s.start(s.opens[len(s.opens)-1])
+	s.opens = append(s.opens, o)
+	fns := slices.Clone(s.fns)
+	s.mu.Unlock()
+	o.start(fns...)
 }
 
 // again stops the starters of the workspace of top and runs them anew.
 func (s *starts) again(top string) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, o := range s.opens {
+	opens, fns := slices.Clone(s.opens), slices.Clone(s.fns)
+	s.mu.Unlock()
+	for _, o := range opens {
 		if o.top == top {
+			o.mu.Lock()
 			o.stop()
-			s.start(o)
+			o.start(fns...)
+			o.mu.Unlock()
 		}
-	}
-}
-
-// start runs every starter for o, with s.mu held.
-func (s *starts) start(o *opened) {
-	for _, fn := range s.fns {
-		o.stops = append(o.stops, fn(o.top, o.h))
 	}
 }
 
@@ -401,14 +466,18 @@ func (s *starts) hubs() []sio.Hub {
 	return out
 }
 
-// stop runs the stop of every start, the last workspace first.
+// stop runs the stop of every start, the last workspace first. A workspace whose starters still run ends with the
+// process.
 func (s *starts) stop() {
 	s.mu.Lock()
 	opens := s.opens
 	s.opens = nil
 	s.mu.Unlock()
 	for _, o := range slices.Backward(opens) {
-		o.stop()
+		if o.mu.TryLock() {
+			o.stop()
+			o.mu.Unlock()
+		}
 	}
 }
 

@@ -113,12 +113,14 @@ func lastingOver(m Machine, c sio.Clock, dial func() (Conn, error)) (*lasting, e
 	return l, l.join()
 }
 
-// join dials, again when the hub it found left in that moment (l.mu held, or l not yet given out).
+// join dials, again when the hub it found left in that moment (l.mu held, or l not yet given out). With no hub, l
+// keeps its ended connection, which refuses each operation: the next one dials again.
 func (l *lasting) join() (err error) {
 	for range lastTries {
 		was := l.at()
-		if l.conn, err = l.dial(); err == nil {
-			l.url = l.at()
+		var conn Conn
+		if conn, err = l.dial(); err == nil {
+			l.conn, l.url = conn, l.at()
 			return nil
 		}
 		if was == "" || l.at() == was {
@@ -163,7 +165,8 @@ func (l *lasting) do(op func(c Conn, epoch int) error, again func(error) bool) e
 	}
 }
 
-// follow goes from the hub of epoch to the next one, unless another caller did.
+// follow goes from the hub of epoch to the next one, unless another caller did. It goes over whole or not at all: when
+// something does not start there, the next operation follows again.
 func (l *lasting) follow(epoch int) error {
 	l.mu.Lock()
 	if l.closed {
@@ -178,31 +181,43 @@ func (l *lasting) follow(epoch int) error {
 		l.clock.Sleep(poll) // it still answers what it took
 	}
 	l.conn.Close()
-	err := l.join()
 	l.bucket = nil
-	if err == nil {
-		l.epoch++
-		if l.name != "" && l.fill != nil {
-			var bk Bucket
-			if bk, err = l.raw(l.name); err == nil {
-				err = l.fill(bk)
-			}
+	if err := l.renew(); err != nil {
+		l.conn.Close()
+		l.mu.Unlock()
+		return err
+	}
+	l.epoch++
+	after := append([]func(){}, l.after...)
+	l.mu.Unlock()
+	for _, fn := range after {
+		fn()
+	}
+	return nil
+}
+
+// renew joins the next hub, fills its bucket and starts there what runs (l.mu held).
+func (l *lasting) renew() error {
+	if err := l.join(); err != nil {
+		return err
+	}
+	if l.name != "" && l.fill != nil {
+		bk, err := l.raw(l.name)
+		if err == nil {
+			err = l.fill(bk)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	for _, s := range l.subs {
+		stop, err := s.start()
 		if err != nil {
-			break
+			return err
 		}
-		s.stop, err = s.start()
+		s.stop = stop
 	}
-	after := append([]func(){}, l.after...)
-	l.mu.Unlock()
-	if err == nil {
-		for _, fn := range after {
-			fn()
-		}
-	}
-	return err
+	return nil
 }
 
 // raw gives the bucket of the connection (l.mu held).
