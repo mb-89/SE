@@ -530,7 +530,7 @@ func (f *Fake) Untracked() ([]string, error) {
 	head := f.treeOf(f.tip())
 	var out []string
 	for p := range f.Tree.Snapshot() {
-		if _, ok := head[p]; !ok && !f.Tree.IsLocal(p) {
+		if _, ok := head[p]; !ok && !f.Tree.IsLocal(p) && !slices.Contains(f.index, p) {
 			out = append(out, p)
 		}
 	}
@@ -549,6 +549,21 @@ func (f *Fake) Staged() ([]string, error) {
 	return slices.DeleteFunc(diff(f.treeOf(f.tip()), f.Tree.Snapshot()), func(p string) bool {
 		return !slices.Contains(f.index, p) || f.Tree.IsLocal(p)
 	}), nil
+}
+
+// Tip: see sio.VersionControl.
+func (f *Fake) Tip(ref string) (string, error) {
+	c, err := f.Head(ref)
+	return c.ID, err
+}
+
+// Uncommitted: see sio.VersionControl.
+func (f *Fake) Uncommitted() (untracked, changed []string, err error) {
+	if untracked, err = f.Untracked(); err != nil {
+		return nil, nil, err
+	}
+	changed, err = f.Changed("HEAD")
+	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
 }
 
 // Tracked: see sio.VersionControl. The fake has no index: a file of HEAD's commit is tracked.

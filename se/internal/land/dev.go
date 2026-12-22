@@ -371,11 +371,7 @@ func line(id, main string, r checks.Report, res testsel.Results) string {
 
 // local answers the untracked files and the tracked files with a change that is not committed.
 func local(g sio.VersionControl) (untracked, dirty []string, err error) {
-	if untracked, err = g.Untracked(); err != nil {
-		return nil, nil, err
-	}
-	changed, err := g.Changed("HEAD")
-	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
+	return g.Uncommitted()
 }
 
 // at is where a finding is: its path, and its line when it has one.

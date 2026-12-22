@@ -22,7 +22,7 @@ func Handovers(x sio.IO, changed []string, base string) ([]string, error) {
 			out = append(out, p)
 		}
 	}
-	if len(out) == 0 {
+	if len(out) == 0 { // the usual case: what base holds does not count
 		return nil, nil
 	}
 	old, err := x.VCS.Files(base)
@@ -38,43 +38,29 @@ func HandoverRefusal(ps []string) (cause, remedy string) {
 		"take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores"
 }
 
-// fewReads is how many changed files Views reads before it asks Git which of them the commit takes.
+// fewReads is how many changed files Views reads before it asks Git which of them are staged.
 const fewReads = 20
 
 // Views gives the refusal of the git commit of the shell line rd that takes a file which SE derived (PS2.4), or nil.
-// changed are the files that differ from HEAD. A commit takes what is staged and what the line names; any other file,
-// also a derived one that Git holds, does not stop it.
-func Views(x sio.IO, changed []string, rd line.Reading) (*msg.Refusal, error) {
-	var takes, updates, rest []string
+// untracked and changed are the files that are not committed, as VersionControl.Uncommitted gives them. A commit takes
+// what is staged and what the line names; any other file, also a derived one that Git holds, does not stop it.
+func Views(x sio.IO, untracked, changed []string, rd line.Reading) (*msg.Refusal, error) {
+	var takes, rest []string
+	for _, p := range untracked {
+		if templates.Viewable(p) && line.Takes(rd.Adds, p) {
+			takes = append(takes, p)
+		}
+	}
 	for _, p := range changed {
 		switch {
 		case !templates.Viewable(p):
-		case line.Takes(rd.Adds, p):
+		case line.Takes(rd.Adds, p) || line.Takes(rd.Updates, p):
 			takes = append(takes, p)
-		case line.Takes(rd.Updates, p):
-			updates = append(updates, p)
 		default:
 			rest = append(rest, p)
 		}
 	}
-	open := slices.Concat(updates, rest)
-	if len(open) == 0 || len(open) <= fewReads && templates.Home(x.Files, open) == nil { // no start of Git for a commit with no view
-		return templates.Home(x.Files, takes), nil
-	}
-	if len(updates) > 0 {
-		untracked, err := x.VCS.Untracked()
-		if err != nil {
-			return nil, err
-		}
-		for _, p := range updates {
-			if slices.Contains(untracked, p) {
-				rest = append(rest, p)
-			} else {
-				takes = append(takes, p)
-			}
-		}
-	}
-	if len(rest) > 0 {
+	if len(rest) > fewReads || templates.Home(x.Files, rest) != nil { // else no start of Git: none of them is a view
 		staged, err := x.VCS.Staged()
 		if err != nil {
 			return nil, err

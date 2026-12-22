@@ -656,6 +656,9 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if ch, err := r.g.Changed("HEAD"); err != nil || strings.Join(ch, " ") != "a.md b.md" {
 			t.Fatalf("changed %v %v", ch, err)
 		}
+		if u, ch, err := r.g.Uncommitted(); err != nil || strings.Join(u, " ") != "b.md" || strings.Join(ch, " ") != "a.md" {
+			t.Fatalf("not committed %v %v %v", u, ch, err)
+		}
 		if _, err := r.g.Commit("b", nil, []string{"."}); err != nil {
 			t.Fatal(err)
 		}

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"sync"
 
 	"se/internal/checks"
@@ -23,7 +24,11 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 	keys := schema()
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
-		changed := sync.OnceValues(func() ([]string, error) { return x.VCS.Changed("HEAD") }) // read once for the rules of a commit
+		type open struct{ untracked, changed []string }
+		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit
+			u, c, err := x.VCS.Uncommitted()
+			return open{u, c}, err
+		})
 		return guard.Place{IO: x,
 			Release: func() string {
 				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
@@ -31,9 +36,10 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				return branch
 			},
 			Handover: func() string {
-				ps, err := changed()
+				o, err := uncommitted()
+				var ps []string
 				if err == nil {
-					ps, err = checks.Handovers(x, ps, "HEAD")
+					ps, err = checks.Handovers(x, slices.Concat(o.untracked, o.changed), "HEAD")
 				}
 				if err != nil || len(ps) == 0 {
 					return ""
@@ -42,11 +48,11 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				return cause
 			},
 			Home: func(rd line.Reading) *msg.Refusal {
-				ps, err := changed()
+				o, err := uncommitted()
 				if err != nil {
 					return nil
 				}
-				r, _ := checks.Views(x, ps, rd) // Git that does not answer stops the commit itself
+				r, _ := checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
 				return r
 			},
 			Flow: sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
