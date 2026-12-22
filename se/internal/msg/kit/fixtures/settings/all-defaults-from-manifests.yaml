@@ -169,6 +169,12 @@
   v: 1
   value: block
 - by: se
+  key: guard.pages.act-forge
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.settings.agent-change
   source: default
   type: settings

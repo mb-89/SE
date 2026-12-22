@@ -14,6 +14,7 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
+	"go.yaml.in/yaml/v3"
 
 	"se/internal/sedoc"
 	"se/std"
@@ -62,8 +63,15 @@ func kinds(t *testing.T) (cue.Value, map[string]any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := os.ReadFile(filepath.Join("testdata", "kinds.json"))
+	doc, err := os.ReadFile(filepath.Join("testdata", "kinds.yaml"))
 	if err != nil {
+		t.Fatal(err)
+	}
+	var v any
+	if err := yaml.Unmarshal(doc, &v); err != nil {
+		t.Fatal(err)
+	}
+	if doc, err = json.Marshal(v); err != nil { // the numbers as JSON has them
 		t.Fatal(err)
 	}
 	return cuecontext.New().CompileBytes(src).LookupPath(cue.ParsePath("#Report")), decoded(t, doc).(map[string]any)

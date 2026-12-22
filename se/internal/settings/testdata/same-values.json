@@ -196,6 +196,13 @@
   "Why": "the old requirements have no examples yet"
  },
  {
+  "Key": "guard.pages.act-forge",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.settings.agent-change",
   "Value": "block",
   "Source": "default",
