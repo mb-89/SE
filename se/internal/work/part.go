@@ -15,7 +15,7 @@ import (
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		return start(&Module{Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, Queue: savedQueue(h.Env,
-			func() string { return gitSettings(top) }, func() (string, error) { return originOf(top) })}, top, hb)
+			func() string { return gitSettings(top) }, func() (string, error) { return originOf(h.Memory, top) })}, top, hb)
 	})
 	return func() {}, nil
 }

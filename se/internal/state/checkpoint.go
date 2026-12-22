@@ -287,7 +287,7 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 	if cause, fix, ok := OnDefault(x.VCS); ok {
 		return refuse(cli.Refuse(cause, fix+", then "+again))
 	}
-	model, err := Model(x.Files)
+	model, err := Model(x.Files, x.VCS)
 	if err != nil {
 		return refuse(unreadable(err, "check "+ModelPath))
 	}

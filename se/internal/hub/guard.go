@@ -28,7 +28,7 @@ type Guard struct {
 
 // The times of the guard.
 const (
-	guardPause = 2 * time.Second // between two looks
+	guardPause = 2 * time.Second // between two looks while no hub stands
 	guardGrace = claimStale      // the module host, a handover or the hook of a session's start may bring the hub first
 	guardAgain = time.Minute     // after a hub that did not come
 )
@@ -37,13 +37,28 @@ const (
 func (g *Guard) Run(done <-chan struct{}) {
 	defer g.close()
 	for {
+		var pause <-chan time.Time
+		ended := g.ended()
+		if ended == nil {
+			pause = g.Clock.After(guardPause)
+		}
 		select {
 		case <-done:
 			return
-		case <-g.Clock.After(guardPause):
-			g.look()
+		case <-ended:
+		case <-pause:
 		}
+		g.look()
 	}
+}
+
+// ended closes when the connection to the hub ends; nil when there is none, or when it does not tell. While a hub stands,
+// the guard then wakes neither itself nor the hub.
+func (g *Guard) ended() <-chan struct{} {
+	if c, ok := g.conn.(interface{ Ended() <-chan struct{} }); ok {
+		return c.Ended()
+	}
+	return nil
 }
 
 // Bring goes on until a hub stands: true. false: a person ended this program (done) or removed SE. failed is the stamp of

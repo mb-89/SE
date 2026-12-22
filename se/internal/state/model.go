@@ -65,13 +65,13 @@ func (s Step) ownerOf(p string) string { return wstate.OwnerOf(s.Owns, p) }
 
 // Model is the process model (C42): the project's process, the .cue files directly in process/ (ST1.9), else the
 // process of the installation. Both are CUE, read by the process element's loader (PS1.1).
-func Model(f sio.Files) ([]Step, error) {
+func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 	project, err := process.ModelFiles(f)
 	if err != nil {
 		return nil, err
 	}
 	if len(project) == 0 {
-		return installedModel(process.SizeOf(f))
+		return installedModel(process.SizeOf(f, g))
 	}
 	folder, err := fs.Sub(project, processDir) // the remedy of a fault names the file by its name in the folder
 	if err != nil {
@@ -133,7 +133,7 @@ func StepCall(x sio.IO, args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil || a.ID == "" {
 		return nil, errors.New("step needs an id")
 	}
-	model, err := Model(x.Files)
+	model, err := Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +156,7 @@ func Gates(model []Step) []string {
 
 // GatesCall is the call E2.gates: {} -> the gate ids of the process model (C42).
 func GatesCall(x sio.IO, _ json.RawMessage) (any, error) {
-	model, err := Model(x.Files)
+	model, err := Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, err
 	}
