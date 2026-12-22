@@ -22,7 +22,7 @@ import (
 // committed (E6), runs its affected tests (E7) and refuses on an open error or critical finding. Untracked files
 // take no part. Only then it moves the dev branch to that merge commit and checks the work branch out again. A
 // refusal leaves the dev branch as it was. Then it pushes the dev branch to its remote: a push that fails is a
-// warning, the merge stands; with no remote the merge stays local and says so.
+// refusal, the merge stands and the next se push pushes it; with no remote the merge stays local and says so.
 func Push(x sio.IO, schema state.Schema) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
@@ -77,6 +77,9 @@ func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked
 		return cli.Fail("cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
 	}
 	if slices.ContainsFunc(onMain, func(c sio.Commit) bool { return c.ID == head.ID }) {
+		if a, ok := pushMain(x, main, remote, onMain[0].ID); ok {
+			return a
+		}
 		return cli.Refuse("nothing to push: "+work+" has no commit that "+main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push")
 	}
 	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(onMain))}}
@@ -112,11 +115,27 @@ func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked
 	if remote == "" {
 		a.Result = merged + "; no remote, so nothing is pushed"
 	} else if err := x.VCS.Push(remote, main); err != nil { // the merge stands, not pushed (C18 error 3)
-		a.Result = merged
-		a = a.Warn(fmt.Sprintf("merged %.6s into %s; not pushed: %s", id, main, vcs.Line(err)),
-			"fix what the remote names, then git push "+remote+" "+main)
+		return cli.Refuse(fmt.Sprintf("merged %.6s into %s; not pushed: %s", id, main, vcs.Line(err)),
+			"fix what the remote names, then se push")
 	}
 	return a
+}
+
+// pushMain pushes the dev branch main at id when its remote refused an earlier se push: the merge was checked then and
+// stands here alone. false: the remote has it, or main never was on it.
+func pushMain(x sio.IO, main, remote, id string) (cli.Answer, bool) {
+	if remote == "" {
+		return cli.Answer{}, false
+	}
+	merges, err := x.VCS.Log(main)
+	far, ferr := x.VCS.Head(remote + "/" + main)
+	if err != nil || len(merges) == 0 || merges[0].Trailers.Get("SE-Push-Dev") == "" || ferr == nil && far.ID == id {
+		return cli.Answer{}, false
+	}
+	if err := x.VCS.Push(remote, main); err != nil {
+		return cli.Refuse(fmt.Sprintf("%.6s of %s is merged; not pushed: %s", id, main, vcs.Line(err)), "fix what the remote names, then se push"), true
+	}
+	return cli.Result(fmt.Sprintf("pushed %.6s to %s: checked and merged by an earlier se push", id, main)), true
 }
 
 // gate merges work into HEAD (main's commit, base) with the trailers, then checks the merged tree and runs its
