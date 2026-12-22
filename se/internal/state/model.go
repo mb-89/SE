@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"strings"
-	"testing/fstest"
 
 	"se/internal/api"
 	sio "se/internal/io"
@@ -71,31 +71,24 @@ func (s Step) ownerOf(p string) string {
 // Model is the process model (C42): the project's process, the .cue files directly in process/ (ST1.9), else the
 // process of the installation. Both are CUE, read by the process element's loader (PS1.1).
 func Model(f sio.Files) ([]Step, error) {
-	names, err := f.List(processDir)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	project, err := process.ModelFiles(f)
+	if err != nil {
 		return nil, err
-	}
-	project := fstest.MapFS{}
-	for _, n := range names {
-		if path.Ext(n) != ".cue" {
-			continue
-		}
-		b, err := f.Read(path.Join(processDir, n))
-		if err != nil {
-			return nil, err
-		}
-		project[n] = &fstest.MapFile{Data: b}
 	}
 	if len(project) == 0 {
 		return installedModel()
 	}
-	m, fs := process.Load(project)
-	if len(fs) > 0 {
-		at := fs[0].Path
+	folder, err := fs.Sub(project, processDir) // the remedy of a fault names the file by its name in the folder
+	if err != nil {
+		return nil, err
+	}
+	m, faults := process.Load(folder)
+	if len(faults) > 0 {
+		at := faults[0].Path
 		if at != "." && !strings.HasPrefix(at, processDir+"/") && !strings.HasPrefix(at, "se/process/") {
 			at = path.Join(processDir, at)
 		}
-		return nil, ProcessFault{Path: at, Cause: findingCause(fs[0]), Remedy: fs[0].Remedy}
+		return nil, ProcessFault{Path: at, Cause: findingCause(faults[0]), Remedy: faults[0].Remedy}
 	}
 	return steps(m), nil
 }
