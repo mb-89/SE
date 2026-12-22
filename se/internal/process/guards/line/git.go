@@ -335,6 +335,8 @@ func switched(sub string, rest []string) (string, bool) {
 		return "", false
 	case c.plain[0] == "-":
 		return "", true
+	case !isKnown(c.plain[0]): // it may be a path
+		return "", false
 	}
 	return c.plain[0], true
 }

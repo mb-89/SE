@@ -3,6 +3,7 @@ package shell
 import (
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 )
 
@@ -40,7 +41,7 @@ func lex(s string, ps bool) (line, error) {
 		w       word
 		b       strings.Builder
 		inWord  bool
-		pending []delimiter
+		pending []Delimiter
 	)
 	end := func() {
 		if inWord {
@@ -90,7 +91,7 @@ func lex(s string, ps bool) (line, error) {
 			w.hereExp = w.hereExp || rs[i+1] == '"'
 			inWord, i = true, j
 		case r == '$' && i+1 < len(rs) && rs[i+1] == '(':
-			j, ok := closing(rs, i+1)
+			j, ok := Closing(rs, i+1, ps)
 			if !ok {
 				return out, errUnparsed
 			}
@@ -112,23 +113,12 @@ func lex(s string, ps bool) (line, error) {
 			}
 		case r == ' ' || r == '\t' || r == '\r':
 			end()
-		case r == '<' && i+1 < len(rs) && rs[i+1] == '<' && (i+2 >= len(rs) || rs[i+2] != '<'):
+		case startsHeredoc(rs, i):
 			end()
 			out.heredoc = true
-			i++
-			tabs := i+1 < len(rs) && rs[i+1] == '-'
-			if tabs {
-				i++
-			}
-			for i+1 < len(rs) && (rs[i+1] == ' ' || rs[i+1] == '\t') {
-				i++
-			}
-			j := i + 1
-			for j < len(rs) && !strings.ContainsRune(" \t\n;&|<>()", rs[j]) {
-				j++
-			}
-			pending = append(pending, delimiter{strings.NewReplacer(`'`, "", `"`, "", `\`, "").Replace(string(rs[i+1 : j])), tabs})
-			i = j - 1
+			var d Delimiter
+			d, i = heredoc(rs, i)
+			pending = append(pending, d)
 		case r == '<' || r == '>':
 			if inWord && strings.Trim(b.String(), "0123456789*") == "" {
 				b.Reset() // the stream number of `2>`
@@ -147,7 +137,7 @@ func lex(s string, ps bool) (line, error) {
 		case r == ';' || r == '&' || r == '|' || r == '\n' || r == '(' || r == ')' || ps && (r == '{' || r == '}'):
 			flush()
 			if r == '\n' && len(pending) > 0 {
-				i = skipBodies(rs, i, pending)
+				i = SkipBodies(rs, i, pending)
 				pending = nil
 			}
 		default:
@@ -189,7 +179,7 @@ func double(rs []rune, i int, ps bool, b *strings.Builder, w *word) (int, bool) 
 		case r == '$':
 			w.dqDollar = true
 			if j+1 < len(rs) && rs[j+1] == '(' {
-				k, ok := closing(rs, j+1)
+				k, ok := Closing(rs, j+1, ps)
 				if !ok {
 					return 0, false
 				}
@@ -242,40 +232,121 @@ func hereString(rs []rune, i int, b *strings.Builder) (int, bool) {
 	return 0, false
 }
 
-// closing gives the index of the parenthesis that closes the one at i, past quotes.
-func closing(rs []rune, i int) (int, bool) {
+// Closing gives the index of the parenthesis that closes the one at i. It reads past what the shell reads past: quotes,
+// escapes, comments, substitutions inside it and the bodies of here-documents.
+func Closing(rs []rune, i int, ps bool) (int, bool) {
+	arithmetic := i+1 < len(rs) && rs[i+1] == '('
 	depth := 0
-	var quote rune
+	var pending []Delimiter
 	for j := i; j < len(rs); j++ {
-		r := rs[j]
-		switch {
-		case quote != 0:
-			if r == quote {
-				quote = 0
+		ok := true
+		switch r := rs[j]; {
+		case !ps && r == '\\' || ps && r == '`':
+			j++
+		case r == '\'':
+			j, ok = next(rs, j, '\'')
+		case r == '`':
+			j, ok = Backtick(rs, j)
+		case r == '"':
+			j, ok = endOfDouble(rs, j, ps)
+		case r == '$' && j+1 < len(rs) && rs[j+1] == '(':
+			j, ok = Closing(rs, j+1, ps)
+		case r == '#' && !arithmetic && strings.ContainsRune(" \t\n(;", rs[j-1]):
+			for j+1 < len(rs) && rs[j+1] != '\n' {
+				j++
 			}
-		case r == '\'' || r == '"':
-			quote = r
+		case !ps && !arithmetic && startsHeredoc(rs, j):
+			var d Delimiter
+			d, j = heredoc(rs, j)
+			pending = append(pending, d)
+		case r == '\n':
+			j = SkipBodies(rs, j, pending)
+			pending = nil
 		case r == '(':
 			depth++
 		case r == ')':
-			depth--
-			if depth == 0 {
+			if depth--; depth == 0 {
 				return j, true
 			}
+		}
+		if !ok {
+			return 0, false
 		}
 	}
 	return 0, false
 }
 
-// delimiter is the word that ends a here-document; tabs: its lines may start with tabs (`<<-`).
-type delimiter struct {
-	word string
-	tabs bool
+// next gives the index of the first r after i.
+func next(rs []rune, i int, r rune) (int, bool) {
+	n := slices.Index(rs[i+1:], r)
+	return i + 1 + n, n >= 0
 }
 
-// skipBodies skips the bodies of the here-documents ds that start after the line break at i, and gives the index
+// Backtick gives the index of the backtick that closes the one at i.
+func Backtick(rs []rune, i int) (int, bool) {
+	for j := i + 1; j < len(rs); j++ {
+		switch rs[j] {
+		case '\\':
+			j++
+		case '`':
+			return j, true
+		}
+	}
+	return 0, false
+}
+
+// endOfDouble gives the index of the quote that closes the double quote at i.
+func endOfDouble(rs []rune, i int, ps bool) (int, bool) {
+	for j := i + 1; j < len(rs); j++ {
+		ok := true
+		switch r := rs[j]; {
+		case !ps && r == '\\' || ps && r == '`':
+			j++
+		case r == '`':
+			j, ok = Backtick(rs, j)
+		case r == '$' && j+1 < len(rs) && rs[j+1] == '(':
+			j, ok = Closing(rs, j+1, ps)
+		case r == '"':
+			return j, true
+		}
+		if !ok {
+			return 0, false
+		}
+	}
+	return 0, false
+}
+
+// startsHeredoc says whether the `<<` of a here-document is at i; `<<<` is a string.
+func startsHeredoc(rs []rune, i int) bool {
+	return rs[i] == '<' && i+1 < len(rs) && rs[i+1] == '<' && (i+2 >= len(rs) || rs[i+2] != '<') && (i == 0 || rs[i-1] != '<')
+}
+
+// heredoc reads the delimiter of the here-document whose `<<` is at i, and gives the index of its last rune.
+func heredoc(rs []rune, i int) (Delimiter, int) {
+	i++
+	tabs := i+1 < len(rs) && rs[i+1] == '-'
+	if tabs {
+		i++
+	}
+	for i+1 < len(rs) && (rs[i+1] == ' ' || rs[i+1] == '\t') {
+		i++
+	}
+	j := i + 1
+	for j < len(rs) && !strings.ContainsRune(" \t\n;&|<>()", rs[j]) {
+		j++
+	}
+	return Delimiter{strings.NewReplacer(`'`, "", `"`, "", `\`, "").Replace(string(rs[i+1 : j])), tabs}, j - 1
+}
+
+// Delimiter is the word that ends a here-document; tabs: its lines may start with tabs (`<<-`).
+type Delimiter struct {
+	Word string
+	Tabs bool
+}
+
+// SkipBodies skips the bodies of the here-documents ds that start after the line break at i, and gives the index
 // of the line break that ends the last one (or the end of the line). Ported from se/internal/checks/shell.go.
-func skipBodies(rs []rune, i int, ds []delimiter) int {
+func SkipBodies(rs []rune, i int, ds []Delimiter) int {
 	for _, d := range ds {
 		for i < len(rs) {
 			j := i + 1
@@ -284,10 +355,10 @@ func skipBodies(rs []rune, i int, ds []delimiter) int {
 			}
 			l := string(rs[min(i+1, len(rs)):j])
 			i = j
-			if d.tabs {
+			if d.Tabs {
 				l = strings.TrimLeft(l, "\t")
 			}
-			if l == d.word {
+			if l == d.Word {
 				break
 			}
 		}

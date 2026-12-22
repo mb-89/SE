@@ -284,7 +284,7 @@ func TestRead(t *testing.T) {
 		{"cat <<A <<B\n1\nA\n2\nB\ngit push --no-verify", "refuse git.no-verify"},
 		{`echo x > ${HOME}/a`, "write /home/p/a"},
 		{`echo x > ${HOME/a`, "allow"},
-		{`echo x > $/a`, "allow"},
+		{`echo x > $/a`, "write $/a"},
 		{`A=se.yaml; unset A; echo x > se.yaml`, "refuse settings.files"},
 		{`A=$(ls); echo x > $A`, "allow"},
 		{`A=se.yaml; A=$(ls); echo x > $A`, "allow"},

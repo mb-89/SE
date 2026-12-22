@@ -2,7 +2,10 @@ package line
 
 import (
 	"errors"
+	"slices"
 	"strings"
+
+	"se/internal/process/guards/shell"
 )
 
 // simple is one simple command of a shell line: its raw words (quotes kept) and the raw targets of its redirects;
@@ -25,13 +28,12 @@ func split(line string) ([]simple, error) {
 		inWord      bool
 		quote       rune
 		escape      bool
-		depth       int
 		redirecting bool
 		dup         bool // `>&`: the target is a file descriptor or a file
 		reading     bool // the word after `<`, `<&` or `<<<`: what the command reads
 		heredoc     bool // the word after `<<`: the delimiter of a here-document
 		tabs        bool // `<<-`: the body's lines may start with tabs
-		pending     []delimiter
+		pending     []shell.Delimiter
 		at          int // the rune the parser is at
 	)
 	end := func() {
@@ -41,7 +43,7 @@ func split(line string) ([]simple, error) {
 		w := word.String()
 		switch {
 		case heredoc:
-			pending = append(pending, delimiter{strings.NewReplacer(`'`, "", `"`, "", `\`, "").Replace(w), tabs})
+			pending = append(pending, shell.Delimiter{Word: strings.NewReplacer(`'`, "", `"`, "", `\`, "").Replace(w), Tabs: tabs})
 			heredoc = false
 		case reading:
 			reading = false
@@ -66,25 +68,26 @@ func split(line string) ([]simple, error) {
 			escape = false
 		case r == '\\' && quote != '\'':
 			escape = true
+		case quote != '\'' && substituted(rs, i, quote != 0):
+			if quote == 0 && r != '$' && r != '`' {
+				end() // a process substitution: a word of its own
+			}
+			j, _, ok := substitution(rs, i)
+			if !ok {
+				return nil, errUnparsed
+			}
+			word.WriteString(string(rs[i : j+1]))
+			inWord, i = true, j
+			continue
 		case quote != 0:
 			if r == quote {
 				quote = 0
 			}
-		case depth > 0:
-			if r == '(' {
-				depth++
-			} else if r == ')' {
-				depth--
-			}
-		case r == '\'' || r == '"' || r == '`':
+		case r == '\'' || r == '"':
 			quote = r
-		case r == '(' && i > 0 && inWord && strings.ContainsRune("$<>", rs[i-1]):
-			depth++
 		case r == ' ' || r == '\t':
 			end()
 			continue
-		case (r == '<' || r == '>') && i+1 < len(rs) && rs[i+1] == '(':
-			end() // a process substitution: a word of its own
 		case r == '>' || r == '<' || r == '&' && i+1 < len(rs) && rs[i+1] == '>':
 			if inWord && strings.Trim(word.String(), "0123456789") == "" {
 				word.Reset() // the file descriptor of `2>`
@@ -117,7 +120,7 @@ func split(line string) ([]simple, error) {
 			cur = simple{}
 			switch r {
 			case '\n':
-				i = skipBodies(rs, i, pending)
+				i = shell.SkipBodies(rs, i, pending)
 				pending = nil
 			case '(':
 				out = append(out, simple{sub: 1})
@@ -129,8 +132,8 @@ func split(line string) ([]simple, error) {
 		word.WriteRune(r)
 		inWord = true
 	}
-	if quote != 0 || escape || depth > 0 {
-		return nil, errors.New("the command cannot be parsed")
+	if quote != 0 || escape {
+		return nil, errUnparsed
 	}
 	at = len(rs)
 	end()
@@ -140,39 +143,67 @@ func split(line string) ([]simple, error) {
 	return out, nil
 }
 
-// delimiter is the word that ends a here-document; tabs: its lines may start with tabs (`<<-`).
-type delimiter struct {
-	word string
-	tabs bool
+var errUnparsed = errors.New("the command cannot be parsed")
+
+// substituted says whether a command substitution starts at i, or a process substitution outside double quotes.
+func substituted(rs []rune, i int, double bool) bool {
+	return rs[i] == '`' || i+1 < len(rs) && rs[i+1] == '(' && (rs[i] == '$' || !double && (rs[i] == '<' || rs[i] == '>'))
 }
 
-// skipBodies skips the bodies of the here-documents ds that start after the line break at i, and gives the index
-// of the line break that ends the last one (or the end of the line).
-func skipBodies(rs []rune, i int, ds []delimiter) int {
-	for _, d := range ds {
-		for i < len(rs) {
-			j := i + 1
-			for j < len(rs) && rs[j] != '\n' {
-				j++
+// substitution gives the index of the end of the substitution at i, and the line that the shell runs for it: "" for an
+// arithmetic one.
+func substitution(rs []rune, i int) (end int, line string, ok bool) {
+	if rs[i] == '`' {
+		if end, ok = shell.Backtick(rs, i); ok {
+			line = strings.NewReplacer("\\`", "`", `\\`, `\`, `\$`, "$").Replace(string(rs[i+1 : end]))
+		}
+		return end, line, ok
+	}
+	if end, ok = shell.Closing(rs, i+1, false); ok && rs[i+2] != '(' {
+		line = string(rs[i+2 : end])
+	}
+	return end, line, ok
+}
+
+// inner gives the lines of the substitutions in a raw word: the shell runs them before the command of the word.
+func inner(w string) []string {
+	var out []string
+	rs := []rune(w)
+	var quote rune
+	for i := 0; i < len(rs); i++ {
+		switch r := rs[i]; {
+		case quote == '\'':
+			if r == quote {
+				quote = 0
 			}
-			l := string(rs[min(i+1, len(rs)):j])
-			i = j
-			if d.tabs {
-				l = strings.TrimLeft(l, "\t")
+		case r == '\\':
+			i++
+		case substituted(rs, i, quote != 0):
+			end, line, ok := substitution(rs, i)
+			if !ok {
+				return out
 			}
-			if l == d.word {
-				break
-			}
+			out, i = append(out, line), end
+		case r == quote:
+			quote = 0
+		case quote == 0 && (r == '\'' || r == '"'):
+			quote = r
 		}
 	}
-	return i
+	return out
 }
+
+// unknown stands in the value of a word for a part that the guard cannot read: an unknown variable, a substitution.
+const unknown = "\x00"
+
+// isKnown says whether the guard read each part of the value v.
+func isKnown(v string) bool { return !strings.Contains(v, unknown) }
 
 // expand gives the value of a raw word: quotes removed, escapes and `$NAME`, `${NAME}` resolved through vars, and
 // a `~` or `~<user>` (the user USER or LOGNAME names) resolved to HOME where the shell expands it: at the start of
 // the word and, in a word `NAME=value`, after the first `=` and after each `:` (bash does so in the arguments of a
-// command too: `dd of=~/x`). ok is false for an unknown variable, a command substitution, a special parameter or
-// another user's home folder: the guard cannot read it.
+// command too: `dd of=~/x`). An unknown variable, a substitution, a special parameter and another user's home folder give
+// unknown in their place, and ok is false.
 func expand(w string, vars func(string) (string, bool)) (string, bool) {
 	var b strings.Builder
 	rs := []rune(w)
@@ -195,7 +226,7 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 				ok = ok && name == user
 			}
 			if !ok || strings.ContainsAny(name, `'"\$`+"`") {
-				return "", false
+				return unknown, false
 			}
 			b.WriteString(home)
 			i += len([]rune(name))
@@ -218,13 +249,22 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 		case r == '\\' && i+1 < len(rs) && (quote == 0 || strings.ContainsRune("\"\\$`", rs[i+1])):
 			i++
 			r = rs[i]
-		case r == '`' || quote == 0 && (r == '<' || r == '>') && i+1 < len(rs) && rs[i+1] == '(':
-			return "", false // a command or process substitution
+		case substituted(rs, i, quote != 0):
+			end, _, ok := substitution(rs, i)
+			if !ok {
+				return unknown, false
+			}
+			b.WriteString(unknown)
+			i = end
+			continue
 		case r == '$' && i+1 < len(rs):
 			name, n := varName(rs[i+1:])
+			if name == "" && n == 0 {
+				break // a dollar sign
+			}
 			v, ok := vars(name)
-			if name == "" || !ok {
-				return "", false
+			if !ok {
+				v = unknown
 			}
 			b.WriteString(v)
 			i += n
@@ -234,12 +274,16 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 		}
 		b.WriteRune(r)
 	}
-	return b.String(), true
+	return b.String(), isKnown(b.String())
 }
 
-// varName reads the name after `$`: NAME or {NAME}, and the runes it takes. "" for anything else.
+// varName reads the name after `$`: NAME or {NAME}, and the runes it takes. The name is "" for another expansion, such as
+// ${NAME:-x}, $1 or $?; nothing is taken where none starts.
 func varName(rs []rune) (string, int) {
-	braced := len(rs) > 0 && rs[0] == '{'
+	if len(rs) == 0 {
+		return "", 0
+	}
+	braced := rs[0] == '{'
 	start := 0
 	if braced {
 		start = 1
@@ -250,12 +294,14 @@ func varName(rs []rune) (string, int) {
 		n++
 	}
 	switch {
-	case n == start:
-		return "", 0
-	case !braced:
-		return string(rs[:n]), n
-	case n < len(rs) && rs[n] == '}':
+	case braced && n < len(rs) && n > start && rs[n] == '}':
 		return string(rs[start:n]), n + 1
+	case braced:
+		return "", max(slices.Index(rs, '}'), 0) + 1
+	case n > start:
+		return string(rs[:n]), n
+	case strings.ContainsRune("0123456789?!@*#-$'", rs[0]):
+		return "", 1
 	}
 	return "", 0
 }
