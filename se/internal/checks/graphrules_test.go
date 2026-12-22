@@ -260,6 +260,10 @@ func TestTraceListsWhatEachPartServes(t *testing.T) {
   D1 (docs/design/D1.md): R1, R2
   D2 (docs/design/D2.md): R1, R2
 design items that reach no requirement: D3
+what serves only one requirement:
+  R1: test_max
+  R2: test_free
+  R3: TestLostTicket, test_lost
 serves nothing:
   sunday.py has no serves line
   tests/test_fee.py: 1 test names no requirement: test_sunday`
@@ -273,6 +277,27 @@ serves nothing:
 	Check(x, []string{"--all"})
 	if a := Check(x, []string{"--trace"}).Result; strings.Contains(a, "sunday.py") {
 		t.Errorf("the file is gone: %s", a)
+	}
+}
+
+// F31.d: what serves only one requirement is what nothing needs once that requirement goes. A design item that serves two is
+// not in the list, also when it names one of them twice.
+func TestSoleUse(t *testing.T) {
+	x, write := sampleProject(t)
+	write("docs/design/D2.md", "---\nid: D2\nkind: element\nserves: [R3, R3]\n---\n\nThe desk.\n")
+	write("desk.py", "# serves: D2\n")
+	if a := Check(x, []string{"--trace"}).Result; !strings.Contains(a, "\nwhat serves only one requirement:\n  R1: test_max\n  R2: test_free\n  R3: D2, desk.py, TestLostTicket, test_lost") {
+		t.Errorf("got\n%s", a)
+	}
+	write("docs/requirements.md", "# Requirements\n\n- R1: a day costs at most 15 euros\n- R2: the first hour is free\n")
+	a := Check(x, []string{"--trace"}).Result
+	if strings.Contains(a, "  R3: ") {
+		t.Errorf("R3 is gone: %s", a)
+	}
+	for _, name := range []string{"D2", "desk.py", "TestLostTicket", "test_lost"} {
+		if _, free, _ := strings.Cut(a, "no requirement needs any more:"); !strings.Contains(free, name) {
+			t.Errorf("%s served only R3, which is gone: %s", name, a)
+		}
 	}
 }
 
