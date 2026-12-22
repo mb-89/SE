@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
 )
 
@@ -181,10 +182,7 @@ func (r *Real) config() (config, error) {
 		k, v, _ := strings.Cut(kv, "=")
 		env[k] = v
 	}
-	person := env["HOME"]
-	if person == "" {
-		person = env["USERPROFILE"]
-	}
+	person := sio.HomeOn("", env) // git takes HOME first, on each system
 	c := config{values: map[string][]string{}, files: map[string]string{}}
 	add := func(p, from string) string { // a file that is not there counts too: it can come
 		if below, ok := strings.CutPrefix(p, "~/"); ok {

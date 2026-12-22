@@ -69,6 +69,7 @@ func TestRealProgramStarts(t *testing.T) {
 	if os.Getenv("SE_HUB_OFF") == "1" {
 		t.Skip("a real hub: not with the hub off (SE_HUB_OFF=1)")
 	}
+	t.Parallel() // the two budget tests mostly wait, and a package has ten minutes
 	tmp := t.TempDir()
 	home, proj, run, bin, shims := filepath.Join(tmp, "home"), filepath.Join(tmp, "proj"), filepath.Join(tmp, "run"), filepath.Join(tmp, "bin"), filepath.Join(tmp, "shims")
 	for _, d := range []string{home, filepath.Join(proj, "a"), run, bin, shims} {
@@ -247,15 +248,16 @@ func TestRealProgramStarts(t *testing.T) {
 		{"a session start after it", event("SessionStart", "", `,"source":"compact"`), 5},
 		{"se status", command("status"), 2},
 		{"se check --all", command("check", "--all"), 5},
-		{"se push", func() int { git("commit", "-qam", "the work"); return command("push")() }, 46},
-		{"the end of a session", event("SessionEnd", "clear", `,"reason":"clear"`), 9},
+		// After a commit the state of the steps is worked out again within a minute, in 5 starts: they can come in any of these.
+		{"se push", func() int { git("commit", "-qam", "the work"); return command("push")() }, 51},
+		{"the end of a session", event("SessionEnd", "clear", `,"reason":"clear"`), 14},
 		// After a commit SE asks git once what is in it, and what is left. Most of it is no hook's work, so nothing waits.
 		{"a prompt and two edits after a commit", func() int {
 			git("add", "-A")
 			git("commit", "--allow-empty", "-qm", "more")
 			return event("UserPromptSubmit", "", `,"prompt":"go on"`)() +
 				edit("a/b.go", "// traces: a\npackage a\n\nfunc B() int { return 3 }\n")() + edit("more.md", "# More\n\nGood.\n")()
-		}, 10},
+		}, 18},
 	} {
 		n, started := count(c.do)
 		t.Logf("%s: %d", c.what, n)

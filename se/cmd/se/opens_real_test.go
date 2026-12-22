@@ -33,6 +33,7 @@ func during(t *testing.T, o *real.Opens, do func()) map[string]int {
 // The budget of file opens. A virus scanner can look at each open, and a file then costs a hundred times more: SE opens
 // a file of the project when it changed, and else not at all, also after a restart.
 func TestRealOpensOfTheProject(t *testing.T) {
+	t.Parallel()
 	r := newFaultRig(t)
 	var made []string
 	for i := range 30 {
