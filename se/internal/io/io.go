@@ -233,6 +233,11 @@ type VersionControl interface {
 	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
 	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
 	ShowRemote(url, tag, path string) ([]byte, error)
+	// Hooks gives the folder of hooks that the clone names (core.hooksPath), "" for none, and whether an active hook
+	// pre-push stands where Git looks now.
+	Hooks() (folder string, active bool, err error)
+	// SetHooks names the folder of hooks for this clone, and lets Git run the hooks in it.
+	SetHooks(folder string) error
 	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
 	Tracked(path string) (bool, error)
 }

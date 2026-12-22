@@ -1873,6 +1873,7 @@
         local: true
         path: .se/load-ledger
       - path: AGENTS.md
+      - path: .githooks/pre-push
       - path: skills/.gitkeep
       - format: madr/4
         path: docs/decisions/
@@ -2135,7 +2136,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 9bbb80ca1f9e
+  hash: f44750d5cc60
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2648,6 +2649,7 @@
         topic: foreign project
     owns:
       - path: .gitignore
+      - path: .gitattributes
       - format: change/1
         path: docs/changes/
       - path: docs/manifest.md
@@ -2783,7 +2785,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: fc8b168e4f30
+  hash: 9efd40020c18
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

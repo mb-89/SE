@@ -34,6 +34,9 @@ func Push(x sio.IO, schema state.Schema) cli.Answer {
 }
 
 func push(x sio.IO, schema state.Schema) cli.Answer {
+	if err := Machinery(x); err != nil {
+		return cli.Fail("cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
+	}
 	work, err := x.VCS.Branch()
 	if err != nil {
 		return cli.Refuse(vcs.Line(err), "check out the work branch, then se push")

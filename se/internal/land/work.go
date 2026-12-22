@@ -54,6 +54,9 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	if err := checks.First(x, 0); err != nil {
 		return cli.Fail("cannot check the project ("+err.Error()+")", "se check --all, then se push")
 	}
+	if err := Machinery(x); err != nil {
+		return cli.Fail("cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
+	}
 	r, err := checks.Blocking(x, paths)
 	if err != nil {
 		return cli.Fail("cannot check the work ("+err.Error()+")", "se push again")

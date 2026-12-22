@@ -158,6 +158,9 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 			return slices.Contains(Bound(), name)
 		})
 	}
+	if args[0] == "push" { // SE has checked what it pushes: the hook pre-push of the project lets it pass (PS3.3)
+		env = append(slices.Clone(env), "SE_PUSH=1")
+	}
 	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env) // SE knows a refusal by its words
 	return c
 }
