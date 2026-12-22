@@ -1731,7 +1731,7 @@
         text: Another hooks folder skips the tracked hooks and the pre-push checks.
         topic: guard.git.hooks-path
       - kind: guard
-        text: The release branch moves only through se release, which checks everything first and asks the person.
+        text: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
         topic: guard.git.push-release
       - kind: guard
         text: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
@@ -1996,12 +1996,14 @@
             pattern: git config set core.hooksPath *
         name: git.hooks-path
         remedy: leave core.hooksPath as the setup sets it, and call se push
-      - expectation: the release branch moves only through se release
-        help: The release branch moves only through se release, which checks everything first and asks the person.
+      - expectation: the release branch and the tags move only through se release
+        help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
         level: block
         match:
           - cause: push to release by hand
             pattern: git push {release}
+          - cause: push of a tag by hand
+            pattern: git push {tag}
         name: git.push-release
         remedy: se release
       - expectation: the default branch moves only through se push
@@ -2135,7 +2137,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 9bbb80ca1f9e
+  hash: a1b9d5fb5f0c
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

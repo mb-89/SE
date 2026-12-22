@@ -482,7 +482,7 @@ func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 	if refuse {
 		dev = "block"
 	}
-	toml := level("process", "git.dev-branch", dev, "git.force-push", "off", "shell.nested", "off") // they refuse their lines first
+	toml := level("process", "git.dev-branch", dev, "git.force-push", "off", "git.push-release", "off", "shell.nested", "off") // they refuse their lines first
 	a := guardProject(t, line, on, toml, false)
 	switch {
 	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push"):
@@ -556,8 +556,6 @@ func devLines() []devLine {
 		{"git push", "work", false},
 		{"git push origin HEAD:refs/heads/mainline", "work", false},
 		{"git push origin main:work", "work", false},
-		{"git push origin --tags", "main", false},
-		{"git push origin HEAD:refs/tags/main", "work", false},
 		// a commit, merge or branch move of the default branch while it is checked out
 		{"git commit -m x", "main", true},
 		{"git commit --no-verify -am x", "main", true},
@@ -567,6 +565,8 @@ func devLines() []devLine {
 		{"git rebase work", "main", true},
 		{"git rebase work main", "work", true},
 		{"git rebase main work", "work", false},
+		{"git push origin --tags", "main", false}, // a tag is no branch: TestGuardPushTag
+		{"git push origin HEAD:refs/tags/main", "work", false},
 		{"git push origin HEAD:refs/for/refs/heads/main", "work", false},
 		{"git cherry-pick abc123", "main", true},
 		{"git revert HEAD", "main", true},
@@ -756,6 +756,78 @@ func TestGuardPushRelease(t *testing.T) {
 		}
 		if got != c.want {
 			t.Errorf("%q %q: %s, want %s: %+v", c.line, c.toml, got, c.want, a)
+		}
+	}
+}
+
+// VC2.7 (F26.e): an agent's push of a tag, in each form of a push, is refused naming se release: a tag is a release. A
+// push of a branch passes, also of one that has the name of a version.
+func TestGuardPushTag(t *testing.T) {
+	const tag, all = "writes the tag v0.1.0", "writes tags"
+	for _, c := range []struct{ line, want string }{
+		{"git push origin v0.1.0", tag},
+		{"git push origin tag v0.1.0", tag},
+		{"git push origin refs/tags/v0.1.0", tag},
+		{"git push origin HEAD:refs/tags/v0.1.0", tag},
+		{"git push origin HEAD:v0.1.0", tag},
+		{"git push origin work v0.1.0", tag},
+		{"git push -f origin +v0.1.0", tag},
+		{"git push origin :v0.1.0", tag}, // a delete changes the tag of the remote too
+		{"git push origin --delete v0.1.0", tag},
+		{"git push origin tag v9", "writes the tag v9"},
+		{"git push --repo=origin v0.1.0", tag},
+		{"sh -c 'git push origin v0.1.0'", tag},
+		{"git push --tags", all},
+		{"git push origin --tags", all},
+		{"git push --tag", all}, // git takes the start of an option
+		{"git push --follow-tags", all},
+		{"git push --mirror", all},
+		{"git push origin 'refs/tags/*'", all},
+		{"git push origin 'refs/*:refs/*'", all},
+		{"git tag v0.3.0 && git push origin v0.3.0", "writes the tag v0.3.0"},
+		{"git tag -a -m 'the third' v0.3.0; git push origin v0.3.0", "writes the tag v0.3.0"},
+		{"git push origin work", ""},
+		{"git push", ""},
+		{"git push origin HEAD", ""},
+		{"git push origin v0.2.0", ""}, // only a branch
+		{"git push origin HEAD:refs/heads/v0.1.0", ""},
+		{"git push origin 'refs/heads/*'", ""},
+		{"git push origin v0.3.0", ""}, // no tag: git refuses it
+		{"git tag -l v0.3.0; git push origin v0.3.0", ""},
+		{"git push --force-if-includes origin work", ""},
+		{"git push -o v0.1.0 origin work", ""},
+		{"git tag v0.3.0", ""},
+		{"git -C /tmp/se/other push origin v0.1.0", ""}, // another repository
+	} {
+		for _, lvl := range []string{"block", "warn"} {
+			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+			_ = tree.Seed("se.yaml", []byte(level("process", "git.push-release", lvl, "git.force-push", "off", "git.dev-branch", "off", "shell.nested", "off")))
+			g := vcs.NewFake(tree)
+			g.Init("main")
+			if _, err := g.CommitAll("first", true); err != nil {
+				t.Fatal(err)
+			}
+			if err := g.Tag("v0.1.0", "the first"); err != nil {
+				t.Fatal(err)
+			}
+			_, _ = g.CheckoutNew("v0.2.0"), g.CheckoutNew("work")
+			x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+				Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+			args, _ := json.Marshal(map[string]string{"command": c.line})
+			a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+			var told []cli.Note
+			if a.Kind == cli.Refusal {
+				told = append(told, a.Note)
+			}
+			told = append(told, a.Warnings...)
+			ok := c.want == "" && a.Kind == cli.Done && len(told) == 0
+			if c.want != "" {
+				ok = (a.Kind == cli.Refusal) == (lvl == "block") && len(told) == 1 && told[0].Remedy == "se release" &&
+					strings.Contains(told[0].Cause, "push of a tag by hand: ") && strings.Contains(told[0].Cause, c.want)
+			}
+			if !ok {
+				t.Errorf("%s at %s: want %q: %+v", c.line, lvl, c.want, a)
+			}
 		}
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	sio "se/internal/io"
 )
 
 // The git commands the guard reads (E6 principle: git subcommands, git -C): the subcommands it knows, the folder a
@@ -228,7 +230,7 @@ func gitEmpties(args []string) bool {
 	return stash && c.has("a", "all") || sub == "clean" && c.has("d") && c.has("x", "X") && !c.has("n", "dry-run")
 }
 
-// landGrammar is the grammar of the git subcommands that may write the default branch: their options that take a
+// landGrammar is the grammar of the git subcommands that may write a branch or a tag: their options that take a
 // value.
 func landGrammar(sub string) grammar {
 	return map[string]grammar{
@@ -244,6 +246,7 @@ func landGrammar(sub string) grammar {
 		"checkout":   {short: "bB", long: "orphan"},
 		"switch":     {short: "cC", long: "create force-create orphan"},
 		"update-ref": {short: "m"},
+		"tag":        {short: "mFu", long: "message file local-user cleanup"},
 	}[sub]
 }
 
@@ -308,6 +311,49 @@ func landed(sub string, rest []string) []string {
 	return nil
 }
 
+// tagged gives the names that a git push may write as tags of the remote: "*" for the options that push tags with no
+// name, the full ref for a tag named as one (refs/tags/v1, or tag v1), and each bare name of a refspec's destination,
+// which is a tag or a branch. A delete writes too.
+func tagged(sub string, rest []string) []string {
+	if sub != "push" {
+		return nil
+	}
+	c := landGrammar(sub).read(rest)
+	if slices.ContainsFunc(c.opts, func(o opt) bool { return pushesTags(o.name) }) {
+		return []string{"*"}
+	}
+	plain := c.plain
+	if !c.has("repo") && len(plain) > 0 {
+		plain = plain[1:] // the remote
+	}
+	var out []string
+	for i := 0; i < len(plain); i++ {
+		if plain[i] == "tag" && i+1 < len(plain) {
+			i++
+			out = append(out, tagRefs+strings.TrimPrefix(plain[i], tagRefs))
+			continue
+		}
+		src, dst, refspec := strings.Cut(strings.TrimPrefix(plain[i], "+"), ":")
+		if !refspec {
+			dst = src
+		}
+		if dst != "" && !strings.HasPrefix(dst, "refs/heads/") {
+			out = append(out, dst)
+		}
+	}
+	return out
+}
+
+// tagRefs is where the tags of a repository are.
+const tagRefs = "refs/tags/"
+
+// pushesTags says whether the option o of git push pushes tags with no name. Git takes the start of a long option.
+func pushesTags(o string) bool {
+	return slices.ContainsFunc([][2]string{{"tags", "ta"}, {"follow-tags", "fol"}, {"mirror", "m"}}, func(l [2]string) bool {
+		return strings.HasPrefix(l[0], o) && strings.HasPrefix(o, l[1])
+	})
+}
+
 // created gives the branch the first of the options that create one names.
 func created(c command, names ...string) (string, bool) {
 	for _, n := range names {
@@ -339,6 +385,32 @@ func switched(sub string, rest []string) (string, bool) {
 		return "", false
 	}
 	return c.plain[0], true
+}
+
+// writesTag says whether the name a git push writes (as tagged gives it) is a tag: a ref below refs/tags/, a pattern that
+// takes those in, or a bare name that is a tag here, or one that the line made, and no branch.
+func writesTag(g sio.VersionControl, name string, made []string) bool {
+	switch {
+	case name == "*" || strings.HasPrefix(name, tagRefs):
+		return true
+	case strings.HasPrefix(name, "refs/"):
+		ok, _ := path.Match(name, "refs/tags")
+		return ok
+	case name == "HEAD" || name == "@" || !isKnown(name) || hasBranch(g, name):
+		return false
+	case slices.Contains(made, name):
+		return true
+	}
+	_, err := g.Head(tagRefs + name)
+	return err == nil
+}
+
+// tagText names what writesTag found, for a person.
+func tagText(name string) string {
+	if strings.ContainsAny(name, "*?[") {
+		return "tags"
+	}
+	return "the tag " + strings.TrimPrefix(name, tagRefs)
 }
 
 // writesBranch says whether the name a git command writes (as landed gives it) is the branch def, with cur the

@@ -222,7 +222,8 @@ type InFlow struct {
 // git's own options); each later word comes in that order anywhere after it, case aside. `*` is any word that is no
 // option, `+*` one that starts with +, `*/<word>` one that ends in it. A long option also matches a start of it longer than half of it. `-c <key>`
 // before the subcommand is a setting of git's (-c, --config-env, the GIT_CONFIG_* variables). {dev} is the default
-// branch and {release} the release branch: the pattern matches when the command writes that branch. In a cause or a
+// branch and {release} the release branch: the pattern matches when the command writes that branch. {tag} matches a
+// git push that writes a tag of the remote. In a cause or a
 // remedy, {args} stands for the words of the command after those of the match. Remedy is the pattern's own remedy,
 // where the rule's does not fit.
 type Pattern struct {

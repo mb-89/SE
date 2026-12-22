@@ -115,7 +115,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if last != "" && len(since) == 0 {
 		fix := "se push, then se release"
 		if remote != "" { // a release that was ended before its last push
-			fix += "; if " + remote + " lacks the tag: git push " + remote + " " + last
+			fix += "; if " + remote + " lacks the tag, a person runs git push " + remote + " " + last
 		}
 		return cli.Refuse("nothing to release: no commit since "+last, fix)
 	}
@@ -207,7 +207,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if remote == "" {
 		a.Result = fmt.Sprintf("tagged %s on %s; not pushed: no remote", name, branch)
 	} else if err := x.VCS.Push(remote, name); err != nil {
-		a = a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), "git push "+remote+" "+name)
+		a = a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), "a person runs git push "+remote+" "+name)
 	}
 	return a
 }

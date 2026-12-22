@@ -20,27 +20,30 @@ func (e Entry) At(p string) Entry {
 
 // Hit is an entry a line meets; words are the command. An entry with {dev} or {release} (branch) stands only when
 // the git command writes that branch: names are the branches it writes (as landed gives them), on the branch checked
-// out before it when the line switched (moved).
+// out before it when the line switched (moved). An entry with {tag} stands only when the command writes a tag of the
+// remote: names are what it can write as one (as tagged gives them), and made the tags that the line made before it.
 type Hit struct {
 	Entry
 	words  []string
 	branch string
 	names  []string
+	made   []string
 	on     string
 	moved  bool
 }
 
 // The placeholders of a match for the branches a git command writes: the dev branch (the default branch) and the
-// release branch (release.branch).
+// release branch (release.branch); and for any tag that a git push writes.
 const (
 	devBranch = "{dev}"
 	relBranch = "{release}"
+	anyTag    = "{tag}"
 )
 
 // Match says whether the simple command args, with the variables vars in force, is the command m names: the program,
 // then the first word as the first argument that is no option (git's subcommand after git's own options), then each
 // later word in order anywhere after it. `-c <key>` after git is a setting git gets for the command. branch is the
-// {dev} or {release} of m; whether the command writes that branch is for Standing to find. rest are the arguments
+// {dev}, {release} or {tag} of m; whether the command writes that is for Standing to find. rest are the arguments
 // after the last word of m: {args} in a cause or a remedy.
 func Match(m string, args []string, vars map[string]string) (ok bool, branch string, rest []string) {
 	words := strings.Fields(m)
@@ -72,7 +75,7 @@ func Match(m string, args []string, vars map[string]string) (ok bool, branch str
 		rest, words = rest[i+1:], words[1:]
 	}
 	for _, w := range words {
-		if w == devBranch || w == relBranch {
+		if w == devBranch || w == relBranch || w == anyTag {
 			branch = w
 			continue
 		}
@@ -98,9 +101,9 @@ func (e Entry) Meets(args []string, vars map[string]string) (Entry, bool) {
 	return e, true
 }
 
-// special says whether a word of a match is no plain word: an option, `*`, `+*` or a branch.
+// special says whether a word of a match is no plain word: an option, `*`, `+*`, a branch or a tag.
 func special(w string) bool {
-	return strings.HasPrefix(w, "-") || w == "*" || w == "+*" || w == devBranch || w == relBranch
+	return strings.HasPrefix(w, "-") || w == "*" || w == "+*" || w == devBranch || w == relBranch || w == anyTag
 }
 
 // wordIs says whether the argument a is the word w of a match: `*` is any argument that is no option, `+*` one that
