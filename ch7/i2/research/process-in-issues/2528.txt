@@ -1,0 +1,215 @@
+---
+id: CK2.6
+title: Late ideas into chapters
+template: work-item
+template_version: 2
+group: CK2
+in: ["CK2.5", "WQ5.6"]
+kind: feature
+element: Work queue
+serves: ["F37.b", "F57.i"]
+blocked_by: ["#2527", "#2597"]
+where: ["se/internal/state/change.go", "se/internal/app/old.go", "se/internal/work/next.go", "se/internal/work/module.go", "se/internal/process/steps.go", "se/cmd/se/process.go", "se/internal/agent/agents/se.md", "se/tests/cases/S3.2.json", "mb-89/se-flow: src/commands/new.js", "mb-89/se-flow: src/travel.js (new)", "mb-89/se-flow: src/commands/changed.js (new)", "mb-89/se-flow: src/commands/index.js", "mb-89/se-flow: src/acts.js", "mb-89/se-flow: src/node/act.js", "mb-89/se-flow: src/page/cockpit.js", "mb-89/se-flow: src/template/kept.js", "mb-89/se-flow: flow.json", "mb-89/se-flow: SPEC.md"]
+refs: ["ch6/i2/packages.yaml", "stories/story-03.2-feed-forward-a-late-idea.md", "use-cases/UC11", "#2527: what a change touches", "#2568: the process view", "#2714: the form of a change request", "#2597: it writes a fix as an open point into a later issue", "ch6/i2/integration.yaml: IT18", "#2571 and #2598: closed, how a change reaches the open issues is here"]
+guidance: [work agent, Go code, interfaces]
+design_api: true
+design_trivial: false
+implementation_api: false
+implementation_trivial: false
+estimate_min: 150
+---
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-20 | Sweep |  | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix |  | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Fix |  | TR1 back-fill: O3 evidence as Met and Missing. |
+| v4 | 2026-12-22 | Design |  | Design written; O3 resolved: routing is automatic, shown at existing gates. D4 is implementation triviality, D5 is implementation without the person, tests moved to their own section, D7 added. |
+| v5 | 2026-12-22 | Design |  | The person says now or at the next gate, SE only proposes the chapter, and no issue is moved. |
+| v6 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | Takes over from #2571 and #2598: a change also reaches the open issues that use what changed. |
+| v7 | 2026-12-22 | Design | session:session_01HPuFoKdcan9FobRjP7NfXc | A late idea is an issue: the bless is the yes, and "at the next gate" is a place in the plan. The line `when:` and the word `enter` go. |
+
+# CK2.6 Late ideas into chapters
+
+## Overview
+
+Goal: a late idea is an issue like any other. It goes into the right chapter, in time, and each open issue that it touches learns of it.
+
+You work on a late chapter and have an idea that belongs to an earlier one. You say it in plain words, and your work goes
+on. Today SE keeps it as a small file, a change request such as CR-4. SE does not find the earliest chapter that the idea
+touches, and nothing brings the file back to you.
+
+What changes, in a project with the flow tool:
+
+- The agent makes an issue of your idea at once. SE gives the text: your words, the items it changes, the earliest
+  chapter that holds one of them, what hangs on them, and what each gate will have to look at again.
+- The agent asks you one thing: now, or at the next gate? "Now": the issue is worked next. "At the next gate": it takes its
+  turn. In both cases the issue of the next gate waits for it, so the idea cannot be forgotten.
+- A worker writes the idea into that chapter and reworks what hangs on it. It hands in the changed chapter, and what the
+  change makes suspect.
+- You bless the change, and the merge brings it in. Or you send it back with your words, or drop it. A dropped idea stays
+  as a closed issue.
+
+A note stays a note: "make a note of this" makes no issue.
+
+In a project without the flow tool the file stays: `se change add` keeps the idea, as today. "Now" means that the agent
+writes it in. An idea that nobody wrote in is open, and `/se:next` names the open ones at the next gate: "waits for
+gate-6: CR-4 (enters at 3.1)".
+
+New for the agent, not for you: the command `se change` gets the option `--changes` and the word `brief`. You keep using
+plain words.
+
+**The open issues.** When the idea is written in, open issues may rest on what it changed:
+
+- Only the wording changed: the issue gets a line in its history. Your bless stands, and you are not asked.
+- A requirement, a decision or a test changed: the issue gets an open point that says what changed. A design that you
+  blessed then waits for you again, because it may no longer hold. That is new: today a blessed design stays blessed.
+- You send a result back: the comment names the issues that wait for it, for example "Built on it, and waiting: #12,
+  #14". You see at once what stands still.
+
+SE itself writes nothing on GitHub. The flow tool does this part.
+
+Outcome: a late idea is an issue that enters the earliest chapter it touches, before the next gate, and each open issue that uses what changed says so.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Bring a late change to the chapter and the issues it touches." |
+| O2 | Which checks show it is done? | yes | | F37.b: `TestTheEarliestChapterOfAChange`: a seeded change over three chapters gives the first one in the order of the process. `TestTheBriefOfAnIdea`: it holds the words, the items, the chapter, the suspects, the chapters not reached and the gates, and writes no file. `TestAnOpenIdeaIsNamedAtTheGate`: without the flow tool, silent before the gate, named at it, and two start at the earlier chapter. `TestAChangeWithNoPlace`: each refusal, and no file is written. In `test/before.test.js` of se-flow (new): the issue of the gate waits for the idea, whichever of the two is made first. The agent cases `S3.2.r2` (now, without the flow tool) and `S3.2.r2b` (new, with it: one issue, and the file stays away). F57.i, in `test/travel.test.js` of se-flow (new), after IT18: a wording change gives a row in Versions, no point, and the bless stands; a changed decision gives one open point in each open issue that uses it, and a blessed design waits for the person; the same call twice gives one point; an issue that does not use the ID stays as it is; a result sent back names the issues that wait for it. |
+| O3 | Do the run flags follow the criteria? | yes | | Design in an API session: you agreed to the usage in story 3.2. Implementation in a session: a run may write only in its own repository, and this is in two. Neither is trivial: a rule for the chapter, a text for the issue, a link to the gate and a new move of a blessed design. |
+
+Bottom line: an idea becomes an issue at its earliest chapter, the next gate waits for it, you bless the change, and the open issues it touches say so.
+
+## Design
+
+**What exists.** `se change add "<idea>" --enters <step>` in `se/internal/state/change.go` writes
+`docs/changes/CR-n.md` at once, format `change/1` (`TestChangeAdd`, case S3.2.r1). The agent chooses the step alone. The
+case S3.2.r2 covers "now" by the agent's own hand. What the change touches comes from `se change suspects` (#2527).
+
+**1. The earliest chapter.** `--changes F3,D7` names the items of the idea, for `se change add` and for `se change brief`. SE looks up the file of each item in the trace,
+and the step that owns the file. The change enters at the first such step in the order of the process model. The order is
+read from the model, never from the numbers.
+
+`--enters <step>` stays, for an idea that touches no item yet. With both options, `--enters` wins only when it is not
+later than the step that SE found. Else SE refuses and names the earlier one.
+
+**2. The brief (with the flow tool).** `se change brief "<idea>" --changes F3,D7` writes nothing. It gives the text for the
+issue, with a heading for each part:
+
+- the idea in the person's words, and the items that it changes;
+- "enters at 3.1", the first step that owns one of them;
+- what hangs on them and which later chapters are not reached, by `suspects` and `suspectLines` (#2527);
+- the review that each later gate needs, by `gateLines`;
+- the next gate: the first one, from the step in work on, that has not passed (`States.Gates` in
+  `se/internal/work/state/state.go`).
+
+The agent puts this text into the form of the issue and files it with `node .flow/flow.html new`. The issue is the
+change request. So no file is written in `docs/changes/`, and the idea has one home. Before the hand-in the worker runs the
+same command again and hands in the lists as they are then.
+
+**The link to the gate (se-flow).** The front matter gets the optional key `before`, with the ID of the step whose issue
+must wait, here `before: gate-6`. `new` in `src/commands/new.js` makes the link on GitHub, in both orders:
+
+- the issue with the ID `gate-6` is there and open: it gets the new issue as a blocker;
+- it is not there yet: the key stands in the issue. When `gate-6` is made, `new` links each open issue with this key.
+
+"Now" puts no second link. The agent tells the integrator that the person wants it now, and the integrator starts it in its
+next round. The mark "urgent" stays the person's own act.
+
+**3. At the gate, without the flow tool.** `se change add` writes the file `docs/changes/CR-n.md` as today, format
+`change/1`, now with `changes: [F3, D7]`. The answer: "kept as change request CR-4 (enters at 3.1)", the text of today.
+`next/get` (`se/internal/work/module.go`, text in `next.go`) reads the open requests there. When a gate is the next step,
+they give one line, in the order of the process: "waits for gate-6: CR-4 (enters at 3.1), CR-5 (enters at 4.2); write them
+in now, from 3.1 on". Before the gate the line is not there. After an idea is written in, the agent closes its request with
+`se change drop <CR> --reason "written into 3.1"`, so that the line goes.
+
+**4. The process view, without the flow tool.** With it, the ideas stand in the cockpit as issues. A step in the value `steps/resolved` has the field `changes` already
+(`se/internal/process/examples.cue`, example "CR-4 at chapter 3"), and nothing fills it. `ProjectSteps` in
+`se/internal/process/steps.go` puts the ID of each open request at the step it enters. `se/cmd/se/process.go` writes the
+value again when a file of `docs/changes/` changes. The skipped contract example gets its test. #2568 draws it.
+
+**5. The refusals.** Each names the cause and the way out, and writes nothing:
+
+- `--changes` with no ID: name an item, or give `--enters <step>`.
+- An ID that no item has: the closest ones.
+- An item whose file no step owns: give `--enters <step>`.
+- `brief` with an empty idea.
+- No gate comes any more: `brief` says so, and the issue waits for nothing.
+- `add` in a project with the flow tool: "an idea is an issue here", with the remedy `se change brief`.
+
+**6. The agent.** One rule in `se/internal/agent/agents/se.md`: an idea for an earlier chapter becomes an issue at once, with
+the text of `se change brief`. Then ask "now, or at the next gate?", and never choose it yourself. The work in hand goes on.
+Without the flow tool: `se change add`, the same question, and when `/se:next` names ideas that waited, tell the person and
+write them in. A second rule, for a project with
+the flow tool: after the change is written in, run `node .flow/flow.html changed <ID>...` with `--what "<text>"`, or with
+`--wording "<text>"` when no decision, goal, requirement or test changed.
+
+**7. The open issues (se-flow, F57.i).** So it is two pull requests, se-flow first. The new command `changed <ID>...`, with
+its rules in `src/travel.js`:
+
+- An issue uses an ID when its `serves`, `in` or `refs` name it, or the text of its Overview or Design does. A part counts
+  for the whole: F37 finds F37.b. The first cell of a table row does not count, because D4 and O1 name a row there.
+- With neither option it only lists the open issues that use the ID.
+- `--wording`: one row in Versions, event "Align". Versions is no part of what a bless covers (`blessedPart` in
+  `src/template/bless.js`), so the bless stands.
+- `--what`: the note. One row in the Design's Open points, by the writer that #2597 makes in `src/forward.js`: point
+  "Align with F12: <what>", proposal "check the design against it".
+
+Where the note goes, by the state of the issue:
+
+- no design yet: into `inherited`, as in #2597.
+- the design waits for you: into its Open points.
+- a blessed design that nobody builds yet: the same, and the issue goes back to `wait-input`. `flow.json` gets this move,
+  "align", by the tool. #2597 refuses such an issue, because a fix can wait; a design that no longer holds cannot.
+- in work, or sent back: a comment in the form that `record` in `src/template/kept.js` writes. The next hand-in must keep
+  the point or answer it. Its first line names the change; today that line speaks only of a refused hand-in.
+- the result waits for you: into the Open points of its Implementation.
+
+A result that goes back (`send back` and `merge fails` in `src/acts.js`): the comment names the open issues that wait for
+it. The caller gives them: `src/node/act.js` from the links on GitHub, the page from its plan. They keep their state,
+because the flow starts no build before the issue it waits for is done.
+
+What the old design promised, and where it is now:
+
+- The chapter with the lowest place in the order: part 1.
+- Now or next gate: part 2. The person says it.
+- Several requests merge to the earliest chapter: each is its own issue, and the plan orders them; without the flow tool,
+  part 3.
+- The suspects are exactly what hangs on the change, sorted, without the changed items: #2527.
+- An error for no item, an unknown item, an item in no chapter, and nothing is kept then: part 5.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | `state.Change` with `checks.Items` (as #2527 leaves it), the process model of `state.Model`, `next/get`, `steps/resolved` with its field `changes`. New: the option `--changes`, the word `brief`. In se-flow: the key `before`, the command `changed`, `src/travel.js`, the move "align". |
+| D2 | Does it change a contract? | yes | | The file format `change/1` stays as it is. `steps/resolved` and `next/get` keep their types. The template of a work item in se-flow gets the optional key `before`. `flow.json` and `SPEC.md` of se-flow get the move "align" and the command. |
+| D3 | Which traps could sink the implementation? | yes | | 1. Two writers use `docs/changes/`: `vc.Request` in `se/internal/vc/records.go` writes another form with a `chapter` line. No program calls it. This design reads only files of format `change/1` and skips others without a stop. 2. A gate's issue is closed before the idea comes: `before` names the next gate that has not passed. 3. The key `before` names a step that never comes: `check` of se-flow warns, and the issue stays in the plan by its own place. 4. An idea is handed in after the plan moved on: the worker runs `brief` again, so the lists are true at the bless. 5. No hub runs: `se change` reads the graph without the owner, as `se trace` does. 6. An item in two files: the place that wins in `newGraph`. 7. `git` commits the file with the next checkpoint (`elementOnly` in `se/internal/state/checkpoint.go`): no new rule needed. 8. The usage text stands in `change.go` and in `se/internal/app/old.go`; the case C34 reads it and wants the four old words still there. 9. A worker writes the issue at the same moment: read it again right before the write. 10. The same change twice: the point is known by its text, as in #2597. 11. The new point can make a design untrue that says "my build is trivial": the tool then sends it back to its worker, as each failed check does. 12. An ID such as D4 is common inside issues: `changed` prints the list and what it wrote in each. |
+| D4 | Will the implementation be trivial? | no | | A lookup, a text for the issue, a reminder, a filled field, and a new key, command and move in the flow tool. |
+| D5 | Can the implementation run in an API session? | no | | The code of this issue is in two repositories, and a run may write only in its own. So a session builds it. It needs nothing from the person. |
+| D7 | Does the module state only things about itself? | yes | | The Work queue owns `docs/changes/` (`se/internal/work/module.yaml`) and answers `/se:next`. The Process element fills its own value `steps/resolved`. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | SE proposes the chapter, the person says when | SE decides from what is blessed | F37.b: "now or at the next gate, as the person says". |
+| CH2 | Extend the hidden command `se change` | A new command, or the agent edits the file | Story 3.2 wants plain words and no `se feed`. A command gives one form and a refusal. |
+| CH10 | CH3: the issue of the gate waits for the idea | The file of the idea names the gate | The owner: every process step goes through the issues. The plan holds the order already. |
+| CH4 | Without the flow tool, the wait shows at the gate only | At each `/se:next` | "The step in work goes on". |
+| CH5 | SE moves no issue | SE sends the issue back to its phase | The states of the issues belong to the flow tool. |
+| CH6 | The agent says whether only the wording changed | The tool judges the text | No tool can tell a decision from a word. The row in Versions shows what the agent said. |
+| CH7 | One command for the note and the wording | A note by hand in each issue | By hand one is forgotten. |
+| CH8 | With the flow tool, the issue is the change request | An issue and a file | Two homes for one idea would drift. |
+| CH9 | An open request without the flow tool simply waits for the next gate | A line `when:` and a word `enter` | "Now" is done at once, so only the waiting ones are left. No word needs to be kept. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP1 | When you send a result back, do the issues that wait for it go back too? | F57.i and its test IT18 say yes. The flow tool starts no build before the issue it waits for is done, so nothing is built on that result yet. Going back would only end your bless of their designs. | decision | `named and waiting` or `sent back too`: it changes the words of a requirement, which is yours | No: they are named and keep waiting, and a design gets a note only when the change breaks it. F57.i and IT18 get these words. | |
+
+Bottom line: SE writes the text of the issue with its earliest chapter, the flow tool lets the next gate wait for it and tells the open issues, and the bless brings the change in.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

@@ -1,0 +1,166 @@
+---
+id: PG5
+template: work-item
+template_version: 2
+group: PG5
+kind: page
+element: Cockpit
+serves: [IF4.c, IF4.e]
+in: ["PG1.6"]
+blocked_by: ["#2661"]
+where: [se/internal/pages/data/, se/internal/pages/module.yaml, se/internal/items/filter/, se/tests/pages/]
+refs: ["#2661 PG1.6: SE serves its pages", "#2563 PG4: a press on a page", "#2560 PG2.3: the form pages", "#2572 PG12: the page of the retro", "#2570 PG10: the settings", "Source: ch6/i2/packages.yaml"]
+guidance: [work agent, cockpit house style, interfaces]
+design_api: false
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 120
+---
+
+# PG5 Cockpit frame
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+|---|---|---|---|---|
+| v1 | 2026-12-20 | Sweep | | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix | | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Design | | Design chapter with its mockup; O2 ties each check to IF4.c or IF4.e. |
+| v4 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | The cockpit is se-flow's page, so only a small menu and one filter for SE's own pages are left. |
+| v5 | 2026-12-22 | Design | session:session_01HPuFoKdcan9FobRjP7NfXc | The release and the benchmark are issues, so they have no page in the menu. The page of the retro is in it. |
+
+## Overview
+
+Goal: from any page of SE you get to every other page, and one way of filtering works on all of them.
+
+The cockpit is the page of se-flow, with its tabs MVP, List and Plan. This issue changes nothing there. But SE will
+open some pages of its own on your computer: the forms, the settings, the decisions of the retro and the view of the
+process steps. Today nothing connects these pages. A gate, a release and a benchmark have no page here: they are issues, and
+you bless them in the cockpit.
+
+What changes:
+
+- Each of SE's own pages gets one small button, **Pages**. It opens a list of all pages of SE, in groups, with the
+  cockpit at the top. One press takes you there.
+- The filter on these pages is the one you know from obs, in its small menu. Nothing new is invented. SE only makes
+  sure that the same words find the same things on a page, in the shell and in a session.
+
+What you would notice: the button **Pages** on SE's own pages, and nothing else. On the phone the list fits the
+screen. You never scroll to the side. A page saved as a file has no such button, because its links would lead nowhere.
+
+Different from the old mockup: there are no tabs and no filter box of our own. A filter that cannot be read keeps the
+last good filter and says why. A link leads to a page, not to a filter on it.
+
+Outcome: the person reaches every page of SE from one menu and filters every list on it.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Give SE's own pages one menu with one filter." |
+| O2 | Which checks show it is done? | yes | | `TestMenuReachesEveryPage`: every registered page is in the menu of every other page, and has its own link (IF4.c). `TestRealMenuKit`: a page with the menu passes the page test kit at 412 and 1280 pixels (IF4.c, its demonstration per page). `TestItemsHaveOneRenderer`: each item on a page comes from the one item renderer (IF4.c). `TestOneFilterLanguage` and `TestRealOneFilterLanguage`: each filter of one shared table gives the same items in the shell, in a session and on a page (IF4.e). |
+| O3 | Do the run flags follow the criteria? | yes | | Design not in an API session: you see the menu. Implementation in one: the design settles it. Neither is trivial: a part you see is new. |
+
+Bottom line: SE's own pages get one small menu, and obs's filter is held equal to SE's filter by one shared table.
+
+## Design
+
+**Built already, and it stays.**
+
+- The page list: `data.List` in `se/internal/pages/data/page.go`. A page registers itself, and an unknown name is
+  refused with the names of all pages (`TestUnknownPageIsRefused`).
+- The one style and the one base page: `se/internal/pages/frame/frame.go`.
+- The one item renderer: `Content`, `Page`, `Embed` and `Table` in `se/internal/pages/view/view.go`. A row of a table
+  opens its item in place.
+- The filter on a page: obs-html draws it. It has one bar for the whole page and a small menu on each table. It shows
+  "3/12 records", keeps the last good filter, and names what it cannot read.
+- The filter in the shell and in a session: `se/internal/items/filter/`, used by `items/query`.
+- The link to the cockpit: `data.CockpitLink`.
+
+So the old plan of a frame file, a tab row, a route in the address and a second copy of the filter code is not needed.
+
+**1. A page says how it shows in the menu.** `data.Page` gets two fields: `Title`, the text in the menu, and `Group`,
+one of a short list such as "Forms" or "Project". `List.Register` refuses a page without a title.
+
+**2. The menu.** New file `se/internal/pages/data/menu.go`:
+
+```go
+// Menu gives the page with the menu in it: the links of every page of l, and the cockpit first.
+func Menu(page []byte, l *List, here string, address func(name string) string, cockpit string) []byte
+```
+
+- It puts a block of data, a small style and a small script at the head of the finished page. It uses the function
+  `after` of `marker.go`, which does this for the marker of a snapshot today.
+- The script adds one button to the end of obs's top band (`data-top-band-end`). A page without that band, such as a
+  form page, has the button in its own head line. The button carries `data-menu-button`, which the page test kit
+  allows in a band.
+- The list opens under the button. A group with more than five pages is closed at first. The list is as wide as the
+  screen allows, breaks long titles and scrolls only downwards. The keys Tab, Enter and Escape work.
+- The page you are on is marked and is no link.
+- `address` gives the address with that page's own token, from #2661.
+- An open page draws itself again every five seconds (#2661). The button and an open list stay through that.
+
+**3. Who calls it.** The route `/page/<name>` of #2661 calls `Menu` on the bytes it serves. The snapshot does not:
+`data.Snapshot` never calls it, so a file has no menu and no address in it.
+
+**4. One filter language.** New file `se/internal/items/filter/testdata/language.json`: a few items, and for each
+filter text the items it must find, or that it must be refused. It holds each form that IF4.e names: a word,
+`name: value`, and, or, not, brackets, a wildcard and a regex. The cases of `TestShortFormRuns` with these forms move
+into it. A minus for "not" and the longer Bases statements stay in the Go tests: the shell reads them, obs does not, and
+IF4.e does not name them.
+
+- `TestOneFilterLanguage` runs the table through `items.Query`. The shell and a session both use it.
+- `TestRealOneFilterLanguage` builds a page with these items through `view.Table`, types each text into the page's
+  filter in a browser, and reads which rows are left.
+- A difference is corrected where it is wrong: here, or by an issue in obs-html. The table never gets an exception.
+
+**What the other pages do.** Each registers one `data.Page` and gets the menu and the filter without more work: the
+forms (#2560), the settings (#2570), the decisions of the retro (#2572) and the process steps (#2568). #2570 names `cockpit.view`, `ctx.ask` and `ctx.session` of the old frame. They become its `data.Page` here
+and the press of #2563. A press is never part of this issue.
+
+**The list in the cockpit.** IF4.e asks for the same filter there. se-flow's list has obs's menu, but its word field
+takes plain words only: no `name: value`, no and, or, not, no brackets. That is work in se-flow, in
+`src/page/list.js`, so it is an issue of its own there: "The list takes the filter language". It runs the same table of
+cases. The pull request of this issue names it, so IF4.e is never half done without a place.
+
+**Tests**, red first:
+
+- `se/internal/pages/data/menu_test.go` (new): `TestMenuReachesEveryPage` (IF4.c); `TestPageWithoutTitleIsRefused`;
+  `TestSnapshotHasNoMenu`; `TestMenuEscapesTitles`.
+- `se/internal/pages/data/items_test.go` (new): `TestItemsHaveOneRenderer` (IF4.c): it asks every registered page for
+  its content in a small made-up project. Each note of an item must be equal to `view.Content` of that item. A page of
+  the test that writes an item by hand is found.
+- `se/internal/items/filter/language_test.go` (new): `TestOneFilterLanguage` (IF4.e).
+- In a real browser (`SE_REAL=1`), in `se/internal/pages/data/real_test.go`: `TestRealMenuKit` with thirty pages, at 412
+  and 1280 pixels, light and dark (IF4.c); `TestRealOneFilterLanguage` (IF4.e).
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | `data.Page` with `Title` and `Group`; `data.List`; new `data.Menu`; `data.CockpitLink`; the route `/page/<name>` of #2661; `view.Table`, `view.Content`; `items.Query`; the page test kit `se/tests/pages`. |
+| D2 | Does it change a contract? | no | | No request and no message changes. |
+| D3 | Which traps could sink the implementation? | yes | | (1) obs draws its text by a script after loading: the menu's script waits for the top band, and never looks for text in the file. (2) The band counts its buttons to size them on a phone (`--top-band-squares`): the menu's style adds one, with a stronger selector than obs's own rule, or the last button is cut off. obs's own menu button stays the first one, because obs looks for the first. (3) A new version of obs-html renames the band: the real browser test fails, not the user. (4) Each link holds a token: a saved copy of a served page would carry them, so the block is taken out when the page is saved by the form page, and a snapshot never has it. (5) A plain word on a page searches the shown row, and in the shell the whole item: the page is built through `view.Table`, whose rows carry their item, and the table has a case with a word that stands only in the text. (6) Go and the browser read a few regex signs differently: the table holds only signs that both know, and the help says so. (7) Many templates give many form pages: they are one closed group. |
+| D4 | Will the implementation be trivial? | no | | A part you see is new, and the two filters were never compared. |
+| D5 | Can the implementation run in an API session? | yes | | Nothing needs you. A browser is in the container. |
+| D6 | Is there a mockup? | yes | | https://claude.ai/artifact/W6DF4JaygN6H6GJ7urHoBC shows the old frame. Its list and its "no match" text still hold. Its tabs and its own filter box are gone, as the Overview says. |
+| D7 | Does the module state only things about itself? | yes | | Each page states its title and group, and `data.List` collects them. The menu names no page. The help entry "pages of SE" stands in `se/internal/pages/module.yaml`, and `se help` collects it. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | A small menu on each page. | A frame with tabs around all pages. | You asked for the cockpit with three tabs and nothing beside it. SE's pages open one at a time. |
+| CH2 | obs's own filter. | A copy of SE's filter in the browser. | It exists, it works on a phone, and you asked not to build it again. |
+| CH3 | One table of cases for both filters. | Trust that both read the same. | IF4.e asks for the same items, and only a test shows that. |
+| CH4 | The menu is added when the page is served. | A menu inside the page's content. | A file you send away must not hold addresses of your computer. |
+| CH5 | No entry for a gate, a release or a benchmark. | A page for each. | The owner: every process step goes through the issues. The first entry of the menu, the cockpit, leads there. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP1 | May SE open pages of its own on your computer? | The cockpit is one page now. Forms, settings, the retro and the process steps show things that only your computer knows, so se-flow's page cannot show them. | decision | SE's own pages on your computer, or the chat only: how you work is your choice. One answer covers all issues of question 4. | A: yes (recommended). B: no; then this issue and these pages are closed, and the chat does their work. | |
+
+Bottom line: `data.Menu` puts one small menu on each page that SE serves, and one table of cases keeps the filters equal.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

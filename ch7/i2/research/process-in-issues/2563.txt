@@ -1,0 +1,158 @@
+---
+id: PG4
+template: work-item
+template_version: 2
+group: PG4
+in: ["PS3.5", "PG1.6"]
+blocked_by: ["#2512", "#2661"]
+kind: page
+element: Pages
+serves: [Q20, Q9.b, F56.e]
+where: [se/internal/pages/acts/, se/internal/pages/data/, se/internal/pages/forms/, se/process/pages/decide/, se/internal/pages/module.yaml, se/internal/io/browser/, se/internal/process/guards/line/, se/cmd/se/]
+refs: ["#2512 PS3.5: which acts are only yours", "#2661 PG1.6: SE serves its pages", "#2570, #2572: the pages that use a press", "Source: ch6/i2/packages.yaml"]
+guidance: [work agent, Go code, cockpit house style, interfaces, RULES.md]
+design_api: false
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 90
+---
+
+# PG4 Confirm on a page
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+|---|---|---|---|---|
+| v1 | 2026-12-20 | Sweep | | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix | | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Fix | | TR1 back-fill: serves Q20 for DEC-7c and F15.e for DEC-U15. |
+| v4 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | The bless of an issue is in se-flow, so this is the press for the acts that are left on SE's own pages. |
+| v5 | 2026-12-22 | Design | session:session_01HPuFoKdcan9FobRjP7NfXc | The press is for the settings and the retro only. A gate, a release and a benchmark are issues. The design now says what is built. |
+
+## Overview
+
+Goal: you do on a page what only you may do, and SE knows that it was you.
+
+Some acts are only yours. SE never does them for an agent. Most of them are the bless of an issue: a design, a result, a
+gate, a release, the run of a benchmark, the backlog. You do these in the cockpit, the page of se-flow, and that stays as
+it is.
+
+Two kinds of acts are left for SE's own pages, because they are private or must act at once:
+
+- answer the decisions of a retro, on the page of the retro;
+- change a setting for the whole project, or switch off a guard, on the settings page.
+
+How it works: the page shows one card for each decision, with the keys that fit it: **Bless**, **Pick**, **Decline**, **Ask**.
+You choose, and you may write a comment. One **Send** takes all your answers. A small panel says in plain words what will
+happen. You press **Confirm**. SE does it, and the page shows what was done, who did it and when. If SE refuses an answer,
+that decision shows why and what to do; the other answers still count.
+
+What you would notice: these keys and the panel. In a file that somebody sent you, the keys are off, with the line "To act,
+open this page with SE". SE writes down your name as Git knows it, never your address.
+
+Honest limit: an agent on your computer runs under your account. SE blocks the ways it knows and writes down every
+act. It cannot make a forged press impossible.
+
+Outcome: an act that a person confirms on a page counts as proof of a person.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Turn a press on a page into a person's act." |
+| O2 | Which checks show it is done? | yes | | `TestConfirmAsksForThePerson`: a confirmed answer reaches SE as an act of a person from a page button, so no shell is needed (Q20). `TestActIsLoggedWithWhoAndWhen`: a done act and a refused act each give one line with who and when (Q9.b). `TestForgedConfirmIsRefused` and `TestSentinelBlocksAForgedPress`: a bless with no key, a made-up key, a used key or an old key is refused, and nothing is done (F56.e). |
+| O3 | Do the run flags follow the criteria? | yes | | Design not in an API session: you see and use the page. Implementation in one: the design settles it. Neither is trivial: it is the proof that you acted. |
+
+Bottom line: a press counts as yours only on a page that SE serves, with a key that works once.
+
+## Design
+
+**What is built.** All of it stands on the branch `work/PG4` and not in `main`. This design describes it, and part 7 says what
+still changes there.
+
+**1. A page says what it asks.** `data.Page` has two functions, with their types in `se/internal/pages/data/decide.go`:
+
+```go
+Decisions func(Ask) ([]Decision, error)          // what the page asks now
+Decide    func(Who, []Answer) ([]Outcome, error) // what becomes of the answers
+```
+
+A `Decision` holds its title, what a yes does, the facts it rests on, the options with the one that SE recommends, and the
+acts that it takes: bless, pick, decline, ask. It has a `Version`, a hash of what the person sees. `Off` says why it cannot
+be decided now. `data.Judge` refuses an answer to another version, an empty question, and a no without a reason.
+
+**2. The page.** `se/process/pages/decide/` draws one card for each decision, one **Send** and the panel. It works by keyboard
+and fits a phone. `decide.Page` makes a page of decisions from the two functions.
+
+**3. Arm.** **Send** posts the answers to `/page/<name>/arm`. `Arm` in `se/internal/pages/acts/acts.go` reads the decisions again
+and refuses each answer that does not fit now, by itself. For the others it makes a key of 128 random bits. The key is
+bound to the page and to these answers. It works once and for five minutes. The answer brings the lines of the panel.
+
+**4. Confirm.** The panel posts the key to `/page/<name>/confirm`. SE spends the key first, so a second press does nothing. It
+reads the decisions once more, and gives the good answers to `Decide` with `Actor: "person"`, `Proof: "page button"`, the
+name from Git and the time. The part that owns the decisions decides: it refuses anybody but a person.
+
+**5. The log.** Each answer, taken or refused, gives one line: what, by whom, on which page, and how it ended. Where Git knows
+no name, it is "the person at this machine". The page never says who or when.
+
+**6. Against a forged press.** The address of a page has a token. A page of somebody else that points to SE gets nothing. A
+file has no address of SE, so its keys are off. The sentinel rule `pages.act-forge` in `se/internal/pages/module.yaml`
+blocks a command of an agent that names an address with `/arm` or `/confirm`: `curl`, `wget`, `node`, `python`, `python3`,
+`pwsh`, `powershell`. For this, a word of a match in `se/internal/process/guards/line/match.go` takes any text in place of
+each `*`.
+
+**7. What changes on the branch.**
+
+- `Decision.Press` and `Decision.Direct` go, with their code in `acts.go`, `forms/decide.go` and the page. They were for a
+  button of its own: the release needed no panel, a gate and a benchmark asked for a yes only. Now each page has one Send
+  and one panel.
+- `acts.Requests` in `se/internal/pages/acts/request.go` goes, with its line for #2573 in
+  `se/cmd/se/testdata/unreached.yaml`. It turned a yes into a request such as `gate/verdict`. The page of the retro calls
+  its part by itself. The settings page changes a value, which is more than a yes: #2570 asks for `cfg/set` in its own
+  `Decide`.
+- `TestReleaseInOnePress` goes. The other tests that use a gate or a release as their sample take a decision of a retro.
+- The ports for `release/confirm`, `gate/verdict`, `work/bless`, `work/send-back` and `plan/bless` leave
+  `se/internal/pages/module.yaml`. `cfg/set` stays.
+
+**Division with the neighbours.** #2512 says who may do an act and refuses an agent. This issue brings your press to it. #2572
+gives the page of the retro and #2614 keeps its answers. #2570 gives the settings page. A form is not an act: its Send is in
+#2560. The bless of an issue is se-flow's.
+
+**Tests**, in memory with a fake clock, in `se/internal/pages/acts/acts_test.go`, built: `TestConfirmAsksForThePerson` (Q20),
+`TestActIsLoggedWithWhoAndWhen` (Q9.b), `TestForgedConfirmIsRefused` (F56.e), `TestActNotOfferedIsRefused`,
+`TestRefusalPassesOn`. In `se/internal/pages/forms/decide_test.go`: `TestButtonsAreOffInAFile`, `TestPressNeedsThePageToken`,
+and in a real browser (`SE_REAL=1`) `TestRealConfirmPanel` and `TestRealDecisionsKit` at 412 and 1280 pixels, light and
+dark. In `se/internal/guard/press_test.go`: `TestSentinelBlocksAForgedPress` (F56.e). New, first red:
+`TestAPageHasOneSend`: a page with two decisions has one button that sends, and each answer goes through the panel.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | `data.Decision`, `data.Answer`, `data.Outcome`, `data.Judge`, `data.Page.Decisions` and `.Decide`; `acts.Module` with `Arm` and `Confirm`; `decide.Page`; `POST /page/<name>/arm` and `/confirm`. Used: `log/append`, `guard.Permit` (#2512), the name from Git. |
+| D2 | Does it change a contract? | no | | No request changes. Pages calls fewer of them. |
+| D3 | Which traps could sink the implementation? | yes | | (1) An agent opens a page with `se open` and gets its link with the token: so the token alone is no proof. The key, the sentinel rule and the log line stand against it, and the Overview says the limit. (2) The rule stops commands it can read, not a program that builds the address itself. (3) An old page acts on a changed thing: the act is read again at arm, and the answering part checks again. (4) A double press acts twice: the key works once, and the button is off while SE works. (5) Two answers in one Send, and one is refused: each is judged by itself, and the page marks the refused one. (6) Another issue uses `Requests`, `Press` or `Direct` meanwhile: search for them before they go. (7) An open page draws itself again every five seconds (#2661): it waits while a panel is open, and the script makes the buttons again after it. (8) A setting is logged by `se/internal/settings/cfg.go` too, without a name: both lines stay, and only the new one says who. |
+| D4 | Will the implementation be trivial? | no | | It is built, and part 7 takes parts out. It is the proof of a person. |
+| D5 | Can the implementation run in an API session? | yes | | Nothing needs you. A browser is in the container. |
+| D6 | Is there a mockup? | yes | | https://claude.ai/artifact/4DgvTj6pF6q7shJ6eoXmPz shows the button, the panel, done, refused and the file. It shows one bless; the built page has one card for each decision and one Send. |
+| D7 | Does the module state only things about itself? | yes | | Each page states its decisions, and `data.List` collects the pages. The rule and the help entry "decide on a page" stand in `se/internal/pages/module.yaml`; the guard and `se help` collect them. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH7 | CH1: one Send and one panel for every page of decisions. | A button of its own for a gate, a release and a benchmark. | One way to test, and one look. These three are issues now. |
+| CH8 | CH2: the panel comes before each act. | No panel where the button says it all. | Only the release promised one press, and it has no page any more. |
+| CH3 | OP1: The name comes from Git. | The installation writes it into a new setting `person.name`. | Git knows it already, and nobody has to fill in a setting. |
+| CH4 | SE's local door serves the press, once #2661 has moved the pages there. | A server of its own for good. | One port and one place for tokens. Until then the small server of #2560 serves both. |
+| CH5 | Q20 stands first in `serves`. | F56.e first. | The bless of an issue has its place in se-flow. Here it is about acting on a page. |
+| CH6 | F15.e: a release is confirmed by the bless of its issue, or by y in a terminal. This issue serves it no more. | A release button on a page of SE. | The owner: every process step goes through the issues. It works from a phone too, where no page of SE opens. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP2 | May SE open pages of its own on your computer? | Without them there is no page on which these buttons could stand. A cloud session cannot open a page on your computer. | decision | A button on a page, or a typed command only: where you act is your choice. One answer covers all issues of question 4. | A: yes, for the settings and the retro (recommended). B: no; then you do these acts by a typed command only, and this issue is closed. | |
+
+Bottom line: a page states its decisions, a key that works once turns your Send into the act of a person, and the log names you.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

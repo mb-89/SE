@@ -1,0 +1,116 @@
+---
+id: TPL1.36
+group: TPL1
+template: work-item
+kind: content
+element: Templates
+serves: ["F37.a", "F44.d", "Q5"]
+where: [se/std/step/change-request/]
+blocked_by: ["#2528"]
+refs: ["#2528: a late idea is an issue", "se/internal/state/change.go: the file change/1"]
+guidance: [work agent, CUE templates, cockpit house style, RULES.md]
+design_api: true
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 30
+template_version: 2
+---
+# TPL1.36 Change request template
+
+## Overview
+
+A change request says what is to change, why, and what follows from it. This template gives it one form that SE checks.
+
+With the flow tool, a late idea is an issue (#2528). There you decide by the bless, and the history keeps who and when. So this
+template no longer asks for the decision. Else the same decision would stand in two places, and one of them would be wrong
+some day.
+
+The template is built already, on the branch `work/TPL1-spike`. What changes there: two fields go, and two come.
+
+Outcome: the output of every change request item has a template, and SE checks the output against it.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Write the template for every change request item's output." |
+| O2 | Which checks show it is done? | yes | | A sample change request output checks clean against the change request template (F44.d). A wrong change request output gives findings, each with an ID, a description and a remedy (F44.d, Q5). A change request with a field `decision` is refused, and the finding names the field (F44.d). The samples sit next to the template (Design, Files). |
+| O3 | Do the run flags follow the criteria? | yes | | Design API true: the draft is reviewed in the design input, not shaped while the phase runs. Design not trivial: the template's fields are for the person to decide. Implementation API true: nothing open beyond the blessed draft. Implementation not trivial: it adds a contract that SE checks outputs against. |
+
+Bottom line: change request items get one template that SE checks their output against.
+
+## Design
+
+### Files
+
+All in `se/std/step/change-request/`, as for the other templates of the steps:
+
+- `content.cue`: the template `se-std/step/change-request`. It embeds the base template of the steps.
+- `examples/valid/example.json`: a change request that checks clean (O2, first check).
+- `examples/broken.json`: one entry for each fault, with the finding it must give (O2, second check).
+
+### The fields
+
+From the base template: `id`, `title`, `bottom_line`, `overview`, and `serves` where it fits. Its own:
+
+- **requested_by**, text: who asks for the change, as a role. Never a name.
+- **enters**, the ID of a step, such as `3.1`: the earliest step that the change touches. New. `se change brief` (#2528) gives it.
+- **changes**, at least one: each with `item`, `now`, `after` and `effect`.
+- **reason**, text: the need, finding or event that asks for it.
+- **must_follow**, a list, may be left out: what breaks or must follow.
+- **shown_by**, at least one: the checks that show that the change is in.
+- **questions**, R1: is it one thing?
+- **dropped**, text, may be left out: why the request was dropped. New. Without it the request is open or done. It is for a
+  project without the flow tool, where no issue is closed.
+
+`decision` and `decision_reason` go. The template is version 2.0.0, for a document with the old fields does not fit any more.
+No document of the old form exists: the template was never in `main`.
+
+### Checks (`examples/broken.json`)
+
+Each finding has an ID, a description and a remedy (F44.d, Q5). One entry for each fault:
+
+- nothing changes: `changes` is empty;
+- no reason; nobody asks; no answer to R1: the field is missing;
+- `enters` is no ID of a step;
+- a field `decision`: the template does not know it.
+
+### Questions
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | `content.cue` (the contract), the examples (the O2 checks), the base template `se-std/step`, and the write gate of SE's documents, which reads them. |
+| D2 | Does it change a contract? | yes | | Compared with the branch: two fields go, two come. In `main` the template is new. |
+| D3 | Which traps could sink the implementation? | yes | | 1. Whether the IDs in `changes` exist is not something the template can see from one document. `se change brief` looks them up. 2. Two forms: `se change add` writes `docs/changes/CR-n.md` in the form `change/1`, and this template is another one. See OP1. 3. A field that only a project without the flow tool needs, `dropped`: it may be left out. 4. The list of all templates in `se/std` is made by their folders; no list is written by hand. |
+| D4 | Will the implementation be trivial? | no | | Little is left to build, but it is a contract that SE checks documents against. |
+| D5 | Can the implementation run in an API session? | yes | | It needs nothing beyond the blessed draft and the shared definitions already in the repository. |
+| D7 | Does the module state only things about itself? | yes | | `content.cue` states only the shape of a change request. The loader of the templates finds it by its folder. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | No field for the decision. | `decision` and `decision_reason` in the template | The bless of the issue is the decision, and the merge keeps it. |
+| CH2 | It waits for #2528. | Build it now | The fields follow what a late idea is. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP1 | `se change add` writes a change request in a form of its own, `change/1`. | In a project without the flow tool there are then two forms for one thing. | mechanism | `se/internal/state/change.go` must write a document of this template, and that needs a Markdown home for such documents. The templates for items get it with #2768. | After #2768, `se change add` writes this template, and the form `change/1` goes. Until then the template serves the text of an issue only. | |
+
+Bottom line: a change request says what changes, where it enters, why, and what shows it; the decision is the bless of its issue.
+
+## Versions
+
+| Version | Date | Event | Model | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-17 | Initial version |  | Card written from the person's request: one issue per template to write. |
+| v2 | 2026-12-20 | Sweep |  | Moved into the work item template (RUN3). |
+| v3 | 2026-12-20 | Sweep |  | Swept into template version 2. |
+| v4 | 2026-12-21 | Fix |  | TR1 back-fill: serves F37.a, F44.d and Q5 for TPL1; O2 tests tied to F44.d and Q5. |
+| v5 | 2026-12-21 | Design | opus | Template draft written: files, front matter, sections, checks CR1 to CR6. D1, D3 and D7 answered; Work left closed. |
+| v6 | 2026-12-22 | Design | | By session:session_01HPuFoKdcan9FobRjP7NfXc: the decision leaves the template, for the bless of the issue is the decision. The text follows the built template. |
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

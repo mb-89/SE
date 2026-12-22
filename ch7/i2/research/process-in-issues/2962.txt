@@ -1,0 +1,85 @@
+---
+template: work-item
+template_version: 2
+kind: feature
+element: Documents
+serves: [C1.a, C1.b, C1.c, C1.d, C1.e, C1.f, F56.g, F57.a, F57.b, F57.c, F57.d, F57.g, F57.i, F58.a, F58.c, IF1.d, IF5.c, IF6.b, Q1, F15.e, F37.a, F37.b, F37.d, F37.f, F37.g, F53.a, F55.a, F61.d]
+blocked_by: []
+where: [board-export/work.md, ch6/i2/verification.md, ch5/i2/records.md, stories/, use-cases/]
+refs: ["mb-89/se-flow: SPEC.md", "mb-89/se-flow: flow.json", "ch7/i2/research/process-in-issues.md: every process step as an issue"]
+inherited: []
+guidance: [work agent]
+design_api: false
+design_trivial: false
+implementation_api: false
+implementation_trivial: false
+design_model:
+implementation_model:
+estimate_min: 240
+---
+# The requirements of the flow name what se-flow does
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-22 | Card |  | From the clean-up of 22 December |
+| v2 | 2026-12-22 | Card | session:session_01HPuFoKdcan9FobRjP7NfXc | Every process step goes through the issues: nine more requirements, one record, and the stories that show a button. |
+
+## Overview
+
+<!-- cleanup:2026-12-22 new:reqs -->
+se-flow plans, starts, checks and merges the issues now. The requirements of SE still describe the older way, so a check against them gives the wrong answer. Bring each one up to date: it names the rule of se-flow that does it, or it says the new rule. Nothing goes: each requirement keeps its ID.
+
+Where the two differ today:
+
+- C1.a, IF1.d: "SE's dispatcher starts a worker". The round of se-flow and its runner start it (R6, R7).
+- C1.b: "its SE program merges". The job flow-merge merges (R5.o).
+- C1.c, C1.f: "goes to the SE agent". A worker gives the issue back with a reason; the integrator or the owner takes it.
+- C1.d, F57.c: marks of 5 and 10, one worker outside the flow, the front with fewer items. se-flow has max_workers, review_floor and review_ceiling, one order for all issues, and lets more designs run while few wait.
+- C1.e: "sessions SE starts". The sessions belong to the dispatcher of se-flow.
+- F56.g: the mark "trivial". The rule of 22 December: a build with green checks that changes nothing a person sees needs no yes.
+- F57.a, F57.b: a bless of the whole plan. Today each issue has its own bless. The plan is the issue of step 6.7, and the gate of chapter 6 is an issue too.
+- F57.d, IF5.c: a form that a colleague fills in by hand, and his branch in the queue. se-flow gives an issue to a session or a run; a person claims one by command. Say whether the form is still wanted.
+- F57.i: a change travels. What a change touches is #2527 and #2528.
+- F58.a, F58.c: streams and sync points. se-flow has blockers and milestones. The projection is #2445.
+- IF6.b: "one PATCH, one writer". se-flow writes the issues, with the saved copy and the outbox.
+- Q1: the A/B of a batch, asked for by #2832 and #2833. The retro in a batch (#2834) measures it.
+
+**Every process step goes through the issues** (the owner). An agent hands in, and you bless or send back. These requirements
+still name another way, a button or a question of its own:
+
+- F15.e: "the person answers the shell's prompt or presses the button on the release confirmation page". New: the person
+  blesses the issue of the release, for exactly the commit that it names. Without the flow tool: the shell's prompt.
+- F37.a, F37.b, F37.g: a change request, "now or at the next gate, as the person says". New: a late idea is an issue, and the
+  issue of the next gate waits for it. A dropped idea is a closed issue (#2528).
+- F37.d, F37.f: "remove it on the person's yes", "ask the person". New: the yes is the bless of the issue that made a thing
+  unneeded, and a chapter that is not reached is an open point there (#2527).
+- F53.a: "SE refuses an agent's mark". New: an agent may write the mark on the branch of an issue; it counts after the bless
+  (#2526).
+- F55.a: "a run starts only on a person's yes. SE asks at each release". New: the agent makes an issue with the advice and the
+  cost, and the bless is the yes. A change too small to measure gets no issue.
+- F61.d: "the verdict is a reserved act". It stays one. New: it is the bless of the issue of the gate. Without the flow tool:
+  the shell's prompt.
+
+In all of them the chat, or the shell's prompt, stays the way in a project without the flow tool.
+
+One record changes, in `ch5/i2/records.md`: DEC-U82 says "Steps commit; only gates push". The issue of a step must push its
+branch, or nobody can read what it hands in. A new record says: a step pushes the branch of its issue, never the default
+branch; that one moves by the merge after the bless.
+
+The stories and use cases that show a button for these acts follow: Story 3.2, 5, 12 and UC7, UC11, UC16.
+
+Outcome: each requirement of the flow in work.md says what se-flow does, or what is still missing.
+
+| ID | Question | Met | ! | Evidence |
+| --- | --- | --- | --- | --- |
+| O1 | Is it one thing? | yes |  | It changes only texts that say who does what in the flow. |
+| O2 | Which checks show it is done? | yes |  | Inspection: each ID of the list above has a new sentence in 6.5 that a test of se-flow or an open issue meets (C1.a, C1.b, C1.c, C1.d, C1.e, C1.f, F56.g, F57.a, F57.b, F57.c, F57.d, F57.g, F57.i, F58.a, F58.c, IF1.d, IF5.c, IF6.b, Q1, F15.e, F37.a, F37.b, F37.d, F37.f, F37.g, F53.a, F55.a, F61.d). No story and no use case shows a button for a gate, a release, a benchmark or the backlog. `se check` names no error. |
+| O3 | Do the run flags follow the criteria? | yes |  | Requirements belong to the owner, so their yes is needed. |
+
+Bottom line: SE and se-flow say the same about the flow.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

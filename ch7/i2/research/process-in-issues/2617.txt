@@ -1,0 +1,137 @@
+---
+id: LN2.7
+template: work-item
+template_version: 2
+group: LN2
+in: ["LN2.2", "LN1.5", "LN2.4", "LN2.11"]
+blocked_by: ["#2610", "#2614", "#2913"]
+kind: feature
+element: Learn
+serves: ["F22.i"]
+where: ["se/internal/learn/retro/scripts.go (new)", "se/internal/learn/retro/scripts_test.go (new)", "se/internal/learn/retro/decisions.go", "se/internal/learn/retro/report.go", "se/internal/learn/retro.go"]
+refs: ["#2610: it commits the scripts under docs/scripts/", "#2614: the decisions of the retro and their answers", "#2913: only a real choice is a decision", "#2572: the page with the keys"]
+guidance: [work agent, Go code, RULES.md]
+design_api: true
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 60
+---
+# LN2.7 Scripts at the retro
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-20 | Sweep |  | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix |  | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-22 | Design |  | Design written: types, proposal rule, errors, checks; test file added to where. |
+| v4 | 2026-12-22 | Design | session:session_01HPuFoKdcan9FobRjP7NfXc | The scripts use the decisions of the retro, in place of a list of answers of their own. |
+
+## Overview
+
+Goal: no small script lies around for ever, and none goes without your word.
+
+An agent often writes a small script for one task. With #2610 each one is committed under `docs/scripts/`, with its output.
+So nothing is lost, but the folder grows. The retro is the moment to look at them.
+
+What you will see in the retro, in the chapter "The person decides":
+
+- **"Make 2 scripts a tool of SE"**, with the names and how many issues used each. Used by two or more issues means: it is
+  worth more than one use.
+- **"Delete 5 scripts"**, with the names. No issue used them since the last retro.
+
+You answer like every other decision of the retro: Bless, Pick, Decline or Ask, with a comment such as "but keep fee.py". One
+**Send** takes all answers. A blessed decision becomes one issue, and that issue does the work.
+
+The other scripts stay as they are. The report lists them, and asks you nothing about them. When there is nothing to
+promote and nothing to delete, you see no question.
+
+Outcome: at the retro, every ad hoc script gets exactly one disposition: promote, freeze or drop.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Give each ad hoc script one disposition at the retro." |
+| O2 | Which checks show it is done? | yes | | F22.i, `TestEachScriptHasOneDisposition`: a sample repository with two scripts gives each one disposition. F22.i, `TestScriptsAskByTheRetro`: scripts to promote and to drop give one decision each, scripts to keep give none. F22.i, `TestNothingGoesWithoutAnAnswer`: before the answer, and after a decline, there is no brief for an issue. |
+| O3 | Do the run flags follow the criteria? | yes | | Design and Implementation api true: the person is not needed while the phases run. Both not trivial: the retro asks something new. |
+
+Bottom line: the retro proposes what becomes a tool and what goes, you bless it like its other decisions, and an issue does it.
+
+## Design
+
+**1. The scripts.** `Scripts(f sio.Files) ([]Script, error)` reads the lists `docs/scripts/<owner>/scripts.md` of #2610, format
+`scripts/1`: the owner is an issue or a branch, and each line is a script with its output. Two scripts with the same bytes are
+one script with two owners. When was it used last? The commit that brought the newest copy says so.
+
+```go
+// Script is one ad hoc script, by its content.
+type Script struct {
+	Name   string    // the file name of the newest copy
+	Paths  []string  // each copy, sorted
+	Owners []string  // the issues or branches that ran it, sorted
+	Last   time.Time // of the newest commit that brought a copy
+}
+```
+
+**2. The disposition.** `Dispose(s Script, last time.Time) (Disposition, string)` is pure. `last` is the time of the last
+retro. The first line that fits wins:
+
+1. two or more owners: `promote`, "used by 2 issues";
+2. not used since the last retro: `drop`, "not used since retro 3";
+3. else: `freeze`, "used once, by CK2.4".
+
+A first retro has no last one, so it drops nothing.
+
+**3. The decisions.** `scriptDecisions(ss []Script, last time.Time) []Decision` gives at most two, with the type `Decision` of
+#2614: one for all scripts to promote, one for all to drop. `Findings` holds a line for each script: its name, its evidence,
+and the action. Each decision has two options, so there is a real choice (#2913):
+
+- promote: A "make each a tool" (recommended), B "keep them as they are";
+- drop: A "delete them, Git keeps them" (recommended), B "keep them as they are".
+
+`Decisions(r Report)` in `decisions.go` puts them before the last question, "Anything else?". It gives them the next free
+numbers, as `AddFindings` does.
+
+**4. The report.** `report.go` lists the scripts that stay in a class of their own, "Scripts that stay", with the reason of each and no
+action.
+
+**5. After the answer.** Nothing here is new. `Decide` writes the answer into the document of the retro. `Brief` gives the text
+of one issue with the names and your words, such as "but keep fee.py". That issue makes the tool or deletes the files. Its
+design and its merge are those of every issue. The script stays until that merge.
+
+You are asked once. A script that you kept would come back as "not used" in each later retro. So `Scripts` leaves out each
+script that an answered decision of an earlier retro names, unless a new owner used it since.
+
+**Errors.** A list that cannot be read is a gap: the report names the file under "Not checked", and the retro goes on (F22.h).
+
+**Tests**, in memory, in `scripts_test.go`: the three of O2; `TestSameBytesAreOneScript`; `TestTheFirstRetroDropsNothing`;
+`TestAnAnsweredScriptIsNotAskedAgain`; `TestABrokenListIsAGap`.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | `Scripts`, `Dispose`, `scriptDecisions` (new); `Decision`, `Decisions`, `Decide`, `Brief` of #2614; the lists `scripts/1` of #2610; `Report.Missing`. |
+| D2 | Does it change a contract? | no | | The template of the retro, `se-std/retro`, holds decisions with options already. |
+| D3 | Which traps could sink the implementation? | yes | | 1. Many scripts would give many cards: one decision holds all with the same proposal, and an exception goes into the comment. 2. `Decide` refuses an answer when the text of a decision changed: the scripts are sorted, so the same scripts give the same text. 3. The retro may change nothing in the project: this part only reads. 4. A script that a tool replaced: the issue of the promotion deletes the copies too, and its brief says so. 5. The report is private and stays out of Git; the issue gets names and reasons, and no measured time. |
+| D4 | Will the implementation be trivial? | no | | The retro asks something new, and a rule proposes what to delete. |
+| D5 | Can the implementation run in an API session? | yes | | Pure functions with tests in memory; nothing from the person. |
+| D7 | Does the module state only things about itself? | yes | | It states its rule and its two decisions. The retro collects them with the others. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | The decisions of the retro carry the answers | A map from script to disposition, of its own | The owner: no different mechanisms for different things. The page, the Send, the record and the issue exist (#2614, #2572). |
+| CH2 | One decision for all scripts with the same proposal | One decision for each script | You read two cards, not twenty. A comment names the exceptions. |
+| CH3 | A script that stays asks nothing | A yes for each one that stays | Nothing changes, so there is nothing to bless. The report lists it. |
+| CH4 | "Used by two or more issues" and "not used since the last retro" are only proposals | A rule that acts | You see the evidence at each script and decide. So the limits need no yes of their own. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+
+Bottom line: a pure rule proposes, two decisions of the retro ask, and one issue for each blessed decision does the work.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

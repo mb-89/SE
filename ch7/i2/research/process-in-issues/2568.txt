@@ -1,0 +1,146 @@
+---
+id: PG8
+template: work-item
+group: PG8
+template_version: 2
+in: ["PG5", "PG1.6", "PS5.1", "WQ1.1"]
+blocked_by: ["#2564", "#2661", "#2515"]
+kind: page
+element: Cockpit
+serves: ["F7.b"]
+where: ["se/process/pages/process/ (new)", "se/internal/msg/contracts.cue", "se/internal/process/guidance.go", "se/internal/pages/module.yaml"]
+refs: ["#2661: SE serves its pages", "#2564: the menu of SE's pages", "ch6/i2/packages.yaml"]
+guidance: [work agent, cockpit house style, interfaces, RULES.md]
+design_api: false
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 90
+---
+# PG8 Process view
+
+Source: `ch6/i2/packages.yaml` on `claude/happy-tesla-va0d5i-night`.
+
+## Overview
+
+Goal: you see at one look where the project stands in the process.
+
+A page that SE serves on your computer. It lists the process by chapter, with the state of each step and each gate. You only
+read there. A gate, like every other step, is an issue: you bless it in the cockpit, not on this page.
+
+Why a page at all, when the cockpit shows the issues? The cockpit knows what is on GitHub. This page knows your folder: a step
+that is out of date because you changed a file a minute ago, and that nobody has made an issue of yet.
+
+Outcome: the process view shows the state of every step and every gate, also for changes that are not committed.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Show the state of every step and gate on one page." |
+| O2 | Which checks show it is done? | yes | | `TestStatesOnThePage`: the page shows each step green, unknown or out of date (F7.b). `TestProcessPageKit`: the page test kit passes at 412 and 1280 pixels (F7.b). `TestThePageOnlyShows`: the page has no button that acts (F7.b) |
+| O3 | Do the run flags follow the criteria? | yes | | Design api false: a page the person sees and shapes. Implementation api true: it follows the blessed design. Both not trivial: a page the person sees. |
+
+Bottom line: one page to read, with the state of every step and gate; you act in the cockpit.
+
+## Design
+
+The mockup is [the process view](https://claude.ai/artifact/8a5JYb71zexTZLwsJCeyCK), with made-up data. Its first control picks the situation. Its buttons at a gate are gone. obs-html and the generic style give the real look.
+
+**What the person sees**
+
+1. The title is the one thing that matters now. The first line of this list that holds is the title:
+   - the states are not known: "SE does not know the step states yet";
+   - a gate is open: "Gate 2 waits for your bless, in the cockpit";
+   - a gate failed: "Gate 2 failed";
+   - a step is out of date: "Next: 2.1 User stories";
+   - otherwise: "Every step is green".
+2. Under the title: how many steps are out of date and unknown. A count of 0 is not shown.
+3. One foldable part per chapter, in the order of the process. A chapter with every step green and its gate passed is folded.
+4. One row per step: id, name and state. The state is a word with a coloured dot, never colour alone. The step in work is marked. An unknown step names the steps it waits for.
+5. One row per gate: not ready, open, passed or failed. A gate that is not ready names what it waits for. An open gate shows its number of open points. A gate passed with fixes lists them.
+6. No button acts. An open gate has the link "Open the cockpit". SE does not know the number of the issue, for it asks GitHub
+   nothing; the cockpit shows the gate among what waits for you. In a project without the flow tool the line says instead:
+   "type `se gate-2` in your own terminal".
+7. In a project without `se.yaml`, the page says that SE keeps no step states there.
+
+**How it works**
+
+One Go package in `se/process/pages/process/`. It holds no state and derives no step state.
+
+- Read: `Read(p sio.HubPort) (Model, error)`. Reads `steps/resolved`, `steps/gates` and `work/state`, and joins them by step id.
+- Page: `Content(m Model) frame.Page`. Pure: writes the page's notes from the model.
+- Live: nothing of its own. An open page asks for its data again every five seconds (#2661).
+- Entry: `Page(p sio.HubPort) data.Page`. The entry for the page list: name `process`, kind `Vault`, content and snapshot rule.
+
+The algorithm of `Read`:
+
+1. Take the steps in the order of `steps/resolved`, which is the order of the process.
+2. The chapter is the parameter `chapter` where the step has one, else the number before the first dot of its id. A step with neither goes into a last part, "Other steps".
+3. The state is `work/state.steps[id]`. A step with no entry, or a value that nobody provided, shows "?". It never shows green.
+4. The step in work is `work/state.step`. The out-of-date count comes from the same map.
+5. An unknown step waits for those of its `inputs` that are not green.
+6. The gate state, open points and fixes come from one function, `gates`. No other code reads a gate state.
+
+The report of a gate opens in a floating window, from the files that the gate step owns (`steps/gates`, the field `owns`).
+With no such file there is no link.
+
+A snapshot holds the states and gates of its moment.
+
+**Small changes beside the page**
+
+- `ch6/i2/contracts/contracts.cue`: `#Step` gets an optional `name`. The process model has it ("User stories"), but the message drops it. The export, `se/internal/msg` and the generated contract cases follow.
+- `se/internal/process/guidance.go`: `Steps` fills `name`.
+- `se/internal/pages/module.yaml`: `code` names `process/pages` already, so only the page's help entry is added.
+
+**Tests, written first**
+
+- `TestStatesOnThePage`: F7.b: a changed step is out of date, its reader unknown, the rest green; two reads give the same page.
+- `TestUnknownIsNeverGreen`: with a value not provided, or a step with no entry, the page shows "?".
+- `TestTitleNamesTheOneThing`: one case per title of the list above.
+- `TestThePageOnlyShows`: in the four gate states, served and as a snapshot, no element carries `data-se-action`; an open gate
+  names the cockpit, or the command in a project without the flow tool.
+- `TestThePageFollowsAChange`: a new `work/state` shows at the next read of the data.
+- `TestProcessPageKit`: the page test kit passes at 412 px and 1280 px, light and dark.
+- Contract cases: `verification.md` lists `steps/gates` 5 and `work/state` 3 for this issue. Its 6 cases of `gate/verdict` go to #2516.
+
+All run in memory on the fake hub. Only the browser stage of `TestProcessPageKit` needs `SE_REAL=1`. The story case `S12.u7.e1` turns green with this issue. `S12.u7.e2` and `S12.u7.e3`, the verdict, belong to the issue of a gate.
+
+| ID | Question | Met | ! | Evidence |
+| --- | --- | --- | --- | --- |
+| D1 | Are all interfaces named? | yes | | Reads `steps/resolved`, `steps/gates` and `work/state` of `se/internal/msg/contracts.cue`; is a `data.Page` in the list of pages. Message types: `msg.Step`, `msg.State`. Elements: Pages, Process steps, Work queue. |
+| D2 | Does it change a contract? | yes | | `#Step` gets the optional field `name`. It only adds, so it needs no bless from the person (DEC-U75). |
+| D3 | Which traps could sink the implementation? | yes | | (1) #2515 moves the gate states from `steps/gates` into `work/state`: only `gates` reads them, so read the contract as it is at build time. (2) Gate ids differ ("gate-6", "3.3"): use `kind`, never the form of the id. (3) `steps/resolved` carries no step state: read `work/state.steps`. (4) The page and the cockpit can differ for a moment: the page shows the folder, the cockpit shows GitHub. The page says so in its lead. |
+| D4 | Will the implementation be trivial? | no | | A page the person sees, and a new contract field. |
+| D5 | Can the implementation run in an API session? | yes | | It needs nothing from the person while it runs. |
+| D6 | Is there a mockup? | yes | | [Process view mockup](https://claude.ai/artifact/8a5JYb71zexTZLwsJCeyCK): six situations. The verdicts and the refusal in it are gone. |
+| D7 | Does the module state only things about itself? | yes | | The package gives its own page entry, which `data.List.Register` collects. Its folder is in the `code` list of the Pages manifest (MOD1.8). |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+| --- | --- | --- | --- |
+| CH1 | F61.d: the verdict on a gate is the bless of its issue. This page serves it no more. | Buttons for the verdict on this page | The owner: a gate is an issue with less. One way for every yes, and it works from a phone. |
+| CH2 | OP2: No wait for "Confirm on a page" (#2563). | Add it to `in` | The page has no button that acts. |
+| CH3 | OP3: #2661 serves the pages, and `se open process` opens this one. | A card of its own for the page server | #2560 has built a first server, and #2661 moves it to SE's local door. |
+| CH4 | "Keep backlogged" or "Work on it" is not asked here. | A question per item on this page | It is part of the gate's issue (#2517). |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+| --- | --- | --- | --- | --- | --- | --- |
+| OP1 | Where the process view lives. | DEC-U77 puts every cockpit view into the one cockpit file. That file has left SE: the cockpit is now se-flow's page, which reads only GitHub. Step states also count edits that are not committed, so GitHub cannot show them. | decision | A page that SE serves on your machine, or no page at all: then `/se:next` and the cockpit are what you have. The first departs from DEC-U77. | SE serves it as the page `process`, as designed here, but build it last: see first whether you miss it when the steps are issues. The record gets a line: views that need the working tree are served by SE. | |
+
+Bottom line: SE serves one page that shows the state of every step and gate; whether you want it is your choice, and it comes last.
+
+## Versions
+
+| Version | Date | Event | Model | What changed |
+|---|---|---|---|---|
+| v1 | 2026-12-20 | Sweep | | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix | | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Fix | | TR1 back-fill: the O2 tests tied to F7.b and F61.d in place of new sentences. |
+| v4 | 2026-12-21 | Design | opus | The Design chapter with its mockup, tests and three open points. |
+| v5 | 2026-12-22 | Design | | By session:session_01HPuFoKdcan9FobRjP7NfXc: a gate is an issue, so the page only shows. Its buttons and two of three open points go. |
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

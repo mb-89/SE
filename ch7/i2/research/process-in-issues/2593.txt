@@ -1,0 +1,92 @@
+---
+id: WQ5.2
+template: work-item
+template_version: 2
+group: WQ5
+in: ["WQ5.1", "PS3.5"]
+kind: feature
+element: Work
+serves: ["F56.b"]
+where: ["mb-89/se-flow: template/bless.js", "mb-89/se-flow: acts.js", "mb-89/se-flow: node/act.js", "mb-89/se-flow: commands/push.js", "se/internal/msg/contracts.cue", "se/internal/work/examples.cue", "se/internal/work/module.yaml", "se/internal/pages/module.yaml", "se/internal/guard/rung.go", "se/internal/process/examples.cue", "se/cmd/se/testdata/unreached.yaml"]
+refs: ["Source: ch6/i2/packages.yaml on claude/happy-tesla-va0d5i-night", "se-flow dev file: template/bless.js standsFor, acts.js pull and push, node/act.js gate"]
+guidance: [work agent, JavaScript in se-flow, Go code, interfaces]
+design_api: true
+design_trivial: false
+implementation_api: false
+implementation_trivial: false
+estimate_min: 120
+---
+# WQ5.2 Input bless
+
+## Overview
+
+Goal: what you blessed stays what you blessed.
+
+You bless a design. Then an agent builds it. Today the agent, or anybody on the web, can still change the text that you
+blessed, and nothing says so before the build starts. After this issue such a change is refused, or undone at once.
+
+Beside that, SE loses three requests of its own: `work/bless`, `work/send-back` and `plan/bless`. No program answers them. A
+bless and a send-back are acts of the flow tool, and the plan is blessed as an issue. So there is one way to bless, not two.
+
+Outcome: once the person blesses a design input, a write that changes the blessed part is refused or undone. This holds until the issue goes back to design.
+
+| ID | Question | Met | ! | Evidence |
+| --- | --- | --- | --- | --- |
+| O1 | Is it one thing? | yes | | "Keep a blessed design as it was blessed." The three requests go with it, for they were the older way to the same end. |
+| O2 | Which checks show it is done? | yes | | F56.b, "Test: a blessed input refuses changes". T1 `push` refuses a body whose blessed part changed. T2 the gate undoes an outside edit of the blessed part; T3 a write outside the blessed part passes. T4 after a send-back to design the input is open again; T5 the runner's hand-in is refused the same way. T6 `TestActsAreTheReservedRequests` in SE: the three names are in no contract, no port and no list of acts (F56.b). |
+| O3 | Do the run flags follow the criteria? | yes | | The design is API: no interface that the person shapes is in scope. The build needs a session: it is in two repositories, and a run may write only in its own. Neither phase is trivial: the freeze adds a guard to `push` and to the gate, and changes what an agent does with a bless with changes. |
+
+Bottom line: se-flow already records the hash of the blessed input but only checks it at the pull to build. This issue makes `push` and the gate refuse any change to that part while the bless holds, and SE drops its own unused bless.
+
+## Design
+
+**What exists.** The cards moved to se-flow (#2946, #2948). A bless is se-flow's answer comment. It holds `part_sha256`, the hash of the front matter, Overview and Design (`template/bless.js`, `blessedPart`, `record`). The pull from `input-blessed` to `build` checks that hash (guard "bless fits body"). Then the first commit of `work/<id>` holds the blessed text. Nothing refuses a later change. In `build` the agent can push a changed Design. On the web, anyone can edit the body. The gate only checks the template. SE's Go code sees none of these writes, so a freeze in `se/internal/work/bless/input.go` would never run on the real path (M1).
+
+**The rule.** The input is frozen when two conditions are true. (a) The newest answer comment for the `input` tab is a bless (`bless` or `bless-with-changes`). (b) The card is in one of these states: `input-blessed`, `build`, `wait-output` or `done`. A write is refused if the bless fits the body before the write (`standsFor`) and does not fit the body after it. A write outside the blessed part leaves the hash unchanged, so it passes. Examples: Versions rows, the Implementation and the Field report, and the session footer.
+
+**Where it is checked.**
+
+1. `template/bless.js`: a new pure function `frozenChange(before, after, comments, state)`. It returns null, or the refusal with cause, expectation and remedy. Rule id: `input.frozen`.
+2. `acts.js` `push`: calls the function before any step. The runner's hand-in uses the same act, so one check covers the CLI, the runner and the sweep. `push` gets the comments in `o.comments`.
+3. `commands/push.js`: reads the card's comments with a conditional request, as `pull` does already, and passes them on.
+4. `node/act.js` `gate`: on an `edited` event, checks the edit with the same function after the template check. If the edit breaks the freeze, the gate patches the body back to `changes.body.from` and comments. The gate's own revert starts no workflow, so it does not loop.
+5. `acts.js` `pull` (to `build`): the first commit holds the blessed part and also the person's text of a `bless-with-changes`. That commit is the whole blessed record.
+6. The agent's answer steps (the answer comment protocol, step 4): for `input` and `bless-with-changes`, the agent no longer edits the design input. The build follows the person's text, and the Implementation says where. The design input stays as blessed.
+
+**SE's own requests go.** It is a pull request of its own in SE, and neither waits for the other. `work/bless`,
+`work/send-back` and `plan/bless` leave `se/internal/msg/contracts.cue`, the examples in `se/internal/work/examples.cue`, the
+ports of Work and Pages, `Acts()` in `se/internal/guard/rung.go`, and the list of unreached names. The generated contract
+cases follow. Two examples of `guard/check` in `se/internal/process/examples.cue` use `work/bless` as their sample; they take
+`cfg/set`. In a project without the flow tool nothing changes: nobody answers these requests there either.
+
+| ID | Question | Met | ! | Evidence |
+| --- | --- | --- | --- | --- |
+| D1 | Are all interfaces named? | yes | | se-flow `template/bless.js` (`standsFor`, `blessedPart`, new `frozenChange`); `acts.js` acts `push` and `pull`; `commands/push.js`; `node/act.js` `gate` and `workflows/gate.yml` (unchanged); the answer comment protocol (`<!-- se:answer ... -->`). In SE: three requests of the contracts go. |
+| D2 | Does it change a contract? | yes | | se-flow: the `push` act refuses a new case (`input.frozen`); the gate undoes a new case; step 4 of the answer protocol changes for `input` with `bless-with-changes`. SE: `work/bless`, `work/send-back` and `plan/bless` go. No program answers or sends them. |
+| D3 | Which traps could sink the implementation? | yes | | (1) A send-back by the tool "checks fail" from `input-blessed` returns to `design`, and the newest input answer is still a bless. Condition (b) on the state keeps that input open (T4). (2) A bless with no `part_sha256` and no `body_sha256` fits every body. Such a bless freezes nothing, as it is today; every page bless writes `part_sha256` (`record`). (3) The integrator's plain bless comment is no answer record; `newest` skips it, so it freezes nothing. (4) A runner footer or Versions row must not count as a change; `blessedPart` already strips them, and T3 proves it. (5) In the gate, if the body before the edit did not fit the bless either, the gate does not revert. It comments only, like the template case. (6) `push` reads the comments with one more request; a conditional request with the ETag makes a quiet read free. (7) #2563 and #2526 take other requests out of the same files: whoever comes second merges first and makes the generated cases again. |
+| D4 | Will the implementation be trivial? | no | | Nothing is open or a spike. New: one pure function, two call sites, the comments read in `push`, the first commit text, one protocol paragraph. In SE, three requests go. |
+| D5 | Can the implementation run in an API session? | no | | It is in two repositories, so a session builds it. It needs nothing from the person after this bless. |
+| D7 | Does the module state only things about itself? | yes | | `frozenChange` states only whether a write changes its own card's blessed part; `push` and the gate state the refusal about that card. SE's modules state three requests less. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+| --- | --- | --- | --- |
+| CH1 | OP1: The freeze is built in se-flow, by its own pull request from this issue. | In SE's Go code (`se/internal/work/bless/input.go`) | Every write of an issue goes through se-flow. A check in SE would never run. #2597 and #2528 do the same. |
+| CH2 | OP2: SE's own `work/bless` goes, with `work/send-back` and `plan/bless`. | Forward them to se-flow in a later issue | The owner: no different mechanisms for different things. Nobody sends them, so there is nothing to forward. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+| --- | --- | --- | --- | --- | --- | --- |
+
+Bottom line: the freeze is one pure check in se-flow, called by `push` and by the gate. It refuses or undoes a change to the blessed part from the bless until the issue goes back to design. SE has no bless of its own any more.
+
+## Versions
+
+| Version | Date | Who | Change |
+| --- | --- | --- | --- |
+| v1 | 2026-12-20 | Sweep | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Runner | Design: the freeze goes into se-flow's `push` and gate; `where` and `estimate_min` follow. |
+| v4 | 2026-12-22 | session:session_01HPuFoKdcan9FobRjP7NfXc | Design: SE's own requests for a bless go, and both open points are answered. |

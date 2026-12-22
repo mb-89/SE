@@ -1,0 +1,177 @@
+---
+id: CK2.5
+template: work-item
+template_version: 2
+group: CK2
+in: ["CK2.2"]
+kind: feature
+element: Checks
+serves: ["F37.c", "F37.d", "F37.f"]
+blocked_by: ["#2524"]
+where: ["se/internal/checks/unneeded.go (new)", "se/internal/checks/nodes.go", "se/internal/checks/owner.go", "se/internal/checks/suspect.go", "se/internal/checks/traces.go", "se/internal/state/change.go", "se/internal/state/model.go", "se/internal/work/next.go", "se/internal/work/module.go", "se/internal/agent/agents/se.md", "se/tests/cases/S3.2.json"]
+refs: ["stories/story-03.2-feed-forward-a-late-idea.md", "use-cases/UC11", "#2524: it leaves one trace", "#2518: the review of a change at each gate", "#2519: the question at a gate what can go"]
+guidance: [work agent, Go code]
+design_api: true
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 60
+---
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-20 | Sweep |  | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Design |  | The Design chapter now defines pruning, specifies the suspect list, unreached chapters, orphans and Prune, and raises OP1 for Prune's caller. |
+| v3 | 2026-12-21 | Fix |  | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v4 | 2026-12-21 | Fix |  | TR1 back-fill: O1 evidence in the Met and Missing form. |
+| v5 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | The list of what a change touches exists already; what is left is what nothing needs any more, and the chapters a change does not reach. |
+| v6 | 2026-12-22 | Design | session:session_01HPuFoKdcan9FobRjP7NfXc | In a project with the flow tool, the removal is part of the issue that made a thing unneeded, and your bless of that issue is the yes. |
+
+# CK2.5 Suspects and pruning
+
+## Overview
+
+Goal: after a change you know what to rework, what can go, and what the change did not reach.
+
+A change to one requirement touches the design, the code and the tests that hang on it. SE already names these: "look
+again". That part stays as it is.
+
+Two things are missing:
+
+- **What can go.** When you remove a requirement, its design, code and tests stay behind. SE does not say so today.
+- **What the change did not reach.** SE names each later step without a touched item. It does not yet speak of
+  chapters, and the agent has no rule to ask you about it.
+
+What you will see:
+
+- `/se:next` names what no requirement needs any more, once the rework is done. For example: "no requirement needs any
+  more: D4, fee.py". The number S in the status bar counts each of them.
+- `se check --trace` lists them with the reason: "D4 (docs/design/D4.md) names R4, which is gone".
+- Nothing goes without your yes, and SE itself never deletes anything. The yes is your bless: the agent removes these
+  things on the branch of the issue whose change made them unneeded, and its hand-in names each one with the reason. You
+  bless the change and the removal together, or send it back and say what stays.
+- For a change to an earlier chapter, SE names each later chapter that it does not reach. The hand-in asks you whether
+  that is right.
+- In a project without the flow tool there are no issues. There the agent asks you both things in the chat, as you agreed
+  in story 3.2.
+
+There is no new command. `/se:next` shows the list.
+
+Something that never had a link is not in this list. It may only lack its link, and SE already warns of that.
+
+Outcome: a change yields exactly the items that hang on it, the items that nothing needs any more, and the chapters it does not reach.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Show what a change leaves to rework, remove or decide." |
+| O2 | Which checks show it is done? | yes | | F37.c: `TestSuspectsAreExactlyTheItemsThatTraceToTheChange`. F37.d: `TestOrphansAreListed`, and the agent case `S3.2.r3b` in `se/tests/cases/S3.2.json`, without the flow tool: on "no" each file stays, on "yes" the listed ones are gone and no other. The agent case `S3.2.r3c` (new), with the flow tool on the branch of an issue: the listed ones are gone, the text for the hand-in names each with its reason, and no question comes in the chat. F37.f: `TestUnreachedChapters`, one case per line of Design 3, and the case `UC11.f1`. |
+| O3 | Do the run flags follow the criteria? | yes | | Design and Implementation run in an API session: you agreed to the usage in story 3.2. You are asked when a project uses it, not while it is built. Neither is trivial: a wrong list would offer live work for removal. |
+
+Bottom line: SE lists what nothing needs any more and which chapters a change misses, and you decide by the bless of the issue.
+
+## Design
+
+**What is built.** Parts 1, 2, 3 and 5 are on the branch `work/CK2.5` and stay. New is the last point of part 2, and part 4.
+
+**1. What a change touches (F37.c).** Met for a changed text: `looks` in `se/internal/checks/ripple.go`, rule `trc-002`,
+goes step by step (`TestTheRippleGoesStepByStep`), and `se trace <id>` gives the whole reach (`TestTraceOfItems`). No
+second list is made.
+
+One older reader is left. `se change suspects <CR>` and `se change gates <CR>` read the trace through
+`se/internal/checks/traces.go`. It sees only front matter, no table row, no code and no test, and stops after two levels.
+So:
+
+- `Items` in `traces.go` gives the nodes of the one graph, each with what it rests on. Its own walk over the files goes.
+  A decision keeps its gate, read from the front matter of its file.
+- `suspects` in `se/internal/state/change.go` follows the links to the end. What hangs on a changed item directly is
+  "(rework)", all further ones are "(check)". The changed items are never in the list. The form of the answer stays.
+  `TestChangeSuspects` changes: C04 hangs on DEC3, so its answer now ends "s6: C04 (check)" and not "not reached: s6".
+
+**2. What nothing needs any more (F37.d).** `unneeded(g *graph, gone func(id string) bool) []Unneeded` in the new file
+`se/internal/checks/unneeded.go`. An `Unneeded` holds the node and the IDs it names that are gone.
+
+- Only a design item, a code file or a test can be in the list. A story, a use case, a requirement and an item of no kind
+  never are.
+- It is in the list when it names at least one item, and everything it names is gone or is in the list itself. So the
+  list grows down the chain: R4 is removed, D4 names only R4, the code names only D4.
+- One live link keeps it out. So does a link to a module, to a use of a contract, or to an item in the backlog.
+- An ID is gone when it has the form of an ID, no node has it, the index of the items does not know it, and no document
+  of the process defines it. These are the tests that `untraced` in `rules.go` makes for `trc-001`; they move into one
+  function that both use.
+
+Where it goes:
+
+- `publishTrace` in `owner.go` writes the IDs into `orphans` of `trace/current`. `Counts` in
+  `se/internal/work/state/writer.go` adds them to S today.
+- `se check --trace` lists them after the requirements, each with its place and the ID that is gone. You then see a slip
+  of the pen at once: "names R44, which is gone". A file is named whole only when each node of it is in the list; else
+  the line names the test and says that the file stays.
+- `next/get` (`se/internal/work/module.go`, text in `next.go`) reads `trace/current`. When `orphans` is not empty and
+  `suspects` is empty, the answer of `/se:next` gets a line. In a project with the flow tool (`state.Flow`): "no requirement
+  needs any more: D4, fee.py; remove them on the branch of the issue that made them unneeded, and name each in its
+  hand-in; se check --trace says why". Else, as built: "...; ask the person, and remove them only on their yes; se check
+  --trace says why".
+
+**3. The chapters it does not reach (F37.f).** `suspectLines` in `change.go` names each later step with no suspect today:
+"not reached: s7". `Step` in `se/internal/state/model.go` gets the chapter of `process.Use.Chapter`. Then:
+
+- a chapter whose steps after the start hold no suspect gives "chapter 8", once,
+- a chapter with one suspect gives nothing for its other steps,
+- a step without a chapter gives its ID, as today,
+- the order is the one of the process, so chapter 10 comes after 9,
+- no later chapter gives no such part; no changed item gives each later chapter; a gate alone never counts.
+
+**4. The agent.** The two rules in `se/internal/agent/agents/se.md` are built for the chat. They get the case with the flow
+tool first:
+
+- After an idea is written into its chapter, look which steps or chapters it does not reach. On the branch of an issue,
+  write one open point for them into the hand-in: "chapter 8 is not reached: is that right?". Without the flow tool, run
+  `se change suspects <CR>` and ask the person.
+- When SE names what no requirement needs any more: on the branch of the issue that made it so, remove it, and list each
+  thing with its reason in the hand-in, under the heading "Removed". Did no open issue make it so? Then it is an issue of
+  its own. Without the flow tool, show the list, ask, and remove only what the person agrees to.
+- In both cases: remove a whole file only when SE names the file, else the lines of the item or the test. A thing that
+  the person wants to keep gets its link corrected; until then the list stays.
+
+The list "Removed" ends with one open point: "These go: yes?". The flow tool lets no output with an open question in
+without a yes.
+
+**5. The change request in the trace.** `publishTrace` writes for each open change request of `docs/changes/` what its
+`changes:` list names into `links`, under its ID. `nodesOf` reads that list into its own field, not into the links, so
+that a change request is never something to look at again. This meets the example "the trace after CR-4" in
+`se/internal/checks/examples.cue`. Its test comes over from the package that #2524 deletes.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | `newGraph`, `publishTrace`, `trace/current` (`orphans`, `links`), `state.Change` with `checks.Items`, `process.Use.Chapter`, `next/get`. New: `unneeded`. |
+| D2 | Does it change a contract? | no | | `trace/current` and `next/get` keep their types. `orphans` was always empty, and gets its content. The text of `/se:next` gets one line. |
+| D3 | Which traps could sink the implementation? | yes | | 1. Live work offered for removal: a small project keeps R1 in `docs/need.md`, which gives no node. The function for "gone" asks the documents too, and a test holds this case. 2. The index does not answer: then nothing is gone, and the list is empty. 3. A cycle of two items that name only each other: neither has a gone ID below it, so neither is listed. Start from the gone IDs and grow. 4. A test file with one live test stays: judge per node, then per file. 5. The process of the cases S3.2.r3, S3.2.r4 and `UC11.f1` has no chapters: a step is named by its ID there, and these cases stay as they are. 6. With code and tests in the graph, a step that owns the code now has suspects and is no longer "not reached": that is meant. 7. `Owner.look` reads no file: the answer for "gone" comes from the index and from what the owner keeps of the documents. 8. A build that changes nothing visible goes in without a yes (`by_rule`): the open point of the list "Removed" stops that. |
+| D4 | Will the implementation be trivial? | no | | One new list, one reader replaced, three places that show it. |
+| D5 | Can the implementation run in an API session? | yes | | Nothing from the person. The agent case runs with a scripted answer. |
+| D7 | Does the module state only things about itself? | yes | | Checks states `orphans`; the Work queue reads it for S and `/se:next`. What the agent does with it is its rule in `se.md`. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | The agent removes, after your yes | A function `Prune` in SE that deletes files | Story 3.2 says "yes, remove them" and "the agent removes them". This also answers the old open point: who asks. |
+| CH2 | Unneeded means: what it named is gone | Each item with no link | An item with no link may be new work. `trc-001` warns of it already. |
+| CH3 | `/se:next` names the list when no look is open | At once | Story 3.2 says after the rework, and the rework may repair a link. |
+| CH4 | No warning for each unneeded item | A new rule | `trc-001` warns of the first one in the chain. The list and S are what you agreed to. |
+| CH5 | `se change suspects` stays, on the one graph | Delete the command | The cases of story 3.2 and UC11 use it, and it names the chapters. |
+| CH6 | OP1: `/se:next` names the orphans, and the agent asks you and removes them after your yes. | #2528 shows the list and calls a function `Prune`. | The list is part of this issue, and deleting a file needs no function of SE. So no other issue has to call one. |
+| CH7 | CH1 and CH6: your yes is the bless of the issue that made a thing unneeded, and the removal is in it | A question in the chat after each change | The owner: every process step goes through the issues. You see the change and what it leaves in one place. |
+| CH8 | The chat stays the way without the flow tool | No removal there | A project without GitHub has no issue to bless. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+
+Bottom line: one graph answers what a change touches, what nothing needs any more and which chapters it misses; the agent removes on the branch of the issue, and the bless is the yes.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_
