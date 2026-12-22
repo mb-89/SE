@@ -30,6 +30,7 @@ func TestFakeTakesCallsAtTheSameTime(t *testing.T) {
 	must(f.Push("origin", "main"))
 	other, err := f.Clone(url, files.NewFake(files.Rules{}))
 	must(err)
+	must(other.CheckoutNew("side")) // a lease push of main could win, and the push of main would be refused
 	if t.Failed() {
 		t.FailNow()
 	}
@@ -57,7 +58,7 @@ func TestFakeTakesCallsAtTheSameTime(t *testing.T) {
 		"lease": func(int) {
 			_, err := other.RemoteTags(url)
 			must(err)
-			_ = other.PushWithLease("origin", "main", first)
+			_ = other.PushWithLease("origin", "side", first)
 		},
 		"worktree": func(i int) {
 			d := fmt.Sprint("/w", i)
