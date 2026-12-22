@@ -285,6 +285,8 @@ type Named struct {
 	Says string `json:"says"`
 
 	Short bool `json:"short,omitzero"`
+
+	Example bool `json:"example,omitzero"`
 }
 
 type HoldItems struct {

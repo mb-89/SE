@@ -412,6 +412,42 @@ func label(text, name string, all []msg.Named) string {
 	return rest[:end]
 }
 
+// Lack is an item with no example, and the line of the text where it starts.
+type Lack struct {
+	ID   string
+	Line int
+}
+
+// concrete is what an example has and words about it have not: a number, a name in code or in quotes, a file.
+var concrete = regexp.MustCompile("[0-9]|`[^`]+`|\"[^\"]+\"|“[^”]+”|\\b[\\w-]+\\.[a-z]{2,4}\\b")
+
+// NoExample gives the items of a hold that lack the example their label owes. It sees whether an example stands there, not
+// whether it is a good one.
+func NoExample(h msg.Hold, text string) []Lack {
+	if h.Items == nil {
+		return nil
+	}
+	var out []Lack
+	for _, l := range h.Items.Labels {
+		if !l.Example {
+			continue
+		}
+		for _, id := range itemIDs(text, h.Items.Prefix) {
+			if concrete.MatchString(label(item(text, h.Items.Prefix, id), l.Name, h.Items.Labels)) {
+				continue
+			}
+			line := 0
+			for _, m := range itemStart(h.Items.Prefix).FindAllStringSubmatchIndex(text, -1) {
+				if n, _ := strconv.Atoi(text[m[2]:m[3]]); line == 0 && h.Items.Prefix+strconv.Itoa(n) == id {
+					line = 1 + strings.Count(text[:m[2]], "\n")
+				}
+			}
+			out = append(out, Lack{id, line})
+		}
+	}
+	return out
+}
+
 // names says whether a text names the item id, also inside a name of code: "test_r1_finds", "TestR1Finds".
 func names(text, id string) bool {
 	prefix := strings.TrimRight(id, "0123456789")

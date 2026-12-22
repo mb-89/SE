@@ -41,8 +41,11 @@ type checkRun struct {
 	mods0    []Module
 	modsErr  error
 	modsRead bool
-	missed   []Missed // the rules that could not do their work
-	broken   error    // an input that is there and cannot be read: the run gives no answer
+	// model are the steps of the process, read once per run
+	model     []state.Step
+	modelRead bool
+	missed    []Missed // the rules that could not do their work
+	broken    error    // an input that is there and cannot be read: the run gives no answer
 }
 
 // Missed is an input that is missing, and the rules that did not check because of it.

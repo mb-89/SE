@@ -281,6 +281,9 @@
       - kind: guard
         text: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
         topic: guard.files.outside
+      - kind: rule
+        text: A requirement with an example, one input and the output you expect, means the same to the person and to the agent, and a test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
+        topic: no-example
       - kind: term
         see:
           - cfg get
@@ -476,7 +479,7 @@
     parameters:
       - help: the level of the finding that a requirement has no example (an input and the output you expect)
         key: finding.no-example
-        schema: '"off" | "info" | "warn" | *"error" | "critical"'
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
       - help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
         key: finding.links.missing
         schema: '"off" | "info" | "warn" | *"error" | "critical"'
@@ -626,7 +629,7 @@
         name: files.outside
         remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
     title: Checks
-  hash: b8d7250512c9
+  hash: a8ed41d9ff1f
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -2483,7 +2486,7 @@
         name: push
         places:
           shell: checks the committed work and pushes it to the remote
-          tool: checks the committed work and pushes it to the remote; for a package, merges the base and pushes the package branch
+          tool: checks the committed work and pushes it to the remote; for a package, merges the base and pushes the package branch; the answer says what the remote holds and what is left, so no Git command is needed after it
         purpose: push the committed work, once the checks pass
         replaces:
           - git push by the agent
@@ -2665,7 +2668,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: 185e2a15f7c6
+  hash: ec1385fb1d55
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

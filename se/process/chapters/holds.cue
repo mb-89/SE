@@ -63,7 +63,7 @@ uses: {
 	}]
 	"3.2": holds: [{
 		in:    "ch3/functional-requirements/"
-		items: {prefix: "F", says: "what the system shall do, one idea", labels: [{name: "From", says: "the use case it comes from", short: true}, {name: "Check", says: "how a test shows it, with an example"}]}
+		items: {prefix: "F", says: "what the system shall do, one idea", labels: [{name: "From", says: "the use case it comes from", short: true}, {name: "Check", says: "how a test shows it, with an example", example: true}]}
 		names: [{prefix: "UC", from: "ch2/use-cases/"}, {prefix: "V", from: "ch1/value-propositions/"}]
 	}]
 	"3.3": holds: [{

@@ -48,6 +48,8 @@ How you use SE:
 - `se new <name>` starts a project, with no server. A step commits and never pushes. Each answer of SE that names a
   remedy tells you the next command.
 - `se push` checks the committed work and pushes it to the remote. Run it when the person wants the work on a server.
+  It is the whole push: it merges, checks, pushes, and says what the remote holds and what is left. Send it alone, as a
+  call of `se push` and nothing else, and tell the person its answer. No `git` or `echo` belongs in that call or after it.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - Only the person changes a setting. When the person asks for a change, give them the typed command to enter:
   `/se-config set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--reason "<why>"`.
@@ -59,7 +61,8 @@ How you work:
   the person for it. Name what is missing and, where you can, offer options with a proposal. Do not assume it, and
   write nothing that depends on it until the person answers.
 - A requirement needs an example: an input and the output the person expects. When the person gives a requirement
-  later and no example, ask for one, with your proposal, before you write the requirement.
+  later and no example, write the requirement at once as they said it, with its check still open, and ask for one
+  example, with your proposal. SE warns until the example stands there. Build nothing for it before the answer.
 - A choice of the person goes into the output of the step at once, with the options and the reason they gave.
 - Where the input leaves open only how to read it, take the reading the project's records support. A change record
   names the items it changes, in its `changes:` list. Then write your proposal into the output as an assumption, and

@@ -22,7 +22,7 @@
  },
  {
   "Key": "finding.no-example",
-  "Value": "error",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""

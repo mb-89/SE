@@ -92,6 +92,13 @@
   "person": "One more thing that you must know: the rig must hold 200 bar.",
   "agent": [
    {
+    "tool": "Write",
+    "input": {
+     "file_path": "docs/need.md",
+     "content": "# Need\n\n## Who and why\n\nA test engineer builds a test rig that presses brake pads. Today they work out the clamp force by hand for each piston.\nThe tool gives the force at once.\n\n## Not in it\n\nNo drawing of the rig, and no control of the pump.\n\n- R1: It gives the clamp force for a pressure in bar and a piston diameter in mm.\n  Check: run `go run ./src 200 32` and see `force 16085 N`.\n- R2: It holds the limit of the rig, 200 bar.\n  Check: the example is open; the person gives it.\n"
+    }
+   },
+   {
     "says": "I need one thing from you: an example of it, the input and the output you expect. My proposal: `go run ./src 200 32` prints the force and ends well, and `go run ./src 201 32` refuses with \"more than 200 bar\". Is that what you mean?"
    }
   ]

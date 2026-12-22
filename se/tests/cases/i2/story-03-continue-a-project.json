@@ -325,21 +325,26 @@
    "S3.r5"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u5.e2"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "at": "6",
+   "look": [
+    {
+     "cmd": "se status W",
+     "until": "no-example"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "open findings: warnings",
+    "no-example@docs/need.md"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The count W of the status bar holds it. The level is the setting finding.no-example, warn by default."
  },
  {
   "id": "S3.u6.e1",

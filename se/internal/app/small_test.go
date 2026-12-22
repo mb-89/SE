@@ -24,8 +24,8 @@ Kim keeps the family photos in one folder. Many stand there twice, and Kim compa
 
 ## Requirements
 
-- R1: It lists the photos with the same content. Check: put a copy of one photo in the folder; the two names stand in one group.
-- R2: It changes no file. Check: list the folder before and after a run; both lists are equal.
+- R1: It lists the photos with the same content. Check: put a copy of one photo in the folder; "a.jpg" and "b.jpg" stand in one group.
+- R2: It changes no file. Check: "ls -l photos" before and after a run gives the same list.
 
 ## Not in it
 
@@ -432,5 +432,41 @@ func TestFromSmallToFull(t *testing.T) {
 	code, out, errs := run(x, "", "state")
 	if code != 0 || errs != "" || !strings.Contains(out, "next: 1.0") || strings.Contains(findingsOf(x), "se-005") {
 		t.Errorf("after the change: %d %q %q %s", code, out, errs, findingsOf(x))
+	}
+}
+
+// Story 3: a requirement with no example of an input and the output is a warning; the example closes it. The warning
+// stops no step and no push, and the project's setting takes it off.
+func TestARequirementWithNoExampleIsAWarning(t *testing.T) {
+	x, write, _ := small(t)
+	warnings := func() []string {
+		t.Helper()
+		if code, _, errs := run(x, "", "check", "docs/need.md"); code != 0 {
+			t.Fatalf("se check: %d %q", code, errs)
+		}
+		o, err := checks.Open(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, f := range o.Findings {
+			if f.Rule == checks.ExampleRule {
+				out = append(out, f.Severity+" "+f.Cause)
+			}
+		}
+		return out
+	}
+	const vague = "- R3: It holds the pressure. Check: look whether the rig holds the pressure.\n"
+	need := strings.Replace(goodNeed, "\n## Not in it", vague+"\n## Not in it", 1)
+	write("docs/need.md", need)
+	if w := warnings(); len(w) != 1 || !strings.HasPrefix(w[0], "warning R3 ") {
+		t.Fatalf("warnings %q; want one, of R3", w)
+	}
+	if code, _, errs := run(x, "", "need"); code != 0 {
+		t.Errorf("the warning stops the step: %q", errs)
+	}
+	write("docs/need.md", strings.Replace(need, "look whether the rig holds the pressure", "set 200 bar and read 200 bar after a minute", 1))
+	if w := warnings(); len(w) != 0 {
+		t.Errorf("with the example: %q", w)
 	}
 }

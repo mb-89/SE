@@ -346,6 +346,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: "tst-002", reads: contracts, find: untested, tree: true},
 		{id: "ids-001", reads: md, find: duplicateID, tree: true},
 		{id: "ids-002", reads: md, find: notTaken, tree: true},
+		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
 	}
@@ -371,7 +372,7 @@ func levels() map[string]string {
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
 		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",
 		"tst-004": "error", "tst-005": "info",
-		"step.output-says": "error"}
+		"step.output-says": "error", ExampleRule: "warning"}
 }
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
@@ -427,6 +428,9 @@ func checkFile(x sio.IO, chat, p string, tree bool, t *checkRun) (found []Findin
 	}
 	for _, r := range rules {
 		severity, on := level(in, r.id, "")
+		if on && r.id == ExampleRule {
+			severity, on = t.level(r.id, severity)
+		}
 		if !on {
 			continue
 		}

@@ -55,7 +55,7 @@ package model
 })
 
 // #Named is a part with a name. short: an id, a name or a number is enough for its value.
-#Named: close({name!: string & !="", says!: string & !="", short?: bool})
+#Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool})
 
 // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
 #StepModel: close({

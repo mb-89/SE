@@ -164,6 +164,7 @@ package msg
 	name: #Text @go(,type=string)
 	says: #Text @go(,type=string)
 	short?: bool // an id, a name or a number is enough
+	example?: bool // it must hold a concrete example: an input and the output you expect
 }
 
 #HoldItems: {

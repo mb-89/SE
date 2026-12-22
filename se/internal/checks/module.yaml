@@ -13,7 +13,7 @@ commands:
     waits-for: the release element in the hub; se push release releases until then
 parameters:
   - key: finding.no-example
-    schema: '"off" | "info" | "warn" | *"error" | "critical"'
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that a requirement has no example (an input and the output you expect)
   - key: finding.links.missing
     schema: '"off" | "info" | "warn" | *"error" | "critical"'
@@ -78,6 +78,9 @@ sentinel:
     expectation: an agent writes only where the session works, or into the temp folder
     remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
 help:
+  - topic: no-example
+    kind: rule
+    text: A requirement with an example, one input and the output you expect, means the same to the person and to the agent, and a test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
   - topic: finding
     kind: term
     text: A finding is what a check or a monitor reports - its rule, its severity (information, warning, error or critical), its cause, the expectation and the remedy.

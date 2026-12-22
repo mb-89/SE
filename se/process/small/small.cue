@@ -17,7 +17,7 @@ uses: {
 			items: {
 				prefix: "R"
 				says:   "one thing that it must do"
-				labels: [{name: "Check", says: "what you do and what you must then see, with an example"}]
+				labels: [{name: "Check", says: "what you do and what you must then see, with an example", example: true}]
 			}
 		}]
 	}
