@@ -39,7 +39,11 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if refused != nil {
 			return *refused
 		}
-		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID))))
+		late, refused := reviewed(x, s, model)
+		if refused != nil {
+			return *refused
+		}
+		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID, late...))))
 		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.Judge, s.ID) {
 			v := verdict(x, s, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
@@ -49,6 +53,11 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		return a
 	case st.Waits[s.ID] != "" && st.Gate[s.ID] != "open": // an open gate with an old report gets its brief below
 		return cli.Refuse("step "+s.ID+" is not done: "+st.Waits[s.ID], "se state names what comes next")
+	}
+	if st.Gate[s.ID] == "open" { // a gate that was passed before, after a preparation that did not say its review
+		if a := onlyChecks(x, s, model); a != nil {
+			return *a
+		}
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
@@ -90,6 +99,13 @@ func brief(x sio.IO, s state.Step, early bool) string {
 	b, err := process.BriefOf(r, s.ID)
 	if err != nil {
 		return ""
+	}
+	if r, ok, err := reviewOf(x, s); ok && err == nil && r.Size == state.SizeDelta {
+		var changed []process.Changed
+		for _, e := range r.Edits {
+			changed = append(changed, process.Changed{Name: e.ID, Was: e.Was, Now: e.Now})
+		}
+		b = b.ForChange(r.Base.Commit, r.Part(), r.Paths, changed)
 	}
 	return "\nstart a reviewer with a fresh context, and give it only this:\n" + b.Text()
 }

@@ -147,6 +147,21 @@ func Items(h msg.Hold, f sio.Files) ([]Item, error) {
 	return out, nil
 }
 
+// ItemText is an item that an output defines, with its text.
+type ItemText struct{ ID, Text string }
+
+// ItemTexts gives the items that the text of the hold's output defines.
+func ItemTexts(h msg.Hold, text string) []ItemText {
+	if h.Items == nil {
+		return nil
+	}
+	var out []ItemText
+	for _, id := range itemIDs(text, h.Items.Prefix) {
+		out = append(out, ItemText{id, strings.TrimSpace(strings.TrimLeft(item(text, h.Items.Prefix, id), ":.* "))})
+	}
+	return out
+}
+
 // itemFaults gives the faults of the items a hold defines.
 func itemFaults(h msg.Hold, text string) []string {
 	i := h.Items

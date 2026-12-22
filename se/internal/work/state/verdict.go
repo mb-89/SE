@@ -27,6 +27,7 @@ const (
 	TrailerVerdict = "SE-Verdict"
 	TrailerFix     = "SE-Fix"
 	TrailerOf      = "SE-Verdict-Of"
+	TrailerReview  = "SE-Review"  // in the checkpoint of a gate preparation: the review that a late change asks for
 	TrailerBacklog = "SE-Backlog" // the answer of the person for a backlogged item: "keep F12 <file>" or "work F12 <file>"
 )
 
@@ -157,6 +158,24 @@ func (s Step) Judged() bool {
 	return slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Verdict })
 }
 
+// VerdictIn gives the verdict that the commit c records; false for none.
+func VerdictIn(c sio.Commit) (Verdict, bool) {
+	v, ok := verdictOf(c.Trailers.Get(TrailerVerdict))
+	if !ok {
+		return Verdict{}, false
+	}
+	v.Commit, v.At, v.Of = c.ID, c.Date, c.Trailers.Get(TrailerOf)
+	for _, t := range c.Trailers {
+		if t.Key == TrailerFix {
+			v.Fixes = append(v.Fixes, t.Value)
+		}
+		if a, ok := answerOf(t.Value); ok && t.Key == TrailerBacklog {
+			v.Backlog = append(v.Backlog, a)
+		}
+	}
+	return v, true
+}
+
 // judge finds the verdict that counts for each gate, and what waits for one. marks are the checkpoints, newest first, and
 // ids gives the step of a trailer. A verdict counts while neither the report nor the gate preparation has a newer
 // checkpoint: it is on the text that the person saw.
@@ -166,6 +185,7 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			continue
 		}
 		newer := "" // the step of the newest checkpoint of the gate and of what it reads
+		review := ""
 		var v Verdict
 		for _, c := range marks {
 			id := ids[c.Trailers.Get(vc.TrailerStep)]
@@ -173,18 +193,10 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 				continue
 			}
 			newer = id
-			if value := c.Trailers.Get(TrailerVerdict); value != "" && id == s.ID {
-				v, _ = verdictOf(value)
-				v.Commit, v.At, v.Of = c.ID, c.Date, c.Trailers.Get(TrailerOf)
-				for _, t := range c.Trailers {
-					if t.Key == TrailerFix {
-						v.Fixes = append(v.Fixes, t.Value)
-					}
-					if a, ok := answerOf(t.Value); ok && t.Key == TrailerBacklog {
-						v.Backlog = append(v.Backlog, a)
-					}
-				}
+			if id == s.ID {
+				v, _ = VerdictIn(c)
 			}
+			review = c.Trailers.Get(TrailerReview)
 			break
 		}
 		if v.Word != "" {
@@ -205,6 +217,8 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 				st.Waits[in] = s.ID + " " + v.Line() + ": make each fix, name it in the output of " + in + " with its place, and end " + in + " again: " + strings.Join(v.Fixes, "; ")
 			}
 		case v.Word != "":
+		case newer != s.ID && review != "": // the person passed it before
+			st.Waits[s.ID] = review
 		case newer != s.ID:
 			st.Waits[s.ID] = "its report is older than the gate preparation: a reviewer with a fresh context writes a new one"
 		case ok:

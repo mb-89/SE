@@ -66,7 +66,8 @@ yes, remove them
 There is no `se unneeded`.
 
 ### Read what changed at each gate it crosses
-Parked: whether a change gets a delta review at each gate it crosses. What changed is read through the trace filter:
+At each gate that the change crosses, the reviewer reads only what changed since your verdict there. What changed is read
+through the trace filter:
 ```page
 cockpit: open the trace, filter "iteration: 2 and downstream: CR-4"
 # expect: only the items that changed in iteration 2 and lie downstream of CR-4

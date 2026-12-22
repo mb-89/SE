@@ -283,11 +283,20 @@ func suspectLines(later []Step, rework, check map[string]bool, all []Item) strin
 // decision; else the tools only.
 func gateLines(later []Step, c changeRequest, rework, check map[string]bool, all []Item) string {
 	var lines, delta, tools []string
+	var changed, reached []Item
+	for _, it := range all {
+		if it.Kind == "" {
+			continue // a row of a table that says nothing of its kind: the forecast leaves it to the review
+		}
+		if slices.Contains(c.Changes, it.ID) {
+			changed = append(changed, it)
+		} else if rework[it.ID] || check[it.ID] {
+			reached = append(reached, it)
+		}
+	}
 	var touched []string
-	for _, kind := range []string{"requirement", "interface", "budget", "decision"} {
-		if slices.ContainsFunc(all, func(it Item) bool {
-			return it.Kind == kind && (rework[it.ID] || check[it.ID] || slices.Contains(c.Changes, it.ID))
-		}) {
+	for _, kind := range []string{"requirement", "interface", "budget", kindDecision} {
+		if slices.ContainsFunc(slices.Concat(changed, reached), func(it Item) bool { return it.Kind == kind }) {
 			touched = append(touched, kind)
 		}
 	}
@@ -295,16 +304,10 @@ func gateLines(later []Step, c changeRequest, rework, check map[string]bool, all
 		if !s.Gate {
 			continue
 		}
-		var overturned []string
-		for _, it := range all {
-			if it.Kind == "decision" && it.Gate == s.ID && slices.Contains(c.Changes, it.ID) {
-				overturned = append(overturned, it.ID)
-			}
-		}
-		switch {
-		case len(overturned) > 0:
-			lines = append(lines, "gate "+s.ID+" decision "+strings.Join(overturned, ", ")+" changes: full review of gate "+s.ID)
-		case len(touched) > 0:
+		switch size, why := sizeOf(s, changed, reached); size {
+		case SizeFull:
+			lines = append(lines, "gate "+s.ID+" "+strings.TrimSuffix(strings.TrimPrefix(why, "the "), "changed")+"changes: full review of gate "+s.ID)
+		case SizeDelta:
 			delta = append(delta, s.ID)
 		default:
 			tools = append(tools, s.ID)
