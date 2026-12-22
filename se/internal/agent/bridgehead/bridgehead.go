@@ -55,6 +55,12 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	if p.Feed != nil && (ev.Kind == "session-start" || ev.Kind == "prompt") && project(fs) {
 		_ = p.Feed.Refresh(h) // the band shows what it can; a failure never stalls the agent (C25)
 	}
+	if h == nil && ev.Kind == "prompt" {
+		if !p.project() {
+			return 0, "", ""
+		}
+		return ad.Answer(unfinished("UserPromptSubmit", noHub, stdin))
+	}
 	if a, ok := typedAnswer(ev, h, p.Notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
 		if ev.Kind == "prompt" {
 			a.Context = join(a.Context, guide(ev, h, p.Guide))
@@ -70,7 +76,10 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	if s, ok := session(ev, env); ok {
 		written := write(h, s)
 		a := with(p.work(ev, env), identify(ev, env, fs))
-		// No hub: the start still identifies, and adds nothing else (DEC-U84).
+		// No hub: the start still identifies (DEC-U84), and says that SE does not know the project yet.
+		if h == nil && ev.Kind == "session-start" && p.project() {
+			a = with(a, unfinished("SessionStart", noHub, stdin))
+		}
 		if written == nil {
 			if lines, err := restate(ev, env, p); err == nil && len(lines) > 0 {
 				a.Context = join(a.Context, lines)
@@ -252,10 +261,13 @@ func join(context string, lines []string) string {
 	return strings.TrimPrefix(context+"\n"+strings.Join(lines, "\n"), "\n")
 }
 
+// noHub is why a hook got no answer of the hub: its workspace did not open yet.
+const noHub = "the hub does not open this workspace"
+
 // write writes the session message on session/events.
 func write(h sio.Hub, s *msg.Session) error {
 	if h == nil {
-		return errors.New("the hub does not open this workspace")
+		return errors.New(noHub)
 	}
 	p, err := h.Port(Instance)
 	if err != nil {
@@ -267,7 +279,7 @@ func write(h sio.Hub, s *msg.Session) error {
 // check asks guard/check for the verdict of a.
 func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 	if h == nil {
-		return nil, errors.New("the hub does not open this workspace")
+		return nil, errors.New(noHub)
 	}
 	p, err := h.Port(Instance)
 	if err != nil {
