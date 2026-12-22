@@ -30,8 +30,12 @@ type Result struct {
 	// Rest is the hash of the files of the tree that a Go test can read beside its inputs (treeHashes): a run of every
 	// test needs a pass with the same rest.
 	Rest string `json:"rest,omitempty"`
-	line int    // the line of the test in its file, for its finding
-	out  string // what a failed test printed
+	// Flaky marks a result that the kept results contradict on the same inputs (CK3.4 F3): a pass once and a fail once.
+	// It stays with the result until the inputs change, and such a pass is no kept pass.
+	Flaky bool    `json:"flaky,omitempty"`
+	line  int     // the line of the test in its file, for its finding
+	out   string  // what a failed test printed
+	took  float64 // the seconds that the test took, for results/tests
 }
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.
@@ -80,7 +84,7 @@ func keepResults(x sio.IO, r Results) error {
 	}
 	if last, err := ResultsFor(x.Files, r.Tree); err == nil {
 		for _, t := range last.Tests {
-			if t.Result == "pass" && !now[t.ID] {
+			if (t.Result == "pass" || t.Result == "fail") && !now[t.ID] {
 				r.Tests = append(slices.Clip(r.Tests), t)
 			}
 		}
@@ -133,10 +137,15 @@ func passed(f sio.Files) map[Result]bool {
 			continue
 		}
 		for _, t := range r.Tests {
+			flaky := t.Flaky // the pass of a flaky test is no pass: it runs again until its inputs change (CK3.4 F3)
+			t.Flaky = false
 			alone := t
 			alone.Rest = ""
 			switch {
 			case t.Inputs == "":
+			case flaky:
+				t.Result, alone.Result = "fail", "fail"
+				failed = append(failed, t, alone)
 			case t.Result == "pass":
 				out[t], out[alone] = true, true
 			case t.Result == "fail":

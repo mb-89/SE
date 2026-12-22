@@ -246,7 +246,8 @@ func TestFindingOfATestThatDidNotRunStays(t *testing.T) {
 		t.Errorf("another test: %q", got)
 	}
 	delete(fail, "m/a.TestA")
-	if got := causes(`a\a_test.go::TestA`); len(got) != 0 { // as a Windows shell writes it
+	// the path as a Windows shell writes it; the same files gave a fail before, so the note of a flaky test opens (CK3.4)
+	if got := causes(`a\a_test.go::TestA`); !slices.Equal(got, []string{"TestA gave a pass and a fail on the same inputs"}) {
 		t.Errorf("a pass: %q", got)
 	}
 }

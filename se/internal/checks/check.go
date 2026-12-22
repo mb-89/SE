@@ -437,7 +437,8 @@ func levels() map[string]string {
 		"trc-001": "warning", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
 		issuerefs.Defers: "warning", issuerefs.Bare: "warning",
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
-		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error"}
+		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",
+		"tst-004": "error", "tst-005": "info"}
 }
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the

@@ -239,6 +239,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	}
 	o.Took = x.Clock.Now().Sub(start)
 	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
+	markFlaky(x.Files, o.Tests)
 	if o.Skips = skipLine(all.skipped); o.Skips != "" {
 		o.Notes = append(o.Notes, cli.Note{Cause: o.Skips, Remedy: "give each what its reason names, then se test <test>"})
 	}
@@ -313,7 +314,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	o, err := selectTests(x, ask, "HEAD", changed, tree, progress)
 	if err == nil {
-		err = keepFindings(x, o)
+		if err = keepFindings(x, o); err == nil {
+			err = publishRun(x, o.Tests)
+		}
 	}
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
@@ -396,10 +399,6 @@ func renew(x sio.IO, ask Ask, changed []string) (renewed []string, o Outcome, no
 	return renewed, o, now, err
 }
 
-// TestRule is E7's rule of a test with no pass for its inputs (C05, F27): it failed, or a change affects it and
-// it has not run since.
-const TestRule = "tst-001"
-
 // keepFindings reports the tests of the run to E6. A close is for a whole file (findings), so the open finding of a
 // test of that file that did not run now is reported again: only its own pass closes it.
 func keepFindings(x sio.IO, o Outcome) error {
@@ -422,7 +421,7 @@ func keepFindings(x sio.IO, o Outcome) error {
 	notRun := func(f api.Finding) bool {
 		is := func(id string) bool {
 			file, name, _ := strings.Cut(id, "::")
-			return f.Path == file && f.Cause == name+failed
+			return f.Path == file && strings.HasPrefix(f.Cause, name+" ")
 		}
 		for id, why := range o.Left {
 			if why != ReasonPassed && why != ReasonContract && is(id) {
@@ -432,7 +431,7 @@ func keepFindings(x sio.IO, o Outcome) error {
 		return slices.ContainsFunc(o.Tests, func(t Result) bool { return t.Result == "skip" && is(t.ID) })
 	}
 	for _, f := range open.Findings {
-		if f.Rule == TestRule && notRun(f) {
+		if (f.Rule == TestRule || f.Rule == AffectedRule || f.Rule == FlakyRule) && notRun(f) {
 			fs = append(fs, f)
 		}
 	}
@@ -441,30 +440,6 @@ func keepFindings(x sio.IO, o Outcome) error {
 
 // failed ends the cause of the finding of a failed test, after its name.
 const failed = " failed"
-
-// findings gives the findings of the tests that ran: tst-001 closed on each test file, then one error per failed
-// test.
-func findings(tests []Result) []api.Finding {
-	var out []api.Finding
-	for _, t := range tests {
-		if file, _, _ := strings.Cut(t.ID, "::"); !slices.ContainsFunc(out, func(f api.Finding) bool { return f.Path == file }) {
-			out = append(out, api.Closed(TestRule, file))
-		}
-	}
-	for _, t := range tests {
-		file, name, _ := strings.Cut(t.ID, "::")
-		cause := name + failed
-		switch {
-		case t.Result == "pending":
-			cause = name + " has no pass since a change it builds from"
-		case t.Result != "fail":
-			continue
-		}
-		out = append(out, api.Finding{Rule: TestRule, Path: file, Line: t.line, Severity: "error", Cause: cause,
-			Remedy: "fix it, then se test"})
-	}
-	return out
-}
 
 // AfterChange is what E7 says after a tool call changed the file p: the tests it affects with no pass kept, as
 // findings (F27), and, when the project allows background runs, the line that they run once their inputs are quiet

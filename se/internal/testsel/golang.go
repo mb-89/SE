@@ -379,7 +379,8 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			case res == "pass" && inputs[t.pkg] == "":
 				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
 			}
-			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: text})
+			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: text,
+				took: report.took[t.key()]})
 			for id, why := range report.skipped {
 				if rest, ok := strings.CutPrefix(id, t.key()); ok && (rest == "" || rest[0] == '/') {
 					out.skipped[t.id()+rest] = why
@@ -729,12 +730,13 @@ func below(f sio.Files, dir string, depth int) []string {
 type goReport struct {
 	result, skipped map[string]string
 	output          map[string][]string
-	failed          map[string]bool // the packages with a failed test that the answer names (explain)
+	took            map[string]float64 // the seconds of each test
+	failed          map[string]bool    // the packages with a failed test that the answer names (explain)
 	stderr          string
 }
 
 func newGoReport() goReport {
-	return goReport{map[string]string{}, map[string]string{}, map[string][]string{}, map[string]bool{}, ""}
+	return goReport{map[string]string{}, map[string]string{}, map[string][]string{}, map[string]float64{}, map[string]bool{}, ""}
 }
 
 // read adds the answer r of one run, one event a line. A fail stays a fail. A line that is not an event is left out.
@@ -742,7 +744,10 @@ func (g *goReport) read(r sio.Result) {
 	g.stderr += r.Stderr
 	builds := map[string][]string{} // what the build of a package printed
 	for _, l := range strings.Split(r.Stdout, "\n") {
-		var e struct{ Action, Package, Test, Output, ImportPath, FailedBuild string }
+		var e struct {
+			Action, Package, Test, Output, ImportPath, FailedBuild string
+			Elapsed                                                float64
+		}
 		if json.Unmarshal([]byte(l), &e) != nil {
 			continue
 		}
@@ -763,6 +768,7 @@ func (g *goReport) read(r sio.Result) {
 			if top != e.Test {
 				continue
 			}
+			g.took[key] += e.Elapsed
 			if g.result[key] != "fail" {
 				g.result[key] = e.Action
 			}
