@@ -261,9 +261,13 @@ func TestRealGitFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, ".git"), []byte("gitdir: ../main/.git/worktrees/w\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	d := openAt(t, root, "docs/deep")
+	d := openAt(t, root, "docs/deep", ".se")
 	d.write(t, "docs/deep/a.md")
 	next(t, d, "docs/deep/a.md")
+	d.write(t, "docs/deep/b.md")
+	if got := until(t, d, 1); slices.ContainsFunc(got, func(c sio.Change) bool { return c.Lost }) {
+		t.Errorf("the changes before a mark: %v; want none lost, for each Lost reads the whole tree again", got)
+	}
 }
 
 // openAt watches the folder root once it has dirs.

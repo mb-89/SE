@@ -3,6 +3,7 @@ package vcs
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -29,6 +31,9 @@ type kept struct {
 	in   io.WriteCloser
 	out  *bufio.Reader
 	errs *bytes.Buffer // the process's stderr: "not a git repository" ends it at once
+	last time.Time     // the last ask
+	idle time.Duration // how long the process stands with no ask; 0: keptIdle
+	rest *time.Timer   // ends a process that is idle; nil before the first ask
 	at   place         // the repository that the process reads
 }
 
@@ -56,12 +61,45 @@ func (p place) same(q place) bool {
 	return p.config == q.config && (p.dir == nil) == (q.dir == nil) && (p.dir == nil || os.SameFile(p.dir, q.dir))
 }
 
+// keptIdle is how long the kept process stands with no ask. It may hold a pack of the repository, and Windows then
+// moves or removes no folder above it: a person could not rename the project while SE's daemon runs.
+const keptIdle = 5 * time.Second
+
+// used notes an ask, and lets the process end once no other came for the idle time. The caller holds k.mu.
+func (k *kept) used() {
+	idle := cmp.Or(k.idle, keptIdle)
+	k.last = time.Now()
+	if k.rest != nil {
+		return // the timer looks at last
+	}
+	var end func()
+	end = func() {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		if left := idle - time.Since(k.last); left > 0 && k.cmd != nil {
+			k.rest = time.AfterFunc(left, end)
+			return
+		}
+		k.rest = nil
+		_ = k.stop()
+	}
+	k.rest = time.AfterFunc(idle, end)
+}
+
 // errMissing: the kept process does not have the object asked for.
 var errMissing = errors.New("missing")
 
-// start starts the process in dir with env added.
+// start starts the process of the repository at dir with env added. It works in the temp folder: Windows removes no
+// folder in which a program works. Where dir is not the top of a repository, git looks for that from dir.
 func (k *kept) start(dir string, env []string) error {
-	c := exec.Command("git", "-C", dir, "cat-file", "--batch-command")
+	at := []string{"-C", dir}
+	if g, err := filepath.Abs(filepath.Join(dir, ".git")); err == nil {
+		if _, err := os.Stat(g); err == nil {
+			at = []string{"--git-dir=" + g}
+		}
+	}
+	c := exec.Command("git", append(at, "cat-file", "--batch-command")...)
+	c.Dir = os.TempDir()
 	if len(env) > 0 {
 		c.Env = append(c.Environ(), env...)
 	}
@@ -102,6 +140,7 @@ func (k *kept) stop() error {
 func (k *kept) ask(dir string, env []string, verb, obj string) (id, typ string, body []byte, err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	defer k.used()
 	if now := placeOf(dir); k.cmd != nil && !k.at.same(now) {
 		_ = k.stop()
 	}
