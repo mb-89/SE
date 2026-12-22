@@ -30,6 +30,7 @@ import (
 	"se/internal/state"
 	"se/internal/testkit/itemindex"
 	"se/internal/vc"
+	"se/internal/work"
 )
 
 // world is a repository in memory; with se it is an SE project.
@@ -134,6 +135,7 @@ func daemon(t *testing.T, x sio.IO) {
 		t.Fatal(err)
 	}
 	t.Cleanup(stopTake)
+	t.Cleanup(work.Start(x.Dir, x.Files, b))
 }
 
 func run(x sio.IO, stdin string, args ...string) (int, string, string) {

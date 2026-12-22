@@ -262,6 +262,7 @@ package msg
 	does:     string // text for people (was responder_does)
 	reserved: *false | true
 	wait?:    int & >0 // seconds a caller waits for the answer, for a request whose work takes longer than the hub's wait
+	stuck?:   int & >0 // seconds after its wait at which a responder that has not come back is ended and started again; else 30
 	act:      _
 	if !reserved {act: null}
 	if reserved {act: {...}}
@@ -494,6 +495,7 @@ package msg
 	asks:      "action"
 	answers:   "verdict"
 	does:      "the guard verdict for any actor: block list, guards as settings (a guard switched off lets its actions through), the F64 rung and its proof for reserved acts"
+	stuck:     3 // a tool call waits 2 s for it (AB1.5 H14)
 	assume:    #Action
 	guarantee: #Verdict
 }
@@ -952,6 +954,7 @@ requests: {for n, r in #requests {
 		does: r.does
 		reserved: r.reserved
 		if r.wait != _|_ {wait: r.wait}
+		if r.stuck != _|_ {stuck: r.stuck}
 	}
 }}
 

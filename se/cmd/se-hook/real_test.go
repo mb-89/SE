@@ -26,6 +26,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/testkit/cost"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/real"
 )
 
 // R-2 (card, SE_REAL=1): with the real daemon, a PreToolUse by HTTP passes or is denied as guard/check says, a
@@ -202,9 +203,7 @@ func newRealRig(t *testing.T) *realRig {
 	t.Cleanup(func() {
 		b.Close()
 		if st, err := m.Standing(); err == nil {
-			if p, err := os.FindProcess(st.Pid); err == nil {
-				_ = p.Kill()
-			}
+			real.StopHub(st.Pid)
 		}
 	})
 	got := make(chan string, 4)

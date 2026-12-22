@@ -15,8 +15,8 @@ each test of `ch6/i2/integration.yaml` gives one (`IT1`). `go run ./tests/cases/
 not built yet. The package that turns the line green writes its `setup`, `kind`, `run` and `want`, and keeps `id`,
 `source`, `text` and `serves`. The generator keeps a written case while its `text` is the same (under a new id if
 the line moved). A changed line puts it back to pending; a line that is gone removes it. A case that is not built yet
-is red once every package it needs is merged: `ch6/i2/plan.md` and the `needs:` of `ch6/i2/integration.yaml` name the
-packages, and a merged package has its design record in `ch7/i2/packages/`. `SE_CASES` with the table
+is red once every package it needs is merged. `ch6/i2/plan.md` and the `needs:` of `ch6/i2/integration.yaml` name the
+packages. A merged package has its design record in `ch7/i2/packages/`. `SE_CASES` with the table
 names of `cases/i2` runs only these cases.
 
 The runner is the library `tests/runner` (AT1.1): the case types, the want check, the red and can-fail modes, the
@@ -38,10 +38,10 @@ counted, never passed.
 
 ## Faults that no test sees
 
-`se test --mutate` breaks each function that differs from HEAD, one break at a time, and runs only the tests that reach
-the break. `se test --mutate <file, folder or file::Func>...` breaks the named ones. There are three
+`se test --mutate` breaks each function that differs from HEAD, one break at a time. It runs only the tests that
+reach the break. `se test --mutate <file, folder or file::Func>...` breaks the named ones. There are three
 kinds: a function gives nothing, a condition is always or never true, or a call is left out. The answer names each break that no test sees,
-with its file and line: first those that tests reach and still pass, then the places that no test gets to.
+with its file and line. First come those that tests reach and still pass, then the places that no test gets to.
 
 - One build holds every break of a package behind a switch. The files come from `.se/`, so the working tree stays as it
   is.

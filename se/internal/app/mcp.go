@@ -22,11 +22,6 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)")
 	}
-	answered, stop, err := serveNext(x)
-	if err != nil {
-		return cli.Fail(err.Error(), "restart the MCP server; if it fails again, check that the hub runs")
-	}
-	defer stop()
 	cockpit, stopCockpit, err := serveCockpit(x)
 	if err != nil {
 		return cli.Fail(err.Error(), "restart the MCP server; if it fails again, check that the hub runs")
@@ -42,7 +37,7 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 		return cli.Fail(err.Error(), "restart the MCP server; if it fails again, check that the hub runs")
 	}
 	defer stopRetro()
-	answered = slices.Concat(answered, cockpit, helps, retro, documentRequests(x), idRequests(x), settingRequests(x))
+	answered := slices.Concat(nextRequests(x), cockpit, helps, retro, documentRequests(x), idRequests(x), settingRequests(x))
 	s := mcp.Server{Tools: line.Tools, Answered: answeredBy(answered), Hub: x.Hub, Clock: x.Clock, Session: x.Harness.Caller(x.Env).Chat,
 		Version: state.Version}
 	if err := s.Serve(t.In, t.Out); err != nil {

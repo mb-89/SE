@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/msg"
 )
@@ -219,5 +220,69 @@ func TestDecode(t *testing.T) {
 	var m map[string]any
 	if json.Unmarshal(c.Bytes(), &m) != nil || len(m) != 2 {
 		t.Errorf("hook.json: %s", c.Bytes())
+	}
+}
+
+// A post that comes between two daemons waits in the socket and is answered by the second one, on the same port; a
+// daemon with another port gets a socket of its own.
+func TestTheSocketPassesOn(t *testing.T) {
+	first := &Socket{}
+	ln, err := first.listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.File == nil {
+		t.Skip("no handle on a socket on this system: a hook in the gap passes with no check")
+	}
+	a := ln.Addr().String()
+	_ = ln.Close() // the first daemon's door ends
+	c, err := net.DialTimeout("tcp", a, time.Second)
+	if err != nil {
+		t.Fatalf("a hook between two daemons: %v; want it to wait", err)
+	}
+	defer c.Close()
+	second := &Socket{File: first.File}
+	next, err := second.listen(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.Close()
+	got, err := next.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = got.Close()
+	if second.File == nil {
+		t.Error("the second daemon has no socket for a third one")
+	}
+	_ = next.Close()
+	moved, err := second.listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer moved.Close()
+	if moved.Addr().String() == a {
+		t.Error("the old port again; want the one that was asked for")
+	}
+	_ = second.File.Close()
+}
+
+// A door that ends tells each caller to close its connection with the answer: else it closes a kept connection at the
+// moment when a hook comes on it, and that hook gets no answer.
+func TestADoorThatEndsLetsItsConnectionsGo(t *testing.T) {
+	d := door(t)
+	ask := func() string {
+		w := postTo(d, "/hook/claude", "127.0.0.1:27190", strings.Repeat("ab", 32), "application/json", "{}")
+		if w.Code != 200 {
+			t.Fatalf("the post is refused: %d", w.Code)
+		}
+		return w.Header().Get("Connection")
+	}
+	if got := ask(); got != "" {
+		t.Errorf("a door at work answers with Connection %q; want the connection kept", got)
+	}
+	d.end()
+	if got := ask(); got != "close" {
+		t.Errorf("a door that ends answers with Connection %q; want close", got)
 	}
 }
