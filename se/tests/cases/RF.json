@@ -3262,14 +3262,20 @@
    },
    {
     "file": {
+     "path": "stories/G1.md",
+     "text": "---\nid: G1\nkind: story\n---\n\nThe sum is right.\n"
+    }
+   },
+   {
+    "file": {
      "path": "calc/calc.go",
-     "text": "package calc\n\nfunc Add(a, b int) int { return a + b }\n"
+     "text": "// traces: G1\npackage calc\n\nfunc Add(a, b int) int { return a + b }\n"
     }
    },
    {
     "file": {
      "path": "calc/calc_test.go",
-     "text": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
+     "text": "// traces: G1\npackage calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
     }
    },
    {
@@ -3279,12 +3285,15 @@
   "run": {
    "steps": [
     {
+     "cmd": "se check --all"
+    },
+    {
      "cmd": "se test"
     },
     {
      "file": {
       "path": "calc/calc.go",
-      "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+      "text": "// traces: G1\npackage calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
      }
     },
     {
@@ -3295,7 +3304,7 @@
       "tool_name": "Write",
       "tool_input": {
        "file_path": "{root}/calc/calc.go",
-       "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+       "content": "// traces: G1\npackage calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
       },
       "tool_use_id": "toolu_test",
       "tool_response": {
