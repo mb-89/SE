@@ -64,9 +64,14 @@ export const parse = (raw: string): Status => {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     let last: string | null = null
+    let ask = true // whether se.yaml is still there: asked at the start, and then only while an old feed waits for the daemon
     const load = async () => {
       let raw = ''
       try { raw = await $.fs.read(FILE) } catch { raw = '' }
+      if (raw && ask) {
+        try { ask = !(await $.fs.read('se.yaml')) } catch { ask = true }
+        if (ask) raw = '' // the project left SE: its feed is old, and the daemon takes it away with its next beat
+      }
       let git = false
       for (const f of ['.git/HEAD', '.git']) { // a linked working tree has a file .git
         if (!raw && !git) try { git = Boolean(await $.fs.read(f)) } catch { git = false }

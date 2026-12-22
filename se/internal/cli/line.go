@@ -635,10 +635,14 @@ func summary(s *msg.State, theirs bool) string {
 			where = append(where, strings.TrimSpace(map[string]string{"project": "", "step": "step "}[k]+fmt.Sprint(x)))
 		}
 	}
-	if name, ok := s.Values["foreign"]; ok {
-		if theirs {
-			return fmt.Sprintf("foreign project %v: its own rules count, and SE refuses nothing; se check --all gives advice: %s", name, out)
+	name, ok := s.Values["foreign"]
+	if theirs { // also while the state is still that of the SE project it was
+		if !ok {
+			name = cmp.Or(s.Values["project"], any(""))
 		}
+		return strings.TrimSpace(fmt.Sprintf("foreign project %v", name)) + ": its own rules count, and SE refuses nothing; se check --all gives advice: " + out
+	}
+	if ok {
 		return "no project here yet: tell the agent what you want to build, or se new <name>: " + out
 	}
 	if len(where) > 0 {

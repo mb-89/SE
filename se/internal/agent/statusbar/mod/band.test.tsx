@@ -17,7 +17,7 @@ const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
 // start raises session.start with the words file given (undefined: no file), as the engine does. git: the folder is a
 // repository; se: it is an SE project.
-const start = async ($: any, on: any, file?: string, now = 0, git = false, se = false) => {
+const start = async ($: any, on: any, file?: string, now = 0, git = false, se = file !== undefined) => {
   on('clock.now', () => ({ value: now }))
   on('fs.read', (_: unknown, e: any) => {
     if (String(e?.path ?? e).includes('.git')) return { value: git ? 'ref: refs/heads/main' : '' }
@@ -53,6 +53,14 @@ test('a fresh clone of an SE project has no feed yet, and is not somebody else\'
   await start($, on, undefined, 0, true, true)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /^foreign project/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a project whose se.yaml went: the band does not show its old feed, not even for a moment', async ($, on) => {
+  await start($, on, '{ "version": "7.2.0", "step": "every step is green", "counts": { "N": 1 } }', 0, true, false)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: 'every step is green' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^foreign project/ })).toBeDefined()
   await ui.unmount()
 })
 

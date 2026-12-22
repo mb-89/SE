@@ -101,8 +101,7 @@
    "at": "6",
    "look": [
     {
-     "cmd": "se status",
-     "until": "foreign project"
+     "cmd": "se status"
     },
     {
      "cmd": "se next"
