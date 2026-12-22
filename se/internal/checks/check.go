@@ -517,17 +517,17 @@ func fileRules(formats map[string]string) []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
 	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
-		{id: "des-004", reads: contracts, find: noUsers},
+		{id: "des-004", reads: contracts, find: noUsers, places: byCause},
 		{id: "se-002", reads: func(p string) bool { return formatOf(formats, p) != "" },
-			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
+			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
 		{id: StoredRule, reads: func(p string) bool { return stored()[p] != nil }, find: wrongStored, places: byText},
 		{id: "doc-001", reads: md, find: brokenLinks},
 		{id: "tpl-001", reads: md, find: templateGap},
-		{id: "mod-001", reads: isCode, find: blockUse},
-		{id: "tst-003", reads: isCode, find: staleSuite},
+		{id: "mod-001", reads: isCode, find: blockUse, places: byText},
+		{id: "tst-003", reads: isCode, find: staleSuite, places: byFile},
 		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
-		{id: "tst-002", reads: contracts, find: untested, tree: true},
-		{id: "ids-001", reads: md, find: duplicateID, tree: true},
+		{id: "tst-002", reads: contracts, find: untested, tree: true, places: byCause},
+		{id: "ids-001", reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: "ids-002", reads: md, find: notTaken, tree: true},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},

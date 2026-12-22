@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/items"
+	"se/internal/vc"
 )
 
 // This file tells what stood in the project at the last push. A new rule finds faults in work that nobody touched: an old
@@ -78,6 +79,33 @@ func byText(_ *checkRun, _ string, b []byte, found []Finding) []string {
 	return out
 }
 
+// byCause are the places of a rule whose cause names the thing itself, such as an entry of a contract.
+func byCause(_ *checkRun, _ string, _ []byte, found []Finding) []string {
+	out := make([]string, len(found))
+	for i, f := range found {
+		out[i] = f.Cause
+	}
+	return out
+}
+
+// byFile is the place of a rule about a whole file: each change of the file makes a new one.
+func byFile(_ *checkRun, _ string, b []byte, found []Finding) []string {
+	out := byCause(nil, "", nil, found)
+	for i := range out {
+		out[i] += "\x00" + string(b)
+	}
+	return out
+}
+
+// byItem is the place of a rule about the item in the file: its ID. The cause can name another file, which can move.
+func byItem(_ *checkRun, _ string, b []byte, found []Finding) []string {
+	out := make([]string, len(found))
+	for i := range out {
+		out[i] = vc.NormalID(vc.ItemID(b))
+	}
+	return out
+}
+
 // before gives the files of the project as they were at the commit rev.
 type before struct {
 	sio.Files
@@ -140,17 +168,7 @@ func (t *checkRun) past(rule string) (*checkRun, error) {
 	x := t.x
 	x.Files = f
 	was := newRun(x)
-	was.built = true
-	if slices.ContainsFunc(f.changed, func(p string) bool { return path.Base(p) == manifestName }) {
-		for _, p := range append(t.tree(), f.changed...) {
-			if path.Base(p) == manifestName && !items.Planted(p) {
-				was.element(p)
-			}
-		}
-	} else {
-		t.elements()
-		was.errs = t.errs
-	}
+	was.listed = slices.Compact(slices.Sorted(slices.Values(append(t.tree(), f.changed...)))) // a file that came since does not read
 	t.was[rev] = was
 	return was, nil
 }

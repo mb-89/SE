@@ -39,6 +39,7 @@ type checkRun struct {
 	broken  error                // an input that is there and cannot be read: the run gives no answer
 	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
 	headID  string               // the head commit, once past asked for it
+	listed  []string             // the files of the project (tree)
 }
 
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
@@ -248,6 +249,12 @@ func (t *checkRun) same(rule, id string) []string {
 	t.look([]string{id})
 	t.miss(rule, t.index)
 	ps := t.twice[vc.NormalID(id)]
+	if f, ok := t.x.Files.(before); ok { // the index is that of today
+		ps = slices.DeleteFunc(slices.Clone(ps), func(p string) bool {
+			b, err := f.Read(p)
+			return err != nil || vc.NormalID(vc.ItemID(b)) != vc.NormalID(id)
+		})
+	}
 	if len(ps) > 1 {
 		t.rests.git = true
 		if t.ages == nil {
@@ -274,9 +281,12 @@ func (t *checkRun) modules(rule string) []Module {
 
 // tree gives the paths of the project's files, read once per run.
 func (t *checkRun) tree() []string {
-	ps, err := Tree(t.x.VCS)
-	t.miss("", err)
-	return slices.DeleteFunc(ps, items.Planted)
+	if t.listed == nil {
+		ps, err := Tree(t.x.VCS)
+		t.miss("", err)
+		t.listed = ps
+	}
+	return slices.DeleteFunc(slices.Clone(t.listed), items.Planted)
 }
 
 // serves gives the contract uses that the tree's code names in `serves:` lines. It reads every code file: only a
