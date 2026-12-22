@@ -23,6 +23,10 @@ func TestSeYamlMarksTheProject(t *testing.T) {
 	if m := Mode(x); m != "foreign" {
 		t.Fatalf("with only se.toml: %s", m)
 	}
+	_ = tree.Seed("se.yaml", []byte("runme:\n  run: node $here/x.js\n"))
+	if m := Mode(x); m != "foreign" {
+		t.Fatalf("with only the section of another tool: %s", m)
+	}
 }
 
 // T3 (ST1.5): the layers read se.yaml, nested and dotted keys; the chat file .se/sessions/<chat>.yaml beats it.
@@ -78,10 +82,34 @@ func TestNewWritesSeYaml(t *testing.T) {
 	if a := New(x, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("se new: %+v", a)
 	}
-	if _, err := fs.Read("p/se.yaml"); err != nil {
-		t.Fatalf("no se.yaml: %v", err)
+	if b, err := fs.Read("p/se.yaml"); err != nil || sio.MarkOf(b) != sio.Marked || !strings.Contains(string(b), "  name: p\n") {
+		t.Fatalf("se.yaml %q %v; want the key project: with the name", b, err)
 	}
 	if _, err := fs.Read("p/se.toml"); err == nil {
 		t.Fatal("se.toml written")
+	}
+}
+
+// C13: se new in a repository whose se.yaml is of another tool, or older than the mark, adds the key project: and keeps
+// the rest. A second se new changes nothing.
+func TestNewMarksASeYaml(t *testing.T) {
+	for _, old := range []string{"", "{}\n", "runme:\n  run: x # mine", "# older\nlearn.retro_every: 10\n"} {
+		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/Demo: x"})
+		g := vcs.NewFake(tree)
+		g.Init("main")
+		x := sio.IO{Files: tree, VCS: g, Dir: "/w/Demo: x/sub"}
+		_ = tree.Seed("se.yaml", []byte(old))
+		if a := New(x, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "wrote se.yaml") {
+			t.Fatalf("%q: %+v", old, a)
+		}
+		b, _ := tree.Read("se.yaml")
+		got, probs := st.ParseProject(b)
+		if sio.MarkOf(b) != sio.Marked || got["project.name"].Value != "Demo: x" || len(probs) > 0 ||
+			old != "{}\n" && !strings.HasPrefix(string(b), old) {
+			t.Errorf("%q: se.yaml %q %v", old, b, probs)
+		}
+		if a := New(x, nil); !strings.Contains(a.Result, "nothing is missing") {
+			t.Errorf("%q: the second se new: %+v", old, a)
+		}
 	}
 }

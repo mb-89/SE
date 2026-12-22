@@ -251,6 +251,10 @@ func flatten(at string, v any, out map[string]any) {
 
 // addPrefix adds the dotted key ids.prefixes.<prefix> to the end of se.yaml (U7). The calling step commits it.
 func addPrefix(w Workspace, prefix, description string) error {
+	if !sio.IsProject(w.Files) { // SE writes nothing into the se.yaml of another tool (C13)
+		return refuse("the prefix "+prefix+" is new, and this repository is no SE project", "an SE project keeps its new prefixes in "+settingsFile,
+			"run se new to make it one, or use a prefix of SE")
+	}
 	v, err := yaml.Marshal(description)
 	if err != nil {
 		return err

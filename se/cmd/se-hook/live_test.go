@@ -184,7 +184,7 @@ func TestRealBandShowsTheHubDown(t *testing.T) {
 	}
 	r := newRealRig(t)
 	git(t, r.proj, "init", "-q", "-b", "main")
-	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("name: proj\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	dir := pluginDir(t, filepath.Dir(r.bin), r.door.Port, r.door.Token)

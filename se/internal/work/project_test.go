@@ -1,6 +1,8 @@
 package work
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"se/internal/msg"
@@ -106,8 +108,35 @@ func TestNextNamesAForeignProject(t *testing.T) {
 	x.m.Folder = "their-repo"
 	x.resolved()
 	x.start()
-	want := "foreign: their-repo is no SE project: SE keeps no state here\nremedy: add se.yaml at the top of the repository to make it an SE project"
+	want := "foreign: their-repo is no SE project: SE keeps no state here\nremedy: se new makes this repository an SE project"
 	if got := x.ask(); got != want {
 		t.Errorf("next/get gave %q; want %q", got, want)
+	}
+}
+
+// C13: a se.yaml with only the section of another tool makes no SE project.
+func TestAnotherToolsSeYamlIsForeign(t *testing.T) {
+	r := newRig(t)
+	if err := r.tree.Seed("se.yaml", []byte("runme:\n  run: node $here/x.js\n")); err != nil {
+		t.Fatal(err)
+	}
+	x := newBus(t, r)
+	x.m.Folder = "their-repo"
+	x.start()
+	if v := x.values(); v["foreign"] != "their-repo" || v["steps"] != nil {
+		t.Errorf("work/state %v; want the foreign project their-repo with no steps", v)
+	}
+}
+
+// C13: the queue part reads the plan of an SE project only.
+func TestTheQueueReadsTheMark(t *testing.T) {
+	for text, want := range map[string]bool{"project:\n  name: x\n": true, "steps: {}\n": true, "runme:\n  run: x\n": false} {
+		top := t.TempDir()
+		if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := isProject(top); got != want {
+			t.Errorf("%q: isProject %v", text, got)
+		}
 	}
 }

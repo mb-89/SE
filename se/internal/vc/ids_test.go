@@ -310,3 +310,16 @@ func TestASecondTakeReadsNoTree(t *testing.T) {
 		t.Errorf("after a commit on another branch the take gave %v; want RSK-CCCCC", ids)
 	}
 }
+
+// C13: a new prefix writes nothing into the se.yaml of another tool.
+func TestANewPrefixNeedsAnSEProject(t *testing.T) {
+	const runme = "runme:\n  run: x\n"
+	w, _, tree := idSpace(t)
+	seed(t, tree, "se.yaml", runme)
+	if _, err := Take(w, "XYZ", 1, "a test bench"); err == nil || !strings.Contains(err.Error(), "no SE project") {
+		t.Errorf("%v; want a refusal", err)
+	}
+	if got := readFile(t, tree, "se.yaml"); got != runme {
+		t.Errorf("se.yaml %q", got)
+	}
+}

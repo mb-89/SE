@@ -168,7 +168,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	now := o.files()
 	if len(now) == 0 {
 		return nil, &msg.Refusal{Cause: "this folder is no SE project: SE keeps no settings here",
-			Expectation: ProjectFile + " at the top of the project", Remedy: "se new makes it an SE project"}
+			Expectation: ProjectFile + " at the top of the project, with the key project:", Remedy: "se new makes it an SE project"}
 	}
 	for _, f := range now { // an edit of a file that does not read would drop what the person wrote
 		if _, probs := parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {

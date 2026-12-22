@@ -21,7 +21,6 @@ const (
 	itemsName    = "items/changed"
 	minuteName   = "clock/minute"
 	settingsName = "settings/effective"
-	projectFile  = "se.yaml" // the marker of an SE project (DEC-U13)
 	notDerived   = "the step states are not derived yet: work/state holds none"
 	waitDerived  = "wait until the Work queue has read the repository, then ask again"
 	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
@@ -170,13 +169,13 @@ func (m *Module) refresh(derive bool) error {
 	return err
 }
 
-// foreign says whether the working tree is a foreign project: no se.yaml at its top (DEC-U13).
+// foreign says whether the working tree is a foreign project: no se.yaml at its top marks an SE project (C13).
 func (m *Module) foreign() bool {
 	if m.Files == nil {
 		return false
 	}
-	_, err := m.Files.Read(projectFile)
-	return errors.Is(err, sio.ErrNotFound)
+	b, err := m.Files.Read(sio.ProjectFile)
+	return errors.Is(err, sio.ErrNotFound) || err == nil && sio.MarkOf(b) == sio.Foreign
 }
 
 // project gives the project's name from settings/effective (project.name); "" when no writer provided it or it is

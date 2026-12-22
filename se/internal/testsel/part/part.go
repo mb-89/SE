@@ -12,7 +12,6 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/resolve"
-	"se/internal/settings"
 	"se/internal/testsel"
 )
 
@@ -84,7 +83,7 @@ func TempDir(env map[string]string) string {
 // project.
 func WorkspaceIO(env map[string]string, top string) (sio.IO, bool) {
 	fs := Disk(env, top)
-	if _, err := fs.Read(settings.ProjectFile); err != nil {
+	if !sio.IsProject(fs) {
 		return sio.IO{}, false
 	}
 	return sio.IO{Files: fs, VCS: &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local}, Clock: clock.Real{},
