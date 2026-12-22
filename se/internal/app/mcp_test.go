@@ -77,6 +77,7 @@ func TestMCPPushNamesTheChatSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.tst-002.level: \"warning\"\n"))
+	run(x, "", "check", "--all")
 	x.Env = map[string]string{"CLAUDE_CODE_SESSION_ID": "c1"}
 	_, out, errs := run(x, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"se_push","arguments":{}}}`, "mcp")
 	log, err := g.Log("main")
