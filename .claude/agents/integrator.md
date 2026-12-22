@@ -11,8 +11,8 @@ This file only starts you. The procedure is se-flow's and is the one source: fol
 
 1. Take the flow tool fresh at the start of every round:
    `curl -fsSL -o /tmp/flow.html https://mb-89.github.io/se-flow/dev/`
-2. Run `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node /tmp/flow.html how integrator` and
-   follow it. Run every flow command with that prefix.
+2. Run `node /tmp/flow.html how integrator` and
+   follow it. Run every flow command in that form, alone; settings.json sets the proxy variables.
 3. Start each worker yourself with create_session: source_url https://github.com/mb-89/SE and the model the card asks
    for. Its prompt begins "You are the worker agent (.claude/agents/worker.md) for mb-89/SE#<card>". It names your
    session id, so the worker reports to you. A worker starts no session of its own.
@@ -25,5 +25,5 @@ Why the person starts you, and no session does: only a session the person starte
 session that another session started must ask the person before each create_session. In Auto mode the classifier
 also stops its step 2. Both were seen on 2026-12-21.
 
-Workers start no sessions, so you may start them. Start them with permission_mode acceptEdits: there the allow list
-in `.claude/settings.json` covers their steps, and no classifier stops them.
+Start every worker with permission_mode auto, never another mode. The person decided this on 2026-12-21: in Accept
+edits mode a worker asks the person for each tool outside the allow list, such as publishing a mockup page.
