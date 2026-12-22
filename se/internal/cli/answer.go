@@ -73,7 +73,7 @@ type Answer struct {
 	// Findings are the findings the command met, to keep or to close (C05): E4 reports them after the command
 	Findings []api.Finding
 	// Exit is, for Done, the exit code of a program that had the terminal (an agent session, C21, C38 use 6); the
-	// command's exit code is that program's. 0 for every other answer.
+	// command's exit code is that program's; 1 when se test ran and a test failed. 0 for every other answer.
 	Exit int
 	// Input is the tool input a hook answer gives the harness to run in place of the call's (the door's rewrite, C29)
 	Input string

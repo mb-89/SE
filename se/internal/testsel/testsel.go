@@ -283,8 +283,8 @@ const listed = 50
 // suite passes (DEC-8g). A name asks for a test id ("<file>::<Test>"), a test file or a folder: its tests run, changed
 // or not. With no name, a test with an open finding runs too, changed or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests first. The
 // results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when there are any.
-// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. A long
-// run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
+// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. The exit
+// code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
 // in place of that: which of them no test sees (mutaterun.go).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	ask, update, mutate := AskAll(), false, false
@@ -375,6 +375,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		lines = append(lines, fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test")))
 	}
 	a := Tell(cli.Result(strings.Join(lines, "\n")), o)
+	if o.Failed > 0 { // a script and a chain with && stop here
+		a.Exit = 1
+	}
 	if len(missing) > 0 {
 		a = a.Warn("not run: no test matches "+strings.Join(missing, " "), "name it by its path from the top of the repository")
 	}

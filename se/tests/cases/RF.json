@@ -3387,7 +3387,8 @@
      }
     },
     {
-     "cmd": "se test --all"
+     "cmd": "se test --all",
+     "exit": 1
     },
     {
      "cmd": "se findings --open"
