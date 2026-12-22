@@ -261,6 +261,7 @@ package msg
 	answers:  string
 	does:     string // text for people (was responder_does)
 	reserved: *false | true
+	wait?:    int & >0 // seconds a caller waits for the answer, for a request whose work takes longer than the hub's wait
 	act:      _
 	if !reserved {act: null}
 	if reserved {act: {...}}
@@ -619,8 +620,9 @@ package msg
 #requests: "retro/run": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "runs the overhaul first when one is due, then the retro; writes the retro report page"
-	assume: args: close({})
+	does:     "runs the overhaul first when one is due or asked for, then the retro; writes the retro report as a vault in the local store"
+	wait:     600 // the overhaul lists the packages with the Go tool and builds the page
+	assume: args: close({overhaul?: bool})
 	guarantee: #Answer
 }
 
@@ -854,14 +856,6 @@ package msg
 	guarantee: #Item
 }
 
-#requests: "plan/publish": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "keeps the package issues of the forge in step with the blessed plan: one issue per package, in plan order, with its blocked-by links (IS1.1); a dry run unless write is true"
-	assume: args: close({write?: bool, iter?: #Text, cut?: #Text})
-	guarantee: #Answer
-}
-
 #requests: "log/append": {
 	asks:      "log"
 	answers:   "answer"
@@ -957,6 +951,7 @@ requests: {for n, r in #requests {
 		answers: r.answers
 		does: r.does
 		reserved: r.reserved
+		if r.wait != _|_ {wait: r.wait}
 	}
 }}
 

@@ -213,7 +213,6 @@ func unanswered() map[string]string {
 		"note":    "no element answers notes/add",
 		"push":    "se push dev and se push release: the manifest took the name for the agent's tool se_push",
 		"release": "no element answers release/start",
-		"retro":   "the shell has no se retro: the manifest gives it to the session only",
 	}
 }
 

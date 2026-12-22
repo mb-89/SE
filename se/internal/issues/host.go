@@ -1,11 +1,11 @@
-// Package issues keeps the issues of a repository host in step with the blessed plan (IS1.1): one issue per
-// package of the cut, in plan order, with its blocked-by links. It reaches the host only through the port Host; the
-// real door is se/internal/io/forge, and the fake Fake runs every normal test.
+// Package issues is the port to the issues of a repository host. The real door is se/internal/io/forge, and the fake
+// Fake runs every normal test. se-flow writes the package issues.
 package issues
 
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"time"
 )
@@ -82,3 +82,44 @@ func (r *RateLimited) Error() string {
 
 // ErrNotFound is the error of a read or a write of an issue the repository does not have.
 var ErrNotFound = errors.New("no such issue")
+
+// StateLabels gives the state labels of the issue protocol (CP1) in the order of se-flow's
+// flow.json (the state labels); an open issue has at most one.
+func StateLabels() []string {
+	return []string{"se:design", "se:wait-input", "se:input-blessed", "se:build", "se:wait-output", "se:sent-back",
+		outputBlessed}
+}
+
+// outputBlessed is the state of a blessed design output (CP1.7).
+const outputBlessed = "se:output-blessed"
+
+// StatesIn gives the labels of known among labels, once each, in the order of labels. An old name of a state
+// label, which older issues carry, counts as its new name: it is the same state, for good (DEC-U89, item-checks:
+// OLD_NAMES). SE never writes an old name.
+func StatesIn(labels, known []string) []string {
+	var out []string
+	for _, l := range labels {
+		if l == "se:accepted" {
+			l = outputBlessed
+		}
+		if slices.Contains(known, l) && !slices.Contains(out, l) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+var (
+	sshForm  = regexp.MustCompile(`^(?:ssh://)?[^@/]+@github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$`)
+	httpForm = regexp.MustCompile(`^https?://(?:[^@/]+@)?github\.com/([^/]+)/([^/]+?)(?:\.git)?/?$`)
+)
+
+// RepoOf gives owner/name of a GitHub remote URL, SSH or HTTPS.
+func RepoOf(url string) (string, bool) {
+	for _, f := range []*regexp.Regexp{sshForm, httpForm} {
+		if m := f.FindStringSubmatch(url); m != nil {
+			return m[1] + "/" + m[2], true
+		}
+	}
+	return "", false
+}

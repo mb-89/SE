@@ -18,11 +18,16 @@ commands:
         required: true
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
-    help: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
+    help: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
     places:
+      shell: writes the report and prints its bottom line and its place
       session: runs the retro and gives the link to the report
       tool: runs the retro for the agent
     request: retro/run
+    inputs:
+      - name: overhaul
+        type: bool
+        help: run an overhaul now, due or not
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
 parameters:
   - key: private.list
@@ -66,7 +71,7 @@ owns:
   - {path: ".se/bench/", format: bench/1, local: true}
   - {path: ".se/op.log", format: op-log/1, local: true}
   - {path: "docs/raid.md", format: raid/1}
-  - {path: "docs/retros/", format: retro/1}
+  - {path: ".se/retros/", format: retro/1, local: true}
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
   - {path: "docs/retro/", items: true}
 

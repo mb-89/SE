@@ -68,8 +68,8 @@ func TestHelpAnswersInTheShell(t *testing.T) {
 
 // The agent's tool se_help, which /se:help uses, gives the same answer as the shell.
 func TestHelpAnswersTheAgent(t *testing.T) {
-	x, _ := publishWorld(t, "")
-	text, isErr := callTool(t, x, nil, "se_help", `{"question": "links.missing"}`)
+	x := hubWorld(t)
+	text, isErr := callTool(t, x, "se_help", `{"question": "links.missing"}`)
 	if isErr || !strings.Contains(text, "Every link names an existing item") || !strings.Contains(text, "se help links.missing") {
 		t.Errorf("se_help: %v %q", isErr, text)
 	}

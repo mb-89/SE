@@ -1656,30 +1656,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.agent.plan/publish.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent plan/publish: Takes the answer of example \"a dry run\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.plan/publish.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.agent.project/new.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "agent project/new: Takes the answer of example \"brake-test-rig\": the fake responder gives it; the caller does not fail",
@@ -5220,6 +5196,30 @@
   "run": {
    "args": {
     "case": "CT.shell.release/status.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.retro/run.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell retro/run: Takes the answer of example \"/se:retro\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.retro/run.1"
    },
    "call": "pending"
   },
@@ -13260,54 +13260,6 @@
   "run": {
    "args": {
     "case": "CT.work.plan/bless.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.plan/publish.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work plan/publish: Answers example \"a dry run\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.plan/publish.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.plan/publish.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work plan/publish: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.plan/publish.2"
    },
    "call": "pending"
   },

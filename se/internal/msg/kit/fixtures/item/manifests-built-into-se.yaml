@@ -147,10 +147,6 @@
         name:
           - notes/list
         port: call request note
-      publish:
-        name:
-          - plan/publish
-        port: call request answer
       push:
         name:
           - push/package
@@ -191,7 +187,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 9a1a2ebf191b
+  hash: 79dead165f81
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -785,6 +781,10 @@
         name:
           - release/start
         port: call request answer
+      retro:
+        name:
+          - retro/run
+        port: call request answer
       snapshot:
         name:
           - pages/snapshot
@@ -800,7 +800,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: 70ca9620c26c
+  hash: 02bd3d517c42
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1406,11 +1406,16 @@
           tool: records a note for the agent
         purpose: record a note with its source, and go on
         request: notes/add
-      - help: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
+      - help: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+        inputs:
+          - help: run an overhaul now, due or not
+            name: overhaul
+            type: bool
         name: retro
         needs_agent: true
         places:
           session: runs the retro and gives the link to the report
+          shell: writes the report and prints its bottom line and its place
           tool: runs the retro for the agent
         purpose: run the retro, and the overhaul first when one is due
         request: retro/run
@@ -1420,7 +1425,7 @@
         text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro reads them.
         topic: note
       - kind: command
-        text: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
+        text: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         topic: retro
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
@@ -1446,7 +1451,8 @@
       - format: raid/1
         path: docs/raid.md
       - format: retro/1
-        path: docs/retros/
+        local: true
+        path: .se/retros/
       - items: true
         path: docs/findings/
         remedy: write the field report under docs/findings/
@@ -1524,7 +1530,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 959b105eeace
+  hash: cb483389e140
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -2453,22 +2459,6 @@
         replaces:
           - git push by the agent
         request: push/package
-      - help: One issue per package of the cut, in plan order, with its blocked-by links. A dry run counts and writes nothing; write writes. An issue that waits for the person keeps its text.
-        inputs:
-          - help: write to the forge; without it, a dry run
-            name: write
-            type: bool
-          - help: the iteration, for example 2; without it, from the folder of the cut
-            name: iter
-            type: text
-          - help: the path of the cut; without it, ch6/i<n>/packages.yaml of the highest n
-            name: cut
-            type: text
-        name: plan publish
-        places:
-          tool: publishes the plan to the package issues, or counts what it would write
-        purpose: keep the package issues of the forge in step with the blessed plan
-        request: plan/publish
       - help: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
         inputs:
           - help: 'the counts to list - for example S, kind: S, or W or E'
@@ -2490,14 +2480,8 @@
         text: The agent's one way to push. It merges onto main, asks the checks for a verdict on the merged tree, and pushes. A raw git push by the agent is refused and names this tool.
         topic: push
       - kind: command
-        text: One issue per package of the cut, in plan order, with its blocked-by links. A dry run counts and writes nothing; write writes. An issue that waits for the person keeps its text.
-        topic: plan publish
-      - kind: command
         text: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
         topic: status
-      - kind: parameter
-        text: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
-        topic: plan.repos
       - kind: parameter
         text: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         topic: plan.deadline
@@ -2521,10 +2505,6 @@
         path: .se/handover.md
       - path: process/
     parameters:
-      - default: []
-        help: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
-        key: plan.repos
-        type: list
       - default: ""
         help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         key: plan.deadline
@@ -2595,10 +2575,6 @@
         name:
           - findings/work
         port: out finding
-      publish:
-        name:
-          - plan/publish
-        port: answer request answer
       push:
         name:
           - push/package
@@ -2661,7 +2637,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: bc14550639dd
+  hash: d6d6c0ad3dc1
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

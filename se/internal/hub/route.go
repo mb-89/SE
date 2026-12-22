@@ -578,6 +578,10 @@ func (p *port) watchCounts(name string, n msg.Name, fn func(sio.Value)) (func(),
 	return stopAll, nil
 }
 
+// callWait gives how long a call of the request n waits for its answer: its own wait of contracts.cue when that is
+// longer than the bus's wait.
+func callWait(n msg.Name, bus time.Duration) time.Duration { return max(n.Wait, bus) }
+
 func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	n, subject, err := p.role(name, msg.KindRequest, false)
 	if err != nil {
@@ -587,7 +591,7 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := p.b.conn.Request(subject, data, p.b.o.Wait)
+	raw, err := p.b.conn.Request(subject, data, callWait(n, p.b.o.Wait))
 	if err != nil {
 		lead, _ := p.b.wiring.Lead(name)
 		cause := "no responder answers " + name

@@ -18,7 +18,7 @@ Steps after ISO/IEC/IEEE 15288 design definition (6.4.5), Pahl & Beitz embodimen
 - each element has a design: what it owns, its constraints, what it does not do
 - each element with a decision that is expensive to change also has its principle of operation, behaviour, alternatives and design evidence
 - each allocated requirement is in a design, and the budgets add up (tools)
-- `tools/trace.py` shows no gaps
+- the trace check (`se/internal/checks/trace`) shows no gaps
 
 ## 6.1 Interfaces
 **Suppliers**
@@ -57,7 +57,7 @@ Steps after ISO/IEC/IEEE 15288 design definition (6.4.5), Pahl & Beitz embodimen
 - Interface control documents (NASA SE Handbook)
 - Small interfaces, deep elements (Ousterhout); each element hides one decision (Parnas)
 - Gate 5 rule: each outside dependency behind one interface
-- Tools: a contract check (to build), `tools/trace.py`
+- Tools: a contract check (to build), the trace check (`se/internal/checks/trace`)
 
 **Why the step pays**
 An interface that each side designs alone is designed twice, and the halves do not fit: a loop. Designed once, from the user's side, each element can then be designed, tested and built alone, on one side of a border.
