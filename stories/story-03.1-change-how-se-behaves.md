@@ -2,6 +2,7 @@
 kind: story
 id: Story 3.1
 title: "change how SE behaves"
+traces: [Modularity]
 ---
 
 # Story 3.1: change how SE behaves

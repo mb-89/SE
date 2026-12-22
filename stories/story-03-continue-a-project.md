@@ -2,6 +2,7 @@
 kind: story
 id: Story 3
 title: "continue a project"
+traces: [Guidance, Lean output, Without an agent]
 ---
 
 # Story 3: continue a project

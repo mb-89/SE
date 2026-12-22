@@ -2,6 +2,7 @@
 kind: story
 id: Story 2
 title: "start a project"
+traces: [Guidance, Guardrails, Lean output, Efficiency]
 ---
 
 # Story 2: start a project

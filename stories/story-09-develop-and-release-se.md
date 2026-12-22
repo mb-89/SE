@@ -2,6 +2,7 @@
 kind: story
 id: Story 9
 title: "develop and release SE"
+traces: [Efficiency]
 ---
 
 # Story 9: develop and release SE

@@ -2,6 +2,7 @@
 kind: story
 id: Story 11
 title: "build your product on two fronts"
+traces: [Efficiency]
 ---
 
 # Story 11: build your product on two fronts

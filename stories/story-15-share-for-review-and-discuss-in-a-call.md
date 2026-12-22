@@ -2,6 +2,7 @@
 kind: story
 id: Story 15
 title: "share for review and discuss in a call"
+traces: [Without an agent]
 ---
 
 # Story 15: share for review and discuss in a call
