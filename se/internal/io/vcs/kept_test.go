@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // The kept process of the real module (VC1.1 B7, SP10): one `git cat-file --batch-command` for the object reads,
@@ -117,11 +118,27 @@ func TestKeptEndsOnClose(t *testing.T) { // K3
 	}
 }
 
+// An idle process ends by itself, so that no program of SE stands in the person's folder; a later read starts one.
+func TestKeptEndsWhenIdle(t *testing.T) {
+	r := keptRepo(t)
+	r.kept.idle = 30 * time.Millisecond
+	show(t, r)
+	for end := time.Now().Add(5 * time.Second); r.keptPid() != 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the kept process stands with no ask")
+		}
+	}
+	show(t, r)
+	if r.keptPid() == 0 {
+		t.Error("no kept process for a read after the rest")
+	}
+}
+
 // A person removes a project and starts it again at the same path while SE's daemon runs: the reads see the new one.
 func TestKeptFollowsARepositoryMadeAgain(t *testing.T) {
 	r := keptRepo(t)
 	show(t, r)
-	if err := os.RemoveAll(r.Dir); err != nil {
+	if err := os.RemoveAll(r.Dir); err != nil { // Windows refuses this while the kept process works in the folder
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(r.Dir, 0o755); err != nil {

@@ -13,6 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
+	"se/internal/testkit/real"
 )
 
 // Q3.a, IT35 (SE_REAL=1): the built se on a clean machine, in a project,
@@ -28,14 +29,11 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 	}
 	tmp := t.TempDir()
 	home, proj, run := filepath.Join(tmp, "home"), filepath.Join(tmp, "work", "proj"), filepath.Join(tmp, "run")
-	se := filepath.Join(tmp, "bin", programs.Real{}.File("se"))
+	se := real.Build(t, filepath.Join(tmp, "bin"), "se", "se/cmd/se")
 	for _, d := range []string{home, proj, run, filepath.Join(tmp, "temp")} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if out, err := exec.Command("go", "build", "-o", se, "se/cmd/se").CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
 	}
 	env := slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
@@ -46,9 +44,7 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {
-			if p, err := os.FindProcess(st.Pid); err == nil {
-				_ = p.Kill()
-			}
+			real.StopHub(st.Pid)
 		}
 	})
 	sh := func(name string, args ...string) (string, int) {

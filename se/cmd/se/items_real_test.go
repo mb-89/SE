@@ -13,6 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
+	"se/internal/testkit/real"
 )
 
 // SE_REAL=1: the built se and its daemon follow the files of a project. Each check comes right after the edit, with no
@@ -22,21 +23,17 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 		t.Skip("the real daemon and the built programs: SE_REAL=1")
 	}
 	tmp := t.TempDir()
-	run, proj, se := filepath.Join(tmp, "run"), filepath.Join(tmp, "proj"), filepath.Join(tmp, "se")
+	run, proj := filepath.Join(tmp, "run"), filepath.Join(tmp, "proj")
 	for _, d := range []string{run, proj} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if out, err := exec.Command("go", "build", "-o", se, "se/cmd/se").CombinedOutput(); err != nil {
-		t.Fatalf("go build se: %v\n%s", err, out)
-	}
+	se := real.Build(t, tmp, "se", "se/cmd/se")
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {
-			if p, err := os.FindProcess(st.Pid); err == nil {
-				_ = p.Kill()
-			}
+			real.StopHub(st.Pid)
 		}
 	})
 	do := func(name string, args ...string) string {
@@ -106,5 +103,16 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 	}
 	if out := do(se, "id", "REQ", "3"); strings.Count(out, "REQ-") != 3 {
 		t.Errorf("se id REQ 3: %s", out)
+	}
+	// The daemon watches the project and has read its Git, and still the person can rename the folder: Windows refuses
+	// that while a program works in it, and the kept git of the daemon goes once it is idle.
+	var err error
+	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
+		if err = os.Rename(proj, filepath.Join(tmp, "renamed")); err == nil {
+			break
+		}
+	}
+	if err != nil {
+		t.Errorf("the project folder cannot be renamed while the daemon runs: %v", err)
 	}
 }

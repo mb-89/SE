@@ -77,7 +77,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}},
 		VCS:      vc,
-		Identity: vcs.RealIdentity{},
+		Identity: vcs.RealIdentity{Dir: top},
 		Programs: programs.Real{Dir: top, Hub: h.ChildEnv, Tools: filepath.Join(copyDir, filepath.FromSlash(tools.Cache))},
 		Harness:  harness.NewReal(top, env),
 		Clock:    clock.Real{},
