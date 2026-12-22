@@ -73,86 +73,22 @@ package msg
 	}
 }
 
-// The replies of vc/read in the examples of push/package: a commit with its id (WQ4.2).
-_pushHead: {path: "git:head", template: "vc/head", hash: "a1b2c3d4e5f6", body: "", fields: head: {id: string, date: "2026-12-20T10:00:00Z", author: "worker", message: "work"}}
-_pushLog: {path: "git:log HEAD", template: "vc/log", hash: "a1b2c3d4e5f6", body: "", fields: log: [...{id: string, date: "2026-12-20T10:00:00Z", author: "worker", message: "work", files: []}]}
-_pushOK: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}
-
 #requests: "push/package": {
 	commands: ["push"]
 	examples: "the agent pushes WP-12": {
 		from: {story: "story-03-continue-a-project", line: "se push"}
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
-		calls: [
-			// on the package branch: HEAD is the tip of work/WP-12
-			{name: "vc/read", ask: {args: {op: "head", ref: "work/WP-12"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "HEAD"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			{name: "vc/write", ask: {args: {op: "fetch", branch: "main"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/write", ask: {args: {op: "fetch", branch: "work/WP-12"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/work/WP-12"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			// the package branch of the remote is in HEAD already; the base is not
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/work/WP-12"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			{name: "vc/read", ask: {args: {op: "log", ref: "HEAD"}}, reply: answer: _pushLog & {fields: log: [{id: "c0aa11"}]}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/main"}}, reply: answer: _pushHead & {fields: head: id: "b1b1b1"}},
-			{name: "vc/read", ask: {args: {op: "log", ref: "HEAD"}}, reply: answer: _pushLog & {fields: log: [{id: "c0aa11"}]}},
-			{name: "vc/write", ask: {args: {op: "merge", branch: "refs/remotes/origin/main", into: "work/WP-12"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "HEAD"}}, reply: answer: _pushHead & {fields: head: id: "4f2a1c"}},
-			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: _pushOK},
-			{name: "vc/write", ask: {args: {op: "push", branch: "work/WP-12", expect: "c0aa11"}}, reply: answer: {text: "", needs_person: false}},
-		]
 		ask:    {args: {}, actor: "agent", session: "w-12"}
-		answer: {allow: true, reason: =~"pushed WP-12 to work/WP-12 at 4f2a1c"}
+		answer: {allow: true, reason: =~"(?s)pushed .* to work/WP-12.*next: hand the card in"}
 	}
 	errors: "the package branch moved": {
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
-		calls: [
-			{name: "vc/read", ask: {args: {op: "head", ref: "work/WP-12"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "HEAD"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			// first try: the base is merged; the push finds the remote moved
-			{name: "vc/write", ask: {args: {op: "fetch", branch: "main"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/write", ask: {args: {op: "fetch", branch: "work/WP-12"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/work/WP-12"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/work/WP-12"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			{name: "vc/read", ask: {args: {op: "log", ref: "HEAD"}}, reply: answer: _pushLog & {fields: log: [{id: "c0aa11"}]}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/main"}}, reply: answer: _pushHead & {fields: head: id: "b1b1b1"}},
-			{name: "vc/read", ask: {args: {op: "log", ref: "HEAD"}}, reply: answer: _pushLog & {fields: log: [{id: "c0aa11"}]}},
-			{name: "vc/write", ask: {args: {op: "merge", branch: "refs/remotes/origin/main", into: "work/WP-12"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "HEAD"}}, reply: answer: _pushHead & {fields: head: id: "4f2a1c"}},
-			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: _pushOK},
-			{name: "vc/write", ask: {args: {op: "push", branch: "work/WP-12", expect: "c0aa11"}}, reply: refused: {cause: "the remote moved", expectation: "work/WP-12 is at c0aa11 on origin", remedy: "fetch, merge, retest", detail: {remote: "origin", branch: "work/WP-12", now: "7b3e90"}}},
-			// second try: another worker's commit is merged, the tree is checked again, the push has the new lease
-			{name: "vc/write", ask: {args: {op: "fetch", branch: "main"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/write", ask: {args: {op: "fetch", branch: "work/WP-12"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/work/WP-12"}}, reply: answer: _pushHead & {fields: head: id: "7b3e90"}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/work/WP-12"}}, reply: answer: _pushHead & {fields: head: id: "7b3e90"}},
-			{name: "vc/read", ask: {args: {op: "log", ref: "HEAD"}}, reply: answer: _pushLog & {fields: log: [{id: "4f2a1c"}, {id: "c0aa11"}]}},
-			{name: "vc/write", ask: {args: {op: "merge", branch: "refs/remotes/origin/work/WP-12", into: "work/WP-12"}}, reply: answer: {text: "5c1d22", needs_person: false}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/main"}}, reply: answer: _pushHead & {fields: head: id: "b1b1b1"}},
-			{name: "vc/read", ask: {args: {op: "log", ref: "HEAD"}}, reply: answer: _pushLog & {fields: log: [{id: "5c1d22"}, {id: "b1b1b1"}]}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "HEAD"}}, reply: answer: _pushHead & {fields: head: id: "5c1d22"}},
-			{name: "checks/verdict", ask: {args: {tree: "5c1d22", target: "dev"}}, reply: answer: _pushOK},
-			{name: "vc/write", ask: {args: {op: "push", branch: "work/WP-12", expect: "7b3e90"}}, reply: answer: {text: "", needs_person: false}},
-		]
 		ask:            {args: {}, actor: "agent", session: "w-12"}
 		outside_assume: false
-		reply: answer: allow: true
+		reply: answer: {allow: false, cause: "origin/work/WP-12 has commits that work/WP-12 lacks", expectation: "the branch of the card holds every commit that the remote has", remedy: "git merge origin/work/WP-12, then se push"}
 	}
 	errors: "an open error finding": {
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
-		calls: [
-			{name: "vc/read", ask: {args: {op: "head", ref: "work/WP-12"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "HEAD"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			{name: "vc/write", ask: {args: {op: "fetch", branch: "main"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/write", ask: {args: {op: "fetch", branch: "work/WP-12"}}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/work/WP-12"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/work/WP-12"}}, reply: answer: _pushHead & {fields: head: id: "c0aa11"}},
-			{name: "vc/read", ask: {args: {op: "log", ref: "HEAD"}}, reply: answer: _pushLog & {fields: log: [{id: "c0aa11"}]}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "refs/remotes/origin/main"}}, reply: answer: _pushHead & {fields: head: id: "b1b1b1"}},
-			{name: "vc/read", ask: {args: {op: "log", ref: "HEAD"}}, reply: answer: _pushLog & {fields: log: [{id: "c0aa11"}]}},
-			{name: "vc/write", ask: {args: {op: "merge", branch: "refs/remotes/origin/main", into: "work/WP-12"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
-			{name: "vc/read", ask: {args: {op: "head", ref: "HEAD"}}, reply: answer: _pushHead & {fields: head: id: "4f2a1c"}},
-			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: {allow: false, cause: "link [[F99]] names no item", expectation: "every link names an existing item", remedy: "fix the link or add F99", reason: "an open error"}},
-		]
 		ask:            {args: {}, actor: "agent", session: "w-12"}
 		outside_assume: false
 		reply: answer: {allow: false, cause: =~"F99"}

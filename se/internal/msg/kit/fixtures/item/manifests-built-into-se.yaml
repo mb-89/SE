@@ -1688,6 +1688,9 @@
         text: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
         topic: guard.git.dev-branch
       - kind: guard
+        text: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
+        topic: guard.git.flow-merge
+      - kind: guard
         text: A handover is private. In version control it is a leak (HND1).
         topic: guard.git.handover
       - kind: guard
@@ -1888,6 +1891,9 @@
         port: answer request verdict
     sentinel:
       - expectation: an agent pushes through se push, which merges and checks first
+        flow:
+          expectation: an agent pushes the branch of its card through se push, which checks first and never forces
+          remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
         help: A force push is refused so that no worker loses another's work.
         level: block
         match:
@@ -1902,6 +1908,9 @@
         name: git.force-push
         remedy: call se push
       - expectation: every push runs the pre-push checks
+        flow:
+          expectation: every push runs the pre-push checks
+          remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
         help: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warn or off.
         level: block
         match:
@@ -1910,6 +1919,9 @@
         name: git.no-verify
         remedy: call se push, which runs the checks
       - expectation: git runs the tracked hooks of the project
+        flow:
+          expectation: git runs the tracked hooks of the project
+          remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
         help: Another hooks folder skips the tracked hooks and the pre-push checks.
         level: block
         match:
@@ -1930,6 +1942,9 @@
         name: git.push-release
         remedy: se release
       - expectation: the default branch moves only through se push
+        flow:
+          expectation: a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow
+          remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
         help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
         level: warn
         match:
@@ -1963,6 +1978,26 @@
           - cause: push to dev by hand
             pattern: git fetch {dev}
         name: git.dev-branch
+        remedy: se push
+      - expectation: a project without se-flow merges as it wants
+        flow:
+          expectation: only the merge of the flow writes the default branch, after the person's yes
+          level: block
+          remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
+        help: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
+        level: "off"
+        match:
+          - cause: a push into the default branch past the flow
+            pattern: git push {dev}
+          - cause: gh pr merge merges past the flow
+            pattern: gh pr merge
+          - cause: the API merges past the flow
+            pattern: gh api */merge
+          - cause: the API merges past the flow
+            pattern: gh api */merges
+          - cause: the tool merges past the flow
+            pattern: mcp__github__merge_pull_request
+        name: git.flow-merge
         remedy: se push
       - expectation: a commit adds no handover file
         help: A handover is private. In version control it is a leak (HND1).
@@ -2031,7 +2066,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: ee99eff783b0
+  hash: 7f6aa9287cbe
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2495,11 +2530,11 @@
           tool: gives the agent the next step for its role
         purpose: propose the next step toward the goal, with its reason
         request: next/get
-      - help: A project's work goes to its default branch on the remote. A worker that claimed a package pushes the package - it merges the latest base into the package branch work/<id>, asks the checks for a verdict on the merged tree, and pushes work/<id>, never the base. When another push moved the branch, it merges and checks again, up to three times. A raw git push by the agent is refused and names this tool.
+      - help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch - se push checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
         name: push
         places:
           shell: checks the committed work and pushes it to the remote
-          tool: checks the committed work and pushes it to the remote; for a package, merges the base and pushes the package branch; the answer says what the remote holds and what is left, so no Git command is needed after it
+          tool: checks the committed work and pushes it to the remote; in a project that se-flow manages, pushes the branch of the card; the answer says what the remote holds and what is left, so no Git command is needed after it
         purpose: push the committed work, once the checks pass
         replaces:
           - git push by the agent
@@ -2522,7 +2557,7 @@
         text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
         topic: next
       - kind: command
-        text: A project's work goes to its default branch on the remote. A worker that claimed a package pushes the package - it merges the latest base into the package branch work/<id>, asks the checks for a verdict on the merged tree, and pushes work/<id>, never the base. When another push moved the branch, it merges and checks again, up to three times. A raw git push by the agent is refused and names this tool.
+        text: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch - se push checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
         topic: push
       - kind: command
         text: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
@@ -2677,7 +2712,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: 0e8d6d0a54fd
+  hash: 8cda10a2738b
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

@@ -61,10 +61,11 @@ func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
 // Standing gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git
 // command writes that branch: the default branch, found as se push finds it (C29 use 10), or the release branch
 // rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
-// stands: se push refuses then.
-func (rd Reading) Standing(g sio.VersionControl, rel string) []Hit {
+// stands: se push refuses then. In a project that se-flow manages (flow) each usual name of one stands for it.
+func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
 	var out []Hit
-	def, cur, read := "", "", false
+	var defs []string
+	cur, read := "", false
 	for _, h := range rd.Hits {
 		if h.branch == "" {
 			out = append(out, h)
@@ -72,7 +73,9 @@ func (rd Reading) Standing(g sio.VersionControl, rel string) []Hit {
 		}
 		if !read {
 			if d, _, err := g.DefaultBranch(); err == nil {
-				def = d
+				defs = []string{d}
+			} else if flow() {
+				defs = []string{"main", "master"}
 			}
 			cur, _ = g.Branch()
 			read = true
@@ -89,9 +92,14 @@ func (rd Reading) Standing(g sio.VersionControl, rel string) []Hit {
 		}):
 			h.Cause += ": " + cmd + " writes " + rel + ", the release branch"
 			out = append(out, h)
-		case h.branch == devBranch && def != "" && slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) }):
-			h.Cause += ": " + cmd + " writes " + def + ", the default branch"
-			out = append(out, h)
+		case h.branch == devBranch:
+			i := slices.IndexFunc(defs, func(def string) bool {
+				return slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) })
+			})
+			if i >= 0 {
+				h.Cause += ": " + cmd + " writes " + defs[i] + ", the default branch"
+				out = append(out, h)
+			}
 		}
 	}
 	return out

@@ -768,7 +768,7 @@ package msg
 #requests: "push/package": {
 	asks:     "request"
 	answers:  "verdict"
-	does:     "the agent's push (DEC-U10): merges the base into the package branch work/<id>, asks checks/verdict for the merged tree, pushes work/<id> with the remote's id as the lease, up to three tries (DEC26, DEC-U24, DEC-U75); a session with no package pushes its checked work to the default branch, as se push dev does"
+	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the card's branch work/<id> merged with the remote's default branch, pushes work/<id> as it is, never the default branch, and names the hand-in (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch"
 	wait:     600 // the affected tests run before the push
 	assume: args: close({})
 	guarantee: #Verdict

@@ -9,6 +9,7 @@ package resolve
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -207,12 +208,21 @@ type Rule struct {
 	Writes      []Pattern `yaml:"writes,omitempty" json:"writes,omitempty"`
 	Expectation string    `yaml:"expectation" json:"expectation"`
 	Remedy      string    `yaml:"remedy" json:"remedy"`
+	// Flow is what the rule has instead in a project that se-flow manages (state.Flow).
+	Flow *InFlow `yaml:"flow,omitempty" json:"flow,omitempty"`
+}
+
+// InFlow is the level (none: the rule's own) and the texts of a sentinel rule in a project that se-flow manages.
+type InFlow struct {
+	Level       string `yaml:"level,omitempty" json:"level,omitempty"`
+	Expectation string `yaml:"expectation" json:"expectation"`
+	Remedy      string `yaml:"remedy" json:"remedy"`
 }
 
 // Pattern is one match pattern of a sentinel rule and the cause the verdict gives when it matches. The syntax is
 // that of se/internal/process/guards/line (Match): the program, then its words. The first word is the subcommand (after
 // git's own options); each later word comes in that order anywhere after it, case aside. `*` is any word that is no
-// option, `+*` one that starts with +. A long option also matches a start of it longer than half of it. `-c <key>`
+// option, `+*` one that starts with +, `*/<word>` one that ends in it. A long option also matches a start of it longer than half of it. `-c <key>`
 // before the subcommand is a setting of git's (-c, --config-env, the GIT_CONFIG_* variables). {dev} is the default
 // branch and {release} the release branch: the pattern matches when the command writes that branch. In a cause or a
 // remedy, {args} stands for the words of the command after those of the match. Remedy is the pattern's own remedy,
@@ -302,6 +312,14 @@ func (p *problems) err() error {
 func (p *problems) text(field, v string) {
 	if strings.TrimSpace(v) == "" {
 		p.add(field, "is missing or empty", "give "+field+" a text")
+	}
+}
+
+// level checks the level v of the sentinel rule at field.
+func (p *problems) level(field, v string) {
+	if !slices.Contains(Levels(), v) {
+		p.add(field+".level", fmt.Sprintf("%q is not off, warn or block", v),
+			"give level off, warn or block, or leave it out for block")
 	}
 }
 
@@ -477,9 +495,11 @@ func (m *Manifest) check(p *problems) {
 		if r.Level == "" {
 			r.Level = LevelBlock
 		}
-		if !slices.Contains(Levels(), r.Level) {
-			p.add(f+".level", fmt.Sprintf("%q is not off, warn or block", r.Level),
-				"give level off, warn or block, or leave it out for block")
+		p.level(f, r.Level)
+		if r.Flow != nil {
+			p.level(f+".flow", cmp.Or(r.Flow.Level, r.Level))
+			p.text(f+".flow.expectation", r.Flow.Expectation)
+			p.text(f+".flow.remedy", r.Flow.Remedy)
 		}
 		for j, pt := range slices.Concat(r.Match, r.Writes) {
 			g := fmt.Sprintf("%s.match[%d]", f, j)

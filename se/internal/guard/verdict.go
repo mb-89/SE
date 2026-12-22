@@ -63,7 +63,11 @@ type Place struct {
 	Release func() string
 	// Handover gives the cause why a commit now adds a handover file (HND1); "" when it adds none.
 	Handover func() string
+	// Flow says whether se-flow manages the project; nil: it does not.
+	Flow func() bool
 }
+
+func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
 
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
 func (e *Element) In(place func(a *msg.Action) (Place, func())) *Element {
@@ -169,7 +173,7 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 			v.Cause += " (the level of the rule is its default; " + unknown.Error() + ")"
 		}
 		name := v.Guard
-		level, s := e.level(name, sw)
+		level, s := e.level(name, sw, at)
 		switch level {
 		case resolve.LevelOff:
 			from := "default, by se"
@@ -209,10 +213,13 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	return []msg.Message{offs[0]}, nil
 }
 
-// level gives the level of the rule name: the setting guard.<name>, else the default of its manifest. A value that
-// is no level is block (fail closed, DEC-7d).
-func (e *Element) level(name string, sw map[string]*msg.Settings) (string, *msg.Settings) {
+// level gives the level of the rule name: the setting guard.<name>, else the default of its manifest at the place. A
+// value that is no level is block (fail closed, DEC-7d).
+func (e *Element) level(name string, sw map[string]*msg.Settings, at Place) (string, *msg.Settings) {
 	s := sw["guard."+name]
+	if f := e.rules[name].Flow; f != nil && f.Level != "" && (s == nil || s.Source == settings.FromDefault) && at.flow() {
+		return f.Level, nil
+	}
 	if s == nil {
 		return cmp.Or(e.rules[name].Level, resolve.LevelBlock), nil
 	}
@@ -222,9 +229,12 @@ func (e *Element) level(name string, sw map[string]*msg.Settings) (string, *msg.
 	return resolve.LevelBlock, s
 }
 
-// refusal gives the verdict of the entry x that the action meets.
-func (e *Element) refusal(x line.Entry) *msg.Verdict {
+// refusal gives the verdict of the entry x that the action meets at the place.
+func (e *Element) refusal(x line.Entry, at Place) *msg.Verdict {
 	r := e.rules[x.Rule]
+	if r.Flow != nil && at.flow() {
+		r.Expectation, r.Remedy, x.Remedy = r.Flow.Expectation, r.Flow.Remedy, ""
+	}
 	return &msg.Verdict{Allow: false, Cause: x.Cause, Expectation: r.Expectation,
 		Remedy: cmp.Or(x.Remedy, r.Remedy), Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
 }
@@ -237,7 +247,7 @@ func (e *Element) verdicts(a *msg.Action, at Place) []*msg.Verdict {
 	add := func(x line.Entry) {
 		if !seen[x.Rule] {
 			seen[x.Rule] = true
-			out = append(out, e.refusal(x))
+			out = append(out, e.refusal(x, at))
 		}
 	}
 	runs := []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
