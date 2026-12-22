@@ -19,6 +19,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/internal/testkit/real"
 )
 
@@ -72,6 +73,7 @@ func newFaultRig(t *testing.T) *faultRig {
 	if out, err := exec.Command("git", "init", "-q", r.proj).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v\n%s", err, out)
 	}
+	r.proj = vcs.Top(r.proj) // the workspace is of the path that Git gives: Windows has a short form (RUNNER~1) too
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
