@@ -114,7 +114,7 @@ func checked(x sio.IO, a cli.Answer) cli.Answer {
 	if err != nil {
 		return a.Warn("cannot list the files of the step ("+err.Error()+")", "se check")
 	}
-	r, err := checks.Paths(x, x.Harness.Caller(x.Env).Chat, ps)
+	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, ps)
 	if err != nil {
 		return a.Warn("cannot check the files of the step ("+err.Error()+")", "se check")
 	}

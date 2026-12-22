@@ -113,3 +113,18 @@ func TestSchemaKnowsTheManifestParameters(t *testing.T) {
 		}
 	}
 }
+
+// A file that changed and is not committed yet makes its step the next one: each ask reads the files anew.
+func TestNextSeesAFileThatIsNotCommitted(t *testing.T) {
+	x, write, _ := small(t)
+	write("docs/need.md", goodNeed)
+	run(x, "", "need")
+	daemon(t, x)
+	if code, out, errs := run(x, "", "next"); code != 0 || !strings.HasPrefix(out, "next: shape: ") {
+		t.Fatalf("se next: %d %q %q", code, out, errs)
+	}
+	write("docs/need.md", goodNeed+"\nOne more line.\n")
+	if code, out, errs := run(x, "", "next"); code != 0 || !strings.HasPrefix(out, "next: need: ") {
+		t.Errorf("after the edit: %d %q %q; want the need", code, out, errs)
+	}
+}

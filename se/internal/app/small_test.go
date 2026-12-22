@@ -484,6 +484,9 @@ func TestTheEndOfAStepChecksItsFiles(t *testing.T) {
 	if err != nil || !slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Rule == checks.ExampleRule }) {
 		t.Errorf("open findings %v %v; want the one of R3", o.Findings, err)
 	}
+	if strings.Contains(out, "trc-001") { // a rule of the whole tree is for the push and se check
+		t.Errorf("se need: %q; want no finding of the trace", out)
+	}
 }
 
 // go test ./... names each package with no test beside the ones that ran: that is a run of tests.

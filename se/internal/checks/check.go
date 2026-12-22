@@ -211,6 +211,11 @@ func Paths(x sio.IO, chat string, ps []string) (Result, error) {
 	return paths(x, chat, ps, true, false)
 }
 
+// Edited is Paths of files that were just written, with the rules of a file alone, as after a tool call.
+func Edited(x sio.IO, chat string, ps []string) (Result, error) {
+	return paths(x, chat, ps, false, false)
+}
+
 // Whole is Paths of every file of the tree ps. It closes the findings of the files that are gone too, and after it the
 // open findings are known, also when there are none.
 func Whole(x sio.IO, chat string, ps []string) (Result, error) {

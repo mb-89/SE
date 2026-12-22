@@ -41,9 +41,7 @@ func Start(top string, f sio.Files, h sio.Hub) func() {
 		m.Folder = filepath.Base(filepath.Clean(top))
 	}
 	end, err := p.Answer(NextName, func(ask msg.Message) ([]msg.Message, error) {
-		if m.moved() { // a commit of a moment ago: the clock tells it only at the next minute
-			_ = m.Refresh(true)
-		}
+		_ = m.Refresh(true) // a commit or an edit of a moment ago: nothing tells the hub of an edit
 		return m.Ask(ask)
 	})
 	if err != nil {
