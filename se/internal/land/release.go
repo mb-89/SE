@@ -56,11 +56,11 @@ func PushRelease(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 		return cli.Refuse(vcs.Line(err), "check out a branch, then se push release")
 	}
 	if start == "HEAD" { // no branch checked out: come back to the commit
-		log, err := x.VCS.Log("HEAD")
+		c, err := x.VCS.Head("HEAD")
 		if err != nil {
 			return cli.Fail("cannot read HEAD ("+vcs.Line(err)+")", "se push release again")
 		}
-		start = log[0].ID
+		start = c.ID
 	}
 	a := toRelease(x, schema, t, main, branch, remote)
 	if err := x.VCS.Checkout(start); err != nil {
@@ -71,13 +71,13 @@ func PushRelease(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 
 // toRelease does the push to release from the branch of the call; PushRelease checks that branch out again after it.
 func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
-	dev, err := x.VCS.Log(main)
+	dev, err := x.VCS.Head(main)
 	if err != nil {
 		return cli.Fail("cannot read "+main+" ("+vcs.Line(err)+")", "se push release again")
 	}
 	rel, err := x.VCS.Log(branch)
 	first := err != nil // no release branch yet: it starts from the dev branch
-	tip := dev[0].ID
+	tip := dev.ID
 	if !first {
 		tip = rel[0].ID
 	}
@@ -85,7 +85,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Refuse("cannot check out "+branch+" ("+vcs.Line(err)+")",
 			"move the untracked files that "+branch+" also holds out of the way, then se push release")
 	}
-	if !first && !slices.ContainsFunc(rel, func(c sio.Commit) bool { return c.ID == dev[0].ID }) {
+	if !first && !slices.ContainsFunc(rel, func(c sio.Commit) bool { return c.ID == dev.ID }) {
 		id, conflicts, err := x.VCS.Merge(main, "push "+main+" to "+branch, nil)
 		switch {
 		case err != nil:
@@ -330,8 +330,8 @@ func lastLine(s string) string {
 
 // report gives the lines of the report the person confirms, which the record keeps (C32): the version on the
 // release branch with the pushes to dev since the last tag, what passed, the tests run and reused, the languages
-// whose tests did not run (se-007 switched off), the project settings off their defaults, the pushes to dev under
-// chat settings and the open high risks.
+// whose tests did not run (se-007 switched off), the tests that skipped themselves, the project settings off their
+// defaults, the pushes to dev under chat settings and the open high risks.
 func report(version, kind, branch string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []checks.Finding) []string {
 	pushes := 0
 	var chat []string
@@ -369,13 +369,16 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 	}
 	items := []string{fmt.Sprintf("%s (%s) on %s: %d push%s to dev", version, kind, branch, pushes, plural), passes}
 	if suite.Selected > 0 {
-		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same inputs)", suite.Selected-suite.Reused, suite.Reused))
+		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same files)", suite.Selected-suite.Reused, suite.Reused))
 	}
 	if only := suiteOnlyFailed(suite); len(only) > 0 { // the next se retro is an overhaul (F25)
 		items = append(items, "suite-only test failed: "+strings.Join(only, ", ")+"; overhaul due: run se retro")
 	}
 	if len(suite.NotRun) > 0 { // only when the person switched se-007 off
 		items = append(items, "tests not run: "+strings.Join(suite.NotRun, ", "))
+	}
+	if suite.Skips != "" {
+		items = append(items, suite.Skips)
 	}
 	items = append(items,
 		"project settings off default: "+orNone(settings, "; "),

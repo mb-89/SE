@@ -58,11 +58,6 @@ type page struct {
 	next string
 }
 
-// New gives the door with the token of env: GH_TOKEN, else GITHUB_TOKEN. No token is a refusal.
-func New(env map[string]string, now func() time.Time) (*Real, error) {
-	return NewFrom(env, nil, now)
-}
-
 // NewFrom gives the door with the first token it finds: GH_TOKEN, else GITHUB_TOKEN, else the login of gh (gh auth
 // token) through the programs door p, when p is not nil (MS1.6). No token is the refusal NoToken. The token stays in
 // memory only: it is never written to a file or a log.
@@ -114,12 +109,13 @@ type ghIssue struct {
 	RepositoryURL string          `json:"repository_url"`
 	Dependencies  struct {
 		TotalBlockedBy int `json:"total_blocked_by"`
+		BlockedBy      int `json:"blocked_by"`
 	} `json:"issue_dependencies_summary"`
 }
 
 func (g ghIssue) issue(repo string) issues.Issue {
 	i := issues.Issue{Repo: repo, Number: g.Number, ID: g.ID, Title: g.Title, State: g.State, Comments: g.Comments,
-		BlockedBy: g.Dependencies.TotalBlockedBy}
+		BlockedBy: g.Dependencies.TotalBlockedBy, OpenBlockers: g.Dependencies.BlockedBy}
 	if g.Body != nil {
 		i.Body = *g.Body
 	}

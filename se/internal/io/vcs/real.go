@@ -515,6 +515,18 @@ func (r *Real) Branches() ([]string, error) {
 	return lines(out), err
 }
 
+// Tips: see sio.VersionControl.
+func (r *Real) Tips() (map[string]string, error) {
+	out, err := r.git("", "for-each-ref", "--format=%(objectname) %(refname:short)", "refs/heads/")
+	tips := map[string]string{}
+	for _, l := range lines(out) {
+		if id, b, ok := strings.Cut(l, " "); ok {
+			tips[b] = id
+		}
+	}
+	return tips, err
+}
+
 func (r *Real) Unpushed(base, branch string) ([]string, error) {
 	out, err := r.git("", "cherry", base, branch)
 	var ids []string

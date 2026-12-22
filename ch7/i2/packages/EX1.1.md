@@ -144,6 +144,13 @@ off, 7 failure lines.
 - The fixture `item/registry-help-entries.yaml` is a hand-written subset. It does not follow the built-in manifests.
 - PG15: every help link of the pages can be checked with `help.Answer(entries, topic).Link != ""`.
 
+## Connected
+
+The process of the call answers `help/ask` (`se/internal/app/help.go`): `se help`, and the agent's `se_help`, which
+`/se:help` uses. Each rule that a finding links to has its entry in the manifest of its element. Two tests of
+`se/internal/app/remedies_test.go` keep it so: each link `se help <rule>` leads to an entry of its own, and each command
+that a remedy names runs.
+
 ## Open
 
 1. **The term items (H6).** Provisional decision: in a session, a question with no entry asks `items/query` for

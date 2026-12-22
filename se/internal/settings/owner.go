@@ -49,11 +49,15 @@ func ChatFile(chat string) string {
 type Service struct {
 	Port  sio.HubPort
 	Files sio.Files
-	// Elsewhere says that a key is a setting of the old elements, which read se.yaml by themselves. nil: none is.
+	// Elsewhere says that a key has a reader of se.yaml of its own, so it is no unknown key. nil: none has.
 	Elsewhere func(key string) bool
 
 	mu   sync.Mutex
 	last string // the files of the last write; "" writes at the next look
+
+	once   sync.Once // the manifests built into se (builtin)
+	own    []*msg.Item
+	ownErr error
 }
 
 // layers are the settings of the workspace as its files hold them now.
@@ -74,9 +78,7 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 			s()
 		}
 	}
-	if err := o.Follow(); err != nil {
-		return stop, err
-	}
+	_ = o.Follow() // a failed write is tried again at the next look
 	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set} {
 		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
@@ -110,7 +112,7 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 			case <-done:
 				return
 			case <-c.After(Pace):
-				_ = o.Follow() // a failed write is tried again at the next look
+				_ = o.Follow()
 			}
 		}
 	}()
@@ -171,7 +173,10 @@ func (o *Service) files() []file {
 		return nil
 	}
 	out := []file{f}
-	names, _ := o.Files.List(chats) // no folder: no chat has a setting
+	names, err := o.Files.List(chats)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) { // no folder: no chat has a setting
+		out = append(out, file{path: chats, err: err})
+	}
 	slices.Sort(names)
 	for _, n := range names {
 		if chat, ok := strings.CutSuffix(n, ".yaml"); ok {
@@ -183,6 +188,13 @@ func (o *Service) files() []file {
 	return out
 }
 
+// builtin gives the manifests built into se. They do not change, and a call of the sentinel waits for the owner's read:
+// so it loads them once.
+func (o *Service) builtin() ([]*msg.Item, error) {
+	o.once.Do(func() { o.own, o.ownErr = resolve.Value(resolve.Builtin()) })
+	return o.own, o.ownErr
+}
+
 // layers reads the registered parameters and the values of the files.
 func (o *Service) layers(files []file) (layers, error) {
 	l := layers{project: map[string]Entry{}, chats: map[string][]Override{}}
@@ -191,7 +203,7 @@ func (o *Service) layers(files []file) (layers, error) {
 		return l, err
 	}
 	if !manifests.Provided { // no component adds a manifest: SE's own hold every parameter
-		items, err := resolve.Value(resolve.Builtin())
+		items, err := o.builtin()
 		if err != nil {
 			return l, err
 		}
@@ -240,7 +252,10 @@ func (l layers) effective() ([]*msg.Settings, []*msg.Refusal) {
 	out, probs := l.in("")
 	probs = append(slices.Clone(l.probs), probs...)
 	for _, chat := range sorted(l.chats) {
-		ss, more := l.in(chat)
+		ss, more := Resolve(l.params, nil, l.chats[chat])
+		for _, p := range more {
+			p.Cause = ChatFile(chat) + ": " + p.Cause
+		}
 		probs = append(probs, more...)
 		for _, s := range ss {
 			if s.Source == FromSession {

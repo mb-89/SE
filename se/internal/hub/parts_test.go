@@ -131,6 +131,38 @@ var portTaken = msg.Finding{ID: "hub.port.taken", Rule: "hub.port.taken", Severi
 	Cause: "the port 27190 of SE's local door is taken", Expectation: "SE's daemon listens on the port of hook.json",
 	Remedy: "RUNME setup install --new-port", Link: "se help hub.port.taken"}
 
+// A build with other defaults resets the values of the workspace (HUB1.5 V6). A writer writes once and then only a
+// change, so the daemon starts the writers of that workspace again; the build with the same defaults starts none.
+func TestAResetStartsTheWritersAgain(t *testing.T) {
+	r := newMachineRig(t)
+	f := NewFake(clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)))
+	opens := func(ws string, c Contracts) *Bus {
+		b, err := Open(f, f.clock, ws, c, Options{Wait: time.Second})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(b.Close)
+		return b
+	}
+	r.ph.open = func(ws string) (*Bus, error) { return opens(ws, r.ph.c), nil }
+	r.ph.finding(portTaken)
+	r.findings(t, "/w/a")
+	r.findings(t, "/w/b")
+	for _, c := range []struct {
+		what  string
+		build Contracts
+		want  int // the starts of a writer in /w/a so far
+	}{{"the same build", embedded(t), 1}, {"other defaults", otherDefaults(t), 2}, {"the first defaults again", embedded(t), 3}} {
+		opens(Workspace("/w/a"), c.build)
+		if r.started["/w/a"] != c.want || r.started["/w/b"] != 1 {
+			t.Errorf("%s: the starts are %v; want %d for /w/a and 1 for /w/b", c.what, r.started, c.want)
+		}
+		if got := r.findings(t, "/w/a"); len(got) != 1 {
+			t.Errorf("%s: the machine findings are %v; want the taken port", c.what, got)
+		}
+	}
+}
+
 // T1 (HUB1.9): a machine finding reaches the workspace opened before it and the one opened after it, as a member
 // of findings/*; the same ID replaces the kept finding.
 func TestPortTakenIsAFinding(t *testing.T) {

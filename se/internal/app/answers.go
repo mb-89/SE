@@ -5,6 +5,7 @@ import (
 	"se/internal/cli"
 	"se/internal/help"
 	sio "se/internal/io"
+	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/process"
@@ -21,14 +22,12 @@ type Answerer struct {
 // Answerers gives the answers that need the elements of this package. The daemon runs each once per workspace, so two
 // open sessions share one answer; with the hub off the process of the call runs them. No list says which requests are
 // answered: the hub knows.
-func Answerers() []Answerer { return answerersWith(realPlanHost) }
-
-// answerersWith is Answerers with the forge door of plan/publish given.
-func answerersWith(host planHost) []Answerer {
+func Answerers() []Answerer {
 	return []Answerer{
-		{work.ModuleName, func(x sio.IO) (func(), error) { return serveWork(x, host) }},
+		{work.ModuleName, serveWork},
 		{pages.ModuleName, serveCockpit},
 		{help.ModuleName, serveHelp},
+		{learn.ModuleName, serveRetro},
 		{process.ModuleName, serveNew},
 		{checks.ModuleName, serveFirst},
 	}

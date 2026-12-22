@@ -53,7 +53,7 @@ func TestHelp(t *testing.T) {
 // EX1.1 at the command line: se help answers a question from the help entries, and with no question lists the commands.
 func TestHelpAnswersInTheShell(t *testing.T) {
 	x, _ := world(t, true)
-	defer answering(t, x, nil)()
+	defer answering(t, x)()
 	for q, want := range map[string]string{
 		"":                     "cockpit: open the cockpit",
 		"links.missing":        "Every link names an existing item",
@@ -69,8 +69,8 @@ func TestHelpAnswersInTheShell(t *testing.T) {
 
 // The agent's tool se_help, which /se:help uses, gives the same answer as the shell.
 func TestHelpAnswersTheAgent(t *testing.T) {
-	x, _ := publishWorld(t, "")
-	text, isErr := callTool(t, x, nil, "se_help", `{"question": "links.missing"}`)
+	x := hubWorld(t)
+	text, isErr := callTool(t, x, "se_help", `{"question": "links.missing"}`)
 	if isErr || !strings.Contains(text, "Every link names an existing item") || !strings.Contains(text, "se help links.missing") {
 		t.Errorf("se_help: %v %q", isErr, text)
 	}

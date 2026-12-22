@@ -56,7 +56,7 @@
     "docs/changes/": "change/1",
     "docs/decisions/": "madr/4",
     "docs/raid.md": "raid/1",
-    "docs/retros/": "retro/1",
+    ".se/retros/": "retro/1",
     "modules.yaml": "modules/1",
     "registry/": "component/1"
   },
@@ -76,6 +76,7 @@
     ".se/results/",
     ".se/load-ledger",
     ".se/bench/",
+    ".se/retros/",
     ".se/status.json",
     "se.local.yaml"
   ],
@@ -102,7 +103,7 @@
     "docs/changes/": "E2 Session and state",
     "docs/decisions/": "E3 Guidance",
     "docs/raid.md": "E9 Learning",
-    "docs/retros/": "E9 Learning",
+    ".se/retros/": "E9 Learning",
     "modules.yaml": "E6 Checks",
     "process/": "E2 Session and state",
     "registry/": "E4 Registry and CLI",

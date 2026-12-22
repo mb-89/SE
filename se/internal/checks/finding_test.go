@@ -8,10 +8,8 @@ import (
 	"testing/fstest"
 
 	"se/internal/checks/boundary"
-	"se/internal/checks/designinput"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/templates"
 	"se/internal/testkit/fakehub"
 )
 
@@ -37,11 +35,6 @@ func everyFinding(t *testing.T) map[string][]msg.Finding {
 		t.Fatalf("boundary.Git: %v", err)
 	}
 	out["VC1.3 boundary"] = b
-	set, found := templates.Load(templates.Default())
-	if len(found) > 0 {
-		t.Fatalf("the default templates give findings: %v", found)
-	}
-	out["DI1.1 design input"] = designinput.CheckFile(set, "prelim/design-input/X1.md", []byte("---\nid: X1\n---\n# X1\n"))
 	rules := mapsKeys(levels())
 	slices.Sort(rules)
 	for _, rule := range rules {

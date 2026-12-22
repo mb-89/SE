@@ -91,17 +91,35 @@ func TestRawNoteIsRefused(t *testing.T) {
 // T3: the public patterns hold with no private list.
 func TestPublicPatterns(t *testing.T) {
 	for text, label := range map[string]string{
-		`see C:\Users\jroe\x.txt`:              "user-profile-path",
-		"see c:/users/jroe/x.txt":              "user-profile-path",
-		"see /home/jroe/x and /Users/jroe/y":   "user-profile-path",
-		"mail jane.roe@mailbox.test today":     "email-address",
-		"clone from rotor.ghe.com/team/rig":    "enterprise-github-host",
-		`open \\krwlab07\share\x`:              "unc-machine-name",
-		"push to https://code.rotor.ghe.com/x": "enterprise-github-host",
+		`see C:\Users\jroe\x.txt`:                                     "user-profile-path",
+		"see c:/users/jroe/x.txt":                                     "user-profile-path",
+		"see /home/jroe/x and /Users/jroe/y":                          "user-profile-path",
+		"mail jane.roe@mailbox.test today":                            "email-address",
+		"clone from rotor.ghe.com/team/rig":                           "enterprise-github-host",
+		`open \\krwlab07\share\x`:                                     "unc-machine-name",
+		"push to https://code.rotor.ghe.com/x":                        "enterprise-github-host",
+		"ls /c/Users/jroe/x":                                          "user-profile-path",
+		"ls /mnt/c/Users/jroe/x":                                      "user-profile-path",
+		"PATH=/bin:/home/jroe/bin":                                    "user-profile-path",
+		"cat ~/.claude/projects/-home-jroe-rig/x.jsonl":               "user-profile-path",
+		"cat ~/.claude/projects/C--Users-jroe-rig/x.md":               "user-profile-path",
+		"curl -H 'Authorization: Bearer abc123def456ghi'":             "secret",
+		"curl -H 'X-Api-Key: abc123def456ghi'":                        "secret",
+		"git clone https://x:hunter22@localhost/r.git":                "secret",
+		"curl -u jane:hunter22 https://code.test":                     "secret",
+		"deploy --token hunter22abc":                                  "secret",
+		"DB_PASSWORD=hunter22 make":                                   "secret",
+		"key ghp_" + strings.Repeat("a1", 18):                         "secret",
+		"key sk-" + strings.Repeat("a1", 18):                          "secret",
+		"-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----": "secret",
 	} {
 		out, hits, err := Public().Check(KindIssue, text)
 		if err != nil || len(hits) == 0 || hits[0].Label != label || !strings.Contains(out, "<"+label+">") {
 			t.Errorf("%q: %q %+v %v; want label %s", text, out, hits, err, label)
+		}
+		shown := "`" + out + "` |"
+		if again, _ := Public().Scrub(shown); again != shown {
+			t.Errorf("%q: a second check changes %q to %q", text, shown, again)
 		}
 	}
 }
@@ -112,7 +130,9 @@ func TestGenericNamesStay(t *testing.T) {
 		"cd /home/user/SE", `C:\Users\Public\x`, `C:\Users\<name>\x`, "/home/$USER/x", "<name>@example.com",
 		"a@example.org", "noreply@anthropic.com", "noreply@github.com", "git@github.com:mb-89/SE.git",
 		"12345+someone@users.noreply.github.com", `\\localhost\c$`, "plain text",
-		"see https://example.org/home/jroe/page",
+		"see https://example.org/home/jroe/page", "cat ~/.claude/projects/-home-user-SE/x.jsonl",
+		"curl -H 'Authorization: Bearer $TOKEN'", "deploy --token=${TOKEN}", "docker run -u 1000:1000 x",
+		"A token names a session. The secret stays: it has a basic understanding.", "https://example.org:8080/a@b",
 	} {
 		out, hits, err := Public().Check(KindIssue, text)
 		if err != nil || len(hits) != 0 || out != text {

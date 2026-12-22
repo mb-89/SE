@@ -347,6 +347,28 @@ func TestHandshakeMismatch(t *testing.T) {
 	}
 }
 
+// The hub waits for a module as long as the contracts say for the request; a request that declares none waits as before.
+func TestTheHubWaitsForAModuleAsTheContractSays(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	waits, dial := map[string]time.Duration{}, r.sup.c.Dial
+	r.sup.c.Dial = func(account string) (Conn, error) {
+		c, err := dial(account)
+		return waitConn{c, waits}, err
+	}
+	declared := map[string]time.Duration{"echo/ask": 10 * time.Minute}
+	r.sup.c.Wait = func(name string) time.Duration { return declared[name] }
+	r.sup.Start()
+	conn := r.client("ws-a", "")
+	subject := module.Subject("ws-a", "echo/ask")
+	for _, want := range []time.Duration{10 * time.Minute, wait} {
+		answered(t, conn, "ws-a", "echo/ask", `"hi"`)
+		if waits[subject] != want {
+			t.Errorf("the hub waits %s for the module; want %s", waits[subject], want)
+		}
+		delete(declared, "echo/ask")
+	}
+}
+
 // T7: the module dies during an ask; that ask gets "stopped while it answered" at once; the hub starts it again.
 func TestCrashAnswersInFlight(t *testing.T) {
 	r := newRig(t, testRecord(), nil)

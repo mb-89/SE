@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -40,8 +41,17 @@ const (
 	IDAbsent  = "msg.rule.absent"      // a field that a rule of #types forbids here (a step's state)
 )
 
-// Checker holds the compiled contracts.
+// renewAfter is how many checks one CUE context serves. A context keeps every value compiled in it for as long as it
+// lives, about 80 KB per message, so a process that lives long takes a fresh one from time to time.
+const renewAfter = 500
+
+// Checker holds the compiled contracts. One check runs at a time: a CUE context is not for many goroutines.
 type Checker struct {
+	src   string
+	mu    sync.Mutex
+	used  int
+	next  chan *Checker // the fresh contracts, once they are compiled
+	now   *Checker      // the contracts that check now; nil: this one's own
 	ctx   *cue.Context
 	root  cue.Value
 	types cue.Value
@@ -73,7 +83,7 @@ func Compile(src string) (*Checker, error) {
 			Link:        msg.Contracts}
 	}
 	sum := sha256.Sum256([]byte(src))
-	c := &Checker{ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{},
+	c := &Checker{src: src, next: make(chan *Checker, 1), ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{},
 		hash: hex.EncodeToString(sum[:])}
 	it, _ := root.LookupPath(cue.ParsePath("keeps")).Fields()
 	for it != nil && it.Next() {
@@ -89,6 +99,28 @@ func Compile(src string) (*Checker, error) {
 // names the first field, in the order of the definition, that breaks a rule.
 func (c *Checker) Check(data []byte) error {
 	c.runs.Add(1)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.used++; c.used == renewAfter {
+		go func() {
+			if n, err := Compile(c.src); err == nil {
+				c.next <- n
+			}
+		}()
+	}
+	select {
+	case c.now = <-c.next:
+		c.used = 0
+	default:
+	}
+	if c.now != nil {
+		return c.now.check(data)
+	}
+	return c.check(data)
+}
+
+// check is Check in the context of c itself.
+func (c *Checker) check(data []byte) error {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return frame("the message is not a JSON object: " + err.Error())

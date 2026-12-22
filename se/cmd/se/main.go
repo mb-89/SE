@@ -28,6 +28,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
+	"se/internal/items"
 	"se/internal/log"
 	"se/internal/module"
 	"se/internal/process"
@@ -130,13 +131,14 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		}
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
-			if err == nil { // no daemon: this process runs the daemon's settings, steps and vc/read parts itself (PS1.5)
+			if err == nil { // no daemon: this process runs the daemon's settings, steps, vc/read and items parts itself (PS1.5)
 				startSettings(disk(env, top), b, clock.Real{})
-				startSteps(disk(env, top), b, clock.Real{})
+				startSteps(disk(env, top), b)
 				startVCRead(env, top, b, vc.NewIDs())
 				for _, a := range app.Answerers() {
 					startAnswers(env, top, b, a)
 				}
+				startItems(env, top, b, false)
 			}
 			return b, err
 		}
@@ -161,6 +163,7 @@ func daemonParts(env map[string]string) []hub.ModulePart {
 		{Module: process.ModuleName, Run: stepsPart(env)},
 		{Module: vc.ModuleName, Run: vcPart(env)},
 		{Module: log.ModuleName, Run: log.Run},
+		{Module: items.ModuleName, Run: itemsPart(env)},
 	}
 	for _, a := range app.Answerers() {
 		parts = append(parts, hub.ModulePart{Module: a.Module, Run: answers(env, a)})

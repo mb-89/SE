@@ -869,6 +869,13 @@ package msg
 	assume: args: close({template?: #Text, filter?: #Text})
 	guarantee: #Items
 }
+#requests: "items/ids": {
+	asks:    "request"
+	answers: "item"
+	does:    "says which of the IDs asked for the project holds, and which of them two items name; with a prefix, also which are in use and how many IDs the prefix has"
+	assume: args: close({ids?: [...string], prefix?: #Text})
+	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], used?: [...string], count?: int}}
+}
 
 #requests: "items/put": {
 	asks:    "request"
@@ -923,15 +930,6 @@ package msg
 		remove?: [...#Text] // label: the labels to remove
 	})
 	guarantee: #Item
-}
-
-#requests: "plan/publish": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "keeps the package issues of the forge in step with the blessed plan: one issue per package, in plan order, with its blocked-by links (IS1.1); a dry run unless write is true"
-	wait:     600 // one call to the forge per issue
-	assume: args: close({write?: bool, iter?: #Text, cut?: #Text})
-	guarantee: #Answer
 }
 
 #requests: "log/append": {

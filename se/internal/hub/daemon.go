@@ -92,6 +92,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 		always = append(always, Component{Name: module.HostName, Version: hostVersion,
 			Program: d.ModuleHost[0], Args: slices.Concat(d.ModuleHost[1:], hosted), Hub: true, Enabled: true})
 	}
+	ph := &partHost{s: s, a: a, buses: map[string]*Bus{},
+		contracts: func() (Contracts, error) { return NewContracts(d.folder(modules), modules) }}
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Always: always,
 		URL: s.ClientURL(), Locks: dir, Folder: d.folder, Installed: modules,
 		Dial: func(account string) (Conn, error) { // the hub's own connection: it counts as no client (S14)
@@ -102,10 +104,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 			}
 			return natsConn{nc: c}, nil
 		},
-		Grant: a.grant})
+		Grant: a.grant, Wait: ph.waitOf})
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
 	sup.Start()
-	register := func(data []byte) []byte {
+	ph.register = func(data []byte) []byte {
 		return a.register(data, func(changed bool) error {
 			if changed {
 				if err := files.Write(bookFile, a.book.bytes(), owner); err != nil {
@@ -118,12 +120,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 			return nil
 		}, sup)
 	}
-	ph := &partHost{s: s, a: a, register: register, buses: map[string]*Bus{},
-		contracts: func() (Contracts, error) { return NewContracts(d.folder(modules), modules) }}
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
 	if _, err := nc.Subscribe(registerSubject, func(m *nats.Msg) {
-		if reply := register(m.Data); reply != nil {
+		if reply := ph.register(m.Data); reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
 			// the responders of the parts (SET1.1).
 			opens(m.Data, reply, ph.workspace)

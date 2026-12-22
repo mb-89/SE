@@ -55,6 +55,7 @@ ports:
   issues: {port: answer request item, name: host/issues}
   log: {port: call log answer, name: log/append}
   take: {port: answer request answer, name: ids/take}
+  ids: {port: call request item, name: items/ids}
 
 # The ledger of the IDs that Take gave on this machine (VC2.6): machine-local, never committed.
 owns:

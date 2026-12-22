@@ -11,7 +11,7 @@ import (
 // element is not built gives the not-built refusal as a tool error. The protocol is tested in internal/mcp.
 func TestMCP(t *testing.T) {
 	x, _ := world(t, true)
-	defer answering(t, x, nil)()
+	defer answering(t, x)()
 	in := strings.Join([]string{
 		`{"jsonrpc":"2.0","id":0,"method":"server/discover"}`,
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`,

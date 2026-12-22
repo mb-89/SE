@@ -107,6 +107,11 @@ func (f *Fake) get(repo string, number int) Issue {
 	fi := f.issues[repo][number-1]
 	i := fi.Issue
 	i.Labels = slices.Clone(i.Labels)
+	for _, id := range fi.blockers {
+		if b := f.byID(id); b != nil && b.State == "open" {
+			i.OpenBlockers++
+		}
+	}
 	return i
 }
 

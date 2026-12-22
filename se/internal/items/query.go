@@ -7,7 +7,6 @@ package items
 
 import (
 	"errors"
-	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -58,17 +57,6 @@ func Query(x *Index, template, text string) ([]Entry, error) {
 	return out, nil
 }
 
-// sorted gives the paths of the index in order. It is kept per generation; the caller holds the read lock.
-func (x *Index) sorted() []string {
-	x.order.Lock()
-	defer x.order.Unlock()
-	if x.paths == nil || x.pathsGen != x.gen {
-		x.paths = slices.Sorted(maps.Keys(x.entries))
-		x.pathsGen = x.gen
-	}
-	return x.paths
-}
-
 // ofTemplate tells whether template t is want or a version of want (IT3.2 Q7).
 func ofTemplate(t, want string) bool {
 	return want == "" || t == want || strings.HasPrefix(t, want+"/")
@@ -104,7 +92,7 @@ func (r *entryRecord) File(name string) (any, bool) {
 		}
 		return out, true
 	case "backlinks":
-		back := r.x.back[r.e.Path]
+		back := r.x.backlinks()[r.e.Path]
 		out := make([]any, 0, len(back))
 		for _, l := range back {
 			out = append(out, filter.Link{Path: l.From})
@@ -122,7 +110,7 @@ func (r *entryRecord) File(name string) (any, bool) {
 func (r *entryRecord) SE(name string) (any, bool) {
 	switch name {
 	case "text":
-		return r.x.lower[r.e.Path], true
+		return r.x.lower(r.e), true
 	case "downstreamOf", "upstreamOf":
 		if r.tr == nil {
 			return nil, false
@@ -139,7 +127,7 @@ func (r *entryRecord) HasLink(p string) bool {
 		from, ok := r.linked[p]
 		if !ok {
 			from = map[string]bool{}
-			for _, l := range r.x.back[p] {
+			for _, l := range r.x.backlinks()[p] {
 				from[l.From] = true
 			}
 			if r.linked == nil {

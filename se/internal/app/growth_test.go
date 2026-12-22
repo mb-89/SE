@@ -70,6 +70,11 @@ func (b meterBucket) Put(key string, data []byte) (uint64, error) {
 	return b.Bucket.Put(key, data)
 }
 
+func (b meterBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
+	b.c.writes++
+	return b.Bucket.Swap(key, data, rev)
+}
+
 // The cost of a step grows with its change, not with the open findings of the project: each step reads as many
 // records, writes as many entries and checks as many records with 1,000 open findings as with 10. Before this test,
 // the check of one file read, checked and wrote every finding.

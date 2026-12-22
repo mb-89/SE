@@ -68,6 +68,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case."
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step."
  }
 ]

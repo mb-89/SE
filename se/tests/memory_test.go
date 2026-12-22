@@ -8,6 +8,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 	"se/internal/testkit/fivesteps"
+	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
 	"testing"
@@ -86,6 +87,8 @@ func newMemory(t *testing.T) *memory {
 	}
 	m.settings, m.daemon = &settings.Service{Port: port, Files: m.files}, daemon
 	t.Cleanup(m.quiet)
+	m.settings = &settings.Service{Port: port, Files: m.files}
+	itemindex.Serve(t, daemon, m.files, m.git)
 	return m
 }
 

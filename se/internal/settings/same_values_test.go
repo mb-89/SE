@@ -26,7 +26,6 @@ const sampleProject = `components:
             why: the old requirements have no examples yet
       work:
         plan:
-          repos: [mb-89/SE, mb-89/other]
           deadline: "2027-01-31"
       learn:
         private:

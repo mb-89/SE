@@ -13,7 +13,7 @@ import (
 func TestSeNext(t *testing.T) {
 	x, tree := world(t, true)
 	daemon(t, x)
-	defer answering(t, x, nil)()
+	defer answering(t, x)()
 	snap := tree.Snapshot()
 	code, out, errs := run(x, "", "next")
 	if code != 0 || !strings.HasPrefix(out, "next: ") || !strings.Contains(out, "no checkpoint yet") {
@@ -30,9 +30,9 @@ func TestSeNext(t *testing.T) {
 
 // WQ1.2, contract case "/se:next in story 3": the agent's tool se_next reaches the Work module through se mcp.
 func TestNextTool(t *testing.T) {
-	x, _ := publishWorld(t, "")
+	x := hubWorld(t)
 	daemon(t, x)
-	text, isErr := callTool(t, x, nil, "se_next", "{}")
+	text, isErr := callTool(t, x, "se_next", "{}")
 	if isErr || !strings.HasPrefix(text, "next: ") {
 		t.Fatalf("se_next: %q, error %v", text, isErr)
 	}
@@ -46,7 +46,7 @@ func TestStatusNamesTheProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	daemon(t, x)
-	defer answering(t, x, nil)()
+	defer answering(t, x)()
 	if code, out, errs := run(x, "", "next"); code != 0 {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
 	}
@@ -60,7 +60,7 @@ func TestStatusNamesTheProject(t *testing.T) {
 func TestStatusSaysForeign(t *testing.T) {
 	x, _ := world(t, false)
 	x.Dir = "/work/their-repo"
-	defer answering(t, x, nil)()
+	defer answering(t, x)()
 	if code, out, errs := run(x, "", "next"); code == 1 {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
 	}
@@ -87,7 +87,7 @@ func workState(t *testing.T, x sio.IO) map[string]any {
 // manifests, so a project setting such as project.name (WQ1.6) is no "no setting" line at the start.
 func TestSchemaKnowsTheManifestParameters(t *testing.T) {
 	s := schema()
-	for _, k := range []string{"project.name", "plan.repos"} {
+	for _, k := range []string{"project.name", "plan.deadline"} {
 		if _, ok := s[k]; !ok {
 			t.Errorf("the settings schema has no %s; want every parameter of the built-in manifests", k)
 		}

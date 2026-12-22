@@ -124,11 +124,20 @@ func TestProseSentences(t *testing.T) {
 		{"Text before\n| a | b |\n" + strings.TrimSuffix(strings.TrimPrefix(longSentence, "One "), "."), nil},
 		{"| " + strings.Repeat("word ", 20) + "| " + strings.Repeat("word ", 20) + "|", nil}, // a cell ends a sentence
 		{"| x | " + strings.TrimSuffix(longSentence, ".") + " |", []int{1}},
-		{strings.Replace(short, " three four ", " hub-wide F51.a ", 1), nil},                   // one word each (ASD-STE100)
-		{`One "` + strings.TrimSuffix(longSentence, ".") + `" two`, nil},                       // quoted words are another's
-		{`One "It ran." ` + longSentence, []int{1}},                                            // the end mark in the quote ends the sentence
-		{`One "` + strings.Replace(longSentence, " eleven ", "\neleven ", 1) + `" two`, nil},   // a quote over two lines
-		{"- a \"mark\n- " + longSentence + " \"", []int{2}},                                    // no quote over two items
+		{strings.Replace(short, " three four ", " hub-wide F51.a ", 1), nil},                         // one word each (ASD-STE100)
+		{`One "` + strings.TrimSuffix(longSentence, ".") + `" two`, nil},                             // quoted words are another's
+		{`One "It ran." ` + longSentence, []int{1}},                                                  // the end mark in the quote ends the sentence
+		{`One "` + strings.Replace(longSentence, " eleven ", "\neleven ", 1) + `" two`, nil},         // a quote over two lines
+		{"- a \"mark\n- " + longSentence + " \"", []int{2}},                                          // no quote over two items
+		{`The key " starts here.` + "\n1. " + longSentence + "\n2. The key \" ends here.", []int{2}}, // marks that quote nothing
+		{`A 5" pipe and ` + strings.TrimSuffix(longSentence, ".") + ` on 7" only.`, []int{1}},
+		{"| 5\" | " + longSentence + " | 6\" |", []int{1}},
+		{`"` + longSentence + `"`, []int{1}}, // the page's own sentence
+		{"Yes. “" + longSentence + "”", []int{1}},
+		{"The person: \"" + longSentence + `"`, nil},
+		{"A mark “\"” alone, or \"É\".", nil},
+		{`Yes. "o` + longSentence[1:] + `"`, nil},
+		{`> "` + longSentence + `"`, nil},
 		{"See " + strings.Repeat("F7.a, ", 30) + "Q5.", nil},                                   // a list of ids
 		{"| " + strings.Repeat("word ", 20) + "<br>" + strings.Repeat("word ", 20) + "|", nil}, // a break in a cell
 		{strings.Replace(short, " three four ", " SE's se/internal ", 1), nil},

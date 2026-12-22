@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -401,11 +402,14 @@ func (r Real) Transcript(chat string) ([]string, error) {
 func (r Real) Transcripts(since time.Time, at string) (map[string][]string, error) {
 	all := map[string][]string{}
 	for _, d := range r.folders(at) {
-		names, _ := filepath.Glob(filepath.Join(d, "*.jsonl"))
-		for _, n := range names {
-			chat := strings.TrimSuffix(filepath.Base(n), ".jsonl")
+		for _, n := range chatFiles(d) {
+			rel, _ := filepath.Rel(d, strings.TrimSuffix(n, ".jsonl"))
+			chat := strings.Replace(filepath.ToSlash(rel), "/subagents/", "/", 1)
 			if _, ok := all[chat]; ok {
 				continue
+			}
+			if fi, err := os.Stat(n); err != nil || fi.ModTime().Before(since) {
+				continue // not written since then: it holds no entry to keep, and is not opened
 			}
 			if b, err := os.ReadFile(n); err == nil {
 				all[chat] = lines(string(b))
@@ -413,6 +417,22 @@ func (r Real) Transcripts(since time.Time, at string) (map[string][]string, erro
 		}
 	}
 	return after(all, since)
+}
+
+// chatFiles gives the transcripts in the project folder d: one per session, and those of its subagents in
+// <session>/subagents, at any depth.
+func chatFiles(d string) []string {
+	names, _ := filepath.Glob(filepath.Join(d, "*.jsonl"))
+	folders, _ := filepath.Glob(filepath.Join(d, "*", "subagents"))
+	for _, f := range folders {
+		_ = filepath.WalkDir(f, func(p string, e fs.DirEntry, err error) error {
+			if err == nil && !e.IsDir() && strings.HasPrefix(e.Name(), "agent-") && strings.HasSuffix(p, ".jsonl") {
+				names = append(names, p)
+			}
+			return nil
+		})
+	}
+	return names
 }
 
 // after keeps the entries at or after since of each chat, and the chats with one; an entry with no time (or one

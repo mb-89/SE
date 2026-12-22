@@ -269,7 +269,7 @@ func noStep(model []Step, id string) cli.Answer {
 // The fix is the first half of the remedy.
 func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	const work = "switch to a work branch (git checkout -b <name>)"
-	if _, err := g.Log("HEAD"); err != nil {
+	if _, err := g.Head("HEAD"); err != nil {
 		return "", "", false // no commit yet, or no repository
 	}
 	cur, err := g.Branch()

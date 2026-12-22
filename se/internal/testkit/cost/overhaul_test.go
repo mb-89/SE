@@ -3,10 +3,11 @@ package cost
 import (
 	"encoding/json"
 	"os"
-	"se/internal/testkit/golden"
 	"slices"
 	"testing"
 	"time"
+
+	"se/internal/testkit/golden"
 )
 
 // TestOverhaulFactor measures the conversion factor of this machine (overhaul tier, SE_OVERHAUL=1): each reference

@@ -166,7 +166,7 @@ func sum(s string) string {
 	return hex.EncodeToString(h[:])
 }
 
-// T5: a cold start indexes each Markdown file from Git, and the changed ones from the working tree.
+// T5: a cold start indexes each Markdown file of the working tree that Git names.
 func TestColdStartIndexesEachMarkdownFile(t *testing.T) {
 	w := newWorld(t)
 	w.seed("docs/F12.md", item("F12", "Old title", "See [[F13]]."))
@@ -212,8 +212,8 @@ func TestColdStartIndexesEachMarkdownFile(t *testing.T) {
 		t.Errorf("ByID(F13): %+v %v", e, ok)
 	}
 	ops := w.ops()
-	if count(ops, "log") != 1 || count(ops, "files") != 1 || count(ops, "changed") != 1 || count(ops, "show") != 3 {
-		t.Errorf("vc/read ops %v; want one log, files and changed, and a show per unchanged Markdown file (3)", ops)
+	if !slices.Equal(ops, []string{"head", "files", "changed"}) {
+		t.Errorf("vc/read ops %v; want one head, files and changed: the files come from the working tree", ops)
 	}
 }
 
@@ -371,7 +371,7 @@ func TestRestartRebuilds(t *testing.T) {
 		if _, s := w.start(); s.Rebuilt || s.Read != 60 {
 			t.Errorf("after the commit of the edits: %+v; want a reconcile of the 60 paths", s)
 		}
-		if ops := w.ops(); !slices.Equal(ops, []string{"changed", "log", "changed"}) {
+		if ops := w.ops(); !slices.Equal(ops, []string{"changed", "head", "changed"}) {
 			t.Errorf("vc/read ops: %v; want the reconcile and a new base: changed, log, changed", ops)
 		}
 		w.reset()
@@ -426,7 +426,7 @@ func assumeVcRead(a *msg.Request) error {
 			return fmt.Errorf("arg %s = %v", k, v)
 		}
 	}
-	if !slices.Contains([]string{"log", "show", "files", "changed", "remotes"}, a.Args["op"].(string)) {
+	if !slices.Contains([]string{"log", "head", "show", "files", "changed", "remotes"}, a.Args["op"].(string)) {
 		return fmt.Errorf("op %v", a.Args["op"])
 	}
 	return nil
@@ -455,7 +455,9 @@ func TestContractVcReadSendsWithinAssume(t *testing.T) {
 func TestContractVcReadTakesTheRemotes(t *testing.T) {
 	h := fakehub.New(t, "items")
 	remotes, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "item/the-remotes.yaml")[0]})
-	h.Script(fakehub.Call{Name: "vc/read", Reply: remotes})
+	h.Script(fakehub.Call{Name: "vc/read", Reply: remotes},
+		fakehub.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "changed", "ref": "HEAD"}}`),
+			Reply: vcAnswer(t, map[string]any{"changed": []any{}})})
 	x, s, err := Start(Options{Port: h.Port(), Tree: files.NewFake(files.Rules{}), Store: statedir.NewFake(), Root: "/r"})
 	if err != nil || x == nil {
 		t.Fatalf("Start on the answer \"the remotes\": %v", err)
@@ -466,34 +468,41 @@ func TestContractVcReadTakesTheRemotes(t *testing.T) {
 	h.Done()
 }
 
-// script is the vc/read answers of a project with one item, for the fake hub.
-func script(t *testing.T, h *fakehub.Hub) {
-	answer := func(fields map[string]any, body string) []byte {
-		it, err := msg.Encode(&msg.Item{Path: "git:x", Template: "vc/x", Hash: "0", Fields: fields, Body: body})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return []byte(`{"answer": ` + string(it) + `}`)
+// vcAnswer is the answer of vc/read with fields.
+func vcAnswer(t *testing.T, fields map[string]any) []byte {
+	t.Helper()
+	it, err := msg.Encode(&msg.Item{Path: "git:x", Template: "vc/x", Hash: "0", Fields: fields})
+	if err != nil {
+		t.Fatal(err)
 	}
+	return []byte(`{"answer": ` + string(it) + `}`)
+}
+
+// script is the vc/read answers of a project with one item, for the fake hub. It gives the working tree.
+func script(t *testing.T, h *fakehub.Hub) sio.Files {
+	t.Helper()
 	h.Script(
-		fakehub.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "log", "ref": "HEAD"}}`),
-			Reply: answer(map[string]any{"log": []any{map[string]any{"id": "c1"}}}, "")},
+		fakehub.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "head", "ref": "HEAD"}}`),
+			Reply: vcAnswer(t, map[string]any{"head": map[string]any{"id": "c1"}})},
 		fakehub.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "files", "ref": "c1"}}`),
-			Reply: answer(map[string]any{"files": []any{"a.md", "b.txt"}}, "")},
+			Reply: vcAnswer(t, map[string]any{"files": []any{"a.md", "b.txt"}})},
 		fakehub.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "changed", "ref": "c1"}}`),
-			Reply: answer(map[string]any{"changed": []any{}}, "")},
-		fakehub.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "show", "ref": "c1", "path": "a.md"}}`),
-			Reply: answer(map[string]any{"ref": "c1", "path": "a.md"}, item("A", "One", ""))},
+			Reply: vcAnswer(t, map[string]any{"changed": []any{}})},
 	)
+	tree := files.NewFake(files.Rules{})
+	if err := tree.Seed("a.md", []byte(item("A", "One", ""))); err != nil {
+		t.Fatal(err)
+	}
+	return tree
 }
 
 // T3 and T4: the start sends one log/append within assume and takes the answer of example "an operation".
 func TestContractLogAppend(t *testing.T) {
 	h := fakehub.New(t, "items")
-	script(t, h)
+	tree := script(t, h)
 	appended, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "answer/a-log-line-appended.yaml")[0]})
 	h.Script(fakehub.Call{Name: "log/append", Ask: json.RawMessage(`{"session": "s-41", "kind": "operation"}`), Reply: appended})
-	x, s, err := Start(Options{Port: h.Port(), Tree: files.NewFake(files.Rules{}), Store: statedir.NewFake(), Root: "/r", Session: "s-41"})
+	x, s, err := Start(Options{Port: h.Port(), Tree: tree, Store: statedir.NewFake(), Root: "/r", Session: "s-41"})
 	if err != nil || x.Len() != 1 || s.Warning != "" {
 		t.Fatalf("Start: %v, stats %+v; want 1 item and no warning", err, s)
 	}
@@ -519,10 +528,10 @@ func TestContractLogAppend(t *testing.T) {
 
 	t.Run("a refused log/append does not fail the start", func(t *testing.T) {
 		h := fakehub.New(t, "items")
-		script(t, h)
+		tree := script(t, h)
 		h.Script(fakehub.Call{Name: "log/append", Reply: json.RawMessage(
 			`{"refused": {"cause": "the disk is full", "expectation": "the log takes the line", "remedy": "free space"}}`)})
-		x, s, err := Start(Options{Port: h.Port(), Tree: files.NewFake(files.Rules{}), Store: statedir.NewFake(), Root: "/r"})
+		x, s, err := Start(Options{Port: h.Port(), Tree: tree, Store: statedir.NewFake(), Root: "/r"})
 		if err != nil || x.Len() != 1 || !strings.Contains(s.Warning, "the disk is full") {
 			t.Errorf("Start: %v, stats %+v; want 1 item and a warning that names the cause", err, s)
 		}

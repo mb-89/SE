@@ -4,6 +4,7 @@
 package app
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,8 +12,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
-	"se/internal/agent/plugin"
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
@@ -25,6 +26,7 @@ import (
 	"se/internal/state"
 	"se/internal/testsel"
 	side "se/internal/tools"
+	"se/internal/vc"
 )
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
@@ -45,7 +47,6 @@ func commands() map[string]command {
 		},
 		"trace":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
 		"version":     nil,
-		"retro":       retro,
 		"showcase":    showcase,
 		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
 		"findings":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
@@ -95,10 +96,19 @@ func schema() state.Schema {
 	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
-// OldSetting says whether key is a setting of the old elements: they read se.yaml by themselves.
-func OldSetting(key string) bool { _, ok := schema()[key]; return ok }
+// OldSettings gives the function that says whether key is a setting with a reader of se.yaml of its own: the old
+// elements, and the project's ID prefixes, which se id writes there. It reads the schema once: a call of the sentinel
+// waits for the answer on each key of each settings file.
+func OldSettings() func(key string) bool {
+	s := schema()
+	return func(key string) bool {
+		_, ok := s[key]
+		return ok || strings.HasPrefix(key, vc.PrefixKeys)
+	}
+}
 
-// manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
+// manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
+// defaults; none when they cannot load.
 func manifestSettings() map[string]any {
 	out := map[string]any{}
 	ms, err := resolve.Load(resolve.Builtin())
@@ -108,6 +118,9 @@ func manifestSettings() map[string]any {
 	for _, m := range ms {
 		for _, p := range m.Parameters {
 			out[p.Key] = p.Default()
+		}
+		for _, r := range m.Sentinel {
+			out["guard."+r.Name] = cmp.Or(r.Level, resolve.LevelBlock)
 		}
 	}
 	return out
@@ -400,27 +413,6 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	return answer(x, ev), ev.Kind, x
 }
 
-// retro is `se retro` (C31) with learn.retro_every in force and the rules a person may switch off: the project's
-// rules, not SE's own failures (se-...).
-func retro(x sio.IO, _ []string, t cli.Term) cli.Answer {
-	every, _ := state.Read(x, schema(), x.Harness.Caller(x.Env).Chat).Get("learn.retro_every")
-	n, _ := every.Value.(int)
-	var rules []string
-	for k := range checks.Settings() {
-		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") {
-			if id = strings.TrimSuffix(id, ".on"); id != "all" && !strings.HasPrefix(id, "se-") {
-				rules = append(rules, id)
-			}
-		}
-	}
-	slices.Sort(rules)
-	harnesses := []string{"claude"} // the transcripts say whether Claude Code ran; only Copilot needs a probe
-	if r, err := x.Programs.Run("copilot", []string{"--version"}, ""); err == nil && r.Exit == 0 {
-		harnesses = plugin.Found(x.Programs)
-	}
-	return learn.Retro(x, harnesses, n, rules, t)
-}
-
 // answer sends a hook event to the element that answers it.
 func answer(x sio.IO, ev sio.Event) cli.Answer {
 	switch ev.Kind {
@@ -442,15 +434,32 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 
 // Prompt applies the prompt that the person typed in the chat when it is a /se-config command (C33), and gives the
 // answer's text; false: any other prompt. The harness knows no command of that name, so the line comes as a prompt.
-// open gives the modules of the chat's repository; most prompts need none.
-func Prompt(open func() sio.IO, chat, prompt string) (string, bool) {
+// open gives the modules of the chat's repository, and their end; most prompts need none. A commit runs the hooks of the
+// project, which take as long as they take: after PromptWait the text says that the command still runs.
+func Prompt(open func() (x sio.IO, end func()), chat, prompt string) (string, bool) {
 	args, ok := state.TypedLine(prompt)
 	if !ok {
 		return "", false
 	}
-	x := withCalls(open())
-	a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))
-	var out strings.Builder
-	a.Write("/se-config "+args, &out, &out)
-	return strings.TrimSpace(out.String()), true
+	x, end := open()
+	x = withCalls(x)
+	done := make(chan string, 1)
+	go func() {
+		defer end()
+		a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))
+		var out strings.Builder
+		a.Write("/se-config "+args, &out, &out)
+		done <- strings.TrimSpace(out.String())
+	}()
+	select {
+	case text := <-done:
+		return text, true
+	case <-x.Clock.After(PromptWait):
+		return "/se-config " + args + " still runs: a commit waits for the hooks of the project; type /se-config show to see " +
+			"whether the setting is made", true
+	}
 }
+
+// PromptWait is how long a prompt waits for its /se-config command: under the 2 s timeout of the hook row, after which
+// the harness shows nothing.
+const PromptWait = 1500 * time.Millisecond

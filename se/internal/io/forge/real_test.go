@@ -7,7 +7,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"se/internal/io/forge"
 	"se/internal/issues"
 )
 
@@ -49,19 +51,29 @@ func TestUnchangedIssueCostsNoRateReal(t *testing.T) {
 	t.Logf("status and X-RateLimit-Used per read: %v", s.rows)
 }
 
+func realDoor(t *testing.T) *forge.Real {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real suite runs with SE_REAL=1")
+	}
+	d, err := forge.NewFrom(map[string]string{forge.TokenEnv: os.Getenv(forge.TokenEnv), "GITHUB_TOKEN": os.Getenv("GITHUB_TOKEN")}, nil, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
 // R3 (VC3.2): read only. The pull requests of the project on GitHub are listed, a release of a tag that does not
 // exist is ErrNotFound, and a second list is a 304. Needs SE_REAL=1 and SE_PLAN_REPOS; it writes nothing (DEC-U40).
 func TestListPullsAndReleasesReal(t *testing.T) {
 	d := realDoor(t)
 	repo := strings.Split(os.Getenv("SE_PLAN_REPOS"), ",")[0]
 	if repo == "" {
-		t.Skip("R2 needs SE_PLAN_REPOS=owner/name")
+		t.Skip("R3 needs SE_PLAN_REPOS=owner/name")
 	}
-	if _, err := d.ListPulls(repo, ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := d.ListPulls(repo, ""); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if _, err := d.ListPulls(repo, ""); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := d.GetRelease(repo, "se-probe-no-such-tag"); !errors.Is(err, issues.ErrNotFound) {
 		t.Fatalf("want ErrNotFound, got %v", err)

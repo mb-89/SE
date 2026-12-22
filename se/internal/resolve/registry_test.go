@@ -9,15 +9,7 @@ import (
 	"se/internal/resolve"
 )
 
-// The tests of RG1.1: every tool once, from the manifests, with its purpose; every old tool listed.
-
-// oldManifests are the 22 manifests of the old TOML registry (se/internal/app/registry/*.toml), which RG1.2 deleted
-// when the commands came from the manifests.
-func oldManifests() []string {
-	return []string{"bench", "change", "check", "checkpoint", "config", "correct", "decide", "explain", "findings",
-		"house-rules", "mcp", "mode", "new", "push", "raid", "retro", "showcase", "state", "step", "test", "trace",
-		"version"}
-}
+// The tests of RG1.1: every tool once, from the manifests, with its purpose.
 
 var places = []string{resolve.PlaceShell, resolve.PlaceSession, resolve.PlaceTool}
 
@@ -138,70 +130,6 @@ func TestRegistryRefuses(t *testing.T) {
 		}, "place"},
 	} {
 		_, err := resolve.New(c.ms)
-		refusal(t, c.name, err, c.want)
-	}
-}
-
-// R5, the card's test: each old tool is listed once; a ported one names registered tools; a kept or dropped one
-// has a reason and is no registered tool.
-func TestOldToolsAreListed(t *testing.T) {
-	r := defaultRegistry(t)
-	old, err := resolve.OldTools()
-	if err != nil {
-		t.Fatalf("the old tools do not load: %v", err)
-	}
-	want := map[string]string{} // name -> from
-	for _, n := range oldManifests() {
-		want[n] = "se1 registry"
-	}
-	seen := map[string]int{}
-	for _, o := range old {
-		seen[o.Name]++
-		if seen[o.Name] > 1 {
-			t.Errorf("the old tool %q is listed more than once", o.Name)
-		}
-		// An old manifest is checked against the 22 manifests. A script has no outside list: the list
-		// of old tools is the only record, and its fate rules below hold for it.
-		if from, ok := want[o.Name]; o.From == "se1 registry" && (!ok || from != o.From) {
-			t.Errorf("the old tool %q (%s) is not an old tool of that source", o.Name, o.From)
-		}
-		switch o.Fate {
-		case "ported":
-			for _, a := range o.As {
-				if _, ok := r.Get(a); !ok {
-					t.Errorf("the old tool %q is ported as %q, and no such tool is registered", o.Name, a)
-				}
-			}
-		default:
-			if o.From == "se1 registry" {
-				if _, ok := r.Get(o.Name); ok {
-					t.Errorf("the old tool %q is %s, and a tool of that name is registered", o.Name, o.Fate)
-				}
-			}
-		}
-	}
-	for name := range want {
-		if seen[name] != 1 {
-			t.Errorf("the old tool %q is listed %d times, want 1", name, seen[name])
-		}
-	}
-}
-
-// R6: the list of old tools is read strictly.
-func TestOldToolsAreReadStrictly(t *testing.T) {
-	const good = "template: old-tools/1\ntools:\n  - name: trace\n    from: se1 registry\n    fate: dropped\n    reason: no story uses it\n"
-	if _, err := resolve.ParseOldTools([]byte(good)); err != nil {
-		t.Fatalf("a good list is refused: %v", err)
-	}
-	for _, c := range []struct{ name, text, want string }{
-		{"unknown field", good + "    owner: checks\n", "owner"},
-		{"unknown fate", strings.Replace(good, "dropped", "lost", 1), "lost"},
-		{"ported without as", strings.Replace(good, "dropped", "ported", 1), "as"},
-		{"no reason", strings.Replace(good, "    reason: no story uses it\n", "", 1), "reason"},
-		{"unknown source", strings.Replace(good, "se1 registry", "elsewhere", 1), "elsewhere"},
-		{"wrong template", strings.Replace(good, "old-tools/1", "old-tools/2", 1), "old-tools/2"},
-	} {
-		_, err := resolve.ParseOldTools([]byte(c.text))
 		refusal(t, c.name, err, c.want)
 	}
 }

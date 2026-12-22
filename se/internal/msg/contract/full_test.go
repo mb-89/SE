@@ -11,6 +11,7 @@ import (
 	"cuelang.org/go/cue"
 
 	"se/internal/msg"
+	"se/internal/testkit/golden"
 )
 
 // The module root se/, from se/internal/msg/contract.
@@ -42,19 +43,16 @@ func replies(t *testing.T, c *Checker) map[string]string {
 }
 
 // T1 of MOD1.4 (the card): every error case gives the same refusal or answer as before the move. The golden file
-// was written from the one contracts.cue before the move (SE_WRITE_REPLIES names it). The seeded bad messages are
-// K-1, TestSameRefusalAsToday.
+// was first written from the one contracts.cue before the move. The seeded bad messages are K-1,
+// TestSameRefusalAsToday.
 func TestSameRefusals(t *testing.T) {
-	if old := os.Getenv("SE_WRITE_REPLIES"); old != "" {
-		b, err := os.ReadFile(old)
-		if err != nil {
-			t.Fatal(err)
-		}
-		c, err := Compile(string(b))
-		if err != nil {
-			t.Fatal(err)
-		}
-		out, _ := json.MarshalIndent(replies(t, c), "", "  ")
+	c, err := Full(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := replies(t, c)
+	if golden.Renew() {
+		out, _ := json.MarshalIndent(got, "", "  ")
 		if err := os.WriteFile("testdata/replies.json", append(out, '\n'), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -67,22 +65,17 @@ func TestSameRefusals(t *testing.T) {
 	if err := json.Unmarshal(b, &want); err != nil {
 		t.Fatal(err)
 	}
-	c, err := Full(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := replies(t, c)
 	if len(want) != 25 {
 		t.Fatalf("%d error cases in the golden file; want the 25 of the contracts", len(want))
 	}
 	for k, w := range want {
 		if got[k] != w {
-			t.Errorf("%s:\n got  %s\n want %s", k, got[k], w)
+			t.Errorf("%s; remedy: %s\n got  %s\n want %s", k, golden.Remedy(t), got[k], w)
 		}
 	}
 	for k := range got {
 		if _, ok := want[k]; !ok {
-			t.Errorf("%s: a new error case", k)
+			t.Errorf("%s: a new error case; remedy: %s", k, golden.Remedy(t))
 		}
 	}
 }

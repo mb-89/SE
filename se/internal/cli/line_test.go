@@ -147,6 +147,15 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 			}
 		}
 	}
+	// Every command of SE is in the shell today or waits: two of the test's own show the refusal.
+	reg, err := resolve.New([]*resolve.Manifest{{Element: "test", Commands: []resolve.Command{
+		{Name: "agent only", Purpose: "for the agent", Request: "cfg/set", Places: map[string]string{resolve.PlaceTool: "does it"}},
+		{Name: "typed", Purpose: "for a session", Request: "cfg/set", Places: map[string]string{resolve.PlaceSession: "does it"}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l = cli.Line{Tools: reg}
 	refused := 0
 	for _, tool := range reg.Tools() {
 		if tool.In(resolve.PlaceShell) || tool.WaitsFor != "" {
@@ -167,8 +176,8 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 			}
 		}
 	}
-	if refused == 0 {
-		t.Fatal("every tool declares the shell; the test checks no refusal")
+	if refused != 2 {
+		t.Fatalf("%d commands refused; want 2", refused)
 	}
 }
 
@@ -226,7 +235,7 @@ func TestParserIsGenerated(t *testing.T) {
 			continue
 		}
 		tool, _ := reg.Get(name)
-		args, err := cli.Parse(tool, ex.words[len(strings.Fields(name)):])
+		args, _, err := cli.ParseCorrected(tool, ex.words[len(strings.Fields(name)):])
 		if err != nil {
 			t.Errorf("%s: %v", ex.line, err)
 			continue
@@ -250,7 +259,7 @@ func TestParserIsGenerated(t *testing.T) {
 		w := strings.Fields(c.line)
 		name, _ := l.Find(w)
 		tool, _ := reg.Get(name)
-		_, err := cli.Parse(tool, w[len(strings.Fields(name)):])
+		_, _, err := cli.ParseCorrected(tool, w[len(strings.Fields(name)):])
 		if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, c.cause) {
 			t.Errorf("se %s: the cause %q does not name %s", c.line, r.Cause, c.cause)
 		}

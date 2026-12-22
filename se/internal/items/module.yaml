@@ -52,6 +52,7 @@ ports:
   get: {port: answer request item, name: items/get}
   query: {port: answer request item, name: items/query}
   put: {port: answer request item, name: items/put}
+  ids: {port: answer request item, name: items/ids}
   vc-read: {port: call request item, name: vc/read}
   log: {port: call log answer, name: log/append}
 

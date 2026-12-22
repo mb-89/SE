@@ -210,16 +210,6 @@
   "Why": ""
  },
  {
-  "Key": "plan.repos",
-  "Value": [
-   "mb-89/SE",
-   "mb-89/other"
-  ],
-  "Source": "project",
-  "By": "person",
-  "Why": ""
- },
- {
   "Key": "private.list",
   "Value": "~/.se/other.local",
   "Source": "project",

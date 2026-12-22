@@ -12,7 +12,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -155,16 +154,6 @@ func cueFiles(fsys fs.FS) ([]file, error) {
 	})
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	return append([]file{{"se/process/" + schemaFile, schema}}, out...), err
-}
-
-// filesKey is the cache key: the SHA-256 of the names and contents of the files.
-func filesKey(files []file) string {
-	h := sha256.New()
-	for _, f := range files {
-		fmt.Fprintf(h, "%d:%s%d:", len(f.name), f.name, len(f.src))
-		h.Write(f.src)
-	}
-	return hex.EncodeToString(h.Sum(nil))
 }
 
 // useSite is a use as written: the step it names and its place.
@@ -481,49 +470,4 @@ func finding(rule, p string, line int, cause, expectation, remedy string) msg.Fi
 	return msg.Finding{Type: "finding", V: msg.Version("finding"),
 		ID: fmt.Sprintf("%s@%s#%d", rule, p, line), Rule: rule, Severity: "error", Path: p, Line: line,
 		Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
-}
-
-// Cache keeps the last loads, keyed by the SHA-256 of the files (M9). It is disposable: a restart loses it and
-// gives the same answers. Its owner builds it and passes it on; the module holds none (DEC-U46).
-type Cache struct {
-	mu    sync.Mutex
-	max   int
-	order []string
-	m     map[string]entry
-}
-
-// entry is a cached load.
-type entry struct {
-	model    *Model
-	findings []msg.Finding
-}
-
-// NewCache gives a cache of the last max loads.
-func NewCache(max int) *Cache { return &Cache{max: max, m: map[string]entry{}} }
-
-// Load loads fsys as Load does, or gives the cached load of the same files.
-func (c *Cache) Load(fsys fs.FS) (*Model, []msg.Finding) {
-	files, fs := read(fsys)
-	if fs != nil {
-		return &Model{}, fs
-	}
-	key := filesKey(files)
-	c.mu.Lock()
-	e, ok := c.m[key]
-	c.mu.Unlock()
-	if ok {
-		return e.model, slices.Clone(e.findings)
-	}
-	m, fs := load(files)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if _, ok := c.m[key]; !ok {
-		if len(c.order) == c.max {
-			delete(c.m, c.order[0])
-			c.order = c.order[1:]
-		}
-		c.order = append(c.order, key)
-		c.m[key] = entry{m, fs}
-	}
-	return m, slices.Clone(fs)
 }

@@ -165,9 +165,9 @@ func here(vc sio.VersionControl) (string, error) {
 	if b, err := vc.Branch(); err == nil {
 		return b, nil
 	}
-	log, err := vc.Log("HEAD")
-	if err != nil || len(log) == 0 {
+	c, err := vc.Head("HEAD")
+	if err != nil {
 		return "", fmt.Errorf("claim: no commit to come back to: %v", err)
 	}
-	return log[0].ID, nil
+	return c.ID, nil
 }

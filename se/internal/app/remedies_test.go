@@ -138,7 +138,7 @@ func (s source) rules() []string {
 			out = append(out, strings.TrimSuffix(id, ".on"))
 		}
 	}
-	for dir, fs := range s.files {
+	for _, fs := range s.files {
 		links := false
 		var found []string
 		for _, f := range fs {
@@ -159,7 +159,7 @@ func (s source) rules() []string {
 				return true
 			})
 		}
-		if links && filepath.Base(dir) != "designinput" { // the check on SE's own design inputs: only its tests run it
+		if links {
 			out = append(out, found...)
 		}
 	}
@@ -172,7 +172,7 @@ func (s source) rules() []string {
 func TestEachHelpLinkLeadsToItsEntry(t *testing.T) {
 	x, _ := world(t, true)
 	x.Hub = busOf(t, x)
-	defer answering(t, x, nil)()
+	defer answering(t, x)()
 	shell, err := x.Hub.Port(cli.ModuleName)
 	if err != nil {
 		t.Fatal(err)
@@ -221,7 +221,7 @@ func prose() []string {
 func TestEachCommandOfARemedyRuns(t *testing.T) {
 	x, _ := world(t, true)
 	daemon(t, x)
-	defer answering(t, x, nil)()
+	defer answering(t, x)()
 	line, err := commandLine(x)
 	if err != nil {
 		t.Fatal(err)

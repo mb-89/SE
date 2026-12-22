@@ -31,6 +31,7 @@ func shellSmoke() map[string][]string {
 		"next":       {},
 		"note":       {"the pump is loud"},
 		"push":       {},
+		"retro":      {},
 		"status":     {},
 		"trust":      {"acme@v1.0.0"},
 	}
@@ -42,26 +43,26 @@ func person() []string { return []string{"cfg set", "trust"} }
 // toolSmoke gives the same for each tool of the agent. The agent changes no setting: that refusal is the answer.
 func toolSmoke() map[string]map[string]any {
 	return map[string]map[string]any{
-		"se_cfg_get":      {"query": "process.size"},
-		"se_cfg_set":      {"key": "tests.quiet", "value": "6"},
-		"se_cockpit":      {},
-		"se_doc_create":   {"template": "pugh", "path": "docs/tool.md", "instance": pugh},
-		"se_doc_get":      {"path": "docs/tool.md"},
-		"se_doc_patch":    {"path": "docs/tool.md", "patch": `[{"op":"replace","path":"/title","value":"Which tool?"}]`},
-		"se_doc_render":   {"path": "docs/tool.md"},
-		"se_help":         {"question": "step"},
-		"se_id":           {"prefix": "RSK"},
-		"se_new":          {},
-		"se_next":         {},
-		"se_note":         {"text": "the pump is loud"},
-		"se_plan_publish": {},
-		"se_push":         {},
+		"se_cfg_get":    {"query": "process.size"},
+		"se_cfg_set":    {"key": "tests.quiet", "value": "6"},
+		"se_cockpit":    {},
+		"se_doc_create": {"template": "pugh", "path": "docs/tool.md", "instance": pugh},
+		"se_doc_get":    {"path": "docs/tool.md"},
+		"se_doc_patch":  {"path": "docs/tool.md", "patch": `[{"op":"replace","path":"/title","value":"Which tool?"}]`},
+		"se_doc_render": {"path": "docs/tool.md"},
+		"se_help":       {"question": "step"},
+		"se_id":         {"prefix": "RSK"},
+		"se_new":        {},
+		"se_next":       {},
+		"se_note":       {"text": "the pump is loud"},
+		"se_push":       {},
+		"se_retro":      {},
 	}
 }
 
 // refusals are the refusals that are the right answer here, by command or tool.
 func refusals() map[string]string {
-	return map[string]string{"se_cfg_set": "/se:cfg set", "se_plan_publish": "no GitHub token"}
+	return map[string]string{"se_cfg_set": "/se:cfg set"}
 }
 
 // dead says that nobody answers.
@@ -134,7 +135,7 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 	for _, s := range found {
 		skills = append(skills, filepath.Base(s))
 	}
-	if !slices.Equal(skills, []string{"cfg", "cockpit", "help", "new", "next", "note", "status"}) {
+	if !slices.Equal(skills, []string{"cfg", "cockpit", "help", "new", "next", "note", "retro", "status"}) {
 		t.Errorf("the plugin offers /se: %v; each of them is a command that answers", skills)
 	}
 }

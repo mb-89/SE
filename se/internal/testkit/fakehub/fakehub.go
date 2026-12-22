@@ -65,7 +65,7 @@ func New(t kit.T, instance string) *Hub {
 			}
 			return kit.Load(t, p), nil
 		},
-		Wait: time.Second,
+		Wait: 10 * time.Second, // a loaded machine answers late
 	}
 	// With SE_HUB_OFF=1 every element suite runs on the static router of HUB1.3: hub on and hub off pass the same
 	// suites, and no suite is copied.

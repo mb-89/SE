@@ -5,71 +5,24 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/forge"
-	"se/internal/issues"
 	"se/internal/land"
 	"se/internal/msg"
-	"se/internal/settings"
 	"se/internal/work"
 )
 
-// The answers of the Work queue that need this package: plan/publish (IS1.1), next/get with the Work module's writer of
+// The answers of the Work queue that need this package: next/get with the Work module's writer of
 // work/state (WQ1.2), and the push.
 
-// workInstance is the module of the wiring that answers plan/publish.
+// workInstance is the module of the wiring that answers next/get.
 const workInstance = work.ModuleName
 
-// realPlanHost is the forge door of plan/publish: GitHub's REST API, with the token of GH_TOKEN.
-func realPlanHost(env map[string]string, now func() time.Time) (issues.Host, error) {
-	h, err := forge.New(env, now)
-	if err != nil {
-		return nil, err
-	}
-	return h, nil
-}
-
-// planHost gives the forge door of plan/publish: realPlanHost, or a fake in a test.
-type planHost func(env map[string]string, now func() time.Time) (issues.Host, error)
-
-// planRepos reads the setting plan.repos from se.yaml at each ask, so a hand edit applies at once. A missing file,
-// key or list is none: issues.Write then takes the origin remote alone.
-func planRepos(f sio.Files) []string {
-	b, err := f.Read("se.yaml")
-	if err != nil {
-		return nil
-	}
-	es, _ := settings.ParseProject(b)
-	list, _ := es["plan.repos"].Value.([]any)
-	var out []string
-	for _, v := range list {
-		if s, ok := v.(string); ok && s != "" {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-// publish answers one ask of plan/publish. The forge door is made per ask: no token gives its refusal.
-func publish(x sio.IO, newPlanHost planHost) func(msg.Message) ([]msg.Message, error) {
-	return func(ask msg.Message) ([]msg.Message, error) {
-		h, err := newPlanHost(x.Env, x.Clock.Now)
-		if err != nil {
-			return nil, err
-		}
-		p := &issues.Publisher{Deps: issues.Deps{Files: x.Files, VC: x.VCS, Clock: x.Clock, Host: h},
-			Repos: planRepos(x.Files)}
-		return p.Ask(ask)
-	}
-}
-
-// serveWork runs the Work queue on the hub of x: its writer of work/state (WQ1.2) and its answers to next/get,
-// push/package and plan/publish. What it reads, vc/read and steps/resolved, the daemon's other parts give (PS1.5). It
+// serveWork runs the Work queue on the hub of x: its writer of work/state (WQ1.2) and its answers to next/get and
+// push/package. What it reads, vc/read and steps/resolved, the daemon's other parts give (PS1.5). It
 // gives the stop. With no hub, it answers none.
-func serveWork(x sio.IO, host planHost) (stop func(), err error) {
+func serveWork(x sio.IO) (stop func(), err error) {
 	if x.Hub == nil || x.Files == nil || x.VCS == nil || x.Clock == nil {
 		return func() {}, nil
 	}
@@ -92,8 +45,7 @@ func serveWork(x sio.IO, host planHost) (stop func(), err error) {
 			_ = m.Refresh(true) // the files may have changed since the last derivation, and nothing tells the hub
 			return m.Ask(ask)
 		},
-		work.PushName:  pushes(x, m),
-		"plan/publish": publish(x, host),
+		work.PushName: pushes(x, m),
 	} {
 		s, err := p.Answer(name, fn)
 		if err != nil {

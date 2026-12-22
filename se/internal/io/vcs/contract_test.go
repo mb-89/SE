@@ -996,6 +996,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err := r.g.Checkout("main"); err != nil {
 			t.Fatal(err)
 		}
+		tips, err := r.g.Tips()
+		for _, b := range []string{"main", "w1", "w2"} {
+			if c, herr := r.g.Head(b); err != nil || herr != nil || len(tips) != 3 || tips[b] != c.ID {
+				t.Errorf("tips %v %v; want 3 branches, and %s at %s", tips, err, b, c.ID)
+			}
+		}
 		if b, err := r.g.Branches(); err != nil || strings.Join(b, " ") != "main w1 w2" {
 			t.Fatalf("%v %v", b, err)
 		}

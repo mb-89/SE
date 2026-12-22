@@ -9,12 +9,12 @@ import (
 	sio "se/internal/io"
 )
 
-// Senders are the tools that send a prompt into a session (T6, SP7 finding 1). A command of SE they send would reach
-// the hook as if the person typed it. An MCP tool is named by the part after its server (mcp__<server>__<name>).
+// Senders are the tools that send a prompt into a session or start a session with one (T6, SP7 finding 1). A command of
+// SE they send would reach the hook as if the person typed it. An MCP tool is named by the part after its server (mcp__<server>__<name>).
 // AB4 reads this list.
 func Senders() []string {
 	return []string{"CronCreate", "ScheduleWakeup", "SendMessage", "RemoteTrigger", "send_message", "send_later",
-		"create_trigger"}
+		"create_trigger", "update_trigger", "fire_trigger", "create_session", "start_session", "spawn_task"}
 }
 
 // sender says whether the tool of a pre-tool event is a sender.

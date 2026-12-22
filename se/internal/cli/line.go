@@ -294,17 +294,13 @@ func usageOf(in resolve.Input) string {
 	return "[" + s + "]"
 }
 
-// Parse reads the words after a command's name into the args of its request (RG1 D2), by the tool's inputs: a flag
+// ParseCorrected reads the words after a command's name into the args of its request (RG1 D2), by the tool's inputs: a flag
 // --<input> takes the next word, a bool flag none; --<value> sets the input that has the value among its values;
 // the positional inputs take the words in order, and the last text positional takes the rest, joined by spaces. A
 // - of an input's name is _ in the args; a declared default fills an input not given. Bad input is a refusal.
-func Parse(t resolve.Tool, words []string) (map[string]any, error) {
-	args, _, err := ParseCorrected(t, words)
-	return args, err
-}
-
-// ParseCorrected is Parse with the corrections it made (RG1.4, F33): a flag name or a value of an input with values
-// that has one certain reading (resolve.Correct) is read as it; two readings are refused, naming both.
+//
+// It also gives the corrections it made (RG1.4, F33): a flag name or a value of an input with values that has one
+// certain reading (resolve.Readings) is read as it; two readings are refused, naming both.
 func ParseCorrected(t resolve.Tool, words []string) (map[string]any, []resolve.Correction, error) {
 	return parse(t, words, nil)
 }

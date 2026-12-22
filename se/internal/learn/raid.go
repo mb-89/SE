@@ -313,7 +313,7 @@ func HighRisks(f sio.Files) ([]string, error) {
 }
 
 // cameTrue runs the check of each open entry of the register through sh (C09 use 1): exit 0 means the condition
-// came true, "RAID came true: R1" (F22). A check that cannot run is an error that names the entry.
+// came true, "R1 <entry>" (F22). A check that cannot run is an error that names the entry.
 func cameTrue(x sio.IO) ([]string, error) {
 	rows, closed, err := loadRaid(x.Files)
 	var out []string
@@ -325,7 +325,7 @@ func cameTrue(x sio.IO) ([]string, error) {
 		if e != nil {
 			err = errors.Join(err, fmt.Errorf("%s: %w", r[0], e))
 		} else if res.Exit == 0 {
-			out = append(out, "RAID came true: "+r[0])
+			out = append(out, r[0]+" "+r[2])
 		}
 	}
 	return out, err

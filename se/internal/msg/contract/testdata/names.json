@@ -113,6 +113,11 @@
     "Type": "request",
     "Answers": "item"
   },
+  "items/ids": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
+  },
   "items/put": {
     "Kind": "request",
     "Type": "request",
@@ -203,11 +208,6 @@
     "Kind": "request",
     "Type": "request",
     "Answers": "verdict"
-  },
-  "plan/publish": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   },
   "plan/schedule": {
     "Kind": "value",
