@@ -93,9 +93,9 @@ func Counts(v sio.Value) (map[string]any, error) {
 	return out, nil
 }
 
-// silent are the members of Findings that nobody writes at the start of a workspace, so a count cannot wait for them:
-// findings/se gets a fault of SE from the command that had it, findings/items comes with the first item that SE writes,
-// and nothing writes findings/install yet.
+// silent are the members of Findings that a workspace can be without after its start, so a count cannot wait for them:
+// findings/se gets a fault of SE from the command that had it, findings/items comes with the item index, which a process
+// with no daemon starts at the first ask, and nothing writes findings/install yet.
 func silent() []string { return []string{"findings/se", "findings/items", "findings/install"} }
 
 // Settled says whether v, the family Findings, has the findings of each writer that gives them at the start of a

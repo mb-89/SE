@@ -111,15 +111,15 @@ func (k *keeper) open(r *run) error {
 	if err != nil {
 		return fail(err)
 	}
+	srv := NewServer(x, k.o.Tree)
+	srv.on(k.o.Port)
 	w, err := Watch(x, WatchOptions{Port: k.o.Port, Tree: k.o.Tree, Session: k.o.Session, Source: src, Open: k.o.Source, Clock: k.o.Clock,
-		Also: k.o.Also, Local: k.o.Local, Moved: k.again})
+		Reporter: srv.rep, Also: k.o.Also, Local: k.o.Local, Moved: k.again})
 	if err != nil {
 		return fail(err)
 	}
-	r.w = w
-	r.s = NewServer(x, k.o.Tree)
-	r.s.Fresh = w.Fresh
-	r.s.on(k.o.Port)
+	srv.Fresh = w.Fresh
+	r.w, r.s = w, srv
 	return nil
 }
 

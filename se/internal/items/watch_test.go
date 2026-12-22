@@ -126,6 +126,23 @@ func itemPaths(v sio.Value) []string {
 	return out
 }
 
+// The index started in a repository with no commit. A file that comes with the first commit in one burst is an item, and a
+// file that is not committed yet is one too.
+func TestTheFirstCommitBringsItsFiles(t *testing.T) {
+	r := newRig(t, newWorld(t))
+	r.seed("docs/a.md", named("A", ""))
+	r.commit()
+	r.src.Write("docs/a.md")
+	r.burst()
+	r.edit("docs/b.md", named("B", ""))
+	r.burst()
+	for _, p := range []string{"docs/a.md", "docs/b.md"} {
+		if _, ok := r.x.Get(p); !ok {
+			t.Errorf("the index has no %s", p)
+		}
+	}
+}
+
 // C1: contract items/changed "Writes example 'a hand edit of F12'".
 func TestContractItemsChangedHandEdit(t *testing.T) {
 	w := newWorld(t)

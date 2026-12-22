@@ -41,7 +41,8 @@ type WatchOptions struct {
 	Moved  func()
 	Clock  sio.Clock // the clock port: the timer of a burst
 	Window time.Duration
-	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5).
+	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5), or that
+	// changed what they rest on (versionsRestOn).
 	Reporter *Reporter
 	// Also, when set, says of a file that is no Markdown, or is gone, whether items/changed names it too: a reader
 	// follows it.
@@ -389,8 +390,12 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 		ok := changedAtBase()
 		var atBase map[string]bool
 		for _, e := range fresh {
-			if !ok[e.Path] && atBase == nil && base != "" {
-				atBase = w.c.pathSet("files", base, fail)
+			if !ok[e.Path] && atBase == nil {
+				said := fail
+				if base == "" { // the first commit can come with the file in one burst, or there is none yet
+					said = func(error) {}
+				}
+				atBase = w.c.pathSet("files", at(base), said)
 			}
 			if ok[e.Path] || atBase[e.Path] {
 				put = append(put, e)
@@ -441,7 +446,7 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	if was != nil {
 		items = append(items, w.shown(&b, was)...)
 	}
-	if w.o.Reporter != nil && (len(apply) > 0 || len(b.Gone) > 0) {
+	if w.o.Reporter != nil && (len(apply) > 0 || len(b.Gone) > 0 || slices.ContainsFunc(others, versionsRestOn)) {
 		if err := w.o.Reporter.Index(w.x); err != nil {
 			fail(fmt.Errorf("items: write %s: %w", FindingsName, err))
 		}

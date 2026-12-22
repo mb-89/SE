@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/testkit/real"
 )
@@ -66,6 +67,17 @@ func TestRealFrozenTemplateReachesAClone(t *testing.T) {
 		run(tmp, "git", "clone", "-q", one, two)
 		write(content, strings.Replace(string(first), ` | "high"`, "", 1))
 		module(two, "v2.0.0")
+		// SE tells of the older version by itself: in a project that the daemon opens now, and in one that it follows.
+		module(one, "v2.0.0")
+		for _, dir := range []string{one, two} {
+			told := ""
+			for end := time.Now().Add(20 * time.Second); !strings.Contains(told, "docs/risk.md is on acme/risk@1.0.0; the template is now acme/risk@2.0.0") && time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
+				told = run(dir, d.se, "status", "W")
+			}
+			if !strings.Contains(told, "docs/risk.md is on acme/risk@1.0.0; the template is now acme/risk@2.0.0") {
+				t.Errorf("%s, %s: the warnings are\n%s", name, filepath.Base(dir), told)
+			}
+		}
 		run(two, d.se, "doc", "get", "docs/risk.md")
 		run(two, d.se, "doc", "patch", "docs/risk.md", "--patch", `[{"op":"replace","path":"/title","value":"Two"}]`)
 		if b, _ := os.ReadFile(filepath.Join(two, "docs", "risk.md")); !strings.Contains(string(b), "acme/risk@1.0.0") || !strings.Contains(string(b), "Two") {
