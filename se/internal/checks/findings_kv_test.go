@@ -120,6 +120,43 @@ func TestUnknownFindingsReadAsQuestionMark(t *testing.T) {
 	}
 }
 
+// One checked file is not the tree: its finding is kept, and the rest stays unknown until a check of the whole tree.
+func TestOneCheckedFileIsNotTheTree(t *testing.T) {
+	x, tree := kvIO(t, kvHub(t))
+	_ = tree.Seed("docs/a.md", []byte("We leverage it.\n"))
+	check := func() {
+		t.Helper()
+		if _, err := Paths(x, "", []string{"docs/a.md"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check()
+	if o, err := Open(x); err != nil || o.Known || len(o.Findings) != 1 {
+		t.Fatalf("after a check of one file: %+v %v; want its finding, and the rest unknown", o, err)
+	}
+	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") || !strings.Contains(a.Result, "docs/a.md") {
+		t.Errorf("se findings: %q; want ? open, with the finding", a.Result)
+	}
+	if _, err := Whole(x, "", []string{"docs/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 1 {
+		t.Fatalf("after a check of the whole tree: %+v %v; want the finding, known", o, err)
+	}
+
+	x, tree = kvIO(t, kvHub(t))
+	_ = tree.Seed("docs/a.md", []byte("We leverage it.\n"))
+	check()
+	_ = tree.Seed("docs/a.md", []byte("We use it.\n"))
+	check()
+	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") {
+		t.Errorf("one file checked and fixed: %q; want ? open", a.Result)
+	}
+	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil {
+		t.Error("a push passes, and no check of the whole tree ran")
+	}
+}
+
 // F-T4: Blocking reads the value: a critical finding on another file blocks a push.
 func TestBlockingReadsTheValue(t *testing.T) {
 	x, tree := kvIO(t, kvHub(t))

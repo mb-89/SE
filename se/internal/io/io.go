@@ -535,9 +535,10 @@ type Value struct {
 	// Provided is false while no writer answers: Messages then hold the default of contracts.cue. It is false too for
 	// a set that a writer gave some groups of and never the whole: Messages and Counts then hold these groups.
 	Provided bool
-	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none".
+	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none". On a set that is
+	// provided, the writer gave some groups (Change) and never the whole set (Write): the rest is unknown.
 	Unknown bool
-	// Missing names the members of a family that have a writer and no value yet.
+	// Missing names the members of a family that have a writer and no whole value yet.
 	Missing []string
 	// Fixture names the recorded fixture of a default (contracts.cue `default.fixture`). Messages hold it when the
 	// hub could load it.

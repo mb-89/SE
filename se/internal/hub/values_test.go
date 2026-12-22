@@ -322,6 +322,41 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Errorf("the group b.md of the family: %d members %v; want 1", len(v.Messages), err)
 		}
 	})
+	t.Run("a set is known when its writer gave all of it", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", embedded(t))
+		w := portOf(t, b, "checks")
+		look := func(when string, part bool, n int) {
+			t.Helper()
+			v, err := w.Read(findingsSet)
+			c, cerr := w.Count(findingsSet)
+			if err != nil || cerr != nil || !v.Provided || v.Unknown != part || len(v.Messages) != n || !c.Provided || c.Unknown != part {
+				t.Errorf("%s: %+v %v, counts %+v %v; want %d members, the rest unknown: %v", when, v, err, c, cerr, n, part)
+			}
+			f, err := portOf(t, b, "pages").Count("findings/*")
+			if err != nil || slices.Contains(f.Missing, findingsSet) != part {
+				t.Errorf("%s: the family misses %v %v; want %s in it: %v", when, f.Missing, err, findingsSet, part)
+			}
+		}
+		one := func(ms ...msg.Message) {
+			t.Helper()
+			err := w.Change(findingsSet, []string{"a.md"}, func([]msg.Message) ([]msg.Message, error) { return ms, nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		one(found("a.md", 1, "error"))
+		look("after the first group", true, 1)
+		one()
+		look("after the group is empty again", true, 0)
+		one(found("a.md", 1, "error"))
+		if err := w.Write(findingsSet, found("a.md", 1, "error")); err != nil { // the same members, and now it is all
+			t.Fatal(err)
+		}
+		look("after a write of the whole set", false, 1)
+		one()
+		look("after a change of the known set", false, 0)
+	})
 	t.Run("a refused change writes nothing", func(t *testing.T) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
