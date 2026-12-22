@@ -52,6 +52,7 @@ type Owner struct {
 	files   map[string]followed          // what the owner knows of each file of the tree that a rule reads
 	inputs  map[string][sha256.Size]byte // the files that the project is read from (restsOn)
 	outside map[string]bool              // files that Git ignores
+	se      bool                         // the tree is an SE project (C13)
 	suites  map[string]bool              // the I/O modules, by name: whether the suite of each is stale
 	head    string                       // the commit at which findings that rest on the history were made
 	due     map[string]bool              // the files to check: true also when their bytes are the same
@@ -210,7 +211,7 @@ func (o *Owner) look() error {
 	if len(o.due) > 0 || len(o.bad) > 0 {
 		return nil
 	}
-	if o.inputs[settings.ProjectFile] == ([sha256.Size]byte{}) { // no SE project (C13)
+	if !o.se {
 		return nil
 	}
 	base, err := settled(o.x)
@@ -423,7 +424,7 @@ func (o *Owner) again(tree map[string]bool) error {
 	if err != nil {
 		return err
 	}
-	o.project = newProject()
+	o.project, o.se = newProject(), sio.IsProject(o.x.Files)
 	o.files, o.inputs, o.outside = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}
 	o.suites, o.due, o.bad, o.left, o.trace = map[string]bool{}, map[string]bool{}, map[string]error{}, nil, nil
 	for p := range tree {

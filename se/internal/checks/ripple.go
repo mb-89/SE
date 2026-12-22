@@ -143,7 +143,7 @@ func lastPush(g sio.VersionControl) (string, error) {
 		return "", err
 	}
 	for i, c := range log {
-		if c.Trailers.Get("SE-Push-Dev") != "" || slices.Contains(c.Files, "se.yaml") && (i+1 == len(log) || !had(g, log[i+1].ID)) {
+		if c.Trailers.Get("SE-Push-Dev") != "" || slices.Contains(c.Files, sio.ProjectFile) && had(g, c.ID) && (i+1 == len(log) || !had(g, log[i+1].ID)) {
 			return c.ID, nil
 		}
 	}
@@ -215,8 +215,8 @@ func settled(x sio.IO) (string, error) {
 
 // had says whether the project was an SE project at the commit.
 func had(g sio.VersionControl, rev string) bool {
-	_, err := g.Show(rev, "se.yaml")
-	return err == nil
+	b, err := g.Show(rev, sio.ProjectFile)
+	return err == nil && sio.MarkOf(b) != sio.Foreign
 }
 
 // looks gives the open looks of the graph g.
