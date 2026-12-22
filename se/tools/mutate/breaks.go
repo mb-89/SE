@@ -50,7 +50,7 @@ func breaksOf(files map[string][]byte, leaveOut map[string]bool) ([]Break, map[s
 		if err != nil {
 			return nil, nil, err
 		}
-		b := breaker{path: p, src: src, fset: fset, leaveOut: leaveOut, seen: map[string]int{}, all: &all}
+		b := breaker{path: p, src: src, fset: fset, leaveOut: leaveOut, seen: map[string]int{}, all: &all, met: map[ast.Stmt]bool{}}
 		for _, d := range file.Decls {
 			if fn, ok := d.(*ast.FuncDecl); ok && fn.Body != nil {
 				b.function(fn)
@@ -82,6 +82,7 @@ type breaker struct {
 	seen     map[string]int // the breaks met per function and kind
 	all      *[]Break
 	edits    []edit
+	met      map[ast.Stmt]bool // the assignments that dropped has seen
 }
 
 func (b *breaker) offset(p token.Pos) int { return b.fset.Position(p).Offset }
@@ -128,6 +129,9 @@ func (b *breaker) function(fn *ast.FuncDecl) {
 		switch n := n.(type) {
 		case *ast.IfStmt:
 			b.condition(n.Cond)
+			b.dropped(n.Init)
+		case *ast.AssignStmt:
+			b.dropped(n)
 		case *ast.SwitchStmt:
 			if n.Tag == nil {
 				for _, s := range n.Body.List {
@@ -176,6 +180,24 @@ func (b *breaker) calls(list []ast.Stmt) {
 		if on, ok := b.add(s.Pos(), "call", "leaves out the call: "+b.text(call)); ok {
 			b.edits = append(b.edits, edit{b.offset(s.Pos()), "if !" + on + " { "}, edit{b.offset(s.End()), " }"})
 		}
+	}
+}
+
+// dropped gives the break of "err := call" and "_ = call": the call is left out and gives no error. Where the call gives
+// something else, the break does not build.
+func (b *breaker) dropped(s ast.Stmt) {
+	a, ok := s.(*ast.AssignStmt)
+	if !ok || len(a.Lhs) != 1 || len(a.Rhs) != 1 || b.met[a] {
+		return
+	}
+	b.met[a] = true
+	name, ok := a.Lhs[0].(*ast.Ident)
+	call, isCall := a.Rhs[0].(*ast.CallExpr)
+	if !ok || !isCall || name.Name != "_" && name.Name != "err" || slices.Contains(append(plainCalls(), "Errorf", "New"), called(call)) {
+		return
+	}
+	if on, ok := b.add(call.Pos(), "dropped", "leaves out, with no error: "+b.text(call)); ok {
+		b.edits = append(b.edits, edit{b.offset(call.Pos()), "func() error { if " + on + " { return nil }; return "}, edit{b.offset(call.End()), " }()"})
 	}
 }
 

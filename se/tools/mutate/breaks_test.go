@@ -11,7 +11,7 @@ import (
 func TestBreaksOfEachKind(t *testing.T) {
 	src := "package a\n\nfunc (w *W[T]) Big(n int) (bool, error) {\n\tw.mu.Lock()\n\tnote(n)\n\tif n > 3 {\n\t\treturn true, nil\n\t}\n" +
 		"\tswitch {\n\tcase n < 0:\n\t\tnote(0)\n\t}\n\treturn false, nil\n}\n\nfunc none() error { return nil }\n\nfunc ok() bool { return f() }\n\n" +
-		"func hidden(state state.X) state.X { return state }\n"
+		"func hidden(state state.X) state.X { return state }\n\nfunc put() {\n\tif err := write(1); err != nil {\n\t\t_ = note(2)\n\t}\n}\n"
 	all, out, err := breaksOf(map[string][]byte{"a/a.go": []byte(src)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -23,7 +23,8 @@ func TestBreaksOfEachKind(t *testing.T) {
 	want := []string{"W.Big:3 gives nothing at once", "W.Big:5 leaves out the call: note(n)",
 		"W.Big:11 leaves out the call: note(0)", "W.Big:6 the condition is always true: n > 3", "W.Big:6 the condition is never true: n > 3",
 		"W.Big:10 the condition is always true: n < 0", "W.Big:10 the condition is never true: n < 0",
-		"ok:18 gives nothing at once", "ok:18 says true at once"}
+		"ok:18 gives nothing at once", "put:22 gives nothing at once", "put:23 leaves out, with no error: write(1)",
+		"put:23 the condition is always true: err != nil", "put:23 the condition is never true: err != nil", "put:24 leaves out, with no error: note(2)", "ok:18 says true at once"}
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
