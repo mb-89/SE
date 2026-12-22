@@ -81,3 +81,18 @@ func TestShortLabels(t *testing.T) {
 		}
 	}
 }
+
+// The Work queue gives each gate its state (PS5.1): not ready while its preparation is not green, then open, then
+// passed once its report has the verdict.
+func TestGateStates(t *testing.T) {
+	steps := []Step{{ID: "1.9"}, {ID: "gate-1", Gate: true, Inputs: []string{"1.9"}}}
+	for want, of := range map[string]map[string]string{
+		GateNotReady: {"1.9": OutOfDate, "gate-1": OutOfDate},
+		GateOpen:     {"1.9": Green, "gate-1": OutOfDate},
+		GatePassed:   {"1.9": Green, "gate-1": Green},
+	} {
+		if got := (States{Of: of}).Gates(steps); len(got) != 1 || got["gate-1"] != want {
+			t.Errorf("%v gives %v, want %s", of, got, want)
+		}
+	}
+}
