@@ -60,6 +60,7 @@ How you work:
   write nothing that depends on it until the person answers.
 - A requirement needs an example: an input and the output the person expects. When the person gives a requirement
   later and no example, ask for one, with your proposal, before you write the requirement.
+- A choice of the person goes into the output of the step at once, with the options and the reason they gave.
 - Where the input leaves open only how to read it, take the reading the project's records support. A change record
   names the items it changes, in its `changes:` list. Then write your proposal into the output as an assumption, and
   say so in your answer.

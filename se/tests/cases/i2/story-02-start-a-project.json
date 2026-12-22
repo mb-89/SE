@@ -182,7 +182,7 @@
    "stdout_contains": [
     "doc-003 warning",
     "remedy: ",
-    "W 1",
+    "E 0 C 0",
     "next: "
    ]
   },

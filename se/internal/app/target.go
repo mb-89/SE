@@ -4,9 +4,12 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/state"
+	"se/internal/testsel"
 )
 
 // target is `se <step>`, the step target generated from the process model (C42; E4 keeps no copy of the step
@@ -28,7 +31,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse("step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
-		return state.CommitStep(x, s.ID)
+		return passed(x, s, state.CommitStep(x, s.ID))
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
@@ -66,4 +69,24 @@ func holdText(s state.Step) string {
 		return "\n" + strings.Join(ls, "\n")
 	}
 	return ""
+}
+
+// passed closes the findings of the tests with no pass when the step s ended and its end needs green tests: the test
+// command of the project just ran, and they passed.
+func passed(x sio.IO, s state.Step, a cli.Answer) cli.Answer {
+	if a.Kind != cli.Done || !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" }) {
+		return a
+	}
+	o, err := checks.Open(x)
+	if err != nil {
+		return a.Warn("cannot read the findings of the tests ("+err.Error()+")", "se test")
+	}
+	for _, f := range o.Findings {
+		if f.Rule == testsel.TestRule {
+			if err := checks.Resolve(x, f.Rule, f.Path); err != nil {
+				return a.Warn("cannot close the findings of the tests ("+err.Error()+")", "se test")
+			}
+		}
+	}
+	return a
 }

@@ -5,11 +5,13 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
+	"se/internal/testsel"
 )
 
 // The outputs of the small process for a small tool, one per step, as a person or an agent writes them.
@@ -179,9 +181,24 @@ func TestRedAndGreen(t *testing.T) {
 	if code, _, errs := run(x, "", "build"); code != 2 || !strings.Contains(errs, "the tests fail") || !strings.Contains(errs, "failures=2") {
 		t.Errorf("build with red tests: %d %q", code, errs)
 	}
+	// an edit marks each test it touches as one with no pass; the green tests of the build close that
+	open := func() []checks.Finding {
+		o, err := checks.Open(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.DeleteFunc(o.Findings, func(f checks.Finding) bool { return f.Rule != testsel.TestRule })
+	}
+	if err := checks.ReportFinding(x, checks.Finding{Rule: testsel.TestRule, Path: "tests/test_dupes.py", Severity: "error",
+		Cause: "Dupes has no pass since a change it builds from", Remedy: "fix it, then se test"}); err != nil || len(open()) != 1 {
+		t.Fatalf("the finding of the edit: %v %v", err, open())
+	}
 	tests(0, "Ran 2 tests in 0.001s\nOK")
 	if code, _, errs := run(x, "", "build"); code != 0 {
 		t.Fatalf("build: %q", errs)
+	}
+	if fs := open(); len(fs) != 0 {
+		t.Errorf("the tests passed in the build, and SE still says: %v", fs)
 	}
 	// a test repaired after the build passes at once: that is no first red run
 	write("tests/test_dupes.py", goodTest+"\n    # clearer\n")

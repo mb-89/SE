@@ -122,6 +122,20 @@ func TestOutOfDateSteps(t *testing.T) {
 	}
 }
 
+// With every step green there is no step in work: the band says so, and shows no unknown state.
+func TestEveryStepGreen(t *testing.T) {
+	for _, steps := range []any{map[string]any{"need": "green", "shape": "green"}, map[string]string{"need": "green", "shape": "green"}} {
+		f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": steps})}, Provided: true}, sio.Value{})
+		if err != nil || f.Step != "every step is green" {
+			t.Errorf("feed %+v, %v", f, err)
+		}
+	}
+	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": map[string]any{"need": "green", "shape": "unknown"}})}, Provided: true}, sio.Value{})
+	if err != nil || f.Step != "" {
+		t.Errorf("a step is not known: feed %+v, %v", f, err)
+	}
+}
+
 // T7: the version and whether a newer SE is out come from install/record; "?" counts stay out of the feed.
 func TestInstallRecord(t *testing.T) {
 	rec := &msg.Item{Type: "item", V: 1, Path: "install/record", Template: "install-record/1",

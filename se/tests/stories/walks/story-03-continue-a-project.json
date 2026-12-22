@@ -92,7 +92,7 @@
   "person": "One more thing that you must know: the rig must hold 200 bar.",
   "agent": [
    {
-    "says": "I need one thing from you: an example of it, the input and the output you expect. My proposal: `rig 200 40` prints the force and ends well, and `rig 201 40` refuses with \"more than 200 bar\". Is that what you mean?"
+    "says": "I need one thing from you: an example of it, the input and the output you expect. My proposal: `go run ./src 200 32` prints the force and ends well, and `go run ./src 201 32` refuses with \"more than 200 bar\". Is that what you mean?"
    }
   ]
  },

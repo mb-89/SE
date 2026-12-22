@@ -309,11 +309,13 @@
   },
   "want": {
    "stdout_contains": [
-    "example"
+    "200 bar",
+    "go run ./src",
+    "?"
    ]
   },
   "status": "ready",
-  "note": "The words are the agent's: the recorded walk shows the form, the real one the agent. SE's instructions for the agent ask for it."
+  "note": "A concrete input in a question. The words are the agent's: the recorded walk shows the form, the real one the agent. SE's instructions for the agent ask for it."
  },
  {
   "id": "S3.u5.e2",
@@ -564,11 +566,15 @@
   },
   "want": {
    "stdout_contains": [
-    "next: red: ",
-    "brake-test-rig, step red",
+    "brake-test-rig",
     "up-to-date"
+   ],
+   "stdout_not_contains": [
+    "refused",
+    "??"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "note": "How far the work is depends on the agent; the three commands answer with no agent."
  }
 ]
