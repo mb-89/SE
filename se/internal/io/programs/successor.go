@@ -1,6 +1,8 @@
 package programs
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -19,10 +21,10 @@ const successorEnv = "SE_SUCCESSOR"
 const takeWait = 3 * time.Second
 
 // Successor starts exe detached, as Detached does, to take the place of this program: exe gets left on its standard
-// input, and a handle on the socket door (nil: none), which it closes here. When exe does not start, door stays open for
-// another try. It gives back once exe has read left. A build that does not know the handover would hold the socket and
-// answer nobody: it is ended and started with neither. On Windows, whose starter passes no handle, exe starts with
-// neither.
+// input, and a handle on the socket door (nil: none), which it closes here. When exe does not start, or ends before its
+// first act, door stays open for another try. It gives back once exe has read left. A build that does not know the
+// handover would hold the socket and answer nobody: it is ended and started with neither. On Windows, whose starter
+// passes no handle, exe starts with neither.
 func (p Process) Successor(exe string, args, env []string, left []byte, door *os.File) error {
 	if !passesHandles {
 		return p.Detached(exe, args, env)
@@ -50,13 +52,14 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 	if err != nil {
 		return err
 	}
-	if door != nil {
-		defer door.Close()
-	}
 	ended := make(chan struct{})
 	go func() { defer close(ended); _ = cmd.Wait() }()
 	_ = word.SetReadDeadline(time.Now().Add(takeWait))
-	if n, _ := word.Read(make([]byte, 1)); n == 0 {
+	_, err = word.Read(make([]byte, 1))
+	if errors.Is(err, io.EOF) { // its end of the pipe is closed, so it has ended
+		return fmt.Errorf("%s ended at once", exe)
+	}
+	if err != nil {
 		_ = cmd.Process.Signal(syscall.SIGTERM) // it frees the lock and ends its own programs
 		select {
 		case <-ended:
@@ -70,7 +73,9 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 		return p.Detached(exe, args, env)
 	}
 	_ = out.SetWriteDeadline(time.Now().Add(takeWait))
-	_, err = out.Write(left)
+	if _, err = out.Write(left); err == nil && door != nil {
+		_ = door.Close()
+	}
 	return err
 }
 

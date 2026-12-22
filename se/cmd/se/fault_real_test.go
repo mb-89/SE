@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -258,26 +259,62 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 	}
 }
 
-// A program file that does not run yet, as in the middle of a copy that pauses, ends no hub for good: the hub starts the
-// file once it is whole, and with only hooks open nothing else would.
-func TestRealAFileThatIsNotWholeEndsNoHub(t *testing.T) {
-	r := newFaultRig(t)
-	whole := r.se + ".whole" // the hub still runs this file: it must start the one with its own name
-	if err := os.Rename(r.se, whole); err != nil {
-		t.Fatal(err)
+// part puts the first n bytes of se in its place, as a copy that pauses does, and waits until the hub has left for it
+// and failed to start it. It gives the way back to the whole file, which the hub that leaves still runs.
+func (r *faultRig) part(n int) (whole func()) {
+	r.t.Helper()
+	b, err := os.ReadFile(r.se)
+	if err == nil {
+		err = os.Rename(r.se, r.se+".whole")
 	}
-	if err := os.WriteFile(r.se, []byte("a part of a program"), 0o700); err != nil {
-		t.Fatal(err)
+	if err == nil {
+		err = os.WriteFile(r.se, b[:min(n, len(b)/2)], 0o700)
+	}
+	if err != nil {
+		r.t.Fatal(err)
 	}
 	r.until("the hub leaves for the file", 10*time.Second, func() bool { return r.pid() == 0 })
 	time.Sleep(time.Second) // the first start of the file has failed
 	if r.pid() != 0 {
-		t.Error("a hub runs, and the file does not: it is not the file that an install wrote")
+		r.t.Error("a hub runs, and the file does not: it is not the file that an install wrote")
 	}
-	if err := os.Rename(whole, r.se); err != nil {
+	return func() {
+		if err := os.Rename(r.se+".whole", r.se); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+}
+
+// A program file that is not whole yet ends no hub for good: the hub starts the file once it is whole, and with only
+// hooks open nothing else would. The system refuses a small part; it starts a big one, which ends at once.
+func TestRealAFileThatIsNotWholeEndsNoHub(t *testing.T) {
+	r := newFaultRig(t)
+	for _, n := range []int{20, 1 << 30} {
+		r.part(n)()
+		r.until("a hook is checked again", 10*time.Second, func() bool { return r.hook() == "deny" })
+	}
+}
+
+// A person who ends a hub that waits for its program file to be whole gets no hub back.
+func TestRealAHubThatWaitsForItsFileCanBeStopped(t *testing.T) {
+	r := newFaultRig(t)
+	if !passesOn() {
+		t.Skip("Windows ends a program with no signal")
+	}
+	old := r.pid()
+	whole := r.part(20)
+	p, err := os.FindProcess(old)
+	if err == nil {
+		err = p.Signal(syscall.SIGTERM)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
-	r.until("a hook is checked again", 10*time.Second, func() bool { return r.hook() == "deny" })
+	whole()
+	time.Sleep(3 * time.Second) // past every try
+	if p := r.pid(); p != 0 {
+		t.Errorf("the hub %d runs after a person ended the last one", p)
+	}
 }
 
 // The critical finding of a module host that stays down counts in se status: the writer of the counts is down with it.

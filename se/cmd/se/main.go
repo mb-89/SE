@@ -193,12 +193,16 @@ func serveHub(env map[string]string) int {
 			if err == nil {
 				return 0
 			}
-			if try == 4 {
+			select {
+			case <-done: // a person ends the hub
+			case <-clock.Real{}.After(time.Second):
+				if try < 4 {
+					continue
+				}
 				fmt.Fprintln(os.Stderr, "se hub: the next hub did not start:", err)
-				hub.Real{Dir: hubDir(env), Doors: doors}.Release() // the next command starts one, and does not wait
-				return 1
 			}
-			clock.Real{}.Sleep(time.Second)
+			hub.Real{Dir: hubDir(env), Doors: doors}.Release() // the next command starts one, and does not wait
+			return 1
 		}
 	}
 	if err != nil {

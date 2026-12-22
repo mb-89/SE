@@ -69,13 +69,20 @@ func TestASuccessorGetsWhatItKnows(t *testing.T) {
 	if err := (Process{}).Successor(part, nil, os.Environ(), []byte("the values"), door); err == nil {
 		t.Error("a part of a program started")
 	}
+	// One that starts and ends before its first act: a part that the system can run, or a broken build.
+	if err := os.WriteFile(part, []byte("#!/bin/sh\nexit 2\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Process{}).Successor(part, nil, os.Environ(), []byte("the values"), door); err == nil {
+		t.Error("a program that ended at once took the place")
+	}
 	knows := filepath.Join(dir, "knows")
 	if err := (Process{}).Successor(os.Args[0], nil, append(os.Environ(), takerEnv+"="+knows), []byte("the values"), door); err != nil {
 		t.Fatal(err)
 	}
 	wrote(knows, "the values on "+ln.Addr().String())
 	old, seen := filepath.Join(dir, "old"), filepath.Join(dir, "seen")
-	script := "#!/bin/sh\necho \"start $" + successorEnv + "\" >> " + seen + "\n[ -z \"$" + successorEnv + "\" ] || exec sleep 60\n"
+	script := "#!/bin/sh\necho \"start $" + successorEnv + "\" >> " + seen + "\n[ -z \"$" + successorEnv + "\" ] || read x\n" // it lives on: nothing comes before its word
 	if err := os.WriteFile(old, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
