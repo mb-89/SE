@@ -3,7 +3,7 @@
 `slim.patch` is one change for the head of the overhaul (`claude/gifted-thompson-xl14bd`). It is no part of this branch's own
 code, and nothing merged it. It waits for the owner's yes.
 
-To take it: check out that head in a new branch, then run `git apply --index slim.patch` and commit.
+To take it: check out commit `5daa7db2` in a new branch, then run `git apply --index slim.patch` and commit.
 
 ## What is in it
 
@@ -19,3 +19,8 @@ To take it: check out that head in a new branch, then run `git apply --index sli
 - The full process: chapters 5 to 8, the gates, their notes and the setting `process.size`.
 - The message on edits by hand. In round 4 the text alone found those edits, also when they were committed or merged.
 - The long test and its projects.
+
+## What was checked
+
+On `5daa7db2`: `se test --all` has 1704 passed and none failed, 149 were not run. `se check --all` counts 3380 findings, with
+a HOME of its own. In a fresh home the built program went from `se new` to the build, and refused an empty need and a red build.

@@ -124,7 +124,7 @@ index 9198a7fa..762631ab 100644
  	}
  }
 diff --git a/se/internal/app/app_test.go b/se/internal/app/app_test.go
-index 61179174..f5ef41df 100644
+index f1a8a300..f6aed534 100644
 --- a/se/internal/app/app_test.go
 +++ b/se/internal/app/app_test.go
 @@ -6,6 +6,7 @@ import (
@@ -447,10 +447,10 @@ index 00000000..b4f665d9
 +	}
 +}
 diff --git a/se/internal/app/target.go b/se/internal/app/target.go
-index d6eaf821..da312b5a 100644
+index d0e77773..0a33d860 100644
 --- a/se/internal/app/target.go
 +++ b/se/internal/app/target.go
-@@ -24,7 +24,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
+@@ -26,7 +26,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
  	}
  	switch {
  	case st.Is(s.ID, "green"):
@@ -459,9 +459,9 @@ index d6eaf821..da312b5a 100644
 +	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 +		return cli.Refuse("step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
  	case len(st.Changed[s.ID]) > 0:
- 		return state.CommitStep(x, s.ID)
+ 		return checked(x, state.CommitStep(x, s.ID))
  	}
-@@ -35,7 +37,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
+@@ -37,7 +39,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
  		}
  		for _, m := range model {
  			if m.ID == in {
@@ -470,7 +470,7 @@ index d6eaf821..da312b5a 100644
  			}
  		}
  	}
-@@ -54,6 +56,14 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
+@@ -56,8 +58,16 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
  	if slices.Contains(st.Done, s.ID) {
  		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
  	}
@@ -487,11 +487,13 @@ index d6eaf821..da312b5a 100644
 +	}
 +	return ""
  }
+ 
+ // namedFindings is how many findings the answer of a step names.
 diff --git a/se/internal/checks/check.go b/se/internal/checks/check.go
-index 5b86cc77..80416f86 100644
+index 5e4eb490..f55cbc65 100644
 --- a/se/internal/checks/check.go
 +++ b/se/internal/checks/check.go
-@@ -410,7 +410,8 @@ func levels() map[string]string {
+@@ -433,7 +433,8 @@ func levels() map[string]string {
  	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
  		"trc-001": "warning", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
  		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
@@ -633,7 +635,7 @@ index b9ee6f68..e66513a2 100644
  		_ = tree.Seed(p, []byte(s))
  	}
 diff --git a/se/internal/msg/contracts.cue b/se/internal/msg/contracts.cue
-index e154aade..e48e68db 100644
+index 1c7be2b2..f1d3ae6e 100644
 --- a/se/internal/msg/contracts.cue
 +++ b/se/internal/msg/contracts.cue
 @@ -142,6 +142,34 @@ package msg
@@ -671,7 +673,7 @@ index e154aade..e48e68db 100644
  }
  
  #Trace: {
-@@ -599,7 +627,7 @@ package msg
+@@ -601,7 +629,7 @@ package msg
  	asks:     "request"
  	answers:  "answer"
  	does:     "makes a new SE project: a Git repository with se.yaml and the process's first items"
@@ -731,10 +733,10 @@ index 00ff4951..f0b6643a 100644
  
  type Trace struct {
 diff --git a/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml b/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml
-index c5a6146e..425c1006 100644
+index e1ba3238..de789a4b 100644
 --- a/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml
 +++ b/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml
-@@ -1734,6 +1734,11 @@
+@@ -1738,6 +1738,11 @@
            - next
          text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
          topic: step
@@ -746,7 +748,7 @@ index c5a6146e..425c1006 100644
        - kind: topic
          see:
            - next
-@@ -2004,7 +2009,7 @@
+@@ -2008,7 +2013,7 @@
          name: shell.unparsed
          remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
      title: Process steps
@@ -907,7 +909,7 @@ index 4120235b..58f1b9fd 100644
      kind: topic
      text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
 diff --git a/se/internal/process/steps.go b/se/internal/process/steps.go
-index ac152272..73247f91 100644
+index 46d7465f..f9190883 100644
 --- a/se/internal/process/steps.go
 +++ b/se/internal/process/steps.go
 @@ -8,6 +8,7 @@ import (
@@ -938,7 +940,7 @@ index ac152272..73247f91 100644
  func ModelFile(p string) bool { return path.Dir(p) == ModelDir && path.Ext(p) == ".cue" }
  
 diff --git a/se/internal/state/checkpoint.go b/se/internal/state/checkpoint.go
-index 06228bf4..4f77e92b 100644
+index bdacf02e..9df5330e 100644
 --- a/se/internal/state/checkpoint.go
 +++ b/se/internal/state/checkpoint.go
 @@ -2,6 +2,7 @@ package state
@@ -1190,9 +1192,9 @@ index 06228bf4..4f77e92b 100644
 +	if a := says(x, step); a != nil {
 +		return *a
 +	}
- 	if log, err := x.VCS.Log("HEAD"); err != nil || !holds(x.VCS, log, step) {
- 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
- 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
+ 	held := false
+ 	if c, err := x.VCS.Head("HEAD"); err == nil {
+ 		if held, err = holds(x.VCS, c.ID, step); err != nil {
 diff --git a/se/internal/state/checkpoint_test.go b/se/internal/state/checkpoint_test.go
 index 6327a269..685ed64b 100644
 --- a/se/internal/state/checkpoint_test.go
@@ -1671,7 +1673,7 @@ index a35a79c0..707d5681 100644
  			return nil, err
  		}
 diff --git a/se/internal/state/status.go b/se/internal/state/status.go
-index c18f609e..23d1ac84 100644
+index b8369e6c..c6a4f371 100644
 --- a/se/internal/state/status.go
 +++ b/se/internal/state/status.go
 @@ -28,6 +28,8 @@ type Status struct {
@@ -1817,10 +1819,10 @@ index 00000000..7a430a1c
 +}
 +`
 diff --git a/se/internal/work/module.go b/se/internal/work/module.go
-index 2eb47f42..563c10c8 100644
+index 0632853f..d23d4b84 100644
 --- a/se/internal/work/module.go
 +++ b/se/internal/work/module.go
-@@ -209,7 +209,7 @@ func (m *Module) steps() (steps []state.Step, known bool, err error) {
+@@ -303,7 +303,7 @@ func (m *Module) steps() (steps []state.Step, known bool, err error) {
  	for _, x := range v.Messages {
  		if s, ok := x.(*msg.Step); ok {
  			steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
@@ -2282,13 +2284,13 @@ index 00000000..4f5f84c8
 +	}
 +}
 diff --git a/se/internal/work/state/state.go b/se/internal/work/state/state.go
-index 3947eef4..7db36317 100644
+index 6dfb1699..e2948294 100644
 --- a/se/internal/work/state/state.go
 +++ b/se/internal/work/state/state.go
-@@ -7,10 +7,12 @@ import (
- 	"crypto/sha256"
+@@ -9,10 +9,12 @@ import (
  	"encoding/hex"
  	"errors"
+ 	"fmt"
 +	"path"
  	"slices"
  	"strings"
@@ -2298,15 +2300,15 @@ index 3947eef4..7db36317 100644
  	"se/internal/vc"
  )
  
-@@ -29,6 +31,7 @@ type Step struct {
+@@ -31,6 +33,7 @@ type Step struct {
  	DefHash     string   // the hash of its expanded definition (PS1.1); "" for a step with none
  	Repeatable  bool
  	RenamedFrom []string
 +	Holds       []msg.Hold // what its output must say: a step whose output does not say it is not green
  }
  
- // ownerOf gives the owned path of the step that holds p, or "".
-@@ -49,7 +52,8 @@ type Git interface {
+ // Owned says whether one of the steps owns p. A step reads only files that a step owns, so another file changes no state.
+@@ -58,7 +61,8 @@ type Git interface {
  	Changed(base string) ([]string, error)
  }
  
@@ -2316,7 +2318,7 @@ index 3947eef4..7db36317 100644
  type Early struct{ Step, Input string }
  
  // States is the derived state of every step.
-@@ -62,6 +66,8 @@ type States struct {
+@@ -71,6 +75,8 @@ type States struct {
  	Open      []string            // steps with changed owned files after their checkpoint, in model order
  	Changed   map[string][]string // the changed owned files of each open step
  	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint
@@ -2325,8 +2327,8 @@ index 3947eef4..7db36317 100644
  	Early     []Early
  	Next      string   // the earliest out-of-date step; "": the work is done
  	Strange   []string // SE-Step trailers that name no step of the model, in the order of the log
-@@ -71,7 +77,8 @@ type States struct {
- // checkpoints: a foreign project, where SE starts from nothing (F13). An uncommitted edit counts as a change (W4).
+@@ -81,7 +87,8 @@ type States struct {
+ // A read that fails gives no states: a step whose changes are not known is not green.
  // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
  func Read(steps []Step, g Git, f sio.Files) (States, error) {
 -	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{}}
@@ -2335,15 +2337,15 @@ index 3947eef4..7db36317 100644
  	if g == nil {
  		return st, st.derive(steps, f, map[string]bool{})
  	}
-@@ -101,6 +108,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
- 			continue
- 		case checkpoint[id] == "" && Holds(g, log[i:], byID[id]):
- 			checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(vc.TrailerInputs)
-+			st.At[id] = c.ID
+@@ -124,6 +131,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
+ 			}
+ 			if holds {
+ 				checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(vc.TrailerInputs)
++				st.At[id] = c.ID
+ 			}
  		}
  		if last == "" {
- 			last = c.ID
-@@ -139,7 +147,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
+@@ -166,7 +174,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
  	}
  	for _, s := range steps {
  		for _, in := range s.Inputs {
@@ -2352,7 +2354,7 @@ index 3947eef4..7db36317 100644
  				st.Early = append(st.Early, Early{s.ID, in})
  			}
  		}
-@@ -148,6 +156,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
+@@ -204,6 +212,7 @@ func sinceCommit(g Git, steps []Step, f sio.Files, cp, head string, tree []strin
  }
  
  // derive sets the state of each step and the next step (C42, F7). A step is out of date when it is not done, its
@@ -2360,7 +2362,7 @@ index 3947eef4..7db36317 100644
  // output changed after its checkpoint, or the hash of its inputs differs from its checkpoint's SE-Inputs (a step
  // with neither inputs nor a definition hash has nothing to compare); else unknown when a step it reads from is not
  // green; else green. A repeatable step never blocks the order: it counts as green for its readers and is never
-@@ -159,10 +168,19 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error
+@@ -215,10 +224,19 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error
  		if err != nil {
  			return err
  		}
@@ -2381,7 +2383,7 @@ index 3947eef4..7db36317 100644
  			if !s.Repeatable {
  				st.OutOfDate = append(st.OutOfDate, s.ID)
  				st.Of[s.ID] = OutOfDate
-@@ -259,6 +277,9 @@ func walk(f sio.Files, p string) ([]string, error) {
+@@ -299,6 +317,9 @@ func walk(f sio.Files, p string) ([]string, error) {
  	}
  	var out []string
  	for _, n := range names {
