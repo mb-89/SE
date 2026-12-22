@@ -1,6 +1,26 @@
 # The manifest of the element Version control (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: vc
+help:
+  - topic: vc/gate-not-pushed/no-remote
+    kind: rule
+    text: A passed gate is kept on the remote, so that another machine has it. This repository has no remote. Add one with git remote add, then push.
+  - topic: vc/gate-not-pushed/moved
+    kind: rule
+    text: A passed gate is kept on the remote. The branch of the remote moved while SE pushed. Fetch, merge, then push.
+  - topic: vc/gate-not-pushed/not-merged
+    kind: rule
+    text: A passed gate is kept on the remote. The branch of the remote holds commits that yours lacks. Fetch, merge, then push. SE never forces a push.
+  - topic: vc/gate-not-pushed/refused
+    kind: rule
+    text: A passed gate is kept on the remote, and the remote refused the push. The finding gives its reason.
+  - topic: vc/gate-not-pushed/failed
+    kind: rule
+    text: A passed gate is kept on the remote. SE could not read the branch or the remote. The finding gives the reason.
+  - topic: vc/gate-not-pushed/missing
+    kind: rule
+    text: A passed gate is kept on the remote, so that another machine has it. The remote lacks the commit of the gate. Push the branch.
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Version control"

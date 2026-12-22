@@ -1,6 +1,19 @@
 # The manifest of the element Hub (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: hub
+help:
+  - topic: hub.port.taken
+    kind: rule
+    text: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work. Stop that program, or run the setup of SE again to get another port.
+    see: [status]
+  - topic: hub.port.none
+    kind: rule
+    text: The hooks of SE reach it on one port of this machine. Every port of its range is in use. Stop a program that holds one, then run the setup of SE again.
+  - topic: hub.port.config
+    kind: rule
+    text: The hooks of SE read their port from the file hook.json, which cannot be read. Run the setup of SE again; it writes the file.
+    see: [status]
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"

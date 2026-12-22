@@ -335,6 +335,78 @@
           - release
         text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
         topic: prose.vale
+      - kind: rule
+        see:
+          - id
+        text: Each ID names one item, so that a trace and a link reach the item they mean. Two branches can draw one ID while they are apart; the finding shows when their work meets, on the newer file. Give that file a new ID with se id, and change the links to it.
+        topic: ids-001
+      - kind: rule
+        see:
+          - id
+        text: Each item ID comes from the ID service, so that no two items get one ID. An ID made by hand can be in use on another branch. Take an ID with se id, and give it to the item.
+        topic: ids-002
+      - kind: rule
+        text: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches. Name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it, or add the comment line traces with the ID.
+        topic: trc-001
+      - kind: rule
+        text: Every contract of the project is used by an element; a contract with no user is work for nothing. Let an element use it, or take it out.
+        topic: des-004
+      - kind: rule
+        text: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises. Correct the link, or add the file.
+        topic: doc-001
+      - kind: rule
+        text: Prose has sentences of at most 25 words and common words, so that every reader can follow it (simple technical English). Split the sentence, or use the word that the finding names.
+        topic: doc-003
+      - kind: rule
+        text: Each output of a step has every heading of the step's template, so that a reviewer finds each part. Add the heading that the finding names.
+        topic: tpl-001
+      - kind: rule
+        text: Only a module's own folder holds the entries of its block list, so that one place reaches an outside thing. Call the module that the finding names.
+        topic: mod-001
+      - kind: rule
+        text: Every test passes before the work is pushed. Read the failure, fix the code or the test, and run se test again.
+        topic: tst-001
+      - kind: rule
+        text: A test names each contract use and each error of the project, so that no promise is untested. Add a test with the comment line serves and the ID of the use.
+        topic: tst-002
+      - kind: rule
+        text: The tests of an I/O module run against the real thing after its code or its contract changed, so that the stand-in of the other tests stays true. Run se test.
+        topic: tst-003
+      - kind: rule
+        text: A check tool that a rule needs did not run, so the rule checked nothing. Install the tool that the finding names, then check again.
+        topic: se-001
+      - kind: rule
+        text: Every file that SE stores starts with its format line, so that a later SE can read it. Restore the file from Git, or add the line that the finding names.
+        topic: se-002
+      - kind: rule
+        see:
+          - retro
+        text: SE writes every operation to its log, which the retro reads. The finding says why a line was not written.
+        topic: se-003
+      - kind: rule
+        text: A commit of a step names the step, so that the state of the process can be read from Git. The finding names a step that the process does not have.
+        topic: se-005
+      - kind: rule
+        text: A command of SE failed by its own fault, not yours. Run it again as the finding says; the finding closes when the command works. A push to dev shows the open ones.
+        topic: se-006
+      - kind: rule
+        text: A check needed test results, and the tests did not run. Run se test.
+        topic: se-007
+      - kind: rule
+        text: SE's hooks and installed files must be in force, or its checks do not run. Run the setup of SE again as the finding says.
+        topic: se-008
+      - kind: rule
+        text: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects. Read the failure that the finding names.
+        topic: se-009
+      - kind: rule
+        text: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing. Add the link.
+        topic: trace.orphan
+      - kind: rule
+        text: Every ID in a trace names an item that exists. Correct the ID, or add the item.
+        topic: trace.unknown
+      - kind: rule
+        text: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on. Take the requirement out of the backlog, or remove the link.
+        topic: trace.clipped
     io:
       - editor
     note: the language server is the one I/O module of Checks; the rest of Checks is pure
@@ -578,7 +650,7 @@
         name: files.outside
         remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
     title: Checks
-  hash: 4f776aaf0c4e
+  hash: 22735a90608c
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -790,7 +862,20 @@
       - internal/resolve
     commands: []
     element: hub
-    help: []
+    help:
+      - kind: rule
+        see:
+          - status
+        text: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work. Stop that program, or run the setup of SE again to get another port.
+        topic: hub.port.taken
+      - kind: rule
+        text: The hooks of SE reach it on one port of this machine. Every port of its range is in use. Stop a program that holds one, then run the setup of SE again.
+        topic: hub.port.none
+      - kind: rule
+        see:
+          - status
+        text: The hooks of SE read their port from the file hook.json, which cannot be read. Run the setup of SE again; it writes the file.
+        topic: hub.port.config
     io:
       - local-door
     note: the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)
@@ -805,7 +890,7 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: 6e5f1d6f53c1
+  hash: b452dcf0d26c
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item
@@ -1215,7 +1300,43 @@
       - internal/items
     commands: []
     element: items
-    help: []
+    help:
+      - kind: rule
+        text: Every link names an item that exists, so that a reader and the trace reach what the link promises. Correct the link, or add the item.
+        topic: items.link-missing
+      - kind: rule
+        text: Every link names exactly one item. The finding names the files that share the name. Write the link with the folder.
+        topic: items.link-ambiguous
+      - kind: rule
+        text: The front matter of every item is YAML; SE cannot read the fields of an item that breaks it. Correct the front matter. A text with a colon needs quotes.
+        topic: items.unreadable
+      - kind: rule
+        text: Every item names a template that the project has, so that SE can check its fields. Correct the field template, or add the template.
+        topic: items.template-unknown
+      - kind: rule
+        text: Every field of an item holds a value that its template allows. The finding names the values. se help and the name of the template, such as se help requirement template, lists the fields.
+        topic: items.field-value
+      - kind: rule
+        text: An item has only the fields of its template, so that a wrong field name does not go unseen. Correct the name that the finding gives, or take the field out.
+        topic: items.field-unknown
+      - kind: rule
+        text: Every item has the fields that its template requires. Add the field that the finding names.
+        topic: items.field-missing
+      - kind: rule
+        text: A text that shows a named value links to a value that exists. Correct the name, or define the value in the item.
+        topic: values.missing
+      - kind: rule
+        text: A name stands for one value in an item. Give one of the two values another name.
+        topic: values.clash
+      - kind: rule
+        text: A named value has the form that SE reads - a number with its unit, or a text. The finding says what is wrong with it.
+        topic: values.bad
+      - kind: rule
+        text: A derived value only calculates with other values. Take out what the finding names.
+        topic: values.flow
+      - kind: rule
+        text: A derived value can be calculated. The finding says what stops it - a missing input, units that do not fit, a division by zero, or a value that uses itself.
+        topic: values.derive
     io:
       - project-files
     outside:
@@ -1253,7 +1374,7 @@
         port: call request item
     sentinel: []
     title: Items
-  hash: c46225983ce9
+  hash: 9d235aec2598
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
@@ -1708,6 +1829,26 @@
       - kind: term
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
         topic: DSM
+      - kind: rule
+        text: The files of the process model load, so that SE knows the steps. The finding names the file, the line and what is wrong.
+        topic: process.model
+      - kind: rule
+        text: A step gets only the parameters that it declares. Correct the name of the parameter, or declare it in the step.
+        topic: process.param
+      - kind: rule
+        text: Each note of guidance is readable, and a step of the process uses it. Correct the note that the finding names, or name it in a step.
+        topic: process.guidance
+      - kind: rule
+        text: The guidance of a step is the version that the project agreed to. The finding shows a note that changed since. Read the change, then write the pins again.
+        topic: process.pin
+      - kind: rule
+        see:
+          - next
+        text: A finished step has an output at each path that it owns, so that the next step finds its input. Write the output, or start the step again.
+        topic: step.output-missing
+      - kind: rule
+        text: Each output of a step has the step's template, so that SE can check it. Set the template in the front matter, or move the file out of the folder of the step.
+        topic: step.output-template
     hooks:
       - command: '{install}/bin/se-hook --se hook PreToolUse'
         event: PreToolUse
@@ -1888,7 +2029,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 341d59925368
+  hash: 5785f0b4684b
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2117,6 +2258,11 @@
           - cfg set
         text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.
         topic: component
+      - kind: rule
+        see:
+          - cfg get
+        text: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why. Correct the value, or take it out.
+        topic: settings.not-in-force
     io:
       - se-yaml
     outside:
@@ -2177,7 +2323,7 @@
         port: answer request settings
     sentinel: []
     title: Settings
-  hash: 946bee4c81d4
+  hash: 1823954935fc
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -2213,6 +2359,24 @@
       - kind: command
         text: Gives new IDs such as REQ-7K3MQ, unique on this machine and its branches, with no network. se id REQ 3 gives three. A new prefix needs --for, what it names; SE adds it to se.yaml. Take an ID here for every new item; an ID made by hand shows as a finding.
         topic: id
+      - kind: rule
+        text: A passed gate is kept on the remote, so that another machine has it. This repository has no remote. Add one with git remote add, then push.
+        topic: vc/gate-not-pushed/no-remote
+      - kind: rule
+        text: A passed gate is kept on the remote. The branch of the remote moved while SE pushed. Fetch, merge, then push.
+        topic: vc/gate-not-pushed/moved
+      - kind: rule
+        text: A passed gate is kept on the remote. The branch of the remote holds commits that yours lacks. Fetch, merge, then push. SE never forces a push.
+        topic: vc/gate-not-pushed/not-merged
+      - kind: rule
+        text: A passed gate is kept on the remote, and the remote refused the push. The finding gives its reason.
+        topic: vc/gate-not-pushed/refused
+      - kind: rule
+        text: A passed gate is kept on the remote. SE could not read the branch or the remote. The finding gives the reason.
+        topic: vc/gate-not-pushed/failed
+      - kind: rule
+        text: A passed gate is kept on the remote, so that another machine has it. The remote lacks the commit of the gate. Push the branch.
+        topic: vc/gate-not-pushed/missing
     io:
       - vcs
       - forge
@@ -2248,7 +2412,7 @@
         port: answer request answer
     sentinel: []
     title: Version control
-  hash: ad23e4542908
+  hash: 323534a5f018
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item
@@ -2330,6 +2494,12 @@
           - status
         text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
         topic: status bar
+      - kind: rule
+        text: A package waits for you, but its card has a problem, so it is not in your queue (Q). The finding names the problem. Correct the card.
+        topic: work.item.problem
+      - kind: rule
+        text: SE reads the plan from GitHub with a token. Without one, your queue is not shown. Set GH_TOKEN as the finding says.
+        topic: work.forge.no-token
     owns:
       - path: .gitignore
       - format: change/1
@@ -2479,7 +2649,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: cf1dad4aec57
+  hash: bc14550639dd
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item
