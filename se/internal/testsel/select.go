@@ -55,7 +55,7 @@ const (
 	ReasonNotAsked   = "not asked"
 	ReasonNotTouched = "not touched by the change"
 	ReasonSuiteOnly  = "suite-only: it runs in the release suite"
-	ReasonPassed     = "passed before on the same inputs"
+	ReasonPassed     = "passed before on the same files"
 	ReasonContract   = "stopped at a passing contract"
 )
 

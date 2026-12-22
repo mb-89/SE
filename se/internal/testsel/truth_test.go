@@ -155,9 +155,9 @@ func TestRealRunsUnsealed(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
 	Test(x, []string{"--all"}, nil)
-	sealed := len(p.SealedLines)
+	sealed := slices.Clone(p.SealedLines)
 	x.Env = map[string]string{RealVar: "1"}
-	if a := Test(x, []string{"--all"}, nil); len(runs) != 2 || sealed != 1 || len(p.SealedLines) != 1 {
+	if a := Test(x, []string{"--all"}, nil); len(runs) != 2 || !slices.Contains(sealed, "go "+runs[0]) || slices.Contains(p.SealedLines[len(sealed):], "go "+runs[1]) {
 		t.Errorf("%q, sealed %q, %+v", runs, p.SealedLines, a)
 	}
 }

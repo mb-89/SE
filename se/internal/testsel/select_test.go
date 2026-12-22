@@ -53,6 +53,7 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	}
 	p := programs.NewFake()
 	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: goList})
+	p.Teach(programs.Line("go", goBuildArgs([]string{"m/c"})), sio.Result{Stdout: `{"ImportPath": "m/c"}`}) // no test compiles c
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	m := hub.NewFake(c) // the open findings live in the hub (CK1.5)
 	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })

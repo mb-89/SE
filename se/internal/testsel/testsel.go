@@ -53,6 +53,7 @@ type selection struct {
 	base                         string
 	changed                      []string
 	passed                       map[Result]bool
+	loose, whole                 string    // the hashes of the tree (treeHashes); "" in a dry run
 	progress                     io.Writer // the progress lines of a long run (C43 use 8); nil: none
 }
 
@@ -64,12 +65,13 @@ type ran struct {
 	tests         []Result
 	suiteOnly     []string
 	left, skipped map[string]string
+	built         []string // the folders of the packages that were only compiled, and build
 }
 
 // add adds what another adapter ran.
 func (r *ran) add(o ran) {
 	r.total, r.reused = r.total+o.total, r.reused+o.reused
-	r.suiteOnly, r.tests = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...)
+	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
 	if r.left == nil {
 		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
@@ -106,7 +108,8 @@ type Outcome struct {
 	Output string
 	// Skips names the tests that skipped themselves, in one line; "" for none.
 	Skips  string
-	failed []skip // the languages whose tool did not run
+	failed []skip   // the languages whose tool did not run
+	built  []string // the folders of the packages that were only compiled, and build
 }
 
 // skip is a language whose tests did not run, and why.
@@ -218,11 +221,12 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
 			o.failed = append(o.failed, skip{l, cause, remedy})
+			all.add(r) // what it ran before it stopped
 			continue
 		}
 		all.add(r)
 	}
-	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
+	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests, o.built = all.total, all.reused, all.suiteOnly, all.left, all.tests, all.built
 	o.Selected = len(o.Tests)
 	for _, t := range o.Tests {
 		switch t.Result {
@@ -392,12 +396,20 @@ const TestRule = "tst-001"
 // test of that file that did not run now is reported again: only its own pass closes it.
 func keepFindings(x sio.IO, o Outcome) error {
 	fs := findings(o.Tests)
-	if len(fs) == 0 {
+	if len(fs) == 0 && len(o.built) == 0 {
 		return nil
 	}
 	open, err := checks.Open(x)
 	if err != nil {
 		return err
+	}
+	for _, f := range open.Findings { // a package that builds again
+		if f.Rule == TestRule && f.Cause == buildName+failed && slices.Contains(o.built, path.Dir(f.Path)) {
+			fs = slices.Insert(fs, 0, api.Closed(TestRule, f.Path))
+		}
+	}
+	if len(fs) == 0 {
+		return nil
 	}
 	notRun := func(f api.Finding) bool {
 		is := func(id string) bool {
