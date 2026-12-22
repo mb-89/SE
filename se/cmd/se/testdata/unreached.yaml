@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 378
+most: 377
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -34,7 +34,6 @@ waiting:
       - internal/resolve.Reload
   - card: "RD1.5 #2804"
     parts:
-      - internal/testsel.Background.wait
       - internal/vc.Close
       - internal/vc.Decide
       - internal/vc.GateFinding
