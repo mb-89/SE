@@ -11,7 +11,7 @@ import (
 func three() []Decision {
 	return []Decision{
 		{ID: "decision-01", Title: "Steps that repeat", Says: "Fix every instance of it: build one tool for it.",
-			Findings: []Finding{{"`git add` → `git commit`", "5 times", "build one tool for it"}, {"`gh api` → `jq`", "4 times", "build one tool for it"}}},
+			Findings: []Finding{plan("`git add` → `git commit`", "5 times", "build one tool for it"), plan("`gh api` → `jq`", "4 times", "build one tool for it")}},
 		{ID: "decision-02", Title: "Slow checks", Says: "The check runs less often.", Options: []Option{{ID: "A", Text: "check what changed"}, {ID: "B", Text: "check at night"}}, Suggest: "A"},
 		{ID: AnythingElse, Title: "Anything else?", Says: "This report read no source."},
 	}

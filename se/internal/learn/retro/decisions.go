@@ -77,7 +77,8 @@ func (d Decision) Each(f func(string) string) Decision {
 		d.Criteria[i].Label = f(d.Criteria[i].Label)
 	}
 	for i, x := range d.Findings {
-		d.Findings[i] = Finding{f(x.What), f(x.Evidence), f(x.Action)}
+		x.What, x.Evidence, x.Action = f(x.What), f(x.Evidence), f(x.Action)
+		d.Findings[i] = x
 	}
 	for i := range d.Options {
 		d.Options[i].Text = f(d.Options[i].Text)

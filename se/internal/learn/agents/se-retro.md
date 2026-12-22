@@ -39,5 +39,5 @@ The findings are a YAML list:
 - Write in simple sentences. Put no private data into a finding.
 - Only the person decides. A decision that they answered stays as it is.
 
-Answer with the link to the report, its bottom line, each decision that waits for the person, and the notes that need no
-finding.
+Answer with the link to the report, its bottom line, each decision that waits for the person, the classes with
+findings that have no issue yet, and the notes that need no finding. You file no issue: the session does.

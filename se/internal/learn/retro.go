@@ -823,7 +823,7 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	if err := writeRecord(x.Files, out.Dir, doc); err != nil {
 		return Retro{}, err
 	}
-	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, Blessed(x)...), "\n"))
+	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, append(Blessed(x), unfiled(x.Files, r.Number)...)...), "\n"))
 	return out, nil
 }
 
@@ -929,6 +929,19 @@ func AddFindings(x sio.IO, text string) (Retro, error) {
 	}
 	page, how := buildPage(x, dir)
 	return Retro{Dir: dir, Page: page, Text: fmt.Sprintf("%s added to retro #%d. %s\n%s", count(added, "finding is", "findings are"), n, retro.Count(cs), how)}, nil
+}
+
+// unfiled names each retro before the retro n that has findings with no issue.
+func unfiled(f sio.Files, n int) (out []string) {
+	names, _ := f.List(retrosDir)
+	for _, k := range retroNumbers(names) { // unbatched: a small file of this machine for each retro
+		if r, err := readRecord(f, k); err == nil && k < n {
+			if left := retro.Unfiled(r.Classes); left > 0 {
+				out = append(out, fmt.Sprintf("Retro #%d: %s no issue.", k, count(left, "finding has", "findings have")))
+			}
+		}
+	}
+	return out
 }
 
 func writeRecord(f sio.Files, dir string, r record) error {

@@ -137,7 +137,7 @@ func Count(cs []Class) string {
 	for _, c := range cs {
 		n += len(c.Findings)
 		for _, f := range c.Findings {
-			if strings.HasPrefix(f.Action, choiceMark) {
+			if f.decision() {
 				open++
 			}
 		}
@@ -147,9 +147,14 @@ func Count(cs []Class) string {
 	case n == 0:
 		return ""
 	case open == 0:
-		return of + ", each with one action."
+		of += ", each with one action."
+	default:
+		of += ". " + sentenceStart(count(open, "is a decision", "are decisions")) + " of yours."
 	}
-	return of + ". " + sentenceStart(count(open, "is a decision", "are decisions")) + " of yours."
+	if left := Unfiled(cs); left > 0 {
+		of += " " + count(left, "has", "have") + " no issue yet."
+	}
+	return of
 }
 
 // Facts gives the sentences of the bottom line that the findings do not change.
@@ -232,11 +237,19 @@ func (b *book) actions(facts string, cs []Class) note {
 	for _, c := range cs {
 		var rows [][]string
 		for _, f := range c.Findings {
-			rows = append(rows, []string{cell(f.What), cell(f.Evidence), cell(f.Action)})
+			rows = append(rows, []string{cell(f.What), cell(f.Evidence), cell(f.Action) + where(f.Issue)})
 		}
 		s.WriteString("\n## " + c.Name + "\n\n" + b.table("", []string{"Finding", "Evidence", "Action"}, rows))
 	}
 	return note{slug: "what-we-change", title: "What we change", body: s.String()}
+}
+
+// where names the issue that a finding went to.
+func where(issue int) string {
+	if issue == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" (#%d)", issue)
 }
 
 // cell keeps a bar in s from ending its table cell.

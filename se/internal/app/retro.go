@@ -27,7 +27,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	var err error
 	switch {
 	case judged && asked:
-		return cli.Refuse("--findings starts no retro", "se retro --overhaul, then se retro --findings <findings>")
+		return cli.Refuse(errid.CliUsage, "--findings starts no retro", "se retro --overhaul, then se retro --findings <findings>")
 	case judged:
 		r, err = learn.AddFindings(x, findings)
 	default:
