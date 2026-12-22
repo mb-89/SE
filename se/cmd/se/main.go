@@ -156,7 +156,7 @@ func serveHub(env map[string]string) int {
 	if json.Unmarshal(b, left) != nil {
 		left = &hub.Left{}
 	}
-	_ = os.Unsetenv(hub.WhyEnv) // told once: no child of this daemon tells it again
+	programs.Process{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
 	done := make(chan struct{})
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
@@ -181,7 +181,7 @@ func serveHub(env map[string]string) int {
 	if hub.HandsOver(err) { // a new build (HUB1.10) or a stuck part: another daemon takes over, with the lock now free
 		next := os.Environ()
 		if errors.Is(err, hub.ErrStuck) {
-			next, _ = hub.AgainEnv(next, err.Error(), time.Now())
+			next, _ = hub.AgainEnv(next, err.Error(), clock.Real{}.Now())
 		}
 		b, _ := json.Marshal(left)
 		if err := (programs.Process{}).Successor(self(), []string{"hub"}, next, b, socket.File); err != nil {
@@ -204,7 +204,7 @@ func serveHub(env map[string]string) int {
 // no check. Its values are gone (DEC-U73). A client that starts one at the same moment is no matter: one hub gets
 // the lock.
 func reviveHub() {
-	if env, ok := hub.AgainEnv(os.Environ(), "it crashed, and its values are gone", time.Now()); ok {
+	if env, ok := hub.AgainEnv(os.Environ(), "it crashed, and its values are gone", clock.Real{}.Now()); ok {
 		_ = programs.Process{}.Detached(self(), []string{"hub"}, env)
 	}
 }

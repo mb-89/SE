@@ -1,5 +1,3 @@
-//go:build !windows
-
 package main
 
 import (
@@ -13,7 +11,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -123,13 +120,23 @@ func (r *faultRig) until(what string, limit time.Duration, ok func() bool) {
 	}
 }
 
+// kill ends the process pid as a crash does.
+func kill(t *testing.T, pid int) {
+	t.Helper()
+	p, err := os.FindProcess(pid)
+	if err == nil {
+		err = p.Kill()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A hub that crashes starts again by itself, with only hooks to reach it: the next tool calls are checked again.
 func TestRealACrashedHubComesBack(t *testing.T) {
 	r := newFaultRig(t)
 	old := r.pid()
-	if err := syscall.Kill(old, syscall.SIGKILL); err != nil {
-		t.Fatal(err)
-	}
+	kill(t, old)
 	r.until("a hook after the crash is checked", 5*time.Second, func() bool { return r.hook() == "deny" })
 	if r.pid() == old {
 		t.Error("the same daemon still stands")
@@ -171,9 +178,10 @@ func TestRealTheModuleHostComesBack(t *testing.T) {
 	answered := func() bool { return strings.Contains(r.run("doc", "get", "nope.md"), "nope.md") }
 	r.until("the documents part answers", 10*time.Second, answered)
 	ps, _ := exec.Command("pgrep", "-P", strconv.Itoa(r.pid()), "-f", " modules ").Output()
-	host := strings.TrimSpace(string(ps))
-	if out, err := exec.Command("kill", "-9", host).CombinedOutput(); err != nil {
-		t.Fatalf("kill the module host %q: %v %s", host, err, out)
+	host, err := strconv.Atoi(strings.TrimSpace(string(ps)))
+	if err != nil {
+		t.Fatalf("no module host under the daemon: %q", ps)
 	}
+	kill(t, host)
 	r.until("the documents part answers after the crash", 5*time.Second, answered)
 }

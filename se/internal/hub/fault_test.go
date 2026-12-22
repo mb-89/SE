@@ -228,16 +228,8 @@ func TestAModuleThatDoesNotStartIsTold(t *testing.T) {
 			told <- name + ": " + text
 		}
 	}
-	missing := testRecord()
-	missing.Components[0].Program = "/no/such/program"
-	r := newRig(t, missing, nil)
-	r.sup.c.Down = down
-	r.sup.Start()
-	wrong := newRig(t, testRecord(), nil)
-	wrong.sup.c.Down = down
-	wrong.procs.Program(echoBin, wrong.echoMain([]string{"echo/other"}, nil))
-	wrong.sup.Start()
-	for _, want := range []string{"does not start", "said hello with"} {
+	wantTold := func(want string) {
+		t.Helper()
 		select {
 		case got := <-told:
 			if !strings.Contains(got, want) {
@@ -247,4 +239,15 @@ func TestAModuleThatDoesNotStartIsTold(t *testing.T) {
 			t.Fatalf("nobody told of a module that %s", want)
 		}
 	}
+	missing := testRecord()
+	missing.Components[0].Program = "/no/such/program"
+	r := newRig(t, missing, nil)
+	r.sup.c.Down = down
+	r.sup.Start()
+	wantTold("does not start")
+	wrong := newRig(t, testRecord(), nil)
+	wrong.sup.c.Down = down
+	wrong.procs.Program(echoBin, wrong.echoMain([]string{"echo/other"}, nil))
+	wrong.sup.Start()
+	wantTold("said hello with")
 }
