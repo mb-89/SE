@@ -13,7 +13,9 @@ five. A panic in a part cost at most 4 asks. But a fatal Go error or a fast memo
 0.9 s, and the values are lost.
 
 One finding stands apart from the choice: today SE leaks about 0.5 MB per hook, and one `se mcp` reached 7.2 GB in 38
-minutes. The fix is one commit, `b8fd498`. It applies to main with any design. This note does not decide.
+minutes. The fix is one commit, `b8fd498`; it fits main as measured here. This note does not decide.
+
+"Today" is main at `4b24f4e`. The overhaul branch has moved on since; see "Against the overhaul branch".
 
 ## Current situation
 
@@ -143,6 +145,21 @@ in `spikes/one-process/`.
 
 The check is slower. The likely reason: the Work part reads the findings again at each write. Today every
 open `se mcp` does that: with one open, the check of today took 35 and then 40 s.
+
+## Against the overhaul branch
+
+The overhaul branch at `30caa67` keeps two processes, but it does less work per hook. One run of the same bench:
+
+| Measure | Overhaul branch | One process (from the older main) |
+|---|---|---|
+| Hook answer, median / 95 % | 1.1 / 2.0 ms | 6.1 / 11.9 ms |
+| `se status`, median | 57 ms | 24 ms |
+| Cold start, median | 222 ms | 176 ms |
+| Peak after 3,200 hooks | 237 MB | 60 MB |
+| Hooks lost per session at a new version | 3 to 6, values lost | 0, values kept |
+
+So the hook time comes from the work per ask, not from the process model. One process needs that work too before
+its hook time counts for or against it. The leak is about ten times smaller there: `se mcp` stays at 42 MB, and the resident processes still grow by about 47 KB per hook.
 
 ## Two versions on one machine
 
