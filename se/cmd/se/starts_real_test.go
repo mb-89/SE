@@ -172,7 +172,7 @@ func TestRealProgramStarts(t *testing.T) {
 	event := func(name, tool string, fields string) func() int {
 		return func() (commands int) {
 			in := `{"session_id":"s-1","cwd":` + real.JSON(proj) + `,"hook_event_name":"` + name + `"` + fields + `}`
-			for _, row := range append(resolve.BuiltinTable().Hooks, resolve.Hook{Event: "PreToolUse", Door: true}) {
+			for _, row := range resolve.BuiltinTable().Hooks {
 				if row.Event != name || row.Matcher != "" && !slices.Contains(strings.Split(row.Matcher, "|"), tool) {
 					continue
 				}
@@ -202,7 +202,6 @@ func TestRealProgramStarts(t *testing.T) {
 	}
 	command := func(args ...string) func() int { return func() int { sh("", se, args...); return 1 } }
 
-	command("status")() // it starts the daemon
 	host := func() int {
 		st, err := daemon.Standing()
 		if err != nil {
@@ -210,28 +209,43 @@ func TestRealProgramStarts(t *testing.T) {
 		}
 		return real.Child(st.Pid, "se")
 	}
-	was := host()
 	const long = "This sentence goes on and on and on and on and on and on and on and on and on and on and on and on until it ends.\n"
-	for _, c := range []struct {
+	type row struct {
 		what   string
 		do     func() int
 		budget int
-	}{
-		{"the first session start", event("SessionStart", "", `,"source":"startup"`), 6}, // git says where the project is, and its commits
+	}
+	check := func(rows ...row) {
+		for _, c := range rows {
+			n, started := count(c.do)
+			t.Logf("%s: %d", c.what, n)
+			if n > c.budget {
+				t.Errorf("%s starts %d programs; want %d at most. Beside the command it is:\n%s", c.what, n, c.budget, strings.Join(started, "\n"))
+			}
+		}
+	}
+	// The hook starts the daemon and the module host. Each of the two asks git where the project is, what its settings
+	// are, for its history, and how the tree is.
+	check(row{"the first session start, which starts the daemon", event("SessionStart", "", `,"source":"startup"`), 17})
+	was := host()
+	check([]row{
 		{"a session start", event("SessionStart", "", `,"source":"startup"`), 1},
 		// The parts of the daemon look at each minute, for a new release, a due retro and the queue.
 		{"a minute with no work", func() int { time.Sleep(notesEvery + 10*time.Second); return 0 }, 0},
 		{"a prompt", event("UserPromptSubmit", "", `,"prompt":"go on"`), 0},
 		{"a tool call", bash("git status"), 0},
+		// The guard has 1.8 s for each: a git that it waits for can let the call through as not checked.
+		{"the guard of a push", bash("git push origin main"), 0},
+		{"the guard of a commit and a push", bash("git commit -am x && git push"), 1}, // which files the commit takes
 		{"the first edit of a text", edit("notes.md", "# Notes\n\n"+long), 0},
 		{"an edit of a text", edit("notes.md", "# Notes\n\nFine.\n"), 0},
-		{"the first edit of a Go file", edit("a/a.go", "// traces: a\npackage a\n\n// A gives one.\nfunc A() int { return 1 }\n"), 2}, // go lists the packages, git the files of the commit
+		{"the first edit of a Go file", edit("a/a.go", "// traces: a\npackage a\n\n// A gives one.\nfunc A() int { return 1 }\n"), 1}, // go lists the packages
 		{"an edit of a Go file", edit("a/a.go", "// traces: a\npackage a\n\n// A gives 1.\nfunc A() int { return 1 }\n"), 0},
 		// What SE knows does not hold for these: go lists the packages again, and git says whether it knows the new file.
 		{"an edit with a new import", edit("a/a.go", "// traces: a\npackage a\n\nimport \"strings\"\n\n// A gives 1.\nfunc A() int { return len(strings.TrimSpace(\"x\")) }\n"), 2},
-		{"a new Go file", edit("a/b.go", "// traces: a\npackage a\n\nfunc B() int { return 1 }\n"), 3},
+		{"a new Go file", edit("a/b.go", "// traces: a\npackage a\n\nfunc B() int { return 1 }\n"), 2},
 		{"an edit of it", edit("a/b.go", "// traces: a\npackage a\n\nfunc B() int { return 2 }\n"), 0},
-		{"a new text", edit("more.md", "# More\n\nShort.\n"), 4},
+		{"a new text", edit("more.md", "# More\n\nShort.\n"), 2},
 		{"an edit of the new text", edit("more.md", "# More\n\nFine.\n"), 0},
 		{"a prompt after these edits", event("UserPromptSubmit", "", `,"prompt":"go on"`), 0},
 		// A test names a requirement: with the prompt SE tells what a change of the text opens. Git compares the texts after
@@ -239,35 +253,40 @@ func TestRealProgramStarts(t *testing.T) {
 		{"a requirement and its test", func() int {
 			return edit("req.md", "# Requirements\n\n- R1: a day costs at most 15 euros\n")() +
 				edit("a/r_test.go", "package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestR(t *testing.T) {}\n")()
-		}, 14},
+		}, 8},
 		{"a prompt after a change of a text", event("UserPromptSubmit", "", `,"prompt":"go on"`), 0},
-		{"an edit of the test", edit("a/r_test.go", "package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestR(t *testing.T) { _ = 1 }\n"), 3},
+		{"an edit of the test", edit("a/r_test.go", "package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestR(t *testing.T) { _ = 1 }\n"), 2},
 		{"a prompt after an edit of the test", event("UserPromptSubmit", "", `,"prompt":"go on"`), 0},
 		// The state of the project is what changed since the checkpoints: git compares the files with the commits.
-		{"before a compaction", event("PreCompact", "", `,"trigger":"auto"`), 9},
-		{"a session start after it", event("SessionStart", "", `,"source":"compact"`), 5},
+		{"before a compaction", event("PreCompact", "", `,"trigger":"auto"`), 5},
+		{"a session start after it", event("SessionStart", "", `,"source":"compact"`), 3},
 		{"se status", command("status"), 2},
-		{"se check --all", command("check", "--all"), 5},
+		{"se check --all", command("check", "--all"), 4},
 		// After a commit the state of the steps is worked out again within a minute, in 5 starts: they can come in any of these.
-		{"se push", func() int { git("commit", "-qam", "the work"); return command("push")() }, 51},
-		{"the end of a session", event("SessionEnd", "clear", `,"reason":"clear"`), 14},
+		{"se push", func() int { git("commit", "-qam", "the work"); return command("push")() }, 38},
+		{"the end of a session", event("SessionEnd", "clear", `,"reason":"clear"`), 13},
 		// After a commit SE asks git once what is in it, and what is left. Most of it is no hook's work, so nothing waits.
 		{"a prompt and two edits after a commit", func() int {
 			git("add", "-A")
 			git("commit", "--allow-empty", "-qm", "more")
 			return event("UserPromptSubmit", "", `,"prompt":"go on"`)() +
 				edit("a/b.go", "// traces: a\npackage a\n\nfunc B() int { return 3 }\n")() + edit("more.md", "# More\n\nGood.\n")()
-		}, 18},
-	} {
-		n, started := count(c.do)
-		t.Logf("%s: %d", c.what, n)
-		if n > c.budget {
-			t.Errorf("%s starts %d programs; want %d at most. Beside the command it is:\n%s", c.what, n, c.budget, strings.Join(started, "\n"))
-		}
-	}
+		}, 13},
+	}...)
 	if now := host(); now != was {
 		t.Errorf("the module host is process %d now and was %d; want one for the whole session", now, was)
 	}
+	// These three can have the 5 starts for the commit above, too.
+	check(row{"se next", command("next"), 9}, // it looks at the tree of now
+		row{"the session start after a clear", event("SessionStart", "", `,"source":"clear"`), 9},
+		row{"a prompt after a restart of the daemon", func() int {
+			st, err := daemon.Standing()
+			if err != nil {
+				t.Fatal(err)
+			}
+			real.StopHub(st.Pid)
+			return command("status")() + event("UserPromptSubmit", "", `,"prompt":"go on"`)()
+		}, 34})
 }
 
 // output gives what the program p says.

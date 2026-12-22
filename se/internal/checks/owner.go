@@ -221,9 +221,9 @@ func (o *Owner) look() error {
 	if err != nil {
 		return err
 	}
-	head, _ := o.x.VCS.Head("HEAD")
+	head, _ := o.x.VCS.Tip("HEAD")
 	h := &past{x: o.x}
-	revs := base + " " + head.ID
+	revs := base + " " + head
 	at := revs
 	if rs := h.runs(); len(rs) > 0 {
 		at += " " + rs[0].Time.String()
@@ -423,8 +423,8 @@ func (o *Owner) sum(p string) [sha256.Size]byte {
 func (o *Owner) history() string {
 	for _, f := range o.files {
 		if f.rests.git {
-			c, _ := o.x.VCS.Head("HEAD")
-			return c.ID
+			id, _ := o.x.VCS.Tip("HEAD")
+			return id
 		}
 	}
 	return o.head

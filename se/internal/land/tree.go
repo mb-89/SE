@@ -57,6 +57,14 @@ func tell(a cli.Answer, notes []cli.Note) cli.Answer {
 	return a
 }
 
+// topOf gives the top folder of the working tree of x; the Git door that x has knows it.
+func topOf(x sio.IO) string {
+	if g, ok := x.VCS.(interface{ Top() string }); ok {
+		return g.Top()
+	}
+	return vcs.Top(x.Dir)
+}
+
 // lock takes the working tree for this process; the system gives it free when the process ends, however it ends. With no
 // door, or on a disk with no locks, it takes nothing.
 func lock(x sio.IO) (free func(), held bool) {
@@ -71,7 +79,7 @@ func lock(x sio.IO) (free func(), held bool) {
 	if _, err := x.Files.Head(p, "the lock of se push and se release", owner); err != nil {
 		return free, false
 	}
-	unlock, held, err := door.TryLock(filepath.Join(vcs.Top(x.Dir), filepath.FromSlash(p)))
+	unlock, held, err := door.TryLock(filepath.Join(topOf(x), filepath.FromSlash(p)))
 	if held || err != nil {
 		return free, held
 	}
@@ -163,23 +171,23 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 // holds the local one, else the local one; "" when neither side has the branch. far is the remote's commit, "" for none.
 // apart: each side has commits that the other lacks.
 func level(g sio.VersionControl, branch, remote string) (base, far string, apart bool, err error) {
-	near, err := g.Head("refs/heads/" + branch)
+	near, err := g.Tip("refs/heads/" + branch)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return "", "", false, err
 	}
 	rs, err := g.Remotes()
 	if err != nil || !slices.ContainsFunc(rs, func(r sio.Remote) bool { return r.Name == remote }) { // none, or a bare URL
-		return near.ID, "", false, err
+		return near, "", false, err
 	}
-	if far, err = fetched(g, branch, remote); err != nil || far == "" || far == near.ID {
-		return near.ID, far, false, err
+	if far, err = fetched(g, branch, remote); err != nil || far == "" || far == near {
+		return near, far, false, err
 	}
-	switch ahead, err := holds(g, far, near.ID); {
-	case err != nil || ahead || near.ID == "":
+	switch ahead, err := holds(g, far, near); {
+	case err != nil || ahead || near == "":
 		return far, far, false, err
 	}
-	behind, err := holds(g, near.ID, far)
-	return near.ID, far, !behind, err
+	behind, err := holds(g, near, far)
+	return near, far, !behind, err
 }
 
 // fetched reads the remote's branch and gives its commit; "" when the remote has no such branch.
@@ -191,8 +199,7 @@ func fetched(g sio.VersionControl, branch, remote string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	c, err := g.Head("refs/remotes/" + remote + "/" + branch)
-	return c.ID, err
+	return g.Tip("refs/remotes/" + remote + "/" + branch)
 }
 
 // holds says whether the commit id is in the history of tip.

@@ -176,21 +176,21 @@ func (r Real) Spawn() error { return r.Process.Detached(r.Exe, r.Args, r.Env) }
 // Dial connects with the token and no reconnect (quackitect's Dial): a new hub has a new port, so a client reads
 // the standing file again (H9).
 func (r Real) Dial(url, token string) (Conn, error) {
-	hooks := &reconnects{}
+	hooks, ended := &reconnects{}, make(chan struct{})
 	opts := []nats.Option{nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second)}
 	if r.Follow {
 		opts = []nats.Option{nats.Token(token), nats.Timeout(time.Second), nats.SetCustomDialer(r.follower()),
 			nats.MaxReconnects(-1), nats.ReconnectWait(20 * time.Millisecond), nats.ReconnectJitter(0, 0),
 			nats.ReconnectHandler(func(*nats.Conn) { hooks.run() })}
 	}
-	nc, err := nats.Connect(url, opts...)
+	nc, err := nats.Connect(url, append(opts, nats.ClosedHandler(func(*nats.Conn) { close(ended) }))...)
 	if err != nil {
 		if errors.Is(err, nats.ErrAuthorization) || strings.Contains(strings.ToLower(err.Error()), "authorization") {
 			return nil, ErrUnknownToken
 		}
 		return nil, fmt.Errorf("dial %s: %w", url, err)
 	}
-	return natsConn{nc, hooks}, nil
+	return natsConn{nc, hooks, ended}, nil
 }
 
 // follower gives the dialer of a client that follows a restarted hub: each dial goes to the address that the
@@ -228,7 +228,11 @@ func (h *reconnects) run() {
 type natsConn struct {
 	nc    *nats.Conn
 	hooks *reconnects
+	ended chan struct{} // closes with the connection; nil: nobody asked for it (Dial)
 }
+
+// Ended gives a channel that closes when the connection ended for good.
+func (c natsConn) Ended() <-chan struct{} { return c.ended }
 
 // onReconnect runs fn after each reconnect of a following connection.
 func (c natsConn) onReconnect(fn func()) {
@@ -331,9 +335,9 @@ func (c natsConn) Bucket(name string, st Storage) (Bucket, error) {
 		return nil, fmt.Errorf("the bucket %s: %w", name, closed(err))
 	}
 	if st == File {
-		return jsBucket{kv: kv, js: js, records: recordsOf(name).Name}, nil
+		return jsBucket{kv: kv, watches: &watches{kv: kv}, js: js, records: recordsOf(name).Name}, nil
 	}
-	return jsBucket{kv: kv}, nil
+	return jsBucket{kv: kv, watches: &watches{kv: kv}}, nil
 }
 
 // recordsOf is the stream of the bucket name on disk: what CreateKeyValue makes, but a record can be erased. The streams
@@ -347,6 +351,7 @@ func recordsOf(name string) jetstream.StreamConfig {
 // jsBucket is a Bucket in JetStream. records is the stream of a bucket on disk, "" for one in memory.
 type jsBucket struct {
 	kv      jetstream.KeyValue
+	watches *watches
 	js      jetstream.JetStream
 	records string
 }
@@ -379,7 +384,13 @@ func (b jsBucket) Put(key string, data []byte) (uint64, error) {
 func (b jsBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
 	c, cancel := ctx()
 	defer cancel()
-	got, err := b.kv.Update(c, key, data, rev)
+	write := b.kv.Update
+	if rev == 0 { // no entry: also where a deleted one left its marker, which has a revision that Get does not give
+		write = func(c context.Context, key string, data []byte, _ uint64) (uint64, error) {
+			return b.kv.Create(c, key, data)
+		}
+	}
+	got, err := write(c, key, data, rev)
 	if errors.Is(err, jetstream.ErrKeyExists) { // the server's answer to a wrong revision
 		return 0, ErrMoved
 	}
@@ -457,39 +468,6 @@ func (b jsBucket) entries(pattern string) (map[string][]byte, error) {
 		}
 	}
 }
-
-// Watch watches key for the puts after the watch began (V7, HUB1.13). It notes the key's revision first, then takes
-// the key's last value and its updates, and delivers each put of a higher revision. So a write right after Watch
-// returns is never lost, and the value from before the watch is not delivered. Puts reach fn in order, from one
-// goroutine; writes close together may reach it as one, the last. A delete or a purge does not reach it.
-// Its context lives until stop: the ordered consumer uses it again when it resets.
-func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
-	c, cancel := context.WithCancel(context.Background())
-	var start uint64
-	if e, err := b.kv.Get(c, key); err == nil {
-		start = e.Revision()
-	} else if !errors.Is(err, jetstream.ErrKeyNotFound) {
-		cancel()
-		return nil, closed(err)
-	}
-	w, err := b.kv.Watch(c, key)
-	if err != nil {
-		cancel()
-		return nil, closed(err)
-	}
-	go func() {
-		for e := range w.Updates() {
-			if e != nil && fresh(start, e.Revision(), e.Operation() == jetstream.KeyValuePut) {
-				fn(e.Value())
-			}
-		}
-	}()
-	return func() { _ = w.Stop(); cancel() }, nil
-}
-
-// fresh says whether a watch delivers an entry: a put whose revision is above start, the revision the key had when
-// the watch began (HUB1.13).
-func fresh(start, rev uint64, put bool) bool { return put && rev > start }
 
 // Stream opens the stream name in the connection's account on subjects, or makes it: file storage, the oldest entries
 // go past the limits, no age limit (LOG1.4 L1).
