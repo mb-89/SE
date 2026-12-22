@@ -20,6 +20,7 @@ const toolEnv = "SE_TL1_TOOL"
 // TestMain runs the echo program when the test binary is started as one: it writes its arguments and the two
 // hub variables as JSON and ends.
 func TestMain(m *testing.M) {
+	taker()
 	if os.Getenv(echoEnv) == "1" {
 		b, _ := json.Marshal(map[string]any{"args": os.Args[1:],
 			"token": os.Getenv("SE_WORKSPACE_TOKEN"), "workspace": os.Getenv("SE_WORKSPACE")})

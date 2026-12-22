@@ -38,7 +38,7 @@ type kept struct {
 }
 
 // place is what tells a repository from another one made later at the same path: its folder, and its config file as it is
-// written. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
+// written; in a linked worktree, its .git file. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
 type place struct {
 	dir    os.FileInfo
 	config string
@@ -47,7 +47,11 @@ type place struct {
 func placeOf(dir string) place {
 	p := place{}
 	p.dir, _ = os.Stat(dir)
-	if fi, err := os.Stat(filepath.Join(dir, ".git", "config")); err == nil {
+	fi, err := os.Stat(filepath.Join(dir, ".git", "config"))
+	if err != nil { // a linked worktree: .git is a file that names its repository
+		fi, err = os.Stat(filepath.Join(dir, ".git"))
+	}
+	if err == nil {
 		p.config = fmt.Sprint(fi.Size(), " ", fi.ModTime().UnixNano())
 	}
 	return p
@@ -57,8 +61,8 @@ func (p place) same(q place) bool {
 	return p.config == q.config && (p.dir == nil) == (q.dir == nil) && (p.dir == nil || os.SameFile(p.dir, q.dir))
 }
 
-// keptIdle is how long the kept process stands with no ask. It works in the repository, and Windows moves or removes
-// no folder in which a program works: a person could not rename the project while SE's daemon runs.
+// keptIdle is how long the kept process stands with no ask. It may hold a pack of the repository, and Windows then
+// moves or removes no folder above it: a person could not rename the project while SE's daemon runs.
 const keptIdle = 5 * time.Second
 
 // used notes an ask, and lets the process end once no other came for the idle time. The caller holds k.mu.
@@ -85,9 +89,17 @@ func (k *kept) used() {
 // errMissing: the kept process does not have the object asked for.
 var errMissing = errors.New("missing")
 
-// start starts the process in dir with env added.
+// start starts the process of the repository at dir with env added. It works in the temp folder: Windows removes no
+// folder in which a program works. Where dir is not the top of a repository, git looks for that from dir.
 func (k *kept) start(dir string, env []string) error {
-	c := exec.Command("git", "-C", dir, "cat-file", "--batch-command")
+	at := []string{"-C", dir}
+	if g, err := filepath.Abs(filepath.Join(dir, ".git")); err == nil {
+		if _, err := os.Stat(g); err == nil {
+			at = []string{"--git-dir=" + g}
+		}
+	}
+	c := exec.Command("git", append(at, "cat-file", "--batch-command")...)
+	c.Dir = os.TempDir()
 	if len(env) > 0 {
 		c.Env = append(c.Environ(), env...)
 	}
@@ -230,7 +242,7 @@ func (r *Real) Show(ref, p string) ([]byte, error) {
 	return b, nil
 }
 
-// Files: see sio.VersionControl. It walks the trees of ref through the kept process; a submodule is listed as a
+// Files: see sio.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
 // path, as `git ls-tree -r` lists it.
 func (r *Real) Files(ref string) ([]string, error) {
 	var out []string
@@ -271,7 +283,20 @@ func (r *Real) Files(ref string) ([]string, error) {
 		}
 		return nil
 	}
-	err := walk(ref+"^{tree}", "")
+	tree, prefix := ref+"^{tree}", ""
+	if _, p, ok := strings.Cut(ref, ":"); ok {
+		_, typ, _, err := r.ask("info", ref)
+		switch {
+		case errors.Is(err, errMissing):
+			return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		case err != nil:
+			return nil, err
+		case typ == "blob":
+			return []string{p}, nil
+		}
+		tree, prefix = ref, p+"/"
+	}
+	err := walk(tree, prefix)
 	sort.Strings(out)
 	return out, err
 }

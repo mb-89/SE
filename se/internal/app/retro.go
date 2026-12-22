@@ -31,7 +31,9 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	}
 	lines := []string{r.Text}
 	if t.In != nil {
-		lines = append(lines, learn.OpenNotes(x)...)
+		for _, n := range r.Report.Noted {
+			lines = append(lines, "note "+n.ID+" ("+n.Session+"): "+strings.Join(strings.Fields(n.Text), " "))
+		}
 	}
 	link := r.Page
 	if link == "" {

@@ -47,7 +47,7 @@ func startItems(env map[string]string, top string, h sio.Hub, daemon bool) func(
 	owned, stopSteps := followSteps(p)
 	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
 		Also:  func(p string) bool { return process.ModelFile(p) || owned(p) },
-		Local: func(p string) bool { return files.IsLocal(local, p) }}
+		Local: func(p string) bool { return files.IsLocal(local, p) || files.IsTemp(p) }}
 	if daemon {
 		_, err := fs.Read(settings.ProjectFile)
 		o.Now = err == nil

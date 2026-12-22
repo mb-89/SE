@@ -175,7 +175,7 @@ func Queuer(open func(top string) Source) func(string, sio.Hub) func() {
 			busy, src, skip = false, at, pass
 			mu.Unlock()
 		}
-		go refresh() // starters run under the host's lock; the first read of a big plan takes minutes (WQ2.1)
+		go refresh() // a project opens once its starters ran; the first read of a big plan takes minutes (WQ2.1)
 		stop, err := p.Watch(clock.Name, func(sio.Value) {
 			mu.Lock()
 			wait := skip > 0

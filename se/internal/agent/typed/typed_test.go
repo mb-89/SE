@@ -117,9 +117,14 @@ func TestTypedNoteIsNoted(t *testing.T) {
 		Ask: json.RawMessage(`{"type":"request","kind":"notes/add","args":{"text":"check the climate chamber"},` +
 			`"actor":"person","proof":"typed command","session":"s-41"}`),
 		Reply: json.RawMessage(`{"answer":{"type":"answer","v":1,"text":"noted","needs_person":false}}`)})
-	a, ok := Hook{Tools: tools(t), Hub: h.Hub()}.Typed(typedEvent(t, "se:note", "check the climate chamber"))
+	told := statedir.NewFake()
+	a, ok := Hook{Tools: tools(t), Hub: h.Hub(), Notes: told}.Typed(typedEvent(t, "se:note", "check the climate chamber"))
 	shown(t, a, ok, "noted")
 	h.Done()
+	// F54.b: the agent is told that the person took a note, not its words
+	if b, err := told.Read(noteName("s-41")); err != nil || string(b) != "- the person typed /se:note: noted\n" {
+		t.Errorf("the agent is told %q %v", b, err)
+	}
 }
 
 // Y3: the commands that need the agent go through the agent: no call and no block.

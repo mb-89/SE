@@ -104,9 +104,17 @@ func retroNumbers(names []string) []int {
 	return slices.Compact(out)
 }
 
+// Pushes keeps the pushes to dev after the last retro, for who asks often whether a retro is due: the log is read only
+// after a new commit or a new retro.
+type Pushes struct {
+	head string
+	last time.Time
+	n    int
+}
+
 // RetroDue says whether a retro is due (F22, E9 b6): `every` pushes to dev or more came after the last retro. It
 // reads the history from the last retro on.
-func RetroDue(x sio.IO, every int) (bool, error) {
+func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 	if every <= 0 {
 		return false, nil
 	}
@@ -114,8 +122,21 @@ func RetroDue(x sio.IO, every int) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	log, err := x.VCS.LogSince("HEAD", last.At)
-	return pushesAfter(log, last.At) >= every, err
+	c, err := x.VCS.Head("HEAD")
+	if errors.Is(err, sio.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if c.ID != p.head || !last.At.Equal(p.last) {
+		log, err := x.VCS.LogSince(c.ID, last.At)
+		if err != nil {
+			return false, err
+		}
+		*p = Pushes{c.ID, last.At, pushesAfter(log, last.At)}
+	}
+	return p.n >= every, nil
 }
 
 // pushesAfter counts the pushes to dev after the time: the commits with an `SE-Push-Dev:` trailer (C18).
@@ -159,6 +180,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 		return Retro{}, fmt.Errorf("%s cannot be listed: %w", retrosDir, err)
 	}
 	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1}
+	taken := readNotes(x, &r, clean)
 	for _, p := range bad {
 		r.Missing = append(r.Missing, retro.Missing{What: "the record " + p, Why: "it cannot be read", Remedy: "remove the folder of that retro"})
 	}
@@ -180,7 +202,11 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	if why := overhaulWhy(ask, since, r.Ops); why != "" {
 		r.Overhaul = overhaul(x, ask, why, now, &r)
 	}
-	return store(x, r, now, clean)
+	out, err := store(x, r, now, clean)
+	if err != nil || len(taken) == 0 {
+		return out, err // with no report, each note stays open
+	}
+	return closeNotes(x, out, taken), nil
 }
 
 // readLogs reads the sessions' transcripts, the operation log and the step measures since the last retro. Each log
@@ -292,26 +318,18 @@ func elsewhere(log []sio.Commit, chats map[string][]string) []string {
 
 // measures gives the step measures of the sessions since the time from the log, through the hub (LN2.1).
 func measures(x sio.IO, since time.Time) ([]retro.StepMeasure, error) {
-	if x.Hub == nil {
-		return nil, errors.New("this run has no hub")
-	}
-	p, err := x.Hub.Port(ModuleName)
+	p, err := learnPort(x)
 	if err != nil {
 		return nil, err
 	}
 	return retro.Sessions(p, since)
 }
 
-// readProject reads what else the retro reports: the open notes, the RAID register, the tests a release missed, the
+// readProject reads what else the retro reports: the RAID register, the tests a release missed, the
 // rules switched off and the leftover branches.
 func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
-	}
-	if n, err := openNotes(x); err != nil {
-		not("the open notes", cause(err), "open N on the status page")
-	} else {
-		r.Notes = n
 	}
 	if _, err := x.Files.Read(raidPath); errors.Is(err, sio.ErrNotFound) {
 		not("the risks that came true", "there is no "+raidPath, "se raid add makes it")
@@ -331,41 +349,50 @@ func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	}
 }
 
-// openNotes counts the open notes on the hub.
-func openNotes(x sio.IO) (int, error) {
-	if x.Hub == nil {
-		return 0, errors.New("this run has no hub")
+// readNotes puts the open notes into r, without private data, and gives them.
+func readNotes(x sio.IO, r *retro.Report, clean func(string) string) []notes.Open {
+	not := func(what string, err error, remedy string) {
+		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: cause(err), Remedy: remedy})
 	}
-	p, err := x.Hub.Port(ModuleName)
+	p, err := learnPort(x)
 	if err != nil {
-		return 0, err
-	}
-	v, err := p.Read(notes.OpenName)
-	if err != nil {
-		return 0, err
-	}
-	if !v.Provided {
-		return 0, errors.New("no part of SE keeps them now")
-	}
-	return len(v.Messages), nil
-}
-
-// OpenNotes gives a line for each open note, with its text: for a person alone, because a note is private. The report
-// has their number only.
-func OpenNotes(x sio.IO) []string {
-	if x.Hub == nil {
+		not("the open notes", err, "run se retro again; se status N counts them")
 		return nil
 	}
-	p, err := x.Hub.Port(ModuleName)
+	open, unread, err := notes.Read(p)
 	if err != nil {
-		return nil // the report says that the notes were not read
+		not("the open notes", err, "run se retro again; se status N counts them")
+		return nil
 	}
-	ns, _ := notes.Held(p)
-	var out []string
-	for _, n := range ns {
-		out = append(out, "open note "+n.ID+" ("+n.Session+"): "+strings.Join(strings.Fields(n.Text), " "))
+	r.Notes = len(open) + len(unread)
+	for _, id := range slices.Sorted(maps.Keys(unread)) {
+		not("the note "+id, cmp.Or(unread[id], errors.New("it has no text")), "repair or remove its file; it stays open")
 	}
-	return out
+	for _, n := range open {
+		r.Noted = append(r.Noted, retro.Noted{ID: n.ID, Session: n.Session, Text: clean(n.Text)})
+	}
+	return open
+}
+
+// closeNotes closes the notes that the stored report took, and says so in the answer.
+func closeNotes(x sio.IO, r Retro, taken []notes.Open) Retro {
+	p, err := learnPort(x)
+	if err == nil {
+		err = notes.Taken(p, taken)
+	}
+	r.Text += "\nyour " + count(len(taken), "note is", "notes are") + " in it"
+	if err != nil {
+		r.Text += ", and not each of them is closed: " + cause(err)
+	}
+	return r
+}
+
+// learnPort gives the port of this module on the hub of x.
+func learnPort(x sio.IO) (sio.HubPort, error) {
+	if x.Hub == nil {
+		return nil, errors.New("this run has no hub")
+	}
+	return x.Hub.Port(ModuleName)
 }
 
 // leftover gives the branches whose every commit the default branch holds, without the default branch and the one
@@ -489,7 +516,7 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 			}
 		}
 	}
-	if _, err := x.Files.Read(".git/shallow"); err == nil {
+	if on, err := x.VCS.Shallow(); err == nil && on {
 		not("the whole churn", fmt.Sprintf("this clone holds only the newest %s", count(len(log), "commit", "commits")), "git fetch --unshallow")
 	}
 	t.Packages, err = packages(x, t)
@@ -707,6 +734,10 @@ func modulesAbove(p string) []string {
 func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (Retro, error) {
 	out := Retro{Report: r, Dir: fmt.Sprintf("%s/retro-%d", retrosDir, r.Number)}
 	files := retro.Vault(r)
+	// the folder ignores itself: a report holds the person's notes, and a project may lack the line of its .gitignore
+	if err := x.Files.Write(retrosDir+"/.gitignore", []byte("*\n"), owner); err != nil {
+		return Retro{}, fmt.Errorf("%s/.gitignore cannot be written: %w", retrosDir, err)
+	}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		if err := x.Files.Write(out.Dir+"/"+p, []byte(clean(files[p])), owner); err != nil {
 			return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, p, err)

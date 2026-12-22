@@ -161,18 +161,39 @@ func TestRetroDue(t *testing.T) {
 	push("1")
 	push("2")
 	for every, want := range map[int]bool{2: true, 1: true, 3: false, 0: false} {
-		if due, err := RetroDue(x, every); due != want || err != nil {
+		if due, err := (&Pushes{}).RetroDue(x, every); due != want || err != nil {
 			t.Errorf("every %d: %v %v", every, due, err)
 		}
 	}
 	mustRetro(t, x, Ask{})
-	if due, _ := RetroDue(x, 1); due {
+	if due, _ := (&Pushes{}).RetroDue(x, 1); due {
 		t.Error("due right after a retro")
 	}
-	push("3")
-	if due, _ := RetroDue(x, 1); !due {
-		t.Error("not due after a new push")
+	var kept Pushes
+	for i, want := range []bool{false, false, true} {
+		if i == 2 {
+			push("3")
+		}
+		logs := &logCount{VersionControl: g}
+		x.VCS = logs
+		if due, _ := kept.RetroDue(x, 1); due != want {
+			t.Errorf("ask %d: due %v; want %v", i, due, want)
+		}
+		if logs.n != (i+1)%2 { // the first ask and the one after a commit
+			t.Errorf("ask %d read the log %d times", i, logs.n)
+		}
 	}
+}
+
+// logCount counts the reads of a log.
+type logCount struct {
+	sio.VersionControl
+	n int
+}
+
+func (l *logCount) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
+	l.n++
+	return l.VersionControl.LogSince(ref, since)
 }
 
 // F22.h: the sessions that the commits name and this machine does not hold are missing logs.
@@ -247,6 +268,18 @@ func (f relFiles) Rel(p string) (string, error) {
 		return r, nil
 	}
 	return "", errors.New("outside")
+}
+
+// A shallow clone holds a part of the history, so the churn is not whole: the version control door says it, also in a
+// linked worktree.
+func TestOverhaulInAShallowClone(t *testing.T) {
+	x, _, g, _, _ := retroWorld(t)
+	for _, on := range []bool{false, true} {
+		g.SetShallow(on)
+		if r := mustRetro(t, x, Ask{Overhaul: true}).Report; names(r.NotChecked, "the whole churn") != on {
+			t.Errorf("shallow %v: not checked: %+v", on, r.NotChecked)
+		}
+	}
 }
 
 // When the Go tool fails, the overhaul names the reach as not checked and still finds the rest.

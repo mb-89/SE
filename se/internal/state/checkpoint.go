@@ -158,8 +158,8 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return *refused
 	}
 	held := false
-	if log, err := x.VCS.Log("HEAD"); err == nil {
-		if held, err = holds(x.VCS, log, step); err != nil {
+	if c, err := x.VCS.Head("HEAD"); err == nil {
+		if held, err = holds(x.VCS, c.ID, step); err != nil {
 			return cli.Fail("cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 		}
 	}
