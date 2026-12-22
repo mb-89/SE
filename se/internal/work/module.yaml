@@ -85,6 +85,7 @@ owns:
   - {path: "docs/changes/", format: change/1}
   - {path: "docs/manifest.md"}
   - {path: ".se/handover.md", format: handover/1, local: true}
+  - {path: ".se/size.said.txt", local: true}
   - {path: "process/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.

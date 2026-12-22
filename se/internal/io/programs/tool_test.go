@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -49,7 +48,7 @@ func TestInCacheAsTheSystemWritesPaths(t *testing.T) {
 	}
 	table := []line{{"/opt/se/tools", "/opt/se/tools/undo/k/undo", true}, {"/opt/se/tools/", "/opt/se/tools/undo", true},
 		{"/opt/se/tools", "/opt/se/tools2/undo", false}, {"/opt/se/tools", "/opt/SE/tools/undo", false}, {"/opt/se/tools", "tools/undo", false}}
-	if runtime.GOOS == "windows" {
+	if filepath.VolumeName(`C:\`) != "" { // the paths of this system have drives
 		table = []line{{`C:\se\tools`, `C:\se\tools\undo\k\undo.exe`, true}, {"C:/se/tools", `C:\se\tools\undo.exe`, true},
 			{`C:\se\tools`, "C:/se/tools/undo.exe", true}, {`c:\se\tools`, `C:\SE\Tools\undo.exe`, true},
 			{`C:\se\tools`, `C:\se\tools2\undo.exe`, false}, {`C:\se\tools`, `D:\se\tools\undo.exe`, false},
