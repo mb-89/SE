@@ -18,7 +18,7 @@ import (
 	"se/internal/msg"
 )
 
-// RuleHome is the rule of the sentinel, and the ID of a refusal, that keeps a derived file out of a commit.
+// RuleHome is the rule that keeps a derived file out of a commit, and the ID of its refusal.
 const RuleHome = "templates.home"
 
 // The marks: a meta element of a page, a key of the front matter of a text, a top-level key of a JSON object.

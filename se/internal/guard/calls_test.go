@@ -797,7 +797,8 @@ func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
 		t.Helper()
 		in, _ := json.Marshal(map[string]string{"command": line})
 		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(in)})
-		if got := a.Kind == cli.Refusal; got != want || got && !strings.Contains(a.Note.Cause, "(from docs/a.md)") {
+		if got := a.Kind == cli.Refusal; got != want || got && (!strings.Contains(a.Note.Cause, "(from docs/a.md)") ||
+			!strings.Contains(a.Note.Remedy, "git rm --cached") || strings.Contains(a.Note.Remedy, "se cfg set")) {
 			t.Errorf("%s: %+v; want refused %v", line, a, want)
 		}
 	}

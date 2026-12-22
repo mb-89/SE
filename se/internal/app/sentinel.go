@@ -40,15 +40,13 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				cause, _ := checks.HandoverRefusal(ps)
 				return cause
 			},
-			Home: func(adds []string) string {
+			Home: func(adds []string) *msg.Refusal {
 				ps, err := changed()
 				if err != nil {
-					return ""
+					return nil
 				}
-				if r, err := checks.Views(x, ps, adds); err == nil && r != nil {
-					return r.Cause
-				}
-				return ""
+				r, _ := checks.Views(x, ps, adds) // Git that does not answer stops the commit itself
+				return r
 			}}, done
 	}), nil
 }
