@@ -2376,6 +2376,78 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.checks.checks/run.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks checks/run: Answers example \"a link to a file that is not there\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.checks/run.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.checks/run.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks checks/run: Refuses error case \"the item index does not answer\": a refusal with Q5 that meets the case. Nothing is written",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.checks/run.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.checks/run.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks checks/run: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.checks/run.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.checks.checks/verdict.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "checks checks/verdict: Answers example \"the merged tree of WP-12\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
@@ -2508,6 +2580,102 @@
   "run": {
    "args": {
     "case": "CT.checks.clock/minute.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.files/changed.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks files/changed: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.files/changed.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.files/changed.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks files/changed: Reads example \"an edit of a.go\" (MSG1 `Expects`)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.files/changed.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.files/changed.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks files/changed: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.files/changed.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.files/since.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks files/since: Takes the answer of example \"an item that another names goes\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.files/since.1"
    },
    "call": "pending"
   },
@@ -4020,6 +4188,54 @@
   "run": {
    "args": {
     "case": "CT.shell.cfg/set.11"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.checks/run.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell checks/run: Takes the answer of example \"a link to a file that is not there\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.checks/run.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.checks/run.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell checks/run: Passes on the refusal of error case \"the item index does not answer\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.checks/run.2"
    },
    "call": "pending"
   },
@@ -5928,6 +6144,102 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.items.files/changed.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items files/changed: Writes example \"an edit of a.go\": the value holds a message that meets then and the invariant",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.files/changed.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.files/changed.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items files/changed: Writes the default: with only the inputs of the default, the value equals the default",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.files/changed.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.files/since.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items files/since: Answers example \"an item that another names goes\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.files/since.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.files/since.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items files/since: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.files/since.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.items.findings/items.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "items findings/items: Writes example \"bad YAML in F12\": the value holds a message that meets then and the invariant",
@@ -6372,6 +6684,102 @@
   "run": {
    "args": {
     "case": "CT.items.log/append.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.steps/resolved.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items steps/resolved: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.steps/resolved.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.steps/resolved.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items steps/resolved: Reads example \"step 6.3 in work\" (MSG1 `Expects`)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.steps/resolved.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.steps/resolved.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items steps/resolved: Reads example \"CR-4 at chapter 3\" (MSG1 `Expects`)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.steps/resolved.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.steps/resolved.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items steps/resolved: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.steps/resolved.4"
    },
    "call": "pending"
   },

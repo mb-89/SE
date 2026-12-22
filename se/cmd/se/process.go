@@ -22,7 +22,8 @@ func stepsPart(env map[string]string) hub.Part {
 }
 
 // startSteps writes the steps of the project whose files f reaches on h at once, then after each items/changed that
-// names a file of the model, and when the item index starts. It gives the stop.
+// names a file of the model, and when the item index starts. findings/process says why a model gives no steps. It gives
+// the stop.
 func startSteps(f sio.Files, h sio.Hub) func() {
 	p, err := h.Port(process.ModuleName)
 	if err != nil {
@@ -37,14 +38,16 @@ func startSteps(f sio.Files, h sio.Hub) func() {
 		if !force && sum == last {
 			return
 		}
-		steps, _ := process.ProjectSteps(f) // a model that does not load writes no steps: readers show it unknown
-		if steps == nil {
-			return
-		}
+		steps, faults := process.ProjectSteps(f) // a model that does not load has no steps: readers show it unknown
 		ms := make([]msg.Message, len(steps))
 		for i := range steps {
 			ms[i] = &steps[i]
 		}
+		fs := make([]msg.Message, len(faults))
+		for i := range faults {
+			fs[i] = &faults[i]
+		}
+		_ = p.Write("findings/process", fs...)
 		if p.Write("steps/resolved", ms...) == nil {
 			last = sum
 		}
