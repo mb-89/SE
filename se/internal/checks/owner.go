@@ -313,11 +313,18 @@ func publishTrace(x sio.IO, g *graph, open []Look) error {
 	return p.Write(TraceName, traceOf(g, open))
 }
 
-// traceOf gives the trace as it stands on the hub: what each node rests on, and the open looks as its suspects.
+// traceOf gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and what nothing
+// needs any more as its orphans. An open change request has the items that it changes as its links.
 func traceOf(g *graph, open []Look) *msg.Trace {
 	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{},
 		Suspects: map[string][]string{}, Clipped: []string{}}
+	for _, u := range unneeded(g) {
+		tr.Orphans = append(tr.Orphans, u.Node.ID)
+	}
 	for i, n := range g.nodes {
+		if len(n.Changes) > 0 {
+			tr.Links[n.ID] = slices.Clone(n.Changes)
+		}
 		for _, e := range g.above[i] {
 			tr.Links[n.ID] = append(tr.Links[n.ID], g.nodes[e.to].ID)
 		}
@@ -546,12 +553,18 @@ func (o *Owner) check(ps []string) error {
 		run = append(run, p)
 	}
 	t.gather(run)
+	of := map[string][]Node{}
+	for p, f := range now {
+		of[p] = f.nodes
+	}
+	t.lookFor(of)
 	for _, p := range run {
 		res, err := t.check("", p, true)
 		if err = errors.Join(err, t.index); err != nil {
 			return err
 		}
 		if f, there := now[p]; there {
+			t.marks(p, t.texts[p], f.nodes)
 			f.res, f.rests = res, t.rests
 			now[p] = f
 		}

@@ -94,6 +94,11 @@ How you work:
   word. Change what SE names to the text now, also when the person asked for something else, and say so. The next step
   opens when one is done. The push stops while one is open.
 - Where it fits the new text as it is, ask the person. Only their word closes it: `se fits <id> --why "<reason>"`.
+- After you write a change request into its chapter, run `se change suspects <CR>`. It names each chapter or step that
+  the change does not reach. Ask the person about each of these whether that is right.
+- When SE names what no requirement needs any more, show the list with its reasons (`se check --trace`) and ask the person.
+  Remove only what the person agrees to: a whole file only when SE names the file, else the lines of the item or the
+  test. A "no" changes nothing, and the list stays until the link is corrected.
 - Follow the project's house rules (AGENTS.md, CLAUDE.md) and the style of its history. When a rule is unclear,
   ask the person before you act on it.
 - To take back your last local Git step, look at `git reflog -5` first. Then `git switch -` takes back a checkout,

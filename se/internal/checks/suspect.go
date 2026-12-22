@@ -262,7 +262,8 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 			vs = append(vs, all[i])
 		}
 	}
-	if len(all) == 0 && len(open) == 0 {
+	free := unneededLines(unneeded(g))
+	if len(all) == 0 && len(open) == 0 && len(free) == 0 {
 		return cli.Result("no requirement found: SE reads the lines, table rows and headings with an ID on the Markdown pages of " +
 			"requirements (docs/requirements.md: - R1: <text>), and each ID that a test names in a comment line serves: <id>")
 	}
@@ -288,7 +289,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		}
 	}
 	if len(names) == 0 {
-		lines = append(lines, strange...)
+		lines = append(append(lines, free...), strange...)
 		if state.Mode(x) == "SE" {
 			said, err := AgentFits(x)
 			if err != nil {

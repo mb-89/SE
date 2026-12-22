@@ -197,27 +197,13 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 // noItemHas is in the cause of trc-001 for a file that serves something, and names what nobody has beside it.
 const noItemHas = ", and no item has the ID"
 
-// unknown is the part of trc-001 for a file that serves something: the IDs of its line to that no item has. A part of an
-// item without parts is the item (R1.a). An ID is silent while the project holds none of its kind, for nothing tells then
-// that it is wrong; and so is the use of a contract, which tst-002 reads.
+// unknown is the part of trc-001 for a file that serves something: the IDs of its line to that no item has (gone). An ID is silent while the project holds none of its kind, for nothing tells then
+// that it is wrong.
 func (t *checkRun) unknown(p string, to []string) []Finding {
-	var maybe, out []string
-	for _, id := range to {
-		if vc.ItemForm(id) && !contractUse.MatchString(id) && !slices.Contains(maybe, id) &&
-			!slices.ContainsFunc(traceIDs([]string{id}), func(id string) bool { return t.known[id] }) {
-			maybe = append(maybe, id)
-		}
-	}
-	if len(maybe) == 0 {
-		return nil
-	}
-	wholes := wholeIDs(maybe)
-	t.rests.ids = append(t.rests.ids, wholes...)
-	t.look(append(wholes, maybe...))
-	for _, id := range maybe {
+	var out []string
+	for _, id := range t.gone(to) {
 		t.rests.kinds = append(t.rests.kinds, items.Letters(id))
-		w := wholeIDs([]string{id})
-		if t.kinds[items.Letters(id)] && !(len(w) > 0 && t.known[w[0]] && !t.known[w[1]]) {
+		if t.kinds[items.Letters(id)] {
 			out = append(out, id)
 		}
 	}
@@ -251,15 +237,22 @@ func wholeIDs(to []string) []string {
 
 // shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
 func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
-	var holds []msg.Hold
+	return wstate.Traced(t.outputs(), p, string(b), t.document)
+}
+
+// outputs gives what the outputs of the process must hold.
+func (t *checkRun) outputs() (holds []msg.Hold) {
 	for _, s := range t.steps() {
 		holds = append(holds, s.Holds...)
 	}
-	return wstate.Traced(holds, p, string(b), func(p string) string {
-		t.rests.links = append(t.rests.links, p)
-		text, _ := t.read(p) // a document that is not there names nothing
-		return string(text)
-	})
+	return holds
+}
+
+// document gives the text of a document that the findings of the file in work rest on; "" for one that is not there.
+func (t *checkRun) document(p string) string {
+	t.rests.links = append(t.rests.links, p)
+	text, _ := t.read(p)
+	return string(text)
 }
 
 // tracesOf gives the name of the item or the code file p and what it traces to; a name of "" when p needs no trace. A
