@@ -12,6 +12,7 @@ import (
 	"se/internal/learn"
 	"se/internal/learn/notes"
 	"se/internal/log"
+	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/resolve"
 )
@@ -25,8 +26,8 @@ func answersPart(env map[string]string) hub.Part {
 }
 
 // startAnswers starts the help, the cockpit's link, the log and the notes on the bus h of the workspace at top, and
-// gives their stop. The log lines and the notes are in the person's state folder; without it a caller of the log or
-// the notes hears that nobody answers.
+// gives their stop. The log lines and the notes are in the person's state folder. A folder that does not open gives no
+// log, and a refusal with the cause to each note.
 func startAnswers(env map[string]string, top string, h sio.Hub) func() {
 	var stops []func()
 	stop := func() {
@@ -51,17 +52,15 @@ func startAnswers(env map[string]string, top string, h sio.Hub) func() {
 			start(log.ModuleName, log.New(files, clock.Real{}).Serve)
 		}
 	}
-	dir, err := logfile.NotesDir(o, ws)
+	local, kept, err := openNotes(o, ws, top)
 	if err != nil {
-		return stop
-	}
-	store, err := statedir.Open(dir, top)
-	if err != nil {
-		return stop
-	}
-	local := log.NewNotes(store)
-	kept, err := local.Kept()
-	if err != nil {
+		start(learn.ModuleName, func(p sio.HubPort) (func(), error) {
+			return p.Answer(notes.AddName, func(msg.Message) ([]msg.Message, error) {
+				return nil, &msg.Refusal{Cause: "the note is not kept, because its folder does not open: " + err.Error(),
+					Expectation: "a state folder that SE can write",
+					Remedy:      "repair the folder and stop the program se hub; the next command starts it again"}
+			})
+		})
 		return stop
 	}
 	start(log.ModuleName, local.Serve)
@@ -69,4 +68,19 @@ func startAnswers(env map[string]string, top string, h sio.Hub) func() {
 		return notes.NewWith(p, notes.Local{Port: p}, kept).Serve()
 	})
 	return stop
+}
+
+// openNotes opens the local notes of the workspace ws at top, and gives the notes of an earlier run without their text.
+func openNotes(o sio.OS, ws, top string) (*log.Notes, []msg.Message, error) {
+	dir, err := logfile.NotesDir(o, ws)
+	if err != nil {
+		return nil, nil, err
+	}
+	store, err := statedir.Open(dir, top)
+	if err != nil {
+		return nil, nil, err
+	}
+	local := log.NewNotes(store)
+	kept, err := local.Kept()
+	return local, kept, err
 }
