@@ -118,10 +118,10 @@ func TestStepWordsVerbatim(t *testing.T) {
 	}
 }
 
-// T5: a foreign project: the state text names it, and no count shows, since SE keeps no state there.
+// T5: a foreign project: the state text says that there is no marker, and no count shows, since SE keeps no state there.
 func TestForeignProject(t *testing.T) {
 	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"Q": "?", "foreign": "their-app"})}, Provided: true}, sio.Value{})
-	if err != nil || f.Step != "foreign project their-app: SE keeps no state here" || len(f.Counts) != 0 {
+	if err != nil || f.Step != msg.NoMarker || len(f.Counts) != 0 {
 		t.Errorf("feed %+v, %v", f, err)
 	}
 }
@@ -131,6 +131,20 @@ func TestOutOfDateSteps(t *testing.T) {
 	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"step": "3.2", "out_of_date": []any{"2.4", "3.1"}})}, Provided: true}, sio.Value{})
 	if err != nil || f.Step != "3.2; out of date: 2.4, 3.1" {
 		t.Errorf("feed %+v, %v", f, err)
+	}
+}
+
+// With every step green there is no step in work: the band says so, and shows no unknown state.
+func TestEveryStepGreen(t *testing.T) {
+	for _, steps := range []any{map[string]any{"need": "green", "shape": "green"}, map[string]string{"need": "green", "shape": "green"}} {
+		f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": steps})}, Provided: true}, sio.Value{})
+		if err != nil || f.Step != "every step is green" {
+			t.Errorf("feed %+v, %v", f, err)
+		}
+	}
+	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": map[string]any{"need": "green", "shape": "unknown"}})}, Provided: true}, sio.Value{})
+	if err != nil || f.Step != "" {
+		t.Errorf("a step is not known: feed %+v, %v", f, err)
 	}
 }
 
@@ -199,7 +213,7 @@ func TestModEmbedded(t *testing.T) {
 		t.Errorf("mod files %v; want hooks/register.tsx types/index.d.ts", got)
 	}
 	b, _ := fs.ReadFile(m, "hooks/register.tsx")
-	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "s.update", "no project here yet"} {
+	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "s.update", "const VERSION = ''", "const NO_MARKER = ''", "'/se:help'", "no project here yet"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("register.tsx has no %q", want)
 		}
@@ -254,20 +268,6 @@ func TestRetroDueOnTheBand(t *testing.T) {
 type fixed struct{ t time.Time }
 
 func (f fixed) Now() time.Time { return f.t }
-
-// With every step green there is no step in work: the band says so, and shows no unknown state.
-func TestEveryStepGreen(t *testing.T) {
-	for _, steps := range []any{map[string]any{"need": "green", "shape": "green"}, map[string]string{"need": "green", "shape": "green"}} {
-		f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": steps})}, Provided: true}, sio.Value{})
-		if err != nil || f.Step != "every step is green" {
-			t.Errorf("feed %+v, %v", f, err)
-		}
-	}
-	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": map[string]any{"need": "green", "shape": "unknown"}})}, Provided: true}, sio.Value{})
-	if err != nil || f.Step != "" {
-		t.Errorf("a step is not known: feed %+v, %v", f, err)
-	}
-}
 
 // The band shows one sign when the counts of the findings are not whole.
 func TestPartOnTheBand(t *testing.T) {

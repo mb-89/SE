@@ -319,7 +319,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		lines := shell
 		if !InRepo(x.VCS) { // se new needs a name here
 			lines = append(lines, "mode: foreign: not a Git repository; SE writes nothing of its own here",
-				"next: se new <name> (starts an SE project in a new folder)")
+				"next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)")
 		} else {
 			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here",
 				"next: se new (makes it an SE project)")

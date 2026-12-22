@@ -79,6 +79,9 @@ func (l *Tally) Report(m Mode, n int) []string {
 		fmt.Sprintf("skipped, memory only (a faked operating system or release source): %d %v", len(get("memory only")), get("memory only")),
 		fmt.Sprintf("skipped, release tier (SE_SUITE=1: judged tests, agent runs): %d %v", len(get("release")), get("release")),
 		fmt.Sprintf("skipped, overhaul tier (SE_OVERHAUL=1: timed tests): %d %v", len(get("overhaul")), get("overhaul")))
+	if len(get("story")) > 0 {
+		out = append(out, fmt.Sprintf("skipped, walks on the installed program (se/tests/stories runs them): %d", len(get("story"))))
+	}
 	if len(get("work")) > 0 {
 		out = append(out, fmt.Sprintf("skipped, work tests (a tier run runs its tier only): %d", len(get("work"))))
 	}

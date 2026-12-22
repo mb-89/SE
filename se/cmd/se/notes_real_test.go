@@ -21,7 +21,7 @@ import (
 
 // F54.a, F54.b (SE_REAL=1): with the built programs and a real daemon, a note from the shell, a typed /se:note and the
 // agent's se_note are each kept at once. No file of the project holds the text, Git's included, and the state folder
-// does. N counts the notes, also after a kill -9 of the hub. The retro shows them, and then none is open.
+// of the hub does. N counts the notes, also after a kill -9 of the hub. The retro shows them, and then none is open.
 func TestRealNoteIsKeptCountedAndRead(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the built programs and their daemon: SE_REAL=1")
@@ -114,12 +114,11 @@ func TestRealNoteIsKeptCountedAndRead(t *testing.T) {
 	if got := holds(proj); len(got) > 0 {
 		t.Errorf("the project holds the text of a note: %v", got)
 	}
-	if got := holds(run); len(got) > 0 {
-		t.Errorf("the hub's folder holds the text of a note: %v", got)
+	if got := holds(home); len(got) > 0 {
+		t.Errorf("the home holds the text of a note: %v; a hub of its own folder keeps it there", got)
 	}
-	kept := holds(home)
-	if len(kept) != 3 || slices.ContainsFunc(kept, func(p string) bool { return !strings.Contains(p, "/notes/n-") }) {
-		t.Errorf("the state folder holds the text in %v; want the 3 notes alone", kept)
+	if got := holds(run); len(got) == 0 || slices.ContainsFunc(got, func(p string) bool { return !strings.Contains(p, "/KV_notes_") }) {
+		t.Errorf("the hub's folder holds the text in %v; want the store of the notes alone", got)
 	}
 
 	st, err := daemon.Standing()
@@ -143,7 +142,7 @@ func TestRealNoteIsKeptCountedAndRead(t *testing.T) {
 		t.Error("the report of the retro shows no note")
 	}
 	n("0")
-	if got := holds(home); len(got) > 0 {
+	if got := holds(run); len(got) > 0 {
 		t.Errorf("after the retro the store still holds %v", got)
 	}
 	if out := sh("", "git", "status", "--porcelain", "--untracked-files=all"); strings.Contains(out, "retros") {

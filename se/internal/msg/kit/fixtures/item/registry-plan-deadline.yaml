@@ -8,6 +8,6 @@
     element: work
     commands: []
     parameters: 
-      - {key: plan.deadline, type: text, default: "", help: the day the plan ends}
+      - {key: plan.deadline, schema: 'string | *""', help: the day the plan ends}
     help: []
   body: ""

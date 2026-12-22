@@ -76,6 +76,8 @@ func Next(st state.States, steps []state.Step) Answer {
 // reason says why the step is out of date. States read back from work/state carry no reason: "".
 func reason(st state.States, id string) string {
 	switch {
+	case len(st.Missing[id]) > 0:
+		return "its output is not enough: " + strings.Join(st.Missing[id], "; ")
 	case len(st.Changed[id]) > 0:
 		return "changed: " + strings.Join(st.Changed[id], ", ")
 	case st.Changed == nil:
@@ -150,7 +152,7 @@ func (a Answer) Text() string {
 	switch {
 	case a.Foreign != "":
 		lines = append(lines, "foreign: "+a.Foreign+" is no SE project: SE keeps no state here",
-			"remedy: se new makes this repository an SE project")
+			"remedy: se new makes this folder an SE project")
 	case len(a.Broken) > 0:
 		for _, f := range a.Broken {
 			lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)

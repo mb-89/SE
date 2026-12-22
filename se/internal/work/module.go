@@ -38,7 +38,10 @@ type Module struct {
 	Folder string
 	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).
 	Queue func() Waiting
+	// Base is the branch the push merges into the package; "" means main.
+	Base string
 
+	taking sync.Mutex // one takeQueue at a time: a late one must not write an older queue over a newer one
 	mu     sync.Mutex
 	saved  string         // the file that the queue comes from (Waiting.File)
 	queued time.Time      // when the queue that work/packages holds was read from GitHub; zero: none
@@ -104,6 +107,8 @@ func (m *Module) takeQueue() {
 	if m.Queue == nil {
 		return
 	}
+	m.taking.Lock()
+	defer m.taking.Unlock()
 	w := m.Queue()
 	m.mu.Lock()
 	other := w.File != m.saved
@@ -361,7 +366,7 @@ func (m *Module) steps() (steps []state.Step, known bool, err error) {
 	for _, x := range v.Messages {
 		if s, ok := x.(*msg.Step); ok {
 			steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
-				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom}) // a renamed step keeps its state (PS1.5)
+				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Kind == "gate"}) // a renamed step keeps its state (PS1.5)
 		}
 	}
 	return steps, true, nil

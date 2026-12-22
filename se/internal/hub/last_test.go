@@ -17,7 +17,7 @@ func handover(t *testing.T, f *Fake, ws string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bk, err := c.Bucket(BucketName(ws))
+	bk, err := c.Bucket(BucketName(ws), Memory)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func handover(t *testing.T, f *Fake, ws string) {
 	if c, _, err = Start(f, f.clock, ws); err != nil {
 		t.Fatal(err)
 	}
-	if bk, err = c.Bucket(BucketName(ws)); err != nil {
+	if bk, err = c.Bucket(BucketName(ws), Memory); err != nil {
 		t.Fatal(err)
 	}
 	if err := putAll(bk, es); err != nil {
@@ -291,4 +291,45 @@ type lateConn struct {
 func (c lateConn) Request(s string, d []byte, w time.Duration) ([]byte, error) {
 	c.tried()
 	return c.Conn.Request(s, d, w)
+}
+
+// The stored buckets and streams go on with the next hub too, beside the values, and the values keep their defaults.
+func TestStoredRecordsOutlastTheHub(t *testing.T) {
+	f, c := fakeMachine()
+	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	checks := portOf(t, b, "checks")
+	if err := checks.Write(findingsSet, found("a.md", 1, "error")); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := b.conn.Bucket("notes_ws-one", File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := kept.Put("n-1", []byte("a note")); err != nil {
+		t.Fatal(err)
+	}
+	log, err := b.conn.Stream("log_ws-one", []string{"log.>"}, StreamLimits{MaxBytes: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, end := range []func(){func() {}, func() { handover(t, f, "ws-one") }} {
+		end()
+		if _, err := log.Append("log.a", "line"); err != nil {
+			t.Fatalf("append %d: %v", i, err)
+		}
+	}
+	if got, _, err := kept.Get("n-1"); err != nil || string(got) != "a note" {
+		t.Errorf("the note after the handover: %q %v", got, err)
+	}
+	n := 0
+	if err := log.Read("log.a", func(string) error { n++; return nil }); err != nil || n != 2 {
+		t.Errorf("the log after the handover: %d entries, %v; want 2", n, err)
+	}
+	if v, err := checks.Read(findingsSet); err != nil || len(v.Messages) != 1 {
+		t.Errorf("the values after the handover: %v %v", v.Messages, err)
+	}
 }

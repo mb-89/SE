@@ -123,7 +123,7 @@ func TestOffersAnswer(t *testing.T) {
 		app.Run(words, strings.NewReader(stdin), &out, &errs, x)
 		return out.String() + errs.String()
 	}
-	hosted := []string{"doc/create", "doc/patch", "doc/get", "doc/render"}
+	hosted := []string{"doc/create", "doc/patch", "doc/get", "doc/render", "notes/add"} // the module host and the store on disk
 	check := func(o offer, got string) {
 		t.Helper()
 		if m := deadEnd().FindString(got); got == "" || m != "" && !(strings.HasPrefix(m, "no ") && slices.Contains(hosted, o.tool.Request)) {
@@ -156,23 +156,6 @@ func TestOffersAnswer(t *testing.T) {
 			t.Errorf("%s: no answer to the person", o.name)
 		}
 		check(o, fmt.Sprintf("%+v", a))
-	}
-}
-
-// A note whose folder does not open is refused with the cause: nobody loses a note, and nobody reads that no part answers.
-func TestNoteWithNoFolder(t *testing.T) {
-	home := filepath.Join(t.TempDir(), "home")
-	if err := os.WriteFile(home, nil, 0o600); err != nil { // a file: no folder can be made below it
-		t.Fatal(err)
-	}
-	var opened []*vcs.Real
-	x := modules(t.TempDir(), map[string]string{hub.OffEnv: "1", "HOME": home, "LOCALAPPDATA": home}, &opened, hub.NewStatic(clock.Real{}))
-	defer closeAll(opened)
-	defer x.Hub.Close()
-	var out, errs strings.Builder
-	app.Run([]string{"note", "demo"}, strings.NewReader(""), &out, &errs, x)
-	if got := out.String() + errs.String(); !strings.Contains(got, "the note is not kept, because its folder does not open: ") {
-		t.Errorf("%q", got)
 	}
 }
 
@@ -217,10 +200,16 @@ func TestRealOffersAnswer(t *testing.T) {
 		}
 		check(o, d.run(string(ev), hook, "--harness", "claude"))
 	}
-	if notes, _ := filepath.Glob(filepath.Join(d.home, ".local", "state", "se", "*", "notes", "n-*.json")); len(notes) == 0 {
-		t.Error("se note answers and no note is on the disk")
+	// The retro took the note of the shell; the note that the person typed after it is open.
+	if got := d.run("", d.se, "status"); !strings.Contains(got, " N 1 ") {
+		t.Errorf("se note answers and se status does not count it: %q", got)
 	}
-	if _, err := os.Stat(filepath.Join(d.proj, "demo", "se.yaml")); err != nil {
-		t.Errorf("se new demo made no project: %v", err)
+	d.proj = t.TempDir() // se new makes a project of an empty folder, and refuses a project
+	if err := os.WriteFile(filepath.Join(d.home, ".gitconfig"), []byte("[user]\n\tname = t\n\temail = t@example.com\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := d.run("", d.se, "new", "demo")
+	if _, err := os.Stat(filepath.Join(d.proj, "se.yaml")); err != nil {
+		t.Errorf("se new demo made no project: %v: %q", err, got)
 	}
 }

@@ -12,7 +12,6 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/statedir"
 	"se/internal/learn/notes"
 	"se/internal/log"
 	"se/internal/msg"
@@ -36,8 +35,20 @@ type busHub struct{ *hub.Bus }
 
 func (h busHub) Port(i string) (sio.HubPort, error) { return h.Bus.Port(i) }
 
+// noteStore is the stored bucket of the notes: it outlasts a hub.
+func noteStore(t *testing.T) hub.Bucket {
+	t.Helper()
+	conn := hub.NewStatic(clock.Real{}).Conn()
+	t.Cleanup(conn.Close)
+	b, err := log.OpenNotes(conn, "proj-0000abcd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
 // serveNotes answers notes/local on b from store.
-func serveNotes(t *testing.T, b *hub.Bus, store log.NoteStore) {
+func serveNotes(t *testing.T, b *hub.Bus, store hub.Bucket) {
 	t.Helper()
 	p, err := b.Port(log.ModuleName)
 	if err != nil {
@@ -53,15 +64,7 @@ func serveNotes(t *testing.T, b *hub.Bus, store log.NoteStore) {
 // capture answers notes/add on b, as the daemon does.
 func capture(t *testing.T, b *hub.Bus) {
 	t.Helper()
-	p, err := b.Port(ModuleName)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stop, err := notes.NewWith(p, notes.Listed{Local: notes.Local{Port: p}}, nil).Serve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(stop)
+	t.Cleanup(Starter(func(string) bool { return true })("/w/a", busHub{b}))
 }
 
 // take sends a note of the person in the session; "" is the shell.
@@ -103,7 +106,7 @@ func openIs(t *testing.T, b *hub.Bus, n int) {
 // LN1.6 T1: the count comes from the store. A hub that starts again with no values counts the
 // same notes.
 func TestOpenNotesComeFromTheStore(t *testing.T) {
-	store := statedir.NewFake()
+	store := noteStore(t)
 	b := noteBus(t)
 	serveNotes(t, b, store)
 	capture(t, b)
@@ -121,9 +124,9 @@ func TestOpenNotesComeFromTheStore(t *testing.T) {
 }
 
 // noteWorld is an SE project whose hub takes notes into store.
-func noteWorld(t *testing.T) (sio.IO, *hub.Bus, *statedir.Fake) {
+func noteWorld(t *testing.T) (sio.IO, *hub.Bus, hub.Bucket) {
 	t.Helper()
-	store := statedir.NewFake()
+	store := noteStore(t)
 	x, tree, _, _, _ := retroWorld(t)
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	b := noteBus(t)
@@ -143,7 +146,9 @@ func TestRetroTakesTheOpenNotes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_ = store.Write("n-broken.json", []byte("{"))
+	if _, err := store.Put("n-broken", []byte("{")); err != nil {
+		t.Fatal(err)
+	}
 	r := mustRetro(t, x, Ask{})
 	if !strings.Contains(r.Text, "your 2 notes are in it") {
 		t.Errorf("the answer: %q", r.Text)
@@ -202,11 +207,25 @@ func TestNoteDuringARetroIsCounted(t *testing.T) {
 		go func() { defer both.Done(); _ = take(t, b, "s-1", fmt.Sprint("new ", round)) }()
 		go func() { defer both.Done(); _ = notes.Taken(p, open) }()
 		both.Wait()
-		names, _ := store.List()
+		names, _ := store.Keys()
 		openIs(t, b, len(names))
 		left, _, _ := notes.Read(p)
 		if !slices.ContainsFunc(left, func(n notes.Open) bool { return n.Text == fmt.Sprint("new ", round) }) {
 			t.Fatalf("round %d: the new note is lost; open: %+v", round, left)
 		}
 	}
+}
+
+// A note that comes while the store starts anew is kept: the parts of a folder that just became a project start again.
+func TestNoteWaitsForTheStore(t *testing.T) {
+	b, store := noteBus(t), noteStore(t)
+	capture(t, b)
+	done := make(chan error, 1)
+	go func() { done <- take(t, b, "s-1", "one") }()
+	time.Sleep(200 * time.Millisecond) // the note is there before the store
+	serveNotes(t, b, store)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	openIs(t, b, 1)
 }

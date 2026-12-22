@@ -18,7 +18,7 @@ func TestAgentArgsAreCorrected(t *testing.T) {
 	h := fakehub.New(t, mcp.Instance)
 	reply, _ := sample(t, "settings")
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
-	s := mcp.Server{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true }}
+	s := mcp.Server{Tools: reg, Hub: h.Hub()}
 	got, out := serve(t, s, call(1, "se_cfg_set", map[string]any{"key": "a", "value": "b", "scope": "sesion", "btach": true}))
 	h.Done()
 	if len(got) != 1 || got[0].Result.IsError {
@@ -38,7 +38,7 @@ func TestAgentArgsAreCorrected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, out = serve(t, mcp.Server{Tools: r, Answered: func(string) bool { return true }}, call(1, "se_level_set", map[string]any{"level": "of"}))
+	got, out = serve(t, mcp.Server{Tools: r}, call(1, "se_level_set", map[string]any{"level": "of"}))
 	if len(got) != 1 || !got[0].Result.IsError || !strings.Contains(text(got[0]), "on") || !strings.Contains(text(got[0]), "off") ||
 		!strings.HasPrefix(text(got[0]), "se: refused: ") {
 		t.Errorf("of: %s; want a tool error that names on and off", out)

@@ -1,0 +1,144 @@
+package process
+
+import (
+	"fmt"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+
+	"se/internal/msg"
+)
+
+// This file holds what the gate steps need (PS5.1): the order of a chapter, the checks of F61.a and F61.c at load, and
+// the brief of the fresh reviewer (F61.b).
+
+// chapterOf gives the chapter of the tag chapter-<n>, or 0.
+func chapterOf(tags []string) int {
+	for _, t := range tags {
+		if s, ok := strings.CutPrefix(t, "chapter-"); ok {
+			n, _ := strconv.Atoi(s)
+			return n
+		}
+	}
+	return 0
+}
+
+// place is where a use stands in its chapter: the steps, then the gate preparation, then the gate.
+func place(u Use) int {
+	switch {
+	case u.Kind == "gate":
+		return 2
+	case isPrep(u):
+		return 1
+	}
+	return 0
+}
+
+func isPrep(u Use) bool { return slices.Contains(u.Tags, "gate-prep") }
+
+// inChapters orders the uses by chapter, each chapter with its preparation and its gate last. Uses of no chapter keep
+// their place.
+func inChapters(uses []Use) {
+	slices.SortStableFunc(uses, func(a, b Use) int {
+		if a.Chapter == 0 || b.Chapter == 0 {
+			return 0
+		}
+		if a.Chapter != b.Chapter {
+			return a.Chapter - b.Chapter
+		}
+		return place(a) - place(b)
+	})
+}
+
+// gateFindings checks the gates of a model that has gate preparations. F61.a: each step of a chapter is an input of
+// its gate preparation, directly or through other steps, and only the gate takes the preparation. F61.c: a gate owns
+// only the folder of its report. A gate of a project's own process, with no chapter, is not checked.
+func gateFindings(uses []Use) []msg.Finding {
+	byID, prep := map[string]Use{}, map[int]Use{}
+	for _, u := range uses {
+		byID[u.ID] = u
+		if isPrep(u) {
+			prep[u.Chapter] = u
+		}
+	}
+	var out []msg.Finding
+	bad := func(u Use, cause, expect, remedy string) {
+		out = append(out, finding(ruleModel, u.Pos.File, u.Pos.Line, u.ID+" "+cause, expect, remedy))
+	}
+	for _, u := range uses {
+		if u.Chapter == 0 {
+			continue
+		}
+		if u.Kind == "gate" {
+			p, ok := prep[u.Chapter]
+			switch {
+			case !ok:
+				bad(u, fmt.Sprintf("closes chapter %d, which has no gate preparation", u.Chapter),
+					"each gate reviews what its gate preparation handed over (F61.a)", "add a #GatePrep for the chapter")
+			case !slices.Equal(u.Inputs, []string{p.ID}):
+				bad(u, "takes "+strings.Join(u.Inputs, ", "), "the one input of a gate is its gate preparation (F61.a)",
+					"set the inputs of "+u.ID+" to "+p.ID)
+			}
+			if want := fmt.Sprintf("ch%d/gate/", u.Chapter); !slices.Equal(u.Owns, []string{want}) {
+				bad(u, "owns "+strings.Join(u.Owns, ", "), "a gate changes nothing and owns only its report (F61.c)",
+					"set the owned paths of "+u.ID+" to "+want)
+			}
+			continue
+		}
+		for _, in := range u.Inputs {
+			if isPrep(byID[in]) {
+				bad(u, "takes the gate preparation "+in, "only the gate takes the gate preparation (F61.a)",
+					"take "+in+" out of the inputs of "+u.ID)
+			}
+		}
+		if p, ok := prep[u.Chapter]; ok && !isPrep(u) && !reaches(byID, p.ID, u.ID, map[string]bool{}) {
+			bad(u, "does not reach the gate preparation "+p.ID,
+				"the gate preparation is the last step of its chapter (F61.a)", "add "+u.ID+" to the inputs of "+p.ID)
+		}
+	}
+	return out
+}
+
+// reaches says whether the step from reads the step to, directly or through other steps.
+func reaches(byID map[string]Use, from, to string, seen map[string]bool) bool {
+	if seen[from] {
+		return false
+	}
+	seen[from] = true
+	for _, in := range byID[from].Inputs {
+		if in == to || reaches(byID, in, to, seen) {
+			return true
+		}
+	}
+	return false
+}
+
+// Brief is all that the fresh reviewer of a gate gets (F61.b): the chapter's files, the method and the folder of the
+// report. It holds no chat, no note and no path of another chapter.
+type Brief struct {
+	Gate   string
+	Paths  []string // the owned paths of the chapter's steps, the gate preparation included
+	Method []Note   // the notes of the gate, in the order of the resolution
+	Report string   // the folder that the gate owns
+}
+
+// BriefOf gives the brief of the gate. The caller reads the files as the gate preparation handed them over.
+func BriefOf(r *Resolution, gate string) (Brief, error) {
+	g, ok := r.Use(gate)
+	if !ok || g.Kind != "gate" || g.Chapter == 0 {
+		return Brief{}, &msg.Refusal{Cause: gate + " is no gate of a chapter", Expectation: "a gate of the process",
+			Remedy: "se state names the gates"}
+	}
+	b := Brief{Gate: gate, Method: g.Notes, Report: g.Owns[0]}
+	for _, u := range r.Uses() {
+		if u.Chapter == g.Chapter && u.Kind != "gate" {
+			for _, p := range u.Owns {
+				if strings.HasPrefix(p, fmt.Sprintf("ch%d/", g.Chapter)) || path.Dir(p) != "." || strings.HasSuffix(p, "/") {
+					b.Paths = append(b.Paths, p)
+				}
+			}
+		}
+	}
+	return b, nil
+}

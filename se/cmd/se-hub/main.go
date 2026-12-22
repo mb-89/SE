@@ -19,6 +19,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/statedir"
 	"se/internal/resolve"
 )
 
@@ -65,7 +66,7 @@ func run(env map[string]string) int {
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d
 	}
-	dir := hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+	dir := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	start := self()
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{}, Redial: programs.Redial,

@@ -194,3 +194,34 @@ func TestWriteRoutes(t *testing.T) {
 		t.Fatalf("routes\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// VC1.4 N2: CreateRepo posts a private repository with no first commit, and gives its full name and clone URL; a
+// taken name is *Error 422. No test writes to GitHub: the server is on loopback.
+func TestCreateRepo(t *testing.T) {
+	var got map[string]any
+	var path, auth string
+	s, d := newServer(t, func(w http.ResponseWriter, r *http.Request) {
+		path, auth = r.Method+" "+r.URL.Path, r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		if got["name"] == "taken" {
+			w.WriteHeader(422)
+			_, _ = w.Write([]byte(`{"message":"name already exists on this account"}`))
+			return
+		}
+		w.WriteHeader(201)
+		_, _ = w.Write([]byte(`{"full_name":"acme/rig","clone_url":"https://github.com/acme/rig.git"}`))
+	})
+	_ = s
+	r, err := d.CreateRepo("rig")
+	if err != nil || r.FullName != "acme/rig" || r.CloneURL != "https://github.com/acme/rig.git" {
+		t.Fatalf("%+v, %v", r, err)
+	}
+	if path != "POST /user/repos" || auth != "Bearer t0ken" || got["private"] != true || got["auto_init"] != false || got["name"] != "rig" {
+		t.Fatalf("%s %s %v", path, auth, got)
+	}
+	_, err = d.CreateRepo("taken")
+	var e *forge.Error
+	if !errors.As(err, &e) || e.Status != 422 {
+		t.Fatalf("want a 422, got %v", err)
+	}
+}

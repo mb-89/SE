@@ -60,6 +60,9 @@ type Doors struct {
 	ModuleHost []string
 	// Env is the environment that the daemon gives its parts (Host.Env).
 	Env map[string]string
+	// Store is the absolute JetStream store folder, <state>/se/hub/jetstream (LOG1.4 L5): it holds the log and the
+	// local notes, so it is not emptied. "": the folder jetstream in the runtime folder.
+	Store string
 	// Left is what the last daemon left to this one, and at a handover what this one leaves to the next (HandsOver).
 	// nil: the daemon takes and leaves nothing.
 	Left *Left
@@ -95,12 +98,19 @@ const (
 	claimFile    = "hub.starting"
 	bookFile     = "workspaces.json"
 	owner        = ModuleName
-	// jsFolder is the JetStream store folder. It stays empty: every bucket is in memory (HUB1.5, DEC-U73).
+	// jsFolder is the JetStream store folder of a hub that has no Doors.Store.
 	jsFolder = "jetstream"
 	// folderMark is a file that the first hub makes, so the files door makes the runtime folder, private to the user.
 	folderMark = "hub.folder"
-	// jsMark is the same for the store folder, by the hub that has the lock. Emptying the folder removes it again.
+	// jsMark is the same for the store folder of a hub with no Doors.Store, by the hub that has the lock.
 	jsMark = jsFolder + "/.made"
+	// StreamMax is the size of the log stream of a workspace: 1 GB (LOG1.4 L1).
+	StreamMax = 1 << 30
+	// FileBucketMax is the size of a bucket of file storage: the local notes are small (LOG1.4 L4).
+	FileBucketMax = 64 << 20
+	// MaxStore is what a workspace may keep on disk in the hub: its log stream and one bucket of file storage. A
+	// stream and a bucket reserve their size from the account's limit, so the account holds both (LOG1.4 DV1).
+	MaxStore = StreamMax + FileBucketMax
 )
 
 func (r Real) Standing() (Standing, error) {
@@ -290,9 +300,10 @@ func closed(err error) error {
 
 func (c natsConn) Close() { c.nc.Close() }
 
-// Bucket opens the key-value bucket name in the connection's account, or makes it: memory storage, one entry per
-// key (HUB1.5 V1, V3). Two callers that make it at once make the same bucket.
-func (c natsConn) Bucket(name string) (Bucket, error) {
+// Bucket opens the key-value bucket name in the connection's account, or makes it: one entry per key, in memory for
+// the values and on disk for records (HUB1.5 V1, V3; LOG1.4 L4). Two callers that make it at once make the same
+// bucket.
+func (c natsConn) Bucket(name string, st Storage) (Bucket, error) {
 	js, err := jetstream.New(c.nc)
 	if err != nil {
 		return nil, err
@@ -301,17 +312,38 @@ func (c natsConn) Bucket(name string) (Bucket, error) {
 	defer cancel()
 	kv, err := js.KeyValue(ctx, name)
 	if errors.Is(err, jetstream.ErrBucketNotFound) {
-		kv, err = js.CreateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: name, History: 1,
-			Storage: jetstream.MemoryStorage})
+		if st == File {
+			if _, err = js.CreateStream(ctx, recordsOf(name)); err == nil {
+				kv, err = js.KeyValue(ctx, name)
+			}
+		} else {
+			kv, err = js.CreateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: name, History: 1,
+				Storage: jetstream.MemoryStorage})
+		}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the value bucket %s: %w", name, closed(err))
+		return nil, fmt.Errorf("the bucket %s: %w", name, closed(err))
 	}
-	return jsBucket{kv}, nil
+	if st == File {
+		return jsBucket{kv: kv, js: js, records: recordsOf(name).Name}, nil
+	}
+	return jsBucket{kv: kv}, nil
 }
 
-// jsBucket is a Bucket in JetStream.
-type jsBucket struct{ kv jetstream.KeyValue }
+// recordsOf is the stream of the bucket name on disk: what CreateKeyValue makes, but a record can be erased. The streams
+// of CreateKeyValue refuse that.
+func recordsOf(name string) jetstream.StreamConfig {
+	return jetstream.StreamConfig{Name: "KV_" + name, Subjects: []string{"$KV." + name + ".>"}, MaxMsgsPerSubject: 1,
+		MaxBytes: FileBucketMax, MaxMsgs: -1, MaxMsgSize: -1, MaxConsumers: -1, Storage: jetstream.FileStorage,
+		Replicas: 1, Duplicates: 2 * time.Minute, Discard: jetstream.DiscardNew, AllowRollup: true, AllowDirect: true}
+}
+
+// jsBucket is a Bucket in JetStream. records is the stream of a bucket on disk, "" for one in memory.
+type jsBucket struct {
+	kv      jetstream.KeyValue
+	js      jetstream.JetStream
+	records string
+}
 
 // ctx gives the context of one bucket call: it waits as long as a read (wait).
 func ctx() (context.Context, context.CancelFunc) {
@@ -351,7 +383,32 @@ func (b jsBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
 func (b jsBucket) Delete(key string) error {
 	c, cancel := ctx()
 	defer cancel()
+	if b.records != "" {
+		if err := b.erase(c, key); err != nil {
+			return closed(err)
+		}
+	}
 	return closed(b.kv.Purge(c, key))
+}
+
+// erase overwrites the record under key on the disk: a purge alone leaves its text in the file of the stream until the
+// server packs that file.
+func (b jsBucket) erase(c context.Context, key string) error {
+	e, err := b.kv.Get(c, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	st, err := b.js.Stream(c, b.records)
+	if err != nil {
+		return err
+	}
+	if st.CachedInfo().Config.DenyDelete { // an earlier SE made it: then the purge is all that can be done
+		return nil
+	}
+	return st.SecureDeleteMsg(c, e.Revision())
 }
 
 func (b jsBucket) Keys() ([]string, error) {
@@ -427,3 +484,75 @@ func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
 // fresh says whether a watch delivers an entry: a put whose revision is above start, the revision the key had when
 // the watch began (HUB1.13).
 func fresh(start, rev uint64, put bool) bool { return put && rev > start }
+
+// Stream opens the stream name in the connection's account on subjects, or makes it: file storage, the oldest entries
+// go past the limits, no age limit (LOG1.4 L1).
+func (c natsConn) Stream(name string, subjects []string, l StreamLimits) (Stream, error) {
+	js, err := jetstream.New(c.nc)
+	if err != nil {
+		return nil, err
+	}
+	cx, cancel := ctx()
+	defer cancel()
+	cfg := jetstream.StreamConfig{Name: name, Subjects: subjects, Storage: jetstream.FileStorage,
+		Retention: jetstream.LimitsPolicy, Discard: jetstream.DiscardOld, MaxBytes: -1}
+	if l.MaxBytes > 0 {
+		cfg.MaxBytes = l.MaxBytes
+	}
+	st, err := js.CreateOrUpdateStream(cx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("the stream %s: %w", name, err)
+	}
+	return jsStream{js: js, st: st, name: name}, nil
+}
+
+// jsStream is a Stream in JetStream.
+type jsStream struct {
+	js   jetstream.JetStream
+	st   jetstream.Stream
+	name string
+}
+
+func (s jsStream) Append(subject, data string) (uint64, error) {
+	c, cancel := ctx()
+	defer cancel()
+	ack, err := s.js.Publish(c, subject, []byte(data))
+	if err != nil {
+		return 0, err
+	}
+	return ack.Sequence, nil
+}
+
+// Read reads with an ordered consumer filtered on subject, up to the last entry of the subject at the ask (LOG1.4 L3).
+func (s jsStream) Read(subject string, fn func(string) error) error {
+	c, cancel := ctx()
+	defer cancel()
+	last, err := s.st.GetLastMsgForSubject(c, subject)
+	if errors.Is(err, jetstream.ErrMsgNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	cons, err := s.st.OrderedConsumer(c, jetstream.OrderedConsumerConfig{FilterSubjects: []string{subject},
+		DeliverPolicy: jetstream.DeliverAllPolicy})
+	if err != nil {
+		return err
+	}
+	for {
+		m, err := cons.Next(jetstream.FetchMaxWait(wait))
+		if err != nil {
+			return err
+		}
+		meta, err := m.Metadata()
+		if err != nil {
+			return err
+		}
+		if err := fn(string(m.Data())); err != nil {
+			return err
+		}
+		if meta.Sequence.Stream >= last.Sequence {
+			return nil
+		}
+	}
+}

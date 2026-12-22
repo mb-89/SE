@@ -123,6 +123,10 @@
         name:
           - registry/manifests
         port: in item
+      mirror:
+        name:
+          - notes/mirror
+        port: out note
       new:
         name:
           - project/new
@@ -163,6 +167,10 @@
         name:
           - retro/run
         port: call request answer
+      review-import:
+        name:
+          - pages/import
+        port: call request answer
       settings:
         name:
           - settings/effective
@@ -187,7 +195,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 79dead165f81
+  hash: 7e4539a1d663
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -222,6 +230,12 @@
       - kind: parameter
         text: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
         topic: finding.links.missing
+      - kind: parameter
+        text: the level of the finding that a test the change reaches has no pass since the change
+        topic: finding.tst-004
+      - kind: parameter
+        text: the level of the note that a test is flaky - a pass and a fail on the same inputs
+        topic: finding.tst-005
       - kind: parameter
         text: the branch se release merges the default branch into; only the project's value counts, never a chat's
         topic: release.branch
@@ -276,6 +290,9 @@
       - kind: guard
         text: A link in the repository to a file outside it lets a later write leave the repository.
         topic: guard.files.link-outside
+      - kind: rule
+        text: A requirement with an example, one input and the output you expect, means the same to the person and to the agent, and a test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
+        topic: no-example
       - kind: term
         see:
           - cfg get
@@ -293,6 +310,16 @@
         topic: links.missing
       - kind: rule
         see:
+          - cfg get
+        text: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change. Run it with se test; a pass closes the finding.
+        topic: tst-004
+      - kind: rule
+        see:
+          - cfg get
+        text: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
+        topic: tst-005
+      - kind: rule
+        see:
           - release
         text: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
         topic: boundary.import
@@ -301,6 +328,16 @@
           - release
         text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
         topic: boundary.git
+      - kind: rule
+        see:
+          - release
+        text: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do. Run go mod tidy, or drop the import that is not needed. It is skipped, with a note, where Go is not installed.
+        topic: dep-001
+      - kind: rule
+        see:
+          - release
+        text: SE requires one direct module for each job (YAML, JSON schema, HTTP routing, CLI flags), so that it keeps one way to do it. A finding names the job and the modules. Only direct requirements count; a library that another module brings is not a finding. Move the code to one module and drop the other, or change the job table in se/internal/checks/deps/deps.go.
+        topic: dep-002
       - kind: rule
         see:
           - release
@@ -336,6 +373,21 @@
           - release
         text: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
         topic: prose.once
+      - kind: topic
+        see:
+          - release
+        text: The repository reads without the issues (IF6). The rules issuerefs.defers and issuerefs.bare warn where a Markdown document needs an issue to make sense. Code spans, fenced code and front matter are not read. Write a step as "step 3", with no number sign.
+        topic: issuerefs
+      - kind: rule
+        see:
+          - release
+        text: A sentence gives its content in the sentence, so that a reader needs no issue. A phrase such as see, per or as discussed in, followed by an issue reference, sends the reader away. Say in the sentence what the issue says, and keep the reference only as a pointer, as in "Values live in memory (#2649)."
+        topic: issuerefs.defers
+      - kind: rule
+        see:
+          - release
+        text: A sentence, list item or table cell has at least three words beside its issue references, so that it says something with no issue. Write what the issue says in words, and keep the reference only as a pointer.
+        topic: issuerefs.bare
       - kind: rule
         see:
           - release
@@ -439,139 +491,60 @@
       - format: modules/1
         path: modules.yaml
     parameters:
-      - default: error
-        help: the level of the finding that a requirement has no example (an input and the output you expect)
+      - help: the level of the finding that a requirement has no example (an input and the output you expect)
         key: finding.no-example
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: error
-        help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
         key: finding.links.missing
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: release
-        help: the branch se release merges the default branch into; only the project's value counts, never a chat's
+        schema: '"off" | "info" | "warn" | *"error" | "critical"'
+      - help: the level of the finding that a test the change reaches has no pass since the change
+        key: finding.tst-004
+        schema: '"off" | "info" | "warn" | *"error" | "critical"'
+      - help: the level of the note that a test is flaky - a pass and a fail on the same inputs
+        key: finding.tst-005
+        schema: '"off" | *"info" | "warn" | "error" | "critical"'
+      - help: the branch se release merges the default branch into; only the project's value counts, never a chat's
         key: release.branch
-        type: text
-      - default: warn
-        help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
+        schema: string | *"release"
+      - help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
         key: finding.prose.sentence
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that a paragraph has more than 6 sentences
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that a paragraph has more than 6 sentences
         key: finding.prose.paragraph
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that prose uses a word of SE's word list in place of the common word
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that prose uses a word of SE's word list in place of the common word
         key: finding.prose.words
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that prose marks a guess, such as probably or TBD
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that prose marks a guess, such as probably or TBD
         key: finding.prose.guess
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that prose points to later text, such as see below
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that prose points to later text, such as see below
         key: finding.prose.foreshadow
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that one sentence joins four or more items
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that one sentence joins four or more items
         key: finding.prose.enumeration
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that two items hold the same sentence of 12 or more words
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that two items hold the same sentence of 12 or more words
         key: finding.prose.once
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: critical
-        help: the level of the finding that Vale, the prose checker, does not run
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that Vale, the prose checker, does not run
         key: finding.prose.vale
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: "on"
-        help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
+        schema: '"off" | "info" | "warn" | "error" | *"critical"'
+      - help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
         key: checks.background
-        type: text
-        values:
-          - "off"
-          - "on"
-      - default: "off"
-        help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
+        schema: '"off" | *"on"'
+      - help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
         key: tests.background
-        type: text
-        values:
-          - "off"
-          - "on"
-      - default: 5
-        help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
+        schema: '*"off" | "on"'
+      - help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
         key: tests.quiet
-        type: int
-      - default: ""
-        help: the command that runs the project's own tests, in any language, such as npm test. se push runs it on the merged tree and refuses while it fails or cannot run; the same code that passed does not run twice (a project setting)
+        schema: int & >=1 & <=120 | *5
+      - help: the command that runs the project's own tests, in any language, such as npm test. se push runs it on the merged tree and refuses while it fails or cannot run; the same code that passed does not run twice (a project setting)
         key: tests.command
-        type: text
-      - default: "off"
-        help: whether the exit code tells the result, for a CI job. off - se test and se check --trace end with 0 and a warning. on - 1 for a failed test or a requirement that is not fine, 5 for tests that did not run
+        schema: string | *""
+      - help: whether the exit code tells the result, for a CI job. off - se test and se check --trace end with 0 and a warning. on - 1 for a failed test or a requirement that is not fine, 5 for tests that did not run
         key: tests.exit
-        type: text
-        values:
-          - "off"
-          - "on"
+        schema: '*"off" | "on"'
     part: true
     ports:
       clock:
@@ -694,7 +667,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 88039890ca32
+  hash: 99d3d0e15b9f
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -764,6 +737,10 @@
         name:
           - doc/render
         port: call request answer
+      doc-trust:
+        name:
+          - doc/trust
+        port: call request answer
       findings:
         name:
           - findings/*
@@ -816,6 +793,10 @@
         name:
           - retro/run
         port: call request answer
+      review-import:
+        name:
+          - pages/import
+        port: call request answer
       snapshot:
         name:
           - pages/snapshot
@@ -831,7 +812,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: be607becd204
+  hash: ba73d16bdb44
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -899,16 +880,12 @@
     element: hub
     help:
       - kind: rule
-        see:
-          - status
         text: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work. Stop that program, or run the setup of SE again to get another port.
         topic: hub.port.taken
       - kind: rule
         text: The hooks of SE reach it on one port of this machine. Every port of its range is in use. Stop a program that holds one, then run the setup of SE again.
         topic: hub.port.none
       - kind: rule
-        see:
-          - status
         text: The hooks of SE read their port from the file hook.json, which cannot be read. Run the setup of SE again; it writes the file.
         topic: hub.port.config
       - kind: rule
@@ -937,7 +914,7 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: e25fad1476dc
+  hash: 77e4750bc7a7
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item
@@ -1083,21 +1060,6 @@
     sentinel: []
   hash: 37a483751cea
   path: se/internal/io/localdoor/module.yaml
-  template: manifest/1
-  type: item
-  v: 1
-- body: ""
-  fields:
-    commands: []
-    door:
-      leads:
-        - state-folder
-    element: logfile
-    help: []
-    parameters: []
-    sentinel: []
-  hash: 53a71f71310b
-  path: se/internal/io/logfile/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -1270,9 +1232,12 @@
         topic: values.derive
     io:
       - project-files
+      - state-folder
     outside:
       project-files:
         what: the files of the project's working tree, except se.yaml
+      state-folder:
+        what: 'the user''s state folder: machine state, outside the repository'
     parameters: []
     ports:
       changed:
@@ -1321,7 +1286,7 @@
         port: call request item
     sentinel: []
     title: Items
-  hash: 14cce5727882
+  hash: 6066aa749bb4
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
@@ -1398,10 +1363,10 @@
       - items: true
         path: docs/retro/
     parameters:
-      - default: ~/.se/private.local
-        help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+      - help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         key: private.list
-        type: text
+        schema: string | *"~/.se/private.local"
+    part: true
     ports:
       accept:
         name:
@@ -1431,6 +1396,10 @@
         name:
           - log/append
         port: call log answer
+      mirror:
+        name:
+          - notes/mirror
+        port: in note
       notes:
         name:
           - notes/open
@@ -1469,7 +1438,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 4168d2f746c8
+  hash: 53f439992ef5
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1481,11 +1450,6 @@
     commands: []
     element: log
     help: []
-    io:
-      - state-folder
-    outside:
-      state-folder:
-        what: 'the user''s state folder: logs and local notes, outside the repository'
     parameters: []
     ports:
       append:
@@ -1502,7 +1466,7 @@
         port: answer request log
     sentinel: []
     title: Log
-  hash: d3db75a11796
+  hash: 2b81510718f2
   path: se/internal/log/module.yaml
   template: manifest/1
   type: item
@@ -1639,6 +1603,10 @@
         name:
           - results/tests
         port: in result
+      review-import:
+        name:
+          - pages/import
+        port: answer request answer
       send-back:
         name:
           - work/send-back
@@ -1675,7 +1643,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 021e37bc8ba9
+  hash: ea9b1ce07ce0
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -1690,23 +1658,27 @@
       - internal/guidance
       - process
     commands:
-      - help: Makes a Git repository with se.yaml. With no name it adds to this repository what an SE project needs, and commits nothing.
+      - help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
         inputs:
-          - help: the project's name, in lower case with -; without it, this repository
+          - help: the project's name, in lower case with -; no name makes this repository an SE project
             name: name
             positional: true
             type: text
         name: new
         places:
-          shell: makes the project in a new folder, or makes this repository an SE project
+          session: makes the project here, or in a new folder
+          shell: makes the project here, or in a new folder
           tool: makes the project for the agent when you ask for a new one in plain words
         purpose: make a new SE project
         request: project/new
     element: process
     help:
       - kind: command
-        text: Makes a Git repository with se.yaml. With no name it adds to this repository what an SE project needs, and commits nothing.
+        text: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
         topic: new
+      - kind: parameter
+        text: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+        topic: process.size
       - kind: guard
         text: A force push is refused so that no worker loses another's work.
         topic: guard.git.force-push
@@ -1758,6 +1730,34 @@
       - kind: term
         see:
           - next
+        text: 'The step need of the process holds who needs what, and why. Each requirement has a check: what you do and what you must see. It is in docs/need.md.'
+        topic: need step
+      - kind: term
+        see:
+          - next
+        text: 'The step shape of the process holds the form of the solution: its main idea, its parts and what each part does. It is in docs/shape.md.'
+        topic: shape step
+      - kind: term
+        see:
+          - next
+        text: The step red of the process holds the tests, before the code. They fail, or are red, because the code is not there yet.
+        topic: red step
+      - kind: term
+        see:
+          - next
+        text: The step build of the process holds the code, until the tests pass.
+        topic: build step
+      - kind: term
+        see:
+          - next
+        text: The step acceptance of the process holds each check of the need, run on the real result. It is in docs/acceptance.md.
+        topic: acceptance step
+      - kind: term
+        text: To uninstall SE, run RUNME setup remove. It deletes all that SE installed, with its settings, logs and notes. It keeps your projects.
+        topic: remove SE
+      - kind: term
+        see:
+          - next
         text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
         topic: step
       - kind: topic
@@ -1765,6 +1765,11 @@
           - next
         text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
         topic: how a step works
+      - kind: rule
+        see:
+          - next
+        text: The output of a finished step says what the step must hold, such as a heading, an item with its check, or a test that fails before the build. An empty output helps nobody later. Write what the finding names, then end the step again with se <step>.
+        topic: step.output-says
       - kind: term
         see:
           - cockpit
@@ -1815,7 +1820,10 @@
       - items: true
         path: docs/
         remedy: write under docs/, outside docs/findings/ and docs/retro/
-    parameters: []
+    parameters:
+      - help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+        key: process.size
+        schema: '*"small" | "full"'
     ports:
       checks:
         name:
@@ -2030,7 +2038,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 966995c9dedb
+  hash: ee99eff783b0
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2042,7 +2050,7 @@
       - internal/templates
       - std
     commands:
-      - help: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it.
+      - help: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it. A template of the form front-matter, such as se-std/item/card, has its fields as the front matter of the file, as a work item has them.
         inputs:
           - help: the template, for example pugh
             name: template
@@ -2132,10 +2140,24 @@
           tool: writes the page and gives its path
         purpose: write the standalone HTML page of an SE document
         request: doc/render
+      - help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
+        inputs:
+          - help: the module and its version, such as acme@v1.0.0
+            name: module
+            positional: true
+            required: true
+            type: text
+        name: trust
+        places:
+          shell: prints the version and the hash to record
+        purpose: trust the code of a template module, by its version and content hash
+        request: doc/trust
+        reserved:
+          - module: '*'
     element: sedoc
     help:
       - kind: command
-        text: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it.
+        text: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it. A template of the form front-matter, such as se-std/item/card, has its fields as the front matter of the file, as a work item has them.
         topic: doc create
       - kind: command
         text: Applies a JSON Patch (RFC 6902) - add, remove, replace and test - through the write gate. One wrong operation changes nothing. A test of /_hash with the hash from doc get checks that nobody changed the document since. --state complete moves a draft on once every value is there.
@@ -2146,6 +2168,9 @@
       - kind: command
         text: Writes one HTML page that opens from disk with no network, or a Markdown file with --adapter markdown. The page holds the document in a data block, so it reads back to the same document. A part the adapter cannot draw shows as a table of its fields, and the answer names each such part.
         topic: doc render
+      - kind: command
+        text: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
+        topic: trust
     io:
       - se-documents
     note: the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)
@@ -2171,9 +2196,13 @@
         name:
           - doc/render
         port: answer request answer
+      trust:
+        name:
+          - doc/trust
+        port: answer request answer
     sentinel: []
     title: Documents
-  hash: c76cf51302e4
+  hash: 3db012e912f7
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
@@ -2289,17 +2318,12 @@
         path: se.local.yaml
     parameters:
       - core: true
-        default: ""
         help: the project's name, as the status bar and se status show it; empty shows no name
         key: project.name
-        type: text
-      - default: "on"
-        help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
+        schema: string | *""
+      - help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
         key: component.release-notes
-        type: text
-        values:
-          - "on"
-          - "off"
+        schema: '*"on" | "off"'
     ports:
       effective:
         name:
@@ -2364,7 +2388,7 @@
         name: settings.agent-change
         remedy: tell the person to type /se-config
     title: Settings
-  hash: bdd6a4e885ad
+  hash: ee53c042a447
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -2478,12 +2502,12 @@
           tool: gives the agent the next step for its role
         purpose: propose the next step toward the goal, with its reason
         request: next/get
-      - help: The one way to push. It merges the work branch into the default branch, checks the merged tree, runs the tests of the change, and pushes. Work that is not committed stays as it is. A raw git push by the agent is refused and names this command.
+      - help: A project's work goes to its default branch on the remote. A worker that claimed a package pushes the package - it merges the latest base into the package branch work/<id>, asks the checks for a verdict on the merged tree, and pushes work/<id>, never the base. When another push moved the branch, it merges and checks again, up to three times. A raw git push by the agent is refused and names this tool.
         name: push
         places:
-          shell: merges, checks and pushes the work
-          tool: merges, checks and pushes the agent's work
-        purpose: push the work onto the default branch, once the checks pass
+          shell: checks the committed work and pushes it to the remote
+          tool: checks the committed work and pushes it to the remote; for a package, merges the base and pushes the package branch; the answer says what the remote holds and what is left, so no Git command is needed after it
+        purpose: push the committed work, once the checks pass
         replaces:
           - git push by the agent
         request: push/package
@@ -2505,7 +2529,7 @@
         text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
         topic: next
       - kind: command
-        text: The one way to push. It merges the work branch into the default branch, checks the merged tree, runs the tests of the change, and pushes. Work that is not committed stays as it is. A raw git push by the agent is refused and names this command.
+        text: A project's work goes to its default branch on the remote. A worker that claimed a package pushes the package - it merges the latest base into the package branch work/<id>, asks the checks for a verdict on the merged tree, and pushes work/<id>, never the base. When another push moved the branch, it merges and checks again, up to three times. A raw git push by the agent is refused and names this tool.
         topic: push
       - kind: command
         text: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
@@ -2516,21 +2540,26 @@
       - kind: term
         see:
           - status
-        text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work. SE does not ask GitHub for Q. It shows the queue that se-flow read last on this machine, and says how old it is. Without one, Q is not known.
+        text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet. SE does not ask GitHub for Q. It shows the queue that se-flow read last on this machine, and says how old it is. Without one, Q is not known.
         topic: status bar
+      - kind: term
+        see:
+          - new
+        text: A repository with work in it and no marker of SE, the key project in its file se.yaml. SE does not manage it, and its own rules count there. SE keeps no state in it and refuses nothing; se check --all gives advice. se new makes it an SE project.
+        topic: foreign project
     owns:
       - path: .gitignore
       - format: change/1
         path: docs/changes/
+      - path: docs/manifest.md
       - format: handover/1
         local: true
         path: .se/handover.md
       - path: process/
     parameters:
-      - default: ""
-        help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
+      - help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         key: plan.deadline
-        type: text
+        schema: string | *""
     part: true
     ports:
       backlog:
@@ -2655,7 +2684,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: b75a18b71bc0
+  hash: 0e8d6d0a54fd
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

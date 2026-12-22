@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/issuerefs"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
@@ -519,6 +520,9 @@ func fileRules(formats map[string]string) []rule {
 		{id: "tst-002", reads: contracts, find: untested, tree: true},
 		{id: "ids-001", reads: md, find: duplicateID, tree: true},
 		{id: "ids-002", reads: md, find: notTaken, tree: true},
+		{id: ExampleRule, reads: md, find: noExample},
+		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
+		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
 	}
 }
 
@@ -538,8 +542,11 @@ const FailRule = "se-006"
 func levels() map[string]string {
 	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
 		"trc-001": "warning", lookRule: "error", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
+		issuerefs.Defers: "warning", issuerefs.Bare: "warning",
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
-		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error"}
+		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",
+		"tst-004": "error", "tst-005": "info",
+		"step.output-says": "error", ExampleRule: "warning"}
 }
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
@@ -590,6 +597,9 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 	}
 	for _, r := range rules {
 		severity, on := level(in, r.id, "")
+		if on && r.id == ExampleRule {
+			severity, on = t.level(r.id, severity)
+		}
 		if !on {
 			continue
 		}
@@ -602,6 +612,20 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 		err = t.keep(p, ids, alone(found))
 	}
 	return found, true, err
+}
+
+// issueRefs is the rule of the package issuerefs (VC3.3, IF6): the findings of one of its rules for the Markdown
+// file p. The package reads no issue and no forge.
+func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
+	return func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
+		var out []Finding
+		for _, f := range issuerefs.Check(p, b) {
+			if f.Rule == rule {
+				out = append(out, Finding{Line: f.Line, Cause: f.Cause, Remedy: f.Remedy})
+			}
+		}
+		return out
+	}
 }
 
 // noUsers is des-004: a contract that no element uses.

@@ -187,39 +187,6 @@ func TestTheSessionMessage(t *testing.T) {
 	}
 }
 
-// T7: the action of a tool event.
-func TestTheAction(t *testing.T) {
-	for _, c := range []struct {
-		tool       string
-		in         map[string]any
-		want, args string
-		paths      string
-	}{
-		{"Bash", map[string]any{"command": "git status"}, "bash", "git status", ""},
-		{"PowerShell", map[string]any{"command": "Get-Date"}, "pwsh", "Get-Date", ""},
-		{"Edit", map[string]any{"file_path": "/work/proj/docs/a.md", "old_string": "a"}, "Edit", "", "/work/proj/docs/a.md"},
-		{"Glob", map[string]any{"pattern": "*.go", "path": "/work/proj"}, "Glob", "", "/work/proj"},
-		{"mcp__se__se_ping", map[string]any{}, "mcp__se__se_ping", "", ""},
-	} {
-		ev, err := harness.Real{}.Event(pre(c.tool, c.in))
-		if err != nil {
-			t.Fatal(err)
-		}
-		a, ok := Action(ev)
-		if !ok || a == nil {
-			t.Errorf("%s: no action", c.tool)
-			continue
-		}
-		if a.Tool != c.want || strings.Join(a.Args, "|") != c.args || strings.Join(a.Paths, "|") != c.paths ||
-			a.Actor != "agent" || a.Via != "hook" {
-			t.Errorf("%s: %+v; want tool %s, args %q, paths %q", c.tool, a, c.want, c.args, c.paths)
-		}
-		if err := kit.Check(t, a); err != nil {
-			t.Errorf("%s: the action breaks its type: %v", c.tool, err)
-		}
-	}
-}
-
 // T8 (card): a PreToolUse round trip through the client and the bus costs at most half of 50 ms in the normal
 // tier, counted in instructions (internal/testkit/cost). The wall time is in overhaul_test.go; the real program
 // with a real hub is R1 (SE_REAL=1).

@@ -78,7 +78,7 @@ func TestWritesTheDefaultSteps(t *testing.T) {
 // C4: Writes within the invariant: every step of the installed process carries its definition and no state; a gate
 // carries its gate state.
 func TestWritesWithinTheInvariantSteps(t *testing.T) {
-	r, fs := InstalledGuidance()
+	r, fs := InstalledGuidance(Full)
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}
@@ -89,7 +89,7 @@ func TestWritesWithinTheInvariantSteps(t *testing.T) {
 	within(t, steps)
 	for i, u := range r.Uses() {
 		s := steps[i]
-		if s.State != "" || s.DefHash != u.DefHash || !slices.Equal(s.Owns, u.Owns) || !slices.Equal(s.Inputs, u.Inputs) {
+		if (s.State != "") != (u.Kind == "gate") || s.DefHash != u.DefHash || !slices.Equal(s.Owns, u.Owns) || !slices.Equal(s.Inputs, u.Inputs) {
 			t.Errorf("%s = %+v, want no state and the use's inputs, owns and def_hash", s.ID, s)
 		}
 	}
@@ -102,5 +102,46 @@ func TestWritesWithinTheInvariantSteps(t *testing.T) {
 	within(t, gr.Steps(map[string]string{"gate-6": "open"}))
 	if s := gr.Steps(map[string]string{"gate-6": "open"}); s[0].State != "open" {
 		t.Errorf("gate-6 state = %q, want open", s[0].State)
+	}
+}
+
+// AB1.4 (IF1.c): Steps gives each step its step model and the text of each of its notes, tool notes too, so a
+// session gets the texts and never a file to read. A use with no step model has none.
+func TestStepCarriesModelAndTexts(t *testing.T) {
+	m, fs := Load(fstest.MapFS{"ch4.cue": {Data: []byte(modeled)}})
+	if len(fs) > 0 {
+		t.Fatal(fs)
+	}
+	r, fs := Resolve(m, fstest.MapFS{
+		"guidance/flows.md": {Data: []byte(note("flows", "skill", "", "Type each flow."))},
+		"guidance/lead.md":  {Data: []byte(note("lead", "rule", "", "Lead with the point."))},
+		"guidance/list.md":  {Data: []byte(note("iface list", "tool", "", "Lists the interfaces."))},
+	})
+	if len(fs) > 0 {
+		t.Fatal(fs)
+	}
+	steps := r.Steps(nil)
+	within(t, steps)
+	by := map[string]msg.Step{}
+	for _, s := range steps {
+		by[s.ID] = s
+	}
+	s := by["4.1"]
+	if !slices.Equal(s.Model["process"], []string{"1. Black box.", "2. Open the box."}) ||
+		!slices.Equal(s.Model["skip"], []string{"Skip 4.1 when the system is one element."}) || len(s.Model) != 8 {
+		t.Errorf("4.1 model = %v", s.Model)
+	}
+	want := map[string]string{"flows": "Type each flow.\n", "lead": "Lead with the point.\n",
+		"iface list": "Lists the interfaces.\n"}
+	if len(s.Texts) != len(want) {
+		t.Errorf("4.1 texts = %q, want %q", s.Texts, want)
+	}
+	for k, v := range want {
+		if s.Texts[k] != v {
+			t.Errorf("4.1 text of %s = %q, want %q", k, s.Texts[k], v)
+		}
+	}
+	if by["4.0"].Model != nil {
+		t.Errorf("4.0 model = %v, want none", by["4.0"].Model)
 	}
 }

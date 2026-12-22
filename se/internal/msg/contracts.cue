@@ -137,11 +137,47 @@ package msg
 	renamed_from?: [...#Text]        @go(RenamedFrom,type=[]string) // the old ids of a renamed step: it keeps their state (PS1.5)
 	guidance:     [...string]
 	tools:        [...string]
+	// model: the step model of the board (PS1.3), each row as its lines; texts: the text of each note, by name (AB1.4)
+	model?:       {[string]: [...string]} @go(,type=map[string][]string)
+	texts?:       {[string]: #Text}       @go(,type=map[string]string)
 	parameters:   {...}
 	templates:    {[string]: #Text} @go(,type=map[string]string)
 	open_points?: int & >=0         @go(OpenPoints,type=*int)
 	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: the fixes to make after the gate, with no second review
+	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
+}
+
+// One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
+#Hold: {
+	in:        #Text         @go(,type=string)      // an owned file, or an owned folder: every text file in it counts
+	sections?: [...#Named]   @go(,type=[]Named)     // the headings, each with what stands below it
+	lines?:    [...#Named]   @go(,type=[]Named)     // the lines "<name>: <value>"
+	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
+	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
+	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output
+	verdict?:  bool                                 // a line "Verdict: passed"; "Verdict: failed" stops the step
+	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
+	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
+}
+
+#Named: {
+	name: #Text @go(,type=string)
+	says: #Text @go(,type=string)
+	short?: bool // an id, a name or a number is enough
+	example?: bool // it must hold a concrete example: an input and the output you expect
+}
+
+#HoldItems: {
+	prefix:  =~"^[A-Z]+$" @go(,type=string)
+	says:    #Text        @go(,type=string)
+	labels?: [...#Named]  @go(,type=[]Named) // each item has the words "<name>: ..."
+	results?: bool                          // each item has "Result: pass"; "Result: fail" stops the step
+}
+
+#HoldRef: {
+	prefix: =~"^[A-Z]+$" @go(,type=string)
+	from:   #Text        @go(,type=string)
 }
 
 #Trace: {
@@ -189,6 +225,16 @@ package msg
 	tokens?: int & >=0 @go(,type=*int)
 }
 
+// A question to the notes artifact that names no note: refresh asks for a new read of it (LN1.6). Go writes the id and
+// the session of such an ask empty.
+#NoteQuery: {
+	#Stamp...
+	type:     "note"
+	id?:      ""
+	session?: string
+	op:       "refresh"
+}
+
 #Note: {
 	#Stamp...
 	type:         "note"
@@ -224,7 +270,7 @@ package msg
 	result:  #Result
 	package: #Package
 	log:     #Log
-	note:    #Note
+	note:    #Note | #NoteQuery
 } @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -307,6 +353,7 @@ package msg
 #Results:     {[string]~(K,_): #Result & {test: K}}
 #Packages:    {[string]~(K,_): #Package & {id: K}}
 #Notes:       {[string]~(K,_): #Note & {id: K}}
+#NoteAsk:     #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Values (17: one of them the family findings/*)
@@ -457,6 +504,7 @@ package msg
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
+		gates?:                                    {[string]: "not ready" | "open" | "passed"}     // each gate's state (PS5.1)
 	}}
 	default: {type: "state", v: 1, kind: "status", values: {Q: "?", N: "?", S: "?", I: "?", W: "?", E: "?", C: "?"}}
 }
@@ -468,6 +516,15 @@ package msg
 	holds:     "the open notes the collectors can reach, with their count; never the text outside the private store"
 	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: _|_}} // never the text; an open note has no disposition
 	default:   #Unknown                                                       // shown as "N?"
+}
+
+#values: "notes/mirror": {
+	type:      "note"
+	many:      "set"
+	key:       "id"
+	holds:     "the notes the agent binding saw in the project's notes artifact, with their sessions; never the text (LN1.6)"
+	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: _|_}}
+	default:   #Unknown // shown as unknown until the binding has read the artifact
 }
 
 #values: "benchmark/advice": {
@@ -590,6 +647,16 @@ package msg
 	guarantee: #Answer & {text: =~"^rendered ", link: =~"\\.(html|md)$"} // lines: the coverage report (SET1.2)
 }
 
+#requests: "doc/trust": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "gives the SHA-256 of a template module's tree at the version se.yaml names, for the person to record as the module's trust; a code part loads only while version and hash match (SET1.3)"
+	reserved: true
+	act:      {} // M7: only the person trusts code (F64)
+	assume: args: close({module: #Text, version?: #Text}) // module may be <module>@<version>
+	guarantee: #Answer & {text: =~"^trust ", lines: [string]}
+}
+
 #requests: "ids/take": {
 	asks:     "request"
 	answers:  "answer"
@@ -602,7 +669,8 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "makes a new SE project: a Git repository with se.yaml and the process's first items"
-	assume: args: close({name: #Text})
+	wait:     60 // Git makes the repository and the first commit
+	assume: args: close({name?: #Text}) // no name: the repository of the call becomes an SE project
 	guarantee: #Answer
 }
 
@@ -700,7 +768,8 @@ package msg
 #requests: "push/package": {
 	asks:     "request"
 	answers:  "verdict"
-	does:     "the agent's push (DEC-U10): merges onto main, asks checks/verdict for the merged tree, pushes (DEC26, DEC-U24)"
+	does:     "the agent's push (DEC-U10): merges the base into the package branch work/<id>, asks checks/verdict for the merged tree, pushes work/<id> with the remote's id as the lease, up to three tries (DEC26, DEC-U24, DEC-U75); a session with no package pushes its checked work to the default branch, as se push dev does"
+	wait:     600 // the affected tests run before the push
 	assume: args: close({})
 	guarantee: #Verdict
 }
@@ -796,6 +865,14 @@ package msg
 	answers:  "answer"
 	does:     "makes a static snapshot of a page into the review folder; the page's own rule decides what it holds (DEC-U54)"
 	assume: args: close({page: #Text, choices?: #Text})
+	guarantee: #Answer
+}
+
+#requests: "pages/import": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "brings the comments of saved copies of one page back onto today's page: split by author, merged by id, each placed at its node, by its quoted text, or at the nearest place left (PG3.3)"
+	assume: args: close({page?: #Text, files: #Text})
 	guarantee: #Answer
 }
 
@@ -905,15 +982,15 @@ package msg
 #requests: "notes/artifact": {
 	asks:      "note"
 	answers:   "note"
-	does:      "keeps, returns and deletes private notes in the project's notes artifact, one document per note, through the agent's artifact tools; refuses where the harness has none (DEC-U9). Learn's first adapter"
-	assume:    #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
+	does:      "keeps, returns and deletes private notes in the project's notes artifact, one document per note, through the agent's artifact tools; refuses where the harness has none (DEC-U9). Learn's first adapter. refresh queues a read of the project's notes in the agent's next hint and answers nothing; the binding writes what it reads to the value notes/mirror"
+	assume:    #NoteAsk | #NoteQuery & {op: "refresh"}
 	guarantee: #Note
 }
 
 #requests: "notes/local": {
 	asks:      "note"
 	answers:   "note"
-	does:      "keeps, returns, deletes and lists private notes in the state folder, outside the repository; a list gives one note per kept note, never its text (LN1.6)"
+	does:      "keeps, returns, deletes and lists private notes in the store of the hub on this machine, outside the repository; a list gives one note per kept note, never its text (LN1.6)"
 	assume:    #Note & {op: "keep" | "return" | "delete" | "list", if op == "keep" {text!: #Text}} // a list names no note: its id and session are "*"
 	guarantee: #Note
 }
@@ -942,7 +1019,7 @@ choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
 	"settings: `was` gives the value before a change (story 3.1, \"was error\").",
 	"action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.",
-	"note: `op` (keep, return, delete) on an ask to a note store; notes/open never carries `text`.",
+	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store; list has the id and the session \"*\", refresh has none; notes/open and notes/mirror never carry `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
 	"step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
@@ -1017,5 +1094,7 @@ values: {for n, v in #values {
 #Results:         _ @go(-)
 #Packages:        _ @go(-)
 #Notes:           _ @go(-)
+#NoteAsk:         _ @go(-)
+#NoteQuery:       _ @go(-)
 #Q5Finding:       _ @go(-)
 #Findings:        _ @go(-)

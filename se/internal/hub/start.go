@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strconv"
 	"time"
 
@@ -60,8 +59,11 @@ type Conn interface {
 	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
 	Flush() error
 	Close()
-	// Bucket opens the key-value bucket name, or makes it (HUB1.5).
-	Bucket(name string) (Bucket, error)
+	// Bucket opens the key-value bucket name, or makes it, with the storage st (HUB1.5, LOG1.4 L6).
+	Bucket(name string, st Storage) (Bucket, error)
+	// Stream opens the stream name on subjects, or makes it: file storage, the oldest entries go past the limits,
+	// no age limit (LOG1.4 L1, L6).
+	Stream(name string, subjects []string, l StreamLimits) (Stream, error)
 }
 
 // ErrUnknownToken is Dial's error when the hub refuses the token. Any other error of Dial means no hub answers.
@@ -216,25 +218,6 @@ func refused(cause, expectation, remedy string) *msg.Refusal {
 func noHub(st Standing, err error) *msg.Refusal {
 	return refused("no hub answers at "+st.URL+": "+err.Error(), "the machine's hub answers while se runs",
 		"run the command again: se starts a new hub")
-}
-
-// Dir is the runtime folder of the hub: SE_HUB_DIR, else $XDG_RUNTIME_DIR/se, else %LOCALAPPDATA%\se on
-// Windows, else the user cache folder's se/run, else the temporary folder temp's se/run. A main gives cache and
-// temp (os.UserCacheDir, os.TempDir).
-func Dir(env map[string]string, goos string, cache func() (string, error), temp string) string {
-	if d := env[DirEnv]; d != "" {
-		return d
-	}
-	if d := env["XDG_RUNTIME_DIR"]; d != "" {
-		return filepath.Join(d, "se")
-	}
-	if d := env["LOCALAPPDATA"]; d != "" && goos == "windows" {
-		return filepath.Join(d, "se")
-	}
-	if d, err := cache(); err == nil && d != "" {
-		return filepath.Join(d, "se", "run")
-	}
-	return filepath.Join(temp, "se", "run")
 }
 
 // IDNoContracts is the ID of the refusal of a bus opened without compiled contracts (DEC-U81).

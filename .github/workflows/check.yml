@@ -35,6 +35,10 @@ jobs:
       - name: Vet on Linux and Windows
         working-directory: se
         run: go vet ./... && GOOS=windows go vet ./...
+      # A test runs the same with no network, so this step also fetches each module that go mod tidy reads.
+      - name: go mod tidy changes nothing
+        working-directory: se
+        run: go mod tidy -diff
       - name: Tests
         working-directory: se
         run: go test -count=1 ./...

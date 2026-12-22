@@ -82,10 +82,10 @@ func TestNewWritesSeYaml(t *testing.T) {
 	if a := New(x, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("se new: %+v", a)
 	}
-	if b, err := fs.Read("p/se.yaml"); err != nil || sio.MarkOf(b) != sio.Marked || !strings.Contains(string(b), "  name: p\n") {
+	if b, err := fs.Read("se.yaml"); err != nil || sio.MarkOf(b) != sio.Marked || !strings.Contains(string(b), "  name: p\n") { // an empty folder: the project is made there
 		t.Fatalf("se.yaml %q %v; want the key project: with the name", b, err)
 	}
-	if _, err := fs.Read("p/se.toml"); err == nil {
+	if _, err := fs.Read("se.toml"); err == nil {
 		t.Fatal("se.toml written")
 	}
 }

@@ -282,3 +282,7 @@ func optional(tag string) bool {
 	opts := strings.Split(tag, ",")[1:]
 	return slices.Contains(opts, "omitempty") || slices.Contains(opts, "omitzero")
 }
+
+// NoMarker is what SE says in a project without its marker, the key project: of se.yaml (stories 2 and 4): what it found, and no guess at why. It
+// stands here alone: the commands, the feed of the status bar and the bar's module take it from here.
+const NoMarker = "No SE marker found: SE does not manage this project"

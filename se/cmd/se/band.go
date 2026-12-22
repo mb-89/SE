@@ -21,11 +21,25 @@ func band(env map[string]string) hub.Part {
 		notes := bandNotes(env, clock.Real{})
 		h.Each(func(top string, hb sio.Hub) func() {
 			fs := disk(env, top) // once, not at each beat: it parses the manifests of the modules
-			return beater(clock.Real{}, notes, func(string) (statusbar.Files, bool) {
-				return fs, sio.IsProject(fs) // a foreign project gets no feed: SE keeps no file there (AB5 B2)
-			})(top, hb)
+			return beater(clock.Real{}, notes, feedOf(fs))(top, hb)
 		})
 		return func() {}, nil
+	}
+}
+
+// feedOf says whether the folder of fs is an SE project now. A foreign project gets no feed: SE keeps no file there (AB5
+// B2). A project that left SE loses its feed: an old one would show the hub as down there for ever.
+func feedOf(fs sio.Files) func(top string) (statusbar.Files, bool) {
+	left := false // the feed was taken away already
+	return func(string) (statusbar.Files, bool) {
+		if sio.IsProject(fs) {
+			left = false
+			return fs, true
+		}
+		if !left {
+			left = fs.Remove(statusbar.File, statusbar.Instance) == nil
+		}
+		return nil, false
 	}
 }
 

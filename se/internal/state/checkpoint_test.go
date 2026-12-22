@@ -1,6 +1,7 @@
 package state
 
 import (
+	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
 	"testing"
@@ -25,6 +26,7 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 		}
 	}
 	seed("se.yaml", "{}\n")
+	seed(fivesteps.Path, fivesteps.CUE)
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -70,6 +72,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 		g := vcs.NewFake(tree)
 		g.Init("trunk")
 		_ = tree.Seed("se.yaml", []byte("{}\n"))
+		_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 		if _, err := g.CommitAll("start", false); err != nil {
 			t.Fatal(err)
 		}
@@ -94,6 +97,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -124,12 +128,12 @@ func TestCheckpointLeavesOtherFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	tree.Delete("ch6/designs/a.md")
-	others := []string{"cli/main.go", "process/notes.txt", ".gitignore", "docs/my notes.md", "ch6/designs/b.md"}
-	for _, p := range append(others, "ch6/goals.md", ".se/corrections.yaml", "docs/decisions/0001.md") {
+	others := []string{"cli/main.go", "process/notes.txt", "docs/my notes.md", "ch6/designs/b.md"}
+	for _, p := range append(others, "ch6/goals.md", ".gitignore", ".se/corrections.yaml", "docs/decisions/0001.md") {
 		_ = tree.Seed(p, []byte("x\n"))
 	}
 	a := CommitStep(x, "kickoff")
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "(3 files); left as they are: git commits .gitignore, cli/main.go, docs/my notes.md, process/notes.txt; "+
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "(4 files); left as they are: git commits cli/main.go, docs/my notes.md, process/notes.txt; "+
 		"se 6.2 commits ch6/designs/a.md, ch6/designs/b.md") {
 		t.Fatalf("got %+v", a)
 	}
@@ -198,7 +202,7 @@ func TestCheckpointBeforeTheFirstCommit(t *testing.T) {
 	if st, err := ReadStatus(x); err != nil || !slices.Equal(st.Changed["kickoff"], []string{"ch6/goals.md"}) {
 		t.Errorf("%+v %v", st.Changed, err)
 	}
-	if a := CommitStep(x, "kickoff"); a.Kind != cli.Done || !strings.Contains(a.Result, "git commits se.yaml") {
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Done || !strings.Contains(a.Result, "git commits process/steps.cue, se.yaml") {
 		t.Errorf("%+v", a)
 	}
 }

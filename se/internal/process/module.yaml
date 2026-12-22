@@ -4,16 +4,21 @@ element: process
 commands:
   - name: new
     purpose: make a new SE project
-    help: Makes a Git repository with se.yaml. With no name it adds to this repository what an SE project needs, and commits nothing.
+    help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
     places:
-      shell: makes the project in a new folder, or makes this repository an SE project
+      shell: makes the project here, or in a new folder
+      session: makes the project here, or in a new folder
       tool: makes the project for the agent when you ask for a new one in plain words
     request: project/new
     inputs:
       - name: name
         type: text
-        help: the project's name, in lower case with -; without it, this repository
+        help: the project's name, in lower case with -; no name makes this repository an SE project
         positional: true
+parameters:
+  - key: process.size
+    schema: '*"small" | "full"'
+    help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
@@ -113,6 +118,29 @@ sentinel:
     expectation: "a command line the guard can read (DEC-U28 rule 5)"
     remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
 help:
+  - topic: need step
+    kind: term
+    text: "The step need of the process holds who needs what, and why. Each requirement has a check: what you do and what you must see. It is in docs/need.md."
+    see: [next]
+  - topic: shape step
+    kind: term
+    text: "The step shape of the process holds the form of the solution: its main idea, its parts and what each part does. It is in docs/shape.md."
+    see: [next]
+  - topic: red step
+    kind: term
+    text: "The step red of the process holds the tests, before the code. They fail, or are red, because the code is not there yet."
+    see: [next]
+  - topic: build step
+    kind: term
+    text: "The step build of the process holds the code, until the tests pass."
+    see: [next]
+  - topic: acceptance step
+    kind: term
+    text: "The step acceptance of the process holds each check of the need, run on the real result. It is in docs/acceptance.md."
+    see: [next]
+  - topic: remove SE
+    kind: term
+    text: To uninstall SE, run RUNME setup remove. It deletes all that SE installed, with its settings, logs and notes. It keeps your projects.
   - topic: step
     kind: term
     text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
@@ -120,6 +148,10 @@ help:
   - topic: how a step works
     kind: topic
     text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
+    see: [next]
+  - topic: step.output-says
+    kind: rule
+    text: The output of a finished step says what the step must hold, such as a heading, an item with its check, or a test that fails before the build. An empty output helps nobody later. Write what the finding names, then end the step again with se <step>.
     see: [next]
   - topic: gate review
     kind: term

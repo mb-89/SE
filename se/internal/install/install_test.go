@@ -50,8 +50,8 @@ func TestRefusals(t *testing.T) {
 	}{
 		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git"},
 		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: 7.2.0"},
-		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git, or --all"},
-		{[]string{"remove"}, "RUNME setup remove takes one component or --all", "RUNME setup remove --all"},
+		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup remove removes all of SE"},
+		{[]string{"remove", "git", "se"}, "RUNME setup remove takes one component at most", "RUNME setup remove"},
 		{[]string{"frobnicate"}, "unknown setup command: frobnicate", "RUNME setup install, upgrade, list, repair or remove"},
 	} {
 		if a, _ := run(x, "", c.args...); a.Kind != cli.Refusal || a.Note.Cause != c.cause || a.Note.Remedy != c.remedy {

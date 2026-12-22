@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	"se/internal/items/filter"
 	"se/internal/msg"
@@ -254,10 +254,13 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 }
 
 // typed gives the value of the command, a text, in the type of the parameter: 3 is a number for an int, and on stays a
-// text for a text.
+// text for a parameter whose schema takes a text. The default says which kind a schema of several kinds means.
 func typed(p Param, v any) any {
 	s, ok := v.(string)
-	if !ok || p.Type == "text" {
+	if !ok {
+		return v
+	}
+	if _, isText := p.Default().(string); isText {
 		return v
 	}
 	var out any

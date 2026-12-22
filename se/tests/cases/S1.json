@@ -68,13 +68,13 @@
    }
   },
   "status": "ready",
-  "note": "The clone of the README line is git's work; the case starts at RUNME setup install (CR-13 #2). The OS door's fake plays Linux with only git; the harness found is the fake claude. The output wants read the list after the install; the call of claude is the session start (CR-13 #1). What the agent says first is S2.r1 and S2.r1b.",
+  "note": "The clone of the README line is git's work; the case starts at RUNME setup install (CR-13 #2). The OS door's fake plays Linux with only git; the harness found is the fake claude. The output wants read the list after the install; the call of claude is the session start (CR-13 #1). What shows first is S2.r1; with no status bar, S2.r1b.",
   "wave": 1
  },
  {
   "id": "S1.r2b",
   "source": "S1.r2",
-  "text": "you: Run it, with only Git installed | SE: Clones itself, installs what is missing, and starts a session with your agent, Claude or Copilot. The agent identifies itself as an SE agent, shows where the documentation is, and asks what to do next",
+  "text": "you: Run it, with only Git installed | SE: Clones itself, installs what is missing, and starts a session with your agent, Claude or Copilot. The status bar shows that SE is there, says what comes next, and has a link to the help",
   "serves": [
    "S1.r2",
    "UC1.v1",

@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // ProjectFile is the settings file at the top of a repository (DEC-U13). Other tools keep a section in it too.
@@ -20,12 +20,16 @@ const (
 	Marked               // an SE project: the file has the key project:
 )
 
+// MarkLine is the pattern of the line that marks an SE project, for a reader of lines: the status band asks it before the
+// program has written a feed. It is a pattern of Go and of JavaScript.
+const MarkLine = `^project[.:]`
+
 // MarkOf gives the mark of the bytes of a se.yaml. A file that does not read keeps its project by its lines: a slip of
 // the hand must not end the checks.
 func MarkOf(data []byte) Mark {
 	var top map[string]any
 	if yaml.Unmarshal(data, &top) != nil {
-		if !line("project", data) && line("runme", data) {
+		if !line(MarkLine, data) && line(`^runme[.:]`, data) {
 			return Foreign
 		}
 		return Marked
@@ -73,9 +77,9 @@ func AddKeys(old []byte, lines string) ([]byte, error) {
 	return out, nil
 }
 
-// line says whether a line of data starts with the key.
-func line(key string, data []byte) bool {
-	return regexp.MustCompile(`(?m)^` + key + `[.:]`).Match(data)
+// line says whether a line of data has the pattern.
+func line(pattern string, data []byte) bool {
+	return regexp.MustCompile(`(?m)` + pattern).Match(data)
 }
 
 // ofSE says whether the top key head, with the value v, was a key of SE before project: was the mark. The list does

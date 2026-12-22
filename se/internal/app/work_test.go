@@ -38,6 +38,7 @@ func callTool(t *testing.T, x sio.IO, name, args string) (string, bool) {
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"` + name + `","arguments":` + args + `}}`,
 	}, "\n")
 	var buf strings.Builder
+	defer answering(t, x)()
 	if a := serveMCP(x, nil, cli.Term{In: strings.NewReader(in), Out: &buf}); a.Kind != cli.Done {
 		t.Fatalf("se mcp: %+v", a)
 	}

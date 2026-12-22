@@ -24,6 +24,26 @@ The runner is the library `tests/runner` (AT1.1): the case types, the want check
 loader and the report. It reads no clock. The worlds that set a case up and run it (`memory_test.go`,
 `real_test.go`) stay in this folder.
 
+## The stories on the installed program
+
+`tests/stories` walks a user story on the program as a person installs it: a clean home, the line of the README, an empty
+folder. A case of `cases/i2` with the kind `installed` says what it looks at (`run.look`) and when (`run.at`: `start`, the
+number of a turn, or nothing for the end). One walk serves all the cases of its story; the runner of the tables skips them.
+
+The agent is a recorded stand-in (`walks/<story>.json`) that plays Claude Code. It runs the hooks, the MCP server and
+the tools as the installed plugin declares them. What the person says is recorded there too. With `SE_REAL=1` and
+`claude` on `PATH` the agent is the real one, and it costs model calls. A case about the words of the agent proves the
+agent only in a real walk. Run the recorded walks with `SE_REAL=1 SE_AGENT=recorded se test se/tests/stories`: a sealed
+run has no Git and skips them. The variables:
+
+- `SE_AGENT=recorded` keeps the stand-in.
+- `SE_REAL_MODEL` names a model.
+- `SE_TRANSCRIPTS=<folder>` keeps what the agent did.
+- `SE_REAL_NAMES=<name,...>` gives names that no file of story 2 may hold.
+
+`smoke_test.go` runs each shell command and each tool of the agent once. A command that nobody answers has `waits-for` in
+its manifest, and SE offers it nowhere.
+
 ## Three tiers
 
 - **Work tests**: every ready case that needs no model and no wall clock. `go test ./tests/` runs them; they run
@@ -80,7 +100,7 @@ of skip by name (todo, real-mode only, memory only, release tier, overhaul tier)
 | `level` | `contract`, `element` or `system` (7.1) |
 | `reqs` | The requirements the case checks. Keep only those the `want` really shows. |
 | `needs` | The elements that must exist before the case can pass (7.3 uses it for the waves) |
-| `kind` | `cli` (`se ...`), `prompt` (a typed slash command), `hook` (a harness event), `api` (a call between elements), `suite` (a case of an I/O module's contract suite), `agent` (the real harness, headless) |
+| `kind` | `cli` (`se ...`), `prompt` (a typed slash command), `hook` (a harness event), `api` (a call between elements), `suite` (a case of an I/O module's contract suite), `agent` (the real harness, headless). `installed`: a look at a walk of a story, above |
 | `wave` | Set in 7.3 |
 | `setup`, `run`, `want` | Below |
 | `status` | `ready` (the runner runs it) or `judged` (a judged test: a model grades it; release suite). Nothing else. |

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"se/internal/io/clock"
-	"se/internal/io/logfile"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
@@ -18,10 +17,10 @@ var at = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 
 // served gives the Log element on a fake hub as the instance log, with a fake store and its own fake clock (the
 // fake hub's clock moves with each call).
-func served(t *testing.T) (*fakehub.Hub, *logfile.Fake, *clock.Fake) {
+func served(t *testing.T) (*fakehub.Hub, *store, *clock.Fake) {
 	t.Helper()
 	h := fakehub.New(t, "log")
-	store := logfile.NewFake(Head)
+	store := newStore(t)
 	c := clock.NewFake(at)
 	stop, err := New(store, c).Serve(h.Port())
 	if err != nil {
@@ -47,8 +46,8 @@ func TestContractAnswersAnOperation(t *testing.T) {
 	if ans := a[0].(*msg.Answer); ans.Text != "" || ans.NeedsPerson {
 		t.Errorf("the answer of the example: %+v; want text \"\" and needs_person false", ans)
 	}
-	if ls := lines(store.File("s-41")); len(ls) != 2 || ls[0] != Head ||
-		!strings.Contains(ls[1], "\toperation\tcfg set finding.no-example warn\t") {
+	if ls := lines(store.File("s-41")); len(ls) != 1 ||
+		!strings.Contains(ls[0], "\toperation\tcfg set finding.no-example warn\t") {
 		t.Errorf("the session's file: %q", ls)
 	}
 	if m := h.Made(); len(m) != 0 {
@@ -60,7 +59,7 @@ func TestContractAnswersAnOperation(t *testing.T) {
 // L2, contract test 2: the first example's ask with v: 2 is refused with Q5, by the hub's strict read and by the
 // element's own bytes entry point; nothing is written.
 func TestContractRefusesNewer(t *testing.T) {
-	store := logfile.NewFake(Head)
+	store := newStore(t)
 	l := New(store, clock.NewFake(at))
 	newer := kit.Newer(t, "log/an-operation.yaml")
 	_, err := l.AppendRaw(newer)
@@ -93,7 +92,6 @@ func TestLinesInOrderWithClockTimes(t *testing.T) {
 	}
 	got := lines(store.File("s-41"))
 	want := []string{
-		Head,
 		"2026-12-14T09:00:00.000Z\ts-41\t" + "SRC" + "\toperation\tfirst\tstep=6.3\ttokens=1200",
 		"2026-12-14T09:00:01.500Z\ts-41\tSRC\toperation\tsecond",
 		"2026-12-14T09:00:03.000Z\ts-41\tSRC\toperation\tthird",
@@ -103,7 +101,7 @@ func TestLinesInOrderWithClockTimes(t *testing.T) {
 	}
 	for i := range want {
 		f := strings.Split(got[i], "\t")
-		if i > 0 && len(f) > 2 {
+		if len(f) > 2 {
 			if f[2] == "" || f[2] == "-" {
 				t.Errorf("line %d has no source: %q", i, got[i])
 			}
@@ -115,8 +113,8 @@ func TestLinesInOrderWithClockTimes(t *testing.T) {
 	}
 }
 
-// L4: one file per session; each starts with the format line.
-func TestOneFilePerSession(t *testing.T) {
+// L4: one subject per session; each read gives only its lines.
+func TestOneSubjectPerSession(t *testing.T) {
 	h, store, _ := served(t)
 	for _, s := range []string{"s-41", "s-42", "s-41"} {
 		e := example(t)
@@ -125,8 +123,8 @@ func TestOneFilePerSession(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if a, b := lines(store.File("s-41")), lines(store.File("s-42")); len(a) != 3 || len(b) != 2 || a[0] != Head ||
-		b[0] != Head || !strings.Contains(b[1], "\ts-42\t") {
+	if a, b := lines(store.File("s-41")), lines(store.File("s-42")); len(a) != 2 || len(b) != 1 ||
+		!strings.Contains(b[0], "\ts-42\t") {
 		t.Errorf("s-41: %q\ns-42: %q", a, b)
 	}
 }
@@ -140,7 +138,7 @@ func TestEscapes(t *testing.T) {
 		t.Fatal(err)
 	}
 	ls := lines(store.File("s-41"))
-	if len(ls) != 2 || !strings.HasSuffix(ls[1], "\toperation\t"+`a\tb\nc\rd`) {
+	if len(ls) != 1 || !strings.HasSuffix(ls[0], "\toperation\t"+`a\tb\nc\rd`) {
 		t.Errorf("the file: %q", ls)
 	}
 }
@@ -177,8 +175,8 @@ func TestLostLineGivesGapAndWarning(t *testing.T) {
 		t.Errorf("the warning: %q; want the count and the time of the first loss", warn)
 	}
 	ls := lines(store.File("s-41"))
-	if len(ls) != 4 || !strings.HasPrefix(ls[2], "2026-12-14T09:00:03.000Z\ts-41\tlog\tgap\t") ||
-		!strings.Contains(ls[2], "2026-12-14T09:00:01.000Z") || !strings.HasSuffix(ls[3], "\tthree") {
+	if len(ls) != 3 || !strings.HasPrefix(ls[1], "2026-12-14T09:00:03.000Z\ts-41\tlog\tgap\t") ||
+		!strings.Contains(ls[1], "2026-12-14T09:00:01.000Z") || !strings.HasSuffix(ls[2], "\tthree") {
 		t.Errorf("the file:\n%s", strings.Join(ls, "\n"))
 	}
 	a, _ = ask("four")
@@ -187,11 +185,11 @@ func TestLostLineGivesGapAndWarning(t *testing.T) {
 	}
 }
 
-// L7: a session name that is no file name is refused with Q5; nothing is written.
+// L7: a session name that is no subject of the log is refused with Q5; nothing is written.
 func TestBadSessionRefused(t *testing.T) {
-	store := logfile.NewFake(Head)
+	store := newStore(t)
 	l := New(store, clock.NewFake(at))
-	for _, s := range []string{"../x", "a/b", `a\b`, "..", "."} {
+	for _, s := range []string{"../x", "a/b", `a\b`, "..", ".", "a..b", ".a", "a.", "a b", "a*", "a>"} {
 		e := example(t)
 		e.Session = s
 		_, err := l.Append(e)
@@ -204,7 +202,7 @@ func TestBadSessionRefused(t *testing.T) {
 
 // Another type on the element's entry point is refused with Q5.
 func TestWrongTypeRefused(t *testing.T) {
-	l := New(logfile.NewFake(Head), clock.NewFake(at))
+	l := New(newStore(t), clock.NewFake(at))
 	_, err := l.Append(kit.Load(t, "answer/a-log-line-appended.yaml")[0])
 	kit.Refused(t, err)
 }

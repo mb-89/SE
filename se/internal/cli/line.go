@@ -25,9 +25,6 @@ import (
 type Line struct {
 	// Tools is the registry the commands come from.
 	Tools *resolve.Registry
-	// Answered says whether an element of this build answers the request. nil: none does, so every command with a
-	// request prints its help and "not built yet".
-	Answered func(request string) bool
 	// Caller gives who runs the command (C39): an agent's shell names its chat. nil: a person with no chat.
 	Caller func() sio.Caller
 	// Here gives the requests that this process answers itself, by name.
@@ -42,6 +39,8 @@ type Line struct {
 	Terminal func(io.Reader) bool
 	// ReadFile reads the file of a word @<path> (RG1.7). nil: no file can be read.
 	ReadFile func(path string) ([]byte, error)
+	// Theirs says whether the call stands in a repository of somebody else (state.Theirs). nil: it does not.
+	Theirs func() bool
 	// Side runs a side tool (TL1.1): the command tool <name> [words] runs the tool name with the words after it and
 	// gives its exit code. An error that is sio.ErrNotImplemented is "not built yet". nil: this run has no launcher.
 	Side func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
@@ -115,7 +114,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 			term.In = l.Stdin
 		}
 		return l.Here[t.Request](in, term).Write("se "+strings.Join(args, " "), stdout, stderr), true
-	case t.Request == "" || l.Answered == nil || !l.Answered(t.Request):
+	case t.Request == "":
 		fmt.Fprint(stdout, Help(t))
 		return notBuilt(stderr, t), true
 	}
@@ -130,26 +129,47 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if err != nil {
 		return refuse(stderr, err), true
 	}
+	var caller sio.Caller
+	if l.Caller != nil {
+		caller = l.Caller()
+	}
 	var ms []msg.Message
 	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
-		var caller sio.Caller
-		if l.Caller != nil {
-			caller = l.Caller()
-		}
-		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"), Proof: proof, Session: caller.Chat})
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"),
+			Proof: proof, Session: caller.Chat})
 		return err
 	})
 	if err != nil {
 		return refuse(stderr, err), true
 	}
 	for _, m := range ms {
+		if v, ok := m.(*msg.Verdict); ok && Warning(v) != "" { // a warning is no result: standard error, exit unchanged (PS3.6 V3)
+			fmt.Fprintln(stderr, "se: "+Warning(v))
+			continue
+		}
+		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
+			return refuse(stderr, &msg.Refusal{Cause: v.Cause, Expectation: v.Expectation, Remedy: v.Remedy}), true
+		}
 		if s := Show(m); s != "" {
 			fmt.Fprintln(stdout, s)
 		}
 	}
 	return 0, true
+}
+
+// Warning gives the line of a verdict that allows with a cause, a sentinel rule at warn (PS3.1 R10):
+// warning: <guard>: <reason>, without the guard where it has none. It gives "" for any other verdict. Every door
+// that shows a warning uses it (PS3.6 V1).
+func Warning(v *msg.Verdict) string {
+	if v == nil || !v.Allow || v.Cause == "" {
+		return ""
+	}
+	if v.Guard == "" {
+		return "warning: " + v.Cause
+	}
+	return "warning: " + v.Guard + ": " + v.Cause
 }
 
 // Find gives the registered tool that the words start with: the longest run of words that names one, in any place.
@@ -592,7 +612,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		age, _ = wstate.QueueAge(s, l.Clock.Now())
 	}
 	if sel == nil {
-		fmt.Fprintln(stdout, summary(s, age))
+		fmt.Fprintln(stdout, summary(s, age, l.Theirs != nil && l.Theirs()))
 	} else {
 		fs, err := readFindings(p)
 		if err != nil {
@@ -608,7 +628,10 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 
 // summary is the line of se status: where the work is, the seven counts, and what they lack: the age of Q ("": not
 // known), and why the findings are not whole.
-func summary(s *msg.State, age string) string {
+func summary(s *msg.State, age string, theirs bool) string {
+	if theirs { // SE counts nothing there, also while the state is still that of the SE project it was
+		s, age = &msg.State{Values: map[string]any{}}, ""
+	}
 	var cs []string
 	for _, k := range kinds() {
 		cs = append(cs, k.letter+" "+at(s, k.letter))
@@ -619,6 +642,12 @@ func summary(s *msg.State, age string) string {
 		if x, ok := s.Values[k]; ok {
 			where = append(where, strings.TrimSpace(map[string]string{"project": "", "step": "step "}[k]+fmt.Sprint(x)))
 		}
+	}
+	if theirs { // also while the state is still that of the SE project it was
+		return msg.NoMarker + "; se check --all gives advice: " + out
+	}
+	if _, ok := s.Values["foreign"]; ok {
+		return "no project here yet: tell the agent what you want to build, or se new <name>: " + out
 	}
 	if len(where) > 0 {
 		out = strings.Join(where, ", ") + ": " + out
@@ -651,7 +680,7 @@ type kind struct{ letter, what, more string }
 func kinds() []kind {
 	return []kind{
 		{"Q", "items wait for you", "/se:cockpit (the queue)"},
-		{"N", "open notes", "/se:retro (the next retro reads them)"},
+		{"N", "open notes", "se retro (the next retro reads them)"},
 		{"S", "specification issues: trace errors, suspects, unneeded items", "/se:cockpit (the trace)"},
 		{"I", "open findings: info", ""},
 		{"W", "open findings: warnings", ""},
@@ -829,6 +858,10 @@ func Show(m msg.Message) string {
 			s += ": " + a.Why
 		}
 		return s + ")"
+	case *msg.Verdict: // a refusal and a warning have lines of their own; an allowed act says what it did
+		if a.Allow {
+			return cmp.Or(a.Reason, "done")
+		}
 	}
 	b, _ := json.Marshal(m)
 	return string(b)

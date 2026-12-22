@@ -1325,7 +1325,7 @@ func TestFake(t *testing.T) {
 			norepo: func(*testing.T) sio.VersionControl { return NewFake(files.NewFake(files.Rules{})) },
 			config: f.SetConfig,
 			stage:  func(string) {},
-			orphan: f.Init,
+			orphan: func(b string) { _ = f.Init(b) },
 			join: func(ref string) string {
 				id, _, err := f.Merge(ref, "join", nil)
 				if err != nil {

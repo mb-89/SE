@@ -34,7 +34,7 @@ const Wait = 2 * time.Second
 // The names the client uses.
 const (
 	EventsName = "session/events"
-	GuardName  = "guard/check"
+	GuardName  = doors.GuardName
 )
 
 // Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3): the exit
@@ -43,7 +43,8 @@ func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, 
 	return RunAt(stdin, env, Place{Hub: h, Files: fs})
 }
 
-// RunAt is Run at the place p of the event's workspace.
+// RunAt is Run at the place p: its hub, files, notes, feed and guide. The guide (AB1.4) adds the step context at a
+// session start, and at a prompt whose step changed in that chat.
 func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	h, fs := p.Hub, p.Files
 	ad := harness.Real{}
@@ -55,15 +56,25 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		_ = p.Feed.Refresh(h) // the band shows what it can; a failure never stalls the agent (C25)
 	}
 	if a, ok := typedAnswer(ev, h, p.Notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
+		if ev.Kind == "prompt" {
+			a.Context = join(a.Context, guide(ev, h, p.Guide))
+		}
 		return ad.Answer(a)
+	}
+	if ev.Kind == "prompt" {
+		if lines := guide(ev, h, p.Guide); len(lines) > 0 {
+			return ad.Answer(sio.Answer{Event: ev.Kind, Context: join("", lines)})
+		}
+		return 0, "", ""
 	}
 	if s, ok := session(ev, env); ok {
 		a := identify(ev, env, fs)
 		// No hub: the start still identifies, and adds nothing else (DEC-U84).
 		if write(h, s) == nil {
 			if lines, err := restate(ev, env, p); err == nil && len(lines) > 0 {
-				a.Context = strings.TrimPrefix(a.Context+"\n"+strings.Join(lines, "\n"), "\n")
+				a.Context = join(a.Context, lines)
 			}
+			a.Context = join(a.Context, guide(ev, h, p.Guide))
 		}
 		if ev.Kind == "session-start" && unmarked(fs) {
 			r := settings.NoMark()
@@ -201,6 +212,27 @@ func restate(ev sio.Event, env map[string]string, place Place) ([]string, error)
 	return doors.Restate(p, src, env["SE_PACKAGE"], place.Clock)
 }
 
+// guide gives the step context of the event (AB1.4): at a session start, and at a prompt whose step changed in the
+// chat. No hub port: none.
+func guide(ev sio.Event, h sio.Hub, g *agent.Guide) []string {
+	if ev.Kind != "session-start" && ev.Kind != "prompt" {
+		return nil
+	}
+	p, err := h.Port(Instance)
+	if err != nil {
+		return nil
+	}
+	return g.Context(p, ev.Chat, ev.Kind, source(ev))
+}
+
+// join adds lines to the context, one per line.
+func join(context string, lines []string) string {
+	if len(lines) == 0 {
+		return context
+	}
+	return strings.TrimPrefix(context+"\n"+strings.Join(lines, "\n"), "\n")
+}
+
 // write writes the session message on session/events.
 func write(h sio.Hub, s *msg.Session) error {
 	if h == nil {
@@ -260,30 +292,5 @@ func session(ev sio.Event, env map[string]string) (*msg.Session, bool) {
 		Package: env["SE_PACKAGE"], Harness: ev.Dialect}, true
 }
 
-// shells maps a shell tool of Claude Code to the shell of the action (SH1.1's finding).
-func shells() map[string]string { return map[string]string{"Bash": "bash", "PowerShell": "pwsh"} }
-
-// Action gives the action of a PreToolUse event, or false (A4).
-func Action(ev sio.Event) (*msg.Action, bool) {
-	if ev.Kind != "pre-tool" {
-		return nil, false
-	}
-	var in struct {
-		Command  string `json:"command"`
-		File     string `json:"file_path"`
-		Path     string `json:"path"`
-		Notebook string `json:"notebook_path"`
-	}
-	_ = json.Unmarshal([]byte(ev.Args), &in)
-	a := &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: ev.Name,
-		Args: []string{}, Paths: []string{}, Cwd: ev.Cwd, Session: ev.Chat}
-	if sh, ok := shells()[ev.Name]; ok {
-		a.Tool, a.Args = sh, []string{in.Command}
-	}
-	for _, p := range []string{in.File, in.Path, in.Notebook} {
-		if p != "" {
-			a.Paths = append(a.Paths, p)
-		}
-	}
-	return a, true
-}
+// Action gives the action of a PreToolUse event, or false (A4): the door's (AB4.1).
+func Action(ev sio.Event) (*msg.Action, bool) { return doors.Action(ev) }

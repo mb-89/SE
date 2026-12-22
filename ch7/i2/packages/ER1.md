@@ -91,5 +91,5 @@ of old exceptions: the findings are the list (DEC-U52).
 
 ## Open
 
-- P1: the ID form `<module>.<what>`, and the rename of TL1.2's three tool IDs. → mb-89/SE#2719
-- MOD1.3 moves the manifests to `module.yaml`; the `errors:` field moves with them. → mb-89/SE#2751
+- P1: the ID form `<module>.<what>`, and the rename of TL1.2's three tool IDs (mb-89/SE#2719).
+- MOD1.3 moves the manifests to `module.yaml`; the `errors:` field moves with them (mb-89/SE#2751).

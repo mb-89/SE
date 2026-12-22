@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"se/internal/agent"
 	"se/internal/agent/bridgehead"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
@@ -66,6 +67,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 				return p, true
 			}
 			p = bridgehead.Place{Hub: hb, Files: fs, InRepo: p.InRepo, Foreign: p.Foreign, Notes: stateNotes(env, top), Clock: clock.Real{}, Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
+				Guide: &agent.Guide{},
 				Prompt: func(chat, prompt string) (string, bool) {
 					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
 					open := func() (sio.IO, func()) {

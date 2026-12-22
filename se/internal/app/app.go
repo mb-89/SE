@@ -71,13 +71,8 @@ func here(x sio.IO, source string) map[string]cli.Here {
 			return report(x, failed(logged(x, run(args, t), source, name), "se "+name))
 		}
 	}
-	add("project/new", "new", x, func(args map[string]any, _ cli.Term) cli.Answer {
-		if name, ok := args["name"].(string); ok {
-			return state.New(x, []string{name})
-		}
-		return state.New(x, nil)
-	})
-	add("push/package", "push", x, func(map[string]any, cli.Term) cli.Answer { return land.Push(x, schema()) })
+	add(newName, "new", x, func(args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
+	add("push/package", "push", x, func(map[string]any, cli.Term) cli.Answer { return land.PushWork(x, schema()) })
 	add("retro/run", "retro", x, func(args map[string]any, t cli.Term) cli.Answer { return retro(x, args, t) })
 	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
 	add("release/start", "release", y, func(_ map[string]any, t cli.Term) cli.Answer { return land.Release(y, schema(), t) })
@@ -139,7 +134,7 @@ func manifestSettings() map[string]any {
 	}
 	for _, m := range ms {
 		for _, p := range m.Parameters {
-			out[p.Key] = p.Default
+			out[p.Key] = p.Default()
 		}
 		for _, r := range m.Sentinel {
 			out["guard."+r.Name] = cmp.Or(r.Level, resolve.LevelBlock)
@@ -230,14 +225,15 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	return old(x, args, stdin, stdout, stderr, line)
 }
 
-// commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that the
-// daemon's parts and this process answer.
+// commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that this
+// process answers. The hub knows who answers the others.
 func commandLine(x sio.IO) (cli.Line, error) {
 	reg, err := resolve.Default()
 	if err != nil {
 		return cli.Line{}, err
 	}
-	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Answered: answeredBy(daemonRequests()), Here: here(x, "cli")}
+	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"),
+		Theirs: func() bool { return state.Theirs(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
 		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
 	}
@@ -292,6 +288,9 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 		fmt.Fprintln(stderr, corrected) // the correction is reported, and the command goes on (C43 use 9)
 	}
 	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout, Err: stderr}), "cli", cmd)
+	if a.Kind == cli.Done && (args[0] == "step" || !slices.Contains(all, args[0])) { // a step may have ended
+		derived(x)
+	}
 	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
 }
 

@@ -169,6 +169,15 @@ func (r Real) Remove(p, by string) error {
 	return nil
 }
 
+// RemoveAll removes the folder dir and all in it.
+func (r Real) RemoveAll(dir, by string) error {
+	full, err := r.whole(dir, by)
+	if err != nil {
+		return err
+	}
+	return os.RemoveAll(full)
+}
+
 func (r Real) replace(full string, data []byte) error {
 	mode, err := r.place(full)
 	if err != nil {

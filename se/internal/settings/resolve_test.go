@@ -13,11 +13,11 @@ import (
 // params are made-up parameters for the unit tests.
 func params() []Param {
 	return []Param{
-		{Key: "finding.no-example", Type: "text", Default: "error", Values: []string{"off", "info", "warn", "error", "critical"}},
-		{Key: "plan.deadline", Type: "text", Default: ""},
-		{Key: "workers.cap", Type: "int", Default: 2},
-		{Key: "rule.links.level", Type: "text", Default: "error"},
-		{Key: "guard.no-example", Type: "text", Default: "on", Values: []string{"on", "off"}, Guard: true},
+		{Key: "finding.no-example", Schema: `"off" | "info" | "warn" | *"error" | "critical"`},
+		{Key: "plan.deadline", Schema: `string | *""`},
+		{Key: "workers.cap", Schema: `int | *2`},
+		{Key: "rule.links.level", Schema: `string | *"error"`},
+		{Key: "guard.no-example", Schema: `*"on" | "off"`, Guard: true},
 	}
 }
 
@@ -89,8 +89,8 @@ func TestHandEditAppliesAtNextRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	ss = h.write(t)
-	if s := find(t, ss, "finding.no-example"); s.Value != "error" || s.Source != "default" {
-		t.Errorf("after se.yaml is gone: %v (%s); want error (default)", s.Value, s.Source)
+	if s := find(t, ss, "finding.no-example"); s.Value != "warn" || s.Source != "default" {
+		t.Errorf("after se.yaml is gone: %v (%s); want warn (default)", s.Value, s.Source)
 	}
 }
 
@@ -174,7 +174,7 @@ func firstProblem(_ map[string]Entry, probs []*msg.Refusal) *msg.Refusal {
 }
 
 // T5: a guard above the default needs a reason; without one it stays where it was.
-func TestGuardNeedsAReason(t *testing.T) {
+func TestGuardNeedsWhy(t *testing.T) {
 	ss, probs := Resolve(params(), project(t, "guard.no-example: \"off\"\n"), nil)
 	if s := find(t, ss, "guard.no-example"); s.Value != "on" || s.Source != "default" || len(probs) != 1 {
 		t.Errorf("a guard off without why: %v (%s) with %d problems; want on (default) with 1", s.Value, s.Source, len(probs))
@@ -199,7 +199,7 @@ func TestComponentsFromTheInstallRecord(t *testing.T) {
 	manifests := sio.Value{Name: "registry/manifests", Provided: true, Messages: []msg.Message{&msg.Item{
 		Path: "m/settings.yaml", Template: "manifest/1", Hash: "1",
 		Fields: map[string]any{"element": "settings", "parameters": []any{map[string]any{
-			"key": "component.release-notes", "type": "text", "default": "off", "values": []any{"on", "off"}}}}}}}
+			"key": "component.release-notes", "schema": `"on" | *"off"`}}}}}}
 	install := sio.Value{Name: "install/record", Provided: true, Messages: []msg.Message{&msg.Item{
 		Path: "install/record", Template: "install-record/1", Hash: "1",
 		Fields: map[string]any{"version": "0.9.1", "components": map[string]any{"release-notes": "1.0", "vale": "3.7"}}}}}
@@ -209,7 +209,7 @@ func TestComponentsFromTheInstallRecord(t *testing.T) {
 	}
 	got := map[string]any{}
 	for _, p := range ps {
-		got[p.Key] = p.Default
+		got[p.Key] = p.Default()
 	}
 	if len(ps) != 2 || got["component.release-notes"] != "off" || got["component.vale"] != "on" {
 		t.Errorf("Params: %v; want component.release-notes off (the manifest's) and component.vale on", got)

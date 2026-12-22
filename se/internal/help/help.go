@@ -185,6 +185,9 @@ func Answer(es []Entry, question string) *msg.Answer {
 		return &msg.Answer{Lines: lines,
 			Text: fmt.Sprintf("no exact help entry for %q; %d entries match", q, len(lines))}
 	}
+	if l := strings.TrimRight(q, "0123456789?*"); len(l) == 1 && l != q && l == strings.ToUpper(l) {
+		return Answer(es, l) // a count of the status bar, such as N01: its letter
+	}
 	return &msg.Answer{
 		Text: fmt.Sprintf("no help entry for %q; se help lists the commands, se help <word> searches the entries", q)}
 }

@@ -12,7 +12,7 @@ As someone curious about SE, I want to try it with one line and no setup, so tha
 | You do | SE does |
 |---|---|
 | Copy the line for your system from SE's README on GitHub |  |
-| Run it; it needs only the system's shell and package manager | Fetches itself, installs what is missing, and starts a session with your agent. The agent identifies itself as an SE agent, shows where the documentation is, and asks what to do next |
+| Run it; it needs only the system's shell and package manager | Fetches itself, installs what is missing, and starts a session with your agent. The status bar shows that SE is there, says what comes next, and has a link to the help |
 | Later: run RUNME again, or name a version | Skips what is installed and starts the session. A newer version exists: tells you, and updates only on your yes, or moves to the version you named |
 
 Assumes: PowerShell and winget on Windows; bash and a package manager on Linux.

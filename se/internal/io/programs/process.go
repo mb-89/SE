@@ -55,6 +55,8 @@ func StampOf(path string) string {
 	return fmt.Sprintf("%d %d", fi.Size(), fi.ModTime().UnixNano())
 }
 
+// Detached starts exe so that it outlives this process. It runs in the temp folder, not in the folder of the caller: that
+// one may go away while the program runs, and Git then fails in it.
 func (Process) Detached(exe string, args, env []string) error {
 	if _, err := os.Stat(exe); err != nil {
 		return fmt.Errorf("no program at %s to start: %w", exe, err)

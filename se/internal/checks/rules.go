@@ -9,12 +9,14 @@ import (
 	"slices"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/vc"
+	wstate "se/internal/work/state"
 )
 
 // Module is one module of `modules.yaml` (C17, modules/1): its folder, whether it is an I/O module, its contract
@@ -143,6 +145,14 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		if inModule() {
 			return nil
 		}
+		doc, ok := t.shaped(p, b)
+		if ok {
+			return nil
+		}
+		if doc != "" {
+			return []Finding{{Cause: p + " serves no requirement that a document names",
+				Remedy: "name the file in " + doc + ", with what it does and the requirement it serves; or delete it"}}
+		}
 		remedy := "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"
 		if len(t.modules("")) == 0 && len(t.elements()) == 0 && !t.anItem() {
 			remedy = noItem
@@ -161,6 +171,11 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if code && len(comments(b, "traces")) == 0 && inModule() { // it names a use of a contract, and its module is its trace
 		return nil
 	}
+	if code {
+		if _, ok := t.shaped(p, b); ok { // R1 of docs/need.md: a line in a document, and no item of its own
+			return nil
+		}
+	}
 	if code && !slices.ContainsFunc(to, vc.ItemForm) { // words that are no trace: serves: static files
 		return bare()
 	}
@@ -172,6 +187,19 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		cause += " (no item " + strings.Join(to, ", ") + ")"
 	}
 	return []Finding{{Cause: cause, Remedy: remedy}}
+}
+
+// shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
+func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
+	var holds []msg.Hold
+	for _, s := range t.steps() {
+		holds = append(holds, s.Holds...)
+	}
+	return wstate.Traced(holds, p, string(b), func(p string) string {
+		t.rests.links = append(t.rests.links, p)
+		text, _ := t.read(p) // a document that is not there names nothing
+		return string(text)
+	})
 }
 
 // tracesOf gives the name of the item or the code file p and what it traces to; a name of "" when p needs no trace. A

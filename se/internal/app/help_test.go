@@ -63,6 +63,11 @@ func TestHelpAnswersInTheShell(t *testing.T) {
 		"what is a guardrail?": "A guardrail is a check that SE runs on your work",
 		"guard.files.outside":  "A write outside the repository is refused",
 		"zebra":                "no help entry for",
+		"N01":                  "status bar (term)", // as the status bar writes a count
+		"W??":                  "status bar (term)",
+		"shape":                "shape step (term)",
+		"red step":             "the tests, before the code",
+		"uninstall":            "RUNME setup remove",
 	} {
 		if code, out, errs := run(x, "", append([]string{"help"}, strings.Fields(q)...)...); code != 0 || !strings.Contains(out, want) || errs != "" {
 			t.Errorf("se help %s: %d %q %q; want %q", q, code, out, errs, want)

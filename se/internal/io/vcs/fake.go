@@ -123,7 +123,10 @@ func (f *Fake) SetConfig(key, value string) { f.config[key] = value }
 func (f *Fake) SetRemoteHEAD(remote, branch string) { f.heads[remote] = branch }
 
 // Init makes the folder a repository on the branch, with no commit yet.
-func (f *Fake) Init(branch string) { f.repo, f.head = true, branch }
+func (f *Fake) Init(branch string) error {
+	f.repo, f.head = true, branch
+	return nil
+}
 
 // InitBare makes a bare repository at url, for AddRemote.
 func (f *Fake) InitBare(url string) *Bare {
