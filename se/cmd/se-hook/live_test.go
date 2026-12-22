@@ -248,6 +248,8 @@ func TestRealOpenSessionHoldsTheHub(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	if r.alive() {
+		b, _ := os.ReadFile(filepath.Join(r.daemon.Dir, "diag.txt"))
+		t.Logf("%s", b)
 		t.Error("the daemon still runs after the session ended and its idle time passed")
 	}
 }

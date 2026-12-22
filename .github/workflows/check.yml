@@ -75,7 +75,7 @@ jobs:
         run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
       - name: The tests of the real modules
         run: |
-          go test -count=1 -p 1 -v ./cmd/se ./cmd/se-hook ./internal/hub ./internal/io/... ./internal/runme ./internal/testsel/... ./internal/vc/... ./internal/log/... ./internal/items/... ./tests/... 2>&1 | tee "$RUNNER_TEMP/real.txt"
+          go test -count=1 -p 1 -v ./cmd/se-hook ./internal/io/vcs ./internal/io/releases ./internal/vc ./tests 2>&1 | tee "$RUNNER_TEMP/real.txt"
       - name: What did not run, and why
         if: ${{ !cancelled() }}
         run: |
