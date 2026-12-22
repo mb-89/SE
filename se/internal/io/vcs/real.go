@@ -80,12 +80,36 @@ func causeFirst(text string) string {
 	return text
 }
 
+// settings are the settings that each git command of SE gets. Those of the person or of the repository change what git
+// writes and what it takes, and SE reads the one and gives the other: they do not count here.
+func settings() []string {
+	return []string{
+		"color.ui=false",           // no pager: git starts one for a terminal only
+		"log.showSignature=false",  // it writes what gpg says before each commit
+		"log.showRoot=true",        // the files of the first commit
+		"diff.orderFile=/dev/null", // so on Windows, too
+		"status.showUntrackedFiles=normal",
+		"trailer.separators=:",
+		"i18n.logOutputEncoding=UTF-8", "i18n.commitEncoding=UTF-8",
+		"commit.cleanup=whitespace", // a line that begins with # stays
+		"merge.log=false",           // it writes a list after the trailers, which then are none
+	}
+}
+
+// command is the git program with the settings and the language that SE reads, and with env more in the environment. at
+// are the flags that name the repository; args begins with the name of the command.
+func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
+	for _, s := range settings() {
+		at = append(at, "-c", s)
+	}
+	c := exec.Command("git", append(at, args...)...)
+	c.Env = slices.Concat(c.Environ(), []string{"LANGUAGE=C"}, r.Env, env) // SE knows a refusal by its words
+	return c
+}
+
 // gitWith is git with more variables of the environment for this one call.
 func (r *Real) gitWith(env []string, stdin string, args ...string) (string, error) {
-	c := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
-	if len(r.Env)+len(env) > 0 {
-		c.Env = append(append(c.Environ(), r.Env...), env...)
-	}
+	c := r.command(env, []string{"-C", r.Dir}, args...)
 	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
@@ -579,9 +603,9 @@ func (r *Real) Remotes() ([]sio.Remote, error) {
 	}
 	rs := []sio.Remote{}
 	for _, l := range lines(out) {
-		f := strings.Fields(l)
-		if len(f) == 3 && f[2] == "(fetch)" {
-			rs = append(rs, sio.Remote{Name: f[0], URL: f[1]})
+		name, rest, _ := strings.Cut(l, "\t")
+		if url, _, ok := strings.Cut(rest, " (fetch)"); ok { // in a partial clone the filter comes after it
+			rs = append(rs, sio.Remote{Name: name, URL: url})
 		}
 	}
 	sort.Slice(rs, func(i, j int) bool { return rs[i].Name < rs[j].Name })

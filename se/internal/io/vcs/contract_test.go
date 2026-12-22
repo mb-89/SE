@@ -1278,7 +1278,10 @@ var author = []string{"GIT_AUTHOR_NAME=SE Test", "GIT_AUTHOR_EMAIL=test@example.
 	"GIT_AUTHOR_DATE=" + date.Format(time.RFC3339), "GIT_COMMITTER_DATE=" + date.Format(time.RFC3339),
 	"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1"}
 
-func TestReal(t *testing.T) {
+func TestReal(t *testing.T) { realSuite(t, author) }
+
+// realSuite runs the suite on git with the environment env.
+func realSuite(t *testing.T, env []string) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
@@ -1306,8 +1309,8 @@ func TestReal(t *testing.T) {
 			return p
 		}
 		return rig{
-			g:      real(t, &Real{Dir: dir, Env: author, Local: resolve.BuiltinTable().Local}),
-			id:     RealIdentity{Env: author},
+			g:      real(t, &Real{Dir: dir, Env: env, Local: resolve.BuiltinTable().Local}),
+			id:     RealIdentity{Env: env},
 			author: "SE Test <test@example.invalid>",
 			remove: func(p string) {
 				if err := os.Remove(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
@@ -1421,7 +1424,7 @@ func TestReal(t *testing.T) {
 			clone: func(remote string) sio.VersionControl {
 				w := filepath.Join(t.TempDir(), "clone")
 				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
-				return real(t, &Real{Dir: w, Env: author})
+				return real(t, &Real{Dir: w, Env: env})
 			},
 		}
 	})
