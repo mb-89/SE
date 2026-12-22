@@ -9,11 +9,11 @@ item with the same ID. Nothing here is on an issue.
 
 | Issue | What the new text changes |
 |---|---|
-| #2515 Gate steps | Two sentences: a gate passes by the bless of its issue |
-| #2516 Gate verdict | New: the form, the lines in the merge, what goes |
-| #2517 Notes before a gate | The issue asks for the backlog; the file with your answers goes |
-| #2518 Delta reviews | The base is the last review, so a repair before the bless is a small review too |
-| #2519, #2601, #2816 | No change: they do not touch who passes a gate |
+| The gate steps (#2515) | Two sentences: a gate passes by the bless of its issue |
+| The verdict on a gate (#2516) | New: the form, the lines in the merge, what goes |
+| The notes before a gate (#2517) | The issue asks for the backlog; the file with your answers goes |
+| The review of a late change (#2518) | The base is the last review, so a repair before the bless is a small review too |
+| The process followed, green points and open points (#2519, #2601, #2816) | No change: they do not touch who passes a gate |
 
 ## How it runs
 
@@ -44,9 +44,12 @@ I walked steps 1, 3 and 4 in a sandbox, with the built programs and real Git. Th
 
 ## What the spike removes
 
-The question y or N of `se gate-6`; the request `gate/verdict` with its ports and its place in `acts.reserved`; the commit of a
-verdict with four kinds of lines; the check that each fix is named; the line "work on:" of `/se:next`; the state `failed`.
-Nobody calls `vc.PushGate` any more. #2804 wants to remove it, so it stands on the list of unreached parts again.
+- The question y or N of `se gate-6`.
+- The request `gate/verdict` with its ports, and its place in `acts.reserved`.
+- The commit of a verdict with four kinds of lines, and the check that each fix is named.
+- The line "work on:" of `/se:next`, and the state `failed` of a gate.
+
+Nobody calls `vc.PushGate` any more. An open issue wants to remove it (#2804), so it stands on the list of unreached parts again.
 
 ## Open
 
