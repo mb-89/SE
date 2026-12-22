@@ -215,6 +215,11 @@
     "Type": "request",
     "Answers": "answer"
   },
+  "pages/show": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "pages/snapshot": {
     "Kind": "request",
     "Type": "request",

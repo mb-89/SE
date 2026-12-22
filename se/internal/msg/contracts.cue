@@ -870,6 +870,14 @@ package msg
 	guarantee: #Answer
 }
 
+#requests: "pages/show": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "serves a page that SE draws itself, such as the form of a template, and opens it in the browser of this machine; item names the document or item that a form changes (PG2.3)"
+	assume: args: close({page: #Text, item?: #DocPath})
+	guarantee: #Answer & {link: #Text}
+}
+
 #requests: "pages/form": {
 	asks:     "request"
 	answers:  "answer"

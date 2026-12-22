@@ -21,17 +21,24 @@ type Kind int
 const (
 	// Vault is a page that SE gives as an obs vault; obs-html serves it live (D2).
 	Vault Kind = iota + 1
+	// Ready is a page that its package draws whole, such as a form (PG2.3): Bytes gives the finished file. Nothing draws
+	// it again while it is open, for a person types into it.
+	Ready
 )
 
 // Ask is what a page's content gets: the workspace that asks.
-type Ask struct{ Workspace string }
+type Ask struct {
+	Workspace string
+	Served    bool // SE serves the page now; else it goes into a file
+}
 
-// Page is one page of the page list (D7). A Vault page gives Content.
+// Page is one page of the page list (D7). A Vault page gives Content, a Ready page Bytes.
 type Page struct {
 	Name     string
 	Kind     Kind
 	Document bool
 	Content  func(Ask) (frame.Page, error)
+	Bytes    func(ask Ask, choices map[string]string) ([]byte, error)
 	Rule     Rule // what a snapshot holds; nil: the page cannot be snapshotted (D12)
 }
 
@@ -62,7 +69,7 @@ func (l *List) Register(p Page) error {
 		return fmt.Errorf("a page without a name")
 	case l.pages[p.Name].Name != "":
 		return fmt.Errorf("the page %s is registered twice", p.Name)
-	case p.Kind != Vault || p.Content == nil:
+	case (p.Kind != Vault || p.Content == nil) && (p.Kind != Ready || p.Bytes == nil):
 		return fmt.Errorf("the page %s has no content", p.Name)
 	}
 	l.pages[p.Name] = p

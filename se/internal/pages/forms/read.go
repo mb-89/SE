@@ -20,9 +20,6 @@ import (
 // project, so it is no open finding.
 const Rule = "pages.form-answer"
 
-// HomeMeta names the entry of a form page that holds the file of its document or item; a form of a new one has none.
-const HomeMeta = "se-home"
-
 // Module reads returned forms in one workspace.
 type Module struct {
 	Call  func(name string, args map[string]any) (msg.Message, error) // an ask of the hub, for the person of the form
@@ -35,7 +32,9 @@ type Result struct {
 	Item     string            // the file that got the answers; "" when nothing was written
 	Saved    int               // how many answers were taken
 	Problems []widgets.Problem // each bad answer with its place, in the order of the form
-	Drawn    widgets.Drawn     // the form drawn again, with the answers and their problems
+	Template string            // the template of the form
+	Home     string            // the file that the form was made for; "" for something new
+	Answers  map[string]any    // what came back, for the form that is drawn again
 }
 
 // Text gives the result in one line for the person.
@@ -81,7 +80,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	home := sedoc.Meta(page, HomeMeta)
+	home := sedoc.Meta(page, sedoc.HomeMeta)
 	k, err := m.kind(d.Template)
 	if err != nil {
 		return Result{}, err
@@ -97,7 +96,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 	default:
 		home = to
 	}
-	isNew := sedoc.Meta(page, HomeMeta) == ""
+	isNew := sedoc.Meta(page, sedoc.HomeMeta) == ""
 
 	found := k.check(answers)
 	keep, wrong := answers, false
@@ -110,7 +109,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 	for _, p := range k.check(keep) {
 		wrong, open = wrong || p.wrong, open || !p.wrong
 	}
-	res := Result{}
+	res := Result{Template: d.Template, Home: sedoc.Meta(page, sedoc.HomeMeta), Answers: answers}
 	order := func(ps string) []int { return nil }
 	if fields, err := widgets.Fields(k.schema, answers); err == nil {
 		order = func(p string) []int { return rank(fields, strings.Split(strings.TrimPrefix(p, "/"), "/")) }
@@ -128,8 +127,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 		}
 		res.Item, res.Saved = home, saved
 	}
-	res.Drawn, err = widgets.Form(k.schema, answers, res.Problems)
-	return res, err
+	return res, nil
 }
 
 var answersBlock = regexp.MustCompile(`(?s)<script type="application/json" id="se-answers">(.*?)</script>`)

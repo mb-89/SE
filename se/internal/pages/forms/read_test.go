@@ -20,7 +20,6 @@ import (
 	"se/internal/pages/forms/widgets"
 	"se/internal/resolve"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/internal/testkit/fakehub"
 	"se/internal/testkit/itemindex"
 	"se/std"
@@ -29,8 +28,9 @@ import (
 // world is a project with the write gate and the items on a hub in memory.
 type world struct {
 	*Module
-	t    *testing.T
-	tree *files.Fake
+	pages *Workspace
+	t     *testing.T
+	tree  *files.Fake
 }
 
 func newWorld(t *testing.T, project map[string]string) *world {
@@ -43,10 +43,6 @@ func newWorld(t *testing.T, project map[string]string) *world {
 		if err := tree.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)
 		}
-	}
-	set, found := templates.Load(templates.Default())
-	if len(found) > 0 {
-		t.Fatal(found)
 	}
 	g := vcs.NewFake(tree)
 	if err := g.Init("main"); err != nil {
@@ -76,7 +72,15 @@ func newWorld(t *testing.T, project map[string]string) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
-	return &world{t: t, tree: tree, Module: For(port(pages.ModuleName), &msg.Request{Actor: "person", Proof: "typed command"}, set)}
+	w := &Workspace{Port: port(pages.ModuleName), Files: tree, Clock: now}
+	if stop, err = w.Serve(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	if err := w.load(); err != nil {
+		t.Fatal(err)
+	}
+	return &world{t: t, tree: tree, pages: w, Module: w.reader(&msg.Request{Actor: "person", Proof: "typed command"})}
 }
 
 // filled gives a form page of the template ref for the document was in the file home, with the answers as they came back.
@@ -224,11 +228,6 @@ func TestEachBadAnswerIsNamed(t *testing.T) {
 	}
 	if a := r.Answer(); len(a.Lines) != 5 || !strings.HasPrefix(a.Text, "Saved ") || !strings.HasPrefix(a.Lines[0], Rule+" title: ") {
 		t.Errorf("the answer: %+v", a)
-	}
-	for _, p := range r.Problems {
-		if !strings.Contains(r.Drawn.HTML, "<p>") || p.Text == "" {
-			t.Errorf("%s is not drawn", p.Pointer)
-		}
 	}
 	for name, c := range map[string]struct {
 		field string

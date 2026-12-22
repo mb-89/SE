@@ -10,6 +10,38 @@ commands:
       session: gives the link of the cockpit in the chat
       tool: gives the agent the link of the cockpit
     request: pages/open
+  - name: open
+    purpose: open the form of a template in the browser
+    help: Opens a form page of SE, such as form-requirement. You fill it and press Send - SE checks your answers at once and marks a wrong one at its field. With --item it changes a document or item that is there. An unknown name lists the pages.
+    places:
+      shell: serves the page and opens it in the browser
+      tool: serves the page and opens it in the browser of the person
+    request: pages/show
+    inputs:
+      - name: page
+        type: text
+        help: the page, for example form-requirement
+        positional: true
+        required: true
+      - name: item
+        type: text
+        help: the Markdown file of the document or item to change
+  - name: snapshot
+    purpose: make a form as one file for somebody without SE
+    help: Writes a form page as one file into the folder review, which stays out of Git. It opens with no network and keeps its answers with Save. SE asks which document or item it is for; new gives an empty form. The file comes back with se form.
+    places:
+      shell: writes the file and prints its path, or what it needs to know first
+      tool: writes the file and gives its path, or what to ask the person
+    request: pages/snapshot
+    inputs:
+      - name: page
+        type: text
+        help: the page, for example form-requirement
+        positional: true
+        required: true
+      - name: choices
+        type: text
+        help: the answers to the questions of the page, for example item=new or item=docs/store.md
   - name: form
     purpose: take the answers of a form that came back
     help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
@@ -58,6 +90,7 @@ ports:
   open: {port: answer request answer, name: pages/open}
   snapshot: {port: answer request answer, name: pages/snapshot}
   form: {port: answer request answer, name: pages/form}
+  show: {port: answer request answer, name: pages/show}
   doc-get: {port: call request answer, name: doc/get}
   doc-create: {port: call request answer, name: doc/create}
   doc-patch: {port: call request answer, name: doc/patch}
@@ -80,4 +113,8 @@ ports:
   log: {port: call log answer, name: log/append}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/pages]
+code: [internal/pages, process/pages]
+
+# The paths the module owns (MOD1.5): the snapshots of its pages. A .gitignore in the folder keeps them out of Git.
+owns:
+  - {path: "review/"}

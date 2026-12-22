@@ -4,6 +4,7 @@ import (
 	"path"
 
 	"se/internal/io/browser"
+	"se/internal/msg"
 	"se/internal/pages/frame"
 )
 
@@ -60,6 +61,10 @@ func Open(l *List, d OpenDoors, ask Ask, name string) (Opened, error) {
 	}
 	if d.Cloud {
 		return Opened{Text: CloudLine}, nil
+	}
+	if p.Kind != Vault {
+		return Opened{}, &msg.Refusal{Cause: "the page " + name + " is no page of obs", Expectation: "a page that obs-html serves",
+			Remedy: "open it with se open " + name}
 	}
 	content, err := p.Content(ask)
 	if err != nil {

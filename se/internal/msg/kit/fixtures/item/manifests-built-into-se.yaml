@@ -172,6 +172,10 @@
         name:
           - settings/effective
         port: in settings
+      show:
+        name:
+          - pages/show
+        port: call request answer
       snapshot:
         name:
           - pages/snapshot
@@ -192,7 +196,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ed7ddd5bbc25
+  hash: 5e0789c46166
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -834,6 +838,10 @@
         name:
           - pages/import
         port: call request answer
+      show:
+        name:
+          - pages/show
+        port: call request answer
       snapshot:
         name:
           - pages/snapshot
@@ -849,7 +857,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: f7f4d00a24fe
+  hash: 9a352459247e
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1518,6 +1526,7 @@
   fields:
     code:
       - internal/pages
+      - process/pages
     commands:
       - help: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         name: cockpit
@@ -1527,6 +1536,38 @@
           tool: gives the agent the link of the cockpit
         purpose: open the cockpit
         request: pages/open
+      - help: Opens a form page of SE, such as form-requirement. You fill it and press Send - SE checks your answers at once and marks a wrong one at its field. With --item it changes a document or item that is there. An unknown name lists the pages.
+        inputs:
+          - help: the page, for example form-requirement
+            name: page
+            positional: true
+            required: true
+            type: text
+          - help: the Markdown file of the document or item to change
+            name: item
+            type: text
+        name: open
+        places:
+          shell: serves the page and opens it in the browser
+          tool: serves the page and opens it in the browser of the person
+        purpose: open the form of a template in the browser
+        request: pages/show
+      - help: Writes a form page as one file into the folder review, which stays out of Git. It opens with no network and keeps its answers with Save. SE asks which document or item it is for; new gives an empty form. The file comes back with se form.
+        inputs:
+          - help: the page, for example form-requirement
+            name: page
+            positional: true
+            required: true
+            type: text
+          - help: the answers to the questions of the page, for example item=new or item=docs/store.md
+            name: choices
+            type: text
+        name: snapshot
+        places:
+          shell: writes the file and prints its path, or what it needs to know first
+          tool: writes the file and gives its path, or what to ask the person
+        purpose: make a form as one file for somebody without SE
+        request: pages/snapshot
       - help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
         inputs:
           - help: the form page that came back
@@ -1549,6 +1590,12 @@
         text: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         topic: cockpit
       - kind: command
+        text: Opens a form page of SE, such as form-requirement. You fill it and press Send - SE checks your answers at once and marks a wrong one at its field. With --item it changes a document or item that is there. An unknown name lists the pages.
+        topic: open
+      - kind: command
+        text: Writes a form page as one file into the folder review, which stays out of Git. It opens with no network and keeps its answers with Save. SE asks which document or item it is for; new gives an empty form. The file comes back with se form.
+        topic: snapshot
+      - kind: command
         text: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
         topic: form
       - kind: term
@@ -1564,6 +1611,8 @@
         what: the browser and its File System Access
       obs:
         what: obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)
+    owns:
+      - path: review/
     parameters: []
     part: true
     ports:
@@ -1694,6 +1743,10 @@
         name:
           - settings/effective
         port: in settings
+      show:
+        name:
+          - pages/show
+        port: answer request answer
       snapshot:
         name:
           - pages/snapshot
@@ -1722,7 +1775,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 021d1c444cf5
+  hash: 965f1dd801e3
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

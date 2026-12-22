@@ -179,7 +179,7 @@ func (d *drawer) single(n *node, id string) {
 		if n.kind == Whole {
 			mode = "numeric"
 		}
-		fmt.Fprintf(&d.b, "<input type=\"text\" autocomplete=\"off\" class=\"num\" inputmode=\"%s\" value=\"%s\"%s>", mode, html.EscapeString(text), attrs)
+		fmt.Fprintf(&d.b, "<input type=\"text\" autocomplete=\"off\" data-dictate=\"off\" class=\"num\" inputmode=\"%s\" value=\"%s\"%s>", mode, html.EscapeString(text), attrs)
 	case Text:
 		if (n.Hint != "" || n.Name == "") && !strings.ContainsAny(text, "\r\n") { // one line, unless it holds more
 			fmt.Fprintf(&d.b, "<input type=\"text\" autocomplete=\"off\" value=\"%s\"%s>", html.EscapeString(text), attrs)

@@ -15,6 +15,7 @@ package msg
 }
 
 #requests: "pages/snapshot": {
+	commands: ["snapshot"]
 	examples: "se snapshot status": {
 		ask: {args: page: "status", actor: "person", proof: "typed command"}
 		answer: link: =~"^review/status-"
@@ -23,6 +24,19 @@ package msg
 		ask:            {args: page: "plan", actor: "agent", session: "s-41"}
 		outside_assume: false
 		reply: refused: {cause: "the page plan has no snapshot rule", expectation: "a page gives the rule of what its snapshot holds", remedy: "snapshot another page, or give the page plan a rule in its page package"}
+	}
+}
+
+#requests: "pages/show": {
+	commands: ["open"]
+	examples: "se open form-requirement": {
+		ask: {args: page: "form-requirement", actor: "person", proof: "typed command"}
+		answer: link: =~"^http://127\\.0\\.0\\.1:"
+	}
+	errors: "no such page": {
+		ask:            {args: page: "form-nothing", actor: "person", proof: "typed command"}
+		outside_assume: false
+		reply: refused: {cause: "no page form-nothing", expectation: "a page of SE", remedy: "ask for one of: form-requirement"}
 	}
 }
 
