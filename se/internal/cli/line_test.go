@@ -590,3 +590,16 @@ func TestRefusedStartShowsEveryError(t *testing.T) {
 		t.Errorf("the refusal lines: %q", got)
 	}
 }
+
+// F11.f: a setting shows who set it only when its file says so: a program can write se.yaml too.
+func TestShowNamesTheSetterItKnows(t *testing.T) {
+	for want, s := range map[string]*msg.Settings{
+		"guard.a = off (project, person: why)": {Key: "guard.a", Value: "off", Source: "project", By: "person", Why: "why"},
+		"guard.a = off (project: why)":         {Key: "guard.a", Value: "off", Source: "project", By: "project", Why: "why"},
+		"guard.a = block (default, se)":        {Key: "guard.a", Value: "block", Source: "default", By: "se"},
+	} {
+		if got := cli.Show(s); got != want {
+			t.Errorf("%q; want %q", got, want)
+		}
+	}
+}

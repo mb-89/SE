@@ -793,7 +793,7 @@ func Show(m msg.Message) string {
 		return strings.Join(lines, "\n")
 	case *msg.Settings:
 		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, a.Source)
-		if a.By != "" {
+		if a.By != "" && a.By != a.Source { // a source as the setter: SE does not know who wrote the file
 			s += ", " + a.By
 		}
 		if a.Why != "" {

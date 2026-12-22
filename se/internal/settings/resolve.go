@@ -252,14 +252,15 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 	for _, k := range keys {
 		p := byKey[k]
 		s := &msg.Settings{Key: k, Value: p.Default, Source: FromDefault, By: "se"}
-		// apply takes a layer's value over the one below; a value the parameter does not take leaves that one
+		// apply takes a layer's value over the one below; a value the parameter does not take leaves that one. With no
+		// word in the file of who set it, the setter is the layer: a program can write the file too
 		apply := func(v any, by, why, where, source string) {
 			v, r := p.take(v, why, where)
 			if r != nil {
 				probs = append(probs, r)
 				return
 			}
-			s = &msg.Settings{Key: k, Value: v, Source: source, By: cmp.Or(by, "person"), Why: why} // DEC-7a: only a person writes the settings
+			s = &msg.Settings{Key: k, Value: v, Source: source, By: cmp.Or(by, source), Why: why}
 		}
 		if e, ok := project[k]; ok {
 			apply(e.Value, e.By, e.Why, ProjectFile, FromProject)
