@@ -362,8 +362,6 @@ type Harness interface {
 	// place of its own (the door puts `--chat <id>` after each se, CR-13 #815), for Answer.Input; "" when cmd is the
 	// call's own command. ErrNoRewrite: the dialect cannot rewrite a call.
 	Door(ev Event, cmd string) (input string, err error)
-	// SpawnDepth gives the subagent spawn depth in force under env, with the harness setting that sets it.
-	SpawnDepth(env map[string]string) (depth int, setting string)
 	// Folders gives the folders where the harness keeps its own files under env (Claude Code: its config folder
 	// and ~/.claude); the guard lets the agent write there (C29, CR-7 G3).
 	Folders(env map[string]string) []string

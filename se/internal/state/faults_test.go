@@ -35,7 +35,15 @@ func TestCommandsWithAFault(t *testing.T) {
 		}
 		return nil
 	}
-	output := func(tree *files.Fake) { _ = tree.Seed("ch6/goals.md", []byte("# Goals\n")) }
+	// output is a project with a process of its own, and the output of its step s3, which has an input.
+	output := func(tree *files.Fake, g *vcs.Fake) {
+		_ = tree.Seed(stepsFile, []byte(changeModel))
+		_ = tree.Seed("ch2/s.md", []byte("# Story\n"))
+		if _, err := g.CommitAll("the input", false); err != nil {
+			t.Fatal(err)
+		}
+		_ = tree.Seed("ch3/f.md", []byte("# Function\n"))
+	}
 	for name, c := range map[string]struct {
 		given   func(tree *files.Fake, g *vcs.Fake)
 		command func(x sio.IO) cli.Answer
@@ -44,16 +52,16 @@ func TestCommandsWithAFault(t *testing.T) {
 		half    string // the refusal of a second run after a first one that left something, and said what to do
 	}{
 		"a step": {
-			given:   func(tree *files.Fake, _ *vcs.Fake) { output(tree) },
-			command: func(x sio.IO) cli.Answer { return CommitStep(x, "kickoff") },
-			check:   func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step kickoff", "ch6/goals.md") },
+			given:   output,
+			command: func(x sio.IO) cli.Answer { return CommitStep(x, "s3") },
+			check:   func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step s3", "ch3/f.md") },
 			done:    "committed already"},
 		"step done": {
-			given: func(tree *files.Fake, g *vcs.Fake) { output(tree); _, _ = g.CommitAll("squashed", false) },
+			given: func(tree *files.Fake, g *vcs.Fake) { output(tree, g); _, _ = g.CommitAll("squashed", false) },
 			command: func(x sio.IO) cli.Answer {
-				return StepCmd(x, []string{"done", "kickoff", "--reason", "squashed"})
+				return StepCmd(x, []string{"done", "s3", "--reason", "squashed"})
 			},
-			check: func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step kickoff (marked done)") }},
+			check: func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step s3 (marked done)") }},
 		"a setting of the project": {
 			command: func(x sio.IO) cli.Answer {
 				return config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
@@ -86,6 +94,17 @@ func TestCommandsWithAFault(t *testing.T) {
 			check: func(x sio.IO, _ *vcs.Fake) error {
 				return errors.Join(holds(x, "docs/changes/CR-4.md", "theirs"), holds(x, "docs/changes/CR-5.md", "an idea"))
 			}},
+		"a change request that is dropped": {
+			given: func(tree *files.Fake, _ *vcs.Fake) {
+				_ = tree.Seed("docs/changes/CR-4.md", changeRequest{ID: "CR-4", Enters: "kickoff", State: "open", Idea: "an idea"}.text())
+			},
+			command: func(x sio.IO) cli.Answer {
+				return Change(x, []string{"drop", "CR-4", "--reason", "too late"}, items)
+			},
+			check: func(x sio.IO, _ *vcs.Fake) error {
+				return errors.Join(holds(x, "docs/changes/CR-4.md", "too late"), holds(x, "docs/changes/CR-4.md", "an idea"))
+			},
+			done: "closed already"},
 		"the handover": {
 			command: func(x sio.IO) cli.Answer { return Handover(x) },
 			check:   func(x sio.IO, _ *vcs.Fake) error { return holds(x, ".se/handover.md", "Next: kickoff") }},

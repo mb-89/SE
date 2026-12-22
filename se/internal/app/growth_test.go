@@ -98,7 +98,7 @@ func TestAStepCostsItsChange(t *testing.T) {
 			}
 		}},
 		{"a finding closed, up to work/state", func(t *testing.T, x sio.IO) {
-			if err := checks.Resolve(x, "doc-001", "notes/a.md"); err != nil {
+			if err := checks.Apply(x, []api.Finding{api.Closed("doc-001", "notes/a.md")}); err != nil {
 				t.Fatal(err)
 			}
 		}},

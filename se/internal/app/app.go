@@ -155,18 +155,9 @@ func calls() sio.Calls {
 			v, found, err := state.SettingCall(x, schema(), args)
 			return v, errors.Join(err, checks.Apply(x, found))
 		},
-		"E2.step":         state.StepCall,
-		"E2.gates":        state.GatesCall,
 		"E3.step_context": guidance.StepContextCall,
-		"E5.delegate":     delegate.DelegateCall,
-		"E7.results_for":  testsel.ResultsCall,
 		"E7.io_stale":     testsel.IOStaleCall,
 		"E7.os_suite":     testsel.OSSuiteCall,
-		"E9.logged":       learn.LoggedCall,
-		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
-			found, err := learn.LogCall(x, args)
-			return nil, errors.Join(err, checks.Apply(x, found))
-		},
 	}
 	maps.Copy(c, checks.Calls())
 	return c
