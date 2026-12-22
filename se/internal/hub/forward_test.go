@@ -3,6 +3,7 @@ package hub
 import (
 	"errors"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -153,6 +154,43 @@ func TestForwardedPortActsAsTheInstance(t *testing.T) {
 	if err := reader.Write("work/packages"); !errors.As(err, &r) {
 		t.Errorf("checks wrote work/packages: %v; want a refusal", err)
 	}
+}
+
+// A part that stops its responder, and a module host that goes, leave nothing behind on the workspace's bus: a call finds
+// no responder at once. Else it would wait for a module that is gone.
+func TestForwardedStopLeavesNoResponder(t *testing.T) {
+	h := newHostRig(t)
+	hb, end, err := Forwarded(h.top, keptBus{h.bus})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vc, _ := hb.Port("vc")
+	answer := func() func() {
+		t.Helper()
+		stop, err := vc.Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
+			return []msg.Message{&msg.Answer{Lines: []string{"REQ-1"}}}, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stop
+	}
+	call := func(when string, answered bool) {
+		t.Helper()
+		_, err := h.port("agent").Call("ids/take", &msg.Request{Kind: "ids/take", Args: map[string]any{"prefix": "REQ"}, Actor: "agent", Session: "s-1"})
+		var r *msg.Refusal
+		if answered && err != nil || !answered && (!errors.As(err, &r) || !strings.Contains(r.Cause, "no responder answers ids/take")) {
+			t.Errorf("%s: %v; want answered %v", when, err, answered)
+		}
+	}
+	stop := answer()
+	call("while it answers", true)
+	stop()
+	call("after its stop", false)
+	answer()
+	call("answered again", true)
+	end()
+	call("after the module host went", false)
 }
 
 // The integrator's test of MOD1.9.2: the module host's account reads and writes no workspace subject directly.

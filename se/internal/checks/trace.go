@@ -99,6 +99,9 @@ func Trace(x sio.IO, args []string) cli.Answer {
 			only = append(only, n.label)
 		}
 	}
+	if len(only) == 0 {
+		only = []string{"nothing"}
+	}
 	return cli.Result(strings.Join(append(lines, "serves only "+id+": "+strings.Join(only, ", ")), "\n"))
 }
 

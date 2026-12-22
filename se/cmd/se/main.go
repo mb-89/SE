@@ -30,6 +30,7 @@ import (
 	"se/internal/settings"
 	"se/internal/tools"
 	"se/internal/vc"
+	"se/internal/work"
 )
 
 func main() {
@@ -128,11 +129,12 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		}
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
-			if err == nil { // no daemon: this process runs the daemon's settings, steps, vc/read and items parts itself (PS1.5)
+			if err == nil { // no daemon: this process runs the daemon's parts itself (PS1.5)
 				startSettings(disk(env, top), b, clock.Real{})
 				startSteps(disk(env, top), b)
 				startVCRead(env, top, b, vc.NewIDs())
 				startItems(env, top, b, false)
+				work.Start(top, disk(env, top), b)
 			}
 			return b, err
 		}

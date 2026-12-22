@@ -78,6 +78,22 @@ jobs:
           echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
           pin() { sed -n "s/^\t$1 *= \"\(.*\)\"$/\1/p" internal/process/vale/vale.go; } # the one place that names the version
           go install "$(pin Module)@$(pin Version)"
+      # The open findings of this repository never grow: lower MAX when they fall. A rule that could not check fails too,
+      # but for the ones that need modules.yaml: SE itself has none yet.
+      - name: No new findings
+        if: ${{ runner.os == 'Linux' }}
+        env:
+          MAX: "3337"
+        run: |
+          go build -o "$RUNNER_TEMP/se" ./cmd/se
+          (cd .. && "$RUNNER_TEMP/se" check --all) > "$RUNNER_TEMP/findings.txt" 2>&1 || { cat "$RUNNER_TEMP/findings.txt"; exit 1; }
+          n=$(sed -n 's/^checked [0-9]* files: \([0-9]*\) finding.*/\1/p' "$RUNNER_TEMP/findings.txt")
+          if [ -z "$n" ] || grep "not checked:" "$RUNNER_TEMP/findings.txt" | grep -v "modules.yaml is missing" || [ "$n" -gt "$MAX" ]; then
+            tail -n 50 "$RUNNER_TEMP/findings.txt"
+            echo "::error::${n:-no count of} findings, and MAX is $MAX. Remedy: fix the new ones (se check <file> lists them)"
+            exit 1
+          fi
+          if [ "$n" -lt "$MAX" ]; then echo "::warning::$n findings: set MAX to $n in check.yml"; fi
       - name: The tests of the real modules
         run: |
           pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/real' . | xargs -n1 dirname | sort -u)
