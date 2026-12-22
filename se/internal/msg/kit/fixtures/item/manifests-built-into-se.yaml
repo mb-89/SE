@@ -200,6 +200,7 @@
       - internal/release
       - internal/testsel
       - internal/land
+      - internal/lsp
       - internal/testkit
       - tests
     commands:
@@ -696,7 +697,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 484fcb05daeb
+  hash: 58283c11fe28
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

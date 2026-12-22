@@ -312,5 +312,5 @@ owns:
   - {path: "modules.yaml", format: modules/1}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/checks, internal/release, internal/testsel, internal/land, internal/testkit, tests]
+code: [internal/checks, internal/release, internal/testsel, internal/land, internal/lsp, internal/testkit, tests]
 part: true

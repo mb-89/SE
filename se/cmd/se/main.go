@@ -52,6 +52,9 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
 	}
+	if len(os.Args) == 2 && os.Args[1] == "lsp" { // the language server, which an editor starts (MOD1.14)
+		os.Exit(serveLSP(os.Stdin, os.Stdout, os.Stderr))
+	}
 	mem := files.NewMemory()
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now())))
