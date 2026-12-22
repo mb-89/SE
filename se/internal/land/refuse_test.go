@@ -7,10 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/programs"
+	"se/internal/testsel"
 )
 
 // What a person loses when a push or a release goes on where it must stop. se test --mutate found that no test saw
@@ -197,5 +199,38 @@ func TestReleaseTwice(t *testing.T) {
 		}
 	}); !slices.Equal(names, []string{"v0.1.0"}) {
 		t.Errorf("tags %v", names)
+	}
+}
+
+// The report never says that all checks pass while a finding is open, and it names each push that ran under chat
+// settings: the person decides on the release by it.
+func TestReportSaysWhatIsOpen(t *testing.T) {
+	since := []sio.Commit{{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "4"}, {Key: "SE-Chat-Setting", Value: "rule.doc-003.on=false"}}},
+		{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "3"}}}, {}}
+	f := func(rule, severity string) checks.Finding { return checks.Finding{Rule: rule, Severity: severity} }
+	for _, c := range []struct {
+		open []checks.Finding
+		want string
+	}{
+		{nil, "passes: all checks"},
+		{[]checks.Finding{f("doc-003", "warning")}, "checks: 1 open finding: doc-003 (warning)"},
+		{[]checks.Finding{f("des-004", "error"), f("doc-003", "warning")}, "checks: 2 open findings: des-004 (error), doc-003 (warning)"},
+	} {
+		got := report("1.2.0", "minor", "release", since, testsel.Outcome{}, nil, nil, c.open)
+		want := []string{"1.2.0 (minor) on release: 2 pushes to dev", c.want, "project settings off default: none",
+			"chat settings: ignored, checks run again with project settings",
+			"pushes to dev under chat settings since the last tag: 1 (push 4: rule.doc-003.on=false)", "high risks: none"}
+		if !slices.Equal(got, want) {
+			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
+}
+
+// Two version tags on one commit: the higher number counts, not the later letter (0.10 comes after 0.9).
+func TestLastTagOrdersByNumber(t *testing.T) {
+	for _, tags := range [][]sio.Tag{{{Name: "v0.9.0", ID: "c1"}, {Name: "v0.10.0", ID: "c1"}}, {{Name: "v0.10.0", ID: "c1"}, {Name: "v0.9.0", ID: "c1"}}} {
+		if last, _ := lastTag(tags, []sio.Commit{{ID: "c1"}}); last != "v0.10.0" {
+			t.Errorf("%v: %s", tags, last)
+		}
 	}
 }
