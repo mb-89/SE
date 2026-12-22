@@ -4,7 +4,7 @@ element: learn
 commands:
   - name: note
     purpose: record a note with its source, and go on
-    help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro reads them.
+    help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
     places:
       shell: records the note from the shell
       session: records the note from this chat and says "noted"

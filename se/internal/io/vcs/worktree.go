@@ -17,32 +17,9 @@ func (r *Real) AddWorktree(dir, branch, base string) error {
 	return r.run("", "worktree", "add", "-q", "-b", branch, dir, base)
 }
 
-// WorktreeHooks: see sio.VersionControl. It turns on the per-worktree settings of the repository
-// (extensions.worktreeConfig) and sets core.hooksPath in the worktree's own settings. No hooks is the null
-// device: an empty core.hooksPath would make Git look for hooks in the worktree's top folder.
-func (r *Real) WorktreeHooks(dir, hooks string) error {
-	if _, err := r.git("", "config", "extensions.worktreeConfig", "true"); err != nil {
-		return err
-	}
-	if hooks == "" {
-		hooks = os.DevNull
-	}
-	return (&Real{Dir: dir, Env: r.Env}).run("", "config", "--worktree", "core.hooksPath", hooks)
-}
-
 // RemoveWorktree: see sio.VersionControl.
 func (r *Real) RemoveWorktree(dir string) error {
 	return r.run("", "worktree", "remove", "--force", "--force", dir)
-}
-
-// WorktreeHooksPath: see sio.VersionControl. Git run in the tree's folder reads every scope in order; --default
-// gives "" for none instead of exit 1.
-func (r *Real) WorktreeHooksPath(dir string) (string, error) {
-	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		return "", fmt.Errorf("fatal: '%s' is not a working tree", dir)
-	}
-	out, err := (&Real{Dir: dir, Env: r.Env}).git("", "config", "--get", "--default", "", "core.hooksPath")
-	return strings.TrimSpace(out), err
 }
 
 // MergeInto: see sio.VersionControl. git merge-tree computes the merged tree with no checkout; commit-tree and

@@ -14,7 +14,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
-	"se/internal/cli"
+	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -25,6 +25,7 @@ import (
 	"se/internal/items"
 	"se/internal/learn"
 	"se/internal/msg"
+	"se/internal/pages"
 	"se/internal/process"
 	"se/internal/settings"
 	"se/internal/state"
@@ -83,7 +84,7 @@ type machine struct {
 var machines sync.Map
 
 // daemon stands in for the daemon's parts of PS1.5 on the machine of x's hub: steps/resolved from the project's
-// process model, settings/effective, and vc/read over x's Git, on a bus of their own that stays open for the test.
+// process model, settings/effective, vc/read over x's Git, help/ask and pages/open, on a bus of their own that stays open for the test.
 func daemon(t *testing.T, x sio.IO) {
 	t.Helper()
 	var b sio.Hub = x.Hub                  // a bus that stays open for the test serves the parts itself
@@ -136,20 +137,23 @@ func daemon(t *testing.T, x sio.IO) {
 	}
 	t.Cleanup(stopTake)
 	t.Cleanup(work.Start(x.Dir, x.Files, b))
+	for name, serve := range map[string]func(sio.HubPort) (func(), error){help.ModuleName: help.Serve,
+		pages.ModuleName: func(p sio.HubPort) (func(), error) { return ServeCockpit(p, x.VCS) }} {
+		p, err := b.Port(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stop, err := serve(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(stop)
+	}
 }
 
 func run(x sio.IO, stdin string, args ...string) (int, string, string) {
 	var out, errs strings.Builder
 	code := Run(args, strings.NewReader(stdin), &out, &errs, x)
-	return code, out.String(), errs.String()
-}
-
-// runOld runs an old command of iteration 1 past the command line of the manifests (RG1.2 L9). The tests of old
-// commands whose names the manifests now own (new, push, retro) call it: the element code they test stays until
-// the package that rebuilds the element removes it.
-func runOld(x sio.IO, stdin string, args ...string) (int, string, string) {
-	var out, errs strings.Builder
-	code := old(withCalls(x), args, strings.NewReader(stdin), &out, &errs, cli.Line{})
 	return code, out.String(), errs.String()
 }
 
@@ -192,9 +196,9 @@ func TestHookInTheEventsFolder(t *testing.T) {
 		asked = append(asked, dir)
 		return project
 	}
-	ev := `{"session_id": "c1", "cwd": "/w/repo/ch6", "hook_event_name": "PreToolUse", "tool_name": "Bash", ` +
+	ev := `{"session_id": "c1", "cwd": "/w/repo/ch6", "hook_event_name": "PostToolUse", "tool_name": "Bash", ` +
 		`"tool_input": {"command": "python x.py"}}`
-	if code, _, errs := run(x, ev, "hook", "PreToolUse"); code != 0 || len(asked) != 1 || asked[0] != "/w/repo/ch6" {
+	if code, _, errs := run(x, ev, "hook", "PostToolUse"); code != 0 || len(asked) != 1 || asked[0] != "/w/repo/ch6" {
 		t.Fatalf("%d %q; asked %v", code, errs, asked)
 	}
 }
@@ -495,13 +499,13 @@ func TestNewWritesProjectFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
-	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.yaml, .gitignore, first commit") {
+	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.yaml, .gitignore, first commit") {
 		t.Fatalf("se new demo: %d %q %q", code, out, errs)
 	}
 	if _, err := tree.Read("demo/.vale.ini"); err == nil {
 		t.Fatal("se new wrote demo/.vale.ini")
 	}
-	if code, _, errs := runOld(x, "", "new"); code != 2 || !strings.Contains(errs, "not in a Git repository") {
+	if code, _, errs := run(x, "", "new"); code != 2 || !strings.Contains(errs, "not in a Git repository") {
 		t.Fatalf("se new with no name and no repository: %d %q", code, errs)
 	}
 	for _, se := range []bool{true, false} {
@@ -512,7 +516,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		}
 		_ = tree.Seed(".gitignore", []byte(ignore))
 		head, _ := x.VCS.Log("HEAD")
-		code, out, errs := runOld(x, "", "new")
+		code, out, errs := run(x, "", "new")
 		want := "nothing is missing"
 		if !se {
 			want = "wrote se.yaml, .gitignore; commit them"
@@ -526,7 +530,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		if l, _ := x.VCS.Log("HEAD"); len(l) != len(head) {
 			t.Fatalf("SE %v: se new committed", se)
 		}
-		if code, out, _ := runOld(x, "", "new"); code != 0 || !strings.Contains(out, "nothing is missing") {
+		if code, out, _ := run(x, "", "new"); code != 0 || !strings.Contains(out, "nothing is missing") {
 			t.Fatalf("SE %v, again: %d %q", se, code, out)
 		}
 	}
@@ -538,7 +542,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 func TestAgentNewInAForeignProject(t *testing.T) {
 	x, tree := world(t, false)
 	x.Env = map[string]string{"SE_CHAT": "c1"}
-	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "new SE project demo") {
+	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "new SE project demo") {
 		t.Fatalf("new demo: %d %q %q", code, out, errs)
 	}
 	for _, p := range []string{"demo/se.yaml"} {
@@ -548,16 +552,13 @@ func TestAgentNewInAForeignProject(t *testing.T) {
 	}
 }
 
-// CR-9 K1 (C29 use 9, E6 b2 and b3; UC6, Q3): in a foreign project the hooks before and after a tool call allow it
-// and write no file of SE's: no op log, no findings, nothing else.
+// CR-9 K1 (C29 use 9, E6 b2 and b3; UC6, Q3): in a foreign project the hook after a tool call allows it
+// and writes no file of SE's: no op log, no findings, nothing else.
 func TestHooksInAForeignProject(t *testing.T) {
 	x, tree := world(t, false)
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C12": {"users": []}}}`))
 	before := tree.Snapshot()
 	for _, c := range []struct{ hook, tool, in string }{
-		{"PreToolUse", "Write", `{"file_path": "ch6/contracts.json", "content": "x"}`},
-		{"PreToolUse", "Bash", `{"command": "python tools/gen.py > out.txt"}`},
-		{"PreToolUse", "Bash", `{"command": "git push --no-verify"}`},
 		{"PostToolUse", "Write", `{"file_path": "ch6/contracts.json", "content": "x"}`},
 	} {
 		ev := `{"session_id": "c1", "hook_event_name": "` + c.hook + `", "tool_name": "` + c.tool + `", "tool_input": ` + c.in + `}`
@@ -592,28 +593,13 @@ func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
 	}
 }
 
-// Finding 1 of the CR-9 review (C13 error 1, C29 use 9, CR-9 K1): the mode is SE only in a Git repository with
-// se.yaml at its root. With no repository, se.yaml or not, and in a foreign repository, the guard does not fire: a
-// call an SE project refuses is allowed with no output, and SE writes no file.
+// Finding 1 of the CR-9 review (C13 error 1, CR-9 K1): the mode is SE only in a Git repository with se.yaml at its
+// root. The guard's own tests show that it passes each call of a foreign project.
 func TestNoRepositoryIsForeign(t *testing.T) {
 	for name, make := range places(t) {
-		x, tree := make()
+		x, _ := make()
 		if _, out, _ := run(x, "", "mode"); (out == "SE\n") != (name == "SE project") {
 			t.Errorf("%s: se mode %q", name, out)
-		}
-		before := tree.Snapshot()
-		for _, line := range []string{"echo x > /etc/x", "git push --no-verify"} {
-			ev := `{"session_id": "c1", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "` + line + `"}}`
-			code, out, errs := run(x, ev, "hook", "PreToolUse")
-			switch {
-			case name == "SE project" && code != 2:
-				t.Errorf("%s, %s: not refused: %d %q %q", name, line, code, out, errs)
-			case name != "SE project" && (code != 0 || out != "" || errs != ""):
-				t.Errorf("%s, %s: %d %q %q", name, line, code, out, errs)
-			}
-		}
-		if after := tree.Snapshot(); name != "SE project" && !maps.EqualFunc(before, after, bytes.Equal) {
-			t.Errorf("%s: SE wrote files: %v", name, slices.Sorted(maps.Keys(after)))
 		}
 	}
 }
@@ -623,8 +609,9 @@ func TestNoRepositoryIsForeign(t *testing.T) {
 func TestForeignWritersNameSeNew(t *testing.T) {
 	calls := [][]string{
 		{"step", "done", "kickoff", "--reason", "squashed"},
-		{"push", "dev"},
-		{"push", "release"},
+		{"push"},
+		{"release"},
+		{"retro"},
 		{"house-rules"},
 		{"correct", "no tabs"},
 		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
@@ -647,7 +634,7 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 			}
 		}
 		for _, args := range calls {
-			code, _, errs := runOld(x, "", args...)
+			code, _, errs := run(x, "", args...)
 			check("se "+strings.Join(args, " "), code, errs)
 		}
 		for _, args := range typed {

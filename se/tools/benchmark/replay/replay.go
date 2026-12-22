@@ -27,6 +27,7 @@ import (
 	"se/internal/io/logfile"
 	selog "se/internal/log"
 	"se/internal/msg"
+	"se/internal/settings"
 )
 
 // Instance is the element instance of the benchmark in the wiring.
@@ -285,11 +286,15 @@ type busHub struct{ b *hub.Bus }
 func (h busHub) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
 func (h busHub) Close()                             {}
 
-// noFiles is the replay's files for the identity at a session start (AB1.3): it reads none, so a start answers as
-// in a session with no installed SE. The replay times the call; it does not judge the identity.
+// noFiles is the replay's files: an se.yaml, for the recorded session is of an SE project, and no other file, so a
+// start answers as in a session with no installed SE (AB1.3). The replay times the call; it does not judge the
+// identity.
 type noFiles struct{}
 
 func (noFiles) Read(p string) ([]byte, error) {
+	if p == settings.ProjectFile {
+		return []byte("{}\n"), nil
+	}
 	return nil, errors.New("the replay reads no file: " + p)
 }
 

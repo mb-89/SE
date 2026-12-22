@@ -126,7 +126,14 @@
    }
   ],
   "run": {
-   "cmd": "se push dev"
+   "steps": [
+    {
+     "cmd": "se check --all"
+    },
+    {
+     "cmd": "se push"
+    }
+   ]
   },
   "want": {
    "exit": 0,
@@ -146,11 +153,11 @@
     "refs/remotes/origin/main",
     "origin/main",
     "HEAD",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "wave": 3
  },
  {
@@ -193,7 +200,14 @@
    }
   ],
   "run": {
-   "cmd": "se push dev"
+   "steps": [
+    {
+     "cmd": "se check --all"
+    },
+    {
+     "cmd": "se push"
+    }
+   ]
   },
   "want": {
    "exit": 2,
@@ -205,11 +219,11 @@
     "origin/main": null
    },
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "The remedy is the finding's own; its text is not fixed, so only its presence is checked.",
   "wave": 3
  },
@@ -250,7 +264,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "y\n"
   },
   "want": {
@@ -267,11 +281,11 @@
    },
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "doc-001 is a warning (C05); a warning stops a push to release (F16).",
   "wave": 3
  },

@@ -267,8 +267,7 @@ func Findings(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
 	}
 	o, err := Open(x)
-	switch {
-	case err != nil:
+	if err != nil {
 		return cli.Fail("cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
 	}
 	head := fmt.Sprintf("%d open", len(o.Findings))
@@ -288,13 +287,13 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	return cli.Result(strings.Join(append([]string{head}, lines(o.Findings)...), "\n"))
 }
 
-// unknown is the answer of a reader of the open findings while no check wrote them since the hub started.
+// unknown is the answer of a reader of the open findings while no check of the whole tree ran since the hub started.
 func unknown() sio.NotChecked {
-	return sio.NotChecked{Input: FindingsName, Remedy: "run se check --all: it checks the whole tree"}
+	return sio.NotChecked{Input: "a check of the whole tree", Remedy: "run se check --all"}
 }
 
 // Open gives the open findings (C05): a release reads every warning, error and critical one (F16). Known is false
-// while no check wrote findings/checks since the hub started: a reader shows "?", never "no findings" (F5). SE's own
+// while no check of the whole tree ran since the hub started: a reader shows "?", never "no findings" (F5). SE's own
 // faults, which each command writes, say nothing about the tree.
 func Open(x sio.IO) (OpenFindings, error) { return openAt(x, "") }
 
@@ -336,7 +335,7 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 	return out, nil
 }
 
-// OpenFindings are the open findings; Known is false while no check wrote them since the hub started.
+// OpenFindings are the open findings; Known is false while no check of the whole tree ran since the hub started.
 type OpenFindings struct {
 	Findings []Finding
 	Known    bool

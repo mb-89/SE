@@ -27,7 +27,7 @@ func TestPushDevNumbersEachPush(t *testing.T) {
 		if _, err := g.Commit("work", sio.Trailers{{Key: "SE-Push-Dev", Value: "many"}}, []string{"notes/a.md"}); err != nil {
 			t.Fatal(err)
 		}
-		if a := PushDev(x, schema()); a.Kind != cli.Done {
+		if a := Push(x, schema()); a.Kind != cli.Done {
 			t.Fatalf("push %d: %+v", want, a)
 		}
 		log, _ := g.Log("main")
@@ -42,7 +42,7 @@ func refusedDev(t *testing.T, x sio.IO, cause, remedy string) {
 	t.Helper()
 	before, _ := x.VCS.Log("main")
 	on, _ := x.VCS.Branch()
-	a := PushDev(x, schema())
+	a := Push(x, schema())
 	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, cause) || !strings.Contains(a.Note.Remedy, remedy) {
 		t.Errorf("got %+v; want the refusal %q with %q", a, cause, remedy)
 	}
@@ -106,7 +106,7 @@ func TestPushDevStopsAtAFailedTest(t *testing.T) {
 	}, &result)
 	refusedDev(t, x, "1 of 1 selected tests fail on the merged tree (test_a.py::test_a)", "make the tests pass")
 	result = "PASSED"
-	if a := PushDev(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "1 of 1 selected tests pass") {
+	if a := Push(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "1 of 1 selected tests pass") {
 		t.Errorf("with the test repaired: %+v", a)
 	}
 }

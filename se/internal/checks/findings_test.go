@@ -165,7 +165,7 @@ func TestReportFinding(t *testing.T) {
 	if n := Critical(x); len(n) != 1 || n[0].Cause != "first" {
 		t.Fatalf("%+v", n)
 	}
-	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open: not checked: findings/checks is missing; run se check --all") ||
+	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open: not checked: a check of the whole tree is missing; run se check --all") ||
 		!strings.Contains(a.Result, "se-003 critical") {
 		t.Fatalf("%q", a.Result)
 	}

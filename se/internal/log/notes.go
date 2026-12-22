@@ -3,6 +3,7 @@ package log
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	sio "se/internal/io"
@@ -19,6 +20,8 @@ type NoteStore interface {
 	Read(name string) ([]byte, error)
 	Write(name string, data []byte) error
 	Delete(name string) error
+	// List gives the names of the files, sorted.
+	List() ([]string, error)
 }
 
 // noteFile is the file of the note id: <id>.json.
@@ -94,6 +97,24 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 	}
 	return []msg.Message{&msg.Note{ID: note.ID, Session: note.Session, Step: note.Step, Path: note.Path,
 		Disposition: note.Disposition}}, nil
+}
+
+// Kept gives each note of the store without its text: the open notes of an earlier run, for Learn. A file that is no
+// note is left out: a return of it says why.
+func (n *Notes) Kept() ([]msg.Message, error) {
+	names, err := n.store.List()
+	if err != nil {
+		return nil, err
+	}
+	var out []msg.Message
+	for _, name := range names {
+		if id, ok := strings.CutSuffix(name, noteFile("")); ok {
+			if k, err := n.load(id); err == nil && k != nil {
+				out = append(out, &msg.Note{ID: k.ID, Session: k.Session, Step: k.Step, Path: k.Path})
+			}
+		}
+	}
+	return out, nil
 }
 
 // get reads the kept note id. A missing note is refused with Q5.

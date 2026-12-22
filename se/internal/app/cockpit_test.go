@@ -9,9 +9,10 @@ import (
 
 const cockpitWant = "https://mb-89.github.io/se-flow/dev/#repos=acme/app"
 
-// The cockpit is se-flow's page (21 Dec): se cockpit prints its link for the repository of origin; no server starts.
+// The cockpit is se-flow's page: se cockpit prints its link for the repository of origin; no server starts.
 func TestCockpitCommandGivesTheSeFlowLink(t *testing.T) {
 	x := hubWorld(t)
+	daemon(t, x)
 	code, out, errs := run(x, "", "cockpit")
 	if code != 0 || !strings.Contains(out, cockpitWant) {
 		t.Errorf("se cockpit: %d %q %q; want the link %s", code, out, errs, cockpitWant)
@@ -21,6 +22,7 @@ func TestCockpitCommandGivesTheSeFlowLink(t *testing.T) {
 // The agent's se_cockpit gives the same link.
 func TestCockpitToolGivesTheSeFlowLink(t *testing.T) {
 	x := hubWorld(t)
+	daemon(t, x)
 	text, isErr := callTool(t, x, "se_cockpit", `{}`)
 	if isErr || !strings.Contains(text, cockpitWant) {
 		t.Errorf("se_cockpit: %v %q; want the link %s", isErr, text, cockpitWant)

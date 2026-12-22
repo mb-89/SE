@@ -1,12 +1,8 @@
 package app
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
-
-	sio "se/internal/io"
-	"se/internal/resolve"
 )
 
 // The old commands of iteration 1 (RG1.2 L9). The command line comes from the manifests now (internal/cli, Line);
@@ -14,11 +10,8 @@ import (
 // remove them: se -h does not list them, and they run only under a name that no manifest declares. se mcp serves
 // the agent tools of the manifests, not these (RG1.3).
 
-// oldTool is one old command: its name, what it is for with its usage, and whether se runs it.
-type oldTool struct {
-	Name, Help string
-	Built      bool
-}
+// oldTool is one old command: its name, and what it is for with its usage.
+type oldTool struct{ Name, Help string }
 
 // oldHelp gives the help line of each old command, as its TOML manifest had it: what it is for, then its usage.
 func oldHelp() map[string]string {
@@ -33,8 +26,6 @@ func oldHelp() map[string]string {
 		"house-rules": "add SE's line to AGENTS.md",
 		"mcp":         "serve the agent tools to the agent over MCP on stdin and stdout",
 		"mode":        "say whether this is an SE project",
-		"new":         "start an SE project, or write what an SE project lacks in this repository: se new [<name>]",
-		"push":        "push the work to the dev branch (se push dev) or to the release branch (se push release)",
 		"raid":        "add or close an entry of the RAID register docs/raid.md: se raid add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>",
 		"showcase":    "show SE at work: a scratch project in the temp folder, and your agent with the SE agent on a small goal",
 		"state":       "show the steps done, open and next: se state [--json]",
@@ -42,16 +33,15 @@ func oldHelp() map[string]string {
 		"test":        "run the tests: se test (what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...] (which faults no test sees)",
 		"release-run": "merge the default branch into the release branch in the background: se release starts it",
 		"trace":       "check the trace from requirements to tests: se trace <id>",
-		"version":     "show the version of SE and of its installed files",
+		"version":     "show the version of SE",
 	}
 }
 
 // oldTools gives the old commands, sorted by name.
 func oldTools() []oldTool {
-	run := commands()
 	var out []oldTool
 	for name, help := range oldHelp() {
-		out = append(out, oldTool{Name: name, Help: help, Built: run[name] != nil})
+		out = append(out, oldTool{Name: name, Help: help})
 	}
 	slices.SortFunc(out, func(a, b oldTool) int { return strings.Compare(a.Name, b.Name) })
 	return out
@@ -62,32 +52,4 @@ func oldTools() []oldTool {
 func (c oldTool) purpose() string {
 	p, _, _ := strings.Cut(c.Help, ": se ")
 	return p
-}
-
-// replacedCall is the call E4.replaced: each hand step a registered tool replaces, as its words, with the tool's
-// name and how to call it instead (C28 use 6). The guard reads it. The manifests declare the steps (RG1.1).
-func replacedCall(sio.IO, json.RawMessage) (any, error) {
-	type entry struct {
-		Words []string `json:"words"`
-		ID    string   `json:"id"`
-		Tool  string   `json:"tool"`
-	}
-	reg, err := resolve.Default()
-	if err != nil {
-		return nil, err
-	}
-	out := []entry{}
-	for _, r := range reg.Replaced() {
-		t, _ := reg.Get(r.Tool)
-		use := "se " + t.Name
-		switch {
-		case t.In(resolve.PlaceShell):
-		case t.In(resolve.PlaceTool):
-			use = "the tool " + t.AgentName()
-		default:
-			use = "/se:" + t.Name
-		}
-		out = append(out, entry{r.Words, t.Name, use})
-	}
-	return out, nil
 }

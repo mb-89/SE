@@ -12,7 +12,6 @@ package msg
 }
 
 #requests: "benchmark/run": {
-	commands: ["benchmark run", "benchmark"]
 	examples: "se benchmark run": {
 		from: {story: "story-09-develop-and-release-se", line: "se benchmark run"}
 		given: "release/status": {type: "state", v: 1, kind: "release", values: {phase: "waiting for the person"}}
@@ -46,7 +45,6 @@ package msg
 }
 
 #requests: "benchmark/history": {
-	commands: ["benchmark history"]
 	examples: "the history": {
 		from:  {story: "story-09-develop-and-release-se", line: "se benchmark history"}
 		calls: [{name: "items/query", ask: {args: {}}, reply: answer: {}}]

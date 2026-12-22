@@ -121,7 +121,7 @@ func TestGuards(t *testing.T) {
 	at := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
 	op := OpLines([]string{"# format: op-log/1",
 		"2025-12-31T09:00:00Z\tcli\tse old\trefused",
-		"2026-01-01T09:00:00Z\tcli\tse push dev\trefused",
+		"2026-01-01T09:00:00Z\tcli\tse push\trefused",
 		"2026-01-01T09:00:01Z\thook\tBash: rm x\trefused\tmodule=git\tentry=rm",
 		"2026-01-01T09:00:02Z\thook\tBash: git push -f\tallowed\tguard.force-push off: a forced push",
 		"2026-01-01T09:00:03Z\thook\tBash: awk\tallowed\tunguarded: awk, the guard cannot see what it writes",
@@ -129,7 +129,7 @@ func TestGuards(t *testing.T) {
 	var c chatLines
 	c.run(0, 1, "rm x", "!PreToolUse:Bash hook error: git.rm: no")
 	refusals, overrides, unseen := Guards([]Chat{readChat("c", c.lines, asIs)}, op)
-	if len(refusals) != 2 || total(refusals) != 2 || refusals[0].Name != "git.rm" || refusals[1].Name != "se push dev" {
+	if len(refusals) != 2 || total(refusals) != 2 || refusals[0].Name != "git.rm" || refusals[1].Name != "se push" {
 		t.Errorf("refusals %+v", refusals)
 	}
 	if len(overrides) != 1 || overrides[0].Name != "guard.force-push" || len(unseen) != 1 || unseen[0].Name != "awk" {

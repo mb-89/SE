@@ -3,7 +3,7 @@ package guard
 import "testing"
 
 // V11 (PS3.7, DEC-U52): the cases of the old guard's rules on --no-verify, core.hooksPath and the test runners,
-// ported from checks/guard_test.go with those rules. The agent's Bash call is the action of the hook door
+// ported with those rules. The agent's Bash call is the action of the hook door
 // (tool bash, args the line).
 func TestOldGuardCasesPorted(t *testing.T) {
 	for _, c := range []struct{ line, rule string }{
