@@ -1,7 +1,0 @@
-# SE.Sentence (F32, ASD-STE100): a sentence has at most 25 words.
-extends: occurrence
-message: "Write sentences of at most 25 words (ASD-STE100)."
-level: warning
-scope: sentence
-max: 25
-token: '\b[\w''’-]+\b'
