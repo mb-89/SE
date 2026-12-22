@@ -225,9 +225,6 @@ type Entry struct {
 // Path gives the manifest's path in the repository.
 func (m *Manifest) Path() string { return m.path }
 
-// Hash gives the first 12 hex digits of the SHA-256 of the manifest's file.
-func (m *Manifest) Hash() string { return m.hash }
-
 // Builtin gives the manifests built into SE and the module root they are below (MOD1.3).
 func Builtin() (fs.FS, string) { return se.Modules(), "se" }
 

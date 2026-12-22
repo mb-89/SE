@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools]
 
 # The number of functions that no program and no test tool reaches.
-most: 42
+most: 33
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -23,35 +23,28 @@ waiting:
     parts:
       - internal/io/harness.Load
       - internal/io/logfile.Real.Read
-      - internal/io/programs.Process.Stamp
       - internal/io/vcs.Real.BranchDelete
       - internal/io/vcs.Real.CheckoutNew
       - internal/io/vcs.Real.keptPid
-  - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.Commands, internal/process/guards/shell.ReadInstallRaw]}
+  - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.Commands]}
   - card: "RD1.4 #2803"
     parts:
       - internal/resolve.BuiltinPlan
-      - internal/resolve.Manifest.Hash
-      - internal/resolve.Reload
   - card: "RD1.5 #2804"
     parts:
       - internal/work.Module.Raw
       - internal/work.Module.Serve
   - card: "RD1.6 #2805"
     parts:
-      - internal/help.ReadSettings
       - internal/process.Resolution.Pins
   - card: "RD1.8 #2807"
     parts:
-      - internal/log.Log.AppendRaw
       - internal/sedoc.Template.Render
   - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
-  - {card: "MOD1.14 #2762", parts: [internal/resolve.Complete]}
   - {card: "ST1.7 #2500", parts: [internal/hub.VersionOf]}
   - card: "IT1.6 #2655"
     parts:
       - internal/items/filter.Parse
-      - internal/items/filter.ParseYAML
       - internal/items/filter.Run
       - internal/items/filter.Shorthand
       - internal/items/filter.String

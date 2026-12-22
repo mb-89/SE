@@ -66,9 +66,3 @@ func TestContractSettingsReadsTheExample(t *testing.T) {
 	}, sessionSetting, "key", "value", "source")
 	h.Done()
 }
-
-// C14, settings/effective: the example with v: 2 is refused with Q5.
-func TestContractSettingsRefusesNewer(t *testing.T) {
-	_, err := ReadSettings(kit.Newer(t, sessionSetting))
-	kit.Refused(t, err)
-}

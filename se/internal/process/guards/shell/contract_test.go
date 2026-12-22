@@ -50,9 +50,3 @@ func TestContractInstallReadsTheExample(t *testing.T) {
 	}, "item/an-update-is-out.yaml", "fields")
 	h.Done()
 }
-
-// C3, install/record: the example message with v: 2 is refused with Q5.
-func TestContractInstallRefusesNewer(t *testing.T) {
-	_, err := ReadInstallRaw(kit.Newer(t, "item/an-update-is-out.yaml"))
-	kit.Refused(t, err)
-}

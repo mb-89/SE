@@ -149,16 +149,6 @@ func fault(f msg.Fault) *msg.Refusal {
 	return &r
 }
 
-// Reload checks the project again (MOD1 D11). On success it gives the new plan; on errors it gives the old plan
-// and the errors, so the running system stays.
-func Reload(old *Plan, p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refusal) {
-	plan, errs := Check(p, names, modules)
-	if len(errs) > 0 {
-		return old, errs
-	}
-	return plan, nil
-}
-
 // BuiltinPlan gives the plan of the built-in modules (se.Modules) for an empty project.
 func BuiltinPlan(names msg.Names) (*Plan, []*msg.Refusal) {
 	fsys, root := Builtin()

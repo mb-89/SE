@@ -57,20 +57,15 @@ func TestContractAnswersAnOperation(t *testing.T) {
 	h.Done()
 }
 
-// L2, contract test 2: the first example's ask with v: 2 is refused with Q5, by the hub's strict read and by the
-// element's own bytes entry point; nothing is written.
+// L2, contract test 2: the example with v: 2 is refused with Q5; nothing is written.
 func TestContractRefusesNewer(t *testing.T) {
 	store := logfile.NewFake(Head)
-	l := New(store, clock.NewFake(at))
-	newer := kit.Newer(t, "log/an-operation.yaml")
-	_, err := l.AppendRaw(newer)
+	e := example(t)
+	e.V = 2
+	_, err := New(store, clock.NewFake(at)).Append(e)
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Remedy, "update se") {
 		t.Errorf("the remedy: %q", r.Remedy)
 	}
-	e := example(t)
-	e.V = 2
-	_, err = l.Append(e)
-	kit.Refused(t, err)
 	if f := store.File("s-41"); f != "" {
 		t.Errorf("a newer ask was written: %q", f)
 	}

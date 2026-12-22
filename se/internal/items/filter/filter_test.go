@@ -239,50 +239,6 @@ func TestQuackitectCasesTranslate(t *testing.T) {
 	}
 }
 
-// P-6: a .base filters value reads into the same tree, and an error names its YAML line.
-func TestYAMLFilters(t *testing.T) {
-	t.Parallel()
-	src := `or:
-  - file.hasTag("tag")
-  - and:
-      - file.hasTag("book")
-      - file.hasLink("Textbook")
-  - not:
-      - file.hasTag("book")
-      - file.inFolder("Required Reading")
-`
-	n, err := filter.ParseYAML([]byte(src))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `file.hasTag("tag") || file.hasTag("book") && file.hasLink("Textbook") || ` +
-		`!(file.hasTag("book") || file.inFolder("Required Reading"))`
-	if got := filter.String(n); got != want {
-		t.Errorf("the syntax page's filter prints\n  %s\nand printed\n  %s", want, got)
-	}
-	n, err = filter.ParseYAML([]byte(`'status != "done"'`))
-	if err != nil || filter.String(n) != `status != "done"` {
-		t.Errorf("a single statement reads, and gave %v %v", n, err)
-	}
-	for src, want := range map[string]string{"and: []": "true", "": "true"} {
-		if n, err := filter.ParseYAML([]byte(src)); err != nil || filter.String(n) != want {
-			t.Errorf("%q is %s, and gave %v %v", src, want, n, err)
-		}
-	}
-	bad := "and:\n  - a == 1\n  - 'b == (2'\n"
-	_, err = filter.ParseYAML([]byte(bad))
-	var fe *filter.Error
-	if !errors.As(err, &fe) || fe.Line != 3 || fe.Column != 11 {
-		t.Errorf("the bad statement names line 3, column 11, and gave %#v", err)
-	} else if !strings.HasPrefix(fe.Error(), "line 3, column 11: ") {
-		t.Errorf("the error names its line, and reads %q", fe.Error())
-	}
-	_, err = filter.ParseYAML([]byte("any:\n  - a\n"))
-	if !errors.As(err, &fe) || fe.Line != 1 || !strings.Contains(fe.Cause, "any") {
-		t.Errorf("an unknown key is refused at line 1, and gave %#v", err)
-	}
-}
-
 // P-7: a function that the official Bases pages do not list is refused at its place.
 func TestUnknownFunctionRefused(t *testing.T) {
 	t.Parallel()

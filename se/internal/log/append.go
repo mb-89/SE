@@ -55,16 +55,6 @@ func New(store Store, clock sio.Clock) *Log {
 // Serve answers log/append on the port of the instance log until stop.
 func (l *Log) Serve(p sio.HubPort) (stop func(), err error) { return p.Answer(Name, l.Append) }
 
-// AppendRaw reads a log message strictly from JSON, as the hub does, and appends it. A newer version, an unknown
-// field or another type is refused with Q5 before anything is written.
-func (l *Log) AppendRaw(data []byte) ([]msg.Message, error) {
-	var e msg.Log
-	if err := msg.DecodeInto(data, &e); err != nil {
-		return nil, err
-	}
-	return l.Append(&e)
-}
-
 // Append writes the log message ask as one line of its session's file and answers an empty answer. When lines of
 // the session were lost before, a gap line comes first and the answer's text warns of them. A line the store does
 // not take is refused with Q5 and kept as a loss for the next line.

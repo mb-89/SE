@@ -222,21 +222,3 @@ func TestTypeMismatch(t *testing.T) {
 		t.Errorf("errors %v; want %s", ids(errs), resolve.IDTypeMismatch)
 	}
 }
-
-// T7: a reload with a broken se.yaml keeps the old plan and gives the errors; a good one gives the new plan.
-func TestReloadKeepsOld(t *testing.T) {
-	ms := modules(t, echoMod, showMod, logMod)
-	old, errs := resolve.Check(resolve.Project{}, tinyNames(), ms)
-	if len(errs) > 0 {
-		t.Fatal(errs)
-	}
-	bad := project(t, "components:\n  se:\n    connect:\n      echo.last: echo/note\n")
-	got, errs := resolve.Reload(old, bad, tinyNames(), ms)
-	if got != old || len(errs) == 0 {
-		t.Errorf("a broken reload: plan changed %v, errors %v; want the old plan and the errors", got != old, ids(errs))
-	}
-	good := project(t, "components:\n  se:\n    connect:\n      echo.last: echo/other\n      show.last: echo/other\n")
-	if got, errs = resolve.Reload(old, good, tinyNames(), ms); got == old || len(errs) > 0 {
-		t.Errorf("a good reload: new plan %v, errors %v", got != old, errs)
-	}
-}

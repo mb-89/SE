@@ -409,12 +409,3 @@ func toText(v any) string {
 	}
 	return ""
 }
-
-// ReadInstallRaw reads one message of install/record from its bytes. A newer major version is refused with Q5.
-func ReadInstallRaw(data []byte) (Rules, error) {
-	m, err := msg.Decode(data)
-	if err != nil {
-		return Rules{}, err
-	}
-	return FromInstall(sio.Value{Name: "install/record", Messages: []msg.Message{m}, Provided: true})
-}

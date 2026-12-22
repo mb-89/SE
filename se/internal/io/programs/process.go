@@ -15,15 +15,6 @@ func (Process) Exe() (string, error) { return os.Executable() }
 
 func (Process) Pid() int { return os.Getpid() }
 
-// Stamp gives the stamp of this program's file (StampOf).
-func (p Process) Stamp() string {
-	exe, err := p.Exe()
-	if err != nil {
-		return ""
-	}
-	return StampOf(exe)
-}
-
 // StampOf gives the size and the change time of the file at path, which a new install changes (HUB1.10); "" when
 // the file is gone or cannot be read.
 func StampOf(path string) string {
