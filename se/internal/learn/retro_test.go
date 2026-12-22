@@ -161,12 +161,12 @@ func TestRetroDue(t *testing.T) {
 	push("1")
 	push("2")
 	for every, want := range map[int]bool{2: true, 1: true, 3: false, 0: false} {
-		if due, err := RetroDue(x, every); due != want || err != nil {
+		if due, err := (&Pushes{}).RetroDue(x, every); due != want || err != nil {
 			t.Errorf("every %d: %v %v", every, due, err)
 		}
 	}
 	mustRetro(t, x, Ask{})
-	if due, _ := RetroDue(x, 1); due {
+	if due, _ := (&Pushes{}).RetroDue(x, 1); due {
 		t.Error("due right after a retro")
 	}
 	var kept Pushes

@@ -104,10 +104,6 @@ func retroNumbers(names []string) []int {
 	return slices.Compact(out)
 }
 
-// RetroDue says whether a retro is due (F22, E9 b6): `every` pushes to dev or more came after the last retro. It
-// reads the history from the last retro on.
-func RetroDue(x sio.IO, every int) (bool, error) { return (&Pushes{}).RetroDue(x, every) }
-
 // Pushes keeps the pushes to dev after the last retro, for who asks often whether a retro is due: the log is read only
 // after a new commit or a new retro.
 type Pushes struct {
@@ -116,7 +112,8 @@ type Pushes struct {
 	n    int
 }
 
-// RetroDue is the function RetroDue.
+// RetroDue says whether a retro is due (F22, E9 b6): `every` pushes to dev or more came after the last retro. It
+// reads the history from the last retro on.
 func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 	if every <= 0 {
 		return false, nil
