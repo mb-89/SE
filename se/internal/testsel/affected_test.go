@@ -1,7 +1,6 @@
 package testsel
 
 import (
-	"encoding/json"
 	"path"
 	"regexp"
 	"slices"
