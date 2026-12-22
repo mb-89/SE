@@ -53,12 +53,12 @@ func Restate(p sio.HubPort, source, pkg string, clock interface{ Now() time.Time
 		if err != nil {
 			return nil, err
 		}
-		if !v.Provided {
-			continue
+		if wstate.Settled(v) {
+			in["known"] = true
 		}
-		in["known"] = true
 		for _, m := range v.Messages {
 			if f, ok := m.(*msg.Finding); ok {
+				in["known"] = true
 				if _, ok := picked[f.Severity]; ok {
 					findings = append(findings, m)
 				}
