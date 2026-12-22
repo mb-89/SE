@@ -33,7 +33,7 @@ type kept struct {
 }
 
 // place is what tells a repository from another one made later at the same path: its folder, and its config file as it is
-// written. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
+// written; in a linked worktree, its .git file. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
 type place struct {
 	dir    os.FileInfo
 	config string
@@ -42,7 +42,11 @@ type place struct {
 func placeOf(dir string) place {
 	p := place{}
 	p.dir, _ = os.Stat(dir)
-	if fi, err := os.Stat(filepath.Join(dir, ".git", "config")); err == nil {
+	fi, err := os.Stat(filepath.Join(dir, ".git", "config"))
+	if err != nil { // a linked worktree: .git is a file that names its repository
+		fi, err = os.Stat(filepath.Join(dir, ".git"))
+	}
+	if err == nil {
 		p.config = fmt.Sprint(fi.Size(), " ", fi.ModTime().UnixNano())
 	}
 	return p

@@ -119,3 +119,37 @@ func TestKeptFollowsARepositoryMadeAgain(t *testing.T) {
 		t.Errorf("files: %v %v; want b.md", fs, err)
 	}
 }
+
+// In a linked worktree .git is a file. The shallow mark is in the main repository, and a worktree that is made again at
+// the same path is another place.
+func TestLinkedWorktree(t *testing.T) {
+	r := keptRepo(t)
+	run := func(dir string, args ...string) {
+		t.Helper()
+		c := exec.Command("git", args...)
+		c.Dir, c.Env = dir, append(os.Environ(), author...)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	run(r.Dir, "commit", "-q", "--allow-empty", "-m", "second")
+	top := t.TempDir()
+	clone, tree := filepath.Join(top, "clone"), filepath.Join(top, "tree")
+	run(top, "clone", "-q", "--depth", "1", "file://"+filepath.ToSlash(r.Dir), clone)
+	run(clone, "worktree", "add", "-q", "-b", "side", tree)
+	for dir, want := range map[string]bool{r.Dir: false, clone: true, tree: true} {
+		if on, err := real(t, &Real{Dir: dir, Env: author}).Shallow(); on != want || err != nil {
+			t.Errorf("%s: shallow %v %v; want %v", dir, on, err, want)
+		}
+	}
+	was := placeOf(tree)
+	if !was.same(placeOf(tree)) {
+		t.Error("the same worktree is another place")
+	}
+	if err := os.WriteFile(filepath.Join(tree, ".git"), []byte("gitdir: another repository\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if was.same(placeOf(tree)) {
+		t.Error("the worktree of another repository is the same place")
+	}
+}

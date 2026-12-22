@@ -156,6 +156,8 @@ type VersionControl interface {
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
+	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
+	Shallow() (bool, error)
 	// Checkout moves to a branch, or to a commit id with no branch (detached HEAD). Untracked files stay.
 	Checkout(ref string) error
 	// CheckoutNew makes a branch at HEAD and moves to it.
