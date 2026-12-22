@@ -424,26 +424,44 @@ func goResults(stdout string) map[string]string {
 	return out
 }
 
-// goWhy reads what each top-level test and each package printed, from `go test -json`: the reason of a failure. The
-// lines that go test itself writes (=== RUN, --- FAIL) are left out. A package that did not build has the compiler's
-// words.
+// goWhy reads what each failed top-level test and each package printed, from `go test -json`: the reason of a failure. The
+// words of a subtest count only when that subtest failed. The lines that go test itself writes (=== RUN, --- FAIL) are
+// left out. A package that did not build has the compiler's words.
 func goWhy(stdout string) map[string]string {
-	out := map[string]string{}
+	type said struct{ id, test, text string }
+	var all []said
+	failed := map[string]bool{}
 	for _, l := range strings.Split(stdout, "\n") {
 		var e struct{ Action, Package, Test, ImportPath, Output string }
-		if json.Unmarshal([]byte(l), &e) != nil || e.Action != "output" && e.Action != "build-output" {
+		if json.Unmarshal([]byte(l), &e) != nil {
+			continue
+		}
+		if e.Action == "fail" {
+			failed[e.Package+"."+e.Test] = true
+		}
+		if e.Action != "output" && e.Action != "build-output" {
 			continue
 		}
 		if t := strings.TrimSpace(e.Output); t == "" || strings.HasPrefix(t, "=== ") || strings.HasPrefix(t, "--- ") ||
 			strings.HasPrefix(t, "FAIL") || strings.HasPrefix(t, "#") || t == "PASS" {
 			continue
 		}
-		top, _, _ := strings.Cut(e.Test, "/")
+		top, _, sub := strings.Cut(e.Test, "/")
 		id := strings.TrimSuffix(e.Package+"."+top, ".")
 		if e.Action == "build-output" {
 			id, _, _ = strings.Cut(e.ImportPath, " ")
 		}
-		out[id] += e.Output
+		test := ""
+		if sub {
+			test = e.Package + "." + e.Test
+		}
+		all = append(all, said{id, test, e.Output})
+	}
+	out := map[string]string{}
+	for _, a := range all {
+		if a.test == "" || failed[a.test] {
+			out[a.id] += a.text
+		}
 	}
 	return out
 }

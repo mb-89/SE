@@ -17,9 +17,9 @@ import (
 // Version is the SE version that the `SE-Version:` trailer records (F18).
 const Version = releases.This
 
-// CommitStep is the end of a step, run by its step target `se <id>` (C02): it commits the changed files, which must all be in the step's
-// owned paths or be the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
-// docs/decisions/), and only them, with the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
+// CommitStep is the end of a step, run by its step target `se <id>` (C02): it commits the changed files, which are in the step's
+// owned paths or are the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
+// docs/decisions/), and only them; a changed file of another step waits for that step, and a file of no step is refused; with the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
 // step's inputs, C42). Only E2 commits, on the work branch. A step commits and never pushes, a gate step neither:
 // the gate's bless pushes (DEC-U82, VC2.3).
 func CommitStep(x sio.IO, stepID string) cli.Answer {
@@ -31,13 +31,20 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if err != nil {
 		return cli.Refuse(err.Error(), "run se "+stepID+" in a Git repository with a commit")
 	}
+	var mine, later []string // the files of this step, and those of other steps: each step commits its own
 	for _, p := range changed {
-		if !step.owned(p) && !elementOnly(model, p) {
+		switch _, other := Owner(model, p); {
+		case step.owned(p) || elementOnly(model, p):
+			mine = append(mine, p)
+		case other:
+			later = append(later, p)
+		default:
 			return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, ownerOf(x.Files, model, p)),
 				"checkpoint it with its own step, or move it into "+strings.Join(step.Owns, ", "))
 		}
 	}
-	if len(changed) == 0 {
+	changed = mine
+	if !slices.ContainsFunc(changed, step.owned) {
 		fix := "write the step's output in " + strings.Join(step.Owns, ", ")
 		if st, err := ReadStatus(x); err == nil && slices.Contains(st.Done, step.ID) { // done before: its output may still hold
 			fix += `; if the output still holds after its input changed: se step done ` + step.ID + ` --reason "<why>"`
@@ -63,7 +70,15 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	return cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n)}, after(x)...), "\n"))
+	return cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(later)}, after(x)...), "\n"))
+}
+
+// notMine names the changed files of other steps that a checkpoint left for their own.
+func notMine(later []string) string {
+	if len(later) == 0 {
+		return ""
+	}
+	return "; left for their own steps: " + strings.Join(later, ", ")
 }
 
 // says refuses the end of a step whose output does not say what the step must hold: the refusal names each thing that
@@ -160,9 +175,25 @@ func after(x sio.IO) []string {
 		out = append(out, g)
 	}
 	if st.Next == nil {
-		return append(out, "every step is green: the work is done")
+		return append(out, "every step is green: the work is done"+changeLine(st))
 	}
-	return append(append(out, "next: "+st.Next.Label()+": write "+strings.Join(st.Next.Owns, ", ")+", then se "+st.Next.ID), HoldLines(*st.Next)...)
+	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID), HoldLines(*st.Next)...)
+}
+
+// changeLine says where a change of finished work comes in: at the first step it touches.
+func changeLine(st Status) string {
+	if len(st.Model) == 0 || len(st.Model[0].Owns) == 0 {
+		return ""
+	}
+	return "; a change starts at the first step it touches: change " + Places(st.Model[0]) + ", then se " + st.Model[0].ID
+}
+
+// Places names the owned paths of a step for a reader: a long list, as that of the code, by its first path.
+func Places(s Step) string {
+	if len(s.Owns) <= 3 {
+		return strings.Join(s.Owns, ", ")
+	}
+	return s.Owns[0] + " (and " + s.Owns[1] + " and the project files of your language at the top)"
 }
 
 // HoldLines gives what the output of the step must hold, a line per thing.

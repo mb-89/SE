@@ -195,6 +195,9 @@ func (st Status) Lines() []string {
 		parts = append(parts, "open: "+strings.Join(st.Open, ", "))
 	}
 	next := "next: none, the work is done"
+	if st.Next == nil {
+		next += changeLine(st)
+	}
 	if st.Next != nil {
 		next = "next: " + st.Next.Label()
 	}

@@ -29,7 +29,7 @@ uses: {
 			in: "docs/shape.md"
 			sections: [
 				{name: "Shape", says: "how a person uses it (the command, its inputs, its output), the main idea, and why not another way"},
-				{name: "Parts", says: "each part with its file, what it does, and the R numbers it serves"},
+				{name: "Parts", says: "each part with its file (the code in src/, the tests in tests/), what it does, and the R numbers it serves"},
 			]
 			lines: [{name: "Test command", says: "the one command that runs all tests from the top folder"}]
 			names: [{prefix: "R", from: "docs/need.md"}]

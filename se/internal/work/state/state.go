@@ -53,7 +53,8 @@ type Git interface {
 	Changed(base string) ([]string, error)
 }
 
-// Early is a step that is done before one of its inputs.
+// Early is a step that is done before one of its inputs was ever done. An input that changed after its checkpoint is
+// the normal way of a change.
 type Early struct{ Step, Input string }
 
 // States is the derived state of every step.
@@ -146,7 +147,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	}
 	for _, s := range steps {
 		for _, in := range s.Inputs {
-			if done[s.ID] && !done[in] && !repeatable(steps, in) {
+			if done[s.ID] && !done[in] && checkpoint[in] == "" && !repeatable(steps, in) {
 				st.Early = append(st.Early, Early{s.ID, in})
 			}
 		}

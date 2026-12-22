@@ -247,3 +247,25 @@ func TestNewNamesTheProcess(t *testing.T) {
 		t.Errorf("se new in a repository: %d %q %q", code, out, errs)
 	}
 }
+
+// The outputs of several steps may be written at once: each step commits its own files and leaves the others for
+// their steps. A file that no step owns is still refused.
+func TestSeveralStepsWrittenAtOnce(t *testing.T) {
+	x, write, tests := small(t)
+	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=2)")
+	write("docs/need.md", goodNeed)
+	write("docs/shape.md", goodShape)
+	write("tests/test_dupes.py", goodTest)
+	for _, c := range []struct{ id, left string }{{"need", "docs/shape.md"}, {"shape", "tests/test_dupes.py"}, {"red", ""}} {
+		code, out, errs := run(x, "", c.id)
+		if code != 0 || !strings.Contains(out, c.left) || strings.Contains(out, "left for") != (c.left != "") {
+			t.Fatalf("se %s: %d %q %q", c.id, code, out, errs)
+		}
+	}
+	write("src/dupes.py", goodCode)
+	write("stray.txt", "a file of no step")
+	tests(0, "Ran 2 tests in 0.001s\nOK")
+	if code, _, errs := run(x, "", "build"); code != 2 || !strings.Contains(errs, "stray.txt is outside") {
+		t.Errorf("a file of no step: %d %q", code, errs)
+	}
+}

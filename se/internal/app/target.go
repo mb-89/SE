@@ -24,7 +24,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	}
 	switch {
 	case st.Is(s.ID, "green"):
-		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint)")
+		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse("step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
@@ -37,7 +37,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 		}
 		for _, m := range model {
 			if m.ID == in {
-				paths = append(paths, m.Owns...)
+				paths = append(paths, state.Places(m))
 			}
 		}
 	}
@@ -56,7 +56,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	if slices.Contains(st.Done, s.ID) {
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
-	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + strings.Join(s.Owns, ", ") +
+	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
 		", then se " + s.ID + done + holdText(s))
 }
 
