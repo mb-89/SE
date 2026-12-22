@@ -37,7 +37,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	t.Run("list", func(t *testing.T) {
 		f, _ := make(t)
 		for _, p := range []string{".se/sessions/b.yaml", ".se/sessions/4f2a.yaml"} {
-			if err := f.Write(p, nil, "work"); err != nil {
+			if err := f.Write(p, nil, "settings"); err != nil {
 				t.Fatal(err)
 			}
 		}
