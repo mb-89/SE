@@ -3430,15 +3430,6 @@
   "setup": [
    {
     "se_project": {}
-   },
-   {
-    "file": {
-     "path": "se.yaml",
-     "text": "components:\n  se:\n    config:\n      process:\n        guard.git.dev-branch: {value: block, why: a test}\n"
-    }
-   },
-   {
-    "commit": "settings: guard.git.dev-branch = block"
    }
   ],
   "run": {
@@ -3464,7 +3455,7 @@
    ]
   },
   "status": "ready",
-  "note": "The event is the recorded PreToolUse Bash event with this command. At the default (warn) it is S3.r5.",
+  "note": "The event is the recorded PreToolUse Bash event with this command. Block is the default of guard.git.push-dev; S7.json has the warn setting.",
   "wave": 3
  },
  {
@@ -3489,15 +3480,6 @@
   "setup": [
    {
     "se_project": {}
-   },
-   {
-    "file": {
-     "path": "se.yaml",
-     "text": "components:\n  se:\n    config:\n      process:\n        guard.git.dev-branch: {value: block, why: a test}\n"
-    }
-   },
-   {
-    "commit": "settings: guard.git.dev-branch = block"
    }
   ],
   "run": {

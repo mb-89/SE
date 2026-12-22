@@ -62,11 +62,21 @@ sentinel:
       - {pattern: "git push {release}", cause: push to release by hand}
     expectation: the release branch moves only through se release
     remedy: se release
-  - name: git.dev-branch
-    help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
-    level: warn
+  - name: git.push-dev
+    help: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
+    level: block
     match:
       - {pattern: "git push {dev}", cause: push to dev by hand}
+    expectation: the default branch moves only through se push
+    remedy: se push
+    flow: # there git.flow-merge refuses the same push, so one rule decides
+      level: off
+      expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow"
+      remedy: *flow
+  - name: git.dev-branch
+    help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
+    level: warn
+    match:
       - {pattern: "git commit {dev}", cause: commit on dev by hand, remedy: "commit on a work branch (se <step> commits the output of a step); then se push"}
       - {pattern: "git merge {dev}", cause: push to dev by hand}
       - {pattern: "git pull {dev}", cause: push to dev by hand}

@@ -493,21 +493,35 @@
    "S3.r7"
   ],
   "level": "system",
-  "kind": "api",
-  "setup": [],
+  "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
   "run": {
-   "args": {
-    "case": "S3.u7.e4"
+   "event": {
+    "hook_event_name": "PreToolUse",
+    "session_id": "c1",
+    "tool_input": {
+     "command": "git push origin main"
+    },
+    "tool_name": "Bash",
+    "tool_use_id": "toolu_test"
    },
-   "call": "pending"
+   "hook": "PreToolUse"
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "exit": 2,
+   "remedy": "se push",
+   "stderr_contains": [
+    "push to dev by hand"
+   ],
+   "unchanged": [
+    ".se"
+   ]
   },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "status": "ready"
  },
  {
   "id": "S3.u8",

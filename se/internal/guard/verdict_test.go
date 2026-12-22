@@ -2,6 +2,7 @@ package guard
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -273,6 +274,47 @@ commands:
 	if v := verdict(t, h, action("agent", "hook", "bash", "go vet ./...")); v.Allow || v.Remedy != "se vet-build" {
 		t.Errorf("at block: %+v; want refused with the tool as its remedy", v)
 	}
+}
+
+// F8.b: each hand step that a command of a built-in manifest replaces is a command that the guard can meet, never prose
+// such as "edit se.yaml by hand". A sample manifest shows that the check tells the two apart.
+func TestEachHandStepIsReal(t *testing.T) {
+	built := manifests(t)
+	for _, step := range unreal(t, built, built) {
+		t.Errorf("a built-in manifest replaces %q: the guard never meets it; remedy: name the command, or give the step a sentinel rule", step)
+	}
+	sample := &resolve.Manifest{Element: "sample", Commands: []resolve.Command{{Name: "vet-build",
+		Places: map[string]string{resolve.PlaceShell: "vets"}, Replaces: []string{"go vet ./...", "edit se.yaml by hand", "git push by the agent"}}}}
+	if got := unreal(t, built, []*resolve.Manifest{sample}); !slices.Equal(got, sample.Commands[0].Replaces[1:]) {
+		t.Errorf("the steps that are no command: %q", got)
+	}
+}
+
+// unreal gives the hand steps of the manifests ms that no command line of an agent meets: the first word is no program
+// that a rule of the built-in manifests watches, a word is prose (by hand, by the agent), or the step does not meet
+// its own entry.
+func unreal(t *testing.T, built, ms []*resolve.Manifest) []string {
+	t.Helper()
+	programs := map[string]bool{}
+	for _, m := range built {
+		for _, r := range m.Sentinel {
+			for _, p := range r.Match {
+				programs[strings.Fields(p.Pattern)[0]] = true
+			}
+		}
+	}
+	var out []string
+	_, commands, _ := Join(ms)
+	for _, c := range commands {
+		if c.Rule != replaced {
+			continue
+		}
+		words := strings.Fields(c.Match)
+		if _, ok := c.Meets(words, nil); !ok || !programs[words[0]] || slices.Contains(words, "by") {
+			out = append(out, c.Match)
+		}
+	}
+	return out
 }
 
 // The switches of the sentinel are read anew for each rule that matches: an edit of se.yaml a moment ago holds. When the

@@ -157,6 +157,12 @@
   v: 1
   value: block
 - by: se
+  key: guard.git.push-dev
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.git.push-release
   source: default
   type: settings
