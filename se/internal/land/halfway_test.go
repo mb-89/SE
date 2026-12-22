@@ -408,6 +408,9 @@ func TestReleaseAfterARefusedPush(t *testing.T) {
 	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "denied by policy") {
 		t.Fatalf("%+v", a)
 	}
+	if c, err := g.Head("release"); err != nil || c.Message == "release 0.1.0" {
+		t.Errorf("the release branch here moved to a release that the remote refused: %+v %v", c, err)
+	}
 	b.Accept()
 	if a, _ := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0") {
 		t.Errorf("%+v", a)
