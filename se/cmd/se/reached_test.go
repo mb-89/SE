@@ -431,7 +431,6 @@ func (c *code) judge(l unreached) (faults []string, waiting int) {
 			faults = append(faults, p+" is in no program; call it from one or delete it")
 		}
 	}
-	used := map[types.Object]bool{}
 	for o, d := range c.decls {
 		if _, ok := o.(*types.Func); !ok || d.marker {
 			continue
@@ -439,14 +438,7 @@ func (c *code) judge(l unreached) (faults []string, waiting int) {
 		if !tools[o] {
 			waiting++
 		}
-		if !all[o] {
-			for _, u := range d.uses {
-				used[u] = used[u] || u != o
-			}
-		}
-	}
-	for o, d := range c.decls {
-		if _, ok := o.(*types.Func); ok && !d.marker && !all[o] && !used[o] && pkgs[d.pkg] {
+		if !all[o] && pkgs[d.pkg] {
 			faults = append(faults, d.pkg+"."+d.name+" ("+d.file+") is reached by no program; call it from one or delete it")
 		}
 	}
@@ -616,6 +608,7 @@ func (FakeDoor) Open() int { return 1 }
 		"a.Gone is on the list and is no package and no function; take it off",
 		"a.Orphan (a.go) is reached by no program; call it from one or delete it",
 		"a.T.Alone (a.go) is reached by no program; call it from one or delete it",
+		"a.below (a.go) is reached by no program; call it from one or delete it",
 		"a.called is reached now; take it off the list",
 		"b is in no program; call it from one or delete it",
 	}
