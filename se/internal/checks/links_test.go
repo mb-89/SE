@@ -65,3 +65,22 @@ func TestLinksAsMarkdownReadsThem(t *testing.T) {
 		t.Errorf("one file came: %q; want the other finding only", got)
 	}
 }
+
+// Code ends where Markdown ends it: a fence at its own mark, also in a list or a quote, and a span at as many marks as it
+// began with. A broken link after the code is still found.
+func TestLinksAroundCode(t *testing.T) {
+	for text, want := range map[string]int{
+		"```a``` b\n\n[e](gone.md)\n":                               3, // no fence: the marks close on the line
+		"~~~\n[x](c.md)\n```\n[x](c.md)\n~~~\n\n[e](gone.md)\n":     7,
+		"````md\n```\n[x](c.md)\n```\n````\n[e](gone.md)\n":         6,
+		"```\n[x](c.md)\n``` no end\n[x](c.md)\n```\n[e](gone.md)":  6,
+		"- ```\n  [x](c.md)\n  ```\n1. ~~~\n   ~~~\n[e](gone.md)\n": 6,
+		"> ```\n> [x](c.md)\n> ```\n[e](gone.md)\n":                 4,
+		"``[x](c.md) ` [x](c.md)`` ` `` ` [e](gone.md)":             1,
+	} {
+		x := ruleWorld(t, map[string]string{"docs/a.md": text})
+		if got := brokenLinks(x, newRun(x), "docs/a.md", []byte(text)); len(got) != 1 || got[0].Line != want || got[0].Remedy != "fix the link, or add docs/gone.md" {
+			t.Errorf("%q: %+v; want the link in line %d only", text, got, want)
+		}
+	}
+}
