@@ -1,0 +1,36 @@
+{
+  "id": "CBE-1",
+  "title": "The record",
+  "bottom_line": "The reader gives the page whole records only.",
+  "overview": "The elements come from ES-1.",
+  "system": "the brake test record",
+  "elements": [
+    "reader",
+    "page",
+    "backup"
+  ],
+  "contracts": [
+    {
+      "id": "C1",
+      "from": "reader",
+      "to": "page",
+      "passes": "one record",
+      "form": "JSON",
+      "promise": "Each value has a unit.",
+      "on_failure": "The reader sends nothing, and the page says so.",
+      "check": "T1"
+    }
+  ],
+  "alone": [
+    {
+      "element": "backup",
+      "why": "It copies files and talks to nobody."
+    }
+  ],
+  "questions": {
+    "K1": {
+      "met": "yes",
+      "evidence": "There is one row."
+    }
+  }
+}
