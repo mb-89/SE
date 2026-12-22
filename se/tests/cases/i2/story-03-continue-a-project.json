@@ -311,11 +311,11 @@
    "stdout_contains": [
     "200 bar",
     "example",
-    "xpect"
+    "?"
    ]
   },
   "status": "ready",
-  "note": "It asks for an example, with the input and what to expect. The words are the agent's: the recorded walk shows the form, the real one the agent. SE's instructions for the agent ask for it."
+  "note": "The agent asks for an example of this requirement: a question, and not one of its words. That it made no example up is S3.u5.e2."
  },
  {
   "id": "S3.u5.e2",
@@ -535,7 +535,7 @@
   },
   "want": {
    "stdout_contains": [
-    "needed from you"
+    "from you"
    ],
    "stdout_not_contains": [
     "leverage",
@@ -543,7 +543,7 @@
    ]
   },
   "status": "ready",
-  "note": "The words of the answers are the agent's: the recorded walk shows the form, the real one the agent."
+  "note": "It says whether it needs the person: \"Nothing is needed from you\" or \"I need one thing from you\". Both are right, as the work may wait for an answer."
  },
  {
   "id": "S3.u9.e1",
