@@ -7,6 +7,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/msg"
+	"se/internal/sedoc"
 	"se/internal/templates"
 )
 
@@ -46,7 +47,11 @@ func unitsOf(head string) (statement string, fs []facet) {
 
 // isRequirement says whether the reference of an item to its template names the requirement template.
 func isRequirement(ref string) bool {
-	return strings.EqualFold(templates.NameOf(ref), requirementTemplate)
+	name := strings.ToLower(templates.NameOf(ref))
+	for _, set := range []string{sedoc.Module + "/item/", sedoc.ProjectSet + "/"} {
+		name = strings.TrimPrefix(name, set)
+	}
+	return name == requirementTemplate
 }
 
 // saidOf gives the text of a requirement item on one line, in the form in which a table has it: the statement, then "a. Name:

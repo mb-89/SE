@@ -199,7 +199,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	rep := NewReporter(w.port)
-	rep.Templates(reviewTemplates(t))
+	withTemplate(t, rep, "review", reviewSrc)
 	r := watchWith(t, w, x, rep)
 	s := NewServer(x, w.tree)
 	s.Report(rep)

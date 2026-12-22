@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/templates"
 	"se/internal/testkit/golden"
 )
 
@@ -101,7 +100,8 @@ func samples(t *testing.T) map[string]string {
 }
 
 // T (SET1.5, F44.d): the sample items have the findings that they had before the item templates moved to se-std: the same
-// rule, field, line and words. What is not the same stands in the file with the reason.
+// rule, field, line and words. Three things differ: text behind the ID of a step is an error now, an ID is told with the
+// form of the parent too, for a child only narrows, and a list that is left out is told as the list, not as its first element.
 func TestSameFindingsThroughTheGate(t *testing.T) {
 	const file = "testdata/item-findings.golden"
 	w := newWorld(t)
@@ -153,11 +153,41 @@ func TestSameFindingsThroughTheGate(t *testing.T) {
 
 func sampleReporter(t *testing.T, w *world) *Reporter {
 	t.Helper()
-	set, found := templates.Load(templates.Default())
-	if len(found) > 0 {
-		t.Fatal(found)
-	}
 	rep := NewReporter(w.port)
-	rep.Templates(set)
+	rep.CheckItems()
 	return rep
+}
+
+// SET1.5 (Q17.a): an item is checked against the project's own template of the name, which starts from the one of SE. A
+// template there that cannot be used is a finding of each item that names it, with the reason.
+func TestItemOfAProjectsOwnTemplate(t *testing.T) {
+	const cue = "template: {name: \"requirement\", version: \"1.0.0\", extends: \"se-std/item/requirement\"}\n\n#Requirement: open & {\n\towner!: string & !=\"\"\n}\n"
+	for what, c := range map[string]struct{ cue, id, cause string }{
+		"one more field": {cue, "items.field-missing@docs/F44.md#owner", "owner is missing; the template Requirement requires it"},
+		"a wrong one":    {strings.Replace(cue, "owner!: string & !=\"\"", "why: int", 1), RuleTemplateUnknown + "@docs/F44.md", "contradicts"},
+	} {
+		w := newWorld(t)
+		w.seed("docs/F44.md", samples(t)["F44"])
+		w.seed("templates/module.yaml", "templates:\n  data: [requirement]\n")
+		w.seed("templates/requirement/content.cue", c.cue)
+		w.commit()
+		x, _ := w.start()
+		rep := NewReporter(w.port)
+		rep.Tree(w.tree)
+		rep.CheckItems()
+		r := watchWith(t, w, x, rep)
+		fs, _ := r.findings()
+		if !slices.Equal(ids(fs), []string{c.id}) || !strings.Contains(fs[c.id].Cause, c.cause) {
+			t.Errorf("%s: %v; want %s with %q", what, fs, c.id, c.cause)
+			continue
+		}
+		q5(t, fs[c.id])
+		w.seed("templates/module.yaml", "templates:\n  data: []\n") // the project takes its template away
+		if err := rep.Index(x); err != nil {
+			t.Fatal(err)
+		}
+		if fs, _ := r.findings(); len(fs) != 0 {
+			t.Errorf("%s, taken away: %v; want no finding", what, ids(fs))
+		}
+	}
 }

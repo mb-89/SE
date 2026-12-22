@@ -1,0 +1,15 @@
+{
+  "suppliers": [
+    "designer"
+  ],
+  "inputs": [
+    "the design"
+  ],
+  "process": "build it",
+  "outputs": [
+    "a part"
+  ],
+  "customers": [
+    "reviewer"
+  ]
+}

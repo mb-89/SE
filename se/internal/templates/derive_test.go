@@ -2,6 +2,8 @@ package templates
 
 import (
 	"encoding/json"
+	"io/fs"
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -154,7 +156,7 @@ func TestChildWidensAndReplaces(t *testing.T) {
 
 // T-2: a SIPOC inside a step is in the step's value and schema.
 func TestNestedTemplateChecksAsPart(t *testing.T) {
-	set, fs := Load(Default())
+	set, fs := Load(sample())
 	if len(fs) > 0 {
 		t.Fatalf("findings: %+v", fs)
 	}
@@ -239,7 +241,7 @@ func TestVersionFollowsParent(t *testing.T) {
 
 // T-6: each schema is a valid draft 2020-12 schema; items give the same errors as CUE; help texts are kept.
 func TestSchemaAcceptedWithDescriptions(t *testing.T) {
-	set, fs := Load(Default())
+	set, fs := Load(sample())
 	if len(fs) > 0 {
 		t.Fatalf("findings: %+v", fs)
 	}
@@ -393,9 +395,13 @@ func TestBadParentNamed(t *testing.T) {
 	}
 }
 
-// T-11: the embedded templates load with no findings.
-func TestEmbeddedDefaultLoads(t *testing.T) {
-	set, fs := Load(Default())
+// sample gives the templates of testdata/set: the item templates of SE as they were in this form, before they moved to
+// se-std (SET1.5). SE reads them no more; the tests of the loader do, until #2769 takes it away.
+func sample() fs.FS { return os.DirFS("testdata/set") }
+
+// T-11: the templates of testdata/set load with no findings.
+func TestSampleSetLoads(t *testing.T) {
+	set, fs := Load(sample())
 	if len(fs) > 0 {
 		t.Fatalf("findings: %+v", fs)
 	}

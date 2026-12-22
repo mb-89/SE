@@ -89,9 +89,9 @@ F44-phase-number
     remedy: set phases.1 in docs/F44-phase-number.md to a value that Requirement allows: "1" | "2" | "3" | "4" | "5a" | "5b" | "6" | "7" | "8"
 F44-text-behind-id
   items.field-value@docs/F44-text-behind-id.md#id, line 2
-    cause: id is "F44 old"; the template Requirement allows string & =~"^(F|Q|C|IF)[0-9]+$"
+    cause: id is "F44 old"; the template Requirement allows string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^(F|Q|C|IF)[0-9]+$"
     expectation: each field has a value that its template allows
-    remedy: set id in docs/F44-text-behind-id.md to a value that Requirement allows: string & =~"^(F|Q|C|IF)[0-9]+$"
+    remedy: set id in docs/F44-text-behind-id.md to a value that Requirement allows: string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^(F|Q|C|IF)[0-9]+$"
 F44-three
   items.field-missing@docs/F44-three.md#why, line 0
     cause: why is missing; the template Requirement requires it
@@ -111,9 +111,9 @@ F44-three
     remedy: set kind in docs/F44-three.md to a value that Requirement allows: "functional" | "interface" | "constraint" | "quality"
 F44-wrong-id
   items.field-value@docs/F44-wrong-id.md#id, line 2
-    cause: id is "F44a"; the template Requirement allows string & =~"^(F|Q|C|IF)[0-9]+$"
+    cause: id is "F44a"; the template Requirement allows string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^(F|Q|C|IF)[0-9]+$"
     expectation: each field has a value that its template allows
-    remedy: set id in docs/F44-wrong-id.md to a value that Requirement allows: string & =~"^(F|Q|C|IF)[0-9]+$"
+    remedy: set id in docs/F44-wrong-id.md to a value that Requirement allows: string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^(F|Q|C|IF)[0-9]+$"
 Q13
 Q13-text-below
 designoutput
@@ -336,22 +336,26 @@ step-sipoc-field
     expectation: an item has only the fields of its template
     remedy: remove sipoc.colour from docs/step-sipoc-field.md, or name a template that has it
 step-sipoc-lists
-  items.field-missing@docs/step-sipoc-lists.md#sipoc.outputs.0, line 6
-    cause: sipoc.outputs.0 is missing; the template StepItem requires it
+  items.field-missing@docs/step-sipoc-lists.md#sipoc.outputs, line 6
+    cause: sipoc.outputs is missing; the template StepItem requires it
     expectation: an item has every field that its template requires
-    remedy: add sipoc.outputs.0 to the front matter of docs/step-sipoc-lists.md
+    remedy: add sipoc.outputs to the front matter of docs/step-sipoc-lists.md
   items.field-missing@docs/step-sipoc-lists.md#sipoc.process, line 6
     cause: sipoc.process is missing; the template StepItem requires it
     expectation: an item has every field that its template requires
     remedy: add sipoc.process to the front matter of docs/step-sipoc-lists.md
-  items.field-missing@docs/step-sipoc-lists.md#sipoc.suppliers.0, line 6
-    cause: sipoc.suppliers.0 is missing; the template StepItem requires it
+  items.field-missing@docs/step-sipoc-lists.md#sipoc.suppliers, line 6
+    cause: sipoc.suppliers is missing; the template StepItem requires it
     expectation: an item has every field that its template requires
-    remedy: add sipoc.suppliers.0 to the front matter of docs/step-sipoc-lists.md
+    remedy: add sipoc.suppliers to the front matter of docs/step-sipoc-lists.md
 step-sipoc-short
 step-sipoc-text
   items.field-value@docs/step-sipoc-text.md#sipoc, line 6
-    cause: sipoc is "x"; the template StepItem allows { suppliers: [string, ...string] inputs: [...string] process: !="" outputs: [string, ...string] customers: [...string] }
+    cause: sipoc is "x"; the template StepItem allows { suppliers!: [string, ...string] inputs: [...string] process!: !="" outputs!: [string, ...string] customers: [...string] }
     expectation: each field has a value that its template allows
-    remedy: set sipoc in docs/step-sipoc-text.md to a value that StepItem allows: { suppliers: [string, ...string] inputs: [...string] process: !="" outputs: [string, ...string] customers: [...string] }
+    remedy: set sipoc in docs/step-sipoc-text.md to a value that StepItem allows: { suppliers!: [string, ...string] inputs: [...string] process!: !="" outputs!: [string, ...string] customers: [...string] }
 step-text-behind-id
+  items.field-value@docs/step-text-behind-id.md#id, line 2
+    cause: id is "S1 old"; the template StepItem allows string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^S[0-9]+"
+    expectation: each field has a value that its template allows
+    remedy: set id in docs/step-text-behind-id.md to a value that StepItem allows: string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$" & =~"^S[0-9]+"

@@ -44,7 +44,7 @@ func (s *server) edit(p, text string) {
 
 // D-1: a derived value shows at its use, and on its item, and is never written.
 func TestDerivedValueShowsAtItsUse(t *testing.T) {
-	s := newServer(t, loadProject(), nil)
+	s := newServer(t, loadProject(), false)
 	u, ok := uses(t, s.get("docs/A.md"))["F12#design-load"]
 	if !ok || u["value"] != 1800.0 || u["unit"] != "kg" || u["shown"] != "1800 kg" ||
 		u["derive"] != "[[#max-load]] * [[#safety-factor]]" {
@@ -84,7 +84,7 @@ func TestDerivationWithConditionIsRefused(t *testing.T) {
 	if f.Rule != RuleValueFlow || f.Severity != "error" || !strings.Contains(f.Cause, "a condition (if)") {
 		t.Errorf("the finding %+v", f)
 	}
-	s := newServer(t, p, nil)
+	s := newServer(t, p, false)
 	if _, ok := uses(t, s.get("docs/A.md"))["F12#design-load"]; ok {
 		t.Error("a refused derivation has a use")
 	}
@@ -95,7 +95,7 @@ func TestDerivationWithConditionIsRefused(t *testing.T) {
 
 // D-3 (the card, C11.d): a changed input marks the kept result out of date; the next read computes again.
 func TestChangedInputMarksCachedResultOutOfDate(t *testing.T) {
-	s := newServer(t, loadProject(), nil)
+	s := newServer(t, loadProject(), false)
 	if u := uses(t, s.get("docs/A.md"))["F12#design-load"]; u["shown"] != "1800 kg" {
 		t.Fatalf("the use %v", u)
 	}
@@ -135,7 +135,7 @@ func TestUnitsAreCheckedInItems(t *testing.T) {
 func TestGuessInputMakesGuessResultInItems(t *testing.T) {
 	p := loadProject()
 	p["docs/F12.md"] = strings.Replace(p["docs/F12.md"], "safety-factor: 1.5", "safety-factor: {value: 1.5, guess: true}", 1)
-	s := newServer(t, p, nil)
+	s := newServer(t, p, false)
 	if d := derivedOf(t, s.get("docs/F12.md"))["design-load"]; d["guess"] != true {
 		t.Errorf("se.derived %v; want a guess", d)
 	}
@@ -148,7 +148,7 @@ func TestGuessInputMakesGuessResultInItems(t *testing.T) {
 func TestChainAndCycle(t *testing.T) {
 	p := loadProject()
 	p["docs/G.md"] = "---\nid: G\ntemplate: req\nvalues:\n  two-loads: {derive: \"2 * [[F12#design-load]]\"}\n---\nG needs [[G#two-loads]].\n"
-	s := newServer(t, p, nil)
+	s := newServer(t, p, false)
 	if d := derivedOf(t, s.get("docs/G.md"))["two-loads"]; d["shown"] != "3600 kg" {
 		t.Errorf("the chain: %v", d)
 	}
@@ -199,7 +199,7 @@ func TestSampleProject(t *testing.T) {
 	if fs := findingsOf(t, p); len(fs) != 0 {
 		t.Errorf("findings %v", fs)
 	}
-	s := newServer(t, p, nil)
+	s := newServer(t, p, false)
 	n := 0
 	for f := range p {
 		n += len(derivedOf(t, s.get(f)))
