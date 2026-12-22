@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"se/internal/io/vcs"
 )
 
 // C28 use 3, RG1.3: `se mcp` serves the agent tools of the manifests over MCP, not the old commands. A tool
@@ -59,5 +61,26 @@ func TestMCP(t *testing.T) {
 	}
 	if got[4].Error == nil || got[4].Error.Code != -32602 {
 		t.Errorf("an old command is no tool: %+v", got[4])
+	}
+}
+
+// Claude Code names its session to the MCP server, so se_push is the agent's in its chat: the merge commit names the
+// settings of the chat that were in force (C18).
+func TestMCPPushNamesTheChatSettings(t *testing.T) {
+	x, tree := world(t, true)
+	g := x.VCS.(*vcs.Fake)
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("a.md", []byte("One line.\n"))
+	if _, err := g.CommitAll("work", false); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.tst-002.level: \"warning\"\n"))
+	x.Env = map[string]string{"CLAUDE_CODE_SESSION_ID": "c1"}
+	_, out, errs := run(x, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"se_push","arguments":{}}}`, "mcp")
+	log, err := g.Log("main")
+	if err != nil || len(log) == 0 || log[0].Trailers.Get("SE-Chat-Setting") != "rule.tst-002.level=warning" {
+		t.Errorf("%s %s; the log of main: %+v %v", out, errs, log, err)
 	}
 }

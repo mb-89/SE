@@ -1,8 +1,6 @@
 package app
 
 import (
-	"cmp"
-
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/harness"
@@ -24,6 +22,9 @@ func mcpWith(x sio.IO, args []string, t cli.Term, host planHost) cli.Answer {
 	if t.In == nil {
 		return cli.Result("")
 	}
+	if s := x.Env[harness.SessionVar]; s != "" && x.Harness.Caller(x.Env).Chat == "" { // the harness names its session
+		x.Env = harness.WithChat(x.Env, s) // so a push or a retro of the agent reads the settings of its chat
+	}
 	line, err := commandLine(x)
 	if err != nil {
 		return cli.Fail(err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)")
@@ -33,9 +34,8 @@ func mcpWith(x sio.IO, args []string, t cli.Term, host planHost) cli.Answer {
 		return cli.Fail(err.Error(), "restart the MCP server; if it fails again, check that the hub runs")
 	}
 	defer stop()
-	session := cmp.Or(x.Harness.Caller(x.Env).Chat, x.Env[harness.SessionVar])
 	s := mcp.Server{Tools: line.Tools, Answered: answeredBy(append(answered, daemonRequests()...)), Here: here(x, "mcp"), Hub: x.Hub, Clock: x.Clock,
-		Session: session, Version: state.Version}
+		Session: x.Harness.Caller(x.Env).Chat, Version: state.Version}
 	if err := s.Serve(t.In, t.Out); err != nil {
 		return cli.Fail(err.Error(), "restart the MCP server")
 	}
