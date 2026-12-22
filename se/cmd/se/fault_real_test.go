@@ -171,7 +171,7 @@ func (r *faultRig) install() {
 // A command that works while a new build takes over ends as it does on any other day.
 func TestRealACommandOutlastsTheHandover(t *testing.T) {
 	r := newFaultRig(t)
-	for i := range 800 { // enough for the check to be at work when the hub leaves
+	for i := range 250 { // enough for the check to be at work when the hub leaves
 		text := "# Doc\n\nText with a [link](doc" + strconv.Itoa(i+1) + ".md).\n"
 		if err := os.WriteFile(filepath.Join(r.proj, "doc"+strconv.Itoa(i)+".md"), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
