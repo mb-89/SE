@@ -196,7 +196,9 @@ func (c natsConn) onReconnect(fn func()) {
 	}
 }
 
-func (c natsConn) Publish(subject string, data []byte) error { return c.nc.Publish(subject, data) }
+func (c natsConn) Publish(subject string, data []byte) error {
+	return closed(c.nc.Publish(subject, data))
+}
 
 func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
 	return c.subscribe(subject, "", fn, false)
@@ -229,15 +231,21 @@ func (c natsConn) subscribe(subject, group string, fn func([]byte) []byte, each 
 		}
 	})
 	if err != nil {
-		return nil, err
+		return nil, closed(err)
 	}
 	return func() { _ = s.Unsubscribe() }, nil
 }
 
 func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
+	if c.nc.IsClosed() {
+		return nil, ErrClosed
+	}
 	m, err := c.nc.Request(subject, data, timeout)
 	if errors.Is(err, nats.ErrNoResponders) {
 		return nil, ErrNoResponders
+	}
+	if errors.Is(err, nats.ErrConnectionClosed) {
+		return nil, errCut
 	}
 	if err != nil {
 		return nil, err
@@ -245,7 +253,15 @@ func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([
 	return m.Data, nil
 }
 
-func (c natsConn) Flush() error { return c.nc.Flush() }
+func (c natsConn) Flush() error { return closed(c.nc.Flush()) }
+
+// closed gives err as ErrClosed when it says that the connection ended.
+func closed(err error) error {
+	if errors.Is(err, nats.ErrConnectionClosed) {
+		return ErrClosed
+	}
+	return err
+}
 
 func (c natsConn) Close() { c.nc.Close() }
 
@@ -264,7 +280,7 @@ func (c natsConn) Bucket(name string) (Bucket, error) {
 			Storage: jetstream.MemoryStorage})
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the value bucket %s: %w", name, err)
+		return nil, fmt.Errorf("the value bucket %s: %w", name, closed(err))
 	}
 	return jsBucket{kv}, nil
 }
@@ -285,7 +301,7 @@ func (b jsBucket) Get(key string) ([]byte, uint64, error) {
 		return nil, 0, ErrNoKey
 	}
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, closed(err)
 	}
 	return e.Value(), e.Revision(), nil
 }
@@ -293,7 +309,8 @@ func (b jsBucket) Get(key string) ([]byte, uint64, error) {
 func (b jsBucket) Put(key string, data []byte) (uint64, error) {
 	c, cancel := ctx()
 	defer cancel()
-	return b.kv.Put(c, key, data)
+	rev, err := b.kv.Put(c, key, data)
+	return rev, closed(err)
 }
 
 func (b jsBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
@@ -303,13 +320,13 @@ func (b jsBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
 	if errors.Is(err, jetstream.ErrKeyExists) { // the server's answer to a wrong revision
 		return 0, ErrMoved
 	}
-	return got, err
+	return got, closed(err)
 }
 
 func (b jsBucket) Delete(key string) error {
 	c, cancel := ctx()
 	defer cancel()
-	return b.kv.Purge(c, key)
+	return closed(b.kv.Purge(c, key))
 }
 
 func (b jsBucket) Keys() ([]string, error) {
@@ -319,7 +336,7 @@ func (b jsBucket) Keys() ([]string, error) {
 	if errors.Is(err, jetstream.ErrNoKeysFound) {
 		return nil, nil
 	}
-	return keys, err
+	return keys, closed(err)
 }
 
 // Under reads the entries in one stream, not one request for each: a set can have hundreds of groups.
@@ -333,7 +350,7 @@ func (b jsBucket) entries(pattern string) (map[string][]byte, error) {
 	defer cancel()
 	w, err := b.kv.Watch(c, pattern, jetstream.IgnoreDeletes())
 	if err != nil {
-		return nil, err
+		return nil, closed(err)
 	}
 	defer func() { _ = w.Stop() }()
 	out := map[string][]byte{}
@@ -341,7 +358,7 @@ func (b jsBucket) entries(pattern string) (map[string][]byte, error) {
 		select {
 		case e, ok := <-w.Updates():
 			if !ok { // the connection closed: what came so far is a part of the set
-				return nil, errors.New("the connection closed while the entries of " + pattern + " were read")
+				return nil, fmt.Errorf("the entries of %s were read in part: %w", pattern, ErrClosed)
 			}
 			if e == nil { // each entry of the start was given
 				return out, nil
@@ -365,12 +382,12 @@ func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
 		start = e.Revision()
 	} else if !errors.Is(err, jetstream.ErrKeyNotFound) {
 		cancel()
-		return nil, err
+		return nil, closed(err)
 	}
 	w, err := b.kv.Watch(c, key)
 	if err != nil {
 		cancel()
-		return nil, err
+		return nil, closed(err)
 	}
 	go func() {
 		for e := range w.Updates() {

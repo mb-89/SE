@@ -223,7 +223,7 @@ type fakeHub struct {
 
 // newFakeHub gives a hub in memory with an empty book (Forwarded).
 func newFakeHub() *fakeHub {
-	return &fakeHub{router: newRouter("the fake hub", errors.New("nats: connection closed")),
+	return &fakeHub{router: newRouter("the fake hub", ErrClosed),
 		accounts: newAccounts(book{})}
 }
 
