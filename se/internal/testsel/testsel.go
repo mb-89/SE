@@ -250,8 +250,8 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 }
 
 // Usage names the forms of se test.
-const Usage = "se test, se test --all, se test <test, file or folder>..., se test --update <golden test>..., " +
-	"or se test --mutate [<file, folder or file::Func>...]"
+const Usage = "se test, se test --all, se test <test, file or folder>..., " +
+	"or se test --update <golden test>..."
 
 // listed is the number of passed tests up to which se test names each.
 const listed = 50
@@ -262,18 +262,15 @@ const listed = 50
 // or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests first. The
 // results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when there are any.
 // Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. A long
-// run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
-// in place of that: which of them no test sees (mutaterun.go).
+// run prints a progress line on progress at least once a minute (C43 use 8, Q15).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
-	ask, update, mutate := AskAll(), false, false
+	ask, update := AskAll(), false
 	for _, a := range args {
 		switch {
 		case a == "--all":
 			ask.Every = true
 		case a == "--update":
 			update = true
-		case a == "--mutate":
-			mutate = true
 		case strings.HasPrefix(a, "-"):
 			return cli.Refuse("unknown option "+a, Usage)
 		default:
@@ -286,9 +283,6 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		return cli.Refuse(err.Error(), "run se test in a Git repository with a commit")
-	}
-	if mutate {
-		return mutateAnswer(x, ask, update, changed, progress)
 	}
 	var lines []string
 	if update {
