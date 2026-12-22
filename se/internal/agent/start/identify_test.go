@@ -162,6 +162,17 @@ func TestIdentifyCost(t *testing.T) {
 	})
 }
 
+// Story 3: a file outside the steps, such as a glossary, is committed on a work branch: main moves only through se push.
+func TestTheAgentCommitsOnAWorkBranch(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Commit on a work branch, never on the default branch") {
+		t.Error("the agent file does not name the branch of a commit by hand")
+	}
+}
+
 // T11: story 1 makes the status bar the sign that SE is there. The agent file asks for an introduction only when the session
 // start asks for it, which is where no bar shows (I7).
 func TestTheBarIsTheSignOfSEAsStory1Says(t *testing.T) {

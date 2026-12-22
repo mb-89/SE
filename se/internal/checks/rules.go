@@ -14,7 +14,6 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
-	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -192,11 +191,7 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 
 // shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
 func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
-	var holds []msg.Hold
-	for _, s := range t.steps() {
-		holds = append(holds, s.Holds...)
-	}
-	return wstate.Traced(holds, p, string(b), func(p string) string {
+	return wstate.Traced(t.outputs(), p, string(b), func(p string) string {
 		t.rests.links = append(t.rests.links, p)
 		text, _ := t.read(p) // a document that is not there names nothing
 		return string(text)

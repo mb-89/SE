@@ -16,6 +16,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/vc"
+	wstate "se/internal/work/state"
 )
 
 // checkRun is what the rules of one check run share: the files it read, what the item index said of the IDs that
@@ -122,6 +123,24 @@ func (t *checkRun) steps() []state.Step {
 		t.model, _ = state.Model(t.x.Files, t.x.VCS)
 	}
 	return t.model
+}
+
+// needs gives the places where the process of the project keeps the requirements; none outside an SE project, which has no
+// process.
+func (t *checkRun) needs() []string {
+	if !t.se() {
+		return nil
+	}
+	return wstate.Needs(t.outputs())
+}
+
+// outputs gives what the outputs of the steps must hold.
+func (t *checkRun) outputs() []msg.Hold {
+	var holds []msg.Hold
+	for _, s := range t.steps() {
+		holds = append(holds, s.Holds...)
+	}
+	return holds
 }
 
 // miss notes that rule did not check, for err: a missing input is told with the answer of the run, any other error
