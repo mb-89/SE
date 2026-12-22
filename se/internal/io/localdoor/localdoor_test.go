@@ -76,6 +76,32 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
+// The band asks the door whether SE runs (AB5.4): a GET with no token gets an empty 204, from the door's own Host only.
+// It is no use of SE, so it does not touch the idle timer: a session that stands open would keep the hub up for ever.
+func TestTheDoorSaysThatSERuns(t *testing.T) {
+	d, touched := door(t), false
+	d.Touch(func() { touched = true })
+	for _, c := range []struct {
+		method, host string
+		code         int
+	}{
+		{http.MethodGet, "127.0.0.1:27190", 204},
+		{http.MethodGet, "evil.example:27190", 405},
+		{http.MethodPost, "127.0.0.1:27190", 401},
+	} {
+		r := httptest.NewRequest(c.method, Alive, nil)
+		r.Host = c.host
+		w := httptest.NewRecorder()
+		d.ServeHTTP(w, r)
+		if w.Code != c.code || c.code == 204 && w.Body.Len() > 0 {
+			t.Errorf("%s from %s: HTTP %d %q; want %d", c.method, c.host, w.Code, w.Body, c.code)
+		}
+	}
+	if touched {
+		t.Error("the question touched the idle timer")
+	}
+}
+
 // H-5: the start in the range comes from the user name; the walk goes round the range; a full range gives
 // hub.port.none.
 func TestPortChoice(t *testing.T) {

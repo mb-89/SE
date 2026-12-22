@@ -32,10 +32,11 @@ import (
 func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		var mu sync.Mutex
-		notes := bandNotes(h.Memory, env, clock.Real{}) // the band's notes, also when a hook writes the feed (AB5.7)
-		places := map[string]bridgehead.Place{}         // by cwd: git and the state folder are read once per folder
-		tops := map[string]string{}                     // by cwd, also for a folder of no workspace
-		desks := map[string]*app.Desk{}                 // by top folder: the sessions of a project share it
+		// the band's notes, also when a hook writes the feed (AB5.7)
+		notes := bandNotes(h.Memory, env, clock.Real{}, socket.Port)
+		places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
+		tops := map[string]string{}             // by cwd, also for a folder of no workspace
+		desks := map[string]*app.Desk{}         // by top folder: the sessions of a project share it
 		deskOf := func(top string) *app.Desk {
 			mu.Lock()
 			defer mu.Unlock()
@@ -78,7 +79,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			fs := disk(h.Memory, env, top)
 			x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
 				x := modules(top, env, new([]*vcs.Real), nil, h.Memory, time.Time{})
-				x.Hub = hb
+				x.Hub = &fresh{Hub: hb, clock: clock.Real{}}
 				return x
 			})
 			p = bridgehead.Place{Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),

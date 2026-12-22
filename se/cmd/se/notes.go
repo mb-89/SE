@@ -14,14 +14,14 @@ import (
 	"se/internal/testsel/part"
 )
 
-// notesEvery is how long the band's notes of a workspace stay: an upgrade and a due retro change rarely, and the
-// band beats every 5 s.
-const notesEvery = time.Minute
+// notesEvery is how long the band's notes of a workspace stay: an upgrade and a due retro change rarely. It is shorter
+// than Look, so each slow look of the band reads them.
+const notesEvery = Look / 2
 
-// bandNotes gives, for the workspace at top, the band's notes (AB5.7): an upgrade on offer and a due retro. They are
-// read at most once per notesEvery and kept between; one workspace does not wait for the disk of another. A foreign
-// project has none.
-func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock) func(top string) func() statusbar.Notes {
+// bandNotes gives, for the workspace at top, the band's notes (AB5.7): an upgrade on offer, a due retro, and the port
+// that door gives. The first two are read at most once per notesEvery and kept between; one workspace does not wait for
+// the disk of another. A foreign project has none of them.
+func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock, door func() int) func(top string) func() statusbar.Notes {
 	return func(top string) func() statusbar.Notes {
 		var mu sync.Mutex
 		var at time.Time
@@ -38,7 +38,9 @@ func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock) func(top s
 				}
 				n, at = readNotes(x, &pushes), c.Now()
 			}
-			return n
+			now := n
+			now.Door = door()
+			return now
 		}
 	}
 }

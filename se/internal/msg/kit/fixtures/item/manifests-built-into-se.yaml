@@ -2428,6 +2428,10 @@
         name:
           - settings/effective
         port: out settings
+      files:
+        name:
+          - files/changed
+        port: in state
       findings:
         name:
           - findings/settings
@@ -2487,7 +2491,7 @@
         name: settings.agent-change
         remedy: tell the person to type /se-config
     title: Settings
-  hash: ee53c042a447
+  hash: a9666fc8abb9
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item

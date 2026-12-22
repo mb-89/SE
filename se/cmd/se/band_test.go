@@ -6,65 +6,93 @@ import (
 	"time"
 
 	"se/internal/agent/statusbar"
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/msg"
 	"se/internal/resolve"
 )
 
-// beats is a feed's files port that hands each write to the test.
-type beats chan statusbar.Feed
+// feeds is a feed's files port that hands each look to the test: the feed that it wrote. It holds none, so each look
+// writes.
+type feeds chan statusbar.Feed
 
-func (b beats) Write(p string, data []byte, by string) error {
+func (feeds) Read(string) ([]byte, error) { return nil, sio.ErrNotFound }
+
+func (b feeds) Write(p string, data []byte, by string) error {
 	var f statusbar.Feed
 	_ = json.Unmarshal(data, &f)
 	b <- f
 	return nil
 }
 
-// next gives the next feed written, failing t when none comes (hang safety: the ticker runs in its own goroutine).
-func (b beats) next(t *testing.T) (statusbar.Feed, bool) {
+// next gives the next feed, failing t when none comes (hang safety: the part runs in its own goroutine).
+func (b feeds) next(t *testing.T, what string) (f statusbar.Feed) {
+	t.Helper()
+	select {
+	case f = <-b:
+	case <-time.After(2 * time.Second):
+		t.Fatal(what + ": no look")
+	}
+	return f
+}
+
+// none fails t when a feed came.
+func (b feeds) none(t *testing.T, what string) {
 	t.Helper()
 	select {
 	case f := <-b:
-		return f, true
-	case <-time.After(2 * time.Second):
-		return statusbar.Feed{}, false
+		t.Errorf("%s: a look, which gave %+v", what, f)
+	case <-time.After(20 * time.Millisecond):
 	}
 }
 
-// T2 (AB5.4): the band part writes the feed of an opened workspace at once and then every 5 s of the daemon's
-// clock, each with the beat of that time; after its stop it writes no more.
-func TestBandPartBeatsEachWorkspace(t *testing.T) {
-	start := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
-	c := clock.NewFake(start)
-	feeds := beats(make(chan statusbar.Feed, 8))
-	br, b := live(t)
-	_ = br
-	stop := beater(c, nil, func(string) (statusbar.Files, bool) { return feeds, true })("/work/proj", busHub{b})
-	if f, ok := feeds.next(t); !ok || f.Beat != start.UnixMilli() {
-		t.Fatalf("at the start: %+v, written %v; want the beat %d", f, ok, start.UnixMilli())
+// AB5.4: the band part looks at once, after a write of a value it shows, and after each Look with no write. Writes close
+// together bring one look, after Rest. After its stop it looks no more.
+func TestBandPartLooksWhenAValueIsWritten(t *testing.T) {
+	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
+	fs := feeds(make(chan statusbar.Feed, 8))
+	_, b := live(t)
+	work, err := b.Port("work")
+	if err != nil {
+		t.Fatal(err)
 	}
-	c.Advance(Beat)
-	if f, ok := feeds.next(t); !ok || f.Beat != start.Add(Beat).UnixMilli() {
-		t.Fatalf("after one beat: %+v, written %v; want the beat %d", f, ok, start.Add(Beat).UnixMilli())
+	notes := func(string) func() statusbar.Notes {
+		return func() statusbar.Notes { return statusbar.Notes{Door: 27190} }
 	}
+	write := func(q int) {
+		if err := work.Write(statusbar.StateName, &msg.State{Kind: "status", Values: map[string]any{"Q": q}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stop := feeder(c, notes, func(string) (statusbar.Files, bool) { return fs, true })("/work/proj", busHub{b})
+	if f := fs.next(t, "at the start"); f.Door != 27190 {
+		t.Errorf("at the start: %+v; want the door", f)
+	}
+	write(1)
+	write(2)
+	fs.none(t, "writes just after a look")
+	c.Advance(Rest)
+	if f := fs.next(t, "after the rest"); f.Counts["Q"] != 2 {
+		t.Errorf("after two writes: %+v; want Q 2", f)
+	}
+	c.Advance(Rest)
+	fs.none(t, "nothing written")
+	c.Advance(Look)
+	fs.next(t, "after a time with no write")
 	stop()
-	c.Advance(Beat)
-	select {
-	case f := <-feeds:
-		t.Errorf("a write after the stop: %+v", f)
-	default:
-	}
+	c.Advance(Look)
+	fs.none(t, "after the stop")
 }
 
-// T2b (AB5.4, AB5 B2): in a foreign project the band part writes no feed. The part looks again only after its first beat
+// T2b (AB5.4, AB5 B2): in a foreign project the band part writes no feed. The part looks again only after its first look
 // is over, so at the second look the first one has written what it would.
 func TestBandPartSkipsAForeignProject(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
-	feeds := beats(make(chan statusbar.Feed, 8))
+	fs := feeds(make(chan statusbar.Feed, 8))
 	asked := make(chan bool, 8)
 	_, b := live(t)
-	stop := beater(c, nil, func(string) (statusbar.Files, bool) { asked <- true; return feeds, false })("/work/other", busHub{b})
+	stop := feeder(c, nil, func(string) (statusbar.Files, bool) { asked <- true; return fs, false })("/work/other", busHub{b})
 	defer stop()
 	for look := 1; look <= 2; look++ {
 		select {
@@ -72,13 +100,9 @@ func TestBandPartSkipsAForeignProject(t *testing.T) {
 		case <-time.After(2 * time.Second): // hang safety
 			t.Fatalf("the part never looked at the project the time %d", look)
 		}
-		c.Advance(Beat)
+		c.Advance(Look)
 	}
-	select {
-	case f := <-feeds:
-		t.Errorf("a foreign project got the feed %+v", f)
-	default:
-	}
+	fs.none(t, "a foreign project")
 }
 
 // A project that leaves SE (its se.yaml goes, story 4) loses its feed, and gets one again when it comes back.

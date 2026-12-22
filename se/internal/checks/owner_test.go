@@ -44,6 +44,15 @@ func newOwned(t *testing.T, fs map[string]string) *owned {
 // ownedOn is newOwned with an index that follows the files through src; nil: the index follows none.
 func ownedOn(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
 	t.Helper()
+	w := unowned(t, fs, src)
+	w.start(w.x)
+	w.wait()
+	return w
+}
+
+// unowned is ownedOn before its owner starts.
+func unowned(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
+	t.Helper()
 	x := ruleWorld(t, fs)
 	cf := &countingFiles{Files: x.Files, reads: map[string]int{}}
 	w := &owned{t: t, reads: cf, src: src, told: make(chan []string, 4096), git: &comparing{VersionControl: x.VCS}}
@@ -55,8 +64,6 @@ func ownedOn(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
 	}
 	x.Files, x.VCS = cf, w.git
 	w.x = x
-	w.start(x)
-	w.wait()
 	return w
 }
 
@@ -508,6 +515,66 @@ func TestNoOwner(t *testing.T) {
 	}
 }
 
+// midway calls do before the call number at of its files, from a run of the checks.
+type midway struct {
+	sio.Files
+	n, at int
+	do    func()
+}
+
+func (m *midway) step() {
+	if m.n++; m.n == m.at {
+		m.do()
+	}
+}
+
+func (m *midway) Read(p string) ([]byte, error) {
+	m.step()
+	return m.Files.Read(p)
+}
+
+func (m *midway) Update(p, owner string, fn func([]byte) ([]byte, error)) error {
+	m.step()
+	return m.Files.Update(p, owner, fn)
+}
+
+// A command checks by itself while no owner answers, as at the start of the hub. The owner comes, and a file is repaired,
+// before each of the steps of that run in turn: the run knows the old text, and still its finding does not stay.
+func TestARunBesideTheOwnerLeavesNoOldFinding(t *testing.T) {
+	for what, run := range map[string]func(x sio.IO){
+		"se check":         func(x sio.IO) { Check(x, []string{"docs/a.md"}) },
+		"the check of all": func(x sio.IO) { _ = First(x, 0) },
+	} {
+		t.Run(what, func(t *testing.T) {
+			for at := 1; ; at++ {
+				w := unowned(t, map[string]string{"docs/a.md": "[gone](gone.md)\n", "docs/b.md": "B.\n"}, watch.NewFake())
+				own := w.x
+				m := &midway{Files: w.x.Files, at: at}
+				m.do = func() {
+					w.start(own)
+					w.wait()
+					w.edit("docs/a.md", "A.\n")
+				}
+				w.x.Files = m
+				run(w.x)
+				if m.n < at {
+					break
+				}
+				var open []string
+				for range 200 {
+					if open = w.open(); len(open) == 0 {
+						break
+					}
+					time.Sleep(time.Millisecond)
+				}
+				if len(open) > 0 {
+					t.Errorf("the owner came before step %d of the run: %v is open; the file is repaired", at, open)
+				}
+			}
+		})
+	}
+}
+
 // failing gives the cause of the owner's own finding, "" for none.
 func (w *owned) failing() string {
 	w.t.Helper()
@@ -565,6 +632,7 @@ func TestOwnerSaysWhatItCannotRead(t *testing.T) {
 	if a := Check(w.x, []string{"--all"}); a.Kind == cli.Done {
 		t.Errorf("se check --all: %+v; want what it cannot read", a)
 	}
+	w.wait() // the owner checks again what the command kept
 	w.reads.broken = ""
 	w.edit("docs/a.md", "A3.\n")
 	if got := w.failing(); got != "" {

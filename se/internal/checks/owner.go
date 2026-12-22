@@ -66,8 +66,10 @@ type Owner struct {
 	looked  string                       // the commits and the runs that open rests on
 	still   string                       // the commits and the texts with which no look is open, whatever else changes; "" for none
 
-	heard atomic.Value // the mark that files/changed told last
-	wake  chan struct{}
+	besides sync.Mutex   // guards theirs
+	theirs  []string     // the files whose findings a run beside the owner kept
+	heard   atomic.Value // the mark that files/changed told last
+	wake    chan struct{}
 }
 
 // followed is what the owner knows of one file: its findings, and what they rest on.
@@ -139,6 +141,7 @@ func (o *Owner) nudge() {
 // tried again.
 func (o *Owner) work(stop <-chan struct{}) (ok bool) {
 	o.mu.Lock()
+	o.after()
 	var err error
 	was := o.mark
 	if o.mark == "" || o.heard.Load() != any(o.mark) { // an index without a watcher gives a new mark at each ask
@@ -160,6 +163,24 @@ func (o *Owner) work(stop <-chan struct{}) (ok bool) {
 		o.mu.Unlock()
 	}
 	return err == nil
+}
+
+// after makes the files due whose findings a run beside the owner kept, and what the owner keeps of the whole tree: that
+// run can have read older texts. A file that Git ignores stays with who checked it. The caller holds o.mu.
+func (o *Owner) after() {
+	o.besides.Lock()
+	ps := o.theirs
+	o.theirs = nil
+	o.besides.Unlock()
+	if len(ps) == 0 {
+		return
+	}
+	for _, p := range ps {
+		if _, held := o.files[p]; held || !exists(o.x.Files, p) {
+			o.due[p] = true
+		}
+	}
+	o.left, o.looked, o.still = nil, "", ""
 }
 
 // step checks a batch of the files that are due, and says whether more can be due. news says whether the work it ends
@@ -587,12 +608,20 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			ps = append(ps, p)
 		}
 	}
+	if kept, _ := r.Args["kept"].(bool); kept { // the run waits for no check
+		o.besides.Lock()
+		o.theirs = append(o.theirs, ps...)
+		o.besides.Unlock()
+		o.nudge()
+		return items.Record(RunName, Result{})
+	}
 	if len(ps) == 0 && !all && !trace && !open {
 		return nil, &msg.Refusal{Cause: "the ask names no file", Expectation: "paths: at least one path of the repository",
 			Remedy: "name the files to check"}
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	o.after()
 	if err := o.pull(); err != nil { // what changed before the ask counts
 		return nil, err
 	}

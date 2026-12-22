@@ -105,6 +105,7 @@ ports:
   findings: {port: out finding, name: findings/settings}
   manifests: {port: in item, name: registry/manifests}
   install: {port: in item, name: install/record}
+  files: {port: in state, name: files/changed}
   get: {port: answer request settings, name: cfg/get}
   set: {port: answer request settings, name: cfg/set}
   guard: {port: call action verdict, name: guard/check}

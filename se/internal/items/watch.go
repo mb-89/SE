@@ -232,14 +232,26 @@ func (w *Watcher) use(src sio.Watcher) {
 
 // follow takes the changes of src in until Close, or until src ends.
 func (w *Watcher) follow(source sio.Watcher) {
-	pending, lost := map[string]bool{}, false
+	pending, lost, failed := map[string]bool{}, false, false
 	var timer <-chan time.Time
+	arm := func(d time.Duration) {
+		timer = w.o.Clock.After(d)
+		if w.o.armed != nil {
+			w.o.armed <- struct{}{}
+		}
+	}
 	flush := func() error {
 		if timer == nil { // nothing came since the last burst
 			return nil
 		}
 		b := w.flush(pending, lost)
-		pending, lost, timer = map[string]bool{}, false, nil
+		// No later event tells what a burst with an error missed: the next one reads all that differs. It comes in a minute at
+		// the latest, once; a door that keeps failing gets no more asks than the files change.
+		again := b.Err != nil && !failed
+		pending, lost, failed, timer = map[string]bool{}, b.Err != nil, b.Err != nil, nil
+		if again {
+			arm(openWait)
+		}
 		if w.o.OnBurst != nil {
 			w.o.OnBurst(b)
 		}
@@ -269,11 +281,9 @@ func (w *Watcher) follow(source sio.Watcher) {
 				continue
 			}
 			add(c)
-			if timer == nil {
-				timer = w.o.Clock.After(w.o.Window)
-				if w.o.armed != nil {
-					w.o.armed <- struct{}{}
-				}
+			if timer == nil || failed {
+				failed = false
+				arm(w.o.Window)
 			}
 		case <-timer:
 			// The events that are queued now belong to this burst.

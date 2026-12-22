@@ -229,29 +229,67 @@ test('a newer SE is out (install/record update): * after the major version, and 
   await ui.unmount()
 })
 
-// AB5.4: the daemon writes the feed with its time (beat) every 5 s. A beat older than 15 s: the hub does not run.
-const NOW = 1_800_000_000_000
-const fed = (beat?: number) =>
-  JSON.stringify({ v: 1, version: '7.2.0', step: 'iteration 2', counts: { Q: 3, C: 0 }, ...(beat === undefined ? {} : { beat }) })
+// AB5.4: the feed names SE's local door, and the band asks there whether the hub runs.
+const fed = (door?: number) =>
+  JSON.stringify({ v: 1, version: '7.2.0', step: 'iteration 2', counts: { Q: 3, C: 0 }, ...(door === undefined ? {} : { door }) })
 
-test('a beat older than 15 s: C!! in red and the hub down on line 2, on every surface', async ($, on) => {
-  await start($, on, fed(NOW - 20_000), NOW)
+// meet opens a session on the feed; answer answers each question to the door. It gives the clock and the questions.
+const meet = async ($: any, on: any, feed: string, answer: () => any) => {
+  const clock = mock.clock(on)
+  const asked: string[] = []
+  on('fs.read', (_: unknown, e: any) => {
+    const path = String(e?.path ?? e)
+    return { value: path.includes('.git') ? 'ref: refs/heads/main' : path.includes('se.yaml') ? 'project:\n  name: demo\n' : feed }
+  })
+  on('http.fetch', (_: unknown, e: any) => { asked.push(e.url); return answer() })
+  on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  return { clock, asked }
+}
+const alive = () => ({ value: { status: 204, ok: true, headers: {}, text: '' } })
+const refused = () => ({ deny: 'failed: ECONNREFUSED: Unable to connect.' }) // the words of the engine for a port where nobody listens
+const shows = async ($: any, text: string | RegExp, surface: (typeof SURFACES)[number] = 'desktop') => {
+  const ui = await $.ui.mount({ ...BAND, surface })
+  const found = await ui.find({ type: 'Text', text })
+  await ui.unmount()
+  return found !== undefined
+}
+
+test('the door stops to answer: C!! in red and the hub down on line 2 within 15 s, and the band as it was once it answers', async ($, on) => {
+  let answer: () => any = alive
+  const { clock, asked } = await meet($, on, fed(27190), () => answer())
+  await clock.advance(5_000)
+  expect(asked[0]).toBe('http://127.0.0.1:27190/alive')
+  expect(await shows($, 'C00')).toBe(true)
+  answer = refused
+  await clock.advance(5_000)
+  expect(await shows($, 'C!!')).toBe(false) // a daemon that hands over is silent for a moment too
+  await clock.advance(5_000)
+  await clock.advance(5_000)
   for (const surface of SURFACES) {
-    const ui = await $.ui.mount({ ...BAND, surface })
-    expect(await ui.find({ type: 'Text', text: 'C!!' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^SE hub not running/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'iteration 2' })).toBeUndefined()
-    await ui.unmount()
+    expect(await shows($, 'C!!', surface)).toBe(true)
+    expect(await shows($, /^SE hub not running/, surface)).toBe(true)
+    expect(await shows($, 'iteration 2', surface)).toBe(false)
   }
+  answer = alive
+  await clock.advance(5_000)
+  expect(await shows($, 'C!!')).toBe(false)
+  expect(await shows($, 'iteration 2')).toBe(true)
 })
 
-for (const [what, beat] of [['a fresh beat', NOW - 2_000], ['no beat', undefined]] as const) {
+const never: [string, number | undefined, () => any, number][] = [
+  ['a door that answers', 27190, alive, 1],
+  ['a feed with no door', undefined, refused, 0],
+  ['a harness that lets no question through', 27190, () => ({ deny: 'a policy refuses it' }), 1],
+]
+for (const [what, door, answer, least] of never) {
   test(`${what}: the counts and the state as written`, async ($, on) => {
-    await start($, on, fed(beat), NOW)
-    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-    expect(await ui.find({ type: 'Text', text: 'C00' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'C!!' })).toBeUndefined()
-    expect(await ui.find({ type: 'Text', text: 'iteration 2' })).toBeDefined()
-    await ui.unmount()
+    const { clock, asked } = await meet($, on, fed(door), answer)
+    for (let i = 0; i < 6; i++) await clock.advance(5_000)
+    expect(asked.length >= least).toBe(true)
+    expect(asked.length === 0).toBe(least === 0)
+    expect(await shows($, 'C00')).toBe(true)
+    expect(await shows($, 'C!!')).toBe(false)
+    expect(await shows($, 'iteration 2')).toBe(true)
   })
 }

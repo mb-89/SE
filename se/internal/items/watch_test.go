@@ -83,10 +83,13 @@ func (r *rig) waitArmed() {
 }
 
 // burst moves the clock over the window and gives the burst.
-func (r *rig) burst() Burst {
+func (r *rig) burst() Burst { r.t.Helper(); return r.burstAfter(Window) }
+
+// burstAfter is burst for a timer that takes d.
+func (r *rig) burstAfter(d time.Duration) Burst {
 	r.t.Helper()
 	r.waitArmed()
-	r.clock.Advance(Window)
+	r.clock.Advance(d)
 	return r.nextBurst()
 }
 
@@ -124,6 +127,47 @@ func itemPaths(v sio.Value) []string {
 		}
 	}
 	return out
+}
+
+// Git fails while a new file comes: the index cannot know whether Git ignores it. No later event tells of the file, so the
+// index looks once more, and does not stay behind until somebody asks. It does not go on with a Git that keeps failing.
+func TestAFileThatCameWhileGitFailedIsNotMissed(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", named("A", ""))
+	w.commit()
+	r := newRig(t, w)
+	git := func(err error) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.fail = err
+	}
+	git(errors.New("no space left on device"))
+	r.edit("docs/b.md", named("B", ""))
+	fails := func(after time.Duration) {
+		t.Helper()
+		r.waitArmed()
+		r.clock.Advance(after)
+		if b := <-r.bursts; b.Err == nil {
+			t.Fatal("the burst has no error")
+		}
+	}
+	fails(Window)
+	git(nil)
+	r.burstAfter(openWait)
+	if _, ok := r.x.Get("docs/b.md"); !ok {
+		t.Error("the index has no docs/b.md")
+	}
+
+	git(errors.New("no space left on device"))
+	r.edit("docs/c.md", named("C", ""))
+	fails(Window)
+	fails(openWait)
+	git(nil)
+	r.edit("docs/a.md", named("A", "Edited."))
+	r.burst() // the first timer since: the index did not look again by itself
+	if _, ok := r.x.Get("docs/c.md"); !ok {
+		t.Error("the index has no docs/c.md after the next edit")
+	}
 }
 
 // C1: contract items/changed "Writes example 'a hand edit of F12'".

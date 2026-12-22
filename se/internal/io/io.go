@@ -157,7 +157,8 @@ type VersionControl interface {
 	// Changed gives the paths where the working tree differs from base, untracked files included. For a base "a..b" it
 	// gives the paths where the commit b differs from the commit a, and does not look at the working tree.
 	Changed(base string) ([]string, error)
-	// Untracked gives the files of the working tree that Git does not track.
+	// Untracked gives the files of the working tree that Git does not track; with no commit on HEAD, every file that Git
+	// would track, the added ones too.
 	Untracked() ([]string, error)
 	// Unmerged gives the files of a merge that Git could not join and that nobody has added since.
 	Unmerged() ([]string, error)

@@ -521,7 +521,7 @@ func (f *Fake) Changed(base string) ([]string, error) {
 
 func (f *Fake) Unmerged() ([]string, error) { return f.Open, nil }
 
-// Untracked: with no commit on HEAD, every file is untracked.
+// Untracked: see sio.VersionControl. The fake has no index.
 func (f *Fake) Untracked() ([]string, error) {
 	if !f.repo {
 		return nil, ErrNoRepo
