@@ -542,7 +542,7 @@ func TestVerdictThroughTheHubFollowsTheSetting(t *testing.T) {
 		_ = tree.Seed(fivesteps.Path, []byte(`package model
 uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]}
 `))
-		_ = tree.Seed("g/gate.md", []byte("Verdict: passed, by the reviewer\n"))
+		_ = tree.Seed("g/gate.md", []byte("## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n"))
 		if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
 			t.Fatal(err)
 		}
