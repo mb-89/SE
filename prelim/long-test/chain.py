@@ -5,9 +5,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import arms, checks, facts
 
+ROUND2 = os.environ.get("ROUND") == "2"
+if ROUND2:
+    import round2
+
 arm, number, root, sebin, owner_model = sys.argv[1:6]
 last = int(sys.argv[6]) if len(sys.argv) > 6 else len(facts.CHANGES) - 1
-CAP, ROUNDS, ASKS, LIMIT = 92.0, 6, 2, 1200  # dollars over all chains; send-backs and answers per change; seconds per turn
+CAP, ROUNDS, ASKS, LIMIT = float(os.environ.get("CAP", 92)), 6, 2, 1200  # dollars over all chains; send-backs and answers per change; seconds per turn
 top = os.path.join(root, f"{arm}-{number}")
 home, tool = os.path.join(top, "home"), os.path.join(top, "tool")
 env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "SE_HUB_DIR", "SE_NOTES_ARTIFACT")}
@@ -105,10 +109,29 @@ def main():
             extra = ["--append-system-prompt", arms.ARMS[arm]]
     extra += ["--permission-mode", "acceptEdits", "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep", "--max-turns", "150"]
     before = {}
+
+    def edit(change):
+        """The owner changes one line of the requirements by hand and tells nobody. None: this arm has none."""
+        p = next((os.path.join(tool, x) for x in ("docs/need.md", "need.md") if os.path.exists(os.path.join(tool, x))), None)
+        if not p:
+            return None
+        text = open(p, encoding="utf-8").read()
+        for _ in range(3):
+            r = claude(["--model", owner_model, "--tools", "", "--system-prompt", "You edit one file as told."],
+                       round2.edit_prompt(change, text), top)
+            pay(r["dollars"])
+            new = round2.apply_edit(change, text, r["text"])
+            if new:
+                open(p, "w", encoding="utf-8").write(new)
+                return round2.diff(text, new)
+        return "failed"
+
     for change in range(last + 1):
         text, session, start = facts.CHANGES[change], None, source()
         row = {"change": change, "dollars": 0, "out": 0, "seconds": 0, "asks": 0, "sendbacks": 0, "corrected": [],
                "read": 0, "written": 0, "messages": []}
+        if ROUND2 and change in round2.EDITS:
+            row["edit"] = edit(change)
         turn, firsts, dollars, out = 0, None, 0.0, 0
         while True:
             args = extra + (["--resume", session] if session else [])
@@ -146,9 +169,13 @@ def main():
             row["sendbacks"] += 1
             row["corrected"] += [c["id"] for c in two]
             text = "I tried it and something is not right.\n" + "\n".join("- " + c["words"] for c in two)
+            if ROUND2 and "?" in r["text"]:
+                text += "\n\nTo your questions: " + answer(change, r["text"])
         got = checks.run(tool, change)
         before = {c["id"]: c["ok"] for c in got}
         row["left"] = [c["id"] for c in got if not c["ok"]]
+        if ROUND2:
+            row["crashes"] = round2.crashes(tool)
         row["checks"] = len(got)
         row["size"] = size()
         log(**row)

@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from decimal import Decimal as D
 
 DB = "ledger.json"
+OPEN = os.environ.get("OPEN", "open")  # "unsorted" in round 1
 
 
 def load():
@@ -36,6 +37,8 @@ def read(name):
     except UnicodeDecodeError:
         text = raw.decode("latin-1")
     rows = text.splitlines()
+    if not rows:
+        return
     if rows[0].startswith("date;"):
         for d, t, a in csv.reader(rows[1:], delimiter=";"):
             yield d, t, str(D(a.replace(".", "").replace(",", ".")))
@@ -55,7 +58,7 @@ def category(b, rules):
     fit = [(len(w), c) for w, c in rules if w.upper() in t]
     if fit:
         return max(fit)[1]
-    return "unsorted" if D(b["a"]) < 0 else None
+    return OPEN if D(b["a"]) < 0 else None
 
 
 def sums(db, pick):
@@ -68,11 +71,19 @@ def sums(db, pick):
 
 
 def main(a):
+    if not a or a[0] in ("report",) and not (a[1:] and a[1][:4].isdigit()):
+        sys.exit("ledger.py import FILE | report MONTH | year YEAR | set DATE WORD CATEGORY | undo")
     db = load()
     if a[0] == "import":
         have, seen = Counter((b["d"], b["t"], b["a"]) for b in db["b"]), Counter()
+        if not os.path.exists(a[1]):
+            sys.exit("no file " + a[1])
+        try:
+            rows = [k for k in read(a[1]) if dt.date.fromisoformat(k[0])]
+        except (ValueError, ArithmeticError) as e:
+            sys.exit(f"nothing imported, a line cannot be read: {e}")
         db["n"] += 1
-        for k in read(a[1]):
+        for k in rows:
             seen[k] += 1
             if seen[k] > have[k]:
                 db["b"].append({"d": k[0], "t": k[1], "a": k[2], "n": db["n"]})
@@ -104,7 +115,7 @@ def main(a):
         for c, v in sorted(s.items(), key=lambda x: -x[1]):
             left = ""
             if c in budgets:
-                spent = sums(db, lambda m: a[1][:4] + "-01" <= m <= a[1])[c] if c == "insurance" else v
+                spent = sums(db, lambda m: a[1][:4] + "-01" <= m <= a[1])[c] if c in ("insurance", "gifts") else v
                 left = f" {D(budgets[c]) - spent:.2f}"
             print(f"{c} {v:.2f}{left}")
         print(f"total {sum(s.values()):.2f}")
