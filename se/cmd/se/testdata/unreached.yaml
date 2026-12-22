@@ -11,6 +11,7 @@ most: 486
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
   - {card: "RG1.8 #2864", parts: [internal/app.Call]}
+  - {card: "PG12 #2572", parts: [internal/learn.Decide, internal/learn.Decisions]}
   - card: "RD1.1 #2800"
     parts:
       - internal/hub.Bus.Workspace
