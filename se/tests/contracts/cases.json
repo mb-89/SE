@@ -6312,6 +6312,102 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.items.steps/resolved.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items steps/resolved: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.steps/resolved.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.steps/resolved.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items steps/resolved: Reads example \"step 6.3 in work\" (MSG1 `Expects`)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.steps/resolved.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.steps/resolved.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items steps/resolved: Reads example \"CR-4 at chapter 3\" (MSG1 `Expects`)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.steps/resolved.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.steps/resolved.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items steps/resolved: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.steps/resolved.4"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.items.vc/read.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "items vc/read: Takes the answer of example \"the remotes\": the fake responder gives it; the caller does not fail",

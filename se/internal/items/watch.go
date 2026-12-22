@@ -37,7 +37,8 @@ type WatchOptions struct {
 	Window  time.Duration
 	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5).
 	Reporter *Reporter
-	// Also, when set, says of a file that is no Markdown whether items/changed names it too: a reader follows it.
+	// Also, when set, says of a file that is no Markdown, or is gone, whether items/changed names it too: a reader
+	// follows it.
 	Also func(p string) bool
 	// OnBurst, when set, is called after each burst, in the watcher's goroutine.
 	OnBurst func(Burst)
@@ -223,6 +224,7 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	var b Burst
 	fail := func(err error) { b.Err = errors.Join(b.Err, err) }
 	paths, also := map[string]bool{}, map[string]bool{}
+	follow := func(p string) bool { return w.o.Also != nil && w.o.Also(p) }
 	var others []string // the paths that are no Markdown
 	for p := range pending {
 		if strings.HasPrefix(p, ".git/") {
@@ -233,7 +235,7 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 			continue
 		}
 		others = append(others, p)
-		if w.o.Also != nil && w.o.Also(p) {
+		if follow(p) {
 			also[p] = true
 		}
 	}
@@ -256,12 +258,17 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 				continue
 			}
 			others = append(others, p)
-			if w.o.Also != nil && w.o.Also(p) {
+			if follow(p) {
 				also[p] = true
 			}
 		}
 		for _, p := range working {
 			paths[p] = true
+		}
+		for p := range w.seen { // a file that is as in the base again is in no list of Git
+			if !markdown(p) {
+				also[p] = true
+			}
 		}
 	}
 
@@ -275,6 +282,9 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 				b.Gone = append(b.Gone, p)
 			}
 			delete(w.seen, p)
+			if follow(p) {
+				also[p] = true
+			}
 			continue
 		}
 		if err != nil {
@@ -316,12 +326,16 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 		items = append(items, answer(e)) // a file with no template is an item too (IT3.2)
 	}
 	for _, p := range slices.Sorted(maps.Keys(also)) {
-		data, _ := w.o.Tree.Read(p) // a file that is gone has the hash of no bytes
+		data, err := w.o.Tree.Read(p) // a file that is gone has the hash of no bytes
 		h := sha256.Sum256(data)
-		if at := hex.EncodeToString(h[:]); w.seen[p] != at {
-			w.seen[p] = at
-			items = append(items, &msg.Item{Path: p, Hash: at, Fields: map[string]any{}})
+		at := hex.EncodeToString(h[:])
+		if err == nil && w.seen[p] == at {
+			continue
 		}
+		if w.seen[p] = at; err != nil {
+			delete(w.seen, p) // its next text is a change, an empty one too
+		}
+		items = append(items, &msg.Item{Path: p, Hash: at, Fields: map[string]any{}})
 	}
 	var was map[string]string // what the items with a value link show, before the burst (IT2.2)
 	if len(apply) > 0 || len(b.Gone) > 0 {

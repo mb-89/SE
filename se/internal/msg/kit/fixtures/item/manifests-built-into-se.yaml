@@ -1392,13 +1392,17 @@
         name:
           - items/query
         port: answer request item
+      steps:
+        name:
+          - steps/resolved
+        port: in step
       vc-read:
         name:
           - vc/read
         port: call request item
     sentinel: []
     title: Items
-  hash: 0fec45339b83
+  hash: b1a941291d30
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
