@@ -225,6 +225,26 @@ func TestCheckpointHashGivesGreen(t *testing.T) {
 	}
 }
 
+// Git may write a text with CRLF: a file has the same hash on each machine. The bytes of another file are its own.
+func TestLineEndsKeepTheHash(t *testing.T) {
+	hash := func(text string) string {
+		t.Helper()
+		r := newRig(t)
+		_ = r.tree.Seed("a.md", []byte(text))
+		_, h, err := InputHash(r.steps, r.step("b"), r.tree)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	if hash("one\r\ntwo\r\n") != hash("one\ntwo\n") {
+		t.Error("CRLF gives another hash than LF")
+	}
+	if hash("one\rtwo") == hash("one\ntwo") || hash("\x00one\r\n") == hash("\x00one\n") {
+		t.Error("a CR alone, or a file that is no text, has the hash of another content")
+	}
+}
+
 // failing is a Git whose op fails, as a slow or broken version control does.
 type failing struct {
 	Git

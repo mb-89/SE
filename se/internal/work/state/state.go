@@ -4,6 +4,7 @@
 package state
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
@@ -253,7 +254,7 @@ func Holds(g Git, commit string, s Step) (bool, error) {
 // InputHash gives the input paths of step s (the owned paths of its input steps) and the hash of its inputs, the
 // value of SE-Inputs: the SHA-256 of the line "definition <def_hash>" when s has one (F43, W3), then one line per
 // input file, "<path> sha256=<hex>" (a folder: each file below it) or "<path> missing". The files are read as they
-// are now, uncommitted edits included.
+// are now, uncommitted edits included. A text counts with LF: Git may write its lines with CRLF on one machine only.
 func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, err error) {
 	for _, in := range s.Inputs {
 		for _, m := range steps {
@@ -280,6 +281,9 @@ func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, 
 func walk(f sio.Files, p string) ([]string, error) {
 	b, err := f.Read(p)
 	if err == nil {
+		if !bytes.Contains(b, []byte{0}) { // git takes a file with a NUL for no text, too
+			b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
+		}
 		return []string{p + " sha256=" + sum(b)}, nil
 	}
 	names, lerr := f.List(p)
