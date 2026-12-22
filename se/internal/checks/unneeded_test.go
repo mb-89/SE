@@ -53,6 +53,7 @@ func TestWhatNothingNeedsAnyMore(t *testing.T) {
 		{"a requirement and a use case", map[string]string{"reqs/R9.md": "---\nid: R9\nkind: requirement\nserves: [R4]\n---\n",
 			"uc/UC9.md": "---\nid: UC9\nkind: use-case\nserves: [R4]\n---\n"}, ""},
 		{"an item of no kind", map[string]string{"m.md": "| ID | Mark | Serves |\n|---|---|---|\n| X1 | one | R4 |\n"}, ""},
+		{"a plan", map[string]string{"packages.yaml": "cross_cutting: [R4]\n"}, ""},
 		{"one test of a file", map[string]string{"tests/test_f.py": test("test_f", "R1") + test("test_g", "R4")},
 			"test_g (tests/test_f.py:6) names R4, which is gone; the file stays"},
 		{"every test of a file", map[string]string{"tests/test_f.py": test("test_f", "R4") + test("test_g", "R5")},
