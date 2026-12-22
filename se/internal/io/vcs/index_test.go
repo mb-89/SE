@@ -2,8 +2,10 @@ package vcs
 
 import (
 	"bytes"
+	"encoding/binary"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -227,9 +229,73 @@ func many(t *testing.T) (*Real, string) {
 	return r, dir
 }
 
+// SE keeps no copy of the index with a file whose next change can have the same time: by the time of its change, and, as
+// Windows has none, by that of its last write. A file of the future does not count: git opens it each time.
+func TestAYoungFileKeepsNoCopy(t *testing.T) {
+	start := time.Unix(1000, 0)
+	for _, c := range []struct {
+		changed, written uint32
+		want             bool
+	}{{999, 999, false}, {1000, 900, true}, {500, 1000, true}, {500, 1001, true}, {500, 5000, false}} {
+		b := make([]byte, 12+64)
+		copy(b, "DIRC")
+		binary.BigEndian.PutUint32(b[4:], 2)
+		binary.BigEndian.PutUint32(b[8:], 1)
+		binary.BigEndian.PutUint32(b[12:], c.changed)
+		binary.BigEndian.PutUint32(b[20:], c.written)
+		b[12+61], b[12+62] = 1, 'f'
+		if got := young(b, start, time.Unix(1001, 0)); got != c.want {
+			t.Errorf("changed at %d, written at %d: %v; want %v", c.changed, c.written, got, c.want)
+		}
+	}
+}
+
+// oldTime gives the file f3 of dir another text of the same size, and the time it had.
+func oldTime(t *testing.T, dir string) {
+	t.Helper()
+	f := filepath.Join(dir, "f3")
+	st, err := os.Stat(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, "f3", "two")
+	if err := os.Chtimes(f, st.ModTime(), st.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Git for Windows knows no time of a change. An edit that sets the old time back shows there with the copy of SE when git
+// itself shows it, once a git status wrote the index.
+func TestTheCopyHidesNoMoreThanGitOnWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Git for Windows: TestChangedSeesAnEditWithTheOldTime looks at the others")
+	}
+	ours, dir := many(t)
+	if got, err := ours.Changed("HEAD"); err != nil || len(got) > 0 {
+		t.Fatalf("Changed: %v, %v; want none", got, err)
+	}
+	oldTime(t, dir)
+	got, err := ours.Changed("HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs, dir := many(t)
+	if err := theirs.run("", "status"); err != nil {
+		t.Fatal(err)
+	}
+	oldTime(t, dir)
+	want, err := theirs.git("", "diff", "--name-only", "HEAD")
+	if err != nil || strings.Join(got, "\n") != strings.TrimSpace(want) {
+		t.Errorf("Changed: %v; git itself shows %q, %v", got, want, err)
+	}
+}
+
 // An edit that keeps the size and sets the old time back shows in the time of the change, also in the second in which
 // SE made its copy, and where the person told git not to look at that time: git opens the file in the person's index.
 func TestChangedSeesAnEditWithTheOldTime(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no time of a change: TestTheCopyHidesNoMoreThanGitOnWindows")
+	}
 	for _, set := range []string{"core.checkStat=default", "core.trustctime=false"} {
 		r, dir := many(t)
 		k, v, _ := strings.Cut(set, "=")
@@ -252,10 +318,7 @@ func TestChangedSeesAnEditWithTheOldTime(t *testing.T) {
 				t.Errorf("%s: SE kept a copy in the second of a change (%v)", set, err)
 			}
 		}
-		put(t, dir, "f3", "two")
-		if err := os.Chtimes(f, st.ModTime(), st.ModTime()); err != nil {
-			t.Fatal(err)
-		}
+		oldTime(t, dir)
 		if got, err := r.Changed("HEAD"); err != nil || !slices.Equal(got, []string{"f3"}) {
 			t.Errorf("%s: Changed: %v, %v; want f3", set, got, err)
 		}

@@ -226,12 +226,13 @@ func newRealRig(t *testing.T) *realRig {
 	return &realRig{t: t, bin: bin, proj: proj, exe: exe, env: env, door: c, got: got, daemon: m, client: b}
 }
 
-// http posts the event in to the daemon's door as Claude Code's HTTP hook does, and gives the answer.
+// http posts the event in to the daemon's door as Claude Code's HTTP hook does, with the time that the plugin gives the
+// event, and gives the answer.
 func (r *realRig) http(in []byte) string {
 	req, _ := http.NewRequest(http.MethodPost, "http://127.0.0.1:"+itoa(r.door.Port)+"/hook/claude", bytes.NewReader(in))
 	req.Header.Set("Authorization", "Bearer "+r.door.Token)
 	req.Header.Set("Content-Type", "application/json")
-	res, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}).Do(req)
+	res, err := (&http.Client{Timeout: localdoor.Wait(localdoor.Event(in)), Transport: &http.Transport{Proxy: nil}}).Do(req)
 	if err != nil {
 		r.t.Fatal(err)
 	}
