@@ -43,14 +43,6 @@
         path: .se/status.json
     parameters: []
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: call request answer
-      ask:
-        name:
-          - person/ask
-        port: answer request answer
       cfg-get:
         name:
           - cfg/get
@@ -147,10 +139,6 @@
         name:
           - settings/effective
         port: in settings
-      start:
-        name:
-          - session/start
-        port: answer request session
       status:
         name:
           - work/state
@@ -163,7 +151,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 7d2f42560821
+  hash: 35d366e20cb1
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -576,10 +564,6 @@
         name:
           - release/status
         port: out state
-      results:
-        name:
-          - results/tests
-        port: out result
       run:
         name:
           - programs/run
@@ -636,7 +620,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 3a4988452679
+  hash: b02ad12e6033
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1319,18 +1303,10 @@
         key: private.list
         type: text
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: answer request answer
       add:
         name:
           - notes/add
         port: answer request answer
-      ask:
-        name:
-          - person/ask
-        port: call request answer
       log:
         name:
           - log/append
@@ -1369,7 +1345,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 2d0be38bf67e
+  hash: 926759211d2a
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1432,18 +1408,6 @@
         topic: cockpit
     parameters: []
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: call request answer
-      backlog:
-        name:
-          - work/backlog
-        port: call request verdict
-      bless:
-        name:
-          - work/bless
-        port: call request verdict
       cfg-get:
         name:
           - cfg/get
@@ -1467,10 +1431,6 @@
           - expectation
           - remedy
           - link
-      gates:
-        name:
-          - steps/gates
-        port: in step
       get:
         name:
           - items/get
@@ -1499,14 +1459,6 @@
         name:
           - work/packages
         port: in package
-      plan:
-        name:
-          - plan/schedule
-        port: in package
-      plan-bless:
-        name:
-          - plan/bless
-        port: call request verdict
       put:
         name:
           - items/put
@@ -1519,14 +1471,6 @@
         name:
           - release/status
         port: in state
-      results:
-        name:
-          - results/tests
-        port: in result
-      send-back:
-        name:
-          - work/send-back
-        port: call request answer
       settings:
         name:
           - settings/effective
@@ -1539,19 +1483,11 @@
         name:
           - steps/resolved
         port: in step
-      unbacklog:
-        name:
-          - work/unbacklog
-        port: call request answer
-      verdict:
-        name:
-          - gate/verdict
-        port: call request verdict
     proof:
       - page button
     sentinel: []
     title: Pages
-  hash: d0f0f095ba67
+  hash: b965d3c940d7
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -1697,10 +1633,6 @@
         name:
           - findings/process
         port: out finding
-      gates:
-        name:
-          - steps/gates
-        port: out step
       guard:
         name:
           - guard/check
@@ -1745,10 +1677,6 @@
         name:
           - steps/resolved
         port: out step
-      verdict:
-        name:
-          - gate/verdict
-        port: answer request verdict
     sentinel:
       - expectation: an agent pushes through se push, which merges and checks first
         help: A force push is refused so that no worker loses another's work.
@@ -1894,7 +1822,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 4715a6f0b594
+  hash: c0bd9c32f44c
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2389,14 +2317,6 @@
         type: text
     part: true
     ports:
-      backlog:
-        name:
-          - work/backlog
-        port: answer request verdict
-      bless:
-        name:
-          - work/bless
-        port: answer request verdict
       clock:
         name:
           - clock/minute
@@ -2405,10 +2325,6 @@
         name:
           - findings/*
         port: in finding
-      gates:
-        name:
-          - steps/gates
-        port: in step
       guard:
         name:
           - guard/check
@@ -2433,14 +2349,6 @@
         name:
           - work/packages
         port: out package
-      plan:
-        name:
-          - plan/schedule
-        port: out package
-      plan-bless:
-        name:
-          - plan/bless
-        port: answer request verdict
       problems:
         name:
           - findings/work
@@ -2457,14 +2365,6 @@
         name:
           - work/packages
         port: in package
-      results:
-        name:
-          - results/tests
-        port: in result
-      send-back:
-        name:
-          - work/send-back
-        port: answer request answer
       sessions:
         name:
           - session/events
@@ -2473,10 +2373,6 @@
         name:
           - settings/effective
         port: in settings
-      start:
-        name:
-          - session/start
-        port: call request session
       status:
         name:
           - work/state
@@ -2485,17 +2381,13 @@
         name:
           - steps/resolved
         port: in step
-      unbacklog:
-        name:
-          - work/unbacklog
-        port: answer request answer
       vc-read:
         name:
           - vc/read
         port: call request item
     sentinel: []
     title: Work queue
-  hash: 3be8dadb1bfc
+  hash: d4aca9cf65fd
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

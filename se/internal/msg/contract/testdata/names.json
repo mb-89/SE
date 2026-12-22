@@ -59,11 +59,6 @@
       "unknown": true
     }
   },
-  "gate/verdict": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
   "guard/check": {
     "Kind": "request",
     "Type": "action",
@@ -151,22 +146,6 @@
     "Type": "request",
     "Answers": "answer"
   },
-  "person/ask": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
-  "plan/bless": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
-  "plan/schedule": {
-    "Kind": "value",
-    "Type": "package",
-    "Answers": "",
-    "Default": {}
-  },
   "programs/run": {
     "Kind": "request",
     "Type": "request",
@@ -211,17 +190,6 @@
       "values": {}
     }
   },
-  "results/tests": {
-    "Kind": "value",
-    "Type": "result",
-    "Answers": "",
-    "Default": {}
-  },
-  "retro/accept": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
   "retro/run": {
     "Kind": "request",
     "Type": "request",
@@ -233,25 +201,12 @@
     "Answers": "",
     "Default": {}
   },
-  "session/start": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "session"
-  },
   "settings/effective": {
     "Kind": "value",
     "Type": "settings",
     "Answers": "",
     "Default": {
       "fixture": "settings/all-defaults-from-manifests.yaml"
-    }
-  },
-  "steps/gates": {
-    "Kind": "value",
-    "Type": "step",
-    "Answers": "",
-    "Default": {
-      "fixture": "step/every-gate-not-ready.yaml"
     }
   },
   "steps/resolved": {
@@ -265,26 +220,11 @@
     "Type": "request",
     "Answers": "item"
   },
-  "work/backlog": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
-  "work/bless": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
   "work/packages": {
     "Kind": "value",
     "Type": "package",
     "Answers": "",
     "Default": {}
-  },
-  "work/send-back": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   },
   "work/state": {
     "Kind": "value",
@@ -304,10 +244,5 @@
         "C": "?"
       }
     }
-  },
-  "work/unbacklog": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   }
 }

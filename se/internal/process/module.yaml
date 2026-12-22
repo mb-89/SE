@@ -158,7 +158,6 @@ title: "Process steps"
 io: ["installation read-only"]
 ports:
   steps: {port: out step, name: steps/resolved}
-  gates: {port: out step, name: steps/gates}
   findings: {port: out finding, name: findings/process}
   manifests: {port: out item, name: registry/manifests}
   settings: {port: in settings, name: settings/effective}
@@ -166,7 +165,6 @@ ports:
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
   guard: {port: answer action verdict, name: guard/check}
-  verdict: {port: answer request verdict, name: gate/verdict}
   new: {port: answer request answer, name: project/new}
   query: {port: call request item, name: items/query}
   put: {port: call request item, name: items/put}

@@ -107,17 +107,6 @@ waiting:
 
 # A request or a value of the hub that a manifest declares and no part of a program gives.
 names:
-  - {card: "AB2.1 #2547", names: [session/start]}
-  - {card: "AB3.2 #2551", names: [person/ask]}
-  - {card: "CK3.4 #2531", names: [results/tests]}
   - {card: "CK5.2 #2537", names: [programs/run]}
   - {card: "CK5.4 #2539", names: [release/confirm]}
-  - {card: "LN2.4 #2614", names: [retro/accept]}
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
-  - {card: "PG6 #2566", names: [plan/bless]}
-  - {card: "PL1.2 #2443", names: [plan/schedule]}
-  - {card: "PS5.1 #2515", names: [steps/gates]}
-  - {card: "PS5.2 #2516", names: [gate/verdict]}
-  - {card: "WQ5.2 #2593", names: [work/bless]}
-  - {card: "WQ5.4 #2595", names: [work/send-back]}
-  - {card: "WQ7.4 #2603", names: [work/backlog, work/unbacklog]}

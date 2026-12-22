@@ -71,7 +71,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `findings/process` | value | finding | process | agent, pages, shell, work | 1 | 0 |
 | `findings/settings` | value | finding | settings | agent, pages, shell, work | 1 | 0 |
 | `findings/work` | value | finding | work | agent, pages, shell | 1 | 0 |
-| `gate/verdict` | request (act) | request → verdict | process | pages | 3 | 1 |
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 1 | 2 |
 | `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
 | `ids/take` | request | request → answer | vc | agent, shell | 1 | 1 |
@@ -88,9 +87,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `notes/local` | request | note → note | log | learn | 1 | 0 |
 | `notes/open` | value | note | learn | agent, pages, process, work | 1 | 0 |
 | `pages/open` | request | request → answer | pages | agent, shell | 2 | 0 |
-| `person/ask` | request | request → answer | agent | learn | 1 | 0 |
-| `plan/bless` | request (act) | request → verdict | work | pages | 1 | 0 |
-| `plan/schedule` | value | package | work | pages | 2 | 0 |
 | `programs/run` | request | request → answer | programs | checks, learn | 1 | 0 |
 | `project/new` | request | request → answer | process | agent, shell | 1 | 1 |
 | `push/package` | request | request → verdict | work | agent, shell | 1 | 2 |
@@ -98,25 +94,17 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `release/confirm` | request (act) | request → verdict | checks | pages, shell | 2 | 0 |
 | `release/start` | request | request → answer | checks | agent, shell | 3 | 0 |
 | `release/status` | value | state | checks | agent, benchmark, checks, pages, shell | 1 | 0 |
-| `results/tests` | value | result | checks | pages, work | 1 | 0 |
-| `retro/accept` | request | request → answer | learn | agent, pages | 1 | 0 |
 | `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
-| `session/start` | request | request → session | agent | benchmark, work | 1 | 0 |
 | `settings/effective` | value | settings | settings | agent, checks, help, learn, pages, process, work | 1 | 0 |
-| `steps/gates` | value | step | process | pages, work | 3 | 0 |
 | `steps/resolved` | value | step | process | agent, items, pages, work | 2 | 0 |
 | `vc/read` | request | request → item | vc | checks, install, items, work | 2 | 1 |
-| `work/backlog` | request (act) | request → verdict | work | pages | 1 | 0 |
-| `work/bless` | request (act) | request → verdict | work | pages | 4 | 0 |
 | `work/packages` | value | package | work | pages, work | 2 | 0 |
-| `work/send-back` | request | request → answer | work | pages | 1 | 0 |
 | `work/state` | value | state | work | agent, pages, shell | 1 | 0 |
-| `work/unbacklog` | request | request → answer | work | pages | 1 | 0 |
 
 ## Contract tests per instance
 
-### agent (Agent binding): 91 tests
+### agent (Agent binding): 85 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -214,9 +202,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "se cockpit": the fake responder gives it; the caller does not fail
   - Takes the answer of example "/se:cockpit": the fake responder gives it; the caller does not fail
-- `person/ask`
-  - Answers example "the retro asks before it builds a tool": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `project/new`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "brake-test-rig": the fake responder gives it; the caller does not fail
@@ -239,9 +224,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a failing release" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `retro/accept`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "accept proposal 2": the fake responder gives it; the caller does not fail
 - `retro/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
@@ -249,9 +231,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes example "a compaction": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
-- `session/start`
-  - Answers example "a worker for WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `settings/effective`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
@@ -266,7 +245,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### pages (Pages): 99 tests
+### pages (Pages): 63 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -309,13 +288,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `gate/verdict`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (page button)
-  - Takes the answer of example "bless gate 6": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "gate 6 passed with fixes": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "gate 6 failed": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "an item has no answer": its cause, expectation and remedy reach the output unchanged (Q5)
 - `items/changed`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a hand edit of F12" (MSG1 `Expects`)
@@ -349,15 +321,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "se cockpit": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "/se:cockpit": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `plan/bless`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (page button)
-  - Takes the answer of example "bless the plan": the fake responder gives it; the caller does not fail
-- `plan/schedule`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "the progress map" (MSG1 `Expects`)
-  - Reads example "the progress map of the streams" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `release/confirm`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Sends proof for an act: an ask that meets act carries proof (page button)
@@ -367,54 +330,24 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a failing release" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `results/tests`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "row 4 of story 3 passes" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `retro/accept`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "accept proposal 2": the fake responder gives it; the caller does not fail
 - `settings/effective`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `steps/gates`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "gate 6 open" (MSG1 `Expects`)
-  - Reads example "the process view with CR-4" (MSG1 `Expects`)
-  - Reads example "the process view at gate 6" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `steps/resolved`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "step 6.3 in work" (MSG1 `Expects`)
   - Reads example "CR-4 at chapter 3" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `work/backlog`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (page button)
-  - Takes the answer of example "backlog F12": the fake responder gives it; the caller does not fail
-- `work/bless`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (page button)
-  - Takes the answer of example "the design input of WP-12": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the output of WP-12": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the architecture": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the inputs of WP-15 to WP-19": the fake responder gives it; the caller does not fail
 - `work/packages`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "WP-12 output waiting" (MSG1 `Expects`)
   - Reads example "the queue" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `work/send-back`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the cold start case is missing": the fake responder gives it; the caller does not fail
 - `work/state`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `work/unbacklog`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
 ### shell (Command line): 76 tests
 
@@ -543,21 +476,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 43 tests
+### process (Process steps): 31 tests
 
 - `findings/process`
   - Writes example "an output of step 6.3 is missing": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
-- `gate/verdict`
-  - Answers example "bless gate 6": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
-  - Answers example "gate 6 passed with fixes": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
-  - Answers example "gate 6 failed": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
-  - Refuses error case "an item has no answer": a refusal with Q5 that meets the case. Nothing is written
-  - Refuses an agent (F64): example "bless gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "gate 6 passed with fixes" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "gate 6 failed" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `guard/check`
   - Answers example "a force push by the agent": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "an unknown actor or a missing proof": a refusal with Q5 that meets the case. Nothing is written
@@ -598,19 +522,13 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `steps/gates`
-  - Writes example "gate 6 open": the value holds a message that meets then and the invariant
-  - Writes example "the process view with CR-4": the value holds a message that meets then and the invariant
-  - Writes example "the process view at gate 6": the value holds a message that meets then and the invariant
-  - Writes the default: with only the inputs of the default, the value equals the default
-  - Writes within the invariant: the kit checks every message the instance writes
 - `steps/resolved`
   - Writes example "step 6.3 in work": the value holds a message that meets then and the invariant
   - Writes example "CR-4 at chapter 3": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 
-### checks (Checks): 46 tests
+### checks (Checks): 44 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -674,10 +592,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a failing release" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `results/tests`
-  - Writes example "row 4 of story 3 passes": the value holds a message that meets then and the invariant
-  - Writes the default: with only the inputs of the default, the value equals the default
-  - Writes within the invariant: the kit checks every message the instance writes
 - `settings/effective`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
@@ -688,7 +602,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 23 tests
+### learn (Learn): 20 tests
 
 - `items/put`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -712,15 +626,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes example "two open notes": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
-- `person/ask`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the retro asks before it builds a tool": the fake responder gives it; the caller does not fail
 - `programs/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "vale on the changed prose": the fake responder gives it; the caller does not fail
-- `retro/accept`
-  - Answers example "accept proposal 2": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `retro/run`
   - Answers example "/se:retro": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
@@ -733,7 +641,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### work (Work queue): 90 tests
+### work (Work queue): 57 tests
 
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -787,40 +695,18 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `plan/bless`
-  - Answers example "bless the plan": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses an agent (F64): example "bless the plan" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on the plan, press "Bless"". Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `plan/schedule`
-  - Writes example "the progress map": the value holds a message that meets then and the invariant
-  - Writes example "the progress map of the streams": the value holds a message that meets then and the invariant
-  - Writes the default: with only the inputs of the default, the value equals the default
-  - Writes within the invariant: the kit checks every message the instance writes
 - `push/package`
   - Answers example "the agent pushes WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers error case "main moved": the answer meets guarantee and the case
   - Answers error case "an open error finding": the answer meets guarantee and the case
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `results/tests`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "row 4 of story 3 passes" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `session/events`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a compaction" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `session/start`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a worker for WP-12": the fake responder gives it; the caller does not fail
 - `settings/effective`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `steps/gates`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "gate 6 open" (MSG1 `Expects`)
-  - Reads example "the process view with CR-4" (MSG1 `Expects`)
-  - Reads example "the process view at gate 6" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `steps/resolved`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -832,20 +718,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the remotes": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
-- `work/backlog`
-  - Answers example "backlog F12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses an agent (F64): example "backlog F12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Backlog"". Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `work/bless`
-  - Answers example "the design input of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
-  - Answers example "the output of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
-  - Answers example "the architecture": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
-  - Answers example "the inputs of WP-15 to WP-19": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
-  - Refuses an agent (F64): example "the design input of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "the output of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "the architecture" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "the inputs of WP-15 to WP-19" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `work/packages`
   - Writes example "WP-12 output waiting": the value holds a message that meets then and the invariant
   - Writes example "the queue": the value holds a message that meets then and the invariant
@@ -855,16 +727,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "WP-12 output waiting" (MSG1 `Expects`)
   - Reads example "the queue" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `work/send-back`
-  - Answers example "the cold start case is missing": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `work/state`
   - Writes example "se status": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
-- `work/unbacklog`
-  - Answers example "work on F12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
 ### vc (Version control): 10 tests
 

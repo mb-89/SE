@@ -65,8 +65,8 @@ func TestSameRefusals(t *testing.T) {
 	if err := json.Unmarshal(b, &want); err != nil {
 		t.Fatal(err)
 	}
-	if len(want) != 17 {
-		t.Fatalf("%d error cases in the golden file; want the 17 of the contracts", len(want))
+	if len(want) != 16 {
+		t.Fatalf("%d error cases in the golden file; want the 16 of the contracts", len(want))
 	}
 	for k, w := range want {
 		if got[k] != w {

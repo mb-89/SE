@@ -56,11 +56,9 @@ ports:
   sessions: {port: in session, name: session/events}
   add: {port: answer request answer, name: notes/add}
   retro: {port: answer request answer, name: retro/run}
-  accept: {port: answer request answer, name: retro/accept}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}
   put: {port: call request item, name: items/put}
-  ask: {port: call request answer, name: person/ask}
   run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
 

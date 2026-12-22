@@ -309,7 +309,7 @@ package msg
 #Notes:       {[string]~(K,_): #Note & {id: K}}
 
 // ---------------------------------------------------------------------------------------------------------------
-// Values (16: one of them the family findings/*)
+// Values (13: one of them the family findings/*)
 
 #values: "session/events": {
 	type:      "session"
@@ -368,15 +368,6 @@ package msg
 	default:   #Empty // no step in work
 }
 
-#values: "steps/gates": {
-	type:      "step"
-	many:      "set"
-	key:       "id"
-	holds:     "each gate with its state (not ready, open, passed, failed) and its open points"
-	invariant: #Steps & {[string]: {kind: "gate", state: "not ready" | "open" | "passed" | "failed"}}
-	default:   #Fixture & {fixture: "step/every-gate-not-ready.yaml"}
-}
-
 #Q5Finding: {rule: _, severity: _, cause: _, expectation: _, remedy: _, link: _, ...}
 #Findings:  {[string]~(K,_): #Finding & {id: K}}
 
@@ -391,15 +382,6 @@ package msg
 	holds:     "the open findings of one module: of the monitors, the prose check and the tests (checks); the items that cannot be read (items); of the process (process); of the installation (install); of the machine that the hub daemon runs on with (hub)"
 	invariant: #Findings
 	default:   #Unknown // shown as "?", never as no findings
-}
-
-#values: "results/tests": {
-	type:      "result"
-	many:      "set"
-	key:       "test"
-	holds:     "each test result for its inputs' hash, with the green points it serves"
-	invariant: #Results
-	default:   #Empty // no result: every test counts as not run
 }
 
 #values: "release/status": {
@@ -420,15 +402,6 @@ package msg
 	holds:     "each work package with its state (planned, ready, input waiting, input blessed, taken, output waiting, sent back, merged, backlogged), its age in its state, its taker and its issue"
 	invariant: #Packages
 	default:   #Empty // no package
-}
-
-#values: "plan/schedule": {
-	type:      "package"
-	many:      "set"
-	key:       "id"
-	holds:     "the plan: each package with its stream, reviewer, start and end, the sync points and green points, and the projection against the deadline (F58.b, PL1)"
-	invariant: #Packages
-	default:   #Empty // no plan
 }
 
 #values: "work/state": {
@@ -484,7 +457,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (37)
+// Requests (28)
 
 #requests: "guard/check": {
 	asks:      "action"
@@ -608,14 +581,6 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "retro/accept": {
-	asks:    "request"
-	answers: "answer"
-	does:    "accepts a retro proposal and builds its tool; not a reserved act (F22.e)"
-	assume: args: close({proposal: int & >0})
-	guarantee: #Answer
-}
-
 #requests: "checks/run": {
 	asks:     "request"
 	answers:  "item"
@@ -648,84 +613,6 @@ package msg
 	does:     "the agent's push (DEC-U10): merges onto main, asks checks/verdict for the merged tree, pushes (DEC26, DEC-U24)"
 	assume: args: close({})
 	guarantee: #Verdict
-}
-
-#requests: "work/bless": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "blesses a design input, an output or the architecture, bound to its content hash; the architecture's bless cuts it into packages (F57.a)"
-	reserved: true
-	act:      {}
-	assume: args: close({part: "input" | "output" | "architecture", hashes: {[string]: #Text}})
-	guarantee: #Verdict
-}
-
-#requests: "work/send-back": {
-	asks:    "request"
-	answers: "answer"
-	does:    "sends a design input or an output back with the person's words"
-	assume: args: close({package: #Text, part: "input" | "output", note: #Text})
-	guarantee: #Answer
-}
-
-#requests: "work/backlog": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "moves an item to the backlog with a reason"
-	reserved: true
-	act:      {}
-	assume: args: close({item: #Text, reason: #Text})
-	guarantee: #Verdict
-}
-
-#requests: "work/unbacklog": {
-	asks:    "request"
-	answers: "answer"
-	does:    "takes an item out of the backlog into the plan (F53)"
-	assume: args: close({item: #Text})
-	guarantee: #Answer
-}
-
-#requests: "plan/bless": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "blesses the plan; the tests start red"
-	reserved: true
-	act:      {}
-	assume: args: close({})
-	guarantee: #Verdict
-}
-
-#requests: "gate/verdict": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "records the person's verdict on a gate: passed; passed once the listed fixes are made, with no second review; or failed, which brings a new gate preparation and a second gate (method, gate review)"
-	reserved: true
-	act:      {}
-	assume: args: close({
-		gate:    #Text
-		verdict: "passed" | "passed with fixes" | "failed"
-		fixes?:  [...#Text]
-		if verdict == "passed with fixes" {fixes!: [#Text, ...#Text]}
-	})
-	guarantee: #Verdict
-}
-
-#requests: "session/start": {
-	asks:    "request"
-	answers: "session"
-	does:    "starts an agent session through the best adapter (ACP, headless command line, a ticket for a person)"
-	// se: the benchmark's arm (BM1.2): "off" starts a plain agent with SE switched off, the same harness and settings
-	assume: args: close({role: "main" | "worker", package?: #Text, se?: "on" | "off"})
-	guarantee: #Session & {event: "start"}
-}
-
-#requests: "person/ask": {
-	asks:    "request"
-	answers: "answer"
-	does:    "puts a question to the person in the chat and returns the answer"
-	assume: args: close({question: #Text, choices?: [...#Text]})
-	guarantee: #Answer
 }
 
 #requests: "pages/open": {

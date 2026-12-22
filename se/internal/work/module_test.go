@@ -205,7 +205,7 @@ func TestNextWritesNothing(t *testing.T) {
 // revisions gives the revision of every value the module may write.
 func (x *bus) revisions() map[string]string {
 	out := map[string]string{}
-	for _, n := range []string{state.Name, "work/packages", "plan/schedule"} {
+	for _, n := range []string{state.Name, "work/packages"} {
 		v, _ := x.shell.Read(n)
 		out[n] = strings.TrimSpace(strings.Join(encoded(v), "|"))
 	}

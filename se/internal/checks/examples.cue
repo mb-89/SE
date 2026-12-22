@@ -10,13 +10,6 @@ package msg
 	}
 }
 
-#values: "results/tests": {
-	examples: "row 4 of story 3 passes": {
-		given: "items/changed": #Fixture & {fixture: "item/story-03-row-4-inputs.yaml"}
-		then: "story-03/row-4": {inputs: =~"^5d2a", pass: true}
-	}
-}
-
 #values: "release/status": {
 	examples: "a failing release": {
 		given: "items/changed": #Fixture & {fixture: "item/project-with-an-open-warning.yaml"}

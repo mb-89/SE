@@ -22,20 +22,6 @@ package msg
 	}
 }
 
-#values: "plan/schedule": {
-	actions:   ["open the progress map"]
-	examples: "the progress map": {
-		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: open the progress map"}
-		given: "steps/resolved": #Fixture & {fixture: "step/blessed-plan-two-fronts.yaml"}
-		then: [string]:          {stream: _, reviewer: _, green_points: _}
-	}
-	examples: "the progress map of the streams": {
-		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: open the progress map"}
-		given: "steps/resolved": #Fixture & {fixture: "step/blessed-plan-two-streams.yaml"}
-		then: [string]:          {stream: _, reviewer: _, green_points: _}
-	}
-}
-
 #values: "work/state": {
 	commands: ["status"]
 	examples: "se status": {
@@ -93,76 +79,3 @@ package msg
 	}
 }
 
-#requests: "work/bless": {
-	actions:  ["press \"Bless\"", "keep each switch at its proposal", "press \"Bless input\"", "on the architecture, press \"Bless\""]
-	examples: "the design input of WP-12": {
-		from: {story: "story-10-bless-a-work-item", line: "WP-12: keep each switch at its proposal, then press \"Bless\""}
-		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-input-waiting.yaml"}
-		ask:  {args: {part: "input", hashes: "WP-12": "c0ffee"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
-		writes: "work/packages": "WP-12": state: "input blessed"
-	}
-	examples: "the output of WP-12": {
-		from: {story: "story-10-bless-a-work-item", line: "WP-12: press \"Bless\""}
-		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
-		ask:  {args: {part: "output", hashes: "WP-12": "d00d"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
-		writes: "work/packages": "WP-12": state: "merged"
-	}
-	examples: "the architecture": {
-		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the architecture, press \"Bless\""}
-		given: "steps/resolved": #Fixture & {fixture: "step/architecture-waiting.yaml"}
-		ask:  {args: {part: "architecture", hashes: architecture: "a7"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
-		writes: "work/packages": [string]: state: "planned"
-	}
-	examples: "the inputs of WP-15 to WP-19": {
-		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on WP-15 to WP-19, press \"Bless input\""}
-		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-15-to-wp-19-input-waiting.yaml"}
-		ask:  {args: {part: "input", hashes: {"WP-15": "e1", "WP-16": "e2", "WP-17": "e3", "WP-18": "e4", "WP-19": "e5"}}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow:           true
-		writes: "work/packages": {"WP-15": state: "input blessed", "WP-19": state: "input blessed"}
-	}
-}
-
-#requests: "work/send-back": {
-	actions: ["press \"Send back\""]
-	examples: "the cold start case is missing": {
-		from: {story: "story-10-bless-a-work-item", line: "WP-12: press \"Send back\", note \"The cold start case is missing\""}
-		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
-		ask: {args: {package: "WP-12", part: "output", note: "The cold start case is missing"}, actor: "person", proof: "page button"}
-		writes: "work/packages": "WP-12": state: "sent back"
-	}
-}
-
-#requests: "work/backlog": {
-	actions:  ["press \"Backlog\""]
-	examples: "backlog F12": {
-		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on F12, press \"Backlog\", reason \"not needed for the first customer\""}
-		ask:  {args: {item: "F12", reason: "not needed for the first customer"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
-	}
-}
-
-#requests: "work/unbacklog": {
-	actions: ["press \"Work on it\""]
-	examples: "work on F12": {
-		ask: {args: item: "F12", actor: "person", proof: "page button"}
-	}
-}
-
-#requests: "plan/bless": {
-	actions:  ["on the plan, press \"Bless\""]
-	examples: "bless the plan": {
-		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on the plan, press \"Bless\""}
-		given: "steps/resolved": #Fixture & {fixture: "step/plan-two-fronts.yaml"}
-		ask:  {args: {}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
-	}
-}
