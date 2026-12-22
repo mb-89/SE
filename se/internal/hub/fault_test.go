@@ -138,6 +138,15 @@ func TestAStuckResponderIsTold(t *testing.T) {
 			t.Errorf("%s is stuck after %s; want %s", name, got, want)
 		}
 	}
+	for name, n := range names { // one source: the wait of the contract. Nothing is stuck while a caller waits
+		if n.Kind == msg.KindRequest && (stuckAfter(n) <= callWait(n, PartWait) || stuckAfter(n) <= n.Wait) {
+			t.Errorf("%s is stuck after %s, and its callers wait %s", name, stuckAfter(n), callWait(n, PartWait))
+		}
+	}
+	h, _ := newMachineRig(t).ph.workspace("/w/a")
+	if got, want := askLimit(h, "retro/run"), stuckAfter(names["retro/run"]); got <= want {
+		t.Errorf("the hub waits %s for a retro of the module host; want more than %s, after which it is stuck", got, want)
+	}
 	b, c, told := faultBus(t)
 	never := make(chan struct{})
 	defer close(never)

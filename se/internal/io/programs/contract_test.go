@@ -230,9 +230,9 @@ func TestRealGoJSON(t *testing.T) {
 	}
 }
 
-// The one check of SE's Go adapter against the real go (CR-13 #836): on two tiny packages, `se test --all` reads a
-// pass, a fail with its text, a skip with its reason, a suite-only test and a failed build from the real `go list` and
-// `go test -json`. Every other case runs on the go fake of the case runner (tests/gofake_test.go).
+// The one check of SE's Go adapter against the real go (CR-13 #836): on three tiny packages, `se test --all` reads a
+// pass, a fail with its text, a skip with its reason, a suite-only test, a failed example and a failed build, with and
+// without a test, from the real go. Every other case runs on the go fake of the case runner (tests/gofake_test.go).
 func TestRealGoAdapter(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
@@ -244,6 +244,8 @@ func TestRealGoAdapter(t *testing.T) {
 		"a/a.go":        "package a\n\nfunc A() int { return 1 }\n",
 		"a/a_test.go":   "package a\n\nimport \"testing\"\n\nfunc TestPass(t *testing.T) {}\n\nfunc TestFail(t *testing.T) { t.Fatal(\"no\") }\n\nfunc TestSkip(t *testing.T) { t.Skip(\"no tool\") }\n",
 		"b/b_test.go":   "package b\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { gone() }\n",
+		"c/c.go":        "package c\n\nvar C int = \"no test compiles this\"\n",
+		"a/ex_test.go":  "package a\n\nfunc ExampleA() {\n\tprintln(A())\n\t// Output: 2\n}\n",
 		"a/e2e_test.go": "// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestE2E(t *testing.T) { t.Fatal(\"ran during work\") }\n",
 	} {
 		_ = os.MkdirAll(dir+"/"+p[:max(strings.LastIndex(p, "/"), 0)], 0o755)
@@ -259,7 +261,8 @@ func TestRealGoAdapter(t *testing.T) {
 		VCS: &vcs.Real{Dir: dir}, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
 	a := testsel.Test(x, []string{"--all"}, nil)
 	for _, want := range []string{"a/a_test.go::TestPass: pass", "a/a_test.go::TestFail: fail\n        a_test.go:7: no\n", "1 suite-only test left",
-		"b/b_test.go::TestB: fail\n", "\n    b/b_test.go:5:28: undefined: gone\n", "1 passed, 2 failed, 1 not run",
+		"b/b_test.go::TestB: fail\n", "\n    b/b_test.go:5:28: undefined: gone\n", "1 passed, 4 failed, 1 not run",
+		"a/ex_test.go::ExampleA: fail\n", "c/c.go::build: fail\n    # m/c\n    c/c.go:3:13: cannot use ",
 		"1 test not run: no tool (1)"} {
 		if !strings.Contains(a.Result+fmt.Sprint(a.Warnings), want) {
 			t.Errorf("no %q in %+v", want, a)

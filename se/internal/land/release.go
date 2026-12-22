@@ -330,8 +330,8 @@ func lastLine(s string) string {
 
 // report gives the lines of the report the person confirms, which the record keeps (C32): the version on the
 // release branch with the pushes to dev since the last tag, what passed, the tests run and reused, the languages
-// whose tests did not run (se-007 switched off), the project settings off their defaults, the pushes to dev under
-// chat settings and the open high risks.
+// whose tests did not run (se-007 switched off), the tests that skipped themselves, the project settings off their
+// defaults, the pushes to dev under chat settings and the open high risks.
 func report(version, kind, branch string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []checks.Finding) []string {
 	pushes := 0
 	var chat []string
@@ -369,13 +369,16 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 	}
 	items := []string{fmt.Sprintf("%s (%s) on %s: %d push%s to dev", version, kind, branch, pushes, plural), passes}
 	if suite.Selected > 0 {
-		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same inputs)", suite.Selected-suite.Reused, suite.Reused))
+		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same files)", suite.Selected-suite.Reused, suite.Reused))
 	}
 	if only := suiteOnlyFailed(suite); len(only) > 0 { // the next se retro is an overhaul (F25)
 		items = append(items, "suite-only test failed: "+strings.Join(only, ", ")+"; overhaul due: run se retro")
 	}
 	if len(suite.NotRun) > 0 { // only when the person switched se-007 off
 		items = append(items, "tests not run: "+strings.Join(suite.NotRun, ", "))
+	}
+	if suite.Skips != "" {
+		items = append(items, suite.Skips)
 	}
 	items = append(items,
 		"project settings off default: "+orNone(settings, "; "),

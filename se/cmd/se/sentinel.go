@@ -11,8 +11,8 @@ import (
 )
 
 // sentinel is the part of the daemon that starts the owner of the settings and then the sentinel (PS3.1), the
-// responder of guard/check, in each workspace the daemon opens (PS3.7). The program hands it to hub.Serve before the local door; the hub names neither
-// (DEC-U88). When MOD1's resolver starts the process module, that module starts the sentinel and this part goes.
+// responder of guard/check, in each workspace the daemon opens (PS3.7). The program hands it to hub.Serve before the
+// local door; the hub names neither (DEC-U88). When MOD1's resolver starts the process module, that module starts the sentinel and this part goes.
 func sentinel(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() {
@@ -25,8 +25,8 @@ func sentinel(env map[string]string) hub.Part {
 }
 
 // startSentinel starts the sentinel on the bus h of the workspace at top, as the module of the wiring, and
-// gives its stop. follow is the owner of the settings, nil for none. A sentinel that cannot start leaves guard/check with no responder:
-// each call passes, and its answer says that it was not checked (DEC-U84, PS3.7 S11).
+// gives its stop. follow is the owner of the settings, nil for none. A sentinel that cannot start leaves guard/check
+// with no responder: each call passes, and its answer says that it was not checked (DEC-U84, PS3.7 S11).
 func startSentinel(top string, h sio.Hub, follow func() error) func() {
 	p, err := h.Port(guard.Instance)
 	if err != nil {

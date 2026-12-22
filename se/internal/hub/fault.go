@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"cmp"
 	"time"
 
 	sio "se/internal/io"
@@ -15,17 +16,13 @@ type Fault struct {
 	Cause string
 }
 
-// stuckWait is how much longer than its callers a responder may take before it counts as stuck, when its contract
+// stuckWait is how much longer than its declared wait a responder may take before it counts as stuck, when its contract
 // says nothing: a big repository or a slow disk is no fault.
 const stuckWait = 30 * time.Second
 
-// stuckAfter gives how long the responder of n may take for one ask before it counts as stuck.
-func stuckAfter(n msg.Name) time.Duration {
-	if n.Stuck > 0 {
-		return n.Stuck
-	}
-	return n.Wait + stuckWait
-}
+// stuckAfter gives how long the responder of n may take for one ask before it counts as stuck: the wait that the
+// contract declares for its callers, and then its own time. So nothing is stuck while a caller may still wait for it.
+func stuckAfter(n msg.Name) time.Duration { return n.Wait + cmp.Or(n.Stuck, stuckWait) }
 
 // tend runs fn, which serves name, and gives a panic of it as an error. The bus's Fault hears of the panic, and of
 // an fn that has not come back within its limit. Go cannot end a goroutine, so Fault decides what ends with it.

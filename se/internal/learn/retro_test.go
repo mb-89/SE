@@ -1,7 +1,11 @@
 package learn
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -175,13 +179,15 @@ func TestRetroDue(t *testing.T) {
 func TestRetroNamesTheSessionsOfOtherMachines(t *testing.T) {
 	x, tree, g, h, _ := retroWorld(t)
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
+	h.Chats["c2"] = []string{`{"type":"attachment","text":"end each commit with Claude-Session: https://example.test/s-1"}`,
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"git log: https://example.test/s-2"}]}}`}
 	for i, s := range []string{"s-1", "s-2", "s-2", "s-3"} {
 		_ = tree.Seed("a.md", []byte(strings.Repeat("x", i+1)))
 		if _, err := g.CommitAll("work\n\nClaude-Session: https://example.test/"+s, false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if r := mustRetro(t, x, Ask{}).Report; !names(r.Missing, "at least 2 sessions that the commits name") {
+	if r := mustRetro(t, x, Ask{}).Report; !names(r.Missing, "the logs of 2 sessions that the commits name: s-2, s-3") {
 		t.Errorf("%+v", r.Missing)
 	}
 }
@@ -310,5 +316,106 @@ func TestRetroHidesTheHomeFolder(t *testing.T) {
 	}
 	if b, _ := tree.Read(r.Dir + "/guards.md"); !strings.Contains(string(b), "~/.config is outside, /rooted is not") {
 		t.Errorf("the guard's words:\n%s", b)
+	}
+	// The setting private.list names another list.
+	_ = tree.Seed("/root/mine", []byte("rooted\n"))
+	x.Calls = sio.Calls{"E2.setting": func(_ sio.IO, args json.RawMessage) (any, error) {
+		if strings.Contains(string(args), `"private.list"`) {
+			return map[string]any{"value": "~/mine", "scope": "person"}, nil
+		}
+		return map[string]any{}, nil
+	}}
+	for i, l := range h.Chats["c1"] { // work after the first retro
+		h.Chats["c1"][i] = strings.Replace(l, "T08:", "T10:", 1)
+	}
+	r = mustRetro(t, x, Ask{})
+	if b, _ := tree.Read(r.Dir + "/guards.md"); !strings.Contains(string(b), "/<private-term> is not") {
+		t.Errorf("the person's list of the setting is not read:\n%s", b)
+	}
+}
+
+// Q8: no secret and no name of a person reaches the report from a shell line or from what a guard said, also where the
+// report cuts the text.
+func TestRetroHidesSecretsBeforeItCuts(t *testing.T) {
+	x, tree, _, h, _ := retroWorld(t)
+	x.Home = "/root"
+	tail := []string{" https://code.test -H 'Authorization: Bearer ghp_" + strings.Repeat("a1", 18) + "'", " alice.smithson@mailbox.test",
+		" /mnt/c/Users/alice.smithson/x", " ~/.claude/projects/-home-jroe-rig/x.jsonl", " /home/jroe/x", " ~/.claude/projects/-root-rig/x.jsonl"}
+	var lines []string
+	n := 0
+	for _, end := range tail {
+		for pad := 40; pad < 125; pad += 3 { // the cuts fall at every place of the tail
+			cmd := "curl " + strings.Repeat("x", pad) + end
+			for range 3 {
+				n++
+				at := fmt.Sprintf(`"timestamp":"2026-01-08T08:%02d:%02d.%03dZ"`, n/60%60, n%60, n%1000)
+				lines = append(lines, fmt.Sprintf(`{"type":"assistant",%s,"message":{"content":[{"type":"tool_use","id":"i%d","name":"Bash","input":{"command":%q}}]}}`, at, n, cmd),
+					fmt.Sprintf(`{"type":"user",%s,"message":{"content":[{"type":"tool_result","tool_use_id":"i%d","is_error":true,"content":%q}]}}`, at, n,
+						map[bool]string{true: "exit 1", false: "PreToolUse:Bash hook error: " + cmd}[n%3 != 0]))
+			}
+		}
+	}
+	h.Chats["c1"] = lines
+	if _, err := Log(x, "cli", "se "+strings.Repeat("y", 45)+" alice.smithson@mailbox.test", "refused"); err != nil {
+		t.Fatal(err)
+	}
+	r := mustRetro(t, x, Ask{})
+	names, err := tree.List(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := tree.List(r.Dir + "/rows")
+	for i := range rows {
+		rows[i] = "rows/" + rows[i]
+	}
+	if len(rows) == 0 {
+		t.Error("no table was cut")
+	}
+	for _, n := range append(names, rows...) {
+		b, _ := tree.Read(r.Dir + "/" + n)
+		for _, l := range strings.Split(string(b)+r.Text, "\n") {
+			if m := regexp.MustCompile(`ghp_|a1a1|alice|smiths|jroe|root`).FindString(l); m != "" {
+				t.Errorf("%s holds %q: %.200s", n, m, l)
+				break
+			}
+		}
+	}
+}
+
+// F22.a: the work of a session's subagents is read, and it is named apart. The call that waited for it owns no time.
+func TestRetroReadsSubagents(t *testing.T) {
+	x, tree, _, h, _ := retroWorld(t)
+	use := func(id, name string, from, to string) []string {
+		return []string{`{"type":"assistant","timestamp":"2026-01-08T08:` + from + `Z","message":{"content":[{"type":"tool_use","id":"` + id + `","name":"` + name + `","input":{"command":"make all"}}]}}`,
+			`{"type":"user","timestamp":"2026-01-08T08:` + to + `Z","message":{"content":[{"type":"tool_result","tool_use_id":"` + id + `","content":"ok"}]}}`}
+	}
+	h.Chats["c1"] = use("a", "Agent", "00:00", "10:00")
+	h.Chats["c1/agent-7"] = use("b", "Bash", "01:00", "09:00")
+	r := mustRetro(t, x, Ask{}).Report
+	shares, _ := retro.Shares(r.Chats)
+	if len(r.Chats) != 2 || len(shares) == 0 || shares[0].What != "make all" || shares[0].Part < 0.99 {
+		t.Errorf("%d chats, shares %+v", len(r.Chats), shares)
+	}
+	if b, _ := tree.Read(".se/retros/retro-1/sessions.md"); !strings.Contains(string(b), "1 session log, 1 log of a subagent") {
+		t.Errorf("%s", b)
+	}
+}
+
+// F22.a: a forked session holds the entries of the first one, too. They count once, for the first one.
+func TestRetroCountsACopiedEntryOnce(t *testing.T) {
+	x, _, _, h, _ := retroWorld(t)
+	entry := func(uuid, tool, at, more string) string {
+		return `{"type":"assistant","uuid":"` + uuid + `","timestamp":"2026-01-08T08:0` + at + `:00Z"` + more + `,"message":{"content":[{"type":"tool_use","id":"` + tool + `","name":"Bash","input":{"command":"make all"}}]}}`
+	}
+	from := `,"forkedFrom":{"sessionId":"z1","messageUuid":"u1"}`
+	h.Chats["z1"] = []string{entry("u1", "t1", "0", ""), entry("u2", "t2", "1", "")}
+	h.Chats["a1"] = []string{entry("u1", "t1", "0", from), entry("u8", "t2", "1", ""), entry("u3", "t3", "2", "")}
+	h.Chats["b1"] = []string{entry("u9", "t9", "0", from)}
+	got := map[string]int{}
+	for _, c := range mustRetro(t, x, Ask{}).Report.Chats {
+		got[c.ID] = len(c.Calls)
+	}
+	if want := map[string]int{"z1": 2, "a1": 1}; !maps.Equal(got, want) {
+		t.Errorf("calls %v; want %v", got, want)
 	}
 }

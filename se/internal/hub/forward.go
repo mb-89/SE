@@ -70,7 +70,7 @@ func (f *forward) list() []module.Opened {
 	defer f.mu.Unlock()
 	out := make([]module.Opened, 0, len(f.wss))
 	for ws, o := range f.wss {
-		out = append(out, module.Opened{Top: o.top, Workspace: ws})
+		out = append(out, module.Opened{Top: o.top, Workspace: ws, Waits: waitsOf(o.h)})
 	}
 	return out
 }
@@ -81,10 +81,26 @@ func (f *forward) openTop(b []byte) []byte {
 	if json.Unmarshal(b, &o) != nil || o.Top == "" {
 		return mustJSON(module.Opened{})
 	}
-	if _, ok := f.host.Workspace(o.Top); !ok {
+	h, ok := f.host.Workspace(o.Top)
+	if !ok {
 		return mustJSON(module.Opened{})
 	}
-	return mustJSON(module.Opened{Top: o.Top, Workspace: Workspace(o.Top)})
+	return mustJSON(module.Opened{Top: o.Top, Workspace: Workspace(o.Top), Waits: waitsOf(h)})
+}
+
+// waitsOf gives the waits that the contracts of the hub h declare, by request.
+func waitsOf(h sio.Hub) map[string]time.Duration {
+	k, ok := h.(keptBus)
+	if !ok {
+		return nil
+	}
+	out := map[string]time.Duration{}
+	for name, n := range k.b.names {
+		if n.Wait > 0 {
+			out[name] = n.Wait
+		}
+	}
+	return out
 }
 
 // starter serves the operations of the workspace of top on its bus h, then names the workspace to the module host
@@ -93,7 +109,11 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	ws := Workspace(top)
 	var stops []func()
 	for _, op := range module.Ops() {
-		stop, err := f.conn.Subscribe(module.OpSubject(op, ws), f.handler(op, ws, h))
+		serve := f.conn.Subscribe
+		if op == module.OpCall { // a call can take minutes: it does not hold the calls behind it
+			serve = func(subject string, fn func([]byte) []byte) (func(), error) { return answerEach(f.conn, subject, fn) }
+		}
+		stop, err := serve(module.OpSubject(op, ws), f.handler(op, ws, h))
 		if err == nil {
 			stops = append(stops, stop)
 		}
@@ -103,7 +123,7 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	f.wss[ws] = opened{top: top, h: h}
 	f.subs[ws] = stops
 	f.mu.Unlock()
-	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(module.Opened{Top: top, Workspace: ws}), module.HostWait)
+	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(module.Opened{Top: top, Workspace: ws, Waits: waitsOf(h)}), module.HostWait)
 	return func() {
 		f.mu.Lock()
 		subs := f.subs[ws]
@@ -203,7 +223,7 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 			if err != nil {
 				return nil, err
 			}
-			rb, err := f.ask(module.AskSubject(id), b, gone)
+			rb, err := f.ask(module.AskSubject(id), b, askLimit(h, o.Name), gone)
 			if err != nil {
 				return nil, err
 			}
@@ -230,14 +250,14 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 
 // ask gives an ask to a part of the module host and waits for its answer, or for the end of its process. How long a
 // caller waits is the caller's matter; the bus tells when a part is stuck, and the daemon then ends the process.
-func (f *forward) ask(subject string, b []byte, gone chan struct{}) ([]byte, error) {
+func (f *forward) ask(subject string, b []byte, limit time.Duration, gone chan struct{}) ([]byte, error) {
 	type result struct {
 		b   []byte
 		err error
 	}
 	got := make(chan result, 1)
 	go func() {
-		b, err := f.conn.Request(subject, b, askLimit)
+		b, err := f.conn.Request(subject, b, limit)
 		got <- result{b, err}
 	}()
 	select {
@@ -249,8 +269,15 @@ func (f *forward) ask(subject string, b []byte, gone chan struct{}) ([]byte, err
 	}
 }
 
-// askLimit ends an ask that nothing else ended: longer than any part may take (stuckAfter).
-const askLimit = time.Hour
+// askLimit gives how long the hub waits for a part of the module host that answers name on the hub h: a little longer
+// than the part may take, so the watch on the responder says first that it is stuck.
+func askLimit(h sio.Hub, name string) time.Duration {
+	var n msg.Name
+	if k, ok := h.(keptBus); ok {
+		n = k.b.names[name]
+	}
+	return stuckAfter(n) + PartWait
+}
 
 // drop ends the responder of name in ws that the module host has.
 func (f *forward) drop(ws, name string) {

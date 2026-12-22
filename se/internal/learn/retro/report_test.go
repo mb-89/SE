@@ -14,7 +14,7 @@ func sample(overhaul bool) Report {
 	for i := range 4 {
 		c.run(i*100, i*100+90, "se test se/a|b", "!bad")
 	}
-	r := Report{Number: 4, Notes: -1, Commits: 2, Chats: []Chat{ReadChat("c1", c.lines)},
+	r := Report{Number: 4, Notes: -1, Commits: 2, Chats: []Chat{readChat("c1", c.lines, asIs)},
 		Missing:    []Missing{{"the log of session s-3", "its file is gone", "keep it"}},
 		NotChecked: []Missing{{"the open notes", "no part keeps them", "ask"}},
 		Leftover:   []string{"done"}}

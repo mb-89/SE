@@ -2,7 +2,11 @@ package hub
 
 // The handover (HUB1.10): a daemon that ends for a new build, or because a part of it is stuck, leaves its values
 // and its open sessions to the daemon that takes its place. They go from memory to memory and are never stored: a hub
-// that is off still starts at the defaults (DEC-U73). Changed contracts reset the values, as before (HUB1.5 V6).
+// that is off still starts at the defaults (DEC-U73).
+//
+// The seed of the bucket comes over too, so the new daemon treats the values as those of any other build (seed): its
+// defaults win over the values when they changed; with the same defaults the values stay, and each read checks a value
+// that other contracts wrote.
 
 import (
 	"errors"
@@ -56,12 +60,20 @@ func AgainEnv(env []string, why string, now time.Time) ([]string, bool) {
 	return append(out, WhyEnv+"="+why, againEnv+"="+strings.Join(past, ",")), true
 }
 
-// putAll writes the entries into the bucket bk.
+// putAll writes the entries into the bucket bk, the seed last: a bucket that got only a part of them has no seed, and
+// the first bus fills it with the defaults.
 func putAll(bk Bucket, entries map[string][]byte) error {
 	for k, v := range entries {
+		if k == seedKey {
+			continue
+		}
 		if _, err := bk.Put(k, v); err != nil {
 			return err
 		}
+	}
+	if s, ok := entries[seedKey]; ok {
+		_, err := bk.Put(seedKey, s)
+		return err
 	}
 	return nil
 }
@@ -92,7 +104,7 @@ func (k Left) take(open func(ws string) (Conn, error)) {
 			continue
 		}
 		if bk, err := c.Bucket(BucketName(ws)); err == nil {
-			_ = putAll(bk, es) // _seed may be missing after a failure: the first bus then writes the defaults
+			_ = putAll(bk, es)
 		}
 		c.Close()
 	}

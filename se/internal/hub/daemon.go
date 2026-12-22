@@ -109,7 +109,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	var fwd atomic.Pointer[forward] // the parts of the module host
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
 		URL: s.ClientURL(), Locks: dir, Read: d.read,
-		Dial: into, Grant: a.grant,
+		Dial: into, Grant: a.grant, Wait: ph.waitOf,
 		Gone: func(name string) {
 			if f := fwd.Load(); f != nil && name == module.HostName {
 				f.reset()
@@ -128,7 +128,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	ph.endHost = func() { sup.End(module.HostName) }
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
 	sup.Start()
-	register := func(data []byte) []byte {
+	ph.register = func(data []byte) []byte {
 		return a.register(data, func(changed bool) error {
 			if changed {
 				if err := files.Write(bookFile, a.book.bytes(), owner); err != nil {
@@ -141,14 +141,13 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return nil
 		}, sup)
 	}
-	ph.register = register
 	if why := d.Env[WhyEnv]; why != "" {
 		ph.finding(faultFinding("hub.again", ModuleName, "warning", "SE's hub started again by itself: "+why))
 	}
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
 	if _, err := nc.Subscribe(registerSubject, func(m *nats.Msg) {
-		if reply := register(m.Data); reply != nil {
+		if reply := ph.register(m.Data); reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
 			// the responders of the parts (SET1.1).
 			opens(m.Data, reply, ph.workspace)

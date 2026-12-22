@@ -15,6 +15,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/items"
 	"se/internal/state"
 )
 
@@ -135,17 +136,22 @@ func Tree(g sio.VersionControl) ([]string, error) {
 }
 
 // sinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
-// file Git would track.
+// file Git would track. A folder with no repository gives sio.NotChecked.
 func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 	changed, err = g.Changed("HEAD")
 	if err == nil {
 		return changed, false, nil
 	}
-	if _, none := g.Head("HEAD"); errors.Is(none, sio.ErrNotFound) {
-		changed, err = g.Untracked()
-		return changed, true, err
+	_, none := g.Head("HEAD")
+	if errors.Is(none, sio.ErrNotFound) {
+		first = true
+		changed, none = g.Untracked()
+		err = none
 	}
-	return nil, false, err
+	if errors.Is(none, vcs.ErrNoRepo) {
+		err = sio.NotChecked{Input: "the Git repository", Remedy: "git init makes this folder a repository"}
+	}
+	return changed, first, err
 }
 
 // gone gives the paths of the open findings that are not in paths and whose file is gone: a check of them closes
@@ -217,8 +223,10 @@ func Whole(x sio.IO, chat string, ps []string) (Result, error) {
 // paths is Paths; without tree, the rules that read the whole tree do not run (after a tool call, Q1). whole says that ps
 // is the whole tree.
 func paths(x sio.IO, chat string, ps []string, tree, whole bool) (res Result, err error) {
-	// One read of the tree per run (CK1.6): built before the first file when a tree rule reads one of the paths.
-	t := newTreeIndex(x, tree && slices.ContainsFunc(ps, readByTreeRule))
+	t := newRun(x)
+	if tree {
+		t.gather(ps)
+	}
 	for _, p := range ps {
 		var fs, more []Finding
 		ok, prosed := false, isProse(x, p)
@@ -243,17 +251,12 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (res Result, er
 		return Result{}, errors.Join(t.broken, t.flush(false))
 	}
 	res.Missed = t.missed
-	return res, t.flush(whole)
-}
-
-// readByTreeRule says whether a rule that reads the whole tree reads p.
-func readByTreeRule(p string) bool {
-	return slices.ContainsFunc(fileRules(nil), func(r rule) bool { return r.tree && r.reads(p) })
+	return res, t.flush(whole && state.Mode(x) == "SE") // only an SE project keeps findings (C13)
 }
 
 // isProse: the person's Markdown files are prose (F32); a Markdown file an element owns, and test data, is not.
 func isProse(x sio.IO, p string) bool {
-	return path.Ext(p) == ".md" && x.Files.Owner(p) == "" && !planted(p)
+	return path.Ext(p) == ".md" && x.Files.Owner(p) == "" && !items.Planted(p)
 }
 
 // After answers a tool call after it ran (C29): the findings on the file that Write, Edit or MultiEdit changed go
@@ -293,7 +296,7 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 // finding of doc-003 at its level in force (warnings now). They replace the file's earlier findings of doc-003, and
 // of se-001 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
 // sio.ErrNotFound. Only an SE project keeps them (C13).
-func prose(x sio.IO, chat, p string, t *treeIndex) ([]Finding, error) {
+func prose(x sio.IO, chat, p string, t *checkRun) ([]Finding, error) {
 	b, err := t.read(p)
 	if err != nil {
 		if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
@@ -317,13 +320,13 @@ func prose(x sio.IO, chat, p string, t *treeIndex) ([]Finding, error) {
 	return found, nil
 }
 
-// rule is a check of one kind of file. Its level in force comes from C04. A tree rule reads the whole tree too:
+// rule is a check of one kind of file. Its level in force comes from C04. A tree rule asks about the project too:
 // it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s).
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(x sio.IO, t *treeIndex, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
-	tree  bool                                                       // it reads the run's tree index (CK1.6)
+	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
+	tree  bool                                                      // it asks the item index, or reads the tree
 }
 
 // fileRules are the rules that read one file: the checks built so far.
@@ -333,7 +336,7 @@ func fileRules(formats map[string]string) []rule {
 	return []rule{
 		{id: "des-004", reads: contracts, find: noUsers},
 		{id: "se-002", reads: func(p string) bool { return formatOf(formats, p) != "" },
-			find: func(_ sio.IO, _ *treeIndex, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
+			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
 		{id: "doc-001", reads: md, find: brokenLinks},
 		{id: "tpl-001", reads: md, find: templateGap},
 		{id: "mod-001", reads: isCode, find: blockUse},
@@ -397,11 +400,11 @@ func Settings() map[string]any {
 // checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
 // project, with the findings of its settings read. ok is false when no rule reads p. A deleted file has no
 // findings of these rules: they are removed, and the error is sio.ErrNotFound.
-func checkFile(x sio.IO, chat, p string, tree bool, t *treeIndex) (found []Finding, ok bool, err error) {
+func checkFile(x sio.IO, chat, p string, tree bool, t *checkRun) (found []Finding, ok bool, err error) {
 	var rules []rule
 	var ids []string
 	for _, r := range fileRules(t.formats) {
-		if r.reads(p) && !planted(p) && (tree || !r.tree) {
+		if r.reads(p) && !items.Planted(p) && (tree || !r.tree) {
 			rules, ids = append(rules, r), append(ids, r.id)
 		}
 	}
@@ -433,7 +436,7 @@ func checkFile(x sio.IO, chat, p string, tree bool, t *treeIndex) (found []Findi
 }
 
 // noUsers is des-004: a contract that no element uses.
-func noUsers(_ sio.IO, _ *treeIndex, _ string, b []byte) []Finding {
+func noUsers(_ sio.IO, _ *checkRun, _ string, b []byte) []Finding {
 	var doc struct {
 		Contracts map[string]struct {
 			Users []string `json:"users"`

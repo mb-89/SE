@@ -1,6 +1,31 @@
 # The manifest of the element Hub (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: hub
+help:
+  - topic: hub.port.taken
+    kind: rule
+    text: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work. Stop that program, or run the setup of SE again to get another port.
+    see: [status]
+  - topic: hub.port.none
+    kind: rule
+    text: The hooks of SE reach it on one port of this machine. Every port of its range is in use. Stop a program that holds one, then run the setup of SE again.
+  - topic: hub.port.config
+    kind: rule
+    text: The hooks of SE read their port from the file hook.json, which cannot be read. Run the setup of SE again; it writes the file.
+    see: [status]
+  - topic: hub.part.panic
+    kind: rule
+    text: A part of SE broke while it worked on one request. SE refused that request and went on. Report the text of the finding as a fault of SE.
+  - topic: hub.part.stuck
+    kind: rule
+    text: A part of SE did not come back from a request in its time. SE ends the process of the part and starts it again. A tool call that the part should check passes until then, and its answer says that it was not checked. Report the text of the finding as a fault of SE.
+  - topic: hub.module.down
+    kind: rule
+    text: The process that runs some parts of SE ended. SE starts it again. When it ends three times in a minute, SE waits a minute, and those parts do not answer. If it stays down, run the setup of SE again.
+  - topic: hub.again
+    kind: rule
+    text: SE's hub ended by itself, or a part of it was stuck, and it started again. The finding says why, and whether the values of SE were lost; SE makes them again as you work.
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"

@@ -2,44 +2,93 @@ package hub
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
+	"se/internal/msg/contract"
 )
 
-// The values of a workspace come over to the daemon that takes the place of the old one, and a reader with the same
-// contracts finds them written. Contracts that changed still reset them (HUB1.5 V6).
+// The values of a workspace come over to the daemon that takes the place of the old one. What wins there is what wins
+// for any other build that opens the bucket (HUB1.5 V6): the values, while the defaults are the same, also when the
+// contracts changed; the defaults of the new build, when they changed. A part of the values counts as nothing.
 func TestValuesComeOver(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	old, next := machine{m: NewFake(c), c: c}, machine{m: NewFake(c), c: c}
-	b := openOn(t, old, "a", embedded(t))
-	if err := portOf(t, b, "clock").Write(clock.Name, clock.Message(c.Now())); err != nil {
+	old := openOn(t, machine{m: NewFake(c), c: c}, "a", embedded(t))
+	if err := portOf(t, old, "clock").Write(clock.Name, clock.Message(c.Now())); err != nil {
 		t.Fatal(err)
 	}
-	if err := portOf(t, b, "checks").Write(findingsSet, found("a.md", 1, "error")); err != nil {
+	if err := portOf(t, old, "checks").Write(findingsSet, found("a.md", 1, "error")); err != nil {
 		t.Fatal(err)
 	}
-	kept, err := bucketOf(t, b).All()
+	all, err := bucketOf(t, old).All()
 	if err != nil {
 		t.Fatal(err)
 	}
-	probe := openOn(t, next, "a", embedded(t)) // gives the bucket of the new hub, seeded with defaults
-	if err := putAll(bucketOf(t, probe), kept); err != nil {
+	part := maps.Clone(all)
+	delete(part, seedKey)
+	for _, x := range []struct {
+		what   string
+		build  Contracts
+		left   map[string][]byte
+		values bool
+	}{{"the same build", embedded(t), all, true}, {"other contracts, the same defaults", otherShape(t), all, true},
+		{"other defaults", otherDefaults(t), all, false}, {"a part of the values", embedded(t), part, false}} {
+		f := NewFake(c)
+		next := machine{m: f, c: c}
+		if err := f.Spawn(); err != nil {
+			t.Fatal(err)
+		}
+		Left{Values: map[string]map[string][]byte{"a": x.left}}.take(func(ws string) (Conn, error) {
+			conn, _, err := Start(f, c, ws)
+			return conn, err
+		})
+		b := openOn(t, next, "a", x.build)
+		if v, err := portOf(t, b, "checks").Read(clock.Name); err != nil || v.Provided != x.values {
+			t.Errorf("%s: clock/minute %+v %v; want the old value %v", x.what, v, err, x.values)
+		}
+		n := 0
+		if x.values {
+			n = 1
+		}
+		if v, err := portOf(t, b, "checks").Read(findingsSet); err != nil || len(v.Messages) != n {
+			t.Errorf("%s: %s %+v %v; want %d findings", x.what, findingsSet, v, err, n)
+		}
+	}
+}
+
+// otherShape gives contracts that differ from the embedded ones in a text, not in a default.
+func otherShape(t *testing.T) Contracts {
+	t.Helper()
+	c := embedded(t)
+	ck, err := contract.Compile(msg.ContractsCUE + "\n#OnlyInThisBuild: string\n")
+	if err != nil {
 		t.Fatal(err)
 	}
-	again := openOn(t, next, "a", embedded(t))
-	if v, err := portOf(t, again, "checks").Read(clock.Name); err != nil || !v.Provided {
-		t.Errorf("clock/minute in the new hub: %+v %v; want the value of the old one", v, err)
+	if ck.Hash() == c.Checker.Hash() {
+		t.Fatal("the two builds have the same contracts")
 	}
-	if v, err := portOf(t, again, "checks").Read(findingsSet); err != nil || len(v.Messages) != 1 {
-		t.Errorf("%s in the new hub: %+v %v; want the one finding", findingsSet, v, err)
-	}
-	other := openOn(t, next, "a", otherDefaults(t))
-	if v, err := portOf(t, other, "checks").Read(clock.Name); err != nil || v.Provided {
-		t.Errorf("with other contracts: %+v %v; want the default", v, err)
+	c.Checker = ck
+	return c
+}
+
+// A part that does not come back from its stop does not hold the daemon: another one waits for its place.
+func TestAStuckStopDoesNotHoldTheDaemon(t *testing.T) {
+	r := newMachineRig(t)
+	never := make(chan struct{})
+	defer close(never)
+	r.ph.starts.each(func(string, sio.Hub) func() { return func() { <-never } })
+	r.findings(t, "/w/a")
+	done := make(chan struct{})
+	go func() { r.ph.close(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Error("the daemon still waits for the stop of a part")
 	}
 }
 

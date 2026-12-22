@@ -114,10 +114,12 @@ type OpReply struct {
 	Error    string            `json:"error,omitempty"`
 }
 
-// Opened names a workspace: its top folder and its name.
+// Opened names a workspace: its top folder and its name. Waits are the waits that the contracts declare for the
+// requests of the workspace, by name; a request that declares none is not in it.
 type Opened struct {
-	Top       string `json:"top"`
-	Workspace string `json:"workspace"`
+	Top       string                   `json:"top"`
+	Workspace string                   `json:"workspace"`
+	Waits     map[string]time.Duration `json:"waits,omitempty"`
 }
 
 // Session is the message on SessionSubject.
@@ -223,7 +225,7 @@ func (r *remote) workspace(top string) (sio.Hub, bool) {
 	if err != nil || json.Unmarshal(b, &o) != nil || o.Workspace == "" {
 		return nil, false
 	}
-	return remoteHub{r: r, ws: o.Workspace}, true
+	return remoteHub{r: r, ws: o}, true
 }
 
 // each adds start and runs it for each workspace open now and later. The first call listens for the
@@ -232,7 +234,7 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	r.mu.Lock()
 	r.starts = append(r.starts, start)
 	for _, o := range r.opens {
-		start(o.Top, remoteHub{r: r, ws: o.Workspace})
+		start(o.Top, remoteHub{r: r, ws: o})
 	}
 	r.mu.Unlock()
 	r.once.Do(func() {
@@ -263,14 +265,14 @@ func (r *remote) opened(o Opened) {
 	r.seen[o.Workspace] = true
 	r.opens = append(r.opens, o)
 	for _, start := range r.starts {
-		start(o.Top, remoteHub{r: r, ws: o.Workspace})
+		start(o.Top, remoteHub{r: r, ws: o})
 	}
 }
 
 // remoteHub is a workspace's hub through the forwarded subjects.
 type remoteHub struct {
 	r  *remote
-	ws string
+	ws Opened
 }
 
 func (h remoteHub) Port(instance string) (sio.HubPort, error) {
@@ -282,14 +284,18 @@ func (remoteHub) Close() {}
 // remotePort is an instance's port in a workspace through the forwarded subjects.
 type remotePort struct {
 	r        *remote
-	ws       string
+	ws       Opened
 	instance string
 }
 
-// do asks the hub for op and gives its reply.
+// do asks the hub for op and gives its reply. A call waits longer than the hub waits for the answer.
 func (p remotePort) do(op string, o Op) (OpReply, error) {
 	o.Instance = p.instance
-	b, err := p.r.l.Request(OpSubject(op, p.ws), mustJSON(o), HostWait)
+	wait := HostWait
+	if op == OpCall {
+		wait += p.ws.Waits[o.Name]
+	}
+	b, err := p.r.l.Request(OpSubject(op, p.ws.Workspace), mustJSON(o), wait)
 	if err != nil {
 		return OpReply{}, err
 	}

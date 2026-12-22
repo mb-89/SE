@@ -22,11 +22,13 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/items"
 	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/testkit/itemindex"
 	"se/internal/vc"
 )
 
@@ -112,7 +114,7 @@ func daemon(t *testing.T, x sio.IO) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := (&settings.Service{Port: sp, Files: x.Files, Elsewhere: OldSetting}).Serve(x.Clock)
+	owner, err := (&settings.Service{Port: sp, Files: x.Files, Elsewhere: OldSettings()}).Serve(x.Clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,22 +123,12 @@ func daemon(t *testing.T, x sio.IO) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop, err := vp.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
-		data, err := msg.Encode(ask)
-		if err != nil {
-			return nil, err
-		}
-		m, err := vc.Serve(x.VCS, data)
-		if err != nil {
-			return nil, err
-		}
-		return []msg.Message{m}, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(stop)
-	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: vc.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml")}
+	itemindex.Serve(t, b, x.Files, x.VCS)
+	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: vc.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
+		Branches: vc.NewBranchIDs(),
+		Used: func(prefix string, ids []string) ([]string, int, error) {
+			return items.AskUsed(b, vc.ModuleName, prefix, ids)
+		}}
 	stopTake, err := vp.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
 	if err != nil {
 		t.Fatal(err)

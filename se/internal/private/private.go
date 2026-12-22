@@ -33,6 +33,9 @@ const (
 // LabelPrivate is the label of a term of the private list.
 const LabelPrivate = "private-term"
 
+// LabelSecret is the label of a password, a token or a key.
+const LabelSecret = "secret"
+
 // KeyList is the setting that holds the path of the private list; DefaultList is its default.
 const (
 	KeyList     = "private.list"
@@ -52,6 +55,7 @@ type pattern struct {
 	label  string
 	re     *regexp.Regexp
 	before string                     // a match is dropped where the rune before it is one of these (the old lookbehinds)
+	group  int                        // the group of the match that goes; 0: the whole match
 	accept func(groups []string) bool // nil: every match
 }
 
@@ -130,7 +134,7 @@ func (l *List) Scrub(text string) (string, []Hit) {
 			if p.accept != nil && !p.accept(groups(text, m)) {
 				continue
 			}
-			spans = append(spans, span{m[0], m[1], p.label})
+			spans = append(spans, span{m[2*p.group], m[2*p.group+1], p.label})
 		}
 	}
 	if len(spans) == 0 {

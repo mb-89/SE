@@ -56,10 +56,41 @@ type endsAfter struct {
 }
 
 func (b *endsAfter) Put(key string, data []byte) (uint64, error) {
+	return b.ends(func() (uint64, error) { return b.Bucket.Put(key, data) })
+}
+
+func (b *endsAfter) Swap(key string, data []byte, rev uint64) (uint64, error) {
+	return b.ends(func() (uint64, error) { return b.Bucket.Swap(key, data, rev) })
+}
+
+func (b *endsAfter) ends(put func() (uint64, error)) (uint64, error) {
 	if b.puts--; b.puts < 0 {
 		return 0, errors.New("the writer ended")
 	}
+	return put()
+}
+
+// between is the bucket of a writer that another writer overtakes: other runs once, before the put number at.
+type between struct {
+	Bucket
+	at    int
+	other func()
+}
+
+func (b *between) step() {
+	if b.at--; b.at == 0 {
+		b.other()
+	}
+}
+
+func (b *between) Put(key string, data []byte) (uint64, error) {
+	b.step()
 	return b.Bucket.Put(key, data)
+}
+
+func (b *between) Swap(key string, data []byte, rev uint64) (uint64, error) {
+	b.step()
+	return b.Bucket.Swap(key, data, rev)
 }
 
 // bucketOf gives the value bucket of the bus b.
@@ -206,6 +237,30 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Errorf("a key that is no standard name stays after the reset: %v", err)
 		}
 	})
+	t.Run("another build with the same defaults resets nothing", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", embedded(t))
+		if err := portOf(t, b, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
+			t.Fatal(err)
+		}
+		other := embedded(t)
+		ck, err := contract.Compile(msg.ContractsCUE + "\n// another build\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		other.Checker = ck
+		for _, c := range []Contracts{other, embedded(t)} { // the other build, then the first one again
+			if v, err := portOf(t, openOn(t, x, "ws-one", c), "agent").Read("work/state"); err != nil || !v.Provided {
+				t.Fatalf("work/state after another build opened the workspace: %+v %v; want the written value", v, err)
+			}
+		}
+		// The other build may keep a shape that this one refuses, so this one checks what it reads now.
+		if _, err := bucketOf(t, b).Put("work/state", []byte(`[{"type":"state","v":1,"kind":"","values":{}}]`)); err != nil {
+			t.Fatal(err)
+		}
+		_, err = portOf(t, b, "agent").Read("work/state")
+		refusal(t, err, "the value work/state")
+	})
 	t.Run("an equal write is not published, an event is", func(t *testing.T) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
@@ -267,6 +322,41 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Errorf("the group b.md of the family: %d members %v; want 1", len(v.Messages), err)
 		}
 	})
+	t.Run("a set is known when its writer gave all of it", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", embedded(t))
+		w := portOf(t, b, "checks")
+		look := func(when string, part bool, n int) {
+			t.Helper()
+			v, err := w.Read(findingsSet)
+			c, cerr := w.Count(findingsSet)
+			if err != nil || cerr != nil || !v.Provided || v.Unknown != part || len(v.Messages) != n || !c.Provided || c.Unknown != part {
+				t.Errorf("%s: %+v %v, counts %+v %v; want %d members, the rest unknown: %v", when, v, err, c, cerr, n, part)
+			}
+			f, err := portOf(t, b, "pages").Count("findings/*")
+			if err != nil || slices.Contains(f.Missing, findingsSet) != part {
+				t.Errorf("%s: the family misses %v %v; want %s in it: %v", when, f.Missing, err, findingsSet, part)
+			}
+		}
+		one := func(ms ...msg.Message) {
+			t.Helper()
+			err := w.Change(findingsSet, []string{"a.md"}, func([]msg.Message) ([]msg.Message, error) { return ms, nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		one(found("a.md", 1, "error"))
+		look("after the first group", true, 1)
+		one()
+		look("after the group is empty again", true, 0)
+		one(found("a.md", 1, "error"))
+		if err := w.Write(findingsSet, found("a.md", 1, "error")); err != nil { // the same members, and now it is all
+			t.Fatal(err)
+		}
+		look("after a write of the whole set", false, 1)
+		one()
+		look("after a change of the known set", false, 0)
+	})
 	t.Run("a refused change writes nothing", func(t *testing.T) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
@@ -281,7 +371,6 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 				t.Errorf("%s: the set is written: %+v", what, v)
 			}
 		}
-		refusal(t, w.Change(findingsSet, nil, nil), "names no group")
 		_, err := portOf(t, b, "work").Count("work/packages")
 		refusal(t, err, "no set in groups")
 	})
@@ -320,7 +409,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 				})
 			}
 			if !c.first {
-				if err := change("a.md"); err != nil {
+				if err := w.Write(findingsSet, found("a.md", 1, "error")); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -341,6 +430,81 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			if v, err := w.Count(findingsSet); err != nil || !maps.Equal(v.Counts, want) {
 				t.Errorf("a writer that ended %s: the counts after the next change are %v %v; want %v", c.what, v.Counts, err, want)
 			}
+		}
+	})
+	t.Run("two processes that change a set at once leave true counts", func(t *testing.T) {
+		for at := 1; at <= 4; at++ { // each put of the first writer: its open, its two entries, its counts
+			x := newMachine(t)
+			one, two := openOn(t, x, "ws-one", embedded(t)), openOn(t, x, "ws-one", embedded(t))
+			finds := func(b *Bus, paths ...string) {
+				var ms []msg.Message
+				for _, p := range paths {
+					ms = append(ms, found(p, 1, "error"))
+				}
+				if err := portOf(t, b, "checks").Change(findingsSet, paths, func([]msg.Message) ([]msg.Message, error) { return ms, nil }); err != nil {
+					t.Fatal(err)
+				}
+			}
+			finds(one, "a.md")
+			one.values = &between{one.values, at, func() { finds(two, "b.md") }}
+			finds(one, "c.md", "d.md")
+			if v, err := portOf(t, two, "checks").Count(findingsSet); err != nil || v.Counts["error"] != 4 {
+				t.Errorf("overtaken before put %d: the counts are %v %v; want 4 errors", at, v.Counts, err)
+			}
+		}
+	})
+	t.Run("the next check of a file closes the change of a writer that ended", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", embedded(t))
+		change := func(path string) error {
+			return portOf(t, b, "checks").Change(findingsSet, []string{path}, func([]msg.Message) ([]msg.Message, error) {
+				return []msg.Message{found(path, 1, "error")}, nil
+			})
+		}
+		if err := change("a.md"); err != nil {
+			t.Fatal(err)
+		}
+		woke := make(chan map[string]int, 9)
+		stop, err := portOf(t, b, "work").Watch("findings/*", func(v sio.Value) { woke <- v.Counts })
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stop()
+		whole := b.values
+		b.values = &endsAfter{whole, 2} // the open and the entry; the counts do not follow
+		refusal(t, change("b.md"), "the writer ended")
+		b.values = whole
+		if err := change("b.md"); err != nil { // the check finds the same: no entry changes
+			t.Fatal(err)
+		}
+		select {
+		case got := <-woke:
+			if got["error"] != 2 {
+				t.Errorf("the watcher got %v; want 2 errors", got)
+			}
+		case <-time.After(2 * time.Second):
+			t.Error("the watcher never got the counts: the change is still open")
+		}
+	})
+	t.Run("a change of some groups does not make the whole set known", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", embedded(t))
+		w, r := portOf(t, b, "checks"), portOf(t, b, "pages")
+		add := func(now []msg.Message) ([]msg.Message, error) { return []msg.Message{found("a.md", 1, "error")}, nil }
+		if err := w.Change(findingsSet, []string{"a.md"}, add); err != nil {
+			t.Fatal(err)
+		}
+		for _, read := range []func(string) (sio.Value, error){r.Count, func(n string) (sio.Value, error) { return r.Read(n) }} {
+			if v, err := read(findingsSet); err != nil || v.Provided || !v.Unknown || v.Counts["error"]+len(v.Messages) != 1 {
+				t.Errorf("one group was written: %+v %v; want its member, and the set not known", v, err)
+			}
+		}
+		keep := func(now []msg.Message) ([]msg.Message, error) { return now, nil }
+		if err := w.Change(findingsSet, nil, keep); err != nil {
+			t.Fatal(err)
+		}
+		if v, err := r.Count(findingsSet); err != nil || !v.Provided || v.Unknown || v.Counts["error"] != 1 {
+			t.Errorf("after a change of the whole set: %+v %v; want it known, with 1 error", v, err)
 		}
 	})
 	t.Run("a watcher of a set wakes when a member changes and the counts do not", func(t *testing.T) {

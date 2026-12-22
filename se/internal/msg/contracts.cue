@@ -262,7 +262,7 @@ package msg
 	does:     string // text for people (was responder_does)
 	reserved: *false | true
 	wait?:    int & >0 // seconds a caller waits for the answer, for a request whose work takes longer than the hub's wait
-	stuck?:   int & >0 // seconds after which a responder that has not come back is ended and started again; else 30 more than its callers wait
+	stuck?:   int & >0 // seconds after its wait at which a responder that has not come back is ended and started again; else 30
 	act:      _
 	if !reserved {act: null}
 	if reserved {act: {...}}
@@ -794,6 +794,13 @@ package msg
 	does:    "the items of a template that a filter matches (the filter language, DEC-U5)"
 	assume: args: close({template?: #Text, filter?: #Text})
 	guarantee: #Items
+}
+#requests: "items/ids": {
+	asks:    "request"
+	answers: "item"
+	does:    "says which of the IDs asked for the project holds, and which of them two items name; with a prefix, also which are in use and how many IDs the prefix has"
+	assume: args: close({ids?: [...string], prefix?: #Text})
+	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], used?: [...string], count?: int}}
 }
 
 #requests: "items/put": {

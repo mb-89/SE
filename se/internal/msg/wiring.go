@@ -68,7 +68,8 @@ type Name struct {
 	Type    string
 	Answers string
 	Wait    time.Duration // how long a caller waits for the answer of a request; 0: the hub's wait
-	// Stuck is how long the responder of a request may take before it counts as stuck; 0: the hub's rule.
+	// Stuck is how much longer than Wait the responder of a request may take before it counts as stuck; 0: the hub's
+	// rule.
 	Stuck time.Duration
 	// Group is the field that groups the members of a set, and Count the field whose values are counted: the hub
 	// keeps such a set as one entry per group and its counts. "" for any other value.

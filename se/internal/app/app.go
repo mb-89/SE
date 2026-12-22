@@ -4,6 +4,7 @@
 package app
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"se/internal/api"
 	"se/internal/checks"
@@ -24,6 +26,7 @@ import (
 	"se/internal/state"
 	"se/internal/testsel"
 	side "se/internal/tools"
+	"se/internal/vc"
 )
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
@@ -93,10 +96,19 @@ func schema() state.Schema {
 	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
-// OldSetting says whether key is a setting of the old elements: they read se.yaml by themselves.
-func OldSetting(key string) bool { _, ok := schema()[key]; return ok }
+// OldSettings gives the function that says whether key is a setting with a reader of se.yaml of its own: the old
+// elements, and the project's ID prefixes, which se id writes there. It reads the schema once: a call of the sentinel
+// waits for the answer on each key of each settings file.
+func OldSettings() func(key string) bool {
+	s := schema()
+	return func(key string) bool {
+		_, ok := s[key]
+		return ok || strings.HasPrefix(key, vc.PrefixKeys)
+	}
+}
 
-// manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
+// manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
+// defaults; none when they cannot load.
 func manifestSettings() map[string]any {
 	out := map[string]any{}
 	ms, err := resolve.Load(resolve.Builtin())
@@ -106,6 +118,9 @@ func manifestSettings() map[string]any {
 	for _, m := range ms {
 		for _, p := range m.Parameters {
 			out[p.Key] = p.Default
+		}
+		for _, r := range m.Sentinel {
+			out["guard."+r.Name] = cmp.Or(r.Level, resolve.LevelBlock)
 		}
 	}
 	return out
@@ -205,6 +220,14 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		defer stop()
 		line.Answered = answeredBy(answered)
 	}
+	if args[0] == "help" { // EX1.1: this process answers help/ask
+		answered, stop, err := serveHelp(x)
+		if err != nil {
+			return cli.Fail(err.Error(), "run se help again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
+		}
+		defer stop()
+		line.Answered = answeredBy(answered)
+	}
 	if args[0] == "retro" { // LN2: this process measures the logs and writes the report
 		answered, stop, err := serveRetro(x)
 		if err != nil {
@@ -226,10 +249,24 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if x.Files != nil {
 		line.ReadFile = func(p string) ([]byte, error) { return x.Files.Read(x.Path(p)) }
 	}
-	if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
-		return code
+	if !otherDoor(line, args) {
+		if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
+			return code
+		}
 	}
 	return old(x, args, stdin, stdout, stderr, line)
+}
+
+// otherDoor says whether the first word names a tool that the manifests give to the agent alone and a command that the
+// shell still has (old.go): the name has two doors, and each place gets its own. se push dev is the person's; se_push
+// is the agent's.
+func otherDoor(line cli.Line, args []string) bool {
+	name, ok := line.Find(args)
+	if !ok || commands()[args[0]] == nil {
+		return false
+	}
+	t, _ := line.Tools.Get(name)
+	return !t.In(resolve.PlaceShell) && !t.In(resolve.PlaceSession)
 }
 
 // commandLine gives the command line generated from the manifests built into se (RG1.2). No element answers a
@@ -284,7 +321,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 			run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
 		}
 	}
-	if slices.ContainsFunc(args[1:], func(a string) bool { return help(a, true) }) {
+	if slices.ContainsFunc(args[1:], asksHelp) {
 		run = func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return usage(x, args[0]) }
 	}
 	if run == nil { // an old command that was never built
@@ -355,10 +392,8 @@ func tools() []string {
 	return names
 }
 
-// help says whether the word asks for help: "--help" or "-h", and "help" as the command.
-func help(word string, option bool) bool {
-	return word == "--help" || word == "-h" || !option && word == "help"
-}
+// asksHelp says whether a word after a command asks for its usage.
+func asksHelp(word string) bool { return word == "--help" || word == "-h" }
 
 // usage is `se <name> --help` of an old command or a step: the usage line of name, then what it is for.
 func usage(x sio.IO, name string) cli.Answer {
@@ -435,15 +470,32 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 
 // Prompt applies the prompt that the person typed in the chat when it is a /se-config command (C33), and gives the
 // answer's text; false: any other prompt. The harness knows no command of that name, so the line comes as a prompt.
-// open gives the modules of the chat's repository; most prompts need none.
-func Prompt(open func() sio.IO, chat, prompt string) (string, bool) {
+// open gives the modules of the chat's repository, and their end; most prompts need none. A commit runs the hooks of the
+// project, which take as long as they take: after PromptWait the text says that the command still runs.
+func Prompt(open func() (x sio.IO, end func()), chat, prompt string) (string, bool) {
 	args, ok := state.TypedLine(prompt)
 	if !ok {
 		return "", false
 	}
-	x := withCalls(open())
-	a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))
-	var out strings.Builder
-	a.Write("/se-config "+args, &out, &out)
-	return strings.TrimSpace(out.String()), true
+	x, end := open()
+	x = withCalls(x)
+	done := make(chan string, 1)
+	go func() {
+		defer end()
+		a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))
+		var out strings.Builder
+		a.Write("/se-config "+args, &out, &out)
+		done <- strings.TrimSpace(out.String())
+	}()
+	select {
+	case text := <-done:
+		return text, true
+	case <-x.Clock.After(PromptWait):
+		return "/se-config " + args + " still runs: a commit waits for the hooks of the project; type /se-config show to see " +
+			"whether the setting is made", true
+	}
 }
+
+// PromptWait is how long a prompt waits for its /se-config command: under the 2 s timeout of the hook row, after which
+// the harness shows nothing.
+const PromptWait = 1500 * time.Millisecond

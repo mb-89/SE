@@ -14,6 +14,7 @@ import (
 
 	"cuelang.org/go/cue"
 	cueerrors "cuelang.org/go/cue/errors"
+	cuejson "cuelang.org/go/encoding/json"
 
 	"se/internal/msg"
 )
@@ -58,7 +59,11 @@ func Check(t *Template, item map[string]any) []Problem {
 	if err != nil {
 		return []Problem{{Kind: KindValue, Got: err.Error(), Allowed: "values that JSON can hold"}}
 	}
-	v := t.Value.Context().CompileBytes(b)
+	x, err := cuejson.Extract("", b) // not CompileBytes: a context keeps every source compiled in it
+	if err != nil {
+		return []Problem{{Kind: KindValue, Got: err.Error(), Allowed: "values that JSON can hold"}}
+	}
+	v := t.Value.Context().BuildExpr(x)
 	if v.Err() != nil {
 		return []Problem{{Kind: KindValue, Got: v.Err().Error(), Allowed: "values that JSON can hold"}}
 	}

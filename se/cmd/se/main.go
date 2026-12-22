@@ -128,10 +128,11 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		}
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
-			if err == nil { // no daemon: this process runs the daemon's settings, steps and vc/read parts itself (PS1.5)
+			if err == nil { // no daemon: this process runs the daemon's settings, steps, vc/read and items parts itself (PS1.5)
 				startSettings(disk(env, top), b, clock.Real{})
-				startSteps(disk(env, top), b, clock.Real{})
+				startSteps(disk(env, top), b)
 				startVCRead(env, top, b, vc.NewIDs())
+				startItems(env, top, b, false)
 			}
 			return b, err
 		}
@@ -177,7 +178,7 @@ func serveHub(env map[string]string) int {
 	doors.Env = env
 	doors.Left = left
 	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), localDoor(env, socket))
+	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), localDoor(env, socket))
 	if hub.HandsOver(err) { // a new build (HUB1.10) or a stuck part: another daemon takes over, with the lock now free
 		next := os.Environ()
 		if errors.Is(err, hub.ErrStuck) {

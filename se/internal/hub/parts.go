@@ -132,7 +132,22 @@ func (p *partHost) opened() []string {
 	return slices.Sorted(maps.Keys(p.buses))
 }
 
-// workspace gives the bus of the workspace of top; the contracts are compiled once, at the first use (DEC-U84).
+// compile compiles the contracts once, at the first use (DEC-U84).
+func (p *partHost) compile() error {
+	p.once.Do(func() { p.c, p.cerr = Embedded() })
+	return p.cerr
+}
+
+// waitOf gives the wait that the contracts declare for the request name; 0 for none.
+func (p *partHost) waitOf(name string) time.Duration {
+	if p.compile() != nil {
+		return 0
+	}
+	names, _ := p.c.Checker.Names()
+	return names[name].Wait
+}
+
+// workspace gives the bus of the workspace of top.
 func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	if top == "" {
 		return nil, false
@@ -148,8 +163,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 			return nil, false
 		}
 	}
-	p.once.Do(func() { p.c, p.cerr = Embedded() })
-	if p.cerr != nil {
+	if p.compile() != nil {
 		return nil, false
 	}
 	p.mu.Lock()
@@ -167,6 +181,8 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	}
 	p.buses[ws] = b
 	p.starts.opened(top, keptBus{b}) // under p.mu: no ask reaches the bus before its starters ran
+	b.onReset(func() { p.starts.again(top) })
+	_ = b.conn.Flush() // a client asks on another connection: its first ask finds the responders
 	return keptBus{b}, true
 }
 
@@ -267,9 +283,19 @@ func (p *partHost) finding(f msg.Finding) { p.machine.set(f, p.starts.hubs()) }
 // clear removes the machine finding id from every open workspace.
 func (p *partHost) clear(id string) { p.machine.clear(id, p.starts.hubs()) }
 
-// close stops the starts and closes the buses of the parts.
+// stopWait is how long the daemon waits at its end for its parts to stop. The process ends anyway, and with a
+// handover hooks already wait for the next one.
+const stopWait = time.Second
+
+// close stops the starts and closes the buses of the parts. A part that does not come back from its stop, or an item
+// index that still reads the project, ends with the process.
 func (p *partHost) close() {
-	p.starts.stop()
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); _ = module.Caught(p.starts.stop) }()
+	select {
+	case <-stopped:
+	case <-clock.Real{}.After(stopWait):
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, b := range p.buses {
@@ -287,18 +313,30 @@ func (k keptBus) Port(instance string) (sio.HubPort, error) { return k.b.Port(in
 func (keptBus) Close()                                      {}
 
 // starts are the starters that parts gave Host.Each (PS3.7): each runs once for every workspace bus the daemon
-// opens, before the bus is given out, and its stop runs when the daemon ends.
+// opens, before the bus is given out, and its stop runs when the daemon ends. They run again when another build resets
+// the values of the workspace: a writer writes only what changed since its last write.
 type starts struct {
 	mu    sync.Mutex
 	fns   []func(top string, h sio.Hub) func()
-	opens []opened
+	opens []*opened
+}
+
+// opened is a workspace bus the daemon opened: its top folder, its hub and the stops of its starters.
+type opened struct {
+	top   string
+	h     sio.Hub
 	stops []func()
 }
 
-// opened is a workspace bus the daemon opened: its top folder and its hub.
-type opened struct {
-	top string
-	h   sio.Hub
+// stop runs the stops, the last first.
+func (o *opened) stop() {
+	stops := o.stops
+	o.stops = nil
+	for _, s := range slices.Backward(stops) {
+		if s != nil {
+			s()
+		}
+	}
 }
 
 // each adds start and runs it for every workspace that is open already.
@@ -307,7 +345,7 @@ func (s *starts) each(start func(top string, h sio.Hub) func()) {
 	defer s.mu.Unlock()
 	s.fns = append(s.fns, start)
 	for _, o := range s.opens {
-		s.stops = append(s.stops, start(o.top, o.h))
+		o.stops = append(o.stops, start(o.top, o.h))
 	}
 }
 
@@ -315,9 +353,26 @@ func (s *starts) each(start func(top string, h sio.Hub) func()) {
 func (s *starts) opened(top string, h sio.Hub) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.opens = append(s.opens, opened{top, h})
+	s.opens = append(s.opens, &opened{top: top, h: h})
+	s.start(s.opens[len(s.opens)-1])
+}
+
+// again stops the starters of the workspace of top and runs them anew.
+func (s *starts) again(top string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, o := range s.opens {
+		if o.top == top {
+			o.stop()
+			s.start(o)
+		}
+	}
+}
+
+// start runs every starter for o, with s.mu held.
+func (s *starts) start(o *opened) {
 	for _, fn := range s.fns {
-		s.stops = append(s.stops, fn(top, h))
+		o.stops = append(o.stops, fn(o.top, o.h))
 	}
 }
 
@@ -333,16 +388,14 @@ func (s *starts) hubs() []sio.Hub {
 	return out
 }
 
-// stop runs the stop of every start, the last first.
+// stop runs the stop of every start, the last workspace first.
 func (s *starts) stop() {
 	s.mu.Lock()
-	stops := s.stops
-	s.stops = nil
+	opens := s.opens
+	s.opens = nil
 	s.mu.Unlock()
-	for i := len(stops) - 1; i >= 0; i-- {
-		if stops[i] != nil {
-			stops[i]()
-		}
+	for _, o := range slices.Backward(opens) {
+		o.stop()
 	}
 }
 
