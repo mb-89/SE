@@ -3,6 +3,7 @@ package stories
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -149,6 +150,7 @@ func TestTypedNewMakesTheProject(t *testing.T) {
 	t.Parallel()
 	m := installed(t)
 	dir := folder(t, m, "typed")
+	slowGit(t, m)
 	a := newStandIn(t, m, dir, nil)
 	defer a.End(t)
 	if out, refused := a.mcp.call(t, "se_note", map[string]any{"text": "too early"}); !refused || !strings.Contains(out, "no SE project") {
@@ -163,6 +165,22 @@ func TestTypedNewMakesTheProject(t *testing.T) {
 	id := regexp.MustCompile(`n-[0-9a-f]{12}`).FindString(out)
 	if want := noteID(a.chat, "the pump is loud"); refused || id != want {
 		t.Errorf("se_note: refused %v %s; want the note %s of this session", refused, out, want)
+	}
+}
+
+// slowGit makes each start of git on m take 0.3 s longer, as on a machine that scans each program at its start.
+func slowGit(t *testing.T, m *Machine) {
+	t.Helper()
+	git, err := exec.LookPath("git")
+	bin := filepath.Join(m.Home, "agent-bin")
+	if err == nil {
+		err = os.MkdirAll(bin, 0o755)
+	}
+	if err == nil {
+		err = os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\nsleep 0.3\nexec '"+git+"' \"$@\"\n"), 0o755)
+	}
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

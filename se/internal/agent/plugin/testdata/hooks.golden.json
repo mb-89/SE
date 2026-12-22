@@ -97,7 +97,7 @@
           {
             "type": "http",
             "url": "http://127.0.0.1:27190/hook/claude",
-            "timeout": 2,
+            "timeout": 10,
             "headers": {
               "Authorization": "Bearer abababababababababababababababababababababababababababababababab",
               "X-SE-Package": "$SE_PACKAGE",
