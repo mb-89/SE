@@ -795,35 +795,6 @@ func (f *Fake) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 	return id, nil, nil
 }
 
-// MergeInto: see sio.VersionControl. The merge of Merge, on the trees of the two commits, with HEAD kept.
-func (f *Fake) MergeInto(branch, into, message string, trailers sio.Trailers) (string, []string, error) {
-	if !f.repo {
-		return "", nil, ErrNoRepo
-	}
-	if into == f.head || f.inWorktree(into) {
-		return "", nil, fmt.Errorf("fatal: %s is checked out", into)
-	}
-	theirs, err := f.resolve(branch)
-	if err != nil {
-		return "", nil, fmt.Errorf("merge: %s - not something we can merge", branch)
-	}
-	ours, ok := f.refs["refs/heads/"+into]
-	switch {
-	case !ok:
-		f.refs["refs/heads/"+into] = theirs
-		return theirs, nil, nil
-	case f.ancestors(ours)[theirs]:
-		return ours, nil, nil
-	}
-	tree, conflicts := f.merged(ours, theirs)
-	if len(conflicts) > 0 {
-		return "", conflicts, nil
-	}
-	id := f.add([]string{ours, theirs}, Message(message, trailers), tree, nil)
-	f.refs["refs/heads/"+into] = id
-	return id, nil, nil
-}
-
 // merged merges the trees of the commits ours and theirs from their newest common ancestor, by whole files: it
 // gives the merged tree, or the paths that both sides changed.
 func (f *Fake) merged(ours, theirs string) (map[string][]byte, []string) {
@@ -986,37 +957,6 @@ func (f *Fake) Release(url, tag string, tree map[string]string) string {
 	c.message, c.date = tag, fixedDate()
 	b.Tags[tag] = id
 	return id
-}
-
-// AddWorktree: see sio.VersionControl.
-func (f *Fake) AddWorktree(dir, branch, base string) error {
-	if !f.repo {
-		return ErrNoRepo
-	}
-	dir = filepath.Clean(dir)
-	if _, ok := f.worktrees[dir]; ok || f.occupied[dir] {
-		return fmt.Errorf("fatal: '%s' already exists", dir)
-	}
-	if _, ok := f.refs["refs/heads/"+branch]; ok || branch == "" || branch == "HEAD" || strings.ContainsAny(branch, " ~^:") {
-		return fmt.Errorf("fatal: a branch named '%s' already exists", branch)
-	}
-	id, err := f.resolve(base)
-	if err != nil {
-		return err
-	}
-	f.refs["refs/heads/"+branch] = id
-	f.worktrees[dir] = branch
-	return nil
-}
-
-// RemoveWorktree: see sio.VersionControl.
-func (f *Fake) RemoveWorktree(dir string) error {
-	dir = filepath.Clean(dir)
-	if _, ok := f.worktrees[dir]; !ok {
-		return fmt.Errorf("fatal: '%s' is not a working tree", dir)
-	}
-	delete(f.worktrees, dir)
-	return nil
 }
 
 // Worktree gives the branch of the working tree in dir. For the test that reads the world.

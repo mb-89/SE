@@ -92,7 +92,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `registry/manifests` | value | item | process | agent, help, settings, shell | 1 | 0 |
 | `release/confirm` | request (act) | request → verdict | checks | pages, shell | 2 | 0 |
 | `release/start` | request | request → answer | checks | agent, shell | 3 | 0 |
-| `release/status` | value | state | checks | agent, benchmark, checks, pages, shell | 1 | 0 |
 | `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
 | `settings/effective` | value | settings | settings | agent, checks, help, learn, pages, process, work | 1 | 0 |
@@ -103,7 +102,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 85 tests
+### agent (Agent binding): 82 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -219,10 +218,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "/se:release": the fake responder gives it; the caller does not fail
   - Takes the answer of example "se release": the fake responder gives it; the caller does not fail
   - Takes the answer of example "se release of SE 0.4.0": the fake responder gives it; the caller does not fail
-- `release/status`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "a failing release" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `retro/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
@@ -244,7 +239,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### pages (Pages): 63 tests
+### pages (Pages): 60 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -325,10 +320,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends proof for an act: an ask that meets act carries proof (page button)
   - Takes the answer of example "press Release 1.2.0": the fake responder gives it; the caller does not fail
   - Takes the answer of example "y at the shell prompt": the fake responder gives it; the caller does not fail
-- `release/status`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "a failing release" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `settings/effective`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
@@ -348,7 +339,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### shell (Command line): 76 tests
+### shell (Command line): 73 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -463,10 +454,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "/se:release": the fake responder gives it; the caller does not fail
   - Takes the answer of example "se release": the fake responder gives it; the caller does not fail
   - Takes the answer of example "se release of SE 0.4.0": the fake responder gives it; the caller does not fail
-- `release/status`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "a failing release" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `retro/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
@@ -527,7 +514,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 
-### checks (Checks): 43 tests
+### checks (Checks): 38 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -571,23 +558,16 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
 - `release/confirm`
-  - Answers example "press Release 1.2.0": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
-  - Answers example "y at the shell prompt": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
+  - Answers example "press Release 1.2.0": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "y at the shell prompt": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses an agent (F64): example "press Release 1.2.0" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Release". Nothing is written
   - Refuses an agent (F64): example "y at the shell prompt" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Release". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `release/start`
-  - Answers example "/se:release": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
-  - Answers example "se release": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
-  - Answers example "se release of SE 0.4.0": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
+  - Answers example "/se:release": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "se release": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "se release of SE 0.4.0": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `release/status`
-  - Writes example "a failing release": the value holds a message that meets then and the invariant
-  - Writes the default: with only the inputs of the default, the value equals the default
-  - Writes within the invariant: the kit checks every message the instance writes
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "a failing release" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `settings/effective`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)

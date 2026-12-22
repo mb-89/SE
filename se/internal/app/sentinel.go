@@ -5,7 +5,6 @@ import (
 	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/release"
 	"se/internal/state"
 )
 
@@ -22,7 +21,7 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 		x, done := at(a.Cwd)
 		return guard.Place{IO: x,
 			Release: func() string {
-				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
+				v, _ := state.Read(x, keys, a.Session).Get("release.branch")
 				branch, _ := v.Value.(string)
 				return branch
 			},

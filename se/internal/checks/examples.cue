@@ -10,14 +10,6 @@ package msg
 	}
 }
 
-#values: "release/status": {
-	examples: "a failing release": {
-		given: "items/changed": #Fixture & {fixture: "item/project-with-an-open-warning.yaml"}
-		when: [{name: "release/start", ask: {args: {}, actor: "person", proof: "typed command"}}]
-		then: values: fails: [_, ...]
-	}
-}
-
 #requests: "checks/run": {
 	examples: "a link to a file that is not there": {
 		outside: "project-files": {"docs/plan.md": "See [the budget](budget.md)."}
@@ -37,19 +29,16 @@ package msg
 		from: {story: "story-05-deliver", line: "/se:release"}
 		given: "items/changed": #Fixture & {fixture: "item/project-with-an-open-warning.yaml"}
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
-		writes: "release/status": values: fails: [_, ...]
 	}
 	examples: "se release": {
 		from: {story: "story-05-deliver", line: "se release"}
 		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
 		ask: {args: {}, actor: "person", proof: "typed command"}
-		writes: "release/status": values: {phase: "waiting for the person", fails: []}
 	}
 	examples: "se release of SE 0.4.0": {
 		from: {story: "story-09-develop-and-release-se", line: "se release"}
 		given: "items/changed": #Fixture & {fixture: "item/se-0.4.0-clean.yaml"}
 		ask: {args: {}, actor: "person", proof: "typed command"}
-		writes: "release/status": values: phase: "waiting for the person"
 	}
 }
 
@@ -61,13 +50,11 @@ package msg
 		ask:  {args: version: "1.2.0", actor: "person", proof: "page button"}
 		acts: true
 		answer: allow: true
-		writes: "release/status": values: phase: "shipped"
 	}
 	examples: "y at the shell prompt": {
 		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
 		ask:  {args: version: "1.2.0", actor: "person", proof: "shell prompt"}
 		acts: true
 		answer: allow: true
-		writes: "release/status": values: phase: "shipped"
 	}
 }

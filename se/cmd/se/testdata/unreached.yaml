@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests]
 
 # The number of functions that no program and no test tool reaches.
-most: 98
+most: 92
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -94,11 +94,6 @@ waiting:
       - internal/io/forge.Real.NewLabel
       - internal/io/forge.Real.Unlink
       - internal/io/forge.Real.Update
-  - card: "CK5.2 #2537"
-    parts:
-      - internal/io/vcs.Real.AddWorktree
-      - internal/io/vcs.Real.RemoveWorktree
-      - internal/release.Starter.Serve
 
 # A request or a value of the hub that a manifest declares and no part of a program gives.
 names:

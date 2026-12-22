@@ -15,7 +15,6 @@ ports:
   manifests: {port: in item, name: registry/manifests}
   status: {port: in state, name: work/state, relies: [values]}
   findings: {port: in finding, name: "findings/*"}
-  release: {port: in state, name: release/status}
   next: {port: call request answer, name: next/get}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}

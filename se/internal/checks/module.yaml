@@ -236,8 +236,6 @@ outside:
 ports:
   findings: {port: out finding, name: findings/checks}
   faults: {port: out finding, name: findings/se}
-  release: {port: out state, name: release/status}
-  phase: {port: in state, name: release/status}
   items: {port: in item, name: items/changed}
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}
@@ -263,5 +261,5 @@ owns:
   - {path: "modules.yaml", format: modules/1}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/checks, internal/release, internal/testsel, internal/land, internal/testkit, tests]
+code: [internal/checks, internal/testsel, internal/land, internal/testkit, tests]
 part: true

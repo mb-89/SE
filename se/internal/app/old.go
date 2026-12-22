@@ -31,7 +31,6 @@ func oldHelp() map[string]string {
 		"state":       "show the steps done, open and next: se state [--json]",
 		"step":        "mark a step done without its tool: se step done <id> --reason <why>",
 		"test":        "run the tests: se test (what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...] (which faults no test sees)",
-		"release-run": "merge the default branch into the release branch in the background: se release starts it",
 		"trace":       "check the trace from requirements to tests: se trace <id>",
 		"version":     "show the version of SE",
 	}

@@ -123,10 +123,6 @@
         name:
           - push/package
         port: call request verdict
-      release:
-        name:
-          - release/status
-        port: in state
       release-start:
         name:
           - release/start
@@ -151,7 +147,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 35d366e20cb1
+  hash: e72f23d019b2
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -160,7 +156,6 @@
   fields:
     code:
       - internal/checks
-      - internal/release
       - internal/testsel
       - internal/land
       - internal/testkit
@@ -558,18 +553,10 @@
         name:
           - log/append
         port: call log answer
-      phase:
-        name:
-          - release/status
-        port: in state
       query:
         name:
           - items/query
         port: call request item
-      release:
-        name:
-          - release/status
-        port: out state
       run-files:
         name:
           - checks/run
@@ -622,7 +609,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 826480d298d0
+  hash: 957663b94f6e
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -720,10 +707,6 @@
         name:
           - push/package
         port: call request verdict
-      release:
-        name:
-          - release/status
-        port: in state
       release-start:
         name:
           - release/start
@@ -743,7 +726,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: e91a2657f4e3
+  hash: 712f3ef90b47
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1437,10 +1420,6 @@
         name:
           - items/query
         port: call request item
-      release:
-        name:
-          - release/status
-        port: in state
       settings:
         name:
           - settings/effective
@@ -1457,7 +1436,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: b965d3c940d7
+  hash: 66a09f4bb46e
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

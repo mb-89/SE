@@ -309,7 +309,7 @@ package msg
 #Notes:       {[string]~(K,_): #Note & {id: K}}
 
 // ---------------------------------------------------------------------------------------------------------------
-// Values (13: one of them the family findings/*)
+// Values (12: one of them the family findings/*)
 
 #values: "session/events": {
 	type:      "session"
@@ -382,17 +382,6 @@ package msg
 	holds:     "the open findings of one module: of the monitors, the prose check and the tests (checks); the items that cannot be read (items); of the process (process); of the installation (install); of the machine that the hub daemon runs on with (hub)"
 	invariant: #Findings
 	default:   #Unknown // shown as "?", never as no findings
-}
-
-#values: "release/status": {
-	type:  "state"
-	holds: "the state of a release run: merged, suite running, what passes and what fails, waiting for the person, shipped"
-	invariant: #State & {kind: "release", values: {
-		phase?:  "merged" | "suite running" | "waiting for the person" | "shipped"
-		passes?: [...#Text]
-		fails?:  [...#Text]
-	}}
-	default: {type: "state", v: 1, kind: "release", values: {}} // no release in work
 }
 
 #values: "work/packages": {

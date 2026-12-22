@@ -176,11 +176,6 @@ type VersionControl interface {
 	// Merge merges ref into HEAD with a merge commit (never a fast-forward) and answers its id. On a conflict
 	// nothing changes, and it answers the conflicting paths.
 	Merge(ref, message string, trailers Trailers) (id string, conflicts []string, err error)
-	// MergeInto merges branch onto into with no checkout: the working tree, the index and HEAD stay (CK5.1). into
-	// must not be checked out in any working tree. A missing into starts at the tip of branch; an into that holds
-	// branch already gives its tip. On a conflict nothing changes, and it answers the conflicting paths. It needs Git
-	// 2.38 or later (git merge-tree --write-tree).
-	MergeInto(branch, into, message string, trailers Trailers) (id string, conflicts []string, err error)
 	// FastForward moves a branch that is not checked out to id, when id descends from it; a missing branch starts at id.
 	FastForward(branch, id string) error
 
@@ -205,11 +200,6 @@ type VersionControl interface {
 
 	// Worktree (WE1.1).
 
-	// AddWorktree makes a new branch at base and a working tree for it in the folder dir, outside this one. A
-	// folder or a branch that is there already is refused, and nothing changes.
-	AddWorktree(dir, branch, base string) error
-	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
-	RemoveWorktree(dir string) error
 }
 
 // Remote is a remote of the repository and its URL (DEC-U11: Installation finds components on them).

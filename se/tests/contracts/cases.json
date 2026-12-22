@@ -1512,78 +1512,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.agent.release/status.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent release/status: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.release/status.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.agent.release/status.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent release/status: Reads example \"a failing release\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.release/status.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.agent.release/status.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent release/status: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.release/status.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.agent.retro/run.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "agent retro/run: Takes the answer of example \"/se:retro\": the fake responder gives it; the caller does not fail",
@@ -2450,7 +2378,7 @@
  {
   "id": "CT.checks.release/confirm.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/confirm: Answers example \"press Release 1.2.0\": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status",
+  "text": "checks release/confirm: Answers example \"press Release 1.2.0\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -2474,7 +2402,7 @@
  {
   "id": "CT.checks.release/confirm.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/confirm: Answers example \"y at the shell prompt\": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status",
+  "text": "checks release/confirm: Answers example \"y at the shell prompt\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -2570,7 +2498,7 @@
  {
   "id": "CT.checks.release/start.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/start: Answers example \"/se:release\": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status",
+  "text": "checks release/start: Answers example \"/se:release\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -2594,7 +2522,7 @@
  {
   "id": "CT.checks.release/start.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/start: Answers example \"se release\": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status",
+  "text": "checks release/start: Answers example \"se release\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -2618,7 +2546,7 @@
  {
   "id": "CT.checks.release/start.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/start: Answers example \"se release of SE 0.4.0\": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status",
+  "text": "checks release/start: Answers example \"se release of SE 0.4.0\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -2652,126 +2580,6 @@
   "run": {
    "args": {
     "case": "CT.checks.release/start.4"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.checks.release/status.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/status: Writes example \"a failing release\": the value holds a message that meets then and the invariant",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.release/status.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.checks.release/status.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/status: Writes the default: with only the inputs of the default, the value equals the default",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.release/status.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.checks.release/status.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/status: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.release/status.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.checks.release/status.4",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/status: Reads example \"a failing release\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.release/status.4"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.checks.release/status.5",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/status: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.checks.release/status.5"
    },
    "call": "pending"
   },
@@ -4404,78 +4212,6 @@
   "run": {
    "args": {
     "case": "CT.shell.release/start.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.release/status.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "shell release/status: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.release/status.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.release/status.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "shell release/status: Reads example \"a failing release\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.release/status.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.release/status.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "shell release/status: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.release/status.3"
    },
    "call": "pending"
   },
@@ -7500,78 +7236,6 @@
   "run": {
    "args": {
     "case": "CT.pages.release/confirm.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.release/status.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages release/status: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.release/status.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.release/status.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages release/status: Reads example \"a failing release\" (MSG1 `Expects`)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.release/status.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.release/status.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages release/status: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.release/status.3"
    },
    "call": "pending"
   },

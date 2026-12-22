@@ -16,7 +16,6 @@ ports:
   step: {port: in step, name: steps/resolved}
   findings: {port: in finding, name: "findings/*"}
   status: {port: in state, name: work/state}
-  release: {port: in state, name: release/status}
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
   guard: {port: call action verdict, name: guard/check}
