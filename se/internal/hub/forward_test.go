@@ -20,22 +20,27 @@ const hostBin = "/se/se"
 // the bus of the workspace at top.
 type hostRig struct {
 	*rig
-	top string
-	bus *Bus
-	got chan sio.Hub
-	fwd *forward
+	top    string
+	bus    *Bus
+	got    chan sio.Hub
+	fwd    *forward
+	orphan chan []byte // the last stand, when the hub ended and left the module host
 }
 
 // newHostRig starts the module host through the supervisor, as Serve does (H3), and opens the workspace at top.
 func newHostRig(t *testing.T) *hostRig {
 	rec := Record{Components: []Component{{Name: module.HostName, Version: hostVersion, Program: hostBin,
 		Args: []string{"modules", "probe"}, Hub: true, Enabled: true}}}
-	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4)}
+	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4),
+		orphan: make(chan []byte, 1)}
 	parts := map[string]module.Part{"probe": func(host module.Host) (func(), error) {
 		host.Each(func(_ string, hb sio.Hub) func() { h.got <- hb; return func() {} })
 		return func() {}, nil
 	}}
-	h.procs.Program(hostBin, func(p *FakeProc) int { return module.RunHost(p.Sys(), parts, p.Args[1:]) })
+	h.procs.Program(hostBin, func(p *FakeProc) int {
+		return module.RunHost(p.Sys(), parts, p.Args[1:],
+			func(stand []byte) { h.orphan <- stand })
+	})
 	c, err := Embedded()
 	if err != nil {
 		t.Fatal(err)

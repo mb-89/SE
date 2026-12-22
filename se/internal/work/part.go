@@ -23,7 +23,8 @@ import (
 // findings/work, then name what to set, and the part asks again each minute (MS1.6, WQ5.2).
 func Run(h module.Host) (func(), error) {
 	env := h.Env
-	h.Each(Queuer(func(top string) Source { return sourceOf(env, top) }))
+	ds := &doors{}
+	h.Each(Queuer(func(top string) Source { return sourceOf(env, top, ds) }))
 	h.Each(func(top string, hb sio.Hub) func() { return Start(top, files.Real{Root: top, Clock: clock.Real{}}, hb) })
 	return func() {}, nil
 }
@@ -64,12 +65,33 @@ type Source struct {
 	NoToken *msg.Refusal // no source gave a GitHub token (forge.NoToken)
 }
 
+// doors are the forge doors of the open workspaces, one for each repository and token: the clones and worktrees of a
+// repository read its plan once, for a door asks again only for what changed.
+type doors struct {
+	mu sync.Mutex
+	m  map[[2]string]*forge.Real
+}
+
+// of gives the door that reads repo with the token of f: f itself, when it is the first.
+func (d *doors) of(f *forge.Real, repo string) *forge.Real {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	k := [2]string{repo, f.Token}
+	if d.m == nil {
+		d.m = map[[2]string]*forge.Real{}
+	}
+	if d.m[k] == nil {
+		d.m[k] = f
+	}
+	return d.m[k]
+}
+
 // sourceOf gives the source of the queue of the workspace at top.
-func sourceOf(env map[string]string, top string) Source {
+func sourceOf(env map[string]string, top string, ds *doors) Source {
 	if !isProject(top) {
 		return Source{}
 	}
-	f, repo, err := forgeOf(env, top)
+	f, repo, err := forgeOf(env, top, ds)
 	s := Source{Project: true, Host: f, Repo: repo}
 	errors.As(err, &s.NoToken)
 	return s
@@ -78,7 +100,7 @@ func sourceOf(env map[string]string, top string) Source {
 // forgeOf gives the forge door and the repository of the SE project at top. The token is GH_TOKEN, else
 // GITHUB_TOKEN, else gh's login (MS1.6). A project with no GitHub origin gives no door and no error; no token gives
 // the refusal forge.NoToken.
-func forgeOf(env map[string]string, top string) (issues.Host, string, error) {
+func forgeOf(env map[string]string, top string, ds *doors) (issues.Host, string, error) {
 	g := &vcs.Real{Dir: top}
 	defer func() { _ = g.Close() }()
 	rs, err := g.Remotes()
@@ -97,7 +119,7 @@ func forgeOf(env map[string]string, top string) (issues.Host, string, error) {
 		if err != nil {
 			return nil, "", err // no token: Q stays "?" (WQ5.1 P2)
 		}
-		return f, repo, nil
+		return ds.of(f, repo), repo, nil
 	}
 	return nil, "", nil
 }
