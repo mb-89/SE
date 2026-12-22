@@ -360,14 +360,13 @@ func TestForeignProjectTakesNoSetting(t *testing.T) {
 	}
 }
 
-// eventually waits for ok while the fake clock moves: the owner's loop runs beside the test.
-func eventually(t *testing.T, c *clock.Fake, what string, ok func() bool) {
+// eventually waits for ok: the owner's loop and its watches run beside the test.
+func eventually(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	for range 500 {
+	for range 2000 {
 		if ok() {
 			return
 		}
-		c.Sleep(Pace)
 		time.Sleep(time.Millisecond)
 	}
 	t.Error(what)
@@ -383,16 +382,37 @@ func TestOwnerLoadsItsManifestsOnce(t *testing.T) {
 	}
 }
 
-// The owner follows a hand edit, and a component that adds a parameter, with no call.
+// The owner follows a hand edit, and a component that adds a parameter, with no call: at the word that a file changed,
+// with no time gone by, and where nobody gives that word, after a Pace. A cfg/get sees the edit at once, and from its
+// answer on settings/effective holds it.
 func TestOwnerFollowsItsSources(t *testing.T) {
 	x, c := serving(t, map[string]string{ProjectFile: ""})
-	x.put(t, ProjectFile, "components: {se: {config: {checks: {tests.quiet: 7}}}}\n")
-	eventually(t, c, "se.yaml says 7, and settings/effective never does", func() bool {
+	quiet := func() string {
 		in, _ := InForce(x.h.Read(Name), "")
-		return in["tests.quiet"] != nil && fmt.Sprint(in["tests.quiet"].Value) == "7"
-	})
+		if in["tests.quiet"] == nil {
+			return ""
+		}
+		return fmt.Sprint(in["tests.quiet"].Value)
+	}
+	put := func(n int) {
+		x.put(t, ProjectFile, fmt.Sprintf("components: {se: {config: {checks: {tests.quiet: %d}}}}\n", n))
+	}
+	put(7)
+	x.h.GivenMessages(filesName, &msg.State{Kind: "files", Values: map[string]any{"mark": "1.1"}})
+	eventually(t, "a file changed, se.yaml says 7, and settings/effective never does", func() bool { return quiet() == "7" })
+	put(8)
+	if ss, err := x.ask("", GetName, map[string]any{"query": "tests.quiet"}); err != nil || len(ss) != 1 || quiet() != "8" {
+		t.Errorf("after cfg/get: %v, %v, and settings/effective says %s; want 8", ss, err, quiet())
+	}
+	put(9)
+	time.Sleep(20 * time.Millisecond)
+	if quiet() != "8" {
+		t.Errorf("nobody told of the change, no time went by, and settings/effective says %s: the owner looks all the time", quiet())
+	}
+	c.Advance(Pace)
+	eventually(t, "se.yaml says 9 for a Pace, and settings/effective never does", func() bool { return quiet() == "9" })
 	x.h.Given(installName, "item/an-update-is-out.yaml")
-	eventually(t, c, "a component is installed, and its setting never comes", func() bool {
+	eventually(t, "a component is installed, and its setting never comes", func() bool {
 		in, _ := InForce(x.h.Read(Name), "")
 		return len(in) > 6
 	})
@@ -457,7 +477,10 @@ func TestOwnerTriesAFailedWriteAgain(t *testing.T) {
 	x.s.Port = d
 	c := x.serve(t)
 	d.up.Store(true)
-	eventually(t, c, "the hub answers again, and settings/effective never comes", func() bool { return x.h.Read(Name).Provided })
+	eventually(t, "the hub answers again, and settings/effective never comes", func() bool {
+		c.Advance(again)
+		return x.h.Read(Name).Provided
+	})
 }
 
 // C13: a se.yaml of another tool gives no settings, no finding and takes no set; the section of RUNME in a project's

@@ -120,7 +120,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Copy:     copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
-		Hub:     h,
+		Hub:     &fresh{Hub: h, clock: clock.Real{}},
 		Answers: localdoor.Answers,
 	}
 }

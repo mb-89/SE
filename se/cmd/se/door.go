@@ -78,7 +78,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			fs := disk(h.Memory, env, top)
 			x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
 				x := modules(top, env, new([]*vcs.Real), nil, h.Memory, time.Time{})
-				x.Hub = hb
+				x.Hub = &fresh{Hub: hb, clock: clock.Real{}}
 				return x
 			})
 			p = bridgehead.Place{Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),

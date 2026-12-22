@@ -123,8 +123,12 @@ func messages(ss []*msg.Settings) []msg.Message {
 	return out
 }
 
-// get answers cfg/get: each setting the query matches, with its value, its source and who set it (F11.f).
+// get answers cfg/get: each setting the query matches, with its value, its source and who set it (F11.f). It looks at
+// the files first: from its answer on, settings/effective holds what it gives.
 func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
+	if err := o.Follow(); err != nil {
+		return nil, err
+	}
 	l, err := o.layers(o.files())
 	if err != nil {
 		return nil, err
