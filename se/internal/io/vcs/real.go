@@ -711,6 +711,9 @@ func (r *Real) Staged() ([]string, error) {
 }
 
 func (r *Real) Unmerged() ([]string, error) {
+	if _, err := r.index(); err != nil {
+		return nil, err // git diff itself gives its usage, with no repository that it trusts
+	}
 	u, err := r.git("", "diff", "--name-only", "-z", "--diff-filter=U")
 	return names(u), err
 }
