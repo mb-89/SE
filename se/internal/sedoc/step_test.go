@@ -116,6 +116,15 @@ func TestAnEmptyStepIsNotComplete(t *testing.T) {
 	}
 }
 
+// A question shows its text and not only its name.
+func TestAQuestionShowsItsText(t *testing.T) {
+	tp := steps(t)["pr-faq-pressure-test"]
+	page, _, err := tp.Render(Doc{Template: tp.Ref(), ID: "D1", State: Complete, Instance: tp.Valid["example.json"]})
+	if err != nil || !strings.Contains(string(page), "<td>P4: Why now?</td>") {
+		t.Errorf("%v: the page has no question P4", err)
+	}
+}
+
 // The page of a step shows each value of its document, and says of no part that it cannot draw it well.
 func TestStepPages(t *testing.T) {
 	for name, tp := range steps(t) {

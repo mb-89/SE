@@ -1,0 +1,17 @@
+[
+  {"fault": "no answer to P4",
+   "patch": [{"op": "remove", "path": "/questions/P4"}],
+   "errors": [{"path": "/questions/P4", "rule": "doc.missing", "says": ""}]},
+  {"fault": "an answer with no evidence",
+   "patch": [{"op": "remove", "path": "/questions/P7/evidence"}],
+   "errors": [{"path": "/questions/P7/evidence", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a verdict of its own",
+   "patch": [{"op": "replace", "path": "/verdict", "value": "maybe"}],
+   "errors": [{"path": "/verdict", "rule": "doc.value", "says": "\"go\", \"revise\", \"stop\""}]},
+  {"fault": "go over a question that blocks",
+   "patch": [{"op": "replace", "path": "/verdict", "value": "go"}],
+   "errors": [{"path": "/verdict", "rule": "doc.rule", "says": "blocks"}]},
+  {"fault": "revise with no change",
+   "patch": [{"op": "remove", "path": "/changes"}],
+   "errors": [{"path": "/changes", "rule": "doc.rule", "says": "names a change"}]}
+]
