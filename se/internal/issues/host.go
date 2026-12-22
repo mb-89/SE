@@ -71,17 +71,17 @@ func (r *RateLimited) Error() string {
 	return fmt.Sprintf("the host refused the write for its rate limit; try again in %s", r.Wait)
 }
 
-// forms are the forms of a GitHub remote URL: the one of GitHub, SSH or HTTPS, and the one of the Git proxy of a cloud
-// session, http://<proxy>/git/<owner>/<name>.
-var forms = []*regexp.Regexp{
-	regexp.MustCompile(`github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?/?$`),
-	regexp.MustCompile(`/git/([\w.-]+/[\w.-]+?)(?:\.git)?/?$`),
-}
+// The forms of a GitHub remote URL: the one of GitHub, SSH or HTTPS, and the one of the Git proxy of a cloud session,
+// http://<proxy>/git/<owner>/<name>.
+var (
+	hubForm   = regexp.MustCompile(`github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?/?$`)
+	proxyForm = regexp.MustCompile(`/git/([\w.-]+/[\w.-]+?)(?:\.git)?/?$`)
+)
 
 // RepoOf gives owner/name of a GitHub remote URL. The rule is the one of se-flow (its src/node/github-write.js: repoOf): SE
 // finds the file that se-flow writes for a repository only when both find the same name.
 func RepoOf(url string) (string, bool) {
-	for _, f := range forms {
+	for _, f := range []*regexp.Regexp{hubForm, proxyForm} {
 		if m := f.FindStringSubmatch(url); m != nil {
 			return m[1], true
 		}
