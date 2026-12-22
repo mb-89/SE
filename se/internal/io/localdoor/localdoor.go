@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
 )
@@ -38,7 +39,7 @@ const MaxBody = 8 << 20
 
 // HubDirEnv names the runtime folder of a test or development SE (hub.DirEnv): the door then takes a random port
 // and keeps its config in that folder (H4).
-const HubDirEnv = "SE_HUB_DIR"
+const HubDirEnv = sio.HubDirEnv
 
 // The IDs of the door's errors (DEC-U81).
 const (

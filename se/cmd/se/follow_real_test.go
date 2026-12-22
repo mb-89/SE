@@ -93,9 +93,8 @@ func TestRealNextFollowsTheTree(t *testing.T) {
 	git("clone", "-q", "demo", "again")
 	at("again")
 	next("a clone", done)
-	if err := os.RemoveAll(r.proj); err != nil {
-		t.Fatal(err)
-	}
+	// Windows deletes no folder in which a program runs: the hub's reads by git end, and the folder is the person's again.
+	r.until("the folder of the clone can be deleted", 10*time.Second, func() bool { return os.RemoveAll(r.proj) == nil })
 	at("")
 	git("clone", "-q", "demo", "again")
 	at("again")
