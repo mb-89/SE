@@ -278,6 +278,12 @@ func TestShapeFollowsInstance(t *testing.T) {
 	if len(empty.ReadOnly) > 0 {
 		t.Errorf("read-only in an empty form: %v", empty.ReadOnly)
 	}
+	spike := form(t, shipped(t)["se-std/step/spike-note"].schema, map[string]any{}).HTML
+	_, rests, _ := strings.Cut(spike, `data-n="rests_on"`)
+	rests, _, _ = strings.Cut(rests, `data-n="still_open"`)
+	if holds(t, "a list of picks from an empty list", rests, "No options yet"); strings.Contains(rests, "Add an entry") {
+		t.Error("it can be added to")
+	}
 	// One criterion without its key, as a person who starts a new one leaves it: the marks of the others stay.
 	doc := copied(t, pugh.docs["transport.json"])
 	doc["criteria"] = append(doc["criteria"].([]any), map[string]any{"label": "New"})

@@ -1,0 +1,36 @@
+{
+  "id": "SPIKE-1",
+  "title": "Can the car give its values?",
+  "bottom_line": "Yes, with a cable; the record can start.",
+  "overview": "A trial in one afternoon with one car.",
+  "serves": [
+    "F12"
+  ],
+  "result": "answered",
+  "question": "Does the car give speed and distance after a test?",
+  "why_it_matters": "The record waits for it.",
+  "answered_when": "Both values of one test are in a file.",
+  "limit": "one afternoon",
+  "trial": "A cable and a script read the bus of one car, version 4.",
+  "not_tried": "other cars",
+  "findings": [
+    {
+      "id": "S1",
+      "seen": "Both values are there after 2 s.",
+      "evidence": "the file of the test"
+    }
+  ],
+  "answer": "Yes: S1 shows both values.",
+  "rests_on": [
+    "S1"
+  ],
+  "still_open": "nothing",
+  "consequences": [
+    {
+      "id": "C1",
+      "follows": "The record reads the bus.",
+      "goes_to": "the card of the record"
+    }
+  ],
+  "trial_code": "deleted"
+}
