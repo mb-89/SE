@@ -118,12 +118,16 @@ func Shipped() (map[string][]byte, error) {
 }
 
 // named gives the modules of ms that the project's component list names. One refusal names every component that no
-// installed folder is.
+// installed folder is. A component that names its own source (remote or path) needs no installed folder: it is a
+// template module, which the document element loads from there (SET1.3).
 func named(p Project, ms []*Manifest) ([]*Manifest, []*msg.Refusal) {
 	var out []*Manifest
 	var missing []string
 	for _, c := range p.Components {
 		i := slices.IndexFunc(ms, func(m *Manifest) bool { return !m.core && m.Element == c })
+		if i < 0 && slices.Contains(p.Sourced, c) {
+			continue
+		}
 		if i < 0 {
 			missing = append(missing, c)
 			continue

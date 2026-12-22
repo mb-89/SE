@@ -52,6 +52,7 @@ func TestInstalledModulesAreNamedByComponents(t *testing.T) {
 		{"the default list", "", slices.Concat(core, own), ""},
 		{"a default entry named again", "components:\n  help: {}\n", slices.Concat(core, own), ""},
 		{"a module nobody installed", "components:\n  ghost: {}\n", slices.Concat(core, own), "ghost"},
+		{"a template module with its own source", "components:\n  acme: {dev: true, path: ../acme, version: v1.0.0}\n", slices.Concat(core, own), ""},
 		{"a door of the hub is no module", "components:\n  clock: {}\n", slices.Concat(core, own), "clock"},
 		{"SE's own module, not installed", "", slices.Concat(core, noWork), "work"},
 		{"nothing installed", "", core, "agent, benchmark, checks"},

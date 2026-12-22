@@ -42,6 +42,7 @@ type Plan struct {
 type Project struct {
 	Connect    map[string]string // <module>.<port> -> a standard name or a link <module>.<port>
 	Components []string          // the component list, sorted: the default entries and those of se.yaml (MOD1.11)
+	Sourced    []string          // the components of se.yaml that name their own source: template modules (SET1.3)
 }
 
 // Defaults gives the default entries of the component list: SE's own modules (se/components.yaml).
@@ -71,6 +72,8 @@ func readComponents(data []byte) (Project, error) {
 	var doc struct {
 		Components map[string]struct {
 			Connect map[string]string `yaml:"connect"`
+			Remote  string            `yaml:"remote"`
+			Path    string            `yaml:"path"`
 		} `yaml:"components"`
 	}
 	if err := yaml.Unmarshal(data, &doc); err != nil {
@@ -79,12 +82,16 @@ func readComponents(data []byte) (Project, error) {
 			Remedy:      "correct se.yaml"}
 	}
 	p := Project{Connect: doc.Components[Self].Connect}
-	for c := range doc.Components {
+	for c, e := range doc.Components {
 		if c != Self {
 			p.Components = append(p.Components, c)
 		}
+		if e.Remote != "" || e.Path != "" {
+			p.Sourced = append(p.Sourced, c)
+		}
 	}
 	slices.Sort(p.Components)
+	slices.Sort(p.Sourced)
 	return p, nil
 }
 
@@ -200,8 +207,16 @@ func Reload(old *Plan, p Project, names msg.Names, modules []*Manifest) (*Plan, 
 type Refused struct{ Errors []*msg.Refusal }
 
 func (r *Refused) Error() string {
-	lines := []string{fmt.Sprintf("the project's wiring is refused with %d errors; nothing loads:", len(r.Errors))}
-	for _, e := range r.Errors {
+	n := fmt.Sprintf("%d errors", len(r.Errors))
+	if len(r.Errors) == 1 {
+		n = "1 error"
+	}
+	lines := []string{"the project's wiring is refused with " + n + "; nothing loads:"}
+	for i, e := range r.Errors { // a command shows the first line only, so the first error is on it
+		if i == 0 {
+			lines[0] += " " + e.Error()
+			continue
+		}
 		lines = append(lines, "- "+e.ID+": "+e.Error())
 	}
 	return strings.Join(lines, "\n")
