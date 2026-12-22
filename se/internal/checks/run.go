@@ -45,13 +45,14 @@ type checkRun struct {
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
 // keeps it from run to run, until a file that it is read from changes (restsOn).
 type project struct {
-	mode    string // state.Mode; "" while nobody asked
-	chat    string // the chat of in
-	in      *state.Layers
-	formats map[string]string // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	mods    []Module          // the elements with a manifest: a module for each folder of their code
-	errs    map[string]bool   // the IDs of the errors that the manifests declare, read with mods
-	built   bool              // mods and errs are read
+	mode      string // state.Mode; "" while nobody asked
+	chat      string // the chat of in
+	in        *state.Layers
+	formats   map[string]string // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	manifests *resolve.Checker  // checks the module.yaml files that the project brings
+	mods      []Module          // the elements with a manifest: a module for each folder of their code
+	errs      map[string]bool   // the IDs of the errors that the manifests declare, read with mods
+	built     bool              // mods and errs are read
 	// consts are the string constants of the folders that err.shape asked for: folder -> file -> name -> value
 	consts map[string]map[string]map[string]string
 	// pushed is the commit up to which the project is settled, as seen from the commit pushedAt
@@ -91,8 +92,8 @@ func newRun(x sio.IO) *checkRun {
 }
 
 func newProject() *project {
-	return &project{formats: resolve.BuiltinTable().Formats, errs: map[string]bool{},
-		consts: map[string]map[string]map[string]string{}}
+	return &project{formats: resolve.BuiltinTable().Formats, manifests: resolve.NewChecker(),
+		errs: map[string]bool{}, consts: map[string]map[string]map[string]string{}}
 }
 
 // se says whether the tree is an SE project: only there findings are kept (C13).
@@ -322,7 +323,7 @@ func (t *checkRun) element(p string) []Module {
 	if err != nil {
 		return nil
 	}
-	m, err := resolve.Parse(p, b)
+	m, err := t.manifests.Parse(p, b)
 	if err != nil {
 		return nil
 	}

@@ -189,7 +189,7 @@ A scratch home has no login. The harness reaches the model through `ANTHROPIC_AP
 
 A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"exit": 2` and its `remedy`.
 
-| Want | Must be true |
+| Key | Value |
 |---|---|
 | `exit` | The exit code |
 | `within` | Seconds: the run ends within this wall time. In a run of steps, its last step does (the steps before prepare it, such as an install). Only in a suite-only case (`"suite": true`, or an agent run) |

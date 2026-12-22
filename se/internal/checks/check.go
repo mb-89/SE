@@ -189,7 +189,7 @@ func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 	if err == nil {
 		return changed, false, nil
 	}
-	_, none := g.Head("HEAD")
+	_, none := g.Tip("HEAD")
 	if errors.Is(none, sio.ErrNotFound) {
 		first = true
 		changed, none = g.Untracked()

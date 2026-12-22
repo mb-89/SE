@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -48,8 +49,9 @@ func TestBothCommandsFromAnyFolder(t *testing.T) {
 		_ = src.Seed("tools/"+name+"/go.mod", []byte("module "+name+"\n"))
 		_ = src.Seed("tools/"+name+"/main.go", []byte("package main\n\nfunc main() {}\n"))
 	}
+	copyOf := filepath.Join(t.TempDir(), "se") // an absolute path on Windows too
 	p := programs.NewFake()
-	p.Tools = "/opt/se/.build/tools"
+	p.Tools = filepath.Join(copyOf, ".build", "tools")
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		if len(args) > 2 && args[2] == "env" {
 			return sio.Result{Stdout: "go1.24.7\nlinux\namd64\n"}
@@ -64,7 +66,7 @@ func TestBothCommandsFromAnyFolder(t *testing.T) {
 	h := &failingHub{}
 	nowhere := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}) // the current folder: no repository, no project
 	x := sio.IO{Files: nowhere, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
-		Env: map[string]string{}, Dir: "/tmp/elsewhere", Hub: h, Copy: "/opt/se", CopyFiles: src}
+		Env: map[string]string{}, Dir: "/tmp/elsewhere", Hub: h, Copy: copyOf, CopyFiles: src}
 	for i, c := range [][2]string{{"tool call-listener start --now", "call-listener got start|--now\n"},
 		{"tool call-listener stop", "call-listener got stop\n"}} {
 		code, out, errs := toolLine(t, x, strings.Fields(c[0])...)
@@ -101,8 +103,9 @@ func TestRunsWithNoSessionNoAgent(t *testing.T) {
 	src := files.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
 	_ = src.Seed("tools/call-listener/go.mod", []byte("module call-listener\n"))
 	_ = src.Seed("tools/call-listener/main.go", []byte("package main\n\nfunc main() {}\n"))
+	copyOf := filepath.Join(t.TempDir(), "se") // an absolute path on Windows too
 	p := programs.NewFake()
-	p.Tools = "/opt/se/.build/tools"
+	p.Tools = filepath.Join(copyOf, ".build", "tools")
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		if len(args) > 2 && args[2] == "env" {
 			return sio.Result{Stdout: "go1.24.7\nlinux\namd64\n"}
@@ -115,7 +118,7 @@ func TestRunsWithNoSessionNoAgent(t *testing.T) {
 	h := &failingHub{}
 	x := sio.IO{Files: files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}), Programs: p, Harness: panicHarness{},
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{},
-		Dir: "/tmp/elsewhere", Hub: h, Copy: "/opt/se", CopyFiles: src}
+		Dir: "/tmp/elsewhere", Hub: h, Copy: copyOf, CopyFiles: src}
 	code, out, errs := toolLine(t, x, "tool", "call-listener", "start", "a b")
 	if code != 5 || out != "call-listener got start|a b\n" || h.uses != 0 {
 		t.Errorf("%d %q %q, hub used %d times; want the tool's output and exit 5, no hub", code, out, errs, h.uses)

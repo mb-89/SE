@@ -83,6 +83,9 @@ errors:
   - id: hub.values.broken
     description: The entry of the value does not read. Two versions of se may write it.
     remedy: run the command again with the same se on both sides
+  - id: hub.values.write
+    description: The hub refuses to take a value again and again, though nobody else writes it.
+    remedy: run the command again; if it fails again, it is a fault of SE, so report the line
   - id: hub.name.unknown
     description: The contracts of SE define no value or request of this name.
     remedy: use a name that contracts.cue defines

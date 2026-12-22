@@ -8,6 +8,7 @@ import (
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/state"
 	"se/internal/vc"
 )
 
@@ -18,19 +19,28 @@ import (
 func vcPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		ids := vc.NewIDs()
-		h.Each(func(top string, hb sio.Hub) func() { return startVCRead(h.Memory, env, top, hb, ids) })
+		h.Each(func(top string, hb sio.Hub) func() {
+			g := gitOf(h.Memory, top)
+			go state.Flow(g) // the guard of a push needs what it asks, and a tool call waits 1.8 s: git tells it before
+			return startVCRead(g, h.Memory, env, top, hb, ids)
+		})
 		return func() {}, nil
 	}
 }
 
-// startVCRead answers vc/read and ids/take on h over the Git and the files of the workspace at top, and gives the
-// stop.
-func startVCRead(mem *files.Memory, env map[string]string, top string, h sio.Hub, ids *vc.IDs) func() {
+// gitOf gives the Git that answers vc/read for the workspace at top.
+func gitOf(mem *files.Memory, top string) *vcs.Real {
+	return &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local, Memory: mem}
+}
+
+// startVCRead answers vc/read and ids/take on h over the Git g and the files of the workspace at top, and gives the
+// stop, which closes g.
+func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top string, h sio.Hub, ids *vc.IDs) func() {
 	p, err := h.Port(vc.ModuleName)
 	if err != nil {
+		_ = g.Close()
 		return func() {}
 	}
-	g := &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local}
 	stop, err := p.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
 		data, err := msg.Encode(ask)
 		if err != nil {

@@ -307,6 +307,21 @@ func TestSecondCopyExits(t *testing.T) {
 	answered(t, r.client("ws-a", ""), "ws-a", "echo/ask", `"hi"`)
 }
 
+// A copy that stays costs a start of a process at each try: the tries become fewer, and never stop.
+func TestAHeldCopyIsTriedLessOften(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	r.procs.Hold(module.LockPath("/run", "echo", echoV))
+	r.sup.Start()
+	for range 60 {
+		<-r.procs.Last(echoBin).Dead()
+		r.c.Advance(time.Second)
+		r.sup.Tick()
+	}
+	if n := r.procs.Started(echoBin); n < 7 || n > 10 {
+		t.Errorf("%d starts in a minute; want the first, the next at once, then one after 2, 4, 8 and each 10 s", n)
+	}
+}
+
 // T6: another protocol, or names that differ from the record, stop the child; a request gets cause and remedy.
 func TestHandshakeMismatch(t *testing.T) {
 	for what, hello := range map[string]func(module.Hello) module.Hello{

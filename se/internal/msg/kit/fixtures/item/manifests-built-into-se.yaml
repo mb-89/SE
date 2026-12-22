@@ -1095,6 +1095,9 @@
       - description: The entry of the value does not read. Two versions of se may write it.
         id: hub.values.broken
         remedy: run the command again with the same se on both sides
+      - description: The hub refuses to take a value again and again, though nobody else writes it.
+        id: hub.values.write
+        remedy: run the command again; if it fails again, it is a fault of SE, so report the line
       - description: The contracts of SE define no value or request of this name.
         id: hub.name.unknown
         remedy: use a name that contracts.cue defines
@@ -1232,6 +1235,9 @@
         text: 'The entry of the value does not read. Two versions of se may write it. Remedy: run the command again with the same se on both sides.'
         topic: hub.values.broken
       - kind: error
+        text: 'The hub refuses to take a value again and again, though nobody else writes it. Remedy: run the command again; if it fails again, it is a fault of SE, so report the line.'
+        topic: hub.values.write
+      - kind: error
         text: 'The contracts of SE define no value or request of this name. Remedy: use a name that contracts.cue defines.'
         topic: hub.name.unknown
       - kind: error
@@ -1326,7 +1332,7 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: e39bc476f802
+  hash: 060ee30e7f49
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item

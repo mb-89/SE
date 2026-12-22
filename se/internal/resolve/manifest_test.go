@@ -214,7 +214,7 @@ func TestManifestErrors(t *testing.T) {
 		"a capital":            {entry("sample.Bad", "d", "r"), "sample.Bad"},
 		"no description":       {entry("sample.a", "", "r"), "errors[0].description"},
 		"no remedy":            {entry("sample.a", "d", ""), "errors[0].remedy"},
-		"twice":                {entry("sample.a", "d", "r") + "  - {id: sample.a, description: d, remedy: r}\n", "twice"},
+		"twice":                {entry("sample.a", "d", "r") + "  - {id: sample.a, description: d, remedy: r}\n", "error IDs"},
 	} {
 		_, err := resolve.Parse("x.yaml", []byte(minimal+code+c.data))
 		refusal(t, name, err, c.want)
