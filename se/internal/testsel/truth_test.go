@@ -144,7 +144,7 @@ func TestSkippedIsNotRun(t *testing.T) {
 {"Action":"pass","Package":"m/a","Test":"TestA2"}
 {"Action":"pass","Package":"m/b","Test":"TestB"}
 `)
-	if len(a.Warnings) != 1 || a.Warnings[0].Cause != "2 tests not run: real git: set SE_REAL=1 (2)" || !strings.Contains(a.Result, "2 passed, 1 not run") {
+	if len(a.Warnings) != 1 || a.Warnings[0].Cause != "1 test not run, 1 case of other tests not run: real git: set SE_REAL=1 (2)" || !strings.Contains(a.Result, "2 passed, 1 not run") {
 		t.Errorf("%+v", a)
 	}
 }
