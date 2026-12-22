@@ -2,8 +2,11 @@ package stories
 
 import (
 	"errors"
+	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -168,4 +171,144 @@ func TestStory4WorkOnAForeignProject(t *testing.T) {
 		}
 	}
 	Walk(t, m, dir, "story-04-work-on-a-foreign-project")
+}
+
+// Story 6: a person who worked with SE for a while takes it away with one command. The agent is always the stand-in, as in
+// story 1: no turn needs one.
+func TestStory6RemoveSE(t *testing.T) {
+	t.Parallel()
+	m := machine(t, false)
+	before := below(t, m.Home)
+	setups.Lock()
+	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
+	setups.Unlock()
+	if code != 0 {
+		t.Fatalf("RUNME setup install: %d\n%s", code, out)
+	}
+	dir := folder(t, m, "p")
+	run := func(args ...string) {
+		t.Helper()
+		if out, code := m.Run(t, dir, "", args...); code != 0 {
+			t.Fatalf("%v: %d\n%s", args, code, out)
+		}
+	}
+	run("se", "new", "p")
+	if err := errors.Join(os.Mkdir(filepath.Join(dir, "docs"), 0o755), os.WriteFile(filepath.Join(dir, "docs", "a.md"), []byte("# A page\n"), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	run("se", "note", "a word of the person")
+	run("se", "check", "--all")
+	run("se", "status")
+	project := below(t, dir)
+	Walk(t, m, dir, "story-06-remove-se")
+	for p, text := range below(t, dir) {
+		if was, ok := project[p]; !ok || was != text {
+			t.Errorf("the project's %s is another one after the remove", p)
+		}
+		delete(project, p)
+	}
+	for p := range project {
+		t.Errorf("the project lost %s", p)
+	}
+	for p := range below(t, m.Home) {
+		_, was := before[p]
+		if own := p == ".gitconfig" || p == "p" || strings.HasPrefix(p, "p/") || strings.HasPrefix(p, "agent-bin/") ||
+			strings.HasPrefix(p, "config/go/"); !was && !own {
+			t.Errorf("SE left %s", p)
+		}
+	}
+}
+
+// below gives each file below dir with its text, and each folder of SE that is empty.
+func below(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if n := d.Name(); n == "se" || n == ".se" {
+				out[rel] = "a folder"
+			}
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		out[rel] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// link is a link of Obsidian, [[name]] or [[name|words]], or one of Markdown to a file.
+var link = regexp.MustCompile(`\[\[([^\]|#]+)[^\]]*\]\]|\]\(([^)#:]+)[^)]*\)`)
+
+// Story 8: the project was made with SE, and SE is gone. The documents are read with obs alone.
+func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
+	t.Parallel()
+	style := os.Getenv("SE_OBS_STYLE")
+	for _, p := range []string{"obs-document", "obs-html"} {
+		if _, err := exec.LookPath(p); err != nil || style == "" {
+			t.Skipf("%s is not on PATH, or SE_OBS_STYLE names no style: see se/internal/testkit/real/real.go", p)
+		}
+	}
+	m := machine(t, false)
+	m.Env = append(m.Env, "SE_OBS_STYLE="+style)
+	setups.Lock()
+	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
+	setups.Unlock()
+	if code != 0 {
+		t.Fatalf("RUNME setup install: %d\n%s", code, out)
+	}
+	dir := folder(t, m, "p")
+	run := func(args ...string) {
+		t.Helper()
+		if out, code := m.Run(t, dir, "", args...); code != 0 {
+			t.Fatalf("%v: %d\n%s", args, code, out)
+		}
+	}
+	run("se", "new", "p")
+	if err := os.Mkdir(filepath.Join(dir, "docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"glossary", "need", "shape"} {
+		b, err := os.ReadFile("testdata/" + f + ".md")
+		if err == nil {
+			err = os.WriteFile(filepath.Join(dir, "docs", f+".md"), b, 0o644)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("git", "add", "docs/glossary.md")
+	run("git", "commit", "-q", "-m", "our words")
+	run("se", "need")
+	run("se", "shape")
+	Walk(t, m, dir, "story-08-read-the-work-without-se")
+	docs, _ := filepath.Glob(filepath.Join(dir, "docs", "*.md"))
+	links := 0
+	for _, p := range docs {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range link.FindAllStringSubmatch(string(b), -1) {
+			to := l[2]
+			if l[1] != "" {
+				to = l[1] + ".md"
+			}
+			if _, err := os.Stat(filepath.Join(filepath.Dir(p), filepath.FromSlash(to))); err != nil {
+				t.Errorf("%s: the link %s is broken", filepath.Base(p), l[0])
+			}
+			links++
+		}
+	}
+	if links < 4 {
+		t.Errorf("%d links in %d documents; want one for each document and one between them", links, len(docs))
+	}
 }

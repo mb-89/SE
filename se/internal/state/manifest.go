@@ -1,0 +1,83 @@
+package state
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	sio "se/internal/io"
+)
+
+// manifestPath is the page that lists the documents of a project, each as an Obsidian link, in the order of the steps. A
+// reader with no SE starts there: Obsidian, another agent, or a program that makes one page of the whole (Story 8).
+const manifestPath = docsDir + "manifest.md"
+
+const docsDir = "docs/"
+
+// listed is a line of the manifest that lists a document.
+var listed = regexp.MustCompile(`^\s*- \[\[([^\]|#]+)`)
+
+// list writes the manifest anew at the end of the step, when the step has a document in docs/, and gives its path; "" when
+// there is nothing to change. A line of the person stays; a document that is not listed comes at the end, those of the
+// steps first; the line of a document that is gone goes.
+func list(x sio.IO, model []Step, step Step) (string, error) {
+	in := func(p string) bool { return strings.HasPrefix(p, docsDir) }
+	if !slices.ContainsFunc(step.Owns, in) {
+		return "", nil
+	}
+	names, err := x.Files.List(strings.TrimSuffix(docsDir, "/"))
+	if err != nil {
+		if errors.Is(err, sio.ErrNotFound) {
+			return "", nil
+		}
+		return "", err
+	}
+	docs := map[string]string{} // the link of a document -> its title
+	var order []string
+	add := func(name, title string) {
+		link, md := strings.CutSuffix(name, ".md")
+		if _, have := docs[link]; md && !have && docsDir+name != manifestPath && slices.Contains(names, name) {
+			docs[link], order = title, append(order, link)
+		}
+	}
+	for _, s := range model {
+		for _, p := range s.Owns {
+			if in(p) {
+				add(strings.TrimPrefix(p, docsDir), s.Name)
+			}
+		}
+	}
+	for _, n := range names {
+		add(n, strings.TrimSuffix(n, ".md"))
+	}
+	old, err := x.Files.Read(manifestPath)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return "", err
+	}
+	if err != nil {
+		old = []byte("---\ntitle: The documents of this project\n---\n\n")
+	}
+	var out []string
+	for _, l := range strings.Split(strings.TrimRight(string(old), "\n"), "\n") {
+		if m := listed.FindStringSubmatch(l); m != nil {
+			if _, there := docs[m[1]]; !there && !strings.Contains(m[1], "/") {
+				continue
+			}
+			order = slices.DeleteFunc(order, func(d string) bool { return d == m[1] })
+		}
+		out = append(out, l)
+	}
+	if len(out) > 0 && out[len(out)-1] == "---" {
+		out = append(out, "")
+	}
+	for _, d := range order {
+		out = append(out, fmt.Sprintf("- [[%s|%s]]", d, docs[d]))
+	}
+	text := strings.Join(out, "\n") + "\n"
+	if text == string(old) {
+		return "", nil
+	}
+	return manifestPath, x.Files.Write(manifestPath, []byte(text), owner)
+}

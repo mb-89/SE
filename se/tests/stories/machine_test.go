@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -96,6 +97,16 @@ func (m *Machine) environment(t testing.TB) []string {
 		env = append(env, k+"="+strings.TrimSpace(string(out)))
 	}
 	return env
+}
+
+// env gives the variable name of the machine.
+func (m *Machine) env(name string) string {
+	for _, kv := range slices.Backward(m.Env) {
+		if v, ok := strings.CutPrefix(kv, name+"="); ok {
+			return v
+		}
+	}
+	return ""
 }
 
 func (m *Machine) build(t testing.TB, pkg, out string) {

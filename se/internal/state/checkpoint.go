@@ -73,6 +73,13 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if err != nil {
 		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
+	page, err := list(x, model, step)
+	if err != nil {
+		return cli.Fail("cannot write "+manifestPath+" ("+err.Error()+")", "run se "+step.ID+" again")
+	}
+	if page != "" && !slices.Contains(changed, page) {
+		changed = append(changed, page)
+	}
 	id, err := x.VCS.Commit("step "+step.ID, append(trailers(step.ID, hash), ran...), changed)
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
@@ -336,7 +343,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 // file outside the step's owned paths is refused, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
-	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && !strings.HasPrefix(p, "docs/decisions/") &&
+	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
 		return false
 	}

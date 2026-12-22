@@ -2500,6 +2500,7 @@
       - path: .gitignore
       - format: change/1
         path: docs/changes/
+      - path: docs/manifest.md
       - format: handover/1
         local: true
         path: .se/handover.md
@@ -2636,7 +2637,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: ec1385fb1d55
+  hash: e0d04a55d0c4
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

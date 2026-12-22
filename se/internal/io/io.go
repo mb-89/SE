@@ -54,6 +54,9 @@ type Files interface {
 	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
 	// owners as Write.
 	Remove(path, by string) error
+	// RemoveAll removes the absolute folder dir with all that is in it; it follows no link. A missing one is no error.
+	// The same owners as Write. A folder of the repository is refused: SE removes no file of the person at once.
+	RemoveAll(dir, by string) error
 	// In gives the module of the folder dir of the repository (a new project's folder), with the same rules; its
 	// paths are relative to dir.
 	In(dir string) (Files, error)
@@ -472,7 +475,9 @@ type IO struct {
 	Releases Releases // the source of SE's releases (C22); nil where the caller hands none
 	// Home is the person's home folder (the harness files, C23); Install is the installed SE in it (C01).
 	Home, Install string
-	Env           map[string]string // the process environment: the harness module reads it, the guard expands it
+	// Own are the absolute folders of SE beside Install: its state, its settings and the runtime folder of its hub.
+	Own []string
+	Env map[string]string // the process environment: the harness module reads it, the guard expands it
 	// Dir is the working folder of the call (absolute): the process's for a CLI call, the event's cwd for a hook.
 	// "" takes a relative path from the repository root.
 	Dir string

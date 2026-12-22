@@ -7,21 +7,32 @@
    "S8.r1"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S8.u1.e1"
-   },
-   "call": "pending"
+   "story": "story-08-read-the-work-without-se",
+   "look": [
+    {
+     "ran": 1
+    },
+    {
+     "cmd": "cat docs/manifest.md"
+    },
+    {
+     "cmd": "obs-html --print-chapter ../out.html need --chapter-format text"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "removed every SE component",
+    "- [[need|Need and checks]]",
+    "- [[shape|Shape and parts]]",
+    "clamp force"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "obs is obs-document now, and obs-html is its own command. A command that fails stops the walk. The case needs both on PATH, and their style in SE_OBS_STYLE."
  },
  {
   "id": "S8.u1.e2",
@@ -31,20 +42,25 @@
    "S8.r1"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S8.u1.e2"
-   },
-   "call": "pending"
+   "story": "story-08-read-the-work-without-se",
+   "look": [
+    {
+     "cmd": "cat docs/manifest.md docs/need.md docs/shape.md docs/glossary.md"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "[[need|",
+    "[[shape|",
+    "[[glossary|",
+    "](need.md)"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The test follows each link of each document, with SE gone: none is broken."
  }
 ]

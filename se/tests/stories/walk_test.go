@@ -231,6 +231,11 @@ func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line stri
 	words := strings.Fields(line)
 	var out string
 	var code int
+	for i, w := range words {
+		if name, ok := strings.CutPrefix(w, "$"); ok {
+			words[i] = m.env(name)
+		}
+	}
 	if words[0] == "RUNME" {
 		out, code = m.Runme(t, words[1:]...)
 	} else {

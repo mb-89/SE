@@ -1,13 +1,9 @@
 package install
 
 import (
-	"cmp"
 	"crypto/rand"
 	"errors"
 	"io/fs"
-	"maps"
-	"path"
-	"slices"
 	"strings"
 
 	"se"
@@ -166,25 +162,5 @@ func unregister(x sio.IO, h string) error {
 	if err := x.Files.Remove(doorPath(x), files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return err
 	}
-	dir := pluginDir(x)
-	seen := map[string]bool{strings.TrimSuffix(dir, "/"): true}
-	for _, p := range installed.Below(x, dir) {
-		if err := x.Files.Remove(dir+p, files.Installer); err != nil {
-			return err
-		}
-		for f := path.Dir(p); f != "."; f = path.Dir(f) {
-			seen[dir+f] = true
-		}
-	}
-	// The folders go last, deepest first: a folder is removed once it is empty.
-	folders := slices.Collect(maps.Keys(seen))
-	slices.SortFunc(folders, func(a, b string) int {
-		return cmp.Or(strings.Count(b, "/")-strings.Count(a, "/"), strings.Compare(a, b))
-	})
-	for _, f := range folders {
-		if err := x.Files.Remove(f, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return err
-		}
-	}
-	return nil
+	return x.Files.RemoveAll(strings.TrimSuffix(pluginDir(x), "/"), files.Installer)
 }

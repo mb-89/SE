@@ -278,3 +278,29 @@ func TestAgentFilesFromModules(t *testing.T) {
 		t.Errorf("agent files %v; want se.md and se-prose-review.md", got)
 	}
 }
+
+// Story 6: remove takes SE's other folders on the machine too, and says it when a second run finds nothing.
+func TestRemoveTakesEveryFolder(t *testing.T) {
+	x, _ := machine(t)
+	x.Own = []string{"/h/state/se", "/h/run/se"}
+	run(x, "", "install")
+	for _, p := range []string{"/h/state/se/p-1/notes", "/h/run/se/hub.json", "/h/state/other/a"} {
+		if err := x.Files.Write(p, []byte("x"), files.Installer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a, _ := run(x, "", "remove"); a.Kind != cli.Done || !strings.Contains(a.Result, "settings, logs and notes") {
+		t.Fatalf("remove: %+v", a)
+	}
+	for _, dir := range append(x.Own, x.Install) {
+		if names, err := x.Files.List(dir); err == nil {
+			t.Errorf("%s stays with %q", dir, names)
+		}
+	}
+	if _, err := x.Files.Read("/h/state/other/a"); err != nil {
+		t.Errorf("a file of another program: %v", err)
+	}
+	if a, _ := run(x, "", "remove"); a.Kind != cli.Done || a.Result != "SE is not installed; nothing of it is left" {
+		t.Errorf("the second remove: %+v", a)
+	}
+}

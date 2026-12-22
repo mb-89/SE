@@ -18,6 +18,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/statedir"
 )
 
 // IdleEnv sets the idle time of a hub that runs in its own folder (SE_HUB_DIR), as `se hub` reads it.
@@ -57,7 +58,7 @@ func run(env map[string]string) int {
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d
 	}
-	dir := hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+	dir := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	start := self()
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Folder: files.Folder, Procs: &programs.Modules{}, Redial: programs.Redial,

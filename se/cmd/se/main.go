@@ -250,7 +250,7 @@ func reviveHub(start string) func(stand []byte) {
 
 // hubDir is the hub's runtime folder on this machine.
 func hubDir(env map[string]string) string {
-	return hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+	return statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 }
 
 // hubStore is the hub's JetStream store folder: <state>/se/hub/jetstream, where the log and the local notes are kept

@@ -14,6 +14,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"se/internal/agent/plugin"
 	"se/internal/cli"
@@ -217,7 +218,7 @@ commands:
   upgrade [--version <release>] [<component>]  bring SE and its components to a release, the latest by default
   list                                         show SE and each installed component with its version
   repair                                       put back the files of SE that are missing or changed
-  remove <component> | --all                   remove one component, or all of SE
+  remove [<component>]                         remove SE with its settings, logs and notes, or one component
 inputs of install and upgrade:
   --git-name <name> --git-email <email>  the identity Git gets, when it has none
   --new-port                             let the local door of SE take another port`
@@ -252,10 +253,10 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 	case "repair":
 		return s.repair()
 	case "remove":
-		if len(rest) != 1 {
-			return cli.Refuse("RUNME setup remove takes one component or --all", "RUNME setup remove --all")
+		if len(rest) > 1 {
+			return cli.Refuse("RUNME setup remove takes one component at most", "RUNME setup remove")
 		}
-		if rest[0] == "--all" {
+		if len(rest) == 0 || rest[0] == "--all" { // --all: the word of an earlier SE
 			return s.removeAll()
 		}
 		return s.remove(rest[0])
@@ -605,7 +606,7 @@ func (s *setup) removePackage(name string) error {
 // remove is `RUNME setup remove <component>`: it names what used the component (C21).
 func (s *setup) remove(name string) cli.Answer {
 	if !slices.Contains(packages(), name) {
-		return cli.Refuse("unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+", or --all")
+		return cli.Refuse("unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup remove removes all of SE")
 	}
 	if _, ok := s.l.Components[name]; !ok {
 		return cli.Refuse(name+" is not installed", "RUNME setup list")
@@ -624,11 +625,12 @@ func (s *setup) byHand(name string) string {
 	return "apt remove " + name
 }
 
-// removeAll is `RUNME setup remove --all` (F17): every component, the installed files and the registration in each
-// harness; a package that was on the machine before stays, and one that cannot be removed is named.
+// removeAll is `RUNME setup remove` (F17): every component, the registration in each harness, the installed files, and SE's
+// settings, logs and notes. The projects keep every file. A package that was on the machine before stays, and one that cannot be removed is named.
 func (s *setup) removeAll() cli.Answer {
 	var kept, left []string
 	var a cli.Answer
+	none := s.l.SE == "" && len(s.l.Components) == 0
 	for _, p := range packages() {
 		c, ok := s.l.Components[p]
 		if !ok {
@@ -644,24 +646,71 @@ func (s *setup) removeAll() cli.Answer {
 	}
 	for _, h := range s.l.Harnesses {
 		if err := unregister(s.x, h); err != nil {
-			return cli.Fail("cannot remove SE from "+h+" ("+err.Error()+")", "RUNME setup remove --all")
+			return cli.Fail("cannot remove SE from "+h+" ("+err.Error()+")", "RUNME setup remove")
 		}
 	}
+	// The program goes first: the hub that runs it ends then, and writes nothing more into SE's folders.
 	if err := drop(s.x, &s.l, "se"); err != nil {
-		return cli.Fail("cannot remove the installation ("+err.Error()+")", "RUNME setup remove --all")
+		return cli.Fail("cannot remove the installation ("+err.Error()+")", "RUNME setup remove")
 	}
-	s.l.SE, s.l.Harnesses, s.l.Registered, s.l.TestedOn = "", nil, nil, nil
-	if err := s.save(); err != nil {
-		return cli.Fail(err.Error(), "RUNME setup remove --all")
+	ended(s.x)
+	folders := slices.Clone(s.x.Own)
+	if len(left) == 0 {
+		folders = append(folders, s.x.Install)
+	} else { // the list still names what could not be removed
+		s.l.SE, s.l.Harnesses, s.l.Registered, s.l.TestedOn = "", nil, nil, nil
+		if err := s.save(); err != nil {
+			return cli.Fail(err.Error(), "RUNME setup remove")
+		}
+	}
+	for _, dir := range folders {
+		if err := s.x.Files.RemoveAll(dir, files.Installer); err != nil {
+			a = a.Warn("could not remove "+dir+": "+err.Error(), "close the sessions of SE, then RUNME setup remove")
+		}
+	}
+	if none {
+		a.Result = "SE is not installed; nothing of it is left"
+		return a
 	}
 	what := "removed every SE component"
 	if len(left) > 0 {
 		what += " but " + strings.Join(left, ", ")
 	}
-	lines := []string{what + "; left: RUNME and folders in use; your project files are unchanged"}
+	lines := []string{what + ", with SE's settings, logs and notes; your project files are unchanged"}
 	if len(kept) > 0 {
 		lines = append(lines, "kept: "+strings.Join(kept, ", ")+" (installed before SE)")
 	}
 	a.Result = strings.Join(lines, "\n")
 	return a
+}
+
+// hubWait is how long the removal waits for the hub to end: it looks at its program once a second.
+const hubWait = 15 * time.Second
+
+// ended waits until no hub holds the lock in its runtime folder.
+func ended(x sio.IO) {
+	door, ok := x.OS.(interface {
+		TryLock(path string) (unlock func(), held bool, err error)
+	})
+	if !ok {
+		return
+	}
+	for _, dir := range x.Own {
+		lock, err := x.OS.Join(dir, "hub.lock")
+		if err != nil {
+			continue
+		}
+		if _, err := x.Files.Read(lock); err != nil {
+			continue
+		}
+		for end := x.Clock.Now().Add(hubWait); x.Clock.Now().Before(end); x.Clock.Sleep(100 * time.Millisecond) {
+			unlock, held, err := door.TryLock(lock)
+			if unlock != nil {
+				unlock()
+			}
+			if !held || err != nil {
+				break
+			}
+		}
+	}
 }
