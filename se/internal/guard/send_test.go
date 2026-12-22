@@ -22,7 +22,7 @@ import (
 // it an SE project. The person's private list has the term Jane Roe and calls git.example.org not public.
 func sending(t *testing.T, address string, mark bool) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/home/p/.se"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/home/p/.se", Home: "/home"})
 	_ = tree.Seed("README.md", []byte("Jane Roe stands in an old file.\n"))
 	if mark {
 		_ = tree.Seed("se.yaml", []byte("{}\n"))
