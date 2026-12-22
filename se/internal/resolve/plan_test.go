@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
@@ -128,8 +129,8 @@ func project(t *testing.T, seYAML string) resolve.Project {
 }
 
 // ids gives the IDs of refusals, in order.
-func ids(rs []*msg.Refusal) []string {
-	var out []string
+func ids(rs []*msg.Refusal) []errid.ID {
+	var out []errid.ID
 	for _, r := range rs {
 		out = append(out, r.ID)
 	}
@@ -141,8 +142,8 @@ func TestCheckTwoWriters(t *testing.T) {
 	twin := strings.Replace(echoMod, "element: echo", "element: twin", 1)
 	twin = strings.Replace(twin, "  say: {port: answer request answer, name: echo/say}\n", "", 1)
 	plan, errs := resolve.Check(resolve.Project{}, tinyNames(), modules(t, echoMod, twin, showMod, logMod))
-	if plan != nil || len(errs) != 1 || errs[0].ID != resolve.IDWriterTwo {
-		t.Fatalf("plan %v, errors %v; want one %s and no plan", plan, ids(errs), resolve.IDWriterTwo)
+	if plan != nil || len(errs) != 1 || errs[0].ID != errid.ResolveWriterTwo {
+		t.Fatalf("plan %v, errors %v; want one %s and no plan", plan, ids(errs), errid.ResolveWriterTwo)
 	}
 	for _, w := range []string{"echo.last", "twin.last", "echo/last"} {
 		if !strings.Contains(errs[0].Error(), w) {
@@ -155,12 +156,12 @@ func TestCheckTwoWriters(t *testing.T) {
 func TestCheckMissingWriter(t *testing.T) {
 	show := strings.Replace(showMod, "name: log/append, optional: true", "name: log/append", 1)
 	plan, errs := resolve.Check(resolve.Project{}, tinyNames(), modules(t, echoMod, show))
-	if plan != nil || len(errs) != 1 || errs[0].ID != resolve.IDNameMissing || !strings.Contains(errs[0].Error(), "log/append") {
-		t.Fatalf("plan %v, errors %v; want one %s for log/append", plan, errs, resolve.IDNameMissing)
+	if plan != nil || len(errs) != 1 || errs[0].ID != errid.ResolveNameMissing || !strings.Contains(errs[0].Error(), "log/append") {
+		t.Fatalf("plan %v, errors %v; want one %s for log/append", plan, errs, errid.ResolveNameMissing)
 	}
 	echoGone := modules(t, showMod, logMod)
-	if _, errs := resolve.Check(resolve.Project{}, tinyNames(), echoGone); len(errs) != 1 || errs[0].ID != resolve.IDNameMissing {
-		t.Errorf("a reader of echo/last with no writer: %v; want %s", ids(errs), resolve.IDNameMissing)
+	if _, errs := resolve.Check(resolve.Project{}, tinyNames(), echoGone); len(errs) != 1 || errs[0].ID != errid.ResolveNameMissing {
+		t.Errorf("a reader of echo/last with no writer: %v; want %s", ids(errs), errid.ResolveNameMissing)
 	}
 }
 
@@ -198,8 +199,8 @@ func TestDirectLink(t *testing.T) {
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
-	if len(plan.Info) != 1 || plan.Info[0].ID != resolve.IDLinkDirect {
-		t.Errorf("info %v; want one %s", ids(plan.Info), resolve.IDLinkDirect)
+	if len(plan.Info) != 1 || plan.Info[0].ID != errid.ResolveLinkDirect {
+		t.Errorf("info %v; want one %s", ids(plan.Info), errid.ResolveLinkDirect)
 	}
 	if got := plan.Wiring.NamesOf(msg.PortRef{Instance: "show", Port: "last"}); len(got) != 1 || got[0] != "echo/last" {
 		t.Errorf("show.last reads %v, want echo/last", got)
@@ -209,8 +210,8 @@ func TestDirectLink(t *testing.T) {
 		"components:\n  se:\n    connect:\n      ghost.last: echo/last\n",
 	} {
 		_, errs := resolve.Check(project(t, se), tinyNames(), modules(t, echoMod, showMod, logMod))
-		if len(errs) != 1 || errs[0].ID != resolve.IDLinkUnknown {
-			t.Errorf("%q: %v; want one %s", se, ids(errs), resolve.IDLinkUnknown)
+		if len(errs) != 1 || errs[0].ID != errid.ResolveLinkUnknown {
+			t.Errorf("%q: %v; want one %s", se, ids(errs), errid.ResolveLinkUnknown)
 		}
 	}
 }
@@ -219,8 +220,8 @@ func TestDirectLink(t *testing.T) {
 func TestTypeMismatch(t *testing.T) {
 	p := project(t, "components:\n  se:\n    connect:\n      echo.last: echo/note\n")
 	_, errs := resolve.Check(p, tinyNames(), modules(t, echoMod, showMod, logMod))
-	if !slices.Contains(ids(errs), resolve.IDTypeMismatch) {
-		t.Errorf("errors %v; want %s", ids(errs), resolve.IDTypeMismatch)
+	if !slices.Contains(ids(errs), errid.ResolveTypeMismatch) {
+		t.Errorf("errors %v; want %s", ids(errs), errid.ResolveTypeMismatch)
 	}
 }
 

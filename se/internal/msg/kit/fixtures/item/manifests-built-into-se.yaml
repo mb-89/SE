@@ -17,9 +17,6 @@
       - description: The word names a group of commands, not one command.
         id: agent.command.group
         remedy: type one of the commands that the line names; add -h for its usage
-      - description: The typed command found no hub to ask.
-        id: agent.hub.none
-        remedy: run se once in the project to start the hub, then type the command again
       - description: The hub does not open the project of the session, so SE checks no call of the agent there.
         id: agent.workspace.closed
         remedy: run se status in the project; it starts or joins the hub
@@ -50,9 +47,6 @@
       - description: The note changed in the notes artifact since SE read it.
         id: agent.artifact.changed
         remedy: read the notes artifact again, check the note, then delete it
-      - description: The MCP server of SE found no hub to ask.
-        id: mcp.hub.none
-        remedy: start se mcp from the se program, which starts the hub
       - description: The arguments of the tool do not fit its schema.
         id: mcp.args.invalid
         remedy: call the tool with the arguments that its schema lists
@@ -66,9 +60,6 @@
       - kind: error
         text: 'The word names a group of commands, not one command. Remedy: type one of the commands that the line names; add -h for its usage.'
         topic: agent.command.group
-      - kind: error
-        text: 'The typed command found no hub to ask. Remedy: run se once in the project to start the hub, then type the command again.'
-        topic: agent.hub.none
       - kind: error
         text: 'The hub does not open the project of the session, so SE checks no call of the agent there. Remedy: run se status in the project; it starts or joins the hub.'
         topic: agent.workspace.closed
@@ -99,9 +90,6 @@
       - kind: error
         text: 'The note changed in the notes artifact since SE read it. Remedy: read the notes artifact again, check the note, then delete it.'
         topic: agent.artifact.changed
-      - kind: error
-        text: 'The MCP server of SE found no hub to ask. Remedy: start se mcp from the se program, which starts the hub.'
-        topic: mcp.hub.none
       - kind: error
         text: 'The arguments of the tool do not fit its schema. Remedy: call the tool with the arguments that its schema lists.'
         topic: mcp.args.invalid
@@ -285,7 +273,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 0a127195584b
+  hash: 7be39747aa03
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -320,9 +308,6 @@
       - description: Your branch and the one on the remote both have commits that the other lacks.
         id: land.apart
         remedy: join them with the git merge that the line gives, then run the command again
-      - description: Your work and the other branch changed the same lines, so Git cannot join them.
-        id: land.conflict
-        remedy: merge as the line says, solve the conflicts, commit, then run the command again
       - description: A file that Git does not know stands where the other branch has a file of the same name.
         id: land.checkout
         remedy: move your file out of the way, then run the command again
@@ -443,18 +428,15 @@
       - description: A newer SE than yours started the release.
         id: release.newer-status
         remedy: update SE, then run se release again
-      - description: Git does not say which branch is the main branch of the project.
-        id: release.no-default-branch
-        remedy: name it with git config init.defaultBranch <branch>, then run se release again
-      - description: The main branch and the release branch changed the same lines, so Git cannot join them.
-        id: release.conflict
-        remedy: merge them by hand, solve the conflicts, then run se release again
       - description: Git could not join the main branch and the release branch.
         id: release.merge-failed
         remedy: do what the line says, then run se release again
       - description: An element made a call that its test does not expect. Only the tests of SE show this.
         id: testkit.script
         remedy: add the call to the test, or correct the element
+      - description: A test names a caller that the wiring does not have, or scripts a reply that does not read. Only the tests of SE show this.
+        id: testkit.hub
+        remedy: correct the test
       - description: An element used the connection of another element. Only the tests of SE show this.
         id: testkit.port
         remedy: let the element open its own port
@@ -552,9 +534,6 @@
       - kind: error
         text: 'Your branch and the one on the remote both have commits that the other lacks. Remedy: join them with the git merge that the line gives, then run the command again.'
         topic: land.apart
-      - kind: error
-        text: 'Your work and the other branch changed the same lines, so Git cannot join them. Remedy: merge as the line says, solve the conflicts, commit, then run the command again.'
-        topic: land.conflict
       - kind: error
         text: 'A file that Git does not know stands where the other branch has a file of the same name. Remedy: move your file out of the way, then run the command again.'
         topic: land.checkout
@@ -676,17 +655,14 @@
         text: 'A newer SE than yours started the release. Remedy: update SE, then run se release again.'
         topic: release.newer-status
       - kind: error
-        text: 'Git does not say which branch is the main branch of the project. Remedy: name it with git config init.defaultBranch <branch>, then run se release again.'
-        topic: release.no-default-branch
-      - kind: error
-        text: 'The main branch and the release branch changed the same lines, so Git cannot join them. Remedy: merge them by hand, solve the conflicts, then run se release again.'
-        topic: release.conflict
-      - kind: error
         text: 'Git could not join the main branch and the release branch. Remedy: do what the line says, then run se release again.'
         topic: release.merge-failed
       - kind: error
         text: 'An element made a call that its test does not expect. Only the tests of SE show this. Remedy: add the call to the test, or correct the element.'
         topic: testkit.script
+      - kind: error
+        text: 'A test names a caller that the wiring does not have, or scripts a reply that does not read. Only the tests of SE show this. Remedy: correct the test.'
+        topic: testkit.hub
       - kind: error
         text: 'An element used the connection of another element. Only the tests of SE show this. Remedy: let the element open its own port.'
         topic: testkit.port
@@ -825,7 +801,7 @@
       - kind: rule
         see:
           - release
-        text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. Declare the ID under errors in the module.yaml of the module, and give the line the ID and a remedy. Where no remedy exists, write none and why.
+        text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module; se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
         topic: err.shape
       - kind: rule
         see:
@@ -1111,7 +1087,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 83bc9a3acbdf
+  hash: b00f4c5dfb7c
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

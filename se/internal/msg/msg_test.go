@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"se/internal/errid"
 )
 
 func intp(i int) *int { return &i }
@@ -237,7 +239,7 @@ func TestRequiredListsNotNull(t *testing.T) {
 }
 
 func TestReplyAndRefusalShape(t *testing.T) {
-	r := &Refusal{Cause: "c", Expectation: "e", Remedy: "r"}
+	r := Refuse(errid.ID{}, "c", "e", "r")
 	if !strings.Contains(r.Error(), "c") || !strings.Contains(r.Error(), "r") {
 		t.Errorf("Error() = %q", r.Error())
 	}
@@ -249,14 +251,14 @@ func TestReplyAndRefusalShape(t *testing.T) {
 
 // E-5 (TL1.2, DEC-U81): a refusal with an ID gives the ID first, in its text and in JSON; one with none is as before.
 func TestRefusalWithID(t *testing.T) {
-	r := &Refusal{ID: "tools.no-go", Cause: "c", Expectation: "e", Remedy: "r"}
+	r := Refuse(errid.ToolsNoGo, "c", "e", "r")
 	if got := r.Error(); got != "refused: tools.no-go: c. Expected: e. Remedy: r." {
 		t.Errorf("Error() = %q; want the ID first", got)
 	}
 	if b, _ := json.Marshal(r); !strings.HasPrefix(string(b), `{"id":"tools.no-go","cause":"c"`) {
 		t.Errorf("JSON %s; want the id first", b)
 	}
-	r.ID = ""
+	r.ID = errid.ID{}
 	if got, b := r.Error(), mustJSON(t, r); got != "refused: c. Expected: e. Remedy: r." || strings.Contains(b, `"id"`) {
 		t.Errorf("without an ID: %q %s; want no ID", got, b)
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"se/internal/errid"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
 	"slices"
@@ -349,9 +350,12 @@ func TestReservedIsReadStrictly(t *testing.T) {
 
 // ST1.8 T1 and T2: the refusal of a schema carries the ID of its rule.
 func TestParameterSchemaRefusalIDs(t *testing.T) {
-	for _, c := range []struct{ schema, id string }{
-		{"int & >=1", resolve.IDParamNoDefault},
-		{"'int & >= | *1'", resolve.IDParamSchema},
+	for _, c := range []struct {
+		schema string
+		id     errid.ID
+	}{
+		{"int & >=1", errid.SettingsParamNoDefault},
+		{"'int & >= | *1'", errid.SettingsParamSchema},
 	} {
 		_, err := resolve.Parse("x.yaml", []byte(minimal+"parameters:\n  - {key: sample.cap, schema: "+c.schema+", help: h}\n"))
 		var r *msg.Refusal

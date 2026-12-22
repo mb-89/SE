@@ -1,60 +1,65 @@
-// Package errshape finds the errors of SE's own Go code that lack the one error shape (ER1.0): an ID that a manifest
-// declares, and a remedy. It is a pure function of one file.
+// Package errshape finds the errors of SE's own Go code that are out of the one error shape (ER1.0): an ID that a module
+// registers, and a remedy. The compiler holds most of it: only the package errid makes an ID, and msg.Refuse, cli.Refuse and
+// cli.Fail take one (ER1.6). Here is what it cannot see. It is a pure function of one file.
 package errshape
 
 import (
 	"bytes"
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"path"
 	"strconv"
 	"strings"
 )
 
-// The packages whose errors have the shape.
+// The packages whose errors have the shape, and the one of their IDs.
 const (
 	msgPath = "se/internal/msg"
 	cliPath = "se/internal/cli"
+	idPath  = "se/internal/errid"
 )
 
-// Place is one place of a file that makes an error out of the shape: its line, and what it lacks.
+// Register is how a new error gets its ID.
+const Register = "add it to the errors: of its module's module.yaml, run se test --update se/internal/errid, and use the constant"
+
+// Place is one place of a file that makes an error out of the shape: its line, what is wrong, and what to do.
 type Place struct {
-	Line   int
-	Misses []string
+	Line          int
+	Cause, Remedy string
 }
+
+// Project is what the places of a file rest on beside its own code.
+type Project struct {
+	Registered func(name string) bool // whether a manifest registers the error with the constant errid.<name>
+	Doors      map[string]Door        // the doors of the file's package, by name
+}
+
+// Door is a function that takes the ID of an error: each call of it makes one. ID and Remedy are the places of the parameters;
+// Remedy is -1 where it has none.
+type Door struct{ ID, Remedy int }
 
 // source is the parsed file and what tells its error places.
 type source struct {
 	fset    *token.FileSet
 	imports map[string]string // the local name of an import -> its path
-	in      string            // msgPath or cliPath in a file of that package, else ""
+	in      string            // the package of the file, when it is one of SE's error packages
 	Project
-	own map[string]Door // the doors of the file itself, while they are looked for
 	out []Place
 }
 
-// Project is what the places of a file rest on beside its own code.
-type Project struct {
-	Declared func(id string) bool                  // whether a manifest declares the ID of an error
-	Constant func(pkg, name string) (string, bool) // the string constants of the packages; "" is the file's own
-	Doors    map[string]Door                       // the doors of the file's package, by name
-}
-
-// Door is a function that puts its parameter id into an error: each call of it makes one. ID and Remedy are the places of
-// the parameters id and remedy; Remedy is -1 where it has none.
-type Door struct{ ID, Remedy int }
-
-// parse reads the Go file p; nil where it does not parse, or where it names neither package and must be of no use.
-func parse(p string, src []byte, of Project, must bool) (*source, *ast.File) {
+// parse reads the Go file p; nil where it does not parse, or where it names no package of the errors.
+func parse(p string, src []byte, of Project) (*source, *ast.File) {
 	s := &source{fset: token.NewFileSet(), imports: map[string]string{}, Project: of}
-	for _, own := range []string{msgPath, cliPath} {
-		if strings.HasSuffix("/"+path.Dir(p), strings.TrimPrefix(own, "se")) {
+	named := len(of.Doors) > 0
+	for _, own := range []string{msgPath, cliPath, idPath} {
+		if "/"+path.Dir(p) == strings.TrimPrefix(own, "se") || strings.HasSuffix("/"+path.Dir(p), "/"+own) {
 			s.in = own
 		}
+		named = named || s.in != "" || bytes.Contains(src, []byte(`"`+own+`"`))
 	}
-	if !must && s.in == "" && !bytes.Contains(src, []byte(`"`+msgPath+`"`)) && !bytes.Contains(src, []byte(`"`+cliPath+`"`)) {
+	if !named {
 		return nil, nil // most files: no parse
 	}
 	f, err := parser.ParseFile(s.fset, p, src, 0)
@@ -74,142 +79,105 @@ func parse(p string, src []byte, of Project, must bool) (*source, *ast.File) {
 
 // Doors gives the doors that the Go file p declares: the functions and the methods, by name.
 func Doors(p string, src []byte) map[string]Door {
-	s, f := parse(p, src, Project{}, false)
+	s, f := parse(p, src, Project{})
 	if s == nil {
 		return nil
 	}
-	s.own = map[string]Door{}
-	for n := -1; n != len(s.own); { // a door behind a door
-		n = len(s.own)
-		for _, d := range f.Decls {
-			if fn, ok := d.(*ast.FuncDecl); ok && fn.Body != nil {
-				if at, is := s.door(fn.Type, fn.Body); is {
-					s.own[fn.Name.Name] = at
-				}
+	out := map[string]Door{}
+	for _, d := range f.Decls {
+		if fn, ok := d.(*ast.FuncDecl); ok {
+			if at := s.door(fn.Type); at.ID >= 0 {
+				out[fn.Name.Name] = at
 			}
 		}
 	}
-	return s.own
+	return out
 }
 
-// door says whether a function puts its parameter id into an error, and where its parameters are.
-func (s *source) door(t *ast.FuncType, body *ast.BlockStmt) (Door, bool) {
+// door gives the places of the parameters of a function; its ID is -1 where it takes none.
+func (s *source) door(t *ast.FuncType) Door {
 	at, i := Door{ID: -1, Remedy: -1}, 0
 	for _, f := range t.Params.List {
 		for _, n := range f.Names {
-			switch n.Name {
-			case "id":
+			if s.is(f.Type, idPath, "ID") && at.ID < 0 {
 				at.ID = i
-			case "remedy":
+			}
+			if n.Name == "remedy" {
 				at.Remedy = i
 			}
 			i++
 		}
 	}
-	if at.ID < 0 {
-		return at, false
-	}
-	isID := func(e ast.Expr) bool {
-		i, ok := e.(*ast.Ident)
-		return ok && i.Name == "id"
-	}
-	is := false
-	ast.Inspect(body, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.CompositeLit:
-			for _, e := range n.Elts {
-				if kv, ok := e.(*ast.KeyValueExpr); ok && s.is(n.Type, msgPath, "Refusal") {
-					k, _ := kv.Key.(*ast.Ident)
-					is = is || k != nil && k.Name == "ID" && isID(kv.Value)
-				}
-			}
-		case *ast.CallExpr:
-			if d, ok := s.doorOf(n); ok {
-				is = is || isID(n.Args[d.ID])
-			}
-		}
-		return !is
-	})
-	return at, is
+	return at
 }
 
-// doorOf gives the door that the call goes through: cli.Refuse, cli.Fail, a closure of the file or a door of the package.
+// doorOf gives the door that the call goes through: one of the packages msg and cli, a closure, or one of the file's package.
 func (s *source) doorOf(c *ast.CallExpr) (Door, bool) {
 	at, ok := Door{}, false
 	switch fn := c.Fun.(type) {
 	case *ast.Ident:
-		if fn.Obj != nil { // a closure, or a function of the file
+		at, ok = s.Doors[fn.Name]
+		if fn.Obj != nil {
 			as, _ := fn.Obj.Decl.(*ast.AssignStmt)
 			if as != nil && len(as.Rhs) == 1 {
 				if l, is := as.Rhs[0].(*ast.FuncLit); is {
-					at, ok = s.door(l.Type, l.Body)
+					at = s.door(l.Type)
+					ok = at.ID >= 0
 				}
 			}
-			if _, is := fn.Obj.Decl.(*ast.FuncDecl); !is {
-				break
-			}
-		}
-		if at, ok = s.own[fn.Name]; !ok {
-			at, ok = s.Doors[fn.Name]
 		}
 	case *ast.SelectorExpr:
-		if x, is := fn.X.(*ast.Ident); is && x.Obj == nil && s.imports[x.Name] != "" {
-			break // of another package
-		}
-		if at, ok = s.own[fn.Sel.Name]; !ok {
+		if x, is := fn.X.(*ast.Ident); !is || x.Obj != nil || s.imports[x.Name] == "" { // a method, and no function of another package
 			at, ok = s.Doors[fn.Sel.Name]
 		}
 	}
-	if !ok && len(c.Args) == 3 && (s.is(c.Fun, cliPath, "Refuse") || s.is(c.Fun, cliPath, "Fail")) {
-		return Door{ID: 0, Remedy: 2}, true
-	}
-	if !ok && len(c.Args) == 4 && s.is(c.Fun, cliPath, "RefuseAll") {
-		return Door{ID: 0, Remedy: 2}, true
+	switch {
+	case ok:
+	case s.is(c.Fun, msgPath, "Refuse"):
+		at, ok = Door{ID: 0, Remedy: 3}, true
+	case s.is(c.Fun, cliPath, "Refuse"), s.is(c.Fun, cliPath, "RefuseAll"), s.is(c.Fun, cliPath, "Fail"):
+		at, ok = Door{ID: 0, Remedy: 2}, true
 	}
 	return at, ok && at.ID < len(c.Args) && at.Remedy < len(c.Args)
 }
 
-// Find gives the places of the Go file p that break the shape: each literal of msg.Refusal, and each call of cli.Refuse,
-// cli.RefuseAll, cli.Fail or a door, with no ID, an ID that no manifest declares, no remedy, or the remedy none without its why. An ID
-// or a remedy of any other form than a text or a constant is not followed. A file that does not parse has no place.
+// Find gives the places of the Go file p that break the shape:
+//   - a msg.Refusal made by hand, where msg.Refuse makes it
+//   - a constant of errid that no manifest registers
+//   - a call of a door with the zero ID, no remedy, or the remedy none without its why
+//   - an answer to a request of the hub that is a bare Go error
+//
+// A remedy of any other form than a text is not followed. A file that does not parse has no place.
 func Find(p string, src []byte, of Project) []Place {
-	s, f := parse(p, src, of, len(of.Doors) > 0)
-	if s == nil {
+	own := maps.Clone(of.Doors)
+	if own == nil {
+		own = map[string]Door{}
+	}
+	maps.Copy(own, Doors(p, src))
+	of.Doors = own
+	s, f := parse(p, src, of)
+	if s == nil || s.in == idPath {
 		return nil
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.CompositeLit:
-			if s.is(n.Type, msgPath, "Refusal") {
-				s.refusal(n)
-				break
-			}
-			var of ast.Expr
-			switch t := n.Type.(type) {
-			case *ast.ArrayType:
-				of = t.Elt
-			case *ast.MapType:
-				of = t.Value
-			}
-			if star, ok := of.(*ast.StarExpr); ok {
-				of = star.X
-			}
-			for _, e := range n.Elts { // the elements of a list leave their type out
-				if kv, ok := e.(*ast.KeyValueExpr); ok {
-					e = kv.Value
-				}
-				if l, ok := e.(*ast.CompositeLit); ok && l.Type == nil && s.is(of, msgPath, "Refusal") {
-					s.refusal(l)
-				}
+			s.byHand(n)
+		case *ast.SelectorExpr:
+			if x, ok := n.X.(*ast.Ident); ok && x.Obj == nil && s.imports[x.Name] == idPath && n.Sel.Name != "ID" && n.Sel.Name != "Name" &&
+				!s.Registered(n.Sel.Name) {
+				s.place(n, "no module registers the error "+x.Name+"."+n.Sel.Name, Register)
 			}
 		case *ast.CallExpr:
 			if d, ok := s.doorOf(n); ok {
-				remedy := ast.Expr(&ast.BadExpr{}) // the door gives its own
-				if d.Remedy >= 0 {
-					remedy = n.Args[d.Remedy]
-				}
-				s.place(n, n.Args[d.ID], remedy)
+				s.call(n, d)
 			}
+		case *ast.FuncDecl:
+			if n.Body != nil {
+				s.answers(n.Type, n.Body)
+			}
+		case *ast.FuncLit:
+			s.answers(n.Type, n.Body)
 		}
 		return true
 	})
@@ -228,112 +196,88 @@ func (s *source) is(e ast.Expr, pkg, name string) bool {
 	return false
 }
 
-// refusal checks one literal of msg.Refusal, keyed or by position.
-func (s *source) refusal(l *ast.CompositeLit) {
-	var id, remedy ast.Expr
-	for i, e := range l.Elts {
-		name := map[int]string{0: "ID", 3: "Remedy"}[i]
+func (s *source) place(n ast.Node, cause, remedy string) {
+	s.out = append(s.out, Place{Line: s.fset.Position(n.Pos()).Line, Cause: cause, Remedy: remedy})
+}
+
+// byHand finds a literal of msg.Refusal, also in a list, where it leaves its type out.
+func (s *source) byHand(l *ast.CompositeLit) {
+	const cause, remedy = "a refusal made by hand can lack its ID", "make it with msg.Refuse"
+	if s.is(l.Type, msgPath, "Refusal") && s.in != msgPath {
+		s.place(l, cause, remedy)
+	}
+	var of ast.Expr
+	switch t := l.Type.(type) {
+	case *ast.ArrayType:
+		of = t.Elt
+	case *ast.MapType:
+		of = t.Value
+	}
+	if star, ok := of.(*ast.StarExpr); ok {
+		of = star.X
+	}
+	if !s.is(of, msgPath, "Refusal") {
+		return
+	}
+	for _, e := range l.Elts {
 		if kv, ok := e.(*ast.KeyValueExpr); ok {
-			k, _ := kv.Key.(*ast.Ident)
-			name, e = k.String(), kv.Value
+			e = kv.Value
 		}
-		switch name {
-		case "ID":
-			id = e
-		case "Remedy":
-			remedy = e
+		if l, ok := e.(*ast.CompositeLit); ok && l.Type == nil {
+			s.place(l, cause, remedy)
 		}
-	}
-	s.place(l, id, remedy)
-}
-
-// place checks the ID and the remedy of the error at n; nil: it gives none.
-func (s *source) place(n ast.Node, id, remedy ast.Expr) {
-	var misses []string
-	switch v, known := s.value(id); {
-	case known && strings.TrimSpace(v) == "":
-		misses = append(misses, "no ID")
-	case known && !s.Declared(v):
-		misses = append(misses, fmt.Sprintf("the ID %q, which no module.yaml declares", v))
-	}
-	if v, known := text(remedy); known {
-		switch v = strings.TrimSpace(v); {
-		case v == "":
-			misses = append(misses, "no remedy")
-		case v == "none" || v == "none:":
-			misses = append(misses, "the remedy none without its why")
-		}
-	}
-	if len(misses) > 0 {
-		s.out = append(s.out, Place{Line: s.fset.Position(n.Pos()).Line, Misses: misses})
 	}
 }
 
-// value gives the text of an ID: a literal, or a constant with a literal.
-func (s *source) value(e ast.Expr) (string, bool) {
-	switch e := e.(type) {
-	case *ast.Ident:
-		if e.Obj == nil {
-			return s.Constant("", e.Name)
-		}
-		if spec, ok := e.Obj.Decl.(*ast.ValueSpec); ok && e.Obj.Kind == ast.Con {
-			v, ok := consts(spec)[e.Name]
-			return v, ok
-		}
-		return "", false
-	case *ast.SelectorExpr:
-		if x, ok := e.X.(*ast.Ident); ok && x.Obj == nil && s.imports[x.Name] != "" {
-			return s.Constant(s.imports[x.Name], e.Sel.Name)
-		}
-		return "", false
+// call checks what the call n hands to the door d.
+func (s *source) call(n *ast.CallExpr, d Door) {
+	if l, ok := n.Args[d.ID].(*ast.CompositeLit); ok && s.is(l.Type, idPath, "ID") {
+		s.place(n, "the error has no ID", Register)
 	}
-	return text(e)
+	if d.Remedy < 0 {
+		return
+	}
+	l, ok := n.Args[d.Remedy].(*ast.BasicLit)
+	if !ok {
+		return
+	}
+	const why = "say what the person does now, or none: <why> where nothing helps"
+	switch v, _ := strconv.Unquote(l.Value); strings.TrimSpace(v) {
+	case "":
+		s.place(n, "the error has no remedy", why)
+	case "none", "none:":
+		s.place(n, "the error has the remedy none without its why", why)
+	}
 }
 
-// text gives the value of a string literal; that of no expression is "".
-func text(e ast.Expr) (string, bool) {
-	if e == nil {
-		return "", true
+// answers finds the bare Go errors in a function that answers a request of the hub: ([]msg.Message, error).
+func (s *source) answers(t *ast.FuncType, body *ast.BlockStmt) {
+	if t.Results == nil || len(t.Results.List) != 2 {
+		return
 	}
-	l, ok := e.(*ast.BasicLit)
-	if !ok || l.Kind != token.STRING {
-		return "", false
+	if l, ok := t.Results.List[0].Type.(*ast.ArrayType); !ok || !s.is(l.Elt, msgPath, "Message") {
+		return
 	}
-	v, err := strconv.Unquote(l.Value)
-	return v, err == nil
-}
-
-// consts gives the string constants of one declaration.
-func consts(spec *ast.ValueSpec) map[string]string {
-	out := map[string]string{}
-	for i, n := range spec.Names {
-		if i < len(spec.Values) {
-			if v, ok := text(spec.Values[i]); ok {
-				out[n.Name] = v
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.ReturnStmt:
+			if len(n.Results) != 2 {
+				break
+			}
+			c, ok := n.Results[1].(*ast.CallExpr)
+			if !ok {
+				break
+			}
+			fn, ok := c.Fun.(*ast.SelectorExpr)
+			if !ok {
+				break
+			}
+			if x, ok := fn.X.(*ast.Ident); ok && (s.imports[x.Name] == "errors" && fn.Sel.Name == "New" || s.imports[x.Name] == "fmt" && fn.Sel.Name == "Errorf") {
+				s.place(n, "the answer is a Go error with no ID", "answer with msg.Refuse; for a new error, "+Register)
 			}
 		}
-	}
-	return out
-}
-
-// Consts gives the string constants that the Go file src declares with a literal at its top; none for a file that does not
-// parse.
-func Consts(src []byte) map[string]string {
-	out := map[string]string{}
-	f, err := parser.ParseFile(token.NewFileSet(), "", src, parser.SkipObjectResolution)
-	if err != nil {
-		return out
-	}
-	for _, d := range f.Decls {
-		g, ok := d.(*ast.GenDecl)
-		if !ok || g.Tok != token.CONST {
-			continue
-		}
-		for _, sp := range g.Specs {
-			for n, v := range consts(sp.(*ast.ValueSpec)) {
-				out[n] = v
-			}
-		}
-	}
-	return out
+		return true
+	})
 }

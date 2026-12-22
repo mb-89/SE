@@ -7,6 +7,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -81,7 +82,7 @@ func load(x sio.IO, step string, notes []entry) error {
 func Explain(x sio.IO) cli.Answer {
 	b, err := x.Files.Read(ledgerPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return cli.Fail("state.read", "cannot read "+ledgerPath+" ("+err.Error()+")", "check the file and run se explain again")
+		return cli.Fail(errid.StateRead, "cannot read "+ledgerPath+" ("+err.Error()+")", "check the file and run se explain again")
 	}
 	all, err := ledger(b)
 	if id, cause, remedy, ok := api.AsRefusal(err); ok {
@@ -107,7 +108,7 @@ func Explain(x sio.IO) cli.Answer {
 		for _, step := range steps {
 			ns, _, err := notes(x.Files, step)
 			if err != nil {
-				return cli.Fail("guidance.broken", "cannot read the installed guidance ("+err.Error()+")", "RUNME setup repair")
+				return cli.Fail(errid.GuidanceBroken, "cannot read the installed guidance ("+err.Error()+")", "RUNME setup repair")
 			}
 			loaded = append(loaded, ns...)
 		}
@@ -116,7 +117,7 @@ func Explain(x sio.IO) cli.Answer {
 		return cli.Result("loaded for this step: nothing for " + next + "; follow the answer of se " + next)
 	}
 	if len(loaded) == 0 {
-		return cli.Refuse("guidance.no-step", "no step open; explain works once a step starts", "start the next step (se <step>), then run se explain")
+		return cli.Refuse(errid.GuidanceNoStep, "no step open; explain works once a step starts", "start the next step (se <step>), then run se explain")
 	}
 	parts := make([]string, len(loaded))
 	for i, e := range loaded {

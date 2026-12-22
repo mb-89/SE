@@ -5,15 +5,16 @@ import (
 	"path/filepath"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
 
-// lockFile is the hub's OS lock in the runtime folder (S1).
-const lockFile = "hub.lock"
-
 // ExitHubRuns is the exit code of a hub daemon that found another hub running.
 const ExitHubRuns = 4
+
+// lockFile is the hub's OS lock in the runtime folder (S1).
+const lockFile = "hub.lock"
 
 // TryLock takes a lock at once or says it is held (osdoor.TryLock).
 type TryLock func(path string) (unlock func(), held bool, err error)
@@ -26,11 +27,11 @@ const hubRuns = "another hub runs"
 func lockHub(try TryLock, dir string) (func(), error) {
 	unlock, held, err := try(filepath.Join(dir, lockFile))
 	if held {
-		return nil, refused("hub.runs", hubRuns+" in "+dir, "one hub per machine and runtime folder",
+		return nil, refused(errid.HubRuns, hubRuns+" in "+dir, "one hub per machine and runtime folder",
 			"use the hub that runs; stop its process first to start a new one")
 	}
 	if err != nil {
-		return nil, refused("hub.lock", "the hub lock in "+dir+" cannot be taken: "+err.Error(),
+		return nil, refused(errid.HubLock, "the hub lock in "+dir+" cannot be taken: "+err.Error(),
 			"se can write its runtime folder", "check that the runtime folder of se belongs to you and has room")
 	}
 	return unlock, nil

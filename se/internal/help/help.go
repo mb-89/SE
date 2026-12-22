@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -44,9 +45,9 @@ func Entries(items []*msg.Item) ([]Entry, error) {
 			err = json.Unmarshal(b, &m)
 		}
 		if err != nil {
-			return nil, &msg.Refusal{ID: "resolve.manifest", Cause: it.Path + ": the item's fields are no manifest: " + err.Error(),
-				Expectation: "an item of registry/manifests with the fields of " + resolve.Template,
-				Remedy:      "check the writer of registry/manifests"}
+			return nil, msg.Refuse(errid.ResolveManifest, it.Path+": the item's fields are no manifest: "+err.Error(),
+				"an item of registry/manifests with the fields of "+resolve.Template,
+				"check the writer of registry/manifests")
 		}
 		cmds := map[string]resolve.Command{}
 		for _, c := range m.Commands {
@@ -70,8 +71,8 @@ func EntriesOf(v sio.Value) ([]Entry, error) {
 	for _, m := range v.Messages {
 		it, ok := m.(*msg.Item)
 		if !ok {
-			return nil, &msg.Refusal{ID: "msg.type", Cause: fmt.Sprintf("registry/manifests holds a %s, not an item", msg.NameOf(m)),
-				Expectation: "registry/manifests holds items", Remedy: "check the writer of registry/manifests"}
+			return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("registry/manifests holds a %s, not an item", msg.NameOf(m)),
+				"registry/manifests holds items", "check the writer of registry/manifests")
 		}
 		items = append(items, it)
 	}
@@ -137,8 +138,8 @@ func Ask(p sio.HubPort, ts *templates.Set, ask msg.Message) ([]msg.Message, erro
 }
 
 func outside(cause string) *msg.Refusal {
-	return &msg.Refusal{ID: "help.question", Cause: cause, Expectation: "help/ask takes at most the argument question, a text",
-		Remedy: "ask with the question as text, or with no argument for the general help"}
+	return msg.Refuse(errid.HelpQuestion, cause, "help/ask takes at most the argument question, a text",
+		"ask with the question as text, or with no argument for the general help")
 }
 
 // Answer searches es for question (H2): a topic; else the entry whose topic words are all words of the question,

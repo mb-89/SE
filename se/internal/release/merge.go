@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"se/internal/checks"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -37,8 +38,8 @@ func running(phase string) bool { return phase == "merged" || phase == "suite ru
 const link = "ch7/i2/packages/CK5.1.md"
 
 // refusal gives a Q5 refusal (DEC-U81).
-func refusal(id, cause, expectation, remedy string) *msg.Refusal {
-	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy, Link: link}
+func refusal(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
+	return msg.Refuse(id, cause, expectation, remedy).See(link)
 }
 
 // Git is what the run needs of the version-control port.
@@ -61,11 +62,11 @@ func (s Starter) Serve(p sio.HubPort) (stop func(), err error) {
 func (s Starter) Ask(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok || (r.Kind != "" && r.Kind != StartName) {
-		return nil, refusal("release.bad-ask", "the ask is not a request of "+StartName,
+		return nil, refusal(errid.MsgType, "the ask is not a request of "+StartName,
 			"Checks answers "+StartName+" here", "ask the element that answers it")
 	}
 	for k := range r.Args {
-		return nil, refusal("release.bad-ask", StartName+" takes no arg "+k, "se release takes no arguments",
+		return nil, refusal(errid.ReleaseBadAsk, StartName+" takes no arg "+k, "se release takes no arguments",
 			"leave out "+k)
 	}
 	v, err := p.Read(StatusName)
@@ -77,11 +78,11 @@ func (s Starter) Ask(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	if running(phase) {
-		return nil, refusal("release.running", "a release is running (phase "+phase+")",
+		return nil, refusal(errid.ReleaseRunning, "a release is running (phase "+phase+")",
 			"one release at a time", "wait for release/status, then se release again")
 	}
 	if err := s.Detach([]string{RunCommand}); err != nil {
-		return nil, refusal("release.no-start", "the release could not start: "+err.Error(),
+		return nil, refusal(errid.ReleaseNoStart, "the release could not start: "+err.Error(),
 			"SE starts the release merge in the background", "run se release again; if it fails again, run se release-run")
 	}
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"),
@@ -96,11 +97,11 @@ func ReadPhase(v sio.Value) (string, error) {
 	}
 	s, ok := v.Messages[0].(*msg.State)
 	if !ok || s.Kind != "release" {
-		return "", refusal("release.bad-status", "release/status holds no release state",
+		return "", refusal(errid.ReleaseBadStatus, "release/status holds no release state",
 			"release/status is a state of kind release", "start se release again; the hub resets the value")
 	}
 	if s.V > msg.Version("state") {
-		return "", refusal("release.newer-status", fmt.Sprintf("release/status is a state of version %d", s.V),
+		return "", refusal(errid.ReleaseNewerStatus, fmt.Sprintf("release/status is a state of version %d", s.V),
 			fmt.Sprintf("this se reads state version %d", msg.Version("state")), "update se on this machine")
 	}
 	phase, _ := s.Values["phase"].(string)
@@ -151,7 +152,7 @@ func Run(p sio.HubPort, g Git) error {
 	if err != nil {
 		f := "no default branch: " + err.Error() + ": name it with git config init.defaultBranch <branch>, then se release"
 		_ = write(p, "", nil, []string{f})
-		return refusal("release.no-default-branch", "no default branch: "+err.Error(),
+		return refusal(errid.VcDefaultNone, "no default branch: "+err.Error(),
 			"the repository names its default branch", "git config init.defaultBranch <branch>, then se release")
 	}
 	rel := Branch(p)
@@ -163,13 +164,13 @@ func Run(p sio.HubPort, g Git) error {
 		if werr := write(p, "", nil, []string{cause + ": " + remedy}); werr != nil {
 			return werr
 		}
-		r := refusal("release.conflict", cause, rel+" takes "+main+" without a conflict", remedy)
+		r := refusal(errid.VcConflict, cause, rel+" takes "+main+" without a conflict", remedy)
 		r.Detail = map[string]any{"conflicts": conflicts}
 		return r
 	case err != nil:
 		cause := "the merge of " + main + " into " + rel + " failed: " + err.Error()
 		_ = write(p, "", nil, []string{cause + ": run se release again"})
-		return refusal("release.merge-failed", cause, rel+" takes "+main, "run se release again")
+		return refusal(errid.ReleaseMergeFailed, cause, rel+" takes "+main, "run se release again")
 	}
 	return write(p, "merged", []string{"merge of " + main + " into " + rel}, nil)
 }

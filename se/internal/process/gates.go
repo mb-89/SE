@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -127,8 +128,8 @@ type Brief struct {
 func BriefOf(r *Resolution, gate string) (Brief, error) {
 	g, ok := r.Use(gate)
 	if !ok || g.Kind != "gate" || g.Chapter == 0 {
-		return Brief{}, &msg.Refusal{ID: "process.gate", Cause: gate + " is no gate of a chapter", Expectation: "a gate of the process",
-			Remedy: "se state names the gates"}
+		return Brief{}, msg.Refuse(errid.ProcessGate, gate+" is no gate of a chapter", "a gate of the process",
+			"se state names the gates")
 	}
 	b := Brief{Gate: gate, Method: g.Notes, Report: g.Owns[0]}
 	for _, u := range r.Uses() {

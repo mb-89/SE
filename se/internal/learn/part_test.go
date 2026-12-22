@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -58,7 +59,7 @@ func TestLearnPartStarts(t *testing.T) {
 			t.Errorf("%s: notes/open holds %v; want the one local note", w.what, v.Messages)
 		}
 		var no *msg.Refusal // ER1.4: the refusal has the ID that says why, and se note shows it first
-		if !w.project && (!errors.As(askErr, &no) || no.ID != "notes.no-project") {
+		if !w.project && (!errors.As(askErr, &no) || no.ID != errid.NotesNoProject) {
 			t.Errorf("%s: notes/add gave %v; want the refusal notes.no-project", w.what, askErr)
 		}
 	}

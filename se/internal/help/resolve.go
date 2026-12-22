@@ -14,6 +14,7 @@ import (
 	"cuelang.org/go/cue/format"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/settings"
@@ -41,9 +42,9 @@ func SettingsOf(v sio.Value) ([]*msg.Settings, error) {
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Settings)
 		if !ok {
-			return nil, &msg.Refusal{ID: "msg.type", Cause: fmt.Sprintf("%s holds a %s, not a settings message", SettingsName,
-				msg.NameOf(m)), Expectation: SettingsName + " holds settings messages",
-				Remedy: "check the writer of " + SettingsName}
+			return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("%s holds a %s, not a settings message", SettingsName,
+				msg.NameOf(m)), SettingsName+" holds settings messages",
+				"check the writer of "+SettingsName)
 		}
 		if s.Session == "" {
 			out = append(out, s)
@@ -211,8 +212,8 @@ func Templates() (*templates.Set, error) {
 		if len(fs) > 0 {
 			cause += ": " + fs[0].Cause
 		}
-		return nil, &msg.Refusal{ID: "help.templates", Cause: cause, Expectation: "a template set that loads",
-			Remedy: "fix the template files the findings name"}
+		return nil, msg.Refuse(errid.HelpTemplates, cause, "a template set that loads",
+			"fix the template files the findings name")
 	}
 	return ts, nil
 }

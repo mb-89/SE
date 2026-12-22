@@ -3,6 +3,7 @@ package process
 import (
 	"fmt"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	registry "se/internal/resolve"
@@ -16,8 +17,8 @@ func Module(name string) (func(f sio.Files) ([]string, error), error) {
 	section := "module:\n  template: " + registry.Template + "\n"
 	manifest := fmt.Appendf(nil, "template: %s\nelement: %q\n", registry.Template, name)
 	if _, err := registry.Parse(sio.ProjectFile, manifest); err != nil {
-		return nil, &msg.Refusal{ID: "process.module.name", Cause: fmt.Sprintf("%q is not a module name", name),
-			Expectation: "lower-case letters, digits and -, with a letter first", Remedy: "se new --module <name>, with a name such as my-module"}
+		return nil, msg.Refuse(errid.ProcessModuleName, fmt.Sprintf("%q is not a module name", name),
+			"lower-case letters, digits and -, with a letter first", "se new --module <name>, with a name such as my-module")
 	}
 	return func(f sio.Files) ([]string, error) {
 		b, err := f.Read(sio.ProjectFile)

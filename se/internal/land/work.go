@@ -6,6 +6,7 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/state"
@@ -21,7 +22,7 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
-		return cli.Refuse("vc.default.none", vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
+		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
 	}
 	work, err := x.VCS.Branch()
 	flow := state.Flow(x.VCS)
@@ -34,11 +35,11 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 		return left(x, a, remote, main, done)
 	}
 	if remote == "" {
-		return cli.Refuse("land.remote.none", "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
+		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
 	}
 	head, err := x.VCS.Head("HEAD")
 	if err != nil {
-		return cli.Refuse("land.nothing", "no commit to push", "end a step with se <step>, then se push")
+		return cli.Refuse(errid.LandNothing, "no commit to push", "end a step with se <step>, then se push")
 	}
 	far, err := x.VCS.Head(remote + "/" + main)
 	if err == nil && far.ID == head.ID {
@@ -49,20 +50,20 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 		paths, err = x.VCS.Changed(far.ID)
 	}
 	if err != nil {
-		return cli.Fail("vc.git", "cannot list the files to push ("+vcs.Line(err)+")", "se push again")
+		return cli.Fail(errid.VcGit, "cannot list the files to push ("+vcs.Line(err)+")", "se push again")
 	}
 	if err := checks.First(x, 0); err != nil {
-		return cli.Fail("checks.failed", "cannot check the project ("+err.Error()+")", "se check --all, then se push")
+		return cli.Fail(errid.ChecksFailed, "cannot check the project ("+err.Error()+")", "se check --all, then se push")
 	}
 	r, err := checks.Blocking(x, paths)
 	if err != nil {
-		return cli.Fail("checks.failed", "cannot check the work ("+err.Error()+")", "se push again")
+		return cli.Fail(errid.ChecksFailed, "cannot check the work ("+err.Error()+")", "se push again")
 	}
 	if len(r.Blocking) > 0 {
-		return cli.RefuseAll("land.push.blocked", "stop the push", "fix each one below, commit, then se push", blocking(r.Blocking))
+		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", blocking(r.Blocking))
 	}
 	if err := x.VCS.Push(remote, main); err != nil {
-		return cli.Refuse("land.remote.refused", fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
+		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
 	}
 	return left(x, r.Tell(cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))), remote, main, done)
 }

@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/tools/benchmark"
@@ -102,8 +103,8 @@ func New(port sio.HubPort, o Options) *Benchmark { return &Benchmark{o: o, port:
 const link = "ch7/i2/packages/BM1.2.md"
 
 // refusal gives a Q5 refusal (DEC-U81).
-func refusal(id, cause, expectation, remedy string) *msg.Refusal {
-	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy, Link: link}
+func refusal(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
+	return msg.Refuse(id, cause, expectation, remedy).See(link)
 }
 
 // Serve answers benchmark/run and benchmark/history until stop.
@@ -124,12 +125,12 @@ func (b *Benchmark) Serve() (stop func(), err error) {
 func checked(ask msg.Message, kind string, allowed ...string) (*msg.Request, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok || (r.Kind != "" && r.Kind != kind) {
-		return nil, refusal("benchmark.bad-ask", "the ask is not a request of "+kind,
+		return nil, refusal(errid.MsgType, "the ask is not a request of "+kind,
 			"the benchmark answers "+kind+" here", "ask the element that answers it")
 	}
 	for k := range r.Args {
 		if !slices.Contains(allowed, k) {
-			return nil, refusal("benchmark.bad-ask", kind+" takes no arg "+k,
+			return nil, refusal(errid.BenchmarkBadAsk, kind+" takes no arg "+k,
 				"the contract of "+kind+" takes "+strings.Join(allowed, " and "), "leave out "+k)
 		}
 	}
@@ -144,7 +145,7 @@ func (b *Benchmark) Run(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	if v, ok := r.Args["no_ask"]; ok && v != true {
-		return nil, refusal("benchmark.bad-ask", fmt.Sprintf("no_ask is %v", v),
+		return nil, refusal(errid.BenchmarkBadAsk, fmt.Sprintf("no_ask is %v", v),
 			"no_ask is true, or not given", "give --no-ask for a run, or leave it out for the question")
 	}
 	if r.Args["no_ask"] != true {
@@ -165,7 +166,7 @@ func LoadSuite(fsys fs.FS) ([]Task, string, error) {
 	}
 	names, err := fs.Glob(fsys, "*.md")
 	if err != nil {
-		return nil, "", refusal("benchmark.suite-unreadable", "the suite cannot be read: "+err.Error(),
+		return nil, "", refusal(errid.BenchmarkSuiteUnreadable, "the suite cannot be read: "+err.Error(),
 			"tools/benchmark/suite/ holds one .md file per task", "check the folder tools/benchmark/suite/")
 	}
 	sort.Strings(names)
@@ -174,7 +175,7 @@ func LoadSuite(fsys fs.FS) ([]Task, string, error) {
 	for _, n := range names {
 		data, err := fs.ReadFile(fsys, n)
 		if err != nil {
-			return nil, "", refusal("benchmark.suite-unreadable", "the task "+n+" cannot be read: "+err.Error(),
+			return nil, "", refusal(errid.BenchmarkSuiteUnreadable, "the task "+n+" cannot be read: "+err.Error(),
 				"each task of tools/benchmark/suite/ can be read", "check the file tools/benchmark/suite/"+n)
 		}
 		h := sha256.Sum256(data)
@@ -191,7 +192,7 @@ func LoadSuite(fsys fs.FS) ([]Task, string, error) {
 }
 
 func emptySuite() error {
-	return refusal("benchmark.empty-suite", "the suite holds no task",
+	return refusal(errid.BenchmarkEmptySuite, "the suite holds no task",
 		"tools/benchmark/suite/ holds one .md file per task", "add the tasks of the suite, then run again")
 }
 
@@ -209,7 +210,7 @@ func (b *Benchmark) unchanged(tasks []Task, hash string) error {
 			break
 		}
 	}
-	return refusal("benchmark.task-changed", "the task "+changed+" changed during the run",
+	return refusal(errid.BenchmarkTaskChanged, "the task "+changed+" changed during the run",
 		"the tasks are read unchanged for the whole run (IF7.a)",
 		"leave tools/benchmark/suite/ alone while a run goes, then run again; no record was written")
 }
@@ -230,7 +231,7 @@ func (b *Benchmark) run() (*msg.Answer, error) {
 		return nil, err
 	}
 	if b.o.Outcomes == nil || b.o.Clock == nil {
-		return nil, refusal("benchmark.no-outcomes", "this SE cannot read the outcome of a session",
+		return nil, refusal(errid.BenchmarkNoOutcomes, "this SE cannot read the outcome of a session",
 			"the benchmark has a clock and a reader of the outcomes", "run the benchmark from an SE that has them")
 	}
 	at := b.o.Clock.Now().UTC().Format(time.RFC3339)
@@ -300,12 +301,12 @@ func (b *Benchmark) start(t Task, a string) (*msg.Session, error) {
 		return nil, err
 	}
 	if len(ms) != 1 {
-		return nil, refusal("benchmark.no-session", fmt.Sprintf("session/start gave %d messages", len(ms)),
+		return nil, refusal(errid.BenchmarkNoSession, fmt.Sprintf("session/start gave %d messages", len(ms)),
 			"session/start gives one session", "check the agent binding's session/start")
 	}
 	s, ok := ms[0].(*msg.Session)
 	if !ok || s.Session == "" {
-		return nil, refusal("benchmark.no-session", "session/start gave no session",
+		return nil, refusal(errid.BenchmarkNoSession, "session/start gave no session",
 			"session/start gives one session", "check the agent binding's session/start")
 	}
 	return s, nil
@@ -473,14 +474,14 @@ func (b *Benchmark) History(ask msg.Message) ([]msg.Message, error) {
 	}
 	filter, _ := r.Args["filter"].(string)
 	if v, ok := r.Args["filter"]; ok && (filter == "" || v == nil) {
-		return nil, refusal("benchmark.bad-ask", "the filter is not a text", "a filter in the filter language",
+		return nil, refusal(errid.BenchmarkBadAsk, "the filter is not a text", "a filter in the filter language",
 			"give the filter as a text, for example model: opus*")
 	}
 	head := 0
 	if v, ok := r.Args["head"]; ok {
 		n, isNum := number(v)
 		if !isNum || n < 1 || n != math.Trunc(n) {
-			return nil, refusal("benchmark.bad-ask", fmt.Sprintf("head is %v", v), "head is a whole number above 0",
+			return nil, refusal(errid.BenchmarkBadAsk, fmt.Sprintf("head is %v", v), "head is a whole number above 0",
 				"give --head 3, or leave it out")
 		}
 		head = int(n)

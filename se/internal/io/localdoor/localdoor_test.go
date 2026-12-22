@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -103,8 +104,8 @@ func TestPortChoice(t *testing.T) {
 	}
 	_, err := Choose("alice", func(int) bool { return true })
 	var r *msg.Refusal
-	if !errors.As(err, &r) || r.ID != IDNone || r.Remedy == "" {
-		t.Errorf("a full range: %v; want the refusal %s with a remedy", err, IDNone)
+	if !errors.As(err, &r) || r.ID != errid.HubPortNone || r.Remedy == "" {
+		t.Errorf("a full range: %v; want the refusal %s with a remedy", err, errid.HubPortNone)
 	}
 	if Last-First+1 != 32 || First != 27183 {
 		t.Errorf("the range %d..%d", First, Last)
@@ -156,8 +157,8 @@ func TestPortTaken(t *testing.T) {
 	if addr != "127.0.0.1:27190" {
 		t.Errorf("listened on %q; want the loopback address and the port of hook.json", addr)
 	}
-	if len(got) != 1 || got[0].ID != IDTaken || !strings.Contains(got[0].Remedy, "RUNME setup install --new-port") {
-		t.Errorf("refusals %+v; want one %s with the remedy RUNME setup install --new-port", got, IDTaken)
+	if len(got) != 1 || got[0].ID != errid.HubPortTaken || !strings.Contains(got[0].Remedy, "RUNME setup install --new-port") {
+		t.Errorf("refusals %+v; want one %s with the remedy RUNME setup install --new-port", got, errid.HubPortTaken)
 	}
 }
 
@@ -209,11 +210,11 @@ func TestConfigPath(t *testing.T) {
 // A broken hook.json is an error with an ID; a good one reads back.
 func TestDecode(t *testing.T) {
 	var r *msg.Refusal
-	if _, err := Decode([]byte(`{"port":"x"}`)); !errors.As(err, &r) || r.ID != IDConfig {
-		t.Errorf("broken: %v; want %s", err, IDConfig)
+	if _, err := Decode([]byte(`{"port":"x"}`)); !errors.As(err, &r) || r.ID != errid.HubPortConfig {
+		t.Errorf("broken: %v; want %s", err, errid.HubPortConfig)
 	}
-	if _, err := Decode([]byte(`{"port":27190}`)); !errors.As(err, &r) || r.ID != IDConfig {
-		t.Errorf("no token: %v; want %s", err, IDConfig)
+	if _, err := Decode([]byte(`{"port":27190}`)); !errors.As(err, &r) || r.ID != errid.HubPortConfig {
+		t.Errorf("no token: %v; want %s", err, errid.HubPortConfig)
 	}
 	c := Config{Port: 27190, Token: "t"}
 	if got, err := Decode(c.Bytes()); err != nil || got != c {

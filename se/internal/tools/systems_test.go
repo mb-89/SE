@@ -46,7 +46,7 @@ func TestToolIDsRenamed(t *testing.T) {
 		r := newRig(t)
 		_, _, _, err := r.launch(t, set(r))
 		var ref *msg.Refusal
-		if !errors.As(err, &ref) || ref.ID != id || ref.Cause == "" || ref.Remedy == "" {
+		if !errors.As(err, &ref) || ref.ID.String() != id || ref.Cause == "" || ref.Remedy == "" {
 			t.Errorf("%s: %#v; want a refusal with that ID, a cause and a remedy", id, err)
 		}
 	}

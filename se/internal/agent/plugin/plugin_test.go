@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"se/internal/agent/statusbar"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -173,8 +174,8 @@ func TestHooksFileChecked(t *testing.T) {
 		{"a bad matcher", []Hook{{Event: "PreToolUse", Matcher: "(", HTTP: true}}, good},
 	} {
 		b, err := HooksFile(c.rows, c.door)
-		if err == nil || b != nil || !strings.Contains(err.Error(), IDInvalid) {
-			t.Errorf("%s: %q, %v; want no file and the error %s", c.what, b, err, IDInvalid)
+		if err == nil || b != nil || !strings.Contains(err.Error(), errid.AgentHookInvalid.String()) {
+			t.Errorf("%s: %q, %v; want no file and the error %s", c.what, b, err, errid.AgentHookInvalid)
 		}
 	}
 	in := input(t)

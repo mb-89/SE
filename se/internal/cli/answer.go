@@ -8,17 +8,28 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/errid"
 	sio "se/internal/io"
 )
 
 // Note is one line of cause and remedy. The ID of an error, <module>.<what>, comes first on the line (ER1.0); se help <id>
 // explains it.
-type Note struct{ ID, Cause, Remedy string }
+type Note struct {
+	ID            errid.ID
+	Cause, Remedy string
+}
 
 // note makes a Note of one line (C43): of a text with several lines, such as a program's output, the first line
 // that is not blank.
-func note(id, cause, remedy string) Note {
-	n := Note{id, first(cause), first(remedy)}
+func note(id errid.ID, cause, remedy string) Note {
+	n := hint(cause, remedy)
+	n.ID = id
+	return n
+}
+
+// hint is note for a warning, which has no ID.
+func hint(cause, remedy string) Note {
+	n := Note{Cause: first(cause), Remedy: first(remedy)}
 	if sio.NoIdentity(cause) && !strings.Contains(remedy, IdentityRemedy) {
 		n.Remedy = IdentityRemedy + "; then " + n.Remedy
 	}
@@ -46,7 +57,7 @@ func first(s string) string {
 }
 
 func (n Note) line(kind string) string {
-	return "se: " + kind + ": " + named(n.ID, n.Cause) + "; remedy: " + n.Remedy
+	return "se: " + kind + ": " + named(n.ID.String(), n.Cause) + "; remedy: " + n.Remedy
 }
 
 // named puts the ID of an error before its cause; "" is no ID.
@@ -105,13 +116,13 @@ func (a Answer) Report(fs ...api.Finding) Answer {
 func Result(s string) Answer { return Answer{Result: s} }
 
 // Refuse answers a refusal. id is the ID of the error, which a manifest declares.
-func Refuse(id, cause, remedy string) Answer {
+func Refuse(id errid.ID, cause, remedy string) Answer {
 	return Answer{Kind: Refusal, Note: note(id, cause, remedy)}
 }
 
 // RefuseAll answers a refusal for all the causes at once, with the ID of the whole: a single one as Refuse does, and more as a line for each one under
 // what they stop, so that nobody meets them one after the other.
-func RefuseAll(id, stop, remedy string, each []Note) Answer {
+func RefuseAll(id errid.ID, stop, remedy string, each []Note) Answer {
 	if len(each) == 1 {
 		return Refuse(each[0].ID, each[0].Cause, each[0].Remedy)
 	}
@@ -123,7 +134,7 @@ func RefuseAll(id, stop, remedy string, each []Note) Answer {
 }
 
 // Fail answers SE's own failure, with the ID of the error.
-func Fail(id, cause, remedy string) Answer {
+func Fail(id errid.ID, cause, remedy string) Answer {
 	return Answer{Kind: Critical, Note: note(id, cause, remedy)}
 }
 
@@ -132,7 +143,7 @@ func Stub() Answer { return Answer{Kind: NotBuilt} }
 
 // Warn adds a warning to a result, or to the stand-in of a part not built yet.
 func (a Answer) Warn(cause, remedy string) Answer {
-	a.Warnings = append(a.Warnings, note("", cause, remedy))
+	a.Warnings = append(a.Warnings, hint(cause, remedy))
 	return a
 }
 
@@ -152,7 +163,7 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 	case Refusal:
 		fmt.Fprintln(stderr, a.Note.line("refused"))
 		for i, n := range a.Each {
-			fmt.Fprintf(stderr, "  %d. %s; remedy: %s\n", i+1, named(n.ID, n.Cause), n.Remedy)
+			fmt.Fprintf(stderr, "  %d. %s; remedy: %s\n", i+1, named(n.ID.String(), n.Cause), n.Remedy)
 		}
 	case Critical:
 		fmt.Fprintln(stderr, a.Note.line("critical"))
@@ -180,7 +191,7 @@ func (a Answer) Event(event string) sio.Answer {
 		}
 		ans.Context = strings.Join(lines, "\n")
 	case Refusal:
-		ans.Refuse, ans.Reason, ans.Remedy = true, "se: refused: "+named(a.Note.ID, a.Note.Cause), a.Note.Remedy
+		ans.Refuse, ans.Reason, ans.Remedy = true, "se: refused: "+named(a.Note.ID.String(), a.Note.Cause), a.Note.Remedy
 	case Critical:
 		ans.Notice = a.Note.line("critical")
 	}

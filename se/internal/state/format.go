@@ -3,6 +3,7 @@ package state
 import (
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 )
 
 // Newer is a stored file in a newer major format than this SE reads (C41).
@@ -17,5 +18,5 @@ func unreadable(err error, remedy string) cli.Answer {
 	if id, cause, r, ok := api.AsRefusal(err); ok {
 		return cli.Refuse(id, cause, r)
 	}
-	return cli.Fail("state.read", err.Error(), remedy)
+	return cli.Fail(errid.StateRead, err.Error(), remedy)
 }

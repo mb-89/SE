@@ -17,6 +17,7 @@ import (
 
 	"se/internal/agent"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -161,9 +162,9 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		return result(cli.NotBuiltLine(t), true)
 	}
 	if s.Hub == nil {
-		return result(cli.RefusedLine(&msg.Refusal{ID: "mcp.hub.none", Cause: "no hub in this run",
-			Expectation: "the tool " + t.AgentName() + " asks the hub of the machine",
-			Remedy:      "start se mcp from the se binary, which starts the hub"}), true)
+		return result(cli.RefusedLine(msg.Refuse(errid.HubNone, "no hub in this run",
+			"the tool "+t.AgentName()+" asks the hub of the machine",
+			"start se mcp from the se binary, which starts the hub")), true)
 	}
 	p, err := s.Hub.Port(Instance)
 	if err != nil {
@@ -185,7 +186,7 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		}
 		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
 			refused = true
-			lines = append(lines, cli.RefusedLine(&msg.Refusal{ID: cli.GuardID(v), Cause: v.Cause, Expectation: v.Expectation, Remedy: v.Remedy}))
+			lines = append(lines, cli.VerdictLine(v))
 			continue
 		}
 		if txt := cli.Show(m); txt != "" {
@@ -258,8 +259,8 @@ func Schema(t resolve.Tool) map[string]any {
 // corrected, and the corrections come back (RG1.4); two readings are refused, naming both.
 func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Correction, error) {
 	bad := func(cause string) error {
-		return &msg.Refusal{ID: "mcp.args.invalid", Cause: cause, Expectation: "the arguments of the input schema of " + t.AgentName(),
-			Remedy: "call " + t.AgentName() + " with the arguments its schema lists"}
+		return msg.Refuse(errid.McpArgsInvalid, cause, "the arguments of the input schema of "+t.AgentName(),
+			"call "+t.AgentName()+" with the arguments its schema lists")
 	}
 	byKey := map[string]resolve.Input{}
 	for _, in := range t.Inputs {

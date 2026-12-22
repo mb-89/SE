@@ -10,6 +10,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 )
 
@@ -46,13 +47,13 @@ func prefix(kind string) string {
 // outside one, foreign is the se new that makes the place one (state.NewRemedy); "" in an SE project.
 func Raid(x sio.IO, args []string, foreign string) cli.Answer {
 	if foreign != "" {
-		return cli.Refuse("state.foreign", "foreign project: SE keeps no RAID register here", foreign)
+		return cli.Refuse(errid.StateForeign, "foreign project: SE keeps no RAID register here", foreign)
 	}
 	if len(args) > 0 && args[0] == "close" {
 		return closeRaid(x, args[1:])
 	}
 	if len(args) == 0 || args[0] != "add" {
-		return cli.Refuse("cli.usage", "se raid knows add and close", raidUsage+"; "+closeUsage)
+		return cli.Refuse(errid.CliUsage, "se raid knows add and close", raidUsage+"; "+closeUsage)
 	}
 	e, a := parseRaid(x, args[1:])
 	if a.Kind != cli.Done {
@@ -80,7 +81,7 @@ func Raid(x sio.IO, args []string, foreign string) cli.Answer {
 		return cli.Refuse(id, cause, remedy)
 	}
 	if err != nil {
-		return cli.Fail("state.write", "cannot add to "+raidPath+" ("+err.Error()+")", "check "+raidPath+", then se raid add again")
+		return cli.Fail(errid.StateWrite, "cannot add to "+raidPath+" ("+err.Error()+")", "check "+raidPath+", then se raid add again")
 	}
 	return cli.Result(e[0] + " added")
 }
@@ -88,13 +89,13 @@ func Raid(x sio.IO, args []string, foreign string) cli.Answer {
 // parseRaid reads the type, the entry and the options of `se raid add`, or answers the refusal.
 func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 	var e entry
-	refuse := func(cause string) (entry, cli.Answer) { return e, cli.Refuse("learn.raid.entry", cause, raidUsage) }
+	refuse := func(cause string) (entry, cli.Answer) { return e, cli.Refuse(errid.LearnRaidEntry, cause, raidUsage) }
 	if len(args) == 0 {
 		return refuse("se raid add needs a type and an entry")
 	}
 	if prefix(args[0]) == "" {
 		near := cli.Closest(args[0], []string{"assumption", "dependency", "issue", "risk"})
-		return e, cli.Refuse("learn.raid.entry", "no RAID type "+args[0], "use "+strings.Join(near, " or "))
+		return e, cli.Refuse(errid.LearnRaidEntry, "no RAID type "+args[0], "use "+strings.Join(near, " or "))
 	}
 	e[1] = args[0]
 	var words []string
@@ -130,7 +131,7 @@ func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 		case e[3] == "" || e[4] == "":
 			return refuse("a risk needs its probability and impact (--p, --i)")
 		case e.impact() >= highImpact && e[5] == "":
-			return e, cli.Refuse("learn.raid.entry", fmt.Sprintf("a risk with impact %d or more needs a tripwire", highImpact),
+			return e, cli.Refuse(errid.LearnRaidEntry, fmt.Sprintf("a risk with impact %d or more needs a tripwire", highImpact),
 				`add --tripwire "<the sign that it comes true>"`)
 		}
 	}
@@ -168,7 +169,7 @@ func insertRow(b []byte, row string) []byte {
 // and the reason in the list of closed entries below the table. A closed risk is no longer a high risk.
 func closeRaid(x sio.IO, args []string) cli.Answer {
 	if len(args) != 3 || args[1] != "--reason" || strings.TrimSpace(args[2]) == "" {
-		return cli.Refuse("cli.usage", "se raid close takes an id and a reason", closeUsage)
+		return cli.Refuse(errid.CliUsage, "se raid close takes an id and a reason", closeUsage)
 	}
 	id, why := args[0], strings.Join(strings.Fields(args[2]), " ")
 	var refusal cli.Answer
@@ -183,13 +184,13 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 		}
 		switch {
 		case !slices.Contains(ids, id) && len(ids) == 0:
-			refusal = cli.Refuse("learn.raid.unknown", "no entry "+id+" in "+raidPath, "add it with se raid add")
+			refusal = cli.Refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidPath, "add it with se raid add")
 			return nil, nil
 		case !slices.Contains(ids, id):
-			refusal = cli.Refuse("learn.raid.unknown", "no entry "+id+" in "+raidPath, "use "+strings.Join(cli.Closest(id, ids), " or "))
+			refusal = cli.Refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidPath, "use "+strings.Join(cli.Closest(id, ids), " or "))
 			return nil, nil
 		case closed[id]:
-			refusal = cli.Refuse("learn.raid.closed", id+" is closed already", "nothing to do")
+			refusal = cli.Refuse(errid.LearnRaidClosed, id+" is closed already", "nothing to do")
 			return nil, nil
 		}
 		s := strings.TrimRight(string(old), "\n") + "\n"
@@ -203,7 +204,7 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(id, cause, remedy)
 	}
 	if err != nil {
-		return cli.Fail("state.write", "cannot close "+id+" in "+raidPath+" ("+err.Error()+")", "check "+raidPath+", then se raid close again")
+		return cli.Fail(errid.StateWrite, "cannot close "+id+" in "+raidPath+" ("+err.Error()+")", "check "+raidPath+", then se raid close again")
 	}
 	if refusal.Kind == cli.Refusal {
 		return refusal

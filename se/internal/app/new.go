@@ -55,8 +55,8 @@ func serveNew(p sio.HubPort, x sio.IO) (stop func(), err error) {
 		}
 		a := newProject(x, args)
 		if a.Kind != cli.Done {
-			return nil, &msg.Refusal{ID: a.Note.ID, Cause: a.Note.Cause, Expectation: "a name for a new folder, or a Git repository",
-				Remedy: a.Note.Remedy}
+			return nil, msg.Refuse(a.Note.ID, a.Note.Cause, "a name for a new folder, or a Git repository",
+				a.Note.Remedy)
 		}
 		return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Result}}, nil
 	})

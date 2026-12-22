@@ -3,6 +3,8 @@ package cli
 import (
 	"strings"
 	"testing"
+
+	"se/internal/errid"
 )
 
 // Finding 12 of the wave 1 review: every answer line is one line, also when the cause holds git's text.
@@ -16,7 +18,7 @@ func TestOneLine(t *testing.T) {
 		{"\n \nfatal: no branch\nmore\n", "fatal: no branch"},
 		{"one line", "one line"},
 	} {
-		for _, a := range []Answer{Refuse("", c.cause, "r\nmore"), Fail("", c.cause, "r\nmore"), Result("ok").Warn(c.cause, "r\nmore")} {
+		for _, a := range []Answer{Refuse(errid.ID{}, c.cause, "r\nmore"), Fail(errid.ID{}, c.cause, "r\nmore"), Result("ok").Warn(c.cause, "r\nmore")} {
 			var out, errs strings.Builder
 			a.Write("x", &out, &errs)
 			if e := errs.String(); e != "se: "+[]string{"", "refused", "critical"}[a.Kind]+": "+c.want+"; remedy: r\n" && a.Kind != Done ||
@@ -31,11 +33,11 @@ func TestOneLine(t *testing.T) {
 func TestNoIdentityHasItsRemedy(t *testing.T) {
 	for _, cause := range []string{"cannot merge work (Committer identity unknown\n\n*** Please)", "no commit (fatal: unable to auto-detect email address (got 'a@b.(none)'))",
 		"no commit (fatal: empty ident name (for <a@b>) not allowed)"} {
-		if got := Fail("", cause, "se push again").Note.Remedy; got != IdentityRemedy+"; then se push again" {
+		if got := Fail(errid.ID{}, cause, "se push again").Note.Remedy; got != IdentityRemedy+"; then se push again" {
 			t.Errorf("%s: %q", cause, got)
 		}
 	}
-	if got := Fail("", "Author identity unknown", IdentityRemedy).Note.Remedy; got != IdentityRemedy {
+	if got := Fail(errid.ID{}, "Author identity unknown", IdentityRemedy).Note.Remedy; got != IdentityRemedy {
 		t.Errorf("twice: %q", got)
 	}
 }
@@ -46,11 +48,11 @@ func TestRefusalLineHasID(t *testing.T) {
 		a    Answer
 		line string
 	}{
-		{Refuse("tools.no-go", "c", "r"), "se: refused: tools.no-go: c; remedy: r\n"},
-		{Fail("tools.no-go", "c", "r"), "se: critical: tools.no-go: c; remedy: r\n"},
-		{Refuse("", "c", "r"), "se: refused: c; remedy: r\n"},
-		{RefuseAll("land.push.blocked", "stop it", "r", []Note{{ID: "tools.no-go", Cause: "c", Remedy: "r"}}), "se: refused: tools.no-go: c; remedy: r\n"},
-		{RefuseAll("land.push.blocked", "stop it", "r", []Note{{ID: "tools.no-go", Cause: "c", Remedy: "r"}, {Cause: "d", Remedy: "s"}}),
+		{Refuse(errid.ToolsNoGo, "c", "r"), "se: refused: tools.no-go: c; remedy: r\n"},
+		{Fail(errid.ToolsNoGo, "c", "r"), "se: critical: tools.no-go: c; remedy: r\n"},
+		{Refuse(errid.ID{}, "c", "r"), "se: refused: c; remedy: r\n"},
+		{RefuseAll(errid.LandPushBlocked, "stop it", "r", []Note{{ID: errid.ToolsNoGo, Cause: "c", Remedy: "r"}}), "se: refused: tools.no-go: c; remedy: r\n"},
+		{RefuseAll(errid.LandPushBlocked, "stop it", "r", []Note{{ID: errid.ToolsNoGo, Cause: "c", Remedy: "r"}, {Cause: "d", Remedy: "s"}}),
 			"se: refused: land.push.blocked: 2 errors stop it; remedy: r\n  1. tools.no-go: c; remedy: r\n  2. d; remedy: s\n"},
 	} {
 		var out, errs strings.Builder
@@ -58,7 +60,7 @@ func TestRefusalLineHasID(t *testing.T) {
 			t.Errorf("%q; want %q", errs.String(), c.line)
 		}
 	}
-	if e := Refuse("tools.no-go", "c", "r").Event("pre-tool"); e.Reason != "se: refused: tools.no-go: c" || e.Remedy != "r" {
+	if e := Refuse(errid.ToolsNoGo, "c", "r").Event("pre-tool"); e.Reason != "se: refused: tools.no-go: c" || e.Remedy != "r" {
 		t.Errorf("the reason of the hook: %+v", e)
 	}
 }

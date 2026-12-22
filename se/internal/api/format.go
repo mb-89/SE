@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"se/internal/errid"
 )
 
 // Newer is a stored file in a newer major format than this SE reads (C41).
@@ -13,8 +15,8 @@ type Newer struct{ Format string }
 func (e Newer) Error() string { _, c, r := e.Refusal(); return c + "; " + r }
 
 // Refusal gives the ID, the cause and the remedy of the refusal (C43).
-func (e Newer) Refusal() (id, cause, remedy string) {
-	return "state.newer", e.Format + " is newer than this SE reads", "run RUNME --upgrade"
+func (e Newer) Refusal() (id errid.ID, cause, remedy string) {
+	return errid.StateNewer, e.Format + " is newer than this SE reads", "run RUNME --upgrade"
 }
 
 // CheckFormat checks the format a reader met (got, "findings/2") against the one it reads (want, "findings/1")
@@ -40,8 +42,8 @@ type Unreadable struct{ Path, Format, Cause string }
 func (e Unreadable) Error() string { return e.Path + ": " + e.Cause }
 
 // Refusal gives the ID, the cause and the remedy of the refusal (C43).
-func (e Unreadable) Refusal() (id, cause, remedy string) {
-	return "state.format", e.Path + " cannot be read (" + e.Cause + ")",
+func (e Unreadable) Refusal() (id errid.ID, cause, remedy string) {
+	return errid.StateFormat, e.Path + " cannot be read (" + e.Cause + ")",
 		"make it " + e.Format + " (its format line, then its content), or move it away; then run the command again"
 }
 
@@ -61,13 +63,13 @@ func Format(path, got, want string) error {
 
 // AsRefusal gives the ID, the cause and the remedy of an error that is a refusal (C43 use 2): a stored file that is newer
 // than this SE reads (Newer) or that it cannot read (Unreadable).
-func AsRefusal(err error) (id, cause, remedy string, ok bool) {
+func AsRefusal(err error) (id errid.ID, cause, remedy string, ok bool) {
 	var r interface {
-		Refusal() (string, string, string)
+		Refusal() (errid.ID, string, string)
 	}
 	if errors.As(err, &r) {
 		id, cause, remedy = r.Refusal()
 		return id, cause, remedy, true
 	}
-	return "", "", "", false
+	return errid.ID{}, "", "", false
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/state"
@@ -21,14 +22,14 @@ const showcasePrompt = "The project: a tool that renames photos by the date they
 func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 	found := install.Found(x.Programs)
 	if len(found) == 0 {
-		return cli.Refuse("app.showcase.agent", "the showcase needs an agent", "install Claude Code or Copilot, then RUNME setup install")
+		return cli.Refuse(errid.AppShowcaseAgent, "the showcase needs an agent", "install Claude Code or Copilot, then RUNME setup install")
 	}
 	name := "se-showcase-" + x.Clock.Now().Format("20060102-150405")
 	here, folder := x, name
 	if x.Temp != "" && x.At != nil && x.OS != nil {
 		var err error
 		if folder, err = x.OS.Join(x.Temp, name); err != nil {
-			return cli.Fail("app.showcase.folder", "cannot name the folder of the showcase ("+err.Error()+")", "se showcase again")
+			return cli.Fail(errid.AppShowcaseFolder, "cannot name the folder of the showcase ("+err.Error()+")", "se showcase again")
 		}
 		here = at(x, x.Temp)
 	}

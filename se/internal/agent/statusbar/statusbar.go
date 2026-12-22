@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"se/internal/agent"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/msg"
@@ -82,12 +83,10 @@ func Render(state, record sio.Value) (Feed, error) {
 	}
 	if s.V > msg.Version("state") {
 		f.Step = "SE is older than the status: update se"
-		return f, &msg.Refusal{
-			ID:          "agent.status.newer",
-			Cause:       fmt.Sprintf("%s holds a state message of version %d; this SE reads version %d", StateName, s.V, msg.Version("state")),
-			Expectation: fmt.Sprintf("a state message of version %d", msg.Version("state")),
-			Remedy:      "update se, so that the status band reads the newer status",
-		}
+		return f, msg.Refuse(errid.AgentStatusNewer,
+			fmt.Sprintf("%s holds a state message of version %d; this SE reads version %d", StateName, s.V, msg.Version("state")),
+			fmt.Sprintf("a state message of version %d", msg.Version("state")),
+			"update se, so that the status band reads the newer status")
 	}
 	if name, ok := s.Values["foreign"].(string); ok && name != "" {
 		f.Step = msg.NoMarker

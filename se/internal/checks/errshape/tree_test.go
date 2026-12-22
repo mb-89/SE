@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"se/internal/checks/errshape"
+	"se/internal/errid"
 	"se/internal/resolve"
 )
 
@@ -22,21 +23,10 @@ func TestErrorsHaveTheirShape(t *testing.T) {
 	ids := map[string]bool{}
 	for _, m := range ms {
 		for _, e := range m.Errors {
-			ids[e.ID] = true
+			ids[errid.Name(e.ID)] = true
 		}
 	}
 	top := filepath.Join("..", "..", "..")
-	constant := func(dir, name string) (string, bool) {
-		files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
-		for _, f := range files {
-			if b, err := os.ReadFile(f); err == nil {
-				if v, ok := errshape.Consts(b)[name]; ok {
-					return v, true
-				}
-			}
-		}
-		return "", false
-	}
 	n := 0
 	for _, root := range []string{"internal", "cmd", "process", "std", "tools", "tests"} {
 		err := filepath.WalkDir(filepath.Join(top, filepath.FromSlash(root)), func(p string, d fs.DirEntry, err error) error {
@@ -50,12 +40,6 @@ func TestErrorsHaveTheirShape(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			at := func(pkg string) string {
-				if pkg == "" {
-					return filepath.Dir(p)
-				}
-				return filepath.Join(top, filepath.FromSlash(strings.TrimPrefix(pkg, "se/")))
-			}
 			rel, _ := filepath.Rel(top, p)
 			own := "se/" + filepath.ToSlash(rel)
 			doors := map[string]errshape.Door{}
@@ -66,9 +50,8 @@ func TestErrorsHaveTheirShape(t *testing.T) {
 				}
 			}
 			n += len(doors)
-			for _, x := range errshape.Find(own, b, errshape.Project{Declared: func(id string) bool { return ids[id] },
-				Constant: func(pkg, name string) (string, bool) { return constant(at(pkg), name) }, Doors: doors}) {
-				t.Errorf("%s:%d: the error has %s", rel, x.Line, strings.Join(x.Misses, ", "))
+			for _, x := range errshape.Find(own, b, errshape.Project{Registered: func(name string) bool { return ids[name] }, Doors: doors}) {
+				t.Errorf("%s:%d: %s; remedy: %s", rel, x.Line, x.Cause, x.Remedy)
 			}
 			return nil
 		})

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -47,9 +48,9 @@ func (r *Runner) RunRaw(data []byte) ([]msg.Message, error) {
 }
 
 // refusal is a Q5 refusal of programs/run, with the ID of the error that module.yaml declares.
-func refusal(id, cause, remedy string) *msg.Refusal {
-	return &msg.Refusal{ID: id, Cause: cause, Remedy: remedy,
-		Expectation: "args {program: one of " + strings.Join(RunList(), ", ") + ", args: a list of strings}"}
+func refusal(id errid.ID, cause, remedy string) *msg.Refusal {
+	return msg.Refuse(id, cause,
+		"args {program: one of "+strings.Join(RunList(), ", ")+", args: a list of strings}", remedy)
 }
 
 // Run runs the program of the ask and answers its output: stdout, then stderr. A non-zero exit is an answer
@@ -57,12 +58,12 @@ func refusal(id, cause, remedy string) *msg.Refusal {
 func (r *Runner) Run(ask msg.Message) ([]msg.Message, error) {
 	q, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, refusal("programs.ask.invalid", fmt.Sprintf("programs/run got a %s message", msg.NameOf(ask)), "send a request")
+		return nil, refusal(errid.MsgType, fmt.Sprintf("programs/run got a %s message", msg.NameOf(ask)), "send a request")
 	}
 	if want := msg.Version("request"); q.V != 0 && q.V != want {
-		return nil, &msg.Refusal{ID: "programs.ask.newer", Cause: fmt.Sprintf("request v%d is not the version this se reads (v%d)", q.V, want),
-			Expectation: fmt.Sprintf("request with v %d", want),
-			Remedy:      "update se on this machine, so that every process on the hub reads the same versions"}
+		return nil, msg.Refuse(errid.ProgramsAskNewer, fmt.Sprintf("request v%d is not the version this se reads (v%d)", q.V, want),
+			fmt.Sprintf("request with v %d", want),
+			"update se on this machine, so that every process on the hub reads the same versions")
 	}
 	program, args, err := within(q.Args)
 	if err != nil {
@@ -78,7 +79,7 @@ func (r *Runner) Run(ask msg.Message) ([]msg.Message, error) {
 		if strings.Contains(err.Error(), "remedy: ") {
 			remedy = err.Error()[strings.Index(err.Error(), "remedy: ")+len("remedy: "):]
 		}
-		return nil, refusal("programs.run.failed", "programs/run could not run "+program+": "+err.Error(), remedy)
+		return nil, refusal(errid.ProgramsRunFailed, "programs/run could not run "+program+": "+err.Error(), remedy)
 	}
 	a := &msg.Answer{Text: res.Stdout + res.Stderr}
 	if err := r.log(q.Session, Line(program, args)); err != nil { // the program ran: answer, and say the log lost it
@@ -91,13 +92,13 @@ func (r *Runner) Run(ask msg.Message) ([]msg.Message, error) {
 func within(a map[string]any) (string, []string, error) {
 	for k := range a {
 		if k != "program" && k != "args" {
-			return "", nil, refusal("programs.ask.invalid", "the ask of programs/run has the key "+k+" beside program and args",
+			return "", nil, refusal(errid.ProgramsAskInvalid, "the ask of programs/run has the key "+k+" beside program and args",
 				"send only program and args")
 		}
 	}
 	program, _ := a["program"].(string)
 	if !slices.Contains(RunList(), program) {
-		return "", nil, refusal("programs.ask.invalid", fmt.Sprintf("the program %q is not one programs/run runs; git is the version control door's, "+
+		return "", nil, refusal(errid.ProgramsAskInvalid, fmt.Sprintf("the program %q is not one programs/run runs; git is the version control door's, "+
 			"and no shell runs", a["program"]), "ask for go or vale, or ask the module that owns "+
 			"the program")
 	}
@@ -110,17 +111,17 @@ func within(a map[string]any) (string, []string, error) {
 		for i, v := range l {
 			s, ok := v.(string)
 			if !ok {
-				return "", nil, refusal("programs.ask.invalid", fmt.Sprintf("argument %d of the program %s is %v, not a string", i+1,
+				return "", nil, refusal(errid.ProgramsAskInvalid, fmt.Sprintf("argument %d of the program %s is %v, not a string", i+1,
 					program, v), "send each argument as a string")
 			}
 			args = append(args, s)
 		}
 	default:
-		return "", nil, refusal("programs.ask.invalid", fmt.Sprintf("the args of the program %s are %v, not a list", program, l),
+		return "", nil, refusal(errid.ProgramsAskInvalid, fmt.Sprintf("the args of the program %s are %v, not a list", program, l),
 			"send args as a list of strings, one per argument; no shell splits them")
 	}
 	if err := checkArgs(program, args); err != nil {
-		return "", nil, refusal("programs.ask.invalid", err.Error(), "leave the NUL byte out of the program's arguments")
+		return "", nil, refusal(errid.ProgramsAskInvalid, err.Error(), "leave the NUL byte out of the program's arguments")
 	}
 	return program, args, nil
 }

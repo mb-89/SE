@@ -14,6 +14,7 @@ import (
 
 	"se/internal/checks/issuerefs"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -44,7 +45,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 			release = true
 		default:
 			if strings.HasPrefix(a, "-") {
-				return cli.Refuse("cli.usage", "unknown option "+a, usage)
+				return cli.Refuse(errid.CliUsage, "unknown option "+a, usage)
 			}
 			if levels()[a] != "" { // the ID of a rule: only its findings
 				rules = append(rules, a)
@@ -52,14 +53,14 @@ func Check(x sio.IO, args []string) cli.Answer {
 			}
 			p, err := x.Files.Rel(x.Path(a))
 			if err != nil {
-				return cli.Refuse("checks.outside", err.Error(), "check a file of the repository: "+usage)
+				return cli.Refuse(errid.ChecksOutside, err.Error(), "check a file of the repository: "+usage)
 			}
 			paths = append(paths, p)
 		}
 	}
 	all = all || len(rules) > 0 && !changed && len(paths) == 0
 	if n := len(slices.DeleteFunc([]bool{changed, all, len(paths) > 0}, func(b bool) bool { return !b })); n != 1 {
-		return cli.Refuse("cli.usage", "name the files to check once", usage)
+		return cli.Refuse(errid.CliUsage, "name the files to check once", usage)
 	}
 	for _, p := range slices.Clone(paths) {
 		_, unread := x.Files.Read(p)
@@ -69,7 +70,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		if isDir(x.Files, p) {
 			tree, err := Tree(x.VCS)
 			if err != nil {
-				return cli.Fail("vc.git", "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+				return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
 			}
 			folder = true
 			paths = slices.DeleteFunc(paths, func(q string) bool { return q == p })
@@ -85,10 +86,10 @@ func Check(x sio.IO, args []string) cli.Answer {
 		}
 		o, err := openAt(x, "", p)
 		if err != nil {
-			return cli.Fail("checks.findings", "cannot read the open findings ("+err.Error()+")", "se check "+p+" again")
+			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check "+p+" again")
 		}
 		if len(o.Findings) == 0 {
-			return cli.Refuse("checks.file.unknown", "no file "+p, nearest(x, p, usage))
+			return cli.Refuse(errid.ChecksFileUnknown, "no file "+p, nearest(x, p, usage))
 		}
 	}
 	var err error
@@ -99,7 +100,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		paths, err = Tree(x.VCS)
 	}
 	if err != nil {
-		return cli.Fail("vc.git", "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+		return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	if release {
@@ -121,7 +122,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		id, cause, remedy := nw.Refusal()
 		return cli.Refuse(id, cause, remedy)
 	case err != nil:
-		return cli.Fail("checks.failed", "cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
+		return cli.Fail(errid.ChecksFailed, "cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
 	}
 	if len(rules) > 0 {
 		res = res.of(rules)

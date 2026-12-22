@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -245,11 +246,10 @@ func newer(v sio.Value) error {
 	for _, m := range v.Messages {
 		name := msg.NameOf(m)
 		if s := msg.StampOf(m); s.V > msg.Version(name) {
-			return &msg.Refusal{ID: "msg.version",
-				Cause:       fmt.Sprintf("%s holds a %s message of version %d; this SE reads version %d", v.Name, name, s.V, msg.Version(name)),
-				Expectation: fmt.Sprintf("a %s message of version %d", name, msg.Version(name)),
-				Remedy:      "update se, so that the Work queue reads the newer messages",
-			}
+			return msg.Refuse(errid.MsgVersion,
+				fmt.Sprintf("%s holds a %s message of version %d; this SE reads version %d", v.Name, name, s.V, msg.Version(name)),
+				fmt.Sprintf("a %s message of version %d", name, msg.Version(name)),
+				"update se, so that the Work queue reads the newer messages")
 		}
 	}
 	return nil

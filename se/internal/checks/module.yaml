@@ -195,7 +195,7 @@ help:
     see: [release]
   - topic: err.shape
     kind: rule
-    text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. Declare the ID under errors in the module.yaml of the module, and give the line the ID and a remedy. Where no remedy exists, write none and why.
+    text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module; se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
     see: [release]
   - topic: prose.vale
     kind: rule
@@ -286,9 +286,6 @@ errors:
   - id: land.apart
     description: Your branch and the one on the remote both have commits that the other lacks.
     remedy: join them with the git merge that the line gives, then run the command again
-  - id: land.conflict
-    description: Your work and the other branch changed the same lines, so Git cannot join them.
-    remedy: merge as the line says, solve the conflicts, commit, then run the command again
   - id: land.checkout
     description: A file that Git does not know stands where the other branch has a file of the same name.
     remedy: move your file out of the way, then run the command again
@@ -409,18 +406,15 @@ errors:
   - id: release.newer-status
     description: A newer SE than yours started the release.
     remedy: update SE, then run se release again
-  - id: release.no-default-branch
-    description: Git does not say which branch is the main branch of the project.
-    remedy: name it with git config init.defaultBranch <branch>, then run se release again
-  - id: release.conflict
-    description: The main branch and the release branch changed the same lines, so Git cannot join them.
-    remedy: merge them by hand, solve the conflicts, then run se release again
   - id: release.merge-failed
     description: Git could not join the main branch and the release branch.
     remedy: do what the line says, then run se release again
   - id: testkit.script
     description: An element made a call that its test does not expect. Only the tests of SE show this.
     remedy: add the call to the test, or correct the element
+  - id: testkit.hub
+    description: A test names a caller that the wiring does not have, or scripts a reply that does not read. Only the tests of SE show this.
+    remedy: correct the test
   - id: testkit.port
     description: An element used the connection of another element. Only the tests of SE show this.
     remedy: let the element open its own port

@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 )
 
@@ -97,19 +98,19 @@ func Decide(w Workspace, d Decision) (Recorded, error) {
 	}
 	switch {
 	case d.Title == "":
-		return Recorded{}, refuse("vc.decision.incomplete", "the decision has no title", expect, "give it a title")
+		return Recorded{}, refuse(errid.VcDecisionIncomplete, "the decision has no title", expect, "give it a title")
 	case len(d.Options) < 2 || slices.Contains(names, ""):
-		return Recorded{}, refuse("vc.decision.incomplete", "the decision names "+strconv.Itoa(len(d.Options))+" options", expect,
+		return Recorded{}, refuse(errid.VcDecisionIncomplete, "the decision names "+strconv.Itoa(len(d.Options))+" options", expect,
 			"name each option you weighed, the chosen one included")
 	case !slices.Contains(names, d.Choice):
-		return Recorded{}, refuse("vc.decision.incomplete", "the choice "+strconv.Quote(d.Choice)+" is none of the options", expect,
+		return Recorded{}, refuse(errid.VcDecisionIncomplete, "the choice "+strconv.Quote(d.Choice)+" is none of the options", expect,
 			"choose one of "+strings.Join(names, ", "))
 	case d.Reason == "":
-		return Recorded{}, refuse("vc.decision.incomplete", "the decision has no reason", expect, "say why this option was chosen")
+		return Recorded{}, refuse(errid.VcDecisionIncomplete, "the decision has no reason", expect, "say why this option was chosen")
 	}
 	if d.Replaces != "" {
 		if _, err := w.Files.Read(recordPath(d.Replaces)); err != nil || !strings.HasPrefix(d.Replaces, decisionPfx) {
-			return Recorded{}, refuse("vc.decision.unknown", "the decision replaces "+d.Replaces+", which is no decision of the project",
+			return Recorded{}, refuse(errid.VcDecisionUnknown, "the decision replaces "+d.Replaces+", which is no decision of the project",
 				"replaces names an earlier decision", "name an existing decision D-<id>, or leave replaces out")
 		}
 	}
@@ -129,7 +130,7 @@ func Decide(w Workspace, d Decision) (Recorded, error) {
 func Request(w Workspace, cr ChangeRequest) (Recorded, error) {
 	title := strings.TrimSpace(cr.Title)
 	if title == "" {
-		return Recorded{}, refuse("vc.change.incomplete", "the change request has no title", "a change request names the idea in a title",
+		return Recorded{}, refuse(errid.VcChangeIncomplete, "the change request has no title", "a change request names the idea in a title",
 			"give it a title")
 	}
 	f := changeFile{Template: "change-request", Title: title, Chapter: strings.TrimSpace(cr.Chapter), State: "open"}
@@ -145,29 +146,29 @@ func Close(w Workspace, id, reason string) (Recorded, error) {
 	reason = strings.TrimSpace(reason)
 	switch {
 	case strings.HasPrefix(id, decisionPfx):
-		return Recorded{}, refuse("vc.change.other", id+" is a decision; a decision is not closed",
+		return Recorded{}, refuse(errid.VcChangeOther, id+" is a decision; a decision is not closed",
 			"a decision stays as it was decided, so its reason stays readable",
 			"record a new decision whose replaces names "+id)
 	case !strings.HasPrefix(id, changePfx):
-		return Recorded{}, refuse("vc.change.other", id+" is no change request", "Close takes a CR-<id>", "name a change request")
+		return Recorded{}, refuse(errid.VcChangeOther, id+" is no change request", "Close takes a CR-<id>", "name a change request")
 	case reason == "":
-		return Recorded{}, refuse("vc.change.incomplete", "closing "+id+" gives no reason", "a closed change request keeps why it was dropped",
+		return Recorded{}, refuse(errid.VcChangeIncomplete, "closing "+id+" gives no reason", "a closed change request keeps why it was dropped",
 			"say why the idea is dropped")
 	}
 	p := recordPath(id)
 	b, err := w.Files.Read(p)
 	if err != nil {
-		return Recorded{}, refuse("state.change.unknown", "no change request "+id+" ("+firstLine(err)+")", "Close takes an existing CR-<id>",
+		return Recorded{}, refuse(errid.StateChangeUnknown, "no change request "+id+" ("+firstLine(err)+")", "Close takes an existing CR-<id>",
 			"name a change request of "+changesDir)
 	}
 	var f changeFile
 	body, err := front(b, &f)
 	if err != nil {
-		return Recorded{}, refuse("state.read", p+" cannot be read: "+firstLine(err), "a change request is front matter, then text",
+		return Recorded{}, refuse(errid.StateFormat, p+" cannot be read: "+firstLine(err), "a change request is front matter, then text",
 			"fix the front matter of "+p)
 	}
 	if f.State == "closed" {
-		return Recorded{}, refuse("state.change.closed", id+" is closed already", "Close takes an open change request", "nothing to do")
+		return Recorded{}, refuse(errid.StateChangeClosed, id+" is closed already", "Close takes an open change request", "nothing to do")
 	}
 	f.State, f.Closed = "closed", reason
 	return commitRecord(w, id, f, body, "close "+id+": "+f.Title)
@@ -215,7 +216,7 @@ func commitRecord(w Workspace, id string, head any, body, message string) (Recor
 		text += "\n" + body + "\n"
 	}
 	if err := w.Files.Write(p, []byte(text), w.By); err != nil {
-		return Recorded{}, refuse("state.write", p+" cannot be written: "+firstLine(err), "the caller owns "+path.Dir(p),
+		return Recorded{}, refuse(errid.StateWrite, p+" cannot be written: "+firstLine(err), "the caller owns "+path.Dir(p),
 			"call with the owner of "+path.Dir(p))
 	}
 	r := Recorded{ID: id, Path: p}
@@ -225,7 +226,7 @@ func commitRecord(w Workspace, id string, head any, body, message string) (Recor
 	}
 	r.Commit, err = w.VCS.Commit(message, sio.Trailers{{Key: TrailerRecord, Value: id}}, []string{p})
 	if err != nil {
-		return r, refuse("vc.git", id+" is written, but its commit failed: "+firstLine(err),
+		return r, refuse(errid.VcGit, id+" is written, but its commit failed: "+firstLine(err),
 			"a record is committed at once, alone", "commit "+p+", or let the next checkpoint take it")
 	}
 	return r, nil

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/state"
@@ -17,14 +18,14 @@ import (
 func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answer {
 	switch {
 	case !state.CardBranch(work):
-		return cli.Refuse("land.branch.card", "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; only the merge of the flow writes "+main,
+		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; only the merge of the flow writes "+main,
 			state.ToCard+", then se push")
 
 	case remote == "":
-		return cli.Refuse("land.remote.none", "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
+		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
 	}
 	unread := func(branch string, err error) cli.Answer {
-		return cli.Refuse("land.remote.silent", "cannot read "+branch+" of "+remote+" ("+vcs.Line(err)+")", "make it answer, then se push")
+		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+branch+" of "+remote+" ("+vcs.Line(err)+")", "make it answer, then se push")
 	}
 	near, onMain, _, err := level(x.VCS, main, remote)
 	if err != nil {
@@ -40,7 +41,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 	}
 	head, err := x.VCS.Head("refs/heads/" + work)
 	if err != nil {
-		return cli.Fail("vc.git", "cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
+		return cli.Fail(errid.VcGit, "cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
 	}
 	far, err := fetched(x.VCS, work, remote)
 	if err != nil {
@@ -51,9 +52,9 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 	}
 	if far != "" {
 		if in, err := holds(x.VCS, work, far); err != nil {
-			return cli.Fail("vc.git", "cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
+			return cli.Fail(errid.VcGit, "cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
 		} else if !in {
-			return cli.Refuse("land.apart", remote+"/"+work+" has commits that "+work+" lacks", "git merge "+remote+"/"+work+", then se push")
+			return cli.Refuse(errid.LandApart, remote+"/"+work+" has commits that "+work+" lacks", "git merge "+remote+"/"+work+", then se push")
 		}
 	}
 	return aside(x, work, to.base, func(untracked []string) cli.Answer {

@@ -118,9 +118,9 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 func machineFinding(r *msg.Refusal) msg.Finding {
 	link := r.Link
 	if link == "" {
-		link = "se help " + r.ID
+		link = "se help " + r.ID.String()
 	}
-	return msg.Finding{ID: r.ID, Rule: r.ID, Severity: "critical", Cause: r.Cause, Expectation: r.Expectation,
+	return msg.Finding{ID: r.ID.String(), Rule: r.ID.String(), Severity: "critical", Cause: r.Cause, Expectation: r.Expectation,
 		Remedy: r.Remedy, Link: link}
 }
 

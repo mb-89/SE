@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -114,7 +115,7 @@ func startAt(m Machine, c sio.Clock, workspace, modules, top string, until time.
 	b, err := admin.Request(registerSubject, ask, startWait)
 	admin.Close()
 	if err != nil {
-		return nil, "", refused("hub.register", "the hub at "+st.URL+" gave no token for workspace "+workspace+": "+err.Error(),
+		return nil, "", refused(errid.HubRegister, "the hub at "+st.URL+" gave no token for workspace "+workspace+": "+err.Error(),
 			"the hub registers each workspace", "run the command again; if it fails again, stop the hub process "+
 				strconv.Itoa(st.Pid)+" and run it once more")
 	}
@@ -138,7 +139,7 @@ func startAt(m Machine, c sio.Clock, workspace, modules, top string, until time.
 func Join(m Machine, c sio.Clock, env map[string]string, until time.Time) (Conn, error) {
 	token := env[TokenEnv]
 	if token == "" {
-		return nil, refused("hub.token.none", "no workspace token in "+TokenEnv,
+		return nil, refused(errid.HubTokenNone, "no workspace token in "+TokenEnv,
 			"a program joins the hub with the token of its workspace, which se gives to the programs it starts",
 			"start this program from se, or from a shell of the workspace")
 	}
@@ -153,7 +154,7 @@ func Join(m Machine, c sio.Clock, env map[string]string, until time.Time) (Conn,
 		conn, derr = m.Dial(st.URL, token)
 	}
 	if errors.Is(derr, ErrUnknownToken) {
-		return nil, refused("hub.token.unknown", "the hub does not know the workspace token in "+TokenEnv,
+		return nil, refused(errid.HubTokenUnknown, "the hub does not know the workspace token in "+TokenEnv,
 			"a program joins with the token se gave it; the hub knows the token of each workspace it registered",
 			"start this program again from se in its workspace, so it gets the current token")
 	}
@@ -195,20 +196,20 @@ func ensure(m Machine, c sio.Clock, until time.Time) (Standing, Conn, error) {
 		}
 		if !c.Now().Before(end) {
 			claimed = claimed && !early
-			return st, nil, refused("hub.start.late", "no hub answered within "+max(end.Sub(begin), 0).String()+": "+why.Error(),
+			return st, nil, refused(errid.HubStartLate, "no hub answered within "+max(end.Sub(begin), 0).String()+": "+why.Error(),
 				"the first se call of the machine starts the hub daemon, which answers in a moment",
 				"run the command again; if it fails again, remove the runtime folder of se and run it once more")
 		}
 		if !claimed {
 			ok, err := m.Claim()
 			if err != nil {
-				return st, nil, refused("hub.start.claim", "the hub's start claim cannot be taken: "+err.Error(),
+				return st, nil, refused(errid.HubStartClaim, "the hub's start claim cannot be taken: "+err.Error(),
 					"se can write its runtime folder", "check that the runtime folder of se belongs to you and has room")
 			}
 			if ok {
 				claimed = true
 				if err := m.Spawn(); err != nil {
-					return st, nil, refused("hub.start.failed", "the hub daemon did not start: "+err.Error(),
+					return st, nil, refused(errid.HubStartFailed, "the hub daemon did not start: "+err.Error(),
 						"se starts the hub daemon `se hub` on first use", "check that the se binary can run, then run the command again")
 				}
 			}
@@ -218,15 +219,12 @@ func ensure(m Machine, c sio.Clock, until time.Time) (Standing, Conn, error) {
 }
 
 // refused gives a refusal in the Q5 form, with the ID of the error that the module.yaml of the hub declares (ER1.2).
-func refused(id, cause, expectation, remedy string) *msg.Refusal {
-	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy}
+func refused(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
+	return msg.Refuse(id, cause, expectation, remedy)
 }
 
 // noHub is the refusal when the hub of the standing file st does not answer.
 func noHub(st Standing, err error) *msg.Refusal {
-	return refused("hub.none", "no hub answers at "+st.URL+": "+err.Error(), "the machine's hub answers while se runs",
+	return refused(errid.HubNone, "no hub answers at "+st.URL+": "+err.Error(), "the machine's hub answers while se runs",
 		"run the command again: se starts a new hub")
 }
-
-// IDNoContracts is the ID of the refusal of a bus opened without compiled contracts (DEC-U81).
-const IDNoContracts = "hub.contracts.none"

@@ -7,6 +7,7 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/learn"
 	"se/internal/msg"
@@ -27,7 +28,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	case errors.As(err, &refused):
 		return cli.Refuse(refused.ID, refused.Cause, refused.Remedy)
 	case err != nil:
-		return cli.Fail("learn.retro.failed", "the retro did not finish: "+err.Error(), "repair what the cause names, then se retro again")
+		return cli.Fail(errid.LearnRetroFailed, "the retro did not finish: "+err.Error(), "repair what the cause names, then se retro again")
 	}
 	lines := []string{r.Text}
 	if t.In != nil {

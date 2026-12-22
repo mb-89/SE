@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"se/internal/errid"
 	"se/std"
 )
 
@@ -130,8 +131,8 @@ func TestChildOnlyNarrows(t *testing.T) {
 	}
 	for _, widen := range []string{`status: "draft" | "archived"`, `status: string`, `status: int`} {
 		_, err := Load(kid(widen), "kid")
-		if err == nil || !strings.Contains(err.Error(), RuleConflict) {
-			t.Errorf("%s: want %s at load, got %v", widen, RuleConflict, err)
+		if err == nil || !strings.Contains(err.Error(), errid.DocTemplateConflict.String()) {
+			t.Errorf("%s: want %s at load, got %v", widen, errid.DocTemplateConflict, err)
 		}
 		var ce *ConflictError
 		if err != nil && !errors.As(err, &ce) {

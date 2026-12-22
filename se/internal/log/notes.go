@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 
+	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -78,15 +79,15 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		n.count()
 		return []msg.Message{&msg.Note{ID: a.ID, Session: a.Session}}, nil
 	}
-	return nil, &msg.Refusal{ID: "notes.op", Cause: fmt.Sprintf("notes/local got the op %q", a.Op),
-		Expectation: "op keep, return, delete or list", Remedy: "send the note with its op"}
+	return nil, msg.Refuse(errid.NotesOp, fmt.Sprintf("notes/local got the op %q", a.Op),
+		"op keep, return, delete or list", "send the note with its op")
 }
 
 // keep stores the note a (N4).
 func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 	if a.Text == "" || a.Session == "" {
-		return nil, &msg.Refusal{ID: "notes.no-content", Cause: "notes/local got a keep of note " + a.ID + " with no text or no session",
-			Expectation: "a keep with id, session and text", Remedy: "send the note's text and its session"}
+		return nil, msg.Refuse(errid.NotesNoContent, "notes/local got a keep of note "+a.ID+" with no text or no session",
+			"a keep with id, session and text", "send the note's text and its session")
 	}
 	note := &msg.Note{ID: a.ID, Session: a.Session, Step: a.Step, Path: a.Path, Text: a.Text,
 		Disposition: a.Disposition}
@@ -104,8 +105,8 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 		}
 		n.count()
 	case *old != *note:
-		return nil, &msg.Refusal{ID: "notes.taken", Cause: "notes/local keeps another note under the id " + a.ID,
-			Expectation: "one note per id", Remedy: "give the new note a new id; the kept note stays"}
+		return nil, msg.Refuse(errid.NotesTaken, "notes/local keeps another note under the id "+a.ID,
+			"one note per id", "give the new note a new id; the kept note stays")
 	}
 	return []msg.Message{&msg.Note{ID: note.ID, Session: note.Session, Step: note.Step, Path: note.Path,
 		Disposition: note.Disposition}}, nil
@@ -137,8 +138,8 @@ func (n *Notes) list() ([]msg.Message, error) {
 func (n *Notes) get(id string) (*msg.Note, error) {
 	kept, err := n.load(id)
 	if err == nil && kept == nil {
-		return nil, &msg.Refusal{ID: "notes.not-found", Cause: "no local note " + id, Expectation: "a kept note",
-			Remedy: "ask for a note that was kept with notes/local; it may have been deleted"}
+		return nil, msg.Refuse(errid.NotesNotFound, "no local note "+id, "a kept note",
+			"ask for a note that was kept with notes/local; it may have been deleted")
 	}
 	return kept, err
 }
@@ -154,9 +155,9 @@ func (n *Notes) load(id string) (*msg.Note, error) {
 	}
 	var kept msg.Note
 	if err := msg.DecodeInto(data, &kept); err != nil {
-		return nil, &msg.Refusal{ID: "notes.parse", Cause: fmt.Sprintf("the local note %s cannot be read: %v", id, err),
-			Expectation: "a note entry written by notes/local",
-			Remedy:      "delete the note with notes/local and keep it again"}
+		return nil, msg.Refuse(errid.NotesParse, fmt.Sprintf("the local note %s cannot be read: %v", id, err),
+			"a note entry written by notes/local",
+			"delete the note with notes/local and keep it again")
 	}
 	kept.Op = ""
 	return &kept, nil
@@ -164,17 +165,17 @@ func (n *Notes) load(id string) (*msg.Note, error) {
 
 // storeRefusal is the refusal of a store fault on the note id.
 func storeRefusal(id string, err error) error {
-	return &msg.Refusal{ID: "notes.write", Cause: fmt.Sprintf("the local note %s: %v", id, err),
-		Expectation: "the hub's notes bucket is readable and writable",
-		Remedy:      stateRemedy}
+	return msg.Refuse(errid.NotesWrite, fmt.Sprintf("the local note %s: %v", id, err),
+		"the hub's notes bucket is readable and writable",
+		stateRemedy)
 }
 
 // noteID refuses an id that is no key of the bucket, as session does for a session.
 func noteID(id string) error {
 	if err := session(id); err != nil {
-		return &msg.Refusal{ID: "notes.bad-id", Cause: fmt.Sprintf("the note id %q is no key of the notes", id),
-			Expectation: "a note id of letters, digits, \".\", \"_\" and \"-\"",
-			Remedy:      "send the id that Learn gave the note"}
+		return msg.Refuse(errid.NotesBadId, fmt.Sprintf("the note id %q is no key of the notes", id),
+			"a note id of letters, digits, \".\", \"_\" and \"-\"",
+			"send the id that Learn gave the note")
 	}
 	return nil
 }

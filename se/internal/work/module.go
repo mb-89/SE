@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/vc"
@@ -382,12 +383,12 @@ func (m *Module) Raw(ask []byte) ([]msg.Message, error) {
 func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	req, ok := ask.(*msg.Request)
 	if !ok || req.Kind != NextName {
-		return nil, &msg.Refusal{ID: "msg.type", Cause: "the ask is not a request of next/get",
-			Expectation: "the Work queue answers next/get here", Remedy: "ask the element that answers it"}
+		return nil, msg.Refuse(errid.MsgType, "the ask is not a request of next/get",
+			"the Work queue answers next/get here", "ask the element that answers it")
 	}
 	for k := range req.Args {
-		return nil, &msg.Refusal{ID: "work.ask", Cause: "next/get takes no arg " + k, Expectation: "the contract of next/get takes no args",
-			Remedy: "leave out " + k}
+		return nil, msg.Refuse(errid.WorkAsk, "next/get takes no arg "+k, "the contract of next/get takes no args",
+			"leave out "+k)
 	}
 	a, err := m.answer()
 	if err != nil {

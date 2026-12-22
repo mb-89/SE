@@ -17,6 +17,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/items"
@@ -523,8 +524,8 @@ func (o *Owner) check(ps []string) error {
 		if held && !slices.Equal(was.serves, f.serves) {
 			o.dueWhere(func(f followed) bool { return f.rests.uses })
 		}
-		if o.factsChanged(p, t.texts[p]) {
-			o.dueWhere(func(f followed) bool { return slices.Contains(f.rests.consts, path.Dir(p)) })
+		if o.doorsChanged(p, t.texts[p]) {
+			o.dueWhere(func(f followed) bool { return f.rests.doors == path.Dir(p) })
 		}
 		if !reflect.DeepEqual(was.nodes, f.nodes) {
 			o.trace = nil
@@ -577,8 +578,8 @@ func (o *Owner) tell(err error) {
 func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, &msg.Refusal{ID: "msg.type", Cause: RunName + " got a " + msg.NameOf(ask), Expectation: "a request with paths",
-			Remedy: "send a request message"}
+		return nil, msg.Refuse(errid.MsgType, RunName+" got a "+msg.NameOf(ask), "a request with paths",
+			"send a request message")
 	}
 	all, _ := r.Args["all"].(bool)
 	trace, _ := r.Args["trace"].(bool)
@@ -591,8 +592,8 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		}
 	}
 	if len(ps) == 0 && !all && !trace && !open {
-		return nil, &msg.Refusal{ID: "checks.ask", Cause: "the ask names no file", Expectation: "paths: at least one path of the repository",
-			Remedy: "name the files to check"}
+		return nil, msg.Refuse(errid.ChecksAsk, "the ask names no file", "paths: at least one path of the repository",
+			"name the files to check")
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()

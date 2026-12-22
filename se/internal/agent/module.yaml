@@ -10,9 +10,6 @@ errors:
   - id: agent.command.group
     description: The word names a group of commands, not one command.
     remedy: type one of the commands that the line names; add -h for its usage
-  - id: agent.hub.none
-    description: The typed command found no hub to ask.
-    remedy: run se once in the project to start the hub, then type the command again
   - id: agent.workspace.closed
     description: The hub does not open the project of the session, so SE checks no call of the agent there.
     remedy: run se status in the project; it starts or joins the hub
@@ -43,9 +40,6 @@ errors:
   - id: agent.artifact.changed
     description: The note changed in the notes artifact since SE read it.
     remedy: read the notes artifact again, check the note, then delete it
-  - id: mcp.hub.none
-    description: The MCP server of SE found no hub to ask.
-    remedy: start se mcp from the se program, which starts the hub
   - id: mcp.args.invalid
     description: The arguments of the tool do not fit its schema.
     remedy: call the tool with the arguments that its schema lists

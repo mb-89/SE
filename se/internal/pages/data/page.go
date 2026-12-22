@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"se/internal/api"
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/pages/frame"
 )
@@ -80,8 +81,8 @@ func (l *List) Names() []string { return slices.Sorted(maps.Keys(l.pages)) }
 
 // unknown is the refusal of a page that is not in the list.
 func (l *List) unknown(name string) error {
-	return &msg.Refusal{ID: "pages.unknown", Cause: "no page " + name, Expectation: "a page of SE's page list",
-		Remedy: "ask for one of: " + fmt.Sprint(l.Names())}
+	return msg.Refuse(errid.PagesUnknown, "no page "+name, "a page of SE's page list",
+		"ask for one of: "+fmt.Sprint(l.Names()))
 }
 
 // CockpitLink gives the cockpit's link for the repository owner/name, which stands after # (repos); with none, the bare

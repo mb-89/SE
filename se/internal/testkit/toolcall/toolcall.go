@@ -11,6 +11,7 @@ import (
 	"se/internal/agent/bridgehead"
 	"se/internal/app"
 	"se/internal/cli"
+	"se/internal/errid"
 	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -103,7 +104,7 @@ func Answer(t testing.TB, x sio.IO, ev sio.Event) (cli.Answer, []string) {
 	code, out, errs, log := Hook(t, x, string(event))
 	if code != 0 {
 		cause, remedy, _ := strings.Cut(strings.TrimSpace(errs), "; remedy: ")
-		return cli.Refuse("testkit.refused", cause, remedy), log
+		return cli.Refuse(errid.TestkitRefused, cause, remedy), log
 	}
 	a := cli.Result("")
 	if out == "" {

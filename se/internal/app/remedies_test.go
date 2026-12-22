@@ -16,8 +16,8 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	"se/internal/help"
-	"se/internal/io/localdoor"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -134,7 +134,7 @@ func (s source) remedies() []string {
 // each package that writes such a link, the rules of the check levels and the refusals of the local door.
 func (s source) rules() []string {
 	named := regexp.MustCompile(`^[rR]ule[A-Z]|[a-z]Rule$`)
-	out := []string{localdoor.IDNone, localdoor.IDTaken, localdoor.IDConfig}
+	out := []string{errid.HubPortNone.String(), errid.HubPortTaken.String(), errid.HubPortConfig.String()}
 	for k := range checks.Settings() {
 		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") && id != "all.on" {
 			out = append(out, strings.TrimSuffix(id, ".on"))

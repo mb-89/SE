@@ -15,8 +15,3 @@ package tools
 // launcher passes the line and the exit code through unchanged.
 
 // The IDs of the launcher's own errors. Each is a *msg.Refusal with this ID.
-const (
-	NotBuilt    = "tools.not-built"    // no source with a go.mod in tools/<name>/ of SE's copy (exit 3)
-	NoGo        = "tools.no-go"        // Go cannot run, so the tool cannot be built
-	BuildFailed = "tools.build-failed" // go build of the tool's source failed
-)

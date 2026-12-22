@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 )
 
@@ -113,10 +114,10 @@ func lead(x sio.IO, step Step) *cli.Answer {
 		return nil
 	}
 	if err != nil {
-		a := cli.Fail("state.read", "cannot read the README ("+err.Error()+")", "run se "+step.ID+" again")
+		a := cli.Fail(errid.StateRead, "cannot read the README ("+err.Error()+")", "run se "+step.ID+" again")
 		return &a
 	}
-	a := cli.Refuse("state.step.documents", "step "+step.ID+" is not done; nothing committed: "+readme+" does not name the list of the documents",
+	a := cli.Refuse(errid.StateStepDocuments, "step "+step.ID+" is not done; nothing committed: "+readme+" does not name the list of the documents",
 		"add this line to "+readme+": The documents: ["+manifestPath+"]("+manifestPath+"), then se "+step.ID)
 
 	return &a

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/pages/frame"
 )
@@ -45,9 +46,9 @@ func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string)
 		return Result{}, l.unknown(name)
 	}
 	if p.Rule == nil {
-		return Result{}, &msg.Refusal{ID: "pages.snapshot.none", Cause: "the page " + name + " has no snapshot rule",
-			Expectation: "a page gives the rule of what its snapshot holds",
-			Remedy:      "snapshot another page, or give the page " + name + " a rule in its page package"}
+		return Result{}, msg.Refuse(errid.PagesSnapshotNone, "the page "+name+" has no snapshot rule",
+			"a page gives the rule of what its snapshot holds",
+			"snapshot another page, or give the page "+name+" a rule in its page package")
 	}
 	var open []Question
 	for _, q := range p.Rule.Questions() {
@@ -56,9 +57,9 @@ func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string)
 		case !given:
 			open = append(open, q)
 		case len(q.Options) > 0 && !slices.Contains(q.Options, v):
-			return Result{}, &msg.Refusal{ID: "pages.choice", Cause: fmt.Sprintf("the choice %s=%s is not an option of %s", q.Key, v, name),
-				Expectation: q.Key + " is one of " + strings.Join(q.Options, ", "),
-				Remedy:      "ask again with " + q.Key + "=" + strings.Join(q.Options, " or ")}
+			return Result{}, msg.Refuse(errid.PagesChoice, fmt.Sprintf("the choice %s=%s is not an option of %s", q.Key, v, name),
+				q.Key+" is one of "+strings.Join(q.Options, ", "),
+				"ask again with "+q.Key+"="+strings.Join(q.Options, " or "))
 		}
 	}
 	if len(open) > 0 {
@@ -84,9 +85,9 @@ func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string)
 	}
 	page := stamp(m, b)
 	if loads := frame.Offline(page); len(loads) > 0 {
-		return Result{}, &msg.Refusal{ID: "pages.snapshot.loads", Cause: "the snapshot of " + name + " loads from outside its file: " +
-			strings.Join(loads, "; "), Expectation: "a snapshot opens offline",
-			Remedy: "embed the resource or remove it from the page"}
+		return Result{}, msg.Refuse(errid.PagesSnapshotLoads, "the snapshot of "+name+" loads from outside its file: "+
+			strings.Join(loads, "; "), "a snapshot opens offline",
+			"embed the resource or remove it from the page")
 	}
 	path := ReviewDir + name + "-" + m.ID + ".html"
 	if err := d.VCS.Exclude(ReviewDir); err != nil {

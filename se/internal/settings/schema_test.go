@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -76,16 +77,16 @@ func TestAllowedValuesFromCUE(t *testing.T) {
 func TestSchemaWithoutDefaultRefused(t *testing.T) {
 	_, err := Params(oneParam(`int & >=1`), sio.Value{})
 	r, ok := err.(*msg.Refusal)
-	if !ok || r.ID != resolve.IDParamNoDefault || !strings.Contains(r.Cause, "a.b") {
-		t.Errorf("Params: %v; want %s that names a.b", err, resolve.IDParamNoDefault)
+	if !ok || r.ID != errid.SettingsParamNoDefault || !strings.Contains(r.Cause, "a.b") {
+		t.Errorf("Params: %v; want %s that names a.b", err, errid.SettingsParamNoDefault)
 	}
 }
 
 func TestSchemaThatDoesNotCompile(t *testing.T) {
 	_, err := Params(oneParam(`int & >= | *1`), sio.Value{})
 	r, ok := err.(*msg.Refusal)
-	if !ok || r.ID != resolve.IDParamSchema || !strings.Contains(r.Cause, "a.b") {
-		t.Errorf("Params: %v; want %s that names a.b", err, resolve.IDParamSchema)
+	if !ok || r.ID != errid.SettingsParamSchema || !strings.Contains(r.Cause, "a.b") {
+		t.Errorf("Params: %v; want %s that names a.b", err, errid.SettingsParamSchema)
 	}
 }
 

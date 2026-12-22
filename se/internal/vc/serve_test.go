@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -149,8 +150,7 @@ func TestWriteRefusesTheRemoteMoved(t *testing.T) {
 	if r == nil {
 		return
 	}
-	want := msg.Refusal{ID: "vc.moved", Cause: "the remote moved", Expectation: "main is at " + expect + " on origin", Remedy: "fetch, merge, retest",
-		Detail: map[string]any{"remote": "origin", "branch": "main", "now": now}}
+	want := *msg.Refuse(errid.VcMoved, "the remote moved", "main is at "+expect+" on origin", "fetch, merge, retest").With(map[string]any{"remote": "origin", "branch": "main", "now": now})
 	gb, _ := json.Marshal(r)
 	wb, _ := json.Marshal(want)
 	if string(gb) != string(wb) {
@@ -208,7 +208,7 @@ func TestReadOps(t *testing.T) {
 	}
 	for _, args := range []map[string]any{{"op": "show", "ref": "HEAD", "path": "nope.md"}, {"op": "files", "ref": "HEAD:nope.md"}} {
 		_, err = Serve(f, ask(t, "vc/read", args, "agent", "s-41"))
-		if r := kit.Refused(t, err); r == nil || r.ID != "vc.path.unknown" {
+		if r := kit.Refused(t, err); r == nil || r.ID != errid.VcPathUnknown {
 			t.Fatalf("%v of a missing file: %v; want the refusal vc.path.unknown", args["op"], err)
 		}
 	}

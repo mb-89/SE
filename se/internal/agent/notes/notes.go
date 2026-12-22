@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -158,8 +159,8 @@ func (b *Binding) publish() {
 
 // noArtifacts is the contract's refusal where the session has no artifact tools (A10, A14).
 func noArtifacts() *msg.Refusal {
-	return &msg.Refusal{ID: "agent.artifact.none", Cause: "no artifacts here", Expectation: "the harness has artifact tools",
-		Remedy: "keep the note with notes/local"}
+	return msg.Refuse(errid.AgentArtifactNone, "no artifacts here", "the harness has artifact tools",
+		"keep the note with notes/local")
 }
 
 // Answer answers one ask of notes/artifact: keep queues a create, return answers from the mirror, delete queues a
@@ -167,12 +168,12 @@ func noArtifacts() *msg.Refusal {
 func (b *Binding) Answer(ask msg.Message) ([]msg.Message, error) {
 	n, ok := ask.(*msg.Note)
 	if !ok {
-		return nil, &msg.Refusal{ID: "agent.artifact.ask", Cause: fmt.Sprintf("notes/artifact got a %s message", msg.NameOf(ask)),
-			Expectation: "a note message with op keep, return or delete", Remedy: "send a note on notes/artifact"}
+		return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("notes/artifact got a %s message", msg.NameOf(ask)),
+			"a note message with op keep, return or delete", "send a note on notes/artifact")
 	}
 	if n.ID == "" && n.Op != "refresh" {
-		return nil, &msg.Refusal{ID: "agent.artifact.ask", Cause: "the note has no id", Expectation: "a note with its id",
-			Remedy: "send the note's id (Learn makes it, LN1.1)"}
+		return nil, msg.Refuse(errid.AgentArtifactAsk, "the note has no id", "a note with its id",
+			"send the note's id (Learn makes it, LN1.1)")
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -185,22 +186,22 @@ func (b *Binding) Answer(ask msg.Message) ([]msg.Message, error) {
 	case "return":
 		e := b.mirror[n.ID]
 		if e == nil {
-			return nil, &msg.Refusal{ID: "agent.artifact.unseen", Cause: "not seen in the notes artifact yet: " + n.ID,
-				Expectation: "a note the agent wrote or read in the notes artifact",
-				Remedy:      "keep the local copy; the note is written or read on a later step"}
+			return nil, msg.Refuse(errid.AgentArtifactUnseen, "not seen in the notes artifact yet: "+n.ID,
+				"a note the agent wrote or read in the notes artifact",
+				"keep the local copy; the note is written or read on a later step")
 		}
 		return []msg.Message{e.note()}, nil
 	case "delete":
 		return b.remove(n.ID)
 	}
-	return nil, &msg.Refusal{ID: "agent.artifact.ask", Cause: fmt.Sprintf("the op %q is not one of keep, return, delete, refresh", n.Op),
-		Expectation: "op keep, return, delete or refresh", Remedy: "send the note with one of the four ops"}
+	return nil, msg.Refuse(errid.AgentArtifactAsk, fmt.Sprintf("the op %q is not one of keep, return, delete, refresh", n.Op),
+		"op keep, return, delete or refresh", "send the note with one of the four ops")
 }
 
 func (b *Binding) keep(n *msg.Note) ([]msg.Message, error) {
 	if strings.TrimSpace(n.Text) == "" {
-		return nil, &msg.Refusal{ID: "agent.artifact.ask", Cause: "the note to keep has no text", Expectation: "a keep with the note's text",
-			Remedy: "send the text with the keep"}
+		return nil, msg.Refuse(errid.AgentArtifactAsk, "the note to keep has no text", "a keep with the note's text",
+			"send the text with the keep")
 	}
 	if s := b.sessions[n.Session]; s != nil && s.local && !b.open() {
 		return nil, noArtifacts()
@@ -217,14 +218,14 @@ func (b *Binding) keep(n *msg.Note) ([]msg.Message, error) {
 func (b *Binding) remove(id string) ([]msg.Message, error) {
 	e := b.mirror[id]
 	if e == nil {
-		return nil, &msg.Refusal{ID: "agent.artifact.unread", Cause: "not seen in the notes artifact yet: " + id,
-			Expectation: "a note the agent wrote or read in the notes artifact",
-			Remedy:      "ask for a fresh read of the notes artifact, then delete"}
+		return nil, msg.Refuse(errid.AgentArtifactUnread, "not seen in the notes artifact yet: "+id,
+			"a note the agent wrote or read in the notes artifact",
+			"ask for a fresh read of the notes artifact, then delete")
 	}
 	if e.changed {
-		return nil, &msg.Refusal{ID: "agent.artifact.changed", Cause: "the note " + id + " changed in the notes artifact since SE read it",
-			Expectation: "a delete pinned to the note's current version",
-			Remedy:      "read the notes artifact again, check the note, then delete it"}
+		return nil, msg.Refuse(errid.AgentArtifactChanged, "the note "+id+" changed in the notes artifact since SE read it",
+			"a delete pinned to the note's current version",
+			"read the notes artifact again, check the note, then delete it")
 	}
 	if b.queued(id) < 0 {
 		b.outbox = append(b.outbox, job{op: "delete", doc: e.doc})

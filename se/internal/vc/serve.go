@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -42,7 +43,7 @@ func ServeWith(v sio.VersionControl, f Forge, ask []byte) (msg.Message, error) {
 	}
 	req, ok := m.(*msg.Request)
 	if !ok {
-		return nil, refuse("msg.type", "the ask is a "+msg.NameOf(m)+", not a request", "vc answers requests", "send a request")
+		return nil, refuse(errid.MsgType, "the ask is a "+msg.NameOf(m)+", not a request", "vc answers requests", "send a request")
 	}
 	switch req.Kind {
 	case "vc/read":
@@ -56,11 +57,11 @@ func ServeWith(v sio.VersionControl, f Forge, ask []byte) (msg.Message, error) {
 		}
 		return write(v, f, req.Args)
 	}
-	return nil, refuse("vc.ask", "vc does not answer "+req.Kind, "vc answers vc/read and vc/write", "ask the element that answers "+req.Kind)
+	return nil, refuse(errid.VcAsk, "vc does not answer "+req.Kind, "vc answers vc/read and vc/write", "ask the element that answers "+req.Kind)
 }
 
-func refuse(id, cause, expectation, remedy string) *msg.Refusal {
-	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy}
+func refuse(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
+	return msg.Refuse(id, cause, expectation, remedy)
 }
 
 // assume checks the args of the ask against the name's `assume`: a known op, known args, each a text, and a push
@@ -69,19 +70,19 @@ func assume(req *msg.Request, ops, args []string) error {
 	contract := "the contract of " + req.Kind
 	for k, a := range req.Args {
 		if !slices.Contains(args, k) {
-			return refuse("vc.ask", req.Kind+" takes no arg "+k, contract+" names the args "+strings.Join(args, ", "), "leave out "+k)
+			return refuse(errid.VcAsk, req.Kind+" takes no arg "+k, contract+" names the args "+strings.Join(args, ", "), "leave out "+k)
 		}
 		if s, ok := a.(string); !ok || s == "" {
-			return refuse("vc.ask", "the arg "+k+" is not a text", contract+" takes texts", "give "+k+" as a text")
+			return refuse(errid.VcAsk, "the arg "+k+" is not a text", contract+" takes texts", "give "+k+" as a text")
 		}
 	}
 	op := text(req.Args, "op")
 	if !slices.Contains(ops, op) {
-		return refuse("vc.ask", req.Kind+" has no op "+fmt.Sprintf("%q", op), contract+" names the ops "+strings.Join(ops, ", "),
+		return refuse(errid.VcAsk, req.Kind+" has no op "+fmt.Sprintf("%q", op), contract+" names the ops "+strings.Join(ops, ", "),
 			"ask one of "+strings.Join(ops, ", "))
 	}
 	if op == "push" && text(req.Args, "expect") == "" {
-		return refuse("vc.ask", "a push without the expected remote id", "a push names the id it last saw on the remote (expect)",
+		return refuse(errid.VcAsk, "a push without the expected remote id", "a push names the id it last saw on the remote (expect)",
 			"fetch, then push with expect")
 	}
 	return nil
@@ -116,7 +117,7 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 	case "head": // the newest commit of ref, with no files, and where the history is cut: one cost for any history (VC1.5)
 		c, err := v.Head(ref)
 		if errors.Is(err, sio.ErrNotFound) {
-			return nil, refuse("vc.ref.unknown", ref+" has no commit", "head reads the newest commit of a ref that has one",
+			return nil, refuse(errid.VcRefUnknown, ref+" has no commit", "head reads the newest commit of a ref that has one",
 				"give a branch, a tag or a commit ID that exists; vc/read log lists the commits")
 		}
 		if err != nil {
@@ -139,7 +140,7 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 		fields["trailed"], fields["from"], where = log, orEmpty(from), where+" "+ref
 	case "show":
 		if p == "" {
-			return nil, refuse("vc.ask", "show names no path", "show reads one file at a ref", "give the path")
+			return nil, refuse(errid.VcAsk, "show names no path", "show reads one file at a ref", "give the path")
 		}
 		b, err := v.Show(ref, p)
 		if errors.Is(err, sio.ErrNotFound) {
@@ -227,10 +228,10 @@ func hash(fields map[string]any, body string) string {
 func failed(op string, err error) *msg.Refusal {
 	if _, add, ok := strings.Cut(err.Error(), "git config --global --add safe.directory"); ok {
 		dir, _, _ := strings.Cut(add, "\n")
-		return refuse("vc.owner", op+" failed: "+firstLine(err), "the repository belongs to the person who runs SE",
+		return refuse(errid.VcOwner, op+" failed: "+firstLine(err), "the repository belongs to the person who runs SE",
 			"if you trust its owner: git config --global --add safe.directory"+dir+", then ask again")
 	}
-	return refuse("vc.git", op+" failed: "+firstLine(err), op+" works on this repository", "fix the cause, then ask again")
+	return refuse(errid.VcGit, op+" failed: "+firstLine(err), op+" works on this repository", "fix the cause, then ask again")
 }
 
 func firstLine(err error) string {
@@ -251,7 +252,7 @@ func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, err
 		return a, nil
 	case "commit":
 		if message == "" {
-			return nil, refuse("vc.ask", "a commit without a message", "a commit names its message", "give the message")
+			return nil, refuse(errid.VcAsk, "a commit without a message", "a commit names its message", "give the message")
 		}
 		c, err := v.Commit(message, nil, []string{"."})
 		if err != nil {
@@ -260,14 +261,14 @@ func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, err
 		id = c
 	case "branch":
 		if name == "" {
-			return nil, refuse("vc.ask", "branch names no branch", "branch makes the branch name at HEAD", "give the name")
+			return nil, refuse(errid.VcAsk, "branch names no branch", "branch makes the branch name at HEAD", "give the name")
 		}
 		if err := v.CheckoutNew(name); err != nil {
 			return nil, failed(op, err)
 		}
 	case "merge":
 		if branch == "" || into == "" {
-			return nil, refuse("vc.ask", "merge names no branch or no target", "merge takes branch onto into", "give branch and into")
+			return nil, refuse(errid.VcAsk, "merge names no branch or no target", "merge takes branch onto into", "give branch and into")
 		}
 		if err := v.Checkout(into); err != nil {
 			return nil, failed(op, err)
@@ -277,7 +278,7 @@ func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, err
 		}
 		c, conflicts, err := v.Merge(branch, message, nil)
 		if len(conflicts) > 0 {
-			r := refuse("vc.conflict", "the merge of "+branch+" onto "+into+" conflicts", into+" takes "+branch+" without a conflict",
+			r := refuse(errid.VcConflict, "the merge of "+branch+" onto "+into+" conflicts", into+" takes "+branch+" without a conflict",
 				"merge "+into+" into "+branch+", solve the conflicts, then merge again")
 			r.Detail = map[string]any{"conflicts": conflicts}
 			return nil, r
@@ -290,7 +291,7 @@ func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, err
 		if branch == "" {
 			b, err := v.Branch()
 			if err != nil {
-				return nil, refuse("vc.ask", "fetch names no branch and none is checked out", "fetch takes a branch",
+				return nil, refuse(errid.VcAsk, "fetch names no branch and none is checked out", "fetch takes a branch",
 					"give the branch")
 			}
 			branch = b
@@ -300,13 +301,13 @@ func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, err
 		}
 	case "push":
 		if branch == "" {
-			return nil, refuse("vc.ask", "push names no branch", "push takes a branch", "give the branch")
+			return nil, refuse(errid.VcAsk, "push names no branch", "push takes a branch", "give the branch")
 		}
 		expect := text(args, "expect")
 		err := v.PushWithLease(remote, branch, expect)
 		var moved *sio.Moved
 		if errors.As(err, &moved) {
-			r := refuse("vc.moved", "the remote moved", branch+" is at "+expect+" on "+remote, "fetch, merge, retest")
+			r := refuse(errid.VcMoved, "the remote moved", branch+" is at "+expect+" on "+remote, "fetch, merge, retest")
 			r.Detail = map[string]any{"remote": moved.Remote, "branch": moved.Branch, "now": moved.Now}
 			return nil, r
 		}
@@ -315,7 +316,7 @@ func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, err
 		}
 	case "tag":
 		if name == "" {
-			return nil, refuse("vc.ask", "tag names no tag", "tag makes the tag name on HEAD", "give the name")
+			return nil, refuse(errid.VcAsk, "tag names no tag", "tag makes the tag name on HEAD", "give the name")
 		}
 		if message == "" {
 			message = name
@@ -330,5 +331,5 @@ func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, err
 // unheld is the refusal of "<ref>:<path>" for a path that the ref does not hold.
 func unheld(at string) *msg.Refusal {
 	ref, p, _ := strings.Cut(at, ":")
-	return refuse("vc.path.unknown", p+" is not at "+ref, "the ref holds the path", "ask vc/read files for the paths at "+ref)
+	return refuse(errid.VcPathUnknown, p+" is not at "+ref, "the ref holds the path", "ask vc/read files for the paths at "+ref)
 }

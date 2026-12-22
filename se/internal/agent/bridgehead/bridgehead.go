@@ -16,6 +16,7 @@ import (
 	"se/internal/agent/start"
 	"se/internal/agent/typed"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
@@ -266,14 +267,14 @@ const noHub = "the hub does not open this workspace"
 
 // closed is the refusal when the hub does not open the workspace of the event.
 func closed() error {
-	return &msg.Refusal{ID: "agent.workspace.closed", Cause: noHub,
-		Expectation: "the hub opens the workspace of each session", Remedy: "run se status in the project; it starts or joins the hub"}
+	return msg.Refuse(errid.AgentWorkspaceClosed, noHub,
+		"the hub opens the workspace of each session", "run se status in the project; it starts or joins the hub")
 }
 
 // noVerdict is the refusal of an answer of guard/check that is not one verdict: it gave what.
 func noVerdict(what string) error {
-	return &msg.Refusal{ID: "agent.verdict.none", Cause: GuardName + " gave " + what,
-		Expectation: GuardName + " gives one verdict", Remedy: "run RUNME setup install, which starts a new hub"}
+	return msg.Refuse(errid.AgentVerdictNone, GuardName+" gave "+what,
+		GuardName+" gives one verdict", "run RUNME setup install, which starts a new hub")
 }
 
 // write writes the session message on session/events.

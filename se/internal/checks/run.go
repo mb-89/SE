@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/errshape"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/msg"
@@ -45,12 +47,12 @@ type project struct {
 	mode      string // state.Mode; "" while nobody asked
 	chat      string // the chat of in
 	in        *state.Layers
-	formats   map[string]string           // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	manifests *resolve.Checker            // checks the module.yaml files that the project brings
-	mods      []Module                    // the elements with a manifest: a module for each folder of their code
-	errs      map[string]bool             // the IDs of the errors that the manifests declare, read with mods
-	built     bool                        // mods and errs are read
-	facts     map[string]map[string]facts // what err.shape asked of the Go files: folder -> file -> its facts
+	formats   map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	manifests *resolve.Checker                               // checks the module.yaml files that the project brings
+	mods      []Module                                       // the elements with a manifest: a module for each folder of their code
+	errs      map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
+	built     bool                                           // mods and errs are read
+	doors     map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
 	mods0    []Module
 	modsErr  error
@@ -69,8 +71,8 @@ type rests struct {
 	none  bool     // whether the project holds any item
 	uses  bool     // the contract uses that the code serves
 	git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
-	// consts are the folders of the packages whose constants or doors its errors use
-	consts []string
+	// doors is the folder of the package whose doors its errors use; "" for none
+	doors string
 }
 
 // Missed is an input that is missing, and the rules that did not check because of it.
@@ -87,7 +89,7 @@ func newRun(x sio.IO) *checkRun {
 
 func newProject() *project {
 	return &project{formats: resolve.BuiltinTable().Formats, manifests: resolve.NewChecker(),
-		errs: map[string]bool{}, facts: map[string]map[string]facts{}}
+		errs: map[string]bool{}, doors: map[string]map[string]map[string]errshape.Door{}}
 }
 
 // se says whether the tree is an SE project: only there findings are kept (C13).
@@ -322,7 +324,7 @@ func (t *checkRun) element(p string) []Module {
 		return nil
 	}
 	for _, e := range m.Errors {
-		t.errs[e.ID] = true
+		t.errs[errid.Name(e.ID)] = true
 	}
 	dir := path.Dir(p)
 	out := []Module{{Name: m.Element, Folder: dir}}

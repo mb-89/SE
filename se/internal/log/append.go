@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -128,12 +129,11 @@ func (l *Log) refuse(s, now string, err error) error {
 		l.lost[s] = g
 	}
 	g.n++
-	return &msg.Refusal{ID: "log.write",
-		Cause:       fmt.Sprintf("the log line of session %s was not written: %v", s, err),
-		Expectation: "each log line is kept by the hub's log stream",
-		Remedy: "start the hub again and check the room in its state folder (XDG_STATE_HOME, HOME or " +
-			"LOCALAPPDATA); the next line written names the gap since " + g.since,
-	}
+	return msg.Refuse(errid.LogWrite,
+		fmt.Sprintf("the log line of session %s was not written: %v", s, err),
+		"each log line is kept by the hub's log stream",
+		"start the hub again and check the room in its state folder (XDG_STATE_HOME, HOME or "+
+			"LOCALAPPDATA); the next line written names the gap since "+g.since)
 }
 
 // Line gives the line of the entry e at the time now: time, session, source, kind, text, then step= and tokens=
@@ -167,23 +167,22 @@ func session(s string) error {
 	if ok {
 		return nil
 	}
-	return &msg.Refusal{ID: "log.bad-session", Cause: fmt.Sprintf("the session %q is no subject of the log", s),
-		Expectation: "a session of letters, digits, \".\", \"_\" and \"-\"",
-		Remedy:      "send the session id of the harness"}
+	return msg.Refuse(errid.LogBadSession, fmt.Sprintf("the session %q is no subject of the log", s),
+		"a session of letters, digits, \".\", \"_\" and \"-\"",
+		"send the session id of the harness")
 }
 
 // checkAsk refuses an ask of the request name that is no message of the type want, or of another version than this
 // se reads (Q5). what names the message the remedy asks for.
 func checkAsk(name, want, what string, ask msg.Message) error {
 	if got := msg.NameOf(ask); got != want {
-		return &msg.Refusal{ID: "msg.type", Cause: fmt.Sprintf("%s got a %s message", name, got),
-			Expectation: "a " + want + " message", Remedy: "send " + what + " on " + name}
+		return msg.Refuse(errid.MsgType, fmt.Sprintf("%s got a %s message", name, got),
+			"a "+want+" message", "send "+what+" on "+name)
 	}
 	if v, w := msg.StampOf(ask).V, msg.Version(want); v != 0 && v != w {
-		return &msg.Refusal{ID: "msg.version", Cause: fmt.Sprintf("%s v%d is not the version this se reads (v%d)", want, v, w),
-			Expectation: fmt.Sprintf("%s with v %d", want, w),
-			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
-			Link:        msg.Contracts}
+		return msg.Refuse(errid.MsgVersion, fmt.Sprintf("%s v%d is not the version this se reads (v%d)", want, v, w),
+			fmt.Sprintf("%s with v %d", want, w),
+			"update se on this machine, so that every process on the hub reads the same versions").See(msg.Contracts)
 	}
 	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 )
@@ -72,5 +73,5 @@ func Foreign(x sio.IO, cause, instead string) cli.Answer {
 	if instead != "" {
 		remedy = instead + "; " + remedy
 	}
-	return cli.Refuse("state.foreign", "foreign project: "+cause, remedy)
+	return cli.Refuse(errid.StateForeign, "foreign project: "+cause, remedy)
 }

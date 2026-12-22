@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/pages/review/comments"
@@ -28,9 +29,9 @@ func ReadBack(p sio.HubPort, read func(path string) ([]byte, error), path string
 	is, err := c.Read(b)
 	var r *sio.Refused
 	if errors.As(err, &r) {
-		return nil, &msg.Refusal{ID: "pages.snapshot.broken", Cause: path + ": " + strings.SplitN(r.Msg, "; expected ", 2)[0],
-			Expectation: "a snapshot saved by obs-html, with one comment island",
-			Remedy:      "give the snapshot file as it came back, not a copy saved by the browser"}
+		return nil, msg.Refuse(errid.PagesSnapshotBroken, path+": "+strings.SplitN(r.Msg, "; expected ", 2)[0],
+			"a snapshot saved by obs-html, with one comment island",
+			"give the snapshot file as it came back, not a copy saved by the browser")
 	}
 	if err != nil {
 		return nil, err

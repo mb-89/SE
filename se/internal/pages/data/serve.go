@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -91,8 +92,8 @@ func Choices(text string) (map[string]string, error) {
 		}
 		k, v, ok := strings.Cut(pair, "=")
 		if !ok || strings.TrimSpace(k) == "" {
-			return nil, &msg.Refusal{ID: "pages.choice", Cause: fmt.Sprintf("the choice %q has no key=value form", pair),
-				Expectation: "choices as key=value pairs split by commas", Remedy: "write the choice as key=value"}
+			return nil, msg.Refuse(errid.PagesChoice, fmt.Sprintf("the choice %q has no key=value form", pair),
+				"choices as key=value pairs split by commas", "write the choice as key=value")
 		}
 		out[strings.TrimSpace(k)] = strings.TrimSpace(v)
 	}
@@ -103,8 +104,8 @@ func Choices(text string) (map[string]string, error) {
 func request(ask msg.Message, name string) (*msg.Request, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, &msg.Refusal{ID: "msg.type", Cause: fmt.Sprintf("%s got a %s message", name, msg.NameOf(ask)),
-			Expectation: "a request message", Remedy: "send a request on " + name}
+		return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("%s got a %s message", name, msg.NameOf(ask)),
+			"a request message", "send a request on "+name)
 	}
 	return r, nil
 }

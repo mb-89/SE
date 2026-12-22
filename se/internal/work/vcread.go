@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -72,7 +73,7 @@ func (h HubGit) Head(ref string) (sio.Commit, error) {
 func (h HubGit) newest(ref string) (c sio.Commit, cut string, err error) {
 	it, err := h.call(map[string]any{"op": "head", "ref": ref})
 	var r *msg.Refusal
-	if errors.As(err, &r) && r.ID == "vc.ref.unknown" {
+	if errors.As(err, &r) && r.ID == errid.VcRefUnknown {
 		return c, "", sio.ErrNotFound
 	}
 	if err != nil {
@@ -84,7 +85,7 @@ func (h HubGit) newest(ref string) (c sio.Commit, cut string, err error) {
 // unheld gives sio.ErrNotFound for the refusal of a path that the ref does not hold, else err.
 func unheld(err error) error {
 	var r *msg.Refusal
-	if errors.As(err, &r) && r.ID == "vc.path.unknown" {
+	if errors.As(err, &r) && r.ID == errid.VcPathUnknown {
 		return sio.ErrNotFound
 	}
 	return err

@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"se/internal/errid"
 )
 
 // FaultKind is the kind of a fault of the wiring. A test checks the kind, not the words.
@@ -203,7 +205,7 @@ type PortDecl struct {
 func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 	var faults []Fault
 	fault := func(k FaultKind, at, cause, want, remedy string) {
-		faults = append(faults, Fault{Kind: k, At: at, Refusal: Refusal{ID: "resolve.port.bad", Cause: cause, Expectation: want, Remedy: remedy}})
+		faults = append(faults, Fault{Kind: k, At: at, Refusal: *Refuse(errid.ResolvePortBad, cause, want, remedy)})
 	}
 	w := &Wiring{ports: map[PortRef]Port{}, names: map[PortRef][]string{}, lead: map[string]PortRef{},
 		followers: map[string][]PortRef{}}

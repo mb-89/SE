@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -59,14 +60,13 @@ func (c *Collector) Serve() (stop func(), err error) {
 func request(name string, ask msg.Message) (*msg.Request, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, &msg.Refusal{ID: "msg.type", Cause: fmt.Sprintf("%s got a %s message", name, msg.NameOf(ask)),
-			Expectation: "a request message", Remedy: "send a request on " + name}
+		return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("%s got a %s message", name, msg.NameOf(ask)),
+			"a request message", "send a request on "+name)
 	}
 	if want := msg.Version("request"); r.V != 0 && r.V != want {
-		return nil, &msg.Refusal{ID: "msg.version", Cause: fmt.Sprintf("request v%d is not the version this se reads (v%d)", r.V, want),
-			Expectation: fmt.Sprintf("request with v %d", want),
-			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
-			Link:        msg.Contracts}
+		return nil, msg.Refuse(errid.MsgVersion, fmt.Sprintf("request v%d is not the version this se reads (v%d)", r.V, want),
+			fmt.Sprintf("request with v %d", want),
+			"update se on this machine, so that every process on the hub reads the same versions").See(msg.Contracts)
 	}
 	return r, nil
 }
@@ -85,8 +85,8 @@ func (c *Collector) Collect(ask msg.Message) ([]msg.Message, error) {
 		at = r.Session
 	}
 	if pkg == "" && at == "" {
-		return nil, &msg.Refusal{ID: "notes.no-target", Cause: "the collect names no package, gate or retro and comes from no session",
-			Expectation: "a collect with package, at or its session", Remedy: "send at: the gate's step or the retro"}
+		return nil, msg.Refuse(errid.NotesNoTarget, "the collect names no package, gate or retro and comes from no session",
+			"a collect with package, at or its session", "send at: the gate's step or the retro")
 	}
 	notes := c.learn.Open()
 	if pkg != "" {
@@ -107,8 +107,8 @@ func (c *Collector) Collect(ask msg.Message) ([]msg.Message, error) {
 			return c.file(target, notes, data)
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
-			return nil, &msg.Refusal{ID: "notes.report.unreadable", Cause: fmt.Sprintf("the report %s cannot be read: %v", target.Path(), err),
-				Expectation: "the drafted report in the project", Remedy: "check the file, then collect again"}
+			return nil, msg.Refuse(errid.NotesReportUnreadable, fmt.Sprintf("the report %s cannot be read: %v", target.Path(), err),
+				"the drafted report in the project", "check the file, then collect again")
 		}
 	}
 	return c.draft(target, notes)
@@ -139,8 +139,8 @@ func (c *Collector) file(target Report, notes []*msg.Note, data []byte) ([]msg.M
 		for _, f := range fs {
 			causes = append(causes, f.Cause)
 		}
-		return nil, &msg.Refusal{ID: "notes.report.incomplete", Cause: "the notes report " + r.Path() + " is not complete: " +
-			strings.Join(causes, "; "), Expectation: fs[0].Expectation, Remedy: "fill " + r.Path() + ", then collect again"}
+		return nil, msg.Refuse(errid.NotesReportIncomplete, "the notes report "+r.Path()+" is not complete: "+
+			strings.Join(causes, "; "), fs[0].Expectation, "fill "+r.Path()+", then collect again")
 	}
 	issue := 0
 	if r.Package != "" {
@@ -148,7 +148,7 @@ func (c *Collector) file(target Report, notes []*msg.Note, data []byte) ([]msg.M
 	}
 	if fs, err := c.rp.File(r, notes, issue); err != nil || len(fs) > 0 {
 		if err == nil {
-			err = &msg.Refusal{ID: "notes.report.incomplete", Cause: fs[0].Cause, Expectation: fs[0].Expectation, Remedy: fs[0].Remedy}
+			err = msg.Refuse(errid.NotesReportIncomplete, fs[0].Cause, fs[0].Expectation, fs[0].Remedy)
 		}
 		return nil, err
 	}
@@ -197,9 +197,9 @@ func (c *Collector) List(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	if r.Actor != "person" || r.Proof == "" {
-		return nil, &msg.Refusal{ID: "notes.person-only", Cause: "notes/list is asked by " + r.Actor + ", not by the person",
-			Expectation: "only the person reads the text of the open notes, with a proof (a page button or a typed command)",
-			Remedy:      "an agent collects the notes with notes/collect; the person clicks N"}
+		return nil, msg.Refuse(errid.NotesPersonOnly, "notes/list is asked by "+r.Actor+", not by the person",
+			"only the person reads the text of the open notes, with a proof (a page button or a typed command)",
+			"an agent collects the notes with notes/collect; the person clicks N")
 	}
 	var out []msg.Message
 	for _, n := range c.learn.Open() {

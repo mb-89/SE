@@ -11,6 +11,7 @@ import (
 	"sort"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -92,12 +93,10 @@ type line struct {
 // named; a line of an unknown kind is skipped silently. Another harness than Claude Code is refused with Q5 (T8).
 func Read(harness string, lines []string) ([]Entry, []Skip, error) {
 	if harness != Harness {
-		return nil, nil, &msg.Refusal{
-			ID:          "agent.transcript.harness",
-			Cause:       fmt.Sprintf("the transcript reader cannot read a transcript of harness %q", harness),
-			Expectation: "a Claude Code transcript (harness \"claude\")",
-			Remedy:      "read the tokens of this harness from its usage stream (AB2.3); its transcript format is not documented",
-		}
+		return nil, nil, msg.Refuse(errid.AgentTranscriptHarness,
+			fmt.Sprintf("the transcript reader cannot read a transcript of harness %q", harness),
+			"a Claude Code transcript (harness \"claude\")",
+			"read the tokens of this harness from its usage stream (AB2.3); its transcript format is not documented")
 	}
 	var es []Entry
 	var skips []Skip

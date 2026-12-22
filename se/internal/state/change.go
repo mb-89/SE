@@ -9,6 +9,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	wstate "se/internal/work/state"
 )
@@ -68,7 +69,7 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 		}
 		i := slices.IndexFunc(model, func(s Step) bool { return s.ID == c.Enters })
 		if i < 0 {
-			return cli.Refuse("state.step.unknown", c.ID+" enters at "+c.Enters+", no step of the process model", "set enters in "+c.path()+" to a step id")
+			return cli.Refuse(errid.StateStepUnknown, c.ID+" enters at "+c.Enters+", no step of the process model", "set enters in "+c.path()+" to a step id")
 		}
 		var dirs []string
 		for _, s := range model {
@@ -76,7 +77,7 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 		}
 		all, err := items(wstate.InGit(x.VCS, x.Files), dirs)
 		if err != nil {
-			return cli.Fail("state.read", "cannot read the trace data ("+err.Error()+")", "run se change "+args[0]+" "+c.ID+" again")
+			return cli.Fail(errid.StateRead, "cannot read the trace data ("+err.Error()+")", "run se change "+args[0]+" "+c.ID+" again")
 		}
 		later := model[i+1:]
 		rework, check := suspects(c.Changes, all)
@@ -90,9 +91,9 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 		if st, err := ReadStatus(x); err == nil && st.Next != nil {
 			enters = st.Next.ID
 		}
-		return cli.Refuse("cli.usage", "se change takes add, suspects, gates or drop", "se change add "+strconv.Quote(args[0])+" --enters "+enters)
+		return cli.Refuse(errid.CliUsage, "se change takes add, suspects, gates or drop", "se change add "+strconv.Quote(args[0])+" --enters "+enters)
 	}
-	return cli.Refuse("cli.usage", "se change takes add, suspects, gates or drop", use)
+	return cli.Refuse(errid.CliUsage, "se change takes add, suspects, gates or drop", use)
 }
 
 // add writes a new change request, state open, with the next free number (C34 use 4). It commits nothing: the
@@ -103,7 +104,7 @@ func add(x sio.IO, model []Step, idea, enters string) cli.Answer {
 	}
 	names, err := x.Files.List(changesDir)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return cli.Fail("state.read", "cannot read "+changesDir+" ("+err.Error()+")", "run se change add again")
+		return cli.Fail(errid.StateRead, "cannot read "+changesDir+" ("+err.Error()+")", "run se change add again")
 	}
 	n := 0
 	for _, name := range names {
@@ -113,7 +114,7 @@ func add(x sio.IO, model []Step, idea, enters string) cli.Answer {
 	}
 	c := changeRequest{ID: fmt.Sprintf("CR-%d", n+1), Enters: enters, State: "open", Changes: []string{}, Idea: idea}
 	if err := x.Files.Write(c.path(), c.text(), owner); err != nil {
-		return cli.Fail("state.write", "cannot write "+c.path()+" ("+err.Error()+")", "run se change add again")
+		return cli.Fail(errid.StateWrite, "cannot write "+c.path()+" ("+err.Error()+")", "run se change add again")
 	}
 	return cli.Result("kept as change request " + c.ID + " (enters at " + enters + ")")
 }
@@ -125,11 +126,11 @@ func drop(x sio.IO, id, reason string) cli.Answer {
 		return a
 	}
 	if c.State == "closed" {
-		return cli.Refuse("state.change.closed", c.ID+" is closed already", "nothing to do")
+		return cli.Refuse(errid.StateChangeClosed, c.ID+" is closed already", "nothing to do")
 	}
 	c.State, c.Reason = "closed", reason
 	if err := x.Files.Write(c.path(), c.text(), owner); err != nil {
-		return cli.Fail("state.write", "cannot write "+c.path()+" ("+err.Error()+")", "run se change drop again")
+		return cli.Fail(errid.StateWrite, "cannot write "+c.path()+" ("+err.Error()+")", "run se change drop again")
 	}
 	return cli.Result("closed " + c.ID)
 }
@@ -145,12 +146,12 @@ func readChange(f sio.Files, id string) (changeRequest, cli.Answer, bool) {
 			known = append(known, strings.TrimSuffix(n, ".md"))
 		}
 		if len(known) == 0 {
-			return c, cli.Refuse("state.change.unknown", "no change request "+id, `se change add "<idea>" --enters <step> keeps one`), false
+			return c, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, `se change add "<idea>" --enters <step> keeps one`), false
 		}
-		return c, cli.Refuse("state.change.unknown", "no change request "+id, "use "+strings.Join(cli.Closest(id, known), " or ")), false
+		return c, cli.Refuse(errid.StateChangeUnknown, "no change request "+id, "use "+strings.Join(cli.Closest(id, known), " or ")), false
 	}
 	if err != nil {
-		return c, cli.Fail("state.read", "cannot read "+c.path()+" ("+err.Error()+")", "run the command again"), false
+		return c, cli.Fail(errid.StateRead, "cannot read "+c.path()+" ("+err.Error()+")", "run the command again"), false
 	}
 	keys, body := FrontMatter(b)
 	if err := api.Format(c.path(), keys["format"], changeFormat); err != nil {

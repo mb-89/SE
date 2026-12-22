@@ -7,17 +7,17 @@ import (
 	"se/internal/resolve"
 )
 
-// plantErr are two errors with the IDs of constants, in a module that declares one of them.
+// plantErr are two errors, one that the module registers and one that nobody does, and a door in a file of its own.
 func plantErr() map[string]string {
+	const head = "package plant\n\nimport (\n\t\"se/internal/cli\"\n\t\"se/internal/errid\"\n)\n\n"
 	return map[string]string{
 		"se/internal/plant/module.yaml": "template: manifest/1\nelement: plant\ncode: [internal/plant]\n" +
 			"errors:\n  - {id: plant.taken, description: d, remedy: r}\n",
-		"se/internal/plant/ids.go":        "package plant\n\nconst Taken = \"plant.taken\"\n",
-		"se/internal/plant/p.go":          "package plant\n\nimport \"se/internal/cli\"\n\nvar a = cli.Refuse(Taken, \"c\", \"r\")\n",
-		"se/internal/other/o.go":          "// traces: plant\npackage other\n\nimport (\n\t\"se/internal/cli\"\n\t\"se/internal/plant\"\n)\n\nvar a = cli.Refuse(plant.Taken, \"c\", \"r\")\n",
-		"se/internal/plant/p_test.go":     "package plant\n\nimport \"se/internal/cli\"\n\nvar b = cli.Refuse(\"\", \"c\", \"\")\n",
-		"se/internal/plant/bare.go":       "package plant\n\nimport \"se/internal/cli\"\n\nvar c = cli.Refuse(\"\", \"c\", \"r\")\n",
-		"se/internal/plant/testdata/x.go": "package plant\n\nimport \"se/internal/cli\"\n\nvar c = cli.Refuse(\"\", \"c\", \"r\")\n",
+		"se/internal/plant/door.go":       head + "func no(id errid.ID, cause string) cli.Answer { return cli.Refuse(id, cause, \"r\") }\n",
+		"se/internal/plant/p.go":          head + "var a = no(errid.PlantTaken, \"\")\n",
+		"se/internal/plant/p_test.go":     head + "var b = cli.Refuse(errid.ID{}, \"c\", \"\")\n",
+		"se/internal/plant/bare.go":       head + "var c = cli.Refuse(errid.PlantNew, \"c\", \"r\")\n",
+		"se/internal/plant/testdata/x.go": head + "var c = cli.Refuse(errid.ID{}, \"c\", \"r\")\n",
 	}
 }
 
@@ -54,8 +54,8 @@ func TestErrShapeIsARule(t *testing.T) {
 		t.Error("no help entry")
 	}
 	x := ruleWorld(t, plantErr())
-	for p, want := range map[string]string{"se/internal/plant/p.go": "", "se/internal/other/o.go": "", "se/internal/plant/p_test.go": "",
-		"se/internal/plant/testdata/x.go": "", "se/internal/plant/bare.go": "err.shape:the error has no ID"} {
+	for p, want := range map[string]string{"se/internal/plant/p.go": "", "se/internal/plant/door.go": "", "se/internal/plant/p_test.go": "",
+		"se/internal/plant/testdata/x.go": "", "se/internal/plant/bare.go": "err.shape:no module registers the error errid.PlantNew"} {
 		if got := errsOf([]string{rulesOf(t, x, p)}); got != want {
 			t.Errorf("%s: %q; want %q", p, got, want)
 		}
@@ -65,24 +65,24 @@ func TestErrShapeIsARule(t *testing.T) {
 	}
 }
 
-// The owner follows what the findings of err.shape rest on: the constants of a package and the errors of a manifest. An
-// edit that leaves the constants alone checks its own file only.
+// The owner follows what the findings of err.shape rest on: the doors of a package and the errors of a manifest. An edit that
+// leaves the doors alone checks its own file only.
 func TestErrShapeFollowsItsIDs(t *testing.T) {
 	w := newOwned(t, plantErr())
-	const ids, manifest = "se/internal/plant/ids.go", "se/internal/plant/module.yaml"
+	const door, manifest = "se/internal/plant/door.go", "se/internal/plant/module.yaml"
 	if got := errsOf(w.open()); strings.Count(got, ErrRule) != 1 {
 		t.Fatalf("at the start: %q", got)
 	}
-	if got := strings.Join(w.edit(ids, plantErr()[ids]+"\n// a comment\n"), " "); got != ids {
-		t.Errorf("an edit with the same constants checks %s", got)
+	if got := strings.Join(w.edit(door, plantErr()[door]+"\n// a comment\n"), " "); got != door {
+		t.Errorf("an edit with the same door checks %s", got)
 	}
-	w.edit(ids, "package plant\n\nconst Taken = \"plant.gone\"\n")
-	if got := errsOf(w.open()); strings.Count(got, ErrRule) != 3 {
-		t.Errorf("a new value of the constant: %q", got)
+	w.edit(door, strings.ReplaceAll(plantErr()[door], "cause", "remedy"))
+	if got := errsOf(w.open()); strings.Count(got, ErrRule) != 2 || !strings.Contains(got, "p.go") {
+		t.Errorf("the door takes a remedy now: %q", got)
 	}
-	w.edit(manifest, strings.ReplaceAll(plantErr()[manifest], "plant.taken", "plant.gone"))
-	if got := errsOf(w.open()); strings.Count(got, ErrRule) != 1 {
-		t.Errorf("the manifest declares it: %q", got)
+	w.edit(manifest, strings.ReplaceAll(plantErr()[manifest], "plant.taken", "plant.new"))
+	if got := errsOf(w.open()); strings.Count(got, ErrRule) != 2 || strings.Contains(got, "bare.go") {
+		t.Errorf("the manifest registers the other one: %q", got)
 	}
 }
 

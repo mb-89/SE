@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
@@ -623,7 +624,7 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 
 // E-5 (TL1.2, DEC-U81): the refusal line gives the refusal's ID first.
 func TestRefusedLineWithID(t *testing.T) {
-	got := cli.RefusedLine(&msg.Refusal{ID: "tools.no-go", Cause: "c", Expectation: "e", Remedy: "r"})
+	got := cli.RefusedLine(msg.Refuse(errid.ToolsNoGo, "c", "e", "r"))
 	if got != "se: refused: tools.no-go: c; expected: e; remedy: r" {
 		t.Errorf("%q; want the ID after se: refused:", got)
 	}
@@ -660,12 +661,12 @@ func TestNoToolUndo(t *testing.T) {
 // MOD1.2 (the card): a refused start shows every error of the wiring, one refusal line each, with its ID.
 func TestRefusedStartShowsEveryError(t *testing.T) {
 	err := &resolve.Refused{Errors: []*msg.Refusal{
-		{ID: resolve.IDWriterTwo, Cause: "work/state: two writers", Expectation: "one writer", Remedy: "remove one"},
-		{ID: resolve.IDNameMissing, Cause: "release/status: no writer", Expectation: "one writer", Remedy: "add one"},
+		msg.Refuse(errid.ResolveWriterTwo, "work/state: two writers", "one writer", "remove one"),
+		msg.Refuse(errid.ResolveNameMissing, "release/status: no writer", "one writer", "add one"),
 	}}
 	got := strings.Split(cli.RefusedLine(err), "\n")
-	if len(got) != 2 || !strings.HasPrefix(got[0], "se: refused: "+resolve.IDWriterTwo+": work/state") ||
-		!strings.HasPrefix(got[1], "se: refused: "+resolve.IDNameMissing+": release/status") {
+	if len(got) != 2 || !strings.HasPrefix(got[0], "se: refused: "+errid.ResolveWriterTwo.String()+": work/state") ||
+		!strings.HasPrefix(got[1], "se: refused: "+errid.ResolveNameMissing.String()+": release/status") {
 		t.Errorf("the refusal lines: %q", got)
 	}
 }

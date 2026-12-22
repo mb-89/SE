@@ -18,6 +18,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -97,10 +98,6 @@ type Entry struct {
 }
 
 // The IDs of the refusals of a setting in the wrong place of se.yaml (MOD1.13).
-const (
-	IDKeyMoved      = "settings.key.moved"      // a module's key at the top of se.yaml
-	IDModuleUnknown = "settings.module.unknown" // a key under a module that is no candidate, or not its module
-)
 
 // Params gives the registered parameters: those of the manifests (parameters, and guard.<name> for each sentinel rule),
 // then one component.<name> for each installed component that no manifest declares.
@@ -176,23 +173,23 @@ func levelSchema(def string) string {
 
 // schemaRefusal is the refusal of a parameter whose schema is not usable: it names the key and CUE's message.
 func schemaRefusal(key string, err error) *msg.Refusal {
-	id := resolve.IDParamSchema
+	id := errid.SettingsParamSchema
 	var se *resolve.SchemaError
 	if errors.As(err, &se) {
 		id = se.ID
 	}
-	return &msg.Refusal{ID: id, Cause: "the parameter " + key + ": " + err.Error(),
-		Expectation: "a parameter's schema is one CUE expression that compiles and marks its default with *",
-		Remedy:      "fix the schema of " + key + " in its module.yaml, like int & >=1 & <=120 | *5"}
+	return msg.Refuse(id, "the parameter "+key+": "+err.Error(),
+		"a parameter's schema is one CUE expression that compiles and marks its default with *",
+		"fix the schema of "+key+" in its module.yaml, like int & >=1 & <=120 | *5")
 }
 
 // item gives m as an item, or a refusal that names the value.
 func item(name string, m msg.Message) (*msg.Item, error) {
 	it, ok := m.(*msg.Item)
 	if !ok {
-		return nil, &msg.Refusal{ID: "msg.type", Cause: name + " holds a " + msg.NameOf(m) + ", not an item",
-			Expectation: name + " holds items (contracts.cue)",
-			Remedy:      "fix the writer of " + name}
+		return nil, msg.Refuse(errid.MsgType, name+" holds a "+msg.NameOf(m)+", not an item",
+			name+" holds items (contracts.cue)",
+			"fix the writer of "+name)
 	}
 	return it, nil
 }
@@ -206,10 +203,10 @@ func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 	out := map[string]Entry{}
 	var top map[string]any
 	if err := yaml.Unmarshal(data, &top); err != nil {
-		return out, []*msg.Refusal{{ID: "settings.file.form",
-			Cause:       name + " is no YAML map: " + api.YAMLCause(err),
-			Expectation: name + " holds settings as key-value pairs in YAML (DEC-U13)",
-			Remedy:      "fix the line the cause names in " + name + "; until then the defaults apply"}}
+		return out, []*msg.Refusal{msg.Refuse(errid.SettingsFileForm,
+			name+" is no YAML map: "+api.YAMLCause(err),
+			name+" holds settings as key-value pairs in YAML (DEC-U13)",
+			"fix the line the cause names in "+name+"; until then the defaults apply")}
 	}
 	var probs []*msg.Refusal
 	module := "" // the module whose entry walk reads; "" at the top
@@ -233,10 +230,10 @@ func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 				e := Entry{Value: sub["value"], Why: text(sub["why"]), By: text(sub["by"]), Module: module}
 				for f := range sub {
 					if f != "value" && f != "why" && f != "by" {
-						probs = append(probs, &msg.Refusal{ID: "settings.file.field",
-							Cause:       fmt.Sprintf("%s: the long form of %s has the field %s", name, key, f),
-							Expectation: "the long form of a setting has the fields value, why and by",
-							Remedy:      "remove the field " + f + " from " + key + " in " + name})
+						probs = append(probs, msg.Refuse(errid.SettingsFileField,
+							fmt.Sprintf("%s: the long form of %s has the field %s", name, key, f),
+							"the long form of a setting has the fields value, why and by",
+							"remove the field "+f+" from "+key+" in "+name))
 					}
 				}
 				put(name, out, key, e, &probs)
@@ -265,10 +262,10 @@ func hasValue(m map[string]any) bool { _, ok := m["value"]; return ok }
 // put adds one entry; a key written twice (nested and dotted) is a problem, and the first one stays.
 func put(name string, out map[string]Entry, key string, e Entry, probs *[]*msg.Refusal) {
 	if _, ok := out[key]; ok {
-		*probs = append(*probs, &msg.Refusal{ID: "settings.key.twice",
-			Cause:       name + " sets " + key + " twice",
-			Expectation: "each key once, nested or dotted",
-			Remedy:      "keep one of the two lines of " + key + " in " + name})
+		*probs = append(*probs, msg.Refuse(errid.SettingsKeyTwice,
+			name+" sets "+key+" twice",
+			"each key once, nested or dotted",
+			"keep one of the two lines of "+key+" in "+name))
 		return
 	}
 	out[key] = e
@@ -347,18 +344,18 @@ func placed(p Param, e Entry, modules map[string]bool) *msg.Refusal {
 	where := "components.se.config." + p.Module
 	switch {
 	case e.Module == "" && !p.Core:
-		return &msg.Refusal{ID: IDKeyMoved, Cause: ProjectFile + " sets " + p.Key + " at the top; it is a key of " + p.Module,
-			Expectation: "a module's key sits under " + where, Remedy: "move " + p.Key + " under " + where + " in " + ProjectFile}
+		return msg.Refuse(errid.SettingsKeyMoved, ProjectFile+" sets "+p.Key+" at the top; it is a key of "+p.Module,
+			"a module's key sits under "+where, "move "+p.Key+" under "+where+" in "+ProjectFile)
 	case e.Module != "" && p.Core:
-		return &msg.Refusal{ID: IDModuleUnknown, Cause: ProjectFile + " sets the core key " + p.Key + " under " + e.Module,
-			Expectation: "a key of the core sits at the top of " + ProjectFile, Remedy: "move " + p.Key + " to the top of " + ProjectFile}
+		return msg.Refuse(errid.SettingsModuleUnknown, ProjectFile+" sets the core key "+p.Key+" under "+e.Module,
+			"a key of the core sits at the top of "+ProjectFile, "move "+p.Key+" to the top of "+ProjectFile)
 	case e.Module != "" && e.Module != p.Module:
 		cause := ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is not its module " + p.Module
 		if !modules[e.Module] {
 			cause = ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is no module of the project"
 		}
-		return &msg.Refusal{ID: IDModuleUnknown, Cause: cause, Expectation: "a module's key sits under " + where,
-			Remedy: "move " + p.Key + " under " + where + " in " + ProjectFile}
+		return msg.Refuse(errid.SettingsModuleUnknown, cause, "a module's key sits under "+where,
+			"move "+p.Key+" under "+where+" in "+ProjectFile)
 	}
 	return nil
 }
@@ -368,10 +365,10 @@ func unknown(keys []string, key, where string) *msg.Refusal {
 	if near := Closest(keys, key); len(near) > 0 {
 		remedy = "use " + strings.Join(near, " or ") + ", or " + remedy
 	}
-	return &msg.Refusal{ID: "settings.key.unknown",
-		Cause:       where + " sets " + key + ", which no element registers",
-		Expectation: "a key that a manifest declares (se cfg get * lists them)",
-		Remedy:      remedy}
+	return msg.Refuse(errid.SettingsKeyUnknown,
+		where+" sets "+key+", which no element registers",
+		"a key that a manifest declares (se cfg get * lists them)",
+		remedy)
 }
 
 // Closest gives the keys near to name: those with name as their dotted start or end, else those that a slip of the hand
@@ -400,17 +397,17 @@ func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 	got, err := sc.Check(v)
 	if err != nil {
 		want := sc.Allowed()
-		return nil, &msg.Refusal{ID: "settings.value",
-			Cause:       fmt.Sprintf("%s sets %s to %v", where, p.Key, v),
-			Expectation: p.Key + " takes " + want,
-			Remedy:      "set " + p.Key + " to a value it takes (" + want + ") in " + where + "; until then the layer below applies"}
+		return nil, msg.Refuse(errid.SettingsValue,
+			fmt.Sprintf("%s sets %s to %v", where, p.Key, v),
+			p.Key+" takes "+want,
+			"set "+p.Key+" to a value it takes ("+want+") in "+where+"; until then the layer below applies")
 	}
 	if NeedsReason(p.Key, got, sc.Default(), why) {
-		return nil, &msg.Refusal{ID: "settings.no-reason",
-			Cause:       where + " sets the guard " + p.Key + " to " + fmt.Sprint(got) + " with no reason",
-			Expectation: "a guard away from its default comes with a reason (why)",
-			Remedy: "write it as " + p.Key + ": {value: " + fmt.Sprint(got) + ", why: <the reason>} in " + ProjectFile +
-				", or give --why to se cfg set; until then the guard stays " + fmt.Sprint(sc.Default())}
+		return nil, msg.Refuse(errid.SettingsNoReason,
+			where+" sets the guard "+p.Key+" to "+fmt.Sprint(got)+" with no reason",
+			"a guard away from its default comes with a reason (why)",
+			"write it as "+p.Key+": {value: "+fmt.Sprint(got)+", why: <the reason>} in "+ProjectFile+
+				", or give --why to se cfg set; until then the guard stays "+fmt.Sprint(sc.Default()))
 	}
 	return got, nil
 }

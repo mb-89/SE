@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/issues"
 	"se/internal/msg"
@@ -21,8 +22,8 @@ func ServeCockpit(p sio.HubPort, vc sio.VersionControl) (stop func(), err error)
 			page, _ = r.Args["page"].(string)
 		}
 		if p := strings.TrimSpace(page); p != "" && p != "cockpit" {
-			return nil, &msg.Refusal{ID: "pages.unknown", Cause: "no page " + p + " in this build", Expectation: "the page cockpit",
-				Remedy: "se cockpit"}
+			return nil, msg.Refuse(errid.PagesUnknown, "no page "+p+" in this build", "the page cockpit",
+				"se cockpit")
 		}
 		repo, _ := issues.Origin(vc) // with no answer of git the link has no repository
 		return data.OpenCockpit(repo), nil
