@@ -306,14 +306,18 @@ func Open(s Setup) (stop func(), err error) {
 	}
 	d.Touch(s.Touch)
 	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second}
-	go func() { _ = srv.Serve(ln) }()
+	served := make(chan struct{})
+	go func() { defer close(served); _ = srv.Serve(ln) }()
 	return func() { // the posts in hand get their answer first; a hook waits at most 2 s for it
 		d.end()
 		clock.Real{}.Sleep(letGo)
+		_ = ln.Close()
+		<-served // the server knows each connection that the socket gave: Shutdown waits for all of them
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		_ = srv.Shutdown(ctx)
-		_ = srv.Close()
+		if srv.Shutdown(ctx) != nil {
+			_ = srv.Close()
+		}
 	}, nil
 }
 
