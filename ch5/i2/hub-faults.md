@@ -103,7 +103,6 @@ starts. Nothing is stored. Measured with kill -9, no command and no new chat; be
 
 - A session's own `se mcp` follows to the next hub at its next call, not before. Until then it answers no other caller.
 - An ask that takes more than 1 s when the hub leaves is cut.
-- Windows passes no socket and no values to the new daemon. So there a new version loses hooks and values as before.
 - A background check run (`se check`, started by the Checks part) that hangs stops all later ones, with no word.
 - A part of the module host that hangs outside an ask or a watch is not seen.
 - `se-hook --se` has no wait limit of its own: a stuck `se` holds the tool call until the harness gives up.

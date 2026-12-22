@@ -152,7 +152,7 @@ const IdleEnv = "SE_HUB_IDLE"
 func serveHub(env map[string]string) int {
 	start, runs := self(), programs.Process{}.Stamp() // first: a new install can take the file at any time
 	b, handle, _ := programs.Process{}.Left()         // what the daemon left whose place this one takes (hub.HandsOver)
-	socket := &localdoor.Socket{File: handle, Keep: programs.Process{}.PassesHandles()}
+	socket := &localdoor.Socket{File: handle}
 	left := hub.LeftOf(b, env)
 	programs.Process{}.Forget(hub.WhyEnv)                // told once: no child of this daemon tells it again
 	for _, k := range append(vcs.Bound(), hub.LeftEnv) { // the call that started this daemon may be a hook of git
