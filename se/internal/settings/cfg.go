@@ -205,7 +205,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			return nil, err
 		}
 		if why != "" {
-			values[i] = long(values[i], why)
+			values[i] = Long(values[i], why)
 		}
 	}
 	if project {
@@ -260,8 +260,8 @@ func typed(p Param, v any) any {
 	return out
 }
 
-// long gives the long form of a value: {value, why, by}.
-func long(v *yaml.Node, why string) *yaml.Node {
+// Long gives the long form of a value that the person set: {value, why, by}.
+func Long(v *yaml.Node, why string) *yaml.Node {
 	n := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle}
 	for _, f := range []struct {
 		k string

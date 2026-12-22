@@ -101,7 +101,7 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 			}
 			core, _ := p["core"].(bool)
 			add(Param{Key: key, Type: typ, Default: p["default"], Values: texts(p["values"]),
-				Guard: strings.HasPrefix(key, "guard."), Module: text(it.Fields["element"]), Core: core})
+				Guard: IsGuard(key), Module: text(it.Fields["element"]), Core: core})
 		}
 		for _, raw := range list(it.Fields["sentinel"]) { // the sentinel rules (PS3.1): guard.<name> is the level
 			r, _ := raw.(map[string]any)
@@ -371,7 +371,7 @@ func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 	if len(p.Values) > 0 && !slices.Contains(p.Values, fmt.Sprint(got)) {
 		return nil, bad("one of " + strings.Join(p.Values, ", "))
 	}
-	if p.Guard && fmt.Sprint(got) != fmt.Sprint(p.Default) && strings.TrimSpace(why) == "" {
+	if NeedsReason(p.Key, got, p.Default, why) {
 		return nil, &msg.Refusal{
 			Cause:       where + " sets the guard " + p.Key + " to " + fmt.Sprint(got) + " with no reason",
 			Expectation: "a guard away from its default comes with a reason (why)",
@@ -379,6 +379,15 @@ func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 				", or give --why to se cfg set; until then the guard stays " + fmt.Sprint(p.Default)}
 	}
 	return got, nil
+}
+
+// IsGuard says whether key is the level of a sentinel rule: guard.<name>.
+func IsGuard(key string) bool { return strings.HasPrefix(key, "guard.") }
+
+// NeedsReason says whether the value v of a layer does not apply because it has no reason: a guard away from its
+// default def comes with one.
+func NeedsReason(key string, v, def any, why string) bool {
+	return IsGuard(key) && fmt.Sprint(v) != fmt.Sprint(def) && strings.TrimSpace(why) == ""
 }
 
 // whole gives a YAML or JSON number as an int when it is whole.

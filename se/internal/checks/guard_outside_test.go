@@ -120,7 +120,10 @@ func TestGuardOutsideLevel(t *testing.T) {
 // #2943: the chat layer sets the level for one chat.
 func TestGuardOutsideLevelOfTheChat(t *testing.T) {
 	x, tree := outsideWorld(t, "{}\n")
-	if err := tree.Seed(".se/sessions/c1.yaml", []byte("guard.files.outside: \"off\"\n")); err != nil {
+	if err := tree.Seed(".se/sessions/c1.yaml", []byte("guard.files.outside: {value: \"off\", why: a test}\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := tree.Seed(".se/sessions/c2.yaml", []byte("guard.files.outside: \"off\"\n")); err != nil { // no reason: not in force
 		t.Fatal(err)
 	}
 	args := `{"file_path": "/etc/hosts", "content": "x"}`

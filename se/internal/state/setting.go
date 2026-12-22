@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"gopkg.in/yaml.v3"
 
@@ -42,8 +43,11 @@ func NewSchema(parts ...map[string]any) Schema {
 	return s
 }
 
-// choices are the values of a string key, by the last part of the key.
+// choices are the values of a string key: the levels of a guard, else by the last part of the key.
 func choices(key string) []string {
+	if settings.IsGuard(key) {
+		return resolve.Levels()
+	}
 	switch key[strings.LastIndex(key, ".")+1:] {
 	case "level":
 		return []string{"info", "warning", "error"}
@@ -95,7 +99,7 @@ func (s Layers) Get(key string) (Value, error) {
 	errs := slices.Clone(s.errs)
 	for _, l := range s.ls {
 		if text, ok := l.keys[key]; ok {
-			v, err := s.schema.parse(key, text)
+			v, err := s.schema.value(key, text, l.whys[key])
 			if err == nil {
 				return Value{v, l.scope}, errors.Join(errs...)
 			}
@@ -148,6 +152,16 @@ func (s Schema) parse(key, text string) (any, error) {
 	return text, nil
 }
 
+// value is parse for a value of a layer with its reason why: a guard away from its default needs one, as the owner of
+// settings/effective says.
+func (s Schema) value(key, text, why string) (any, error) {
+	v, err := s.parse(key, text)
+	if err == nil && settings.NeedsReason(key, v, s[key], why) {
+		return nil, fmt.Errorf("the guard %s is %s with no reason, so the layer below applies", key, text)
+	}
+	return v, err
+}
+
 func (s Schema) unknown(key string) error {
 	return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(s.closest(key), " or "))
 }
@@ -189,17 +203,17 @@ func (s Schema) closest(name string) []string {
 	return slices.Compact(near)
 }
 
-// layer is one settings file: the value text of each key it holds, and its bytes.
+// layer is one settings file: the value text of each key it holds, the reasons of the long forms, and its bytes.
 type layer struct {
 	scope, path string
-	keys        map[string]string
+	keys, whys  map[string]string
 	data        []byte
 }
 
 // read reads one layer as it is on disk (C04: a hand edit applies at the next read, with no finding: CR-11 K8). A
 // layer that is no settings YAML has no keys, and the error says why.
 func read(x sio.IO, scope, p string) (layer, error) {
-	l := layer{scope: scope, path: p, keys: map[string]string{}}
+	l := layer{scope: scope, path: p, keys: map[string]string{}, whys: map[string]string{}}
 	b, err := x.Files.Read(p)
 	if errors.Is(err, sio.ErrNotFound) {
 		return l, nil
@@ -211,13 +225,12 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	if err != nil {
 		return l, notYAML{p, err.Error()}
 	}
-	if scope == "project" { // a module's key at the top of se.yaml does not apply (MOD1.13, settings.key.moved)
-		entries, _ := settings.ParseProject(b)
-		mods := keyModules()
-		for k, e := range entries {
-			if e.Module == "" && mods[k] != "" {
-				delete(keys, k)
-			}
+	entries, _ := settings.ParseProject(b)
+	mods := keyModules()
+	for k, e := range entries {
+		l.whys[k] = e.Why
+		if scope == "project" && e.Module == "" && mods[k] != "" { // a module's key at the top of se.yaml does not apply (MOD1.13, settings.key.moved)
+			delete(keys, k)
 		}
 	}
 	l.keys = keys
@@ -243,17 +256,21 @@ func restore(x sio.IO, schema Schema, chat string) error {
 		}
 		args, ok := typedConfig(e)
 		switch {
-		case !ok:
-		case len(args) == 3 && args[0] == "set":
-			if v, err := schema.parse(args[1], args[2]); err == nil {
-				l.keys[args[1]] = fmt.Sprint(v)
+		case !ok || len(args) == 0:
+		case args[0] == "set":
+			words, project, why := setArgs(args[1:])
+			if len(words) != 2 || project {
+				continue
+			}
+			if v, err := schema.value(words[0], words[1], why); err == nil {
+				l.keys[words[0]], l.whys[words[0]] = fmt.Sprint(v), why
 			}
 		case len(args) == 2 && args[0] == "reset":
 			delete(l.keys, args[1])
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(l.keys)) { // the file the keys make: one dotted key per line
-		l.data = schema.set(l.data, k, l.keys[k])
+		l.data = schema.set(l.data, k, l.keys[k], l.whys[k])
 	}
 	if l.data == nil {
 		return nil
@@ -350,20 +367,30 @@ func (s Schema) scalar(key, text string) *yaml.Node {
 	return n
 }
 
+// node gives the YAML node of the value text of key: a guard's in its long form, with the reason why.
+func (s Schema) node(key, text, why string) *yaml.Node {
+	n := s.scalar(key, text)
+	if settings.IsGuard(key) && why != "" {
+		n = settings.Long(n, why)
+	}
+	return n
+}
+
 // set gives the settings file b with key set to text, at the top of the file.
-func (s Schema) set(b []byte, key, text string) []byte {
-	return settings.SetKey(b, "", key, s.scalar(key, text))
+func (s Schema) set(b []byte, key, text, why string) []byte {
+	return settings.SetKey(b, "", key, s.node(key, text, why))
 }
 
 // setProject is set for se.yaml (MOD1.13): a module's key goes under its module; a key of the core, or one no module
 // declares, stays at the top.
-func (s Schema) setProject(b []byte, key, text string) []byte {
-	return settings.SetKey(b, keyModules()[key], key, s.scalar(key, text))
+func (s Schema) setProject(b []byte, key, text, why string) []byte {
+	return settings.SetKey(b, keyModules()[key], key, s.node(key, text, why))
 }
 
 // keyModules gives the module of each key that a module of SE declares, from the manifests (MOD1.13): its
-// parameters, without the keys of the core, and guard.<name> for each sentinel rule.
-func keyModules() map[string]string {
+// parameters, without the keys of the core, and guard.<name> for each sentinel rule. Its callers only read it: the
+// guard reads the settings in a hook, once per file of a line.
+var keyModules = sync.OnceValue(func() map[string]string {
 	out := map[string]string{}
 	ms, _ := resolve.Load(resolve.Builtin()) // the built-in manifests load: their tests say so
 	for _, m := range ms {
@@ -377,7 +404,7 @@ func keyModules() map[string]string {
 		}
 	}
 	return out
-}
+})
 
 // ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A push to dev
 // names them in its merge commit (C18, F11). It gives the findings of the read for the push to report.

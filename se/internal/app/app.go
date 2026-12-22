@@ -4,6 +4,7 @@
 package app
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,7 +12,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-
 	"sync"
 	"time"
 
@@ -96,13 +96,14 @@ func schema() state.Schema {
 	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
-// OldSetting says whether key is a setting of the old elements: they read se.yaml by themselves.
 // oldSettings is the schema for OldSetting, which only reads it: the manifests built into se do not change.
 var oldSettings = sync.OnceValue(schema)
 
+// OldSetting says whether key is a setting of the old elements: they read se.yaml by themselves.
 func OldSetting(key string) bool { _, ok := oldSettings()[key]; return ok }
 
-// manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
+// manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
+// defaults; none when they cannot load.
 func manifestSettings() map[string]any {
 	out := map[string]any{}
 	ms, err := resolve.Load(resolve.Builtin())
@@ -112,6 +113,9 @@ func manifestSettings() map[string]any {
 	for _, m := range ms {
 		for _, p := range m.Parameters {
 			out[p.Key] = p.Default
+		}
+		for _, r := range m.Sentinel {
+			out["guard."+r.Name] = cmp.Or(r.Level, resolve.LevelBlock)
 		}
 	}
 	return out
