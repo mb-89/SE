@@ -165,12 +165,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	me := Standing{URL: s.ClientURL(), Pid: d.Process.Pid(), Admin: a.admin}
-	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
-		return err
-	}
-	if handed { // the last daemon took the claim for this one
-		Real{Dir: dir, Doors: d}.Release()
-	}
 	defer func() { // remove the standing file only while it is still this hub's
 		if st, err := (Real{Dir: dir, Doors: d}).Standing(); err == nil && st == me {
 			_ = files.Remove(standingFile, owner)
@@ -180,6 +174,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
+	var hosted func(top string, h sio.Hub) func()
 	if len(d.ModuleHost) > 0 {
 		hc, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+ModuleAccount(module.HostName, hostVersion),
 			a.admin), nats.Name(hubUser), nats.InProcessServer(s))
@@ -194,7 +189,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		fwd.Store(f)
 		ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
 		defer f.close()
-		ph.starts.each(f.starter)
+		hosted = f.starter
 	}
 	var broke stuck
 	defer func() { // after the door took its last hook, and before the parts and the module host stop
@@ -209,6 +204,16 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return err
 		}
 		defer within(partStopWait, stop)
+	}
+	if hosted != nil { // after the daemon's own parts: the parts of the module host ask them at their start (vc/read)
+		ph.starts.each(hosted)
+	}
+	// Only now does a client find the hub: its first ask finds every part.
+	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
+		return err
+	}
+	if handed { // the last daemon took the claim for this one
+		Real{Dir: dir, Doors: d}.Release()
 	}
 	go ph.reopen(reopen, func(top string) bool {
 		_, err := d.Files(top, nil).List(".")
