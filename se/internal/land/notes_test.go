@@ -1,6 +1,8 @@
 package land
 
 import (
+	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -41,14 +43,18 @@ func TestNotesSinceLastTag(t *testing.T) {
 		t.Fatalf("got %+v", a)
 	}
 	commit(t, tree, g, "notes/a.txt", "work that no person notices")
+	release(x, "y\n")
+	if last := m.tags[len(m.tags)-1]; !strings.HasPrefix(last, "release 0.1.1\n\n0.1.1 (patch) on release: ") {
+		t.Errorf("with no note, the tag says %q; want nothing of notes", last)
+	}
 	noted(t, g, "Merge B", "se next names what broke (BB1.1)")
 	noted(t, g, "Merge C", "The hooks wait no more (CC1.1)")
 	a, out := release(x, "y\n")
-	if len(m.tags) != 2 {
+	if len(m.tags) != 3 {
 		t.Fatalf("got %+v, tags %q", a, m.tags)
 	}
-	for i, want := range []string{"release 0.1.0\n\n- A page opens at once (AA1.1)\n\n0.1.0 (first release) on release: ",
-		"release 0.1.1\n\n- se next names what broke (BB1.1)\n- The hooks wait no more (CC1.1)\n\n0.1.1 (patch) on release: "} {
+	for i, want := range map[int]string{0: "release 0.1.0\n\n- A page opens at once (AA1.1)\n\n0.1.0 (first release) on release: ",
+		2: "release 0.1.2\n\n- se next names what broke (BB1.1)\n- The hooks wait no more (CC1.1)\n\n0.1.2 (patch) on release: "} {
 		if !strings.HasPrefix(m.tags[i], want) {
 			t.Errorf("tag %d says %q; want %q first", i, m.tags[i], want)
 		}
@@ -56,7 +62,7 @@ func TestNotesSinceLastTag(t *testing.T) {
 	if len(a.Warnings) != 0 || strings.Contains(out, "se next names") {
 		t.Errorf("got %+v\n%q", a, out)
 	}
-	if b, err := g.Show("v0.1.1", ".se/releases/0.1.1.yaml"); err != nil || strings.Contains(string(b), "se next names") {
+	if b, err := g.Show("v0.1.2", ".se/releases/0.1.2.yaml"); err != nil || strings.Contains(string(b), "se next names") {
 		t.Errorf("the record %q, %v", b, err)
 	}
 }
@@ -86,5 +92,52 @@ func TestOneNoteForAnIssue(t *testing.T) {
 		if got := notes(log); got != c.want {
 			t.Errorf("%s: %q; want %q", name, got, c.want)
 		}
+	}
+}
+
+// Git itself reads the line from the messages of the merges as they are written: the one of se-flow (its merge job: a title,
+// one sentence, then the line), and the one of a session, with its other trailers. The message of a tag comes back whole.
+func TestGitReadsTheNotes(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real git: SE_REAL=1")
+	}
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=SE Test", "-c", "user.email=se@example.com"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	git("init", "-q", "-b", "main")
+	git("commit", "-q", "--allow-empty", "-m", "start")
+	merge := func(branch, message string) {
+		git("checkout", "-q", "-b", branch)
+		git("commit", "-q", "--allow-empty", "-m", "work on "+branch)
+		git("checkout", "-q", "main")
+		git("merge", "-q", "--no-ff", "-m", message, branch)
+	}
+	merge("work/AA1.1", "Merge work/AA1.1: AA1.1 A page\n\nThe output of the card 12, blessed by the person.\n\nRelease-Note: A page opens at once (AA1.1)")
+	merge("work/BB1.1", "Merge the hooks (BB1.1)\n\nThe daemon does their work: one memory for all.\n\nRelease-Note: The hooks wait no more (BB1.1)\n"+
+		"Co-Authored-By: Claude <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_1")
+	merge("work/CC1.1", "Merge work/CC1.1: CC1.1 Inside\n\nThe output of the card 14, accepted by the rule: nothing visible changed.")
+	g := &vcs.Real{Dir: dir}
+	defer func() { _ = g.Close() }()
+	log, err := g.Log("HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "- A page opens at once (AA1.1)\n- The hooks wait no more (BB1.1)\n\n"
+	if got := notes(log); got != want {
+		t.Errorf("the notes %q; want %q", got, want)
+	}
+	git("config", "user.name", "SE Test")
+	git("config", "user.email", "se@example.com")
+	if err := g.Tag("v0.1.0", "release 0.1.0\n\n"+want+"high risks: none\n"); err != nil {
+		t.Fatal(err)
+	}
+	if got := git("tag", "-l", "--format=%(contents)", "v0.1.0"); !strings.HasPrefix(got, "release 0.1.0\n\n"+want+"high risks: none\n") {
+		t.Errorf("the tag says %q", got)
 	}
 }

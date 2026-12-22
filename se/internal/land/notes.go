@@ -8,8 +8,8 @@ import (
 )
 
 // NoteLine is the trailer of a commit that changes something a person notices: its value is the line of the release notes
-// (CK5.5). The merge commit of an issue has it, with the issue at the end: "SE-Release-Note: <what changes> (<ID>)".
-const NoteLine = "SE-Release-Note"
+// (CK5.5). The merge commit of an issue has it, with the issue at the end, and se-flow writes it: "Release-Note: <one sentence> (<ID>)".
+const NoteLine = "Release-Note"
 
 // notes gives the release notes of the commits since the last tag, which come newest first: one line for each NoteLine,
 // the oldest first, then an empty line; "" for none. An issue has one line, its newest. A commit that git revert took back
