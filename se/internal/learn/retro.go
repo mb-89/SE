@@ -676,10 +676,10 @@ var moduleLine = regexp.MustCompile(`(?m)^module\s+(\S+)`)
 // support and mains. With no door anywhere, every Go module.
 func principleSource(files map[string][]byte) principles.Source {
 	s := principles.Source{Principles: string(files[principlesFile]), Modules: map[string]string{}}
-	mods := map[string]bool{}
+	mods, manifests := map[string]bool{}, resolve.NewChecker()
 	for p, b := range files {
 		if path.Base(p) == "module.yaml" {
-			if m, err := resolve.Parse(p, b); err == nil && m.Door != nil {
+			if m, err := manifests.Parse(p, b); err == nil && m.Door != nil {
 				s.Doors = append(s.Doors, path.Dir(p))
 			}
 		}
