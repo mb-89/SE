@@ -25,11 +25,21 @@ def day(text):'''),
         (H + "feed.py", "in page.sections())", "in page.sections()" + NOT_INTERNAL + ")"),
         (H + "themes.py", "in page.sections())", "in page.sections()" + NOT_INTERNAL.replace("title", "t", 1) + ")"),
         (H + "speech.py", "        lines.append(\"Next: ", "        if title.startswith(\"Internal:\"):\n            continue\n        lines.append(\"Next: "),
-        (H + "pages.py", "    text = PICTURE.sub(", "    text = source.open_part(text)\n    text = PICTURE.sub("),
-        (H + "sheet.py", "        parts.append(", "        body = source.open_part(body)\n        parts.append("),
-        (H + "source.py", "def day(text):", '''def open_part(html):
-    """The page without its internal sections."""
-    return re.sub(r'<section id="internal-.*?</section>\\n', "", html, flags=re.S)
+        (H + "pages.py", "publish_string(page.text,", "publish_string(source.open_part(page.text),"),
+        (H + "sheet.py", "publish_parts(page.body(),", "publish_parts(source.open_part(page.body()),"),
+        (H + "source.py", "def day(text):", '''def open_part(text):
+    """The text of a page without its internal sections."""
+    out, inside, lines = [], "", text.split("\\n")
+    for i, line in enumerate(lines):
+        under = lines[i + 1] if i + 1 < len(lines) else ""
+        if line and re.fullmatch(r"([=\\-~^#*])\\1+", under) and not re.fullmatch(r"([=\\-~^#*])\\1+", line):
+            if line.startswith("Internal:"):
+                inside = under[0]
+            elif inside == under[0]:
+                inside = ""
+        if not inside:
+            out.append(line)
+    return "\\n".join(out)
 
 
 def day(text):'''),

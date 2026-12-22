@@ -53,6 +53,8 @@ def records():
     need = open(os.path.join(BIG, "project/docs/need.md"), encoding="utf-8").read()
     for n, line in re.findall(r"^- R(\d+) (.*)$", need, re.M):
         words, example = line.split(" | example: ", 1)
+        if n == "19":
+            words = "A section whose title starts with `Internal:` is for our own people: it is on the page, but it takes no number and is not in the contents"
         to = {"37": ["UC4"], "38": ["UC4", "DEC-3"], "19": ["UC7"], "24": ["UC2"], "36": ["UC2", "UC8"]}.get(n, ["UC2"])
         out.append((f"T{n}", "requirement", "requirements", to, f"The text of a page, rule {n}", f"{words}\n\nExample: {example}"))
     return out
@@ -89,6 +91,7 @@ def build(sdist, out, way):
             write(os.path.join(out, "docs", folder, rid + ".md"),
                   f"---\nid: {rid}\nkind: {kind}\ntraces: [{', '.join(to)}]\n---\n\n# {title}\n\n{text}\n")
         write(os.path.join(out, "README.md"), README + RECORDS)
+    text_tests = re.sub(r'\A""".*?"""', '"""What the text of a page becomes."""', text_tests, flags=re.S)
     write(os.path.join(out, "tests/test_text.py"), text_tests)
     write(os.path.join(out, "tests/test_house.py"), house_tests)
     if way == "se":

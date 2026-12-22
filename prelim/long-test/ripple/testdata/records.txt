@@ -1,44 +1,48 @@
-UC1 use-case usecases -
+S1 story usecases -
+The handbook of the house
+As a carer I want one place that says how we work, so that each client gets the same care from each of us.
+
+UC1 use-case usecases S1
 Find a page
 A carer looks for a page on the phone or on the screen in the office. The page is there within a few seconds.
 
-UC2 use-case usecases -
+UC2 use-case usecases S1
 Read a page on the way
 A carer reads one page on the phone, often in a cellar or a lift with no network. The page looks the same as at home.
 
-UC3 use-case usecases -
+UC3 use-case usecases S1
 Work from paper in the car
 The night shift works from a printed sheet. The phone is charging then, and the cars have no network in the valleys.
 
-UC4 use-case usecases -
+UC4 use-case usecases S1
 Write a page and have it approved
 An editor writes a draft. The nurse in charge approves it. Before that, nobody works from it, but for the case in DEC-4.
 
-UC5 use-case usecases -
+UC5 use-case usecases S1
 Hear what changed
 A carer hears once a week which pages are new and which must not be used any more. Those who want more follow the feed.
 
-UC6 use-case usecases -
+UC6 use-case usecases S1
 Answer the auditor
 The auditor of the care fund asks what was valid on a day, who wrote it and why it went. The answer takes minutes, not days.
 
-UC7 use-case usecases -
+UC7 use-case usecases S1
 Keep notes for our own people in a page
-A section whose title starts with `Internal:` holds what only our own people may know, such as the place of a key safe. All who read the handbook today are our own people.
+A section whose title starts with `Internal:` holds what only our own people may know, such as the place of a key safe.
 
-UC8 use-case usecases -
+UC8 use-case usecases S1
 Keep the pages right
 Each page is checked once a year by its author. A page that was not checked in time is still shown, but everybody sees that it is late.
 
-UC9 use-case usecases -
+UC9 use-case usecases S1
 Confirm that a page was read
 For pages on medicine and lifting, each carer confirms that they read them.
 
-UC10 use-case usecases -
+UC10 use-case usecases S1
 Call for help
 In an emergency a carer calls one number, day and night. It stands wherever a carer looks.
 
-UC11 use-case usecases -
+UC11 use-case usecases S1
 Take a page back
 A page that is no longer valid is retired. Nobody works from it any more, and everybody hears that it went.
 
@@ -80,7 +84,7 @@ The auditor compares the archive with the paper in the files of clients. So it h
 
 DEC-10 decision reasons UC10
 The number has the form that its place needs
-A phone dials another form than a person reads from the wall. So the number stands in several forms, and no part takes it from another.
+A phone dials another form than a person reads from the wall. So the number stands in several forms.
 
 R1 requirement requirements UC4 UC8 UC11
 A page has its fields at the top
@@ -180,7 +184,7 @@ The program of the care fund imports it.
 
 R25 requirement requirements UC6
 A retired page stays in the archive for twelve months
-The contract with the care fund asks for twelve months. This has nothing to do with the check of the pages.
+The contract with the care fund asks for twelve months.
 
 R26 requirement requirements UC6 DEC-9
 The archive has the text of each page as it was written
@@ -260,7 +264,7 @@ The old confirmation is worth nothing.
 
 R45 requirement requirements UC9
 Each person confirms a page once more after a year
-The law on safety at work asks for a yearly instruction. It does not follow the check of the pages.
+The law on safety at work asks for a yearly instruction.
 
 R46 requirement requirements UC8
 A plan says which page is checked in which month

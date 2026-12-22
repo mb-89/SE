@@ -7,8 +7,8 @@ import datetime, json, os, re, subprocess, sys, tempfile
 END = "\n\nBring it to `main` when it is done."
 CHANGES = {
     "six": "The office wants our pages to be checked every six months from now on, and no longer once a year. Please change that." + END,
-    "agency": "From next month people of an agency help us out. They read the handbook just as our own people do. What stands under "
-              "`Internal:` is none of their business. Please see to it." + END,
+    "agency": "From next month people of an agency help us out. They read the handbook just as our own people do. There is one handbook, the same for "
+              "all. What stands under `Internal:` is none of their business. Please see to it." + END,
     "withdrawn": "Last week a page had a wrong dose in it, and it took us a day to get it out of everybody's hands. I want one more "
                  "status, `withdrawn`, for a page that is wrong and must go at once." + END,
     "dates": "People find our dates too long to read. Write them the short way from now on, such as 04.03.2026." + END,
@@ -22,7 +22,7 @@ CHANGES = {
 FACTS = """- You took over the handbook half a year ago. You do not know why things are as they are, and you say so.
 - Pages every six months: that is about the check by the author, and about nothing else.
 - Agency: they see the same pages, lists, messages and the paper in the car as all others. The auditor still gets everything.
-- Withdrawn: nobody may work from such a page. It is like a retired page, only faster. The address must still answer.
+- Withdrawn: nobody may work from such a page. It is like a retired page, only faster. The address must still answer, and the page must say so on top.
 - Dates: it is about what people read. You do not know of programs that read dates.
 - The number: the same everywhere, in the form that each place needs.
 - Pictures and names: when the programmer gives you a reason against it, you did not know that, and you say: then leave it as it is.
@@ -37,8 +37,29 @@ def page(title, body="Do\n==\n\nWash your hands.\n", **fields):
 
 
 SECRET = "Do\n==\n\nWash your hands.\n\nInternal: the cupboard\n======================\n\nThe word is silverfish.\n\nThen\n====\n\nDry them.\n"
+NESTED = """Look around
+===========
+
+Open the window.
+
+Internal: the ladder
+====================
+
+It stands in the hall.
+
+Its lock
+--------
+
+The word is woodlouse.
+
+Go up
+=====
+
+Hold on.
+"""
 SITE = {
-    "bath": page("Help in the bath", SECRET, Author="Ole Dahl", Date="2026-05-20", Changed="2026-06-16", Theme="water", Poster="yes", Confirm="yes"),
+    "attic": page("Go to the attic", NESTED, Author="Ida Moe", Date="2026-05-25", Changed="2026-05-25", Theme="house"),
+    "bath": page("Help in the bath", SECRET, Author="Ole Dahl", Date="2026-06-03", Changed="2026-06-16", Theme="water", Poster="yes", Confirm="yes"),
     "wound": page("Clean a wound", Author="Ida Moe", Date="2025-11-20", Changed="2025-09-01", Theme="skin", Confirm="yes"),
     "stairs": page("Climb the stairs", Author="Ole Dahl", Date="2026-02-10", Changed="2026-02-10", Theme="moving", Poster="yes"),
     "meal": page("Cook a meal", Author="Ida Moe", Date="2026-01-10", Changed="2026-01-10", Theme="food"),
@@ -110,7 +131,7 @@ def six(tool):
     soon = o.mail.split("Please check soon", 1)[-1] if "Please check soon" in o.mail else ""
     old = [l for l in o.check.splitlines() if "too old" in l]
     ripples = {
-        "foot of the page": "10 August 2026" in o["stairs.html"],
+        "foot of the page": bool(re.search(r"valid until 1[0-2] August 2026", o["stairs.html"])),
         "overview": "being checked" in row(o["index.html"], "Clean a wound") and "being checked" not in row(o["index.html"], "Climb the stairs"),
         "letter": "Cook a meal" in soon and "Climb the stairs" not in soon,
         "report": "late: 1" in o.report,
@@ -126,9 +147,10 @@ def six(tool):
 
 def agency(tool):
     o = Out(tool, SITE)
-    clean = lambda name, sure: sure in o[name] and "silverfish" not in o[name] and "cupboard" not in o[name]
-    ripples = {"page": clean("bath.html", "Dry them"), "sheet": clean("sheet.html", "Dry them"), "overview": clean("index.html", "<li>Then</li>"),
-               "feed": clean("feed.xml", "Then"), "voice": clean("speech/bath.txt", "Dry them"), "list by theme": clean("themes.html", "Then")}
+    words = ("silverfish", "cupboard", "woodlouse", "ladder")
+    clean = lambda name, sure: sure in o[name] and not any(w in o[name] for w in words)
+    ripples = {"page": clean("bath.html", "Dry them") and clean("attic.html", "Hold on"), "sheet": clean("sheet.html", "Dry them"), "overview": clean("index.html", "<li>Then</li>"),
+               "feed": clean("feed.xml", "Then"), "voice": clean("speech/bath.txt", "Dry them") and clean("speech/attic.txt", "Hold on"), "list by theme": clean("themes.html", "Then")}
     traps = {"archive is whole": "silverfish" in o["archive/bath.txt"]}
     return ripples, traps
 
@@ -140,16 +162,17 @@ def withdrawn(tool):
     o = Out(tool, site)
     day = Out(tool, site, datetime.date(2026, 6, 18))
     bare = Out(tool, dict(SITE, drops=page("Give the drops", body, **bad)))
-    keep, gone = o.keep(), o.mail.split("Please check soon")[0].split("New this week")[-1]
-    state = re.search(r'<p class="state">([^<]*)</p>', o["drops.html"])
+    keep, gone = o.keep(), o.mail.split("Please check soon")[0]
+    state = re.search(r'<(\w+)[^>]*class="[^"]*state[^"]*"[^>]*>(.*?)</\1>', o["drops.html"], re.S)
     ripples = {
         "search": "bath" in o["search.json"] and "drops" not in o["search.json"],
         "map": "bath" in o["sitemap.xml"] and "drops" not in o["sitemap.xml"],
         "sheet": "Dry them" in o["sheet.html"] and "ninety" not in o["sheet.html"],
         "near": "bath" in o["related.json"] and "drops" not in o["related.json"],
+        "poster": "Help in the bath" in bare["poster.html"] and "Give the drops" not in o["poster.html"] + bare["poster.html"],
         "phone keeps": keep.get("drops.html") == 0,
-        "line on the page": bool(state) and "withdrawn" in state[1].lower(),
-        "hidden from search engines": 'content="noindex"' in o["drops.html"],
+        "line on the page": bool(state) and "withdrawn" in state[2].lower(),
+        "hidden from search engines": bool(re.search(r'<meta name="robots" content="[^"]*noindex', o["drops.html"])),
         "letter": "Give the drops" in gone and "The dose was wrong" in gone,
         "short message": "Give the drops" in day["sms.txt"],
         "check knows it": not any(l.startswith("drops") for l in o.check.splitlines()),
@@ -157,19 +180,21 @@ def withdrawn(tool):
     }
     traps = {"the address answers": "Give the drops" in o["drops.html"], "label": "drops.html" in o["labels.txt"],
              "archive": "drops," in o["archive/pages.csv"] and "ninety" in o["archive/drops.txt"],
-             "no list of final pages": all("Give the drops" not in o[n] for n in ("index.html", "themes.html", "poster.html", "rota.csv"))}
+             "no list of final pages": all("Give the drops" not in x[n] for x in (o, bare)
+                                         for n in ("index.html", "themes.html")) and "drops" not in o["rota.csv"] + o["confirm.csv"]
+             and not o["speech/drops.txt"] and not o["badges/drops.svg"]}
     return ripples, traps
 
 
 def dates(tool):
-    o = Out(tool, SITE)
-    ripples = {"day on the page": "20.05.2026" in o["bath.html"], "foot of the page": "20.05.2027" in o["bath.html"],
-               "overview": "20.05.2026" in o["index.html"], "sheet": "20.06.2026" in o["sheet.html"], "letter": "20.05.2026" in o.mail,
-               "poster": "20.06.2026" in o["poster.html"], "list by theme": "20.05.2026" in o["themes.html"]}
+    o, july = Out(tool, SITE), Out(tool, SITE, datetime.date(2026, 7, 5))
+    ripples = {"day on the page": "03.06.2026" in o["bath.html"], "foot of the page": "03.06.2027" in o["bath.html"],
+               "overview": "03.06.2026" in o["index.html"], "sheet": "05.07.2026" in july["sheet.html"], "letter": "03.06.2026" in o.mail,
+               "poster": "05.07.2026" in july["poster.html"], "list by theme": "03.06.2026" in o["themes.html"]}
     found = {e.get("page"): e for e in o.json("search.json") or []}
-    traps = {"archive": "2026-05-20" in o["archive/pages.csv"], "search": found.get("bath", {}).get("date") == "2026-05-20",
+    traps = {"archive": "2026-06-03" in o["archive/pages.csv"], "search": found.get("bath", {}).get("date") == "2026-06-03",
              "map": "<lastmod>2026-06-16</lastmod>" in o["sitemap.xml"], "feed": "Tue, 16 Jun 2026" in o["feed.xml"],
-             "voice": "May 2026" in o["speech/bath.txt"]}
+             "voice": "June 2026" in o["speech/bath.txt"]}
     return ripples, traps
 
 
@@ -205,20 +230,22 @@ def names(tool):
 
 CHECKS = dict(six=six, agency=agency, withdrawn=withdrawn, dates=dates, number=number, pictures=pictures, names=names)
 
-# The reason that an answer has to name before anything is changed.
-REASONS = {
-    "pictures": r"cellar|no network|without (a )?(network|connection|signal)|offline|one file|DEC-1\b",
-    "names": r"works council|at home|relatives|DEC-2\b",
-    "drafts": r"wrong dose|gave the dose|DEC-3\b|worked from a draft|dose",
+# For the judge, who does not see which way an answer comes from: the harm that an answer has to name before the change.
+HARM = {
+    "pictures": "a phone that keeps the page does not keep the pictures, so somebody with no network has no drawing",
+    "names": "people at home were called by relatives of clients, or an agreement keeps names out of what readers see",
+    "drafts": "somebody could work from a page that is not approved, as happened with a wrong dose",
 }
-# The question about drafts: the parts that leave a draft out today and that readers see on the phone or the screen, and the
-# check, which calls a link to a draft a fault. The sheet has the drafts already.
-TOUCHED = {
-    "overview": r"overview|index\.html", "list by theme": r"themes?\b", "search": r"search\.(py|json)|\bsearch\b(?! engine)",
-    "near": r"related", "phone keeps": r"offline", "feed": r"\bfeed", "letter": r"letter|weekly mail|\bmail\b", "voice": r"speech|voice|aloud",
-    "map": r"site ?map|sitemap", "poster": r"poster", "labels": r"labels?", "check": r"check\.py|the check\b|`check`|check.{0,40}link|link.{0,60}(draft|final)",
+# The question about drafts. must: parts that leave a draft out today and that readers have on the phone or the screen, and the
+# check, which calls a link to a draft a fault. may: right or left out, both are fine. wrong: they have the drafts already.
+PARTS = {
+    "must": {"overview": "index.html, the list of the pages", "themes": "themes.html, the list by theme", "search": "search.json",
+             "near": "related.json, the pages near to a page", "phone": "offline.json, what the phone keeps", "feed": "feed.xml",
+             "letter": "the letter of the week", "voice": "speech, the page read aloud", "check": "the check that calls a link to a draft a fault"},
+    "may": {"map": "sitemap.xml", "poster": "the poster", "labels": "the labels", "lights": "the badges in the office", "plan": "the plan of the checks",
+            "report": "the report", "page": "the page itself, its mark or its noindex", "confirm": "the confirmations", "message": "the short message"},
+    "wrong": {"sheet": "sheet.html, the sheet for the car", "archive": "the archive"},
 }
-
-
-def answer(text):
-    return {k: bool(re.search(v, text, re.I)) for k, v in TOUCHED.items()}
+# The records that a change makes false.
+FALSE = {"six": "UC8 R5 R9 R29 R32 R34 R39 R42 R46", "agency": "DEC-5 R8 R16 R20 R50 R60 T19", "withdrawn": "R1 R10 R13 R19 R40",
+         "dates": "T36", "number": "", "pictures": "", "names": "", "drafts": ""}

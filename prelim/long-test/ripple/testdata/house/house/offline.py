@@ -1,4 +1,4 @@
-"""offline.json: what the phone keeps for a cellar with no network."""
+"""offline.json: what the phone keeps."""
 # serves: D13, R38, R39, R40
 import json
 import time
