@@ -82,7 +82,7 @@ func itemOf(name string, data []byte) map[string]any {
 
 func file(t *testing.T, name string) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("testdata", "workitem", name))
+	b, err := os.ReadFile(filepath.Join("..", "sedoc", "testdata", "items", name))
 	if err != nil {
 		t.Fatal(err)
 	}

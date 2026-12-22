@@ -13,7 +13,7 @@ import (
 // requirement gives the item value of a sample requirement of testdata/requirement.
 func requirement(t *testing.T, name string) map[string]any {
 	t.Helper()
-	b, err := os.ReadFile("testdata/requirement/" + name)
+	b, err := os.ReadFile("../sedoc/testdata/items/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
