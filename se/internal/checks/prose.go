@@ -64,12 +64,12 @@ func blank(re *regexp.Regexp, s string) string {
 	return re.ReplaceAllStringFunc(s, func(m string) string { return strings.Repeat(" ", len(m)) })
 }
 
-// proseLines gives the lines of a Markdown text that are prose, with code spans and link targets blanked; a line
-// that is no prose (front matter, a fenced code block) is "" and ok false.
-func proseLines(b []byte) (lines []string, ok []bool) {
+// codeless gives the lines of a Markdown text with its code spans blanked; a line of a fenced code block, and with
+// front one of the front matter, is "" and ok false.
+func codeless(b []byte, front bool) (lines []string, ok []bool) {
 	lines = strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	ok = make([]bool, len(lines))
-	inFence, inFront := false, len(lines) > 0 && strings.TrimSpace(lines[0]) == "---"
+	inFence, inFront := false, front && strings.TrimSpace(lines[0]) == "---"
 	for i, l := range lines {
 		switch {
 		case inFront:
@@ -81,7 +81,7 @@ func proseLines(b []byte) (lines []string, ok []bool) {
 		case inFence:
 			lines[i] = ""
 		default:
-			lines[i], ok[i] = blank(linkTarget, blank(codeSpan, l)), true
+			lines[i], ok[i] = blank(codeSpan, l), true
 		}
 	}
 	return lines, ok
@@ -110,9 +110,11 @@ type at struct {
 // line where it starts), and each word of SE's list. Code is not prose. The findings have no rule and no severity
 // (the level in force sets it).
 func Prose(b []byte) []Finding {
-	lines, ok := proseLines(b)
+	lines, ok := codeless(b, true)
 	var found []at
 	for i, l := range lines {
+		l = blank(linkTarget, l)
+		lines[i] = l
 		for _, w := range compileWords() {
 			for _, m := range w.re.FindAllStringIndex(l, -1) {
 				match := l[m[0]:m[1]]
