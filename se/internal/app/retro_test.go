@@ -12,7 +12,7 @@ import (
 // F22.b: se retro in the shell writes the report into the local store and prints its bottom line and its place; it
 // is no "not built yet".
 func TestRetroCommandWritesTheReport(t *testing.T) {
-	x, _ := publishWorld(t, "")
+	x := hubWorld(t)
 	p := programs.NewFake()
 	p.Missing("copilot")
 	p.Missing("obs-document")
@@ -28,12 +28,12 @@ func TestRetroCommandWritesTheReport(t *testing.T) {
 
 // The agent's se_retro writes the same report.
 func TestRetroToolWritesTheReport(t *testing.T) {
-	x, _ := publishWorld(t, "")
+	x := hubWorld(t)
 	p := programs.NewFake()
 	p.Missing("copilot")
 	p.Missing("obs-document")
 	x.Programs = p
-	text, isErr := callTool(t, x, nil, "se_retro", `{"overhaul": true}`)
+	text, isErr := callTool(t, x, "se_retro", `{"overhaul": true}`)
 	if isErr || !strings.Contains(text, "Overhaul #1: ") || !strings.Contains(text, ".se/retros/retro-1/manifest.md") {
 		t.Errorf("se_retro: %v %q", isErr, text)
 	}
