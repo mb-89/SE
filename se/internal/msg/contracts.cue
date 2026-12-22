@@ -127,8 +127,8 @@ package msg
 	type: "step"
 	id:   #Text @go(ID,type=string)
 	kind: "step" | "gate"
-	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
-	// its gate state here until PS5.1. The rule per kind is in #types.
+	// A step carries no state, and SE writes none for a gate: the Work queue derives both (WQ1.1, DEC-6c, PS5.1) and writes
+	// them in work/state. The rule per kind is in #types.
 	state?:       "not ready" | "open" | "passed" | "failed"
 	inputs?:      [...#Text]        @go(,type=[]string)      // the ids of the steps it reads from
 	owns?:        [...#Text]        @go(,type=[]string)      // its owned paths: files, or folders that end in /
@@ -260,11 +260,11 @@ package msg
 	item:     #Item
 	state:    #State
 	settings: #Settings
-	// A step carries no state; a gate carries its state (WQ1.1).
+	// A step carries no state; a gate may carry its state (WQ1.1).
 	step: #Step & {
 		kind: _
 		if kind == "step" {state?: _|_}
-		if kind == "gate" {state: "not ready" | "open" | "passed" | "failed"}
+		if kind == "gate" {state?: "not ready" | "open" | "passed" | "failed"}
 	}
 	trace:   #Trace
 	result:  #Result
@@ -419,9 +419,9 @@ package msg
 	type:      "step"
 	many:      "set"
 	key:       "id"
-	holds:     "each gate with its state (not ready, open, passed, failed) and its open points"
-	invariant: #Steps & {[string]: {kind: "gate", state: "not ready" | "open" | "passed" | "failed"}}
-	default:   #Fixture & {fixture: "step/every-gate-not-ready.yaml"}
+	holds:     "each gate of steps/resolved as it is defined: what it reads, the folder of its report, and its rounds; its state stands in work/state (PS5.1)"
+	invariant: #Steps & {[string]: {kind: "gate"}}
+	default:   #Empty // no process in work
 }
 
 #Q5Finding: {rule: _, severity: _, cause: _, expectation: _, remedy: _, link: _, ...}

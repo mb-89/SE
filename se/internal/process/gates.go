@@ -124,6 +124,17 @@ type Brief struct {
 	Report string   // the folder that the gate owns
 }
 
+// Text gives the brief as the task of the reviewer.
+func (b Brief) Text() string {
+	lines := []string{"Review " + b.Gate + ". Read only these files of the chapter: " + strings.Join(b.Paths, ", ") + "."}
+	for _, n := range b.Method {
+		if n.Text != "" {
+			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))
+		}
+	}
+	return strings.Join(append(lines, "", "Write the report into "+b.Report+", and change nothing else."), "\n")
+}
+
 // BriefOf gives the brief of the gate. The caller reads the files as the gate preparation handed them over.
 func BriefOf(r *Resolution, gate string) (Brief, error) {
 	g, ok := r.Use(gate)

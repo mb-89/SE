@@ -7989,12 +7989,7 @@
       "type": "step",
       "v": 1
     },
-    "refusal": {
-      "cause": "the step message breaks its type: field \"state\" is \"\"",
-      "expectation": "state: one of [\"not ready\" \"open\" \"passed\" \"failed\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\" \"failed\"]",
-      "link": "se/internal/msg/contracts.cue"
-    }
+    "refusal": null
   },
   {
     "case": "step: state empty",
