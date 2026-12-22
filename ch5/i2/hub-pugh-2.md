@@ -8,14 +8,13 @@ obs: {bless: pending}
 Bottom line: the person has to choose what isolation is worth. If the three gates of the first matrix stay, only
 "DEC-U46 finished" passes. Without them, "one process" has the highest total: +10, against +2 and 0.
 
-One process is built and measured on the branch `claude/overhaul-one-process`. A swap lost no request in five of
-five. A panic in a part cost at most 4 asks. But a fatal Go error or a fast memory leak stops every part for up to
-0.9 s, and the values are lost.
+One process is built and measured on the branch `claude/overhaul-one-process`. It has the work of the overhaul branch
+too, so both designs do the same work per ask. They then answer a hook in the same time and check the repository in
+the same time. One process wins on `se status`, on memory and on a new version: a swap lost no request in five of
+five. But a fatal Go error or a fast memory leak stops every part for up to 0.9 s, and the values are lost.
 
-One finding stands apart from the choice: today SE leaks about 0.5 MB per hook, and one `se mcp` reached 7.2 GB in 38
-minutes. The fix is one commit, `b8fd498`; it fits main as measured here. This note does not decide.
-
-"Today" is main at `4b24f4e`. The overhaul branch has moved on since; see "Against the overhaul branch".
+"Today" is the overhaul branch at `cfbb386`. The faults of today were planted in the older main (`4b24f4e`). This
+note does not decide.
 
 ## Current situation
 
@@ -68,7 +67,7 @@ candidates:
     label: "Today: a hub with NATS and one module host"
     short: "Today"
     what: "Keep main as it is: the hub process runs NATS, the guard, the steps, version control, the band and the door; the module host runs checks, documents and work, and the hub forwards their asks."
-    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 2, hook: 6.3, status: 64.4, cold: 207.8, memory: 52.8, size: 31.2, lines: 6320}
+    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 2, hook: 1.3, status: 60.6, cold: 245, memory: 55, size: 31.9, lines: 6835}
     marks:
       crash: 0
       swap: 0
@@ -79,13 +78,13 @@ candidates:
       languages: 0
       windows: 0
     wins: "It runs now. A memory leak in the module host never disturbed a hook."
-    losses: "A panic in the guard ends both processes and the values. After a panic in documents, its parts gave no answer for the rest of the run. A guard that hangs stays silent: 24 hooks of that session passed with no check in 36 s. A new version loses 6 or 7 hooks per session and all values."
+    losses: "A panic in the guard ends both processes and the values. After a panic in documents, its parts gave no answer for the rest of the run. A guard that hangs stays silent: 24 hooks of that session passed with no check in 36 s. A new version loses 2 to 11 hooks per session and all values."
     success: "The person accepts a half built DEC-U46 for this release."
   - key: M
     label: "DEC-U46 finished: one process per module version"
     short: "DEC-U46 finished"
     what: "The blessed design: every part leaves the hub process and becomes a program of its own per version, with its state in the hub, a swap per workspace, and counted claims."
-    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 9, hook: 7, status: 64.4, cold: 207.8, memory: 160, size: 31.2, lines: 7000}
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 9, hook: 1.5, status: 60.6, cold: 245, memory: 160, size: 31.9, lines: 7500}
     marks:
       crash: {mark: 2, because: "The OS isolates every fault, also a fatal Go error and out of memory. Measured in the first matrix with empty modules (bench2), not with SE's parts."}
       swap: {mark: 2, because: "bench2: one workspace moves in 5.8 to 7.2 ms, 0 failed requests, and the other workspace stays on its version."}
@@ -102,17 +101,17 @@ candidates:
     label: "One process: all parts on the router in memory, HTTP door only"
     short: "One process"
     what: "One resident per machine runs all eight parts; every client comes through the local HTTP door; a part that panics or hangs starts again by itself; a new build takes over the listening socket and the values."
-    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 1, hook: 5.9, status: 25.7, cold: 185.5, memory: 35.7, size: 21.5, lines: 3956}
+    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 1, hook: 1.2, status: 24.6, cold: 226, memory: 35.2, size: 22.2, lines: 4432}
     marks:
-      crash: {mark: 1, because: "A panic in an ask cost that ask and at most 3 more. A part that hangs starts again after 30 s; other asks go on, and up to 12 hooks passed with no check during the restart. A slow leak (200 MB/s) led to a handover with 0 lost. A panic in a plain goroutine, or 5 GB at once, ended everything: 12 to 30 asks lost, 0.3 to 0.9 s, the values gone. Each fault was planted once or twice."}
-      swap: {mark: 1, because: "5 of 5 swaps under load lost 0 of about 2,100 asks; the longest wait was 325 ms; the values stayed. The whole program swaps, never one part."}
+      crash: {mark: 1, because: "A panic in the guard cost that ask, and 3 to 19 hooks passed with no check while it started again. A panic in documents cost that ask only. A part that hangs starts again after 30 s; other asks go on, and up to 12 hooks passed with no check then. A slow leak (200 MB/s) led to a handover with 0 lost. A panic in a plain goroutine, or 5 GB at once, ended everything: 12 to 30 asks lost, 0.3 to 0.9 s, the values gone. Each fault was planted once or twice."}
+      swap: {mark: 1, because: "5 of 5 swaps under load lost 0 of about 4,300 asks; the longest wait was 353 ms; the values stayed. The whole program swaps, never one part."}
       separation: {mark: -1, because: "The names keep workspaces apart, but one token opens the door to all of them. Today each workspace has a token and a NATS account."}
       code: {mark: 0, because: "Built, with the tests of the kept parts green. The parts did not change shape, so the way back is the old hub code from Git: about 2,400 lines."}
       simplicity: {mark: 2, because: "One lifecycle, no forwarding, no second connection, no NATS server."}
       profiling: {mark: -1, because: "One profile for all parts; the OS shows no part alone."}
       languages: {mark: -1, because: "Another program can read, write and call through the door, but it cannot answer or watch."}
       windows: {mark: 0, because: "It builds, and it needs no job object for modules. The handover of the socket has its own Windows code, which never ran."}
-    wins: "se status in 26 ms, not 64. No request lost and no value lost at a new version. 10 MB and 2,400 lines fewer."
+    wins: "se status in 25 ms, not 61. No request lost and no value lost at a new version. 10 MB and 2,300 lines fewer."
     losses: "No protection from a fatal Go error, from fast memory growth, or from a goroutine that never ends: that one keeps a core until the next restart."
     success: "In a month of use, no part takes the resident down by a fatal error or by memory."
 checklist:
@@ -130,36 +129,21 @@ checklistWeight: 3
 
 ## Measurements
 
-Median and worst, from four runs per design on one machine. The check has three runs. The raw lines and the tool are
-in `spikes/one-process/`.
+Median and 95 %, from two runs per design on one machine, taken in turn. The check has six runs. The raw lines and
+the tool are in `spikes/one-process/`; the files of this table are `results/merged-*.txt`.
 
 | Measure | Today | One process |
 |---|---|---|
-| Cold start to the first answer | 208 / 240 ms | 186 / 244 ms |
-| Hook answer | 6.3 / 51 ms | 5.9 / 48 ms |
-| `se status` | 64 / 85 ms | 26 / 66 ms |
-| Check of the repository | 34.6 / 35.0 s | 43.0 / 45.8 s |
-| Memory at rest, 2 workspaces | 53 MB | 36 MB |
-| Peak after 3,200 hooks | 1,744 MB; 117 MB with the fix | 60 MB with the fix |
-| Production lines / test lines in `se/` | 58,395 / 62,091 | 56,135 / 60,555 |
+| Hook answer | 1.3 / 2.3 ms | 1.2 / 3.5 ms |
+| `se status` | 61 / 69 ms | 25 / 28 ms |
+| Cold start to the first answer | 245 / 268 ms | 226 / 264 ms |
+| Check of the repository, median and worst | 28.1 / 28.8 s | 28.2 / 28.9 s |
+| Memory at rest, 2 workspaces | 55 MB | 35 MB |
+| Peak after 3,200 hooks | 120 MB | 67 MB |
+| Production lines / test lines in `se/` | 61,635 / 62,941 | 59,292 / 61,393 |
 
-The check is slower. The likely reason: the Work part reads the findings again at each write. Today every
-open `se mcp` does that: with one open, the check of today took 35 and then 40 s.
-
-## Against the overhaul branch
-
-The overhaul branch at `30caa67` keeps two processes, but it does less work per hook. One run of the same bench:
-
-| Measure | Overhaul branch | One process (from the older main) |
-|---|---|---|
-| Hook answer, median / 95 % | 1.1 / 2.0 ms | 6.1 / 11.9 ms |
-| `se status`, median | 57 ms | 24 ms |
-| Cold start, median | 222 ms | 176 ms |
-| Peak after 3,200 hooks | 237 MB | 60 MB |
-| Hooks lost per session at a new version | 3 to 6, values lost | 0, values kept |
-
-So the hook time comes from the work per ask, not from the process model. One process needs that work too before
-its hook time counts for or against it. The leak is about ten times smaller there: `se mcp` stays at 42 MB, and the resident processes still grow by about 47 KB per hook.
+An earlier version of this note had 6 ms for a hook. That came from the older main: the work per ask made the time,
+not the process model. The merge of the overhaul branch into one process took less than an hour.
 
 ## Two versions on one machine
 

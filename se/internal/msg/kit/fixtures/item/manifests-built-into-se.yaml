@@ -1,5 +1,5 @@
 # registry/manifests, the default: the manifests built into SE. Written by
-# go test ./internal/resolve -update; do not edit it by hand.
+# se test --update se/internal/resolve; do not edit it by hand.
 - body: ""
   fields:
     agents:
@@ -782,7 +782,6 @@
   fields:
     code:
       - internal/hub
-      - cmd/se-hub
       - internal/api
       - internal/io
       - internal/module
@@ -805,7 +804,7 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: 6e5f1d6f53c1
+  hash: af94be95345a
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item

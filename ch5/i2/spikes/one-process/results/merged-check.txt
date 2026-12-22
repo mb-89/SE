@@ -1,0 +1,12 @@
+one | se check --all of the repository (ms) | n 3 | median 27933.3 | p95 28513.0 | worst 28513.0
+one | se check --all, peak memory of its process (MB) | n 3 | median 67.5 | p95 68.4 | worst 68.4
+one | peak of the resident processes during the check | 70.8 MB
+base | se check --all of the repository (ms) | n 3 | median 28336.6 | p95 28789.8 | worst 28789.8
+base | se check --all, peak memory of its process (MB) | n 3 | median 85.3 | p95 85.4 | worst 85.4
+base | peak of the resident processes during the check | 97.6 MB
+one | se check --all of the repository (ms) | n 3 | median 28480.5 | p95 28869.7 | worst 28869.7
+one | se check --all, peak memory of its process (MB) | n 3 | median 67.1 | p95 74.0 | worst 74.0
+one | peak of the resident processes during the check | 76.9 MB
+base | se check --all of the repository (ms) | n 3 | median 27859.9 | p95 28227.9 | worst 28227.9
+base | se check --all, peak memory of its process (MB) | n 3 | median 83.9 | p95 86.5 | worst 86.5
+base | peak of the resident processes during the check | 96.7 MB

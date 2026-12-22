@@ -1,0 +1,36 @@
+base | a hook answer, a denied push, HTTP (ms) | n 500 | median 1.8 | p95 3.2 | worst 6.8
+base | a hook answer, a denied push, HTTP (ms) | n 500 | median 1.9 | p95 3.1 | worst 9.7
+base | a hook answer, git status, HTTP (ms) | n 500 | median 1.2 | p95 2.0 | worst 5.4
+base | a hook answer, git status, HTTP (ms) | n 500 | median 1.4 | p95 2.6 | worst 7.0
+base | cold start to the answer of SessionStart (ms) | n 15 | median 231.7 | p95 253.9 | worst 253.9
+base | cold start to the answer of SessionStart (ms) | n 15 | median 250.7 | p95 270.8 | worst 270.8
+base | cold start to the first answer, se status (ms) | n 15 | median 239.9 | p95 262.9 | worst 262.9
+base | cold start to the first answer, se status (ms) | n 15 | median 250.0 | p95 273.2 | worst 273.2
+base | memory after 3200 hooks from 8 sessions | 2 processes | 84.8 MB | peak 119.9 MB
+base | memory at rest, 1 workspace | 2 processes | 53.3 MB
+base | memory at rest, 2 workspaces used | 2 processes | 55.0 MB
+base | memory of se mcp, one per session | 20.0 MB
+base | se doc get nope.md (ms) | n 40 | median 64.5 | p95 79.5 | worst 81.0
+base | se doc get nope.md (ms) | n 40 | median 65.3 | p95 71.4 | worst 73.1
+base | se next (ms) | n 40 | median 86.5 | p95 109.1 | worst 110.2
+base | se next (ms) | n 40 | median 98.6 | p95 128.1 | worst 128.5
+base | se status (ms) | n 40 | median 55.5 | p95 63.3 | worst 63.8
+base | se status (ms) | n 40 | median 65.7 | p95 74.6 | worst 84.3
+one | a hook answer, a denied push, HTTP (ms) | n 500 | median 1.8 | p95 2.9 | worst 6.7
+one | a hook answer, a denied push, HTTP (ms) | n 500 | median 1.8 | p95 4.8 | worst 16.1
+one | a hook answer, git status, HTTP (ms) | n 500 | median 1.2 | p95 2.2 | worst 6.4
+one | a hook answer, git status, HTTP (ms) | n 500 | median 1.2 | p95 4.8 | worst 12.1
+one | cold start to the answer of SessionStart (ms) | n 15 | median 225.5 | p95 252.4 | worst 252.4
+one | cold start to the answer of SessionStart (ms) | n 15 | median 292.8 | p95 375.7 | worst 375.7
+one | cold start to the first answer, se status (ms) | n 15 | median 222.6 | p95 251.0 | worst 251.0
+one | cold start to the first answer, se status (ms) | n 15 | median 229.4 | p95 276.9 | worst 276.9
+one | memory after 3200 hooks from 8 sessions | 1 processes | 60.9 MB | peak 67.3 MB
+one | memory at rest, 1 workspace | 1 processes | 32.9 MB
+one | memory at rest, 2 workspaces used | 1 processes | 35.2 MB
+one | memory of se mcp, one per session | 17.5 MB
+one | se doc get nope.md (ms) | n 40 | median 24.8 | p95 32.6 | worst 40.9
+one | se doc get nope.md (ms) | n 40 | median 25.5 | p95 31.7 | worst 34.7
+one | se next (ms) | n 40 | median 36.6 | p95 44.7 | worst 47.6
+one | se next (ms) | n 40 | median 37.9 | p95 45.8 | worst 46.5
+one | se status (ms) | n 40 | median 24.5 | p95 29.0 | worst 30.5
+one | se status (ms) | n 40 | median 24.6 | p95 27.5 | worst 28.0

@@ -22,3 +22,6 @@ How to read a line of `swap` and `fault`: three sessions ask all the time while 
 push that the guard must deny. "Passed with no check" is an answer without the guard, so it counts as lost.
 
 The memory lines of `one` "before the fix of the checker" show the leak that main has too.
+
+The files `merged-*.txt` are the newest: `base` is the overhaul branch at `cfbb386`, `one` is this branch after it took
+that work over. The older files compare with main at `4b24f4e`.
