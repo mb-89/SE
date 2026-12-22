@@ -281,6 +281,9 @@ func TestAPathWithADotInASubmodule(t *testing.T) {
 	if fs, err := r.Files("HEAD:./a.md"); err != nil || !reflect.DeepEqual(fs, []string{"a.md"}) {
 		t.Errorf("files at ./a.md: %v %v", fs, err)
 	}
+	if _, err := r.Show("HEAD", "../a.md"); err == nil || !strings.Contains(err.Error(), "fatal: ") {
+		t.Errorf("../a.md: %v; want what git says when its process ends", err)
+	}
 }
 
 // Where a shallow clone is cut changes with each fetch that brings older commits; nothing cuts a whole repository.

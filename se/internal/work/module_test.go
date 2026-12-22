@@ -386,6 +386,57 @@ func TestTheKeptHistoryTellsAsTheWhole(t *testing.T) {
 	}
 }
 
+// The minute alone sees that a fetch brought the older commits of a shallow clone, with a new commit and without one.
+func TestAMinuteSeesAFetchOfOlderCommits(t *testing.T) {
+	r := newRig(t)
+	r.all()
+	x := newBus(t, r)
+	x.resolved()
+	x.start()
+	green := func(when string, want bool) {
+		t.Helper()
+		x.minute()
+		if got := x.status()["3.1"] == "green"; got != want {
+			t.Errorf("%s: %v; want 3.1 green: %v", when, x.status(), want)
+		}
+	}
+	commit := func() {
+		t.Helper()
+		if _, err := r.g.CommitEmpty("no step", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, more := range []func(){func() {}, commit} {
+		commit()
+		r.g.SetCut(x.head())
+		green("the newest commit only", false)
+		r.g.SetCut("")
+		more()
+		green("all commits", true)
+	}
+}
+
+// With no checkpoint, the steps are compared with the first commit: a merge can bring one that is older.
+func TestAMergeBringsAnOlderBeginning(t *testing.T) {
+	r := newRig(t) // main, with no file of a step
+	r.g.Init("late")
+	_ = r.tree.Seed("3.1.md", []byte("# 3.1\n"))
+	if _, err := r.g.CommitAll("late", false); err != nil {
+		t.Fatal(err)
+	}
+	x := newBus(t, r)
+	x.resolved()
+	x.start()
+	if _, _, err := r.g.Merge("main", "merge", nil); err != nil {
+		t.Fatal(err)
+	}
+	x.minute()
+	want, err := state.Read(r.steps, r.g, r.tree)
+	if err != nil || len(want.Changed["3.1"]) == 0 || !reflect.DeepEqual(*x.m.last, want) {
+		t.Errorf("%+v; want %+v with a change of 3.1, %v", *x.m.last, want, err)
+	}
+}
+
 // What next/get reads of the history does not hide a commit that came while the states were derived.
 func TestACommitDuringTheDerivation(t *testing.T) {
 	r := newRig(t)
