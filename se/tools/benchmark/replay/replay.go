@@ -52,6 +52,7 @@ func Responders() []Responder { return nil }
 
 // Options are the replay's clocks, its log stream and its version.
 type Options struct {
+	Modules fs.FS // the installed module folders, ~/.se/modules (MOD1.11)
 	// Clock times each hook call; the program gives the real clock, a test a fake (B8).
 	Clock sio.Clock
 	// BusClock is the clock of the in-memory bus and the Log; Clock when nil.
@@ -317,7 +318,7 @@ func Run(rec *Recording, o Options) (*Report, error) {
 		}
 		o.Store = st
 	}
-	c, err := hub.Embedded()
+	c, err := hub.NewContracts(o.Modules, "the installed modules")
 	if err != nil {
 		return nil, err
 	}

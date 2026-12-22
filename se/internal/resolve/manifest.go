@@ -66,7 +66,11 @@ type Manifest struct {
 	Agents []string `yaml:"agents,omitempty" json:"agents,omitempty"`
 	// Part says that the module has a part, Run(h module.Host), which the module host runs (MOD1.9.2).
 	Part bool `yaml:"part,omitempty" json:"part,omitempty"`
+	// Program is the program of an installed module (MOD1.11); the hub starts it. It is no part of the published item.
+	Program *Program `yaml:"program,omitempty" json:"-"`
 
+	core bool   // part of the hub, no module (Core)
+	dir  string // the folder of an installed module
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file
 }
@@ -245,7 +249,8 @@ func (m *Manifest) Path() string { return m.path }
 // Hash gives the first 12 hex digits of the SHA-256 of the manifest's file.
 func (m *Manifest) Hash() string { return m.hash }
 
-// Builtin gives the manifests built into SE and the module root they are below (MOD1.3).
+// Builtin gives the manifests as the programs of SE hold them, and the module root they are below (MOD1.3): the
+// command line's tables read them. The resolver's plan and the hub do not: they read the installed folders (MOD1.11).
 func Builtin() (fs.FS, string) { return se.Modules(), "se" }
 
 // Files gives the manifest files in fsys, sorted: each *.yaml at the top and each module.yaml of an element folder.
@@ -266,6 +271,7 @@ const (
 
 var (
 	idPattern      = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	programName    = regexp.MustCompile(`^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$`)
 	commandPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$`)
 	keyPattern     = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*$`)
 	requestPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$`)
@@ -406,6 +412,15 @@ func (m *Manifest) check(p *problems) {
 		}
 		if len(pt.Name) == 0 {
 			p.add(f+".name", "is missing", "give the port its standard name of the catalog")
+		}
+	}
+	if pr := m.Program; pr != nil {
+		if pr.File == "" || pr.File != path.Base(pr.File) || pr.File == "." || pr.File == ".." {
+			p.add("program.file", fmt.Sprintf("%q is not a file name", pr.File), "name the program's file in the module's folder, with no folder")
+		}
+		p.text("program.version", pr.Version)
+		for i, n := range pr.Names {
+			p.pattern(fmt.Sprintf("program.names[%d]", i), n, programName, "a standard name of two parts, like echo/ask")
 		}
 	}
 	seen := map[string]bool{}

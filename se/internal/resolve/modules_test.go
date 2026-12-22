@@ -59,7 +59,7 @@ func TestEveryModuleFileLoads(t *testing.T) {
 	})
 	// MOD1.2: the modules with only ports got their module.yaml too; MOD1.5: so did each door folder
 	want := []string{"internal/agent/module.yaml", "internal/checks/module.yaml", "internal/cli/module.yaml",
-		"internal/help/module.yaml", "internal/hub/module.yaml", "internal/install/module.yaml",
+		"internal/help/module.yaml", "internal/hub/module.yaml", "internal/installed/module.yaml",
 		"internal/io/browser/module.yaml", "internal/io/clock/module.yaml", "internal/io/files/module.yaml",
 		"internal/io/forge/module.yaml", "internal/io/harness/module.yaml", "internal/io/localdoor/module.yaml",
 		"internal/io/osdoor/module.yaml", "internal/io/programs/module.yaml",

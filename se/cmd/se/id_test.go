@@ -11,12 +11,13 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/testkit/shipped"
 )
 
 // VC2.6 T5: with no daemon (the hub off), se id gives an ID from its own process: it runs the vc part itself. The
 // wiring is se's own (modules, its hub off on the static router); the repository is the fake one, in memory.
 func TestNoDaemonStillTakes(t *testing.T) {
-	env := map[string]string{hub.OffEnv: "1", "HOME": t.TempDir()}
+	env := map[string]string{hub.OffEnv: "1", "HOME": t.TempDir(), hub.ModulesEnv: shipped.Folder(t)}
 	var opened []*vcs.Real
 	defer func() {
 		for _, g := range opened {

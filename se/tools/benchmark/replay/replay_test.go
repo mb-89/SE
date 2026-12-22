@@ -14,6 +14,7 @@ import (
 	"se/internal/io/clock"
 	selog "se/internal/log"
 	"se/internal/msg"
+	"se/internal/testkit/shipped"
 )
 
 // The element tests of BM1.1 (ch7/i2/packages/BM1.1.md, P1 to P7). Each runs in memory: the recording is a map
@@ -96,7 +97,7 @@ func options(rs ...Responder) (Options, hub.Stream) {
 	if err != nil {
 		panic(err)
 	}
-	return Options{Clock: &steps{Fake: clock.NewFake(at)}, BusClock: clock.NewFake(at), Store: store,
+	return Options{Modules: shipped.FS(), Clock: &steps{Fake: clock.NewFake(at)}, BusClock: clock.NewFake(at), Store: store,
 		Version: "0.4.0", Responders: rs}, store
 }
 

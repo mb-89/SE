@@ -12,12 +12,12 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/agent/plugin"
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/delegate"
 	"se/internal/guidance"
-	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/land"
 	"se/internal/learn"
@@ -418,7 +418,7 @@ func retro(x sio.IO, _ []string, t cli.Term) cli.Answer {
 	slices.Sort(rules)
 	harnesses := []string{"claude"} // the transcripts say whether Claude Code ran; only Copilot needs a probe
 	if r, err := x.Programs.Run("copilot", []string{"--version"}, ""); err == nil && r.Exit == 0 {
-		harnesses = install.Found(x.Programs)
+		harnesses = plugin.Found(x.Programs)
 	}
 	return learn.Retro(x, harnesses, n, rules, t)
 }

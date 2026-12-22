@@ -5,9 +5,7 @@ package install
 
 import (
 	"cmp"
-	"crypto/sha256"
 	"embed"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,20 +15,20 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/agent/plugin"
 	"se/internal/cli"
+	"se/internal/installed"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/releases"
+	"se/internal/resolve"
 )
 
-// release holds the files of the SE release: what the se component and each package component install (a package
-// component's files are in components/<name>/; Git has none). SE has no Git hook (CR-13 #828).
+// release holds the files of the SE release that the installer brings itself. SE's own modules come beside them, as
+// modules/<module>/ (moduleFiles). SE has no Git hook (CR-13 #828).
 //
 //go:embed release
 var release embed.FS
-
-// harnesses are the harness programs SE installs for (C23), in the order of the report.
-func harnesses() []string { return []string{"claude", "copilot"} }
 
 // packages are the components SE installs through the system package manager, in the order of the report: Git only
 // (CR-13 #828, #829: SE checks its prose rules itself and has no Git hook).
@@ -44,58 +42,22 @@ func usedBy() map[string]string {
 }
 
 const (
-	lockName = "apm.lock"
+	lockName = installed.LockName
 	again    = "RUNME setup install, once the cause is fixed"
 	repair   = "RUNME setup repair"
 )
 
-// TestedOn gives the operating systems the suites of the installed release ran on (C01 use 4): SE is built and
-// tested on Linux (C44).
-func TestedOn() []string { return []string{"linux"} }
+// testedOn gives the operating systems the suites of the release ran on (C01 use 4): SE is built and tested on Linux
+// (C44).
+func testedOn() []string { return []string{"linux"} }
 
-// Found lists the harnesses that answer `<name> --version` on this machine.
-func Found(p sio.Programs) []string {
-	var out []string
-	for _, h := range harnesses() {
-		if r, err := p.Run(h, []string{"--version"}, ""); err == nil && r.Exit == 0 {
-			out = append(out, h)
-		}
-	}
-	return out
-}
+// component and lock are the lockfile of the installation (C01) that SE reads too (se/internal/installed).
+type (
+	component = installed.Component
+	lock      = installed.Lock
+)
 
-// component is one package SE installed, or found on the machine before (a removal keeps that one).
-type component struct {
-	Version string `json:"version"`
-	Source  string `json:"source"`
-	Before  bool   `json:"before,omitempty"`
-}
-
-// lock is the lockfile of the installation (C01): the SE release, the harnesses SE is registered in, the packages,
-// and one SHA-256 per installed file.
-type lock struct {
-	Format     string               `json:"format"`
-	SE         string               `json:"se,omitempty"`
-	Harnesses  []string             `json:"harnesses,omitempty"`
-	TestedOn   []string             `json:"tested_on,omitempty"`
-	Components map[string]component `json:"components"`
-	Files      map[string]string    `json:"files"`
-}
-
-func readLock(x sio.IO) (lock, error) {
-	l := lock{Format: "apm-lock/1", Components: map[string]component{}, Files: map[string]string{}}
-	if x.Install == "" { // no installation known: nothing installed
-		return l, nil
-	}
-	b, err := x.Files.Read(x.Install + "/" + lockName)
-	if errors.Is(err, sio.ErrNotFound) {
-		return l, nil
-	}
-	if err == nil {
-		err = json.Unmarshal(b, &l)
-	}
-	return l, err
-}
+func readLock(x sio.IO) (lock, error) { return installed.Read(x) }
 
 // writeLock writes the lockfile; with nothing installed it removes it.
 func writeLock(x sio.IO, l lock) error {
@@ -107,28 +69,36 @@ func writeLock(x sio.IO, l lock) error {
 	return x.Files.Write(p, append(b, '\n'), files.Installer)
 }
 
-func sum(b []byte) string {
-	h := sha256.Sum256(b)
-	return hex.EncodeToString(h[:])
+func sum(b []byte) string { return installed.Sum(b) }
+
+// moduleFiles gives SE's own modules as installed module folders: modules/<module>/<file> -> its text. The hub and
+// the resolver read them in ~/.se/modules (MOD1.11 P2); there is no other source of a module.
+func moduleFiles() map[string][]byte {
+	files, err := resolve.Shipped()
+	if err != nil {
+		panic("SE's own modules do not load: " + err.Error()) // a broken build: a test loads them
+	}
+	out := map[string][]byte{}
+	for p, b := range files {
+		out["modules/"+p] = b
+	}
+	return out
 }
 
-// owned gives the release files of a component: the se component has every file but those of components/.
+// owned gives the release files of a component: the se component has every file, SE's own modules included.
 func owned(x sio.IO, name string) []string {
 	var out []string
 	_ = fs.WalkDir(release, "release", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			rel := strings.TrimPrefix(p, "release/")
-			comp, _, _ := strings.Cut(strings.TrimPrefix(rel, "components/"), "/")
-			if !strings.HasPrefix(rel, "components/") {
-				comp = "se"
-			}
-			if comp == name {
+			if name == "se" {
 				out = append(out, rel)
 			}
 		}
 		return nil
 	})
 	if name == "se" {
+		out = append(out, slices.Sorted(maps.Keys(moduleFiles()))...)
 		for _, n := range programNames() {
 			out = append(out, Program(x, n))
 		}
@@ -161,6 +131,9 @@ func Program(x sio.IO, name string) string {
 func content(x sio.IO, p string) ([]byte, error) {
 	if n, ok := binaries(x)[p]; ok {
 		return x.Releases.Program(n)
+	}
+	if b, ok := moduleFiles()[p]; ok {
+		return b, nil
 	}
 	return release.ReadFile("release/" + p)
 }
@@ -320,7 +293,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if only != "" {
 		return s.installOne(only)
 	}
-	found := Found(s.x.Programs) // none: SE is installed all the same, in no agent (CR-13 #831)
+	found := plugin.Found(s.x.Programs) // none: SE is installed all the same, in no agent (CR-13 #831)
 	offered, err := s.x.Releases.SE()
 	if err != nil || len(offered) == 0 {
 		return cli.Fail(fmt.Sprintf("cannot read SE's releases (%v)", err), again)
@@ -401,7 +374,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		if err := put(s.x, &s.l, "se"); err != nil {
 			return cli.Fail("cannot write the installation ("+err.Error()+")", again)
 		}
-		s.l.SE, s.l.TestedOn = target, TestedOn()
+		s.l.SE, s.l.TestedOn = target, testedOn()
 	}
 	saved, warn := s.identity()
 	if saved != "" {
@@ -414,12 +387,15 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 			return cli.Fail("cannot write the local door's hook.json ("+err.Error()+")", "RUNME setup install --new-port")
 		}
 	}
+	registered := map[string]installed.Registration{}
 	for _, h := range found {
-		if err := register(s.x, h, s.l.SE); err != nil {
+		reg, err := register(s.x, h, s.l.SE)
+		if err != nil {
 			return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
 		}
+		registered[h] = reg
 	}
-	s.l.Harnesses = found
+	s.l.Harnesses, s.l.Registered = found, registered
 	if err := s.save(); err != nil {
 		return cli.Fail(err.Error(), again)
 	}
@@ -438,13 +414,13 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		return withWarn(cli.Result(report))
 	}
 	if !s.x.Programs.Terminal(s.t.In) { // headless: no session can take the terminal; the install is done
-		return withWarn(cli.Result(report + "\nno terminal: no session started; start one with: " + found[0] + " --agent " + Agent(found[0])))
+		return withWarn(cli.Result(report + "\nno terminal: no session started; start one with: " + found[0] + " --agent " + plugin.AgentName(found[0])))
 	}
 	// The report comes first; then the session gets the terminal, and its exit code is the command's (C38 use 6).
 	fmt.Fprintln(s.t.Out, report)
-	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", Agent(found[0])}, s.t.In, s.t.Out, s.progress)
+	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", plugin.AgentName(found[0])}, s.t.In, s.t.Out, s.progress)
 	if err != nil {
-		return withWarn(cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent "+Agent(found[0])))
+		return withWarn(cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent "+plugin.AgentName(found[0])))
 	}
 	return withWarn(cli.Answer{Exit: exit})
 }
@@ -544,7 +520,7 @@ func (s *setup) list() cli.Answer {
 			lines = append(lines, p+" "+c.Version+" ("+c.Source+")")
 		}
 	}
-	if ups := upgrades(s.x, s.l); len(ups) > 0 {
+	if ups := installed.UpgradesOf(s.x, s.l); len(ups) > 0 {
 		lines = append(lines, "upgrades: "+strings.Join(ups, ", "))
 	}
 	return cli.Result(strings.Join(lines, "\n"))
@@ -555,7 +531,7 @@ func (s *setup) repair() cli.Answer {
 	if s.l.SE == "" {
 		return cli.Refuse("SE is not installed", "RUNME setup install")
 	}
-	fixed := differs(s.x, s.l)
+	fixed := installed.Differs(s.x, s.l)
 	for _, p := range fixed {
 		b, err := write(s.x, p)
 		if err != nil {
@@ -564,15 +540,20 @@ func (s *setup) repair() cli.Answer {
 		s.l.Files[p] = sum(b)
 	}
 	for _, h := range s.l.Harnesses {
-		if !registered(s.x, h, s.l.SE) {
+		if !installed.InForce(s.x, s.l.Registered[h]) {
 			if h == "claude" {
 				if err := ensureDoor(s.x, false); err != nil {
 					return cli.Fail("cannot write the local door's hook.json ("+err.Error()+")", repair)
 				}
 			}
-			if err := register(s.x, h, s.l.SE); err != nil {
+			reg, err := register(s.x, h, s.l.SE)
+			if err != nil {
 				return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
 			}
+			if s.l.Registered == nil {
+				s.l.Registered = map[string]installed.Registration{}
+			}
+			s.l.Registered[h] = reg
 			fixed = append(fixed, "the registration in "+h)
 		}
 	}
@@ -647,7 +628,7 @@ func (s *setup) removeAll() cli.Answer {
 	if err := drop(s.x, &s.l, "se"); err != nil {
 		return cli.Fail("cannot remove the installation ("+err.Error()+")", "RUNME setup remove --all")
 	}
-	s.l.SE, s.l.Harnesses, s.l.TestedOn = "", nil, nil
+	s.l.SE, s.l.Harnesses, s.l.Registered, s.l.TestedOn = "", nil, nil, nil
 	if err := s.save(); err != nil {
 		return cli.Fail(err.Error(), "RUNME setup remove --all")
 	}
@@ -661,68 +642,4 @@ func (s *setup) removeAll() cli.Answer {
 	}
 	a.Result = strings.Join(lines, "\n")
 	return a
-}
-
-// Upgrades gives the pending upgrades of the installation ("se 7.2.0 -> 7.3.0"), as RUNME setup list names them
-// (C21 use 9: the session start shows them). None with no installation or no release source.
-func Upgrades(x sio.IO) []string {
-	l, err := readLock(x)
-	if err != nil {
-		return nil
-	}
-	return upgrades(x, l)
-}
-
-func upgrades(x sio.IO, l lock) []string {
-	if x.Releases == nil {
-		return nil
-	}
-	var ups []string
-	if l.SE != "" {
-		if offered, err := x.Releases.SE(); err == nil && len(offered) > 0 && releases.Compare(offered[len(offered)-1], l.SE) > 0 {
-			ups = append(ups, "se "+l.SE+" -> "+offered[len(offered)-1])
-		}
-	}
-	for _, p := range packages() {
-		if c, ok := l.Components[p]; ok {
-			if want, err := x.Releases.Package(p); err == nil && releases.Compare(c.Version, want) < 0 {
-				ups = append(ups, p+" "+c.Version+" -> "+want)
-			}
-		}
-	}
-	return ups
-}
-
-// Verify gives what of the installation is not in force (C01 installed.verify, C25 use 3): the installed files
-// that differ from the lockfile, and each harness where the shell door is not registered. None with no
-// installation.
-func Verify(x sio.IO) []string {
-	l, err := readLock(x)
-	if err != nil {
-		return []string{"cannot read the lockfile (" + err.Error() + ")"}
-	}
-	if l.SE == "" {
-		return nil
-	}
-	var out []string
-	if d := differs(x, l); len(d) > 0 {
-		out = append(out, "installed SE differs from its lockfile ("+strings.Join(d, ", ")+")")
-	}
-	for _, h := range l.Harnesses {
-		if !registered(x, h, l.SE) {
-			out = append(out, "SE is not registered in "+h)
-		}
-	}
-	return out
-}
-
-// differs gives the installed files that are missing or differ from the lockfile, sorted.
-func differs(x sio.IO, l lock) []string {
-	var out []string
-	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
-		if b, err := x.Files.Read(x.Install + "/" + p); err != nil || sum(b) != l.Files[p] {
-			out = append(out, p)
-		}
-	}
-	return out
 }

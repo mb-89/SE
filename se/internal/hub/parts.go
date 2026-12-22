@@ -2,6 +2,7 @@ package hub
 
 import (
 	"encoding/json"
+	"io/fs"
 	"slices"
 	"sync"
 	"time"
@@ -13,12 +14,41 @@ import (
 	"se/internal/io/clock"
 	"se/internal/module"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // Part is a part that the program hands the daemon to run beside its modules (AB1.5): SE's local door with the
 // routes of its modules. The hub names no part and relies on none (DEC-U88). stop ends the part with the daemon.
 // It is the module SDK's Part, so one part runs in the daemon or in the module host (MOD1.9.2 H1).
 type Part = module.Part
+
+// ModulePart is a part that runs in the daemon, with the module it belongs to: it runs only when that module is
+// installed and on the default component list (MOD1.11).
+type ModulePart struct {
+	Module string
+	Run    Part
+}
+
+// bootModules gives the modules that the hub starts at its own start: those on the default component list that are
+// installed in fsys, the folder dir. hosted are the ones whose part the module host runs (part: true).
+func bootModules(fsys fs.FS, dir string) (boot map[string]bool, hosted []string, err error) {
+	ms, err := resolve.Installed(fsys, dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	boot = map[string]bool{}
+	listed := resolve.Defaults()
+	for _, m := range ms {
+		if !slices.Contains(listed, m.Element) {
+			continue
+		}
+		boot[m.Element] = true
+		if m.Part {
+			hosted = append(hosted, m.Element)
+		}
+	}
+	return boot, hosted, nil
+}
 
 // Host is what the daemon offers a part: the module SDK's Host (MOD1.9.2 H1).
 type Host = module.Host
@@ -35,18 +65,19 @@ const hubPort = ModuleName
 
 // partHost is the daemon's side of Host: a bus per workspace, made on first use, and the machine findings.
 type partHost struct {
-	s        *server.Server
-	a        *auth
-	register func(ask []byte) []byte       // the daemon's answer on hub.register
-	open     func(ws string) (*Bus, error) // a test's bus of the workspace ws; nil: dial
-	once     sync.Once
-	c        Contracts
-	cerr     error
-	mu       sync.Mutex
-	buses    map[string]*Bus
-	machine  findings
-	starts   starts
-	sessions sessions
+	s         *server.Server
+	a         *auth
+	register  func(ask []byte) []byte       // the daemon's answer on hub.register
+	open      func(ws string) (*Bus, error) // a test's bus of the workspace ws; nil: dial
+	once      sync.Once
+	contracts func() (Contracts, error) // reads the installed modules (MOD1.11)
+	c         Contracts
+	cerr      error
+	mu        sync.Mutex
+	buses     map[string]*Bus
+	machine   findings
+	starts    starts
+	sessions  sessions
 }
 
 // workspace gives the bus of the workspace of top; the contracts are compiled once, at the first use (DEC-U84).
@@ -65,7 +96,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 			return nil, false
 		}
 	}
-	p.once.Do(func() { p.c, p.cerr = Embedded() })
+	p.once.Do(func() { p.c, p.cerr = p.contracts() })
 	if p.cerr != nil {
 		return nil, false
 	}

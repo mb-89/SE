@@ -3,7 +3,6 @@ package work
 import (
 	"errors"
 	"reflect"
-	"se/internal/msg/kit"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +11,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
+	"se/internal/msg/kit"
+	"se/internal/testkit/shipped"
 	"se/internal/vc"
 	"se/internal/work/state"
 )
@@ -31,7 +32,7 @@ type bus struct {
 func newBus(t *testing.T, r *rig) *bus {
 	t.Helper()
 	c := newClock()
-	contracts, err := hub.Embedded()
+	contracts, err := hub.NewContracts(shipped.FS(), "/m")
 	if err != nil {
 		t.Fatal(err)
 	}

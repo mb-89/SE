@@ -9,6 +9,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se"
 	"se/internal/msg"
 )
 
@@ -24,7 +25,7 @@ const (
 	IDProject      = "resolve.project"       // se.yaml does not read
 )
 
-// Self is the component every project has: SE itself. Its modules are the built-in ones (MOD1.2 P1).
+// Self is the entry of se.yaml that holds the config and the port changes of SE's modules (MOD1.2 P1). It is no module.
 const Self = "se"
 
 // linkForm is a direct link, <module>.<port>; a standard name has a slash instead.
@@ -37,13 +38,36 @@ type Plan struct {
 	Info    []*msg.Refusal // resolve.link.direct, one per direct link
 }
 
-// Project is the part of se.yaml the resolver reads: the port changes of the component se (MOD1.2 P2).
+// Project is what the resolver reads of a project: its component list and its port changes (MOD1.2 P2).
 type Project struct {
-	Connect map[string]string // <module>.<port> -> a standard name or a link <module>.<port>
+	Connect    map[string]string // <module>.<port> -> a standard name or a link <module>.<port>
+	Components []string          // the component list, sorted: the default entries and those of se.yaml (MOD1.11)
 }
 
-// ReadProject reads se.yaml: components.se.connect. An empty file is an empty project.
+// Defaults gives the default entries of the component list: SE's own modules (se/components.yaml).
+func Defaults() []string {
+	p, err := readComponents(se.Components())
+	if err != nil {
+		panic("se/components.yaml does not read: " + err.Error()) // a broken build: a test reads it
+	}
+	return p.Components
+}
+
+// ReadProject reads se.yaml: its components beside the default ones, and components.se.connect. An empty file is a
+// project with the default entries.
 func ReadProject(data []byte) (Project, error) {
+	p, err := readComponents(data)
+	if err != nil {
+		return Project{}, err
+	}
+	p.Components = append(p.Components, Defaults()...)
+	slices.Sort(p.Components)
+	p.Components = slices.Compact(p.Components)
+	return p, nil
+}
+
+// readComponents reads the components: of one file.
+func readComponents(data []byte) (Project, error) {
 	var doc struct {
 		Components map[string]struct {
 			Connect map[string]string `yaml:"connect"`
@@ -54,16 +78,29 @@ func ReadProject(data []byte) (Project, error) {
 			Expectation: "se.yaml is YAML; components.se.connect maps <module>.<port> to a name or a link",
 			Remedy:      "correct se.yaml"}
 	}
-	return Project{Connect: doc.Components[Self].Connect}, nil
+	p := Project{Connect: doc.Components[Self].Connect}
+	for c := range doc.Components {
+		if c != Self {
+			p.Components = append(p.Components, c)
+		}
+	}
+	slices.Sort(p.Components)
+	return p, nil
 }
 
 // Check builds the wiring of the modules for the project, by the names of the catalog. It is pure: it gives a plan,
-// or every error and no plan (MOD1 D10). Each module with ports is a candidate (MOD1.2 P1).
+// or every error and no plan (MOD1 D10). The candidates are the hub's own parts (Core) and the modules that the
+// project's component list names, each with ports (MOD1.11). There is no other way in.
 func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refusal) {
 	var errs, info []*msg.Refusal
 	byName := map[string]*Manifest{}
 	var cands []*Manifest
+	listed, bad := named(p, modules)
+	errs = append(errs, bad...)
 	for _, m := range modules {
+		if !m.core && !slices.Contains(listed, m) {
+			continue
+		}
 		if len(m.Ports) > 0 {
 			byName[m.Element] = m
 			cands = append(cands, m)
@@ -157,17 +194,6 @@ func Reload(old *Plan, p Project, names msg.Names, modules []*Manifest) (*Plan, 
 		return old, errs
 	}
 	return plan, nil
-}
-
-// BuiltinPlan gives the plan of the built-in modules (se.Modules) for an empty project.
-func BuiltinPlan(names msg.Names) (*Plan, []*msg.Refusal) {
-	fsys, root := Builtin()
-	ms, err := Load(fsys, root)
-	if err != nil {
-		return nil, []*msg.Refusal{{ID: IDPortBad, Cause: err.Error(), Expectation: "the built-in modules load",
-			Remedy: "correct the module.yaml the cause names"}}
-	}
-	return Check(Project{}, names, ms)
 }
 
 // Refused is the refusal of a start: every error of the check at once (MOD1 D10).
