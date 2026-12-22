@@ -47,7 +47,7 @@ func TestSizeOf(t *testing.T) {
 	for text, want := range map[string]string{"": Small, "process:\n  size: full\n": Full, "process:\n  size: small\n": Small} {
 		f := files.NewFake(files.Rules{})
 		_ = f.Seed("se.yaml", []byte(text))
-		if got := SizeOf(f); got != want {
+		if got := SizeOf(f, nil); got != want {
 			t.Errorf("%q: %s, want %s", text, got, want)
 		}
 	}
