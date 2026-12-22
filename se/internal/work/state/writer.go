@@ -50,7 +50,7 @@ func Part(p sio.HubPort, counts map[string]any) (string, error) {
 }
 
 // Counted are the values whose change changes only the counts of work/state, not the step states.
-func Counted() []string { return []string{"work/packages", "notes/open", "trace/current", Findings} }
+func Counted() []string { return []string{"work/packages", "notes/open", Findings} }
 
 // Counts gives the counts of the status bar that the value v makes, "?" for a value no writer gave. A message of a
 // newer version is refused with Q5.
@@ -67,20 +67,6 @@ func Counts(v sio.Value) (map[string]any, error) {
 			return map[string]any{"N": len(v.Messages)}, nil
 		}
 		return map[string]any{"N": "?"}, nil
-	case "trace/current":
-		if !v.Provided {
-			return map[string]any{"S": "?"}, nil
-		}
-		n := 0
-		for _, m := range v.Messages {
-			if tr, ok := m.(*msg.Trace); ok {
-				n += len(tr.Orphans) + len(tr.Clipped)
-				for _, s := range tr.Suspects {
-					n += len(s)
-				}
-			}
-		}
-		return map[string]any{"S": n}, nil
 	}
 	// A zero needs the checks of the tree: a family where only another writer answered says nothing about the tree.
 	out := map[string]any{}
@@ -95,7 +81,7 @@ func Counts(v sio.Value) (map[string]any, error) {
 
 // ReadCounts gives the counts of every value of Counted on the port.
 func ReadCounts(p sio.HubPort) (map[string]any, error) {
-	out := map[string]any{}
+	out := map[string]any{"S": "?"} // no part of SE counts the specification issues
 	for _, name := range Counted() {
 		read := p.Count
 		if name != Findings {

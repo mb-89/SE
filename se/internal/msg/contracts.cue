@@ -309,7 +309,7 @@ package msg
 #Notes:       {[string]~(K,_): #Note & {id: K}}
 
 // ---------------------------------------------------------------------------------------------------------------
-// Values (18: one of them the family findings/*)
+// Values (17: one of them the family findings/*)
 
 #values: "session/events": {
 	type:      "session"
@@ -391,13 +391,6 @@ package msg
 	holds:     "the open findings of one module: of the monitors, the prose check and the tests (checks); the items that cannot be read (items); of the process (process); of the installation (install); of the machine that the hub daemon runs on with (hub)"
 	invariant: #Findings
 	default:   #Unknown // shown as "?", never as no findings
-}
-
-#values: "trace/current": {
-	type:      "trace"
-	holds:     "the trace derived from what exists: links, orphans, suspects, clipped branches, per requirement"
-	invariant: #Trace
-	default:   #Unknown
 }
 
 #values: "results/tests": {
@@ -498,7 +491,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (41)
+// Requests (40)
 
 #requests: "guard/check": {
 	asks:      "action"
@@ -628,14 +621,6 @@ package msg
 	does:    "accepts a retro proposal and builds its tool; not a reserved act (F22.e)"
 	assume: args: close({proposal: int & >0})
 	guarantee: #Answer
-}
-
-#requests: "checks/verdict": {
-	asks:    "request"
-	answers: "verdict"
-	does:    "the verdict for a tree and a target (CK1 D3): dev refuses on any open error or critical finding; release also on a warning; a verdict for the same tree is reused"
-	assume: args: close({tree: #Text, target: "dev" | "release"})
-	guarantee: #Verdict
 }
 
 #requests: "checks/run": {

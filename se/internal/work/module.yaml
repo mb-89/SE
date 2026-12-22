@@ -63,7 +63,6 @@ ports:
   gates: {port: in step, name: steps/gates}
   findings: {port: in finding, name: "findings/*"}
   problems: {port: out finding, name: findings/work}
-  trace: {port: in trace, name: trace/current}
   results: {port: in result, name: results/tests}
   notes: {port: in note, name: notes/open}
   sessions: {port: in session, name: session/events}
@@ -75,7 +74,6 @@ ports:
   backlog: {port: answer request verdict, name: work/backlog}
   unbacklog: {port: answer request answer, name: work/unbacklog}
   plan-bless: {port: answer request verdict, name: plan/bless}
-  verdict: {port: call request verdict, name: checks/verdict}
   guard: {port: call action verdict, name: guard/check}
   start: {port: call request session, name: session/start}
   query: {port: call request item, name: items/query}

@@ -11,7 +11,7 @@ import (
 )
 
 // The contract tests of next/get for its responder, the instance work (contracts.md). Each example gives only
-// steps/resolved (and trace/current): no step states were derived yet, so the answer names that, and no call is
+// steps/resolved: no step states were derived yet, so the answer names that, and no call is
 // made. The examples script no call, so a call of vc/read fails the test.
 
 // ask gives the request of an example: no args.
@@ -68,7 +68,6 @@ func TestContractSeNext(t *testing.T) {
 func TestContractNextWithCR4(t *testing.T) {
 	h := fakehub.New(t, "work")
 	h.Given("steps/resolved", "step/cr-4-at-chapter-3.yaml")
-	h.Given("trace/current", "trace/cr-4-suspects.yaml")
 	contract(t, h, "agent", nextAsk("person", "s-41"))
 	st := &msg.State{Type: "state", V: msg.Version("state"), Kind: "status", Values: map[string]any{
 		"Q": 0, "N": 0, "S": 2, "I": 0, "W": 0, "E": 0, "C": 0, "out_of_date": []string{"3.1"},

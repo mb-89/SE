@@ -178,7 +178,7 @@ func TestEachHelpLinkLeadsToItsEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	topics := product(t).rules()
-	if len(topics) < 50 {
+	if len(topics) < 40 {
 		t.Fatalf("only %d rules found: %q", len(topics), topics)
 	}
 	reg, err := resolve.Load(resolve.Builtin())

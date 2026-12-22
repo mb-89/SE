@@ -30,7 +30,6 @@ ports:
   step: {port: in step, name: steps/resolved}
   gates: {port: in step, name: steps/gates}
   findings: {port: in finding, name: "findings/*", relies: [rule, severity, cause, expectation, remedy, link]}
-  trace: {port: in trace, name: trace/current}
   results: {port: in result, name: results/tests}
   packages: {port: in package, name: work/packages}
   plan: {port: in package, name: plan/schedule}

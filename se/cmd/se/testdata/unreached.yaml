@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 236
+most: 201
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -84,8 +84,6 @@ waiting:
       - internal/items/filter.Shorthand
       - internal/items/filter.String
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
-  - {card: "PS3.3 #2510", parts: [internal/checks.NewVerdicts, internal/checks.Verdicts.Serve]}
-  - {card: "CK2.2 #2524", parts: [internal/checks/trace]}
   - card: "MSG1.10 #2790"
     parts:
       - internal/io/forge.Real.AddLabels
@@ -123,7 +121,6 @@ names:
   - {card: "AB2.1 #2547", names: [session/start]}
   - {card: "AB3.2 #2551", names: [person/ask]}
   - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run]}
-  - {card: "CK2.2 #2524", names: [trace/current]}
   - {card: "CK3.4 #2531", names: [results/tests]}
   - {card: "CK5.2 #2537", names: [programs/run]}
   - {card: "CK5.4 #2539", names: [release/confirm]}
@@ -132,7 +129,6 @@ names:
   - {card: "PG1.6 #2661", names: [pages/snapshot]}
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
-  - {card: "PS3.3 #2510", names: [checks/verdict]}
   - {card: "PS5.1 #2515", names: [steps/gates]}
   - {card: "PS5.2 #2516", names: [gate/verdict]}
   - {card: "WQ5.2 #2593", names: [work/bless]}

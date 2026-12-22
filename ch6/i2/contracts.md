@@ -60,7 +60,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `cfg/get` | request | request → settings | settings | agent, pages, shell | 2 | 0 |
 | `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
 | `checks/run` | request | request → item | checks | shell | 1 | 1 |
-| `checks/verdict` | request | request → verdict | checks | process, work | 1 | 1 |
 | `clock/minute` | value | state | clock | checks, work | 1 | 0 |
 | `doc/create` | request | request → answer | sedoc | agent, shell | 1 | 1 |
 | `doc/get` | request | request → answer | sedoc | agent, shell | 1 | 1 |
@@ -111,7 +110,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `settings/effective` | value | settings | settings | agent, checks, help, learn, pages, process, work | 1 | 0 |
 | `steps/gates` | value | step | process | pages, work | 3 | 0 |
 | `steps/resolved` | value | step | process | agent, items, pages, work | 2 | 0 |
-| `trace/current` | value | trace | checks | pages, work | 2 | 0 |
 | `vc/read` | request | request → item | vc | checks, install, items, work | 2 | 1 |
 | `work/backlog` | request (act) | request → verdict | work | pages | 1 | 0 |
 | `work/bless` | request (act) | request → verdict | work | pages | 4 | 0 |
@@ -290,7 +288,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### pages (Pages): 109 tests
+### pages (Pages): 105 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -420,11 +418,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "step 6.3 in work" (MSG1 `Expects`)
   - Reads example "CR-4 at chapter 3" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `trace/current`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "F12 has 2 suspects" (MSG1 `Expects`)
-  - Reads example "the trace after CR-4" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `work/backlog`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -598,12 +591,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 45 tests
+### process (Process steps): 43 tests
 
-- `checks/verdict`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the merged tree of WP-12": the fake responder gives it; the caller does not fail
-  - Takes the answer of error case "an open error finding"
 - `findings/process`
   - Writes example "an output of step 6.3 is missing": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
@@ -669,15 +658,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 
-### checks (Checks): 52 tests
+### checks (Checks): 46 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "the item index does not answer": a refusal with Q5 that meets the case. Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `checks/verdict`
-  - Answers example "the merged tree of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers error case "an open error finding": the answer meets guarantee and the case
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -745,11 +730,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `trace/current`
-  - Writes example "F12 has 2 suspects": the value holds a message that meets then and the invariant
-  - Writes example "the trace after CR-4": the value holds a message that meets then and the invariant
-  - Writes the default: with only the inputs of the default, the value equals the default
-  - Writes within the invariant: the kit checks every message the instance writes
 - `vc/read`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "the remotes": the fake responder gives it; the caller does not fail
@@ -801,12 +781,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### work (Work queue): 97 tests
+### work (Work queue): 90 tests
 
-- `checks/verdict`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the merged tree of WP-12": the fake responder gives it; the caller does not fail
-  - Takes the answer of error case "an open error finding"
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "09:12" (MSG1 `Expects`)
@@ -898,11 +874,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "step 6.3 in work" (MSG1 `Expects`)
   - Reads example "CR-4 at chapter 3" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `trace/current`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "F12 has 2 suspects" (MSG1 `Expects`)
-  - Reads example "the trace after CR-4" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `vc/read`
   - Sends within assume: the kit checks every ask the instance sends against assume

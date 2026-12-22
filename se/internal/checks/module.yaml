@@ -234,14 +234,12 @@ outside:
 ports:
   findings: {port: out finding, name: findings/checks}
   faults: {port: out finding, name: findings/se}
-  trace: {port: out trace, name: trace/current}
   results: {port: out result, name: results/tests}
   release: {port: out state, name: release/status}
   phase: {port: in state, name: release/status}
   items: {port: in item, name: items/changed}
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}
-  verdict: {port: answer request verdict, name: checks/verdict}
   run-files: {port: answer request item, name: checks/run}
   files: {port: in state, name: files/changed}
   since: {port: call request item, name: files/since}

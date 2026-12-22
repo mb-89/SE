@@ -44,7 +44,6 @@ package msg
 			"steps/resolved":  #Fixture & {fixture: "step/brake-test-rig-iteration-2-step-3.2.yaml"}
 			"findings/checks": #Fixture & {fixture: "finding/i2-w1.yaml"}
 			"notes/open":      #Fixture & {fixture: "note/two-open.yaml"}
-			"trace/current":   #Fixture & {fixture: "trace/four-issues.yaml"}
 			"work/packages":   #Fixture & {fixture: "package/three-waiting.yaml"}
 		}
 		then: values: {Q: 3, N: 2, S: 4, I: 2, W: 1, E: 0, C: 0, project: "brake-test-rig", step: "3.2"}
@@ -67,7 +66,6 @@ package msg
 		from: {story: "story-03.2-feed-forward-a-late-idea", line: "/se:next"}
 		given: {
 			"steps/resolved": #Fixture & {fixture: "step/cr-4-at-chapter-3.yaml"}
-			"trace/current":  #Fixture & {fixture: "trace/cr-4-suspects.yaml"}
 		}
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
 	}
@@ -78,27 +76,17 @@ package msg
 	examples: "the agent pushes WP-12": {
 		from: {story: "story-03-continue-a-project", line: "se push"}
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
-		calls: [
-			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
-		]
 		ask:    {args: {}, actor: "agent", session: "w-12"}
 		answer: {allow: true, reason: =~"merged WP-12 into main at 4f2a1c"}
 	}
 	errors: "main moved": {
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
-		calls: [
-			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
-			{name: "checks/verdict", ask: {args: {tree: "5c1d22", target: "dev"}}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
-		]
 		ask:            {args: {}, actor: "agent", session: "w-12"}
 		outside_assume: false
 		reply: answer: allow: true
 	}
 	errors: "an open error finding": {
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
-		calls: [
-			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: {allow: false, cause: "link [[F99]] names no item", expectation: "every link names an existing item", remedy: "fix the link or add F99", reason: "an open error"}},
-		]
 		ask:            {args: {}, actor: "agent", session: "w-12"}
 		outside_assume: false
 		reply: answer: {allow: false, cause: =~"F99"}
@@ -118,9 +106,6 @@ package msg
 	examples: "the output of WP-12": {
 		from: {story: "story-10-bless-a-work-item", line: "WP-12: press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
-		calls: [
-			{name: "checks/verdict", ask: {args: target: "dev"}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
-		]
 		ask:  {args: {part: "output", hashes: "WP-12": "d00d"}, actor: "person", proof: "page button"}
 		acts: true
 		answer: allow: true
@@ -158,7 +143,6 @@ package msg
 	actions:  ["press \"Backlog\""]
 	examples: "backlog F12": {
 		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on F12, press \"Backlog\", reason \"not needed for the first customer\""}
-		given: "trace/current": #Fixture & {fixture: "trace/f12-with-its-branch.yaml"}
 		ask:  {args: {item: "F12", reason: "not needed for the first customer"}, actor: "person", proof: "page button"}
 		acts: true
 		answer: allow: true
@@ -168,7 +152,6 @@ package msg
 #requests: "work/unbacklog": {
 	actions: ["press \"Work on it\""]
 	examples: "work on F12": {
-		given: "trace/current": #Fixture & {fixture: "trace/f12-backlogged.yaml"}
 		ask: {args: item: "F12", actor: "person", proof: "page button"}
 	}
 }

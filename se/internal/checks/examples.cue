@@ -10,19 +10,6 @@ package msg
 	}
 }
 
-#values: "trace/current": {
-	actions:   ["open the trace"]
-	examples: "F12 has 2 suspects": {
-		given: "items/changed": #Fixture & {fixture: "item/f12-with-two-suspects.yaml"}
-		then: suspects: F12: [_, _]
-	}
-	examples: "the trace after CR-4": {
-		from: {story: "story-03.2-feed-forward-a-late-idea", line: "cockpit: open the trace, filter \"iteration: 2 and downstream: CR-4\""}
-		given: "items/changed": #Fixture & {fixture: "item/project-with-cr-4-at-chapter-3.yaml"}
-		then: links: "CR-4": [_, ...]
-	}
-}
-
 #values: "results/tests": {
 	examples: "row 4 of story 3 passes": {
 		given: "items/changed": #Fixture & {fixture: "item/story-03-row-4-inputs.yaml"}
@@ -38,20 +25,6 @@ package msg
 			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "FAIL", needs_person: false}},
 		]
 		then: values: fails: [_, ...]
-	}
-}
-
-#requests: "checks/verdict": {
-	examples: "the merged tree of WP-12": {
-		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
-		ask: {args: {tree: "4f2a1c", target: "dev"}, actor: "agent", session: "w-12"}
-		answer: allow: true
-	}
-	errors: "an open error finding": {
-		given: "items/changed": #Fixture & {fixture: "item/plan-links-f99.yaml"}
-		ask:            {args: {tree: "4f2a1c", target: "dev"}, actor: "agent", session: "w-12"}
-		outside_assume: false
-		reply: answer: {allow: false, cause: =~"F99"}
 	}
 }
 

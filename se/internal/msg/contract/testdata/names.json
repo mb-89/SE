@@ -30,11 +30,6 @@
     "Type": "request",
     "Answers": "item"
   },
-  "checks/verdict": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
   "clock/minute": {
     "Kind": "value",
     "Type": "state",
@@ -285,14 +280,6 @@
     "Type": "step",
     "Answers": "",
     "Default": {}
-  },
-  "trace/current": {
-    "Kind": "value",
-    "Type": "trace",
-    "Answers": "",
-    "Default": {
-      "unknown": true
-    }
   },
   "vc/read": {
     "Kind": "request",
