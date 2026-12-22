@@ -200,6 +200,9 @@ func TestStory6RemoveSE(t *testing.T) {
 	run("se", "check", "--all")
 	run("se", "status")
 	project := below(t, dir)
+	if out, code := m.Setup(t, "remove"); code == 0 || !strings.Contains(out, "deletes 1 open note and all in ") || !strings.Contains(out, "remove --yes") {
+		t.Errorf("RUNME setup remove with nobody to say yes: %d %s", code, out)
+	}
 	Walk(t, m, dir, "story-06-remove-se")
 	for p, text := range below(t, dir) {
 		if was, ok := project[p]; !ok || was != text {

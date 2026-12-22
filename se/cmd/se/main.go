@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -154,7 +155,7 @@ const IdleEnv = "SE_HUB_IDLE"
 
 // daemonParts gives the parts that still run in the daemon's process.
 func daemonParts(env map[string]string, socket *localdoor.Socket) []hub.Part {
-	parts := []hub.Part{sentinel(env), band(env), stepsPart(env), vcPart(env), log.Run, itemsPart(env)}
+	parts := []hub.Part{sentinel(env), band(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
 	for _, a := range app.Answerers() {
 		parts = append(parts, answers(env, a))
 	}
@@ -246,6 +247,27 @@ func reviveHub(start string) func(stand []byte) {
 // hubDir is the hub's runtime folder on this machine.
 func hubDir(env map[string]string) string {
 	return statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+}
+
+// openCount keeps how many notes of a project are open in the project's state folder: RUNME setup remove reads it, and
+// starts nothing for it. A test or development hub (SE_HUB_DIR) keeps none.
+func openCount(env map[string]string) func(top string, n int) {
+	if env[hub.DirEnv] != "" {
+		return nil
+	}
+	return func(top string, n int) {
+		dir, err := statedir.Root(osdoor.Real{}, hub.Workspace(top))
+		if err != nil {
+			return
+		}
+		if d, err := statedir.Open(dir, top); err == nil {
+			now := []byte(strconv.Itoa(n))
+			if old, err := d.Read(statedir.OpenNotes); err != nil && n == 0 || string(old) == string(now) {
+				return
+			}
+			_ = d.Write(statedir.OpenNotes, now)
+		}
+	}
 }
 
 // hubStore is the hub's JetStream store folder: <state>/se/hub/jetstream, where the log and the local notes are kept

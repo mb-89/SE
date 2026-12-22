@@ -11,11 +11,17 @@ import (
 	"se/internal/msg"
 )
 
-// Run is the part of the Log module (MOD1.9.2 H2, LN1.6): in each SE workspace the hub opens, it answers notes/local
+// Part is the part of the Log module (MOD1.9.2 H2, LN1.6): in each SE workspace the hub opens, it answers notes/local
 // on the notes bucket of the workspace, so Learn can keep, list and return the local notes live. It runs in the hub's
 // daemon, not in the module host: the bucket is JetStream's (LOG1.4), and only a daemon's bus gives its connection.
-func Run(h module.Host) (func(), error) {
-	h.Each(Starter(func(top string, h sio.Hub) (hub.Bucket, bool) {
+//
+// open learns how many notes of the workspace at top are kept, at the start and after each change; nil: nobody asks.
+func Part(open func(top string, n int)) module.Part {
+	return func(h module.Host) (func(), error) { return run(h, open) }
+}
+
+func run(h module.Host, told func(top string, n int)) (func(), error) {
+	h.Each(Starter(told, func(top string, h sio.Hub) (hub.Bucket, bool) {
 		c, ok := h.(interface{ Conn() hub.Conn })
 		if !ok || !isProject(top) {
 			return nil, false
@@ -54,7 +60,7 @@ func serveLog(h sio.Hub, conn hub.Conn, workspace string) func() {
 // Starter gives the starter of the notes store: in the workspace at top, where open gives a bucket, it answers
 // notes/local on the bucket until its stop. Where open gives none (a foreign workspace), it refuses, and asks open again at
 // the next ask: se new makes a workspace a project while its sessions stay open.
-func Starter(open func(top string, h sio.Hub) (hub.Bucket, bool)) func(string, sio.Hub) func() {
+func Starter(told func(top string, n int), open func(top string, h sio.Hub) (hub.Bucket, bool)) func(string, sio.Hub) func() {
 	return func(top string, h sio.Hub) func() {
 		p, err := h.Port(ModuleName)
 		if err != nil {
@@ -68,6 +74,10 @@ func Starter(open func(top string, h sio.Hub) (hub.Bucket, bool)) func(string, s
 			if kept == nil {
 				if b, ok := open(top, h); ok {
 					kept = NewNotes(b)
+					if told != nil {
+						kept.told = func(n int) { told(top, n) }
+						kept.count()
+					}
 				}
 			}
 			return kept

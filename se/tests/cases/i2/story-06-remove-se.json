@@ -28,7 +28,7 @@
    ]
   },
   "status": "ready",
-  "note": "A command that fails stops the walk. The line runs again on a machine with no SE: it is no error."
+  "note": "With nobody at a terminal the command needs --yes; at one it says what goes and asks. A command that fails stops the walk. The line runs again on a machine with no SE: it is no error."
  },
  {
   "id": "S6.u1.e2",

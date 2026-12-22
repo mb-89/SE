@@ -24,11 +24,22 @@ const NoNote = "*"
 // no artifact tools.
 type Notes struct {
 	bucket hub.Bucket
-	mu     sync.Mutex // one ask at a time, so a keep cannot race another keep of the same id
+	told   func(n int) // learns how many notes are kept; nil: nobody asks
+	mu     sync.Mutex  // one ask at a time, so a keep cannot race another keep of the same id
 }
 
 // NewNotes gives the notes on the notes bucket of the workspace (OpenNotes).
 func NewNotes(bucket hub.Bucket) *Notes { return &Notes{bucket: bucket} }
+
+// count tells how many notes are kept (n.mu held, or before the first ask).
+func (n *Notes) count() {
+	if n.told == nil {
+		return
+	}
+	if ids, err := n.bucket.Keys(); err == nil {
+		n.told(len(ids))
+	}
+}
 
 // Serve answers notes/local on the port of the instance log until stop.
 func (n *Notes) Serve(p sio.HubPort) (stop func(), err error) { return p.Answer(NotesName, n.Local) }
@@ -64,6 +75,7 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		if err := n.bucket.Delete(noteKey(a.ID)); err != nil {
 			return nil, storeRefusal(a.ID, err)
 		}
+		n.count()
 		return []msg.Message{&msg.Note{ID: a.ID, Session: a.Session}}, nil
 	}
 	return nil, &msg.Refusal{Cause: fmt.Sprintf("notes/local got the op %q", a.Op),
@@ -90,6 +102,7 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 		if _, err := n.bucket.Put(noteKey(a.ID), data); err != nil {
 			return nil, storeRefusal(a.ID, err)
 		}
+		n.count()
 	case *old != *note:
 		return nil, &msg.Refusal{Cause: "notes/local keeps another note under the id " + a.ID,
 			Expectation: "one note per id", Remedy: "give the new note a new id; the kept note stays"}

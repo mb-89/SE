@@ -15,6 +15,7 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/releases"
+	"se/internal/io/statedir"
 )
 
 // release holds the files of the SE release: what the se component and each package component install (a package
@@ -245,7 +247,7 @@ commands:
   upgrade [--version <release>] [<component>]  bring SE and its components to a release, the latest by default
   list                                         show SE and each installed component with its version
   repair                                       put back the files of SE that are missing or changed
-  remove [<component>]                         remove SE with its settings, logs and notes, or one component
+  remove [--yes] [<component>]                 remove SE with its settings, logs and notes, or one component; it asks first
 inputs of install and upgrade:
   --git-name <name> --git-email <email>  the identity Git gets, when it has none
   --new-port                             let the local door of SE take another port`
@@ -283,8 +285,8 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 		if len(rest) > 1 {
 			return cli.Refuse("RUNME setup remove takes one component at most", "RUNME setup remove")
 		}
-		if len(rest) == 0 || rest[0] == "--all" { // --all: the word of an earlier SE
-			return s.removeAll()
+		if len(rest) == 0 || rest[0] == "--yes" || rest[0] == "--all" {
+			return s.removeAll(len(rest) > 0)
 		}
 		return s.remove(rest[0])
 	}
@@ -646,10 +648,19 @@ func (s *setup) byHand(name string) string {
 
 // removeAll is `RUNME setup remove` (F17): every component, the registration in each harness, the installed files, and SE's
 // settings, logs and notes. The projects keep every file. A package that was on the machine before stays, and one that cannot be removed is named.
-func (s *setup) removeAll() cli.Answer {
+func (s *setup) removeAll(yes bool) cli.Answer {
 	var kept, left []string
 	var a cli.Answer
 	none := s.l.SE == "" && len(s.l.Components) == 0
+	if !yes && !none {
+		what := s.goes()
+		if !s.x.Programs.Terminal(s.t.In) {
+			return cli.Refuse("nothing is removed: "+what+", and nobody is at a terminal to say yes", "RUNME setup remove --yes")
+		}
+		if !s.t.Confirm("This " + what + ". Your projects keep every file. Remove SE?") {
+			return cli.Result("nothing is removed")
+		}
+	}
 	for _, p := range packages() {
 		c, ok := s.l.Components[p]
 		if !ok {
@@ -701,6 +712,24 @@ func (s *setup) removeAll() cli.Answer {
 	}
 	a.Result = strings.Join(lines, "\n")
 	return a
+}
+
+// goes says in one line what the removal deletes: the open notes of every project, by the numbers that the hub keeps in
+// SE's state folder, and the folders.
+func (s *setup) goes() string {
+	notes := 0
+	for _, dir := range s.x.Own {
+		names, _ := s.x.Files.List(dir)
+		for _, n := range names {
+			if b, err := s.x.Files.Read(dir + "/" + n + "/" + statedir.OpenNotes); err == nil {
+				k, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+				notes += k
+			}
+		}
+	}
+	word := map[bool]string{true: "note", false: "notes"}[notes == 1]
+	folders := append([]string{s.x.Install, strings.TrimSuffix(pluginDir(s.x), "/")}, s.x.Own...)
+	return fmt.Sprintf("deletes %d open %s and all in %s", notes, word, strings.Join(folders, ", "))
 }
 
 // hubWait is how long the removal waits for the hub to end: it looks at its program once a second.

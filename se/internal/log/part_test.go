@@ -29,7 +29,7 @@ func TestLogPartStarts(t *testing.T) {
 			t.Fatal(err)
 		}
 		opened := 0
-		start := Starter(func(string, sio.Hub) (hub.Bucket, bool) {
+		start := Starter(nil, func(string, sio.Hub) (hub.Bucket, bool) {
 			if !w.project {
 				return nil, false
 			}

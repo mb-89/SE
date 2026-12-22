@@ -1,7 +1,7 @@
 [
  {
   "person": "SE goes from the machine",
-  "run": "RUNME setup remove"
+  "run": "RUNME setup remove --yes"
  },
  {
   "person": "one page of the whole work, with obs alone",
