@@ -94,29 +94,3 @@ func TestContractNextRefusesANewerVersion(t *testing.T) {
 	_, err := (&Module{}).Raw(newer)
 	kit.Refused(t, err)
 }
-
-// Story 3.2, F37.d: /se:next names what no requirement needs any more, once no look at a changed text is open.
-func TestNextNamesWhatNothingNeeds(t *testing.T) {
-	many := []string{"D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11"}
-	for _, c := range []struct {
-		orphans  []string
-		suspects map[string][]string
-		want     string
-	}{
-		{[]string{"D4", "fee.py"}, nil, "\nno requirement needs any more: D4, fee.py; ask the person, and remove them only on their yes; se check --trace says why"},
-		{[]string{"D4"}, map[string][]string{"R1": {"D1"}}, ""},
-		{nil, nil, ""},
-		{many, nil, "D9, D10 and 1 more; ask the person"},
-	} {
-		h := fakehub.New(t, "work")
-		h.Given("steps/resolved", "step/brake-test-rig-iteration-2-step-3.2.yaml")
-		tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: append([]string{}, c.orphans...), Suspects: c.suspects, Clipped: []string{}}
-		if tr.Suspects == nil {
-			tr.Suspects = map[string][]string{}
-		}
-		h.GivenMessages("trace/current", tr)
-		if text := contract(t, h, "agent", nextAsk("person", "s-41")); !strings.Contains(text, c.want) || c.want == "" && strings.Contains(text, "no requirement") {
-			t.Errorf("%v, %v: %q; want in it %q", c.orphans, c.suspects, text, c.want)
-		}
-	}
-}

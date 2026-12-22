@@ -3269,12 +3269,6 @@
    },
    {
     "file": {
-     "path": "reqs/R1.md",
-     "text": "---\nid: R1\nkind: requirement\nserves: [G1]\n---\n\nAdd gives the sum: 1 and 2 give 3.\n"
-    }
-   },
-   {
-    "file": {
      "path": "calc/calc.go",
      "text": "// traces: G1\npackage calc\n\nfunc Add(a, b int) int { return a + b }\n"
     }
@@ -3282,7 +3276,7 @@
    {
     "file": {
      "path": "calc/calc_test.go",
-     "text": "// serves: R1\npackage calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
+     "text": "// traces: G1\npackage calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
     }
    },
    {

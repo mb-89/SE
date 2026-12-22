@@ -93,6 +93,25 @@ func (b *between) Swap(key string, data []byte, rev uint64) (uint64, error) {
 	return b.Bucket.Swap(key, data, rev)
 }
 
+// refusing is a bucket that refuses each swap, though nobody else writes.
+type refusing struct{ Bucket }
+
+func (refusing) Swap(string, []byte, uint64) (uint64, error) { return 0, ErrMoved }
+
+// soon runs do and fails the test when it does not come back.
+func soon(t *testing.T, do func() error) error {
+	t.Helper()
+	end := make(chan error, 1)
+	go func() { end <- do() }()
+	select {
+	case err := <-end:
+		return err
+	case <-time.After(20 * time.Second): // a hang guard only
+		t.Fatal("the write goes on for ever")
+		return nil
+	}
+}
+
 // bucketOf gives the value bucket of the bus b.
 func bucketOf(t *testing.T, b *Bus) Bucket {
 	t.Helper()
@@ -452,6 +471,35 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 				t.Errorf("overtaken before put %d: the counts are %v %v; want 4 errors", at, v.Counts, err)
 			}
 		}
+	})
+	t.Run("a set is written again after another build took its entry away", func(t *testing.T) {
+		for _, ms := range [][]msg.Message{nil, {found("a.md", 1, "error")}} {
+			x := newMachine(t)
+			b := openOn(t, x, "ws-one", embedded(t))
+			port := portOf(t, b, "checks")
+			if err := port.Write(findingsSet, found("b.md", 1, "error")); err != nil {
+				t.Fatal(err)
+			}
+			bk := bucketOf(t, b)
+			for _, k := range []string{findingsSet, groupKey(findingsSet, "b.md")} {
+				if err := bk.Delete(k); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := soon(t, func() error { return port.Write(findingsSet, ms...) }); err != nil {
+				t.Errorf("the write of %d findings: %v", len(ms), err)
+			}
+			if v, err := port.Count(findingsSet); err != nil || !v.Provided || v.Counts["error"] != len(ms) {
+				t.Errorf("after the write of %d findings: %+v %v", len(ms), v, err)
+			}
+		}
+	})
+	t.Run("a write that the hub refuses for ever ends", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", embedded(t))
+		b.values = refusing{b.values}
+		refusal(t, soon(t, func() error { return portOf(t, b, "checks").Write(findingsSet, found("a.md", 1, "error")) }),
+			"which nobody else writes")
 	})
 	t.Run("the next check of a file closes the change of a writer that ended", func(t *testing.T) {
 		x := newMachine(t)

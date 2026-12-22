@@ -51,8 +51,8 @@ func waitingIn(data []byte) Waiting {
 }
 
 // originOf gives owner/name of the GitHub origin of the repository at top; "" for none.
-func originOf(top string) (string, error) {
-	g := &vcs.Real{Dir: top}
+func originOf(mem *files.Memory, top string) (string, error) {
+	g := &vcs.Real{Dir: top, Memory: mem}
 	defer func() { _ = g.Close() }()
 	return issues.Origin(g)
 }

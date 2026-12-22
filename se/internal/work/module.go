@@ -22,7 +22,6 @@ const (
 	itemsName    = "items/changed"
 	minuteName   = "clock/minute"
 	settingsName = "settings/effective"
-	traceName    = "trace/current"
 	notDerived   = "the step states are not derived yet: work/state holds none"
 	waitDerived  = "wait until the Work queue has read the repository, then ask again"
 	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
@@ -395,24 +394,9 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	if a.Foreign == "" {
-		a.Handover, a.Unneeded = m.handover(), m.unneeded()
+		a.Handover = m.handover()
 	}
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text()}}, nil
-}
-
-// unneeded gives what the trace names as needed by nothing. While a look at a changed text is open it gives none: the rework
-// can give one of these its link back.
-func (m *Module) unneeded() []string {
-	v, err := m.Port.Read(traceName)
-	if err != nil {
-		return nil
-	}
-	for _, x := range v.Messages {
-		if tr, ok := x.(*msg.Trace); ok && len(tr.Suspects) == 0 {
-			return tr.Orphans
-		}
-	}
-	return nil
 }
 
 // answer gives the answer from the step definitions and the states.

@@ -84,20 +84,13 @@ func (t *checkRun) graph() *graph {
 		}
 	}
 	var all []Node
-	of := map[string][]Node{}
 	for _, p := range t.tree() {
-		if !hasNodes(p) {
+		if path.Ext(p) != ".md" && !isCode(p) {
 			continue
 		}
 		if b, err := t.read(p); err == nil {
-			of[p] = nodesOf(p, b)
-			t.texts[p] = b
+			all = append(all, nodesOf(p, b)...)
 		}
-	}
-	t.lookFor(of)
-	for p, ns := range of {
-		t.marks(p, t.texts[p], ns)
-		all = append(all, ns...)
 	}
 	return newGraph(all)
 }
@@ -118,7 +111,7 @@ type past struct {
 // the remote or, without one, here. On the dev branch itself with no remote it is the last merge of se push, else the
 // commit that made the repository an SE project. "" with no commit.
 func lastPush(g sio.VersionControl) (string, error) {
-	head, err := g.Head("HEAD")
+	head, err := g.Tip("HEAD")
 	if errors.Is(err, sio.ErrNotFound) {
 		return "", nil
 	}
@@ -134,13 +127,13 @@ func lastPush(g sio.VersionControl) (string, error) {
 		dev = "refs/heads/" + main
 	}
 	if dev != "" {
-		if far, err := g.Head(dev); err == nil {
-			_, from, err := g.Trailed(far.ID+"..HEAD", FitsTrailer)
+		if far, err := g.Tip(dev); err == nil {
+			_, from, err := g.Trailed(far+"..HEAD", FitsTrailer)
 			if err != nil {
 				return "", err
 			}
 			if len(from) == 0 {
-				return head.ID, nil // the dev branch has it all
+				return head, nil // the dev branch has it all
 			}
 			return newest(g, from)
 		}
@@ -165,7 +158,7 @@ func lastPush(g sio.VersionControl) (string, error) {
 			return c.ID, err
 		}
 	}
-	return head.ID, nil // se.yaml is not committed yet
+	return head, nil // se.yaml is not committed yet
 }
 
 // newest gives the commit of ids that has the others behind it: where a branch began, and what it merged since.
@@ -207,21 +200,24 @@ func Line(x sio.IO) (id string, recorded bool, err error) {
 	if b, err := x.Files.Read(lineFile); err == nil {
 		return strings.TrimSpace(string(b)), false, nil
 	}
-	head, err := x.VCS.Head("HEAD")
+	head, err := x.VCS.Tip("HEAD")
 	if err != nil {
 		return "", false, err
 	}
-	return head.ID, false, x.Files.Write(lineFile, []byte(head.ID+"\n"), owner)
+	return head, false, x.Files.Write(lineFile, []byte(head+"\n"), owner)
 }
 
 // settled gives the commit up to which nothing is open: the last push, or the line where that is newer. "" with no commit.
 func settled(x sio.IO) (string, error) {
-	base, err := lastPush(x.VCS)
-	if err != nil || base == "" {
+	if _, err := x.VCS.Tip("HEAD"); errors.Is(err, sio.ErrNotFound) {
+		return "", nil
+	}
+	line, _, err := Line(x) // first: it reads the whole history, which then tells where the work leaves the dev branch
+	if err != nil {
 		return "", err
 	}
-	line, _, err := Line(x)
-	if err != nil || line == base {
+	base, err := lastPush(x.VCS)
+	if err != nil || base == "" || line == base {
 		return base, err
 	}
 	since, err := x.VCS.Log(base + "..HEAD")
@@ -245,7 +241,7 @@ func had(g sio.VersionControl, rev string) (bool, error) {
 func looks(x sio.IO, g *graph) (open []Look, still bool, err error) {
 	if !slices.ContainsFunc(g.nodes, Node.wants) {
 		if _, err := x.Files.Read(lineFile); err != nil {
-			if _, err := x.VCS.Head("HEAD"); err != nil { // no commit yet
+			if _, err := x.VCS.Tip("HEAD"); err != nil { // no commit yet
 				return nil, false, nil
 			}
 			if _, _, err := Line(x); err != nil {
@@ -920,13 +916,7 @@ func lookFindings(now, was []Look) []Finding {
 			out = append(out, api.Closed(lookRule, l.At.Path))
 		}
 	}
-	return append(out, lookFound(now)...)
-}
-
-// lookFound gives the finding of each look.
-func lookFound(ls []Look) []Finding {
-	out := []Finding{}
-	for _, l := range ls {
+	for _, l := range now {
 		out = append(out, l.finding())
 	}
 	return out

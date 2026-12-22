@@ -2,7 +2,7 @@
 id: CK3.1
 title: Affected tests only
 group: CK3
-serves: [F29.a, F29.b, DEC25, DEC-8g]
+serves: [F29.a, F29.b, DEC-8f, DEC-8g]
 in: [CK1.1, PR1, MSG1.2]
 where: [se/internal/testsel/select.go]
 ---

@@ -25,7 +25,6 @@ type checkRun struct {
 	asked map[string]bool     // the IDs that the index was asked for
 	known map[string]bool     // those that the project holds
 	twice map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
-	kinds map[string]bool     // the letters of the IDs that were asked for and that an ID of the project has (items.Letters)
 	index error               // why the index did not answer; nil: it did
 	ages  map[string]int      // the first commit of each file, read once per run and only for an ID that two items name
 	kept  []keptFile          // the findings the run keeps, written once at its end (flush)
@@ -43,12 +42,13 @@ type checkRun struct {
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
 // keeps it from run to run, until a file that it is read from changes (restsOn).
 type project struct {
-	mode    string // state.Mode; "" while nobody asked
-	chat    string // the chat of in
-	in      *state.Layers
-	formats map[string]string // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	mods    []Module          // the elements with a manifest: a module for each folder of their code
-	built   bool              // mods is read
+	mode      string // state.Mode; "" while nobody asked
+	chat      string // the chat of in
+	in        *state.Layers
+	formats   map[string]string // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	manifests *resolve.Checker  // checks the module.yaml files that the project brings
+	mods      []Module          // the elements with a manifest: a module for each folder of their code
+	built     bool              // mods is read
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
 	mods0    []Module
 	modsErr  error
@@ -61,7 +61,6 @@ type project struct {
 // rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
 type rests struct {
 	ids   []string // the IDs that the index was asked for
-	kinds []string // the letters of the IDs that no item has
 	twice string   // its own ID, in the normal form
 	links []string // the paths that it links to
 	suite string   // the I/O module that holds it
@@ -78,11 +77,13 @@ type Missed struct {
 
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
-	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{}, kinds: map[string]bool{},
+	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{},
 		twice: map[string][]string{}, stale: map[string]bool{}, project: newProject()}
 }
 
-func newProject() *project { return &project{formats: resolve.BuiltinTable().Formats} }
+func newProject() *project {
+	return &project{formats: resolve.BuiltinTable().Formats, manifests: resolve.NewChecker()}
+}
 
 // se says whether the tree is an SE project: only there findings are kept (C13).
 func (t *checkRun) se() bool {
@@ -156,7 +157,7 @@ func (t *checkRun) gather(ps []string) {
 			ids = append(ids, vc.ItemID(b))
 		}
 		_, to := tracesOf(p, b)
-		ids = append(append(ids, traceIDs(to)...), wholeIDs(to)...)
+		ids = append(ids, traceIDs(to)...)
 	}
 	t.look(ids)
 }
@@ -177,7 +178,7 @@ func (t *checkRun) look(ids []string) {
 		if t.index != nil {
 			return
 		}
-		got, err := items.AskIDs(t.x.Hub, ModuleName, part)
+		known, twice, err := items.AskIDs(t.x.Hub, ModuleName, part)
 		if err != nil && !t.se() { // no program keeps an index there: to run it again gives the same
 			t.index = sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
 			return
@@ -187,13 +188,10 @@ func (t *checkRun) look(ids []string) {
 			t.index = sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err)}
 			return
 		}
-		for _, id := range got.Known {
+		for _, id := range known {
 			t.known[id] = true
 		}
-		for _, k := range got.Kinds {
-			t.kinds[k] = true
-		}
-		for id, ps := range got.Twice {
+		for id, ps := range twice {
 			t.twice[id] = ps
 		}
 	}
@@ -313,7 +311,7 @@ func (t *checkRun) element(p string) []Module {
 	if err != nil {
 		return nil
 	}
-	m, err := resolve.Parse(p, b)
+	m, err := t.manifests.Parse(p, b)
 	if err != nil {
 		return nil
 	}

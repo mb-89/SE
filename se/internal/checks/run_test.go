@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 
 	sio "se/internal/io"
@@ -18,15 +17,6 @@ type countingFiles struct {
 	mu     sync.Mutex
 	reads  map[string]int
 	broken string // the file that cannot be read, "" for none
-	// updates counts the writes of the findings set: each takes the lock of the set once (change)
-	updates atomic.Int32
-}
-
-func (c *countingFiles) Update(p, by string, fn func([]byte) ([]byte, error)) error {
-	if p == lockOf(FindingsName) {
-		c.updates.Add(1)
-	}
-	return c.Files.Update(p, by, fn)
 }
 
 func (c *countingFiles) Read(p string) ([]byte, error) {
@@ -55,7 +45,7 @@ func sample(t *testing.T, n int) (sio.IO, *countingFiles, *countingVCS, []string
 	t.Helper()
 	fs := map[string]string{"contracts.json": `{"contracts": {"C1": {"uses": ["a"], "errors": []}}}`}
 	for i := range n {
-		fs[fmt.Sprintf("reqs/R%d.md", i)] = fmt.Sprintf("---\nid: R%d\nkind: element\ntraces: [R%d]\n---\n", i, (i+1)%n)
+		fs[fmt.Sprintf("reqs/R%d.md", i)] = fmt.Sprintf("---\nid: R%d\nkind: requirement\ntraces: [R%d]\n---\n", i, (i+1)%n)
 	}
 	for i := range n / 2 {
 		fs[fmt.Sprintf("src/f%d.go", i)] = fmt.Sprintf("// traces: R%d\n// serves: C1.u1\npackage src\n", i)

@@ -34,7 +34,7 @@ func TestIDsOfTheProject(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	s := NewServer(x, w.tree)
-	ask := func(args map[string]any) (got IDs) {
+	ask := func(args map[string]any) (got idsAnswer) {
 		t.Helper()
 		ms, err := s.Ask(&msg.Request{Kind: IDsName, Args: args, Actor: "agent", Session: "s"})
 		if err != nil {
@@ -244,7 +244,7 @@ func TestKeepFollowsAnotherFolder(t *testing.T) {
 			reader, _ := w.bus.Port("checks")
 			known := func() []string {
 				t.Helper()
-				f, err := AskRecord[IDs](w.bus, "checks", "s", IDsName, map[string]any{"ids": []string{"A", "B"}})
+				f, err := AskRecord[idsAnswer](w.bus, "checks", "s", IDsName, map[string]any{"ids": []string{"A", "B"}})
 				if err != nil {
 					t.Fatal(err)
 				}

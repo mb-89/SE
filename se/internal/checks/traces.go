@@ -1,38 +1,49 @@
 package checks
 
 import (
+	"errors"
+	"strings"
+
 	sio "se/internal/io"
 	"se/internal/state"
 )
 
-// Items gives the nodes of the trace, each with what it rests on (C30), for the change requests (state.Change). A decision
-// has the gate that its front matter names.
-func Items(x sio.IO) ([]state.Item, error) {
-	t := newRun(x)
-	g := t.graph()
-	if t.broken != nil {
-		return nil, t.broken
+// Items reads the trace data (C30) of the Markdown files below the folders dirs: each file whose front matter names
+// an id is an item, with its kind, its gate (a decision) and the ids it traces to. A missing folder holds none.
+func Items(f sio.Files, dirs []string) ([]state.Item, error) {
+	var out []state.Item
+	for _, d := range dirs {
+		got, err := itemsIn(f, strings.TrimSuffix(d, "/"))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, got...)
+	}
+	return out, nil
+}
+
+func itemsIn(f sio.Files, p string) ([]state.Item, error) {
+	if b, err := f.Read(p); err == nil {
+		keys, _ := state.FrontMatter(b)
+		if !strings.HasSuffix(p, ".md") || keys["id"] == "" {
+			return nil, nil
+		}
+		return []state.Item{{ID: keys["id"], Kind: keys["kind"], Gate: keys["gate"], Path: p, Traces: state.List(keys["traces"])}}, nil
+	}
+	names, err := f.List(p)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	var out []state.Item
-	for i, n := range g.nodes {
-		it := state.Item{ID: n.ID, Kind: n.Kind, Path: n.Path}
-		for _, e := range g.above[i] {
-			if e.part == "" {
-				it.Traces = append(it.Traces, g.nodes[e.to].ID)
-			}
-			for _, c := range e.part {
-				it.Traces = append(it.Traces, g.nodes[e.to].ID+"."+string(c))
-			}
+	for _, n := range names {
+		got, err := itemsIn(f, p+"/"+n)
+		if err != nil {
+			return nil, err
 		}
-		if n.Kind == "decision" && n.Own {
-			b, err := t.read(n.Path)
-			if err != nil {
-				return nil, err
-			}
-			keys, _ := state.FrontMatter(b)
-			it.Gate = keys["gate"]
-		}
-		out = append(out, it)
+		out = append(out, got...)
 	}
 	return out, nil
 }

@@ -3,7 +3,7 @@ id: LN1
 title: Notes and the field report
 status: preliminary
 element: Learn
-serves: [F54, IF1.f, Q8, DEC-10b, DEC20]
+serves: [F54, IF1.f, Q8, DEC-10b, DEC-10c, DEC20]
 in: [LOG1, AB2]
 review: person
 ---
