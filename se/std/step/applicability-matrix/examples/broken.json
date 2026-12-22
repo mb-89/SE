@@ -1,0 +1,20 @@
+[
+  {"fault": "no elements",
+   "patch": [{"op": "remove", "path": "/elements"}, {"op": "remove", "path": "/matrix"}],
+   "errors": [{"path": "/elements", "rule": "doc.missing", "says": ""}, {"path": "/matrix", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a cell of its own",
+   "patch": [{"op": "replace", "path": "/matrix/0/applies/page", "value": "?"}],
+   "errors": [{"path": "/matrix/0/applies/page", "rule": "doc.value", "says": "\"A\", \"N\", \"P\""}]},
+  {"fault": "a missing column",
+   "patch": [{"op": "remove", "path": "/matrix/1/applies/page"}],
+   "errors": [{"path": "/matrix/1/applies/page", "rule": "doc.missing", "says": ""}]},
+  {"fault": "an unknown source",
+   "patch": [{"op": "replace", "path": "/matrix/0/source", "value": "STD-9"}],
+   "errors": [{"path": "/matrix/0/source", "rule": "doc.value", "says": "STD-1"}]},
+  {"fault": "an N with no reason",
+   "patch": [{"op": "remove", "path": "/matrix/0/rationale"}],
+   "errors": [{"path": "/matrix", "rule": "doc.rule", "says": "says why"}]},
+  {"fault": "two rows R1",
+   "patch": [{"op": "replace", "path": "/matrix/1/id", "value": "R1"}],
+   "errors": [{"path": "/matrix", "rule": "doc.rule", "says": "ID of its own"}]}
+]
