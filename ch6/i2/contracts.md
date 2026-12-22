@@ -708,7 +708,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `items/ids`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "two items with one ID": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the IDs of a prefix": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "new IDs of a prefix": the fake responder gives it; the caller does not fail
 - `items/query`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "the interface requirements": the fake responder gives it; the caller does not fail
@@ -990,7 +990,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `items/ids`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "two items with one ID": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the IDs of a prefix": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "new IDs of a prefix": the fake responder gives it; the caller does not fail
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
@@ -1022,7 +1022,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `items/ids`
   - Answers example "two items with one ID": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "the IDs of a prefix": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "new IDs of a prefix": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `items/put`
   - Answers example "a field report without an issue": the answer meets guarantee and the example; the calls are the scripted ones, in order

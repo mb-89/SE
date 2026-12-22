@@ -24,7 +24,8 @@ func TestIDsOfTheProject(t *testing.T) {
 	w := newWorld(t)
 	w.seed("docs/a.md", named("REQ-7K3MQ", ""))
 	w.seed("docs/b.md", named("req-7k3mq", ""))
-	w.seed("docs/table.md", "# Needs\n\n| F31 | trace |\n### DEC-U81 Doors\n")
+	w.seed("docs/REQ-0000X.png", "a picture")
+	w.seed("docs/table.md", "# Needs\n\n| ID | Text |\n|---|---|\n| F31 | trace |\n\n### DEC-U81 Doors\n")
 	w.seed("docs/bad.md", "---\nid: RSK-00001\ntitle: [unclosed\n---\n")
 	w.seed("x/testdata/c.md", named("REQ-7K3MQ", "| F77 | planted |\n"))
 	w.commit()
@@ -45,8 +46,9 @@ func TestIDsOfTheProject(t *testing.T) {
 	if want := map[string][]string{"REQ-7K3MQ": {"docs/a.md", "docs/b.md"}}; !reflect.DeepEqual(got.Fields[FieldTwice], want) {
 		t.Errorf("twice %v; want %v", got.Fields[FieldTwice], want)
 	}
-	if got := ask(map[string]any{"prefix": "REQ"}); !reflect.DeepEqual(got.Fields[FieldKnown], []string{"REQ-7K3MQ"}) {
-		t.Errorf("the prefix REQ: %v", got.Fields)
+	got = ask(map[string]any{"prefix": "REQ", "ids": []any{"REQ-7K3MQ", "REQ-0000X", "REQ-99999"}})
+	if used, n := got.Fields[FieldUsed], got.Fields[FieldCount]; !reflect.DeepEqual(used, []string{"REQ-0000X", "REQ-7K3MQ"}) && !reflect.DeepEqual(used, []string{"REQ-7K3MQ", "REQ-0000X"}) || n != 2 {
+		t.Errorf("the prefix REQ: %v; want both IDs in use, also the one in a file name", got.Fields)
 	}
 	if _, err := s.Ask(&msg.Request{Kind: IDsName, Args: map[string]any{}, Actor: "agent", Session: "s"}); err == nil {
 		t.Error("an ask with no ids and no prefix is answered")
@@ -64,7 +66,7 @@ func TestChangesEqualAFreshIndex(t *testing.T) {
 			delete(files, p)
 			x.apply(nil, []string{p})
 		} else {
-			files[p] = named(fmt.Sprintf("R-%d", r.Intn(9)), fmt.Sprintf("| F%d | x |\n[[n%d]] [[R-%d#v]]\n", r.Intn(5), r.Intn(12), r.Intn(9)))
+			files[p] = named(fmt.Sprintf("R-%d", r.Intn(9)), fmt.Sprintf("| ID | Text |\n|---|---|\n| F%d | x |\n\n[[n%d]] [[R-%d#v]]\n", r.Intn(5), r.Intn(12), r.Intn(9)))
 			x.apply([]Entry{parse(p, []byte(files[p]))}, nil)
 		}
 		var es []Entry
@@ -252,3 +254,31 @@ func (f *failingTree) Read(p string) ([]byte, error) {
 }
 
 func clockAt() sio.Clock { return clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)) }
+
+// Only a definition makes an ID known: a removed item that a page still mentions is no item of the project.
+func TestAMentionIsNoDefinition(t *testing.T) {
+	for name, c := range map[string]struct {
+		text string
+		want []string
+	}{
+		"a register":                    {"| ID | Requirement |\n|---|---|\n| F31 | trace |\n| F32 | link |\n", []string{"F31", "F32"}},
+		"a register in bold":            {"| **ID** | Requirement |\n|---|---|\n| F31 | trace |\n", []string{"F31"}},
+		"a record":                      {"# Records\n\n### DEC-U81 Every error has an ID\n", []string{"DEC-U81"}},
+		"the parts of a record":         {"## DEC-U81 Doors\n\n### Removed words\n\n### DEC-U82 Keys\n", []string{"DEC-U81", "DEC-U82"}},
+		"a bug list":                    {"# Bugs\n\n| Item | Bug |\n|---|---|\n| F31 | the trace is lost |\n", nil},
+		"a bug list with an ID column":  {"## Known bugs\n\n| ID | Text |\n|---|---|\n| F31 | the trace is lost |\n", nil},
+		"a removal record":              {"| ID | Removed in | Why |\n|---|---|---|\n| F31 | CR-4 | not needed |\n", nil},
+		"a list under a removal":        {"## Removed requirements\n\n| ID | Requirement |\n|---|---|\n| F31 | trace |\n", nil},
+		"a heading under a removal":     {"## Removed requirements\n\n### F31 Trace\n\n## Requirements\n\n### F32 Link\n", []string{"F32"}},
+		"a heading that says removed":   {"### F31 Trace (removed)\n", nil},
+		"a quarter of a year":           {"## Q4 2025 results\n", nil},
+		"a row with no table head":      {"| F31 | trace |\n", nil},
+		"decisions counted from 1":      {"| # | Decision |\n|---|---|\n| D1 | doors |\n", nil},
+		"a table in a code block":       {"```\n| ID | Text |\n|---|---|\n| F31 | trace |\n### F32 Link\n```\n", nil},
+		"a register with Windows lines": {"| ID | Text |\r\n|---|---|\r\n| F31 | trace |\r\n### F32 Link\r\n", []string{"F31", "F32"}},
+	} {
+		if got := partsOf([]byte(c.text)); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v; want %v", name, got, c.want)
+		}
+	}
+}

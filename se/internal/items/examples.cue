@@ -59,10 +59,10 @@ package msg
 		ask: {args: {ids: ["REQ-7K3MQ", "F31", "F99"]}, actor: "agent", session: "s-41"}
 		answer: fields: {known: ["F31", "REQ-7K3MQ"], twice: "REQ-7K3MQ": ["docs/requirements/a.md", "docs/requirements/b.md"]}
 	}
-	examples: "the IDs of a prefix": {
+	examples: "new IDs of a prefix": {
 		outside: "project-files": "docs/requirements/"
-		ask: {args: {prefix: "REQ"}, actor: "agent", session: "s-41"}
-		answer: fields: {known: ["REQ-7K3MQ"], twice: {}}
+		ask: {args: {prefix: "REQ", ids: ["REQ-7K3MQ", "REQ-9ZZZZ"]}, actor: "agent", session: "s-41"}
+		answer: fields: {known: ["REQ-7K3MQ"], twice: {}, used: ["REQ-7K3MQ"], count: 1}
 	}
 }
 

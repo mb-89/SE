@@ -234,10 +234,24 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if x.Files != nil {
 		line.ReadFile = func(p string) ([]byte, error) { return x.Files.Read(x.Path(p)) }
 	}
-	if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
-		return code
+	if !otherDoor(line, args) {
+		if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
+			return code
+		}
 	}
 	return old(x, args, stdin, stdout, stderr, line)
+}
+
+// otherDoor says whether the first word names a tool that the manifests give to the agent alone and a command that the
+// shell still has (old.go): the name has two doors, and each place gets its own. se push dev is the person's; se_push
+// is the agent's.
+func otherDoor(line cli.Line, args []string) bool {
+	name, ok := line.Find(args)
+	if !ok || commands()[args[0]] == nil {
+		return false
+	}
+	t, _ := line.Tools.Get(name)
+	return !t.In(resolve.PlaceShell) && !t.In(resolve.PlaceSession)
 }
 
 // commandLine gives the command line generated from the manifests built into se (RG1.2). No element answers a

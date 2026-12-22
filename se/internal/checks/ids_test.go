@@ -56,7 +56,7 @@ func TestHandMadeIDFinding(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	ids, err := vc.Take(vc.Workspace{Files: tree, VCS: g, By: "settings", Items: func(string) ([]string, error) { return nil, nil }}, "REQ", 1, "")
+	ids, err := vc.Take(vc.Workspace{Files: tree, VCS: g, By: "settings", Used: func(string, []string) ([]string, int, error) { return nil, 0, nil }}, "REQ", 1, "")
 	if err != nil {
 		t.Fatal(err)
 	}

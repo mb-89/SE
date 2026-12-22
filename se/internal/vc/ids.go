@@ -90,27 +90,52 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 			return nil, err
 		}
 	}
-	seen, err := known(w, prefix)
+	seen, git, err := known(w)
 	if err != nil {
 		return nil, err
 	}
-	size := bodyLength(len(seen) + n)
+	if git && w.Used == nil {
+		return nil, refuse("this take has no item index", "the item index says the IDs that the working tree uses",
+			"take IDs with se id")
+	}
+	count := 0
+	for id := range seen {
+		if strings.HasPrefix(id, prefix+"-") {
+			count++
+		}
+	}
+	size := bodyLength(count + n)
 	src := w.Rand
 	if src == nil {
 		src = rand.Reader
 	}
 	out := make([]string, 0, n)
 	for len(out) < n {
-		body, err := draw(src, size)
-		if err != nil {
-			return nil, refuse("no random source: "+firstLine(err), "an ID is drawn at random", "check the system")
+		var draws []string
+		for len(draws) < n-len(out) {
+			body, err := draw(src, size)
+			if err != nil {
+				return nil, refuse("no random source: "+firstLine(err), "an ID is drawn at random", "check the system")
+			}
+			if id := prefix + "-" + body; !seen[id] && !t.given[id] && !slices.Contains(draws, id) {
+				draws = append(draws, id)
+			}
 		}
-		id := prefix + "-" + body
-		if seen[id] || t.given[id] {
-			continue
+		if git {
+			used, all, err := w.Used(prefix, draws)
+			if err != nil {
+				return nil, err
+			}
+			if s := bodyLength(max(count, all) + n); s > size { // more IDs than thought: draw longer ones
+				size = s
+				continue
+			}
+			draws = slices.DeleteFunc(draws, func(id string) bool { return slices.Contains(used, id) })
 		}
-		seen[id], t.given[id] = true, true
-		out = append(out, id)
+		out = append(out, draws...)
+	}
+	for _, id := range out {
+		t.given[id] = true
 	}
 	_, err = w.Files.Head(Ledger, ledgerHead, ModuleName)
 	for i := 0; err == nil && i < len(out); i++ {
@@ -245,72 +270,103 @@ func addPrefix(w Workspace, prefix, description string) error {
 	return nil
 }
 
-// known gives every ID of the prefix that this machine knows, in its normal form: the IDs that it gave (Ledger), and
-// the front matter id of each Markdown file and the name of each file, in the working tree and in the tree of each
-// local branch (U3). The item index says the ids of the working tree (w.Items); of its other files only the names are
-// read. Of a branch, it reads the front matter only of the Markdown files the working tree lacks.
-func known(w Workspace, prefix string) (map[string]bool, error) {
-	out := map[string]bool{}
-	add := func(id string) {
-		if strings.HasPrefix(id, prefix+"-") {
-			out[id] = true
+// BranchIDs are the IDs that the branches of one repository hold (U3), with the commits they were read at. A branch is
+// read again only when it has a new commit, so a take costs one read of the tips, whatever the size of the project.
+// An ID that was read stays known. The takes that share it run one at a time (IDs).
+type BranchIDs struct {
+	tips map[string]bool // the commits whose trees were read
+	ids  map[string]bool
+}
+
+// NewBranchIDs gives the IDs of a repository of which nothing was read.
+func NewBranchIDs() *BranchIDs { return &BranchIDs{tips: map[string]bool{}, ids: map[string]bool{}} }
+
+// known gives the IDs that this machine knows outside its working tree, in their normal form: those that it gave
+// (Ledger) and those of the local branches. git is false where there is no repository, so no index and no branch.
+func known(w Workspace) (ids map[string]bool, git bool, err error) {
+	out, _ := Taken(w.Files)
+	if out == nil {
+		out = map[string]bool{}
+	}
+	tips, err := w.VCS.Tips()
+	if err != nil {
+		if _, err := w.VCS.Untracked(); err != nil {
+			return out, false, nil
 		}
+		return nil, true, refuse("the branches cannot be read: "+firstLine(err), "an ID is unique in every local branch",
+			"check the repository with git branch")
 	}
-	taken, _ := Taken(w.Files)
-	for id := range taken {
-		add(id)
+	b := w.Branches
+	if b == nil {
+		b = NewBranchIDs()
 	}
-	tree, _ := w.VCS.Files("HEAD") // a repository with no commit has none at HEAD
+	if err := b.read(w, tips); err != nil {
+		return nil, true, err
+	}
+	maps.Copy(out, b.ids)
+	return out, true, nil
+}
+
+// read reads the trees of the tips that were not read yet: the name of each file, and the front matter id of each
+// Markdown file that the working tree lacks; the item index says the others.
+func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
+	var here map[string]bool
+	for _, br := range slices.Sorted(maps.Keys(tips)) {
+		tip := tips[br]
+		if b.tips[tip] {
+			continue
+		}
+		if here == nil {
+			var err error
+			if here, err = workingTree(w); err != nil {
+				return err
+			}
+		}
+		ps, err := w.VCS.Files(tip)
+		if err != nil {
+			return refuse("the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
+				"check the branch with git log "+br)
+		}
+		for _, p := range ps {
+			if id := NameID(p); id != "" {
+				b.ids[id] = true
+			}
+			if path.Ext(p) == ".md" && !here[p] {
+				if text, err := w.VCS.Show(tip, p); err == nil {
+					if id := frontID(text); id != "" {
+						b.ids[NormalID(id)] = true
+					}
+				}
+			}
+		}
+		b.tips[tip] = true
+	}
+	return nil
+}
+
+// workingTree gives the files of the working tree: those at HEAD and those changed since, when they exist.
+func workingTree(w Workspace) (map[string]bool, error) {
+	here := map[string]bool{}
+	tree, _ := w.VCS.Files("HEAD") // a HEAD with no commit has none
+	for _, p := range tree {
+		here[p] = true
+	}
 	ch, err := w.VCS.Changed("HEAD")
 	if err != nil {
 		if ch, err = w.VCS.Untracked(); err != nil {
-			return out, nil // no Git here, so no index and no branch: this machine knows the IDs that it gave
+			return nil, refuse("the working tree cannot be read: "+firstLine(err), "Git says which files changed",
+				"check the repository with git status")
 		}
-	}
-	if w.Items == nil {
-		return nil, refuse("this take has no item index", "the item index says the IDs that the project's items name",
-			"take IDs with se id")
-	}
-	ids, err := w.Items(prefix)
-	if err != nil {
-		return nil, err
-	}
-	for _, id := range ids {
-		add(id)
-	}
-	here := map[string]bool{}
-	for _, p := range tree {
-		here[p] = true
 	}
 	for _, p := range ch {
 		_, err := w.Files.Read(p)
 		here[p] = err == nil
 	}
-	for p, there := range here {
-		if there {
-			add(nameID(p))
-		}
-	}
-	branches, _ := w.VCS.Branches()
-	for _, br := range branches {
-		ps, err := w.VCS.Files(br)
-		if err != nil {
-			continue
-		}
-		for _, p := range ps {
-			add(nameID(p))
-			if path.Ext(p) == ".md" && !here[p] {
-				if b, err := w.VCS.Show(br, p); err == nil {
-					add(NormalID(frontID(b)))
-				}
-			}
-		}
-	}
-	return out, nil
+	return here, nil
 }
 
-// nameID gives the ID a file's name holds ("docs/decisions/D-7K3MQ.md" holds D-7K3MQ), or "".
-func nameID(p string) string {
+// NameID gives the ID a file's name holds ("docs/decisions/D-7K3MQ.md" holds D-7K3MQ), or "".
+func NameID(p string) string {
 	base := strings.TrimSuffix(path.Base(p), path.Ext(p))
 	if pre, body, ok := strings.Cut(base, "-"); ok && prefixForm(pre) && body != "" && isBody(body) {
 		return NormalID(base)

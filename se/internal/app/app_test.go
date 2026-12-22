@@ -125,7 +125,10 @@ func daemon(t *testing.T, x sio.IO) {
 	}
 	itemindex.Serve(t, b, x.Files, x.VCS)
 	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: vc.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
-		Items: func(prefix string) ([]string, error) { return items.AskPrefix(b, vc.ModuleName, prefix) }}
+		Branches: vc.NewBranchIDs(),
+		Used: func(prefix string, ids []string) ([]string, int, error) {
+			return items.AskUsed(b, vc.ModuleName, prefix, ids)
+		}}
 	stopTake, err := vp.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
 	if err != nil {
 		t.Fatal(err)

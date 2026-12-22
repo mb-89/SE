@@ -211,7 +211,6 @@ func unanswered() map[string]string {
 	return map[string]string{
 		"new":     "no element answers project/new",
 		"note":    "no element answers notes/add",
-		"push":    "se push dev and se push release: the manifest took the name for the agent's tool se_push",
 		"release": "no element answers release/start",
 	}
 }

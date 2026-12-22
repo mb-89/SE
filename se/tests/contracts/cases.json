@@ -2762,7 +2762,7 @@
  {
   "id": "CT.checks.items/ids.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks items/ids: Takes the answer of example \"the IDs of a prefix\": the fake responder gives it; the caller does not fail",
+  "text": "checks items/ids: Takes the answer of example \"new IDs of a prefix\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -6098,7 +6098,7 @@
  {
   "id": "CT.items.items/ids.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "items items/ids: Answers example \"the IDs of a prefix\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "text": "items items/ids: Answers example \"new IDs of a prefix\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -12146,7 +12146,7 @@
  {
   "id": "CT.vc.items/ids.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc items/ids: Takes the answer of example \"the IDs of a prefix\": the fake responder gives it; the caller does not fail",
+  "text": "vc items/ids: Takes the answer of example \"new IDs of a prefix\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],

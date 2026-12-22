@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -40,19 +41,30 @@ func idSpace(t *testing.T) (Workspace, *vcs.Fake, *files.Fake) {
 	if err := f.CheckoutNew("wp-3"); err != nil {
 		t.Fatal(err)
 	}
-	return Workspace{Files: tree, VCS: f, By: by, IDs: NewIDs(), Items: itemsOf(tree)}, f, tree
+	return Workspace{Files: tree, VCS: f, By: by, IDs: NewIDs(), Used: usedIn(tree), Branches: NewBranchIDs()}, f, tree
 }
 
-// itemsOf stands in for the item index: the IDs that the Markdown files of the tree name.
-func itemsOf(tree *files.Fake) func(string) ([]string, error) {
-	return func(string) ([]string, error) {
-		var out []string
+// usedIn stands in for the item index: the IDs that the files of the tree use.
+func usedIn(tree *files.Fake) func(string, []string) ([]string, int, error) {
+	return func(prefix string, ids []string) (used []string, count int, err error) {
+		in := map[string]bool{}
 		for p, b := range tree.Snapshot() {
+			in[NameID(p)] = true
 			if strings.HasSuffix(p, ".md") {
-				out = append(out, NormalID(ItemID([]byte(b))))
+				in[NormalID(ItemID(b))] = true
 			}
 		}
-		return out, nil
+		for id := range in {
+			if strings.HasPrefix(id, prefix+"-") {
+				count++
+			}
+		}
+		for _, id := range ids {
+			if in[id] {
+				used = append(used, id)
+			}
+		}
+		return used, count, nil
 	}
 }
 
@@ -237,5 +249,64 @@ func TestWritersTake(t *testing.T) {
 	}
 	if taken, _ := Taken(w.Files); !taken[r.ID] {
 		t.Errorf("the record %s is not in the ledger", r.ID)
+	}
+}
+
+// gitCalls counts what a take asks Git.
+type gitCalls struct {
+	sio.VersionControl
+	calls []string
+}
+
+func (g *gitCalls) note(c string) { g.calls = append(g.calls, c) }
+func (g *gitCalls) Tips() (map[string]string, error) {
+	g.note("tips")
+	return g.VersionControl.Tips()
+}
+func (g *gitCalls) Files(ref string) ([]string, error) {
+	g.note("files")
+	return g.VersionControl.Files(ref)
+}
+func (g *gitCalls) Changed(ref string) ([]string, error) {
+	g.note("changed")
+	return g.VersionControl.Changed(ref)
+}
+func (g *gitCalls) Show(ref, p string) ([]byte, error) {
+	g.note("show")
+	return g.VersionControl.Show(ref, p)
+}
+
+// A take after the first reads the tips of the branches and nothing else: its cost does not grow with the project. A
+// branch with a new commit is read again, and the ID on it is known.
+func TestASecondTakeReadsNoTree(t *testing.T) {
+	w, f, tree := idSpace(t)
+	g := &gitCalls{VersionControl: f}
+	w.VCS = g
+	take := func() []string {
+		t.Helper()
+		g.calls = nil
+		ids, err := Take(w, "RSK", 1, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+	take()
+	if take(); strings.Join(g.calls, " ") != "tips" {
+		t.Errorf("a second take asked Git: %v; want the tips only", g.calls)
+	}
+	if err := f.CheckoutNew("other"); err != nil {
+		t.Fatal(err)
+	}
+	seed(t, tree, "docs/one.md", "---\nid: RSK-AAAAA\n---\n")
+	if _, err := f.Commit("risk", nil, []string{"docs"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Checkout("wp-3"); err != nil {
+		t.Fatal(err)
+	}
+	w.Rand = first(append(body("AAAAA"), body("CCCCC")...)...)
+	if ids := take(); ids[0] != "RSK-CCCCC" {
+		t.Errorf("after a commit on another branch the take gave %v; want RSK-CCCCC", ids)
 	}
 }

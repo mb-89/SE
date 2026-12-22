@@ -48,7 +48,10 @@ func startVCRead(env map[string]string, top string, h sio.Hub, ids *vc.IDs) func
 	}
 	fs := disk(env, top)
 	w := vc.Workspace{Files: fs, VCS: g, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
-		Items: func(prefix string) ([]string, error) { return items.AskPrefix(h, vc.ModuleName, prefix) }}
+		Branches: vc.NewBranchIDs(),
+		Used: func(prefix string, ids []string) ([]string, int, error) {
+			return items.AskUsed(h, vc.ModuleName, prefix, ids)
+		}}
 	stopTake, err := p.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
 	if err != nil {
 		stop()

@@ -177,6 +177,10 @@ the index starts with the daemon; elsewhere, and with the hub off, it starts at 
 
 - **One reader.** `items/ids` says which IDs the project holds and which ones two items name. The rules `ids-001` and
   `trc-001` and `se id` ask it. The tree index of a check run and `vc.Duplicates` are gone.
+- **A mention is no definition.** A page defines an ID in a table whose first column is headed `ID`, and in a heading
+  that starts with the ID. A list of bugs, a record of what was removed, a code block and `Q4 2025` define none.
+- **New IDs.** With a prefix, `items/ids` says which candidates are in use and how many IDs there are. The ID service
+  reads a branch again only when it has a new commit, so `se id` does not grow with the project.
 - **A changed file costs that file.** The lookups change for the keys of that item only. The links to an item and the
   text of a search are made at the first query that needs them.
 - **Fresh.** Each ask first puts a mark behind the changes made so far (the watcher door, `Mark`), so an answer holds

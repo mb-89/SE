@@ -36,7 +36,7 @@ import (
 const File = "index.json"
 
 // Version is the format version of the saved index. A saved index of another version is rebuilt.
-const Version = 3
+const Version = 4
 
 // Store is the door of the saved index: whole files in the state folder (statedir.Real, statedir.Fake).
 type Store interface {
@@ -98,6 +98,7 @@ type saved struct {
 	Root    string   `json:"root"`
 	Base    string   `json:"base"`    // the commit the files were read at
 	Working []string `json:"working"` // the paths read from the working tree
+	Names   []string `json:"names"`   // the IDs in the names of files that are no Markdown
 	Entries []Entry  `json:"entries"`
 }
 
@@ -111,6 +112,9 @@ type Index struct {
 	byName  lookup          // file name without .md to the paths that have it
 	ids     lookup          // an ID as written, of an item or of a part of a page, to the paths that hold it
 	items   lookup          // an item's ID in its normal form to the paths that name it (ids.go)
+	used    map[string]bool // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
+	counts  map[string]int  // the number of used by prefix
+	others  map[string]bool // the IDs in the names of files that are no Markdown
 	valued  map[string]bool // the paths with a link to a value (values.go)
 	gen     uint64          // the number of changes: a kept state of another generation is old (watch.go)
 	states  map[string]kept // the kept derived states, by key (watch.go)
@@ -119,7 +123,8 @@ type Index struct {
 }
 
 func newIndex() *Index {
-	x := &Index{working: map[string]bool{}, entries: map[string]*Entry{}}
+	x := &Index{working: map[string]bool{}, entries: map[string]*Entry{}, used: map[string]bool{}, counts: map[string]int{},
+		others: map[string]bool{}}
 	x.derive()
 	return x
 }
@@ -213,6 +218,11 @@ func (c *client) load() (*Index, Stats, error) {
 		return rebuild("the base " + sv.Base + " is gone: " + err.Error())
 	}
 	x := fromEntries(sv.Entries)
+	for _, id := range sv.Names {
+		x.others[id] = true
+		x.use(id)
+	}
+	x.names(moved)
 	x.base = sv.Base
 	again := markdownOf(append(moved, sv.Working...))
 	var s Stats
@@ -261,6 +271,7 @@ func (c *client) build(s *Stats) (*Index, error) {
 		return nil, err
 	}
 	x.base, x.working = base, markdownOf(moved)
+	x.names(slices.Concat(all, moved))
 	for _, p := range slices.Sorted(maps.Keys(markdownOf(append(all, moved...)))) {
 		if err := c.fromTree(x, p); err != nil {
 			return nil, err
@@ -268,6 +279,15 @@ func (c *client) build(s *Stats) (*Index, error) {
 		s.Read++
 	}
 	return x, nil
+}
+
+// names notes the IDs in the names of those of ps that are no Markdown.
+func (x *Index) names(ps []string) {
+	for _, p := range ps {
+		if !markdown(p) {
+			x.name(p)
+		}
+	}
 }
 
 // at gives the ref that names the base; HEAD in a repository with no commit.
@@ -290,7 +310,7 @@ func (c *client) fromTree(x *Index, p string) error {
 
 func (c *client) save(x *Index) error {
 	sv := saved{Version: Version, Root: c.o.Root, Base: x.base, Working: slices.Sorted(maps.Keys(x.working)),
-		Entries: x.All()}
+		Names: slices.Sorted(maps.Keys(x.others)), Entries: x.All()}
 	data, err := json.Marshal(sv)
 	if err != nil {
 		return err
@@ -501,11 +521,33 @@ func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
 	}
 }
 
+// use notes that an ID in its normal form is in use. It stays so: a branch may still hold the item that went.
+func (x *Index) use(id string) {
+	if id == "" || x.used[id] {
+		return
+	}
+	x.used[id] = true
+	prefix, _, _ := strings.Cut(id, "-")
+	x.counts[prefix]++
+}
+
+// name notes the ID in the name of the file at p, which is no Markdown. The caller holds the write lock.
+func (x *Index) name(p string) {
+	if id := vc.NameID(p); id != "" {
+		x.others[id] = true
+		x.use(id)
+	}
+}
+
 // put makes e the entry of its path, and changes the lookups for it. The caller holds the write lock.
 func (x *Index) put(e *Entry) {
 	x.drop(e.Path)
 	x.entries[e.Path] = e
 	x.keys(e, func(l lookup, key string) { l.add(key, e.Path) })
+	if e.Named != "" {
+		x.use(vc.NormalID(e.Named))
+	}
+	x.use(vc.NameID(e.Path))
 	if slices.ContainsFunc(e.Links, func(t string) bool { return valueName(anchor(t)) != "" }) {
 		x.valued[e.Path] = true
 	}

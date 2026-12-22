@@ -149,6 +149,8 @@ type VersionControl interface {
 	Branch() (string, error)
 	// Branches gives the local branches, sorted.
 	Branches() ([]string, error)
+	// Tips gives the local branches, each with the id of its newest commit: one read, whatever their number.
+	Tips() (map[string]string, error)
 	// DefaultBranch gives the default branch and its remote: the branch of origin/HEAD when set, else the branch
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".

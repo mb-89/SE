@@ -223,13 +223,17 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	var b Burst
 	fail := func(err error) { b.Err = errors.Join(b.Err, err) }
 	paths, also := map[string]bool{}, map[string]bool{}
+	var others []string // the paths that are no Markdown
 	for p := range pending {
 		if strings.HasPrefix(p, ".git/") {
 			continue
 		}
 		if markdown(p) {
 			paths[p] = true
-		} else if w.o.Also != nil && w.o.Also(p) {
+			continue
+		}
+		others = append(others, p)
+		if w.o.Also != nil && w.o.Also(p) {
 			also[p] = true
 		}
 	}
@@ -249,7 +253,10 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 		for p := range changedAtBase() {
 			if markdown(p) {
 				paths[p] = true
-			} else if w.o.Also != nil && w.o.Also(p) {
+				continue
+			}
+			others = append(others, p)
+			if w.o.Also != nil && w.o.Also(p) {
 				also[p] = true
 			}
 		}
@@ -320,6 +327,9 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	if len(apply) > 0 || len(b.Gone) > 0 {
 		was = w.x.views()
 	}
+	w.x.mu.Lock()
+	w.x.names(others)
+	w.x.mu.Unlock()
 	w.x.apply(apply, b.Gone)
 	if was != nil {
 		items = append(items, w.shown(&b, was)...)

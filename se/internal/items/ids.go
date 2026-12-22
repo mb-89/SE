@@ -24,16 +24,60 @@ const IDsName = "items/ids"
 const (
 	FieldKnown = "known" // the IDs that the project holds, sorted
 	FieldTwice = "twice" // an ID in its normal form -> the paths of the items that name it, when they are two or more
+	FieldUsed  = "used"  // with a prefix: those of the IDs, in their normal form, that the working tree uses or used
+	FieldCount = "count" // with a prefix: how many IDs of the prefix the working tree uses or used
 )
 
-// partID is an item that is a part of a page: a row of a table (| F31 | ...) or a section (### DEC-U81 ...).
-var partID = regexp.MustCompile(`(?m)^(?:\|\s*|#+ )([A-Z][A-Za-z]*(?:-[A-Z]*)?\d+(?:\.\d+)*)(?:\s*\||[ \t]|$)`)
+// anID is the form of the ID of a part of a page (F31, DEC-U81, F31.2).
+var anID = regexp.MustCompile(`^[A-Z][A-Za-z]*(?:-[A-Z]*)?\d+(?:\.\d+)*$`)
 
-// partsOf gives the IDs of the parts of a page, each once, sorted.
+// aRecord is a word that says that a page speaks about items and defines none: a list of bugs or of removed items.
+var aRecord = regexp.MustCompile(`(?i)\b(removed|removals?|dropped|withdrawn|deleted|obsolete|superseded|bugs?|defects?)\b`)
+
+// year is the word after a letter and a digit that are no ID: "Q4 2025".
+var year = regexp.MustCompile(`^(19|20)\d\d\b`)
+
+// partsOf gives the IDs of the parts that a page defines, each once, sorted: the rows of a table whose first column
+// is headed ID, and the sections whose heading starts with an ID (### DEC-U81 ...). Any other place only mentions the
+// ID, and so do a list of bugs and a record of what was removed: an item that is gone is not known because a page
+// still names it.
 func partsOf(b []byte) []string {
 	var out []string
-	for _, m := range partID.FindAllSubmatch(b, -1) {
-		out = append(out, string(m[1]))
+	var under [7]bool // for each level of heading, whether the heading in force says that its text is a record
+	code, table, defines := false, false, false
+	for l := range strings.Lines(string(b)) {
+		l = strings.TrimSpace(l)
+		if strings.HasPrefix(l, "```") {
+			code, table = !code, false
+			continue
+		}
+		if code {
+			continue
+		}
+		if !strings.HasPrefix(l, "|") {
+			table = false
+			title := strings.TrimLeft(l, "#")
+			level := len(l) - len(title)
+			if level < 1 || level > 6 || title != "" && !strings.HasPrefix(title, " ") {
+				continue
+			}
+			title = strings.TrimSpace(title)
+			under[level] = aRecord.MatchString(title)
+			clear(under[level+1:])
+			id, rest, _ := strings.Cut(title, " ")
+			if anID.MatchString(id) && !year.MatchString(strings.TrimSpace(rest)) && !slices.Contains(under[:], true) {
+				out = append(out, id)
+			}
+			continue
+		}
+		first, _, _ := strings.Cut(l[1:], "|")
+		first = strings.Trim(first, " \t*`")
+		if !table { // the head of a table
+			table = true
+			defines = strings.EqualFold(first, "id") && !aRecord.MatchString(l) && !slices.Contains(under[:], true)
+		} else if defines && anID.MatchString(first) {
+			out = append(out, first)
+		}
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
@@ -61,21 +105,20 @@ func (x *Index) Known(ids []string) (known []string, twice map[string][]string) 
 	return slices.Compact(known), twice
 }
 
-// Prefixed gives the IDs of the prefix that items name, in their normal form, sorted.
-func (x *Index) Prefixed(prefix string) []string {
+// Used gives those of ids, in their normal form, that the working tree uses or used since the index started, in an item
+// or in the name of a file, and how many IDs of the prefix there are. Of a branch, the ID service knows (vc.BranchIDs).
+func (x *Index) Used(prefix string, ids []string) (used []string, count int) {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	var out []string
-	for id := range x.items {
-		if strings.HasPrefix(id, prefix+"-") {
-			out = append(out, id)
+	for _, id := range ids {
+		if id = vc.NormalID(id); x.used[id] {
+			used = append(used, id)
 		}
 	}
-	slices.Sort(out)
-	return out
+	return used, x.counts[prefix]
 }
 
-// ids answers items/ids: of the IDs asked for, those that the project holds, or every ID of a prefix.
+// ids answers items/ids: of the IDs asked for, those that the project holds and, with a prefix, those in use.
 func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 	if err := args(r, nil, []string{"ids", "prefix"}); err != nil {
 		return nil, err
@@ -97,10 +140,11 @@ func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 			"give ids or prefix")
 	}
 	known, twice := s.x.Known(asked)
-	if prefix != "" {
-		known = append(known, s.x.Prefixed(prefix)...)
-	}
 	fields := map[string]any{FieldKnown: orNone(known), FieldTwice: twice}
+	if prefix != "" {
+		used, count := s.x.Used(prefix, asked)
+		fields[FieldUsed], fields[FieldCount] = orNone(used), count
+	}
 	b, err := json.Marshal(fields)
 	if err != nil {
 		return nil, err
@@ -122,16 +166,18 @@ func AskIDs(h sio.Hub, by string, ids []string) (known []string, twice map[strin
 	return f.Known, f.Twice, err
 }
 
-// AskPrefix asks items/ids on the hub h, as the element by, for the IDs of the prefix that the project's items name.
-func AskPrefix(h sio.Hub, by, prefix string) ([]string, error) {
-	f, err := askIDs(h, by, map[string]any{"prefix": prefix})
-	return f.Known, err
+// AskUsed asks items/ids on the hub h, as the element by, which of ids are in use, and how many IDs of the prefix are.
+func AskUsed(h sio.Hub, by, prefix string, ids []string) (used []string, count int, err error) {
+	f, err := askIDs(h, by, map[string]any{"prefix": prefix, "ids": ids})
+	return f.Used, f.Count, err
 }
 
 // idsAnswer is the answer of items/ids.
 type idsAnswer struct {
 	Known []string            `json:"known"`
 	Twice map[string][]string `json:"twice"`
+	Used  []string            `json:"used"`
+	Count int                 `json:"count"`
 }
 
 func askIDs(h sio.Hub, by string, args map[string]any) (f idsAnswer, err error) {
