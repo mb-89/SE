@@ -11,6 +11,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/state"
 )
 
 // The parking fee project with the whole chain: a use case, the requirements that serve it, a design element, the code and
@@ -39,6 +40,7 @@ func chain(t *testing.T) (x sio.IO, write func(p, text string), commit func(stri
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
+	looked(t, x)
 	write = func(p, text string) {
 		t.Helper()
 		if err := x.Files.(*files.Fake).Seed(p, []byte(text)); err != nil {
@@ -224,12 +226,79 @@ func TestOldHistoryIsQuiet(t *testing.T) {
 // Without a remote, on one branch: what changed since the project is an SE project counts.
 func TestARepositoryWithNoRemote(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"docs/use-cases.md": useCases, "docs/requirements.md": chainReq})
+	looked(t, x)
 	write := func(p, text string) { _ = x.Files.(*files.Fake).Seed(p, []byte(text)) }
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	if _, err := x.VCS.Commit("the use case", nil, []string{"."}); err != nil {
 		t.Fatal(err)
 	}
 	wantOpen(t, x, "committed on main", "R1<UC1 R2<UC1")
+}
+
+// What changed before SE first looked opens nothing. The line stands in the history once a push recorded it. Nobody moves
+// it without a word: a later record, and a change of the file of this machine, do nothing.
+func TestWhereTheLooksBegin(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/use-cases.md": useCases, "docs/requirements.md": chainReq, "docs/design/D1.md": chainDes})
+	change := func(from, to string) {
+		b, _ := x.Files.Read("docs/use-cases.md")
+		if err := x.Files.(*files.Fake).Seed("docs/use-cases.md", []byte(strings.Replace(string(b), from, to, 1))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit := func(m string, tr sio.Trailers) string {
+		id, err := x.VCS.CommitEmpty(m, tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	change("at most 15 euros", "at most 20 euros")
+	if _, err := x.VCS.Commit("before SE looked", nil, []string{"."}); err != nil {
+		t.Fatal(err)
+	}
+	wantOpen(t, x, "old", "")
+	head, _ := x.VCS.Head("HEAD")
+	if id, recorded, err := Line(x); err != nil || recorded || id != head.ID {
+		t.Fatalf("the first look: %s %v %v; want %s", id, recorded, err, head.ID)
+	}
+	change("a flat fee", "a fee of 30 euros")
+	if _, err := x.VCS.Commit("after it", nil, []string{"."}); err != nil {
+		t.Fatal(err)
+	}
+	wantOpen(t, x, "new", "R3<UC2")
+	commit("the record", sio.Trailers{{Key: state.LookLine, Value: head.ID}})
+	commit("a second one", sio.Trailers{{Key: state.LookLine, Value: state.Here}})
+	if err := x.Files.(*files.Fake).Seed(lineFile, []byte("elsewhere\n")); err != nil {
+		t.Fatal(err)
+	}
+	if id, recorded, err := Line(x); err != nil || !recorded || id != head.ID {
+		t.Errorf("the line moved: %s %v %v; want %s", id, recorded, err, head.ID)
+	}
+	wantOpen(t, x, "the line holds", "R3<UC2")
+}
+
+// The word of an agent is kept as its own, with the reason, and the person reads it as a group.
+func TestWhoSaidThatItFits(t *testing.T) {
+	x, write, _ := chain(t)
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	if a := Fits(x, []string{"R1", "--why", "a person says so"}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if got, err := AgentFits(x); err != nil || got != "" {
+		t.Errorf("a person: %q %v", got, err)
+	}
+	x.Env = map[string]string{"SE_CHAT": "c1"}
+	if a := Fits(x, []string{"R2", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	want := "1 look closed by the agent, with its reasons: R2 still fits UC1 (the first hour has no cap)"
+	if got, err := AgentFits(x); err != nil || got != want {
+		t.Errorf("%q %v; want %q", got, err, want)
+	}
+	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
+	if a := Check(x, []string{"--trace"}); !strings.Contains(a.Result, want) {
+		t.Errorf("%s", a.Result)
+	}
 }
 
 // A foreign project has no looks: SE forces nothing there.

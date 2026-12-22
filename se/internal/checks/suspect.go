@@ -278,6 +278,15 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	}
 	if len(names) == 0 {
 		lines = append(lines, strange...)
+		if state.Mode(x) == "SE" {
+			said, err := AgentFits(x)
+			if err != nil {
+				return cli.Fail("cannot read who closed the looks ("+err.Error()+")", "se check --trace")
+			}
+			if said != "" {
+				lines = append(lines, said)
+			}
+		}
 	}
 	if state.Mode(x) != "SE" && slices.ContainsFunc(vs, func(v ReqVerdict) bool { return v.State == StateNotRun }) {
 		lines = append(lines, "SE keeps no test results and no looks here: this is no SE project. A file se.yaml at the top of the repository, empty or not, makes it one")

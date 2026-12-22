@@ -234,3 +234,59 @@ func TestLastTagOrdersByNumber(t *testing.T) {
 		}
 	}
 }
+
+// The test command of the project, in any language: a push runs it on the merged tree, and it stops the push while it
+// fails or cannot run, together with every other open error. The same code does not run twice. With no command the push
+// says so once.
+func TestPushRunsTheTestCommandOfTheProject(t *testing.T) {
+	x, tree, g := world(t)
+	x.Clock = clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	p := programs.NewFake()
+	runs, result := 0, sio.Result{Exit: 1, Stdout: "2 tests\n1 failed: total\n"}
+	p.TeachProgram("sh", func(args []string, _ string) sio.Result {
+		if !strings.HasSuffix(args[1], "\nmake check") || !strings.HasPrefix(args[1], "unset SE_WORKSPACE SE_WORKSPACE_TOKEN\n") {
+			t.Errorf("ran %q", args)
+		}
+		runs++
+		return result
+	})
+	x.Programs = p
+	work := func(files map[string]string) {
+		for f, s := range files {
+			_ = tree.Seed(f, []byte(s))
+		}
+		if _, err := g.CommitAll("work", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	work(map[string]string{"src/a.rs": "// traces: app\nfn a() {}\n", "modules.yaml": "format: modules/1\nmodule:\n  - {name: app, folder: app}\n"})
+	a := Push(x, schema())
+	if n := slices.IndexFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "declares no test command") }); a.Kind != cli.Done || n < 0 ||
+		a.Warnings[n].Remedy != testsel.SetCommand || runs != 0 {
+		t.Fatalf("no command: %+v, %d runs", a, runs)
+	}
+	if err := g.CheckoutNew("work2"); err != nil {
+		t.Fatal(err)
+	}
+	work(map[string]string{"src/a.rs": "// traces: app\nfn a() { b() }\n", "docs/handover.md": "Next.\n",
+		"se.yaml": "components: {se: {config: {checks: {tests.command: make check}}}}\n"})
+	a = Push(x, schema())
+	if a.Kind != cli.Refusal || len(a.Each) != 2 || !strings.HasPrefix(a.Each[1].Cause, "the project's tests fail: make check ended with exit 1: 1 failed: total") {
+		t.Errorf("it fails: %+v", a)
+	}
+	result = sio.Result{Exit: 127, Stderr: "sh: make: not found\n"}
+	a = Push(x, schema())
+	if a.Kind != cli.Refusal || len(a.Each) != 2 || !strings.HasPrefix(a.Each[1].Cause, "the project's tests cannot run: make check: sh: make: not found") {
+		t.Errorf("it cannot run: %+v", a)
+	}
+	result, runs = sio.Result{Stdout: "2 tests\n"}, 0
+	if a = Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "handover") || runs != 1 {
+		t.Errorf("it passes: %+v, %d runs", a, runs)
+	}
+	tree.Delete("docs/handover.md")
+	work(map[string]string{"a.md": "a page\n"})
+	a = Push(x, schema())
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "the project's tests passed on this code before (make check)") || runs != 1 {
+		t.Errorf("the same code again: %+v, %d runs", a, runs)
+	}
+}

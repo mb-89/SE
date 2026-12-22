@@ -37,7 +37,16 @@ func fees(t *testing.T, more map[string]string, results map[string]string) (sio.
 			t.Fatal(err)
 		}
 	}
+	looked(t, x)
 	return x, write, commit
+}
+
+// looked is SE's first look at the project: from here on a changed text opens what rests on it.
+func looked(t *testing.T, x sio.IO) {
+	t.Helper()
+	if _, _, err := Line(x); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func passes() map[string]string {

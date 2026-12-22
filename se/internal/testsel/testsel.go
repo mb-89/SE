@@ -375,9 +375,24 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if err != nil {
 		return cli.Fail("cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
+	var own string // the test command of the project
+	var red *cli.Note
+	if ask.Every {
+		if own, red, err = everyTest(x, o); err != nil {
+			return cli.Fail("cannot keep the result of the project's test command ("+err.Error()+")", "se test --all")
+		}
+		if own != "" {
+			lines = append(lines, own)
+		}
+	}
 	a := Tell(cli.Result(strings.Join(append(lines, traced...), "\n")), o)
+	if red != nil {
+		a = a.Warn(red.Cause, red.Remedy+", then se test --all")
+	}
 	if checks.ExitsRed(x) {
-		a.Exit = o.exit(x, ask, changed)
+		if a.Exit = o.exit(x, ask, changed); red != nil {
+			a.Exit = 1
+		}
 	}
 	if len(missing) > 0 {
 		a = a.Warn("not run: no test matches "+strings.Join(missing, " "), "name it by its path from the top of the repository")

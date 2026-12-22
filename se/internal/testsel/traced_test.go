@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"se/internal/checks"
+	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -171,5 +172,38 @@ func TestGoResultsHoldForTheInputs(t *testing.T) {
 	Test(x, []string{"a/a_test.go::TestA2", "b"}, nil) // on the new code, and not TestA
 	if got := reqStates(t, x); got != "R1 fine, R2 fine" {
 		t.Errorf("after a run of its neighbour: %s", got)
+	}
+}
+
+// se test --all runs the test command of the project too, so the push of the same code does not. A bare call of a runner
+// that SE has is that run itself.
+func TestEveryTestRunsTheTestCommand(t *testing.T) {
+	x, write, _ := feeWorld(t)
+	runs, exit := 0, 0
+	x.Programs.(*programs.Fake).TeachProgram("sh", func([]string, string) sio.Result {
+		runs++
+		return sio.Result{Exit: exit, Stdout: "done\n"}
+	})
+	for _, c := range []struct {
+		command string
+		exit    int
+		runs    int
+		tells   string
+	}{
+		{"", 0, 0, ""},
+		{"pytest -q", 0, 0, ""},
+		{"make check", 1, 1, ""},
+		{"make check", 0, 1, "the project's tests pass: make check"},
+	} {
+		write("se.yaml", "components: {se: {config: {checks: {tests.command: \""+c.command+"\"}}}}\n")
+		runs, exit = 0, c.exit
+		a := Test(x, []string{"--all"}, nil)
+		red := slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "the project's tests fail: make check") })
+		if runs != c.runs || red != (c.exit != 0) || !strings.Contains(a.Result, c.tells) {
+			t.Errorf("%q with exit %d: %d runs, %+v", c.command, c.exit, runs, a)
+		}
+		if ran, no, err := RunCommand(x, c.command); c.command != "" && c.exit == 0 && (ran || no != nil || err != nil) {
+			t.Errorf("%q: the push runs it again: %v %v %v", c.command, ran, no, err)
+		}
 	}
 }

@@ -158,6 +158,11 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio
 	for _, c := range chat {
 		trailers = append(trailers, sio.Trailer{Key: "SE-Chat-Setting", Value: c})
 	}
+	if line, recorded, err := checks.Line(x); err != nil {
+		return cli.Fail("cannot read from where the project looks again ("+vcs.Line(err)+")", "se push again")
+	} else if !recorded { // once, in the history: from here on it is the same on every machine
+		trailers = append(trailers, sio.Trailer{Key: state.LookLine, Value: line})
+	}
 	if err := x.VCS.Checkout(to.base); err != nil {
 		return cli.Refuse("cannot check out "+to.main+" ("+vcs.Line(err)+")",
 			"move the untracked files that "+to.main+" also holds out of the way, then se push")
@@ -229,7 +234,8 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 			}
 		}
 	}
-	res, notes, no := tested(x, main, work, base, id, changed)
+	res, own, notes, no := tested(x, main, work, base, id, changed)
+	stop = append(stop, own.stop...)
 	switch {
 	case no != nil && no.Kind == cli.Refusal:
 		stop, details = append(stop, no.Note), append(details, no.Details...)
@@ -241,16 +247,42 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	if len(stop) > 0 {
 		return cli.RefuseAll("stop the push", "fix each one below, commit, then se push", stop).Log(details...), ""
 	}
-	a := cli.Result(line(id, main, r, res))
+	a := cli.Result(line(id, main, r, res) + own.line)
+	if said, err := checks.AgentFits(x); err != nil {
+		return cli.Fail("cannot read who closed the looks ("+vcs.Line(err)+")", "se push again"), ""
+	} else if said != "" {
+		a = a.Warn(said, "read them; change what does not fit")
+	}
 	for _, n := range notes {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return r.Tell(a), id
 }
 
-// tested runs the tests that the merged tree id affects (C19, C10), and answers why they do not let the push through.
-func tested(x sio.IO, main, work, base, id string, changed []string) (res testsel.Results, notes []cli.Note, no *cli.Answer) {
-	stop := func(a cli.Answer) (testsel.Results, []cli.Note, *cli.Answer) { return res, nil, &a }
+// ownTests is what the test command of the project gave: a line for the answer, or what stops the push.
+type ownTests struct {
+	line string
+	stop []cli.Note
+}
+
+// tested runs the tests that the merged tree id affects (C19, C10) and the test command of the project, and answers why
+// they do not let the push through.
+func tested(x sio.IO, main, work, base, id string, changed []string) (res testsel.Results, own ownTests, notes []cli.Note, no *cli.Answer) {
+	stop := func(a cli.Answer) (testsel.Results, ownTests, []cli.Note, *cli.Answer) { return res, own, nil, &a }
+	command := testsel.Command(x)
+	if command != "" {
+		ran, red, err := testsel.RunCommand(x, command)
+		switch {
+		case err != nil:
+			return stop(cli.Fail("cannot keep the result of the project's tests ("+err.Error()+")", "se push again"))
+		case red != nil:
+			own.stop = []cli.Note{{Cause: red.Cause, Remedy: red.Remedy + ", commit, then se push"}}
+		case ran:
+			own.line = ", the project's tests pass (" + command + ")"
+		default:
+			own.line = ", the project's tests passed on this code before (" + command + ")"
+		}
+	}
 	run, err := testsel.Select(x, base, changed, id)
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
@@ -268,7 +300,13 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (res testse
 		return stop(cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, testsel.Brief(ids)),
 			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push")).Log(fmt.Sprintf("tests_failed=%d", res.Failed)))
 	}
-	return res, run.Notes, nil
+	switch why := run.Unproven(changed); {
+	case command != "":
+		return res, own, run.Quiet(), nil
+	case why != "":
+		return res, own, append(run.Quiet(), cli.Note{Cause: why, Remedy: testsel.SetCommand}), nil
+	}
+	return res, own, run.Notes, nil
 }
 
 // line is the line of a push to dev (C18): what the checks found on the merged tree, with the warnings named, the tests of

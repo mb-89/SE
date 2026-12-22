@@ -205,7 +205,7 @@ func (o *Owner) look() error {
 	if o.inputs[settings.ProjectFile] == ([sha256.Size]byte{}) { // no SE project (C13)
 		return nil
 	}
-	base, err := lastPush(o.x.VCS)
+	base, err := settled(o.x)
 	if err != nil {
 		return err
 	}

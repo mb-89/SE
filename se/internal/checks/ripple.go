@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path"
@@ -29,6 +30,9 @@ const lookRule = "trc-002"
 // FitsTrailer is the commit trailer of a node that still fits a changed text: "<node> <what it rests on> <hash of the
 // text>". The message of the commit gives the reason.
 const FitsTrailer = "SE-Fits"
+
+// SaidBy is the commit trailer that says who gave the word of FitsTrailer: "agent" or "person".
+const SaidBy = "SE-Fits-By"
 
 // Look is one open look: At rests on On, whose text was Was when At got its present form.
 type Look struct {
@@ -166,6 +170,50 @@ func newest(g sio.VersionControl, ids []string) (string, error) {
 	return best, nil
 }
 
+// lineFile keeps the line on this machine until a push records it in the history: the commit at which SE first looked.
+const lineFile = ".se/results/looks-from.txt"
+
+// Line gives the commit from which the project looks again: what changed before it opens nothing. The oldest commit that
+// names it holds, so nobody moves it with a new one. While none does, it is the commit at which SE first looked here.
+func Line(x sio.IO) (id string, recorded bool, err error) {
+	cs, _, err := x.VCS.Trailed("HEAD", state.LookLine)
+	if err != nil {
+		return "", false, err
+	}
+	if len(cs) > 0 {
+		first := cs[len(cs)-1]
+		if v := first.Trailers.Get(state.LookLine); v != state.Here {
+			return v, true, nil
+		}
+		return first.ID, true, nil
+	}
+	if b, err := x.Files.Read(lineFile); err == nil {
+		return strings.TrimSpace(string(b)), false, nil
+	}
+	head, err := x.VCS.Head("HEAD")
+	if err != nil {
+		return "", false, err
+	}
+	return head.ID, false, x.Files.Write(lineFile, []byte(head.ID+"\n"), owner)
+}
+
+// settled gives the commit up to which nothing is open: the last push, or the line where that is newer. "" with no commit.
+func settled(x sio.IO) (string, error) {
+	base, err := lastPush(x.VCS)
+	if err != nil || base == "" {
+		return "", err
+	}
+	line, _, err := Line(x)
+	if err != nil || line == base {
+		return base, err
+	}
+	since, err := x.VCS.Log(base + "..HEAD")
+	if slices.ContainsFunc(since, func(c sio.Commit) bool { return c.ID == line }) {
+		base = line
+	}
+	return base, err
+}
+
 // had says whether the project was an SE project at the commit.
 func had(g sio.VersionControl, rev string) bool {
 	_, err := g.Show(rev, "se.yaml")
@@ -174,7 +222,7 @@ func had(g sio.VersionControl, rev string) bool {
 
 // looks gives the open looks of the graph g.
 func looks(x sio.IO, g *graph) ([]Look, error) {
-	base, err := lastPush(x.VCS)
+	base, err := settled(x)
 	if err != nil || base == "" {
 		return nil, err
 	}
@@ -751,6 +799,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 		}
 		said = append(said, n+word)
 	}
+	tr = append(tr, sio.Trailer{Key: SaidBy, Value: cmp.Or(x.Harness.Caller(x.Env).By, "person")})
 	what := strings.Join(said, ", ")
 	if _, err := x.VCS.CommitEmpty(what+"\n\n"+why, tr); err != nil {
 		return cli.Fail("cannot commit it ("+err.Error()+")", usage)
@@ -770,6 +819,42 @@ func Fits(x sio.IO, args []string) cli.Answer {
 		head = fmt.Sprintf("%d looks", closed)
 	}
 	return cli.Result(what + ": " + head + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+}
+
+// AgentFits gives the looks that an agent closed since the last push, each with its reason, for the person to read; "" for
+// none.
+func AgentFits(x sio.IO) (string, error) {
+	base, err := settled(x)
+	if err != nil || base == "" {
+		return "", err
+	}
+	log, err := x.VCS.Log(base + "..HEAD")
+	if err != nil {
+		return "", err
+	}
+	n := 0
+	var out []string
+	for _, c := range slices.Backward(log) {
+		if c.Trailers.Get(SaidBy) != "agent" {
+			continue
+		}
+		for _, t := range c.Trailers {
+			if t.Key == FitsTrailer {
+				n++
+			}
+		}
+		what, rest, _ := strings.Cut(c.Message, "\n")
+		why, _, _ := strings.Cut(strings.TrimSpace(rest), "\n")
+		out = append(out, what+" ("+why+")")
+	}
+	if n == 0 {
+		return "", nil
+	}
+	head := "1 look"
+	if n > 1 {
+		head = fmt.Sprintf("%d looks", n)
+	}
+	return head + " closed by the agent, with its reasons: " + strings.Join(out, "; "), nil
 }
 
 // openLine says how many looks are open, and names the next one.

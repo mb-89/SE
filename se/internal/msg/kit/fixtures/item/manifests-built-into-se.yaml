@@ -259,6 +259,9 @@
         text: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
         topic: tests.quiet
       - kind: parameter
+        text: the command that runs the project's own tests, in any language, such as npm test. se push runs it on the merged tree and refuses while it fails or cannot run; the same code that passed does not run twice (a project setting)
+        topic: tests.command
+      - kind: parameter
         text: whether the exit code tells the result, for a CI job. off - se test and se check --trace end with 0 and a warning. on - 1 for a failed test or a requirement that is not fine, 5 for tests that did not run
         topic: tests.exit
       - kind: guard
@@ -558,6 +561,10 @@
         help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
         key: tests.quiet
         type: int
+      - default: ""
+        help: the command that runs the project's own tests, in any language, such as npm test. se push runs it on the merged tree and refuses while it fails or cannot run; the same code that passed does not run twice (a project setting)
+        key: tests.command
+        type: text
       - default: "off"
         help: whether the exit code tells the result, for a CI job. off - se test and se check --trace end with 0 and a warning. on - 1 for a failed test or a requirement that is not fine, 5 for tests that did not run
         key: tests.exit
@@ -687,7 +694,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: b69d820a6d6d
+  hash: 95fda17cf1c7
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
