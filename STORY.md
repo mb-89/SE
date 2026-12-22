@@ -110,7 +110,7 @@ If Git shows its list in a pager, press `q`. You see:
 
 - `ls`: the folders `docs`, `src` and `tests`, the settings file `se.yaml`, and maybe a `README.md` or others.
 - `git log`: one commit for the new project and at least one for each of the five steps.
-- `se state`: a line that starts with `green: need, shape, red, build, acceptance`. The lines below it ask nothing of you.
+- `se state`: a line that starts with `green: need, shape, red, build, acceptance`. The rest of it asks nothing of you.
 - `se status`: the name of the project and the counts. `E 0 C 0` says that there is no error. `Q ?` and `S ?` stay: they
   count things that a small project does not have. `W` counts warnings, such as a sentence that is too long. One or two
   are normal, and `se findings --open` shows them.
@@ -128,7 +128,7 @@ rm -rf ~/se-trial
 
 It prints nothing when it is done. SE put nothing outside this folder, and nothing on GitHub. Go keeps the packages it
 fetched in its usual cache, as for each Go program. SE's background program ends by itself when the folder is gone.
-To see it, wait a minute and type this. It prints nothing:
+To see it, wait a minute and type this. It prints nothing. If it prints a number, wait and type it again:
 
 ```sh
 pgrep -f se-trial
