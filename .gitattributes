@@ -1,2 +1,4 @@
+# Every text file has LF on each checkout: the tests and the checks compare bytes.
+* text=auto eol=lf
 # IN1.1: the one RUNME file keeps LF line ends on every checkout; sh breaks on a CR.
 /RUNME.cmd text eol=lf

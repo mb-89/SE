@@ -16,7 +16,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -406,19 +405,11 @@ func (k *kept) Close() error {
 	return k.TCPListener.Close()
 }
 
-// OpenReal is Open on this machine: the user's config folder, private files, and the TCP socket s on the loopback
-// address.
-func OpenReal(env map[string]string, s *Socket, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
+// OpenReal is Open on this machine: the user's config folder, and the TCP socket s on the loopback address. write is
+// Setup.Write.
+func OpenReal(env map[string]string, s *Socket, write func(string, []byte) error, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
 	home, _ := os.UserHomeDir()
-	return Open(Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: writePrivate,
+	return Open(Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write,
 		Listen: s.listen, Again: s.File != nil, Routes: routes, Touch: touch,
 		Refuse: refuse})
-}
-
-// writePrivate writes b to path in a folder and a file that only the user can read.
-func writePrivate(path string, b []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(path, b, 0o600)
 }

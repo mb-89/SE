@@ -11,7 +11,8 @@ import (
 )
 
 // The hub's folder is the user's own also below a folder that everybody opens: each file in it has an access list for the
-// user, the system and the administrators, and for nobody else. A file of a module that is not private has everybody.
+// user, the system and the administrators, and for nobody else. In a folder that was there, everybody's, each private
+// file has such a list too, also one that takes the place of an open file. A file of a module that is not private has everybody.
 // The test of the files door is here, as only this package has tests of one system.
 func TestFilesDoorClosesAPrivateFolder(t *testing.T) {
 	open := t.TempDir()
@@ -44,25 +45,34 @@ func TestFilesDoorClosesAPrivateFolder(t *testing.T) {
 		}
 		return out
 	}
-	owners := map[string]string{"run/hub.json": "hub", "run/sub/a": "hub", "run/lock": "hub"}
-	shared := files.Real{Root: open, Rules: files.Rules{Owners: map[string]string{"shared.json": "hub"}}}
-	if err := shared.Write("shared.json", []byte("{}"), "hub"); err != nil {
-		t.Fatal(err)
-	}
-	if got := who(filepath.Join(open, "shared.json")); !got["WD"] {
-		t.Fatalf("the folder is open to everybody, and a file in it only to %v: this test proves nothing", got)
+	owners := map[string]string{"run/hub.json": "hub", "run/sub/a": "hub", "run/lock": "hub", "hub.json": "hub", "lock": "hub", "log": "hub"}
+	shared := files.Real{Root: open, Rules: files.Rules{Owners: map[string]string{"hook.json": "hub", "hub.json": "hub"}}}
+	for _, p := range []string{"hook.json", "hub.json"} {
+		if err := shared.Write(p, []byte("{}"), "hub"); err != nil {
+			t.Fatal(err)
+		}
+		if got := who(filepath.Join(open, p)); !got["WD"] {
+			t.Fatalf("the folder is open to everybody, and a file in it only to %v: this test proves nothing", got)
+		}
 	}
 	f := files.Private(open, owners)
-	if err := f.Write("run/hub.json", []byte("{}"), "hub"); err != nil {
+	for _, p := range []string{"run/hub.json", "run/sub/a", "hub.json"} {
+		if err := f.Write(p, []byte("{}"), "hub"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []string{"run/lock", "lock"} {
+		if _, err := f.Head(p, "one", "hub"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.Append("log", "one", "hub"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Head("run/lock", "one", "hub"); err != nil {
+	if err := files.WritePrivate(filepath.Join(open, "hook.json"), []byte("{}")); err != nil { // as the local door does
 		t.Fatal(err)
 	}
-	if err := f.Write("run/sub/a", []byte("{}"), "hub"); err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range []string{"run", "run/hub.json", "run/lock", "run/sub", "run/sub/a"} {
+	for _, p := range []string{"run", "run/hub.json", "run/lock", "run/sub", "run/sub/a", "hub.json", "lock", "log", "hook.json"} {
 		got := who(filepath.Join(open, p))
 		delete(got, "SY")
 		delete(got, "BA")

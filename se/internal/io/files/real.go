@@ -33,7 +33,7 @@ type Real struct {
 }
 
 // ModesHold says whether file modes guard the files of a private module on this system. On Windows Go's modes do
-// not map to its access lists; there each file takes the access list of its folder (privateFolder).
+// not map to its access lists; there a file with a mode for the user alone has an access list of its own (createTemp).
 const ModesHold = runtime.GOOS != "windows"
 
 // Private is the module of the folder dir that only the user reads, where owners names the element of each file.
@@ -178,6 +178,9 @@ func (r Real) replace(full string, data []byte) error {
 	return Replace(full, data, mode)
 }
 
+// WritePrivate writes data to the file full as Replace does. Only this user opens the file, and its folder if it is new.
+func WritePrivate(full string, data []byte) error { return Real{Private: true}.replace(full, data) }
+
 // Replace writes data to a temp file next to the file full, with the mode, and renames it over full: a reader sees
 // the old or the new bytes whole. The folder must be there.
 func Replace(full string, data []byte, mode os.FileMode) error {
@@ -194,7 +197,7 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 // tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
 // made).
 func tempFile(full, data string, mode os.FileMode) (string, error) {
-	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+tempMark+"*")
+	f, err := createTemp(filepath.Dir(full), "."+filepath.Base(full)+tempMark+"*", mode&0o077 == 0)
 	if err != nil {
 		return "", err
 	}
@@ -298,6 +301,9 @@ func (r Real) Append(p, line, by string) error {
 		return err
 	}
 	mode, err := r.place(full)
+	if err == nil && r.Private { // it has its own access list on Windows only so
+		err = r.create(full, "")
+	}
 	if err != nil {
 		return err
 	}
@@ -319,10 +325,8 @@ func (r Real) Head(p, first, by string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := os.Stat(full); errors.Is(err, os.ErrNotExist) {
-		if err := r.create(full, first+"\n"); err != nil {
-			return "", err
-		}
+	if err := r.create(full, first+"\n"); err != nil {
+		return "", err
 	}
 	f, err := os.Open(full)
 	if err != nil {
@@ -338,6 +342,9 @@ func (r Real) Head(p, first, by string) (string, error) {
 
 // create makes the file full with data, unless it is there already.
 func (r Real) create(full, data string) error {
+	if _, err := os.Stat(full); !errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	mode, err := r.place(full)
 	if err != nil {
 		return err

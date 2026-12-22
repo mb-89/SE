@@ -82,7 +82,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			mu.Unlock()
 			return p, true
 		}}
-		return localdoor.OpenReal(env, socket, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
+		return localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
 			func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 	}
 }
