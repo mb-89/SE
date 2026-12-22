@@ -22,6 +22,7 @@ type hostRig struct {
 	top string
 	bus *Bus
 	got chan sio.Hub
+	fwd *forward
 }
 
 // newHostRig starts the module host through the supervisor, as Serve does (H3), and opens the workspace at top.
@@ -52,6 +53,7 @@ func newHostRig(t *testing.T) *hostRig {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.close)
+	h.fwd = f
 	h.sup.Start()
 	t.Cleanup(f.starter(h.top, keptBus{h.bus}))
 	return h

@@ -2,6 +2,7 @@ package hub
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -47,6 +48,46 @@ type partHost struct {
 	machine  findings
 	starts   starts
 	sessions sessions
+	endHost  func(ws, name string) bool // ends the module host when it answers name in ws; false: it does not
+	again    chan stuck                 // the parts of this daemon that are stuck: it starts again
+}
+
+// stuck is a part of the daemon that does not come back: the workspace it served and why.
+type stuck struct{ workspace, why string }
+
+// fault gives the listener of the faults in the workspace ws. A fault is a finding of the machine. A stuck part is
+// ended with its process: the module host, or this daemon, and the hub or the program starts it again.
+func (p *partHost) fault(ws string) func(Fault) {
+	return func(f Fault) {
+		if !f.Stuck {
+			p.finding(faultFinding("hub.part.panic", f.Name, "warning", "the part that serves "+f.Name+" broke: "+f.Cause))
+			return
+		}
+		why := "the part that serves " + f.Name + " is stuck: " + f.Cause
+		if p.endHost == nil || !p.endHost(ws, f.Name) {
+			select {
+			case p.again <- stuck{ws, why}:
+			default: // one is enough
+			}
+		}
+		p.finding(faultFinding("hub.part.stuck", f.Name, "critical", why))
+	}
+}
+
+// drop closes the bus of the workspace ws: the asks that wait for its stuck part get their error at once.
+func (p *partHost) drop(ws string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if b := p.buses[ws]; b != nil {
+		b.Close()
+	}
+}
+
+// opened gives the workspaces whose bus the daemon opened.
+func (p *partHost) opened() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Sorted(maps.Keys(p.buses))
 }
 
 // workspace gives the bus of the workspace of top; the contracts are compiled once, at the first use (DEC-U84).
@@ -94,7 +135,7 @@ func (p *partHost) dial(ws string) (*Bus, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := NewBus(natsConn{nc: nc}, clock.Real{}, ws, p.c, Options{Wait: PartWait})
+	b, err := NewBus(natsConn{nc: nc}, clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws)})
 	if err != nil {
 		nc.Close()
 		return nil, err
@@ -298,4 +339,17 @@ func (s *sessions) live(now time.Time) bool {
 		}
 	}
 	return len(s.last) > 0
+}
+
+// kept gives the open sessions for the next daemon, and take puts those of the last one back.
+func (s *sessions) kept() map[string]time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.last)
+}
+
+func (s *sessions) take(last map[string]time.Time) {
+	for id, t := range last {
+		s.seen(id, true, t)
+	}
 }

@@ -25,7 +25,8 @@ func sentinel(env map[string]string) hub.Part {
 }
 
 // startSentinel starts the sentinel on the bus h of the workspace at top, as the module of the wiring, and
-// gives its stop. follow is the owner of the settings, nil for none. A sentinel that cannot start leaves guard/check with no responder: each call passes (DEC-U84).
+// gives its stop. follow is the owner of the settings, nil for none. A sentinel that cannot start leaves guard/check with no responder:
+// each call passes, and its answer says that it was not checked (DEC-U84, PS3.7 S11).
 func startSentinel(top string, h sio.Hub, follow func() error) func() {
 	p, err := h.Port(guard.Instance)
 	if err != nil {

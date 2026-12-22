@@ -96,6 +96,11 @@ type SuperviseConfig struct {
 	Record Record
 	URL    string // where the hub listens, for the module programs
 	Locks  string // the folder of the module version locks
+	// Gone is called when a process of a module ended by itself, before the next one starts: what it served on the
+	// hub ends with it. nil: nothing to end.
+	Gone func(name string)
+	// Down hears that a module ended by itself, with its exit text, or could not start. broken: it stays down for now.
+	Down func(name, text string, broken bool)
 }
 
 // The supervisor's times (S11, S13).
@@ -201,9 +206,17 @@ func (s *Supervisor) start(m *mod) {
 			"the program of each installed module runs", "run the installer again to repair "+m.comp.Name)
 		r.close()
 		close(r.gone)
+		s.tellRefused(m)
 		return
 	}
 	r.proc = p
+}
+
+// tellRefused tells that m stays down until the installer repairs it (s.mu held, so the word goes by itself).
+func (s *Supervisor) tellRefused(m *mod) {
+	if s.c.Down != nil {
+		go s.c.Down(m.comp.Name, m.refusal.Cause, true)
+	}
 }
 
 // close closes ready once (s.mu held).
@@ -239,6 +252,7 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 			"run the installer again to repair "+m.comp.Name)
 		r.stopping = true
 		r.close()
+		s.tellRefused(m)
 		p := r.proc
 		s.mu.Unlock()
 		if p != nil {
@@ -255,17 +269,35 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 // exited takes the exit of m's process r: an exit the hub did not ask for is a fault, and the hub starts the
 // module again, up to three faults within a minute (S13). A held copy (exit code 4) is no fault.
 func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
+	if down := s.ended(m, r, code, text); down != nil && s.c.Down != nil {
+		s.c.Down(m.comp.Name, *down, m.isBroken(s))
+	}
+}
+
+// isBroken says whether the hub waits before it starts m again.
+func (m *mod) isBroken(s *Supervisor) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.c.Clock.Now().Before(m.broken)
+}
+
+// ended does the work of exited and gives the exit text of a fault, or nil. The next process starts here, so the
+// word of the fault, which waits for the hub, comes after it.
+func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r.close()
 	close(r.gone)
 	if m.run != r || r.stopping || s.stopped {
-		return
+		return nil
 	}
 	m.run = nil
+	if s.c.Gone != nil {
+		s.c.Gone(m.comp.Name)
+	}
 	if code == module.ExitHeld {
 		m.retry = true
-		return
+		return nil
 	}
 	now := s.c.Clock.Now()
 	if text == "" {
@@ -275,9 +307,25 @@ func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 	m.faults = append(recent(m.faults, now), now)
 	if len(m.faults) >= maxFaults {
 		m.broken = now.Add(brokenFor)
-		return
+		return &text
 	}
 	s.start(m)
+	return &text
+}
+
+// End ends the process of the module name, which is stuck: its exit is a fault, so the hub starts it again.
+func (s *Supervisor) End(name string) {
+	s.mu.Lock()
+	var procs []Proc
+	for _, m := range s.mods {
+		if m.comp.Name == name && m.run != nil && m.run.proc != nil {
+			procs = append(procs, m.run.proc)
+		}
+	}
+	s.mu.Unlock()
+	for _, p := range procs {
+		p.Kill()
+	}
 }
 
 // recent gives the times of ts within the fault window before now.
