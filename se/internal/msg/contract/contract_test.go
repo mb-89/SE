@@ -130,7 +130,8 @@ func TestCheckCost(t *testing.T) {
 }
 
 // The set of the findings names the field that groups its members and the field that is counted; both are text fields
-// of its type. The session events are news each time.
+// of its type. The session events and the changed items are news
+// each time.
 func TestNamesGiveGroupsAndEvents(t *testing.T) {
 	names, err := checker(t).Names()
 	if err != nil {
@@ -141,8 +142,8 @@ func TestNamesGiveGroupsAndEvents(t *testing.T) {
 	if msg.Field(f, n.Group) != "docs/a.md" || msg.Field(f, n.Count) != "error" {
 		t.Errorf("findings/*: group %q, count %q; want path and severity", n.Group, n.Count)
 	}
-	if !names["session/events"].Event || n.Event {
-		t.Error("session/events is a value of events, findings/* is not")
+	if !names["session/events"].Event || !names["items/changed"].Event || n.Event {
+		t.Error("session/events and items/changed are values of events, findings/* is not")
 	}
 }
 
