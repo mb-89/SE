@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"gopkg.in/yaml.v3"
 
@@ -226,10 +225,13 @@ func read(x sio.IO, scope, p string) (layer, error) {
 		return l, notYAML{p, err.Error()}
 	}
 	entries, _ := settings.ParseProject(b)
-	mods := keyModules()
+	mods := map[string]string{}
+	if scope == "project" { // a module's key at the top of se.yaml does not apply (MOD1.13, settings.key.moved)
+		mods = keyModules()
+	}
 	for k, e := range entries {
 		l.whys[k] = e.Why
-		if scope == "project" && e.Module == "" && mods[k] != "" { // a module's key at the top of se.yaml does not apply (MOD1.13, settings.key.moved)
+		if e.Module == "" && mods[k] != "" {
 			delete(keys, k)
 		}
 	}
@@ -388,9 +390,8 @@ func (s Schema) setProject(b []byte, key, text, why string) []byte {
 }
 
 // keyModules gives the module of each key that a module of SE declares, from the manifests (MOD1.13): its
-// parameters, without the keys of the core, and guard.<name> for each sentinel rule. Its callers only read it: the
-// guard reads the settings in a hook, once per file of a line.
-var keyModules = sync.OnceValue(func() map[string]string {
+// parameters, without the keys of the core, and guard.<name> for each sentinel rule.
+func keyModules() map[string]string {
 	out := map[string]string{}
 	ms, _ := resolve.Load(resolve.Builtin()) // the built-in manifests load: their tests say so
 	for _, m := range ms {
@@ -404,7 +405,7 @@ var keyModules = sync.OnceValue(func() map[string]string {
 		}
 	}
 	return out
-})
+}
 
 // ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A push to dev
 // names them in its merge commit (C18, F11). It gives the findings of the read for the push to report.

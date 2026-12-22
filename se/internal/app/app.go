@@ -12,7 +12,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"se/internal/api"
@@ -96,11 +95,12 @@ func schema() state.Schema {
 	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
-// oldSettings is the schema for OldSetting, which only reads it: the manifests built into se do not change.
-var oldSettings = sync.OnceValue(schema)
-
-// OldSetting says whether key is a setting of the old elements: they read se.yaml by themselves.
-func OldSetting(key string) bool { _, ok := oldSettings()[key]; return ok }
+// OldSettings gives the function that says whether key is a setting of the old elements: they read se.yaml by
+// themselves. It reads the schema once: a call of the sentinel waits for the answer on each key of each settings file.
+func OldSettings() func(key string) bool {
+	s := schema()
+	return func(key string) bool { _, ok := s[key]; return ok }
+}
 
 // manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
 // defaults; none when they cannot load.

@@ -304,6 +304,16 @@ func eventually(t *testing.T, c *clock.Fake, what string, ok func() bool) {
 	t.Error(what)
 }
 
+// With no component, SE's own manifests hold the parameters. The owner loads them once, not once per read.
+func TestOwnerLoadsItsManifestsOnce(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: ""})
+	a, err := x.s.builtin()
+	b, _ := x.s.builtin()
+	if err != nil || len(a) == 0 || &a[0] != &b[0] {
+		t.Errorf("%d and %d manifests, %v; want the same list", len(a), len(b), err)
+	}
+}
+
 // The owner follows a hand edit, and a component that adds a parameter, with no call.
 func TestOwnerFollowsItsSources(t *testing.T) {
 	x, c := serving(t, map[string]string{ProjectFile: ""})
