@@ -54,7 +54,7 @@ type project struct {
 	built   bool              // mods and errs are read
 	// consts are the string constants of the folders that err.shape asked for: folder -> file -> name -> value
 	consts map[string]map[string]map[string]string
-	// pushed is the commit of the last push, as seen from the commit pushedAt
+	// pushed is the commit up to which the project is settled, as seen from the commit pushedAt
 	pushed, pushedAt string
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
 	mods0    []Module

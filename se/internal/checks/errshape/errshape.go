@@ -89,8 +89,14 @@ func Find(p string, src []byte, declared func(id string) bool, constant func(pkg
 				}
 			}
 		case *ast.CallExpr:
-			if len(n.Args) == 3 && (s.is(n.Fun, cliPath, "Refuse") || s.is(n.Fun, cliPath, "Fail")) {
+			if !s.is(n.Fun, cliPath, "Refuse") && !s.is(n.Fun, cliPath, "Fail") {
+				break
+			}
+			switch len(n.Args) {
+			case 3:
 				s.place(n, n.Args[0], n.Args[2])
+			case 2: // as the code was before the ID came first: the cause and the remedy
+				s.place(n, nil, n.Args[1])
 			}
 		}
 		return true
@@ -147,8 +153,12 @@ func (s *source) place(n ast.Node, id, remedy ast.Expr) {
 		}
 	}
 	if len(misses) > 0 {
-		from, to := s.fset.Position(n.Pos()), s.fset.Position(n.End())
-		s.out = append(s.out, Place{Line: from.Line, Code: strings.Join(strings.Fields(string(s.src[from.Offset:to.Offset])), " "), Misses: misses})
+		code := func(from, to token.Pos) string { return string(s.src[s.fset.Position(from).Offset:s.fset.Position(to).Offset]) }
+		text := code(n.Pos(), n.End())
+		if c, ok := n.(*ast.CallExpr); ok && len(c.Args) == 3 && misses[0] == "no ID" { // an empty ID is as good as none
+			text = code(n.Pos(), c.Args[0].Pos()) + code(c.Args[1].Pos(), n.End())
+		}
+		s.out = append(s.out, Place{Line: s.fset.Position(n.Pos()).Line, Code: strings.Join(strings.Fields(text), " "), Misses: misses})
 	}
 }
 
