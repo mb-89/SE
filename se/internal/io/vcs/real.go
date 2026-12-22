@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	sio "se/internal/io"
@@ -35,8 +36,44 @@ type Real struct {
 	Local []string
 	alone bool     // a variable that binds git to another repository does not count (Bound)
 	kept  kept     // the kept process of the object reads (kept.go)
-	paths sync.Map // the paths that git gave (gitPath): they do not change
 	heads sync.Map // the commit that Head gave last for a ref (string -> sio.Commit)
+	list  atomic.Pointer[listed]
+	told  told          // what git said of the history
+	known memo          // where the repository is, and its settings (plain.go)
+	late  bool          // git did not tell At in time where the repository is
+	limit time.Duration // the longest that a read may take, in place of limitOf; 0: none
+}
+
+// ErrLate: git did not end in time, and SE ended it.
+var ErrLate = errors.New("git did not end in time, so SE ended it")
+
+// limitOf gives the longest that git may take for the command name: a git that never ends would hold the callers that wait
+// for the same answer, for as long as the daemon lives. A question that git answers from a few files is quick, also where
+// each start of a program is slow; a compare of the working tree, or a read of the history, can take minutes there. 0: no
+// limit, for a command that writes, or that waits for a remote or a hook.
+func (r *Real) limitOf(name string) time.Duration {
+	switch name {
+	case "rev-parse", "config", "cat-file", "symbolic-ref":
+		return cmp.Or(r.limit, 20*time.Second)
+	case "diff", "log", "ls-files", "status", "for-each-ref", "cherry", "merge-base", "merge-tree":
+		return cmp.Or(r.limit, 10*time.Minute)
+	}
+	return 0
+}
+
+// within ends the program of c when what the caller does until done takes longer than limit; done says whether it did.
+func within(limit time.Duration, c *exec.Cmd) (done func() (late bool)) {
+	if limit == 0 {
+		return func() bool { return false }
+	}
+	t := time.AfterFunc(limit, func() { _ = c.Process.Kill() })
+	return func() bool { return !t.Stop() }
+}
+
+// listed are the files of one commit, as Files gave them last.
+type listed struct {
+	id    string
+	files []string
 }
 
 // Bound are the variables that bind git to one repository, or to the call that set them (git rev-parse
@@ -127,11 +164,27 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 
 // gitWith is git with more variables of the environment for this one call.
 func (r *Real) gitWith(env []string, stdin string, args ...string) (string, error) {
-	c := r.command(env, []string{"-C", r.Dir}, args...)
+	return r.gitAt(env, nil, stdin, args...)
+}
+
+// gitAt is gitWith with more flags before the name of the command.
+func (r *Real) gitAt(env, at []string, stdin string, args ...string) (string, error) {
+	c := r.command(env, append([]string{"-C", r.Dir}, at...), args...)
 	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
-	if err := c.Run(); err != nil {
+	limit := r.limitOf(args[0])
+	if limit > 0 { // else what git itself started holds the caller
+		c.WaitDelay = time.Second
+	}
+	err := c.Start()
+	if err == nil {
+		late := within(limit, c)
+		if err = c.Wait(); late() {
+			return "", fmt.Errorf("git %s: %w", args[0], ErrLate)
+		}
+	}
+	if err != nil {
 		msg := causeFirst(strings.TrimSpace(e.String()))
 		if strings.Contains(msg, "not a git repository") {
 			return "", ErrNoRepo
@@ -155,12 +208,11 @@ func (r *Real) run(stdin string, args ...string) error {
 
 // Top gives the top folder of the work tree that holds the folder dir, or dir when none does (C13: foreign).
 func Top(dir string) string {
-	out, err := (&Real{Dir: dir}).git("", "rev-parse", "--show-toplevel")
-	if top := strings.TrimSpace(out); err == nil && top != "" {
-		return filepath.FromSlash(top)
-	}
-	return dir
+	return At(dir).Dir
 }
+
+// Known says whether git told At where the repository is, or that there is none: false when it did not in time.
+func (r *Real) Known() bool { return !r.late }
 
 // Line is the line of git's message that says what happened, as SE answers in one line (C43): for a refused push
 // the remote's reason (C37), its first "remote:" line or else its "! [rejected]" line; for anything else the first
@@ -296,7 +348,7 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	if !since.IsZero() {
 		args = append(args, "--since="+since.UTC().Format(time.RFC3339))
 	}
-	out, err := r.git("", append(args, ref, "--")...)
+	out, err := r.history(ref, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +374,7 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
 // range builds on, each with the mark "-", and a commit with no parent is where a history begins.
 func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
-	out, err := r.git("", "log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e", ref, "--")
+	out, err := r.history(ref, "log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -354,10 +406,13 @@ func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err err
 }
 
 // Head gives the newest commit of ref, with no file list: one git log -1 (VC1.5). While ref names the commit of the last
-// call, the kept process says so and no process starts.
+// call, or a branch that is not there, no process starts.
 func (r *Real) Head(ref string) (sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
+	}
+	if _, err := r.tip(ref); errors.Is(err, errMissing) {
+		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
 	if c, ok := r.heads.Load(ref); ok {
 		if id, err := r.id(ref); err == nil && id == c.(sio.Commit).ID {
@@ -394,54 +449,70 @@ func trailers(s string) sio.Trailers {
 	return out
 }
 
-// gitPath gives the path of the file name of the repository; git refuses with no repository, or one of another user.
-func (r *Real) gitPath(name string) (string, error) {
-	if p, ok := r.paths.Load(name); ok {
-		return p.(string), nil
-	}
-	out, err := r.git("", "rev-parse", "--git-path", name)
+// index gives the path of the index of this working tree; git refuses with no repository, or one of another user.
+func (r *Real) index() (string, error) {
+	h, err := r.where()
 	if err != nil {
 		return "", err
 	}
-	p := filepath.FromSlash(strings.TrimRight(out, "\r\n"))
-	if !filepath.IsAbs(p) {
-		p = filepath.Join(r.Dir, p)
+	for _, kv := range r.command(nil, nil, "diff").Env { // a hook of git can work on an index of its own
+		if p, ok := strings.CutPrefix(kv, "GIT_INDEX_FILE="); ok && p != "" {
+			if !filepath.IsAbs(p) {
+				p = filepath.Join(cmp.Or(h.top, r.Dir), p)
+			}
+			return p, nil
+		}
 	}
-	r.paths.Store(name, p)
-	return p, nil
+	return filepath.Join(h.dir, "index"), nil
 }
 
-// ownIndex gives the environment in which git reads a copy of the index, and the end of the copy. git diff writes the
-// index again after an edit, also with GIT_OPTIONAL_LOCKS=0, and holds .git/index.lock for it. SE compares in the
-// background, so a git add of the person or the agent at that moment would fail. The copy keeps the time of the index:
-// git takes a file for unchanged when its entry is older than the index. With no copy
-// (copied is false), git reads the index itself. The variable GIT_OPTIONAL_LOCKS=0 is for the git status that git diff
-// starts in each submodule: that one reads the index of the submodule, and would write it again.
-func (r *Real) ownIndex(index string) (env []string, copied bool, done func()) {
+// ownIndex gives git with a copy of the index, and the end of the copy. git diff writes the index again after an edit,
+// also with GIT_OPTIONAL_LOCKS=0, and holds .git/index.lock for it. SE compares in the background, so a git add of the
+// person or the agent at that moment would fail. The copy keeps the time of the index: git takes a file for unchanged
+// when its entry is older than the index. With no copy (copied is false), git reads the index itself. The variable
+// GIT_OPTIONAL_LOCKS=0 is for the git status that git diff starts in each submodule: that one reads the index of the
+// submodule, and would write it again.
+func (r *Real) ownIndex(index string) (git gitFunc, copied bool, done func()) {
 	env, none := []string{"GIT_OPTIONAL_LOCKS=0"}, func() {}
+	git = func(stdin string, args ...string) (string, error) { return r.gitWith(env, stdin, args...) }
 	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less
 	if err != nil {
-		return env, false, none
+		return git, false, none
 	}
-	b, err := os.ReadFile(index)
+	settled, from, at, tried := settledName(index, st), index, st.ModTime(), false
+	if fi, err := os.Stat(settled); err == nil && fi.Size() > 0 {
+		from, at = settled, fi.ModTime()
+	} else if err == nil {
+		tried = time.Since(fi.ModTime()) < time.Minute
+	}
+	b, err := os.ReadFile(from)
 	if err != nil {
-		return env, false, none
+		return git, false, none
 	}
 	dir, err := os.MkdirTemp("", indexTemp)
 	if err != nil {
-		return env, false, none
+		return git, false, none
 	}
 	done = func() { _ = os.RemoveAll(dir) }
 	own := filepath.Join(dir, "index")
-	if os.WriteFile(own, b, 0o600) != nil || os.Chtimes(own, st.ModTime(), st.ModTime()) != nil {
+	if os.WriteFile(own, b, 0o600) != nil || os.Chtimes(own, at, at) != nil {
 		done()
-		return env, false, none
+		return git, false, none
 	}
-	return append(env, "GIT_INDEX_FILE="+own), true, done
+	env = append(env, "GIT_INDEX_FILE="+own)
+	exact := func(stdin string, args ...string) (string, error) { return r.gitAt(env, trusting(), stdin, args...) }
+	if from == settled {
+		return exact, true, done
+	}
+	// the copy must be of a later second than the index
+	if now := time.Now(); !tried && now.Sub(at) > 2*time.Second && racy(b, at, now) > racyMost && settle(exact, own, index, settled) {
+		return exact, true, done
+	}
+	return git, true, done
 }
 
 func (r *Real) Changed(base string) ([]string, error) {
-	index, err := r.gitPath("index")
+	index, err := r.index()
 	if err != nil {
 		return nil, err // git diff itself would compare two files, with no repository
 	}
@@ -449,10 +520,10 @@ func (r *Real) Changed(base string) ([]string, error) {
 		d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
 		return names(d), err
 	}
-	env, copied, done := r.ownIndex(index)
+	git, copied, done := r.ownIndex(index)
 	defer done()
 	diff := func() ([]string, error) {
-		d, err := r.gitWith(env, "", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
+		d, err := git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
 		ps := names(d)
 		sort.Strings(ps)
 		return ps, err
@@ -469,7 +540,7 @@ func (r *Real) Changed(base string) ([]string, error) {
 	both := func(p string) bool { _, ok := slices.BinarySearch(d, p); return ok }
 	if back := slices.DeleteFunc(slices.Clone(u), func(p string) bool { return !both(p) }); copied && len(back) > 0 {
 		in := strings.Join(back, "\x00") + "\x00"
-		if _, err := r.gitWith(env, in, "update-index", "--add", "--replace", "--info-only", "-z", "--stdin"); err == nil {
+		if _, err := git(in, "update-index", "--add", "--replace", "--info-only", "-z", "--stdin"); err == nil {
 			u = slices.DeleteFunc(u, both)
 			if d, err = diff(); err != nil {
 				return nil, err
@@ -534,6 +605,17 @@ func lines(s string) []string {
 }
 
 func (r *Real) Branch() (string, error) {
+	h, err := r.where()
+	if err != nil {
+		return "", err
+	}
+	if s, err := h.ref("HEAD"); err == nil {
+		if b, ok := strings.CutPrefix(s, "ref: refs/heads/"); ok {
+			return b, nil
+		} else if isID(s) {
+			return "", errors.New("fatal: ref HEAD is not a symbolic ref") // git's words
+		}
+	}
 	b, err := r.git("", "symbolic-ref", "--short", "HEAD")
 	return strings.TrimSpace(b), err
 }
@@ -547,11 +629,11 @@ func (r *Real) Shallow() (bool, error) {
 // Cut: see sio.VersionControl. Git keeps the commits at which the history is cut in the file shallow: in a linked
 // worktree, of the main repository.
 func (r *Real) Cut() (string, error) {
-	p, err := r.gitPath("shallow")
+	h, err := r.where()
 	if err != nil {
 		return "", err
 	}
-	b, err := os.ReadFile(p)
+	b, err := os.ReadFile(filepath.Join(h.common, "shallow"))
 	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
 		return "", nil
 	}
@@ -560,32 +642,37 @@ func (r *Real) Cut() (string, error) {
 
 // DefaultBranch: see sio.VersionControl.
 func (r *Real) DefaultBranch() (string, string, error) {
-	if _, err := r.Branch(); errors.Is(err, ErrNoRepo) {
+	h, err := r.where()
+	if err != nil {
+		return "", "", err
+	}
+	c, err := r.config()
+	if err != nil {
 		return "", "", err
 	}
 	exists := func(b string) bool {
-		_, err := r.git("", "rev-parse", "--verify", "-q", "refs/heads/"+b)
+		_, err := r.id("refs/heads/" + b)
 		return b != "" && err == nil
 	}
-	branch := ""
-	if h, err := r.git("", "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"); err == nil {
-		branch = strings.TrimPrefix(strings.TrimSpace(h), "origin/")
-	} else if c, _ := r.git("", "config", "--get", "init.defaultBranch"); exists(strings.TrimSpace(c)) {
-		branch = strings.TrimSpace(c)
+	const remotes = "refs/remotes/"
+	far, err := h.ref(remotes + "origin/HEAD")
+	if errors.Is(err, errAsk) {
+		far, err = r.git("", "symbolic-ref", "-q", remotes+"origin/HEAD")
+		far = "ref: " + strings.TrimSpace(far)
+	}
+	branch, init := "", c.get("init.defaultbranch")
+	if b, ok := strings.CutPrefix(far, "ref: "+remotes); ok && err == nil {
+		branch = strings.TrimPrefix(strings.TrimSpace(b), "origin/")
+	} else if exists(init) {
+		branch = init
 	} else if i := slices.IndexFunc([]string{"main", "master"}, exists); i >= 0 {
 		branch = []string{"main", "master"}[i]
 	} else {
 		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
 	}
-	remote, _ := r.git("", "config", "--get", "branch."+branch+".remote")
-	if remote = strings.TrimSpace(remote); remote == "" {
-		out, err := r.git("", "remote")
-		if err != nil {
-			return "", "", err
-		}
-		if rs := lines(out); len(rs) == 1 {
-			remote = rs[0]
-		}
+	remote := c.get("branch." + branch + ".remote")
+	if rs := c.remotes(); remote == "" && len(rs) == 1 {
+		remote = rs[0]
 	}
 	return branch, remote, nil
 }
@@ -691,21 +778,18 @@ func (r *Real) Unstash() error {
 	return fmt.Errorf("no stash entry %q: %w", r.aside(), sio.ErrNotFound)
 }
 
-// Push answers the remote's reason, unchanged, when the push is refused (C26).
-// Remotes: see sio.VersionControl. `git remote -v` gives each remote twice, for fetch and push; the fetch URL counts.
+// Remotes: see sio.VersionControl. The settings name them; the first URL is the one of a fetch.
 func (r *Real) Remotes() ([]sio.Remote, error) {
-	out, err := r.git("", "remote", "-v")
+	c, err := r.config()
 	if err != nil {
 		return nil, err
 	}
 	rs := []sio.Remote{}
-	for _, l := range lines(out) {
-		name, rest, _ := strings.Cut(l, "\t")
-		if url, _, ok := strings.Cut(rest, " (fetch)"); ok { // in a partial clone the filter comes after it
-			rs = append(rs, sio.Remote{Name: name, URL: url})
+	for _, n := range c.remotes() {
+		if urls := c.values["remote."+n+".url"]; len(urls) > 0 {
+			rs = append(rs, sio.Remote{Name: n, URL: c.instead(urls[0])})
 		}
 	}
-	sort.Slice(rs, func(i, j int) bool { return rs[i].Name < rs[j].Name })
 	return rs, nil
 }
 
@@ -728,7 +812,7 @@ func (r *Real) Checkout(ref string) error {
 
 // Merge answers the conflicting paths of a merge that stops on a conflict, and undoes it.
 func (r *Real) Merge(ref, message string, trailers sio.Trailers) (string, []string, error) {
-	before, err := r.git("", "rev-parse", "HEAD")
+	before, err := r.id("HEAD")
 	if err != nil {
 		return "", nil, err
 	}
@@ -743,11 +827,11 @@ func (r *Real) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 		}
 		return "", conflicts, nil
 	}
-	id, err := r.git("", "rev-parse", "HEAD")
+	id, err := r.id("HEAD")
 	if err == nil && id == before {
 		err = errors.New("already up to date")
 	}
-	return strings.TrimSpace(id), nil, err
+	return id, nil, err
 }
 
 // FastForward: see sio.VersionControl. When another working tree has the branch checked out, its files move too. A tree
@@ -773,19 +857,26 @@ func (r *Real) FastForward(branch, id string) error {
 		}
 		return nil
 	}
-	old, err := r.git("", "rev-parse", "--verify", "-q", "refs/heads/"+branch)
-	if err != nil { // a missing branch starts at id
-		_, err = r.git("", "update-ref", "refs/heads/"+branch, id, "")
-		return err
+	old, err := r.id("refs/heads/" + branch)
+	switch {
+	case err != nil: // a missing branch starts at id
+		return r.run("", "update-ref", "refs/heads/"+branch, id, "")
+	case old == id: // it is there
+		return nil
 	}
-	if _, err := r.git("", "merge-base", "--is-ancestor", strings.TrimSpace(old), id); err != nil {
+	if _, err := r.git("", "merge-base", "--is-ancestor", old, id); err != nil {
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
 	}
-	return r.run("", "update-ref", "refs/heads/"+branch, id, strings.TrimSpace(old))
+	return r.run("", "update-ref", "refs/heads/"+branch, id, old)
 }
 
 // treeOn gives the other working tree that has the branch checked out; nil: none, or one whose folder is gone.
 func (r *Real) treeOn(branch string) (*Real, error) {
+	if h, err := r.where(); err != nil {
+		return nil, err
+	} else if _, err := os.Stat(filepath.Join(h.common, "worktrees")); errors.Is(err, os.ErrNotExist) {
+		return nil, nil // Git keeps a folder there for each working tree but the first
+	}
 	out, err := r.git("", "worktree", "list", "--porcelain")
 	if err != nil {
 		return nil, err

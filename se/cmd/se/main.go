@@ -52,8 +52,10 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
 	}
+	mem := files.NewMemory()
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
-	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{}), hookEnd(os.Args[1:], clock.Real{}.Now())))
+	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now())))
+	mem.End()
 	for _, g := range opened {
 		_ = g.Close()
 	}
@@ -86,18 +88,22 @@ func hookEnd(args []string, now time.Time) time.Time {
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
 // marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
 // The installed SE is ~/.se (C01).
-func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, until time.Time) sio.IO {
-	top := vcs.Top(dir)
+func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, mem *files.Memory, until time.Time) sio.IO {
+	vc := vcs.At(dir)
+	top := vc.Dir
 	home := sio.Home(env)
 	install := home + "/.se"
 	copyDir := seCopy()
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
-	vc := &vcs.Real{Dir: top, Local: owned.Local}
+	vc.Local = owned.Local
 	*opened = append(*opened, vc)
-	h := seHub(env, top, static, until)
+	h := seHub(env, top, static, mem, until)
+	if folder, err := indexFolder(env, top); err == nil {
+		mem.Recall(folder, memoryFile, top, owned.Local)
+	}
 	return sio.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
-			Clock: clock.Real{}},
+			Clock: clock.Real{}, Memory: mem},
 		VCS:      vc,
 		Identity: vcs.RealIdentity{Dir: top},
 		Programs: programs.Real{Dir: top, Hub: h.ChildEnv, Tools: filepath.Join(copyDir, filepath.FromSlash(tools.Cache))},
@@ -110,7 +116,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),
-		At:       func(d string) sio.IO { return modules(d, env, opened, static, until) },
+		At:       func(d string) sio.IO { return modules(d, env, opened, static, mem, until) },
 		Copy:     copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
@@ -132,7 +138,7 @@ func seCopy() string {
 // seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so
 // a command that uses no hub starts none; it loads the wiring built into se first. With SE_HUB_OFF=1 it starts
 // and joins no hub: the bus runs on static, the one static router of the process (HUB1.3). until is hub.Options.Until.
-func seHub(env map[string]string, top string, static *hub.Static, until time.Time) *hub.Lazy {
+func seHub(env map[string]string, top string, static *hub.Static, mem *files.Memory, until time.Time) *hub.Lazy {
 	return hub.NewLazy(func() (*hub.Bus, error) {
 		c, err := hub.Embedded()
 		if err != nil {
@@ -140,7 +146,7 @@ func seHub(env map[string]string, top string, static *hub.Static, until time.Tim
 		}
 		// the project's se.yaml may move ports (components.se.connect): the whole wiring is checked again, and
 		// any error stops the start (MOD1.2)
-		if b, err := (files.Real{Root: top}).Read(settings.ProjectFile); err == nil {
+		if b, err := (files.Real{Root: top, Memory: mem}).Read(settings.ProjectFile); err == nil {
 			if c, err = c.ForProject(b); err != nil {
 				return nil, err
 			}
@@ -148,14 +154,14 @@ func seHub(env map[string]string, top string, static *hub.Static, until time.Tim
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
-				startSettings(disk(env, top), b, clock.Real{})
-				startSteps(disk(env, top), b)
-				startVCRead(env, top, b, vc.NewIDs())
+				startSettings(disk(mem, env, top), b, clock.Real{})
+				startSteps(disk(mem, env, top), b)
+				startVCRead(mem, env, top, b, vc.NewIDs())
 				for _, a := range app.Answerers() {
-					startAnswers(env, top, b, a)
+					startAnswers(mem, env, top, b, a)
 				}
-				startItems(env, top, b, false)
-				work.Start(top, disk(env, top), b)
+				startItems(mem, env, top, b, false)
+				work.Start(top, disk(mem, env, top), b)
 			}
 			return b, err
 		}
@@ -171,13 +177,17 @@ func seHub(env map[string]string, top string, static *hub.Static, until time.Tim
 // past it. The person's hub always takes hub.IdleStop.
 const IdleEnv = "SE_HUB_IDLE"
 
-// daemonParts gives the parts that still run in the daemon's process.
-func daemonParts(env map[string]string, socket *localdoor.Socket) []hub.Part {
+// daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
+func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
 	parts := []hub.Part{sentinel(env), band(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
 	for _, a := range app.Answerers() {
 		parts = append(parts, answers(env, a))
 	}
-	return append(parts, localDoor(env, socket))
+	parts = append(parts, localDoor(env, socket))
+	for i, p := range parts {
+		parts[i] = keeps(p)
+	}
+	return parts
 }
 
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
@@ -210,9 +220,10 @@ func serveHub(env map[string]string) int {
 	doors.Runs, doors.Env = runs, env
 	doors.Left = left
 	doors.Store = hubStore(env)
-	doors.Folder = folderStamp
+	mem := files.NewMemory()
+	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, daemonParts(env, socket)...)
+	err := hub.Serve(hubDir(env), idle, done, doors, record, daemonParts(env, socket, remembers(mem))...)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
 		if errors.Is(err, hub.ErrStuck) {
@@ -347,10 +358,10 @@ func hubDoors() hub.Doors {
 		Program: func() string { return programs.StampOf(start) }, Gone: func() bool { return files.Gone(start) }}
 }
 
-// folderStamp is hub.Doors.Stamp: it holds whether the folder top is an SE project, and the time at which git made the
+// folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, and the time at which git made the
 // repository. That is the time of a file that git writes at its init or clone only: the description, or the file .git
-// of a linked worktree and of a submodule.
-func folderStamp(top string) string {
+// of a linked worktree and of a submodule. The daemon asks it all the time, so the answer opens no file that it knows.
+func folderStamp(mem *files.Memory, top string) string {
 	if programs.StampOf(top) == "" {
 		return ""
 	}
@@ -359,7 +370,7 @@ func folderStamp(top string) string {
 	if programs.StampOf(filepath.Join(git, "HEAD")) == "" { // .git is a file
 		made = programs.StampOf(git)
 	}
-	return fmt.Sprint(sio.IsProject(files.Real{Root: top}), " ", made)
+	return fmt.Sprint(sio.IsProject(files.Real{Root: top, Memory: mem}), " ", made)
 }
 
 // self gives the path of this program's file. On Linux it follows a file that is moved aside, so a program that lives on

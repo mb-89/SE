@@ -12,24 +12,17 @@
     element: agent
     help: []
     hooks:
-      - command: '{install}/bin/se hook SessionStart'
-        event: SessionStart
       - command: '{install}/bin/se-hook --harness claude'
         event: SessionStart
       - door: true
         event: UserPromptExpansion
       - door: true
         event: UserPromptSubmit
-      - command: '{install}/bin/se hook PostToolUse'
+      - door: true
         event: PostToolUse
         matcher: Write|Edit|MultiEdit
-      - command: '{install}/bin/se hook PreCompact'
-        event: PreCompact
       - door: true
         event: PreCompact
-      - command: '{install}/bin/se hook SessionEnd'
-        event: SessionEnd
-        matcher: clear
       - door: true
         event: SessionEnd
     io:
@@ -195,7 +188,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 7e4539a1d663
+  hash: ad724b65f8aa
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item

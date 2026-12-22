@@ -4,11 +4,13 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
 )
@@ -33,11 +35,33 @@ func spawn(env []string) func() error {
 	}
 }
 
+// direct answers an event with the se program beside se-hook, where no daemon can.
+func direct(in []byte) string {
+	exe, err := beside("se")
+	if err != nil {
+		return ""
+	}
+	var out strings.Builder
+	_, _ = programs.Real{Tools: filepath.Dir(exe)}.Tool(exe, []string{"hook", localdoor.Event(in)}, bytes.NewReader(in), &out, os.Stderr)
+	return out.String()
+}
+
+// shell puts the folder of se on the PATH of the agent's shell.
+func shell(env map[string]string) func() error {
+	return func() error {
+		exe, err := beside("se")
+		if err != nil {
+			return err
+		}
+		return harness.Real{}.Path(env, filepath.ToSlash(filepath.Dir(exe)))
+	}
+}
+
 func main() {
-	harness := "claude"
+	dialect := "claude"
 	for i, a := range os.Args[1:] {
 		if a == "--harness" && i+2 < len(os.Args) {
-			harness = os.Args[i+2]
+			dialect = os.Args[i+2]
 		}
 	}
 	in, _ := io.ReadAll(io.LimitReader(os.Stdin, localdoor.MaxBody)) // an unreadable input passes
@@ -47,5 +71,5 @@ func main() {
 			env[k] = v
 		}
 	}
-	os.Stdout.WriteString(localdoor.Forward(localdoor.RealWorld(harness, env, spawn(os.Environ())), in))
+	os.Stdout.WriteString(localdoor.Forward(localdoor.RealWorld(dialect, env, spawn(os.Environ()), direct, shell(env)), in))
 }

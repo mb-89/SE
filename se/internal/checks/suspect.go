@@ -106,7 +106,7 @@ func Requirements(x sio.IO) ([]ReqVerdict, []Look, []string, error) {
 	var open []Look
 	var err error
 	if t.se() {
-		if open, err = looks(x, g); err != nil {
+		if open, _, err = looks(x, g); err != nil {
 			return nil, nil, nil, err
 		}
 	}
@@ -412,14 +412,19 @@ func lookChanges(x sio.IO, open []Look) ([]Finding, error) {
 	return lookFindings(open, was), nil
 }
 
-// LookText is what SE tells the agent of the open looks with the person's prompt; "" for none. It needs no test result.
-func LookText(x sio.IO) (string, error) {
-	open, err := Looks(x)
-	if err != nil || len(open) == 0 {
-		return "", err
+// LookText is what SE tells the agent of the open looks with the person's prompt; "" for none. The owner of the findings
+// works them out after each change, so a prompt starts no program. While the owner does not know them, nobody tells: the
+// next prompt does.
+func LookText(x sio.IO) string {
+	if x.Hub == nil {
+		return ""
+	}
+	res, ok := askOwner(x, "", map[string]any{"looks": true})
+	if !ok || len(res.Looks) == 0 {
+		return ""
 	}
 	return "se: a text changed, and what rests on it was not looked at again. Do these with what the person asks for, one after the " +
-		"other, and tell the person. The next step opens when one is done.\n" + strings.Join(lookLines(open, looksPrompt), "\n"), nil
+		"other, and tell the person. The next step opens when one is done.\n" + strings.Join(lookLines(res.Looks, looksPrompt), "\n")
 }
 
 // few names the first three of the ids and counts the rest.

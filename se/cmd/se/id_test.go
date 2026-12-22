@@ -24,7 +24,7 @@ func TestNoDaemonStillTakes(t *testing.T) {
 			_ = g.Close()
 		}
 	}()
-	x := modules(t.TempDir(), env, &opened, hub.NewStatic(clock.Real{}), time.Time{})
+	x := modules(t.TempDir(), env, &opened, hub.NewStatic(clock.Real{}), nil, time.Time{})
 	owned := resolve.BuiltinTable()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local})
 	g := vcs.NewFake(tree)

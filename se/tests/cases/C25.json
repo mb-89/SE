@@ -180,7 +180,7 @@
  {
   "id": "C25.u1v",
   "source": "C25 use 1",
-  "text": "Session start where the transcript gives no harness version -> the op log has the version the harness program gives (claude --version)",
+  "text": "Session start where the transcript gives no harness version -> the op log has the version the harness gives in its environment",
   "serves": [
    "C25.u1"
   ],
@@ -200,9 +200,8 @@
     "se_project": {}
    },
    {
-    "fake": {
-     "name": "claude",
-     "version": "2.1.341 (Claude Code)"
+    "env": {
+     "AI_AGENT": "claude-code_2-1-341_harness"
     }
    }
   ],

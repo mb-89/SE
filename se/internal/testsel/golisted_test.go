@@ -1,0 +1,167 @@
+package testsel
+
+import (
+	"os"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"se/internal/api"
+	sio "se/internal/io"
+	"se/internal/io/programs"
+	"se/internal/items"
+	"se/internal/msg"
+)
+
+// The hook after an edit starts go once, and again only when a change since then alters what go list says: an import, the
+// package's name, a build line, a file that came or went, the module file. The index names the files that changed; the
+// edited file counts also when the index has not seen it yet. The findings are those of a new answer of go.
+func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
+	x, tree, _, _ := goWorld(t)
+	p := programs.NewFake()
+	x.Programs = p
+	list := strings.NewReplacer(`"GoFiles"`, `"Name": "NAME", "GoFiles"`, `"TestGoFiles"`, `"TestImports": ["testing"], "TestGoFiles"`,
+		`"XTestGoFiles"`, `"XTestImports": ["testing"], "XTestGoFiles"`).Replace(goList)
+	for _, n := range []string{"a", "b", "c"} {
+		list = strings.Replace(list, `"Dir": "/r/`+n+`", "Name": "NAME"`, `"Dir": "/r/`+n+`", "Name": "`+n+`"`, 1)
+	}
+	starts, kept := 0, new(Kept)
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if programs.Line("go", args) != programs.Line("go", goListArgs()) {
+			return sio.Result{Exit: 2, Stderr: "unexpected: go " + strings.Join(args, " ")}
+		}
+		starts++
+		return sio.Result{Stdout: list}
+	})
+	port, err := x.Hub.Port(items.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var moved []string // what the index names after a mark
+	answer := items.Changes{Mark: "s1.4"}
+	stop, err := port.Answer(items.SinceName, func(m msg.Message) ([]msg.Message, error) {
+		c := answer
+		mark, _ := m.(*msg.Request).Args[items.FieldMark].(string)
+		if c.New = mark != "s1.4" || c.Mark != mark; !c.New {
+			c.Paths = moved
+		}
+		return items.Record(items.SinceName, c)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	edit := func(what, file, text string, starting int, also ...string) {
+		t.Helper()
+		if text == "" {
+			tree.Delete(file)
+		} else if err := tree.Seed(file, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+		before := starts
+		moved = also
+		pending(kept, x, file)
+		if starts-before != starting {
+			t.Errorf("%s: %d starts of go; want %d", what, starts-before, starting)
+		}
+	}
+	constrained, err := os.ReadFile("testdata/constrained.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit("the first edit", "a/a.go", "package a\n\nfunc F() {}\n", 1)
+	edit("an edit in a function", "a/a.go", "package a\n\nfunc F() { _ = 1 }\n", 0)
+	edit("an edit of a test", "a/a_test.go", "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n", 0)
+	edit("an edit of an external test", "b/b_test.go", "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { _ = 1 }\n", 0)
+	if ids := pending(kept, x, "b/b_test.go"); len(ids) != 1 || ids[0].Path != "b/b_test.go" {
+		t.Errorf("the tests with no pass: %+v; want TestB, as with a new answer of go", ids)
+	}
+	edit("a new import", "a/a.go", "package a\n\nimport \"m/c\"\n\nfunc F() { c.C() }\n", 1)
+	edit("the import is gone", "a/a.go", "package a\n\nfunc F() {}\n", 0) // the taught list never had it
+	edit("another package", "a/a.go", "package z\n", 1)
+	edit("a build line", "a/a.go", string(constrained), 1)
+	plain := list
+	list = strings.Replace(list, `"GoFiles": ["a.go"]`, `"EmbedPatterns": ["all:page", "x.html"], "EmbedFiles": ["x.html"], "GoFiles": ["a.go"]`, 1)
+	const embeds = "package a\n\n//go:embed x.html all:page\n//go:embed x.html\nvar page string\n"
+	edit("a line of embedded files", "a/a.go", embeds, 1)
+	edit("an edit beside it", "a/a.go", embeds+"\nfunc F() {}\n", 0)
+	edit("another embedded file", "a/a.go", strings.Replace(embeds, "all:page", "y.html", 1), 1)
+	list = plain
+	edit("no embedded file", "a/a.go", "package a\n", 1)
+	edit("a new file", "a/new.go", "package a\n", 1)
+	edit("a file that is gone", "a/new.go", "", 0) // the taught list never had it
+	edit("a file of the package that is gone", "c/c.go", "", 1)
+	edit("the file is back", "c/c.go", "package c\n", 0)
+	edit("a change of the module file that the index names", "a/a.go", "package a\n", 1, "go.mod")
+	edit("a change of a text that the index names", "a/a.go", "package a\n", 0, "docs/a.md")
+	answer.Mark, moved = "s2.1", nil
+	edit("another start of the index", "a/a.go", "package a\n", 1)
+	if !slices.Contains(goListArgs(), "-buildvcs=false") {
+		t.Error("go list asks git for the state of the repository, which nothing here reads")
+	}
+}
+
+// A go list that never ends costs the hook that started it: the next edit starts another one, once the hook of the first
+// has ended, and gets its findings.
+func TestAGoListThatHangsCostsOneHook(t *testing.T) {
+	x, _, _, c := goWorld(t)
+	p := programs.NewFake()
+	x.Programs = p
+	hang, hangs := make(chan bool), make(chan bool)
+	var starts atomic.Int32
+	p.TeachProgram("go", func([]string, string) sio.Result {
+		if starts.Add(1) == 1 {
+			close(hangs)
+			<-hang
+		}
+		return sio.Result{Stdout: goList}
+	})
+	kept, first := new(Kept), make(chan bool)
+	go func() { defer close(first); pending(kept, x, "b/b.go") }()
+	<-hangs
+	next := make(chan int, 1)
+	go func() { next <- len(pending(kept, x, "b/b.go")) }()
+	select {
+	case n := <-next:
+		t.Errorf("two starts of go at once (%d findings)", n)
+	case <-time.After(50 * time.Millisecond):
+	}
+	c.Advance(ListTurn)
+	select {
+	case n := <-next:
+		if n != 1 {
+			t.Errorf("the next edit has %d findings; want TestB, which has no pass", n)
+		}
+	case <-time.After(10 * time.Second): // hang safety
+		t.Error("the next edit waits for the go that hangs")
+	}
+	close(hang)
+	<-first
+}
+
+// With no go to start, the hook says that it did not look; a tree that go cannot list, as in the middle of an edit, is
+// no reason to speak.
+func TestAnEditWithNoGoSaysSo(t *testing.T) {
+	x, _, _, _ := goWorld(t)
+	p := programs.NewFake()
+	x.Programs = p
+	p.TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stderr: "a.go:1: expected package"} })
+	if found, line := new(Kept).AfterChange(x, "", "a/a.go"); len(found) != 0 || line != "" {
+		t.Errorf("a tree that go cannot list: %v, %q; want nothing", found, line)
+	}
+	p.Missing("go")
+	if _, line := new(Kept).AfterChange(x, "", "a/a.go"); !strings.Contains(line, "a/a.go") || !strings.Contains(line, "go is not installed; remedy: ") {
+		t.Errorf("no go: %q; want a warning with a remedy", line)
+	}
+	if _, line := new(Kept).AfterChange(x, "", "a.md"); line != "" {
+		t.Errorf("a text: %q; want nothing", line)
+	}
+}
+
+// pending gives the findings of k for the changed file p.
+func pending(k *Kept, x sio.IO, p string) []api.Finding {
+	found, _ := k.pending(x, p)
+	return found
+}

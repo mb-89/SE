@@ -56,6 +56,7 @@ type selection struct {
 	passed                       map[Result]bool
 	loose, whole                 string    // the hashes of the tree (treeHashes); "" in a dry run
 	progress                     io.Writer // the progress lines of a long run (C43 use 8); nil: none
+	kept                         *Kept     // the answers of go list to use again; nil: go is asked
 }
 
 // ran is what one language's adapter gives: the number of tests it knows, the result of each it ran or reused, the
@@ -495,8 +496,12 @@ func findings(tests []Result) []api.Finding {
 // AfterChange is what E7 says after a tool call changed the file p: the tests it affects with no pass kept, as
 // findings (F27), and, when the project allows background runs, the line that they run once their inputs are quiet
 // (CK3.3). Nothing starts here: the Background element starts the runs at a turn of the minute.
-func AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
-	found := Pending(x, p)
+func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
+	found, err := k.pending(x, p)
+	if no := (noStart{}); errors.As(err, &no) { // the daemon knows the PATH of a session from its start only
+		return nil, "warning: SE cannot say which tests the change of " + p + " affects (" + no.Error() +
+			"; when go is there: start a new session, which gives SE its PATH)"
+	}
 	return found, effectiveMode(x).Line(len(found))
 }
 
@@ -513,17 +518,17 @@ func effectiveMode(x sio.IO) Mode {
 	return ReadMode(v)
 }
 
-// Pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
-// inputs (F27): the PostToolUse hook reports them. None outside an SE project or when go does not run.
-func Pending(x sio.IO, p string) []api.Finding {
+// pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
+// inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run.
+func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	if language(p) != "go" || state.Mode(x) != "SE" {
-		return nil
+		return nil, nil
 	}
-	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files)})
+	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k})
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	return slices.DeleteFunc(findings(r.tests), func(f api.Finding) bool { return f.Severity == "" })
+	return slices.DeleteFunc(findings(r.tests), func(f api.Finding) bool { return f.Severity == "" }), nil
 }
 
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.
@@ -582,15 +587,6 @@ func (o Outcome) FailedIDs() []string {
 		}
 	}
 	return ids
-}
-
-// TreeNow names the state of the files now: treeOf with what changed since HEAD.
-func TreeNow(x sio.IO) (string, error) {
-	changed, err := x.VCS.Changed("HEAD")
-	if err != nil {
-		return "", err
-	}
-	return treeOf(x, changed)
 }
 
 // treeOf names the tree the tests run on: HEAD's commit, and with changes the hash of the changed paths and their

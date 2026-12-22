@@ -40,17 +40,6 @@ func onList(list []string, name string) error {
 	return &sio.Refused{Msg: name + " is not on the program list of SE; a new program needs a new adapter in SE"}
 }
 
-// lookPath gives the path of the program. On Windows, Git brings sh and leaves it off the PATH.
-func lookPath(name string) (string, error) {
-	p, err := exec.LookPath(name)
-	if err != nil && name == "sh" {
-		if beside := shellBeside(os.Getenv("PATH")); beside != "" {
-			return beside, nil
-		}
-	}
-	return p, err
-}
-
 // shellBeside gives the sh.exe that a program of the PATH brings: Git for Windows has Git\cmd or Git\mingw64\bin on
 // it, and its shell in Git\bin. "" for none.
 func shellBeside(path string) string {
@@ -80,6 +69,55 @@ type Real struct {
 	Hub func() map[string]string
 }
 
+// On gives r with the PATH path: its programs are found on it, and get it.
+func (r Real) On(path string) Real {
+	if r.Env == nil {
+		r.Env = os.Environ()
+	}
+	r.Env = append(slices.DeleteFunc(slices.Clone(r.Env), isPath), "PATH="+path)
+	return r
+}
+
+// isPath says whether kv is the PATH of an environment: Windows writes the name as Path too.
+func isPath(kv string) bool {
+	k, _, _ := strings.Cut(kv, "=")
+	return strings.EqualFold(k, "PATH")
+}
+
+// look finds the program name on the PATH of Env, else on that of this process; a name with a folder is its path. On
+// Windows, Git brings sh and leaves it off the PATH.
+func (r Real) look(name string) (string, error) {
+	if filepath.Base(name) != name {
+		return exec.LookPath(name)
+	}
+	path := os.Getenv("PATH")
+	find := exec.LookPath
+	if i := slices.IndexFunc(r.Env, isPath); i >= 0 {
+		_, path, _ = strings.Cut(r.Env[i], "=")
+		find = func(name string) (string, error) { return on(path, name) }
+	}
+	p, err := find(name)
+	if err != nil && name == "sh" {
+		if beside := shellBeside(path); beside != "" {
+			return beside, nil
+		}
+	}
+	return p, err
+}
+
+// on finds the program name in a folder of path. It takes no relative folder.
+func on(path, name string) (string, error) {
+	for _, d := range filepath.SplitList(path) {
+		if !filepath.IsAbs(d) {
+			continue
+		}
+		if p, err := exec.LookPath(filepath.Join(d, name)); err == nil {
+			return p, nil
+		}
+	}
+	return "", exec.ErrNotFound
+}
+
 func (r Real) Run(name string, args []string, stdin string) (sio.Result, error) {
 	return r.run(name, args, stdin, nil)
 }
@@ -90,7 +128,7 @@ func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, s
 	if err := onList(r.list(), name); err != nil {
 		return 0, err
 	}
-	p, err := lookPath(name)
+	p, err := r.look(name)
 	if err != nil {
 		return 0, missing(name)
 	}
@@ -188,7 +226,7 @@ const noRoute = "http://127.0.0.1:9"
 // Sealed runs the program with a PATH that holds only the program itself (no git), every proxy variable set to
 // noRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the guard.
 func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, error) {
-	p, err := lookPath(name)
+	p, err := r.look(name)
 	if err != nil || onList(r.list(), name) != nil {
 		return r.Run(name, args, stdin) // the same refusal or missing program as Run
 	}
@@ -274,7 +312,7 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	if err := onList(r.list(), name); err != nil {
 		return sio.Result{}, err
 	}
-	p, err := lookPath(name)
+	p, err := r.look(name)
 	if err != nil {
 		return sio.Result{}, missing(name)
 	}

@@ -58,14 +58,11 @@ code: [internal/agent, internal/mcp, cmd/se-hook]
 # The agent binding's hook duties (MOD1.7): rows of the hook table H. {install} is the installation folder; door:
 # true posts the event to the local door (AB1.5).
 hooks:
-  - {event: SessionStart, command: "{install}/bin/se hook SessionStart"}
   - {event: SessionStart, command: "{install}/bin/se-hook --harness claude"}
   - {event: UserPromptExpansion, door: true}
   - {event: UserPromptSubmit, door: true}
-  - {event: PostToolUse, matcher: "Write|Edit|MultiEdit", command: "{install}/bin/se hook PostToolUse"}
-  - {event: PreCompact, command: "{install}/bin/se hook PreCompact"}
+  - {event: PostToolUse, matcher: "Write|Edit|MultiEdit", door: true}
   - {event: PreCompact, door: true}
-  - {event: SessionEnd, matcher: clear, command: "{install}/bin/se hook SessionEnd"}
   - {event: SessionEnd, door: true}
 # The agent files of the module (E5), from its folder.
 agents: [agents/se.md]

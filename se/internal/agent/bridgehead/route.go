@@ -2,6 +2,7 @@ package bridgehead
 
 import (
 	"encoding/json"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -12,29 +13,16 @@ import (
 	"se/internal/agent/typed"
 	sio "se/internal/io"
 	harnessio "se/internal/io/harness"
+	"se/internal/io/localdoor"
 	"se/internal/module"
 	"se/internal/msg"
 )
 
-// The headers of a hook that carry the harness's variables (H5 and H10): the role and package of a session that
-// SE started, and the entry point of Claude Code. Claude Code's HTTP hooks fill them from allowedEnvVars; the
-// forwarder fills them from its environment.
-const (
-	RoleHeader       = "X-SE-Role"
-	PackageHeader    = "X-SE-Package"
-	EntrypointHeader = "X-SE-Entrypoint"
-)
-
-// headerVars maps each header to the variable it carries.
-func headerVars() map[string]string {
-	return map[string]string{RoleHeader: "SE_ROLE", PackageHeader: "SE_PACKAGE", EntrypointHeader: "CLAUDE_CODE_ENTRYPOINT"}
-}
-
 // filters is the filter table (H8, DEC-U84): the hook events the agent module catches. Any other event passes at
 // once, with no hub call. PreToolUse goes to guard/check (the sentinel's name today); the session events go to
-// session/events; the prompt events go to the typed commands (AB6).
+// session/events; the prompt events go to the typed commands (AB6); a tool call that ended goes to the checks (Work).
 func filters() map[string]bool {
-	return map[string]bool{"PreToolUse": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
+	return map[string]bool{"PreToolUse": true, "PostToolUse": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
 		"UserPromptSubmit": true, "UserPromptExpansion": true}
 }
 
@@ -61,6 +49,9 @@ type Place struct {
 	Foreign func(a *msg.Action) *msg.Verdict
 
 	Prompt func(chat, prompt string) (string, bool)
+	// Work does what the elements do at the start and the end of a session, before a compaction and after an edit, and
+	// gives their answer; env is the environment of the event. nil: they do nothing.
+	Work func(ev sio.Event, env map[string]string) sio.Answer
 	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
 	Missed func()
 }
@@ -82,22 +73,26 @@ type Bridge struct {
 	Session func(id string, open bool)
 	// Missed counts the calls that passed with no verdict; nil: nobody counts.
 	Missed *Missed
+	// Paths keeps the PATH of each open session, by its id: only the start of a session brings it, and an edit needs its
+	// programs. nil: an edit has the daemon's.
+	Paths *sync.Map
 }
 
 // pass gives the default answer: the call goes on.
 func pass() []byte { return []byte(`{}`) }
 
-// AnswerWait is how long the route works on a hook: under the 2 s after which the harness goes on with no answer
-// (AB1.5 H14), and over the wait of the hub's calls. A hook thus always gets an answer that says what happened.
-const AnswerWait = 1800 * time.Millisecond
+// answerWait is how long a hook waits for the route: a little less than the harness waits for the answer
+// (localdoor.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
+func answerWait(event string) time.Duration { return localdoor.Wait(event) - 200*time.Millisecond }
 
 // Route answers one hook post of the harness (route). A tool call whose answer does not come, because something in
 // the daemon is stuck or breaks, passes, and its answer says that nobody checked it. Such a call counts once, also when
 // the late route ends with no verdict after the answer.
 func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
+	event := localdoor.Event(body)
 	var late <-chan time.Time
 	if b.Clock != nil {
-		late = b.Clock.After(AnswerWait)
+		late = b.Clock.After(answerWait(event))
 	}
 	type result struct {
 		answer []byte
@@ -110,7 +105,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		r.broke = module.Caught(func() { r.answer = b.route(harness, body, header, missed) })
 		got <- r
 	}()
-	cause := "no answer within " + AnswerWait.String()
+	cause := "no answer within " + answerWait(event).String()
 	select {
 	case r := <-got:
 		if r.broke == nil {
@@ -119,14 +114,35 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		cause = r.broke.Error()
 	case <-late:
 	}
-	var m struct {
-		Hook string `json:"hook_event_name"`
-	}
-	if harness != "claude" || json.Unmarshal(body, &m) != nil || m.Hook != "PreToolUse" {
+	if harness != "claude" {
 		return pass()
 	}
-	code, out, errs := harnessio.Real{}.Answer(unchecked("pre-tool", cause, missed))
-	return httpForm(m.Hook, code, out, errs)
+	a := unfinished(event, cause)
+	if event == "PreToolUse" {
+		a = unchecked("pre-tool", cause, missed)
+	}
+	code, out, errs := harnessio.Real{}.Answer(a)
+	return httpForm(event, code, out, errs)
+}
+
+// unfinished is the answer of a hook whose work did not end in time, or broke. Silence would look like an edit with no
+// finding, and like a session that SE knows. At any other event nobody misses the work: no answer.
+func unfinished(event, cause string) sio.Answer {
+	a := sio.Answer{Notice: "SE did not finish its work for the hook " + event + ": " + cause}
+	switch event {
+	case "PostToolUse":
+		a.Event = "post-tool"
+		a.Context = "[SE] not checked yet: SE did not finish the check of this edit (" + cause + "), so that it names no " +
+			"finding does not mean that there is none; remedy: later, run se check on the file"
+	case "SessionStart":
+		a.Event = "session-start"
+		a.Context = "[SE] SE did not finish the start of this session (" + cause + "); remedy: run se status, which names the next step"
+	case "PreCompact":
+		a.Event = "pre-compact"
+	default:
+		return sio.Answer{}
+	}
+	return a
 }
 
 // route answers one hook post of the harness: {} unless the filter table catches the event and SE answers.
@@ -155,19 +171,34 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	if !ok {
 		return pass()
 	}
-	if p.project() {
-		b.Missed.scan(m.Record, m.Hook)
-	}
 	p.Missed = missed
 	env := map[string]string{}
-	for k, v := range b.Env {
-		env[k] = v
-	}
-	for hd, v := range headerVars() {
-		delete(env, v)
-		if s := header(hd); s != "" && !strings.HasPrefix(s, "$") { // "$SE_ROLE": the variable was not set
-			env[v] = s
+	maps.Copy(env, b.Env)
+	for hd, v := range localdoor.Headers() {
+		if hd != localdoor.PathHeader { // every other one is of the session that started the daemon
+			delete(env, v)
 		}
+		if s := header(hd); s != "" && !strings.HasPrefix(s, "$") { // "$SE_ROLE": the variable was not set
+			set(env, v, localdoor.Unescape(s))
+		}
+	}
+	if b.Paths != nil {
+		if path := header(localdoor.PathHeader); path != "" {
+			b.Paths.Store(m.Session, localdoor.Unescape(path))
+		} else if path, ok := b.Paths.Load(m.Session); ok {
+			set(env, "PATH", path.(string))
+		}
+		if m.Hook == "SessionEnd" {
+			b.Paths.Delete(m.Session)
+		}
+	}
+	if p.project() {
+		b.Missed.scan(m.Record, m.Hook, func(file string) {
+			if p.Work != nil {
+				args, _ := json.Marshal(map[string]string{"file_path": file})
+				p.Work(sio.Event{Kind: "post-tool", Dialect: harness, Name: "Edit", Args: string(args), Chat: m.Session, Cwd: m.Cwd, Raw: []byte(`{}`)}, env)
+			}
+		})
 	}
 	code, out, errs := RunAt(body, env, p)
 	if m.Hook == "UserPromptSubmit" && p.Prompt != nil {
@@ -176,6 +207,12 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		}
 	}
 	return httpForm(m.Hook, code, out, errs)
+}
+
+// set gives the variable name of env the value, in place of one that differs by its case: Windows writes Path.
+func set(env map[string]string, name, value string) {
+	maps.DeleteFunc(env, func(k, _ string) bool { return strings.EqualFold(k, name) })
+	env[name] = value
 }
 
 // httpForm gives the HTTP answer of a command answer (exit code, standard output, standard error): a refusal (exit

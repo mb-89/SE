@@ -18,14 +18,14 @@ import (
 func vcPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		ids := vc.NewIDs()
-		h.Each(func(top string, hb sio.Hub) func() { return startVCRead(env, top, hb, ids) })
+		h.Each(func(top string, hb sio.Hub) func() { return startVCRead(h.Memory, env, top, hb, ids) })
 		return func() {}, nil
 	}
 }
 
 // startVCRead answers vc/read and ids/take on h over the Git and the files of the workspace at top, and gives the
 // stop.
-func startVCRead(env map[string]string, top string, h sio.Hub, ids *vc.IDs) func() {
+func startVCRead(mem *files.Memory, env map[string]string, top string, h sio.Hub, ids *vc.IDs) func() {
 	p, err := h.Port(vc.ModuleName)
 	if err != nil {
 		return func() {}
@@ -46,7 +46,7 @@ func startVCRead(env map[string]string, top string, h sio.Hub, ids *vc.IDs) func
 		_ = g.Close()
 		return func() {}
 	}
-	fs := disk(env, top)
+	fs := disk(mem, env, top)
 	w := vc.Workspace{Files: fs, VCS: g, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
 		Branches: vc.NewBranchIDs(),
 		Used: func(prefix string, ids []string) ([]string, int, error) {

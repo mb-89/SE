@@ -8,6 +8,7 @@ import (
 	"se/internal/app"
 	"se/internal/hub"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/vcs"
 )
 
@@ -15,16 +16,16 @@ import (
 // in the daemon, whatever number of sessions and shells ask.
 func answers(env map[string]string, a app.Answerer) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() { return startAnswers(env, top, hb, a) })
+		h.Each(func(top string, hb sio.Hub) func() { return startAnswers(h.Memory, env, top, hb, a) })
 		return func() {}, nil
 	}
 }
 
 // startAnswers runs the answers a on the bus h of the workspace at top, over the real modules of the workspace, and gives
 // the stop. Answers that do not start leave their requests with no responder: the caller is told so.
-func startAnswers(env map[string]string, top string, h sio.Hub, a app.Answerer) func() {
+func startAnswers(mem *files.Memory, env map[string]string, top string, h sio.Hub, a app.Answerer) func() {
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads
-	x := modules(top, env, &opened, nil, time.Time{})
+	x := modules(top, env, &opened, nil, mem, time.Time{})
 	x.Hub = h
 	stop, err := a.Serve(x)
 	if err != nil {

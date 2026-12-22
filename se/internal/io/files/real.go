@@ -27,6 +27,9 @@ type Real struct {
 	Root string
 	Rules
 	Clock sio.Clock
+	// Memory is what the process remembers of the files that it read; nil: nothing.
+	Memory  *Memory
+	patient bool // Patient made it
 	// Private makes folders (privateFolder) and files that only the user reads: the hub's runtime folder, which holds
 	// tokens. Else folders get mode 0755 and files 0644.
 	Private bool
@@ -119,7 +122,7 @@ func (r Real) Holder(p string) (sio.Holder, bool) {
 		if _, err := os.Lstat(filepath.Join(filepath.FromSlash(dir), ".git")); err != nil {
 			return false, false
 		}
-		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir)})
+		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir), Memory: r.Memory})
 	})
 }
 
@@ -128,7 +131,12 @@ func (r Real) Read(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := ReadWhole(r.full(q, a))
+	var b []byte
+	if full := r.full(q, a); r.Memory == nil { // the hub's own files are no files of a project
+		b, err = ReadWhole(full)
+	} else {
+		b, err = r.Memory.read(full, r.patient)
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, sio.ErrNotFound
 	}

@@ -16,7 +16,7 @@ import (
 // program hands it to hub.Serve; the hub names neither (DEC-U88). MOD1.12 moves it into the process module program.
 func stepsPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() { return startSteps(disk(env, top), hb) })
+		h.Each(func(top string, hb sio.Hub) func() { return startSteps(disk(h.Memory, env, top), hb) })
 		return func() {}, nil
 	}
 }

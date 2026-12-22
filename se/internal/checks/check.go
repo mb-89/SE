@@ -242,6 +242,7 @@ type Result struct {
 	Missed []Missed  `json:"missed"`
 	Due    int       `json:"due"`             // the files that the owner did not check yet: ask again
 	Nodes  []Node    `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
+	Looks  []Look    `json:"looks,omitempty"` // its open looks, for an ask with looks
 }
 
 // add adds what a run found on other files.
@@ -348,7 +349,7 @@ func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
 	var open []Look
 	if on {
 		var err error
-		if open, err = looks(t.x, t.graph()); err != nil {
+		if open, _, err = looks(t.x, t.graph()); err != nil {
 			return nil, err
 		}
 	}

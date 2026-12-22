@@ -106,8 +106,8 @@ func TestRealPluginLoads(t *testing.T) {
 	if i < 0 || l.MCPServers[i].Status != "connected" {
 		t.Errorf("MCP server plugin:se:se: %+v", l.MCPServers)
 	}
-	// The command hooks of table H ran before the init line: the old start report, and the forwarder, which passes
-	// silently with SE's hub off. The HTTP hooks are R-1 of se-hook (AB1.5).
+	// The one command hook ran before the init line: the forwarder. With SE's hub off, a program of its own gives the start
+	// report. The HTTP hooks are R-1 of se-hook (AB1.5).
 	answered := map[string][]string{}
 	for _, line := range strings.Split(out, "\n") {
 		var h struct {
@@ -119,8 +119,8 @@ func TestRealPluginLoads(t *testing.T) {
 			answered[h.Event] = append(answered[h.Event], h.Output)
 		}
 	}
-	if start := answered["SessionStart"]; len(start) != 2 || !strings.Contains(strings.Join(start, "\n"), "mode: ") {
-		t.Errorf("SessionStart: %q; want two answers, one the old start report (mode:)", start)
+	if start := answered["SessionStart"]; len(start) != 1 || !strings.Contains(start[0], "mode: ") {
+		t.Errorf("SessionStart: %q; want one answer, the start report (mode:)", start)
 	}
 	if a, _ := run(x, "y\n", "remove", "--all"); a.Kind != cli.Done {
 		t.Fatalf("remove --all: %+v", a)
