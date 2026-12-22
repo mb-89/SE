@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/report",
+    "rule": "doc.value",
+    "observed": "[]",
+    "allowed": "a list"
+  }
+]

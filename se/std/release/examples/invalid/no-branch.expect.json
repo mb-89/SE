@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/branch",
+    "rule": "doc.missing",
+    "observed": "nothing",
+    "allowed": "!=\"\""
+  }
+]
