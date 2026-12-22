@@ -1,6 +1,6 @@
 //go:build !windows
 
-package files
+package osdoor_test
 
 import (
 	"os"
@@ -10,6 +10,9 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"se/internal/io/files"
+	"se/internal/resolve"
 )
 
 // A disk that is full in the middle of a write: every write says so, the old file stays whole, and no part of a new one
@@ -28,7 +31,7 @@ func TestRealFullDisk(t *testing.T) {
 		return
 	}
 	root := t.TempDir()
-	f := Real{Root: root, Rules: Rules{Owners: owned()}}
+	f := files.Real{Root: root, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)}}
 	if err := f.Write("modules.yaml", []byte("old\n"), "checks"); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +47,7 @@ func TestRealFullDisk(t *testing.T) {
 		},
 		"Append": func() error { return f.Append(".se/op.log", big, "learn") },
 		"Head":   func() error { _, err := f.Head(".se/sessions/new.yaml", big, "settings"); return err },
-		"Create": func() error { return Create(filepath.Join(root, "new"), big, 0o600) },
+		"Create": func() error { return files.Create(filepath.Join(root, "new"), big, 0o600) },
 	} {
 		if err := write(); err == nil {
 			t.Errorf("%s gives no error", name)

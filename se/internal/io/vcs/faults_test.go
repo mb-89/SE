@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -25,8 +24,8 @@ exec "$SE_GIT" "$@"
 // Each call of the door starts git once or more. When one of them fails, the call gives an error or the right answer,
 // never a wrong one, and an uncommitted change of the person is in the tree or in the stash.
 func TestAFailingGitIsAnError(t *testing.T) {
-	if os.Getenv("SE_REAL") != "1" || runtime.GOOS == "windows" {
-		t.Skip("real module and a shell script: set SE_REAL=1")
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
 	}
 	git, err := exec.LookPath("git")
 	if err != nil {
@@ -37,6 +36,9 @@ func TestAFailingGitIsAnError(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if now, _ := exec.LookPath("git"); now != filepath.Join(bin, "git") {
+		t.Skip("a shell script is no program on this machine")
+	}
 	t.Setenv("SE_GIT", git)
 	// world is a repository on main, with a commit on main and one on work since their base, a tag, a remote that has the
 	// base, a second working tree on side, and an uncommitted change of a.md.
