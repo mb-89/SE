@@ -19,14 +19,16 @@ const (
 	cliPath = "se/internal/cli"
 )
 
-// Place is one place of a file that makes an error out of the shape: its line, and what it lacks.
+// Place is one place of a file that makes an error out of the shape: its line, its code in one line, and what it lacks.
 type Place struct {
 	Line   int
+	Code   string
 	Misses []string
 }
 
 // source is the parsed file and what tells its error places.
 type source struct {
+	src      []byte
 	fset     *token.FileSet
 	imports  map[string]string // the local name of an import -> its path
 	in       string            // msgPath or cliPath in a file of that package, else ""
@@ -40,7 +42,7 @@ type source struct {
 // gives the value of a string constant that another file declares: of the package with the import path pkg, "" for
 // the file's own. An ID or a remedy of any other form is not followed. A file that does not parse has no place.
 func Find(p string, src []byte, declared func(id string) bool, constant func(pkg, name string) (string, bool)) []Place {
-	s := source{fset: token.NewFileSet(), imports: map[string]string{}, declared: declared, constant: constant}
+	s := source{src: src, fset: token.NewFileSet(), imports: map[string]string{}, declared: declared, constant: constant}
 	for _, own := range []string{msgPath, cliPath} {
 		if strings.HasSuffix("/"+path.Dir(p), strings.TrimPrefix(own, "se")) {
 			s.in = own
@@ -145,7 +147,8 @@ func (s *source) place(n ast.Node, id, remedy ast.Expr) {
 		}
 	}
 	if len(misses) > 0 {
-		s.out = append(s.out, Place{Line: s.fset.Position(n.Pos()).Line, Misses: misses})
+		from, to := s.fset.Position(n.Pos()), s.fset.Position(n.End())
+		s.out = append(s.out, Place{Line: from.Line, Code: strings.Join(strings.Fields(string(s.src[from.Offset:to.Offset])), " "), Misses: misses})
 	}
 }
 

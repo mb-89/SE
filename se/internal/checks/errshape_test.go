@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/io/files"
+	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
 
@@ -73,7 +75,8 @@ func TestErrShapeFollowsItsIDs(t *testing.T) {
 	if got := errsOf(w.open()); strings.Count(got, ErrRule) != 1 {
 		t.Fatalf("at the start: %q", got)
 	}
-	if got := strings.Join(w.edit(ids, plantErr()[ids]+"\n// a comment\n"), " "); got != ids {
+	w.edit(ids, plantErr()[ids]+"\n// a comment\n") // the first change after the start: what rests on the history is checked again
+	if got := strings.Join(w.edit(ids, plantErr()[ids]+"\n// a new comment\n"), " "); got != ids {
 		t.Errorf("an edit with the same constants checks %s", got)
 	}
 	w.edit(ids, "package plant\n\nconst Taken = \"plant.gone\"\n")
@@ -83,5 +86,125 @@ func TestErrShapeFollowsItsIDs(t *testing.T) {
 	w.edit(manifest, strings.ReplaceAll(plantErr()[manifest], "plant.taken", "plant.gone"))
 	if got := errsOf(w.open()); strings.Count(got, ErrRule) != 1 {
 		t.Errorf("the manifest declares it: %q", got)
+	}
+}
+
+// ER1.0, new 6.5 sentence: an error out of the shape that stood in the project at the last push is a warning. A new one,
+// and one that changed, has the level of the rule. So their number never grows.
+func TestErrShapeOldPlaces(t *testing.T) {
+	const (
+		bare  = "se/internal/plant/bare.go"
+		moved = "se/internal/plant/moved.go"
+		ids   = "se/internal/plant/ids.go"
+		decl  = "se/internal/plant/module.yaml"
+		head  = "package plant\n\nimport \"se/internal/cli\"\n\n"
+		old   = "var c = cli.Refuse(\"\", \"c\", \"r\")\n"
+		fresh = "var d = cli.Refuse(\"\", \"d\", \"r\")\n"
+	)
+	for name, c := range map[string]struct {
+		set  map[string]string // what the work changes; "" removes the file
+		look string
+		want string // the severities of the findings in look, by line
+	}{
+		"nothing changed":            {nil, bare, "warning"},
+		"other lines above it":       {map[string]string{bare: head + "// A comment.\n\n" + old}, bare, "warning"},
+		"in other white space":       {map[string]string{bare: head + "var c = cli.Refuse(\"\",\n\t\"c\", \"r\")\n"}, bare, "warning"},
+		"a new one beside it":        {map[string]string{bare: head + old + fresh}, bare, "warning error"},
+		"its words changed":          {map[string]string{bare: head + strings.Replace(old, `"c"`, `"other"`, 1)}, bare, "error"},
+		"a second one of its words":  {map[string]string{bare: head + old + strings.Replace(old, "var c", "var e", 1)}, bare, "warning error"},
+		"it moved to a new file":     {map[string]string{bare: "", moved: head + old}, moved, "warning"},
+		"a copy in a new file":       {map[string]string{moved: head + strings.Replace(old, "var c", "var e", 1)}, moved, "error"},
+		"the constant changed":       {map[string]string{ids: "package plant\n\nconst Taken = \"plant.gone\"\n"}, "se/internal/plant/p.go", "error"},
+		"the manifest lost its ID":   {map[string]string{decl: strings.ReplaceAll(plantErr()[decl], "plant.taken", "plant.other")}, "se/internal/other/o.go", "error"},
+		"the person set the level":   {map[string]string{"se.yaml": "rule.err.shape.level: error\n"}, bare, "error"},
+		"the manifest is a new file": {map[string]string{decl: "", "se/internal/plant/sub/module.yaml": "template: manifest/1\nelement: sub\n"}, "se/internal/plant/p.go", "error"},
+	} {
+		x := ruleWorld(t, plantErr())
+		if err := x.VCS.CheckoutNew("work"); err != nil {
+			t.Fatal(err)
+		}
+		for _, commit := range []bool{false, true} {
+			for p, text := range c.set {
+				if text == "" {
+					x.Files.(*files.Fake).Delete(p)
+				} else if err := x.Files.(*files.Fake).Seed(p, []byte(text)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if commit && c.set != nil {
+				if _, err := x.VCS.(*vcs.Fake).CommitAll("work", false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			res, err := Paths(x, "", []string{c.look})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, f := range res.of([]string{ErrRule}).Found {
+				got = append(got, f.Severity)
+			}
+			if strings.Join(got, " ") != c.want {
+				t.Errorf("%s, committed %v: %q; want %q", name, commit, got, c.want)
+			}
+		}
+	}
+}
+
+// An old error out of the shape does not stop a push that changes its file; a new one does.
+func TestErrShapeStopsOnlyTheNew(t *testing.T) {
+	const bare = "se/internal/plant/bare.go"
+	x := ruleWorld(t, plantErr())
+	if err := x.VCS.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	for add, want := range map[string]int{"// A comment.\n": 0, "var d = cli.Fail(\"\", \"d\", \"r\")\n": 1} {
+		_ = x.Files.(*files.Fake).Seed(bare, []byte(plantErr()[bare]+add))
+		if _, err := x.VCS.(*vcs.Fake).CommitAll("work", false); err != nil {
+			t.Fatal(err)
+		}
+		r, err := Blocking(x, []string{bare})
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, f := range r.Blocking {
+			if f.Rule == ErrRule {
+				n++
+			}
+		}
+		if n != want {
+			t.Errorf("%q: %d findings of err.shape stop the push; want %d", add, n, want)
+		}
+	}
+}
+
+// The owner checks an old place again when the history moves on: what it is measured against is another commit then.
+func TestErrShapeOldPlacesOfTheOwner(t *testing.T) {
+	const bare = "se/internal/plant/bare.go"
+	w := newOwned(t, plantErr())
+	level := func() (out string) {
+		t.Helper()
+		o, err := Open(w.x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range o.Findings {
+			if f.Rule == ErrRule {
+				out += f.Severity + " "
+			}
+		}
+		return out
+	}
+	if got := level(); got != "warning " {
+		t.Fatalf("at the start: %q", got)
+	}
+	w.edit(bare, strings.Replace(plantErr()[bare], `"c"`, `"changed"`, 1))
+	if got := level(); got != "error " {
+		t.Errorf("a changed place: %q", got)
+	}
+	w.edit(bare, plantErr()[bare])
+	if got := level(); got != "warning " {
+		t.Errorf("as it was: %q", got)
 	}
 }

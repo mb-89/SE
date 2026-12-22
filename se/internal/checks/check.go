@@ -497,13 +497,14 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 }
 
 // rule is a check of one kind of file. Its level in force comes from C04. A tree rule asks about the project too:
-// it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s).
+// it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s). checkFile sets the rule and the path of what find
+// gives, and the severity where find gives none.
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
-	tree  bool                                                      // it asks the item index, or reads the tree
-	whole bool                                                      // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
+	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding
+	tree  bool // it asks the item index, or reads the tree
+	whole bool // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
 }
 
 // fileRules are the rules that read one file: the checks built so far.
@@ -607,7 +608,11 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 			continue
 		}
 		for _, f := range r.find(t.x, t, p, b) {
-			f.Rule, f.Path, f.Severity = r.id, p, severity
+			if f.Severity == "" { // else the rule gave its own, which stands unless the person set the level
+				f.Severity = severity
+			}
+			f.Severity, _ = level(in, r.id, f.Severity)
+			f.Rule, f.Path = r.id, p
 			found = append(found, f)
 		}
 	}
