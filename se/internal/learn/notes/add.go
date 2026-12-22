@@ -24,6 +24,9 @@ const (
 	LogName      = "log/append"
 )
 
+// ShellSession is the session of a note that the person writes in a terminal, outside any chat.
+const ShellSession = "terminal"
+
 // Store is a private note store. Keep keeps the note (id, session, text) and says where it is (LN1.2).
 type Store interface {
 	Keep(note *msg.Note) (Kept, error)
@@ -53,9 +56,6 @@ func (s Local) Keep(n *msg.Note) (Kept, error) {
 	k, err := kept(answerOf(a))
 	return Kept{Note: k, Where: "locally"}, err
 }
-
-// ShellSession is the session of a note that the person writes in a shell of their own.
-const ShellSession = "own"
 
 // Learn is the note capture of the Learn element. It holds notes/open, a set of {id, session} keyed by id.
 type Learn struct {
@@ -174,6 +174,29 @@ func (l *Learn) write() error {
 		ms = append(ms, l.open[id])
 	}
 	return l.port.Write(OpenName, ms...)
+}
+
+// Held gives the open notes with their text, as the retro reads them on the port of the instance learn. The text of a
+// note that its store no longer gives stays empty.
+func Held(p sio.HubPort) ([]*msg.Note, error) {
+	v, err := p.Read(OpenName)
+	if err != nil {
+		return nil, err
+	}
+	var out []*msg.Note
+	for _, m := range v.Messages {
+		n, ok := m.(*msg.Note)
+		if !ok {
+			continue
+		}
+		if a, err := p.Call(LocalName, &msg.Note{Op: "return", ID: n.ID, Session: n.Session}); err == nil {
+			if t, ok := answerOf(a).(*msg.Note); ok {
+				n = t
+			}
+		}
+		out = append(out, n)
+	}
+	return out, nil
 }
 
 // answerOf gives the one message of an answer, or nil.

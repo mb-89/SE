@@ -88,6 +88,21 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 		}
 		check("docs/a.md", "no item REQ-BBBBB")
 	}
+	// The owner of the findings checks what changed by itself: no command asks for the new file, and the finding is there.
+	write("docs/z.md", item("REQ-DDDDD", "REQ-EEEEE"))
+	open := ""
+	for range 100 {
+		if open = do(se, "findings", "--open"); strings.Contains(open, "no item REQ-EEEEE") {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if !strings.Contains(open, "no item REQ-EEEEE") || !strings.Contains(open, "2 open") {
+		t.Errorf("se findings --open: %s\nwant the findings of docs/a.md and docs/z.md", open)
+	}
+	if out := do(se, "check", "--all"); !strings.HasPrefix(out, "checked 3 files: 2 findings") {
+		t.Errorf("se check --all: %s", out)
+	}
 	if out := do(se, "id", "REQ", "3"); strings.Count(out, "REQ-") != 3 {
 		t.Errorf("se id REQ 3: %s", out)
 	}

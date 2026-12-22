@@ -22,23 +22,22 @@ func TestTheBandFeedFollowsTheSession(t *testing.T) {
 	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)}
 	ev := func(s string) []byte { return []byte(s) }
 	world := barWorld()
-	_ = world.Seed("se.yaml", []byte("name: proj\n"))
-	RunWith(ev(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil, h.Hub(), world, nil, w)
+	RunAt(ev(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil, Place{Hub: h.Hub(), Files: world, Feed: w})
 	b, err := feed.Read(statusbar.File)
 	if err != nil || !strings.Contains(string(b), `"N":2`) {
 		t.Fatalf("after the session start: %s (%v); want the feed with N 2", b, err)
 	}
 	h.Given("work/state", "state/se-status.yaml")
 	_ = feed.Write(statusbar.File, []byte("old"), statusbar.Owner)
-	RunWith(ev(`{"session_id":"s-1","hook_event_name":"PreCompact","trigger":"auto"}`), nil, h.Hub(), world, nil, w)
+	RunAt(ev(`{"session_id":"s-1","hook_event_name":"PreCompact","trigger":"auto"}`), nil, Place{Hub: h.Hub(), Files: world, Feed: w})
 	if b, _ := feed.Read(statusbar.File); string(b) != "old" {
 		t.Errorf("a compaction wrote the feed: %s", b)
 	}
-	RunWith(ev(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"go on","cwd":"/work/proj"}`), nil, h.Hub(), world, nil, w)
+	RunAt(ev(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"go on","cwd":"/work/proj"}`), nil, Place{Hub: h.Hub(), Files: world, Feed: w})
 	if b, _ := feed.Read(statusbar.File); !strings.Contains(string(b), `"N":2`) {
 		t.Errorf("a prompt did not refresh the feed: %s", b)
 	}
-	if code, out, errs := RunWith(ev(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"go on"}`), nil, h.Hub(), barWorld(), nil, nil); code != 0 || out != "" || errs != "" {
+	if code, out, errs := RunAt(ev(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"go on"}`), nil, Place{Hub: h.Hub(), Files: barWorld()}); code != 0 || out != "" || errs != "" {
 		t.Errorf("no feed port: %d %q %q", code, out, errs)
 	}
 }
@@ -48,8 +47,10 @@ func TestNoBandFeedInAForeignProject(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)}
-	RunWith([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil, h.Hub(), barWorld(), nil, w)
-	RunWith([]byte(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"go on"}`), nil, h.Hub(), barWorld(), nil, w)
+	foreign := barWorld()
+	foreign.Delete("se.yaml")
+	RunAt([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil, Place{Hub: h.Hub(), Files: foreign, Feed: w})
+	RunAt([]byte(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"go on"}`), nil, Place{Hub: h.Hub(), Files: foreign, Feed: w})
 	if b, err := feed.Read(statusbar.File); err == nil {
 		t.Errorf("a foreign project got the feed: %s", b)
 	}
@@ -63,9 +64,8 @@ func TestBridgeheadFeedHasTheBeat(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	world := barWorld()
-	_ = world.Seed("se.yaml", []byte("name: proj\n"))
-	RunWith([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil,
-		h.Hub(), world, nil, &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)})
+	RunAt([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil,
+		Place{Hub: h.Hub(), Files: world, Feed: &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)}})
 	b, _ := feed.Read(statusbar.File)
 	if !strings.Contains(string(b), `"beat":`+strconv.FormatInt(beatAt.UnixMilli(), 10)) {
 		t.Errorf("the feed %s has no beat %d", b, beatAt.UnixMilli())

@@ -88,4 +88,6 @@ func (e *natsEnds) Request(subject string, data []byte, timeout time.Duration) (
 }
 
 // MainHost is the main of the real module host: RunHost on the real machine (MOD1.9.2).
-func MainHost(parts map[string]Part, names []string) int { return RunHost(realSys(), parts, names) }
+func MainHost(parts map[string]Part, names []string, orphan func(stand []byte)) int {
+	return RunHost(realSys(), parts, names, orphan)
+}

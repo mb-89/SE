@@ -59,6 +59,9 @@ const (
 	FindingSubject    = "host.finding" // Host.Finding
 	ClearSubject      = "host.clear"   // Host.Clear
 	SessionSubject    = "host.session" // Host.Session
+	// StandSubject carries what the hub has open: the module host keeps the last one, and gives it to the hub that it
+	// starts after a crash. It means nothing to the module host.
+	StandSubject = "host.stand"
 )
 
 // The operations on a workspace's bus: host.<op>.<workspace>.
@@ -430,16 +433,23 @@ func ValueReply(v sio.Value) OpReply {
 // RunHost is the module host's main (MOD1.9.2): lock, join the hub as the module HostName, start the named parts
 // with a Host from the forwarded subjects, say hello, and wait for the end of the connection. A name that parts
 // lacks ends it. It gives the exit code as Run does.
-func RunHost(s Sys, parts map[string]Part, names []string) int {
+//
+// orphan (nil: none) is called when the hub ended and left this process: a hub that ends in order ends it first. It
+// gets the last word of StandSubject.
+func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []byte)) int {
 	for _, n := range names {
 		if parts[n] == nil {
 			return ExitNoHub
 		}
 	}
-	return join(s, func(e Endpoints, hello Hello) (func(), error) {
+	var stand atomic.Pointer[[]byte]
+	code := join(s, func(e Endpoints, hello Hello) (func(), error) {
 		l, ok := e.(Link)
 		if !ok {
 			return nil, errors.New("the connection of the module host is no Link")
+		}
+		if _, err := l.Subscribe(StandSubject, func(b []byte) []byte { stand.Store(&b); return nil }); err != nil {
+			return nil, err
 		}
 		h := Remote(l, s.Env)
 		var stops []func()
@@ -457,4 +467,12 @@ func RunHost(s Sys, parts map[string]Part, names []string) int {
 		}
 		return stopAll, e.Publish(HelloSubject, mustJSON(hello))
 	})
+	if code == 0 && orphan != nil {
+		var b []byte
+		if p := stand.Load(); p != nil {
+			b = *p
+		}
+		orphan(b)
+	}
+	return code
 }

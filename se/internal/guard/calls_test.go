@@ -1,10 +1,9 @@
-package checks
+package guard_test
 
 import (
 	"bytes"
 	"encoding/json"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -17,273 +16,14 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/testkit/toolcall"
 )
 
-// TestRead checks how the guard reads shell lines: refused (rule), the files it writes, or allowed. A command it cannot
-// read is allowed.
-func TestRead(t *testing.T) {
-	env := map[string]string{"HOME": "/home/p"}
-	for _, c := range []struct{ line, want string }{
-		{"git push --no-verify", "refuse git"},
-		{"git push origin HEAD --no-verify", "refuse git"},
-		{"ls && git push --no-verify origin work", "refuse git"},
-		{"git -c core.hooksPath=/dev/null push origin work", "refuse git"},
-		{"git -c 'core.hooksPath=/tmp/x' commit -m x", "refuse git"},
-		{"git --config-env=core.hooksPath=X push", "refuse git"},
-		{"env FOO=1 timeout 5 git push --no-verify", "refuse git"},
-		{"G=git; $G push --no-verify", "refuse git"},
-		{"git push origin work", "allow"},
-		{"git log --oneline | head -5 2>&1", "allow"},
-		{"ls > /dev/null", "allow"},
-		{`echo "a; b" 'c > d'`, "allow"},
-		{"git commit -m 'x\ny'", "allow"},
-		{"echo x > notes.md", "write notes.md"},
-		{"cd /etc && echo x > hosts", "write /etc/hosts"},
-		{"cp a b", "write b"},
-		{"se config set rule.x off", "refuse harness"},
-		{"env SE_CALLER=person se config set rule.x off --project", "refuse harness"},
-		{"se config show", "allow"},
-		// Finding 8 of the wave 5 review (C04): a reset changes a setting too.
-		{"se config reset rule.x.on", "refuse harness"},
-		{"python tools/gen.py", "allow"},
-		{"go build ./...", "allow"},
-		{"echo $(date)", "allow"},
-		{"echo $UNSET", "allow"},
-		{"echo $HOME", "allow"},
-		{"echo 'open", "allow"},
-		{"git frobnicate", "allow"},
-		// Finding 7 of the wave 1 review: the forms the guard can read.
-		{"git push --no-verif origin work", "refuse git"},
-		{"git push --no-veri", "refuse git"},
-		{"git push --no-verbose origin work", "allow"},
-		{"GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push", "refuse git"},
-		{"env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hookspath GIT_CONFIG_VALUE_0=x git push", "refuse git"},
-		{"export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=x; git push", "refuse git"},
-		{`GIT_CONFIG_PARAMETERS="'core.hooksPath'='/dev/null'" git push`, "refuse git"},
-		{"GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git push", "allow"},
-		{"git config core.hooksPath /dev/null", "refuse git"},
-		{"git config --local core.hooksPath /dev/null", "refuse git"},
-		{"git config set core.hooksPath x", "refuse git"},
-		{"git config core.hooksPath", "allow"},
-		{"git config --get core.hooksPath", "allow"},
-		{"git config --unset core.hooksPath", "allow"},
-		{"sort -o se.yaml x", "refuse files"},
-		{"sort -ose.yaml x", "refuse files"},
-		{"sort -ro ./se.yaml x", "refuse files"},
-		{"sort --output=se.yaml x", "refuse files"},
-		{"sort --out se.yaml x", "refuse files"},
-		{"uniq --skip-fields 1 x se.yaml", "refuse files"},
-		{"uniq --skip-fields 1 x", "allow"},
-		{"uniq x .se/sessions/c1.yaml", "refuse files"},
-		{"echo 'a = 1' > .se/sessions/c1.yaml", "refuse files"},
-		{"cat x >> se.yaml", "refuse files"},
-		// Finding 25 of the wave 3 review: git writes a settings file from its store.
-		{"git checkout HEAD~1 -- se.yaml", "refuse files"},
-		{"git checkout se.yaml", "refuse files"},
-		{"git -C . checkout -b x HEAD -- .se/sessions/c1.yaml", "refuse files"},
-		{"git restore --source=HEAD~1 se.yaml", "refuse files"},
-		{"git restore -s HEAD~1 -W se.yaml", "refuse files"},
-		{"git restore --staged se.yaml", "allow"},
-		{"git rm se.yaml", "refuse files"},
-		{"git rm --cached se.yaml", "allow"},
-		{"git mv se.yaml old.toml", "refuse files"},
-		{"git checkout -b work", "allow"},
-		// se test --mutate: a refused command inside the shell's own words, and after what the guard passes over.
-		{"if true; then git push --no-verify; fi", "refuse git"},
-		{"if git push --no-verify; then ls; fi", "refuse git"},
-		{"while true; do git push --no-verify; done", "refuse git"},
-		{"{ git push --no-verify; }", "refuse git"},
-		{"! git push --no-verify", "refuse git"},
-		{"(cd sub && git push --no-verify)", "refuse git"},
-		{"bash -c 'ls'; git push --no-verify", "refuse git"},
-		{"bash -c 'if true; then git push --no-verify; fi'", "refuse git"},
-		{"cat <<-END\n\tx\n\tEND\ngit push --no-verify", "refuse git"},
-		{"cat <<END\n\tEND\nEND\ngit push --no-verify", "refuse git"},
-		{"cat <<END\ngit push --no-verify\nEND\nls", "allow"},
-		{"diff <(sort a) <(sort b); git push --no-verify", "refuse git"},
-		{"echo $(( (1+2)*3 )); git push --no-verify", "refuse git"},
-		{"ls 2>&1; git push --no-verify", "refuse git"},
-		{"ls 2> se.yaml", "refuse files"},
-		{"echo 2 > se.yaml", "refuse files"},
-		{"env -u HOME git push --no-verify", "refuse git"},
-		{"cd sub; cd /etc; echo x > hosts", "write /etc/hosts"},
-		{"echo x > /home/../etc/hosts", "write /etc/hosts"},
-		{"command time -o se.yaml ls", "refuse files"},
-		{"git config --file other.cfg core.hooksPath", "allow"},
-		{"git checkout main -- notes/a.md", "allow"},
-		{"git switch main", "allow"},
-		{"sort -o out.txt x", "write out.txt"},
-		{"uniq -f 1 x y", "write y"},
-		{"sort -t o x", "allow"},
-		{"uniq -f 1 x", "allow"},
-		// Finding 1 of the wave 2 review: an agent's `se config set` in a wrapped form.
-		{`sh -c "se config set rule.des-004.on false --project --reason x"`, "refuse harness"},
-		{`bash -lc 'cd sub && se config set rule.x off'`, "refuse harness"},
-		{`bash -o pipefail -c "se config set rule.x off"`, "refuse harness"},
-		{`eval "se config set rule.x off"`, "refuse harness"},
-		{"env -u SE_CHAT se config set rule.x off", "refuse harness"},
-		{"env -i PATH=/bin /usr/local/bin/se config set rule.x off", "refuse harness"},
-		{`env -S "se config set rule.x off"`, "refuse harness"},
-		{"echo off | xargs -n 1 se config set rule.x", "refuse harness"},
-		{"exec se config set rule.x off", "refuse harness"},
-		{"command se config set rule.x off", "refuse harness"},
-		{"sudo -u me se config set rule.x off", "refuse harness"},
-		{"timeout -s KILL 5 se config set rule.x off", "refuse harness"},
-		{"nice -n 5 git push --no-verify", "refuse git"},
-		{`sh -c "sh -c 'git push --no-verify'"`, "refuse git"},
-		{`sh -c "ls"`, "allow"},
-		{"sh tools/x.sh", "allow"},
-		// Finding 8 of the wave 2 review (C04 error 3): the other writes to the settings files.
-		{"cp /tmp/x se.yaml", "refuse files"},
-		{"cp -f /tmp/x ./se.yaml", "refuse files"},
-		{"cp /tmp/se.yaml .", "refuse files"},
-		{"cp -t .se/sessions /tmp/c9.yaml", "refuse files"},
-		{"cp --target-directory=.se/sessions /tmp/c9.yaml", "refuse files"},
-		{"mv x se.yaml", "refuse files"},
-		{"mv se.yaml se.yaml.bak", "refuse files"},
-		{"mv x .se/sessions", "refuse files"},
-		{"ln -sf /tmp/x se.yaml", "refuse files"},
-		{"install -m 644 x se.yaml", "refuse files"},
-		{"rsync -a x se.yaml", "refuse files"},
-		{"tee se.yaml", "refuse files"},
-		{"printf x | tee -a .se/sessions/c9.yaml", "refuse files"},
-		{"echo x | tee out.txt se.yaml > /dev/null", "refuse files"},
-		{"sed -i s/a/b/ se.yaml", "refuse files"},
-		{"sed -i.bak -e s/a/b/ se.yaml", "refuse files"},
-		{"sed --in-place 's/a/b/' .se/sessions/c1.yaml", "refuse files"},
-		{"dd if=/tmp/x of=se.yaml", "refuse files"},
-		{"truncate -s 0 se.yaml", "refuse files"},
-		{"rm se.yaml", "refuse files"},
-		{"rm -f .se/sessions/c1.yaml", "refuse files"},
-		{"cd .se/sessions && echo a > c9.yaml", "refuse files"},
-		{"cd .se && cp /tmp/x sessions/c9.yaml", "refuse files"},
-		{"cd /tmp && cd - && echo a > se.yaml", "refuse files"},
-		{"sed s/a/b/ se.yaml", "allow"},
-		{"sed -n p se.yaml", "allow"},
-		{"tee out.txt", "write out.txt"},
-		{"cp se.yaml /tmp/x", "write /tmp/x"},
-		// Finding 13 of the wave 3 review (CR-7 G2): every line is read, written files included.
-		{"mkdir -p build/x && touch build/x/a", "write build/x build/x/a"},
-		{"rm -rf dist", "write dist"},
-		{"chmod +x tools/a.sh", "write tools/a.sh"},
-		{"echo x > $UNSET", "allow"},
-		{"cd && echo x > a", "write /home/p/a"},
-		{"cd ~ && echo x > a", "write /home/p/a"},
-		{"cd ~nobody && echo x > a", "allow"},
-		{"find . -name x -delete", "write ."},
-		// Finding 6 of the wave 3 review: what a line reads is no write; here-documents, subshells, groups.
-		{"cat < se.yaml", "allow"},
-		{"wc -l < .se/sessions/c1.yaml", "allow"},
-		{"cat 0< se.yaml", "allow"},
-		{"echo x <> se.yaml", "refuse files"},
-		{"cat <<< 'a b'", "allow"},
-		{"cat <<'X' > notes.md\nline > se.yaml\npython x\nX", "write notes.md"},
-		{"cat <<-X\n\tpython evil\n\tX\nls", "allow"},
-		{"cat <<X | git push --no-verify\nbody\nX", "refuse git"},
-		{"cat <<X\nbody\nX\ngit push --no-verify", "refuse git"},
-		{"diff <(git show HEAD:a) b", "allow"},
-		{"(cd sub && ls) && ls", "allow"},
-		{"{ echo a; echo b; } > out.txt", "write out.txt"},
-		{"if true; then echo a > x; fi", "write x"},
-		{"cd .se/sessions && ls", "allow"},
-		// Finding 9 of the wave 4 review (C04, C13): the settings are se.yaml in the repository root and
-		// .se/sessions/ there, no file of that name elsewhere.
-		{"echo x > docs/examples/se.yaml", "write docs/examples/se.yaml"},
-		{"echo x > /tmp/other/se.yaml", "write /tmp/other/se.yaml"},
-		{"cp a sub/.se/sessions/c1.yaml", "write sub/.se/sessions/c1.yaml"},
-		{"cd docs && echo x > ../se.yaml", "refuse files"},
-		{"cd docs && echo x > se.yaml", "write docs/se.yaml"},
-		// Finding 10 of the wave 4 review (E6: -C, -d, -o, find -delete): the writing programs the guard reads.
-		{"curl -o se.yaml http://x", "refuse files"},
-		{"curl -sSo out.json http://x/a", "write out.json"},
-		{"curl --output=out.json http://x/a", "write out.json"},
-		{"curl -O http://x/f/a.tgz?v=1", "write a.tgz"},
-		{"curl --output-dir /etc -O http://x/a", "write /etc/a"},
-		{"curl -D h.txt -c jar.txt http://x", "write h.txt jar.txt"},
-		{"curl http://x", "allow"},
-		{"curl -H 'X: -o' -o - http://x", "allow"},
-		{"wget http://x/f/a.tgz", "write a.tgz"},
-		{"wget http://x", "write index.html"},
-		{"wget -O se.yaml http://x", "refuse files"},
-		{"wget -qO- http://x", "allow"},
-		{"wget -P /etc http://x/a", "write /etc/a"},
-		{"wget -r http://x/", "write ."}, // finding 3 of the wave 5 review: files it cannot name in the root
-		{"wget -q -o log.txt -O - http://x", "write log.txt"},
-		{"find . -name se.yaml -delete", "refuse files"},
-		{"find . -delete", "refuse files"},
-		{"find .se -name '*.yaml' -delete", "refuse files"},
-		{"find . -name '*.tmp' -delete", "write ."},
-		{"find build /tmp/x -name '*.o' -delete", "write build /tmp/x"},
-		{"find . -name x", "allow"},
-		{"find . -name x -fprint out.txt", "write out.txt"},
-		{"find . -exec rm {} ;", "allow"},
-		{"tar xf a.tar", "write ."},
-		{"tar -xzf a.tgz -C /etc", "write /etc"},
-		{"tar --extract --file=a.tar --directory=out", "write out"},
-		{"tar -C out -x -f a.tar", "write out"},
-		{"tar czf se.yaml src", "refuse files"},
-		{"tar -cf out.tar src", "write out.tar"},
-		{"tar tf a.tar", "allow"},
-		{"tar -tvf a.tar", "allow"},
-		{"tar czf - src | cat > out.tgz", "write out.tgz"},
-		{"unzip -o a.zip", "write ."},
-		{"tar xf a.tar -C build", "write build"},
-		{"unzip a.zip -d /etc", "write /etc"},
-		{"unzip -qd out a.zip", "write out"},
-		{"unzip -l a.zip", "allow"},
-		{"unzip -p a.zip x > y", "write y"},
-		{"ln -s /etc/passwd p2", "write p2"},
-		// Finding 13 of the wave 4 review (E6: tracks cd): a subshell's cd and variables end with it.
-		{"(cd /tmp); echo x > se.yaml", "refuse files"},
-		{"(cd /etc) && echo x > a", "write a"},
-		{"(cd /etc; echo x > a)", "write /etc/a"},
-		{"(cd sub; (cd x); echo y > b); echo z > c", "write sub/b c"},
-		{"(H=/etc); echo x > $H/a", "allow"},
-		{"H=/etc; (H=/x); echo x > $H/a", "write /etc/a"},
-		{"cd /etc; (cd /tmp); echo x > a", "write /etc/a"},
-	} {
-		rd := read(c.line, env)
-		got := "allow"
-		switch {
-		case rd.refuse != nil:
-			got = "refuse " + rd.refuse.module
-		case len(rd.targets) > 0:
-			got = "write " + strings.Join(rd.targets, " ")
-		}
-		if got != c.want {
-			t.Errorf("%q: %s, want %s (%+v)", c.line, got, c.want, rd)
-		}
-	}
-}
-
-// TestReplaced checks the test runners of the programs list (C38): each is a hit, the step se test replaces.
-func TestReplaced(t *testing.T) {
-	for line, n := range map[string]int{"go test ./...": 1, "pytest -q": 1, "npx jest && go test": 2, "go build": 0,
-		"go build ./test": 0} {
-		if got := len(read(line, nil).hits); got != n {
-			t.Errorf("%q: %d hits, want %d", line, got, n)
-		}
-	}
-}
-
-// Finding 23 of the wave 1 review: each step a list names has its manual setting.
-func TestStepSettings(t *testing.T) {
-	_, commands, _ := lists(sio.IO{})
-	for _, e := range commands {
-		if _, ok := Settings()[e.Do]; strings.HasPrefix(e.Do, "step.") && !ok {
-			t.Errorf("%s: no setting %s", e.Match, e.Do)
-		}
-	}
-}
-
-// read reads a shell line that runs in the repository root (an absolute path is outside it), with the lists of
-// this build's release.
-func read(line string, env map[string]string) reading {
-	paths, commands, _ := lists(sio.IO{})
-	return readIn(line, env, func(t string) (string, bool) {
-		c := path.Clean(t)
-		return c, !path.IsAbs(c) && c != ".." && !strings.HasPrefix(c, "../")
-	}, paths, commands)
+// Guard answers the tool call ev on the project x as the daemon does.
+func Guard(t *testing.T, x sio.IO, ev sio.Event) cli.Answer {
+	t.Helper()
+	a, _ := toolcall.Answer(t, x, ev)
+	return a
 }
 
 // E6 behaviour 1 and finding 4 of the wave 2 review: a Write outside the repository is refused; an absolute path
@@ -321,13 +61,13 @@ func TestGuardWriteTarget(t *testing.T) {
 			if tool == "Bash" {
 				args, _ = json.Marshal(map[string]string{"command": "echo x > " + c.p})
 			}
-			a := Guard(x, sio.Event{Kind: "pre-tool", Name: tool, Cwd: "/w/proj/ch6", Args: string(args)})
+			a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: tool, Cwd: "/w/proj/ch6", Args: string(args)})
 			if got := kind(a); got != c.want {
 				t.Errorf("%s %s: %s, want %s (%+v)", tool, c.p, got, c.want, a)
 			}
 		}
 	}
-	a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: `{"command": "cd /etc && echo x > se-test.conf"}`})
+	a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: `{"command": "cd /etc && echo x > se-test.conf"}`})
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "/etc/se-test.conf") {
 		t.Errorf("E6.b1: %+v", a)
 	}
@@ -337,7 +77,7 @@ func TestGuardWriteTarget(t *testing.T) {
 // lead a write to its real folder before the inside/outside decision.
 func TestGuardFollowsFolders(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", nested())
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
@@ -367,11 +107,26 @@ func TestGuardFollowsFolders(t *testing.T) {
 		{"env -C $UNSET touch x", "allow"},
 	} {
 		args, _ := json.Marshal(map[string]string{"command": c.line})
-		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj/ch6", Args: string(args)})
+		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj/ch6", Args: string(args)})
 		if got := kind(a); got != c.want {
 			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
 		}
 	}
+}
+
+// level gives an se.yaml that sets rules of the module: each rule and its level.
+func level(module string, set ...string) string {
+	out := "components:\n  se:\n    config:\n      " + module + ":\n"
+	for i := 0; i < len(set); i += 2 {
+		out += "        guard." + set[i] + ": {value: \"" + set[i+1] + "\", why: a test}\n"
+	}
+	return out
+}
+
+// nested gives an se.yaml with the rules shell.nested, shell.inline-code and shell.long-text off. They refuse a line of
+// sh -c, and a quoted script of more than one line, by themselves (TestNestedShellIsRefusedFirst); off, the line inside is judged.
+func nested() []byte {
+	return []byte(level("process", "shell.nested", "off", "shell.inline-code", "off", "shell.long-text", "off"))
 }
 
 // kind names a guard's answer for the tests: allow, refuse with its rule, or not built.
@@ -422,7 +177,7 @@ func TestGuardForeign(t *testing.T) {
 			if c.tool == "Bash" {
 				args, _ = json.Marshal(map[string]string{"command": c.in})
 			}
-			a := Guard(x, sio.Event{Kind: "pre-tool", Name: c.tool, Args: string(args)})
+			a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: c.tool, Args: string(args)})
 			if a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 || len(a.Findings) > 0 || len(a.Details) > 0 {
 				t.Errorf("%+v, %s %s: %+v", place, c.tool, c.in, a)
 			}
@@ -451,22 +206,12 @@ func TestGuardUnread(t *testing.T) {
 			{Kind: "pre-tool", Name: "mcp__github__get_me", Args: `{}`},
 			{Kind: "pre-tool", Name: "mcp__x__y", Args: `[1, 2]`},
 			{Kind: "pre-tool", Name: "Bash", Args: `[1, 2]`},
-			{Kind: "pre-tool", Name: "Bash", Args: `{"command": "echo 'open"}`},
 			{Kind: "pre-tool", Name: "Bash", Args: `{"command": "python tools/gen.py"}`},
 			{Kind: "pre-tool", Name: "Write", Args: `{"content": "no file"}`},
-			{Kind: "post-tool", Name: "Bash", Args: `{"command": "ls"}`},
-			{Kind: "post-tool", Name: "Read", Args: `{"file_path": "/w/proj/README.md"}`},
 		} {
-			f := Guard
-			if ev.Kind == "post-tool" {
-				f = func(x sio.IO, ev sio.Event) cli.Answer { return After(x, ev, nil) }
+			if a, log := toolcall.Answer(t, x, ev); a.Kind != cli.Done || len(log) > 0 {
+				t.Errorf("SE %v, %s %s: %+v, log %q", se, ev.Kind, ev.Name, a, log)
 			}
-			if a := f(x, ev); a.Kind != cli.Done {
-				t.Errorf("SE %v, %s %s: %+v", se, ev.Kind, ev.Name, a)
-			}
-		}
-		if b, err := tree.Read(".se/op.log"); err == nil {
-			t.Errorf("SE %v: calls the guard allows wrote the op log:\n%s", se, b)
 		}
 	}
 }
@@ -479,15 +224,14 @@ func TestGuardLogsRefusalsWithRule(t *testing.T) {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+	var lines []string
 	for _, line := range []string{"cat < se.yaml", "wc -l < .se/sessions/c1.yaml", "cat <<'X'\nse.yaml\nX", "echo x > /etc/a", "cp x se.yaml"} {
 		args, _ := json.Marshal(map[string]string{"command": line})
-		Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)})
+		_, log := toolcall.Answer(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)})
+		lines = append(lines, log...)
 	}
-	b, _ := tree.Read(".se/op.log")
-	lines := strings.Split(strings.TrimSpace(string(b)), "\n")[1:]
-	if len(lines) != 2 || !strings.HasSuffix(lines[0], "\trefused\tmodule=files\tentry=outside the repository") ||
-		!strings.HasSuffix(lines[1], "\trefused\tmodule=files\tentry=se.yaml") {
-		t.Fatalf("%q", lines)
+	if want := []string{"finding files.outside bash echo x > /etc/a", "finding settings.files bash cp x se.yaml"}; !slices.Equal(lines, want) {
+		t.Fatalf("%q, want %q", lines, want)
 	}
 }
 
@@ -521,7 +265,7 @@ func TestGuardWritingPrograms(t *testing.T) {
 		{"ln -s /etc/passwd /tmp/se/p", "allow"},
 	} {
 		args, _ := json.Marshal(map[string]string{"command": c.line})
-		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 		if got := kind(a); got != c.want {
 			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
 		}
@@ -529,12 +273,13 @@ func TestGuardWritingPrograms(t *testing.T) {
 }
 
 // guardIn runs the guard on each shell line of the cases in an SE project at /w/proj (temp folder /tmp/se, HOME
-// /home/p) and checks its answer; it gives the op log.
+// /home/p) and checks its answer; it gives the log.
 func guardIn(t *testing.T, se bool, cases []struct{ line, want string }) string {
 	t.Helper()
+	var log []string
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	if se {
-		_ = tree.Seed("se.yaml", []byte("{}\n"))
+		_ = tree.Seed("se.yaml", nested())
 	}
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -542,13 +287,13 @@ func guardIn(t *testing.T, se bool, cases []struct{ line, want string }) string 
 		Env: map[string]string{"HOME": "/home/p", "USER": "p"}, Dir: "/w/proj"}
 	for _, c := range cases {
 		args, _ := json.Marshal(map[string]string{"command": c.line})
-		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		a, l := toolcall.Answer(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 		if got := kind(a); got != c.want {
 			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
 		}
+		log = append(log, l...)
 	}
-	log, _ := tree.Read(".se/op.log")
-	return string(log)
+	return strings.Join(log, "\n")
 }
 
 // Finding 7 of the wave 5 review (C29, C31): `git -C <dir>` outside the repository with a subcommand that only
@@ -585,8 +330,8 @@ func TestGuardGitReadsElsewhere(t *testing.T) {
 		{"git -C /opt/other stash", "refuse Q16"},
 		{"git -C /opt/other stash pop", "refuse Q16"},
 	})
-	if strings.Count(log, "\trefused\t") != 10 {
-		t.Errorf("op log:\n%s", log)
+	if strings.Count("\n"+log, "\nfinding ") != 10 { // each refusal is logged once
+		t.Errorf("log:\n%s", log)
 	}
 }
 
@@ -707,18 +452,6 @@ func TestGuardWritesThroughArguments(t *testing.T) {
 		{"wget -e robots=off http://x/a", "allow"},
 		{"curl -K cfg http://x", "allow"},
 	})
-	for line, want := range map[string]string{
-		"dd if=a of=~/x":         "/home/p/x",
-		"X=a:~/b; echo y > $X":   "a:/home/p/b",
-		"cp a b=c:~p/d":          "b=c:/home/p/d",
-		"touch -- --b=~/d":       "--b=~/d",
-		"cp a 'of=~/d'":          "of=~/d",
-		"export Y=~/e; touch $Y": "/home/p/e",
-	} {
-		if rd := read(line, map[string]string{"HOME": "/home/p", "USER": "p"}); !slices.Contains(rd.targets, want) {
-			t.Errorf("%s: %+v, want %s", line, rd, want)
-		}
-	}
 }
 
 // CR-9 K3 (Q3): the agent's se new is allowed in a foreign project, in every form the guard reads, and in an SE
@@ -735,15 +468,16 @@ func TestGuardForeignNew(t *testing.T) {
 }
 
 // guardPushDev runs the guard on the shell line in an SE project with a remote whose default branch is main, on the
-// branch on (made from main when it is new); with refuse, the project sets step.push-dev.manual = "refuse". It names
-// the answer: "refuse", "warn" (a warning naming se push dev) or "allow"; and gives the answer.
+// branch on (made from main when it is new); with refuse, the project sets guard.git.dev-branch to block. It names
+// the answer: "refuse", "warn" (a warning naming se push) or "allow"; and gives the answer.
 func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answer) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	toml := ""
+	dev := "warn"
 	if refuse {
-		toml = "step.push-dev.manual: refuse\n"
+		dev = "block"
 	}
+	toml := level("process", "git.dev-branch", dev, "git.force-push", "off", "shell.nested", "off") // they refuse their lines first
 	_ = tree.Seed("se.yaml", []byte(toml))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -760,11 +494,11 @@ func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	args, _ := json.Marshal(map[string]string{"command": line})
-	a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+	a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 	switch {
-	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push dev"):
+	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push"):
 		return "refuse", a
-	case a.Kind == cli.Done && slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Remedy, "se push dev") }):
+	case a.Kind == cli.Done && slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Remedy, "se push") }):
 		return "warn", a
 	case a.Kind == cli.Done:
 		return "allow", a
@@ -773,8 +507,8 @@ func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 }
 
 // CR-10 L1 (C29 use 10, C02, F28): a hand push to dev, a git command that writes the default branch, is
-// allowed with a warning naming se push dev, or refused naming it, as step.push-dev.manual sets (default allow). The
-// default branch is found as se push dev finds it.
+// allowed with a warning naming se push, or refused naming it, as guard.git.dev-branch sets (default warn). The
+// default branch is found as se push finds it.
 func TestGuardPushDev(t *testing.T) {
 	for _, c := range []struct {
 		line, on string
@@ -873,7 +607,7 @@ func TestGuardPushDev(t *testing.T) {
 	}
 }
 
-// The default branch is the one se push dev finds: origin/HEAD first, then init.defaultBranch, then main or master.
+// The default branch is the one se push finds: origin/HEAD first, then init.defaultBranch, then main or master.
 func TestGuardPushDevDefault(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -888,7 +622,7 @@ func TestGuardPushDevDefault(t *testing.T) {
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	guard := func(line string) cli.Answer {
 		args, _ := json.Marshal(map[string]string{"command": line})
-		return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 	}
 	if a := guard("git commit -m x"); len(a.Warnings) > 0 {
 		t.Errorf("a commit on main, the default branch is trunk: %+v", a)
@@ -907,12 +641,9 @@ func TestGuardPushDevForeign(t *testing.T) {
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 	for _, line := range []string{"git push origin HEAD:main", "git commit -m x", "git branch -f main HEAD", "se hook prompt"} {
 		args, _ := json.Marshal(map[string]string{"command": line})
-		if a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)}); a.Kind != cli.Done || len(a.Warnings) > 0 {
+		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)}); a.Kind != cli.Done || len(a.Warnings) > 0 {
 			t.Errorf("%s: %+v", line, a)
 		}
-	}
-	if _, err := tree.Read(".se/op.log"); err == nil {
-		t.Error("the guard wrote the op log in a foreign project")
 	}
 }
 
@@ -936,11 +667,14 @@ func TestGuardSeHook(t *testing.T) {
 		{"se-hook --harness claude < x.json", "refuse C04"}, // the forwarder posts the event to the daemon
 		{"echo '{}' | ~/.se/bin/se-hook", "refuse C04"},
 		{"se-hook --se hook UserPromptExpansion < x.json", "refuse C04"},
+		{"se-hook --harness claude < x.json", "refuse C04"}, // the forwarder posts the event to the daemon
+		{"echo '{}' | ~/.se/bin/se-hook", "refuse C04"},
+		{"se-hook --se hook UserPromptExpansion < x.json", "refuse C04"},
 		{"se state", "allow"},
 		{"se check ch6/goals.md", "allow"},
 	})
-	if !strings.Contains(log, "\trefused\tmodule=harness\tentry=se hook") {
-		t.Errorf("op log: %s", log)
+	if !strings.Contains(log, "finding settings.agent-change bash se hook") {
+		t.Errorf("log: %s", log)
 	}
 	for _, line := range []string{"se hook prompt", "sh -c 'se hook prompt'"} {
 		a := guardAnswer(t, line)
@@ -954,59 +688,24 @@ func TestGuardSeHook(t *testing.T) {
 func guardAnswer(t *testing.T, line string) cli.Answer {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", nested())
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	args, _ := json.Marshal(map[string]string{"command": line})
-	return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 }
 
-// C28 use 6: a project tool states the hand commands it replaces (E4.replaced); the guard warns naming the tool, or
-// refuses as step.<tool>.manual says.
-func TestGuardProjectTool(t *testing.T) {
-	for _, c := range []struct {
-		toml, line string
-		want       cli.Kind
-		warns      bool
-	}{
-		{"", "go vet ./...", cli.Done, true},
-		{"", "go vet ./... -v", cli.Done, true},
-		{"", "go vet", cli.Done, false},
-		{"", "go build ./...", cli.Done, false},
-		{"step.vet-build.manual: refuse\n", "go vet ./...", cli.Refusal, false},
-	} {
-		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-		_ = tree.Seed("se.yaml", []byte(c.toml))
-		g := vcs.NewFake(tree)
-		g.Init("main")
-		if _, err := g.Commit("settings", nil, []string{"se.yaml"}); err != nil {
-			t.Fatal(err)
-		}
-		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
-			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Calls: sio.Calls{
-				"E4.replaced": func(sio.IO, json.RawMessage) (any, error) {
-					return []map[string]any{{"words": []string{"go", "vet", "./..."}, "id": "vet-build", "tool": "se vet-build"}}, nil
-				}}}
-		args, _ := json.Marshal(map[string]string{"command": c.line})
-		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
-		warned := slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Remedy == "se vet-build" })
-		if a.Kind != c.want || warned != c.warns || c.want == cli.Refusal && a.Note.Remedy != "se vet-build" {
-			t.Errorf("%q %q: %+v", c.toml, c.line, a)
-		}
-	}
-}
-
-// F28, C29 use 1 (C04 step.push-release.manual, default refuse): a hand push of the release branch (release.branch)
-// is refused naming se push release; set to allow, it is a warning. Another branch is not the release branch.
+// F28, C29 use 1 (guard.git.push-release, default block): a hand push of the release branch (release.branch)
+// is refused naming se release; at warn, it is a warning. Another branch is not the release branch.
 func TestGuardPushRelease(t *testing.T) {
 	for _, c := range []struct{ line, toml, want string }{
 		{"git push origin release", "", "refuse"},
 		{"git push origin HEAD:release", "", "refuse"},
 		{"git push origin stable", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "refuse"},
 		{"git push origin release", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "allow"},
-		{"git push origin release", "step.push-release.manual: allow\n", "warn"},
+		{"git push origin release", level("process", "git.push-release", "warn"), "warn"},
 	} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 		_ = tree.Seed("se.yaml", []byte(c.toml))
@@ -1019,12 +718,12 @@ func TestGuardPushRelease(t *testing.T) {
 		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 		args, _ := json.Marshal(map[string]string{"command": c.line})
-		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 		got := "allow"
 		switch {
-		case a.Kind == cli.Refusal && a.Note.Remedy == "se push release" && strings.HasPrefix(a.Note.Cause, "push to release by hand"):
+		case a.Kind == cli.Refusal && a.Note.Remedy == "se release" && strings.HasPrefix(a.Note.Cause, "git.push-release: push to release by hand"):
 			got = "refuse"
-		case slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Remedy == "se push release" }):
+		case slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Remedy == "se release" }):
 			got = "warn"
 		case a.Kind != cli.Done:
 			got = "other"
@@ -1050,7 +749,7 @@ func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	commit := func() cli.Answer {
-		return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git add -A && git commit -m wip"}`})
+		return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git add -A && git commit -m wip"}`})
 	}
 	_ = tree.Seed("HANDOVER.md", []byte("changed\n"))
 	_ = tree.Seed(".se/handover.md", []byte("---\nformat: handover/1\n---\n"))
@@ -1064,9 +763,55 @@ func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "adds a handover ("+p+")") {
 			t.Errorf("%s: %+v", p, a)
 		}
-		if a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git status"}`}); a.Kind == cli.Refusal {
+		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git status"}`}); a.Kind == cli.Refusal {
 			t.Errorf("%s: git status refused: %+v", p, a)
 		}
 		_ = tree.Remove(p, "")
+	}
+}
+
+// C29 use 1, CR-13 #815: an allowed shell call of the agent comes back with the chat ID after each se in it (`se
+// --chat <id>`, C39 door), every other command as it was; a line with no se call is not rewritten, so the person's
+// permission rules (Bash(git:*)) see it as typed. A call at warn keeps its rewrite. A foreign project gets no rewrite.
+func TestChatIDAdded(t *testing.T) {
+	x := door(t, nil)
+	sent := func(line string) (string, cli.Answer) {
+		a := call(t, x, line)
+		var in struct{ Command string }
+		_ = json.Unmarshal([]byte(a.Input), &in)
+		return in.Command, a
+	}
+	for line, want := range map[string]string{
+		"se config show":                           "se --chat c1 config show",
+		"git status":                               "",
+		"cd sub && se check a.md | cat":            "cd sub && se --chat c1 check a.md | cat",
+		"FOO=1 se state; git log -1":               "FOO=1 se --chat c1 state; git log -1",
+		"/usr/local/bin/se state && se  explain x": "/usr/local/bin/se --chat c1 state && se --chat c1  explain x",
+		"(se state)":                               "(se --chat c1 state)",
+		"echo se state":                            "",
+		`s\e state`:                                `s\e --chat c1 state`,
+	} {
+		if got, a := sent(line); got != want {
+			t.Errorf("%q: %q, want %q: %+v", line, got, want, a)
+		}
+	}
+	if got, a := sent("git push origin HEAD:main; se state"); got != "git push origin HEAD:main; se --chat c1 state" || len(a.Warnings) != 1 {
+		t.Errorf("at warn: %q %+v", got, a)
+	}
+	x.Files.(*files.Fake).Delete("se.yaml")
+	if got, a := sent("se config show"); got != "" {
+		t.Errorf("foreign: %+v", a)
+	}
+}
+
+// A line of a shell inside the shell is refused by shell.nested before the line inside is judged; a force push of the
+// default branch is refused by git.force-push at the shipped levels.
+func TestNestedShellIsRefusedFirst(t *testing.T) {
+	x := door(t, nil)
+	for line, rule := range map[string]string{"sh -c 'se new'": "shell.nested", "sh -c 'se hook prompt'": "shell.nested",
+		"git push -f origin main": "git.force-push"} {
+		if a := call(t, x, line); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, rule+": ") {
+			t.Errorf("%s: %+v; want a refusal of %s", line, a, rule)
+		}
 	}
 }

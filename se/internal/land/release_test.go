@@ -58,7 +58,7 @@ func commit(t *testing.T, tree *files.Fake, g *vcs.Fake, p, msg string) {
 
 func release(x sio.IO, answer string) (cli.Answer, string) {
 	var out bytes.Buffer
-	a := PushRelease(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out})
+	a := Release(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out})
 	return a, out.String()
 }
 
@@ -111,7 +111,7 @@ func TestReleaseOpenWarning(t *testing.T) {
 	}
 	a, out := release(x, "y\n")
 	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || a.Note.Cause != "no tag: 1 open finding: doc-003 warning in se.yaml:1 (main point late)" ||
-		a.Note.Remedy != "put the main point first; then se push release" {
+		a.Note.Remedy != "put the main point first; then se release" {
 		t.Fatalf("got %+v %q", a, out)
 	}
 	if tags, _ := g.Tags(); len(tags) != 0 {

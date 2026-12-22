@@ -73,8 +73,8 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 	})
 	t.Run("a refusal is exit 2 with the reason on stderr", func(t *testing.T) {
-		code, out, errOut := make(t).h.Answer(sio.Answer{Refuse: true, Reason: "refused: --no-verify skips the checks of a push", Remedy: "se push dev"})
-		if code != 2 || out != "" || errOut != "refused: --no-verify skips the checks of a push; remedy: se push dev\n" {
+		code, out, errOut := make(t).h.Answer(sio.Answer{Refuse: true, Reason: "refused: --no-verify skips the checks of a push", Remedy: "se push"})
+		if code != 2 || out != "" || errOut != "refused: --no-verify skips the checks of a push; remedy: se push\n" {
 			t.Fatalf("%d %q %q", code, out, errOut)
 		}
 	})

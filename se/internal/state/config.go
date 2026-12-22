@@ -48,6 +48,15 @@ func PersonOnly(args []string) (cause, remedy string) {
 	return "only the person changes settings: type /se-config " + cli.Join(args), "/se-config " + cli.Join(args)
 }
 
+// commandIn names the command for the place that asked: a chat knows /se-config, and a terminal knows se config. A
+// remedy names the one that runs there.
+func commandIn(source string) string {
+	if source == "prompt" {
+		return "/se-config"
+	}
+	return "se config"
+}
+
 // config runs `set`, `reset` or `show` for the chat; source and op name it in the op log (C06).
 func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
 	verbs := "show, set <key> <value> or reset <key>"
@@ -64,7 +73,7 @@ func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli
 	case args[0] != "show":
 		return cli.Refuse("unknown verb "+args[0], verbs)
 	case len(args) == 1:
-		return show(x, schema, chat)
+		return show(x, schema, chat, source)
 	case len(args) == 2 && !strings.HasPrefix(args[1], "-"):
 		return showKey(x, schema, chat, args[1])
 	case strings.HasPrefix(args[1], "-"):
@@ -80,7 +89,8 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 		return Foreign(x, "SE keeps no settings here", "")
 	}
 	words, project, reason := setArgs(args)
-	usage := "/se-config set <key> <value> [--project --reason \"why\"]"
+	me := commandIn(source)
+	usage := me + " set <key> <value> [--project --reason \"why\"]"
 	if len(words) != 2 {
 		return cli.Refuse("set takes a key and a value", usage)
 	}
@@ -89,16 +99,20 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if err == nil {
 		text = fmt.Sprint(v)
 	}
-	toProject := "/se-config set " + key + " " + text + " --project --reason \"why\""
+	toProject := me + " set " + key + " " + text + " --project --reason \"why\""
 	switch {
 	case err != nil && schema[key] == nil:
-		return cli.Refuse(err.Error(), schema.nearest(key, text))
+		return cli.Refuse(err.Error(), schema.nearest(me, key, text))
 	case err != nil:
 		return cli.Refuse(err.Error(), usage)
 	case project && strings.TrimSpace(reason) == "":
 		return cli.Refuse("a project setting needs a reason", toProject)
 	case settings.IsGuard(key) && strings.TrimSpace(reason) == "": // also for the default, as se cfg set has it
-		return cli.Refuse("the guard "+key+" needs a reason", "/se-config set "+key+" "+text+" --reason \"why\"")
+		remedy := toProject // a terminal has no chat
+		if settings.ChatFile(chat) != "" {
+			remedy = me + " set " + key + " " + text + " --reason \"why\""
+		}
+		return cli.Refuse("the guard "+key+" needs a reason", remedy)
 	case !project && settings.ChatFile(chat) == "":
 		return cli.Refuse("no chat to set it for", toProject)
 	}
@@ -145,14 +159,14 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 		return Foreign(x, "SE keeps no settings here", "")
 	}
 	if len(args) != 1 {
-		return cli.Refuse("reset takes a key", "/se-config reset <key>")
+		return cli.Refuse("reset takes a key", commandIn(source)+" reset <key>")
 	}
 	key, p := args[0], settings.ChatFile(chat)
 	switch {
 	case schema[key] == nil:
 		return cli.Refuse(schema.unknown(key).Error(), "use "+strings.Join(schema.closest(key), " or "))
 	case p == "":
-		return cli.Refuse("no chat to reset it for", "/se-config set "+key+" <value> --project --reason \"why\"")
+		return cli.Refuse("no chat to reset it for", "se config set "+key+" <value> --project --reason \"why\"")
 	}
 	l, refused := layerFor(x, "chat", chat)
 	if refused != nil {
@@ -239,7 +253,7 @@ func (s Schema) entries(ls []layer) []entry {
 }
 
 // show is `show` (C33, F36): each setting that differs from its default, with its scope.
-func show(x sio.IO, schema Schema, chat string) cli.Answer {
+func show(x sio.IO, schema Schema, chat, source string) cli.Answer {
 	in := Read(x, schema, chat)
 	var nw Newer
 	if errors.As(errors.Join(in.errs...), &nw) {
@@ -268,7 +282,7 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 		a = cli.Result(strings.Join(lines, "\n"))
 	}
 	for _, e := range in.errs {
-		remedy := "/se-config set <key> <value> sets the layer again"
+		remedy := commandIn(source) + " set <key> <value> sets the layer again"
 		if nt, ok := e.(notYAML); ok {
 			_, remedy = nt.Refusal()
 		}
@@ -341,7 +355,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	found = append(found, osSuite(x)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
-		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
+		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+ModelPath+", then se state")
 	}
 	if serr != nil {
 		a = a.Warn("cannot restore the chat settings ("+serr.Error()+")", "type the /se-config commands of this chat again")

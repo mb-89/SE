@@ -28,9 +28,9 @@ func (s *seen) RoundTrip(r *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
-// R1 (VC3.1): two reads of one issue of the project on GitHub, read only. The second is a 304, and
+// R1 (VC3.1): two reads of the packages of the project on GitHub, read only. Each page of the second is a 304, and
 // X-RateLimit-Used does not move. Needs SE_REAL=1 and SE_PLAN_REPOS (its first repository); it writes nothing.
-func TestUnchangedIssueCostsNoRateReal(t *testing.T) {
+func TestUnchangedIssuesCostNoRateReal(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the real suite runs with SE_REAL=1")
 	}
@@ -42,14 +42,17 @@ func TestUnchangedIssueCostsNoRateReal(t *testing.T) {
 	s := &seen{rt: http.DefaultTransport}
 	d.Client = &http.Client{Transport: s}
 	for range 2 {
-		if _, err := d.Get(repo, 1); err != nil {
+		if _, err := d.List(repo, []string{"se:package"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(s.rows) != 2 || !strings.HasPrefix(s.rows[1][0], "304") || s.rows[0][1] != s.rows[1][1] {
-		t.Fatalf("status and X-RateLimit-Used per read: %v", s.rows)
+	n := len(s.rows) / 2
+	for _, row := range s.rows[n:] {
+		if !strings.HasPrefix(row[0], "304") || row[1] != s.rows[n-1][1] {
+			t.Fatalf("status and X-RateLimit-Used per page: %v", s.rows)
+		}
 	}
-	t.Logf("status and X-RateLimit-Used per read: %v", s.rows)
+	t.Logf("status and X-RateLimit-Used per page: %v", s.rows)
 }
 
 func realDoor(t *testing.T) *forge.Real {

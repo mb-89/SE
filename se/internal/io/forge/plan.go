@@ -43,8 +43,9 @@ type Real struct {
 	// Now is the clock door's time, for the reset time of the rate limit.
 	Now func() time.Time
 
-	mu    sync.Mutex
-	pages map[string]page // url -> the last 200 of that url
+	listing sync.Mutex // one list at a time: the second one finds the pages of the first
+	mu      sync.Mutex
+	pages   map[string]page // url -> the last 200 of that url
 }
 
 // page is a list page with its ETag.
@@ -216,6 +217,8 @@ var nextLink = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
 // list reads all pages from u on (one page when the answer links no next page), each with the ETag of its
 // last 200.
 func (d *Real) list(u string) ([][]byte, error) {
+	d.listing.Lock()
+	defer d.listing.Unlock()
 	var out [][]byte
 	for u != "" {
 		d.mu.Lock()
@@ -315,15 +318,6 @@ func (d *Real) Update(repo string, number int, c issues.Change) (issues.Issue, e
 
 func (d *Real) AddLabels(repo string, number int, labels []string) error {
 	_, _, _, err := d.do(http.MethodPost, d.repoURL(repo, fmt.Sprintf("/issues/%d/labels", number)), map[string]any{"labels": labels}, "")
-	return err
-}
-
-// RemoveLabel sends DELETE .../labels/{name} (MSG1.6 D5). A 404 is ErrNotFound: no issue, or no such label on it.
-func (d *Real) RemoveLabel(repo string, number int, label string) error {
-	_, _, status, err := d.do(http.MethodDelete, d.repoURL(repo, fmt.Sprintf("/issues/%d/labels/%s", number, url.PathEscape(label))), nil, "")
-	if status == http.StatusNotFound {
-		return fmt.Errorf("%s#%d label %s: %w", repo, number, label, issues.ErrNotFound)
-	}
 	return err
 }
 

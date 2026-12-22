@@ -4,12 +4,13 @@ element: checks
 commands:
   - name: release
     purpose: start a release - run every check at full strictness, then ask to release
-    help: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
+    help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
     places:
-      shell: runs the release; exit 1 while anything fails, then asks y/N
+      shell: runs the release; it is refused while anything fails, then asks y/N
       session: runs the release and lists what passes and what fails
-      tool: starts the release for the agent
+      tool: runs the release for the agent up to the person's yes
     request: release/start
+    needs-agent: true # the run is longer than a hook waits, so the typed /se:release goes to the agent
 parameters:
   - key: finding.no-example
     type: text
@@ -69,7 +70,7 @@ parameters:
     type: text
     default: "on"
     values: ["off", "on"]
-    help: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
+    help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
   - key: tests.background
     type: text
     default: "off"
@@ -96,6 +97,10 @@ sentinel:
     help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
     expectation: an agent writes only where the session works, or into the temp folder
     remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
+  - name: files.link-outside
+    help: A link in the repository to a file outside it lets a later write leave the repository.
+    expectation: a link in the repository leads to a file of the repository
+    remedy: copy the file into the repository, or leave it where it is
 help:
   - topic: finding
     kind: term
@@ -237,6 +242,9 @@ ports:
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}
   verdict: {port: answer request verdict, name: checks/verdict}
+  run-files: {port: answer request item, name: checks/run}
+  files: {port: in state, name: files/changed}
+  since: {port: call request item, name: files/since}
   start: {port: answer request answer, name: release/start}
   confirm: {port: answer request verdict, name: release/confirm}
   guard: {port: call action verdict, name: guard/check}

@@ -191,9 +191,27 @@ func sinceCheckpoint(g sio.VersionControl) ([]string, error) {
 // Result is what a run of the checks found: Read counts the paths a check read, and Missed names the rules that did not
 // check because an input is missing.
 type Result struct {
-	Found  []Finding
-	Read   int
-	Missed []Missed
+	Found  []Finding `json:"found"`
+	Read   int       `json:"read"`
+	Missed []Missed  `json:"missed"`
+	Due    int       `json:"due"` // the files that the owner did not check yet: ask again
+}
+
+// add adds what a run found on other files.
+func (r *Result) add(more Result) {
+	r.Found, r.Read = append(r.Found, more.Found...), r.Read+more.Read
+	for _, m := range more.Missed {
+		i := slices.IndexFunc(r.Missed, func(o Missed) bool { return o.Input == m.Input })
+		if i < 0 {
+			r.Missed = append(r.Missed, Missed{NotChecked: m.NotChecked, Rules: slices.Clone(m.Rules)})
+			continue
+		}
+		for _, id := range m.Rules {
+			if !slices.Contains(r.Missed[i].Rules, id) {
+				r.Missed[i].Rules = append(r.Missed[i].Rules, id)
+			}
+		}
+	}
 }
 
 // Tell adds to the answer of a command one warning per missing input: a rule that did not run found nothing.
@@ -204,15 +222,22 @@ func (r Result) Tell(a cli.Answer) cli.Answer {
 	return a
 }
 
-// Paths runs the checks of each path at the levels in force in the chat ("" for a release: the project settings
-// and the defaults only, Q9) and keeps their findings in an SE project (C05). A deleted path has no findings.
+// Paths gives the findings of each path at the levels in force in the chat ("" for a release: the project settings
+// and the defaults only, Q9), and they are kept in an SE project (C05). A deleted path has no findings. The owner of the
+// findings answers (owner.go); while none does, this process runs the checks.
 func Paths(x sio.IO, chat string, ps []string) (Result, error) {
+	if res, ok := asked(x, chat, ps, false); ok {
+		return res, nil
+	}
 	return paths(x, chat, ps, true, false)
 }
 
 // Whole is Paths of every file of the tree ps. It closes the findings of the files that are gone too, and after it the
 // open findings are known, also when there are none.
 func Whole(x sio.IO, chat string, ps []string) (Result, error) {
+	if res, ok := asked(x, chat, nil, true); ok {
+		return res, nil
+	}
 	gone, err := gone(x, ps)
 	if err != nil {
 		return Result{}, err
@@ -220,38 +245,55 @@ func Whole(x sio.IO, chat string, ps []string) (Result, error) {
 	return paths(x, chat, slices.Concat(ps, gone), true, true)
 }
 
-// paths is Paths; without tree, the rules that read the whole tree do not run (after a tool call, Q1). whole says that ps
-// is the whole tree.
-func paths(x sio.IO, chat string, ps []string, tree, whole bool) (res Result, err error) {
+// paths runs the checks of ps in this process; without tree, the rules that read the whole tree do not run (after a tool
+// call, Q1). whole says that ps is the whole tree.
+func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error) {
 	t := newRun(x)
+	res, err := t.checkAll(chat, ps, tree)
+	if err != nil {
+		return Result{}, errors.Join(err, t.flush(false))
+	}
+	return res, t.flush(whole && t.se()) // only an SE project keeps findings (C13)
+}
+
+// checkAll runs the checks of ps, and keeps nothing before a flush.
+func (t *checkRun) checkAll(chat string, ps []string, tree bool) (res Result, err error) {
 	if tree {
 		t.gather(ps)
 	}
 	for _, p := range ps {
-		var fs, more []Finding
-		ok, prosed := false, isProse(x, p)
-		if prosed {
-			fs, err = prose(x, chat, p, t)
+		one, err := t.check(chat, p, tree)
+		if err != nil {
+			return Result{}, err
 		}
-		if err == nil {
-			more, ok, err = checkFile(x, chat, p, tree, t)
-		}
-		switch {
-		case errors.Is(err, sio.ErrNotFound):
-			err = nil
-			continue
-		case err != nil:
-			return Result{}, errors.Join(err, t.flush(false))
-		case ok || prosed:
-			res.Read++
-		}
-		res.Found = append(res.Found, append(fs, more...)...)
+		res.add(one)
 	}
-	if t.broken != nil {
-		return Result{}, errors.Join(t.broken, t.flush(false))
+	return res, nil
+}
+
+// check runs the rules that read p, and notes in t.rests what their findings rest on.
+func (t *checkRun) check(chat, p string, tree bool) (res Result, err error) {
+	t.missed, t.rests = nil, rests{}
+	prosed := isProse(t.x, p)
+	if prosed {
+		res.Found, err = t.prose(chat, p)
+	}
+	ok := false
+	if err == nil {
+		var more []Finding
+		more, ok, err = t.checkFile(chat, p, tree)
+		res.Found = append(res.Found, more...)
+	}
+	switch {
+	case errors.Is(err, sio.ErrNotFound):
+		return Result{}, nil
+	case err != nil || t.broken != nil:
+		return Result{}, cmp.Or(err, t.broken)
+	case ok || prosed:
+		res.Read = 1
 	}
 	res.Missed = t.missed
-	return res, t.flush(whole && state.Mode(x) == "SE") // only an SE project keeps findings (C13)
+	return res, nil
 }
 
 // isProse: the person's Markdown files are prose (F32); a Markdown file an element owns, and test data, is not.
@@ -276,7 +318,10 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 	if err != nil || state.Mode(x) != "SE" {
 		return cli.Result("")
 	}
-	res, err := paths(x, ev.Chat, []string{p}, false, false)
+	res, ok := asked(x, ev.Chat, []string{p}, false)
+	if !ok {
+		res, err = paths(x, ev.Chat, []string{p}, false, false)
+	}
 	found, line := res.Found, ""
 	if more != nil && err == nil {
 		var fs []Finding
@@ -296,15 +341,15 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 // finding of doc-003 at its level in force (warnings now). They replace the file's earlier findings of doc-003, and
 // of se-001 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
 // sio.ErrNotFound. Only an SE project keeps them (C13).
-func prose(x sio.IO, chat, p string, t *checkRun) ([]Finding, error) {
+func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 	b, err := t.read(p)
 	if err != nil {
-		if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
+		if errors.Is(err, sio.ErrNotFound) && t.se() {
 			err = cmp.Or(t.keep(p, nil, nil), err) // a deleted file has no findings
 		}
 		return nil, err
 	}
-	in := state.Read(x, Settings(), chat)
+	in := t.layers(chat)
 	found := []Finding{}
 	if severity, on := level(in, proseRule, ""); on {
 		for _, f := range Prose(b) {
@@ -312,8 +357,8 @@ func prose(x sio.IO, chat, p string, t *checkRun) ([]Finding, error) {
 			found = append(found, f)
 		}
 	}
-	if state.Mode(x) == "SE" {
-		if err := errors.Join(t.keep(p, []string{toolRule, proseRule}, found), apply(x, chat, in.Found())); err != nil {
+	if t.se() {
+		if err := t.keep(p, []string{toolRule, proseRule}, found); err != nil {
 			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
 	}
@@ -389,18 +434,13 @@ func Settings() map[string]any {
 	for id, level := range levels() {
 		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
 	}
-	m[releaseBranch] = "release"  // E8 declares it too (land.Settings): the guard reads it
-	m["guard."+outside] = "block" // the sentinel rule of the checks manifest whose check is the guard's code (#2943)
-	for k, v := range stepDefaults() {
-		m[k] = v
-	}
 	return m
 }
 
 // checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
-// project, with the findings of its settings read. ok is false when no rule reads p. A deleted file has no
-// findings of these rules: they are removed, and the error is sio.ErrNotFound.
-func checkFile(x sio.IO, chat, p string, tree bool, t *checkRun) (found []Finding, ok bool, err error) {
+// project. ok is false when no rule reads p. A deleted file has no findings of these rules: they are removed, and the
+// error is sio.ErrNotFound.
+func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok bool, err error) {
 	var rules []rule
 	var ids []string
 	for _, r := range fileRules(t.formats) {
@@ -411,9 +451,9 @@ func checkFile(x sio.IO, chat, p string, tree bool, t *checkRun) (found []Findin
 	if len(rules) == 0 {
 		return nil, false, nil
 	}
-	in := state.Read(x, Settings(), chat) // the settings, read once
+	in := t.layers(chat)
 	b, err := t.read(p)
-	if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
+	if errors.Is(err, sio.ErrNotFound) && t.se() {
 		err = cmp.Or(t.keep(p, ids, nil), err)
 	}
 	if err != nil {
@@ -424,13 +464,13 @@ func checkFile(x sio.IO, chat, p string, tree bool, t *checkRun) (found []Findin
 		if !on {
 			continue
 		}
-		for _, f := range r.find(x, t, p, b) {
+		for _, f := range r.find(t.x, t, p, b) {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
 			found = append(found, f)
 		}
 	}
-	if state.Mode(x) == "SE" {
-		err = errors.Join(t.keep(p, ids, found), apply(x, chat, in.Found()))
+	if t.se() {
+		err = t.keep(p, ids, found)
 	}
 	return found, true, err
 }

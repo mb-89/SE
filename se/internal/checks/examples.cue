@@ -56,6 +56,19 @@ package msg
 	}
 }
 
+#requests: "checks/run": {
+	examples: "a link to a file that is not there": {
+		outside: "project-files": {"docs/plan.md": "See [the budget](budget.md)."}
+		ask: {args: paths: ["docs/plan.md"], actor: "agent", session: "s-41"}
+		answer: fields: {read: 1, due: 0, found: [{rule: "doc-001", path: "docs/plan.md", line: 1, ...}]}
+	}
+	errors: "the item index does not answer": {
+		ask:            {args: paths: ["docs/plan.md"], actor: "agent", session: "s-41"}
+		outside_assume: false
+		reply: refused: {cause: "no responder answers files/since", expectation: #Text, remedy: #Text}
+	}
+}
+
 #requests: "release/start": {
 	commands: ["release"]
 	examples: "/se:release": {

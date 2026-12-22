@@ -355,6 +355,9 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		return w.se(c, nil, stdin, args)
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, w.dir)
+		if r.Hook == "PreToolUse" {
+			return toolCall(t, w.io(c, nil), stdin)
+		}
 		return w.se(c, nil, stdin, args)
 	case r.Suite != "":
 		return runSuite(r.Suite, r.Test, true)

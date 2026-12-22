@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nats-io/nats-server/v2/server"
@@ -50,6 +51,7 @@ type partHost struct {
 	sessions sessions
 	hosted   func(ws, name string) bool // says whether the module host answers name in ws
 	endHost  func()                     // ends the module host, which then starts again
+	tell     atomic.Pointer[func(Left)] // tells the module host what is open, for the hub after a crash; nil: nobody
 	ofHost   []string                   // the critical findings that end when the module host serves again
 	again    chan stuck                 // the parts of this daemon that are stuck: it starts again
 }
@@ -129,6 +131,34 @@ func (p *partHost) leave(but string) {
 	wg.Wait()
 }
 
+// stand gives what the daemon has open.
+func (p *partHost) stand() Left { return Left{Sessions: p.sessions.kept(), Open: p.starts.tops()} }
+
+// stands tells the module host what is open now.
+func (p *partHost) stands() {
+	if fn := p.tell.Load(); fn != nil {
+		(*fn)(p.stand())
+	}
+}
+
+func (p *partHost) setTell(fn func(Left)) { p.tell.Store(&fn); p.stands() }
+
+// session notes an event of the harness session id (Host.Session).
+func (p *partHost) session(id string, open bool, now time.Time) {
+	if p.sessions.seen(id, open, now) {
+		p.stands()
+	}
+}
+
+// reopen opens the workspaces of the hub before this one whose folder is still there.
+func (p *partHost) reopen(tops []string, there func(top string) bool) {
+	for _, top := range tops {
+		if there(top) {
+			_, _ = p.workspace(top)
+		}
+	}
+}
+
 // drop closes the bus of the workspace ws: the asks that wait for its stuck part get their error at once.
 func (p *partHost) drop(ws string) {
 	p.mu.Lock()
@@ -195,6 +225,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	p.buses[ws] = b
 	p.starts.opened(top, keptBus{b}) // under p.mu: no ask reaches the bus before its starters ran
 	b.onReset(func() { p.starts.again(top) })
+	p.stands()
 	_ = b.conn.Flush() // a client asks on another connection: its first ask finds the responders
 	return keptBus{b}, true
 }
@@ -300,15 +331,24 @@ func (p *partHost) clear(id string) { p.machine.clear(id, p.starts.hubs()) }
 // handover hooks already wait for the next one.
 const stopWait = time.Second
 
+// partStopWait is stopWait for a part of the program: the door answers the hooks it took, which wait 2 s at most.
+const partStopWait = 5 * time.Second
+
+// within runs stop and goes on after limit when it has not come back: a daemon that waits for a part that does not
+// stop would keep its place for ever, and nobody would notice.
+func within(limit time.Duration, stop func()) {
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); _ = module.Caught(stop) }()
+	select {
+	case <-stopped:
+	case <-clock.Real{}.After(limit):
+	}
+}
+
 // close stops the starts and closes the buses of the parts. A part that does not come back from its stop, or an item
 // index that still reads the project, ends with the process.
 func (p *partHost) close() {
-	stopped := make(chan struct{})
-	go func() { defer close(stopped); _ = module.Caught(p.starts.stop) }()
-	select {
-	case <-stopped:
-	case <-clock.Real{}.After(stopWait):
-	}
+	within(stopWait, p.starts.stop)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, b := range p.buses {
@@ -389,6 +429,17 @@ func (s *starts) start(o *opened) {
 	}
 }
 
+// tops gives the top folder of every workspace that is open.
+func (s *starts) tops() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]string, 0, len(s.opens))
+	for _, o := range s.opens {
+		out = append(out, o.top)
+	}
+	return out
+}
+
 // hubs gives the hub of every workspace that is open. A workspace that opens after the call gets the machine
 // findings from its starter.
 func (s *starts) hubs() []sio.Hub {
@@ -423,18 +474,21 @@ type sessions struct {
 	last map[string]time.Time
 }
 
-// seen notes an event of the session id at now: open (true) keeps it open, false ends it.
-func (s *sessions) seen(id string, open bool, now time.Time) {
+// seen notes an event of the session id at now: open (true) keeps it open, false ends it. It says whether the open
+// sessions are others now.
+func (s *sessions) seen(id string, open bool, now time.Time) (changed bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.last == nil {
 		s.last = map[string]time.Time{}
 	}
+	_, was := s.last[id]
 	if !open {
 		delete(s.last, id)
-		return
+		return was
 	}
 	s.last[id] = now
+	return !was
 }
 
 // live says whether a session is open at now: one with an event within SessionLimit. Older ones are dropped.

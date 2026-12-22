@@ -10,8 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -159,6 +161,21 @@ func (r *Real) Delete(n string) error {
 	return err
 }
 
+// List gives the names of the files in the folder, sorted.
+func (r *Real) List() ([]string, error) {
+	es, err := os.ReadDir(r.dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range es {
+		if e.Type().IsRegular() {
+			out = append(out, e.Name())
+		}
+	}
+	return out, nil
+}
+
 // Fake is the door in memory.
 type Fake struct {
 	mu    sync.Mutex
@@ -209,6 +226,13 @@ func (f *Fake) Delete(n string) error {
 	}
 	delete(f.files, n)
 	return nil
+}
+
+// List: see Real.List.
+func (f *Fake) List() ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Sorted(maps.Keys(f.files)), nil
 }
 
 // Fail makes each later Write fail with err; nil heals the fake.
