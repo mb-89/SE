@@ -59,4 +59,4 @@ gives the allowed values from CUE, as the template check already does.
 
 ## Open
 
-- P1: `schema` replaces `type`, `values` and `default` in every manifest. → mb-89/SE#2656
+- P1: `schema` replaces `type`, `values` and `default` in every manifest (mb-89/SE#2656).

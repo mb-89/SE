@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 453
+most: 426
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -131,31 +131,6 @@ waiting:
   - {card: "PG2.1 #2558", parts: [internal/pages/view]}
   - {card: "PG2.2 #2559", parts: [internal/pages/save]}
   - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
-  # The installer is a Go module of its own (se/installer, MOD1.11): it calls these, and this test does not read it.
-  - card: "MOD1.11, the installer"
-    parts:
-      - internal/agent/plugin.Generate
-      - internal/agent/plugin.Hooks
-      - internal/agent/plugin.HooksFile
-      - internal/agent/plugin.events
-      - internal/agent/plugin.headerVars
-      - internal/agent/plugin.httpEvents
-      - internal/agent/plugin.installed
-      - internal/agent/plugin.isToken
-      - internal/agent/plugin.jsonFile
-      - internal/agent/plugin.skill
-      - internal/agent/plugin.yamlText
-      - internal/agent/statusbar.Mod
-      - internal/cli.Term.Ask
-      - internal/io/files.Real.RemoveAll
-      - internal/io/localdoor.Choose
-      - internal/io/localdoor.StartAt
-      - internal/io/osdoor.Real.Packages
-      - internal/io/osdoor.probes
-      - internal/io/osdoor.versionOf
-      - internal/io/programs.Real.File
-      - internal/io/releases.Real.Program
-      - internal/io/vcs.RealIdentity.SetIdentity
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
       - internal/io/forge.Real.Attach
@@ -184,7 +159,6 @@ waiting:
       - internal/msg.Wiring.Port
       - internal/process.BriefOf
       - internal/resolve.CompileSchema
-      - internal/resolve.Manifest.Dir
       - internal/resolve.Schema.Source
       - internal/sedoc.Check
       - internal/sedoc.Registry.Code

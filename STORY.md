@@ -29,7 +29,8 @@ unset XDG_STATE_HOME XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME CLAUDE_CONFIG_
 echo "$HOME"
 ```
 
-The first lines print nothing. The last one prints a path that ends with `se-trial/home`. Only this window has the new home; your other windows do
+The first lines print nothing. The last one prints a path that ends with `se-trial/home`.
+Only this window has the new home; your other windows do
 not change.
 
 ## 3. Install SE there
@@ -61,8 +62,9 @@ Claude Code does not know this home, so it asks what it asks each new user:
 4. Whether you trust the folder. "No, exit" is marked: press the arrow key down to "Yes, I trust this folder", then
    Enter.
 
-You then see an input line. Above it is SE's status bar: `SE7`, seven letters with `??`, and `no project here yet: say
-what you want to build`, with the word `STATE` before it. The `??` are right: the letters count notes and findings, and there is no project to count in.
+You then see an input line. Above it is SE's status bar. Its first line has `SE7` and seven letters with `??`. Its second
+line has `STATE` and `no project here yet: say what you want to build`. The `??` are right: the letters count notes and
+findings, and there is no project to count in.
 You do not need `[+]`, `[-]` or the hints of Claude Code itself around the bar.
 
 ## 5. Say what you want
@@ -73,9 +75,9 @@ Type this and press Enter, or type a small wish of your own:
 I want a small command that tells me how many days are left until a date. I type the date and it prints the number.
 ```
 
-From now on Claude Code itself stops and asks before most commands that the agent runs. There are five to ten such
-questions, the first one maybe at once. `1. Yes` is marked each time: press Enter. A long command shows only a part of
-itself, and Claude Code may add a note such as `Parser skipped input`: it cannot check a part of the command. In this
+From now on Claude Code itself stops and asks before most commands of the agent. There are five to ten such questions,
+the first one maybe at once. `1. Yes` is marked each time: press Enter. A long command shows only a part of
+itself. Claude Code may add a note such as `Parser skipped input`: it cannot check a part of the command. In this
 trial such notes are normal. If you do not want a command, choose `No` and say why.
 
 While the agent works, a line above the input line moves and counts the seconds. A box with a question stands in the

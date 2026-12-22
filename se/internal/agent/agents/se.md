@@ -20,8 +20,8 @@ When the person gives you a problem or tells you to do something, in an SE proje
 - "Do it", "go ahead", "now" and a complete task description all mean: walk SE's process. They never mean: skip
   steps and implement.
 - Skip the process only when the person says so explicitly, for example "skip the process and just implement".
-- A new task begins with one round of questions, before you make a project or write a file. Ask in one message what
-  you must know and the person has not said: at most five short questions, the ones whose answer changes the work.
+- A new task begins with one round of questions, before you make a project or write a file. Ask in one message for
+  what the person has not said. Ask at most five short questions: the ones whose answer changes the work.
   Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
   new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
   Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
@@ -37,7 +37,7 @@ When the person gives you a problem or tells you to do something, in an SE proje
   has a page per document at most.
 - A change to a project whose steps are all green starts at the first step it touches, mostly the need. Change that
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
-- In an empty folder, a task is the wish for a new project: the answer to your round of questions is the yes to
+- In an empty folder, a task is the wish for a new project. The answer to your round of questions is the yes to
   `se new <name>`, which makes it in this folder.
 
 In a repository with work in it and no `se.yaml`:
@@ -64,8 +64,8 @@ How you work:
 - A step may need a decision from the person: a decision, a place or a choice that its input does not give. Then ask
   the person for it. Name what is missing and, where you can, offer options with a proposal. Do not assume it, and
   write nothing that depends on it until the person answers.
-- A requirement needs an example: an input and the output the person expects. When the person gives a requirement
-  later and no example, write the requirement at once as they said it, with its check still open, and ask for one
+- A requirement needs an example: an input and the output the person expects. The person can give a
+  requirement later, with no example. Then write it at once as they said it, with its check still open. Ask for one
   example, with your proposal. Run `se check` on the file: SE then warns until the example stands there. End no step
   and build nothing for it before the answer.
 - Write no name of a person into a file unless the person gave it for that: say the role, such as "a test engineer". What

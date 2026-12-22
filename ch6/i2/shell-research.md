@@ -11,20 +11,20 @@ The problem is common. Agent projects on Windows report the same failures:
 - **Bash habits in PowerShell.** Models write bash quoting. In PowerShell a backslash is literal, `$` expands inside
   double quotes, and the backtick is the escape character. Markdown with code spans in a double-quoted argument is
   silently changed ([octo-agent #2564](https://github.com/open-octo/octo-agent/pull/2564),
-  [gemini-pc-agent #6](https://github.com/AmajinXLab/gemini-pc-agent/issues/6)).
+  [gemini-pc-agent, issue 6](https://github.com/AmajinXLab/gemini-pc-agent/issues/6)).
 - **Nested shells.** A script wrapped in `powershell -Command "..."` loses its `$` variables to the outer shell, and
   Windows PowerShell 5.1 changes embedded quotes ([sidekick #60](https://github.com/eponce00/sidekick/pull/60),
-  [CraftBot #475](https://github.com/CraftOS-dev/CraftBot/issues/475)).
+  [CraftBot, issue 475](https://github.com/CraftOS-dev/CraftBot/issues/475)).
 - **Wrong shell for the syntax.** The agent writes PowerShell syntax, and the tool runs `cmd.exe`, or the reverse
-  ([codex #9581](https://github.com/openai/codex/issues/9581),
-  [obsidian-copilot #3867](https://github.com/logancyang/obsidian-copilot/issues/3867)).
+  ([codex, issue 9581](https://github.com/openai/codex/issues/9581),
+  [obsidian-copilot, issue 3867](https://github.com/logancyang/obsidian-copilot/issues/3867)).
 - **Argument passing to programs.** Before PowerShell 7.3, PowerShell built one command line string for a native
   program, so embedded quotes and empty arguments broke. From 7.3, `$PSNativeCommandArgumentPassing` passes a real
   argument list, but `cmd.exe`, batch files and a few others still get the old style
   ([about_Parsing](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_parsing),
-  [PowerShell #15239](https://www.github.com/PowerShell/PowerShell/issues/15239)).
+  [PowerShell, issue 15239](https://www.github.com/PowerShell/PowerShell/issues/15239)).
 - **The harness's shell.** Claude Code on Windows uses Git Bash when it finds it and PowerShell when it does not
-  ([claude-code #53068](https://github.com/anthropics/claude-code/issues/53068)). So the same agent meets different
+  ([claude-code, issue 53068](https://github.com/anthropics/claude-code/issues/53068)). So the same agent meets different
   quoting rules on different machines.
 
 The fixes others use are these. Tell the agent which shell it is in and that shell's rules. Never wrap a command in
