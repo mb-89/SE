@@ -41,23 +41,28 @@ func onList(list []string, name string) error {
 	return &sio.Refused{Msg: name + " is not on the program list of SE; a new program needs a new adapter in SE"}
 }
 
-// lookPath gives the path of the program. On Windows, Git brings sh and leaves it off the PATH: it stands beside Git then.
+// lookPath gives the path of the program. On Windows, Git brings sh and leaves it off the PATH.
 func lookPath(name string) (string, error) {
 	p, err := exec.LookPath(name)
-	if err == nil || name != "sh" || runtime.GOOS != "windows" {
-		return p, err
-	}
-	git, gitErr := exec.LookPath("git")
-	if gitErr != nil {
-		return "", err
-	}
-	top := filepath.Dir(filepath.Dir(git)) // Git\cmd\git.exe, or Git\mingw64\bin\git.exe
-	for _, d := range []string{top, filepath.Dir(top)} {
-		if p, shErr := exec.LookPath(filepath.Join(d, "bin", "sh.exe")); shErr == nil {
-			return p, nil
+	if err != nil && name == "sh" {
+		if beside := shellBeside(os.Getenv("PATH")); beside != "" {
+			return beside, nil
 		}
 	}
-	return "", err
+	return p, err
+}
+
+// shellBeside gives the sh.exe that a program of the PATH brings: Git for Windows has Git\cmd or Git\mingw64\bin on
+// it, and its shell in Git\bin. "" for none.
+func shellBeside(path string) string {
+	for _, d := range filepath.SplitList(path) {
+		for _, top := range []string{filepath.Dir(d), filepath.Dir(filepath.Dir(d))} {
+			if p, err := exec.LookPath(filepath.Join(top, "bin", "sh.exe")); err == nil {
+				return p
+			}
+		}
+	}
+	return ""
 }
 
 func missing(name string) error {
