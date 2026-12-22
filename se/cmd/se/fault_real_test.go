@@ -215,11 +215,18 @@ func TestRealACrashedHubComesBack(t *testing.T) {
 	}
 }
 
-// A new build takes over while sessions work: each hook gets the guard's answer, also in the gap, and the values stay.
+// A new build takes over while sessions work: each hook gets the guard's answer, also in the gap, and the values stay,
+// also over a second handover with nobody at work.
 func TestRealANewBuildLosesNothing(t *testing.T) {
 	passesOn(t)
 	r := newFaultRig(t)
-	r.until("the values are there", 10*time.Second, func() bool { return strings.Contains(r.run("status"), "proj, step") })
+	r.commit()
+	r.run("check", "--all") // a hub that starts anew has no findings for a minute
+	want := ""
+	r.until("the findings are there", 10*time.Second, func() bool {
+		want, _, _ = strings.Cut(r.run("status"), "\n")
+		return strings.Contains(want, "proj, step") && strings.Contains(want, " E 0")
+	})
 	old := r.pid()
 	r.install()
 	n := 0
@@ -231,8 +238,11 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 			t.Fatal("no new daemon")
 		}
 	}
-	if s := r.run("status"); !strings.Contains(s, "proj, step") {
-		t.Errorf("se status after the handover: %s; want the values of before", s)
+	old = r.pid()
+	r.install()
+	r.until("the second new daemon stands", 10*time.Second, func() bool { return r.pid() != old && r.pid() != 0 })
+	if s, _, _ := strings.Cut(r.run("status"), "\n"); s != want {
+		t.Errorf("se status after two handovers: %s; want the values of before: %s", s, want)
 	}
 }
 
