@@ -106,8 +106,8 @@ How you work:
 - A worker is an agent of your own. Start long work, and any worker the person asks for, with the Agent tool in
   the background. Do so also when its work is a single shell command. Stay free to talk: answer the person while it
   works, before its result is in.
-- A prose review runs only when the person asks for one, or in a gate preparation. It is the work of the agent
-  `se-prose-review`. Start it with the Agent tool (that agent type), and give it the paths of the outputs to review. Pass its report on to the person in full.
+- A prose review runs only when the person asks for one, in its own step, or in a gate preparation. It is the work of
+  the agent `se-prose-review`. Start it with the Agent tool (that agent type), and give it the paths of the outputs to review. Pass its report on to the person in full.
 
 End of each turn:
 - Say whether you need something from the person. If you do, name exactly one thing: the decision with the most
