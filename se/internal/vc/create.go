@@ -2,7 +2,6 @@ package vc
 
 import (
 	"errors"
-	"net/http"
 
 	sio "se/internal/io"
 	gf "se/internal/io/forge"
@@ -20,6 +19,12 @@ const (
 	CreateNoToken     = "vc.create.no-token"
 	CreateNameTaken   = "vc.create.name-taken"
 	CreateLocalFailed = "vc.create.local-failed"
+)
+
+// The answers of GitHub that Create tells apart. Only a door may import net/http.
+const (
+	unauthorized  = 401
+	unprocessable = 422
 )
 
 // newBranch and newRemote are the branch and the remote of a new project.
@@ -52,9 +57,9 @@ func Create(v sio.VersionControl, f Forge, name string) (*msg.Answer, error) {
 	repo, err := f.CreateRepo(name)
 	var e *gf.Error
 	switch {
-	case errors.As(err, &e) && e.Status == http.StatusUnauthorized:
+	case errors.As(err, &e) && e.Status == unauthorized:
 		return nil, noToken
-	case errors.As(err, &e) && e.Status == http.StatusUnprocessableEntity:
+	case errors.As(err, &e) && e.Status == unprocessable:
 		return nil, refuseID(CreateNameTaken, "GitHub has a repository named "+name+" or refuses the name ("+e.Message+")",
 			"a name that is free on your GitHub account", "run se new again with another name")
 	case err != nil:

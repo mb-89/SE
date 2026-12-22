@@ -47,7 +47,7 @@ func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 			return func() {}
 		}
 		// The Log element's store may start after this part: a refused list is asked again for a while.
-		stopRestore := l.RestoreWhenReady(restoreTries, restoreEvery, time.Sleep)
+		stopRestore := l.RestoreWhenReady(restoreTries, restoreEvery, clock.Real{}.Sleep)
 		return func() { stopRestore(); stopServe() }
 	}
 }
