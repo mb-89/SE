@@ -83,7 +83,9 @@ func (s *Shared) Keep(n *msg.Note) (Kept, error) {
 func (s *Shared) refused(session string, err error) string {
 	cause := err.Error()
 	if r, ok := err.(*msg.Refusal); ok {
-		cause = r.Cause
+		if cause = r.Cause; r.ID == sio.Unanswered { // no binding of the harness here
+			cause = noArtifacts
+		}
 	}
 	if cause == noArtifacts {
 		s.quiet[session] = true

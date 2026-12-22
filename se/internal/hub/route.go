@@ -606,8 +606,8 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 		if !errors.Is(err, ErrNoResponders) {
 			cause = "the responder of " + name + " did not answer: " + err.Error()
 		}
-		return nil, refused(cause, lead.Instance+" answers "+name+" while se runs",
-			"run the command again; if it fails again, check that "+lead.Instance+" runs")
+		return nil, refusedID(sio.Unanswered, cause, lead.Instance+" answers "+name+" while se runs",
+			"run the command again; if it fails again, run RUNME setup install, which starts a new hub")
 	}
 	return p.b.reply(name, n.Answers, raw)
 }

@@ -133,7 +133,7 @@ func (m *Module) AskPush(ask msg.Message) ([]msg.Message, error) {
 		return nil, &msg.Refusal{Cause: "push/package takes no arg " + k,
 			Expectation: "the contract of push/package takes no args", Remedy: "leave out " + k}
 	}
-	pkg := m.packageOf(req.Session)
+	pkg := m.Package(req.Session)
 	if pkg == "" {
 		return nil, &msg.Refusal{Cause: "session " + req.Session + " holds no package",
 			Expectation: "a push comes from a worker session that claimed a package",
@@ -155,8 +155,8 @@ func cmpBase(b string) string {
 	return b
 }
 
-// packageOf gives the package of the newest start event of the session, "" when it has none.
-func (m *Module) packageOf(session string) string {
+// Package gives the package of the newest start event of the session, "" when it has none.
+func (m *Module) Package(session string) string {
 	v, err := m.Port.Read("session/events")
 	if err != nil || !v.Provided {
 		return ""

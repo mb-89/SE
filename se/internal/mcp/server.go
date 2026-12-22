@@ -32,9 +32,6 @@ func Versions() []string { return []string{"2025-11-25", "2025-06-18", "2025-03-
 type Server struct {
 	// Tools is the registry the agent tools come from.
 	Tools *resolve.Registry
-	// Answered says whether an element of this build answers the request. nil: none does, so every call gives
-	// "not built yet".
-	Answered func(request string) bool
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
@@ -151,7 +148,7 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	for _, f := range fixes { // the corrections come first in the text (C43 use 9, F33)
 		lines = append(lines, f.Line())
 	}
-	if t.Request == "" || s.Answered == nil || !s.Answered(t.Request) {
+	if t.Request == "" {
 		return result(cli.NotBuiltLine(t), true)
 	}
 	if s.Hub == nil {

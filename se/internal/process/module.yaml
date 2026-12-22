@@ -4,9 +4,10 @@ element: process
 commands:
   - name: new
     purpose: make a new SE project
-    help: Makes a Git repository with se.yaml and names the first step of the process.
+    help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
     places:
-      shell: makes the project in a new folder
+      shell: makes the project here, or in a new folder
+      session: makes the project here, or in a new folder
       tool: makes the project for the agent when you ask for a new one in plain words
     request: project/new
     inputs:
@@ -89,6 +90,10 @@ help:
   - topic: how a step works
     kind: topic
     text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
+    see: [next]
+  - topic: step.output-says
+    kind: rule
+    text: The output of a finished step says what the step must hold, such as a heading, an item with its check, or a test that fails before the build. An empty output helps nobody later. Write what the finding names, then end the step again with se <step>.
     see: [next]
   - topic: gate review
     kind: term

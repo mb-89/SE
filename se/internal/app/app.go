@@ -188,46 +188,8 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if err != nil {
 		return cli.Fail(err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)").Write(cmd, stdout, stderr)
 	}
-	if args[0] == "next" { // WQ1.2: the shell runs the Work module for its one ask
-		answered, stop, err := serveNext(x)
-		if err != nil {
-			return cli.Fail(err.Error(), "run se next again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
-		}
-		defer stop()
-		line.Answered = answeredBy(answered)
-	}
-	if args[0] == "new" {
-		answered, stop, err := serveNew(x)
-		if err != nil {
-			return cli.Fail(err.Error(), "run se new again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
-		}
-		defer stop()
-		line.Answered = answeredBy(answered)
-	}
-	if args[0] == "doc" || args[0] == "trust" { // SET1.1, SET1.3: the daemon's part sedoc answers the doc requests and doc/trust
-		line.Answered = answeredBy(documentRequests(x))
-	}
-	if args[0] == "cockpit" { // the cockpit is se-flow's page: this process answers pages/open with its link
-		answered, stop, err := serveCockpit(x)
-		if err != nil {
-			return cli.Fail(err.Error(), "run se cockpit again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
-		}
-		defer stop()
-		line.Answered = answeredBy(answered)
-	}
-	if args[0] == "help" { // EX1.1: this process answers help/ask
-		answered, stop, err := serveHelp(x)
-		if err != nil {
-			return cli.Fail(err.Error(), "run se help again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
-		}
-		defer stop()
-		line.Answered = answeredBy(answered)
-	}
-	if len(args) > 0 && args[0] == "id" { // VC2.6: the vc part answers ids/take, in the daemon or, hub off, here
-		line.Answered = answeredBy(idRequests(x))
-	}
-	if args[0] == "cfg" {
-		line.Answered = answeredBy(settingRequests(x))
+	if legacy(line, args) {
+		return old(x, args, stdin, stdout, stderr, line)
 	}
 	line.Stdin = stdin // RG1.6: a reserved act asks y/N on the terminal; RG1.7: - reads long text
 	if x.Programs != nil {
@@ -242,14 +204,27 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	return old(x, args, stdin, stdout, stderr, line)
 }
 
-// commandLine gives the command line generated from the manifests built into se (RG1.2). No element answers a
-// request in this build yet, so every command with a request prints its help and "not built yet".
+// legacy says whether an old command of iteration 1 takes the words, although a manifest has its name: SE does not
+// offer the manifest's command in the shell yet, or the words are of the old form only (se push release).
+func legacy(l cli.Line, args []string) bool {
+	t, ok := l.Tools.Get(args[0])
+	if !ok || commands()[args[0]] == nil {
+		return false
+	}
+	return !t.In(resolve.PlaceShell) || len(t.Inputs) == 0 && len(args) > 1 && !asksHelp(args[1])
+}
+
+// commandLine gives the command line generated from the manifests built into se (RG1.2). The hub knows who answers a
+// request: the daemon's parts do (answers.go).
 func commandLine(x sio.IO) (cli.Line, error) {
 	reg, err := resolve.Default()
 	if err != nil {
 		return cli.Line{}, err
 	}
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock}
+	if x.Harness != nil {
+		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
+	}
 	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)
 		l.Side = side.Launcher{Copy: x.Copy, Files: x.CopyFiles, Programs: x.Programs}.Launch
 	}
@@ -307,6 +282,9 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 		fmt.Fprintln(stderr, corrected) // the correction is reported, and the command goes on (C43 use 9)
 	}
 	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout, Err: stderr}), "cli", cmd)
+	if a.Kind == cli.Done && (args[0] == "step" || !slices.Contains(all, args[0])) { // a step may have ended
+		derived(x)
+	}
 	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
 }
 

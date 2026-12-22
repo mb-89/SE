@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,11 +24,10 @@ import (
 type Line struct {
 	// Tools is the registry the commands come from.
 	Tools *resolve.Registry
-	// Answered says whether an element of this build answers the request. nil: none does, so every command with a
-	// request prints its help and "not built yet".
-	Answered func(request string) bool
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
+	// Caller gives who runs the command (C39): an agent's shell names its chat. nil: a person with no chat.
+	Caller func() sio.Caller
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
 	Clock resolve.Timer
 	// Stdin is the command's standard input; nil: none (RG1.6).
@@ -77,6 +77,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	}
 	t, _ := l.Tools.Get(name)
 	rest := args[len(strings.Fields(name)):]
+	if t.WaitsFor != "" {
+		return notBuilt(stderr, t), true
+	}
 	if !t.In(resolve.PlaceShell) {
 		return refuse(stderr, elsewhere(t)), true
 	}
@@ -98,8 +101,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	case t.Name == "status":
 		f, _ := in["filter"].(string)
 		return l.status(f, stdout, stderr), true
-	case t.Request == "" || l.Answered == nil || !l.Answered(t.Request):
-		fmt.Fprint(stdout, Help(t))
+	case t.Request == "":
 		return notBuilt(stderr, t), true
 	}
 	if l.Hub == nil {
@@ -113,11 +115,16 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if err != nil {
 		return refuse(stderr, err), true
 	}
+	var caller sio.Caller
+	if l.Caller != nil {
+		caller = l.Caller()
+	}
 	var ms []msg.Message
 	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
-		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: proof})
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"),
+			Proof: proof, Session: caller.Chat})
 		return err
 	})
 	if err != nil {
@@ -127,6 +134,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		if v, ok := m.(*msg.Verdict); ok && Warning(v) != "" { // a warning is no result: standard error, exit unchanged (PS3.6 V3)
 			fmt.Fprintln(stderr, "se: "+Warning(v))
 			continue
+		}
+		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
+			return refuse(stderr, &msg.Refusal{Cause: v.Cause, Expectation: v.Expectation, Remedy: v.Remedy}), true
 		}
 		if s := Show(m); s != "" {
 			fmt.Fprintln(stdout, s)
@@ -507,9 +517,8 @@ func (l Line) side(t resolve.Tool, rest []string, stdout, stderr io.Writer) int 
 // NotBuiltLine is the line of a tool whose element is not built yet: se: not implemented: <name>: <cause>;
 // expected: ...; remedy: .... The command line and the MCP tools (RG1.3) give it alike.
 func NotBuiltLine(t resolve.Tool) string {
-	r := &msg.Refusal{Cause: "not built yet: no element of this build answers " + t.Request,
-		Expectation: "the element " + t.Element + " answers " + t.Request,
-		Remedy:      "use the old way until the package that builds the element " + t.Element + " is in"}
+	r := &msg.Refusal{Cause: "not built yet: it waits for " + cmp.Or(t.WaitsFor, "an element that answers it"),
+		Expectation: "a command that se -h lists", Remedy: "se -h lists the commands that answer"}
 	return "se: not implemented: " + t.Name + ": " + line(r)
 }
 
@@ -798,6 +807,10 @@ func Show(m msg.Message) string {
 			s += ": " + a.Why
 		}
 		return s + ")"
+	case *msg.Verdict: // a refusal and a warning have lines of their own; an allowed act says what it did
+		if a.Allow {
+			return cmp.Or(a.Reason, "done")
+		}
 	}
 	b, _ := json.Marshal(m)
 	return string(b)

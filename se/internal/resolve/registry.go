@@ -21,10 +21,10 @@ type Tool struct {
 // A command word has no _, so the name maps back to one tool.
 func (t Tool) AgentName() string { return "se_" + strings.ReplaceAll(t.Name, " ", "_") }
 
-// In says whether the tool declares the place.
+// In says whether SE offers the tool in the place: the tool declares it, and waits for nothing.
 func (t Tool) In(place string) bool {
 	_, ok := t.Places[place]
-	return ok
+	return ok && t.WaitsFor == ""
 }
 
 // Registry holds every tool of the manifests once, sorted by name. RG1.2 generates the commands and RG1.3 the MCP

@@ -238,8 +238,8 @@ func TestThePluginCarriesTheBand(t *testing.T) {
 	m := statusbar.Mod()
 	for _, p := range []string{"hooks/register.tsx", "types/index.d.ts"} {
 		want, err := fs.ReadFile(m, p)
-		if err != nil || len(want) == 0 || string(out[p]) != string(want) {
-			t.Errorf("%s: %d bytes; want the embedded mod's file (%v)", p, len(out[p]), err)
+		if err != nil || len(want) == 0 || string(out[p]) != strings.Replace(string(want), "const VERSION = ''", "const VERSION = '"+input(t).Version+"'", 1) {
+			t.Errorf("%s: %d bytes; want the embedded mod's file with SE's version (%v)", p, len(out[p]), err)
 		}
 	}
 	if _, ok := out["skills/status/SKILL.md"]; !ok {

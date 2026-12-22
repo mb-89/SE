@@ -13,6 +13,7 @@ import (
 func TestSeNext(t *testing.T) {
 	x, tree := world(t, true)
 	daemon(t, x)
+	defer answering(t, x, nil)()
 	snap := tree.Snapshot()
 	code, out, errs := run(x, "", "next")
 	if code != 0 || !strings.HasPrefix(out, "next: ") || !strings.Contains(out, "no checkpoint yet") {
@@ -45,6 +46,7 @@ func TestStatusNamesTheProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	daemon(t, x)
+	defer answering(t, x, nil)()
 	if code, out, errs := run(x, "", "next"); code != 0 {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
 	}
@@ -58,6 +60,7 @@ func TestStatusNamesTheProject(t *testing.T) {
 func TestStatusSaysForeign(t *testing.T) {
 	x, _ := world(t, false)
 	x.Dir = "/work/their-repo"
+	defer answering(t, x, nil)()
 	if code, out, errs := run(x, "", "next"); code == 1 {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
 	}

@@ -20,6 +20,15 @@ When the person gives you a problem or tells you to do something:
 - "Do it", "go ahead", "now" and a complete task description all mean: walk SE's process. They never mean: skip
   steps and implement.
 - Skip the process only when the person says so explicitly, for example "skip the process and just implement".
+- A new task begins with one round of questions, before you make a project or write a file. Ask in one message what
+  you must know and the person has not said: at most five short questions, the ones whose answer changes the work.
+  Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
+  new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
+  Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
+- After the answer, work to the end without another question. Do not ask the person to approve the text you wrote:
+  the questions came first, and at the end the person sees the result. A decision that nobody foresaw and that is
+  hard to undo is the only exception.
+- The person's words hold as they say them. What the person leaves to you, take as you proposed it.
 - A step: `se <step>` tells you what to write, and `se <step>` again ends it: it checks the output and commits it.
   Its answer names the next step and what that step must hold, so you need no `se state` in between.
 - You may write the outputs of several steps in one go and end them in order: `se need && se shape && se red`.
@@ -28,14 +37,17 @@ When the person gives you a problem or tells you to do something:
   has a page per document at most.
 - A change to a project whose steps are all green starts at the first step it touches, mostly the need. Change that
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
-- In a foreign project (no SE project), the next step is `se new`. To make a project an SE project is the person's
-  decision: ask for it. Until the person agrees, follow the project's house rules.
+- In an empty folder, a task is the wish for a new project: the answer to your round of questions is the yes to
+  `se new <name>`, which makes it in this folder.
+- In a folder with work in it that is no SE project, to make it one is the person's decision: ask for it. Until the
+  person agrees, follow the project's house rules.
 
 How you use SE:
 - Run SE in the shell: `se <command>`. `se state` gives the steps done, open and next; `se -h` lists the commands, and
   `se <command> --help` gives the usage of one.
-- `se new` starts a project (also for a new idea with no repository yet). A step commits and never pushes. Each
-  answer of SE that names a remedy tells you the next command.
+- `se new <name>` starts a project, with no server. A step commits and never pushes. Each answer of SE that names a
+  remedy tells you the next command.
+- `se push` checks the committed work and pushes it to the remote. Run it when the person wants the work on a server.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - Only the person changes a setting. When the person asks for a change, give them the typed command to enter:
   `/se-config set <key> <value>`. A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
@@ -62,4 +74,4 @@ How you work:
 
 End of each turn:
 - Say whether you need something from the person. If you do, name exactly one thing: the decision with the most
-  impact. If you do not, say "Nothing is needed from you." and stop: no question, no offer of more work.
+  impact, or the one round of questions at the start of a task. If you do not, say "Nothing is needed from you." and stop: no question, no offer of more work.

@@ -4,6 +4,7 @@
 package plugin
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -86,7 +87,9 @@ func Generate(in Input) (map[string][]byte, error) {
 	// The status band (AB5): its mod is the plugin's hooks module, named in hooks.json.
 	_ = fs.WalkDir(statusbar.Mod(), ".", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
-			out[p], _ = fs.ReadFile(statusbar.Mod(), p)
+			b, _ := fs.ReadFile(statusbar.Mod(), p)
+			// the band names SE's version also in a folder with no feed
+			out[p] = bytes.Replace(b, []byte("const VERSION = ''"), []byte("const VERSION = '"+in.Version+"'"), 1)
 		}
 		return nil
 	})

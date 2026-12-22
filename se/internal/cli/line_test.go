@@ -99,7 +99,8 @@ func words(line string) []string {
 	return out
 }
 
-// L1 (card): every story command runs, and prints its help with -h.
+// L1 (card): every story command is registered, and prints its help with -h. That each one answers is the smoke test of
+// the installed program.
 func TestStoryCommandsRunWithHelp(t *testing.T) {
 	reg := tools(t)
 	// removed names a story command that a record removed; the story is not this package's to change. Remove the
@@ -109,13 +110,7 @@ func TestStoryCommandsRunWithHelp(t *testing.T) {
 		if _, ok := removed[strings.Join(w, " ")]; ok {
 			continue
 		}
-		h := fakehub.New(t, "shell")
-		l := cli.Line{Tools: reg, Hub: h.Hub()}
-		code, out, errs := run(l, w...)
-		if code != 0 && code != 3 {
-			t.Errorf("se %s: exit %d, want 0 (done) or 3 (not built yet): %q %q", strings.Join(w, " "), code, out, errs)
-			continue
-		}
+		l := cli.Line{Tools: reg}
 		if len(w) == 1 && w[0] == "-h" {
 			continue
 		}
@@ -125,7 +120,10 @@ func TestStoryCommandsRunWithHelp(t *testing.T) {
 			continue
 		}
 		tool, _ := reg.Get(name)
-		code, out, errs = run(l, append(strings.Fields(name), "-h")...)
+		if tool.WaitsFor != "" {
+			continue // TestAWaitingCommandSaysWhatItWaitsFor
+		}
+		code, out, errs := run(l, append(strings.Fields(name), "-h")...)
 		if code != 0 || errs != "" || !strings.HasPrefix(out, "usage: se "+name) || !strings.Contains(out, tool.Purpose) {
 			t.Errorf("se %s -h: exit %d, %q %q; want the usage and the purpose", name, code, out, errs)
 		}
@@ -151,7 +149,7 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 	}
 	refused := 0
 	for _, tool := range reg.Tools() {
-		if tool.In(resolve.PlaceShell) {
+		if tool.In(resolve.PlaceShell) || tool.WaitsFor != "" {
 			continue
 		}
 		refused++
@@ -174,11 +172,36 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 	}
 }
 
-// L3: a command whose request no element answers prints its help, then a refusal with Q5, exit 3.
+// A command that waits for an element is offered nowhere: se -h leaves it out, and the command says what it waits for,
+// with exit 3.
+func TestAWaitingCommandSaysWhatItWaitsFor(t *testing.T) {
+	reg := tools(t)
+	n := 0
+	for _, tool := range reg.Tools() {
+		if tool.WaitsFor == "" {
+			continue
+		}
+		n++
+		for _, place := range []string{resolve.PlaceShell, resolve.PlaceSession, resolve.PlaceTool} {
+			if tool.In(place) {
+				t.Errorf("%s waits for %s and is offered in the %s", tool.Name, tool.WaitsFor, place)
+			}
+		}
+		code, _, errs := run(cli.Line{Tools: reg}, strings.Fields(tool.Name)...)
+		if code != 3 || !strings.Contains(errs, "it waits for "+tool.WaitsFor) {
+			t.Errorf("se %s: %d %q; want exit 3 and what it waits for", tool.Name, code, errs)
+		}
+	}
+	if n == 0 {
+		t.Skip("no command waits any more")
+	}
+}
+
+// L3: a side tool with no launcher prints its help, then a refusal with Q5, exit 3.
 func TestNotBuiltPrintsHelpAndRefuses(t *testing.T) {
 	reg := tools(t)
 	l := cli.Line{Tools: reg}
-	for _, name := range []string{"next", "cockpit", "tool call-listener stop"} {
+	for _, name := range []string{"tool call-listener stop"} {
 		code, out, errs := run(l, strings.Fields(name)...)
 		_, help, _ := run(l, append(strings.Fields(name), "-h")...)
 		if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: "+name+": ") ||
@@ -227,6 +250,9 @@ func TestParserIsGenerated(t *testing.T) {
 		_, err := cli.Parse(tool, w[len(strings.Fields(name)):])
 		if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, c.cause) {
 			t.Errorf("se %s: the cause %q does not name %s", c.line, r.Cause, c.cause)
+		}
+		if tool.WaitsFor != "" {
+			continue
 		}
 		if code, _, errs := run(l, w...); code != 2 || !strings.HasPrefix(errs, "se: refused: ") || !strings.Contains(errs, "se "+name+" -h") {
 			t.Errorf("se %s: %d %q; want a refusal that names se %s -h", c.line, code, errs, name)
@@ -320,17 +346,46 @@ func sample(t *testing.T, typ string) (json.RawMessage, msg.Message) {
 	return json.RawMessage(`{"answer":` + string(b) + `}`), m
 }
 
+// offered gives the examples of a person's line for the commands that SE offers in the shell now.
+func offered(t *testing.T) []example {
+	t.Helper()
+	l := cli.Line{Tools: tools(t)}
+	return slices.DeleteFunc(shellExamples(t), func(ex example) bool {
+		name, _ := l.Find(ex.words)
+		tool, _ := l.Tools.Get(name)
+		return !tool.In(resolve.PlaceShell) || ex.ask.Actor != "person"
+	})
+}
+
+// An answer that is a verdict: an allowed act says what it did; a refusing one is a refusal, exit 2.
+func TestShellShowsAVerdict(t *testing.T) {
+	for _, c := range []struct {
+		v         *msg.Verdict
+		code      int
+		out, errs string
+	}{
+		{&msg.Verdict{Allow: true, Reason: "pushed 1a2b3c4 to origin/main"}, 0, "pushed 1a2b3c4 to origin/main\n", ""},
+		{&msg.Verdict{Cause: "one open error", Expectation: "no open error", Remedy: "fix it"}, 2, "",
+			"se: refused: one open error; expected: no open error; remedy: fix it\n"},
+	} {
+		code, out, errs := run(cli.Line{Tools: tools(t), Hub: warnHub{answer: c.v}}, "push")
+		if code != c.code || out != c.out || errs != c.errs {
+			t.Errorf("se push: %d %q %q; want %d %q %q", code, out, errs, c.code, c.out, c.errs)
+		}
+	}
+}
+
 // L5 (contracts.md, shell): for each example of a shell line, the fake responder answers; the command sends the
 // example's ask, and prints the answer.
 func TestShellTakesTheAnswer(t *testing.T) {
 	reg := tools(t)
-	for _, ex := range shellExamples(t) {
+	for _, ex := range offered(t) {
 		t.Run(ex.request+"/"+ex.name, func(t *testing.T) {
 			h := fakehub.New(t, "shell")
 			reply, answer := sample(t, ex.answers)
 			h.Script(fakehub.Call{Name: ex.request, Reply: reply})
 			// RG1.6: a reserved act asks y/N on a terminal, and the person answers y.
-			l := cli.Line{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true },
+			l := cli.Line{Tools: reg, Hub: h.Hub(),
 				Stdin: strings.NewReader("y\n"), Terminal: func(io.Reader) bool { return true }}
 			name, _ := l.Find(ex.words)
 			tool, _ := reg.Get(name)
@@ -375,7 +430,7 @@ func TestShellPassesOnTheRefusal(t *testing.T) {
 	h := fakehub.New(t, "shell")
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"a chat setting from the shell",` +
 		`"expectation":"the shell sets project settings","remedy":"add --project and --why"}}`)})
-	l := cli.Line{Tools: tools(t), Hub: h.Hub(), Answered: func(string) bool { return true }}
+	l := cli.Line{Tools: tools(t), Hub: h.Hub()}
 	code, out, errs := run(l, "cfg", "set", "finding.no-example", "warn")
 	h.Done()
 	if code != 2 || out != "" || errs != "se: refused: a chat setting from the shell; expected: the shell sets project "+
@@ -523,7 +578,7 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 			t.Errorf("se %v: taken by the line: %q %q", w, o.String(), e.String())
 		}
 	}
-	if names := l.Names(); !slices.Contains(names, "cfg") || !slices.Contains(names, "status") || slices.Contains(names, "push") {
+	if names := l.Names(); !slices.Contains(names, "cfg") || !slices.Contains(names, "status") || !slices.Contains(names, "push") {
 		t.Errorf("the first words of the shell commands: %v", names)
 	}
 }
@@ -610,8 +665,8 @@ func (h warnHub) Call(string, msg.Message) ([]msg.Message, error) {
 // T3 (PS3.6, card): an answer with a warn verdict prints the warning on standard error and exits 0.
 func TestShellShowsAWarning(t *testing.T) {
 	reg := tools(t)
-	ex := shellExamples(t)[0]
-	l := cli.Line{Tools: reg, Hub: warnHub{answer: warn()}, Answered: func(string) bool { return true },
+	ex := offered(t)[0]
+	l := cli.Line{Tools: reg, Hub: warnHub{answer: warn()},
 		Stdin: strings.NewReader("y\n"), Terminal: func(io.Reader) bool { return true }}
 	code, out, errs := run(l, ex.words...)
 	if want := "se: warning: git.no-verify: --no-verify skips the pre-push checks"; code != 0 || !strings.Contains(errs, want) ||

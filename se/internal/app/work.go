@@ -1,23 +1,24 @@
 package app
 
 import (
+	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
-	"se/internal/hub"
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/forge"
 	"se/internal/issues"
+	"se/internal/land"
 	"se/internal/msg"
-	"se/internal/sedoc"
 	"se/internal/settings"
 	"se/internal/work"
 )
 
-// The answers of the Work queue that `se mcp` runs on the machine's hub, so the agent's tools reach them (IS1.1,
-// after the send-back): plan/publish, and next/get with the Work module's writer of work/state (WQ1.2). The Work
-// queue module takes them over when it runs in the hub (DEC-U46); then this file goes.
+// The answers of the Work queue that need this package: plan/publish (IS1.1), next/get with the Work module's writer of
+// work/state (WQ1.2), and the push.
 
 // workInstance is the module of the wiring that answers plan/publish.
 const workInstance = work.ModuleName
@@ -65,94 +66,73 @@ func publish(x sio.IO, newPlanHost planHost) func(msg.Message) ([]msg.Message, e
 	}
 }
 
-// serveWork starts the Work queue's answers on the hub of x. It gives the requests it answers and the stop. With no
-// hub, it answers none.
-func serveWork(x sio.IO, host planHost) (answered []string, stop func(), err error) {
+// serveWork runs the Work queue on the hub of x: its writer of work/state (WQ1.2) and its answers to next/get,
+// push/package and plan/publish. What it reads, vc/read and steps/resolved, the daemon's other parts give (PS1.5). It
+// gives the stop. With no hub, it answers none.
+func serveWork(x sio.IO, host planHost) (stop func(), err error) {
 	if x.Hub == nil || x.Files == nil || x.VCS == nil || x.Clock == nil {
-		return nil, func() {}, nil
+		return func() {}, nil
 	}
 	p, err := x.Hub.Port(workInstance)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	s, err := p.Answer("plan/publish", publish(x, host))
-	if err != nil {
-		return nil, nil, err
-	}
-	n, stopNext, err := serveNext(x)
-	if err != nil {
-		s()
-		return nil, nil, err
-	}
-	return append([]string{"plan/publish"}, n...), func() { stopNext(); s() }, nil
-}
-
-// serveNext runs the Work module on the hub of x (WQ1.2): its writer of work/state and its answer to next/get. What
-// the module reads, vc/read and steps/resolved, the daemon's parts give (PS1.5). It gives the requests it answers and
-// the stop. With no hub, it answers none.
-func serveNext(x sio.IO) (answered []string, stop func(), err error) {
-	if x.Hub == nil || x.Files == nil || x.VCS == nil {
-		return nil, func() {}, nil
+	m := &work.Module{Port: p, Files: x.Files}
+	if x.Dir != "" {
+		m.Folder = filepath.Base(filepath.Clean(x.Dir))
 	}
 	var stops []func()
 	stop = func() {
-		for i := len(stops) - 1; i >= 0; i-- {
-			stops[i]()
+		for _, s := range slices.Backward(stops) {
+			s()
 		}
 	}
-	fail := func(err error) ([]string, func(), error) { stop(); return nil, nil, err }
-	var s func()
-	p, err := x.Hub.Port(workInstance)
+	for name, fn := range map[string]func(msg.Message) ([]msg.Message, error){
+		work.NextName: func(ask msg.Message) ([]msg.Message, error) {
+			_ = m.Refresh(true) // the files may have changed since the last derivation, and nothing tells the hub
+			return m.Ask(ask)
+		},
+		work.PushName:  pushes(x, m),
+		"plan/publish": publish(x, host),
+	} {
+		s, err := p.Answer(name, fn)
+		if err != nil {
+			stop()
+			return nil, err
+		}
+		stops = append(stops, s)
+	}
+	s, err := m.Run()
 	if err != nil {
-		return fail(err)
-	}
-	m := &work.Module{Port: p, Files: x.Files, Folder: filepath.Base(filepath.Clean(x.Dir))}
-	if x.Dir == "" {
-		m.Folder = ""
-	}
-	if s, err = m.Run(); err != nil {
-		return fail(err)
+		stop()
+		return nil, err
 	}
 	stops = append(stops, s)
-	if s, err = m.Serve(); err != nil {
-		return fail(err)
-	}
-	stops = append(stops, s)
-	if s, err = m.ServePush(); err != nil {
-		return fail(err)
-	}
-	stops = append(stops, s)
-	return []string{work.NextName, work.PushName}, stop, nil
+	return stop, nil
 }
 
-// answeredBy gives the Answered function of the command line for the requests given.
-func answeredBy(requests []string) func(string) bool {
-	return func(r string) bool { return slices.Contains(requests, r) }
-}
-
-// documentRequests gives the requests of SE documents that the daemon's part sedoc answers in each workspace
-// (SET1.1): none with no hub, or with the hub off, where no daemon runs.
-func documentRequests(x sio.IO) []string {
-	if x.Hub == nil || hub.Off(x.Env) {
-		return nil
+// pushes answers push/package: a worker session pushes the package it claimed (WQ4.2). Any other session, and a
+// person's shell, pushes the checked work of the project as se push dev does.
+func pushes(x sio.IO, m *work.Module) func(msg.Message) ([]msg.Message, error) {
+	return func(ask msg.Message) ([]msg.Message, error) {
+		r, ok := ask.(*msg.Request)
+		if !ok || m.Package(r.Session) != "" {
+			return m.AskPush(ask)
+		}
+		y := withCalls(x)
+		if r.Session != "" { // the settings of the asking chat are in force
+			y.Env = maps.Clone(x.Env)
+			if y.Env == nil {
+				y.Env = map[string]string{}
+			}
+			y.Env[chatVar] = r.Session
+		}
+		a := report(y, land.PushWork(y, schema()))
+		if a.Kind != cli.Done {
+			return nil, &msg.Refusal{Cause: a.Note.Cause, Expectation: "work that passes its checks, on a branch that a remote takes",
+				Remedy: a.Note.Remedy}
+		}
+		v := &msg.Verdict{Type: "verdict", V: msg.Version("verdict"), Allow: true, Reason: strings.TrimSpace(a.Result)}
+		return []msg.Message{v}, nil
 	}
-	return []string{sedoc.CreateName, sedoc.PatchName, sedoc.GetName, sedoc.RenderName, sedoc.TrustName}
-}
-
-// settingRequests gives cfg/get and cfg/set (ST1.2) when there is a hub: the owner of the settings answers them, in the
-// daemon or, with the hub off, in this process.
-func settingRequests(x sio.IO) []string {
-	if x.Hub == nil {
-		return nil
-	}
-	return []string{settings.GetName, settings.SetName}
-}
-
-// idRequests gives ids/take (VC2.6) when there is a hub: the daemon's vc part answers it, and with the hub off this
-// process runs that part itself.
-func idRequests(x sio.IO) []string {
-	if x.Hub == nil {
-		return nil
-	}
-	return []string{"ids/take"}
 }

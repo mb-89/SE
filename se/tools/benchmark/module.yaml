@@ -8,6 +8,7 @@ commands:
     places:
       session: the agent recommends a run or not; a yes runs it
     request: benchmark/run
+    waits-for: the benchmark in the hub
     needs-agent: true # AB6 T1: the typed /se:benchmark needs the agent's judgement or context
   - name: benchmark run
     purpose: run the benchmark on the person's yes
@@ -16,6 +17,7 @@ commands:
       shell: asks y/N, then runs the benchmark in its own sessions
       tool: runs the benchmark for the agent
     request: benchmark/run
+    waits-for: the benchmark in the hub
     inputs:
       - name: no-ask
         type: bool
@@ -27,6 +29,7 @@ commands:
       shell: prints one row per run
       tool: gives the agent the runs
     request: benchmark/history
+    waits-for: the benchmark in the hub
     inputs:
       - name: filter
         type: text

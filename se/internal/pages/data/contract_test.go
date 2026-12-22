@@ -133,7 +133,7 @@ func TestShellSnapshotGoesThroughTheHub(t *testing.T) {
 	t.Cleanup(stop)
 	reg, err := resolve.Default()
 	must(t, err)
-	line := cli.Line{Tools: reg, Hub: b, Clock: c, Answered: func(r string) bool { return r == SnapshotName }}
+	line := cli.Line{Tools: reg, Hub: b, Clock: c}
 	var out, errw bytes.Buffer
 	code, ok := line.Run([]string{"snapshot", "status"}, &out, &errw)
 	if !ok || code != 0 || !strings.Contains(out.String(), "review/status-") || len(w.reviewFiles()) != 1 {

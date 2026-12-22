@@ -53,6 +53,7 @@ func TestHelp(t *testing.T) {
 // EX1.1 at the command line: se help answers a question from the help entries, and with no question lists the commands.
 func TestHelpAnswersInTheShell(t *testing.T) {
 	x, _ := world(t, true)
+	defer answering(t, x, nil)()
 	for q, want := range map[string]string{
 		"":                     "cockpit: open the cockpit",
 		"links.missing":        "Every link names an existing item",

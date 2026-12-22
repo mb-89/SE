@@ -43,7 +43,7 @@ func TestAgentGetsProgressNotifications(t *testing.T) {
 		h := fakehub.New(t, mcp.Instance)
 		reply, _ := sample(t, "settings")
 		h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
-		s := mcp.Server{Tools: tools(t), Hub: slowHub{h.Hub(), c, 2 * time.Second}, Answered: func(string) bool { return true }, Clock: c}
+		s := mcp.Server{Tools: tools(t), Hub: slowHub{h.Hub(), c, 2 * time.Second}, Clock: c}
 		params := map[string]any{"name": "se_cfg_set", "arguments": map[string]any{"key": "a", "value": "b"}}
 		if token != nil {
 			params["_meta"] = map[string]any{"progressToken": token}

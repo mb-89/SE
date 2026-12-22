@@ -312,6 +312,27 @@ func checked(x sio.IO) (bool, error) {
 	return known(v), err
 }
 
+// SmallTree is the most files of a tree that SE checks unasked: well under a second of work.
+const SmallTree = 300
+
+// First checks the whole tree of an SE project when no check of it ran since the hub started, so that the status bar and
+// a push know the findings. A tree with more files than most is left to se check --all, which the refusal of a push
+// names; most 0 takes any tree.
+func First(x sio.IO, most int) error {
+	if state.Mode(x) != "SE" {
+		return nil
+	}
+	if ok, err := checked(x); ok || err != nil {
+		return err
+	}
+	ps, err := Tree(x.VCS)
+	if err != nil || most > 0 && len(ps) > most {
+		return err
+	}
+	_, err = Whole(x, "", ps)
+	return err
+}
+
 // known says whether a writer gave the set v.
 func known(v sio.Value) bool { return v.Provided || !v.Unknown }
 

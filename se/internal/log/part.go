@@ -1,11 +1,14 @@
 package log
 
 import (
+	"sync"
+
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/module"
+	"se/internal/msg"
 )
 
 // Run is the part of the Log module (MOD1.9.2 H2, LN1.6): in each SE workspace the hub opens, it answers notes/local
@@ -24,18 +27,35 @@ func Run(h module.Host) (func(), error) {
 }
 
 // Starter gives the starter of the notes store: in the workspace at top, where open gives a bucket, it answers
-// notes/local on the bucket until its stop. Where open gives none (a foreign workspace), it starts nothing.
+// notes/local on the bucket until its stop. Where open gives none (a foreign workspace), it refuses, and asks open again at
+// the next ask: se new makes a workspace a project while its sessions stay open.
 func Starter(open func(top string, h sio.Hub) (hub.Bucket, bool)) func(string, sio.Hub) func() {
 	return func(top string, h sio.Hub) func() {
-		bucket, ok := open(top, h)
-		if !ok {
-			return func() {}
-		}
 		p, err := h.Port(ModuleName)
 		if err != nil {
 			return func() {}
 		}
-		stop, err := NewNotes(bucket).Serve(p)
+		var mu sync.Mutex
+		var kept *Notes
+		store := func() *Notes {
+			mu.Lock()
+			defer mu.Unlock()
+			if kept == nil {
+				if b, ok := open(top, h); ok {
+					kept = NewNotes(b)
+				}
+			}
+			return kept
+		}
+		store()
+		stop, err := p.Answer(NotesName, func(ask msg.Message) ([]msg.Message, error) {
+			n := store()
+			if n == nil {
+				return nil, &msg.Refusal{Cause: "this folder is no SE project, so SE keeps no note here",
+					Expectation: "a note in an SE project", Remedy: "se new makes the folder an SE project"}
+			}
+			return n.Local(ask)
+		})
 		if err != nil {
 			return func() {}
 		}

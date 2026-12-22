@@ -4,14 +4,16 @@
 //   [+]     one separator line, then one line per item: what it is and the slash command for more.
 // It reads the feed .se/status.json, which SE's daemon writes at the session start, at each prompt and every 5 s,
 // from work/state and install/record (statusbar.Refresh), with the daemon's time as beat (AB5.4). An old beat:
-// C!! and the hub down on line 2. With no feed, it draws ?? in every slot, so the band shows from
-// the session start. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
+// C!! and the hub down on line 2. A folder that is no SE project has no feed: the band shows the version, ?? in each
+// count, and that no project is here yet. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { Status } from '../types'
 
 const FILE = '.se/status.json'
+const VERSION = '' // the plugin's generator writes SE's version here
+const NO_PROJECT = 'no project here yet: say what you want to build'
 const status = atom({ plugin: 'se', key: 'status' } as const, {} as Status)
 const isOpen = atom({ plugin: 'se', key: 'isOpen' } as const, false)
 
@@ -41,7 +43,9 @@ const down = (s: Status, now: number) => typeof s.beat === 'number' && now - s.b
 const hubDown = atom({ plugin: 'se', key: 'hubDown' } as const, false)
 
 const newer = (s: Status) => s.update === true
-const major = (s: Status) => (s.version && /^\d+/.test(s.version) ? s.version.split('.')[0] : '??')
+const version = (s: Status) => s.version || VERSION
+const major = (s: Status) => (/^\d+/.test(version(s)) ? version(s).split('.')[0] : '??')
+const noProject = (s: Status) => Object.keys(s).length === 0
 // "SE7  ", "SE13*": the major version and the star cell, always five cells.
 const head = (s: Status) => `SE${major(s)}${newer(s) ? '*' : ' '}`.padEnd(5).slice(0, 5)
 
@@ -89,7 +93,7 @@ export const register: Register = on => {
       return COLOR[k] ? <Text key={`n${k}`} color={COLOR[k]}>{text}</Text> : <Text key={`n${k}`}>{text}</Text>
     }
     const countsLine = KEYS.flatMap((k, i) => (i ? [<Text key={`g${k}`}> </Text>, count(k)] : [count(k)]))
-    const step = isDown ? DOWN : s.step && s.step.trim() ? s.step : '??'
+    const step = isDown ? DOWN : noProject(s) ? NO_PROJECT : s.step && s.step.trim() ? s.step : '??'
 
     // One dashboard line: a label in the six-cell column, what it is, and the slash command on the right.
     const row = (k: string, label: any, what: string, cmd: string) => (
@@ -99,8 +103,8 @@ export const register: Register = on => {
         <Text>{cmd}</Text>
       </Box>
     )
-    const version = s.version
-      ? `SE ${s.version}${newer(s) ? ', a newer SE is out' : ''}`
+    const versionText = version(s)
+      ? `SE ${version(s)}${newer(s) ? ', a newer SE is out' : ''}`
       : 'SE version not known'
 
     return (
@@ -120,7 +124,7 @@ export const register: Register = on => {
         {open ? (
           <Box flexDirection="column">
             <Text dimColor wrap="clip">{'─'.repeat(240)}</Text>
-            {row('v', head(s).trimEnd(), version, '/se:status')}
+            {row('v', head(s).trimEnd(), versionText, '/se:status')}
             {KEYS.map(k => row(`c${k}`, count(k), k === 'C' && isDown ? DOWN : MEANING[k], `/se:status ${k}`))}
           </Box>
         ) : null}

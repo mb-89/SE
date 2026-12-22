@@ -170,6 +170,9 @@ type Command struct {
 	// NeedsAgent says that the typed /se:<name> needs the agent, its judgement or its context (AB6 T1). Commands
 	// that need the agent go through the agent; others don't: they run before and without a model turn.
 	NeedsAgent bool `yaml:"needs-agent,omitempty" json:"needs_agent,omitempty"`
+	// WaitsFor says what the command waits for: it is designed, and no element answers its request yet. SE offers it in
+	// no place. The smoke test of the installed program holds this line true: an offered command answers.
+	WaitsFor string `yaml:"waits-for,omitempty" json:"waits_for,omitempty"`
 }
 
 // Input is one input of a command: a flag, or a positional argument.

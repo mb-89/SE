@@ -18,6 +18,7 @@ commands:
       session: writes the snapshot and gives its path in the chat
       tool: writes the snapshot for the agent
     request: pages/snapshot
+    waits-for: the pages of the hub
     inputs:
       - name: page
         type: text
@@ -35,6 +36,7 @@ commands:
       session: takes the copies and gives the same answer in the chat
       tool: takes the copies for the agent
     request: pages/import
+    waits-for: the pages of the hub
     inputs:
       - name: page
         type: text

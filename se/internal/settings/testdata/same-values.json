@@ -227,6 +227,13 @@
   "Why": ""
  },
  {
+  "Key": "process.size",
+  "Value": "small",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "project.name",
   "Value": "Sample",
   "Source": "project",

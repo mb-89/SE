@@ -52,19 +52,14 @@ func openCockpit(x sio.IO) func(msg.Message) ([]msg.Message, error) {
 	}
 }
 
-// serveCockpit starts the answer to pages/open on the hub of x. It gives the requests it answers and the stop. With
-// no hub, it answers none.
-func serveCockpit(x sio.IO) (answered []string, stop func(), err error) {
+// serveCockpit starts the answer to pages/open on the hub of x. It gives the stop. With no hub, it answers none.
+func serveCockpit(x sio.IO) (stop func(), err error) {
 	if x.Hub == nil {
-		return nil, func() {}, nil
+		return func() {}, nil
 	}
 	p, err := x.Hub.Port(cockpitInstance)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	s, err := p.Answer(data.OpenName, openCockpit(x))
-	if err != nil {
-		return nil, nil, err
-	}
-	return []string{data.OpenName}, s, nil
+	return p.Answer(data.OpenName, openCockpit(x))
 }

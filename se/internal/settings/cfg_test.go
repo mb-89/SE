@@ -18,11 +18,11 @@ import (
 func types() msg.Message {
 	return &msg.Item{Path: "m/checks.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "checks",
 		"parameters": []any{
-			map[string]any{"key": "finding.level", "type": "text", "default": "error", "values": []any{"off", "warn", "error"}},
-			map[string]any{"key": "rule.links.level", "type": "text", "default": "error"},
-			map[string]any{"key": "tests.quiet", "type": "int", "default": 5},
-			map[string]any{"key": "tests.on", "type": "bool", "default": false},
-			map[string]any{"key": "plan.deadline", "type": "text", "default": ""},
+			map[string]any{"key": "finding.level", "schema": `"off" | "warn" | *"error"`},
+			map[string]any{"key": "rule.links.level", "schema": `string | *"error"`},
+			map[string]any{"key": "tests.quiet", "schema": "int | *5"},
+			map[string]any{"key": "tests.on", "schema": "bool | *false"},
+			map[string]any{"key": "plan.deadline", "schema": `string | *""`},
 		},
 		"sentinel": []any{map[string]any{"name": "git.force-push", "level": "block"}}}}
 }

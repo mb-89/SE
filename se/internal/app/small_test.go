@@ -245,6 +245,7 @@ func TestGrownProjectGetsTheFullProcessProposed(t *testing.T) {
 // se new answers in the shell (F4): it names the process in one sentence, and the first step.
 func TestNewNamesTheProcess(t *testing.T) {
 	x, _ := world(t, false)
+	defer answering(t, x, nil)()
 	code, out, errs := run(x, "", "new", "dupes")
 	if code != 0 || !strings.Contains(out, "process: small, need, shape, red, build, acceptance") || !strings.Contains(out, "se need") {
 		t.Fatalf("se new dupes: %d %q %q", code, out, errs)

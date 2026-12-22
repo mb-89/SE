@@ -134,6 +134,9 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 				startSettings(disk(env, top), b, clock.Real{})
 				startSteps(disk(env, top), b, clock.Real{})
 				startVCRead(env, top, b, vc.NewIDs())
+				for _, a := range app.Answerers() {
+					startAnswers(env, top, b, a)
+				}
 			}
 			return b, err
 		}
@@ -152,14 +155,17 @@ const IdleEnv = "SE_HUB_IDLE"
 // daemonParts gives the parts that still run in the daemon's process, each with its module: the hub runs one only
 // when its module is installed and on the component list (MOD1.11).
 func daemonParts(env map[string]string) []hub.ModulePart {
-	return []hub.ModulePart{
+	parts := []hub.ModulePart{
 		{Module: guard.Instance, Run: sentinel(env)},
 		{Module: statusbar.Instance, Run: band(env)},
 		{Module: process.ModuleName, Run: stepsPart(env)},
 		{Module: vc.ModuleName, Run: vcPart(env)},
 		{Module: log.ModuleName, Run: log.Run},
-		{Module: bridgehead.Instance, Run: localDoor(env)},
 	}
+	for _, a := range app.Answerers() {
+		parts = append(parts, hub.ModulePart{Module: a.Module, Run: answers(env, a)})
+	}
+	return append(parts, hub.ModulePart{Module: bridgehead.Instance, Run: localDoor(env)})
 }
 
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool

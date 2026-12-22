@@ -12,6 +12,7 @@ const cockpitWant = "https://mb-89.github.io/se-flow/dev/#repos=acme/app"
 // The cockpit is se-flow's page (21 Dec): se cockpit prints its link for the repository of origin; no server starts.
 func TestCockpitCommandGivesTheSeFlowLink(t *testing.T) {
 	x, _ := publishWorld(t, "")
+	defer answering(t, x, nil)()
 	code, out, errs := run(x, "", "cockpit")
 	if code != 0 || !strings.Contains(out, cockpitWant) {
 		t.Errorf("se cockpit: %d %q %q; want the link %s", code, out, errs, cockpitWant)

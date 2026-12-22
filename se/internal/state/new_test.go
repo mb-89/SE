@@ -34,13 +34,31 @@ func (identityUnknown) Commit(string, sio.Trailers, []string) (string, error) {
 
 // CR-13 #845: on a host whose Git has no identity, se new fails at its first commit with a whole line: the cause
 // closes its parenthesis and the remedy is complete. Asking for the identity is CR-13 #844, not built here.
+func TestNewAsksForTheIdentityFirst(t *testing.T) {
+	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	x := sio.IO{Files: fs, VCS: vcs.NewFake(fs), Identity: nobody{}}
+	a := New(x, []string{"p"})
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "git config --global user.name") {
+		t.Fatalf("%+v; want a refusal with the commands that set the identity", a)
+	}
+	if len(fs.Snapshot()) != 0 || InRepo(x.VCS) {
+		t.Errorf("a refused se new wrote %v", fs.Snapshot())
+	}
+}
+
+// nobody is a Git with no identity.
+type nobody struct{}
+
+func (nobody) Identity() (string, string, error) { return "", "", nil }
+func (nobody) SetIdentity(string, string) error  { return nil }
+
 func TestNewWithNoGitIdentity(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: fs, VCS: identityUnknown{vcs.NewFake(fs)}}
 	a := New(x, []string{"p"})
 	var out, errs strings.Builder
 	a.Write("se new p", &out, &errs)
-	want := "se: critical: cannot commit in p (Author identity unknown); remedy: commit se.yaml, .gitignore in p\n"
+	want := "se: critical: cannot commit the files of p (Author identity unknown); remedy: commit se.yaml, .gitignore\n"
 	if a.Kind != cli.Critical || errs.String() != want {
 		t.Fatalf("%q\nwant %q", errs.String(), want)
 	}

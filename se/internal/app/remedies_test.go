@@ -171,11 +171,8 @@ func (s source) rules() []string {
 // entry: a person who follows the link reads why the rule exists and what corrects it.
 func TestEachHelpLinkLeadsToItsEntry(t *testing.T) {
 	x, _ := world(t, true)
-	_, stop, err := serveHelp(x)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer stop()
+	x.Hub = busOf(t, x)
+	defer answering(t, x, nil)()
 	shell, err := x.Hub.Port(cli.ModuleName)
 	if err != nil {
 		t.Fatal(err)
@@ -209,11 +206,8 @@ func TestEachHelpLinkLeadsToItsEntry(t *testing.T) {
 // unanswered are the commands that a remedy names and that no element answers in this build. The list only shrinks.
 func unanswered() map[string]string {
 	return map[string]string{
-		"new":     "no element answers project/new",
-		"note":    "no element answers notes/add",
-		"push":    "se push dev and se push release: the manifest took the name for the agent's tool se_push",
 		"release": "no element answers release/start",
-		"retro":   "the shell has no se retro: the manifest gives it to the session only",
+		"review":  "no element answers pages/import",
 	}
 }
 
@@ -227,6 +221,7 @@ func prose() []string {
 func TestEachCommandOfARemedyRuns(t *testing.T) {
 	x, _ := world(t, true)
 	daemon(t, x)
+	defer answering(t, x, nil)()
 	line, err := commandLine(x)
 	if err != nil {
 		t.Fatal(err)

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"se/internal/cli"
@@ -14,15 +15,20 @@ import (
 	wstate "se/internal/work/state"
 )
 
+// RemoteOffer says how the person puts the project on a server: SE needs none, and makes none by itself.
+const RemoteOffer = "to keep a copy on GitHub: gh repo create --private --source . --remote origin; or git remote add origin <address>; then se push"
+
 // Starter writes the files of another element that an SE project lacks, in the project's folder, and gives the
 // paths it wrote (CR-8 H2; none since Vale went, CR-13 #829).
 type Starter func(f sio.Files) ([]string, error)
 
-// New is `se new <name>` (F4): a new SE project in the folder <name>: a repository with se.yaml, a .gitignore
-// that lists the machine-local files of C41's table, the files of the starters, and a first commit with the
-// `SE-Version:` trailer. With no name, in a repository (an SE project or a foreign one), it writes only what is
-// missing of an SE project there and commits nothing (CR-8 H2): the default branch takes no commit but the first
-// (C02), so the person commits it. The agent may run it too: it passes on the person's ask (Q3, CR-9 K3).
+// New is `se new <name>` (F4): a new SE project with that name: a repository with se.yaml, a .gitignore that lists the
+// machine-local files of C41's table, the files of the starters, and a first commit with the `SE-Version:` trailer. In
+// an empty folder the project is made there, so an open session stays in its project; from any other folder it is made in
+// the new folder <name>. It needs no server: the answer offers a remote. With no name, in a repository (an SE project or
+// a foreign one), it writes only what is missing of an SE project there and commits nothing (CR-8 H2): the default
+// branch takes no commit but the first (C02), so the person commits it. The agent may run it too: it passes on the
+// person's ask (Q3, CR-9 K3).
 func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if len(args) == 0 {
 		return here(x, starters)
@@ -31,31 +37,63 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 		return cli.Refuse("se new takes one name", "se new <name>")
 	}
 	name := args[0]
-	if strings.ContainsAny(name, `/\`) || name == "." || name == ".." {
+	if strings.ContainsAny(name, `/\`) || name == "." || name == ".." || strings.TrimSpace(name) == "" {
 		return cli.Refuse(name+" is not a folder name", "se new <name>, with a name and no path")
 	}
-	_, ferr := x.Files.Read(name)
-	if _, err := x.Files.List(name); !errors.Is(err, sio.ErrNotFound) || !errors.Is(ferr, sio.ErrNotFound) {
-		return cli.Refuse(name+" exists", "se new <name> with a new name")
+	if Mode(x) == "SE" {
+		return cli.Refuse("this folder is an SE project already", "go on with se next; for another project, se new "+name+" in another folder")
 	}
-	g, err := x.VCS.New(name)
+	if x.Identity != nil { // before anything is written: a project with no first commit helps nobody
+		who, mail, err := x.Identity.Identity()
+		if err != nil {
+			return cli.Fail("cannot read who you are from Git ("+err.Error()+")", "se new "+name+" again")
+		}
+		if who == "" || mail == "" {
+			return cli.Refuse("Git does not know who you are, so it cannot commit",
+				`git config --global user.name "<your name>"; git config --global user.email "<your email>"; then se new `+name)
+		}
+	}
+	inPlace := !InRepo(x.VCS) && empty(x.Files)
+	var (
+		g   sio.VersionControl
+		fs  sio.Files
+		err error
+	)
+	if inPlace {
+		g, fs, err = x.VCS, x.Files, x.VCS.Init("main")
+	} else {
+		_, ferr := x.Files.Read(name)
+		if _, err := x.Files.List(name); !errors.Is(err, sio.ErrNotFound) || !errors.Is(ferr, sio.ErrNotFound) {
+			return cli.Refuse(name+" exists", "se new <name> with a new name")
+		}
+		if g, err = x.VCS.New(name); err == nil {
+			fs, err = x.Files.In(name)
+		}
+	}
 	if err != nil {
-		return cli.Fail("cannot make the repository "+name+" ("+err.Error()+")", "se new "+name+" again")
+		return cli.Fail("cannot make the repository of "+name+" ("+err.Error()+")", "se new "+name+" again")
 	}
-	fs, err := x.Files.In(name)
-	var paths []string
-	if err == nil {
-		paths, err = missing(fs, starters, true)
-	}
+	paths, err := missing(fs, name, starters, true)
 	if err != nil {
-		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", "remove "+name+", then se new "+name)
+		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", "se new, which writes what is missing")
 	}
 	id, err := g.Commit("se new "+name, sio.Trailers{{Key: "SE-Version", Value: Version}}, paths)
 	if err != nil {
-		return cli.Fail("cannot commit in "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", ")+" in "+name)
+		return cli.Fail("cannot commit the files of "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", "))
 	}
-	return cli.Result("new SE project " + name + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
-		"; next: cd " + name + "\n" + Choice(fs))
+	where, next := "in this folder", ""
+	if !inPlace {
+		where, next = "in the new folder "+name, "; next: cd "+name
+	}
+	return cli.Result("new SE project " + name + " " + where + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
+		next + "\n" + Choice(fs) + "\nThe work stays on this machine; " + RemoteOffer)
+}
+
+// empty says whether the folder of f holds nothing of the person: no file, but for hidden ones such as the harness's own
+// folder.
+func empty(f sio.Files) bool {
+	names, err := f.List(".")
+	return errors.Is(err, sio.ErrNotFound) || err == nil && !slices.ContainsFunc(names, func(n string) bool { return !strings.HasPrefix(n, ".") })
 }
 
 // Choice says in one sentence which process the project has, and when the larger one comes.
@@ -75,7 +113,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	if !InRepo(x.VCS) {
 		return cli.Refuse("not in a Git repository", "se new <name> makes a new project in a new folder")
 	}
-	paths, err := missing(x.Files, starters, false)
+	paths, err := missing(x.Files, "", starters, false)
 	switch {
 	case err != nil:
 		return cli.Fail("cannot write the files of the project ("+err.Error()+")", "se new again")
@@ -89,12 +127,16 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files))
 }
 
-// missing writes what the project in f lacks: se.yaml, the .gitignore with the machine-local files of C41 (a
+// missing writes what the project in f lacks: se.yaml with the name, if there is one, the .gitignore with the machine-local files of C41 (a
 // .gitignore there gets the lines it lacks), and the files of the starters. It gives the paths it wrote.
-func missing(f sio.Files, starters []Starter, fresh bool) ([]string, error) {
+func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string, error) {
 	var paths []string
 	if _, err := f.Read(projectFile); errors.Is(err, sio.ErrNotFound) {
-		if err := f.Write(projectFile, nil, settings.ModuleName); err != nil {
+		var text []byte // the name is what the status bar shows
+		if name != "" {
+			text = []byte("project:\n  name: " + strconv.Quote(name) + "\n")
+		}
+		if err := f.Write(projectFile, text, settings.ModuleName); err != nil {
 			return nil, err
 		}
 		paths = append(paths, projectFile)

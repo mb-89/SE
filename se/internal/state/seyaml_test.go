@@ -78,10 +78,10 @@ func TestNewWritesSeYaml(t *testing.T) {
 	if a := New(x, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("se new: %+v", a)
 	}
-	if _, err := fs.Read("p/se.yaml"); err != nil {
+	if _, err := fs.Read("se.yaml"); err != nil { // an empty folder: the project is made there
 		t.Fatalf("no se.yaml: %v", err)
 	}
-	if _, err := fs.Read("p/se.toml"); err == nil {
+	if _, err := fs.Read("se.toml"); err == nil {
 		t.Fatal("se.toml written")
 	}
 }

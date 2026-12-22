@@ -10,6 +10,7 @@ commands:
       session: runs the release and lists what passes and what fails
       tool: starts the release for the agent
     request: release/start
+    waits-for: the release element in the hub; se push release releases until then
 parameters:
   - key: finding.no-example
     schema: '"off" | "info" | "warn" | *"error" | "critical"'

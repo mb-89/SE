@@ -89,20 +89,47 @@ type machine struct {
 // machines maps each test hub to its fake machine.
 var machines sync.Map
 
+// busOf gives the bus on which a test serves the daemon's parts: x's own hub when it stays open for the test, else, for a
+// hub that each command closes, a bus of their own on the same machine.
+func busOf(t *testing.T, x sio.IO) sio.Hub {
+	t.Helper()
+	v, ok := machines.Load(x.Hub)
+	if !ok {
+		return x.Hub
+	}
+	mc := v.(machine)
+	own, err := hub.Open(mc.m, mc.c, "test", fakehub.Contracts(t), hub.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(own.Close)
+	return own
+}
+
+// answering runs the answers of this package over x, as the daemon does, with the forge door host, and gives their stop.
+func answering(t *testing.T, x sio.IO, host planHost) (stop func()) {
+	t.Helper()
+	x.Hub = busOf(t, x)
+	var stops []func()
+	for _, a := range answerersWith(host) {
+		s, err := a.Serve(x)
+		if err != nil {
+			t.Fatalf("the answers of %s: %v", a.Module, err)
+		}
+		stops = append(stops, s)
+	}
+	return func() {
+		for _, s := range stops {
+			s()
+		}
+	}
+}
+
 // daemon stands in for the daemon's parts of PS1.5 on the machine of x's hub: steps/resolved from the project's
 // process model, settings/effective, and vc/read over x's Git, on a bus of their own that stays open for the test.
 func daemon(t *testing.T, x sio.IO) {
 	t.Helper()
-	var b sio.Hub = x.Hub                  // a bus that stays open for the test serves the parts itself
-	if v, ok := machines.Load(x.Hub); ok { // a hub that each command closes: a bus of their own
-		mc := v.(machine)
-		own, err := hub.Open(mc.m, mc.c, "test", fakehub.Contracts(t), hub.Options{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(own.Close)
-		b = own
-	}
+	b := busOf(t, x)
 	steps, fs := process.ProjectSteps(x.Files)
 	if steps == nil {
 		t.Fatalf("no steps: %v", fs)
@@ -511,11 +538,22 @@ func TestNewWritesProjectFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
-	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.yaml, .gitignore, first commit") {
-		t.Fatalf("se new demo: %d %q %q", code, out, errs)
+	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo in this folder: se.yaml, .gitignore, first commit") ||
+		!strings.Contains(out, "git remote add origin") {
+		t.Fatalf("se new demo in an empty folder: %d %q %q", code, out, errs)
 	}
-	if _, err := tree.Read("demo/.vale.ini"); err == nil {
-		t.Fatal("se new wrote demo/.vale.ini")
+	if got := read(tree, "se.yaml"); got != "project:\n  name: \"demo\"\n" {
+		t.Fatalf("se.yaml %q", got)
+	}
+	if code, _, errs := runOld(x, "", "new", "other"); code != 2 || !strings.Contains(errs, "an SE project already") {
+		t.Fatalf("se new in an SE project: %d %q", code, errs)
+	}
+	tree = files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	_ = tree.Seed("photos/a.jpg", []byte("x")) // a folder that holds something else: the project gets a folder of its own
+	x.Files, x.VCS = tree, vcs.NewFake(tree)
+	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "in the new folder demo") ||
+		!strings.Contains(out, "next: cd demo") {
+		t.Fatalf("se new demo beside other files: %d %q %q", code, out, errs)
 	}
 	if code, _, errs := runOld(x, "", "new"); code != 2 || !strings.Contains(errs, "not in a Git repository") {
 		t.Fatalf("se new with no name and no repository: %d %q", code, errs)
