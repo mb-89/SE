@@ -6,6 +6,8 @@ package tests
 
 import (
 	"bytes"
+	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -19,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/agent"
 	"se/internal/app"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -28,6 +31,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/testkit/cost"
 	"se/tests/sandbox"
 )
 
@@ -61,7 +65,7 @@ func realMain(m *testing.M) int {
 		return 2
 	}
 	source = strings.TrimSpace(string(top))
-	for _, b := range [][2]string{{"se" + exe, "./cmd/se"}, {"runme" + exe, "./cmd/runme"}, {"fake" + exe, "./tests/fake"}} {
+	for _, b := range [][2]string{{"se" + exe, "./cmd/se"}, {"se-hook" + exe, "./cmd/se-hook"}, {"runme" + exe, "./cmd/runme"}, {"fake" + exe, "./tests/fake"}} {
 		c := exec.Command("go", "build", "-o", filepath.Join(dir, b[0]), b[1])
 		c.Dir = ".."
 		if out, err := c.CombinedOutput(); err != nil {
@@ -495,7 +499,58 @@ func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
 	if d := os.Getenv("SE_TRANSCRIPTS"); d != "" { // keep the transcript to read it after the run
 		_ = os.WriteFile(filepath.Join(d, c.ID+".jsonl"), []byte(out), 0o644)
 	}
-	return result{Exit: code, Stdout: finalText(out), Stderr: stderr, Transcript: out, Elapsed: answered}
+	record, err := agentRecord(home, w.dir, out, answered)
+	if err != nil {
+		t.Logf("no record of the agent run: %v", err)
+	} else {
+		t.Logf("the steps of the agent run:\n%s", record.Table())
+		if d := os.Getenv("SE_TRANSCRIPTS"); d != "" {
+			_ = os.WriteFile(filepath.Join(d, c.ID+".steps.tsv"), []byte(record.Table()), 0o644)
+		}
+	}
+	return result{Exit: code, Stdout: finalText(out), Stderr: stderr, Transcript: out, Elapsed: answered, Agent: record}
+}
+
+// agentRecord gives the record of the agent run whose stream is out (CK5.7), from the transcript that the harness keeps in
+// the home, for only that has the time of each step, and from SE's load ledger in the project dir. The run took wall.
+func agentRecord(home, dir, out string, wall time.Duration) (*cost.AgentRun, error) {
+	r := &cost.AgentRun{Wall: wall}
+	session := ""
+	for l := range strings.Lines(out) {
+		var e struct {
+			Type    string  `json:"type"`
+			Session string  `json:"session_id"`
+			API     float64 `json:"duration_api_ms"`
+		}
+		if json.Unmarshal([]byte(l), &e) != nil {
+			continue
+		}
+		session = cmp.Or(session, e.Session)
+		if e.Type == "result" {
+			r.Model = time.Duration(e.API * float64(time.Millisecond))
+		}
+	}
+	found, err := filepath.Glob(filepath.Join(home, ".claude", "projects", "*", session+".jsonl"))
+	if err != nil || session == "" || len(found) == 0 {
+		return nil, fmt.Errorf("the harness kept no transcript of the session %q", session)
+	}
+	b, err := os.ReadFile(found[0])
+	if err != nil {
+		return nil, err
+	}
+	entries, _, err := agent.Read(agent.Harness, strings.Split(strings.TrimSpace(string(b)), "\n"))
+	if err != nil {
+		return nil, err
+	}
+	r.Steps = cost.AgentRecord(entries)
+	if b, err := os.ReadFile(filepath.Join(dir, ".se", "load-ledger")); err == nil {
+		for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") { // ledger/1: chat, step, kind, name, why, source
+			if f := strings.Split(l, "\t"); len(f) == 6 {
+				r.Loaded = append(r.Loaded, fmt.Sprintf("%s %s (step %s)", f[2], f[3], cmp.Or(f[1], "-")))
+			}
+		}
+	}
+	return r, nil
 }
 
 // treeOf reads the files of a commit, path to text: git ls-tree -r for the paths and their blobs, then one git
