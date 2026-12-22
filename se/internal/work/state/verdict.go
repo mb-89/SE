@@ -131,8 +131,15 @@ var verdictForm = regexp.MustCompile(`(?i)^[\s*]*(passed with fixes|passed|faile
 
 // verdictOf reads the value of a line "Verdict:"; false for one with no word of a verdict or no name.
 func verdictOf(value string) (Verdict, bool) {
+	v, ok := givenIn(value)
+	return v, ok && len(words(v.By)) > 0
+}
+
+// givenIn reads the value of the trailer of a verdict, which SE wrote with the name that Git gives: any name counts, also
+// one of a single letter or sign, and one that a report takes for a filler, such as Null.
+func givenIn(value string) (Verdict, bool) {
 	m := verdictForm.FindStringSubmatch(value)
-	if m == nil || len(words(m[2])) == 0 {
+	if m == nil || m[2] == "" {
 		return Verdict{}, false
 	}
 	return Verdict{Word: strings.ToLower(m[1]), By: m[2]}, true
@@ -188,7 +195,7 @@ func (s Step) Judged() bool {
 
 // VerdictIn gives the verdict that the commit c records; false for none.
 func VerdictIn(c sio.Commit) (Verdict, bool) {
-	v, ok := verdictOf(c.Trailers.Get(TrailerVerdict))
+	v, ok := givenIn(c.Trailers.Get(TrailerVerdict))
 	if !ok {
 		return Verdict{}, false
 	}
