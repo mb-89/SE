@@ -250,3 +250,15 @@ func TestReadProjectNamesTheLine(t *testing.T) {
 		t.Errorf("%v; want the line and the text", err)
 	}
 }
+
+// A command shows the first line of an error, so the first refusal stands on it; the others follow.
+func TestRefusedShowsTheFirstErrorOnTheFirstLine(t *testing.T) {
+	a := &msg.Refusal{ID: "resolve.port.bad", Cause: "a", Expectation: "b", Remedy: "c"}
+	one, two := (&resolve.Refused{Errors: []*msg.Refusal{a}}).Error(), (&resolve.Refused{Errors: []*msg.Refusal{a, a}}).Error()
+	if !strings.HasPrefix(one, "the project's wiring is refused with 1 error; nothing loads: resolve.port.bad: ") || strings.Contains(one, "\n") {
+		t.Errorf("one: %q", one)
+	}
+	if !strings.HasPrefix(two, "the project's wiring is refused with 2 errors; nothing loads: resolve.port.bad: ") || !strings.Contains(two, "\n- resolve.port.bad: ") {
+		t.Errorf("two: %q", two)
+	}
+}
