@@ -109,7 +109,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `release/start` | request | request → answer | checks | agent, shell | 3 | 0 |
 | `release/status` | value | state | checks | agent, benchmark, checks, pages, shell | 1 | 0 |
 | `results/tests` | value | result | checks | pages, work | 1 | 0 |
-| `retro/accept` | request | request → answer | learn | agent, pages | 1 | 0 |
+| `retro/decide` | request | request → answer | learn | agent, pages | 1 | 0 |
 | `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
 | `session/start` | request | request → session | agent | benchmark, work | 1 | 0 |
@@ -287,7 +287,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a failing release" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `retro/accept`
+- `retro/decide`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "accept proposal 2": the fake responder gives it; the caller does not fail
 - `retro/run`
@@ -434,7 +434,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "row 4 of story 3 passes" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `retro/accept`
+- `retro/decide`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "accept proposal 2": the fake responder gives it; the caller does not fail
 - `settings/effective`
@@ -872,7 +872,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `programs/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "vale on the changed prose": the fake responder gives it; the caller does not fail
-- `retro/accept`
+- `retro/decide`
   - Answers example "accept proposal 2": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `retro/run`
@@ -1369,7 +1369,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Checks | release/start |
 | Agent binding | Documents | doc/create, doc/get, doc/patch, doc/render |
 | Agent binding | Help | help/ask |
-| Agent binding | Learn | notes/add, notes/artifact (answer), notes/list, notes/mirror, person/ask (answer), retro/accept, retro/run, session/events |
+| Agent binding | Learn | notes/add, notes/artifact (answer), notes/list, notes/mirror, person/ask (answer), retro/decide, retro/run, session/events |
 | Agent binding | Log | log/append |
 | Agent binding | Pages | pages/open, pages/snapshot |
 | Agent binding | Process steps | guard/check, project/new |
@@ -1430,11 +1430,11 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Items | Process steps | items/changed, items/put (answer), items/query (answer) |
 | Items | Version control | items/ids (answer), vc/read |
 | Items | Work queue | findings/items, items/changed, items/query (answer) |
-| Learn | Agent binding | notes/add (answer), notes/artifact, notes/list (answer), notes/open, person/ask, retro/accept (answer), retro/run (answer) |
+| Learn | Agent binding | notes/add (answer), notes/artifact, notes/list (answer), notes/open, person/ask, retro/decide (answer), retro/run (answer) |
 | Learn | Command line | notes/add (answer) |
 | Learn | Items | items/put |
 | Learn | Log | log/append, log/read, notes/local |
-| Learn | Pages | notes/add (answer), notes/list (answer), notes/open, retro/accept (answer) |
+| Learn | Pages | notes/add (answer), notes/list (answer), notes/open, retro/decide (answer) |
 | Learn | Process steps | notes/collect (answer), notes/open |
 | Learn | Programs | programs/run |
 | Learn | Version control | host/issues |
@@ -1454,7 +1454,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Pages | Checks | release/confirm |
 | Pages | Command line | pages/open (answer), pages/snapshot (answer) |
 | Pages | Items | items/get, items/put, items/query |
-| Pages | Learn | notes/add, notes/list, retro/accept |
+| Pages | Learn | notes/add, notes/list, retro/decide |
 | Pages | Log | log/append |
 | Pages | Process steps | gate/verdict |
 | Pages | Settings | cfg/get, cfg/set |

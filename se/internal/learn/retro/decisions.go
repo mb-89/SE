@@ -1,0 +1,248 @@
+package retro
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+
+	"se/internal/msg"
+)
+
+// Decision is one thing in a retro that is the person's to decide: what is proposed, why, and the options where there are
+// any (LN2.4, F22.e). The document of the retro holds it with its answer, so the answered document is the record.
+type Decision struct {
+	ID       string    `yaml:"id"` // "decision-01"; the last one is AnythingElse
+	Title    string    `yaml:"title"`
+	Says     string    `yaml:"says"` // what a yes does
+	Findings []Finding `yaml:"findings,omitempty"`
+	Options  []Option  `yaml:"options,omitempty"`
+	Suggest  string    `yaml:"suggest,omitempty"` // the id of the recommended option
+	Answer   *Answer   `yaml:"answer,omitempty"`
+}
+
+// Option is one way of a decision that a person can pick.
+type Option struct {
+	ID   string `yaml:"id"`
+	Text string `yaml:"text"`
+}
+
+// Answer is what the person said to one version of a decision. With no act it is a comment alone.
+type Answer struct {
+	Act     string    `yaml:"act,omitempty"`
+	Option  string    `yaml:"option,omitempty"`
+	Text    string    `yaml:"text,omitempty"`
+	Version string    `yaml:"version"`
+	By      string    `yaml:"by"`
+	At      time.Time `yaml:"at"`
+}
+
+// The acts of a person on a decision, by the names that the answers of obs-html have. Ask leaves it open.
+const (
+	Bless   = "bless"
+	Decline = "decline"
+	AskBack = "ask"
+	Pick    = "pick"
+)
+
+// AnythingElse is the last decision of every retro.
+const AnythingElse = "anything-else"
+
+// Decisions gives what the person decides in a retro: each class whose fix is a change of the project or of SE, and the
+// last question. A class that only names what to do on this machine is no decision.
+func Decisions(r Report) []Decision {
+	var out []Decision
+	for _, c := range Classes(r) {
+		if c.Name == missingLogs || c.Name == leftBranches {
+			continue
+		}
+		var acts []string
+		for _, f := range c.Findings {
+			if !slices.Contains(acts, f.Action) {
+				acts = append(acts, f.Action)
+			}
+		}
+		out = append(out, Decision{ID: fmt.Sprintf("decision-%02d", len(out)+1), Title: c.Name,
+			Says: "Fix every instance of it: " + strings.Join(acts, "; ") + ".", Findings: c.Findings})
+	}
+	return append(out, Decision{ID: AnythingElse, Title: "Anything else?", Says: anything(r)})
+}
+
+// Each gives the decision with f done to each of its texts.
+func (d Decision) Each(f func(string) string) Decision {
+	d.Title, d.Says = f(d.Title), f(d.Says)
+	d.Findings, d.Options = slices.Clone(d.Findings), slices.Clone(d.Options)
+	for i, x := range d.Findings {
+		d.Findings[i] = Finding{f(x.What), f(x.Evidence), f(x.Action)}
+	}
+	for i := range d.Options {
+		d.Options[i].Text = f(d.Options[i].Text)
+	}
+	return d
+}
+
+// Version names the decision of the retro as a person sees it: an answer to another text is no answer to this one.
+func (d Decision) Version(retro int) string {
+	d.Answer = nil
+	b, _ := yaml.Marshal(d) // plain data always has a YAML text
+	sum := sha256.Sum256(append(fmt.Appendf(nil, "%d\n", retro), b...))
+	return hex.EncodeToString(sum[:8])
+}
+
+// Decided says whether the person closed the decision.
+func (d Decision) Decided() bool {
+	return d.Answer != nil && (d.Answer.Act == Bless || d.Answer.Act == Decline || d.Answer.Act == Pick)
+}
+
+// Chosen gives the option that the answer takes: the picked one, or the recommended one of a bless.
+func (d Decision) Chosen() (Option, bool) {
+	id := d.Suggest
+	if d.Answer != nil && d.Answer.Act == Pick {
+		id = d.Answer.Option
+	}
+	i := slices.IndexFunc(d.Options, func(o Option) bool { return o.ID == id })
+	if i < 0 {
+		return Option{}, false
+	}
+	return d.Options[i], true
+}
+
+// Decide writes the answer a to the decision id of ds, and gives what it became, such as "Blessed.". A decision has one
+// answer: the same one again changes nothing, and another one after the decision is refused.
+func Decide(retro int, ds []Decision, id string, a Answer) (string, error) {
+	i := slices.IndexFunc(ds, func(d Decision) bool { return d.ID == id })
+	if i < 0 {
+		return "", &msg.Refusal{Cause: "the retro has no decision " + id, Expectation: "a decision of the newest retro", Remedy: "open the retro again"}
+	}
+	d := &ds[i]
+	a.Text = strings.TrimSpace(a.Text)
+	no := func(cause, expected, remedy string) (string, error) {
+		return "", &msg.Refusal{Cause: d.Title + ": " + cause, Expectation: expected, Remedy: remedy}
+	}
+	if d.Answer != nil && d.Answer.Act == a.Act && d.Answer.Option == a.Option && d.Answer.Text == a.Text && d.Answer.Version == a.Version {
+		return d.Answer.said(), nil
+	}
+	switch {
+	case a.Version != d.Version(retro):
+		return no("it has changed since you read it", "an answer to the text as it is now", "read it again, then answer")
+	case d.Decided():
+		return no("it is decided already: "+d.Answer.said(), "one decision", "say it in the chat when you decide otherwise")
+	case !slices.Contains([]string{"", Bless, Decline, AskBack, Pick}, a.Act), d.ID == AnythingElse && a.Act != "" && a.Act != Bless:
+		return no("the answer "+a.Act+" is not one of it", "bless, decline, ask or pick; only bless on the last question", "press one of its buttons")
+	case a.Text == "" && (a.Act == "" || a.Act == Decline || a.Act == AskBack):
+		return no("the answer has no words", "your words with a decline, a question or a comment", "write them, then send again")
+	case (a.Act == Pick) != (a.Option != ""):
+		return no("an option goes with a pick", "a pick that names one option", "pick one option")
+	}
+	next := *d
+	next.Answer = &a
+	if _, ok := next.Chosen(); !ok && (a.Act == Pick || a.Act == Bless && len(d.Options) > 0) {
+		return no("no option is chosen", "one of its options", "pick one option")
+	}
+	*d = next
+	return a.said(), nil
+}
+
+// said gives the answer in words.
+func (a Answer) said() string {
+	return map[string]string{Bless: "Blessed.", Decline: "Declined.", AskBack: "Your question is with the session.", Pick: "Picked.", "": "Your comment is kept."}[a.Act]
+}
+
+// Trailer is the key of the last lines of the commit that builds a blessed decision: "SE-Decision: retro-3/decision-02".
+const Trailer = "SE-Decision"
+
+// Name gives the name of the decision id of the retro in the trailer.
+func Name(retro int, id string) string { return fmt.Sprintf("retro-%d/%s", retro, id) }
+
+// Brief gives what the session needs to write the issue of the blessed decision d; "" when there is nothing to build.
+func Brief(retro int, d Decision) string {
+	if d.ID == AnythingElse || !d.Decided() || d.Answer.Act == Decline {
+		return ""
+	}
+	var s strings.Builder
+	fmt.Fprintf(&s, "blessed: %s, %s", Name(retro, d.ID), d.Title)
+	if o, ok := d.Chosen(); ok {
+		s.WriteString("\nthe chosen option: " + o.Text)
+	} else {
+		s.WriteString("\n" + d.Says)
+	}
+	if d.Answer.Text != "" {
+		s.WriteString("\nthe person's words: " + d.Answer.Text)
+	}
+	for _, f := range d.Findings {
+		fmt.Fprintf(&s, "\n- %s: %s; %s", f.What, f.Evidence, f.Action)
+	}
+	helps := "the requirement that the change helps"
+	if d.Title == stepsRepeat {
+		helps += ", and F22.e, for it builds a tool"
+		s.WriteString("\nThe tool names this step under `replaces:` in its manifest.")
+	}
+	fmt.Fprintf(&s, "\nWrite one issue for all of it: node .flow/flow.html new work-item <file>. It names %s. "+
+		"It says: find and fix all of them, and any further one. No measured time goes into it."+
+		"\nThe commit that builds it ends with the trailer %s: %s", helps, Trailer, Name(retro, d.ID))
+	return s.String()
+}
+
+// decide gives the last chapters of the vault: what the person decides, with a chapter for each decision.
+func decide(retro int, ds []Decision) []note {
+	var under []note
+	var rows strings.Builder
+	open := 0
+	for _, d := range ds {
+		n := note{slug: d.ID, title: d.Title, under: true}
+		var s strings.Builder
+		if d.ID != AnythingElse {
+			s.WriteString(bluf(d.Says))
+			for _, f := range d.Findings {
+				fmt.Fprintf(&s, "- %s: %s\n", f.What, f.Evidence)
+			}
+			for _, o := range d.Options {
+				mark := ""
+				if o.ID == d.Suggest {
+					mark = " (recommended)"
+				}
+				fmt.Fprintf(&s, "- **%s**%s: %s\n", o.ID, mark, o.Text)
+			}
+		} else {
+			s.WriteString(d.Says + "\n")
+		}
+		state := "open"
+		if a := d.Answer; a != nil {
+			state = a.said()
+			if o, ok := d.Chosen(); ok && a.Act == Pick {
+				state += " " + o.Text
+			}
+			s.WriteString("\n**" + state + "**")
+			if a.Text != "" {
+				s.WriteString(" “" + a.Text + "”")
+			}
+			s.WriteString("\n")
+		}
+		if d.ID != AnythingElse && !d.Decided() {
+			open++
+		}
+		n.body = s.String()
+		under = append(under, n)
+		fmt.Fprintf(&rows, "- [[%s|%s]]: %s\n", d.ID, d.Title, state)
+	}
+	line := "Nothing waits for your decision."
+	if open > 0 {
+		line = sentenceStart(count(open, "decision waits", "decisions wait")) + " for you."
+	}
+	return append([]note{{slug: decideSlug, title: "The person decides", body: bluf(line) + rows.String()}}, under...)
+}
+
+const decideSlug = "the-person-decides"
+
+// Answered gives the files of the vault that change with the answers.
+func Answered(retro int, ds []Decision) map[string]string {
+	files := map[string]string{}
+	for _, n := range decide(retro, ds) {
+		files[n.slug+".md"] = n.file()
+	}
+	return files
+}

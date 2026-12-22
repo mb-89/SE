@@ -33,7 +33,7 @@ ports:
   note: {port: call request answer, name: notes/add}
   notes-list: {port: call request note, name: notes/list}
   retro: {port: call request answer, name: retro/run}
-  accept: {port: call request answer, name: retro/accept}
+  decide: {port: call request answer, name: retro/decide}
   release-start: {port: call request answer, name: release/start}
   benchmark: {port: call request answer, name: benchmark/run}
   history: {port: call request answer, name: benchmark/history}
