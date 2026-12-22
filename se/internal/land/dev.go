@@ -92,7 +92,7 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 		return cli.Fail("cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se push again")
 	}
 	if len(dirty) > 0 { // the committed state is checked and pushed (C18 use 4)
-		if _, err := x.VCS.Stash(); err != nil {
+		if err := x.VCS.Stash(); err != nil {
 			return cli.Fail("cannot put the uncommitted changes aside ("+vcs.Line(err)+")", "commit or stash them, then se push")
 		}
 	}

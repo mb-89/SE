@@ -1,0 +1,497 @@
+// Package faults makes the doors of SE fail, one call after the other: a full disk, a lock of git, a line that breaks. A
+// test runs a command once for each call that the command makes, and looks at what a person is told and still has.
+package faults
+
+import (
+	"errors"
+	"fmt"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/msg"
+)
+
+// Err is the error of the call that fails.
+var Err = errors.New("the disk is full")
+
+// Doors counts the calls of the doors that it wraps. The call number At fails.
+type Doors struct {
+	At   int
+	mu   sync.Mutex // a command may call its doors from more than one goroutine
+	n    int
+	Last string // the call that failed
+}
+
+func (d *Doors) fails(name string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.n++
+	if d.n != d.At {
+		return nil
+	}
+	d.Last = fmt.Sprint(name, " (call ", d.n, ")")
+	return Err
+}
+
+// Wrap gives x with its files, its Git, its operating system, its programs and its hub behind d.
+func (d *Doors) Wrap(x sio.IO) sio.IO {
+	x.Files, x.VCS = files{x.Files, d}, git{x.VCS, d}
+	if x.OS != nil {
+		x.OS = system{x.OS, d}
+	}
+	if x.Hub != nil {
+		x.Hub = hub{x.Hub, d}
+	}
+	if x.Programs != nil {
+		x.Programs = programs{x.Programs, d}
+	}
+	return x
+}
+
+// Each runs the command once for each call that it makes, with that call failing. Every run needs a world of its own: some
+// run at once.
+func Each(t *testing.T, run func(d *Doors)) {
+	t.Helper()
+	width := runtime.GOMAXPROCS(0)
+	for first := 1; ; first += width {
+		ds := make([]*Doors, width)
+		var all sync.WaitGroup
+		for i := range ds {
+			ds[i] = &Doors{At: first + i}
+			all.Go(func() { run(ds[i]) })
+		}
+		all.Wait()
+		for _, d := range ds {
+			if d.Last == "" {
+				if d.At < 3 {
+					t.Fatal("the command makes one call at most: it does not use these doors")
+				}
+				return
+			}
+		}
+	}
+}
+
+// Command runs a command once for each call that it makes, with that call failing, and then once more with none. world
+// makes the world of one run, and gives the check of what must be true once the command is done: after the second run, and
+// already after the first when its answer says "done" and no warning names the fault. Any other answer must name it.
+func Command(t *testing.T, world func() (x sio.IO, check func(a cli.Answer) error), command func(x sio.IO) cli.Answer) {
+	t.Helper()
+	x, _ := world()
+	good := command(x)
+	if good.Kind != cli.Done {
+		t.Fatalf("with no fault: %+v", good)
+	}
+	Each(t, func(d *Doors) {
+		x, check := world()
+		a := command(d.Wrap(x))
+		if a.Kind == cli.Done && !slices.ContainsFunc(a.Warnings, func(w cli.Note) bool { return strings.Contains(w.Cause, Err.Error()) }) {
+			if err := check(a); err != nil {
+				t.Errorf("%s fails, and the answer does not say it: %v\n%+v", d.Last, err, a)
+			}
+		}
+		if a.Kind != cli.Done && !strings.Contains(a.Note.Cause, Err.Error()) {
+			t.Errorf("%s fails, and the answer does not say why: %+v", d.Last, a.Note)
+		}
+		again := command(x)
+		if err := check(again); err != nil {
+			t.Errorf("%s failed: %v\nfirst %+v\nthen %+v", d.Last, err, a, again)
+		}
+	})
+}
+
+type git struct {
+	sio.VersionControl
+	d *Doors
+}
+
+func (g git) Commit(message string, trailers sio.Trailers, paths []string) (r0 string, err error) {
+	if err = g.d.fails("Commit"); err != nil {
+		return
+	}
+	return g.VersionControl.Commit(message, trailers, paths)
+}
+
+func (g git) CommitEmpty(message string, trailers sio.Trailers) (r0 string, err error) {
+	if err = g.d.fails("CommitEmpty"); err != nil {
+		return
+	}
+	return g.VersionControl.CommitEmpty(message, trailers)
+}
+
+func (g git) Stash() (err error) {
+	if err = g.d.fails("Stash"); err != nil {
+		return
+	}
+	return g.VersionControl.Stash()
+}
+
+func (g git) Unstash() (err error) {
+	if err = g.d.fails("Unstash"); err != nil {
+		return
+	}
+	return g.VersionControl.Unstash()
+}
+
+func (g git) New(dir string) (r0 sio.VersionControl, err error) {
+	if err = g.d.fails("New"); err != nil {
+		return
+	}
+	return g.VersionControl.New(dir)
+}
+
+func (g git) Log(ref string) (r0 []sio.Commit, err error) {
+	if err = g.d.fails("Log"); err != nil {
+		return
+	}
+	return g.VersionControl.Log(ref)
+}
+
+func (g git) LogSince(ref string, since time.Time) (r0 []sio.Commit, err error) {
+	if err = g.d.fails("LogSince"); err != nil {
+		return
+	}
+	return g.VersionControl.LogSince(ref, since)
+}
+
+func (g git) Head(ref string) (r0 sio.Commit, err error) {
+	if err = g.d.fails("Head"); err != nil {
+		return
+	}
+	return g.VersionControl.Head(ref)
+}
+
+func (g git) Trailed(ref string, key string) (r0 []sio.Commit, r1 []string, err error) {
+	if err = g.d.fails("Trailed"); err != nil {
+		return
+	}
+	return g.VersionControl.Trailed(ref, key)
+}
+
+func (g git) Show(ref string, path string) (r0 []byte, err error) {
+	if err = g.d.fails("Show"); err != nil {
+		return
+	}
+	return g.VersionControl.Show(ref, path)
+}
+
+func (g git) Files(ref string) (r0 []string, err error) {
+	if err = g.d.fails("Files"); err != nil {
+		return
+	}
+	return g.VersionControl.Files(ref)
+}
+
+func (g git) Changed(base string) (r0 []string, err error) {
+	if err = g.d.fails("Changed"); err != nil {
+		return
+	}
+	return g.VersionControl.Changed(base)
+}
+
+func (g git) Untracked() (r0 []string, err error) {
+	if err = g.d.fails("Untracked"); err != nil {
+		return
+	}
+	return g.VersionControl.Untracked()
+}
+
+func (g git) Unpushed(base string, branch string) (r0 []string, err error) {
+	if err = g.d.fails("Unpushed"); err != nil {
+		return
+	}
+	return g.VersionControl.Unpushed(base, branch)
+}
+
+func (g git) Branch() (r0 string, err error) {
+	if err = g.d.fails("Branch"); err != nil {
+		return
+	}
+	return g.VersionControl.Branch()
+}
+
+func (g git) Branches() (r0 []string, err error) {
+	if err = g.d.fails("Branches"); err != nil {
+		return
+	}
+	return g.VersionControl.Branches()
+}
+
+func (g git) Tips() (r0 map[string]string, err error) {
+	if err = g.d.fails("Tips"); err != nil {
+		return
+	}
+	return g.VersionControl.Tips()
+}
+
+func (g git) DefaultBranch() (r0 string, r1 string, err error) {
+	if err = g.d.fails("DefaultBranch"); err != nil {
+		return
+	}
+	return g.VersionControl.DefaultBranch()
+}
+
+func (g git) Shallow() (r0 bool, err error) {
+	if err = g.d.fails("Shallow"); err != nil {
+		return
+	}
+	return g.VersionControl.Shallow()
+}
+
+func (g git) Cut() (r0 string, err error) {
+	if err = g.d.fails("Cut"); err != nil {
+		return
+	}
+	return g.VersionControl.Cut()
+}
+
+func (g git) Checkout(ref string) (err error) {
+	if err = g.d.fails("Checkout"); err != nil {
+		return
+	}
+	return g.VersionControl.Checkout(ref)
+}
+
+func (g git) CheckoutNew(branch string) (err error) {
+	if err = g.d.fails("CheckoutNew"); err != nil {
+		return
+	}
+	return g.VersionControl.CheckoutNew(branch)
+}
+
+func (g git) BranchDelete(name string) (err error) {
+	if err = g.d.fails("BranchDelete"); err != nil {
+		return
+	}
+	return g.VersionControl.BranchDelete(name)
+}
+
+func (g git) Merge(ref string, message string, trailers sio.Trailers) (r0 string, r1 []string, err error) {
+	if err = g.d.fails("Merge"); err != nil {
+		return
+	}
+	return g.VersionControl.Merge(ref, message, trailers)
+}
+
+func (g git) FastForward(branch string, id string) (err error) {
+	if err = g.d.fails("FastForward"); err != nil {
+		return
+	}
+	return g.VersionControl.FastForward(branch, id)
+}
+
+func (g git) Remotes() (r0 []sio.Remote, err error) {
+	if err = g.d.fails("Remotes"); err != nil {
+		return
+	}
+	return g.VersionControl.Remotes()
+}
+
+func (g git) Fetch(remote string, branch string) (err error) {
+	if err = g.d.fails("Fetch"); err != nil {
+		return
+	}
+	return g.VersionControl.Fetch(remote, branch)
+}
+
+func (g git) Push(remote string, ref string) (err error) {
+	if err = g.d.fails("Push"); err != nil {
+		return
+	}
+	return g.VersionControl.Push(remote, ref)
+}
+
+func (g git) PushWithLease(remote string, branch string, expect string) (err error) {
+	if err = g.d.fails("PushWithLease"); err != nil {
+		return
+	}
+	return g.VersionControl.PushWithLease(remote, branch, expect)
+}
+
+func (g git) Tags() (r0 []sio.Tag, err error) {
+	if err = g.d.fails("Tags"); err != nil {
+		return
+	}
+	return g.VersionControl.Tags()
+}
+
+func (g git) Tag(name string, message string) (err error) {
+	if err = g.d.fails("Tag"); err != nil {
+		return
+	}
+	return g.VersionControl.Tag(name, message)
+}
+
+type files struct {
+	sio.Files
+	d *Doors
+}
+
+func (g files) Read(path string) (r0 []byte, err error) {
+	if err = g.d.fails("Read"); err != nil {
+		return
+	}
+	return g.Files.Read(path)
+}
+
+func (g files) Write(path string, data []byte, by string) (err error) {
+	if err = g.d.fails("Write"); err != nil {
+		return
+	}
+	return g.Files.Write(path, data, by)
+}
+
+func (g files) Update(path, by string, change func(old []byte) ([]byte, error)) (err error) {
+	if err = g.d.fails("Update"); err != nil {
+		return
+	}
+	return g.Files.Update(path, by, change)
+}
+
+func (g files) Append(path string, line string, by string) (err error) {
+	if err = g.d.fails("Append"); err != nil {
+		return
+	}
+	return g.Files.Append(path, line, by)
+}
+
+func (g files) Head(path string, first string, by string) (r0 string, err error) {
+	if err = g.d.fails("Head"); err != nil {
+		return
+	}
+	return g.Files.Head(path, first, by)
+}
+
+func (g files) List(dir string) (r0 []string, err error) {
+	if err = g.d.fails("List"); err != nil {
+		return
+	}
+	return g.Files.List(dir)
+}
+
+func (g files) Remove(path string, by string) (err error) {
+	if err = g.d.fails("Remove"); err != nil {
+		return
+	}
+	return g.Files.Remove(path, by)
+}
+
+// In gives the folder behind the same count.
+func (g files) In(dir string) (sio.Files, error) {
+	f, err := g.Files.In(dir)
+	return files{f, g.d}, err
+}
+
+// system is the operating system: the calls that change the machine or read its packages.
+type system struct {
+	sio.OS
+	d *Doors
+}
+
+func (g system) Mode(path string, mode uint32) error {
+	if err := g.d.fails("Mode"); err != nil {
+		return err
+	}
+	return g.OS.Mode(path, mode)
+}
+
+func (g system) Install(pkg string) error {
+	if err := g.d.fails("Install"); err != nil {
+		return err
+	}
+	return g.OS.Install(pkg)
+}
+
+func (g system) Remove(pkg string) error {
+	if err := g.d.fails("Remove of a package"); err != nil {
+		return err
+	}
+	return g.OS.Remove(pkg)
+}
+
+func (g system) Packages() (map[string]string, error) {
+	if err := g.d.fails("Packages"); err != nil {
+		return nil, err
+	}
+	return g.OS.Packages()
+}
+
+// programs is the door of the programs: one that starts and then breaks ends with exit 2 and its error on stderr.
+type programs struct {
+	sio.Programs
+	d *Doors
+}
+
+func (g programs) Run(name string, args []string, stdin string) (sio.Result, error) {
+	if err := g.d.fails("Run of " + name); err != nil {
+		return sio.Result{Exit: 2, Stderr: name + ": " + err.Error() + "\n"}, nil
+	}
+	return g.Programs.Run(name, args, stdin)
+}
+
+func (g programs) Sealed(name string, args []string, stdin string) (sio.Result, error) {
+	if err := g.d.fails("Run of " + name); err != nil {
+		return sio.Result{Exit: 2, Stderr: name + ": " + err.Error() + "\n"}, nil
+	}
+	return g.Programs.Sealed(name, args, stdin)
+}
+
+// hub is the hub of the machine: each use of a port can fail.
+type hub struct {
+	sio.Hub
+	d *Doors
+}
+
+func (g hub) Port(instance string) (sio.HubPort, error) {
+	if err := g.d.fails("Port of the hub"); err != nil {
+		return nil, err
+	}
+	p, err := g.Hub.Port(instance)
+	return port{p, g.d}, err
+}
+
+type port struct {
+	sio.HubPort
+	d *Doors
+}
+
+func (g port) Write(name string, ms ...msg.Message) error {
+	if err := g.d.fails("Write of " + name); err != nil {
+		return err
+	}
+	return g.HubPort.Write(name, ms...)
+}
+
+func (g port) Change(name string, groups []string, fn func(now []msg.Message) ([]msg.Message, error)) error {
+	if err := g.d.fails("Change of " + name); err != nil {
+		return err
+	}
+	return g.HubPort.Change(name, groups, fn)
+}
+
+func (g port) Read(name string, groups ...string) (sio.Value, error) {
+	if err := g.d.fails("Read of " + name); err != nil {
+		return sio.Value{}, err
+	}
+	return g.HubPort.Read(name, groups...)
+}
+
+func (g port) Count(name string) (sio.Value, error) {
+	if err := g.d.fails("Count of " + name); err != nil {
+		return sio.Value{}, err
+	}
+	return g.HubPort.Count(name)
+}
+
+func (g port) Call(name string, ask msg.Message) ([]msg.Message, error) {
+	if err := g.d.fails("Call of " + name); err != nil {
+		return nil, err
+	}
+	return g.HubPort.Call(name, ask)
+}

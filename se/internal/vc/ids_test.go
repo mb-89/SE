@@ -212,7 +212,11 @@ func TestOldestFirst(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := Oldest(FirstCommits(f), []string{"docs/a.md", "docs/b.md", "docs/new.md"})
+	ages, err := FirstCommits(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := Oldest(ages, []string{"docs/a.md", "docs/b.md", "docs/new.md"})
 	if strings.Join(got, " ") != "docs/b.md docs/a.md docs/new.md" {
 		t.Errorf("Oldest: %v; want the first commit first and the file of no commit last", got)
 	}
@@ -234,8 +238,8 @@ func TestLedgerHoldsATake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	taken, ok := Taken(w.Files)
-	if !ok || !taken[ids[0]] {
+	taken, err := Taken(w.Files)
+	if err != nil || !taken[ids[0]] {
 		t.Errorf("the ledger %v does not hold %s", taken, ids[0])
 	}
 }

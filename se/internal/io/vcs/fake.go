@@ -674,9 +674,9 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 }
 
 // Stash: see sio.VersionControl. The fake has no index: staged and unstaged are one.
-func (f *Fake) Stash() (bool, error) {
+func (f *Fake) Stash() error {
 	if !f.repo {
-		return false, ErrNoRepo
+		return ErrNoRepo
 	}
 	head := f.treeOf(f.tip())
 	now := f.Tree.Snapshot()
@@ -687,11 +687,11 @@ func (f *Fake) Stash() (bool, error) {
 		}
 	}
 	if len(aside) == 0 {
-		return false, nil
+		return nil
 	}
 	f.put(head, slices.Collect(maps.Keys(aside)))
 	f.stashes = append(f.stashes, aside)
-	return true, nil
+	return nil
 }
 
 // Unstash: see sio.VersionControl.

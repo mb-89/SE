@@ -21,7 +21,7 @@ const owner = ModuleName
 // Instance is the element instance of the checks in the wiring: the one writer of findings/checks.
 const Instance = ModuleName
 
-// Calls are the calls E6 offers (C05): report_finding, resolve_finding, and open_findings {rule}: the open findings
+// Calls are the calls E6 offers (C05): report_finding and open_findings {rule}: the open findings
 // of the rule, every open finding for none (the read of se findings --open).
 func Calls() map[string]func(x sio.IO, args json.RawMessage) (any, error) {
 	return map[string]func(x sio.IO, args json.RawMessage) (any, error){
@@ -31,13 +31,6 @@ func Calls() map[string]func(x sio.IO, args json.RawMessage) (any, error) {
 				return nil, err
 			}
 			return nil, ReportFinding(x, f)
-		},
-		"E6.resolve_finding": func(x sio.IO, args json.RawMessage) (any, error) {
-			var f Finding
-			if err := json.Unmarshal(args, &f); err != nil {
-				return nil, err
-			}
-			return nil, Resolve(x, f.Rule, f.Path)
 		},
 		"E6.open_findings": func(x sio.IO, args json.RawMessage) (any, error) {
 			var a struct{ Rule string }
@@ -263,10 +256,6 @@ func merge(in state.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, er
 		return set, nil
 	}
 }
-
-// Resolve closes the open findings of the rule on the path p: the reporter found the cause gone. It writes
-// nothing when none is open.
-func Resolve(x sio.IO, rule, p string) error { return Apply(x, []Finding{api.Closed(rule, p)}) }
 
 // Findings is `se findings --open` (C05): the count of the open findings by severity, then one line each.
 func Findings(x sio.IO, args []string) cli.Answer {

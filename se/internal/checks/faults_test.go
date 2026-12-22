@@ -1,0 +1,54 @@
+package checks
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/harness"
+	"se/internal/io/programs"
+	"se/internal/io/vcs"
+	"se/internal/resolve"
+	"se/internal/testkit/faults"
+	"se/internal/vc"
+)
+
+// Whatever call of a door fails during a check, each finding is in the answer, or the answer says what failed: a check
+// that did not look says no "nothing found". (A link to a file that cannot be read is no broken link: the file is there.)
+func TestNoFaultHidesAFinding(t *testing.T) {
+	want := []string{"docs/b.md:0: ids-001", "docs/hand.md:0: ids-002", "docs/a.md:4: doc-003", "ch6/contracts.json:1: des-004"}
+	for _, args := range [][]string{{"docs/a.md", "docs/b.md", "docs/hand.md", "ch6/contracts.json"}, {"--all"}, {"--changed"}} {
+		faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+			g := vcs.NewFake(tree)
+			g.Init("main")
+			_ = tree.Seed("se.yaml", []byte("{}\n"))
+			_ = tree.Seed("docs/start.md", []byte("---\nid: REQ-AAAAA\n---\n"))
+			if _, err := g.CommitAll("start", false); err != nil {
+				t.Fatal(err)
+			}
+			_ = tree.Seed(vc.Ledger, []byte("# given\nREQ-AAAAA\n"))
+			_ = tree.Seed("docs/a.md", []byte("# A\n\nSee [the plan](missing.md).\nWe leverage it.\n"))
+			_ = tree.Seed("docs/b.md", []byte("---\nid: REQ-AAAAA\n---\n"))
+			_ = tree.Seed("docs/hand.md", []byte("---\nid: REQ-ABCDE\n---\n"))
+			_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`+"\n"))
+			x := withIndex(t, sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
+				Env: map[string]string{"SE_CHAT": "c1"}})
+			return x, func(a cli.Answer) error {
+				var missing []string
+				for _, f := range want {
+					if !strings.Contains(a.Result, f) {
+						missing = append(missing, f)
+					}
+				}
+				if missing != nil && !strings.Contains(a.Result, faults.Err.Error()) {
+					return fmt.Errorf("not in the answer: %v", missing)
+				}
+				return nil
+			}
+		}, func(x sio.IO) cli.Answer { return Check(x, args) })
+	}
+}

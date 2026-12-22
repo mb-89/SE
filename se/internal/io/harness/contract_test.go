@@ -164,18 +164,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("copilot: %v", err)
 		}
 	})
-	t.Run("spawn depth: the Claude Code setting, unset counts as 1", func(t *testing.T) {
-		h := make(t).h
-		const v = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
-		for _, c := range []struct {
-			env  map[string]string
-			want int
-		}{{map[string]string{v: "3"}, 3}, {map[string]string{v: "1"}, 1}, {nil, 1}, {map[string]string{v: "many"}, 1}} {
-			if d, s := h.SpawnDepth(c.env); d != c.want || s != v {
-				t.Fatalf("%v: %d %q", c.env, d, s)
-			}
-		}
-	})
 	t.Run("version: the version field of the chat's transcript entries, else none (CR-7 G6)", func(t *testing.T) {
 		r := make(t)
 		r.transcript("c1", []string{`{"type":"summary"}`, `{"type":"user","version":"2.1.33"}`, `{"type":"assistant","version":"2.1.34"}`})

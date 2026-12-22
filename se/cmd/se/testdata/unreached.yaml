@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools]
 
 # The number of functions that no program and no test tool reaches.
-most: 33
+most: 31
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:

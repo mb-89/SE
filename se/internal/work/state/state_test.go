@@ -382,3 +382,32 @@ func TestAFileAsInItsCheckpointOnTheRealGit(t *testing.T) {
 		})
 	}
 }
+
+// Work that is not checkpointed yet is told: a step whose output was committed by hand, or lies in the tree, after the
+// last checkpoint of any step is open and names its files. A step that is done before the step it reads from is early.
+func TestOpenAndEarlySteps(t *testing.T) {
+	r := newRig(t)
+	r.checkpoint("b", "# b\n")
+	st := r.read()
+	want(t, st, "", "a c", "b", "a")
+	if !reflect.DeepEqual(st.Early, []Early{{"b", "a"}}) || len(st.Open) != 0 || !slices.Equal(st.Done, []string{"b"}) {
+		t.Errorf("early %v, open %v, done %v; want b before a, none open, b done", st.Early, st.Open, st.Done)
+	}
+	_ = r.tree.Seed("a.md", []byte("# a\n"))
+	if _, err := r.g.Commit("by hand", nil, []string{"a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = r.tree.Seed("c.md", []byte("# c\n"))
+	_ = r.tree.Seed("README.md", []byte("no step owns it\n"))
+	st = r.read()
+	if want := map[string][]string{"a": {"a.md"}, "c": {"c.md"}}; !reflect.DeepEqual(st.Changed, want) || !slices.Equal(st.Open, []string{"a", "c"}) {
+		t.Errorf("open %v, changed %v; want %v", st.Open, st.Changed, want)
+	}
+	r.checkpoint("a", "# a\n\nDone.\n")
+	r.steps[0].Repeatable = true // a repeatable step is nobody's hurry
+	r.steps = append(r.steps, Step{ID: "d", Inputs: []string{"a", "c"}, Owns: []string{"d.md"}})
+	r.checkpoint("d", "# d\n")
+	if st = r.read(); !reflect.DeepEqual(st.Early, []Early{{"d", "c"}}) {
+		t.Errorf("early %v; want d before c alone", st.Early)
+	}
+}

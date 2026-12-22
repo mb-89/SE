@@ -92,11 +92,14 @@ func mark(x sio.IO, u state.UnderWay) error {
 // record was there. left names what is not in the tree: a file that the tests or a person changed meanwhile and that is
 // in the way goes into a commit of its own, on no branch.
 func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answer) {
-	u, ok := state.ReadUnderWay(x.Files)
+	refuse := func(a cli.Answer) (string, []cli.Note, *cli.Answer) { return "", left, &a }
+	u, ok, err := state.ReadUnderWay(x.Files)
+	if err != nil {
+		return refuse(cli.Fail(err.Error(), again))
+	}
 	if !ok {
 		return "", nil, nil
 	}
-	refuse := func(a cli.Answer) (string, []cli.Note, *cli.Answer) { return "", left, &a }
 	on, err := x.VCS.Branch()
 	if err != nil { // no branch is checked out
 		c, err := x.VCS.Head("HEAD")

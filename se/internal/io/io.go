@@ -115,9 +115,9 @@ type VersionControl interface {
 	// CommitEmpty makes a commit with no change: the message and the trailers only. What is staged stays staged.
 	CommitEmpty(message string, trailers Trailers) (string, error)
 	// Stash puts the tracked changes of the working tree aside, staged or not; untracked files and the local paths
-	// stay. It answers false, and puts nothing aside, when there is none. Unstash gives back what the last Stash put
+	// stay. With no change it puts nothing aside. Unstash gives back what the last Stash put
 	// aside (C18 use 4: a push to dev checks the committed state). Both stay until VC2 removes their one caller.
-	Stash() (bool, error)
+	Stash() error
 	Unstash() error
 	// New makes the folder dir of the working folder a new repository with no commit, on the branch that
 	// init.defaultBranch names, else main, and gives its port.
@@ -340,8 +340,6 @@ type Harness interface {
 	// place of its own (the door puts `--chat <id>` after each se, CR-13 #815), for Answer.Input; "" when cmd is the
 	// call's own command. ErrNoRewrite: the dialect cannot rewrite a call.
 	Door(ev Event, cmd string) (input string, err error)
-	// SpawnDepth gives the subagent spawn depth in force under env, with the harness setting that sets it.
-	SpawnDepth(env map[string]string) (depth int, setting string)
 	// Folders gives the folders where the harness keeps its own files under env (Claude Code: its config folder
 	// and ~/.claude); the guard lets the agent write there (C29, CR-7 G3).
 	Folders(env map[string]string) []string

@@ -97,8 +97,8 @@ func TestUnstashTakesItsOwn(t *testing.T) {
 	write(t, r.Dir, "a.md", "from work\n")
 	write(t, other, "a.md", "from main\n")
 	for _, g := range []*Real{r, o} {
-		if put, err := g.Stash(); !put || err != nil {
-			t.Fatal(put, err)
+		if err := g.Stash(); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if err := r.Unstash(); err != nil {

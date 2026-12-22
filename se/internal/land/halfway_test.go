@@ -13,7 +13,6 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/state"
 )
 
 // A push or a release can be ended at any moment: Ctrl-C, the time limit of an agent's shell, a full disk, a power loss.
@@ -42,9 +41,9 @@ func (e *ended) write(name string, do func()) {
 	}
 }
 
-func (e *ended) Stash() (ok bool, err error) {
-	e.write("stash", func() { ok, err = e.Fake.Stash() })
-	return ok, err
+func (e *ended) Stash() (err error) {
+	e.write("stash", func() { err = e.Fake.Stash() })
+	return err
 }
 
 func (e *ended) Unstash() (err error) {
@@ -138,31 +137,7 @@ func TestPushEndedHalfWay(t *testing.T) {
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, g
 		}, func(x sio.IO) cli.Answer { return Push(x, schema()) }, func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
-			if a.Kind != cli.Done && !strings.Contains(a.Note.Cause, "nothing to push") {
-				return errors.New("the next push did not go through")
-			}
-			if b, err := x.Files.Read("a.md"); string(b) != "changed\n" {
-				return fmt.Errorf("a.md is %q %v", b, err)
-			}
-			if b, err := g.Branch(); b != "work" {
-				return fmt.Errorf("on %q %v", b, err)
-			}
-			if b, err := g.Show("main", "notes/a.md"); string(b) != "A note.\n" {
-				return fmt.Errorf("main holds the note %q %v", b, err)
-			}
-			if main, _ := g.Head("main"); remote && g.Bare("/far").Refs["main"] != main.ID {
-				return errors.New("the remote has another main")
-			}
-			if _, ok := state.ReadUnderWay(x.Files); ok {
-				return errors.New("the record stays")
-			}
-			if _, err := g.Stash(); err != nil {
-				return err
-			}
-			if err := errors.Join(g.Unstash(), g.Unstash()); !errors.Is(err, sio.ErrNotFound) {
-				return errors.New("something is still put aside")
-			}
-			return nil
+			return pushed(x, g, a, remote)
 		})
 	}
 }
@@ -176,19 +151,7 @@ func TestReleaseEndedHalfWay(t *testing.T) {
 	}, func(x sio.IO) cli.Answer {
 		a, _ := release(x, "y\n")
 		return a
-	}, func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
-		if a.Kind != cli.Done && !strings.Contains(a.Note.Remedy, "git push origin v0.1.0") {
-			return errors.New("the next release did not go through")
-		}
-		if b, err := g.Branch(); b != "main" {
-			return fmt.Errorf("on %q %v", b, err)
-		}
-		tip, _ := g.Head("release")
-		if tags, _ := g.Tags(); len(tags) != 1 || tags[0].ID != tip.ID || g.Bare("/far").Refs["release"] != tip.ID {
-			return fmt.Errorf("tags %v, release at %s, the remote's at %s", tags, tip.ID, g.Bare("/far").Refs["release"])
-		}
-		return nil
-	})
+	}, released("v0.1.0"))
 }
 
 // staged is a repository whose program was killed between git add and git commit of the release record.
@@ -444,6 +407,9 @@ func TestReleaseAfterARefusedPush(t *testing.T) {
 	b.Refuse("denied by policy")
 	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "denied by policy") {
 		t.Fatalf("%+v", a)
+	}
+	if c, err := g.Head("release"); err != nil || c.Message == "release 0.1.0" {
+		t.Errorf("the release branch here moved to a release that the remote refused: %+v %v", c, err)
 	}
 	b.Accept()
 	if a, _ := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0") {
