@@ -703,15 +703,15 @@ package msg
 	answers:  "answer"
 	does:     "runs the overhaul first when one is due or asked for, then the retro; writes the retro report as a vault in the local store"
 	wait:     600 // the overhaul lists the packages with the Go tool and builds the page
-	assume: args: close({overhaul?: bool})
+	assume: args: close({overhaul?: bool, accept?: #Text, issue?: int & >0, of?: int & >0})
 	guarantee: #Answer
 }
 
 #requests: "retro/accept": {
 	asks:    "request"
 	answers: "answer"
-	does:    "accepts a retro proposal and builds its tool; not a reserved act (F22.e)"
-	assume: args: close({proposal: int & >0})
+	does:    "accepts a retro proposal and gives what the issue of the proposal must say; with issue it records the issue; not a reserved act (F22.e)"
+	assume: args: close({proposal: int & >0 | =~"^G[1-9][0-9]*$", retro?: int & >0, issue?: int & >0})
 	guarantee: #Answer
 }
 

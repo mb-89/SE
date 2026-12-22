@@ -186,12 +186,12 @@ func (b *book) actions(r Report, cs []Class) note {
 	}
 	s.WriteString("Each class has one cause. One work item per class finds and fixes every instance of it. " +
 		"No finding has two good options, so there is nothing to decide here. This report changed nothing.\n")
-	for _, c := range cs {
+	for _, c := range Proposals(cs) {
 		var rows [][]string
 		for _, f := range c.Findings {
 			rows = append(rows, []string{f.What, f.Evidence, f.Action})
 		}
-		s.WriteString("\n## " + c.Name + "\n\n" + b.table("", []string{"Finding", "Evidence", "Action"}, rows))
+		s.WriteString("\n## " + c.Number + ". " + c.Name + "\n\n" + b.table("", []string{"Finding", "Evidence", "Action"}, rows))
 	}
 	return note{slug: "what-we-change", title: "What we change", body: s.String()}
 }

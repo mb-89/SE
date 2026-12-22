@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/cli"
 	"se/internal/io/programs"
 )
 
@@ -46,5 +47,40 @@ func TestRetroInAForeignProject(t *testing.T) {
 	}
 	if _, err := tree.List(".se/retros"); err == nil {
 		t.Error("a foreign project has a retro")
+	}
+}
+
+// serves: F22.e
+// The person's yes to a proposal gives what its issue must say, in the shell and by the tool; no tracked file changes and
+// no program starts.
+func TestRetroAcceptChangesNothingTracked(t *testing.T) {
+	x := hubWorld(t)
+	p := programs.NewFake()
+	p.Missing("copilot")
+	p.Missing("obs-document")
+	x.Programs = p
+	defer answering(t, x)()
+	if code, _, errs := run(x, "", "retro"); code != 0 {
+		t.Fatal(errs)
+	}
+	before, _ := x.VCS.Changed("HEAD")
+	x.Programs = nil
+	code, out, errs := run(x, "", "retro", "--accept", "1")
+	if code != 0 || !strings.Contains(out, "accepted: proposal 1 of retro 1") || !strings.Contains(out, "se retro --accept 1 --of 1 --issue <number>") {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+	if text, isErr := callTool(t, x, "se_retro", `{"accept": "1", "of": 1, "issue": 2950}`); isErr || !strings.Contains(text, "Its issue is #2950.") {
+		t.Errorf("the tool: %v %q", isErr, text)
+	}
+	if after, _ := x.VCS.Changed("HEAD"); len(after) != len(before) {
+		t.Errorf("Git sees changes: %v, before %v", after, before)
+	}
+	for _, args := range [][]string{{"retro", "--accept", "99"}, {"retro", "--issue", "5"}, {"retro", "--of", "1"}} {
+		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "remedy: ") {
+			t.Errorf("%v: %d %q", args, code, errs)
+		}
+	}
+	if a := here(x, "test")["retro/accept"](map[string]any{"proposal": float64(1), "retro": float64(1)}, cli.Term{}); a.Kind != cli.Done || !strings.Contains(a.Result, "#2950") {
+		t.Errorf("the request of a page: %+v", a)
 	}
 }
