@@ -51,6 +51,14 @@ type Element struct {
 	rules    map[string]resolve.Rule
 	files    sio.Files
 	follow   func() error
+	unless   func(rule, match string) string
+}
+
+// Unless gives the element a question it asks before a pattern of a rule refuses: why the pattern does not hold in this
+// workspace now, or "". The program answers it for the test runners (tests.direct): se test may not run the language.
+func (e *Element) Unless(f func(rule, match string) string) *Element {
+	e.unless = f
+	return e
 }
 
 // WithFiles gives the element the files of its workspace: the rule card.direct-write reads the body file a gh
@@ -207,6 +215,12 @@ func (e *Element) verdicts(a *msg.Action) []*msg.Verdict {
 		for _, p := range e.patterns {
 			if seen[p.Rule] || !Match(p.Match, c) {
 				continue
+			}
+			if e.unless != nil {
+				if why := e.unless(p.Rule, p.Match); why != "" {
+					e.log("override", p.Rule, " ("+p.Match+": "+why+")", a)
+					continue
+				}
 			}
 			seen[p.Rule] = true
 			r := e.rules[p.Rule]

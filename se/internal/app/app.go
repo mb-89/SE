@@ -126,6 +126,7 @@ func calls() sio.Calls {
 		"E5.delegate":     delegate.DelegateCall,
 		"E7.results_for":  testsel.ResultsCall,
 		"E7.io_stale":     testsel.IOStaleCall,
+		"E7.can_run":      testsel.CanRunCall,
 		"E7.seen":         testsel.SeenCall,
 		"E7.holds":        testsel.HoldsCall,
 		"E7.os_suite":     testsel.OSSuiteCall,

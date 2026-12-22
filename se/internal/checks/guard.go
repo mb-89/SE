@@ -211,6 +211,11 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 				do, _ = v.Value.(string)
 			}
 			if do == "refuse" {
+				if no := noRunner(x, h.Match); no != nil {
+					found, _ := learn.Log(x, "hook", op, "allowed", "module="+h.module, "entry="+h.Match, no.Why)
+					a = a.Warn(h.Match+" by hand passes: "+no.Cause(h.Match), no.remedy()).Report(found...)
+					continue
+				}
 				return refuse(refusal{h.module, h.Match, h.Cause, h.Remedy})
 			}
 			found, _ := learn.Log(x, "hook", op, "warned", "module="+h.module, "entry="+h.Match)
@@ -226,6 +231,41 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	a = settings.Tell(a.Report(broken...))
 	a.Input = rewrite
 	return a
+}
+
+// Runners gives the language of each test command by hand that se test replaces.
+func Runners() map[string]string {
+	return map[string]string{"go test": "go", "pytest": "python", "npx jest": "javascript"}
+}
+
+// NoRunner says why se test cannot run the tests of a language in the project now, and what helps ("" for nothing).
+type NoRunner struct{ Why, Remedy string }
+
+// Cause is the line for the test command match.
+func (n NoRunner) Cause(match string) string {
+	return "se test cannot run the " + Runners()[match] + " tests here (" + n.Why + ")"
+}
+
+func (n NoRunner) remedy() string {
+	if n.Remedy == "" {
+		return "go on by hand"
+	}
+	return n.Remedy + ", then se test; until then go on by hand"
+}
+
+// noRunner asks E7.can_run for the test command match: nil when se test can run its language, or for any other command. A
+// refusal that names se test where se test runs nothing would take the tests away from the project.
+func noRunner(x sio.IO, match string) *NoRunner {
+	lang := Runners()[match]
+	if lang == "" {
+		return nil
+	}
+	args, _ := json.Marshal(map[string]string{"lang": lang})
+	got, err := api.Call(x, "E7.can_run", args)
+	if no, ok := got.(NoRunner); ok && err == nil {
+		return &no
+	}
+	return nil
 }
 
 // onBranch gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git

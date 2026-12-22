@@ -73,7 +73,8 @@ func TestOneFileChangeRunsSmallSubset(t *testing.T) {
 // S-2 (the card, F29.a): a direct test command of the agent is refused and names se test; the PS3.1 entry of the
 // guard loads and matches the same commands.
 func TestDirectTestCommandRefused(t *testing.T) {
-	x, _, _, _ := goWorld(t)
+	x, tree, _, _ := goWorld(t)
+	_ = tree.Seed("se.yaml", []byte("step.test.manual: refuse\n")) // a strict project: also for a language it has no test of
 	for _, line := range []string{"go test ./...", "pytest -q", "npx jest"} {
 		args, _ := json.Marshal(map[string]string{"command": line})
 		a := checks.Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Chat: "c1", Args: string(args)})

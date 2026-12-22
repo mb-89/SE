@@ -246,3 +246,27 @@ func TestActWithProofAllowed(t *testing.T) {
 		t.Errorf("the verdict: %+v; want allowed", v)
 	}
 }
+
+// A pattern that does not hold at the moment refuses nothing: the test runner of a language that se test cannot run
+// here. The other patterns of the line hold.
+func TestAPatternThatDoesNotHold(t *testing.T) {
+	h := served(t, "")
+	for _, c := range []struct {
+		line  string
+		allow bool
+	}{{"pytest -q", true}, {"go test ./...", false}, {"pytest -q && git push -f origin main", false}, {"pytest -q; go test ./...", false}} {
+		e := NewFrom(h.Port(), Instance, manifests(t)).Unless(func(rule, match string) string {
+			if rule == "tests.direct" && match == "pytest" {
+				return "se test cannot run the python tests here"
+			}
+			return ""
+		})
+		ms, err := e.Check(action("agent", "hook", "bash", c.line))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v := ms[0].(*msg.Verdict); v.Allow != c.allow {
+			t.Errorf("%q: %+v; want allow %v", c.line, v, c.allow)
+		}
+	}
+}

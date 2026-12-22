@@ -44,7 +44,7 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 		follow, stop = startSettings(f, busHub{b}, c)
 		t.Cleanup(stop)
 	}
-	t.Cleanup(startSentinel("/work/proj", busHub{b}, follow))
+	t.Cleanup(startSentinel("/work/proj", busHub{b}, follow, nil))
 	return bridgehead.Bridge{At: func(cwd string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: busHub{b}}, cwd == "/work/proj"
 	}}, b

@@ -213,7 +213,7 @@ func TestMissingToolWithNoTest(t *testing.T) {
 	_ = tree.Seed("tools/test_plan.py", []byte("def test_p(): pass\n"))
 	a := Test(x, nil, nil)
 	if len(a.Warnings) != 1 || a.Warnings[0] != (cli.Note{Cause: "python tests not run: pytest-testmon is not installed",
-		Remedy: "pip install pytest-testmon, then se test"}) {
+		Remedy: "se test --all runs every test without it; or pip install pytest-testmon, then se test"}) {
 		t.Errorf("a test: %+v", a)
 	}
 	r, err := pyTests(x, selection{all: true}) // every test needs no testmon

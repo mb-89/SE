@@ -3693,6 +3693,21 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "go": {}
+   },
+   {
+    "file": {
+     "path": "go.mod",
+     "text": "module demo\n\ngo 1.22\n"
+    }
+   },
+   {
+    "file": {
+     "path": "calc/calc_test.go",
+     "text": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"
+    }
    }
   ],
   "run": {
@@ -3718,7 +3733,7 @@
   },
   "status": "ready",
   "wave": 3,
-  "note": "CK3.1: the default of step.test.manual is refuse (F29.a); before, a direct test command passed with a warning."
+  "note": "CK3.1: the default of step.test.manual is refuse (F29.a); before, a direct test command passed with a warning. The refusal holds where se test can run the language: the project has a Go test and go runs."
  },
  {
   "id": "F29.vc",

@@ -8,6 +8,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/vcs"
+	"se/internal/testsel"
 )
 
 // sentinel is the part of the daemon that starts the owner of the settings and then the sentinel (PS3.1), the
@@ -17,7 +19,7 @@ func sentinel(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() {
 			follow, stopSettings := startSettings(disk(env, top), hb, clock.Real{})
-			stop := startSentinel(top, hb, follow)
+			stop := startSentinel(top, hb, follow, func(rule, match string) string { return byHand(env, top, rule, match) })
 			return func() { stop(); stopSettings() }
 		})
 		return func() {}, nil
@@ -25,8 +27,9 @@ func sentinel(env map[string]string) hub.Part {
 }
 
 // startSentinel starts the sentinel on the bus h of the workspace at top, as the module of the wiring, and
-// gives its stop. follow is the owner of the settings, nil for none. A sentinel that cannot start leaves guard/check with no responder: each call passes (DEC-U84).
-func startSentinel(top string, h sio.Hub, follow func() error) func() {
+// gives its stop. follow is the owner of the settings, nil for none; unless says why a pattern does not hold now, nil for
+// always. A sentinel that cannot start leaves guard/check with no responder: each call passes (DEC-U84).
+func startSentinel(top string, h sio.Hub, follow func() error, unless func(rule, match string) string) func() {
 	p, err := h.Port(guard.Instance)
 	if err != nil {
 		return func() {}
@@ -37,10 +40,24 @@ func startSentinel(top string, h sio.Hub, follow func() error) func() {
 	}
 	// The rule card.direct-write reads the body file of a gh write: in the workspace, or in the temp folder where
 	// an agent keeps its drafts (TR1).
-	e.WithFiles(files.Real{Root: top, Rules: files.Rules{Temp: os.TempDir()}}).WithSettings(follow)
+	e.WithFiles(files.Real{Root: top, Rules: files.Rules{Temp: os.TempDir()}}).WithSettings(follow).Unless(unless)
 	stop, err := e.Serve()
 	if err != nil {
 		return func() {}
 	}
 	return stop
+}
+
+// byHand gives why a test command by hand passes in the workspace at top now, for the rule tests.direct; "" for any other
+// rule, and where se test can run the language.
+func byHand(env map[string]string, top, rule, match string) string {
+	if rule != "tests.direct" {
+		return ""
+	}
+	var opened []*vcs.Real
+	why := testsel.ByHand(modules(top, env, &opened, nil), match)
+	for _, g := range opened {
+		_ = g.Close()
+	}
+	return why
 }
