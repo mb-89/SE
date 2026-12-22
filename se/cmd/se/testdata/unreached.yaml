@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests]
 
 # The number of functions that no program and no test tool reaches.
-most: 63
+most: 64
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -22,6 +22,7 @@ waiting:
   - card: "RD1.2 #2801"
     parts:
       - internal/io/harness.Load
+      - internal/io/logfile.Real.Read
       - internal/io/programs.Process.Stamp
       - internal/io/vcs.Real.BranchDelete
       - internal/io/vcs.Real.CheckoutNew

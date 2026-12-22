@@ -209,7 +209,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	return closeNotes(x, out, taken), nil
 }
 
-// readLogs reads the sessions' transcripts, the operation log and the step measures since the last retro. Each log
+// readLogs reads the sessions' transcripts, and the operation log since the last retro. Each log
 // that is not there is named in r. It gives the transcripts, by chat. clean takes the private data out of a text.
 func readLogs(x sio.IO, r *retro.Report, clean func(string) string) map[string][]string {
 	lines, err := logLines(x)
@@ -252,14 +252,6 @@ func readLogs(x sio.IO, r *retro.Report, clean func(string) string) map[string][
 			why = err.Error()
 		}
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the sessions of Copilot", Why: why, Remedy: "read them by hand"})
-	}
-	r.Steps, err = measures(x, r.Since)
-	if err != nil || len(r.Steps) == 0 {
-		why := "no step has a log"
-		if err != nil {
-			why = cause(err)
-		}
-		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the time per step of the process", Why: why, Remedy: "the shares by kind of work stand in for it"})
 	}
 	return chats
 }
@@ -314,15 +306,6 @@ func elsewhere(log []sio.Commit, chats map[string][]string) []string {
 		}
 	}
 	return out
-}
-
-// measures gives the step measures of the sessions since the time from the log, through the hub (LN2.1).
-func measures(x sio.IO, since time.Time) ([]retro.StepMeasure, error) {
-	p, err := learnPort(x)
-	if err != nil {
-		return nil, err
-	}
-	return retro.Sessions(p, since)
 }
 
 // readProject reads what else the retro reports: the RAID register, the tests a release missed, the

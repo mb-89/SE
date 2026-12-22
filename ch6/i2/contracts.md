@@ -81,7 +81,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `items/put` | request | request → item | items | benchmark, learn, pages, process | 1 | 2 |
 | `items/query` | request | request → item | items | benchmark, checks, help, pages, process, work | 1 | 0 |
 | `log/append` | request | log → answer | log | agent, benchmark, checks, items, learn, pages, process, programs, settings, vc, work | 1 | 0 |
-| `log/read` | request | request → log | log | benchmark, learn | 1 | 0 |
 | `next/get` | request | request → answer | work | agent, shell | 3 | 0 |
 | `notes/add` | request | request → answer | learn | agent, pages, shell | 2 | 0 |
 | `notes/local` | request | note → note | log | learn | 1 | 0 |
@@ -578,7 +577,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 19 tests
+### learn (Learn): 18 tests
 
 - `items/put`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -588,9 +587,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
-- `log/read`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the overrides since the last retro": the fake responder gives it; the caller does not fail
 - `notes/add`
   - Answers example "a note on the climate chamber": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes notes/open
   - Answers example "a note on the examples": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes notes/open
@@ -820,13 +816,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 
-### log (Log): 6 tests
+### log (Log): 4 tests
 
 - `log/append`
   - Answers example "an operation": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `log/read`
-  - Answers example "the overrides since the last retro": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `notes/local`
   - Answers example "a session without artifact tools": the answer meets guarantee and the example; the calls are the scripted ones, in order

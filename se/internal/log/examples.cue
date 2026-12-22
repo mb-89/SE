@@ -8,14 +8,6 @@ package msg
 	}
 }
 
-#requests: "log/read": {
-	examples: "the overrides since the last retro": {
-		outside: "state-folder": {logs: ["s-41"]}
-		ask:    {args: filter: "kind: override", actor: "agent", session: "s-41"}
-		answer: [...{kind: "override"}]
-	}
-}
-
 #requests: "notes/local": {
 	examples: "a session without artifact tools": {
 		outside: "state-folder": {notes: []}

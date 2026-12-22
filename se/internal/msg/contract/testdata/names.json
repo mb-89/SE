@@ -113,11 +113,6 @@
     "Type": "log",
     "Answers": "answer"
   },
-  "log/read": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "log"
-  },
   "next/get": {
     "Kind": "request",
     "Type": "request",

@@ -446,7 +446,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (27)
+// Requests (26)
 
 #requests: "guard/check": {
 	asks:      "action"
@@ -673,14 +673,6 @@ package msg
 	does:      "appends an operation, finding, override or note to the session's log"
 	assume:    #Log
 	guarantee: #Answer
-}
-
-#requests: "log/read": {
-	asks:    "request"
-	answers: "log"
-	does:    "reads a session's log; takes the filter language"
-	assume: args: close({session?: #Text, filter?: #Text})
-	guarantee: [...#Log]
 }
 
 #requests: "notes/local": {

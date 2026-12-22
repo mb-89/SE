@@ -17,7 +17,6 @@ type Report struct {
 	Chats   []Chat
 	Ops     []OpLine
 	OpLog   bool // the operation log was there
-	Steps   []StepMeasure
 	Commits int
 	Notes   int     // the open notes; -1: not known
 	Noted   []Noted // the open notes that this report takes
@@ -358,22 +357,6 @@ func (b *book) time(r Report) note {
 		s.WriteString("No step has a start and an end.\n")
 	} else {
 		s.WriteString(b.table("", []string{"Step", "Time", "Share", "Session"}, rows))
-	}
-	if len(r.Steps) > 0 {
-		s.WriteString("\n## The steps of the process\n\n")
-		rows = nil
-		var all time.Duration
-		for _, m := range r.Steps {
-			all += m.Duration
-		}
-		for _, m := range r.Steps {
-			tokens := "?"
-			if m.Tokens >= 0 {
-				tokens = fmt.Sprint(m.Tokens)
-			}
-			rows = append(rows, []string{m.Step, percent(float64(m.Duration) / float64(max(all, 1))), fmt.Sprint(m.Runs), tokens})
-		}
-		s.WriteString(b.table("steps", []string{"Step", "Share", "Runs", "Tokens"}, rows))
 	}
 	n.body = s.String()
 	return n

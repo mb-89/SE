@@ -380,24 +380,6 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		defer stop()
 		line := &msg.Log{At: "2020-01-02T03:04:05.006Z", Source: "guard", Session: "s-41",
 			Kind: "operation", Text: "push dev"}
-		stopRead, err := portOf(t, b, "log").Answer("log/read", func(msg.Message) ([]msg.Message, error) {
-			l := *line
-			return []msg.Message{&l, &msg.Log{Session: "s-41", Kind: "note", Text: "no time"}}, nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer stopRead()
-		a, err := portOf(t, b, "learn").Call("log/read", one(t, "request/the-overrides-since-the-last-retro.yaml"))
-		if err != nil || len(a) != 2 {
-			t.Fatalf("log/read: %v %v", a, err)
-		}
-		if s := msg.StampOf(a[0]); s.At != line.At || s.Source != "guard" {
-			t.Errorf("a log line in an answer: %+v; want its own time and source", s)
-		}
-		if s := msg.StampOf(a[1]); s.At == "" || s.Source != "log" {
-			t.Errorf("a log line with no time in an answer: %+v; want the hub's stamp", s)
-		}
 		forged := *line
 		if _, err := portOf(t, b, "learn").Call("log/append", &forged); err != nil {
 			t.Fatal(err)
@@ -409,7 +391,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	t.Run("Raw sends the bytes as they are", func(t *testing.T) {
 		b, _ := openBus(t, newMachine, Options{})
 		var got msg.Message
-		stop, err := portOf(t, b, "log").Answer("log/read", func(m msg.Message) ([]msg.Message, error) {
+		stop, err := portOf(t, b, "learn").Answer("retro/run", func(m msg.Message) ([]msg.Message, error) {
 			got = m
 			return nil, nil
 		})
@@ -417,7 +399,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Fatal(err)
 		}
 		defer stop()
-		raw, err := b.Raw("log/read", kit.Newer(t, "request/the-overrides-since-the-last-retro.yaml"))
+		raw, err := b.Raw("retro/run", kit.Newer(t, "request/the-overrides-since-the-last-retro.yaml"))
 		if err != nil || !strings.Contains(string(raw), `"refused"`) || got != nil {
 			t.Errorf("Raw of a newer ask: %s %v; the responder got %v", raw, err, got)
 		}

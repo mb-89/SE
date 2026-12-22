@@ -1276,10 +1276,6 @@
         name:
           - items/put
         port: call request item
-      read-log:
-        name:
-          - log/read
-        port: call request log
       retro:
         name:
           - retro/run
@@ -1298,7 +1294,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: c958e9437508
+  hash: e4bdcb3ccee8
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1325,13 +1321,9 @@
         name:
           - notes/local
         port: answer note note
-      read:
-        name:
-          - log/read
-        port: answer request log
     sentinel: []
     title: Log
-  hash: d3db75a11796
+  hash: 8bb090579d52
   path: se/internal/log/module.yaml
   template: manifest/1
   type: item
