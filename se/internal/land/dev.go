@@ -243,6 +243,10 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 		return cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, testsel.Brief(ids)),
 			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push")).Log(fmt.Sprintf("tests_failed=%d", res.Failed)), ""
 	}
+	if len(run.Stopped) > 0 { // nobody knows whether the tests pass
+		return cli.Refuse(strings.Join(run.Stopped, "; ")+" (on the merged tree)",
+			"merge "+main+" into "+work+", make se test run them, commit, then se push"), ""
+	}
 	a := cli.Result(line(id, main, r, res))
 	for _, n := range run.Notes {
 		a = a.Warn(n.Cause, n.Remedy)

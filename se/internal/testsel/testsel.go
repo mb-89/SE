@@ -100,7 +100,9 @@ type Outcome struct {
 	Notes  []cli.Note
 	Took   time.Duration
 	NotRun []string
-	Found  []api.Finding
+	// Stopped gives each language whose tool is here and stopped, so that its tests did not run, with the cause.
+	Stopped []string
+	Found   []api.Finding
 	// Reused counts the tests of Tests that did not run: they passed before on the same inputs (F15).
 	Reused int
 	// SuiteOnly names the tests that run only in the release suite (C6, Q2).
@@ -238,6 +240,9 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
 			o.failed = append(o.failed, skip{l, cause, remedy})
+			if !errors.Is(err, sio.ErrNotInstalled) {
+				o.Stopped = append(o.Stopped, l+" tests not run: "+cause)
+			}
 			all.add(r) // what it ran before it stopped
 			continue
 		}
@@ -278,8 +283,8 @@ const listed = 50
 // suite passes (DEC-8g). A name asks for a test id ("<file>::<Test>"), a test file or a folder: its tests run, changed
 // or not. With no name, a test with an open finding runs too, changed or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests first. The
 // results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when there are any.
-// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. A long
-// run prints a progress line on progress at least once a minute (C43 use 8, Q15).
+// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. The exit
+// code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	ask, update := AskAll(), false
 	for _, a := range args {
@@ -364,6 +369,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		lines = append(lines, fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test")))
 	}
 	a := Tell(cli.Result(strings.Join(lines, "\n")), o)
+	if o.Failed > 0 { // a script and a chain with && stop here
+		a.Exit = 1
+	}
 	if len(missing) > 0 {
 		a = a.Warn("not run: no test matches "+strings.Join(missing, " "), "name it by its path from the top of the repository")
 	}

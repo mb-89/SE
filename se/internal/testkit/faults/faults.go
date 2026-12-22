@@ -5,6 +5,7 @@ package faults
 import (
 	"errors"
 	"fmt"
+	"os"
 	"runtime"
 	"slices"
 	"strings"
@@ -24,18 +25,18 @@ var Err = errors.New("the disk is full")
 type Doors struct {
 	At   int
 	mu   sync.Mutex // a command may call its doors from more than one goroutine
-	n    int
-	Last string // the call that failed
+	seen []string   // the calls so far
+	Last string     // the call that failed
 }
 
 func (d *Doors) fails(name string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.n++
-	if d.n != d.At {
+	d.seen = append(d.seen, name)
+	if len(d.seen) != d.At {
 		return nil
 	}
-	d.Last = fmt.Sprint(name, " (call ", d.n, ")")
+	d.Last = fmt.Sprint(name, " (call ", d.At, ")")
 	return Err
 }
 
@@ -54,31 +55,31 @@ func (d *Doors) Wrap(x sio.IO) sio.IO {
 	return x
 }
 
-// Each runs the command once for each call that it makes, with that call failing. Every run needs a world of its own: some
-// run at once.
+// Each runs the command with no fault, and then once for each call that it makes, with that call failing. Every run needs
+// a world of its own: some run at once. That takes time, so a run without SE_REAL=1 takes the last call of each kind only.
 func Each(t *testing.T, run func(d *Doors)) {
 	t.Helper()
-	width := runtime.GOMAXPROCS(0)
-	for first := 1; ; first += width {
-		ds := make([]*Doors, width)
-		var all sync.WaitGroup
-		for i := range ds {
-			ds[i] = &Doors{At: first + i}
-			all.Go(func() { run(ds[i]) })
-		}
-		all.Wait()
-		for _, d := range ds {
-			if d.Last == "" {
-				if d.At < 3 {
-					t.Fatal("the command makes one call at most: it does not use these doors")
-				}
-				return
-			}
-		}
+	var good Doors
+	run(&good)
+	if len(good.seen) < 2 {
+		t.Fatal("the command makes one call at most: it does not use these doors")
 	}
+	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
+	var all sync.WaitGroup
+	for i, name := range good.seen {
+		if os.Getenv("SE_REAL") != "1" && slices.Contains(good.seen[i+1:], name) {
+			continue
+		}
+		slots <- struct{}{}
+		all.Go(func() {
+			run(&Doors{At: i + 1})
+			<-slots
+		})
+	}
+	all.Wait()
 }
 
-// Command runs a command once for each call that it makes, with that call failing, and then once more with none. world
+// Command runs a command under each fault, as Each does, and then once more with none. world
 // makes the world of one run, and gives the check of what must be true once the command is done: after the second run, and
 // already after the first when its answer says "done" and no warning names the fault. Any other answer must name it.
 func Command(t *testing.T, world func() (x sio.IO, check func(a cli.Answer) error), command func(x sio.IO) cli.Answer) {
