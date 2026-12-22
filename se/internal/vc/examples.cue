@@ -20,19 +20,6 @@ package msg
 	}
 }
 
-#requests: "vc/write": {
-	examples: "merge WP-12 onto main": {
-		outside: vcs: {branches: ["main", "wp-12"]}
-		ask: {args: {op: "merge", branch: "wp-12", into: "main"}, actor: "agent", session: "w-12"}
-	}
-	errors: "the remote moved": {
-		outside: vcs: {remote_main: "7b3e90"}
-		ask:            {args: {op: "push", branch: "main", expect: "3a9f01"}, actor: "agent", session: "w-12"}
-		outside_assume: false
-		reply: refused: {cause: "the remote moved", expectation: "main is at 3a9f01 on origin", remedy: "fetch, merge, retest", detail: {remote: "origin", branch: "main", now: "7b3e90"}}
-	}
-}
-
 #requests: "ids/take": {
 	commands: ["id"]
 	examples: "two requirement IDs": {

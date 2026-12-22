@@ -100,18 +100,18 @@ func TestGivenIsRead(t *testing.T) {
 // F3: scripted calls are answered in order.
 func TestScriptAnsweredInOrder(t *testing.T) {
 	f := run(func(kt kit.T) {
-		h := New(kt, "checks")
-		h.Script(Call{Name: "vc/write", Reply: answerJSON("one")}, Call{Name: "programs/run", Reply: answerJSON("FAIL")})
+		h := New(kt, "agent")
+		h.Script(Call{Name: "retro/run", Reply: answerJSON("one")}, Call{Name: "help/ask", Reply: answerJSON("FAIL")})
 		p := h.Port()
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
-		for _, c := range []struct{ name, text string }{{"vc/write", "one"}, {"programs/run", "FAIL"}} {
+		for _, c := range []struct{ name, text string }{{"retro/run", "one"}, {"help/ask", "FAIL"}} {
 			ask.Kind = c.name
 			a, err := p.Call(c.name, ask)
 			if err != nil || len(a) != 1 || a[0].(*msg.Answer).Text != c.text {
 				kt.Errorf("%s: %v %v", c.name, a, err)
 			}
 		}
-		if m := h.Made(); len(m) != 2 || m[0].Name != "vc/write" || !strings.Contains(string(m[1].Ask), `"programs/run"`) {
+		if m := h.Made(); len(m) != 2 || m[0].Name != "retro/run" || !strings.Contains(string(m[1].Ask), `"help/ask"`) {
 			kt.Errorf("the calls made: %+v", m)
 		}
 		h.Done()
@@ -123,13 +123,13 @@ func TestScriptAnsweredInOrder(t *testing.T) {
 func TestUnscriptedCallFails(t *testing.T) {
 	var callErr error
 	f := run(func(kt kit.T) {
-		h := New(kt, "checks")
+		h := New(kt, "agent")
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
-		ask.Kind = "vc/write"
-		_, callErr = h.Port().Call("vc/write", ask)
+		ask.Kind = "retro/run"
+		_, callErr = h.Port().Call("retro/run", ask)
 		h.Done()
 	})
-	fails(t, f, "vc/write", "not in the script")
+	fails(t, f, "retro/run", "not in the script")
 	var r *msg.Refusal
 	if !errors.As(callErr, &r) {
 		t.Errorf("the element got %v; want a refusal", callErr)
@@ -139,40 +139,40 @@ func TestUnscriptedCallFails(t *testing.T) {
 // F5: a call out of order fails.
 func TestCallOutOfOrderFails(t *testing.T) {
 	f := run(func(kt kit.T) {
-		h := New(kt, "checks")
-		h.Script(Call{Name: "vc/write", Reply: answerJSON("")}, Call{Name: "programs/run", Reply: answerJSON("")})
+		h := New(kt, "agent")
+		h.Script(Call{Name: "retro/run", Reply: answerJSON("")}, Call{Name: "help/ask", Reply: answerJSON("")})
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
-		ask.Kind = "programs/run"
-		_, _ = h.Port().Call("programs/run", ask)
-		ask.Kind = "vc/write"
-		_, _ = h.Port().Call("vc/write", ask)
+		ask.Kind = "help/ask"
+		_, _ = h.Port().Call("help/ask", ask)
+		ask.Kind = "retro/run"
+		_, _ = h.Port().Call("retro/run", ask)
 		h.Done()
 	})
-	fails(t, f, "programs/run", "vc/write")
+	fails(t, f, "help/ask", "retro/run")
 }
 
 // F5b: an ask that differs from the scripted ask fails.
 func TestAskDiffersFails(t *testing.T) {
 	f := run(func(kt kit.T) {
-		h := New(kt, "checks")
-		h.Script(Call{Name: "vc/write", Ask: []byte(`{"type": "request", "kind": "vc/write", "args": {"op": "push"}}`),
+		h := New(kt, "agent")
+		h.Script(Call{Name: "retro/run", Ask: []byte(`{"type": "request", "kind": "retro/run", "args": {"overhaul": true}}`),
 			Reply: answerJSON("")})
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
-		ask.Kind, ask.Args = "vc/write", map[string]any{"op": "commit"}
-		_, _ = h.Port().Call("vc/write", ask)
+		ask.Kind, ask.Args = "retro/run", map[string]any{"overhaul": false}
+		_, _ = h.Port().Call("retro/run", ask)
 		h.Done()
 	})
-	fails(t, f, "vc/write", "op")
+	fails(t, f, "retro/run", "overhaul")
 }
 
 // F6: a scripted call that never happens fails Done.
 func TestMissingCallFails(t *testing.T) {
 	f := run(func(kt kit.T) {
-		h := New(kt, "checks")
-		h.Script(Call{Name: "vc/write", Reply: answerJSON("")})
+		h := New(kt, "agent")
+		h.Script(Call{Name: "retro/run", Reply: answerJSON("")})
 		h.Done()
 	})
-	fails(t, f, "vc/write", "did not happen")
+	fails(t, f, "retro/run", "did not happen")
 }
 
 // F7: log/append is answered for every caller; a listed log/append must happen.
@@ -193,12 +193,12 @@ func TestLogAppend(t *testing.T) {
 	})
 	fails(t, f, "log/append", "did not happen")
 	f = run(func(kt kit.T) {
-		h := New(kt, "checks")
-		h.Script(Call{Name: "vc/write", Reply: answerJSON("")}, Call{Name: "log/append", Reply: answerJSON("")})
+		h := New(kt, "agent")
+		h.Script(Call{Name: "retro/run", Reply: answerJSON("")}, Call{Name: "log/append", Reply: answerJSON("")})
 		_, _ = h.Port().Call("log/append", logLine(kt))
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
-		ask.Kind = "vc/write"
-		_, _ = h.Port().Call("vc/write", ask)
+		ask.Kind = "retro/run"
+		_, _ = h.Port().Call("retro/run", ask)
 		h.Done()
 	})
 	passes(t, f)

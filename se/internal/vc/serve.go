@@ -1,4 +1,4 @@
-// Package vc is the Version control element. It answers the requests vc/read and vc/write over the one version
+// Package vc is the Version control element. It answers the request vc/read over the one version
 // control port (VC1, DEC28); it runs no git itself.
 package vc
 
@@ -16,21 +16,19 @@ import (
 	"se/internal/msg"
 )
 
-// The ops of each name and the args they take (contracts.cue, `assume`).
+// The trailers of a checkpoint (VC2 D3).
+const (
+	TrailerStep   = "SE-Step"
+	TrailerInputs = "SE-Inputs"
+)
+
+// The ops of vc/read and the args it takes (contracts.cue, `assume`).
 func readOps() []string {
 	return []string{"log", "head", "trailed", "show", "files", "changed", "remotes"}
 }
-func writeOps() []string {
-	return []string{"init", "commit", "branch", "merge", "fetch", "push", "tag"}
-}
 func readArgs() []string { return []string{"op", "ref", "path"} }
-func writeArg() []string { return []string{"op", "branch", "into", "name", "message", "expect"} }
 
-// remote is the remote of a push and a fetch: the asks name none.
-const remote = "origin"
-
-// Serve answers one ask, the JSON bytes of a request: vc/read answers an item, vc/write an answer. A refusal is a
-// *msg.Refusal (Q5). An ask with a newer major version, or outside assume, is refused and nothing is written.
+// Serve answers one ask of vc/read, the JSON bytes of a request, with an item. A refusal is a *msg.Refusal (Q5). An ask with a newer major version, or outside assume, is refused and nothing is written.
 func Serve(v sio.VersionControl, ask []byte) (msg.Message, error) {
 	m, err := msg.Decode(ask)
 	if err != nil {
@@ -40,27 +38,20 @@ func Serve(v sio.VersionControl, ask []byte) (msg.Message, error) {
 	if !ok {
 		return nil, refuse("the ask is a "+msg.NameOf(m)+", not a request", "vc answers requests", "send a request")
 	}
-	switch req.Kind {
-	case "vc/read":
-		if err := assume(req, readOps(), readArgs()); err != nil {
-			return nil, err
-		}
-		return read(v, req.Args)
-	case "vc/write":
-		if err := assume(req, writeOps(), writeArg()); err != nil {
-			return nil, err
-		}
-		return write(v, req.Args)
+	if req.Kind != "vc/read" {
+		return nil, refuse("vc does not answer "+req.Kind, "vc answers vc/read", "ask the element that answers "+req.Kind)
 	}
-	return nil, refuse("vc does not answer "+req.Kind, "vc answers vc/read and vc/write", "ask the element that answers "+req.Kind)
+	if err := assume(req, readOps(), readArgs()); err != nil {
+		return nil, err
+	}
+	return read(v, req.Args)
 }
 
 func refuse(cause, expectation, remedy string) *msg.Refusal {
 	return &msg.Refusal{Cause: cause, Expectation: expectation, Remedy: remedy}
 }
 
-// assume checks the args of the ask against the name's `assume`: a known op, known args, each a text, and a push
-// with its expected remote id.
+// assume checks the args of the ask against the name's `assume`: a known op, known args, each a text.
 func assume(req *msg.Request, ops, args []string) error {
 	contract := "the contract of " + req.Kind
 	for k, a := range req.Args {
@@ -75,10 +66,6 @@ func assume(req *msg.Request, ops, args []string) error {
 	if !slices.Contains(ops, op) {
 		return refuse(req.Kind+" has no op "+fmt.Sprintf("%q", op), contract+" names the ops "+strings.Join(ops, ", "),
 			"ask one of "+strings.Join(ops, ", "))
-	}
-	if op == "push" && text(req.Args, "expect") == "" {
-		return refuse("a push without the expected remote id", "a push names the id it last saw on the remote (expect)",
-			"fetch, then push with expect")
 	}
 	return nil
 }
@@ -216,95 +203,6 @@ func failed(op string, err error) *msg.Refusal {
 func firstLine(err error) string {
 	l, _, _ := strings.Cut(strings.TrimSpace(err.Error()), "\n")
 	return l
-}
-
-// write answers vc/write. The answer's text is the new commit's id for commit and merge, else empty.
-func write(v sio.VersionControl, args map[string]any) (msg.Message, error) {
-	op, branch, into, name, message := text(args, "op"), text(args, "branch"), text(args, "into"), text(args, "name"), text(args, "message")
-	id := ""
-	switch op {
-	case "init":
-		if _, err := v.Branch(); err == nil {
-			return nil, refuse("a Git repository exists here", "se new starts in a folder without Git", "run se new in an empty folder")
-		}
-		// VC1.1 Open 3: the port's New makes a repository in a folder below this one; VC1.4 builds se new on it.
-		return nil, refuse("init is not built yet", "VC1.4 makes the repository of a new project", "make the repository with git init")
-	case "commit":
-		if message == "" {
-			return nil, refuse("a commit without a message", "a commit names its message", "give the message")
-		}
-		c, err := v.Commit(message, nil, []string{"."})
-		if err != nil {
-			return nil, failed(op, err)
-		}
-		id = c
-	case "branch":
-		if name == "" {
-			return nil, refuse("branch names no branch", "branch makes the branch name at HEAD", "give the name")
-		}
-		if err := v.CheckoutNew(name); err != nil {
-			return nil, failed(op, err)
-		}
-	case "merge":
-		if branch == "" || into == "" {
-			return nil, refuse("merge names no branch or no target", "merge takes branch onto into", "give branch and into")
-		}
-		if err := v.Checkout(into); err != nil {
-			return nil, failed(op, err)
-		}
-		if message == "" {
-			message = "Merge " + branch + " onto " + into
-		}
-		c, conflicts, err := v.Merge(branch, message, nil)
-		if len(conflicts) > 0 {
-			r := refuse("the merge of "+branch+" onto "+into+" conflicts", into+" takes "+branch+" without a conflict",
-				"merge "+into+" into "+branch+", solve the conflicts, then merge again")
-			r.Detail = map[string]any{"conflicts": conflicts}
-			return nil, r
-		}
-		if err != nil {
-			return nil, failed(op, err)
-		}
-		id = c
-	case "fetch": // one branch by name (DEC-U60): the named one, else the branch checked out
-		if branch == "" {
-			b, err := v.Branch()
-			if err != nil {
-				return nil, refuse("fetch names no branch and none is checked out", "fetch takes a branch",
-					"give the branch")
-			}
-			branch = b
-		}
-		if err := v.Fetch(remote, branch); err != nil {
-			return nil, failed(op, err)
-		}
-	case "push":
-		if branch == "" {
-			return nil, refuse("push names no branch", "push takes a branch", "give the branch")
-		}
-		expect := text(args, "expect")
-		err := v.PushWithLease(remote, branch, expect)
-		var moved *sio.Moved
-		if errors.As(err, &moved) {
-			r := refuse("the remote moved", branch+" is at "+expect+" on "+remote, "fetch, merge, retest")
-			r.Detail = map[string]any{"remote": moved.Remote, "branch": moved.Branch, "now": moved.Now}
-			return nil, r
-		}
-		if err != nil {
-			return nil, failed(op, err)
-		}
-	case "tag":
-		if name == "" {
-			return nil, refuse("tag names no tag", "tag makes the tag name on HEAD", "give the name")
-		}
-		if message == "" {
-			message = name
-		}
-		if err := v.Tag(name, message); err != nil {
-			return nil, failed(op, err)
-		}
-	}
-	return &msg.Answer{Text: id}, nil
 }
 
 // unheld is the refusal of "<ref>:<path>" for a path that the ref does not hold.

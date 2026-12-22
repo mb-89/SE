@@ -113,7 +113,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `steps/resolved` | value | step | process | agent, items, pages, work | 2 | 0 |
 | `trace/current` | value | trace | checks | pages, work | 2 | 0 |
 | `vc/read` | request | request → item | vc | checks, install, items, work | 2 | 1 |
-| `vc/write` | request | request → answer | vc | checks, process, work | 1 | 1 |
 | `work/backlog` | request (act) | request → verdict | work | pages | 1 | 0 |
 | `work/bless` | request (act) | request → verdict | work | pages | 4 | 0 |
 | `work/packages` | value | package | work | pages, work | 2 | 0 |
@@ -599,7 +598,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 47 tests
+### process (Process steps): 45 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -669,12 +668,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes example "CR-4 at chapter 3": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
-- `vc/write`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "merge WP-12 onto main": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### checks (Checks): 54 tests
+### checks (Checks): 52 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -760,10 +755,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the remotes": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
-- `vc/write`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "merge WP-12 onto main": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
 ### learn (Learn): 23 tests
 
@@ -810,7 +801,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### work (Work queue): 100 tests
+### work (Work queue): 97 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -918,10 +909,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the remotes": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
-- `vc/write`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "merge WP-12 onto main": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 - `work/backlog`
   - Answers example "backlog F12": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses an agent (F64): example "backlog F12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Backlog"". Nothing is written
@@ -956,7 +943,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "work on F12": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### vc (Version control): 13 tests
+### vc (Version control): 10 tests
 
 - `ids/take`
   - Answers example "two requirement IDs": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -973,10 +960,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "the remotes": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "the newest commit": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "a ref with no commit": a refusal with Q5 that meets the case. Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `vc/write`
-  - Answers example "merge WP-12 onto main": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
 ### items (Items): 30 tests

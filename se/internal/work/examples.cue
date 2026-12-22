@@ -79,9 +79,7 @@ package msg
 		from: {story: "story-03-continue-a-project", line: "se push"}
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
 		calls: [
-			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
 			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
-			{name: "vc/write", ask: {args: {op: "push", branch: "main"}}, reply: answer: {text: "", needs_person: false}},
 		]
 		ask:    {args: {}, actor: "agent", session: "w-12"}
 		answer: {allow: true, reason: =~"merged WP-12 into main at 4f2a1c"}
@@ -89,13 +87,8 @@ package msg
 	errors: "main moved": {
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
 		calls: [
-			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
 			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
-			{name: "vc/write", ask: {args: {op: "push", branch: "main"}}, reply: refused: {cause: "the remote moved", expectation: "main is where it was", remedy: "fetch, merge, retest", detail: {remote: "origin", branch: "main", now: "7b3e90"}}},
-			{name: "vc/write", ask: {args: op: "fetch"}, reply: answer: {text: "", needs_person: false}},
-			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "5c1d22", needs_person: false}},
 			{name: "checks/verdict", ask: {args: {tree: "5c1d22", target: "dev"}}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
-			{name: "vc/write", ask: {args: {op: "push", branch: "main"}}, reply: answer: {text: "", needs_person: false}},
 		]
 		ask:            {args: {}, actor: "agent", session: "w-12"}
 		outside_assume: false
@@ -104,7 +97,6 @@ package msg
 	errors: "an open error finding": {
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
 		calls: [
-			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
 			{name: "checks/verdict", ask: {args: {tree: "4f2a1c", target: "dev"}}, reply: answer: {allow: false, cause: "link [[F99]] names no item", expectation: "every link names an existing item", remedy: "fix the link or add F99", reason: "an open error"}},
 		]
 		ask:            {args: {}, actor: "agent", session: "w-12"}
@@ -128,7 +120,6 @@ package msg
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-output-waiting.yaml"}
 		calls: [
 			{name: "checks/verdict", ask: {args: target: "dev"}, reply: answer: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open error"}},
-			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},
 		]
 		ask:  {args: {part: "output", hashes: "WP-12": "d00d"}, actor: "person", proof: "page button"}
 		acts: true

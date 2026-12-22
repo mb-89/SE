@@ -299,11 +299,6 @@
     "Type": "request",
     "Answers": "item"
   },
-  "vc/write": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
   "work/backlog": {
     "Kind": "request",
     "Type": "request",

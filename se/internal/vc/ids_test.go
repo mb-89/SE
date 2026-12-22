@@ -3,6 +3,7 @@ package vc
 import (
 	"bytes"
 	"crypto/rand"
+	"errors"
 	"io"
 	"strings"
 	"sync"
@@ -11,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/msg"
 	"se/internal/resolve"
 )
 
@@ -157,21 +159,14 @@ func TestUnknownPrefixNeedsDescription(t *testing.T) {
 	}
 }
 
-// U-T4 (card): records no longer claim numbers: a decision gets D-<5 characters> from the ID service.
-func TestRecordsTakeIDs(t *testing.T) {
-	w, _, tree := idSpace(t)
-	w.Rand = first(body("7K3MQ")...)
-	r, err := Decide(w, photos())
-	if err != nil || r.ID != "D-7K3MQ" || r.Path != "docs/decisions/D-7K3MQ.md" || r.Commit == "" {
-		t.Fatalf("Decide: %+v, %v; want D-7K3MQ, committed", r, err)
-	}
-	if got := readFile(t, tree, r.Path); !strings.Contains(got, "id: D-7K3MQ") {
-		t.Errorf("the record reads:\n%s", got)
-	}
-	w.Rand = first(body("7K3MQ")...)
-	cr, err := Request(w, ChangeRequest{Title: "x"})
-	if err != nil || cr.ID != "CR-7K3MQ" {
-		t.Errorf("Request: %+v, %v; want CR-7K3MQ: each prefix has its own IDs", cr, err)
+// U-T4 (card): each prefix has its own IDs, so two of them can have one body.
+func TestEachPrefixHasItsIDs(t *testing.T) {
+	w, _, _ := idSpace(t)
+	for _, prefix := range []string{"D", "CR"} {
+		w.Rand = first(body("7K3MQ")...)
+		if ids, err := Take(w, prefix, 1, ""); err != nil || ids[0] != prefix+"-7K3MQ" {
+			t.Errorf("Take %s: %v, %v; want the body 7K3MQ", prefix, ids, err)
+		}
 	}
 }
 
@@ -232,8 +227,8 @@ func TestIDInputCaseInsensitive(t *testing.T) {
 	}
 }
 
-// VC2.6 T4: a new decision record takes its ID from the service: the ledger holds it.
-func TestWritersTake(t *testing.T) {
+// VC2.6 T4: the ledger holds each ID that the service gave.
+func TestLedgerHoldsATake(t *testing.T) {
 	w, _, _ := idSpace(t)
 	ids, err := Take(w, "D", 1, "")
 	if err != nil {
@@ -242,13 +237,6 @@ func TestWritersTake(t *testing.T) {
 	taken, ok := Taken(w.Files)
 	if !ok || !taken[ids[0]] {
 		t.Errorf("the ledger %v does not hold %s", taken, ids[0])
-	}
-	r, err := Decide(w, photos())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if taken, _ := Taken(w.Files); !taken[r.ID] {
-		t.Errorf("the record %s is not in the ledger", r.ID)
 	}
 }
 
@@ -308,5 +296,32 @@ func TestASecondTakeReadsNoTree(t *testing.T) {
 	w.Rand = first(append(body("AAAAA"), body("CCCCC")...)...)
 	if ids := take(); ids[0] != "RSK-CCCCC" {
 		t.Errorf("after a commit on another branch the take gave %v; want RSK-CCCCC", ids)
+	}
+}
+
+// by is the owner of the records' folders: the caller, process (R1).
+const by = "Process"
+
+func seed(t *testing.T, tree *files.Fake, p, s string) {
+	t.Helper()
+	if err := tree.Seed(p, []byte(s)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readFile(t *testing.T, tree *files.Fake, p string) string {
+	t.Helper()
+	b, err := tree.Read(p)
+	if err != nil {
+		t.Fatalf("read %s: %v", p, err)
+	}
+	return string(b)
+}
+
+func isRefusal(t *testing.T, err error) {
+	t.Helper()
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.Cause == "" || r.Expectation == "" || r.Remedy == "" {
+		t.Fatalf("got %v; want a refusal with cause, expectation and remedy (Q5)", err)
 	}
 }

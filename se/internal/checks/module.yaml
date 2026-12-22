@@ -120,7 +120,7 @@ help:
     see: [release]
   - topic: boundary.git
     kind: rule
-    text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
+    text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
     see: [release]
   - topic: prose.sentence
     kind: rule
@@ -251,7 +251,6 @@ ports:
   query: {port: call request item, name: items/query}
   ids: {port: call request item, name: items/ids}
   vc-read: {port: call request item, name: vc/read}
-  vc-write: {port: call request answer, name: vc/write}
   run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
 

@@ -171,7 +171,6 @@ ports:
   checks: {port: call request verdict, name: checks/verdict}
   query: {port: call request item, name: items/query}
   put: {port: call request item, name: items/put}
-  vc-write: {port: call request answer, name: vc/write}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

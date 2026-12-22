@@ -80,7 +80,6 @@ ports:
   start: {port: call request session, name: session/start}
   query: {port: call request item, name: items/query}
   vc-read: {port: call request item, name: vc/read}
-  vc-write: {port: call request answer, name: vc/write}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 313
+most: 283
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -25,6 +25,7 @@ waiting:
       - internal/io/programs.Process.Stamp
       - internal/io/programs.Runner.RunRaw
       - internal/io/vcs.Real.BranchDelete
+      - internal/io/vcs.Real.CheckoutNew
       - internal/io/vcs.Real.keptPid
   - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.Commands, internal/process/guards/shell.ReadInstallRaw]}
   - card: "RD1.4 #2803"
@@ -34,12 +35,6 @@ waiting:
       - internal/resolve.Reload
   - card: "RD1.5 #2804"
     parts:
-      - internal/vc.Close
-      - internal/vc.Decide
-      - internal/vc.GateFinding
-      - internal/vc.PushGate
-      - internal/vc.ReadDecision
-      - internal/vc.Request
       - internal/work.Module.Raw
       - internal/work.Module.Serve
   - card: "RD1.6 #2805"
@@ -112,12 +107,6 @@ waiting:
       - internal/release.Starter.Serve
       - internal/testsel.SelectAsk
       - internal/testsel.ViaHub
-  - card: "WQ1.5 #2580"
-    parts:
-      - internal/vc.Commit
-      - internal/vc.Report.Lines
-      - internal/vc.Report.Short
-      - internal/vc.Resume
   # A page with a field needs dictation (PG16 #2923): the frame has no script for it, and se-flow serves one.
   - card: "PG1.6 #2661"
     parts:
@@ -147,7 +136,6 @@ names:
   - {card: "PS3.3 #2510", names: [checks/verdict]}
   - {card: "PS5.1 #2515", names: [steps/gates]}
   - {card: "PS5.2 #2516", names: [gate/verdict]}
-  - {card: "WQ4.2 #2590", names: [vc/write]}
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}
   - {card: "WQ7.4 #2603", names: [work/backlog, work/unbacklog]}

@@ -25,6 +25,20 @@ import (
 // crockford is the alphabet of an ID's body: no I, L, O or U.
 const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
+// Workspace is what each take gets: the project's ports and the owner that se.yaml is written as.
+type Workspace struct {
+	Files sio.Files
+	VCS   sio.VersionControl
+	Rand  io.Reader // the random source of new IDs; nil: crypto/rand
+	IDs   *IDs      // the IDs the process gave (NewIDs); nil: each take is atomic alone
+	By    string    // the owner of the file written: se.yaml for a new prefix
+	// Used says which of ids, of the prefix, the working tree uses or used, and how many IDs of the prefix there are:
+	// the item index answers it (items/ids).
+	Used func(prefix string, ids []string) (used []string, count int, err error)
+	// Branches keeps what the takes read of the branches; nil: each take reads every branch.
+	Branches *BranchIDs
+}
+
 // MaxTake is the most IDs one take gives.
 const MaxTake = 100
 

@@ -285,7 +285,7 @@
       - kind: rule
         see:
           - release
-        text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
+        text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
         topic: boundary.git
       - kind: rule
         see:
@@ -624,10 +624,6 @@
         name:
           - vc/read
         port: call request item
-      vc-write:
-        name:
-          - vc/write
-        port: call request answer
       verdict:
         name:
           - checks/verdict
@@ -664,7 +660,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: d8a5914b7d0f
+  hash: 85e9fe6bb89e
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1823,10 +1819,6 @@
         name:
           - steps/resolved
         port: out step
-      vc-write:
-        name:
-          - vc/write
-        port: call request answer
       verdict:
         name:
           - gate/verdict
@@ -1976,7 +1968,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 6dc9880b2b37
+  hash: 2848f5b5d04d
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2388,13 +2380,9 @@
         name:
           - ids/take
         port: answer request answer
-      write:
-        name:
-          - vc/write
-        port: answer request answer
     sentinel: []
     title: Version control
-  hash: b74e384d28f5
+  hash: f80760ad7d0e
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item
@@ -2584,17 +2572,13 @@
         name:
           - vc/read
         port: call request item
-      vc-write:
-        name:
-          - vc/write
-        port: call request answer
       verdict:
         name:
           - checks/verdict
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: da5895ece70b
+  hash: 5a1a7890c2c8
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

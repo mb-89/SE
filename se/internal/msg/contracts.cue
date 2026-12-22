@@ -498,7 +498,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (42)
+// Requests (41)
 
 #requests: "guard/check": {
 	asks:      "action"
@@ -836,22 +836,6 @@ package msg
 	wait:    10 // git reads each file of a big or cold tree
 	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
 	guarantee: #Item
-}
-
-#requests: "vc/write": {
-	asks:    "request"
-	answers: "answer"
-	does:    "init, commit, branch, merge, fetch, push with the expected remote id, tag (VC1 D1)"
-	assume: args: close({
-		op:       "init" | "commit" | "branch" | "merge" | "fetch" | "push" | "tag"
-		branch?:  #Text
-		into?:    #Text
-		name?:    #Text
-		message?: #Text
-		expect?:  #Text
-		if op == "push" {expect!: #Text...} // push with the expected remote id
-	})
-	guarantee: #Answer
 }
 
 #requests: "log/append": {
