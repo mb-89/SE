@@ -8,7 +8,7 @@ One point is open for the person: whether a dangerous act may pass when the guar
 
 ## Before and after
 
-One run per fault, ten of the new version, with the integration branch at `4d01e90` merged in. One Linux container, 4 cores. The tool is the bench of
+One run per fault, thirty of the new version, with the integration branch at `4d01e90` merged in. One Linux container, 4 cores. The tool is the bench of
 `spikes/one-process` on the branch `claude/overhaul-one-process`. "Before" is `cfbb386`. Three sessions ask all the time.
 
 | Fault | Before | After |
@@ -20,7 +20,7 @@ One run per fault, ten of the new version, with the integration branch at `4d01e
 | c. Guard panics in an ask | both processes end; 13 hooks per session lost; values gone | that hook says "not checked"; 0 lost; values stay |
 | c. Guard panics in a goroutine | 6 or 7 hooks per session lost; values gone | 4 or 5 per session lost; values gone |
 | c. Hub killed, only hooks open | never checked again (150 hooks) | checked again after 222 and 281 ms |
-| d. New version, 5 times before, 10 after | 4 to 7 hooks per session lost each time; values gone | 0 lost in 10 of 10; values stay |
+| d. New version, 5 times before, 30 after | 4 to 7 hooks per session lost each time; values gone | 0 lost in 30 of 30; values stay |
 | d. `se check --all` started while a new version takes over | 5 of 10 end with "connection closed" | 0 of 10 |
 
 ## What changed

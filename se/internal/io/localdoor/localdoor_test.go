@@ -328,6 +328,7 @@ func TestADoorThatEndsAnswersItsLastHook(t *testing.T) {
 	}
 	stopped := make(chan struct{})
 	go func() { stop(); close(stopped) }()
+	time.Sleep(letGo + 100*time.Millisecond) // the door ends now, and the hook is on its way
 	r, _ := http.NewRequest(http.MethodPost, "http://127.0.0.1:27190/hook/claude", strings.NewReader("{}"))
 	r.Header.Set("Authorization", "Bearer "+c.Token)
 	r.Header.Set("Content-Type", "application/json")
