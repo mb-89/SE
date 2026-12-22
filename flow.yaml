@@ -1,6 +1,13 @@
-# se-flow's settings for SE (se-flow reads se.yaml components.flow, else this file). SE uses se-flow's dev file,
-# with no copy and no pin. `node flow.html settings` lists every setting with its value and source; a repository
-# variable FLOW_<NAME> overrides one. The values below are SE's from card-runner.yml, unchanged.
+# The settings of the flow for SE. The flow tool reads components.flow of se.yaml, else this file; `node .flow/flow.html settings`
+# lists every setting with its value and source, and a repository variable FLOW_<NAME> overrides one. A session runs the tool of
+# its checkout (.flow/flow.html, the MCP server flow); a job of GitHub takes se-flow's published file.
 runner_budget_usd: 50
 trace: ch6/i2/trace65.json
 agent_setup: tools/cloud-setup.sh
+
+# What the person sees: an output with green checks and a blessed design that changes none of it needs no yes. The last path
+# that fits counts, so the tests and the records of the work stand at the end.
+visible: "README.md **/*.md **/*.html **/*.css **/*.cue se/cmd/ se/process/ se/std/ se/internal/agent/ se/internal/checks/ se/internal/cli/ se/internal/guard/ se/internal/guidance/ se/internal/help/ se/internal/pages/ se/internal/process/ se/internal/settings/ se/internal/templates/ se/internal/work/ stories/ use-cases/ ch4/ ch5/ ch6/ se.yaml flow.yaml .github/ .claude/ .flow/ !board-export/ !ch7/ !ch8/ ch7/**/*.html ch8/**/*.html !se/go.sum !se/internal/msg/kit/fixtures/ !se/tests/ !**/testdata/ !**/*_test.*"
+
+# A merge by the tool is a push that starts no workflow, so the tool starts this one.
+after_merge: windows-install.yml

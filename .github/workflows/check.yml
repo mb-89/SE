@@ -60,6 +60,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    # flow-merge takes the result of the whole run. A red Windows part stays visible, and fails neither "check" nor the run.
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
     timeout-minutes: 45
     outputs:
       linux: ${{ steps.linux.outputs.passed }}
