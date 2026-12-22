@@ -17,7 +17,7 @@ import (
 
 // The remedy of a finding of a test is "se test", with nothing named: it closes the finding when the test is right again.
 
-// openTests gives the open findings of tests, "<file>: <cause>" each.
+// openTests gives the open errors of tests, "<file>: <cause>" each.
 func openTests(t *testing.T, x sio.IO) string {
 	t.Helper()
 	open, err := checks.Open(x)
@@ -26,7 +26,7 @@ func openTests(t *testing.T, x sio.IO) string {
 	}
 	var out []string
 	for _, f := range open.Findings {
-		if f.Rule == TestRule {
+		if Waits(f.Rule) {
 			out = append(out, f.Path+": "+f.Cause)
 		}
 	}

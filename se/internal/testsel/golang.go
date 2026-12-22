@@ -399,7 +399,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			case res == "pass" && inputs[t.pkg] == "":
 				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
 			}
-			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text)})
+			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()]})
 			for id, why := range report.skipped {
 				if rest, ok := strings.CutPrefix(id, t.key()); ok && (rest == "" || rest[0] == '/') {
 					out.skipped[t.id()+rest] = why
@@ -515,8 +515,8 @@ const RealVar = "SE_REAL"
 const maxPattern = 8000
 
 // goRun runs the tests with `go test -json` in the module folder m and gives its report. The suites of the I/O
-// modules reach git and the network; every other test runs sealed (C9). Each test runs once: SE does not look for
-// flaky tests, a failed test is a failed test (CR-13 #827). In s.dry nothing runs: each test is "pending".
+// modules reach git and the network; every other test runs sealed (C9). Each test runs once: SE runs none
+// again to find a flaky one: the kept results show it (markFlaky). In s.dry nothing runs: each test is "pending".
 func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Module) (goReport, error) {
 	out := newGoReport()
 	var reach, sealed []goTest
@@ -759,10 +759,11 @@ type goReport struct {
 	output          map[string][]string
 	failed          map[string]bool // the packages with a failed test that the answer names (explain)
 	stderr          string
+	took            map[string]float64 // the seconds of each test
 }
 
 func newGoReport() goReport {
-	return goReport{map[string]string{}, map[string]string{}, map[string][]string{}, map[string]bool{}, ""}
+	return goReport{map[string]string{}, map[string]string{}, map[string][]string{}, map[string]bool{}, "", map[string]float64{}}
 }
 
 // read adds the answer r of one run, one event a line. A fail stays a fail. A line that is not an event is left out.
@@ -770,7 +771,10 @@ func (g *goReport) read(r sio.Result) {
 	g.stderr += r.Stderr
 	builds := map[string][]string{} // what the build of a package printed
 	for _, l := range strings.Split(r.Stdout, "\n") {
-		var e struct{ Action, Package, Test, Output, ImportPath, FailedBuild string }
+		var e struct {
+			Action, Package, Test, Output, ImportPath, FailedBuild string
+			Elapsed                                                float64
+		}
 		if json.Unmarshal([]byte(l), &e) != nil {
 			continue
 		}
@@ -791,6 +795,7 @@ func (g *goReport) read(r sio.Result) {
 			if top != e.Test {
 				continue
 			}
+			g.took[key] = e.Elapsed
 			if g.result[key] != "fail" {
 				g.result[key] = e.Action
 			}

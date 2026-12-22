@@ -134,7 +134,8 @@ func TestGoAll(t *testing.T) {
 	if a := Test(x, []string{"--all"}, nil); a.Exit != 0 || !strings.HasPrefix(a.Result, "2 selected of 3 (changed: 1 file); 2 passed") {
 		t.Fatalf("again: %+v", a)
 	}
-	if o, _ := checks.Open(x); len(o.Findings) != 0 {
+	// the errors close; both tests failed and then passed on the same files, so each has a note (CK3.4)
+	if o, _ := checks.Open(x); len(o.Findings) != 2 || o.Findings[0].Rule != FlakyRule || o.Findings[1].Rule != FlakyRule || o.Findings[0].Severity != "info" {
 		t.Fatalf("closed: %+v", o)
 	}
 }

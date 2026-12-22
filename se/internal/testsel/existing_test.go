@@ -1,9 +1,11 @@
 package testsel
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -65,7 +67,8 @@ func TestNoCommitToCompareWith(t *testing.T) {
 // A test that only waits for its run is no fault to repair: its remedy is the run.
 func TestRemedyOfATestThatWaits(t *testing.T) {
 	fs := findings([]Result{{ID: "a_test.go::TestA", Result: "pending"}, {ID: "a_test.go::TestB", Result: "fail"}})
-	if len(fs) != 3 || fs[1].Remedy != "se test" || fs[2].Remedy != "fix it, then se test" {
+	fs = slices.DeleteFunc(fs, func(f api.Finding) bool { return f.Severity == "" })
+	if len(fs) != 2 || fs[0].Remedy != "se test" || fs[1].Remedy != "fix it, then se test" {
 		t.Errorf("%+v", fs)
 	}
 }

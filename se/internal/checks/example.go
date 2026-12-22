@@ -32,8 +32,12 @@ func noExample(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 }
 
 // level gives the level of the rule in the settings of the project (finding.<rule>), else the given one, and false for off.
-func (t *checkRun) level(rule, given string) (string, bool) {
-	p, err := portOf(t.x)
+func (t *checkRun) level(rule, given string) (string, bool) { return LevelOf(t.x, rule, given) }
+
+// LevelOf gives the level of the rule in the settings of the project of x (finding.<rule>), else the given one, and false
+// for off.
+func LevelOf(x sio.IO, rule, given string) (string, bool) {
+	p, err := portOf(x)
 	if err != nil || p == nil {
 		return given, true
 	}

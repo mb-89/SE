@@ -83,7 +83,7 @@ func passed(x sio.IO, s state.Step, a cli.Answer) cli.Answer {
 		return a.Warn("cannot read the findings of the tests ("+err.Error()+")", "se test")
 	}
 	for _, f := range o.Findings {
-		if f.Rule == testsel.TestRule {
+		if testsel.Waits(f.Rule) {
 			if err := checks.Resolve(x, f.Rule, f.Path); err != nil {
 				return a.Warn("cannot close the findings of the tests ("+err.Error()+")", "se test")
 			}
