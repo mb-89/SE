@@ -117,11 +117,6 @@ func httpEvents() []string {
 		"SessionEnd"}
 }
 
-// headerVars gives the variables the HTTP hooks send as headers (bridgehead's RoleHeader and PackageHeader).
-func headerVars() map[string]string {
-	return map[string]string{"X-SE-Role": "SE_ROLE", "X-SE-Package": "SE_PACKAGE"}
-}
-
 // entry is one hook of hooks.json.
 type entry struct {
 	Type           string            `json:"type"`
@@ -134,8 +129,7 @@ type entry struct {
 
 // HooksFile gives hooks.json of the table: per event, one entry per row, in the table's order. Each entry is built
 // from a Go struct and checked before it is given (H13): a known event; for HTTP, an event that takes it, the
-// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout of 2 s (1 s on SessionEnd,
-// whose hooks share 1.5 s); for a command, a command. A failed check gives the error IDInvalid and no file. The band's mod is the hooks module (AB5).
+// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout (localdoor.Wait); for a command, a command. A failed check gives the error IDInvalid and no file. The band's mod is the hooks module (AB5).
 func HooksFile(table []Hook, d Door) ([]byte, error) {
 	type group struct {
 		Matcher string  `json:"matcher,omitempty"`
@@ -163,13 +157,11 @@ func HooksFile(table []Hook, d Door) ([]byte, error) {
 			case !isToken(d.Token):
 				return nil, bad(h, "the token is no 64 hex")
 			}
-			e = entry{Type: "http", URL: "http://127.0.0.1:" + strconv.Itoa(d.Port) + "/hook/claude", Timeout: 2,
-				Headers: map[string]string{"Authorization": "Bearer " + d.Token}, AllowedEnvVars: []string{"SE_PACKAGE", "SE_ROLE"}}
-			for hd, v := range headerVars() {
-				e.Headers[hd] = "$" + v
-			}
-			if h.Event == "SessionEnd" {
-				e.Timeout = 1
+			e = entry{Type: "http", URL: "http://127.0.0.1:" + strconv.Itoa(d.Port) + "/hook/claude", Timeout: int(localdoor.Wait(h.Event).Seconds()),
+				Headers: map[string]string{"Authorization": "Bearer " + d.Token}}
+			for _, hd := range []string{localdoor.PackageHeader, localdoor.RoleHeader} { // what a tool call and a session's end need
+				v := localdoor.Headers()[hd]
+				e.Headers[hd], e.AllowedEnvVars = "$"+v, append(e.AllowedEnvVars, v)
 			}
 		} else if strings.TrimSpace(h.Command) == "" {
 			return nil, bad(h, "a command hook with no command")

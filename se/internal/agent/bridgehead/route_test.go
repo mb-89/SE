@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/localdoor"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -20,8 +21,8 @@ import (
 // barHeaders gives the headers of a hook from the terminal with SE's status line: the bar path of AB1.3.
 func barHeaders() http.Header {
 	h := http.Header{}
-	h.Set(EntrypointHeader, "cli")
-	h.Set(RoleHeader, "$SE_ROLE") // an unset variable that the harness did not expand
+	h.Set(localdoor.EntrypointHeader, "cli")
+	h.Set(localdoor.RoleHeader, "$SE_ROLE") // an unset variable that the harness did not expand
 	return h
 }
 
@@ -84,7 +85,6 @@ func TestDefaultIsPass(t *testing.T) {
 	}}
 	for _, c := range []struct{ harness, body string }{
 		{"claude", `{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"Stop"}`},
-		{"claude", `{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{}}`},
 		{"claude", `{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"Notification"}`},
 		{"claude", `{"hook_event_name":`},
 		{"copilot", `{"toolName":"bash","toolArgs":"{}"}`},
@@ -93,12 +93,12 @@ func TestDefaultIsPass(t *testing.T) {
 			t.Errorf("%s %s: %s; want {}", c.harness, c.body, got)
 		}
 	}
-	for _, ev := range []string{"Stop", "PostToolUse", "Notification", "PermissionRequest"} {
+	for _, ev := range []string{"Stop", "Notification", "PermissionRequest"} {
 		if Caught(ev) {
 			t.Errorf("the filter table catches %s", ev)
 		}
 	}
-	for _, ev := range []string{"PreToolUse", "SessionStart", "PreCompact", "SessionEnd", "UserPromptSubmit", "UserPromptExpansion"} {
+	for _, ev := range []string{"PreToolUse", "PostToolUse", "SessionStart", "PreCompact", "SessionEnd", "UserPromptSubmit", "UserPromptExpansion"} {
 		if !Caught(ev) {
 			t.Errorf("the filter table does not catch %s", ev)
 		}
@@ -134,8 +134,8 @@ func TestRefusalIsADeny(t *testing.T) {
 
 	w := fakehub.New(t, Instance)
 	hd := barHeaders()
-	hd.Set(RoleHeader, "worker")
-	hd.Set(PackageHeader, "AB1.5")
+	hd.Set(localdoor.RoleHeader, "worker")
+	hd.Set(localdoor.PackageHeader, "AB1.5")
 	b.At = func(string) (Place, bool) { return Place{Hub: w.Hub(), Files: barWorld()}, true }
 	b.Route("claude", []byte(`{"session_id":"s-2","cwd":"/work/proj","hook_event_name":"SessionEnd","reason":"exit"}`), hd.Get)
 	if v := w.Read("session/events"); !v.Provided || v.Messages[0].(*msg.Session).Role != "worker" || v.Messages[0].(*msg.Session).Package != "AB1.5" {
@@ -215,5 +215,42 @@ func TestRouteTellsTheSessions(t *testing.T) {
 	}
 	if want := []string{"s-1 open", "s-1 open", "s-1 end"}; !slices.Equal(told, want) {
 		t.Errorf("told %q; want %q", told, want)
+	}
+}
+
+// The elements' answer to the start of a session comes before the identity; an edit gives their answer alone, and its
+// environment is the session's: the daemon's own agent, role and file for the shell are of another session.
+func TestTheWorkOfTheElements(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	daemon := idEnv("")
+	daemon["PATH"], daemon["AI_AGENT"], daemon["CLAUDE_ENV_FILE"] = "/daemon", "old", "/old"
+	var got map[string]string
+	b := Bridge{Env: daemon, At: func(string) (Place, bool) {
+		return Place{Hub: h.Hub(), Files: barWorld(), Work: func(ev sio.Event, env map[string]string) sio.Answer {
+			got = env
+			return sio.Answer{Event: ev.Kind, Context: "work " + ev.Kind, Notice: "to the person"}
+		}}, true
+	}}
+	hd := http.Header{}
+	hd.Set(localdoor.PathHeader, "/session")
+	hd.Set(localdoor.AgentHeader, "new")
+	context := func(event, more string) string {
+		a := answerOf(t, event, b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/w","hook_event_name":"`+event+`"`+more+`}`), hd.Get))
+		if a["systemMessage"] == nil || !strings.HasPrefix(a["systemMessage"].(string), "to the person") {
+			t.Errorf("%s: %v; want the notice", event, a)
+		}
+		spec, _ := a["hookSpecificOutput"].(map[string]any)
+		text, _ := spec["additionalContext"].(string)
+		return text
+	}
+	if text := context("SessionStart", `,"source":"startup"`); !strings.HasPrefix(text, "work session-start\n") || !strings.Contains(text, "SE") {
+		t.Errorf("a start says %q; want the work of the elements, then the identity", text)
+	}
+	if got["PATH"] != "/session" || got["AI_AGENT"] != "new" || got["CLAUDE_ENV_FILE"] != "" {
+		t.Errorf("the start's environment: %v; want the session's", got)
+	}
+	hd.Del(localdoor.PathHeader)
+	if text := context("PostToolUse", `,"tool_name":"Edit","tool_input":{"file_path":"a.md"}`); text != "work post-tool" || got["PATH"] != "/daemon" {
+		t.Errorf("an edit says %q with the PATH %q; want the work alone, with the daemon's PATH", text, got["PATH"])
 	}
 }

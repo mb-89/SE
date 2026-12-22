@@ -58,9 +58,10 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return ad.Answer(a)
 	}
 	if s, ok := session(ev, env); ok {
-		a := identify(ev, env, fs)
+		written := write(h, s)
+		a := with(p.work(ev, env), identify(ev, env, fs))
 		// No hub: the start still identifies, and adds nothing else (DEC-U84).
-		if write(h, s) == nil {
+		if written == nil {
 			if lines, err := restate(ev, env, h); err == nil && len(lines) > 0 {
 				a.Context = strings.TrimPrefix(a.Context+"\n"+strings.Join(lines, "\n"), "\n")
 			}
@@ -69,6 +70,9 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 			return 0, "", ""
 		}
 		return ad.Answer(a)
+	}
+	if ev.Kind == "post-tool" {
+		return ad.Answer(p.work(ev, env))
 	}
 	a, ok := Action(ev)
 	if !ok {
@@ -99,6 +103,21 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return 0, "", ""
 	}
 	return ad.Answer(out)
+}
+
+// work gives the answer of the elements to the event (Place.Work).
+func (p Place) work(ev sio.Event, env map[string]string) sio.Answer {
+	if p.Work == nil {
+		return sio.Answer{Event: ev.Kind}
+	}
+	return p.Work(ev, env)
+}
+
+// with gives the answer a with the lines of b after its own.
+func with(a, b sio.Answer) sio.Answer {
+	a.Notice = strings.Trim(a.Notice+"\n"+b.Notice, "\n")
+	a.Context = strings.Trim(a.Context+"\n"+b.Context, "\n")
+	return a
 }
 
 // refusal gives the answer of a verdict that refuses the call.

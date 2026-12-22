@@ -3,6 +3,7 @@ package harness
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -14,15 +15,17 @@ const (
 )
 
 // Unanswered counts the calls SE's door did not answer, from an offset on, and leaves an incomplete line for the
-// next read. An answered call, another hook's error, another event and a text that quotes a record do not count.
+// next read; an edit whose end SE did not hear of gives its file. An answered call, another hook's error, another event and a text that quotes a record do not count.
 func TestUnanswered(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "s.jsonl")
+	edit := strings.NewReplacer("PreToolUse", "PostToolUse", "toolu_x1", "toolu_x2").Replace(refused)
 	text := strings.Join([]string{
 		`{"type":"assistant","message":{"content":[]}}`,
 		refused,
 		`{"type":"attachment","attachment":{"type":"hook_success","hookEvent":"PreToolUse","command":"http hook","exitCode":200}}`,
 		strings.Replace(refused, "connect ECONNREFUSED 127.0.0.1:27999", "npm: not found", 1),
-		strings.Replace(refused, `"hookEvent":"PreToolUse"`, `"hookEvent":"PostToolUse"`, 1),
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"now"},{"type":"tool_use","id":"toolu_x2","name":"Edit","input":{"file_path":"/work/proj/a.md","old_string":"a","new_string":"b"}}]}}`,
+		edit, edit, strings.Replace(edit, "toolu_x2", "toolu_x9", 1), // no line says what the last call did
 		strings.Replace(timedOut, `"timedOut":true`, `"timedOut":false`, 1),
 		strings.Replace(timedOut, "/hook/claude", "/mine", 1),
 		`{"type":"user","message":{"content":"{\"attachment\":{\"type\":\"hook_non_blocking_error\"}}"}}`,
@@ -34,15 +37,15 @@ func TestUnanswered(t *testing.T) {
 		}
 	}
 	write(text + refused[:40])
-	n, next, err := Unanswered(p, 0)
-	if n != 2 || next != int64(len(text)) || err != nil {
-		t.Fatalf("%d, next %d, %v; want 2, next %d", n, next, err, len(text))
+	n, edited, next, err := Unanswered(p, 0)
+	if n != 2 || !slices.Equal(edited, []string{"/work/proj/a.md"}) || next != int64(len(text)) || err != nil {
+		t.Fatalf("%d, edited %q, next %d, %v; want 2, a.md once, next %d", n, edited, next, err, len(text))
 	}
 	write(text + refused + "\n")
-	if n, _, err := Unanswered(p, next); n != 1 || err != nil {
+	if n, _, _, err := Unanswered(p, next); n != 1 || err != nil {
 		t.Errorf("the next read: %d, %v; want 1", n, err)
 	}
-	if _, next, err := Unanswered(p+"x", 7); err == nil || next != 7 {
+	if _, _, next, err := Unanswered(p+"x", 7); err == nil || next != 7 {
 		t.Errorf("no file: next %d, %v; want 7 and an error", next, err)
 	}
 }

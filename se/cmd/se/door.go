@@ -32,6 +32,15 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 		notes := bandNotes(env, clock.Real{})   // the band's notes, also when a hook writes the feed (AB5.7)
 		places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 		tops := map[string]string{}             // by cwd, also for a folder of no workspace
+		desks := map[string]*app.Desk{}         // by top folder: the sessions of a project share it
+		deskOf := func(top string) *app.Desk {
+			mu.Lock()
+			defer mu.Unlock()
+			if desks[top] == nil {
+				desks[top] = new(app.Desk)
+			}
+			return desks[top]
+		}
 		// The manifests load once, at the first call from a folder of no SE project.
 		foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
 			return app.Foreign(sio.IO{Files: disk(env, ""), Env: env})
@@ -59,24 +68,23 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 				return bridgehead.Place{}, false
 			}
 			fs := disk(env, top)
-			p = bridgehead.Place{Files: fs, InRepo: untilYes(func() bool { return inRepo(top) }),
-				Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }}
+			x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
+				x := modules(top, env, new([]*vcs.Real), nil)
+				x.Hub = hb
+				return x
+			})
+			p = bridgehead.Place{Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
+				Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) },
+				Work: func(ev sio.Event, env map[string]string) sio.Answer {
+					y := x()
+					y.Env, y.Dir = env, ev.Cwd
+					return deskOf(top).Answer(y, ev)
+				}}
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 				return p, true
 			}
-			p = bridgehead.Place{Hub: hb, Files: fs, InRepo: p.InRepo, Foreign: p.Foreign, Notes: stateNotes(env, top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
-				Prompt: func(chat, prompt string) (string, bool) {
-					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
-					return app.Prompt(func() (sio.IO, func()) {
-						x := modules(top, env, &opened, nil)
-						x.Hub = hb
-						return x, func() {
-							for _, g := range opened {
-								_ = g.Close()
-							}
-						}
-					}, chat, prompt)
-				}}
+			p.Hub, p.Notes, p.Feed = hb, stateNotes(env, top), &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)}
+			p.Prompt = func(chat, prompt string) (string, bool) { return app.Prompt(x, chat, prompt) }
 			mu.Lock()
 			places[cwd] = p
 			mu.Unlock()
@@ -106,13 +114,6 @@ func unanswered(n int) msg.Finding {
 		Cause:       fmt.Sprintf("tool calls that ran with no verdict of the sentinel, for SE gave no answer in time: %d", n),
 		Expectation: "the sentinel judges each tool call of an SE project",
 		Remedy:      fmt.Sprintf("read what these calls changed (%d calls with no verdict); se status starts SE when it is down", n), Link: "se help " + id}
-}
-
-// inRepo says whether the folder top is in a Git repository.
-func inRepo(top string) bool {
-	g := &vcs.Real{Dir: top} // it keeps a git process for its reads
-	defer func() { _ = g.Close() }()
-	return state.InRepo(g)
 }
 
 // untilYes gives a question that asks again until the answer is yes: se new may make the repository while the daemon

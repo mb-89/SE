@@ -371,8 +371,8 @@ type Harness interface {
 	// permissions.additionalDirectories of its settings files); the guard lets the agent write there (#2943).
 	WorkFolders(env map[string]string) []string
 	// Version gives the version of the harness that runs the chat, from the chat's transcript (at: the transcript a
-	// hook event named, or ""), or "" when the harness does not say (C25, CR-7 G6).
-	Version(chat, at string) string
+	// hook event named, or ""), else from env, or "" when the harness does not say (C25, CR-7 G6). It starts no program.
+	Version(env map[string]string, chat, at string) string
 	// Path puts the folder dir first on the PATH of the agent's shell for the rest of the chat (Claude Code: an
 	// export line in the file its variable CLAUDE_ENV_FILE names, which a session-start hook gets). ErrNoEnvFile:
 	// the harness gives no such file under env.

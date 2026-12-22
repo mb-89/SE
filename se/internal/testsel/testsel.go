@@ -56,6 +56,7 @@ type selection struct {
 	passed                       map[Result]bool
 	loose, whole                 string    // the hashes of the tree (treeHashes); "" in a dry run
 	progress                     io.Writer // the progress lines of a long run (C43 use 8); nil: none
+	kept                         *Kept     // the answers of go list to use again; nil: go is asked
 }
 
 // ran is what one language's adapter gives: the number of tests it knows, the result of each it ran or reused, the
@@ -460,8 +461,8 @@ func findings(tests []Result) []api.Finding {
 // AfterChange is what E7 says after a tool call changed the file p: the tests it affects with no pass kept, as
 // findings (F27), and, when the project allows background runs, the line that they run once their inputs are quiet
 // (CK3.3). Nothing starts here: the Background element starts the runs at a turn of the minute.
-func AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
-	found := Pending(x, p)
+func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
+	found := k.Pending(x, p)
 	return found, effectiveMode(x).Line(len(found))
 }
 
@@ -480,11 +481,11 @@ func effectiveMode(x sio.IO) Mode {
 
 // Pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
 // inputs (F27): the PostToolUse hook reports them. None outside an SE project or when go does not run.
-func Pending(x sio.IO, p string) []api.Finding {
+func (k *Kept) Pending(x sio.IO, p string) []api.Finding {
 	if language(p) != "go" || state.Mode(x) != "SE" {
 		return nil
 	}
-	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files)})
+	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k})
 	if err != nil {
 		return nil
 	}

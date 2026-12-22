@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"cmp"
 	"encoding/json"
 	"io/fs"
 	"maps"
@@ -92,8 +93,8 @@ func TestThePluginIsGeneratedFromTheRegistry(t *testing.T) {
 	}
 }
 
-// G2: hooks.json holds exactly the rows of table H: the SessionStart forwarder and the old programs as command
-// hooks, the rest as HTTP hooks to the local door with the token, a timeout, and the role and package headers.
+// G2: hooks.json holds exactly the rows of table H: the forwarder of SessionStart, the only event that starts a program,
+// as a command hook, the rest as HTTP hooks to the local door with the token, a timeout, and the role and package headers.
 func TestTheHookTable(t *testing.T) {
 	out := generate(t, input(t))
 	var got struct {
@@ -110,15 +111,15 @@ func TestTheHookTable(t *testing.T) {
 	if err := json.Unmarshal(out["hooks/hooks.json"], &got); err != nil {
 		t.Fatalf("hooks.json: %v", err)
 	}
-	const se, fwd, url = "/h/.se/bin/se hook ", "/h/.se/bin/se-hook --harness claude", "http://127.0.0.1:27190/hook/claude"
+	const fwd, url = "/h/.se/bin/se-hook --harness claude", "http://127.0.0.1:27190/hook/claude"
 	want := map[string][]string{
-		"SessionStart":        {"|command " + se + "SessionStart", "|command " + fwd},
+		"SessionStart":        {"|command " + fwd},
 		"UserPromptExpansion": {"|http " + url},
 		"UserPromptSubmit":    {"|http " + url},
 		"PreToolUse":          {"|http " + url}, // T4 (PS3.7): every tool posts
-		"PostToolUse":         {"Write|Edit|MultiEdit|command " + se + "PostToolUse"},
-		"PreCompact":          {"|command " + se + "PreCompact", "|http " + url},
-		"SessionEnd":          {"clear|command " + se + "SessionEnd", "|http " + url},
+		"PostToolUse":         {"Write|Edit|MultiEdit|http " + url},
+		"PreCompact":          {"|http " + url},
+		"SessionEnd":          {"|http " + url},
 	}
 	if !slices.Equal(slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want))) {
 		t.Fatalf("events %v; want %v", slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want)))
@@ -132,10 +133,8 @@ func TestTheHookTable(t *testing.T) {
 					have = append(have, r.Matcher+"|command "+h.Command)
 				case "http":
 					have = append(have, r.Matcher+"|http "+h.URL)
-					wait := 2
-					if ev == "SessionEnd" {
-						wait = 1
-					}
+					wait := map[string]int{"SessionEnd": 1, "PostToolUse": 30, "PreCompact": 30}[ev]
+					wait = cmp.Or(wait, 2)
 					if h.Timeout != wait || h.Headers["Authorization"] != "Bearer "+token ||
 						h.Headers["X-SE-Role"] != "$SE_ROLE" || h.Headers["X-SE-Package"] != "$SE_PACKAGE" ||
 						!slices.Equal(h.AllowedEnvVars, []string{"SE_PACKAGE", "SE_ROLE"}) {

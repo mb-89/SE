@@ -25,9 +25,10 @@ import (
 
 // goPackage is one package as `go list -json` gives it.
 type goPackage struct {
-	ImportPath, Dir, ForTest                    string
+	ImportPath, Name, Dir, ForTest              string
 	Standard                                    bool
 	Deps, GoFiles, TestGoFiles, XTestGoFiles    []string
+	Imports, TestImports, XTestImports          []string
 	EmbedFiles, TestEmbedFiles, XTestEmbedFiles []string
 	Error                                       *struct{ Err string }
 	// The other files of its folder that a build can take: cgo, C and assembler, and the Go files that this system or
@@ -42,9 +43,9 @@ func (p goPackage) sources() []string {
 }
 
 // goListArgs list every package of the module with its tests and what each test binary builds from (C19: `go list
-// -deps`).
+// -deps`). Go must not ask git for the state of the repository: nothing here reads it.
 func goListArgs() []string {
-	return []string{"list", "-deps", "-test", "-json=ImportPath,Dir,Standard,ForTest,Deps,GoFiles,TestGoFiles,XTestGoFiles," +
+	return []string{"list", "-buildvcs=false", "-deps", "-test", "-json=ImportPath,Name,Dir,Standard,ForTest,Deps,Imports,TestImports,XTestImports,GoFiles,TestGoFiles,XTestGoFiles," +
 		"EmbedFiles,TestEmbedFiles,XTestEmbedFiles,CgoFiles,IgnoredGoFiles,CFiles,CXXFiles,MFiles,HFiles,FFiles,SFiles," +
 		"SwigFiles,SwigCXXFiles,SysoFiles", "./..."}
 }
@@ -225,7 +226,13 @@ func goneFiles(x sio.IO, changed []string, dirs map[string]string) map[string]st
 // the suite's result leaves the users closed). A suite that does not run in this call holds by its kept results
 // (CK3.2, keptContracts).
 func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
-	plain, mains, dirs, err := goPackages(x, m)
+	list := goPackages
+	if s.kept != nil {
+		list = func(x sio.IO, m string) (_, _ map[string]goPackage, _ map[string]string, _ error) {
+			return s.kept.packages(x, m, s.changed)
+		}
+	}
+	plain, mains, dirs, err := list(x, m)
 	if err != nil {
 		return ran{}, err
 	}

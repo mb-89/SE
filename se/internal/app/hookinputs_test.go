@@ -133,7 +133,7 @@ func TestAHookRowReadsTheSameOnALargeProject(t *testing.T) {
 // answer (C33); any other prompt opens no module.
 func TestPromptAppliesATypedSetting(t *testing.T) {
 	x, _ := world(t, true)
-	open := func() (sio.IO, func()) { return x, func() {} }
+	open := func() sio.IO { return x }
 	for _, c := range []struct{ prompt, want string }{
 		{"/se-config set learn.retro_every 7", "set for this chat; logged"},
 		{"/se-config show learn.retro_every", "learn.retro_every = 7 (chat)"},
@@ -157,28 +157,28 @@ func TestPromptAppliesATypedSetting(t *testing.T) {
 // slowCommit is a repository whose commit waits for hooks of the project.
 type slowCommit struct {
 	sio.VersionControl
-	starts, goes chan bool
+	starts, goes, ends chan bool
 }
 
 func (g slowCommit) Commit(m string, ts sio.Trailers, ps []string) (string, error) {
 	g.starts <- true
 	<-g.goes
+	defer func() { g.ends <- true }()
 	return g.VersionControl.Commit(m, ts, ps)
 }
 
-// A commit of a project setting that takes longer than the hook waits is told as running, and it ends its work with the
-// modules open.
+// A commit of a project setting that takes longer than the hook waits is told as running, and it ends its work
+// after the answer.
 func TestPromptTellsOfASlowCommit(t *testing.T) {
 	x, _ := world(t, true)
 	if err := x.VCS.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	g := slowCommit{x.VCS, make(chan bool), make(chan bool)}
+	g := slowCommit{x.VCS, make(chan bool), make(chan bool), make(chan bool)}
 	x.VCS = g
-	ended := make(chan bool)
 	told := make(chan string)
 	go func() {
-		text, _ := Prompt(func() (sio.IO, func()) { return x, func() { ended <- true } }, "s",
+		text, _ := Prompt(func() sio.IO { return x }, "s",
 			"/se-config set learn.retro_every 7 --project --reason r")
 		told <- text
 	}()
@@ -188,8 +188,6 @@ func TestPromptTellsOfASlowCommit(t *testing.T) {
 		x.Clock.(*clock.Fake).Advance(PromptWait)
 		select {
 		case text = <-told:
-		case <-ended:
-			t.Fatal("the modules closed before the commit")
 		case <-time.After(time.Millisecond):
 		}
 	}
@@ -197,7 +195,7 @@ func TestPromptTellsOfASlowCommit(t *testing.T) {
 		t.Errorf("the prompt says %q; want that the command still runs", text)
 	}
 	g.goes <- true
-	<-ended
+	<-g.ends
 	if v, err := state.Read(x, schema(), "").Get("learn.retro_every"); err != nil || v.Value != 7 {
 		t.Errorf("after the commit: %+v %v", v, err)
 	}
@@ -218,10 +216,6 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, args, ok := strings.Cut(row.Command, " hook "); ok { // {install}/bin/se hook <Event>
-		_, out, errs := run(x, string(ev), "hook", args)
-		return m.read, m.wrote || out+errs != ""
-	}
 	p, err := x.Hub.Port(guard.Instance) // the daemon runs the sentinel on the bus of the workspace
 	if err != nil {
 		t.Fatal(err)
@@ -237,7 +231,11 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	defer stop()
 	b := bridgehead.Bridge{At: func(string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: x.Hub, Files: x.Files, Prompt: func(chat, prompt string) (string, bool) {
-			return Prompt(func() (sio.IO, func()) { return x, func() {} }, chat, prompt)
+			return Prompt(func() sio.IO { return x }, chat, prompt)
+		}, Work: func(ev sio.Event, env map[string]string) sio.Answer {
+			y := x
+			y.Env = env
+			return new(Desk).Answer(y, ev)
 		}}, true
 	}}
 	out := b.Route("claude", ev, func(string) string { return "" })

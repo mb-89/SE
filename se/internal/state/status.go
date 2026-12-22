@@ -116,7 +116,7 @@ func unpushed(g sio.VersionControl) string {
 	if err != nil || nerr != nil || remote == "" {
 		return ""
 	}
-	if far, err := g.Head(remote + "/" + branch); err == nil && far.ID == near.ID {
+	if far, err := g.Head("refs/remotes/" + remote + "/" + branch); err == nil && far.ID == near.ID {
 		return ""
 	}
 	return fmt.Sprintf("not pushed: the last checkpoints of %s are not on %s", branch, remote)

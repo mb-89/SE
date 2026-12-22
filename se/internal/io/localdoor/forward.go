@@ -10,6 +10,7 @@ import (
 	"os"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	sio "se/internal/io"
@@ -21,8 +22,18 @@ import (
 // passes. A SessionStart with no answer starts the hub (H11), unless SE's hub is off (SE_HUB_OFF=1, HUB1.3). A
 // SessionStart that still has no answer tells the agent so (PS3.7).
 
-// wait is how long the forwarder waits for the daemon (H10).
-const wait = 2 * time.Second
+// Wait is how long the harness waits for the answer to a hook event. A call or a prompt of the agent waits for SE no
+// longer than 2 s (H10). The hooks of a session's end share 1.5 s. An event that is rare, or whose answer the agent
+// needs, has the time that git and the checks need on a slow machine.
+func Wait(event string) time.Duration {
+	switch event {
+	case "PostToolUse", "PreCompact", "SessionStart":
+		return 30 * time.Second
+	case "SessionEnd":
+		return time.Second
+	}
+	return 2 * time.Second
+}
 
 // World is what the forwarder needs of the machine.
 type World struct {
@@ -32,6 +43,7 @@ type World struct {
 	Read       func(path string) ([]byte, error)
 	Post       func(url string, hdr http.Header, body []byte) ([]byte, error)
 	Spawn      func() error // starts the hub daemon, detached
+	Shell      func() error // puts se on the PATH of the agent's shell, as the daemon does at a start; nil: nothing does
 	Clock      sio.Clock
 }
 
@@ -42,9 +54,22 @@ const StartWait = 4 * time.Second
 // pause is the time between two posts of a SessionStart that waits.
 const pause = 50 * time.Millisecond
 
-// headers maps each header the daemon reads to the variable it carries (bridgehead's RoleHeader and the others).
-func headers() map[string]string {
-	return map[string]string{"X-SE-Role": "SE_ROLE", "X-SE-Package": "SE_PACKAGE", "X-SE-Entrypoint": "CLAUDE_CODE_ENTRYPOINT"}
+// The headers of a hook that carry the harness's variables (H5 and H10): the role and package of a session that SE
+// started, the entry point and the version of Claude Code, and, for a session start, the PATH of the session and the
+// file that sets it for the agent's shell. Claude Code's HTTP hooks fill the first two; the forwarder fills all.
+const (
+	RoleHeader       = "X-SE-Role"
+	PackageHeader    = "X-SE-Package"
+	EntrypointHeader = "X-SE-Entrypoint"
+	AgentHeader      = "X-SE-Agent"
+	PathHeader       = "X-SE-Path"
+	EnvFileHeader    = "X-SE-Env-File"
+)
+
+// Headers maps each header to the variable it carries.
+func Headers() map[string]string {
+	return map[string]string{RoleHeader: "SE_ROLE", PackageHeader: "SE_PACKAGE", EntrypointHeader: "CLAUDE_CODE_ENTRYPOINT",
+		AgentHeader: "AI_AGENT", PathHeader: "PATH", EnvFileHeader: "CLAUDE_ENV_FILE"}
 }
 
 // Forward posts the event in and gives what to print: the daemon's answer, or nothing when there is none.
@@ -61,6 +86,9 @@ func Forward(w World, in []byte) string {
 		}
 	}
 	if err != nil {
+		if isStart(in) && w.Shell != nil {
+			_ = w.Shell() // the notice names a command of se; with no file for the PATH the person sees that it is missing
+		}
 		// SE is installed, but no daemon answers: say so once. With the hub off on purpose (HUB1.3) it says nothing.
 		if isStart(in) && !errors.Is(err, errNoConfig) && w.Env["SE_HUB_OFF"] != "1" {
 			b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]string{
@@ -97,24 +125,30 @@ func ask(w World, in []byte) ([]byte, error) {
 	h := http.Header{}
 	h.Set("Authorization", "Bearer "+c.Token)
 	h.Set("Content-Type", "application/json")
-	for hd, v := range headers() {
-		if s := w.Env[v]; s != "" {
-			h.Set(hd, s)
+	for hd, v := range Headers() {
+		for k, s := range w.Env {
+			if s != "" && (k == v || w.GOOS == "windows" && strings.EqualFold(k, v)) { // Windows writes Path
+				h.Set(hd, s)
+			}
 		}
 	}
 	return w.Post("http://127.0.0.1:"+strconv.Itoa(c.Port)+"/hook/"+w.Harness, h, in)
 }
 
-// isStart says whether in is a SessionStart.
-func isStart(in []byte) bool {
+// Event gives the name of the hook event in; "" when it is none.
+func Event(in []byte) string {
 	var m struct {
 		Hook string `json:"hook_event_name"`
 	}
-	return json.Unmarshal(in, &m) == nil && m.Hook == "SessionStart"
+	_ = json.Unmarshal(in, &m)
+	return m.Hook
 }
 
+// isStart says whether in is a SessionStart.
+func isStart(in []byte) bool { return Event(in) == "SessionStart" }
+
 // newClient gives the client of the post: to the loopback address only, never through a proxy, at most wait.
-func newClient() *http.Client {
+func newClient(wait time.Duration) *http.Client {
 	return &http.Client{Timeout: wait, Transport: &http.Transport{Proxy: nil,
 		DialContext: (&net.Dialer{Timeout: wait}).DialContext}}
 }
@@ -137,12 +171,12 @@ func post(client *http.Client, url string, hdr http.Header, body []byte) ([]byte
 	return io.ReadAll(io.LimitReader(res.Body, MaxBody))
 }
 
-// RealWorld gives the forwarder's world on this machine for the harness, with the environment env and spawn, which
-// starts the hub daemon.
-func RealWorld(harness string, env map[string]string, spawn func() error) World {
+// RealWorld gives the forwarder's world on this machine for the harness, with the environment env, spawn, which
+// starts the hub daemon, and shell, which puts se on the PATH of the agent's shell.
+func RealWorld(harness string, env map[string]string, spawn, shell func() error) World {
 	home, _ := os.UserHomeDir()
-	return World{Harness: harness, Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Spawn: spawn,
+	return World{Harness: harness, Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Spawn: spawn, Shell: shell,
 		Post: func(url string, hdr http.Header, body []byte) ([]byte, error) {
-			return post(newClient(), url, hdr, body)
+			return post(newClient(Wait(Event(body))), url, hdr, body)
 		}, Clock: clock.Real{}}
 }

@@ -176,22 +176,27 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			}
 		}
 	})
-	t.Run("version: the version field of the chat's transcript entries, else none (CR-7 G6)", func(t *testing.T) {
+	t.Run("version: the version field of the chat's transcript entries, else the harness's variable, else none (CR-7 G6)", func(t *testing.T) {
 		r := make(t)
 		r.transcript("c1", []string{`{"type":"summary"}`, `{"type":"user","version":"2.1.33"}`, `{"type":"assistant","version":"2.1.34"}`})
 		r.transcript("c2", []string{`{"type":"user"}`})
-		if v := r.h.Version("c1", ""); v != "2.1.34" {
+		if v := r.h.Version(nil, "c1", ""); v != "2.1.34" {
 			t.Fatalf("got %q", v)
 		}
-		if v := r.h.Version("c2", ""); v != "" {
+		if v := r.h.Version(nil, "c2", ""); v != "" {
 			t.Fatalf("no version field: %q", v)
 		}
-		if v := r.h.Version("c3", ""); v != "" {
+		if v := r.h.Version(nil, "c3", ""); v != "" {
 			t.Fatalf("no transcript: %q", v)
+		}
+		for agent, want := range map[string]string{"claude-code_2-1-354_harness": "2.1.354", "claude-code": "", "other_1-2_agent": ""} {
+			if v := r.h.Version(map[string]string{"AI_AGENT": agent}, "c3", ""); v != want { // a chat that starts
+				t.Fatalf("no transcript, the agent %s: %q", agent, v)
+			}
 		}
 		pad := `{"type":"user","text":"` + strings.Repeat("x", 20_000) + `"`
 		r.transcript("c4", []string{pad + `,"version":"2.1.35"}`, pad + `,"version":"2.1.36"}`, pad + `}`, pad + `}`, pad + `}`})
-		if v := r.h.Version("c4", ""); v != "2.1.36" { // the entry lies across the start of the part read first
+		if v := r.h.Version(nil, "c4", ""); v != "2.1.36" { // the entry lies across the start of the part read first
 			t.Fatalf("a long transcript: %q", v)
 		}
 	})
