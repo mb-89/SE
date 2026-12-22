@@ -63,6 +63,8 @@ type Place struct {
 	Release func() string
 	// Handover gives the cause why a commit now adds a handover file (HND1); "" when it adds none.
 	Handover func() string
+	// Home gives the refusal of the commit of the shell line rd that takes a file which SE derived (PS2.4), or nil.
+	Home func(rd line.Reading) *msg.Refusal
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
 }

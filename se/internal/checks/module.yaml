@@ -125,6 +125,14 @@ help:
     kind: rule
     text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
     see: [release]
+  - topic: datalang.other
+    kind: rule
+    text: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file, so that there is one language to know (C10). A finding names the file and its language. Write it as YAML. A file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml.
+    see: [release]
+  - topic: datalang.stale
+    kind: rule
+    text: Each row of the list of files in another data language covers a file, so that the list only shrinks. Take the row off.
+    see: [release]
   - topic: dep-001
     kind: rule
     text: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do. Run go mod tidy, or drop the import that is not needed. It is skipped, with a note, where Go is not installed.

@@ -266,6 +266,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.templates.home",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.tests.direct",
   "Value": "block",
   "Source": "default",

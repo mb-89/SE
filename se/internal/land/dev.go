@@ -14,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/templates"
 	"se/internal/testsel"
 )
 
@@ -234,13 +235,16 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	// Every error that is open stops the push, and the answer names them all: the person repairs them in one go.
 	var stop []cli.Note
 	var details []string
-	if ps, err := checks.Handovers(x, id, base); err != nil {
+	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
+	if ps, err := checks.Handovers(x, changed, base); err != nil {
 		return cli.Fail("cannot list the files of the merge ("+vcs.Line(err)+")", "se push again"), ""
 	} else if len(ps) > 0 { // HND1: no handover reaches the dev branch
 		cause, remedy := checks.HandoverRefusal(ps)
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + ", commit, then se push"})
 	}
-	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
+	if r := templates.Home(x.Files, changed); r != nil { // PS2.4: a commit that no guard saw
+		stop = append(stop, cli.Note{Cause: r.Cause, Remedy: r.Remedy + "; commit, then se push"})
+	}
 	r, err := checks.Blocking(x, changed)
 	var nw state.Newer
 	var not sio.NotChecked
