@@ -1,6 +1,7 @@
 package issues
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -39,10 +40,10 @@ func (f *Fake) forge() *forgeState {
 }
 
 // ErrPullExists is GitHub's refusal of a second open pull request for one head.
-var ErrPullExists = fmt.Errorf("a pull request of this head is open already")
+var ErrPullExists = errors.New("a pull request of this head is open already")
 
 // ErrAssetExists is GitHub's refusal of a second file of one name on a release.
-var ErrAssetExists = fmt.Errorf("the release has a file of this name")
+var ErrAssetExists = errors.New("the release has a file of this name")
 
 var closesLine = regexp.MustCompile(`(?m)^Closes #(\d+)\s*$`)
 
