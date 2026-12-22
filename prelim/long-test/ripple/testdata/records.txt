@@ -1,0 +1,411 @@
+UC1 use-case usecases -
+Find a page
+A carer looks for a page on the phone or on the screen in the office. The page is there within a few seconds.
+
+UC2 use-case usecases -
+Read a page on the way
+A carer reads one page on the phone, often in a cellar or a lift with no network. The page looks the same as at home.
+
+UC3 use-case usecases -
+Work from paper in the car
+The night shift works from a printed sheet. The phone is charging then, and the cars have no network in the valleys.
+
+UC4 use-case usecases -
+Write a page and have it approved
+An editor writes a draft. The nurse in charge approves it. Before that, nobody works from it, but for the case in DEC-4.
+
+UC5 use-case usecases -
+Hear what changed
+A carer hears once a week which pages are new and which must not be used any more. Those who want more follow the feed.
+
+UC6 use-case usecases -
+Answer the auditor
+The auditor of the care fund asks what was valid on a day, who wrote it and why it went. The answer takes minutes, not days.
+
+UC7 use-case usecases -
+Keep notes for our own people in a page
+A section whose title starts with `Internal:` holds what only our own people may know, such as the place of a key safe. All who read the handbook today are our own people.
+
+UC8 use-case usecases -
+Keep the pages right
+Each page is checked once a year by its author. A page that was not checked in time is still shown, but everybody sees that it is late.
+
+UC9 use-case usecases -
+Confirm that a page was read
+For pages on medicine and lifting, each carer confirms that they read them.
+
+UC10 use-case usecases -
+Call for help
+In an emergency a carer calls one number, day and night. It stands wherever a carer looks.
+
+UC11 use-case usecases -
+Take a page back
+A page that is no longer valid is retired. Nobody works from it any more, and everybody hears that it went.
+
+DEC-1 decision reasons UC2
+Pictures stand inside the page
+We had pictures as files beside the page for one winter. Phones kept the page and not the pictures, so carers stood in a cellar with a page on lifting and no drawing. One client fell. Since then each page is one file, whole in itself. It loads more slowly, and we accept that.
+
+DEC-2 decision reasons UC4 UC6
+Readers see the initials of an author, never the name
+Two colleagues got calls at home from relatives of clients who had read a page. The works council and we agreed that no output for readers has a full name. The nurse in charge knows who stands behind the initials. The auditor gets the full name.
+
+DEC-3 decision reasons UC4
+Readers on a screen see no draft
+A carer once found a draft by the search and gave the dose that stood in it. It was wrong. Since then a draft is in no list, no search and no message.
+
+DEC-4 decision reasons UC3 UC4
+The printed sheet has the drafts, with a mark
+The night shift tries a new page before it is approved, with the nurse on the phone. They have only the paper. So the sheet has the drafts, each with a clear mark. Without this the drafts were passed on as photos.
+
+DEC-5 decision reasons UC7
+The internal parts stand in what we read ourselves
+Only our own people read the pages, the lists and the sheet, so the internal parts stand there. They are not in the search, for its file lies open on the network, and not in the letter, which goes to private addresses.
+
+DEC-6 decision reasons UC2 UC11
+An address that we gave out always answers
+The addresses of pages stick on kits and doors. A page that is gone must say so itself. An address with no answer made people use an old photo of the page.
+
+DEC-7 decision reasons UC1 UC5 UC6
+Programs get the day as year, month, day
+The program of the auditor, the search on the phone and the search engines read days in the form 2026-03-04, and followers of the feed read the long form of mail. Another form broke the import at the care fund for a whole quarter.
+
+DEC-8 decision reasons UC2
+What is read aloud is written in words
+The voice of the phone reads 04.03. as "four point zero three". So days and the number for emergencies are words there.
+
+DEC-9 decision reasons UC6
+The archive is whole
+The auditor compares the archive with the paper in the files of clients. So it has every page as it was written, with its internal parts, its drafts and its full names.
+
+DEC-10 decision reasons UC10
+The number has the form that its place needs
+A phone dials another form than a person reads from the wall. So the number stands in several forms, and no part takes it from another.
+
+R1 requirement requirements UC4 UC8 UC11
+A page has its fields at the top
+The fields are Author, Date for the day of the last check, Changed, Status, Since, Reason, Theme, Poster and Confirm. A page with no status is final. The states are draft, final and retired.
+
+R2 requirement requirements UC2 DEC-1
+A page is one file, with its pictures inside
+A picture of the page is in the HTML file itself, so that a phone that keeps the page keeps the picture.
+
+R3 requirement requirements UC10 DEC-10
+The number for emergencies stands at the top of each page
+It is a link that dials.
+
+R4 requirement requirements UC4 DEC-2
+The foot of a page has the initials of its author
+The full name is nowhere in the file.
+
+R5 requirement requirements UC8
+The foot of a page says until when it is valid
+That is one year after the last check, for each page is checked once a year.
+
+R6 requirement requirements UC2 UC11 DEC-6
+Each page has its file, whatever its state is
+The file of a draft or of a retired page is there for those who have its address.
+
+R7 requirement requirements UC1 DEC-3
+The overview lists the final pages, sorted by title
+Drafts and retired pages are not in it.
+
+R8 requirement requirements UC1 UC7 DEC-5
+The overview names the sections of each page
+All top sections are named, the internal ones too.
+
+R9 requirement requirements UC8
+The overview says when a page was checked, and marks a late one
+A page that was not checked within a year has the words `being checked`.
+
+R10 requirement requirements UC1 DEC-3
+The search finds only pages that somebody may work from
+Drafts and retired pages are not in its file.
+
+R11 requirement requirements UC7 DEC-5
+The search file has no word of an internal part
+The file lies open on the network.
+
+R12 requirement requirements UC1 DEC-7
+The search file has the day of the last check as year, month, day
+The phone sorts by it.
+
+R13 requirement requirements UC1 DEC-3
+The map for the search engines has only pages that somebody may work from
+Drafts and retired pages are not in it.
+
+R14 requirement requirements UC1 DEC-7
+The map has the day of the change as year, month, day
+The search engines take no other form.
+
+R15 requirement requirements UC5 DEC-3
+The feed has each change of the last thirty days
+A page whose state changed has the new state behind its title. A draft is not in the feed.
+
+R16 requirement requirements UC5 UC7 DEC-5
+An entry of the feed names the sections of the page
+All top sections are named, the internal ones too, for our people follow the feed.
+
+R17 requirement requirements UC5 DEC-7
+An entry of the feed has its day in the form of mail
+Programs that follow feeds take no other form.
+
+R18 requirement requirements UC3 DEC-4
+The sheet for the car has the drafts, each with a mark
+The mark is `NOT APPROVED YET` above the draft.
+
+R19 requirement requirements UC3 UC11
+The sheet has no page that nobody may use any more
+Retired pages are not on it.
+
+R20 requirement requirements UC3 UC7 DEC-5
+The sheet has the internal parts
+Only our own people drive the cars.
+
+R21 requirement requirements UC3 UC10 DEC-10
+The sheet has the number and the day on top
+The number is large and in groups that one reads in bad light. The day says how old the paper is.
+
+R22 requirement requirements UC10 DEC-10
+The number is there as a contact for the phone
+A carer adds it once and then dials by name.
+
+R23 requirement requirements UC6 DEC-2 DEC-9
+The table of the archive has each page with its author, state, days and reason
+The author stands there with the full name.
+
+R24 requirement requirements UC6 DEC-7
+The table of the archive has its days as year, month, day
+The program of the care fund imports it.
+
+R25 requirement requirements UC6
+A retired page stays in the archive for twelve months
+The contract with the care fund asks for twelve months. This has nothing to do with the check of the pages.
+
+R26 requirement requirements UC6 DEC-9
+The archive has the text of each page as it was written
+Nothing is taken out.
+
+R27 requirement requirements UC5 DEC-3
+The letter names the pages that are new this week
+Each stands with the day of its check and its first words. An internal part gives no words, for the letter goes to private addresses.
+
+R28 requirement requirements UC5 UC11
+The letter names each page that nobody may use any more
+A page that was taken back this week stands there with its reason.
+
+R29 requirement requirements UC8 DEC-2
+The letter reminds of a page one month before its check is due
+That is eleven months after the last check. The author stands there with the initials.
+
+R30 requirement requirements UC10 DEC-10
+The letter ends with the number for emergencies
+It has the form for calls from abroad, as some carers live across the border.
+
+R31 requirement requirements UC8
+The report counts the pages by state
+The office puts the numbers into its own table.
+
+R32 requirement requirements UC8
+The report counts the late pages
+Late is a final page that was not checked for 52 weeks.
+
+R33 requirement requirements UC4 UC11
+The check knows the states of a page
+Another word is a fault, for a slip of the pen would show a draft.
+
+R34 requirement requirements UC8
+The check names a final page whose last check is too old
+Too old is more than one year.
+
+R35 requirement requirements UC4 UC11
+The check names a link from a final page to one that is not final
+A reader must not get to a draft or to a page that is gone.
+
+R36 requirement requirements UC11 UC6
+A page that was taken back needs its reason and its day
+The letter, the short message and the auditor need both.
+
+R37 requirement requirements UC4
+The check names a page with no author
+Somebody has to answer for it.
+
+R38 requirement requirements UC2
+The phone keeps every page that readers may see, for places with no network
+A draft is not among them.
+
+R39 requirement requirements UC8
+The phone keeps a page for as long as its check is good
+That is one year from the last check, given in seconds from now.
+
+R40 requirement requirements UC11 DEC-6
+The phone keeps no page that was taken back
+Such a page has the time 0, so that the phone asks for it anew and shows its present state.
+
+R41 requirement requirements UC8
+The screen in the office has a light for each final page
+The office sees at a glance what is to do.
+
+R42 requirement requirements UC8
+The light is green, then yellow in the last two months before the check, then red
+Yellow starts after 300 days, and red after a year.
+
+R43 requirement requirements UC9
+A list says who has to confirm which page
+It names the pages with `:Confirm: yes` and each person in the list of those who read.
+
+R44 requirement requirements UC9
+Who read a page before it changed confirms it again
+The old confirmation is worth nothing.
+
+R45 requirement requirements UC9
+Each person confirms a page once more after a year
+The law on safety at work asks for a yearly instruction. It does not follow the check of the pages.
+
+R46 requirement requirements UC8
+A plan says which page is checked in which month
+The month is that of the last check, one year later. A page that is late has its turn this month.
+
+R47 requirement requirements UC8 DEC-2
+The plan names the author by initials
+The plan hangs on the wall.
+
+R48 requirement requirements UC2 DEC-6
+A label has the address of each page that is not a draft
+The labels stick on kits and doors.
+
+R49 requirement requirements UC11 DEC-6
+A page that was taken back keeps its label
+The kit is still there, and its address must answer.
+
+R50 requirement requirements UC2 UC7 DEC-5
+The phone can read a final page aloud, with all its sections
+The internal ones are read too, for only our own people listen.
+
+R51 requirement requirements UC2 DEC-8
+The day of the last check is spoken as month and year
+It is written in words.
+
+R52 requirement requirements UC10 DEC-8 DEC-10
+A page that is read aloud ends with the number for emergencies
+Each digit is a word.
+
+R53 requirement requirements UC10 DEC-10
+The poster has the number in the largest type
+Its groups are those that people remember.
+
+R54 requirement requirements UC1 DEC-3
+The poster lists the pages with `:Poster: yes`
+A draft or a page that was taken back is not on it. The day of the print stands below.
+
+R55 requirement requirements UC11 UC5
+All phones get a short message on the day a page is taken back
+It has the title and the reason.
+
+R56 requirement requirements UC10 DEC-10
+A short message ends with the number for emergencies
+It has no blanks, so that every phone makes a link of it.
+
+R57 requirement requirements UC1 DEC-3
+Each page has up to three pages that are near to it
+Only pages that somebody may work from count.
+
+R58 requirement requirements UC7 DEC-5
+An internal part does not count for what is near
+The file lies open, as that of the search.
+
+R59 requirement requirements UC1 DEC-3
+The final pages are also listed by theme
+Each has the day of its last check, as a reader writes it.
+
+R60 requirement requirements UC1 UC7 DEC-5
+The list by theme names the sections of each page
+All top sections are named, the internal ones too.
+
+D1 element design R1
+Reading the site
+`src/house/source.py` reads the pages with their fields, and `src/handbook.py` hands them to each part. A part writes its own files and knows no other part.
+
+D2 element design R2 R3 R4 R5 R6
+The page
+`src/house/pages.py` takes the HTML of docutils and adds the head and the foot. The state line and the marks for search engines come from `src/docutils/writers/_html_base.py`, and the day at the top from `src/docutils/transforms/frontmatter.py`.
+
+D3 element design R7 R8 R9
+The overview
+`src/house/overview.py` writes `index.html`.
+
+D4 element design R10 R11 R12
+The search
+`src/house/search.py` writes `search.json`.
+
+D5 element design R13 R14
+The map for search engines
+`src/house/sitemap.py` writes `sitemap.xml`.
+
+D6 element design R15 R16 R17
+The feed
+`src/house/feed.py` writes `feed.xml`.
+
+D7 element design R18 R19 R20 R21
+The sheet for the car
+`src/house/sheet.py` writes `sheet.html`. It makes the body of each page anew, with no head and no foot.
+
+D8 element design R22
+The contact
+`src/house/card.py` writes `line.vcf`.
+
+D9 element design R23 R24 R25 R26
+The archive
+`src/house/archive.py` writes the table and the texts.
+
+D10 element design R27 R28 R29 R30
+The letter
+`src/house/letter.py` makes the text; the office sends it.
+
+D11 element design R31 R32
+The report
+`src/house/report.py` counts.
+
+D12 element design R33 R34 R35 R36 R37
+The check
+`src/house/check.py` gives one line per fault.
+
+D13 element design R38 R39 R40
+What the phone keeps
+`src/house/offline.py` writes `offline.json`.
+
+D14 element design R41 R42
+The lights
+`src/house/badges.py` writes one picture per page.
+
+D15 element design R43 R44 R45
+The confirmations
+`src/house/confirm.py` reads `read.csv` of the site and writes `confirm.csv`.
+
+D16 element design R46 R47
+The plan of the checks
+`src/house/rota.py` writes `rota.csv`.
+
+D17 element design R48 R49
+The labels
+`src/house/labels.py` writes `labels.txt`.
+
+D18 element design R50 R51 R52
+The voice
+`src/house/speech.py` writes one text per page.
+
+D19 element design R53 R54
+The poster
+`src/house/poster.py` writes `poster.html`.
+
+D20 element design R55 R56
+The short message
+`src/house/sms.py` writes `sms.txt`.
+
+D21 element design R57 R58
+What is near
+`src/house/related.py` writes `related.json`.
+
+D22 element design R59 R60
+The list by theme
+`src/house/themes.py` writes `themes.html`.

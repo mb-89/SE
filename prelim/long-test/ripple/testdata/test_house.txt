@@ -1,0 +1,211 @@
+"""What the house makes of the pages of tests/site, on 4 March 2026."""
+import csv
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAIN = os.path.join(TOP, "src", "handbook.py")
+SITE = os.path.join(TOP, "tests", "site")
+
+
+def handbook(*args):
+    return subprocess.run([sys.executable, MAIN, *args, "--today", "2026-03-04"], capture_output=True, text=True)
+
+
+class House(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = tempfile.TemporaryDirectory()
+        p = handbook("build", SITE, cls.folder.name)
+        assert p.returncode == 0, p.stderr
+        cls.check = handbook("check", SITE).stdout
+        cls.mail = handbook("mail", SITE).stdout
+        cls.report = handbook("report", SITE).stdout
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    def out(self, name):
+        with open(os.path.join(self.folder.name, name), encoding="utf-8") as f:
+            return f.read()
+
+    def data(self, name):
+        return json.loads(self.out(name))
+
+    # serves: R2
+    def test_page_holds_its_picture(self):
+        self.assertIn('src="data:image/png;base64,', self.out("lifting.html"))
+        self.assertNotIn('src="bed.png"', self.out("lifting.html"))
+
+    # serves: R3
+    def test_page_has_the_number(self):
+        self.assertIn('<a href="tel:+498005550100">0800 555 01 00</a>', self.out("insulin.html"))
+
+    # serves: R4
+    def test_page_has_initials(self):
+        self.assertIn("Written by A.B.", self.out("lifting.html"))
+        self.assertNotIn("Berg", self.out("lifting.html"))
+
+    # serves: R5
+    def test_page_says_until_when(self):
+        self.assertIn("valid until 10 January 2027", self.out("lifting.html"))
+
+    # serves: R6
+    def test_every_page_has_a_file(self):
+        self.assertIn("<h1", self.out("fever.html"))
+        self.assertIn("<h1", self.out("bedrail.html"))
+
+    # serves: R7
+    def test_overview_lists_final_pages(self):
+        text = self.out("index.html")
+        self.assertLess(text.index("Give insulin"), text.index("Keys of clients"))
+        self.assertNotIn("Fever", text)
+        self.assertNotIn("bedrail", text)
+
+    # serves: R8
+    def test_overview_names_sections(self):
+        self.assertIn("<li>Internal: the hoist</li>", self.out("index.html"))
+
+    # serves: R9
+    def test_overview_marks_late_pages(self):
+        text = self.out("index.html")
+        self.assertIn("1 Feb 2025</small> <em>being checked</em>", text)
+        self.assertEqual(text.count("being checked"), 1)
+
+    # serves: R10, R11, R12
+    def test_search(self):
+        found = {e["page"]: e for e in self.data("search.json")}
+        self.assertEqual(sorted(found), ["insulin", "keys", "lifting"])
+        self.assertIn("knees", found["lifting"]["words"])
+        self.assertNotIn("4711", found["lifting"]["words"])
+        self.assertEqual(found["lifting"]["date"], "2026-01-10")
+
+    # serves: R13, R14
+    def test_sitemap(self):
+        text = self.out("sitemap.xml")
+        self.assertIn("lifting.html</loc><lastmod>2026-03-02</lastmod>", text)
+        self.assertNotIn("fever", text)
+        self.assertNotIn("bedrail", text)
+
+    # serves: R15, R16, R17
+    def test_feed(self):
+        text = self.out("feed.xml")
+        self.assertIn("<title>Put up a bedrail (retired)</title>", text)
+        self.assertIn("Before you start, Internal: the hoist, Lift", text)
+        self.assertIn("Mon, 02 Mar 2026 12:00:00 +0000", text)
+        self.assertNotIn("Fever", text)
+        self.assertNotIn("insulin", text)
+
+    # serves: R18, R19, R20
+    def test_sheet_has_drafts_and_internal_parts(self):
+        text = self.out("sheet.html")
+        self.assertEqual(text.count("NOT APPROVED YET"), 1)
+        self.assertIn("Measure twice a day", text)
+        self.assertIn("behind the blue door", text)
+        self.assertNotIn("both screws", text)
+        self.assertNotIn("Berg", text)
+
+    # serves: R21
+    def test_sheet_has_number_and_day(self):
+        self.assertIn("0800 / 555 0100", self.out("sheet.html"))
+        self.assertIn("as of 4 March 2026", self.out("sheet.html"))
+
+    # serves: R22
+    def test_contact(self):
+        self.assertIn("+49-800-5550100", self.out("line.vcf"))
+
+    # serves: R23, R24, R25, R26
+    def test_archive(self):
+        rows = {r["page"]: r for r in csv.DictReader(self.out("archive/pages.csv").splitlines())}
+        self.assertEqual(len(rows), 5)
+        self.assertEqual((rows["bedrail"]["author"], rows["bedrail"]["since"]), ("Jonas Weber", "2026-03-01"))
+        self.assertIn("code 4711", self.out("archive/lifting.txt"))
+
+    # serves: R27, R28, R29, R30
+    def test_letter(self):
+        self.assertIn("* Lift a client from bed, checked on 10 January 2026\n  Lower the bed.", self.mail)
+        self.assertIn("* Put up a bedrail: The new beds have rails of their own.", self.mail)
+        self.assertIn("* Give insulin (J.W.)", self.mail)
+        self.assertNotIn("Fever", self.mail)
+        self.assertIn("+49 800 5550100", self.mail)
+
+    # serves: R31, R32
+    def test_report(self):
+        self.assertEqual(self.report, "draft: 1\nfinal: 3\nretired: 1\nlate: 1\n")
+
+    # serves: R33, R34, R35, R36, R37
+    def test_check(self):
+        self.assertEqual(self.check, "insulin: the last check is too old\n")
+
+    # serves: R38, R39, R40
+    def test_offline(self):
+        keep = {e["file"]: e["keep"] for e in self.data("offline.json")["files"]}
+        self.assertNotIn("fever.html", keep)
+        self.assertEqual(keep["bedrail.html"], 0)
+        self.assertEqual(keep["insulin.html"], 0)
+        self.assertEqual(round(keep["lifting.html"] / 86400), 312)
+
+    # serves: R41, R42
+    def test_lights(self):
+        self.assertIn('fill="green"', self.out("badges/lifting.svg"))
+        self.assertIn('fill="yellow"', self.out("badges/keys.svg"))
+        self.assertIn('fill="red"', self.out("badges/insulin.svg"))
+
+    # serves: R43, R44, R45
+    def test_confirmations(self):
+        self.assertEqual(self.out("confirm.csv").splitlines()[1:],
+                         ["Kim,insulin,once more", "Lee,insulin,never read", "Lee,lifting,changed since"])
+
+    # serves: R46, R47
+    def test_plan(self):
+        self.assertEqual(self.out("rota.csv").splitlines()[1:], ["2026-03,insulin,JW", "2026-04,keys,AB", "2027-01,lifting,AB"])
+
+    # serves: R48, R49
+    def test_labels(self):
+        text = self.out("labels.txt")
+        self.assertIn("handbook.example.org/bedrail.html", text)
+        self.assertNotIn("fever", text)
+
+    # serves: R50, R51, R52
+    def test_voice(self):
+        text = self.out("speech/lifting.txt")
+        self.assertIn("Checked in January 2026.", text)
+        self.assertIn("behind the blue door", text)
+        self.assertIn("call zero eight zero zero five five five zero one zero zero.", text)
+
+    # serves: R53, R54
+    def test_poster(self):
+        text = self.out("poster.html")
+        self.assertIn("0800&#8201;55&#8201;50&#8201;100", text)
+        self.assertIn("<li>Give insulin</li>", text)
+        self.assertIn("Printed 4 March 2026", text)
+
+    # serves: R55, R56
+    def test_short_message(self):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([sys.executable, MAIN, "build", SITE, d, "--today", "2026-03-01"], check=True)
+            with open(os.path.join(d, "sms.txt"), encoding="utf-8") as f:
+                text = f.read()
+        self.assertEqual(text, "Do not use any more: Put up a bedrail. The new beds have rails of their own. Tel 08005550100\n")
+
+    # serves: R57, R58
+    def test_near(self):
+        near = self.data("related.json")
+        self.assertEqual(sorted(near), ["insulin", "keys", "lifting"])
+        self.assertNotIn("bedrail", near["lifting"])
+
+    # serves: R59, R60
+    def test_themes(self):
+        text = self.out("themes.html")
+        self.assertIn("10.&nbsp;January&nbsp;2026", text)
+        self.assertIn("Internal: the key safe", text)
+        self.assertNotIn("Fever", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
