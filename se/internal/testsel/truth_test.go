@@ -223,6 +223,7 @@ func TestUpdateShowsItsFailure(t *testing.T) {
 }
 
 // The finding of a failed test stays open when another test of its file runs alone; its own pass closes it.
+// The files did not change, so that pass leaves the note of a flaky test.
 func TestFindingOfATestThatDidNotRunStays(t *testing.T) {
 	x, _, p, _ := goWorld(t)
 	var runs []string
@@ -246,7 +247,7 @@ func TestFindingOfATestThatDidNotRunStays(t *testing.T) {
 		t.Errorf("another test: %q", got)
 	}
 	delete(fail, "m/a.TestA")
-	if got := causes(`a\a_test.go::TestA`); len(got) != 0 { // as a Windows shell writes it
+	if got := causes(`a\a_test.go::TestA`); !slices.Equal(got, []string{"TestA gave a pass and a fail on the same inputs"}) { // as a Windows shell writes it
 		t.Errorf("a pass: %q", got)
 	}
 }

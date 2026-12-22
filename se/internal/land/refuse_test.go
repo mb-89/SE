@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -122,6 +123,28 @@ func TestPushDevStopsAtAFailedTest(t *testing.T) {
 	x.Programs.(*programs.Fake).Missing("pytest") // a machine without the tool pushes, and says it
 	if a := Push(x, schema()); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "python tests not run") {
 		t.Errorf("with no pytest: %+v", a)
+	}
+}
+
+// A test that a change reached and that has no pass since stops the push to dev (tst-004, F26.b). A test that gave two
+// results on the same files is a note: it stops nothing (tst-005, F26.c).
+func TestPushDevStopsAtATestWithNoPass(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("a/a_test.go", []byte("package a\n"))
+	if _, err := g.Commit("a test", nil, []string{"a/a_test.go"}); err != nil {
+		t.Fatal(err)
+	}
+	x.Programs.(*programs.Fake).Missing("go")
+	x.Clock = clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	of := func(rule, severity, cause string) api.Finding {
+		return api.Finding{Rule: rule, Path: "a/a_test.go", Line: 1, Severity: severity, Cause: cause, Remedy: "se test"}
+	}
+	given(t, x, of(testsel.FlakyRule, "info", "TestA gave a pass and a fail on the same inputs"),
+		of(testsel.AffectedRule, "error", "TestA has no pass since a change it builds from"))
+	refusedDev(t, x, "error tst-004 in a/a_test.go:1: TestA has no pass since a change it builds from", "se test")
+	given(t, x, api.Closed(testsel.AffectedRule, "a/a_test.go"))
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Errorf("with the note alone: %+v", a)
 	}
 }
 

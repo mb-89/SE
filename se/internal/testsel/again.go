@@ -10,21 +10,24 @@ import (
 	sio "se/internal/io"
 )
 
-// openIDs gives the ids of the tests with an open finding tst-001: a test that failed, or that has no pass since a
-// change.
+// openIDs gives the ids of the tests with an open finding that waits for a pass.
 func openIDs(open []checks.Finding) []string {
 	var out []string
 	for _, f := range open {
-		if f.Rule == TestRule {
+		if Waits(f.Rule) {
 			out = append(out, idOf(f))
 		}
 	}
 	return out
 }
 
-// idOf gives the id of the test, or of the build, that the finding tst-001 is about: the reverse of findings.
+// idOf gives the id of the test, or of the build, that a finding of the tests is about: the reverse of findings.
 func idOf(f api.Finding) string {
-	return f.Path + "::" + strings.TrimSuffix(strings.TrimSuffix(f.Cause, noPass), failed)
+	name := f.Cause
+	for _, end := range []string{failed, noPass, twoResults} {
+		name = strings.TrimSuffix(name, end)
+	}
+	return f.Path + "::" + name
 }
 
 // again runs by its name each test of s.open in the language that the run left out: its finding names se test as the
@@ -118,14 +121,14 @@ func keepFindings(x sio.IO, o Outcome) error {
 	}
 	var closed, kept []api.Finding
 	for _, f := range open.Findings {
-		if f.Rule != TestRule {
+		if !Waits(f.Rule) && f.Rule != FlakyRule {
 			continue
 		}
 		if stays(f) {
 			kept = append(kept, f)
 		} else {
-			closed = append(closed, api.Closed(TestRule, f.Path))
+			closed = append(closed, api.Closed(f.Rule, f.Path))
 		}
 	}
-	return checks.Apply(x, slices.Concat(closed, findings(o.Tests), kept))
+	return checks.Apply(x, slices.Concat(closed, leveled(x, findings(o.Tests)), kept))
 }

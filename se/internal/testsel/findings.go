@@ -1,0 +1,126 @@
+package testsel
+
+import (
+	"slices"
+	"strings"
+
+	"se/internal/api"
+	"se/internal/checks"
+	sio "se/internal/io"
+	"se/internal/msg"
+	"se/internal/state"
+)
+
+// The findings of the tests (CK3.4, F26.b, F26.c).
+const (
+	// TestRule is the rule of a test that failed (C05, F27).
+	TestRule = "tst-001"
+	// AffectedRule is the rule of a test that a change reached and that has no pass since.
+	AffectedRule = "tst-004"
+	// FlakyRule is the rule of a test that gave a pass and a fail on the same inputs: a note, no error.
+	FlakyRule = "tst-005"
+)
+
+// The end of the cause of each finding, after the name of the test: idOf takes it off.
+const (
+	failed     = " failed"
+	noPass     = " has no pass since a change it builds from"
+	twoResults = " gave a pass and a fail on the same inputs"
+)
+
+// Waits says whether a finding of the rule waits for a pass of its test: se test runs the test again, and a pass closes
+// the finding.
+func Waits(rule string) bool { return rule == TestRule || rule == AffectedRule }
+
+// findings gives the findings of the tests that ran: the three rules closed on each test file, then the findings of each
+// test.
+func findings(tests []Result) []api.Finding {
+	var out []api.Finding
+	for _, t := range tests {
+		if file, _, _ := strings.Cut(t.ID, "::"); !slices.ContainsFunc(out, func(f api.Finding) bool { return f.Path == file }) {
+			out = append(out, api.Closed(TestRule, file), api.Closed(AffectedRule, file), api.Closed(FlakyRule, file))
+		}
+	}
+	for _, t := range tests {
+		file, name, _ := strings.Cut(t.ID, "::")
+		add := func(rule, severity, cause, remedy string) {
+			out = append(out, api.Finding{Rule: rule, Path: file, Line: t.line, Severity: severity, Cause: name + cause, Remedy: remedy})
+		}
+		switch t.Result {
+		case "fail":
+			add(TestRule, "error", failed, "fix it, then se test")
+		case "pending":
+			add(AffectedRule, "error", noPass, "se test")
+		}
+		if t.Flaky {
+			add(FlakyRule, "info", twoResults, "find why, and make the test give one result for its inputs; then se test")
+		}
+	}
+	return out
+}
+
+// leveled gives fs with the two rules of CK3.4 at the levels that the project sets (finding.<rule>); one that is off is
+// left out.
+func leveled(x sio.IO, fs []api.Finding) []api.Finding {
+	var out []api.Finding
+	for _, f := range fs {
+		if on := true; f.Severity != "" && f.Rule != TestRule {
+			if f.Severity, on = checks.LevelOf(x, f.Rule, f.Severity); !on {
+				continue
+			}
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// markFlaky marks each result of tests that a kept run contradicts: the test gave a pass and a fail, and nothing that it
+// can read changed between them. A mark holds until the inputs of the test change. No test runs twice for it.
+func markFlaky(kept []Results, tests []Result) {
+	type inputs struct{ id, inputs, rest string }
+	gave, flaky := map[inputs]map[string]bool{}, map[inputs]bool{}
+	for _, r := range kept {
+		for _, t := range r.Tests {
+			k := inputs{t.ID, t.Inputs, t.Rest}
+			if gave[k] == nil {
+				gave[k] = map[string]bool{}
+			}
+			gave[k][t.Result] = true
+			flaky[inputs{id: t.ID, inputs: t.Inputs}] = flaky[inputs{id: t.ID, inputs: t.Inputs}] || t.Flaky
+		}
+	}
+	other := map[string]string{"pass": "fail", "fail": "pass"} // a skip is no result
+	for i, t := range tests {
+		if t.Inputs == "" || other[t.Result] == "" {
+			continue
+		}
+		tests[i].Flaky = flaky[inputs{id: t.ID, inputs: t.Inputs}] || t.Rest != "" && gave[inputs{t.ID, t.Inputs, t.Rest}][other[t.Result]]
+	}
+}
+
+// ResultsName is the value on the hub with the results of the last run (contracts.cue).
+const ResultsName = "results/tests"
+
+// PublishResults writes the tests of a run that passed or failed as results/tests. A result there is one for its inputs,
+// so a test with no hash of them, such as one of pytest, is left out.
+func PublishResults(port sio.HubPort, tests []Result) error {
+	var ms []msg.Message
+	for _, t := range tests {
+		if t.Inputs != "" && (t.Result == "pass" || t.Result == "fail") {
+			ms = append(ms, &msg.Result{Type: "result", V: msg.Version("result"), Test: t.ID, Inputs: t.Inputs, Pass: t.Result == "pass", Duration: t.took})
+		}
+	}
+	return port.Write(ResultsName, ms...)
+}
+
+// publish is PublishResults on the hub of x, in an SE project.
+func publish(x sio.IO, tests []Result) error {
+	if x.Hub == nil || state.Mode(x) != "SE" {
+		return nil
+	}
+	port, err := x.Hub.Port(checks.ModuleName)
+	if err != nil {
+		return err
+	}
+	return PublishResults(port, tests)
+}

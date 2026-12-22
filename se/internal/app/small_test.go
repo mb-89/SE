@@ -187,9 +187,9 @@ func TestRedAndGreen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return slices.DeleteFunc(o.Findings, func(f checks.Finding) bool { return f.Rule != testsel.TestRule })
+		return slices.DeleteFunc(o.Findings, func(f checks.Finding) bool { return !testsel.Waits(f.Rule) })
 	}
-	if err := checks.ReportFinding(x, checks.Finding{Rule: testsel.TestRule, Path: "tests/test_dupes.py", Severity: "error",
+	if err := checks.ReportFinding(x, checks.Finding{Rule: testsel.AffectedRule, Path: "tests/test_dupes.py", Severity: "error",
 		Cause: "Dupes has no pass since a change it builds from", Remedy: "fix it, then se test"}); err != nil || len(open()) != 1 {
 		t.Fatalf("the finding of the edit: %v %v", err, open())
 	}

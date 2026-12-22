@@ -172,7 +172,6 @@ names:
   - {card: "AB2.1 #2547", names: [session/start]}
   - {card: "AB3.2 #2551", names: [person/ask]}
   - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run]}
-  - {card: "CK3.4 #2531", names: [results/tests]}
   - {card: "CK5.2 #2537", names: [programs/run]}
   - {card: "CK5.4 #2539", names: [release/confirm]}
   - {card: "LN1.5 #2610", names: [notes/collect, notes/list]}
