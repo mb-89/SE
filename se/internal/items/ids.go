@@ -28,56 +28,73 @@ const (
 	FieldCount = "count" // with a prefix: how many IDs of the prefix the working tree uses or used
 )
 
-// anID is the form of the ID of a part of a page (F31, DEC-U81, F31.2).
-var anID = regexp.MustCompile(`^[A-Z][A-Za-z]*(?:-[A-Z]*)?\d+(?:\.\d+)*$`)
+var (
+	// rowID is the ID of a row (F31, F31a, DEC-U81), and sectionID the ID of two parts that a section starts with
+	// (### DEC-U81 ...): "## Q4 results" and "### F31 crashes at start" define nothing.
+	rowID     = regexp.MustCompile(`^[A-Z][A-Za-z]*(?:-[A-Z]*)?\d+(?:\.\d+)*[a-z]?$`)
+	sectionID = regexp.MustCompile(`^([A-Z]+-[A-Z]*\d+(?:\.\d+)*[a-z]?)(?:[ \t:]|$)`)
+	heading   = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
+	fence     = regexp.MustCompile("^(?:```|~~~)")
+	codeSpan  = regexp.MustCompile("`[^`]*`")
+	// facetText is the place where the text of an item names a facet: "a. Merge: ...".
+	facetText = regexp.MustCompile(`(?:^|[^\w'’])([a-z])[.:)]\s`)
+	// aRecord is a word that says that a page speaks about items and defines none: a list of bugs or of removed items.
+	aRecord = regexp.MustCompile(`(?i)\b(removed|removals?|dropped|withdrawn|deleted|obsolete|superseded|bugs?|defects?)\b`)
+)
 
-// aRecord is a word that says that a page speaks about items and defines none: a list of bugs or of removed items.
-var aRecord = regexp.MustCompile(`(?i)\b(removed|removals?|dropped|withdrawn|deleted|obsolete|superseded|bugs?|defects?)\b`)
-
-// year is the word after a letter and a digit that are no ID: "Q4 2025".
-var year = regexp.MustCompile(`^(19|20)\d\d\b`)
-
-// partsOf gives the IDs of the parts that a page defines, each once, sorted: the rows of a table whose first column
-// is headed ID, and the sections whose heading starts with an ID (### DEC-U81 ...). Any other place only mentions the
-// ID, and so do a list of bugs and a record of what was removed: an item that is gone is not known because a page
-// still names it.
-func partsOf(b []byte) []string {
+// partsOf gives the IDs that the page of the item id ("" for none) defines beside id, each once, sorted: the rows of a
+// table whose first column is headed ID, the sections that start with an ID of two parts, and the facets that the
+// text of an item names (F31.a for "a. Merge: ..."). Any other place only mentions an ID, and so do a list of bugs, a
+// record of what was removed and a code fence: an item that is gone is not known because a page still names it.
+func partsOf(id string, b []byte) []string {
 	var out []string
+	facets := func(id, text string) {
+		if id == "" {
+			return
+		}
+		for _, m := range facetText.FindAllStringSubmatch(text, -1) {
+			out = append(out, id+"."+m[1])
+		}
+	}
+	_, body, _ := fenced(string(b))
 	var under [7]bool // for each level of heading, whether the heading in force says that its text is a record
-	code, table, defines := false, false, false
-	for l := range strings.Lines(string(b)) {
+	section, code, table, defines := "", false, false, false
+	for l := range strings.Lines(body) {
 		l = strings.TrimSpace(l)
-		if strings.HasPrefix(l, "```") {
+		if fence.MatchString(l) {
 			code, table = !code, false
 			continue
 		}
 		if code {
 			continue
 		}
-		if !strings.HasPrefix(l, "|") {
-			table = false
-			title := strings.TrimLeft(l, "#")
-			level := len(l) - len(title)
-			if level < 1 || level > 6 || title != "" && !strings.HasPrefix(title, " ") {
-				continue
+		text := codeSpan.ReplaceAllString(l, " ")
+		facets(id, text)
+		if strings.HasPrefix(l, "|") {
+			first, _, _ := strings.Cut(l[1:], "|")
+			first = strings.Trim(first, " \t*`")
+			row := section
+			if !table { // the head of a table
+				table = true
+				defines = strings.EqualFold(first, "id") && !aRecord.MatchString(l) && !slices.Contains(under[:], true)
+			} else if defines && rowID.MatchString(first) {
+				row = first
+				out = append(out, row)
 			}
-			title = strings.TrimSpace(title)
-			under[level] = aRecord.MatchString(title)
-			clear(under[level+1:])
-			id, rest, _ := strings.Cut(title, " ")
-			if anID.MatchString(id) && !year.MatchString(strings.TrimSpace(rest)) && !slices.Contains(under[:], true) {
-				out = append(out, id)
-			}
+			facets(row, text)
 			continue
 		}
-		first, _, _ := strings.Cut(l[1:], "|")
-		first = strings.Trim(first, " \t*`")
-		if !table { // the head of a table
-			table = true
-			defines = strings.EqualFold(first, "id") && !aRecord.MatchString(l) && !slices.Contains(under[:], true)
-		} else if defines && anID.MatchString(first) {
-			out = append(out, first)
+		table = false
+		if m := heading.FindStringSubmatch(l); m != nil {
+			section = ""
+			under[len(m[1])] = aRecord.MatchString(m[2])
+			clear(under[len(m[1])+1:])
+			if d := sectionID.FindStringSubmatch(m[2]); d != nil && !slices.Contains(under[:], true) {
+				section = d[1]
+				out = append(out, section)
+			}
 		}
+		facets(section, text)
 	}
 	slices.Sort(out)
 	return slices.Compact(out)

@@ -1,7 +1,9 @@
 package retro
 
 import (
+	"cmp"
 	"encoding/json"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -11,7 +13,7 @@ import (
 // Chat is one session's log as the harness keeps it, measured (F22.a): its tool calls and where its time went.
 type Chat struct {
 	ID, Version string
-	Entries     int
+	Entries     int   // without those that another chat holds, too
 	Bad         []int // the lines that are not JSON
 	Start, End  time.Time
 	Calls       []Call
@@ -72,8 +74,96 @@ type moment struct {
 	call int // the index of the call
 }
 
-// ReadChat measures the lines of one transcript.
-func ReadChat(id string, lines []string) Chat {
+// Sub says whether the chat is a subagent's.
+func (c Chat) Sub() bool { return strings.Contains(c.ID, "/") }
+
+// origin is what tells an entry of a transcript from its copy in another one: a forked session starts with the
+// entries of the first session, under their ids.
+type origin struct {
+	UUID string `json:"uuid"`
+	From struct {
+		Entry string `json:"messageUuid"`
+	} `json:"forkedFrom"`
+	Message struct {
+		Content json.RawMessage `json:"content"`
+	} `json:"message"`
+}
+
+// ReadChats measures the transcripts, by chat. An entry that several chats hold counts once, for the chat it comes
+// from; a chat with no entry of its own is left out. clean takes private data out of each text that the report may
+// show, before any cut of it.
+func ReadChats(chats map[string][]string, clean func(string) string) []Chat {
+	copied := map[string]int{}
+	keys := map[string][][]string{}
+	for id, ls := range chats {
+		for _, l := range ls {
+			var o origin
+			var bs []block
+			_ = json.Unmarshal([]byte(l), &o)
+			_ = json.Unmarshal(o.Message.Content, &bs)
+			var ks []string
+			for _, k := range []string{o.UUID, o.From.Entry} {
+				if k != "" {
+					ks = append(ks, k)
+				}
+			}
+			if o.From.Entry != "" {
+				copied[id]++
+			}
+			for _, b := range bs {
+				if b.Type == "tool_use" || b.Type == "tool_result" {
+					ks = append(ks, b.Type+" "+b.ID+b.For)
+				}
+			}
+			keys[id] = append(keys[id], ks)
+		}
+	}
+	ids := slices.SortedFunc(maps.Keys(chats), func(a, b string) int { return cmp.Or(copied[a]-copied[b], cmp.Compare(a, b)) })
+	seen := map[string]string{}
+	var out []Chat
+	for _, id := range ids {
+		var own []string
+		for i, l := range chats[id] {
+			first := true
+			for _, k := range keys[id][i] {
+				if by, ok := seen[k]; ok && by != id {
+					first = false
+				} else {
+					seen[k] = id
+				}
+			}
+			if first {
+				own = append(own, l)
+			}
+		}
+		if len(own) > 0 {
+			out = append(out, readChat(id, own, clean))
+		}
+	}
+	for i, c := range out { // the work of a subagent counts where it is, not in the call that waits for it
+		if !slices.ContainsFunc(out, func(s Chat) bool { return strings.HasPrefix(s.ID, c.ID+"/") }) {
+			continue
+		}
+		for k, call := range c.Calls {
+			if call.Verb == "Agent" || call.Verb == "Task" {
+				out[i].Wait += call.Share
+				c.Calls[k].Share = 0
+			}
+		}
+	}
+	return out
+}
+
+// Names says whether an entry of the chat itself names the session id: what a tool printed, such as a list of
+// commits, names the sessions of others, too.
+func Names(lines []string, id string) bool {
+	return slices.ContainsFunc(lines, func(l string) bool {
+		return strings.Contains(l, id) && !strings.Contains(l, `"tool_result"`)
+	})
+}
+
+// readChat measures the lines of one transcript.
+func readChat(id string, lines []string, clean func(string) string) Chat {
 	c := Chat{ID: id, Entries: len(lines)}
 	byID := map[string]int{}
 	done := map[int]time.Time{}
@@ -100,7 +190,7 @@ func ReadChat(id string, lines []string) Chat {
 				k := len(c.Calls)
 				byID[b.ID] = k
 				v, text := verb(b.Name, b.Input)
-				c.Calls = append(c.Calls, Call{Verb: v, Text: text})
+				c.Calls = append(c.Calls, Call{Verb: clean(v), Text: clean(text)})
 				start[k] = e.Timestamp
 				if !e.Timestamp.IsZero() {
 					ms = append(ms, moment{e.Timestamp, atStart, k})
@@ -112,8 +202,10 @@ func ReadChat(id string, lines []string) Chat {
 					continue
 				}
 				done[k] = e.Timestamp
-				c.Calls[k].Refused, c.Calls[k].Cause = refusedBy(b.Error, resultText(b.Content))
-				c.Calls[k].Failed = b.Error && c.Calls[k].Refused == ""
+				if b.Error {
+					c.Calls[k].Refused, c.Calls[k].Cause = refusedBy(true, clean(resultText(b.Content)))
+					c.Calls[k].Failed = c.Calls[k].Refused == ""
+				}
 				ms = append(ms, moment{e.Timestamp, atEnd, k})
 			}
 		}

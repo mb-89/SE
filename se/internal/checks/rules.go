@@ -65,7 +65,7 @@ func isCode(p string) bool {
 }
 
 var (
-	facetOf   = regexp.MustCompile(`^(.*\d)\.?[a-z]$`) // a facet of an item: F31.a, DEC-8e
+	facetOf   = regexp.MustCompile(`^(.*\d)\.?([a-z])$`) // a facet of an item: F31.a
 	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*(traces|serves):\s*(.+?)\s*(?:\*/)?$`)
 )
 
@@ -157,12 +157,13 @@ func tracesOf(p string, b []byte) (name string, to []string) {
 	return p, to
 }
 
-// traceIDs gives the IDs that make a trace to one of to good: each itself, and the item of a facet (F31 for F31.a).
+// traceIDs gives the IDs that make a trace to one of to good: each itself, and a facet in its form with a dot, as the
+// text of its item gives it (F31a is F31.a).
 func traceIDs(to []string) []string {
 	out := slices.Clone(to)
 	for _, id := range to {
 		if m := facetOf.FindStringSubmatch(id); m != nil {
-			out = append(out, m[1])
+			out = append(out, m[1]+"."+m[2])
 		}
 	}
 	return out

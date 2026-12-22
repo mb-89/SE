@@ -255,6 +255,16 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%v %v", got, err)
 		}
 	})
+	t.Run("transcripts: the chats of a session's subagents, by session and agent", func(t *testing.T) {
+		r := make(t)
+		for _, chat := range []string{"c1", "c1/agent-a", "c1/workflows/w1/agent-b"} {
+			r.transcript(chat, []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`})
+		}
+		got, err := r.h.Transcripts(time.Time{}, "")
+		if err != nil || len(got) != 3 || len(got["c1/agent-a"]) != 1 || len(got["c1/workflows/w1/agent-b"]) != 1 {
+			t.Fatalf("%v %v", got, err)
+		}
+	})
 	t.Run("a session end names why it ended (E2 behaviour 13)", func(t *testing.T) {
 		e, err := make(t).h.Event([]byte(`{"session_id":"c1","cwd":"/p","hook_event_name":"SessionEnd","reason":"clear"}`))
 		if err != nil || e.Kind != "session-end" || e.Args != "clear" || e.Chat != "c1" || e.Cwd != "/p" {
@@ -300,7 +310,10 @@ func TestReal(t *testing.T) {
 }
 
 func writeTranscript(t *testing.T, dir, chat string, l []string) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if session, agent, ok := strings.Cut(chat, "/"); ok {
+		chat = session + "/subagents/" + agent
+	}
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, chat)), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, chat+".jsonl"), []byte(strings.Join(l, "\n")+"\n"), 0o644); err != nil {

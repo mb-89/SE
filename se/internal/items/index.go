@@ -36,7 +36,7 @@ import (
 const File = "index.json"
 
 // Version is the format version of the saved index. A saved index of another version is rebuilt.
-const Version = 4
+const Version = 5
 
 // Store is the door of the saved index: whole files in the state folder (statedir.Real, statedir.Fake).
 type Store interface {
@@ -64,7 +64,7 @@ type Entry struct {
 	BodyLine int            `json:"body_line,omitempty"` // the line of the file where the body starts
 	Lines    map[string]int `json:"lines,omitempty"`     // the line of the file of each top-level front matter key
 	Links    []string       `json:"links,omitempty"`     // the [[...]] targets of the front matter and the body
-	Parts    []string       `json:"parts,omitempty"`     // the IDs of the parts of the page: table rows and sections
+	Parts    []string       `json:"parts,omitempty"`     // the IDs that the page defines beside its own: rows, sections, facets
 	Problem  string         `json:"problem,omitempty"`   // why the front matter could not be read
 	Named    string         `json:"named,omitempty"`     // the ID that the front matter names, also when it cannot be read
 }
@@ -408,7 +408,8 @@ func parse(p string, data []byte) Entry {
 			e.Template = t
 		}
 	}
-	e.Named, e.Parts = vc.ItemID(data), partsOf(data)
+	e.Named = vc.ItemID(data)
+	e.Parts = partsOf(e.Named, data)
 	e.Links = append(bracketed(head), bracketed(body)...)
 	if len(e.Links) == 0 {
 		e.Links = nil

@@ -17,6 +17,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	sio "se/internal/io"
+	"se/internal/io/harness"
 	"se/internal/learn/notes"
 	"se/internal/learn/principles"
 	"se/internal/learn/retro"
@@ -149,6 +150,10 @@ func overhaulWhy(ask Ask, since int, ops []retro.OpLine) string {
 // changes nothing else: what is to change stands in the report. What it cannot read or check, the report names.
 func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	now := x.Clock.Now().UTC()
+	clean, err := cleaner(x)
+	if err != nil {
+		return Retro{}, err
+	}
 	last, since, bad, err := lastRetros(x.Files)
 	if err != nil {
 		return Retro{}, fmt.Errorf("%s cannot be listed: %w", retrosDir, err)
@@ -157,7 +162,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	for _, p := range bad {
 		r.Missing = append(r.Missing, retro.Missing{What: "the record " + p, Why: "it cannot be read", Remedy: "remove the folder of that retro"})
 	}
-	readLogs(x, &r)
+	chats := readLogs(x, &r, clean)
 	from := last.At
 	if from.IsZero() {
 		from = now.AddDate(0, 0, -windowDays)
@@ -167,20 +172,20 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the commits", Why: err.Error(), Remedy: "make a first commit"})
 	}
 	r.Commits = len(log)
-	if n := len(namedSessions(log)) - len(r.Chats); n > 0 {
-		r.Missing = append(r.Missing, retro.Missing{What: "the logs of at least " + count(n, "session", "sessions") + " that the commits name",
-			Why: "they ran on other machines or in the cloud", Remedy: "run se retro there before the session ends"})
+	if ids := elsewhere(log, chats); len(ids) > 0 {
+		r.Missing = append(r.Missing, retro.Missing{What: "the logs of " + count(len(ids), "session", "sessions") + " that the commits name: " + strings.Join(ids, ", "),
+			Why: "no log read here names them: they ran on other machines or in the cloud", Remedy: "run se retro there before the session ends"})
 	}
 	readProject(x, ask, &r)
 	if why := overhaulWhy(ask, since, r.Ops); why != "" {
 		r.Overhaul = overhaul(x, ask, why, now, &r)
 	}
-	return store(x, r, now)
+	return store(x, r, now, clean)
 }
 
 // readLogs reads the sessions' transcripts, the operation log and the step measures since the last retro. Each log
-// that is not there is named in r.
-func readLogs(x sio.IO, r *retro.Report) {
+// that is not there is named in r. It gives the transcripts, by chat. clean takes the private data out of a text.
+func readLogs(x sio.IO, r *retro.Report, clean func(string) string) map[string][]string {
 	lines, err := logLines(x)
 	switch {
 	case err != nil:
@@ -189,6 +194,9 @@ func readLogs(x sio.IO, r *retro.Report) {
 		r.Missing = append(r.Missing, retro.Missing{What: "the operation log " + opLogPath, Why: "there is none", Remedy: "SE writes it with its first command"})
 	}
 	r.OpLog = len(lines) > 0
+	for i, l := range lines {
+		lines[i] = clean(l)
+	}
 	r.Ops = retro.OpLines(lines, r.Since)
 
 	chats, err := x.Harness.Transcripts(r.Since, Transcript(x))
@@ -199,16 +207,10 @@ func readLogs(x sio.IO, r *retro.Report) {
 		}
 		r.Missing = append(r.Missing, m)
 	}
-	var ids []string
-	for id := range chats {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	for _, id := range ids {
-		c := retro.ReadChat(id, chats[id])
-		r.Chats = append(r.Chats, c)
+	r.Chats = retro.ReadChats(chats, clean)
+	for _, c := range r.Chats {
 		if len(c.Bad) > 0 {
-			r.Missing = append(r.Missing, retro.Missing{What: fmt.Sprintf("%d of %d lines of session %s", len(c.Bad), c.Entries, id),
+			r.Missing = append(r.Missing, retro.Missing{What: fmt.Sprintf("%d of %d lines of session %s", len(c.Bad), c.Entries, c.ID),
 				Why: fmt.Sprintf("they are not JSON, line %d first", c.Bad[0]), Remedy: "nothing: the report works from the rest"})
 		}
 	}
@@ -233,6 +235,7 @@ func readLogs(x sio.IO, r *retro.Report) {
 		}
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the time per step of the process", Why: why, Remedy: "the shares by kind of work stand in for it"})
 	}
+	return chats
 }
 
 // cause gives the cause of an error alone: the remedy of a refusal is for the caller of the part, not for the reader.
@@ -267,6 +270,21 @@ func namedSessions(log []sio.Commit) []string {
 			if strings.HasSuffix(t.Key, "-Session") && !slices.Contains(out, t.Value) {
 				out = append(out, t.Value)
 			}
+		}
+	}
+	return out
+}
+
+// elsewhere gives the sessions that the commits name and no chat read here names: their logs are on another machine.
+func elsewhere(log []sio.Commit, chats map[string][]string) []string {
+	var out []string
+	for _, s := range slices.Sorted(slices.Values(namedSessions(log))) {
+		id := path.Base(s)
+		if _, ok := chats[id]; ok || slices.Contains(out, id) {
+			continue
+		}
+		if !slices.ContainsFunc(slices.Collect(maps.Values(chats)), func(ls []string) bool { return retro.Names(ls, id) }) {
+			out = append(out, id)
 		}
 	}
 	return out
@@ -668,22 +686,11 @@ func modulesAbove(p string) []string {
 
 // store scrubs the vault with the private check, writes it, lets obs build its page, and writes the record last:
 // a retro that did not finish is no retro.
-func store(x sio.IO, r retro.Report, now time.Time) (Retro, error) {
-	list, err := private.Load(private.Config{}, x.Home, func(p string) ([]byte, error) {
-		b, err := x.Files.Read(p)
-		if errors.Is(err, sio.ErrNotFound) {
-			return nil, fs.ErrNotExist
-		}
-		return b, err
-	})
-	if err != nil {
-		return Retro{}, err
-	}
+func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (Retro, error) {
 	out := Retro{Report: r, Dir: fmt.Sprintf("%s/retro-%d", retrosDir, r.Number)}
 	files := retro.Vault(r)
 	for _, p := range slices.Sorted(maps.Keys(files)) {
-		text, _ := list.Scrub(hideHome(files[p], x.Home))
-		if err := x.Files.Write(out.Dir+"/"+p, []byte(text), owner); err != nil {
+		if err := x.Files.Write(out.Dir+"/"+p, []byte(clean(files[p])), owner); err != nil {
 			return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, p, err)
 		}
 	}
@@ -696,17 +703,34 @@ func store(x sio.IO, r retro.Report, now time.Time) (Retro, error) {
 	if err != nil {
 		return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, recordFile, err)
 	}
-	line, _ := list.Scrub(hideHome(retro.BottomLine(r), x.Home))
-	out.Text = fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, line, how)
+	out.Text = clean(fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how))
 	return out, nil
 }
 
-// hideHome writes ~ for the person's home folder: obs refuses a page that names it.
-func hideHome(text, home string) string {
-	if len(home) < 2 {
-		return text
+// cleaner gives the function that takes the private data out of a text: the home folder, and all that the private
+// check finds. A text that is cut later goes through it before the cut, as no list knows half a token.
+func cleaner(x sio.IO) (func(string) string, error) {
+	at, _ := setting(x, private.KeyList)
+	where, _ := at.(string)
+	list, err := private.Load(private.Config{List: where}, x.Home, func(p string) ([]byte, error) {
+		b, err := x.Files.Read(p)
+		if errors.Is(err, sio.ErrNotFound) {
+			return nil, fs.ErrNotExist
+		}
+		return b, err
+	})
+	if err != nil {
+		return nil, err
 	}
-	return regexp.MustCompile(regexp.QuoteMeta(home)+`\b`).ReplaceAllString(text, "~")
+	home := func(text string) string { return text }
+	if len(x.Home) > 1 { // obs refuses a page that names it; a project folder of a harness names it with hyphens
+		h := regexp.MustCompile(`(?:` + regexp.QuoteMeta(x.Home) + `|(/)` + regexp.QuoteMeta(harness.ProjectFolder(x.Home)) + `)\b`)
+		home = func(text string) string { return h.ReplaceAllString(text, "$1~") }
+	}
+	return func(text string) string {
+		out, _ := list.Scrub(home(text))
+		return out
+	}, nil
 }
 
 // The files that obs makes of the vault.
