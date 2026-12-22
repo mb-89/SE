@@ -34,7 +34,7 @@ const (
 // state, with the head commit they were derived at.
 type Module struct {
 	Port  sio.HubPort // the port of the instance work
-	Files sio.Files   // the working tree, read only: the input files of the steps
+	Files sio.Files   // the working tree: the input files of the steps, and the items that the person marks (Backlog)
 	// Folder is the base name of the repository's top folder: the name of a foreign project (WQ1.6).
 	Folder string
 	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).

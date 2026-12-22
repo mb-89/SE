@@ -111,6 +111,9 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		}
 		return 0, "", ""
 	}
+	if f, ok := fs.(sio.Files); ok {
+		a.Act = doors.Mark(f, ev)
+	}
 	out := sio.Answer{Event: ev.Kind}
 	v, err := check(h, a)
 	switch {

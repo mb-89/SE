@@ -633,6 +633,9 @@ func Trace(x sio.IO, args []string) cli.Answer {
 	if t.broken != nil {
 		return cli.Fail("cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
 	}
+	if g.inBacklog(args[0]) {
+		return cli.Result(args[0] + " is in the backlog, and out of the trace")
+	}
 	i, near := g.named(args[0])
 	if i < 0 {
 		if len(near) == 0 {

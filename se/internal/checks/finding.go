@@ -72,6 +72,7 @@ func expectations() map[string]string {
 		lookRule:           "what rests on a text was looked at after the text changed",
 		testRule:           "each test names the requirement it verifies",
 		servedRule:         "each requirement is served by a design, by code or by a test",
+		clippedRule:        "nothing outside a backlogged branch links into it (F53.c)",
 		"mod-001":          "only a module's own folder holds the entries of its block list",
 		"tst-001":          "every test passes",
 		"tst-002":          "a test names each contract use and error of the project",

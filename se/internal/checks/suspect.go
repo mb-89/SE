@@ -182,7 +182,7 @@ func (t *checkRun) nameless(g *graph) []string {
 			continue
 		}
 		for _, l := range n.On {
-			if _, _, ok := g.find(l.ID); !ok && reqID.MatchString(l.ID) && !contractUse.MatchString(l.ID) {
+			if _, _, ok := g.find(l.ID); !ok && !g.inBacklog(l.ID) && reqID.MatchString(l.ID) && !contractUse.MatchString(l.ID) {
 				out = append(out, n.ID+" names "+l.ID+", which nothing in the project defines")
 			}
 		}

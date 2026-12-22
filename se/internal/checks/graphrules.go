@@ -18,6 +18,8 @@ import (
 const (
 	testRule   = "trace.test-not-requirement" // a test that names no requirement (F31.b)
 	servedRule = "trace.unserved"             // a requirement that nothing serves (F57.a)
+	// clippedRule is the rule that nothing in the work links to what is in the backlog (F53.c)
+	clippedRule = "trace.clipped"
 )
 
 // graphRule is one rule of the graph. Its findings have no severity: atLevel gives it.
@@ -28,7 +30,7 @@ type graphRule struct {
 
 // graphRules are the rules of the graph; the open looks are a rule of their own, for they ask Git (looks).
 func graphRules() []graphRule {
-	return []graphRule{{testRule, testsWithoutRequirement}, {servedRule, unserved}}
+	return []graphRule{{testRule, testsWithoutRequirement}, {servedRule, unserved}, {clippedRule, linksIntoBacklog}}
 }
 
 // graphIDs are the IDs of the rules of the graph.
@@ -118,6 +120,29 @@ func byFile(nodes []Node, find func(ns []Node) Finding) []Finding {
 		f := find(by[p])
 		f.Path, f.Line = p, by[p][0].Line
 		out = append(out, f)
+	}
+	return out
+}
+
+// linksIntoBacklog is trace.clipped: each link from the work to what is in the backlog. A link out of the backlog is no
+// matter: the graph does not hold what makes it.
+func linksIntoBacklog(g *graph) []Finding {
+	if len(g.clipped) == 0 {
+		return nil
+	}
+	var out []Finding
+	for _, n := range g.nodes {
+		for _, l := range n.On {
+			if _, _, ok := g.find(l.ID); ok || !g.inBacklog(l.ID) {
+				continue
+			}
+			name, too := n.ID, ""
+			if n.ID != n.Path && n.Kind != kindTest { // an item can go into the backlog too, code and a test cannot
+				name, too = n.ID+" ("+n.Path+")", " backlog "+n.ID+" too,"
+			}
+			out = append(out, Finding{Path: n.Path, Line: n.Line, Cause: fmt.Sprintf("%s traces to %s, which is backlogged", name, l.ID),
+				Remedy: "drop the link," + too + " or unbacklog " + l.ID})
+		}
 	}
 	return out
 }
