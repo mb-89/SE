@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
@@ -117,6 +118,33 @@ func TestNextNamesWhatNothingNeeds(t *testing.T) {
 		h.GivenMessages("trace/current", tr)
 		if text := contract(t, h, "agent", nextAsk("person", "s-41")); !strings.Contains(text, c.want) || c.want == "" && strings.Contains(text, "no requirement") {
 			t.Errorf("%v, %v: %q; want in it %q", c.orphans, c.suspects, text, c.want)
+		}
+	}
+}
+
+// F37.d, in a project with the flow tool: what nothing needs goes with the issue that made it so, and the person's bless of
+// that issue is the yes. So the answer sends nobody to ask in the chat.
+func TestNextNamesTheIssueForWhatNothingNeeds(t *testing.T) {
+	for _, c := range []struct {
+		flow bool
+		want string
+	}{
+		{true, "no requirement needs any more: D4, fee.py; remove them on the branch of the issue that made them so, and name each in its hand-in; se check --trace says why"},
+		{false, "no requirement needs any more: D4, fee.py; ask the person, and remove them only on their yes; se check --trace says why"},
+	} {
+		tree := files.NewFake(files.Rules{})
+		seeds := map[string]string{"se.yaml": "project: {name: lamp}\n"}
+		if c.flow {
+			seeds[".flow/flow.html"] = "the flow tool\n"
+		}
+		for p, s := range seeds {
+			if err := tree.Seed(p, []byte(s)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		m := &Module{Files: tree}
+		if got := m.unneededText([]string{"D4", "fee.py"}); got != c.want {
+			t.Errorf("flow %v: %q; want %q", c.flow, got, c.want)
 		}
 	}
 }

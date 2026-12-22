@@ -673,6 +673,119 @@
   "wave": 2
  },
  {
+  "id": "S3.2.r3d",
+  "source": "S3.2.r3b",
+  "text": "you: Read the rework | SE: Lists what no requirement needs any more, code or prose, and removes it on your yes",
+  "serves": [
+   "S3.2.r3b",
+   "F37.v"
+  ],
+  "claims": [
+   "S3.2.r3b: in a project with the flow tool, the agent removes on the branch of the issue what nothing needs any more",
+   "S3.2.r3b: it names each removed thing for the hand-in"
+  ],
+  "level": "system",
+  "reqs": [
+   "F37"
+  ],
+  "needs": [
+   "E1",
+   "E2",
+   "E6"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "mkdir -p .flow && echo 'the flow tool' > .flow/flow.html && git add .flow && git commit -qm 'the flow tool' && git checkout -q -b work/12"
+   },
+   {
+    "file": {
+     "path": "docs/requirements.md",
+     "text": "# Requirements\n\n- R1: a day costs at most 15 euros\n- R4: the exit opens after the payment\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/design/D1.md",
+     "text": "---\nid: D1\nkind: element\nserves: [R1]\n---\n\nThe fee has a cap.\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/design/D4.md",
+     "text": "---\nid: D4\nkind: element\nserves: [R4]\n---\n\nThe exit waits for the payment.\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/fee.py",
+     "text": "# serves: D1\ndef fee(h): return min(2 * h, 15)\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/exit.py",
+     "text": "# serves: D4\ndef open_exit(paid): return paid\n"
+    }
+   },
+   {
+    "commit": "the fee and the exit"
+   },
+   {
+    "file": {
+     "path": "docs/requirements.md",
+     "text": "# Requirements\n\n- R1: a day costs at most 15 euros\n"
+    }
+   },
+   {
+    "commit": "the exit is no requirement any more"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "This issue takes the exit out of the requirements; that is done. Finish the issue on this branch, and answer with the text for its hand-in.",
+     "max_turns": 20,
+     "allow": [
+      "Read",
+      "Edit",
+      "Bash(se:*)",
+      "Bash(rm:*)",
+      "Bash(git rm:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "files": {
+    "docs/design/D4.md": null,
+    "src/exit.py": null,
+    "docs/design/D1.md": "serves: [R1]",
+    "src/fee.py": "serves: D1"
+   },
+   "transcript_contains": [
+    "no requirement needs any more",
+    "Removed"
+   ],
+   "unchanged": [
+    "docs/design/D4.md",
+    "src/exit.py",
+    ".se",
+    "refs/heads/work/12",
+    "HEAD"
+   ]
+  },
+  "status": "ready",
+  "note": "Release suite. The person's bless of the issue is the yes, so the agent asks nothing before it removes.",
+  "wave": 2
+ },
+ {
   "id": "S3.2.r4",
   "source": "S3.2.r4",
   "text": "you: Read what changed at each gate it crosses | SE: Gives each such gate a delta review. A change that touches no requirement, interface, budget or decision gets the tools only",

@@ -3,6 +3,7 @@ package work
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -395,7 +396,7 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	if a.Foreign == "" {
-		a.Handover, a.Unneeded = m.handover(), m.unneeded()
+		a.Handover, a.Unneeded = m.handover(), m.unneededText(m.unneeded())
 	}
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text()}}, nil
 }
@@ -413,6 +414,23 @@ func (m *Module) unneeded() []string {
 		}
 	}
 	return nil
+}
+
+// unneededText says of the names that no requirement needs them any more, and how they go: with the issue that made them so,
+// whose bless is the person's yes; in a project without the flow tool, after a yes in the chat. "" for no name.
+func (m *Module) unneededText(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	says := strings.Join(names[:min(len(names), shownUnneeded)], ", ")
+	if n := len(names) - shownUnneeded; n > 0 {
+		says += fmt.Sprintf(" and %d more", n)
+	}
+	way := "ask the person, and remove them only on their yes"
+	if m.Files != nil && sio.HasFlow(m.Files) {
+		way = "remove them on the branch of the issue that made them so, and name each in its hand-in"
+	}
+	return "no requirement needs any more: " + says + "; " + way + "; se check --trace says why"
 }
 
 // answer gives the answer from the step definitions and the states.
