@@ -132,8 +132,8 @@ type VersionControl interface {
 	// Head gives the newest commit of ref, with no files: one commit, whatever the length of the history (VC1.5). A
 	// ref with no commit gives ErrNotFound.
 	Head(ref string) (Commit, error)
-	// Trailed gives the commits of ref and its ancestors that have a trailer with the key, newest first, each with its ID
-	// and its trailers only: no file list is read. ref may be a range "a..b", the commits of b that a lacks. from says
+	// Trailed gives the commits of ref and its ancestors that have a trailer with the key, newest first, each with its ID,
+	// its date and its trailers only: no file list is read. ref may be a range "a..b", the commits of b that a lacks. from says
 	// where the commits begin: for a range the commits outside it that it builds on, and each commit of the range with
 	// no parent, so from is a alone when b goes on from a and no commit of the range is older; else the oldest commit.
 	Trailed(ref, key string) (cs []Commit, from []string, err error)

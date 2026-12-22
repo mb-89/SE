@@ -352,7 +352,7 @@ func (f *Fake) Trailed(ref, key string) (cs []sio.Commit, from []string, err err
 	for _, a := range ids {
 		c := f.graph.commits[a].out()
 		if c.Trailers.Get(key) != "" {
-			cs = append(cs, sio.Commit{ID: c.ID, Trailers: c.Trailers})
+			cs = append(cs, sio.Commit{ID: c.ID, Date: c.Date, Trailers: c.Trailers})
 		}
 		for _, p := range f.parents(a) {
 			edges[p] = edges[p] || out[p]

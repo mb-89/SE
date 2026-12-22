@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -132,7 +133,7 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 		}
 		log := []any{}
 		for _, c := range cs {
-			log = append(log, map[string]any{"id": c.ID, "trailers": trailerFields(c.Trailers)})
+			log = append(log, map[string]any{"id": c.ID, "date": dateField(c.Date), "trailers": trailerFields(c.Trailers)})
 		}
 		fields["trailed"], fields["from"], where = log, orEmpty(from), where+" "+ref
 	case "show":
@@ -181,13 +182,15 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 
 // commitFields gives the fields of a commit, without its files.
 func commitFields(c sio.Commit) map[string]any {
-	e := map[string]any{"id": c.ID, "date": c.Date.UTC().Format("2006-01-02T15:04:05Z"), "author": c.Author,
+	e := map[string]any{"id": c.ID, "date": dateField(c.Date), "author": c.Author,
 		"message": c.Message}
 	if len(c.Trailers) > 0 {
 		e["trailers"] = trailerFields(c.Trailers)
 	}
 	return e
 }
+
+func dateField(d time.Time) string { return d.UTC().Format("2006-01-02T15:04:05Z") }
 
 func trailerFields(ts sio.Trailers) []any {
 	out := []any{}

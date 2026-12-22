@@ -432,8 +432,8 @@ func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
 // HandoverPath is the project's local handover note (F6): git-ignored, never committed (HND1).
 const HandoverPath = ".se/handover.md"
 
-// handover gives HandoverPath when the local note is newer than the last checkpoint (AB5.7): the commit its head:
-// line names comes before any newer commit with an SE-Step trailer, or the note names no commit. It gives "" with no
+// handover gives HandoverPath when the local note is newer than the last checkpoint (AB5.7): no checkpoint goes on from
+// the commit that its head: line names, a merge brought none that is newer, or the note names no commit. It gives "" with no
 // note, or a note a checkpoint followed. On a clone there is no note: the state comes from the commits only.
 func (m *Module) handover() string {
 	if m.Files == nil {
@@ -457,8 +457,15 @@ func (m *Module) handover() string {
 		return HandoverPath
 	}
 	later, from, err := g.HubGit.Trailed(head+".."+g.head, vc.TrailerStep)
-	if err != nil || !slices.Contains(from, head) { // the commit is not on this branch: the note may still help
+	switch {
+	case err != nil || !slices.Contains(from, head): // the commit is not on this branch: the note may still help
 		later = g.marks
+	case len(from) > 1: // a merge: the dates tell
+		c, err := g.HubGit.Head(head)
+		if err != nil {
+			return ""
+		}
+		later = slices.DeleteFunc(later, func(x sio.Commit) bool { return x.Date.Before(c.Date) })
 	}
 	if len(later) > 0 {
 		return ""

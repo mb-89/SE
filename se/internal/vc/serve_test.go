@@ -224,7 +224,7 @@ func TestAnotherUsersRepository(t *testing.T) {
 	}
 }
 
-// The op trailed gives the checkpoints only, with no message and no file, and where the ref begins.
+// The op trailed gives the checkpoints only, each with its date and no message and no file, and where the ref begins.
 func TestReadCheckpoints(t *testing.T) {
 	f, _ := world(t)
 	first, _ := f.Head("HEAD")
@@ -237,7 +237,7 @@ func TestReadCheckpoints(t *testing.T) {
 		t.Fatalf("trailed: %+v %v", got, err)
 	}
 	want := map[string]any{"from": []string{first.ID},
-		"trailed": []any{map[string]any{"id": id, "trailers": []any{map[string]any{"key": TrailerStep, "value": "1"}}}}}
+		"trailed": []any{map[string]any{"id": id, "date": dateField(first.Date), "trailers": []any{map[string]any{"key": TrailerStep, "value": "1"}}}}}
 	if fs := got.(*msg.Item).Fields; !reflect.DeepEqual(fs, want) {
 		t.Errorf("trailed gives %v; want %v", fs, want)
 	}

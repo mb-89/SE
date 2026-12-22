@@ -249,8 +249,8 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			var ids []string
 			for _, c := range got {
 				ids = append(ids, c.ID)
-				if c.Trailers.Get("SE-Step") == "" || len(c.Files) > 0 {
-					t.Errorf("%s: %+v; want its trailers and no file", ref, c)
+				if c.Trailers.Get("SE-Step") == "" || !c.Date.Equal(date) || len(c.Files) > 0 {
+					t.Errorf("%s: %+v; want its date, its trailers and no file", ref, c)
 				}
 			}
 			slices.Sort(from)

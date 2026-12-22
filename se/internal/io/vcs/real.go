@@ -296,14 +296,14 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
 // range builds on, each with the mark "-", and a commit with no parent is where a history begins.
 func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
-	out, err := r.git("", "log", "--boundary", "--format=%m%H%x1f%P%x1f%(trailers:only,unfold)%x1e", ref, "--")
+	out, err := r.git("", "log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e", ref, "--")
 	if err != nil {
 		return nil, nil, err
 	}
 	oldest := ""
 	for _, part := range strings.Split(out, "\x1e") {
 		f := strings.Split(strings.TrimSpace(part), "\x1f")
-		if len(f) < 3 {
+		if len(f) < 4 {
 			continue
 		}
 		id, outside := f[0][1:], f[0][0] == '-'
@@ -314,7 +314,10 @@ func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err err
 			continue
 		}
 		oldest = id
-		if c := (sio.Commit{ID: id, Trailers: trailers(f[2])}); c.Trailers.Get(key) != "" {
+		if c := (sio.Commit{ID: id, Trailers: trailers(f[3])}); c.Trailers.Get(key) != "" {
+			if c.Date, err = time.Parse(time.RFC3339, f[2]); err != nil {
+				return nil, nil, err
+			}
 			cs = append(cs, c)
 		}
 	}
