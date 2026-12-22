@@ -123,12 +123,18 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	if err != nil {
 		return st, fmt.Errorf("the checkpoints could not be read: %w", err)
 	}
+	tree, err := g.Changed(head.ID) // the files that differ from the head commit now
+	if err != nil {
+		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
+	}
+	f = inGitAt(g, f, head.ID, tree)
+	marks, others, err := copies(vc.Marks(marks), ids, byID, f)
+	if err != nil {
+		return st, err
+	}
 	checkpoint := map[string]string{} // step -> its newest checkpoint commit
 	last := ""                        // the newest checkpoint commit of any step
 	for _, c := range marks {
-		if _, ok := BlessIn(c); ok { // the merge of a blessed step: its checkpoint is in the branch that it merged
-			continue
-		}
 		t := c.Trailers.Get(vc.TrailerStep)
 		id, ok := ids[t]
 		switch {
@@ -153,11 +159,6 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	if last == "" && len(from) > 0 {
 		last = from[0]
 	}
-	tree, err := g.Changed(head.ID) // the files that differ from the head commit now
-	if err != nil {
-		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
-	}
-	f = inGitAt(g, f, head.ID, tree)
 	since := map[string][]string{} // commit -> the files changed since it, uncommitted ones included
 	done := map[string]bool{}
 	of := map[string][]Step{} // commit -> the steps that are compared with it
@@ -177,6 +178,9 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			if s.ownerOf(p) != "" {
 				mine = append(mine, p)
 			}
+		}
+		if len(mine) == 0 && !ok && others[s.ID] {
+			mine = s.Owns
 		}
 		switch {
 		case len(mine) > 0:
@@ -198,6 +202,33 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 		return st, err
 	}
 	return st, st.derive(steps, f, done)
+}
+
+// copies gives marks without two kinds. A bless that names no evidence counts for nothing. A copy of a checkpoint, in the
+// message of a merge, whose output is not the one there now is of an older text: the branch changed it after that checkpoint,
+// or the main branch had a newer one. others names the steps of those.
+func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f sio.Files) (out []sio.Commit, others map[string]bool, err error) {
+	now := map[string]string{} // step -> the hash of its output
+	others = map[string]bool{}
+	for _, c := range marks {
+		id, said := ids[c.Trailers.Get(vc.TrailerStep)], c.Trailers.Get(vc.TrailerOutput)
+		if _, ok := BlessIn(c); ok && said == "" {
+			continue
+		}
+		if id != "" && said != "" && c.Trailers.Get(vc.TrailerVersion) == "" { // SE writes its version, the flow tool does not
+			if now[id] == "" {
+				if now[id], err = OutputHash(byID[id], f); err != nil {
+					return nil, nil, err
+				}
+			}
+			if said != now[id] {
+				others[id] = true
+				continue
+			}
+		}
+		out = append(out, c)
+	}
+	return out, others, nil
 }
 
 // sinceCommit gives the files of the steps that differ from the commit cp now: those that differ between cp and head, and
@@ -344,21 +375,32 @@ func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, 
 			}
 		}
 	}
-	var lines []string
+	lines, err := linesOf(paths, f)
 	if s.DefHash != "" {
-		lines = append(lines, "definition "+s.DefHash)
+		lines = append([]string{"definition " + s.DefHash}, lines...)
 	}
+	return paths, sum([]byte(strings.Join(lines, "\n"))), err
+}
+
+// OutputHash gives the hash of the output of the step s, the value of SE-Output, over the lines that InputHash has for them.
+func OutputHash(s Step, f sio.Files) (string, error) {
+	lines, err := linesOf(s.Owns, f)
+	return sum([]byte(strings.Join(lines, "\n"))), err
+}
+
+// linesOf gives the lines of the files at paths.
+func linesOf(paths []string, f sio.Files) (lines []string, err error) {
 	for _, p := range paths {
 		if strings.HasPrefix(p, "*") {
 			names, err := f.List(".")
 			if err != nil && !errors.Is(err, sio.ErrNotFound) {
-				return nil, "", err
+				return nil, err
 			}
 			for _, n := range names {
 				if OwnerOf([]string{p}, n) != "" {
 					got, err := walk(f, n)
 					if err != nil {
-						return nil, "", err
+						return nil, err
 					}
 					lines = append(lines, got...)
 				}
@@ -367,11 +409,11 @@ func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, 
 		}
 		got, err := walk(f, strings.TrimSuffix(p, "/"))
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		lines = append(lines, got...)
 	}
-	return paths, sum([]byte(strings.Join(lines, "\n"))), nil
+	return lines, nil
 }
 
 // walk gives the lines of the files at p (a folder: each file below it).

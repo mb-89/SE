@@ -23,12 +23,6 @@ const (
 	Failed    = "failed"
 )
 
-// The trailers that the flow tool writes into the message of a merge, beside SE-Step for the step of the issue.
-const (
-	TrailerIssue   = "SE-Issue"   // owner/name#n
-	TrailerBlessed = "SE-Blessed" // "<login> <time>"
-)
-
 // TrailerReview stands in the checkpoint of a gate preparation: the review that a late change asks for. In a checkpoint of a
 // gate it says that SE's checks were enough, so what was said of the gate before counts on.
 const TrailerReview = "SE-Review"
@@ -40,13 +34,13 @@ type Bless struct {
 	At        time.Time
 }
 
-// BlessIn gives the bless that the commit c records; false for none.
+// BlessIn gives the bless that the mark c records; false for none.
 func BlessIn(c sio.Commit) (Bless, bool) {
-	by, at, _ := strings.Cut(strings.TrimSpace(c.Trailers.Get(TrailerBlessed)), " ")
+	by, at, _ := strings.Cut(strings.TrimSpace(c.Trailers.Get(vc.TrailerBlessed)), " ")
 	if by == "" {
 		return Bless{}, false
 	}
-	b := Bless{By: by, Issue: c.Trailers.Get(TrailerIssue), Commit: c.ID, At: c.Date}
+	b := Bless{By: by, Issue: c.Trailers.Get(vc.TrailerIssue), Commit: c.ID, At: c.Date}
 	if t, err := time.Parse(time.RFC3339, at); err == nil {
 		b.At = t
 	}
@@ -167,7 +161,7 @@ func (s Step) Judged() bool {
 
 // judge finds the bless that counts for each gate, and what the others wait for. marks are the checkpoints and the merges of
 // blessed steps, newest first, and ids gives the step of a trailer. A bless counts while neither the report nor the gate
-// preparation has a newer checkpoint: it is on the text that the person saw. A checkpoint of the gate that says that SE's
+// preparation has a newer checkpoint with other evidence: it is on the text that the person saw. A checkpoint of the gate that says that SE's
 // checks were enough lets the older word stand.
 func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, f sio.Files, done map[string]bool) error {
 	for _, s := range steps {
@@ -177,9 +171,13 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 		newer, review, carried := "", "", false // the step of the newest checkpoint that counts, and the review it asks for
 		var b Bless
 		blessed := false
-		for _, c := range marks {
+		for i, c := range marks {
 			id := ids[c.Trailers.Get(vc.TrailerStep)]
 			if id != s.ID && !slices.Contains(s.Inputs, id) || carried && id != s.ID {
+				continue
+			}
+			said, ok := BlessIn(c)
+			if ok = ok && id == s.ID; !ok && again(c, marks[i+1:], ids) {
 				continue
 			}
 			review = c.Trailers.Get(TrailerReview)
@@ -187,10 +185,7 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 				carried = true
 				continue
 			}
-			newer = id
-			if id == s.ID {
-				b, blessed = BlessIn(c)
-			}
+			newer, b, blessed = id, said, ok
 			break
 		}
 		if blessed {
@@ -216,6 +211,15 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 		}
 	}
 	return nil
+}
+
+// again says whether the checkpoint c is the one before it of its step once more, with the same evidence: a squash of a branch
+// that began on another branch brings the checkpoints of that branch a second time. ids gives the step of a trailer.
+func again(c sio.Commit, older []sio.Commit, ids map[string]string) bool {
+	step := func(m sio.Commit) string { return ids[m.Trailers.Get(vc.TrailerStep)] }
+	i := slices.IndexFunc(older, func(m sio.Commit) bool { return step(m) == step(c) })
+	same := func(key string) bool { return c.Trailers.Get(key) == older[i].Trailers.Get(key) }
+	return i >= 0 && c.Trailers.Get(vc.TrailerOutput) != "" && same(vc.TrailerInputs) && same(vc.TrailerOutput) && same(TrailerReview)
 }
 
 // Text gives the text of the file p, or of every text file below the folder p.

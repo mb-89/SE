@@ -8,7 +8,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
-	wstate "se/internal/work/state"
+	"se/internal/vc"
 )
 
 // Rung is a rung of the autonomy scale of the method, lowest first.
@@ -129,7 +129,7 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 // it merges what the person blessed (F61.d).
 func writesBless(r shell.Run) bool {
 	return shell.Program(r.Words[0]) == "git" && (slices.Contains(r.Words, "commit") || slices.Contains(r.Words, "commit-tree")) &&
-		(strings.Contains(r.Line, wstate.TrailerBlessed) || strings.Contains(strings.Join(r.Words, "\n"), wstate.TrailerBlessed))
+		(strings.Contains(r.Line, vc.TrailerBlessed) || strings.Contains(strings.Join(r.Words, "\n"), vc.TrailerBlessed))
 }
 
 // closes says whether one of the commands runs closes an issue by hand.

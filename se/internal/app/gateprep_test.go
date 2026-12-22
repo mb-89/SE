@@ -187,7 +187,11 @@ func TestPointsForALaterChapter(t *testing.T) {
 // blesses merges the branch of the gate as the flow tool does, once the person blessed its issue.
 func blesses(t *testing.T, x sio.IO, gate string) {
 	t.Helper()
-	if _, err := x.VCS.CommitEmpty("Merge work/"+gate, outputs.Blessed(gate)); err != nil {
+	ts, err := outputs.Blessed(x.VCS, gate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.VCS.CommitEmpty("Merge work/"+gate, ts); err != nil {
 		t.Fatal(err)
 	}
 	if st, err := state.ReadStatus(x); err != nil || st.Gate[gate] != "passed" {
@@ -218,13 +222,23 @@ func TestTheIssueOfAGate(t *testing.T) {
 	}
 	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the reviewer says passed; the report is in ch5/gate/ |",
 		`| CH1 | point OP1 of the report goes to chapter 6: who pays \| when? | settle it before this gate |`, "| OP1 | F12 Cold start is in the backlog (docs/f12.md) | no customer asks | decision | `it stays` or `into the work` | it stays |  |",
-		"Bottom line: the reviewer says passed."} {
+		"Bottom line: the reviewer says passed. A small fix can wait: bless with the line \"forward to #12: the fix\""} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
 		}
 	}
 	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" || len(st.Open) > 0 {
 		t.Errorf("the gate is %q, open steps %v, %v; want it to wait, and the text to be no change", st.Gate["gate-5"], st.Open, err)
+	}
+	blesses(t, x, "gate-5")
+	write("ch5/a/a.md", "another text")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "the chapter is handed over again")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", "Once more. "+review("passed"))
+	ends(t, x, "", "gate-5", ":work/gate-5.2, then new step .se/issues/gate-5.2.md with the flow tool")
+	if b, err := x.Files.Read(".se/issues/gate-5.2.md"); err != nil || !strings.HasPrefix(string(b), "---\ntemplate: step\nid: gate-5.2\nstep: gate-5\nestimate_min: 15\n---\n# gate-5.2 ") {
+		t.Errorf("%v, the text of the second issue:\n%s", err, b)
 	}
 }
 

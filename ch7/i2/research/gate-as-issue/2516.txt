@@ -43,7 +43,8 @@ A gate is an issue with less in it:
 - The agents write the preparation, the report and the repairs as files on a branch. Then they hand in one issue with the
   result, and it waits in the cockpit like every other.
 - **Bless:** the gate is passed. The flow tool merges the branch.
-- **Bless with changes:** the agent makes your changes and hands the gate in again. You bless the new result.
+- **Bless with a fix for later:** the gate is passed. You write `forward to #2712: <fix>`, and the fix is an open point of that issue
+  (#2597). There is no second bless.
 - **Send back:** the gate is not passed. The agent repairs the chapter with your words, and a new review follows.
 
 What you will see:
@@ -63,7 +64,7 @@ Outcome: a gate passes only by the bless of its issue, with who and when.
 | ID | Question | Met | ! | Evidence |
 |---|---|---|---|---|
 | O1 | Is it one thing? | yes | | "Let a gate pass only by the bless of its issue." |
-| O2 | Which checks show it is done? | yes | | F61.d: `TestALineInTheReportPassesNoGate`, the line of a report and the bless of another step pass no gate; the bless of its issue does. F61.d: `TestAgentWritesNoBlessByHand`, an agent that writes the lines into a commit is refused. F61.d: `TestTheIssueOfAGate`, the text has what you decide on, and the flow tool accepts it. Q9.b: `TestBlessIn`, who, when and which issue. F61.a: `TestAChangeOpensTheGateAgain`. The verdict part of IT37 (Q9.b). |
+| O2 | Which checks show it is done? | yes | | F61.d: `TestALineInTheReportPassesNoGate`, the line of a report and the bless of another step pass no gate; the bless of its issue does. F61.d: `TestAgentWritesNoBlessByHand`, an agent that writes the lines into a commit is refused. F61.d: `TestTheIssueOfAGate`, the text has what you decide on, and the flow tool accepts it. Q9.b: `TestBlessIn`, who, when and which issue. F61.a: `TestAChangeOpensTheGateAgain`. F61.d: `TestTheBlessOutlivesASquash` and `TestASquashBlessesOnlyItsEvidence`. The verdict part of IT37 (Q9.b). |
 | O3 | Do the run flags follow the criteria? | yes | | Design and Implementation run in an API session: nothing needs you while it is built. Neither is trivial: it decides what passes a gate. |
 
 Bottom line: a gate is an issue; your bless passes it, and the merge brings the bless into the project.
@@ -82,12 +83,21 @@ that the tool has today.
 - `SE-Issue: mb-89/SE#2516`
 - `SE-Blessed: <GitHub name> <time>`
 - `SE-Step: gate-6`
+- `SE-Inputs: <hash>` and `SE-Output: <hash>`
+
+The two hashes name the evidence: what the gate read, and its report. The end of each step writes them already into its commit;
+`SE-Output` is new there. The bless counts for that evidence, whatever way the branch was merged.
+
+A squash drops the commits of the branch, and with them the end of each step. So the message of a squash also holds the
+newest end of each other step of the branch, before the bless: `SE-Step`, `SE-Inputs`, `SE-Output` and, for a review of a late
+change, `SE-Review`. `vc.Marks` reads each of them as if it were a commit. Such a copy counts only while the output of the step
+is the one that its hash names. A text that changed on the branch after its step ended is therefore seen, as before.
 
 The first two stand in the merge of every issue that you blessed. What the flow let in by its own rule has none. SE reads the
 history that it reads anyway for `SE-Step`, so it asks GitHub nothing and starts no more Git.
 
-**3. The state** (`judge` in `se/internal/work/state/verdict.go`). A gate is passed when such a merge is newer than the last
-end of its preparation and of its report. A later change of the chapter opens it again, as today. A gate is "not ready", "open"
+**3. The state** (`judge` in `se/internal/work/state/verdict.go`). A gate is passed when such a bless is newer than the last
+end of its preparation and of its report with other evidence. The same end that comes in a second time, with another branch, changes nothing. A later change of the chapter opens it again, as today. A gate is "not ready", "open"
 or "passed". "Failed" is no state any more: a gate that you sent back is not merged, and its issue says why.
 
 **4. The report.** The line `Verdict:` says what the reviewer thinks. With "passed" the gate is ready for you. With "passed with
@@ -96,7 +106,8 @@ the whole chapter after "failed" (#2518).
 
 **5. The text of the issue** (`se/internal/app/handin.go`). `se gate-6` ends the gate, writes the text into
 `.se/issues/gate-6.md` and says how to hand it in. The text comes from the report: one row for the result, a choice for each
-open point with the place where it goes, and a question for each backlogged item (#2517).
+open point with the place where it goes, and a question for each backlogged item (#2517). One sentence says how you forward a
+fix. The first issue of the gate is `gate-6`. After a bless the next one is `gate-6.2`: SE counts the blesses of the gate in Git.
 
 **6. What goes.** The question y or N of `se gate-6`; the request `gate/verdict`, its answer in the daemon and its two ports; its
 place among the reserved acts; the lines `SE-Verdict`, `SE-Fix`, `SE-Verdict-Of` and `SE-Backlog`; the commit of a verdict and
@@ -105,9 +116,9 @@ calls any more. The buttons that #2568 planned for a gate go too.
 
 | ID | Question | Met | ! | Evidence |
 |---|---|---|---|---|
-| D1 | Are all interfaces named? | yes | | The template `step` and `new step` of se-flow; the lines `SE-Issue`, `SE-Blessed` and `SE-Step` in the message of a merge; `BlessIn`, `States.Blessed` and `States.HandIn` in `se/internal/work/state`; the file `.se/issues/<gate>.md`. |
-| D2 | Does it change a contract? | yes | | `gate/verdict` goes, and the state `failed` of a gate goes. Nothing comes. |
-| D3 | Which traps could sink the implementation? | yes | | 1. A squash drops the end of the gate, `SE-Step` with `SE-Inputs`, from the history. Then SE asks for the gate again. So the project merges with merge commits, as SE's does. 2. On a branch, a forged line would count until the merge. An agent's commit with that line is refused by the guard, but a script gets by. Only what the flow tool merges reaches `main`. 3. A gate that opens a second time needs a new issue, and so a new ID, such as `gate-6.2`: the text names the step in a line of its own. 4. The merge of another step must bless nothing here: `TestALineInTheReportPassesNoGate`. |
+| D1 | Are all interfaces named? | yes | | The template `step` and `new step` of se-flow; the lines `SE-Issue`, `SE-Blessed`, `SE-Step`, `SE-Inputs` and `SE-Output` in the message of a merge; `Marks` in `se/internal/vc`; `BlessIn`, `States.Blessed` and `States.HandIn` in `se/internal/work/state`; the file `.se/issues/<gate>.md`. |
+| D2 | Does it change a contract? | yes | | `gate/verdict` goes, and the state `failed` of a gate goes. The line `SE-Output` comes into the commit that ends a step. |
+| D3 | Which traps could sink the implementation? | yes | | 1. A squash drops the end of each step from the history: the flow tool writes them into its message (`TestTheBlessOutlivesASquash`). A squash by hand on the page of GitHub does not, and the gate then waits. 2. On a branch, a forged line would count until the merge. An agent's commit with that line is refused by the guard, but a script gets by. Only what the flow tool merges reaches `main`. 3. The message of a squash that brings in the end of a gate, but is the bless of another issue, must bless no gate; nor may a report that changed after its end: `TestASquashBlessesOnlyItsEvidence`. 4. The merge of another step must bless nothing here: `TestALineInTheReportPassesNoGate`. |
 | D4 | Will the implementation be trivial? | no | | It changes what passes a gate, and it needs a new form in the flow tool. |
 | D5 | Can the implementation run in an API session? | yes | | Fake Git, fake clock, and one walk with the real programs in a sandbox. |
 | D7 | Does the module state only things about itself? | yes | | The flow tool states who blessed. The Work queue derives the state of the gate from it. |
@@ -118,7 +129,7 @@ calls any more. The buttons that #2568 planned for a gate go too.
 |---|---|---|---|
 | CH1 | The bless comes back with the merge | SE asks GitHub | SE asks GitHub nothing. Git has the history already. |
 | CH2 | One form for any step | A form for gates | Every step of the process will go through the issues. |
-| CH3 | A bless with changes needs a second bless, for the changed result | The gate counts as passed at once | The flow tool works so for every issue. The earlier design had no second look after "passed with fixes". |
+| CH3 | A bless with changes is a bless and a fix forwarded to a later issue | A gate that is passed with a list of fixes of its own | The flow tool has the way for every issue (#2597). Other words beside a bless go back to the agent, as for every issue. |
 | CH4 | You see a gate only when its reviewer says "passed" | You see a gate that its reviewer failed | There is nothing to bless yet. What the reviewer found stands in the report. |
 | CH5 | `se gate-6` writes the text of the issue | The agent writes it | The text cannot leave out a point of the report. |
 

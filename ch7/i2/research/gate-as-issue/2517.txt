@@ -51,8 +51,8 @@ What changes, at three moments:
 What you will see:
 
 - The agent works through the notes with you before a gate. SE names every open one at once, not one after the other.
-- In the issue of the gate (#2516) you say per backlogged item that it stays: bless its line. If you want one in the work, say so
-  in the bless with changes. The agent takes the mark off on the branch, and you see the gate once more.
+- In the issue of the gate (#2516) you say per backlogged item that it stays: bless its line. If you want one in the work, forward it
+  with the bless to the issue that shall do it: `forward to #2712: F12 goes into the work`. The gate is passed at once.
 
 A note that comes in after the preparation belongs to the next gate or to the retro.
 
@@ -98,8 +98,8 @@ section. With no such point nothing is asked. So the section is checked here and
 issue: its ID, its title, its file and its reason, with the question "`it stays` or `into the work`". Without a reason it says
 "no reason given". Each gate asks anew, for each gate has its own issue.
 
-Your answer needs no record of its own. "It stays" changes nothing. "Into the work" is a change of a file on the branch of the
-gate, and it counts with the merge. So the file `docs/review/gate-6.md`, its template and the line "work on:" of `/se:next` are
+Your answer needs no record of its own. "It stays" changes nothing. "Into the work" is a fix that you forward to a later
+issue (#2597), and that issue takes the mark off the item. So the file `docs/review/gate-6.md`, its template and the line "work on:" of `/se:next` are
 not needed.
 
 **4. The collector runs.** The finished build of #2662 keeps the open notes and does not start the collector. So this issue

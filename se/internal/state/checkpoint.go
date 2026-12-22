@@ -64,10 +64,6 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	if a != nil {
 		return *a
 	}
-	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
-	if err != nil {
-		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
-	}
 	page, err := list(x, model, step, left)
 	if err != nil {
 		return cli.Fail("cannot write "+manifestPath+" ("+err.Error()+")", "run se "+step.ID+" again")
@@ -75,7 +71,11 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	if page != "" && !slices.Contains(changed, page) {
 		changed, left = append(changed, page), slices.DeleteFunc(left, func(p string) bool { return p == page })
 	}
-	ts := append(trailers(step.ID, hash), ran...)
+	ts, err := trailers(x, model, step)
+	if err != nil {
+		return cli.Fail("cannot read the files of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+	}
+	ts = append(ts, ran...)
 	for _, l := range late {
 		if l.Size != SizeTools {
 			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
@@ -286,9 +286,16 @@ func changes(g sio.VersionControl) ([]string, error) {
 	return slices.DeleteFunc(ps, func(p string) bool { return strings.HasSuffix(p, "/") }), err
 }
 
-// trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
-func trailers(id, hash string) sio.Trailers {
-	return sio.Trailers{{Key: "SE-Step", Value: id}, {Key: "SE-Version", Value: Version}, {Key: vc.TrailerInputs, Value: hash}}
+// trailers are the trailers of a checkpoint of the step s now (C02, C42): the hash of its inputs, and that of its output, by
+// which a copy of the checkpoint in the message of a squash is known to be of the text there.
+func trailers(x sio.IO, model []Step, s Step) (sio.Trailers, error) {
+	f := wstate.InGit(x.VCS, x.Files)
+	_, in, err := Inputs(f, model, s)
+	if err != nil {
+		return nil, err
+	}
+	out, err := wstate.OutputHash(workStep(s), f)
+	return sio.Trailers{{Key: vc.TrailerStep, Value: s.ID}, {Key: vc.TrailerVersion, Value: Version}, {Key: vc.TrailerInputs, Value: in}, {Key: vc.TrailerOutput, Value: out}}, err
 }
 
 // stepFor is the start of a checkpoint of the step id (C02): in an SE project, on a work branch, a step of the
@@ -407,11 +414,11 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}
-	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
+	ts, err := trailers(x, model, step)
 	if err != nil {
-		return cli.Fail("cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+		return cli.Fail("cannot read the files of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(trailers(id, hash), sio.Trailer{Key: "SE-Reason", Value: args[3]}))
+	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(ts, sio.Trailer{Key: "SE-Reason", Value: args[3]}))
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}

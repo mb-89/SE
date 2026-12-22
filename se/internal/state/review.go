@@ -88,7 +88,7 @@ func brief(ids []string) string {
 }
 
 // Base gives the commit on which the gate was last reviewed: the newest checkpoint of its report, or the merge that brought it in
-// blessed. false for a gate that has none, and for one whose history is gone, as after a squash.
+// blessed. false for a gate that has none.
 func Base(g sio.VersionControl, gate Step) (string, bool, error) {
 	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
 		return "", false, nil
@@ -97,7 +97,7 @@ func Base(g sio.VersionControl, gate Step) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	for _, c := range cs {
+	for _, c := range vc.Marks(cs) {
 		if id := c.Trailers.Get(vc.TrailerStep); (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) && c.Trailers.Get(wstate.TrailerReview) == "" {
 			return c.ID, true, nil
 		}
@@ -274,9 +274,9 @@ type Late struct {
 // Carry writes that what was said of the gate stands for the text of now, which SE checked alone (F37.e), and gives the line
 // that says so.
 func (l Late) Carry(x sio.IO, model []Step) (string, *cli.Answer) {
-	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, l.Gate)
+	ts, err := trailers(x, model, l.Gate)
 	if err == nil {
-		_, err = x.VCS.CommitEmpty(l.Gate.ID+": "+l.Says(), append(trailers(l.Gate.ID, hash), sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()}))
+		_, err = x.VCS.CommitEmpty(l.Gate.ID+": "+l.Says(), append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()}))
 	}
 	if err != nil {
 		a := cli.Fail("cannot write that the checks were enough for "+l.Gate.ID+" ("+err.Error()+")", "se "+l.Gate.ID)
