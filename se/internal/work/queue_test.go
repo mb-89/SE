@@ -1,7 +1,6 @@
 package work
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 
@@ -84,5 +83,3 @@ func TestQuietRefreshReadsTheSame(t *testing.T) {
 		t.Errorf("a refresh made %d reads; want 1 (the forge door answers it with 304)", got)
 	}
 }
-
-func toText(v any) string { b, _ := json.Marshal(v); return string(b) }

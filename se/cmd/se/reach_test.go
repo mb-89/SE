@@ -23,9 +23,9 @@ func unlinked() map[string]string {
 		"se/internal/private":      "no card connects it",
 		"se/internal/process/vale": "no card connects it",
 		"se/internal/templates":    "no card connects it",
-		"se/internal/vc/worktree":  "no card connects it: se-flow makes the worktrees",
+		"se/internal/vc/worktree":  "no card connects it; se-flow makes no worktrees",
 		"se/process/templates":     "se/internal/templates reads them",
-		"se/internal/work/push":    "no card connects it: se-flow pushes the work",
+		"se/internal/work/push":    "push/package pushes with it: WQ4.2",
 	}
 }
 
