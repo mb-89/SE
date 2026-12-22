@@ -82,6 +82,14 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	edit("the import is gone", "a/a.go", "package a\n\nfunc F() {}\n", 0) // the taught list never had it
 	edit("another package", "a/a.go", "package z\n", 1)
 	edit("a build line", "a/a.go", string(constrained), 1)
+	plain := list
+	list = strings.Replace(list, `"GoFiles": ["a.go"]`, `"EmbedPatterns": ["all:page", "x.html"], "EmbedFiles": ["x.html"], "GoFiles": ["a.go"]`, 1)
+	const embeds = "package a\n\n//go:embed x.html all:page\n//go:embed x.html\nvar page string\n"
+	edit("a line of embedded files", "a/a.go", embeds, 1)
+	edit("an edit beside it", "a/a.go", embeds+"\nfunc F() {}\n", 0)
+	edit("another embedded file", "a/a.go", strings.Replace(embeds, "all:page", "y.html", 1), 1)
+	list = plain
+	edit("no embedded file", "a/a.go", "package a\n", 1)
 	edit("a new file", "a/new.go", "package a\n", 1)
 	edit("a file that is gone", "a/new.go", "", 0) // the taught list never had it
 	edit("a file of the package that is gone", "c/c.go", "", 1)

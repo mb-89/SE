@@ -132,20 +132,18 @@ func (p goPackage) embeds() bool {
 }
 
 // same says whether the Go file c of the package in the folder dir gives go list what it gave before: the package's name,
-// no build line and no embedded file, and with the files beside it the same imports.
+// no build line, and with the files beside it the same imports and the same lines of embedded files.
 func (p goPackage) same(x sio.IO, dir, c string) bool {
-	name, files, imports := p.Name, p.GoFiles, p.Imports
+	name, files, imports, patterns := p.Name, p.GoFiles, p.Imports, p.EmbedPatterns
 	switch f := path.Base(c); {
-	case p.embeds():
-		return false // the line that names the embedded files can be gone
 	case slices.Contains(p.TestGoFiles, f):
-		files, imports = p.TestGoFiles, p.TestImports
+		files, imports, patterns = p.TestGoFiles, p.TestImports, p.TestEmbedPatterns
 	case slices.Contains(p.XTestGoFiles, f):
-		name, files, imports = p.Name+"_test", p.XTestGoFiles, p.XTestImports
+		name, files, imports, patterns = p.Name+"_test", p.XTestGoFiles, p.XTestImports, p.XTestEmbedPatterns
 	case !slices.Contains(files, f):
 		return false // cgo's, or left out by a build line
 	}
-	var now []string
+	var now, embeds []string
 	for _, f := range files {
 		b, err := x.Files.Read(path.Join(dir, f))
 		if err != nil {
@@ -156,8 +154,13 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 			return false
 		}
 		if head := b[:file.Name.Pos()-1]; f == path.Base(c) && (bytes.Contains(head, []byte("//go:build")) ||
-			bytes.Contains(head, []byte("+build")) || bytes.Contains(b, []byte("//go:embed"))) {
+			bytes.Contains(head, []byte("+build"))) {
 			return false
+		}
+		for l := range strings.Lines(string(b)) {
+			if names, ok := strings.CutPrefix(l, "//go:embed"); ok { // a quoted name is another one here: then go is asked
+				embeds = append(embeds, strings.Fields(names)...)
+			}
 		}
 		for _, i := range file.Imports {
 			ip, _ := strconv.Unquote(i.Path.Value)
@@ -165,5 +168,6 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 		}
 	}
 	slices.Sort(now)
-	return slices.Equal(slices.Compact(now), imports)
+	slices.Sort(embeds)
+	return slices.Equal(slices.Compact(now), imports) && slices.Equal(slices.Compact(embeds), patterns)
 }

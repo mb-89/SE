@@ -30,7 +30,9 @@ type goPackage struct {
 	Deps, GoFiles, TestGoFiles, XTestGoFiles    []string
 	Imports, TestImports, XTestImports          []string
 	EmbedFiles, TestEmbedFiles, XTestEmbedFiles []string
-	Error                                       *struct{ Err string }
+	// What the //go:embed lines name.
+	EmbedPatterns, TestEmbedPatterns, XTestEmbedPatterns []string
+	Error                                                *struct{ Err string }
 	// The other files of its folder that a build can take: cgo, C and assembler, and the Go files that this system or
 	// its cgo leaves out (a sealed run has no cgo, go list has).
 	CgoFiles, IgnoredGoFiles, CFiles, CXXFiles, MFiles, HFiles, FFiles, SFiles, SwigFiles, SwigCXXFiles, SysoFiles []string
@@ -46,7 +48,7 @@ func (p goPackage) sources() []string {
 // -deps`). Go must not ask git for the state of the repository: nothing here reads it.
 func goListArgs() []string {
 	return []string{"list", "-buildvcs=false", "-deps", "-test", "-json=ImportPath,Name,Dir,Standard,ForTest,Deps,Imports,TestImports,XTestImports,GoFiles,TestGoFiles,XTestGoFiles," +
-		"EmbedFiles,TestEmbedFiles,XTestEmbedFiles,CgoFiles,IgnoredGoFiles,CFiles,CXXFiles,MFiles,HFiles,FFiles,SFiles," +
+		"EmbedFiles,TestEmbedFiles,XTestEmbedFiles,EmbedPatterns,TestEmbedPatterns,XTestEmbedPatterns,CgoFiles,IgnoredGoFiles,CFiles,CXXFiles,MFiles,HFiles,FFiles,SFiles," +
 		"SwigFiles,SwigCXXFiles,SysoFiles", "./..."}
 }
 
