@@ -80,12 +80,14 @@ func newFaultRig(t *testing.T) *faultRig {
 		t.Fatal(err)
 	}
 	for _, kv := range os.Environ() {
-		if k, _, _ := strings.Cut(kv, "="); k != hub.DirEnv && k != "XDG_RUNTIME_DIR" && k != "XDG_CONFIG_HOME" && k != "HOME" {
+		if k, _, _ := strings.Cut(kv, "="); k != hub.DirEnv && k != "XDG_RUNTIME_DIR" && k != "XDG_CONFIG_HOME" && k != "HOME" &&
+			k != "APPDATA" && k != "LOCALAPPDATA" && k != "USERPROFILE" {
 			r.env = append(r.env, kv)
 		}
 	}
 	r.env = append(r.env, "XDG_RUNTIME_DIR="+filepath.Join(tmp, "xdg"), "XDG_CONFIG_HOME="+filepath.Join(tmp, "cfg"),
-		"HOME="+filepath.Join(tmp, "home"))
+		"HOME="+filepath.Join(tmp, "home"), "USERPROFILE="+filepath.Join(tmp, "home"), // the last three: Windows
+		"APPDATA="+filepath.Join(tmp, "cfg"), "LOCALAPPDATA="+filepath.Join(tmp, "home", "local"))
 	r.hub = hub.Real{Dir: filepath.Join(tmp, "xdg", "se"), Doors: hub.Doors{Files: files.Private, Clock: clock.Real{}}}
 	t.Cleanup(func() { real.StopHub(r.pid()) })
 	r.run("next")

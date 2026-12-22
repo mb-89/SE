@@ -38,7 +38,7 @@ type Real struct {
 }
 
 // marks begins the name of a mark's file in its folder.
-const marks = "/se-mark-"
+const marks = "se-mark-"
 
 // shortName is a part of a path that may be the short form of a longer name.
 var shortName = regexp.MustCompile(`~\d`)
@@ -79,7 +79,7 @@ func Open(root string) (*Real, error) {
 	}
 	for _, d := range []string{".git", ".se"} {
 		if fi, err := os.Stat(filepath.Join(abs, d)); err == nil && fi.IsDir() {
-			r.mark = fmt.Sprintf("%s%s%d-%d-", d, marks, os.Getpid(), uintptr(r.h))
+			r.mark = fmt.Sprintf("%s/%s%d-%d-", d, marks, os.Getpid(), uintptr(r.h))
 			break
 		}
 	}
@@ -189,7 +189,7 @@ func (r *Real) change(action uint32, rel string) {
 	gone := action == windows.FILE_ACTION_REMOVED || action == windows.FILE_ACTION_RENAMED_OLD_NAME
 	came := action == windows.FILE_ACTION_ADDED || action == windows.FILE_ACTION_RENAMED_NEW_NAME
 	switch {
-	case skip(rel) || strings.HasPrefix(rel, ".se"+marks): // also the mark of another watcher
+	case skip(rel) || strings.HasPrefix(rel, ".se/"+marks): // also the mark of another watcher
 	case shortName.MatchString(rel): // it may be a short name (RUNNER~1), which no reader knows
 		r.send(sio.Change{Lost: true, Err: errors.New("watch: a change under the short name " + rel)})
 	case gone && r.dirs[rel]:
