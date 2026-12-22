@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/owner",
+    "rule": "doc.unknown",
+    "observed": "\"me\"",
+    "allowed": "type, id, template, body, probability, impact, tripwire, fallback, from, check, state"
+  }
+]
