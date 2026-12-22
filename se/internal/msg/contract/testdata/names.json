@@ -319,9 +319,7 @@
     "Kind": "value",
     "Type": "step",
     "Answers": "",
-    "Default": {
-      "fixture": "step/every-gate-not-ready.yaml"
-    }
+    "Default": {}
   },
   "steps/resolved": {
     "Kind": "value",

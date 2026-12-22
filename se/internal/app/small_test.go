@@ -409,6 +409,20 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
 		}
+		if s.Gate { // the reviewer gets the chapter and the method, and nothing else (F61.b)
+			code, out, _ := run(x, "", s.ID)
+			_, brief, ok := strings.Cut(out, "start a reviewer with a fresh context, and give it only this:")
+			n := strings.TrimPrefix(s.ID, "gate-")
+			for _, w := range []string{"Review " + s.ID, "ch" + n + "/gate-prep/", "round 1 understand", "round 8 verdict", "Write the report into ch" + n + "/gate/"} {
+				ok = ok && strings.Contains(brief, w)
+			}
+			for m := '1'; m <= '7'; m++ {
+				ok = ok && (string(m) == n || !strings.Contains(brief, "ch"+string(m)+"/"))
+			}
+			if code != 0 || !ok {
+				t.Errorf("se %s before its review: %d %q", s.ID, code, out)
+			}
+		}
 		exit := 0
 		for _, h := range s.Holds {
 			path := h.In
