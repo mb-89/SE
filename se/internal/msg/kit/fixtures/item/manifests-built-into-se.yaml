@@ -2592,13 +2592,13 @@
       - internal/delegate
       - internal/issues
     commands:
-      - help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
+      - help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead. In a project that se-flow manages, the flow has the next step, and the answer says how to ask for it.
         name: next
         needs_agent: true
         places:
-          session: proposes the step; a yes starts it
+          session: gives the answer - a yes starts the step it proposes; where the flow has the next step, make the call that the answer names
           shell: prints the proposed step and its reason
-          tool: gives the agent the next step for its role
+          tool: gives the agent the next step for its role; in a project that se-flow manages, the call that gives it
         purpose: propose the next step toward the goal, with its reason
         request: next/get
       - help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
@@ -2625,7 +2625,7 @@
     element: work
     help:
       - kind: command
-        text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
+        text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead. In a project that se-flow manages, the flow has the next step, and the answer says how to ask for it.
         topic: next
       - kind: command
         text: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
@@ -2783,7 +2783,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: fc8b168e4f30
+  hash: 462ea1216537
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

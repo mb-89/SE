@@ -290,3 +290,12 @@ func TestAnOldQueueOnTheBand(t *testing.T) {
 		}
 	}
 }
+
+// In a project that se-flow manages the band names no step of SE: the flow has the next one.
+func TestTheFlowOnTheBand(t *testing.T) {
+	f, err := Render(sio.Value{Provided: true, Messages: []msg.Message{&msg.State{Type: "state", V: 1, Kind: "status",
+		Values: map[string]any{"flow": true, "steps": map[string]string{"6.1": "green"}}}}}, sio.Value{})
+	if err != nil || f.Step != "the flow has the next step" {
+		t.Errorf("the band says %q, %v; want that the flow has the next step", f.Step, err)
+	}
+}

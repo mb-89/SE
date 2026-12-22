@@ -4,11 +4,11 @@ element: work
 commands:
   - name: next
     purpose: propose the next step toward the goal, with its reason
-    help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
+    help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead. In a project that se-flow manages, the flow has the next step, and the answer says how to ask for it.
     places:
       shell: prints the proposed step and its reason
-      session: proposes the step; a yes starts it
-      tool: gives the agent the next step for its role
+      session: gives the answer - a yes starts the step it proposes; where the flow has the next step, make the call that the answer names
+      tool: gives the agent the next step for its role; in a project that se-flow manages, the call that gives it
     request: next/get
     needs-agent: true # AB6 T1: the typed /se:next needs the agent's judgement or context
   - name: push

@@ -209,6 +209,9 @@ func after(x sio.IO) []string {
 	if err != nil {
 		return nil
 	}
+	if st.Flow {
+		return []string{wstate.FlowNext, wstate.FlowRole}
+	}
 	var out []string
 	if g := Grown(x.Files, st); g != "" {
 		out = append(out, g)

@@ -98,7 +98,9 @@ func Render(state, record sio.Value) (Feed, error) {
 		}
 	}
 	_, f.Part = s.Values["part"]
-	if step, ok := s.Values["step"]; ok {
+	if s.Values["flow"] == true {
+		f.Step = "the flow has the next step"
+	} else if step, ok := s.Values["step"]; ok {
 		f.Step = fmt.Sprint(step)
 	} else if allGreen(s.Values["steps"]) {
 		f.Step = "every step is green"
