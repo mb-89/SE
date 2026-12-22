@@ -107,6 +107,51 @@ type noChange struct{ sio.VersionControl }
 
 func (noChange) Changed(string) ([]string, error) { return nil, vcs.ErrNoRepo }
 
+// F54.d: a push by hand to a public host is read for private data, on each branch and tag. A host that the private list names is
+// not public, and a list that cannot be read stops the push.
+func TestSeededPushByHandRefused(t *testing.T) {
+	const far = "https://github.com/o/r.git"
+	for _, c := range []struct {
+		list, text, tag string
+		want            cli.Kind
+	}{
+		{"Jane Roe\n", "Ask Jane Roe.\n", "", cli.Refusal},
+		{"Jane Roe\n", "Ask the team.\n", "", cli.Done},
+		{"Jane Roe\n", "Ask the team.\n", "for Jane Roe", cli.Refusal},
+		{"Jane Roe\nhost:github\\.com\n", "Ask Jane Roe.\n", "", cli.Done},
+		{"Jane (Roe\n", "Ask the team.\n", "", cli.Refusal},
+	} {
+		x, tree, g := world(t)
+		x.Home = "" // the list is then beside the settings of the project
+		_ = tree.Seed(".se/private.local", []byte(c.list))
+		g.InitBare(far)
+		if err := g.AddRemote("origin", far); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		_ = tree.Seed("notes/b.md", []byte(c.text))
+		if _, err := g.Commit("work: ask", nil, []string{"notes/b.md"}); err != nil {
+			t.Fatal(err)
+		}
+		line := lineTo(t, x, "work", none)
+		if c.tag != "" {
+			if err := g.Tag("v1", c.tag); err != nil {
+				t.Fatal(err)
+			}
+			line = strings.NewReplacer("refs/heads/x", "refs/tags/v1", "refs/heads/work", "refs/tags/v1").Replace(line)
+		}
+		a := asked(x, line)
+		if a.Kind != c.want || strings.Contains(a.Note.Cause, "Roe") || c.want == cli.Refusal && !strings.Contains(a.Note.Remedy, "git push") {
+			t.Errorf("list %q, text %q, tag %q: %+v", c.list, c.text, c.tag, a)
+		}
+		if a := asked(x, "(delete) "+none+" refs/heads/work 1234\n"); a.Kind != cli.Done { // it sends nothing
+			t.Errorf("a delete: %+v", a)
+		}
+	}
+}
+
 // The hook is off until a person switches it on: then the project holds the script, and the clone names its folder. A clone
 // with hooks of its own stays as it is.
 func TestTheHookIsSwitchedOnByAPerson(t *testing.T) {

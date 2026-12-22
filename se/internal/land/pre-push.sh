@@ -1,6 +1,6 @@
 #!/bin/sh
 # Git runs this before each push. It asks SE, which stops a push to the default branch or the release branch while an error
-# is open. It holds no rule itself. Switched on in this clone by: se pre-push --on
+# is open, and a push of private data to a public host. It holds no rule itself. Switched on in this clone by: se pre-push --on
 # Off again: git config --unset core.hooksPath
 if [ -n "$SE_PUSH" ]; then exit 0; fi # SE pushes, and has checked
 unchecked() {

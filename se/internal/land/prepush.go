@@ -1,6 +1,7 @@
 package land
 
 import (
+	"cmp"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -16,8 +17,9 @@ import (
 	"se/internal/work"
 )
 
-// `se pre-push` (PS3.3) says before a push by hand what se push would say: the findings that stop it. Git asks it through
-// a small script that the project holds. The hook is off until a person switches it on in the clone.
+// `se pre-push` (PS3.3) says before a push by hand what se push would say: the findings that stop it, and what the private
+// check finds in a push to a public host (WQ4.4). Git asks it through a small script that the project holds. The hook is off
+// until a person switches it on in the clone.
 
 // The script and its folder in the project.
 const (
@@ -68,10 +70,7 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 			return unchecked(err)
 		}
 		far := none
-		if remote == "" {
-			remote = "origin"
-		}
-		if c, err := x.VCS.Head("refs/remotes/" + remote + "/" + main); err == nil {
+		if c, err := x.VCS.Head("refs/remotes/" + cmp.Or(remote, "origin") + "/" + main); err == nil {
 			far = c.ID
 		}
 		lines = []string{"HEAD " + head.ID + " refs/heads/" + main + " " + far}
@@ -84,7 +83,7 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 			lines = strings.Split(text, "\n")
 		}
 	}
-	return judge(x, main, releaseBranch(x, schema), lines)
+	return judge(x, cmp.Or(remote, "origin"), main, releaseBranch(x, schema), lines)
 }
 
 // none is the commit that Git names for a branch that is not there.
@@ -102,15 +101,26 @@ func unchecked(err error) cli.Answer {
 	return cli.Result("").Warn("pre-push: no verdict ("+err.Error()+"); the push goes unchecked", "se push, which checks first")
 }
 
-// judge gives the verdict on the lines of a push: the first refusal, or nothing.
-func judge(x sio.IO, main, release string, lines []string) cli.Answer {
+// judge gives the verdict on the lines of a push to the remote: the first refusal, or nothing. What each line sends is read for
+// private data, and the findings count for the branches main and release.
+func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 	for _, l := range lines {
 		f := strings.Fields(l)
 		if len(f) != 4 {
 			return cli.Refuse(fmt.Sprintf("pre-push cannot read the line %q", l), `give the lines of Git's pre-push hook: "<local ref> <commit> <remote ref> <commit>"`)
 		}
+		if strings.Trim(f[1], "0") == "" { // a delete sends nothing
+			continue
+		}
+		ref := f[1]
+		if strings.HasPrefix(f[0], "refs/tags/") {
+			ref = f[0] // a tag has a message of its own
+		}
+		if no := kept(x, remote, ref, "git push"); no != nil {
+			return *no
+		}
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
-		if !isBranch || branch != main && branch != release || strings.Trim(f[1], "0") == "" { // another branch, a tag, or a delete
+		if !isBranch || branch != main && branch != release {
 			continue
 		}
 		if a := verdict(x, branch, branch == release && branch != main, f[1], f[3]); a.Kind != cli.Done || len(a.Warnings) > 0 {
@@ -257,7 +267,7 @@ func hookOn(x sio.IO) cli.Answer {
 	if err := x.VCS.SetHooks(hooksDir); err != nil {
 		return cli.Fail("cannot switch the hook on ("+err.Error()+")", "se pre-push --on again")
 	}
-	said := "SE switched on " + hooksDir + " in this clone: a push by hand to the default branch or the release branch is checked. Off again: git config --unset core.hooksPath"
+	said := "SE switched on " + hooksDir + " in this clone: a push by hand to the default branch or the release branch is checked, and each push to a public host is read for private data. Off again: git config --unset core.hooksPath"
 	if len(wrote) > 0 {
 		said += "\nwrote " + strings.Join(wrote, ", ") + "; commit them, and each other clone needs only se pre-push --on"
 	}
