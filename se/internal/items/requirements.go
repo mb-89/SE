@@ -105,12 +105,16 @@ func restsOn(s string) []string {
 }
 
 // Definitions gives everything with an ID that the Markdown page p defines: the item that it is, and the lines, rows and
-// sections of it. A row of any table headed ID and a section with an ID of two parts are in it too, with no kind.
-func Definitions(p string, b []byte) []Requirement {
+// sections of it. A row of any table headed ID and a section with an ID of two parts are in it too, with no kind. needs are
+// the places where the process of the project keeps the requirements: a page there lists them, whatever its name.
+func Definitions(p string, b []byte, needs ...string) []Requirement {
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	var out []Requirement
 	first := 0 // the first line below the front matter
 	page := pageKind(p)
+	if slices.ContainsFunc(needs, func(n string) bool { return p == n || strings.HasSuffix(n, "/") && strings.HasPrefix(p, n) }) {
+		page = KindRequirement
+	}
 	id, kind, state, title, on := itemHead(b)
 	if id != "" {
 		for first = 1; first < len(lines) && !strings.HasPrefix(lines[first], "---"); first++ {

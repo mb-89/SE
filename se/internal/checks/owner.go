@@ -237,7 +237,9 @@ func (o *Owner) look() error {
 	texts := revs + " " + hashOf(string(now))
 	open, still := []Look(nil), true
 	if o.still != texts {
-		if open, still, err = looks(o.x, g); err != nil {
+		t := newRun(o.x)
+		t.project = o.project
+		if open, still, err = looks(t, g); err != nil {
 			return err
 		}
 	}
@@ -496,7 +498,7 @@ func (o *Owner) check(ps []string) error {
 			if isCode(p) {
 				f.serves = servedBy(b)
 			}
-			f.nodes = nodesOf(p, b)
+			f.nodes = nodesOf(p, b, t.needs())
 			t.texts[p], now[p] = b, f
 		}
 		run = append(run, p)

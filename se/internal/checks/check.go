@@ -351,7 +351,7 @@ func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
 	var open []Look
 	if on {
 		var err error
-		if open, _, err = looks(t.x, t.graph()); err != nil {
+		if open, _, err = looks(t, t.graph()); err != nil {
 			return nil, err
 		}
 	}

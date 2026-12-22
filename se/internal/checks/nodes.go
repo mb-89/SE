@@ -134,14 +134,14 @@ func kindName(kind string) string {
 	return kind
 }
 
-// nodesOf gives the nodes of the file p.
-func nodesOf(p string, b []byte) []Node {
+// nodesOf gives the nodes of the file p. needs are the places of the requirements (checkRun.needs).
+func nodesOf(p string, b []byte, needs []string) []Node {
 	if items.Planted(p) {
 		return nil
 	}
 	if path.Ext(p) == ".md" {
 		var out []Node
-		for _, r := range items.Definitions(p, b) {
+		for _, r := range items.Definitions(p, b, needs...) {
 			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own}
 			for _, id := range r.On {
 				n.rests(id, "serves")
