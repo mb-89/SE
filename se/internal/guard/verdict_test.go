@@ -1,6 +1,7 @@
 package guard
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -247,5 +248,40 @@ commands:
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.tools.replaced", Value: "block", Source: "project", By: "person"})
 	if v := verdict(t, h, action("agent", "hook", "bash", "go vet ./...")); v.Allow || v.Remedy != "se vet-build" {
 		t.Errorf("at block: %+v; want refused with the tool as its remedy", v)
+	}
+}
+
+// The switches of the sentinel are read anew for each rule that matches: an edit of se.yaml a moment ago holds. When the
+// files cannot be read, the rule holds at its default, and the refusal says what was not read.
+func TestSwitchesThatCannotBeRead(t *testing.T) {
+	push := action("agent", "hook", "git", "push", "--force", "origin", "main")
+	for _, c := range []struct {
+		name   string
+		follow func(h *fakehub.Hub) error
+		want   func(v *msg.Verdict, err error) bool
+	}{
+		{"an edit", func(h *fakehub.Hub) error {
+			h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "project", By: "project", Why: "a spike"})
+			return nil
+		}, func(v *msg.Verdict, err error) bool { return err == nil && v.Allow }},
+		{"files that do not read", func(*fakehub.Hub) error { return errors.New("se.yaml is locked") },
+			func(v *msg.Verdict, err error) bool {
+				return err == nil && !v.Allow && strings.Contains(v.Cause, "se.yaml is locked") && strings.Contains(v.Cause, SettingsName)
+			}},
+	} {
+		h := fakehub.New(t, Instance)
+		h.Given(SettingsName, "settings/all-defaults-from-manifests.yaml")
+		e, err := New(h.Port(), session)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ms, err := e.WithSettings(func() error { return c.follow(h) }).Check(push)
+		var v *msg.Verdict
+		if len(ms) == 1 {
+			v, _ = ms[0].(*msg.Verdict)
+		}
+		if !c.want(v, err) {
+			t.Errorf("%s: %+v %v", c.name, v, err)
+		}
 	}
 }
