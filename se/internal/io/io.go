@@ -158,6 +158,8 @@ type VersionControl interface {
 	Untracked() ([]string, error)
 	// Staged gives the paths whose staged state differs from HEAD: what a git commit with no path takes.
 	Staged() ([]string, error)
+	// Unmerged gives the files of a merge that Git could not join and that nobody has added since.
+	Unmerged() ([]string, error)
 	// Unpushed gives the ids of the commits of branch that base does not hold, oldest first: a commit base holds,
 	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
 	Unpushed(base, branch string) ([]string, error)

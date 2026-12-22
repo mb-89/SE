@@ -2,6 +2,7 @@ package vcs
 
 import (
 	"bytes"
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"slices"
@@ -227,9 +228,65 @@ func many(t *testing.T) (*Real, string) {
 	return r, dir
 }
 
+// SE keeps no copy of the index with a file whose next change can have the same time: by the time of its change, and, as
+// Windows has none, by that of its last write. A file of the future does not count: git opens it each time.
+func TestAYoungFileKeepsNoCopy(t *testing.T) {
+	start := time.Unix(1000, 0)
+	for _, c := range []struct {
+		changed, written uint32
+		want             bool
+	}{{999, 999, false}, {1000, 900, true}, {500, 1000, true}, {500, 1001, true}, {500, 5000, false}} {
+		b := make([]byte, 12+64)
+		copy(b, "DIRC")
+		binary.BigEndian.PutUint32(b[4:], 2)
+		binary.BigEndian.PutUint32(b[8:], 1)
+		binary.BigEndian.PutUint32(b[12:], c.changed)
+		binary.BigEndian.PutUint32(b[20:], c.written)
+		b[12+61], b[12+62] = 1, 'f'
+		if got := young(b, start, time.Unix(1001, 0)); got != c.want {
+			t.Errorf("changed at %d, written at %d: %v; want %v", c.changed, c.written, got, c.want)
+		}
+	}
+}
+
+// oldTime gives the file f3 of dir another text of the same size, and the time it had.
+func oldTime(t *testing.T, dir string) {
+	t.Helper()
+	f := filepath.Join(dir, "f3")
+	st, err := os.Stat(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, "f3", "two")
+	if err := os.Chtimes(f, st.ModTime(), st.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// changeTime says whether git knows the time of a change here, by an edit that sets the old time back: Git for Windows has
+// the time of the creation in its place, and shows such an edit to nobody once it wrote its index.
+func changeTime(t *testing.T) bool {
+	t.Helper()
+	r, dir := many(t)
+	if err := r.run("", "update-index", "-q", "--refresh", "--force-write-index"); err != nil {
+		t.Fatal(err)
+	}
+	oldTime(t, dir)
+	got, err := r.git("", "diff", "--name-only", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(got) == "f3"
+}
+
 // An edit that keeps the size and sets the old time back shows in the time of the change, also in the second in which
-// SE made its copy, and where the person told git not to look at that time: git opens the file in the person's index.
+// SE made its copy, and where the person told git not to look at that time: git opens the file in the person's index. Where
+// git has no such time, the copy hides what git itself hides.
 func TestChangedSeesAnEditWithTheOldTime(t *testing.T) {
+	known, want := changeTime(t), []string{"f3"}
+	if !known {
+		want = nil
+	}
 	for _, set := range []string{"core.checkStat=default", "core.trustctime=false"} {
 		r, dir := many(t)
 		k, v, _ := strings.Cut(set, "=")
@@ -248,16 +305,13 @@ func TestChangedSeesAnEditWithTheOldTime(t *testing.T) {
 			t.Fatalf("%s: Changed: %v, %v; want none", set, got, err)
 		}
 		for _, p := range matches(t, filepath.Join(dir, ".git", "index"+settledMark+"*")) {
-			if fi, err := os.Stat(p); err != nil || fi.Size() > 0 {
+			if fi, err := os.Stat(p); known && (err != nil || fi.Size() > 0) {
 				t.Errorf("%s: SE kept a copy in the second of a change (%v)", set, err)
 			}
 		}
-		put(t, dir, "f3", "two")
-		if err := os.Chtimes(f, st.ModTime(), st.ModTime()); err != nil {
-			t.Fatal(err)
-		}
-		if got, err := r.Changed("HEAD"); err != nil || !slices.Equal(got, []string{"f3"}) {
-			t.Errorf("%s: Changed: %v, %v; want f3", set, got, err)
+		oldTime(t, dir)
+		if got, err := r.Changed("HEAD"); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: Changed: %v, %v; want %v, as git shows it", set, got, err, want)
 		}
 	}
 }
@@ -299,4 +353,30 @@ func matches(t *testing.T, glob string) []string {
 		t.Fatal(err)
 	}
 	return ps
+}
+
+// A file that a merge could not join is unmerged until somebody adds it, whatever its text says.
+func TestUnmergedUntilItIsAdded(t *testing.T) {
+	r, dir := indexRepo(t)
+	run(t, dir, "checkout", "-q", "-b", "side")
+	put(t, dir, "a", "side")
+	run(t, dir, "commit", "-q", "-am", "side")
+	run(t, dir, "checkout", "-q", "-")
+	put(t, dir, "a", "mine")
+	run(t, dir, "commit", "-q", "-am", "mine")
+	is := func(when string, want ...string) {
+		t.Helper()
+		if got, err := r.Unmerged(); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: %q %v; want %q", when, got, err, want)
+		}
+	}
+	is("before the merge")
+	if err := r.run("", "merge", "-q", "side"); err == nil {
+		t.Fatal("the merge has no conflict")
+	}
+	is("after the merge", "a")
+	put(t, dir, "a", "both")
+	is("solved, and not added", "a")
+	run(t, dir, "add", "a")
+	is("added")
 }

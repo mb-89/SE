@@ -65,7 +65,11 @@ type Place struct {
 	Handover func() string
 	// Home gives the refusal of the commit of the shell line rd that takes a file which SE derived (PS2.4), or nil.
 	Home func(rd line.Reading) *msg.Refusal
+	// Flow says whether se-flow manages the project; nil: it does not.
+	Flow func() bool
 }
+
+func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
 
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
 func (e *Element) In(place func(a *msg.Action) (Place, func())) *Element {
@@ -139,8 +143,8 @@ func (e *Element) Serve() (stop func(), err error) {
 	return e.port.Answer(Name, e.Check)
 }
 
-// Check answers one ask of guard/check: a verdict, or a refusal of the ask (Q5). The shell rules come first, then
-// each simple command against the patterns. The first rule at block refuses. Else the first rule at warn lets the
+// Check answers one ask of guard/check: a verdict, or a refusal of the ask (Q5). The rung of a reserved act comes first
+// (F64), then the shell rules, then each simple command against the patterns. The first rule at block refuses. Else the first rule at warn lets the
 // action through and tells why. A rule that is off lets the action through. Each is logged.
 func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	a, ok := ask.(*msg.Action)
@@ -149,18 +153,21 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 			Expectation: "an action message", Remedy: "send an action on guard/check"}
 	}
 	// The hub checks the ask against contracts.cue before this (MSG1.4): an unknown actor never gets here.
-	if a.Act != "" && a.Proof == "" {
-		return nil, &msg.Refusal{Cause: "a reserved act without the proof of a person",
-			Expectation: "a reserved act carries a page button, a shell prompt or a typed command",
-			Remedy:      "press the button on the page, or answer the shell prompt"}
-	}
 	var at Place
 	if e.place != nil {
 		p, done := e.place(a)
 		defer done()
 		at = p
 	}
-	found := e.verdicts(a, at)
+	runs := simple(a, at.Env)
+	act, err := reserved(a, runs, at)
+	if err != nil {
+		return nil, err
+	}
+	found := e.verdicts(a, runs, at)
+	if act != nil {
+		found = append([]*msg.Verdict{e.refusal(*act, at)}, found...)
+	}
 	if len(found) == 0 { // no rule to look up
 		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}, nil
 	}
@@ -171,7 +178,7 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 			v.Cause += " (the level of the rule is its default; " + unknown.Error() + ")"
 		}
 		name := v.Guard
-		level, s := e.level(name, sw)
+		level, s := e.level(name, sw, at)
 		switch level {
 		case resolve.LevelOff:
 			from := "default, by se"
@@ -211,10 +218,13 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	return []msg.Message{offs[0]}, nil
 }
 
-// level gives the level of the rule name: the setting guard.<name>, else the default of its manifest. A value that
-// is no level is block (fail closed, DEC-7d).
-func (e *Element) level(name string, sw map[string]*msg.Settings) (string, *msg.Settings) {
+// level gives the level of the rule name: the setting guard.<name>, else the default of its manifest at the place. A
+// value that is no level is block (fail closed, DEC-7d).
+func (e *Element) level(name string, sw map[string]*msg.Settings, at Place) (string, *msg.Settings) {
 	s := sw["guard."+name]
+	if f := e.rules[name].Flow; f != nil && f.Level != "" && (s == nil || s.Source == settings.FromDefault) && at.flow() {
+		return f.Level, nil
+	}
 	if s == nil {
 		return cmp.Or(e.rules[name].Level, resolve.LevelBlock), nil
 	}
@@ -224,32 +234,43 @@ func (e *Element) level(name string, sw map[string]*msg.Settings) (string, *msg.
 	return resolve.LevelBlock, s
 }
 
-// refusal gives the verdict of the entry x that the action meets.
-func (e *Element) refusal(x line.Entry) *msg.Verdict {
+// refusal gives the verdict of the entry x that the action meets at the place.
+func (e *Element) refusal(x line.Entry, at Place) *msg.Verdict {
 	r := e.rules[x.Rule]
+	if r.Flow != nil && at.flow() {
+		r.Expectation, r.Remedy, x.Remedy = r.Flow.Expectation, r.Flow.Remedy, ""
+	}
 	return &msg.Verdict{Allow: false, Cause: x.Cause, Expectation: r.Expectation,
 		Remedy: cmp.Or(x.Remedy, r.Remedy), Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
 }
 
-// verdicts gives the refusals of the rules the action meets, in order: every shell rule that refuses the line (SH1.3),
+// simple gives the simple commands of the action: those of its line for a shell, else the tool with its arguments. A
+// line that cannot be read has none: the rule shell.unparsed refuses it.
+func simple(a *msg.Action, env map[string]string) []shell.Run {
+	if !shell.Shell(a.Tool) {
+		return []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
+	}
+	runs, _ := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh", env)
+	return runs
+}
+
+// verdicts gives the refusals of the rules the action meets with its simple commands runs, in order: every shell rule that refuses the line (SH1.3),
 // then each pattern that a simple command matches, then what the line reader finds: one per rule.
-func (e *Element) verdicts(a *msg.Action, at Place) []*msg.Verdict {
+func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Verdict {
 	var out []*msg.Verdict
 	seen := map[string]bool{}
 	add := func(x line.Entry) {
 		if !seen[x.Rule] {
 			seen[x.Rule] = true
-			out = append(out, e.refusal(x))
+			out = append(out, e.refusal(x, at))
 		}
 	}
-	runs := []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
 		for _, v := range e.shellRules(at).CheckAll(a) {
 			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
 			v.Override = override(v.Guard)
 			out = append(out, v)
 		}
-		runs, _ = shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh") // the rule shell.unparsed refuses a line it cannot read
 	}
 	for _, r := range runs {
 		for _, c := range e.commands {
@@ -278,6 +299,7 @@ func (e *Element) shellRules(at Place) shell.Rules {
 	if v, err := e.port.Read(InstallName); err == nil {
 		r, _ = shell.FromInstall(v)
 	}
+	r.Env = at.Env
 	if at.Files != nil {
 		r.Read = at.Files.Read
 	}

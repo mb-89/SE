@@ -48,6 +48,12 @@ parameters:
   - key: finding.prose.once
     schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that two items hold the same sentence of 12 or more words
+  - key: finding.prose.ste
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
+    help: the level of the finding of the prose review that text is not simple technical English, such as an idiom or two instructions in one sentence
+  - key: finding.prose.baseball
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
+    help: the level of the finding of the prose review that text names people, meetings or code names that its reader does not know, or holds a guess
   - key: finding.prose.vale
     schema: '"off" | "info" | "warn" | "error" | *"critical"'
     help: the level of the finding that Vale, the prose checker, does not run
@@ -163,6 +169,26 @@ help:
     kind: rule
     text: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
     see: [release]
+  - topic: prose.bluf
+    kind: rule
+    text: A document gives its most important point first and the details after it (F32.a), so that a reader can stop early. Move the point to the top.
+    see: [release]
+  - topic: prose.ste
+    kind: rule
+    text: Prose is simple technical English (F32.c, ASD-STE100), so that every engineer can follow it. Use common words, no idiom, no long cluster of nouns, and one instruction in each sentence.
+    see: [cfg get]
+  - topic: prose.shape
+    kind: rule
+    text: Facts that line up stand in a list, a table or a diagram, so that a reader can scan them (F32.d). Move them out of the prose.
+    see: [release]
+  - topic: prose.reader
+    kind: rule
+    text: A document names its reader, and holds only what that reader can act on or use (F32.e). Name the reader, and take out the rest.
+    see: [release]
+  - topic: prose.baseball
+    kind: rule
+    text: Prose holds no names of people, meetings or code names that its reader does not know, and no guess (F32.f). Say what the reader needs in plain words.
+    see: [cfg get]
   - topic: issuerefs
     kind: topic
     text: The repository reads without the issues (IF6). The rules issuerefs.defers and issuerefs.bare warn where a Markdown document needs an issue to make sense. Code spans, fenced code and front matter are not read. Write a step as "step 3", with no number sign.
@@ -291,7 +317,6 @@ owns:
   - {path: ".se/io-suites.yaml", format: io-suites/1}
   - {path: ".se/releases/", format: release/1}
   - {path: ".se/results/", format: results/1, local: true}
-  - {path: "cliff.toml"}
   - {path: "modules.yaml", format: modules/1}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.

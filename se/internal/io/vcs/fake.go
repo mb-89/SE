@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -70,7 +71,9 @@ type Fake struct {
 	Global map[string]string
 	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
 	// keeps no .git folder).
-	Made      map[string]string
+	Made map[string]string
+	// Open are the files that Unmerged gives: a merge of the fake leaves none.
+	Open      []string
 	identity  *[2]string
 	graph     *graph
 	cut       string // SetCut
@@ -194,10 +197,22 @@ func (f *Fake) headRef() string {
 func (f *Fake) tip() string { return f.refs[f.headRef()] }
 
 // resolve gives the commit a name stands for, as git takes it: HEAD, a full ref name, a branch, <remote>/<branch>,
-// a tag or a commit id.
+// a tag or a commit id. "<ref>~<n>" is the n-th first parent of ref.
 func (f *Fake) resolve(ref string) (string, error) {
 	if !f.repo {
 		return "", ErrNoRepo
+	}
+	if of, up, ok := strings.Cut(ref, "~"); ok {
+		id, err := f.resolve(of)
+		n, _ := strconv.Atoi(up)
+		for ; err == nil && n > 0; n-- {
+			ps := f.parents(id)
+			if len(ps) == 0 {
+				return "", fmt.Errorf("fatal: bad revision '%s'", ref)
+			}
+			id = ps[0]
+		}
+		return id, err
 	}
 	if (ref == "" || ref == "HEAD") && f.head != "HEAD" {
 		ref = f.head
@@ -504,6 +519,8 @@ func (f *Fake) Changed(base string) ([]string, error) {
 	}
 	return slices.DeleteFunc(diff(f.treeOf(id), now), f.Tree.IsLocal), nil
 }
+
+func (f *Fake) Unmerged() ([]string, error) { return f.Open, nil }
 
 // Untracked: with no commit on HEAD, every file is untracked.
 func (f *Fake) Untracked() ([]string, error) {

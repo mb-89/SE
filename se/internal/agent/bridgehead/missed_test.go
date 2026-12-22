@@ -130,7 +130,8 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	}
 }
 
-// A tool call whose workspace the daemon cannot open has no guard: it passes, says so and counts.
+// A tool call whose workspace the daemon cannot open has no guard: it passes, says so and counts. A session
+// start says so too, and does not count.
 func TestACallWithNoWorkspaceIsCounted(t *testing.T) {
 	var told []int
 	b := Bridge{Env: idEnv(""), Missed: &Missed{Tell: func(n int) { told = append(told, n) }}, At: func(string) (Place, bool) { return Place{Files: barWorld()}, true }}
@@ -139,8 +140,8 @@ func TestACallWithNoWorkspaceIsCounted(t *testing.T) {
 			barHeaders().Get)
 		if event == "PreToolUse" {
 			saysUnchecked(t, event, got, "does not open")
-		} else if string(got) != `{}` {
-			t.Errorf("%s: %s; want {}", event, got)
+		} else if !strings.Contains(string(got), "did not finish the start") {
+			t.Errorf("%s: %s; want the agent to know that SE did not finish", event, got)
 		}
 	}
 	if !slices.Equal(told, []int{1}) {

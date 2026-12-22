@@ -4,7 +4,7 @@ element: pages
 commands:
   - name: cockpit
     purpose: open the cockpit
-    help: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
+    help: Gives the link of the cockpit, se-flow's page for the project's cards ({cockpit}). It shows the queue, the plan and what waits for you.
     places:
       shell: prints the link of the cockpit
       session: gives the link of the cockpit in the chat

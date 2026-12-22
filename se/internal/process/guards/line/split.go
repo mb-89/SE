@@ -7,48 +7,6 @@ import (
 	"se/internal/process/guards/shell"
 )
 
-// substitution gives the index of the end of the substitution at i, and the line that the shell runs for it: "" for an
-// arithmetic one.
-func substitution(rs []rune, i int) (end int, line string, ok bool) {
-	end, ok = shell.End(rs, i, false)
-	switch {
-	case !ok:
-	case rs[i] == '`':
-		line = strings.NewReplacer("\\`", "`", `\\`, `\`, `\$`, "$").Replace(string(rs[i+1 : end]))
-	case rs[i+2] != '(':
-		line = string(rs[i+2 : end])
-	}
-	return end, line, ok
-}
-
-// inner gives the lines of the substitutions in a raw word: the shell runs them before the command of the word.
-func inner(w string) []string {
-	var out []string
-	rs := []rune(w)
-	var quote rune
-	for i := 0; i < len(rs); i++ {
-		switch r := rs[i]; {
-		case quote == '\'':
-			if r == quote {
-				quote = 0
-			}
-		case r == '\\':
-			i++
-		case shell.Substituted(rs, i, quote != 0):
-			end, line, ok := substitution(rs, i)
-			if !ok {
-				return out
-			}
-			out, i = append(out, line), end
-		case r == quote:
-			quote = 0
-		case quote == 0 && (r == '\'' || r == '"'):
-			quote = r
-		}
-	}
-	return out
-}
-
 // unknown stands in the value of a word for a part that the guard cannot read: an unknown variable, a substitution.
 const unknown = "\x00"
 
@@ -106,7 +64,7 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 			i++
 			r = rs[i]
 		case shell.Substituted(rs, i, quote != 0):
-			end, _, ok := substitution(rs, i)
+			end, ok := shell.End(rs, i, false)
 			if !ok {
 				return unknown, false
 			}

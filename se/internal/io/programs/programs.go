@@ -24,7 +24,7 @@ import (
 // and obs-html make SE's pages (PG1.1 F9). uv and npm install a worktree's dependencies from its lock files
 // (WE1.1 W6). node runs the page test kit's browser script (PG1.5 K2).
 func List() []string {
-	return []string{"apm", "winget", "apt", "contextgit", "pytest", "go", "jest", "git-cliff", "claude", "copilot", "sh",
+	return []string{"apm", "winget", "apt", "contextgit", "pytest", "go", "jest", "claude", "copilot", "sh",
 		"obs-document", "obs-html", "uv", "npm", "node"}
 }
 

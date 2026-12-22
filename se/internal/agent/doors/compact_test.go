@@ -184,3 +184,17 @@ func TestRestateCUE(t *testing.T) {
 		t.Errorf("a severity added in restate.cue alone: %v %v; want it picked", more, err)
 	}
 }
+
+// T6b: the hub writes its own empty set into each workspace at once. While the others are still to write, that says
+// nothing about the project, so the state is not known yet.
+func TestOneEmptyWriterKnowsNothing(t *testing.T) {
+	h := fakehub.New(t, "agent")
+	h.GivenMessages("findings/hub")
+	same(t, "the hub alone", restate(t, h, "compact", "AB4.3"), []string{
+		"[SE] state after compaction: package AB4.3; not known; remedy: run se once in the project to start SE's elements",
+	})
+	for _, name := range []string{"findings/checks", "findings/process", "findings/settings"} {
+		h.GivenMessages(name)
+	}
+	same(t, "each writer", restate(t, h, "compact", "AB4.3"), []string{"[SE] state after compaction: package AB4.3"})
+}

@@ -48,7 +48,8 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				}
 				r, _ := checks.Views(x, ps, rd) // Git that does not answer stops the commit itself
 				return r
-			}}, done
+			},
+			Flow: sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil
 }
 

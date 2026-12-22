@@ -9,8 +9,9 @@ import (
 	"unicode/utf8"
 )
 
-// The prose rules of E6 (F32, CR-13 #829): SE checks its two rules a tool can decide itself, in simple technical
-// English after ASD-STE100: sentences of at most 25 words, and common words in place of the words of its list.
+// The prose rules of E6 (F32, CR-13 #829): SE checks the rules that a tool can decide itself. Simple technical English
+// after ASD-STE100: sentences of at most 25 words, and common words in place of the words of its list. Each table has a
+// header row (F32.d).
 
 // proseRule is the rule of each break of the prose rules (F32).
 const proseRule = "doc-003"
@@ -38,10 +39,12 @@ var (
 	headingLine = regexp.MustCompile(`^\s*#{1,6}\s+`)
 	quoteMark   = regexp.MustCompile(`^\s*>\s?`)
 	tableRow    = regexp.MustCompile(`^\s*\|`)
-	codeSpan    = regexp.MustCompile("```.+?```|``.+?``|`[^`]*`")
-	linkTarget  = regexp.MustCompile(`\]\([^)]*\)`)
-	lineBreak   = regexp.MustCompile(`(?i)<br\s*/?>`)
-	idList      = regexp.MustCompile(`(?:[A-Z]+-?)?\d[\w.]*(?:\s*,\s*(?:[A-Z]+-?)?\d[\w.]*)+`) // F7.a, F7.b, Q5
+	// delimiterRow is the second line of a table with a header: dashes in each cell, with a colon at either end or none.
+	delimiterRow = regexp.MustCompile(`^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$`)
+	codeSpan     = regexp.MustCompile("```.+?```|``.+?``|`[^`]*`")
+	linkTarget   = regexp.MustCompile(`\]\([^)]*\)`)
+	lineBreak    = regexp.MustCompile(`(?i)<br\s*/?>`)
+	idList       = regexp.MustCompile(`(?:[A-Z]+-?)?\d[\w.]*(?:\s*,\s*(?:[A-Z]+-?)?\d[\w.]*)+`) // F7.a, F7.b, Q5
 	// quotedText is a quote, also over the lines of a paragraph: its first mark stands before a word and its last one
 	// after a word, so an inch mark (5" wide) and a mark that stands alone quote nothing. A cell or a list item ends it.
 	quotedText = regexp.MustCompile(`(?m)(^|[\s(\[*_/-])("[^\s"|](?:[^"\n|]*(?:\n[ \t]*(?:[^\s"|*+#>\d-]|\d+[^\s"|\d.)])[^"\n|]*)*[^\s"|])?"|“[^”\n|]+”)`)
@@ -111,11 +114,11 @@ type at struct {
 }
 
 // Prose gives the breaks of the prose rules in a Markdown text, by line: a sentence of more than 25 words (on the
-// line where it starts), and each word of SE's list. Code is not prose. The findings have no rule and no severity
-// (the level in force sets it).
+// line where it starts), each word of SE's list, and a table without its header row (on its first line). Code is not
+// prose. The findings have no rule and no severity (the level in force sets it).
 func Prose(b []byte) []Finding {
 	lines, ok := codeless(b, true)
-	var found []at
+	found := tables(strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n"), lines, ok)
 	for i, l := range lines {
 		l = blank(linkTarget, l)
 		lines[i] = l
@@ -138,6 +141,60 @@ func Prose(b []byte) []Finding {
 	var out []Finding
 	for _, f := range found {
 		out = append(out, f.Finding)
+	}
+	return out
+}
+
+// cells gives the texts of a table row. line is raw with its code blanked: a mark in code, or after a backslash, splits
+// nothing.
+func cells(raw, line string) []string {
+	var out []string
+	from := strings.Index(line, "|") + 1
+	for i := from; i < len(line); i++ {
+		if line[i] == '|' && line[i-1] != '\\' {
+			out = append(out, strings.TrimSpace(raw[from:i]))
+			from = i + 1
+		}
+	}
+	if last := strings.TrimSpace(raw[from:]); last != "" { // a row may leave out its last mark
+		out = append(out, last)
+	}
+	return out
+}
+
+// tables gives a finding for each table with no header row, and for each table of keys and values whose header is not
+// Key and Value (F32.d). raw holds the lines with their code, so a header of code only is not empty.
+func tables(raw, lines []string, ok []bool) []at {
+	const header = `write the header "| Key | Value |"`
+	var out []at
+	for i, l := range lines {
+		if !ok[i] || !tableRow.MatchString(l) || i > 0 && ok[i-1] && tableRow.MatchString(lines[i-1]) {
+			continue
+		}
+		delimited := i+1 < len(lines) && ok[i+1] && delimiterRow.MatchString(lines[i+1])
+		if !delimited && !strings.HasSuffix(strings.TrimSpace(l), "|") {
+			continue // a sentence that starts with a mark, such as |x|
+		}
+		row := cells(raw[i], l)
+		named := func(col int, name string) bool { return strings.EqualFold(strings.Trim(row[col], "*_ "), name) }
+		cause, remedy := "", ""
+		switch empty := strings.Join(row, "") == ""; {
+		case !delimited || empty:
+			cause = "SE.Tables: Give each table a header row."
+			switch {
+			case len(row) != 2:
+				remedy = "add a header row that names each column, and a delimiter row under it"
+			case empty && delimited:
+				remedy = header // its empty header row is there to fill
+			default:
+				remedy = `add the header "| Key | Value |" and "|---|---|" above the first row`
+			}
+		case len(row) == 2 && named(0, "Key") != named(1, "Value"):
+			cause, remedy = "SE.Tables: Name the columns of a key-value table Key and Value.", header
+		default:
+			continue
+		}
+		out = append(out, at{Finding{Line: i + 1, Cause: cause, Remedy: remedy}, 0})
 	}
 	return out
 }
