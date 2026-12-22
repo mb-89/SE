@@ -360,7 +360,7 @@
    "F26.v"
   ],
   "claims": [
-   "S2.r3: work reaches the default branch only while no error is open: with an error, se push dev refuses",
+   "S2.r3: work reaches the default branch only while no error is open: with an error, se push refuses",
    "S2.r3: the default branch and the remote do not move",
    "F26.v: an error blocks the push to the dev branch"
   ],
@@ -394,7 +394,7 @@
    }
   ],
   "run": {
-   "cmd": "se push dev"
+   "cmd": "se push"
   },
   "want": {
    "exit": 2,
@@ -410,7 +410,6 @@
    }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
   "note": "The remedy is the finding's own; its text is not fixed, so only its presence is checked. The bare remote shows that the remote does not move (lookback-1 #26).",
   "wave": 1
  },
@@ -453,7 +452,7 @@
    }
   ],
   "run": {
-   "cmd": "se push dev"
+   "cmd": "se push"
   },
   "want": {
    "exit": 0,
@@ -476,7 +475,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
   "note": "No remote: the merge stays local (C18.e4); the case checks the default branch.",
   "wave": 1
  },

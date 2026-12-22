@@ -142,7 +142,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "The transcript repeats one sequence of 3 calls 3 times (C31.u1 fixture). The proposal names its sequence and its count (C31.u1, CR-13 #505; lookback-1 #18).",
   "wave": 2
  },
@@ -277,7 +276,6 @@
    }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "wave": 2
  },
  {
@@ -492,7 +490,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "One retro per push to dev; the third push makes the third retro (F25).",
   "wave": 2
  },
@@ -571,7 +568,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "One retro per push to dev; two pushes make the second retro (lookback-1 #11).",
   "wave": 2
  }

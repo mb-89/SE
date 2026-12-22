@@ -1518,7 +1518,7 @@
    "stderr_contains": [
     "se.yaml"
    ],
-   "remedy": "/se-config",
+   "remedy": "se config",
    "unchanged": [
     ".se"
    ]
@@ -1571,7 +1571,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "n\n"
   },
   "want": {
@@ -1594,7 +1594,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The person answers no: nothing is pushed or tagged (S5.r1). Whether the release branch holds the draft is not readable by a want; the default branch has no commit of it.",
   "wave": 3
  },
@@ -1642,7 +1641,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "n\n"
   },
   "want": {
@@ -1664,7 +1663,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "wave": 3
  },
  {
@@ -1750,7 +1748,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "n\n"
   },
   "want": {
@@ -1768,7 +1766,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The programs fake answers as go does (the go step, CR-13 #836). On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
@@ -1843,7 +1840,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "y\n"
   },
   "want": {
@@ -1868,7 +1865,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
@@ -1930,11 +1926,11 @@
   "run": {
    "steps": [
     {
-     "cmd": "se push release",
+     "cmd": "se release",
      "stdin": "n\n"
     },
     {
-     "cmd": "se push release",
+     "cmd": "se release",
      "stdin": "n\n"
     }
    ]
@@ -1946,7 +1942,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u4 is CR-13 part 2 #33. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
@@ -1985,7 +1980,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "y\n"
   },
   "want": {
@@ -2004,7 +1999,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "wave": 3
  },
  {
@@ -2054,7 +2048,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "y\n"
   },
   "want": {
@@ -2086,7 +2080,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "lookback-3 #32.",
   "wave": 3
  },
@@ -2162,7 +2155,7 @@
   "run": {
    "steps": [
     {
-     "cmd": "se push release",
+     "cmd": "se release",
      "stdin": "y\n",
      "exit": 2
     },
@@ -2179,7 +2172,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case. iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u5: the next se retro is an overhaul (lookback-3 #32).",
   "wave": 3
  },
@@ -2222,7 +2214,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "y\n"
   },
   "want": {
@@ -2243,7 +2235,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "wave": 3
  },
  {
@@ -2441,7 +2432,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "C31.u5 is CR-13 part 2 #36.",
   "wave": 3
  },
@@ -2515,7 +2505,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "wave": 3
  },
  {
@@ -2603,7 +2592,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "The programs fake runs the check lines (test -f) against the fake files (the sh_test step, CR-13 #836). The ids R1 and R2 assume a new register numbers from 1.",
   "wave": 3
  },
@@ -2718,7 +2706,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36). w2 holds a commit that is on no other branch: the retro asks, and the answer no keeps it (lookback-1 #8, CR-13 #833). A dropped change has no link to a branch in the contracts (CR-13 #602).",
   "wave": 3
  },
@@ -2834,7 +2821,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36). w2 holds a commit that is on no other branch: the retro asks, and the answer yes deletes it (git branch -D) (lookback-1 #8, CR-13 #833). A dropped change has no link to a branch in the contracts (CR-13 #602).",
   "wave": 3
  },
@@ -2921,7 +2907,6 @@
    }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "The fixture of S7.r4: the third retro is an overhaul. The fake harness answers at once, so the percentage is not checked; the benchmark itself is timed for real at an overhaul (C31.u4, CR-13 part 2 #37). Two runs of the harness, one with the SE agent and one plain (lookback-1 #39).",
   "wave": 3
  },
@@ -2964,7 +2949,7 @@
    }
   ],
   "run": {
-   "cmd": "se push dev"
+   "cmd": "se push"
   },
   "want": {
    "exit": 0,
@@ -2987,7 +2972,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
   "note": "doc-001 is a warning (C05). An error blocks it: S2.r3c.",
   "wave": 3
  },
@@ -3056,7 +3040,7 @@
      }
     },
     {
-     "cmd": "se push dev"
+     "cmd": "se push"
     }
    ]
   },
@@ -3072,7 +3056,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
   "wave": 3,
   "note": "The harness fake records its start in .fake/ (the session the install line starts, S1.r2); that is not SE writing the project."
  },
@@ -3113,7 +3096,7 @@
    }
   ],
   "run": {
-   "cmd": "se push dev"
+   "cmd": "se push"
   },
   "want": {
    "exit": 0,
@@ -3131,7 +3114,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
   "wave": 3
  },
  {
@@ -3450,7 +3432,7 @@
    "stderr_contains": [
     "push to dev by hand"
    ],
-   "remedy": "se push dev",
+   "remedy": "se push",
    "unchanged": [
     ".se"
    ]
@@ -3509,7 +3491,7 @@
    "stderr_contains": [
     "push to dev by hand"
    ],
-   "remedy": "se push dev",
+   "remedy": "se push",
    "unchanged": [
     ".se"
    ]
@@ -3527,7 +3509,7 @@
    "C29.u1"
   ],
   "claims": [
-   "F28.v: a push of the release branch by hand is refused (step.push-release.manual defaults to refuse), remedy se push release"
+   "F28.v: a push of the release branch by hand is refused (step.push-release.manual defaults to refuse), remedy se release"
   ],
   "level": "system",
   "reqs": [
@@ -3559,7 +3541,7 @@
    "stderr_contains": [
     "se: refused: "
    ],
-   "remedy": "se push release",
+   "remedy": "se release",
    "unchanged": [
     ".se"
    ]
@@ -3609,7 +3591,7 @@
    "stderr_contains": [
     "se: refused: "
    ],
-   "remedy": "se push release",
+   "remedy": "se release",
    "unchanged": [
     ".se"
    ]
@@ -5275,7 +5257,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "n\n"
   },
   "want": {
@@ -5289,7 +5271,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "wave": 3
  },
  {
