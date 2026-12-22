@@ -1,23 +1,16 @@
 package tests
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
 	"se/tests/runner"
 )
 
-// TestGeneratedCases: the suite loads the cases generated from the stories and the integration tests (AT1.2), and
-// the memory world runs each pending one red for the right reason ("not implemented").
+// TestGeneratedCases: the suite loads the cases generated from the stories and the integration tests (AT1.2). The
+// memory world runs each pending one red in TestRedRun (AT1.3), so no case runs red twice.
 func TestGeneratedCases(t *testing.T) {
-	all := load(t, runner.Mode{Wave: -1})
-	var gen []Case
-	for _, c := range all {
-		if strings.HasPrefix(c.Source, "stories/") || strings.HasPrefix(c.Source, "ch6/i2/") {
-			gen = append(gen, c)
-		}
-	}
+	gen := generated(t)
 	its := 0
 	for _, c := range gen {
 		if strings.HasPrefix(c.ID, "IT") {
@@ -26,21 +19,6 @@ func TestGeneratedCases(t *testing.T) {
 	}
 	if len(gen) == 0 || its == 0 {
 		t.Fatalf("the suite loads %d generated cases, %d of them integration tests; want both", len(gen), its)
-	}
-	for _, c := range gen {
-		var r Run
-		if err := json.Unmarshal(c.Run, &r); err != nil {
-			t.Fatalf("%s: run: %v", c.ID, err)
-		}
-		if r.Call != "pending" {
-			continue // written by its package: TestCases judges it
-		}
-		w := newMemory(t)
-		before := w.state()
-		res := w.run(t, &c, r)
-		if v := runner.Judge(runner.Mode{Red: true}, c, before, w.state(), res); v.Outcome != runner.RightRed {
-			t.Errorf("%s: %s (%q); want red for the right reason", c.ID, v.Outcome, v.Reason)
-		}
 	}
 }
 
