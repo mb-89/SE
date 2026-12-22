@@ -31,7 +31,7 @@ func trees(t *testing.T) (r *Real, other string, git func(dir string, args ...st
 	git(r.Dir, "checkout", "-q", "-b", "work")
 	other = filepath.Join(t.TempDir(), "other")
 	git(r.Dir, "worktree", "add", "-q", other, "main")
-	return r, other, git
+	return r, Top(other), git // as Git writes the path: Windows has a short form (RUNNER~1) too
 }
 
 func write(t *testing.T, dir, p, text string) {

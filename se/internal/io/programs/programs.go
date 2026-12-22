@@ -28,6 +28,11 @@ func List() []string {
 		"obs-document", "obs-html", "uv", "npm", "node", "gh"}
 }
 
+// joins says whether the program name runs SE, which joins the hub: an agent, or the shell with a check that a person
+// wrote. Any other program gets no variable of the hub. A test above all: with the token of the person, it would write
+// into the person's workspace.
+func joins(name string) bool { return slices.Contains([]string{"claude", "copilot", "sh"}, name) }
+
 func onList(list []string, name string) error {
 	if slices.Contains(list, name) {
 		return nil
@@ -44,8 +49,8 @@ type Real struct {
 	List []string // nil: the default List
 	Dir  string
 	Env  []string
-	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program started gets them in
-	// place of inherited ones (HUB1.2 finding, PR1 P6).
+	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program that joins
+	// the hub gets them in place of inherited ones (HUB1.2 finding, PR1 P6).
 	Hub func() map[string]string
 }
 
@@ -63,7 +68,7 @@ func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, s
 	if err != nil {
 		return 0, missing(name)
 	}
-	c, err := r.command(name, p, args, nil)
+	c, err := r.command(name, p, args, nil, joins(name))
 	if err != nil {
 		return 0, err
 	}
@@ -161,7 +166,7 @@ func (r Real) Detach(args []string) error {
 	if err != nil {
 		return err
 	}
-	c, err := r.command("se", self, args, nil)
+	c, err := r.command("se", self, args, nil, true)
 	if err != nil {
 		return err
 	}
@@ -173,8 +178,9 @@ func (r Real) Detach(args []string) error {
 
 // command is the one place that builds a process (PR1): an argument list, never a shell. It refuses an argument
 // with a NUL byte and, on Windows, a batch file; it sets the Windows command line from WindowsCommandLine. env, if
-// set, is the whole environment, else Env, else the process environment; the bus's token and workspace go on top.
-func (r Real) command(name, path string, args []string, env []string) (*exec.Cmd, error) {
+// set, is the whole environment, else Env, else the process environment. A program that joins the hub gets the bus's token
+// and workspace on top; any other one gets no variable of the hub.
+func (r Real) command(name, path string, args []string, env []string, joins bool) (*exec.Cmd, error) {
 	if err := checkArgs(name, args); err != nil {
 		return nil, err
 	}
@@ -183,15 +189,18 @@ func (r Real) command(name, path string, args []string, env []string) (*exec.Cmd
 	if env == nil {
 		env = r.Env
 	}
-	if r.Hub != nil {
+	c.Env = env
+	switch {
+	case !joins:
+		c.Env = slices.DeleteFunc(c.Environ(), func(kv string) bool {
+			k, _, _ := strings.Cut(kv, "=")
+			return slices.Contains([]string{sio.HubTokenEnv, sio.HubWorkspaceEnv, sio.HubDirEnv}, k)
+		})
+	case r.Hub != nil:
 		if hub := r.Hub(); len(hub) > 0 {
-			if env == nil {
-				env = os.Environ()
-			}
-			env = ChildEnv(env, hub)
+			c.Env = ChildEnv(c.Environ(), hub)
 		}
 	}
-	c.Env = env
 	if err := prepare(name, c); err != nil {
 		return nil, err
 	}
@@ -214,7 +223,7 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	if err != nil {
 		return sio.Result{}, missing(name)
 	}
-	c, err := r.command(name, p, args, env)
+	c, err := r.command(name, p, args, env, joins(name))
 	if err != nil {
 		return sio.Result{}, err
 	}

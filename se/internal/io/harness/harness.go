@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -176,6 +177,9 @@ func WithChat(env map[string]string, chat string) map[string]string {
 	return out
 }
 
+// depthVar is the Claude Code setting of the subagent spawn depth; unset counts as 1 (C39).
+const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
+
 // SessionVar names the session to a program that Claude Code starts, such as the MCP server.
 const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
@@ -189,6 +193,14 @@ func caller(env map[string]string) sio.Caller {
 
 // sessionVar is Claude Code's own variable of a program that a session starts: the id of that session.
 const sessionVar = "CLAUDE_CODE_SESSION_ID"
+
+// spawnDepth gives the spawn depth: the setting's whole number, else 1.
+func spawnDepth(env map[string]string) (int, string) {
+	if d, err := strconv.Atoi(env[depthVar]); err == nil && d >= 0 {
+		return d, depthVar
+	}
+	return 1, depthVar
+}
 
 // version gives the `version` field of the newest transcript entry that has one (Claude Code), or "".
 func version(entries []string) string {
@@ -229,8 +241,9 @@ func (dialect) Caller(env map[string]string) sio.Caller { return caller(env) }
 func (dialect) Starter(env map[string]string) string {
 	return cmp.Or(env[chatVar], env[sessionVar])
 }
-func (dialect) Door(ev sio.Event, cmd string) (string, error) { return door(ev, cmd) }
-func (dialect) Folders(env map[string]string) []string        { return folders(env) }
+func (dialect) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
+func (dialect) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
+func (dialect) Folders(env map[string]string) []string         { return folders(env) }
 
 // Real is the Claude Code adapter of the repository with the top folder Root (absolute). Config is Claude Code's
 // folder (~/.claude); the transcripts of a project are <Config>/projects/<folder>/<chat>.jsonl (C39).

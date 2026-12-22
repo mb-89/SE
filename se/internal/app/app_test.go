@@ -414,6 +414,9 @@ func TestNewerFormatsRefused(t *testing.T) {
 	if f := findingsOf(x); !strings.Contains(f, "op-log/2 is newer") || !strings.Contains(f, "RUNME --upgrade") {
 		t.Fatalf("findings: %s", f)
 	}
+	if _, err := Call(x, "E9.logged", []byte(`{"path": "se.yaml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {
+		t.Fatalf("logged: %v", err)
+	}
 }
 
 // An agent writes its files with shell commands too, which no hook sees: the end of a step checks what it commits, and
