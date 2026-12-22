@@ -1,6 +1,6 @@
 // SE's status band (DEC-U61): one band above the prompt, always two lines, every slot reserved.
-//   line 1  SE<major><*> Q.. N.. S.. I.. W.. E.. C..                     [?] [+]
-//   line 2  STATE <state text>
+//   line 1  SE<major><*> Q.. N.. S.. I.. W.. E.. C..                         [+]
+//   line 2  STATE <state text>                                              [?]
 //   [+]     one separator line, then one line per item: what it is and the slash command for more.
 // It reads the feed .se/status.json, which SE's daemon writes at the session start, at each prompt and every 5 s,
 // from work/state and install/record (statusbar.Refresh), with the daemon's time as beat (AB5.4). An old beat:
@@ -107,6 +107,8 @@ export const register: Register = on => {
     const isDown = await read($, hubDown)
     const foreign = await read($, theirs)
     const { Box, Text, Button } = $.ui.resolve(e) as any
+    // The last cell of a line, at the far right: it keeps its place, and the text left of it is cut.
+    const atRight = (cell: any) => <Box flexShrink={0} marginLeft={1}>{cell}</Box>
 
     // One count: its letter and two digits, grey at 0 or unknown, else plain or its colour.
     const count = (k: string) => {
@@ -122,9 +124,9 @@ export const register: Register = on => {
     // One dashboard line: a label in the six-cell column, what it is, and the slash command on the right.
     const row = (k: string, label: any, what: string, cmd: string) => (
       <Box key={k} flexDirection="row">
-        <Box width={6}>{typeof label === 'string' ? <Text weight="semibold">{label}</Text> : label}</Box>
-        <Box flexGrow={1}><Text dimColor wrap="truncate-end">{what}</Text></Box>
-        <Text>{cmd}</Text>
+        <Box width={6} flexShrink={0}>{typeof label === 'string' ? <Text weight="semibold">{label}</Text> : label}</Box>
+        <Box flexGrow={1} flexShrink={1} minWidth={0}><Text dimColor wrap="truncate-end">{what}</Text></Box>
+        {atRight(<Text>{cmd}</Text>)}
       </Box>
     )
     const versionText = version(s)
@@ -140,19 +142,18 @@ export const register: Register = on => {
 
     return (
       <Box key="se-band" mono flexDirection="column">
-        <Box flexDirection="row">
-          <Box flexGrow={1}>
+        <Box key="line1" flexDirection="row">
+          <Box flexGrow={1} flexShrink={1} minWidth={0}>
             <Text wrap="truncate-end"><Text weight="semibold">{head(s)}</Text> {countsLine}{s.part ? '+' : ''}</Text>
           </Box>
-          <Button key="help" plain label="[?]" onPress={help} />
-          <Text> </Text>
-          <Button key="more" plain label={open ? '[-]' : '[+]'} onPress={() => update($, isOpen, v => !v)} />
+          {atRight(<Button key="more" plain label={open ? '[-]' : '[+]'} onPress={() => update($, isOpen, v => !v)} />)}
         </Box>
-        <Box flexDirection="row">
-          <Box width={6}><Text weight="semibold">STATE</Text></Box>
-          <Box flexGrow={1}>
+        <Box key="line2" flexDirection="row">
+          <Box width={6} flexShrink={0}><Text weight="semibold">STATE</Text></Box>
+          <Box flexGrow={1} flexShrink={1} minWidth={0}>
             {isDown ? <Text wrap="truncate-end" color="error">{step}</Text> : <Text wrap="truncate-end">{step}</Text>}
           </Box>
+          {atRight(<Button key="help" plain label="[?]" onPress={help} />)}
         </Box>
         {open ? (
           <Box flexDirection="column">

@@ -1367,7 +1367,8 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
     `SE13* Q03 N02 S04 I02 W01 E01 C00`. `*` marks a newer SE; its cell stays reserved without one.
   - Each count is a letter and two digits: `99` means 99 or more, `??` means not known.
   - A count at 0 or not known is grey. W uses the theme's warning colour; E and C use its error colour.
-  - Line 2: `STATE` and the state text, in the same column as line 1's counts.
+  - Line 2: `STATE` and the state text, in the same column as line 1's counts, and `[?]` (help) at the right, under
+    `[+]`. A long state text is cut before it.
   - Monospaced, and every slot reserved, so nothing moves when a value changes.
   - Nothing opens on hover. Only `[+]` (a tap on the phone) opens more. It opens a separator line and a small dashboard,
     with one line per item, with the full version and the slash command that gives more.

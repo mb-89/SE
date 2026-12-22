@@ -387,7 +387,7 @@ func (r *replay) bar() string {
 		} else if git == nil {
 			state = msg.NoMarker
 		}
-		return "[status bar] SE Q?? N?? S?? I?? W?? E?? C?? [?] | STATE " + state
+		return "[status bar] SE Q?? N?? S?? I?? W?? E?? C?? [+] | STATE " + state + " [?]"
 	}
 	line := "[status bar] SE " + f.Version
 	for _, k := range []string{"Q", "N", "S", "I", "W", "E", "C"} {
@@ -397,7 +397,7 @@ func (r *replay) bar() string {
 			line += " " + k + "??"
 		}
 	}
-	return line + " [?] | STATE " + f.Step
+	return line + " [+] | STATE " + f.Step + " [?]"
 }
 
 func tail(s string) string {
