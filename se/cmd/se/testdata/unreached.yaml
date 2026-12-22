@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 428
+most: 427
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -25,7 +25,7 @@ waiting:
       - internal/io/programs.Runner.RunRaw
       - internal/io/vcs.Real.BranchDelete
       - internal/io/vcs.Real.keptPid
-  - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.Commands, internal/process/guards/shell.ReadInstallRaw]}
+  - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.ReadInstallRaw]}
   - card: "RD1.4 #2803"
     parts:
       - internal/resolve.BuiltinPlan

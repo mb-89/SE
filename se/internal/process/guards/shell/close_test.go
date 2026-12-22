@@ -47,13 +47,13 @@ func TestCloses(t *testing.T) {
 		{"gh issue", false},
 		{"node flow.html push 7 card.md", false},
 	} {
-		runs, err := Runs(c.line, false)
+		runs, err := Runs(c.line, false, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", c.line, err)
 		}
 		hit := false
 		for _, x := range runs {
-			hit = hit || r.Closes(x.Words, c.line)
+			hit = hit || r.Closes(x.Words, x.Line)
 		}
 		if hit != c.hit {
 			t.Errorf("%q closes an issue: %v; want %v", c.line, hit, c.hit)

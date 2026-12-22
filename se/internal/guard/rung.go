@@ -1,8 +1,6 @@
 package guard
 
 import (
-	"strings"
-
 	"se/internal/msg"
 	"se/internal/process/guards/shell"
 )
@@ -110,7 +108,7 @@ func (e *Element) reserved(a *msg.Action, runs []shell.Run, at Place) (*msg.Verd
 		if r = Permit(a.Actor, a.Proof, act); r != nil && a.Proof == "" && below(a.Actor, act) == nil {
 			return nil, r
 		}
-	case closes(a, runs, at):
+	case closes(runs, at):
 		act = CloseIssue
 		r = below(a.Actor, act)
 	}
@@ -121,14 +119,14 @@ func (e *Element) reserved(a *msg.Action, runs []shell.Run, at Place) (*msg.Verd
 	return &msg.Verdict{Allow: false, Guard: rungGuard, Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy}, nil
 }
 
-// closes says whether one of the commands runs of the action closes an issue by hand.
-func closes(a *msg.Action, runs []shell.Run, at Place) bool {
-	rules, line := shell.Rules{}, strings.Join(a.Args, " ")
+// closes says whether one of the commands runs closes an issue by hand.
+func closes(runs []shell.Run, at Place) bool {
+	rules := shell.Rules{}
 	if at.Files != nil {
 		rules.Read = at.Files.Read
 	}
 	for _, r := range runs {
-		if rules.Closes(r.Words, line) {
+		if rules.Closes(r.Words, r.Line) {
 			return true
 		}
 	}

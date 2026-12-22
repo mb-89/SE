@@ -2,7 +2,6 @@ package shell
 
 import (
 	"errors"
-	"maps"
 	"slices"
 	"strings"
 )
@@ -10,12 +9,13 @@ import (
 // word is one word of a shell line: its text with the quotes removed, and what its quoted parts hold.
 type word struct {
 	text     string
-	quoted   bool // a part of the word is in single or double quotes
-	dqDollar bool // a `$` inside double quotes
-	dqTick   bool // a backtick inside double quotes
-	newline  bool // a quoted part holds a line break
-	hereExp  bool // an expanding here-string of PowerShell (`@"`)
-	slashDQ  bool // a `\"` inside double quotes in PowerShell: a bash habit, the quote ends the string
+	quoted   bool     // a part of the word is in single or double quotes
+	dqDollar bool     // a `$` inside double quotes
+	dqTick   bool     // a backtick inside double quotes
+	newline  bool     // a quoted part holds a line break
+	hereExp  bool     // an expanding here-string of PowerShell (`@"`)
+	subs     []string // the lines of the substitutions in the word, which the shell runs
+	slashDQ  bool     // a `\"` inside double quotes in PowerShell: a bash habit, the quote ends the string
 }
 
 // command is one simple command: its words in order.
@@ -142,8 +142,24 @@ func lex(s string, ps bool) (line, error) {
 				in, _ := lex(string(rs[i+2:j]), ps)
 				out.commands = append(out.commands, in.commands...)
 			}
+			if _, in, ok := substitution(rs, i, ps); ok && (r == '$' || r == '`') && in != "" {
+				w.subs = append(w.subs, in)
+			}
 			b.WriteString(string(rs[i : j+1]))
 			inWord, i = true, j
+		case !ps && r == '(' && inWord && strings.HasSuffix(b.String(), "="): // an array: a=(b c)
+			j, ok := closing(rs, i, ps)
+			if !ok {
+				return out, errUnparsed
+			}
+			w.subs = append(w.subs, Substitutions(string(rs[i:j+1]))...)
+			b.WriteString(string(rs[i : j+1]))
+			i = j
+		case !ps && r == '(' && !inWord && arithmetic(rs, i):
+			i, _ = closing(rs, i, ps)
+		case !ps && inTest(cur) && strings.ContainsRune("()<>|&", r): // [[ a < b && (c || d) ]]
+			b.WriteRune(r)
+			inWord = true
 		case r == '#' && !inWord:
 			for i+1 < len(rs) && rs[i+1] != '\n' {
 				i++
@@ -219,6 +235,9 @@ func double(rs []rune, i int, ps bool, b *strings.Builder, w *word) (int, bool) 
 			w.newline = true
 		case r == '$':
 			w.dqDollar = true
+			if _, in, ok := substitution(rs, j, ps); ok && in != "" {
+				w.subs = append(w.subs, in)
+			}
 			if j+1 < len(rs) && rs[j+1] == '(' {
 				k, ok := closing(rs, j+1, ps)
 				if !ok {
@@ -230,6 +249,12 @@ func double(rs []rune, i int, ps bool, b *strings.Builder, w *word) (int, bool) 
 			}
 		case r == '`':
 			w.dqTick = true
+			if k, in, ok := substitution(rs, j, ps); ok && !ps {
+				w.subs = append(w.subs, in)
+				b.WriteString(string(rs[j : k+1]))
+				j = k
+				continue
+			}
 			if ps && j+1 < len(rs) {
 				j++
 				b.WriteRune(rs[j])
@@ -420,74 +445,63 @@ func skipBodies(rs []rune, i int, ds []delimiter) int {
 	return i
 }
 
-// Commands gives the words of each simple command of a shell line, with the quotes removed and the prefixes
-// stripped (assignments, env, sudo, timeout and the others of strip): the words of what runs. pwsh reads the line
-// as PowerShell. A line the lexer cannot read gives an error. The block list of guard/check (PS3.1) uses it.
-func Commands(line string, pwsh bool) ([][]string, error) {
-	rs, err := Runs(line, pwsh)
-	if err != nil {
-		return nil, err
+// arithmetic says whether the (( )) of a calculation or of a for loop starts at i: it runs no command.
+func arithmetic(rs []rune, i int) bool {
+	if i+1 >= len(rs) || rs[i+1] != '(' {
+		return false
 	}
-	out := make([][]string, len(rs))
-	for i, r := range rs {
-		out[i] = r.Words
-	}
-	return out, nil
+	j, ok := closing(rs, i, false)
+	return ok && rs[j-1] == ')'
 }
 
-// Run is one simple command of a shell line: the words of what runs, and the variables in force for it.
-type Run struct {
-	Words []string
-	Vars  map[string]string
+// inTest says whether the command is a test that is still open: [[ a.
+func inTest(c command) bool {
+	ws := wordsOf(c)
+	n := Opening(ws)
+	return n < len(ws) && ws[n] == "[[" && !slices.Contains(ws, "]]")
 }
 
-// Runs gives each simple command of a shell line as Commands does, with the variables in force: those set by an
-// earlier command of the line (G=git; export K=v) and those set before the command or through env. A word that is
-// only a variable set so ($G, ${G}) is replaced by its value (ported from the old guard, PS3.7). Subshells do not
-// end a variable here: the sentinel reads more, not less.
-func Runs(line string, pwsh bool) ([]Run, error) {
-	l, err := lex(line, pwsh)
-	if err != nil {
-		return nil, err
+// substitution gives the index of the end of the substitution at i, and the line that the shell runs for it: "" for an
+// arithmetic one.
+func substitution(rs []rune, i int, ps bool) (end int, line string, ok bool) {
+	if !Substituted(rs, i, true) {
+		return 0, "", false
 	}
-	set := map[string]string{} // the variables of the line so far
-	var out []Run
-	for _, c := range l.commands {
-		c, own := stripVars(c)
-		vars := maps.Clone(set)
-		maps.Copy(vars, own)
-		if len(c) == 0 { // only assignments: they stay for the rest of the line
-			maps.Copy(set, own)
-			continue
-		}
-		ws := make([]string, len(c))
-		for i, w := range c {
-			ws[i] = w.text
-			if !w.quoted || strings.HasPrefix(w.text, "$") {
-				if v, ok := vars[varName(w.text)]; ok {
-					ws[i] = v
-				}
+	end, ok = End(rs, i, ps)
+	switch {
+	case !ok:
+	case rs[i] == '`':
+		line = strings.NewReplacer("\\`", "`", `\\`, `\`, `\$`, "$").Replace(string(rs[i+1 : end]))
+	case rs[i+2] != '(':
+		line = string(rs[i+2 : end])
+	}
+	return end, line, ok
+}
+
+// Substitutions gives the lines of the substitutions in a raw word: the shell runs them before the command of the word.
+func Substitutions(w string) []string {
+	var out []string
+	rs := []rune(w)
+	var quote rune
+	for i := 0; i < len(rs); i++ {
+		switch r := rs[i]; {
+		case quote == '\'':
+			if r == quote {
+				quote = 0
 			}
-		}
-		if p := Program(ws[0]); p == "export" || p == "declare" || p == "typeset" || p == "readonly" || p == "local" {
-			for _, a := range ws[1:] {
-				if k, v, ok := strings.Cut(a, "="); ok && !strings.HasPrefix(k, "-") {
-					set[k] = v
-				}
+		case r == '\\':
+			i++
+		case Substituted(rs, i, quote != 0):
+			end, line, ok := substitution(rs, i, false)
+			if !ok {
+				return out
 			}
+			out, i = append(out, line), end
+		case r == quote:
+			quote = 0
+		case quote == 0 && (r == '\'' || r == '"'):
+			quote = r
 		}
-		out = append(out, Run{Words: ws, Vars: vars})
 	}
-	return out, nil
-}
-
-// varName gives the name of a word that is only a variable ($G or ${G}), or "".
-func varName(w string) string {
-	if strings.HasPrefix(w, "${") && strings.HasSuffix(w, "}") {
-		return w[2 : len(w)-1]
-	}
-	if strings.HasPrefix(w, "$") && len(w) > 1 && !strings.ContainsAny(w[1:], "${}()/ ") {
-		return w[1:]
-	}
-	return ""
+	return out
 }

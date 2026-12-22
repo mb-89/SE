@@ -9,6 +9,8 @@ import (
 var (
 	// oneIssue is the API path or the address of one issue; its number may be a variable of the line.
 	oneIssue = regexp.MustCompile(`^(?:https?://[^/]+/(?:api/v3/)?)?/?repos/.+/issues/[^/?]+/?$`)
+	// issueTool is a tool of an MCP server that writes an issue: issue_write, update_issue, close_issue.
+	issueTool = regexp.MustCompile(`^mcp__.+__.*(?:issue.*(?:write|update|edit|close|state|status)|(?:write|update|edit|close|set).*issue)`)
 	// inWord is an option written in one word with its value: --field=state=closed, -fstate=closed, -d@body.json.
 	inWord = regexp.MustCompile(`^(?:--[a-z-]+=|-[a-zA-Z])`)
 	// closedState is the state closed in a JSON body; a text inside the body has escaped quotes, so it does not match.
@@ -16,11 +18,14 @@ var (
 )
 
 // Closes says whether the simple command w of the line closes an issue on GitHub by hand (F64): gh issue close, or a
-// write of the state closed to the path of the issue through gh api or curl. It judges what it can see, as cardWrite
+// write of the state closed to the path of the issue through gh api or curl, or a tool of an MCP server that writes an
+// issue with such a state (its action holds the state). It judges what it can see, as cardWrite
 // does: a field, a JSON body in the line, and a body file that it can read.
 func (r Rules) Closes(w []string, line string) bool {
-	for len(w) > 0 && Grammar(w[0]) { // for n in 1 2; do gh issue close $n; done
-		w = w[1:]
+	if len(w) > 0 && issueTool.MatchString(w[0]) {
+		return strings.Contains(w[0], "close") || slices.ContainsFunc(w[1:], func(a string) bool {
+			return slices.Contains([]string{"state=closed", "status=done", "status=not planned", "status=duplicate"}, strings.ToLower(a))
+		})
 	}
 	if len(w) < 3 {
 		return false
