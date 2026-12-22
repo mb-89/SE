@@ -8,7 +8,7 @@ import (
 
 // TestOutsideThingsNamedByRole: the outside things of the modules (module.yaml) that stand behind a door are named by their role
 // (DEC-U67): version control is vcs, the code host with its issues and pull requests is forge. A program that the
-// programs door runs by its own name (go, vale, git-cliff, jj) keeps it: its name is how it is called.
+// programs door runs by its own name (go, vale, jj) keeps it: its name is how it is called.
 func TestOutsideThingsNamedByRole(t *testing.T) {
 	var ports struct{ Outside map[string]any } // MOD1.2: the outside things of every module's module.yaml
 	ports.Outside = map[string]any{}

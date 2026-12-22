@@ -45,7 +45,7 @@ func selectOnHub(t *testing.T) (*fakehub.Hub, Outcome, error) {
 }
 
 // Sends within assume: each ask the instance sends is one PR1's Runner takes, which refuses any ask outside
-// assume before it runs (close({program: go | vale | git-cliff | jj, args: [...string]})).
+// assume before it runs (close({program: go | vale | jj, args: [...string]})).
 func TestContractProgramsRunSendsWithinAssume(t *testing.T) {
 	h, _, err := selectOnHub(t)
 	if err != nil {
