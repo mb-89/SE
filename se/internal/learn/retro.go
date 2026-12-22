@@ -30,9 +30,10 @@ const (
 	// retrosDir keeps the retros, each in a folder retro-<n>. It is local: a retro never goes into version control.
 	retrosDir    = ".se/retros"
 	retroFormat  = "retro/1"
-	recordFile   = "retro.yaml" // the record of one retro, which the next one reads
-	overhaulEach = 3            // every third retro is an overhaul (F25)
-	windowDays   = 30           // the days of history that a first retro reads
+	recordFile   = "retro.yaml"   // the record of one retro, which the next one reads
+	classesFile  = "classes.json" // the proposals of one retro, and what became of them (LN2.4)
+	overhaulEach = 3              // every third retro is an overhaul (F25)
+	windowDays   = 30             // the days of history that a first retro reads
 )
 
 // Ask is what one retro is asked for.
@@ -743,6 +744,15 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 			return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, p, err)
 		}
 	}
+	ps := retro.Proposals(retro.Classes(r))
+	for _, p := range ps {
+		for i, f := range p.Findings {
+			p.Findings[i] = retro.Finding{What: clean(f.What), Evidence: clean(f.Evidence), Action: clean(f.Action)}
+		}
+	}
+	if err := writeProposals(x.Files, out.Dir+"/"+classesFile, ps); err != nil {
+		return Retro{}, err
+	}
 	page, how := buildPage(x, out.Dir)
 	out.Page = page
 	b, err := yaml.Marshal(record{retroFormat, r.Number, now, r.Overhaul != nil})
@@ -752,8 +762,101 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	if err != nil {
 		return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, recordFile, err)
 	}
-	out.Text = clean(fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how))
+	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, waiting(x.Files, r.Number)...), "\n"))
 	return out, nil
+}
+
+// writeProposals writes the proposals ps to the file p.
+func writeProposals(f sio.Files, p string, ps []retro.Proposal) error {
+	b, err := json.MarshalIndent(ps, "", "  ")
+	if err == nil {
+		err = f.Write(p, append(b, '\n'), owner)
+	}
+	if err != nil {
+		return fmt.Errorf("%s cannot be written: %w", p, err)
+	}
+	return nil
+}
+
+func readProposals(f sio.Files, p string) (ps []retro.Proposal, err error) {
+	b, err := f.Read(p)
+	if err == nil {
+		err = json.Unmarshal(b, &ps)
+	}
+	return ps, err
+}
+
+// waiting names each accepted proposal of the retros before the retro n that has no issue yet, with the command that
+// records it.
+func waiting(f sio.Files, n int) []string {
+	names, err := f.List(retrosDir)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, k := range retroNumbers(names) { // unbatched: a small file of this machine for each retro
+		if k >= n {
+			continue
+		}
+		dir := fmt.Sprintf("%s/retro-%d/", retrosDir, k)
+		for _, file := range []string{classesFile, githubClasses} {
+			ps, _ := readProposals(f, dir+file) // a retro of an older SE has none
+			for _, p := range ps {
+				if p.Accepted && p.Issue == 0 {
+					out = append(out, fmt.Sprintf("Proposal %s of retro %d (%s) is accepted and has no issue: write it, then %s", p.Number, k, p.Name, retro.Record(k, p.Number)))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// githubClasses holds the proposals of the report of GitHub (#2834), beside those of the retro.
+const githubClasses = "github/" + classesFile
+
+// AcceptProposal accepts the proposal number of the retro of, or of the newest one for 0, and records its issue when
+// issue is above 0 (LN2.4, F22.e). It gives what the session needs to write the issue. Only the newest retro takes a
+// new accept: the numbers of an older one name other classes. An older one still takes the issue of what was accepted.
+func AcceptProposal(x sio.IO, of int, number string, issue int) (string, error) {
+	names, err := x.Files.List(retrosDir)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return "", fmt.Errorf("%s cannot be listed: %w", retrosDir, err)
+	}
+	ns := slices.DeleteFunc(retroNumbers(names), func(n int) bool { // a retro that did not finish is no retro
+		_, err := x.Files.Read(fmt.Sprintf("%s/retro-%d/%s", retrosDir, n, recordFile))
+		return err != nil
+	})
+	if len(ns) == 0 {
+		return "", &msg.Refusal{Cause: "there is no retro on this machine", Expectation: "a proposal of a retro report", Remedy: "se retro"}
+	}
+	newest := ns[0]
+	if of == 0 {
+		of = newest
+	}
+	if !slices.Contains(ns, of) {
+		return "", &msg.Refusal{Cause: fmt.Sprintf("there is no retro %d on this machine", of), Expectation: fmt.Sprintf("a retro up to %d, the newest", newest), Remedy: "leave out --of for the newest"}
+	}
+	dir := fmt.Sprintf("%s/retro-%d/", retrosDir, of)
+	file, again := dir+classesFile, "name a proposal of the newest report; se retro makes a new one"
+	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(number)), "G") {
+		file = dir + githubClasses
+	}
+	ps, err := readProposals(x.Files, file)
+	if err != nil {
+		return "", &msg.Refusal{Cause: fmt.Sprintf("retro %d has no list of its proposals: %s cannot be read", of, file), Expectation: "a report with numbers", Remedy: again}
+	}
+	before := slices.Clone(ps)
+	p, err := retro.Accept(ps, number, issue)
+	if err != nil {
+		return "", err
+	}
+	if of != newest && !slices.ContainsFunc(before, func(q retro.Proposal) bool { return q.Number == p.Number && q.Accepted }) {
+		return "", &msg.Refusal{Cause: fmt.Sprintf("retro %d is not the newest: that is %d", of, newest), Expectation: "a proposal of the newest report", Remedy: again}
+	}
+	if err := writeProposals(x.Files, file, ps); err != nil {
+		return "", err
+	}
+	return retro.Brief(of, p), nil
 }
 
 // cleaner gives the function that takes the private data out of a text: the home folder, and all that the private

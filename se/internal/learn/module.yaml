@@ -28,6 +28,15 @@ commands:
       - name: overhaul
         type: bool
         help: run an overhaul now, due or not
+      - name: accept
+        type: text
+        help: the number of a proposal of the report that the person accepts, such as 2; it gives what its issue must say, and runs no retro
+      - name: issue
+        type: int
+        help: with accept, the number of the issue that the proposal got
+      - name: of
+        type: int
+        help: with accept, the retro of the proposal; without it, the newest
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
 parameters:
   - key: private.list

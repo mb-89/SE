@@ -7,7 +7,11 @@ import (
 )
 
 // Finding is one thing the retro found, with its evidence and the one planned action (F22.d, LN2.11).
-type Finding struct{ What, Evidence, Action string }
+type Finding struct {
+	What     string `json:"what"`
+	Evidence string `json:"evidence"`
+	Action   string `json:"action"`
+}
 
 // Class groups the findings with one cause. One work item per class finds and fixes every instance.
 type Class struct {
@@ -83,7 +87,7 @@ func Classes(r Report) []Class {
 			fs = append(fs, Finding{sequence(s), count(s.Count, "time", "times"), "build one tool for it"})
 		}
 	}
-	add("Steps that repeat", fs)
+	add(stepsRepeat, fs)
 
 	fs = nil
 	for _, g := range refusals {

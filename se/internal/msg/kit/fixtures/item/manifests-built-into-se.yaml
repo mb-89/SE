@@ -1360,6 +1360,15 @@
           - help: run an overhaul now, due or not
             name: overhaul
             type: bool
+          - help: the number of a proposal of the report that the person accepts, such as 2; it gives what its issue must say, and runs no retro
+            name: accept
+            type: text
+          - help: with accept, the number of the issue that the proposal got
+            name: issue
+            type: int
+          - help: with accept, the retro of the proposal; without it, the newest
+            name: of
+            type: int
         name: retro
         needs_agent: true
         places:
@@ -1483,7 +1492,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 53f439992ef5
+  hash: 86c04bcda714
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item

@@ -452,3 +452,92 @@ func TestRetroCountsACopiedEntryOnce(t *testing.T) {
 		t.Errorf("calls %v; want %v", got, want)
 	}
 }
+
+// proposal gives the proposal n of retro 1 as the store has it.
+func proposal(t *testing.T, f sio.Files, n int) retro.Proposal {
+	t.Helper()
+	ps, err := readProposals(f, ".se/retros/retro-1/classes.json")
+	if err != nil || len(ps) < n {
+		t.Fatalf("the proposals: %+v %v", ps, err)
+	}
+	return ps[n-1]
+}
+
+// serves: F22.e
+// The numbers of the report are those that the store keeps, and the next retro names what was accepted and has no issue.
+func TestRetroNamesAnAcceptedProposalWithoutAnIssue(t *testing.T) {
+	x, tree, _, _, c := retroWorld(t)
+	r := mustRetro(t, x, Ask{})
+	name := proposal(t, tree, 1).Name
+	b, _ := tree.Read(r.Dir + "/what-we-change.md")
+	if !strings.Contains(string(b), "\n## 1. "+name+"\n") {
+		t.Fatalf("the report has no number for %s:\n%s", name, b)
+	}
+	c.Advance(time.Hour)
+	if r := mustRetro(t, x, Ask{}); strings.Contains(r.Text, "accepted") {
+		t.Errorf("nothing is accepted: %s", r.Text)
+	}
+	x, tree, _, _, c = retroWorld(t)
+	mustRetro(t, x, Ask{})
+	if _, err := AcceptProposal(x, 0, "1", 0); err != nil {
+		t.Fatal(err)
+	}
+	c.Advance(time.Hour)
+	want := "Proposal 1 of retro 1 (" + name + ") is accepted and has no issue: write it, then se retro --accept 1 --of 1 --issue <number>"
+	if r := mustRetro(t, x, Ask{}); !strings.Contains(r.Text, want) {
+		t.Errorf("%q; want %q", r.Text, want)
+	}
+	if _, err := AcceptProposal(x, 1, "1", 2950); err != nil {
+		t.Fatal(err)
+	}
+	if p := proposal(t, tree, 1); p.Issue != 2950 {
+		t.Errorf("%+v", p)
+	}
+	c.Advance(time.Hour)
+	if r := mustRetro(t, x, Ask{}); strings.Contains(r.Text, "no issue") {
+		t.Errorf("it has an issue: %s", r.Text)
+	}
+}
+
+// serves: F22.e
+// With a newer retro there, only the issue of a proposal accepted before is recorded; each refusal writes nothing.
+func TestAnOlderRetroStillTakesTheIssue(t *testing.T) {
+	x, tree, _, h, c := retroWorld(t)
+	if _, err := AcceptProposal(x, 0, "1", 0); err == nil || !strings.Contains(err.Error(), "there is no retro on this machine") {
+		t.Errorf("no retro: %v", err)
+	}
+	_ = tree.Seed(".se/retros/.gitignore", []byte("*\n"))
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
+	mustRetro(t, x, Ask{})
+	if _, err := AcceptProposal(x, 0, "1", 0); err != nil {
+		t.Fatal(err)
+	}
+	c.Advance(time.Hour)
+	mustRetro(t, x, Ask{})
+	if text, err := AcceptProposal(x, 1, "1", 77); err != nil || !strings.Contains(text, "Its issue is #77.") {
+		t.Errorf("the issue of what was accepted: %q %v", text, err)
+	}
+	if text, err := AcceptProposal(x, 1, "1", 0); err != nil || !strings.Contains(text, "Its issue is #77.") {
+		t.Errorf("accepted again: %q %v", text, err)
+	}
+	ps, _ := readProposals(tree, ".se/retros/retro-1/classes.json")
+	_ = writeProposals(x.Files, ".se/retros/retro-1/classes.json", append(ps, retro.Proposal{Number: "9", Name: "Late"}))
+	before, _ := tree.Read(".se/retros/retro-1/classes.json")
+	for _, bad := range []struct {
+		of     int
+		number string
+		issue  int
+		cause  string
+	}{{1, "9", 0, "retro 1 is not the newest: that is 2"}, {1, "9", 5, "nobody accepted"}, {8, "1", 0, "no retro 8"}, {0, "G1", 0, "github/classes.json cannot be read"}} {
+		if _, err := AcceptProposal(x, bad.of, bad.number, bad.issue); err == nil || !strings.Contains(err.Error(), bad.cause) {
+			t.Errorf("%+v: %v", bad, err)
+		}
+	}
+	if after, _ := tree.Read(".se/retros/retro-1/classes.json"); string(after) != string(before) {
+		t.Errorf("a refusal wrote:\n%s", after)
+	}
+	_ = writeProposals(x.Files, ".se/retros/retro-2/github/classes.json", []retro.Proposal{{Number: "G1", Name: "Late builds"}})
+	if text, err := AcceptProposal(x, 0, "g1", 0); err != nil || !strings.Contains(text, "proposal G1 of retro 2, Late builds") {
+		t.Errorf("a proposal of the report of GitHub: %q %v", text, err)
+	}
+}
