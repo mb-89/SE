@@ -1,10 +1,10 @@
 # Try the first story
 
-An empty folder, one wish, and a small tool that works. You need five minutes of your own time; the agent then works
-alone for some more. Your installed SE stays as it is: the trial has a home folder of its own, `~/se-trial`.
+An empty folder, one wish, and a small tool that works. It takes about ten minutes. Your installed SE stays as it is:
+the trial has a home folder of its own, `~/se-trial`.
 
-You need Git, Go and Claude Code. The steps are for Linux, macOS or WSL. They were tried word
-by word on Linux only, on a machine where Claude Code needed no login.
+You need Git, Go and Claude Code. The steps are for Linux, macOS or WSL. They were tried word by word on Linux only,
+on a machine where Claude Code needed no login.
 
 ## 1. Get this branch
 
@@ -15,6 +15,8 @@ mkdir ~/se-trial && cd ~/se-trial
 git clone --branch claude/overhaul-story https://github.com/mb-89/SE.git se
 ```
 
+It fetches about 75 MB.
+
 ## 2. Give this window a home of its own
 
 ```sh
@@ -23,9 +25,11 @@ export HOME="$HOME/se-trial/home"
 mkdir -p "$HOME/run"
 export PATH="$HOME/.se/bin:$PATH" XDG_RUNTIME_DIR="$HOME/run"
 unset XDG_STATE_HOME XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME CLAUDE_CONFIG_DIR
+echo "$HOME"
 ```
 
-You see nothing. Only this window has the new home; your other windows do not change.
+The last line prints a path that ends with `se-trial/home`. Only this window has the new home; your other windows do
+not change.
 
 ## 3. Install SE there
 
@@ -33,8 +37,12 @@ You see nothing. Only this window has the new home; your other windows do not ch
 se/RUNME.cmd setup install --git-name "Trial" --git-email trial@example.com < /dev/null
 ```
 
-It builds SE, two minutes at most. Then you see `SE 7.2.0 installed for claude`, and `no terminal: no session started`.
-That is right: the `< /dev/null` keeps the setup from starting the agent here, in the wrong folder.
+It builds SE. That takes one to two minutes, and for most of it nothing new shows. Then you see three lines:
+
+- `Git identity saved: Trial ...`: this is the Git of the new home. Your own Git settings do not change.
+- `SE 7.2.0 installed for claude`.
+- `no terminal: no session started`. That is right: the `< /dev/null` keeps the setup from starting the agent here, in
+  the wrong folder.
 
 ## 4. Start in an empty folder
 
@@ -43,34 +51,43 @@ mkdir my-tool && cd my-tool
 claude --agent se:se
 ```
 
-Claude Code does not know this home. It asks for a colour theme and for your login, shows its security notes, and asks
-whether you trust the folder. The marked answer there is "No, exit": choose "Yes, I trust this folder".
+Claude Code does not know this home, so it asks what it asks each new user:
 
-Below the input line you then see SE's status bar: `SE7`, the counts, and `no project here yet: say what you want to
-build`.
+1. A colour theme: press Enter to take the marked one.
+2. Your login, if this machine needs one: log in as you always do.
+3. Its security notes: press Enter.
+4. Whether you trust the folder. "No, exit" is marked: press the arrow key down to "Yes, I trust this folder", then
+   Enter.
+
+You then see an input line. Above it is SE's status bar: `SE7`, seven letters with `??`, and `no project here yet: say
+what you want to build`. The `??` are right: the letters count notes and findings, and there is no project to count in.
 
 ## 5. Say what you want
 
-Type this, or a small wish of your own:
+Type this and press Enter, or type a small wish of your own:
 
 ```text
 I want a small command that tells me how many days are left until a date. I type the date and it prints the number.
 ```
 
-What you see:
+From now on Claude Code itself stops and asks before each command that the agent runs. There are about ten such
+questions, the first one maybe at once. `1. Yes` is marked each time: press Enter. A long command shows only its start,
+and Claude Code may add a note that it cannot check a part of it. In this trial both are normal.
 
-1. The agent asks one round of questions, each with its own proposal. One of them is the name of the project.
-2. You answer `yes to all`.
-3. It makes the project here and walks five steps: need, shape, red, build, acceptance. Claude Code itself asks you
-   before it runs a command: choose `1. Yes` each time. In the try there were about ten such questions.
-4. At the end it says that the tool works, how to start it, and "Nothing is needed from you." In the try this took
-   about one minute.
+What you see from the agent:
 
-The agent may offer a command that puts the tool on your PATH. Say no in the trial.
+1. One round of questions, each with its own proposal. One of them is the name of the project.
+2. Type `yes to all` and press Enter. A grey text in the input line is only a hint: type over it.
+3. It makes the project here and works through need, shape, red, build and acceptance. It may do two of them in one
+   command, or one of them again. In "red" the tests must fail: a line that says "failed" there is right.
+4. At the end it says that the tool works, how to start it, and "Nothing is needed from you."
+
+This takes two to five minutes, with your answers. The agent may offer a command that puts the tool on your PATH. Say no
+in the trial.
 
 ## 6. Look at the result
 
-Leave Claude Code with `/exit`. Then:
+Type `/exit` and press Enter to leave Claude Code. Then:
 
 ```sh
 ls
@@ -79,8 +96,14 @@ se state
 se status
 ```
 
-If Git shows its list in a pager, press `q`. You see `docs`, `src` and `tests`, one commit for each step, and
-`green: need, shape, red, build, acceptance`. Now run your tool with the command that the agent named.
+If Git shows its list in a pager, press `q`. You see:
+
+- `ls`: the folders `docs`, `src` and `tests`, the settings file `se.yaml`, and maybe a `README.md` or others.
+- `git log`: one commit for the new project and at least one for each of the five steps.
+- `se state`: a line that starts with `green: need, shape, red, build, acceptance`.
+- `se status`: the name of the project and the counts. `E 0 C 0` says that there is no error.
+
+Now run your tool with the command that the agent named.
 
 ## Undo
 
@@ -90,8 +113,8 @@ Close this window. Open a new one, and remove the folder:
 rm -rf ~/se-trial
 ```
 
-That is all. SE put nothing outside this folder, and nothing on GitHub. Go keeps the packages it fetched in its usual
-cache, as for each Go program. SE's background program ends by itself when the folder is gone.
+It prints nothing when it is done. SE put nothing outside this folder, and nothing on GitHub. Go keeps the packages it
+fetched in its usual cache, as for each Go program. SE's background program ends by itself when the folder is gone.
 
 Do not type `/logout` in the trial: on a Mac it may also log out your own Claude Code. That was not tried.
 
