@@ -88,7 +88,6 @@ func (Real) Terminal(stdin io.Reader) bool {
 	return ok && isTerminal(f.Fd())
 }
 
-// OnPath: see sio.Programs. A folder of the PATH holds the program as an executable file.
 // File: see sio.Programs.
 func (Real) File(name string) string { return name + Exe(runtime.GOOS) }
 
@@ -100,10 +99,22 @@ func Exe(goos string) string {
 	return ""
 }
 
+// OnPath: see sio.Programs. A folder of the PATH holds the program as a file that runs: on Windows its ending says so
+// (a mode there has no such bit), else its mode. Windows writes the name of the variable as Path too.
 func (Real) OnPath(name string, env map[string]string) bool {
-	for _, d := range filepath.SplitList(env["PATH"]) {
-		for _, n := range []string{name, name + ".exe"} {
-			if st, err := os.Stat(filepath.Join(d, n)); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+	windows, path := runtime.GOOS == "windows", env["PATH"]
+	names := []string{name, name + ".exe"}
+	if windows {
+		names = []string{name + ".exe", name + ".cmd", name + ".bat"}
+		for k, v := range env {
+			if path == "" && strings.EqualFold(k, "PATH") {
+				path = v
+			}
+		}
+	}
+	for _, d := range filepath.SplitList(path) {
+		for _, n := range names {
+			if st, err := os.Stat(filepath.Join(d, n)); err == nil && !st.IsDir() && (windows || st.Mode()&0o111 != 0) {
 				return true
 			}
 		}

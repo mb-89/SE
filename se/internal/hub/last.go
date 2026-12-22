@@ -4,6 +4,7 @@ package hub
 // works goes on with that one. The hub that leaves first answers what it took, refuses what comes later with
 // idLeaves, and ends its clients' connections before it reads its values. So the client knows what to do again:
 //   - an ask that the hub refused, or never got, goes to the next hub;
+//   - an ask that nobody answers yet waits for its responder a moment (startsWait);
 //   - an ask that was cut is not asked again: its responder may have done it;
 //   - a read or a write of a value is done again: it gives the same;
 //   - a swap over two hubs is a lost swap (ErrMoved), as the revisions are others: its caller reads again.
@@ -78,6 +79,10 @@ func (b *Bus) begin(outside bool) bool {
 }
 
 func (b *Bus) end() { b.mu.Lock(); b.working--; b.mu.Unlock() }
+
+// startsWait is how long an ask waits for a responder that starts: a hub is there before the parts of its module host
+// are, and that host starts again after a fault.
+const startsWait = 2 * time.Second
 
 // lastTries is how often one operation goes to another hub.
 const lastTries = 3
@@ -275,7 +280,13 @@ func (l *lasting) Answer(subject string, fn func([]byte) []byte) (func(), error)
 
 func (l *lasting) Request(subject string, data []byte, timeout time.Duration) (raw []byte, err error) {
 	err = l.do(func(c Conn, _ int) (err error) {
-		if raw, err = c.Request(subject, data, timeout); err == nil && leaves(raw) {
+		for end := l.clock.Now().Add(min(timeout, startsWait)); ; l.clock.Sleep(10 * poll) {
+			raw, err = c.Request(subject, data, timeout)
+			if !errors.Is(err, ErrNoResponders) || l.moved() || !l.clock.Now().Before(end) {
+				break
+			}
+		}
+		if err == nil && leaves(raw) {
 			return errLeaves
 		}
 		return err

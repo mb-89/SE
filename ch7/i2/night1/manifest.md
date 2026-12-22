@@ -3,12 +3,8 @@ title: The first night run of iteration 2
 document type: Field report
 ---
 
-- [[handover|Handover]]
 - [[retro|Retro]]
-- [[report|Field report]]
 - [[packages|The packages of the night]]
-- [[obs-run|obs, obs-html and the style]]
-- [[direction|UI direction for SE's pages]]
 
 What we did: one night with no person in the loop. Agent sessions built 43 SE packages, then ran a reduced
 process on obs and obs-html, then wrote a retro and a handover. Everything in it is provisional; the person accepts

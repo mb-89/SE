@@ -19,6 +19,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/internal/testkit/real"
 )
 
@@ -32,12 +33,15 @@ type faultRig struct {
 	installs      int
 }
 
-// passesOn skips t where a program passes no handle on, as on Windows: there the module host ends with the hub, so
-// nobody starts a crashed hub until the next command, and a new build gets neither the socket nor the values.
-func passesOn(t *testing.T) {
-	t.Helper()
-	if !(programs.Process{}).PassesHandles() {
-		t.Skip("this system passes no socket and no values to the next hub, and starts none after a crash")
+// passesOn says whether a hub passes its socket and values to the next one, and its module host outlives it and starts
+// the next one. Not on Windows: there a new build starts with neither, so a hook in the gap passes with no check, and the
+// next command starts the hub that crashed.
+func passesOn() bool { return programs.Process{}.PassesHandles() }
+
+// wake runs the command that starts a crashed hub, where it does not start by itself.
+func (r *faultRig) wake() {
+	if !passesOn() {
+		r.run("status")
 	}
 }
 
@@ -69,6 +73,7 @@ func newFaultRig(t *testing.T) *faultRig {
 	if out, err := exec.Command("git", "init", "-q", r.proj).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v\n%s", err, out)
 	}
+	r.proj = vcs.Top(r.proj) // the workspace is of the path that Git gives: Windows has a short form (RUNNER~1) too
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -203,52 +208,66 @@ func kill(t *testing.T, pid int) {
 	}
 }
 
-// A hub that crashes starts again by itself, with only hooks to reach it: the next tool calls are checked again.
+// A hub that crashes starts again by itself, with only hooks to reach it: the next tool calls are checked again. On
+// Windows the next command starts it.
 func TestRealACrashedHubComesBack(t *testing.T) {
-	passesOn(t)
 	r := newFaultRig(t)
 	old := r.pid()
 	kill(t, old)
+	r.wake()
 	r.until("a hook after the crash is checked", 5*time.Second, func() bool { return r.hook() == "deny" })
 	if r.pid() == old {
 		t.Error("the same daemon still stands")
 	}
 }
 
-// A new build takes over while sessions work: each hook gets the guard's answer, also in the gap, and the values stay.
+// A new build takes over while sessions work: each hook gets the guard's answer, also in the gap, and the values stay,
+// also over a second handover with nobody at work. On Windows a hook in the gap gets no answer, and the values come
+// back.
 func TestRealANewBuildLosesNothing(t *testing.T) {
-	passesOn(t)
 	r := newFaultRig(t)
-	r.until("the values are there", 10*time.Second, func() bool { return strings.Contains(r.run("status"), "proj, step") })
+	r.commit()
+	r.run("check", "--all") // a hub that starts anew has no findings for a minute
+	want := ""
+	r.until("the findings are there", 10*time.Second, func() bool {
+		want, _, _ = strings.Cut(r.run("status"), "\n")
+		return strings.Contains(want, "proj, step") && strings.Contains(want, " E 0")
+	})
 	old := r.pid()
 	r.install()
 	n := 0
 	for end := time.Now().Add(10 * time.Second); r.pid() == old || n%50 != 0; n++ {
-		if got := r.hook(); got != "deny" {
+		if got := r.hook(); got != "deny" && (got != "" || passesOn()) {
 			t.Fatalf("hook %d in the handover: %q; want the guard's answer", n, got)
 		}
 		if time.Now().After(end) {
 			t.Fatal("no new daemon")
 		}
 	}
-	if s := r.run("status"); !strings.Contains(s, "proj, step") {
-		t.Errorf("se status after the handover: %s; want the values of before", s)
+	if passesOn() {
+		old = r.pid()
+		r.install()
+		r.until("the second new daemon stands", 10*time.Second, func() bool { return r.pid() != old && r.pid() != 0 })
+	} else {
+		r.until("a hook after the handover is checked", 10*time.Second, func() bool { return r.hook() == "deny" })
+		r.until("the values are back", 10*time.Second, func() bool { return strings.Contains(r.run("status"), "proj, step") })
+		return
+	}
+	if s, _, _ := strings.Cut(r.run("status"), "\n"); s != want {
+		t.Errorf("se status after two handovers: %s; want the values of before: %s", s, want)
 	}
 }
 
 // The parts of the module host answer again after its process ended.
 func TestRealTheModuleHostComesBack(t *testing.T) {
-	if _, err := exec.LookPath("pgrep"); err != nil {
-		t.Skip("no pgrep to find the module host: this system has none")
-	}
 	r := newFaultRig(t)
 	answered := func() bool { return strings.Contains(r.run("doc", "get", "nope.md"), "nope.md") }
 	r.until("the documents part answers", 10*time.Second, answered)
-	ps, _ := exec.Command("pgrep", "-P", strconv.Itoa(r.pid()), "-f", " modules ").Output()
-	host, err := strconv.Atoi(strings.TrimSpace(string(ps)))
-	if err != nil {
-		t.Fatalf("no module host under the daemon: %q", ps)
+	host := real.Child(r.pid(), "se")
+	if host == 0 {
+		t.Fatal("no module host under the daemon")
 	}
 	kill(t, host)
+	r.until("another module host runs", 5*time.Second, func() bool { p := real.Child(r.pid(), "se"); return p != 0 && p != host })
 	r.until("the documents part answers after the crash", 5*time.Second, answered)
 }

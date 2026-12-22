@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"se/internal/io/programs"
 )
 
 // The RUNME script on a bare host (F1, IF2, C21 use 1; CR-13 #841): the host has only apt. RUNME installs Git when
@@ -46,6 +48,9 @@ type host struct {
 // named in have. build: the copy carries bin/runme. uid: what id -u answers.
 func newHost(t *testing.T, build bool, uid string, have ...string) host {
 	t.Helper()
+	if (programs.Real{}).File("") != "" {
+		t.Skip("the sh part of RUNME installs with apt, which Windows has not; its batch part uses winget")
+	}
 	d := t.TempDir()
 	h := host{root: filepath.Join(d, "SE"), bin: filepath.Join(d, "path"), standins: filepath.Join(d, "standins"),
 		log: filepath.Join(d, "calls.log")}

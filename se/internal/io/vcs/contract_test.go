@@ -388,7 +388,11 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	})
 	t.Run("paths as they are: blanks, quotes, non-ASCII, renames (C37 porcelain; finding 7 of the wave 3 review)", func(t *testing.T) {
 		r := make(t)
-		names := []string{"a b/x y.md", "old.txt", `q"uote.txt`, "ä/contracts.json"}
+		quote := `q"uote.txt`
+		if strings.HasSuffix(os.Args[0], ".exe") {
+			quote = "q'uote.txt" // Windows has no file name with a double quote
+		}
+		names := []string{"a b/x y.md", "old.txt", quote, "ä/contracts.json"}
 		for _, p := range names {
 			r.write(p, "the same text, long enough for git to see a rename\n")
 		}
@@ -892,6 +896,9 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if c, ok := g.(*Real); ok {
+				t.Cleanup(func() { _ = c.Close() })
+			}
 			r.write(dir+"/se.yaml", "{}\n")
 			if _, err := g.Commit("se new "+dir, nil, []string{"se.yaml"}); err != nil {
 				t.Fatal(err)
@@ -1213,7 +1220,12 @@ func TestReal(t *testing.T) {
 			},
 			spare: func() string { spares++; return filepath.Join(d, fmt.Sprintf("w%d", spares)) },
 			worktree: func(dir string) (string, string, bool) {
-				if _, err := os.Stat(dir); err != nil || !strings.Contains(gitOut(t, repo(dir), "worktree", "list", "--porcelain"), "worktree "+dir+"\n") {
+				at, err := os.Stat(dir)
+				if err != nil || !slices.ContainsFunc(strings.Split(gitOut(t, repo(dir), "worktree", "list", "--porcelain"), "\n"), func(l string) bool {
+					p, ok := strings.CutPrefix(l, "worktree ") // Git writes a short name of Windows (RUNNER~1) in full
+					fi, err := os.Stat(p)
+					return ok && err == nil && os.SameFile(fi, at)
+				}) {
 					return "", "", false
 				}
 				branch := strings.TrimSpace(gitOut(t, dir, "branch", "--show-current"))

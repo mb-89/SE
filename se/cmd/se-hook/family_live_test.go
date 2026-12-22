@@ -9,6 +9,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/real"
 )
 
 // R1 (MOD1.4, SE_REAL=1): the live path of the family findings/*. Two writers write their members on the real
@@ -36,7 +37,7 @@ func TestRealFamilyOnTheLivePath(t *testing.T) {
 	for end := time.Now().Add(10 * time.Second); len(missing) > 0 && time.Now().Before(end); {
 		write("checks", "findings/checks", kit.Load(t, "finding/a-link-that-names-no-item.yaml")...)
 		write("work", "findings/work", kit.Load(t, "finding/bad-yaml-in-f12.yaml")...)
-		out = r.http([]byte(`{"session_id":"s-1","cwd":"` + r.proj + `","hook_event_name":"SessionStart","source":"compact"}`))
+		out = r.http([]byte(`{"session_id":"s-1","cwd":` + real.JSON(r.proj) + `,"hook_event_name":"SessionStart","source":"compact"}`))
 		missing = slices.DeleteFunc([]string{"links.missing", "items.unreadable"}, func(rule string) bool { return strings.Contains(out, rule) })
 	}
 	if len(missing) > 0 {
