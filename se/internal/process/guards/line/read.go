@@ -57,9 +57,9 @@ func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
 }
 
 // Standing gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git
-// command writes that branch: the default branch, found as se push dev finds it (C29 use 10), or the release branch
+// command writes that branch: the default branch, found as se push finds it (C29 use 10), or the release branch
 // rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
-// stands: se push dev refuses then.
+// stands: se push refuses then.
 func (rd Reading) Standing(g sio.VersionControl, rel string) []Hit {
 	var out []Hit
 	def, cur, read := "", "", false

@@ -4,12 +4,13 @@ element: checks
 commands:
   - name: release
     purpose: start a release - run every check at full strictness, then ask to release
-    help: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
+    help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
     places:
-      shell: runs the release; exit 1 while anything fails, then asks y/N
+      shell: runs the release; it is refused while anything fails, then asks y/N
       session: runs the release and lists what passes and what fails
-      tool: starts the release for the agent
+      tool: runs the release for the agent up to the person's yes
     request: release/start
+    needs-agent: true # the run is longer than a hook waits, so the typed /se:release goes to the agent
 parameters:
   - key: finding.no-example
     type: text

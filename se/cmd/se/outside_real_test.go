@@ -103,7 +103,7 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 		{"status", 0, "E 0"},
 		{"cfg set finding.no-example warn", 2, "the shell has no chat"},
 		{"cfg get finding.no-example", 0, "finding.no-example = error (default, se)"},
-		{"push dev", 0, "to main: checks 0 error"},
+		{"push", 0, "to main: checks 0 error"},
 	} {
 		if out, code := sh(se, strings.Fields(c.args)...); code != c.exit || !strings.Contains(out, c.says) {
 			t.Errorf("se %s: exit %d, %q; want exit %d and %q", c.args, code, out, c.exit, c.says)
@@ -127,7 +127,7 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 	if out, _ := sh("git", "--git-dir", far, "log", "--format=%s", "main"); !strings.HasPrefix(out, "push work to dev\n") || !strings.Contains(out, "the work\n") {
 		t.Errorf("the remote's main holds %q; want the push of the work", out)
 	}
-	if log := after["work/proj/.se/op.log"]; !strings.Contains(log, "se check --all\tok") || !strings.Contains(log, "se push dev\tok") {
+	if log := after["work/proj/.se/op.log"]; !strings.Contains(log, "se check --all\tok") || !strings.Contains(log, "se push\tok") {
 		t.Errorf("the log of the project: %q; want the check and the push", log)
 	}
 	if out, _ := sh("git", "status", "--porcelain"); out != "" {

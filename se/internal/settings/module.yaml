@@ -73,7 +73,7 @@ sentinel:
   - name: settings.agent-change
     help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
     match:
-      - {pattern: se hook, cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
+      - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
       - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
       - {pattern: se config set, cause: "only the person changes settings: type /se-config set {args}", remedy: "/se-config set {args}"}
       - {pattern: se config reset, cause: "only the person changes settings: type /se-config reset {args}", remedy: "/se-config reset {args}"}

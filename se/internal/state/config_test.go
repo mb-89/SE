@@ -67,7 +67,7 @@ func TestSetProjectAfterHandEdit(t *testing.T) {
 func TestSetProjectOnDefaultBranch(t *testing.T) {
 	x, tree, _ := project(t, "main")
 	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
-	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push dev writes it" {
+	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push writes it" {
 		t.Fatalf("got %+v", a)
 	}
 	if b, _ := tree.Read("se.yaml"); strings.Contains(string(b), "tst-002") {
@@ -198,7 +198,7 @@ func TestAgentCallNamesTheChat(t *testing.T) {
 func TestUnknownKeyClosest(t *testing.T) {
 	x, _, _ := project(t, "work")
 	for args, want := range map[string]string{
-		"learn.retro_evry 5":      "/se-config set learn.retro_every 5",
+		"learn.retro_evry 5":      "se config set learn.retro_every 5",
 		"rule.tst-002.levl loud":  "use rule.tst-002.level",
 		"rule.doc-003.of 1":       "use rule.doc-003.on",
 		"learn.retro_every.x yes": "use learn.retro_every",
@@ -318,6 +318,10 @@ func TestGuardNeedsItsReason(t *testing.T) {
 	if a := typed("set guard.files.outside off"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "needs a reason") ||
 		a.Note.Remedy != "/se-config set guard.files.outside off --reason \"why\"" {
 		t.Errorf("with no reason: %+v", a)
+	}
+	if a := Config(x, schema, []string{"set", "guard.files.outside", "off"}); a.Kind != cli.Refusal || // a terminal has no chat
+		a.Note.Remedy != "se config set guard.files.outside off --project --reason \"why\"" {
+		t.Errorf("in a terminal with no reason: %+v", a)
 	}
 	if a := typed("set guard.files.outside loud --reason r"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "off, warn, block") {
 		t.Errorf("no level: %+v", a)

@@ -128,22 +128,23 @@
    }
   ],
   "run": {
-   "cmd": "se retro",
-   "stdin": "n\n"
+   "cmd": "se retro"
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "most time:",
-    "repeated sequence",
-    "1 tool proposal",
-    "proposal: go vet ./... -> go build ./... -> git status (3 times)",
-    "[y/N]"
-   ]
+   "files": {
+    ".se/retros/retro-1/time.md": "Where the time went",
+    ".se/retros/retro-1/repeats.md": [
+     "`go vet` → `go build` → `git status` | 3 |"
+    ],
+    ".se/retros/retro-1/what-we-change.md": [
+     "Steps that repeat",
+     "build one tool for it"
+    ]
+   }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
-  "note": "The transcript repeats one sequence of 3 calls 3 times (C31.u1 fixture). The proposal names its sequence and its count (C31.u1, CR-13 #505; lookback-1 #18).",
+  "note": "The transcript repeats one sequence of 3 calls 3 times (C31.u1 fixture). The report names the sequence and its count.",
   "wave": 2
  },
  {
@@ -277,7 +278,7 @@
    }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
+  "todo": "LN2: the retro writes its report and asks nothing. The package that builds retro/accept (LN2.4, PG12) ports this case.",
   "wave": 2
  },
  {
@@ -482,18 +483,32 @@
    }
   ],
   "run": {
-   "cmd": "se retro",
-   "stdin": "n\n"
+   "steps": [
+    {
+     "cmd": "se retro"
+    },
+    {
+     "cmd": "se retro"
+    },
+    {
+     "cmd": "se retro"
+    }
+   ]
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "overhaul: switch off"
-   ]
+    "Overhaul #3"
+   ],
+   "files": {
+    ".se/retros/retro-3/what-we-change.md": [
+     "Rules that never fired",
+     "switch off each one that guards nothing"
+    ]
+   }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
-  "note": "One retro per push to dev; the third push makes the third retro (F25).",
+  "note": "The third retro since the last overhaul is an overhaul (F25).",
   "wave": 2
  },
  {
@@ -558,21 +573,26 @@
    }
   ],
   "run": {
-   "cmd": "se retro",
-   "stdin": "n\n"
+   "steps": [
+    {
+     "cmd": "se retro"
+    },
+    {
+     "cmd": "se retro"
+    }
+   ]
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "retro "
+    "Retro #2"
    ],
    "stdout_not_contains": [
-    "overhaul"
+    "Overhaul"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
-  "note": "One retro per push to dev; two pushes make the second retro (lookback-1 #11).",
+  "note": "The second retro is no overhaul (lookback-1 #11).",
   "wave": 2
  }
 ]

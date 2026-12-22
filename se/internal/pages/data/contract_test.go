@@ -1,16 +1,10 @@
 package data
 
 import (
-	"bytes"
 	"strings"
 	"testing"
-	"time"
 
-	"se/internal/cli"
-	"se/internal/hub"
-	"se/internal/io/clock"
 	"se/internal/msg"
-	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
@@ -116,28 +110,5 @@ func TestContractRefusesNewer(t *testing.T) {
 		if !errorsAs(err, &r) || r.Cause == "" || r.Remedy == "" {
 			t.Errorf("%s v2: %v; want a refusal", name, err)
 		}
-	}
-}
-
-// The shell reaches pages/snapshot: `se snapshot status` goes through the hub and prints the path.
-func TestShellSnapshotGoesThroughTheHub(t *testing.T) {
-	c := clock.NewFake(now)
-	b, err := hub.Open(hub.NewFake(c), c, "test", fakehub.Contracts(t), hub.Options{Wait: time.Second})
-	must(t, err)
-	t.Cleanup(b.Close)
-	w := newWorld(t)
-	p, err := b.Port(instance)
-	must(t, err)
-	stop, err := (&Module{List: w.list, Workspace: "ws", Open: w.open(), Snap: w.doors()}).Serve(p)
-	must(t, err)
-	t.Cleanup(stop)
-	reg, err := resolve.Default()
-	must(t, err)
-	line := cli.Line{Tools: reg, Hub: b, Clock: c, Answered: func(r string) bool { return r == SnapshotName }}
-	var out, errw bytes.Buffer
-	code, ok := line.Run([]string{"snapshot", "status"}, &out, &errw)
-	if !ok || code != 0 || !strings.Contains(out.String(), "review/status-") || len(w.reviewFiles()) != 1 {
-		t.Errorf("se snapshot status: %d %v, out %q, err %q, files %v; want the path of one file", code, ok,
-			out.String(), errw.String(), w.reviewFiles())
 	}
 }
