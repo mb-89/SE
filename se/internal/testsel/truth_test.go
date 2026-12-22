@@ -61,7 +61,7 @@ func TestNamedRunsUnchanged(t *testing.T) {
 
 // With no change and no argument nothing runs, and the answer says so.
 func TestNoChangeSaysNotRun(t *testing.T) {
-	if runs, a := seTest(t); len(runs) != 0 || !strings.Contains(a.Result, "not run: every test, because no file changed since HEAD") {
+	if runs, a := seTest(t); len(runs) != 0 || !strings.HasPrefix(a.Result, "NO TEST RAN: no file changed since HEAD") {
 		t.Errorf("%q %+v", runs, a)
 	}
 }
@@ -276,7 +276,7 @@ func TestMissingToolWithNoTest(t *testing.T) {
 	_ = tree.Seed("tools/test_plan.py", []byte("def test_p(): pass\n"))
 	a := Test(x, nil, nil)
 	if len(a.Warnings) != 1 || a.Warnings[0] != (cli.Note{Cause: "python tests not run: pytest-testmon is not installed",
-		Remedy: "pip install pytest-testmon, then se test"}) {
+		Remedy: "se test --all runs every test without it; or pip install pytest-testmon, then se test"}) {
 		t.Errorf("a test: %+v", a)
 	}
 	r, err := pyTests(x, selection{all: true}) // every test needs no testmon

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -21,7 +22,6 @@ const (
 	itemsName    = "items/changed"
 	minuteName   = "clock/minute"
 	settingsName = "settings/effective"
-	projectFile  = "se.yaml" // the marker of an SE project (DEC-U13)
 	notDerived   = "the step states are not derived yet: work/state holds none"
 	waitDerived  = "wait until the Work queue has read the repository, then ask again"
 	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
@@ -36,8 +36,12 @@ type Module struct {
 	Files sio.Files   // the working tree, read only: the input files of the steps
 	// Folder is the base name of the repository's top folder: the name of a foreign project (WQ1.6).
 	Folder string
+	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).
+	Queue func() Waiting
 
 	mu     sync.Mutex
+	saved  string         // the file that the queue comes from (Waiting.File)
+	queued time.Time      // when the queue that work/packages holds was read from GitHub; zero: none
 	counts map[string]any // the counts of the values as they came last; nil: none read yet
 	defs   []state.Step   // the step definitions of the last derivation
 	last   *state.States  // the states of the last derivation; nil: none yet
@@ -52,7 +56,7 @@ func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextNam
 // Run writes work/state now and again after each change: a write of steps/resolved, or one of items/changed that names
 // a file that a step owns, derives the step states again; a write of a counted value writes its counts, from what the
 // watch brought; each minute of clock/minute checks the head commit, and a new one derives the states again. So does a
-// minute after a derivation that failed. It runs until stop.
+// minute after a derivation that failed. The start and each minute also take the person's queue. It runs until stop.
 func (m *Module) Run() (stop func(), err error) {
 	derive := func(sio.Value) { _ = m.Refresh(true) }
 	watches := map[string]func(sio.Value){stepsName: derive,
@@ -63,6 +67,7 @@ func (m *Module) Run() (stop func(), err error) {
 		},
 		settingsName: func(sio.Value) { _ = m.Refresh(false) },
 		minuteName: func(v sio.Value) {
+			m.takeQueue()
 			if m.moved() {
 				derive(v)
 			}
@@ -88,7 +93,41 @@ func (m *Module) Run() (stop func(), err error) {
 		stopAll()
 		return nil, err
 	}
+	go m.takeQueue() // a project opens without a wait for it
 	return stopAll, nil
+}
+
+// takeQueue writes work/packages, and work/state with its time, when se-flow read the cards again. With no saved queue it
+// writes nothing: Q stays what it was, "?" at first. When the origin names another repository, with no saved queue yet, Q
+// is "?" again. A foreign project has no queue.
+func (m *Module) takeQueue() {
+	if m.Queue == nil {
+		return
+	}
+	w := m.Queue()
+	m.mu.Lock()
+	other := w.File != m.saved
+	known := w.Read.IsZero() || w.Read.Equal(m.queued) && !other
+	if other && w.Read.IsZero() && m.counts != nil && m.counts["Q"] != "?" {
+		m.setQ("?", w)
+	}
+	m.mu.Unlock()
+	if known || m.foreign() || m.Port.Write(PackagesName, w.Packages...) != nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.setQ(len(w.Packages), w)
+}
+
+// setQ writes work/state with Q and the time of the queue w; the next minute writes it again. The caller holds the lock.
+// The watch does not bring this Q when work/packages holds the same as before.
+func (m *Module) setQ(q any, w Waiting) {
+	m.saved, m.queued = w.File, w.Read
+	if m.counts != nil { // else refresh reads them
+		m.counts["Q"] = q
+	}
+	_ = m.refresh(false)
 }
 
 // count writes work/state with the counts of v, a counted value that changed. It reads no other counted value again.
@@ -145,7 +184,7 @@ func (m *Module) refresh(derive bool) error {
 		}
 		m.counts = c
 	}
-	w := state.Writer{Port: m.Port, Counts: m.counts}
+	w := state.Writer{Port: m.Port, Counts: m.counts, Queued: m.queued}
 	if m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
 		m.last, m.fault = nil, nil
 		w.Foreign = cmp.Or(m.Folder, "this repository")
@@ -170,13 +209,13 @@ func (m *Module) refresh(derive bool) error {
 	return err
 }
 
-// foreign says whether the working tree is a foreign project: no se.yaml at its top (DEC-U13).
+// foreign says whether the working tree is a foreign project: no se.yaml at its top marks an SE project (C13).
 func (m *Module) foreign() bool {
 	if m.Files == nil {
 		return false
 	}
-	_, err := m.Files.Read(projectFile)
-	return errors.Is(err, sio.ErrNotFound)
+	b, err := m.Files.Read(sio.ProjectFile)
+	return errors.Is(err, sio.ErrNotFound) || err == nil && sio.MarkOf(b) == sio.Foreign
 }
 
 // project gives the project's name from settings/effective (project.name); "" when no writer provided it or it is
@@ -262,8 +301,12 @@ func (g readGit) Head(string) (sio.Commit, error) {
 
 func (g readGit) Trailed(string, string) ([]sio.Commit, []string, error) { return g.marks, g.from, nil }
 
-// Files says only whether ref is there: the derivation asks no more.
+// Files says of a path at a commit only whether it is there: the derivation asks no more. Of a whole commit it gives the
+// files, for what Git ignores is no input of a step (state.InGit).
 func (g readGit) Files(ref string) ([]string, error) {
+	if !strings.Contains(ref, ":") {
+		return g.HubGit.Files(ref)
+	}
 	err, known := g.held[ref]
 	if !known {
 		if _, err = g.HubGit.Files(ref); err == nil || errors.Is(err, sio.ErrNotFound) {

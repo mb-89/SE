@@ -44,3 +44,6 @@ When a newer release exists:
 # expect: the status bar shows "SE 0*"; a click lists what is out of date and names `se/RUNME setup upgrade`
 ```
 SE only tells. The upgrade runs when the person runs it, never the agent.
+
+The clone has two parts to renew. `se/RUNME --runme update` takes the newest commits of its branch and builds them, and it
+says when the installed SE is another build. Then `se/RUNME setup upgrade` installs that build.

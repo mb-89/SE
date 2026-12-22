@@ -13152,54 +13152,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.work.findings/work.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work findings/work: Writes example \"a waiting item with two state labels\": the value holds a message that meets then and the invariant",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.findings/work.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.findings/work.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work findings/work: Writes the default: with only the inputs of the default, the value equals the default",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.findings/work.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.work.guard/check.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "work guard/check: Takes the answer of example \"a force push by the agent\": the fake responder gives it; the caller does not fail",

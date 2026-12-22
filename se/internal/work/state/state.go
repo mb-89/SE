@@ -54,8 +54,7 @@ func (s Step) ownerOf(p string) string {
 type Git interface {
 	Trailed(ref, key string) (cs []sio.Commit, from []string, err error)
 	Head(ref string) (sio.Commit, error)
-	Files(ref string) ([]string, error)
-	Changed(base string) ([]string, error)
+	Tree
 }
 
 // Early is a step that is done before one of its inputs.
@@ -137,6 +136,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	if err != nil {
 		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
 	}
+	f = inGitAt(g, f, head.ID, tree)
 	since := map[string][]string{} // commit -> the files changed since it, uncommitted ones included
 	done := map[string]bool{}
 	of := map[string][]Step{} // commit -> the steps that are compared with it
@@ -255,6 +255,7 @@ func Holds(g Git, commit string, s Step) (bool, error) {
 // value of SE-Inputs: the SHA-256 of the line "definition <def_hash>" when s has one (F43, W3), then one line per
 // input file, "<path> sha256=<hex>" (a folder: each file below it) or "<path> missing". The files are read as they
 // are now, uncommitted edits included. A text counts with LF: Git may write its lines with CRLF on one machine only.
+// f is InGit in a repository: a file that Git ignores is no input.
 func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, err error) {
 	for _, in := range s.Inputs {
 		for _, m := range steps {

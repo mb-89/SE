@@ -37,7 +37,21 @@ func detached(run *exec.Cmd) *exec.Cmd {
 // LeadsSession has no meaning on Windows, where the starter detaches the daemon; the door suite skips its case.
 func LeadsSession(int) (bool, error) { return false, ErrSessionsUnknown }
 
-// passesHandles: the starter (cmd /c start) passes none on.
-const passesHandles = false
+// passOn lets run have the handle f too, and gives its number there. It detaches run with no starter, which passes no
+// handle on: this program ends soon, and then a tree kill walks past run too. run gets a console that nobody sees, so
+// its own programs open no window.
+func passOn(run *exec.Cmd, f *os.File) int {
+	if run.SysProcAttr == nil {
+		run.SysProcAttr = &syscall.SysProcAttr{CreationFlags: noWindow}
+	}
+	h := syscall.Handle(f.Fd())
+	_ = syscall.SetHandleInformation(h, syscall.HANDLE_FLAG_INHERIT, syscall.HANDLE_FLAG_INHERIT) // else run does not start
+	run.SysProcAttr.AdditionalInheritedHandles = append(run.SysProcAttr.AdditionalInheritedHandles, h)
+	return int(h)
+}
 
-func inherited(int) *os.File { return nil }
+// inherited gives the handle of the starter, closed to the children of this program.
+func inherited(h int) *os.File {
+	syscall.CloseOnExec(syscall.Handle(h))
+	return os.NewFile(uintptr(h), "inherited")
+}

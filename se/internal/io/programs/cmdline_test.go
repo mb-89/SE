@@ -177,3 +177,22 @@ func TestChildEnv(t *testing.T) {
 		t.Errorf("no bus: %q", got)
 	}
 }
+
+// Only a program that runs SE gets the variables of the hub: go runs tests, and a test with the token of the person
+// would write into the person's workspace. Neither the open bus nor an agent that started se passes them on.
+func TestATestGetsNothingOfTheHub(t *testing.T) {
+	base := []string{"PATH=/bin", "SE_WORKSPACE_TOKEN=old", "SE_WORKSPACE=old-ws", "SE_HUB_DIR=/run/se"}
+	bus := func() map[string]string { return map[string]string{"SE_WORKSPACE_TOKEN": "new", "SE_WORKSPACE": "ws"} }
+	for _, r := range []Real{{Env: base}, {Env: base, Hub: bus}} {
+		for name, want := range map[string]bool{"go": false, "pytest": false, "jest": false, "node": false, "claude": true, "sh": true} {
+			c, err := r.command(name, name, nil, nil, joins(name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := slices.ContainsFunc(c.Env, func(kv string) bool { return strings.HasPrefix(kv, "SE_") })
+			if got != want || !slices.Contains(c.Env, "PATH=/bin") {
+				t.Errorf("%s gets %q; want the variables of the hub: %v", name, c.Env, want)
+			}
+		}
+	}
+}

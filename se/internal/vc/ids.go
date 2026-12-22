@@ -251,20 +251,17 @@ func flatten(at string, v any, out map[string]any) {
 
 // addPrefix adds the dotted key ids.prefixes.<prefix> to the end of se.yaml (U7). The calling step commits it.
 func addPrefix(w Workspace, prefix, description string) error {
+	if !sio.IsProject(w.Files) { // SE writes nothing into the se.yaml of another tool (C13)
+		return refuse("the prefix "+prefix+" is new, and this repository is no SE project", "an SE project keeps its new prefixes in "+settingsFile,
+			"run se new to make it one, or use a prefix of SE")
+	}
 	v, err := yaml.Marshal(description)
 	if err != nil {
 		return err
 	}
 	line := PrefixKeys + prefix + ": " + strings.TrimSpace(string(v)) + "\n"
 	err = w.Files.Update(settingsFile, w.By, func(old []byte) ([]byte, error) {
-		s := string(old)
-		if s == "{}\n" || strings.TrimSpace(s) == "{}" {
-			s = ""
-		}
-		if s != "" && !strings.HasSuffix(s, "\n") {
-			s += "\n"
-		}
-		return []byte(s + line), nil
+		return sio.AddKeys(old, line)
 	})
 	if err != nil {
 		return refuse("the prefix "+prefix+" cannot be added to "+settingsFile+": "+firstLine(err),
@@ -394,7 +391,7 @@ func frontID(b []byte) string {
 	}
 	s, _, _ = strings.Cut(s, "\n---")
 	for _, l := range strings.Split(s, "\n") {
-		if k, v, ok := strings.Cut(l, ":"); ok && strings.TrimSpace(k) == "id" {
+		if k, v, ok := strings.Cut(l, ":"); ok && strings.TrimRight(k, " ") == "id" { // an indented one is of something in the page
 			return strings.Trim(strings.TrimSpace(v), `"'`)
 		}
 	}

@@ -293,7 +293,7 @@ type noFiles struct{}
 
 func (noFiles) Read(p string) ([]byte, error) {
 	if p == settings.ProjectFile {
-		return []byte("{}\n"), nil
+		return []byte("project: {}\n"), nil
 	}
 	return nil, errors.New("the replay reads no file: " + p)
 }

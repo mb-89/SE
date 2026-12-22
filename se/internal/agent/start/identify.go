@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+
+	sio "se/internal/io"
 )
 
 // Reader reads a file through the files port (sio.Files).
@@ -66,11 +68,7 @@ func config(env map[string]string) string {
 	if d := env["CLAUDE_CONFIG_DIR"]; d != "" {
 		return strings.TrimRight(d, "/\\")
 	}
-	h := env["HOME"]
-	if h == "" {
-		h = env["USERPROFILE"]
-	}
-	return h + "/.claude"
+	return sio.Home(env) + "/.claude"
 }
 
 // Identify gives SE's identity (I2, I3): SE's version, help, and the README of the installed folder when it is

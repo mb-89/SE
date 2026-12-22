@@ -25,7 +25,7 @@ import (
 const Name = "settings/effective"
 
 // ProjectFile is the project's settings file at the top of the project (DEC-U13).
-const ProjectFile = "se.yaml"
+const ProjectFile = sio.ProjectFile
 
 // The sources of a value (contracts.cue, #Settings.source).
 const (
@@ -35,8 +35,8 @@ const (
 )
 
 // skipped gives the top keys of se.yaml that are no parameters of this package: per-step overrides (steps:), the
-// template mark, and the components list (components.go).
-func skipped() []string { return []string{"steps", "template", "components"} }
+// template mark, the components list (components.go), and the section of the start file RUNME.cmd.
+func skipped() []string { return []string{"steps", "template", "components", "runme"} }
 
 // Param is one registered parameter: its key, type, default and allowed values.
 type Param struct {
@@ -169,6 +169,9 @@ func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 				continue
 			}
 			v := m[k]
+			if key == "project" && v == nil {
+				continue // the mark alone (sio.MarkOf)
+			}
 			sub, isMap := v.(map[string]any)
 			switch {
 			case isMap && hasValue(sub):

@@ -1,0 +1,119 @@
+package testsel
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/state"
+)
+
+// The test command of the project (tests.command): the line that a person of the project types to run its tests, in any
+// language. A push runs it on the merged tree. SE's own runners select tests; this command is the word of the project.
+
+// commandKey is the setting with the command, of the project alone.
+const commandKey = "tests.command"
+
+const (
+	commandGreen  = resultsDir + "command.green.txt"  // the command and the code that it passed on last
+	commandSaid   = resultsDir + "command.said.txt"   // the version of SE that told that the project declares none
+	commandOutput = resultsDir + "command.output.txt" // what it printed when it failed last
+)
+
+// Command gives the test command that the project declares; "" for none.
+func Command(x sio.IO) string {
+	v, _ := state.Read(x, state.Schema{commandKey: ""}, "").Get(commandKey)
+	if v.Value == nil {
+		return ""
+	}
+	return strings.TrimSpace(fmt.Sprint(v.Value))
+}
+
+// RunCommand runs the test command of the project on the files as they are now, and answers why they are not green: nil
+// for a pass. It runs nothing when the command passed on the same code before: a page of prose is no code.
+func RunCommand(x sio.IO, command string) (ran bool, no *cli.Note, err error) {
+	code, err := codeHash(x)
+	if err != nil {
+		return false, nil, err
+	}
+	key := greenKey(code, command)
+	if was, err := x.Files.Read(commandGreen); err == nil && slices.Equal(was, key) {
+		return false, nil, nil
+	}
+	// a test gets no hub of the person, as with every other runner
+	r, err := x.Programs.Run("sh", []string{"-c", "unset SE_WORKSPACE SE_WORKSPACE_TOKEN\n" + command}, "")
+	if err != nil || r.Exit == 126 || r.Exit == 127 {
+		why := lastLine(r.Stdout + "\n" + r.Stderr)
+		if err != nil {
+			why = err.Error()
+		}
+		return true, &cli.Note{Cause: "the project's tests cannot run: " + command + ": " + why,
+			Remedy: "install what the command needs, or correct it: " + SetCommand}, nil
+	}
+	if r.Exit != 0 {
+		if err := x.Files.Write(commandOutput, []byte(r.Stdout+r.Stderr), owner); err != nil {
+			return true, nil, err
+		}
+		return true, &cli.Note{Cause: fmt.Sprintf("the project's tests fail: %s ended with exit %d: %s", command, r.Exit, lastLine(r.Stdout+"\n"+r.Stderr)),
+			Remedy: "read " + commandOutput + ", make the tests pass"}, nil
+	}
+	return true, nil, x.Files.Write(commandGreen, key, owner)
+}
+
+// covered says whether the run o of every test did what the command does: a bare call of a runner of SE, and all passed.
+func covered(command string, o Outcome) bool {
+	bare := []string{"go test ./..."}
+	for _, c := range []string{"pytest", "python -m pytest", "python3 -m pytest"} {
+		bare = append(bare, c, c+" -q")
+	}
+	return slices.Contains(bare, command) && o.Passed > 0 && o.Failed == 0 && o.silent() == ""
+}
+
+// everyTest runs the test command after a run of every test, so that the push of the same code need not run it again.
+func everyTest(x sio.IO, o Outcome) (line string, no *cli.Note, err error) {
+	command := Command(x)
+	if command == "" || state.Mode(x) != "SE" {
+		return "", nil, nil
+	}
+	if covered(command, o) {
+		code, err := codeHash(x)
+		if err == nil {
+			err = x.Files.Write(commandGreen, greenKey(code, command), owner)
+		}
+		return "", nil, err
+	}
+	if _, no, err = RunCommand(x, command); no != nil || err != nil {
+		return "", no, err
+	}
+	return "the project's tests pass: " + command, nil, nil
+}
+
+// greenKey is what commandGreen holds.
+func greenKey(code, command string) []byte { return []byte(code + " " + command + "\n") }
+
+// SetCommand is the command with which a person declares it.
+const SetCommand = `se config set tests.command "<command>" --project --reason "<why>"`
+
+// Unproven says that a changed code file has no test run behind it: SE has no runner for its language here, or found no
+// test, and the project declares no command. "" when the tests ran, or no code changed.
+func (o Outcome) Unproven(changed []string) string {
+	if !slices.ContainsFunc(changed, func(p string) bool { return language(p) != "" }) || o.Total > 0 && o.silent() == "" {
+		return ""
+	}
+	return "the project's own tests did not run: it declares no test command" + o.silent()
+}
+
+// Once says whether SE tells of the missing command now: once per project and version of SE, on each machine.
+func Once(x sio.IO) (bool, error) {
+	if was, err := x.Files.Read(commandSaid); err == nil && string(was) == state.Version+"\n" {
+		return false, nil
+	}
+	return true, x.Files.Write(commandSaid, []byte(state.Version+"\n"), owner)
+}
+
+// Quiet gives the notes of the run without those of the languages that did not run: the test command stands for them.
+func (o Outcome) Quiet() []cli.Note {
+	return slices.DeleteFunc(slices.Clone(o.Notes), func(n cli.Note) bool { return strings.Contains(n.Cause, " tests not run: ") })
+}

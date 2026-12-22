@@ -25,6 +25,15 @@ const FindingsName = "findings/settings"
 // RuleNotInForce is the rule of a value in a settings file that SE does not apply.
 const RuleNotInForce = "settings.not-in-force"
 
+// RuleNoMark is the rule of a project whose se.yaml has no key project: (sio.Unmarked).
+const RuleNoMark = "settings.no-mark"
+
+// NoMark says what a project with no mark adds: the finding of the owner, and the line at the start of a session.
+func NoMark() *msg.Refusal {
+	return &msg.Refusal{ID: RuleNoMark, Cause: ProjectFile + " has no key project:, the mark of an SE project; SE still checks here",
+		Expectation: "an SE project has the key project: in " + ProjectFile, Remedy: "run se new here: it adds the key"}
+}
+
 // The values the parameters come from.
 const (
 	manifestsName = "registry/manifests"
@@ -148,7 +157,11 @@ func (o *Service) Follow() error {
 	if err := o.Port.Write(Name, ms...); err != nil {
 		return err
 	}
-	if err := o.Port.Write(FindingsName, notInForce(probs)...); err != nil {
+	found := notInForce(probs)
+	if len(files) > 0 && files[0].err == nil && sio.MarkOf(files[0].data) == sio.Unmarked {
+		found = append(found, finding(RuleNoMark, NoMark()))
+	}
+	if err := o.Port.Write(FindingsName, found...); err != nil {
 		return err
 	}
 	o.last = now
@@ -162,14 +175,14 @@ type file struct {
 	err        error
 }
 
-// files reads se.yaml, then each chat layer. A folder with no se.yaml is no SE project: it has no settings files (C13).
+// files reads se.yaml, then each chat layer. A folder that is no SE project has no settings files (C13).
 func (o *Service) files() []file {
 	read := func(p, chat string) (file, bool) {
 		b, err := o.Files.Read(p)
 		return file{p, chat, b, err}, !errors.Is(err, sio.ErrNotFound)
 	}
 	f, ok := read(ProjectFile, "")
-	if !ok {
+	if !ok || f.err == nil && sio.MarkOf(f.data) == sio.Foreign {
 		return nil
 	}
 	out := []file{f}
@@ -289,15 +302,20 @@ func notInForce(probs []*msg.Refusal) []msg.Message {
 	out := []msg.Message{}
 	seen := map[string]bool{}
 	for _, p := range probs {
-		sum := sha256.Sum256([]byte(p.Cause))
-		id := RuleNotInForce + "@" + ProjectFile + "#" + hex.EncodeToString(sum[:4])
-		if seen[id] {
+		f := finding(RuleNotInForce, p)
+		if seen[f.ID] {
 			continue
 		}
-		seen[id] = true
-		out = append(out, &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: id, Rule: RuleNotInForce,
-			Severity: "warning", Path: ProjectFile, Cause: p.Cause, Expectation: p.Expectation,
-			Remedy: cmp.Or(p.Remedy, "fix "+ProjectFile), Link: "se help " + RuleNotInForce})
+		seen[f.ID] = true
+		out = append(out, f)
 	}
 	return out
+}
+
+// finding gives the finding of the rule at se.yaml for the problem p.
+func finding(rule string, p *msg.Refusal) *msg.Finding {
+	sum := sha256.Sum256([]byte(p.Cause))
+	return &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: rule + "@" + ProjectFile + "#" + hex.EncodeToString(sum[:4]),
+		Rule: rule, Severity: "warning", Path: ProjectFile, Cause: p.Cause, Expectation: p.Expectation,
+		Remedy: cmp.Or(p.Remedy, "fix "+ProjectFile), Link: "se help " + rule}
 }

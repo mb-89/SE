@@ -92,6 +92,10 @@ help:
     kind: rule
     text: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why. Correct the value, or take it out.
     see: [cfg get]
+  - topic: settings.no-mark
+    kind: rule
+    text: "The key project: in se.yaml marks an SE project. Without it, a se.yaml can belong to another tool. Run se new at the top of the repository: it adds the key and keeps the rest."
+    see: [new]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

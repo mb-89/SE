@@ -31,8 +31,11 @@ func LeadsSession(pid int) (bool, error) {
 	return group == pid && int(session) == pid, nil
 }
 
-// passesHandles says whether a detached program gets its starter's handles.
-const passesHandles = true
+// passOn lets run, which is detached, have the handle f too, and gives its number there.
+func passOn(run *exec.Cmd, f *os.File) int {
+	detached(run).ExtraFiles = append(run.ExtraFiles, f)
+	return 2 + len(run.ExtraFiles)
+}
 
 // inherited gives the handle fd of the starter, closed to the children of this program.
 func inherited(fd int) *os.File {

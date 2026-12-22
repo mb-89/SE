@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"se/internal/hub"
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
@@ -49,17 +50,16 @@ func cutEnv(kv string) (string, string, bool) {
 // run serves the hub with no module part and gives the exit code.
 func run(env map[string]string) int {
 	runs := programs.Process{}.Stamp() // first: a new install can take the file at any time
+	for _, k := range hub.ClientEnv() {
+		osdoor.Real{}.Forget(k)
+	}
 	done := make(chan struct{})
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
 	record := env[hub.RecordEnv]
 	if record == "" { // the install record of the installed SE (C01, DEC-U47); MOD1.11 takes it out of the core
-		home := env["HOME"]
-		if home == "" {
-			home = env["USERPROFILE"]
-		}
-		record = filepath.Join(home, ".se", hub.RecordFile)
+		record = filepath.Join(sio.Home(env), ".se", hub.RecordFile)
 	}
 	idle := hub.IdleStop
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
@@ -68,7 +68,7 @@ func run(env map[string]string) int {
 	dir := hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	start := self()
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
+		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{}, Redial: programs.Redial,
 		Runs: runs, Program: func() string { return programs.StampOf(start) }, Env: env,
 		ModuleHost: append([]string{hostProgram(start), "modules"}, resolve.BuiltinTable().Parts...)}
 	err := hub.Serve(dir, idle, done, doors, record)

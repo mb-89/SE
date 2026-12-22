@@ -56,6 +56,7 @@ module host serves. Such an ask got "no responder" at once.
   that nobody answers yet waits for its responder up to 2 s, for the module host may still start. An ask
   that was cut is not asked again: its responder may have done it, and the refusal says so.
 - **Crash of the hub.** The module host outlives it for a moment and starts it again, at most three times a minute.
+  So Windows has no job object any more, which DEC-U46 asked for: a module ends when its connection closes, on each system.
   When a client started a hub first, the hub of the module host tells that one why, and what was open, and then ends.
 - **The hook.** Each tool call gets an answer within 1.8 s, whatever in the daemon hangs or breaks.
 - **Told.** The findings are `hub.part.panic`, `hub.part.stuck`, `hub.module.down` and `hub.again`. A critical one means
@@ -102,8 +103,6 @@ starts. Nothing is stored. Measured with kill -9, no command and no new chat; be
 
 - A session's own `se mcp` follows to the next hub at its next call, not before. Until then it answers no other caller.
 - An ask that takes more than 1 s when the hub leaves is cut.
-- Windows passes no socket and no values to the new daemon, and its job object ends the module host with the hub. So
-  there a new version loses hooks and values as before, and a crashed hub waits for the next `se` command.
 - A background check run (`se check`, started by the Checks part) that hangs stops all later ones, with no word.
 - A part of the module host that hangs outside an ask or a watch is not seen.
 - `se-hook --se` has no wait limit of its own: a stuck `se` holds the tool call until the harness gives up.

@@ -18,7 +18,6 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
-	"se/internal/settings"
 )
 
 // itemsPart is the part of the daemon that runs the item index in each workspace it opens (IT1.1, IT1.2): it answers
@@ -52,13 +51,17 @@ func remembers(mem *files.Memory) func(module.Part) module.Part {
 			h.Each(func(top string, _ sio.Hub) func() {
 				mu.Lock()
 				defer mu.Unlock()
-				if stops[top] != nil || programs.StampOf(filepath.Join(top, settings.ProjectFile)) == "" {
+				if stops[top] != nil || programs.StampOf(filepath.Join(top, sio.ProjectFile)) == "" {
 					return nil // SE keeps nothing of a folder that is no SE project
 				}
 				if folder, err := indexFolder(h.Env, top); err == nil {
 					if _, err := statedir.Open(folder, top); err == nil {
 						stops[top] = mem.Keep(folder, memoryFile, top, resolve.BuiltinTable().Local, clock.Real{})
 					}
+				}
+				if stop := stops[top]; stop != nil && !sio.IsProject(disk(mem, h.Env, top)) { // the se.yaml of another tool
+					stop()
+					delete(stops, top)
 				}
 				return nil
 			})
@@ -94,8 +97,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 		Also:  func(p string) bool { return process.ModelFile(p) || owned(p) },
 		Local: func(p string) bool { return files.IsLocal(local, p) || files.IsTemp(p) }}
 	if daemon {
-		_, err := disk(mem, env, top).Read(settings.ProjectFile) // the start of the workspace waits for this one
-		o.Now = err == nil
+		o.Now = sio.IsProject(disk(mem, env, top)) // the start of the workspace waits for this one
 		o.Source = func() (sio.Watcher, error) { return watch.Open(top) }
 	}
 	stop, err := items.Keep(o)

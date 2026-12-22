@@ -30,13 +30,13 @@ type Real struct {
 	// Memory is what the process remembers of the files that it read; nil: nothing.
 	Memory  *Memory
 	patient bool // Patient made it
-	// Private makes folders with mode 0700 and files with mode 0600: only the user reads them (the hub's runtime
-	// folder, which holds tokens). Else folders get 0755 and files 0644.
+	// Private makes folders (privateFolder) and files that only the user reads: the hub's runtime folder, which holds
+	// tokens. Else folders get mode 0755 and files 0644.
 	Private bool
 }
 
 // ModesHold says whether file modes guard the files of a private module on this system. On Windows Go's modes do
-// not map to its access lists; there the hub's folder under %LOCALAPPDATA% is the user's own.
+// not map to its access lists; there a file with a mode for the user alone has an access list of its own (createTemp).
 const ModesHold = runtime.GOOS != "windows"
 
 // Private is the module of the folder dir that only the user reads, where owners names the element of each file.
@@ -44,12 +44,12 @@ func Private(dir string, owners map[string]string) sio.Files {
 	return Real{Root: dir, Rules: Rules{Owners: owners}, Private: true}
 }
 
-// modes gives the modes of the module's folders and files.
-func (r Real) modes() (dir, file os.FileMode) {
+// place makes the folder of the file full, and gives the mode of the module's files.
+func (r Real) place(full string) (os.FileMode, error) {
 	if r.Private {
-		return 0o700, 0o600
+		return 0o600, privateFolder(filepath.Dir(full))
 	}
-	return 0o755, 0o644
+	return 0o644, os.MkdirAll(filepath.Dir(full), 0o755)
 }
 
 // rules are the rules with the repository's absolute path, comparing real paths.
@@ -116,14 +116,13 @@ func (r Real) Owner(p string) string { return r.Rules.Owners.Owner(p) }
 
 func (r Real) Within(p string, dirs []string) bool { return r.rules().within(p, dirs) }
 
-// Holder finds the repository by its .git (a folder, or a file in a worktree) and an SE project by its se.yaml.
+// Holder finds the repository by its .git (a folder, or a file in a worktree) and an SE project by the mark in its se.yaml.
 func (r Real) Holder(p string) (sio.Holder, bool) {
 	return r.rules().holder(p, func(dir string) (bool, bool) {
 		if _, err := os.Lstat(filepath.Join(filepath.FromSlash(dir), ".git")); err != nil {
 			return false, false
 		}
-		fi, err := os.Stat(filepath.Join(filepath.FromSlash(dir), "se.yaml"))
-		return true, err == nil && fi.Mode().IsRegular()
+		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir)})
 	})
 }
 
@@ -179,12 +178,15 @@ func (r Real) Remove(p, by string) error {
 }
 
 func (r Real) replace(full string, data []byte) error {
-	dmode, fmode := r.modes()
-	if err := os.MkdirAll(filepath.Dir(full), dmode); err != nil {
+	mode, err := r.place(full)
+	if err != nil {
 		return err
 	}
-	return Replace(full, data, fmode)
+	return Replace(full, data, mode)
 }
+
+// WritePrivate writes data to the file full as Replace does. Only this user opens the file, and its folder if it is new.
+func WritePrivate(full string, data []byte) error { return Real{Private: true}.replace(full, data) }
 
 // Replace writes data to a temp file next to the file full, with the mode, and renames it over full: a reader sees
 // the old or the new bytes whole. The folder must be there.
@@ -202,7 +204,7 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 // tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
 // made).
 func tempFile(full, data string, mode os.FileMode) (string, error) {
-	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+tempMark+"*")
+	f, err := createTemp(filepath.Dir(full), "."+filepath.Base(full)+tempMark+"*", mode&0o077 == 0)
 	if err != nil {
 		return "", err
 	}
@@ -302,15 +304,17 @@ func (r Real) Append(p, line, by string) error {
 	if err == nil {
 		err = oneLine(p, line)
 	}
-	if err == nil {
-		dmode, _ := r.modes()
-		err = os.MkdirAll(filepath.Dir(full), dmode)
+	if err != nil {
+		return err
+	}
+	mode, err := r.place(full)
+	if err == nil && r.Private { // it has its own access list on Windows only so
+		err = r.create(full, "")
 	}
 	if err != nil {
 		return err
 	}
-	_, fmode := r.modes()
-	f, err := os.OpenFile(full, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fmode)
+	f, err := os.OpenFile(full, os.O_WRONLY|os.O_APPEND|os.O_CREATE, mode)
 	if err != nil {
 		return err
 	}
@@ -328,10 +332,8 @@ func (r Real) Head(p, first, by string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := os.Stat(full); errors.Is(err, os.ErrNotExist) {
-		if err := r.create(full, first+"\n"); err != nil {
-			return "", err
-		}
+	if err := r.create(full, first+"\n"); err != nil {
+		return "", err
 	}
 	f, err := os.Open(full)
 	if err != nil {
@@ -347,11 +349,14 @@ func (r Real) Head(p, first, by string) (string, error) {
 
 // create makes the file full with data, unless it is there already.
 func (r Real) create(full, data string) error {
-	dmode, fmode := r.modes()
-	if err := os.MkdirAll(filepath.Dir(full), dmode); err != nil {
+	if _, err := os.Stat(full); !errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	mode, err := r.place(full)
+	if err != nil {
 		return err
 	}
-	return Create(full, data, fmode)
+	return Create(full, data, mode)
 }
 
 // Create makes the file full whole with data and the mode, unless it is there already: a temp file is written and

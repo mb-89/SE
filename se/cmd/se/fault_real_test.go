@@ -19,7 +19,6 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
-	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/testkit/real"
 )
@@ -31,19 +30,6 @@ type faultRig struct {
 	token         string
 	env           []string
 	hub           hub.Real
-	installs      int
-}
-
-// passesOn says whether a hub passes its socket and values to the next one, and its module host outlives it and starts
-// the next one. Not on Windows: there a new build starts with neither, so a hook in the gap passes with no check, and the
-// next command starts the hub that crashed.
-func passesOn() bool { return programs.Process{}.PassesHandles() }
-
-// wake runs the command that starts a crashed hub, where it does not start by itself.
-func (r *faultRig) wake() {
-	if !passesOn() {
-		r.run("status")
-	}
 }
 
 func newFaultRig(t *testing.T) *faultRig {
@@ -156,22 +142,23 @@ func (r *faultRig) until(what string, limit time.Duration, ok func() bool) {
 	}
 }
 
-// install puts a new build in the place of se, as the setup does.
+// put writes b in the place of se as the setup does: on Windows the program that runs moves aside (HUB1.12), and a virus
+// scanner that reads the file has a moment to end.
+func (r *faultRig) put(b []byte) {
+	r.t.Helper()
+	if err := files.Replace(r.se, b, 0o700); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// install puts a new build in the place of se.
 func (r *faultRig) install() {
 	r.t.Helper()
 	b, err := os.ReadFile(r.se)
-	if err == nil {
-		err = os.WriteFile(r.se+".new", b, 0o700)
-	}
-	if err == nil && os.Rename(r.se+".new", r.se) != nil { // Windows: a running program moves aside (HUB1.12)
-		r.installs++
-		if err = os.Rename(r.se, r.se+".old"+strconv.Itoa(r.installs)); err == nil {
-			err = os.Rename(r.se+".new", r.se)
-		}
-	}
 	if err != nil {
 		r.t.Fatal(err)
 	}
+	r.put(b)
 }
 
 // A command that works while a new build takes over ends as it does on any other day.
@@ -186,14 +173,15 @@ func TestRealACommandOutlastsTheHandover(t *testing.T) {
 	for range 3 {
 		old := r.pid()
 		r.install()
-		for n := 0; r.pid() == old || r.pid() == 0; n++ {
-			if out := r.run("check", "--all"); strings.Contains(out, "the hub") || strings.Contains(out, "connection") {
-				t.Fatalf("check %d in the handover: %s", n, out[:min(len(out), 400)])
+		// The hub looks at its file once a second, so a time bounds the wait: a fast machine does many checks before that.
+		r.until("a new daemon stands", 10*time.Second, func() bool {
+			out := r.run("check", "--all")
+			if !strings.Contains(out, "checked ") || strings.Contains(out, "the hub") || strings.Contains(out, "connection") {
+				t.Fatalf("a check in the handover: %s", out[:min(len(out), 400)])
 			}
-			if n > 20 {
-				t.Fatal("no new daemon")
-			}
-		}
+			p := r.pid()
+			return p != old && p != 0
+		})
 	}
 }
 
@@ -209,13 +197,11 @@ func kill(t *testing.T, pid int) {
 	}
 }
 
-// A hub that crashes starts again by itself, with only hooks to reach it: the next tool calls are checked again. On
-// Windows the next command starts it.
+// A hub that crashes starts again by itself, with only hooks to reach it: the next tool calls are checked again.
 func TestRealACrashedHubComesBack(t *testing.T) {
 	r := newFaultRig(t)
 	old := r.pid()
 	kill(t, old)
-	r.wake()
 	r.until("a hook after the crash is checked", 5*time.Second, func() bool { return r.hook() == "deny" })
 	if r.pid() == old {
 		t.Error("the same daemon still stands")
@@ -247,8 +233,7 @@ func TestRealASessionBringsItsHubBack(t *testing.T) {
 }
 
 // A new build takes over while sessions work: each hook gets the guard's answer, also in the gap, and the values stay,
-// also over a second handover with nobody at work. On Windows a hook in the gap gets no answer, and the values come
-// back.
+// also over a second handover with nobody at work.
 func TestRealANewBuildLosesNothing(t *testing.T) {
 	r := newFaultRig(t)
 	r.commit()
@@ -262,51 +247,36 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 	r.install()
 	n := 0
 	for end := time.Now().Add(10 * time.Second); r.pid() == old || n%50 != 0; n++ {
-		if got := r.hook(); got != "deny" && (got != "" || passesOn()) {
+		if got := r.hook(); got != "deny" {
 			t.Fatalf("hook %d in the handover: %q; want the guard's answer", n, got)
 		}
 		if time.Now().After(end) {
 			t.Fatal("no new daemon")
 		}
 	}
-	if passesOn() {
-		old = r.pid()
-		r.install()
-		r.until("the second new daemon stands", 10*time.Second, func() bool { return r.pid() != old && r.pid() != 0 })
-	} else {
-		r.until("a hook after the handover is checked", 10*time.Second, func() bool { return r.hook() == "deny" })
-		r.until("the values are back", 10*time.Second, func() bool { return strings.Contains(r.run("status"), "proj, step") })
-		return
-	}
+	old = r.pid()
+	r.install()
+	r.until("the second new daemon stands", 10*time.Second, func() bool { return r.pid() != old && r.pid() != 0 })
 	if s, _, _ := strings.Cut(r.run("status"), "\n"); s != want {
 		t.Errorf("se status after two handovers: %s; want the values of before: %s", s, want)
 	}
 }
 
 // part puts the first n bytes of se in its place, as a copy that pauses does, and waits until the hub has left for it
-// and failed to start it. It gives the way back to the whole file, which the hub that leaves still runs.
+// and failed to start it. It gives the way back to the whole file.
 func (r *faultRig) part(n int) (whole func()) {
 	r.t.Helper()
 	b, err := os.ReadFile(r.se)
-	if err == nil {
-		err = os.Rename(r.se, r.se+".whole")
-	}
-	if err == nil {
-		err = os.WriteFile(r.se, b[:min(n, len(b)/2)], 0o700)
-	}
 	if err != nil {
 		r.t.Fatal(err)
 	}
+	r.put(b[:min(n, len(b)/2)])
 	r.until("the hub leaves for the file", 10*time.Second, func() bool { return r.pid() == 0 })
 	time.Sleep(time.Second) // the first start of the file has failed
 	if r.pid() != 0 {
 		r.t.Error("a hub runs, and the file does not: it is not the file that an install wrote")
 	}
-	return func() {
-		if err := os.Rename(r.se+".whole", r.se); err != nil {
-			r.t.Fatal(err)
-		}
-	}
+	return func() { r.put(b) }
 }
 
 // A program file that is not whole yet ends no hub for good: the hub starts the file once it is whole, and with only
@@ -322,7 +292,7 @@ func TestRealAFileThatIsNotWholeEndsNoHub(t *testing.T) {
 // A person who ends a hub that waits for its program file to be whole gets no hub back.
 func TestRealAHubThatWaitsForItsFileCanBeStopped(t *testing.T) {
 	r := newFaultRig(t)
-	if !passesOn() {
+	if strings.HasSuffix(r.se, ".exe") {
 		t.Skip("Windows ends a program with no signal")
 	}
 	old := r.pid()
@@ -371,4 +341,24 @@ func TestRealTheModuleHostComesBack(t *testing.T) {
 	kill(t, host)
 	r.until("another module host runs", 5*time.Second, func() bool { p := real.Child(r.pid(), "se"); return p != 0 && p != host })
 	r.until("the documents part answers after the crash", 5*time.Second, answered)
+}
+
+// The call that starts the hub may come from an agent that joined another workspace. The hub serves every workspace, so
+// its programs get no token of that one: a background se test would write into it.
+func TestRealTheHubDropsTheTokenOfItsClient(t *testing.T) {
+	r := newFaultRig(t)
+	real.StopHub(r.pid())
+	r.env = append(r.env, hub.TokenEnv+"="+r.token, hub.WorkspaceEnv+"=another-1a2b3c4d")
+	r.run("status")
+	host := 0
+	r.until("a module host runs", 10*time.Second, func() bool { host = real.Child(r.pid(), "se"); return host != 0 })
+	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(host), "environ"))
+	if err != nil {
+		t.Skip("the system does not show the environment of a process")
+	}
+	for _, k := range hub.ClientEnv() {
+		if bytes.Contains(b, []byte("\x00"+k+"=")) {
+			t.Errorf("the module host has %s of the client that started the hub", k)
+		}
+	}
 }

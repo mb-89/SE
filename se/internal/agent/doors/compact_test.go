@@ -4,7 +4,9 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
+	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
 )
@@ -30,7 +32,7 @@ func finding(id, rule, severity, path string, line int) *msg.Finding {
 // restate gives the lines of the agent's port on h, failing t on an error.
 func restate(t *testing.T, h *fakehub.Hub, source, pkg string) []string {
 	t.Helper()
-	lines, err := Restate(h.Port(), source, pkg)
+	lines, err := Restate(h.Port(), source, pkg, clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)))
 	if err != nil {
 		t.Fatalf("Restate: %v", err)
 	}
@@ -67,6 +69,18 @@ func TestResumeHead(t *testing.T) {
 	same(t, "after a resume", restate(t, h, "resume", ""), []string{
 		"[SE] state after resume",
 		"step: 3.2 done, next 3.3",
+	})
+}
+
+// Q can be days old: se-flow counts it, not SE. The line says how old it is, as se status does.
+func TestTheRestateSaysHowOldQIs(t *testing.T) {
+	h := fakehub.New(t, "agent")
+	st := state("", nil, 5)
+	st.Values["queued"] = "2026-12-10T09:00:00Z"
+	h.GivenMessages("work/state", st)
+	same(t, "after a resume", restate(t, h, "resume", ""), []string{
+		"[SE] state after resume",
+		"waiting for you: 5 items (Q is 4 days old)",
 	})
 }
 

@@ -23,9 +23,13 @@ import (
 // checkpoint) or `se check --all` (every file of the tree: committed, and untracked but not ignored). With
 // `--release` it reads the project settings and the defaults only, never a chat's (Q9: E8 at release). A relative
 // path is the working folder's. A path outside the repository, or one that is not there, is refused (a file that is
-// gone with open findings is checked: they close). One path that no check reads is not built yet.
+// gone with open findings is checked: they close). `se check --trace` tells what each requirement stands at
+// (traceCheck). One path that no check reads is not built yet.
 func Check(x sio.IO, args []string) cli.Answer {
-	const usage = "se check <path>, se check --changed or se check --all [--release]"
+	const usage = "se check <path>, se check --changed, se check --all [--release] or se check --trace"
+	if len(args) > 0 && args[0] == "--trace" {
+		return traceCheck(x, args[1:])
+	}
 	var paths []string
 	var changed, all, release bool
 	for _, a := range args {
@@ -194,7 +198,8 @@ type Result struct {
 	Found  []Finding `json:"found"`
 	Read   int       `json:"read"`
 	Missed []Missed  `json:"missed"`
-	Due    int       `json:"due"` // the files that the owner did not check yet: ask again
+	Due    int       `json:"due"`             // the files that the owner did not check yet: ask again
+	Nodes  []Node    `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
 }
 
 // add adds what a run found on other files.
@@ -274,9 +279,51 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 		return Result{}, errors.Join(err, t.flush(false))
 	}
 	if whole = whole && t.se(); whole { // only an SE project keeps findings (C13)
+		fs, err := t.looked(chat, &res)
+		if err != nil {
+			return Result{}, errors.Join(err, t.flush(false))
+		}
+		t.kept = append(t.kept, fs...)
 		t.kept = append(t.kept, res.left())
 	}
 	return res, t.flush(whole)
+}
+
+// looked adds the open looks to the findings of a check of the whole tree, and gives what to keep of them: the looks of
+// each file, and none of a file that had one.
+func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
+	severity, on := level(t.layers(chat), lookRule, "")
+	var open []Look
+	if on {
+		var err error
+		if open, err = looks(t.x, t.graph()); err != nil {
+			return nil, err
+		}
+	}
+	fs, err := lookChanges(t.x, open)
+	if err != nil {
+		return nil, err
+	}
+	return keptLooks(fs, severity, res)
+}
+
+// keptLooks gives the findings fs of the looks as they are kept, at the severity, and adds the open ones to res.
+func keptLooks(fs []Finding, severity string, res *Result) (out []keptFile, err error) {
+	by := map[string][]Finding{}
+	for _, f := range fs {
+		if by[f.Path] = by[f.Path]; f.Severity != "" {
+			f.Severity = severity
+			by[f.Path], res.Found = append(by[f.Path], f), append(res.Found, f)
+		}
+	}
+	for _, p := range slices.Sorted(maps.Keys(by)) {
+		shaped, err := ShapeAll(by[p])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, keptFile{p: p, ids: []string{lookRule}, shaped: shaped})
+	}
+	return out, nil
 }
 
 // checkAll runs the checks of ps, and keeps nothing before a flush.
@@ -395,6 +442,7 @@ type rule struct {
 	reads func(p string) bool
 	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
 	tree  bool                                                      // it asks the item index, or reads the tree
+	whole bool                                                      // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
 }
 
 // fileRules are the rules that read one file: the checks built so far.
@@ -431,7 +479,7 @@ const FailRule = "se-006"
 // locked (C04): each has rule.<id>.on and .level. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
-		"trc-001": "warning", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
+		"trc-001": "warning", lookRule: "error", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
 		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error"}
 }

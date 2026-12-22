@@ -12,7 +12,6 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/resolve"
-	"se/internal/settings"
 	"se/internal/testsel"
 )
 
@@ -56,18 +55,10 @@ func Checker(io func(top string) (sio.IO, bool), start func(top string, x sio.IO
 
 // Disk gives the files of the workspace at top, with the owned and local paths of the modules (MOD1.5).
 func Disk(mem *files.Memory, env map[string]string, top string) sio.Files {
-	h := home(env)
+	h := sio.Home(env)
 	owned := resolve.BuiltinTable()
 	return files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
 		Temp: TempDir(env), Install: h + "/.se", Home: h}, Clock: clock.Real{}, Memory: mem}
-}
-
-// home gives the person's home folder from env.
-func home(env map[string]string) string {
-	if h := env["HOME"]; h != "" {
-		return h
-	}
-	return env["USERPROFILE"]
 }
 
 // TempDir gives the folder of temporary files that env names, as the OS does: TMPDIR, TEMP or TMP, else /tmp.
@@ -84,12 +75,12 @@ func TempDir(env map[string]string) string {
 // project.
 func WorkspaceIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
 	fs := Disk(mem, env, top)
-	if _, err := fs.Read(settings.ProjectFile); err != nil {
+	if !sio.IsProject(fs) {
 		return sio.IO{}, false
 	}
 	return sio.IO{Files: fs, VCS: &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local}, Clock: clock.Real{},
 		Programs: programs.Real{Dir: top}, Harness: harness.NewReal(top, env), Env: env, Dir: top,
-		Calls: sio.Calls{"E7.io_stale": testsel.IOStaleCall}}, true
+		Calls: sio.Calls{"E7.io_stale": testsel.IOStaleCall, "E7.seen": testsel.SeenCall}}, true
 }
 
 // startChecks starts the element on the checks port of the workspace bus h, and with it the owner of the findings

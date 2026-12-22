@@ -160,7 +160,7 @@ func TestBarShowsNothingAdded(t *testing.T) {
 func barWorld() *files.Fake {
 	f := files.NewFake(files.Rules{Home: idHome, Install: idHome + "/.se", Repo: "/work/proj"})
 	_ = seBand(f)
-	_ = f.Seed("se.yaml", []byte("name: proj\n")) // an SE project
+	_ = f.Seed("se.yaml", []byte("project:\n  name: proj\n")) // an SE project
 	return f
 }
 
@@ -171,4 +171,22 @@ func withBar(env map[string]string) map[string]string {
 		out[k] = v
 	}
 	return out
+}
+
+// C13: the start in a project from before the key project: gives the person and the agent one line with the remedy; no
+// other project gets it.
+func TestAProjectWithNoMarkSaysSo(t *testing.T) {
+	for text, want := range map[string]int{"learn.retro_every: 10\n": 1, "": 1, "project:\n  name: x\n": 0, "runme:\n  run: x\n": 0} {
+		h := fakehub.New(t, Instance)
+		f := barWorld()
+		_ = f.Seed("se.yaml", []byte(text))
+		_, out, _ := Run(startEvent("startup"), withBar(nil), h.Hub(), f)
+		var a hookOut
+		_ = json.Unmarshal([]byte(out), &a)
+		for _, got := range []string{a.Notice, a.Spec.Context} {
+			if strings.Count(got, "no key project:") != want || strings.Count(got, "remedy: ") != want {
+				t.Errorf("%q: %q; want the line %d times", text, got, want)
+			}
+		}
+	}
 }

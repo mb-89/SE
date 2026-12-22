@@ -39,19 +39,13 @@ parameters:
 help:
   - topic: status bar
     kind: term
-    text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
+    text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work. SE does not ask GitHub for Q. It shows the queue that se-flow read last on this machine, and says how old it is. Without one, Q is not known.
     see: [status]
-  - topic: work.item.problem
-    kind: rule
-    text: A package waits for you, but its card has a problem, so it is not in your queue (Q). The finding names the problem. Correct the card.
-  - topic: work.forge.no-token
-    kind: rule
-    text: SE reads the plan from GitHub with a token. Without one, your queue is not shown. Set GH_TOKEN as the finding says.
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Work queue"
-io: [] # the forge is the version control module's: Work reads and writes issues through host/issues (MSG1.9)
+io: [] # the forge is the version control module's: Work writes issues through host/issues (MSG1.9); se-flow reads the cards
 ports:
   packages: {port: out package, name: work/packages}
   plan: {port: out package, name: plan/schedule}
@@ -62,7 +56,6 @@ ports:
   steps: {port: in step, name: steps/resolved}
   gates: {port: in step, name: steps/gates}
   findings: {port: in finding, name: "findings/*"}
-  problems: {port: out finding, name: findings/work}
   trace: {port: in trace, name: trace/current}
   results: {port: in result, name: results/tests}
   notes: {port: in note, name: notes/open}

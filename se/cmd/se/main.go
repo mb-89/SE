@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -69,10 +70,7 @@ func main() {
 func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, mem *files.Memory) sio.IO {
 	vc := vcs.At(dir)
 	top := vc.Dir
-	home := env["HOME"]
-	if home == "" {
-		home = env["USERPROFILE"]
-	}
+	home := sio.Home(env)
 	install := home + "/.se"
 	copyDir := seCopy()
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
@@ -161,11 +159,12 @@ const IdleEnv = "SE_HUB_IDLE"
 func serveHub(env map[string]string) int {
 	start, runs := self(), programs.Process{}.Stamp() // first: a new install can take the file at any time
 	b, handle, _ := programs.Process{}.Left()         // what the daemon left whose place this one takes (hub.HandsOver)
-	socket := &localdoor.Socket{File: handle, Keep: programs.Process{}.PassesHandles()}
+	socket := &localdoor.Socket{File: handle}
 	left := hub.LeftOf(b, env)
-	programs.Process{}.Forget(hub.WhyEnv)                // told once: no child of this daemon tells it again
-	for _, k := range append(vcs.Bound(), hub.LeftEnv) { // the call that started this daemon may be a hook of git
-		programs.Process{}.Forget(k)
+	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
+	// The call that started this daemon may be a hook of git, or of an agent that joined another workspace.
+	for _, k := range slices.Concat(vcs.Bound(), hub.ClientEnv(), []string{hub.LeftEnv}) {
+		osdoor.Real{}.Forget(k)
 		delete(env, k)
 	}
 	vcs.Sweep(clock.Real{}.Now())
@@ -175,11 +174,7 @@ func serveHub(env map[string]string) int {
 	go func() { <-sig; close(done) }()
 	record := env[hub.RecordEnv]
 	if record == "" { // the install record of the installed SE (C01, DEC-U47)
-		home := env["HOME"]
-		if home == "" {
-			home = env["USERPROFILE"]
-		}
-		record = filepath.Join(home, ".se", hub.RecordFile)
+		record = filepath.Join(sio.Home(env), ".se", hub.RecordFile)
 	}
 	idle := hub.IdleStop
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
@@ -200,7 +195,7 @@ func serveHub(env map[string]string) int {
 		}
 		b, _ := json.Marshal(left)
 		for try := 1; ; try++ { // a file that is still written does not start; the start claim outlasts these tries
-			err := programs.Process{}.Successor(start, []string{"hub"}, next, b, socket.File)
+			err := programs.Process{}.Successor(start, []string{"hub"}, next, b, socket.File, done)
 			if err == nil {
 				return 0
 			}
@@ -233,7 +228,7 @@ func serveHub(env map[string]string) int {
 func reviveHub(start string) func(stand []byte) {
 	return func(stand []byte) {
 		if env, ok := hub.AgainEnv(os.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
-			_ = programs.Process{}.Successor(start, []string{"hub"}, env, stand, nil)
+			_ = programs.Process{}.Successor(start, []string{"hub"}, env, stand, nil, nil)
 		}
 	}
 }
@@ -262,7 +257,7 @@ func hubDir(env map[string]string) string {
 func hubDoors() hub.Doors {
 	start := self()
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
+		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{}, Redial: programs.Redial,
 		Program: func() string { return programs.StampOf(start) }}
 }
 
@@ -278,7 +273,7 @@ func folderStamp(top string) string {
 	if programs.StampOf(filepath.Join(git, "HEAD")) == "" { // .git is a file
 		made = programs.StampOf(git)
 	}
-	return fmt.Sprint(programs.StampOf(filepath.Join(top, settings.ProjectFile)) != "", " ", made)
+	return fmt.Sprint(sio.IsProject(files.Real{Root: top}), " ", made)
 }
 
 // self gives the path of this program's file. On Linux it follows a file that is moved aside, so a program that lives on

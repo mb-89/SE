@@ -62,9 +62,14 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		a := with(p.work(ev, env), identify(ev, env, fs))
 		// No hub: the start still identifies, and adds nothing else (DEC-U84).
 		if written == nil {
-			if lines, err := restate(ev, env, h); err == nil && len(lines) > 0 {
+			if lines, err := restate(ev, env, p); err == nil && len(lines) > 0 {
 				a.Context = strings.TrimPrefix(a.Context+"\n"+strings.Join(lines, "\n"), "\n")
 			}
+		}
+		if ev.Kind == "session-start" && unmarked(fs) {
+			r := settings.NoMark()
+			line := "SE: " + r.Cause + "; remedy: " + r.Remedy
+			a.Notice, a.Context = strings.TrimPrefix(a.Notice+"\n"+line, "\n"), strings.TrimPrefix(a.Context+"\n"+line, "\n")
 		}
 		if a.Context == "" && a.Notice == "" {
 			return 0, "", ""
@@ -164,23 +169,20 @@ func typedAnswer(ev sio.Event, h sio.Hub, notes typed.Notes) (sio.Answer, bool) 
 	return sio.Answer{}, false
 }
 
-// project says whether the client runs in an SE project: se.yaml in the repository's root (DEC-U13). Only there the
-// sentinel judges a call, and the band's feed is written; SE keeps no file in a foreign project, so the band shows ??
-// there.
-func project(fs start.Reader) bool {
+// unmarked says whether the client runs in an SE project whose se.yaml has no mark (sio.Unmarked).
+func unmarked(fs start.Reader) bool {
 	if fs == nil {
 		return false
 	}
-	_, err := fs.Read(settings.ProjectFile)
-	return err == nil
+	b, err := fs.Read(sio.ProjectFile)
+	return err == nil && sio.MarkOf(b) == sio.Unmarked
 }
 
-// Home gives the person's home folder under env.
-func Home(env map[string]string) string {
-	if h := env["HOME"]; h != "" {
-		return h
-	}
-	return env["USERPROFILE"]
+// project says whether the client runs in an SE project: se.yaml in the repository's root marks it. Only there the
+// sentinel judges a call, and the band's feed is written; SE keeps no file in a foreign project, so the band shows ??
+// there.
+func project(fs start.Reader) bool {
+	return fs != nil && sio.IsProject(fs)
 }
 
 // identify gives the identity of SE for a session start (AB1.3): nothing where SE's status bar shows or after a
@@ -190,7 +192,7 @@ func identify(ev sio.Event, env map[string]string, fs start.Reader) sio.Answer {
 	if ev.Kind != "session-start" || source(ev) == "compact" || start.BarShows(ev.Dialect, env, fs) {
 		return a
 	}
-	id := start.Identify(releases.This, Home(env)+"/.se", fs)
+	id := start.Identify(releases.This, sio.Home(env)+"/.se", fs)
 	a.Notice, a.Context = id.Notice, id.Context
 	return a
 }
@@ -206,16 +208,16 @@ func source(ev sio.Event) string {
 
 // restate gives SE's state for the session start after a compaction or a resume (AB4.3 D1); none for any other
 // event or source.
-func restate(ev sio.Event, env map[string]string, h sio.Hub) ([]string, error) {
+func restate(ev sio.Event, env map[string]string, place Place) ([]string, error) {
 	src := source(ev)
 	if ev.Kind != "session-start" || (src != "compact" && src != "resume") {
 		return nil, nil
 	}
-	p, err := h.Port(Instance)
+	p, err := place.Hub.Port(Instance)
 	if err != nil {
 		return nil, err
 	}
-	return doors.Restate(p, src, env["SE_PACKAGE"])
+	return doors.Restate(p, src, env["SE_PACKAGE"], place.Clock)
 }
 
 // write writes the session message on session/events.

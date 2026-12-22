@@ -42,12 +42,24 @@ var (
 	aRecord = regexp.MustCompile(`(?i)\b(removed|removals?|dropped|withdrawn|deleted|obsolete|superseded|bugs?|defects?)\b`)
 )
 
+// isIDColumn says whether the head of a table, its line l with the first cell first, says that each row defines the ID
+// in it.
+func isIDColumn(first, l string) bool {
+	return strings.EqualFold(first, "id") && !aRecord.MatchString(l)
+}
+
 // partsOf gives the IDs that the page of the item id ("" for none) defines beside id, each once, sorted: the rows of a
 // table whose first column is headed ID, the sections that start with an ID of two parts, and the facets that the
-// text of an item names (F31.a for "a. Merge: ..."). Any other place only mentions an ID, and so do a list of bugs, a
+// text of an item names (F31.a for "a. Merge: ..."), and the requirements of the page p (Requirements: also a line
+// "- R1: ..."). Any other place only mentions an ID, and so do a list of bugs, a
 // record of what was removed and a code fence: an item that is gone is not known because a page still names it.
-func partsOf(id string, b []byte) []string {
+func partsOf(p, id string, b []byte) []string {
 	var out []string
+	for _, r := range Requirements(p, b) {
+		if r.Listed && r.ID != id {
+			out = append(out, r.ID)
+		}
+	}
 	facets := func(id, text string) {
 		if id == "" {
 			return
@@ -76,7 +88,7 @@ func partsOf(id string, b []byte) []string {
 			row := section
 			if !table { // the head of a table
 				table = true
-				defines = strings.EqualFold(first, "id") && !aRecord.MatchString(l) && !slices.Contains(under[:], true)
+				defines = isIDColumn(first, l) && !slices.Contains(under[:], true)
 			} else if defines && rowID.MatchString(first) {
 				row = first
 				out = append(out, row)

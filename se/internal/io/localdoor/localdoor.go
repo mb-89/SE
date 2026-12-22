@@ -16,13 +16,13 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
 )
@@ -38,7 +38,7 @@ const MaxBody = 64 << 20
 
 // HubDirEnv names the runtime folder of a test or development SE (hub.DirEnv): the door then takes a random port
 // and keeps its config in that folder (H4).
-const HubDirEnv = "SE_HUB_DIR"
+const HubDirEnv = sio.HubDirEnv
 
 // The IDs of the door's errors (DEC-U81).
 const (
@@ -351,13 +351,9 @@ func (c *conns) any() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.m) >
 const letGo = 50 * time.Millisecond
 
 // Socket is the socket the door listens on, past the end of the door: a daemon that hands over gives it to the next
-// one. A hook that comes between the two waits in the socket's queue, and is not lost. Where a program passes no
-// handles (Windows) there is none, and such a hook passes with no check, as with no daemon (DEC-U86).
+// one. A hook that comes between the two waits in the socket's queue, and is not lost.
 type Socket struct {
-	// Keep: this program can pass a handle on (programs.Process.PassesHandles). Else it takes none: on Windows a
-	// second handle takes the socket from Go's poller, and then nothing wakes its Accept or its Close.
-	Keep bool
-	File *os.File // from the last daemon, then this door's own; nil: none
+	File *os.File // from the last daemon until the door opens, and this door's own once it has ended; nil: none
 }
 
 // listen listens on the address a: on the socket of the last daemon when it is the one of a, else on a new one.
@@ -378,25 +374,42 @@ func (s *Socket) listen(a string) (net.Listener, error) {
 			return nil, err
 		}
 	}
-	if t, ok := ln.(*net.TCPListener); ok && s.Keep {
-		s.File, _ = t.File()
-	}
-	return ln, nil
+	return &kept{TCPListener: ln.(*net.TCPListener), socket: s}, nil
 }
 
-// OpenReal is Open on this machine: the user's config folder, private files, and the TCP socket s on the loopback
-// address.
-func OpenReal(env map[string]string, s *Socket, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
+// kept is a listener whose socket outlives its Close, as socket.File. It takes that handle last, when no Accept is at
+// work: on Windows a second handle takes the socket from Go's poller, and then nothing would wake an Accept or a Close.
+type kept struct {
+	*net.TCPListener
+	socket *Socket
+	mu     sync.Mutex // held by an Accept, and while the handle is taken
+}
+
+func (k *kept) Accept() (net.Conn, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	c, err := k.TCPListener.Accept()
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		err = net.ErrClosed
+	}
+	return c, err
+}
+
+func (k *kept) Close() error {
+	_ = k.SetDeadline(time.Unix(1, 0)) // past: it wakes the Accept
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if f, err := k.File(); err == nil { // else it is closed already
+		k.socket.File = f
+	}
+	return k.TCPListener.Close()
+}
+
+// OpenReal is Open on this machine: the user's config folder, and the TCP socket s on the loopback address. write is
+// Setup.Write.
+func OpenReal(env map[string]string, s *Socket, write func(string, []byte) error, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
 	home, _ := os.UserHomeDir()
-	return Open(Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: writePrivate,
+	return Open(Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write,
 		Listen: s.listen, Again: s.File != nil, Routes: routes, Touch: touch,
 		Refuse: refuse})
-}
-
-// writePrivate writes b to path in a folder and a file that only the user can read.
-func writePrivate(path string, b []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(path, b, 0o600)
 }

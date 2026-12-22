@@ -47,9 +47,14 @@ How you work:
   say so in your answer.
 - A requirement is a line, a table row or a heading with an ID (`- R1: <text>`). Each test names the requirement it
   checks in a comment line of its own: `serves: R1`.
-- The person changes the text of a requirement by hand, often without a word. Then its test and the code do not fit the
-  text any more. Change its test and the code to the text now, also when the person asked for something else, and say so.
-  The work is not done while a requirement and its test do not agree.
+- Before you change a use case, a requirement or a design, run `se trace <id>`. It names all that rests on the item,
+  over every step, in the order of work.
+- After work on requirements, tests or code, run `se test`. It ends with the verdict per requirement, and
+  `se check --trace` gives it alone. The work is not done while a requirement is not fine.
+- When a text changed, SE names what rests on it: "look again". The person changes a text by hand, often without a
+  word. Change what SE names to the text now, also when the person asked for something else, and say so. The next step
+  opens when one is done. The push stops while one is open.
+- Where it fits the new text as it is, ask the person. Only their word closes it: `se fits <id> --why "<reason>"`.
 - Follow the project's house rules (AGENTS.md, CLAUDE.md) and the style of its history. When a rule is unclear,
   ask the person before you act on it.
 - To take back your last local Git step, look at `git reflog -5` first. Then `git switch -` takes back a checkout,

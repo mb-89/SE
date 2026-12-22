@@ -39,7 +39,7 @@ func world(t *testing.T, se bool) (sio.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if se {
-		if err := tree.Seed("se.yaml", []byte("{}\n")); err != nil {
+		if err := tree.Seed("se.yaml", []byte("project: {}\n")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -597,7 +597,7 @@ func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
 		return func() (sio.IO, *files.Fake) {
 			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 			if marker {
-				_ = tree.Seed("se.yaml", []byte("{}\n"))
+				_ = tree.Seed("se.yaml", []byte("project: {}\n"))
 			}
 			return sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 				Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}, tree

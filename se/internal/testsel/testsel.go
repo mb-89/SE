@@ -242,11 +242,20 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			all.add(r) // what it ran before it stopped
 			continue
 		}
+		if s.all && l != "go" && r.total == 0 && len(r.tests) == 0 && hasTests(x, s, l) { // a run of every test that ran none
+			none := skip{l, tools()[l] + " found no test in the project's test files", "check the test files and the settings of " + tools()[l]}
+			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + none.cause, Remedy: none.remedy + ", then se test --all"})
+			o.failed = append(o.failed, none)
+			continue
+		}
 		all.add(r)
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
 	o.built, o.asked = all.built, all.asked
 	o.Selected = len(o.Tests)
+	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
+		o.Held = held(x, o.Tests)
+	}
 	for _, t := range o.Tests {
 		switch t.Result {
 		case "pass":
@@ -357,20 +366,35 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if o.Total > 0 {
 		head += fmt.Sprintf(" of %d", o.Total)
 	}
-	lines = append(lines, head+" ("+scope+")"+Line(o))
-	if len(changed) == 0 && ask.All && !ask.Every && (o.Selected == 0 || o.Selected < o.Total) {
-		every := "every test"
-		if o.Selected > 0 {
-			every = "every other test"
-		}
-		lines = append(lines, "not run: "+every+", because no file changed since HEAD; se test --all runs them")
-	}
+	lines = append(lines, o.ranNothing(x, ask, changed)+head+" ("+scope+")"+Line(o)+o.stillPassed())
 	lines = append(lines, testLines(o)...)
 	lines = append(lines, leftLines(o.Left)...)
 	if n := len(o.SuiteOnly); n > 0 {
 		lines = append(lines, fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test")))
 	}
-	a := Tell(cli.Result(strings.Join(lines, "\n")), o)
+	traced, err := traceLines(x)
+	if err != nil {
+		return cli.Fail("cannot check the requirements ("+err.Error()+")", "se check --trace")
+	}
+	var own string // the test command of the project
+	var red *cli.Note
+	if ask.Every {
+		if own, red, err = everyTest(x, o); err != nil {
+			return cli.Fail("cannot keep the result of the project's test command ("+err.Error()+")", "se test --all")
+		}
+		if own != "" {
+			lines = append(lines, own)
+		}
+	}
+	a := Tell(cli.Result(strings.Join(append(lines, traced...), "\n")), o)
+	if red != nil {
+		a = a.Warn(red.Cause, red.Remedy+", then se test --all")
+	}
+	if checks.ExitsRed(x) {
+		if a.Exit = o.exit(x, ask, changed); red != nil {
+			a.Exit = 1
+		}
+	}
 	if len(missing) > 0 {
 		a = a.Warn("not run: no test matches "+strings.Join(missing, " "), "name it by its path from the top of the repository")
 	}
@@ -552,6 +576,15 @@ func (o Outcome) FailedIDs() []string {
 		}
 	}
 	return ids
+}
+
+// TreeNow names the state of the files now: treeOf with what changed since HEAD.
+func TreeNow(x sio.IO) (string, error) {
+	changed, err := x.VCS.Changed("HEAD")
+	if err != nil {
+		return "", err
+	}
+	return treeOf(x, changed)
 }
 
 // treeOf names the tree the tests run on: HEAD's commit, and with changes the hash of the changed paths and their

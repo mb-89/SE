@@ -4,7 +4,6 @@ import (
 	"sync"
 	"time"
 
-	"se/internal/agent/bridgehead"
 	"se/internal/agent/statusbar"
 	"se/internal/install"
 	sio "se/internal/io"
@@ -47,7 +46,7 @@ func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock) func(top s
 // notesIO gives the I/O modules that readNotes needs of the workspace at top; false for a foreign project.
 func notesIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
 	x, ok := part.WorkspaceIO(mem, env, top)
-	home := bridgehead.Home(env)
+	home := sio.Home(env)
 	x.Releases, x.Home, x.Install = releases.Real{}, home, home+"/.se"
 	return x, ok
 }

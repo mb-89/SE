@@ -2,7 +2,7 @@
  {
   "id": "C30.e1b",
   "source": "C30 error 1",
-  "text": "se trace G1, where G1 is a line in ch6/goals.md and no item has that id -> refused; the remedy names the item's form (front matter id)",
+  "text": "se trace G7, where ch6/goals.md has the line G1 and nothing has the id G7 -> refused; the remedy names the item's form (front matter id)",
   "serves": [
    "C30.e1"
   ],
@@ -33,12 +33,12 @@
    }
   ],
   "run": {
-   "cmd": "se trace G1",
+   "cmd": "se trace G7",
    "by": "agent"
   },
   "want": {
    "exit": 2,
-   "remedy": "id: G1",
+   "remedy": "id: G7",
    "stderr_contains": [
     "front matter"
    ]

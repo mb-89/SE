@@ -7,7 +7,6 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/settings"
 )
 
 // Beat is how often the band part writes the feed of each open workspace (AB5.4). The band shows the hub as down
@@ -23,8 +22,7 @@ func band(env map[string]string) hub.Part {
 		h.Each(func(top string, hb sio.Hub) func() {
 			fs := disk(h.Memory, env, top) // once, not at each beat: it parses the manifests of the modules
 			return beater(clock.Real{}, notes, func(string) (statusbar.Files, bool) {
-				_, err := fs.Read(settings.ProjectFile) // a foreign project gets no feed: SE keeps no file there (AB5 B2)
-				return fs, err == nil
+				return fs, sio.IsProject(fs) // a foreign project gets no feed: SE keeps no file there (AB5 B2)
 			})(top, hb)
 		})
 		return func() {}, nil

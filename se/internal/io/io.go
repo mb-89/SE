@@ -64,7 +64,7 @@ type Files interface {
 	// Paths are compared as real paths, as Rel does.
 	Within(p string, dirs []string) bool
 	// Holder gives the Git repository that holds the absolute path p outside this repository: its top folder, p as
-	// a path in it, and whether it is an SE project (se.yaml at its top, C13). ok is false when no repository holds
+	// a path in it, and whether it is an SE project (its se.yaml marks it, C13). ok is false when no repository holds
 	// p. Paths are compared as real paths, as Rel does.
 	Holder(p string) (r Holder, ok bool)
 }
@@ -73,7 +73,7 @@ type Files interface {
 type Holder struct {
 	Top  string // the top folder, absolute
 	Path string // the path in it, relative, with "/"
-	SE   bool   // an SE project: se.yaml at its top
+	SE   bool   // an SE project: its se.yaml marks it (MarkOf)
 }
 
 // Trailer is one "Key: value" line at the end of a commit message (C37).
@@ -125,7 +125,7 @@ type VersionControl interface {
 
 	// Read.
 
-	// Log gives the commits of ref and its ancestors, newest first.
+	// Log gives the commits of ref and its ancestors, newest first. ref may be a range "a..b", the commits of b that a lacks.
 	Log(ref string) ([]Commit, error)
 	// LogSince is Log for the commits made at since or later: the read stops at the first older one, whatever the
 	// length of the history. The zero time gives them all.
@@ -508,6 +508,13 @@ func WingetID(pkg string) string {
 	}
 	return pkg
 }
+
+// The variables that tie a program to a person's hub.
+const (
+	HubTokenEnv     = "SE_WORKSPACE_TOKEN" // the token of the workspace
+	HubWorkspaceEnv = "SE_WORKSPACE"       // its name
+	HubDirEnv       = "SE_HUB_DIR"         // the runtime folder of the hub
+)
 
 // Hub is the machine's hub door (HUB1 D4). It opens the port of an element instance, by the instance's name in
 // the wiring.

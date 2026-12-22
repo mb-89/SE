@@ -153,6 +153,7 @@ func TestOwnerFollowsAFile(t *testing.T) {
 		}
 		delete(w.reads.reads, "reqs/gone.md")  // the target of the link: it is not there
 		delete(w.reads.reads, ".se/ids.local") // the IDs that this machine took
+		delete(w.reads.reads, lineFile)        // from where the looks begin
 		if got := w.reads.reads; len(got) != 1 || got["reqs/R7.md"] != 1 {
 			t.Errorf("the owner read %v; want the changed file, once", got)
 		}

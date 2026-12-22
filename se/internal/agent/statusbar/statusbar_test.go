@@ -279,3 +279,14 @@ func TestPartOnTheBand(t *testing.T) {
 		}
 	}
 }
+
+// The band says how old Q is from one hour on.
+func TestAnOldQueueOnTheBand(t *testing.T) {
+	for age, want := range map[time.Duration]string{50 * time.Minute: "3.2", 3 * time.Hour: "3.2; Q is 3 h old"} {
+		h := fakehub.New(t, Instance)
+		h.GivenMessages("work/state", state(map[string]any{"Q": 2, "step": "3.2", "queued": beatAt.Add(-age).UTC().Format(time.RFC3339)}))
+		if f, err := feed(t, h); err != nil || f.Step != want {
+			t.Errorf("%s old: %q, %v; want %q", age, f.Step, err, want)
+		}
+	}
+}

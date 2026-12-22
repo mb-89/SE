@@ -92,14 +92,20 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 				return p, true
 			}
-			p.Hub, p.Notes, p.Feed = hb, stateNotes(env, top), &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)}
-			p.Prompt = func(chat, prompt string) (string, bool) { return app.Prompt(x, chat, prompt) }
+			p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)}
+			p.Prompt = func(chat, prompt string) (string, bool) {
+				if text, ok := app.Prompt(x, chat, prompt); ok {
+					return text, true
+				}
+				text := deskOf(top).Tell(x())
+				return text, text != ""
+			}
 			mu.Lock()
 			places[cwd] = p
 			mu.Unlock()
 			return p, true
 		}}
-		return localdoor.OpenReal(env, socket, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
+		return localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
 			func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 	}
 }
@@ -140,7 +146,7 @@ func untilYes(ask func() bool) func() bool {
 // disk is the files port of the repository at top, or of no repository when top is "", with the home folder and the installed SE (~/.se); the route
 // reads through it (AB1.3), and writes the status band's feed (AB5).
 func disk(mem *files.Memory, env map[string]string, top string) sio.Files {
-	h := bridgehead.Home(env)
+	h := sio.Home(env)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	return files.Real{Root: top, Rules: files.Rules{NoRepo: top == "", Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: h + "/.se", Home: h},
 		Clock: clock.Real{}, Memory: mem}

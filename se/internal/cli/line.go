@@ -34,7 +34,7 @@ type Line struct {
 	Here map[string]Here
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
-	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
+	// Clock times the progress reports of a hub call (RG1.5), and the age of Q in se status. nil: neither.
 	Clock resolve.Timer
 	// Stdin is the command's standard input; nil: none (RG1.6).
 	Stdin io.Reader
@@ -587,14 +587,18 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if err := wstate.Critical(p, s); err != nil {
 		return refuse(stderr, err)
 	}
+	age := ""
+	if l.Clock != nil {
+		age, _ = wstate.QueueAge(s, l.Clock.Now())
+	}
 	if sel == nil {
-		fmt.Fprintln(stdout, summary(s))
+		fmt.Fprintln(stdout, summary(s, age))
 	} else {
 		fs, err := readFindings(p)
 		if err != nil {
 			return refuse(stderr, err)
 		}
-		fmt.Fprint(stdout, counts(s, fs, sel, f))
+		fmt.Fprint(stdout, counts(s, fs, sel, f, age))
 	}
 	if !v.Provided {
 		fmt.Fprintln(stderr, "se: warning: "+v.Need("").Error()+", so ? marks what is unknown; remedy: se next writes it")
@@ -602,8 +606,9 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// summary is the line of se status: where the work is, and the seven counts.
-func summary(s *msg.State) string {
+// summary is the line of se status: where the work is, the seven counts, and what they lack: the age of Q ("": not
+// known), and why the findings are not whole.
+func summary(s *msg.State, age string) string {
 	var cs []string
 	for _, k := range kinds() {
 		cs = append(cs, k.letter+" "+at(s, k.letter))
@@ -618,8 +623,15 @@ func summary(s *msg.State) string {
 	if len(where) > 0 {
 		out = strings.Join(where, ", ") + ": " + out
 	}
-	if x, ok := s.Values["part"]; ok { // the counts of the findings are not whole
-		out += " (" + fmt.Sprint(x) + ")"
+	var lacks []string
+	if age != "" {
+		lacks = append(lacks, age)
+	}
+	if x, ok := s.Values["part"]; ok {
+		lacks = append(lacks, fmt.Sprint(x))
+	}
+	if len(lacks) > 0 {
+		out += " (" + strings.Join(lacks, "; ") + ")"
 	}
 	return out
 }
@@ -689,7 +701,7 @@ func shortKind(w string) (string, string, bool) {
 // counts lists the counts the filter selects, one line each: the band's cell (letter and two digits, ?? not known),
 // what it counts, and where to look. Under I, W, E and C come their findings, one line each: the rule, the place, the
 // cause and the remedy (CK3.4). The items of Q, N and S are at the place that the line names.
-func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f string) string {
+func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age string) string {
 	var b strings.Builder
 	run := filter.NewRunner(sel)
 	for _, k := range kinds() {
@@ -719,7 +731,12 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f strin
 			}
 			continue
 		}
-		if cell == "??" {
+		switch {
+		case k.letter == "Q" && cell == "??":
+			b.WriteString("     not known: " + noQueue(s) + "\n")
+		case k.letter == "Q" && age != "":
+			b.WriteString("     " + age + ": se-flow read the cards then\n")
+		case cell == "??":
 			b.WriteString("     not known: no part of SE gave this count\n")
 		}
 	}
@@ -727,6 +744,14 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f strin
 		return "no count matches the filter " + f + "\n"
 	}
 	return b.String()
+}
+
+// noQueue says why Q is not known, and what helps.
+func noQueue(s *msg.State) string {
+	if _, ok := s.Values["foreign"]; ok {
+		return "this is a foreign project: SE counts no queue there"
+	}
+	return "SE found no saved queue of se-flow for the GitHub origin of this project; run se-flow's command waiting; if that does not help, update se-flow and SE"
 }
 
 // letter gives the count letter of a finding severity (DEC-U17).

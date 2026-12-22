@@ -46,7 +46,7 @@ const (
 // Seed gives the files of the seed project: a project SE knows, with one item. A new map each call.
 func Seed() map[string][]byte {
 	return map[string][]byte{
-		"se.yaml": {},
+		"se.yaml": []byte("project:\n  name: se-sandbox\n"),
 		"README.md": []byte("# SE sandbox\n\nA sandbox for SE's spikes and tests. `go run ./tests/sandbox/reset` in SE's " +
 			"`se/` folder resets it to this seed. Do not keep work here.\n"),
 		"docs/F1.md": []byte("---\nid: F1\ntitle: Greet\n---\n# F1 Greet\n\nThe tool prints a greeting.\n"),

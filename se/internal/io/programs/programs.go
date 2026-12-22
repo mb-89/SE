@@ -22,18 +22,35 @@ import (
 // claude and copilot are the harness programs (E5 delegation, E9 retro). sh runs the check lines of the RAID
 // register, which the person writes (F22; the list guards against mistakes, not against the person). obs-document
 // and obs-html make SE's pages (PG1.1 F9). uv and npm install a worktree's dependencies from its lock files
-// (WE1.1 W6). node runs the page test kit's browser script (PG1.5 K2). gh gives the person's GitHub login to the
-// forge door when no token is in the environment (MS1.6).
+// (WE1.1 W6). node runs the page test kit's browser script (PG1.5 K2).
 func List() []string {
 	return []string{"apm", "winget", "apt", "contextgit", "pytest", "go", "jest", "git-cliff", "claude", "copilot", "sh",
-		"obs-document", "obs-html", "uv", "npm", "node", "gh"}
+		"obs-document", "obs-html", "uv", "npm", "node"}
 }
+
+// joins says whether the program name runs SE, which joins the hub: an agent, or the shell with a check that a person
+// wrote. Any other program gets no variable of the hub. A test above all: with the token of the person, it would write
+// into the person's workspace.
+func joins(name string) bool { return slices.Contains([]string{"claude", "copilot", "sh"}, name) }
 
 func onList(list []string, name string) error {
 	if slices.Contains(list, name) {
 		return nil
 	}
 	return &sio.Refused{Msg: name + " is not on the program list of SE; a new program needs a new adapter in SE"}
+}
+
+// shellBeside gives the sh.exe that a program of the PATH brings: Git for Windows has Git\cmd or Git\mingw64\bin on
+// it, and its shell in Git\bin. "" for none.
+func shellBeside(path string) string {
+	for _, d := range filepath.SplitList(path) {
+		for _, top := range []string{filepath.Dir(d), filepath.Dir(filepath.Dir(d))} {
+			if p, err := exec.LookPath(filepath.Join(top, "bin", "sh.exe")); err == nil {
+				return p
+			}
+		}
+	}
+	return ""
 }
 
 func missing(name string) error {
@@ -47,8 +64,8 @@ type Real struct {
 	Env  []string
 	// Tools is the cache of built side tools (absolute): Tool runs only a program inside it (TL1.1 L7). "": none.
 	Tools string
-	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program started gets them in
-	// place of inherited ones (HUB1.2 finding, PR1 P6).
+	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program that joins the hub gets
+	// them in place of inherited ones (HUB1.2 finding, PR1 P6).
 	Hub func() map[string]string
 }
 
@@ -67,14 +84,29 @@ func isPath(kv string) bool {
 	return strings.EqualFold(k, "PATH")
 }
 
-// look finds the program name on the PATH of Env, else on that of this process; a name with a folder is its path. It takes
-// no relative folder of the PATH.
+// look finds the program name on the PATH of Env, else on that of this process; a name with a folder is its path. On
+// Windows, Git brings sh and leaves it off the PATH.
 func (r Real) look(name string) (string, error) {
-	i := slices.IndexFunc(r.Env, isPath)
-	if i < 0 || filepath.Base(name) != name {
+	if filepath.Base(name) != name {
 		return exec.LookPath(name)
 	}
-	_, path, _ := strings.Cut(r.Env[i], "=")
+	path := os.Getenv("PATH")
+	find := exec.LookPath
+	if i := slices.IndexFunc(r.Env, isPath); i >= 0 {
+		_, path, _ = strings.Cut(r.Env[i], "=")
+		find = func(name string) (string, error) { return on(path, name) }
+	}
+	p, err := find(name)
+	if err != nil && name == "sh" {
+		if beside := shellBeside(path); beside != "" {
+			return beside, nil
+		}
+	}
+	return p, err
+}
+
+// on finds the program name in a folder of path. It takes no relative folder.
+func on(path, name string) (string, error) {
 	for _, d := range filepath.SplitList(path) {
 		if !filepath.IsAbs(d) {
 			continue
@@ -100,7 +132,7 @@ func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, s
 	if err != nil {
 		return 0, missing(name)
 	}
-	c, err := r.command(name, p, args, nil)
+	c, err := r.command(name, p, args, nil, joins(name))
 	if err != nil {
 		return 0, err
 	}
@@ -123,7 +155,7 @@ func (r Real) Tool(path string, args []string, stdin io.Reader, stdout, stderr i
 	if err := inCache(r.Tools, path); err != nil {
 		return 0, err
 	}
-	c, err := r.command(filepath.Base(path), path, args, nil)
+	c, err := r.command(filepath.Base(path), path, args, nil, true)
 	if err != nil {
 		return 0, err
 	}
@@ -227,7 +259,7 @@ func (r Real) Detach(args []string) error {
 	if err != nil {
 		return err
 	}
-	c, err := r.command("se", self, args, nil)
+	c, err := r.command("se", self, args, nil, true)
 	if err != nil {
 		return err
 	}
@@ -239,8 +271,9 @@ func (r Real) Detach(args []string) error {
 
 // command is the one place that builds a process (PR1): an argument list, never a shell. It refuses an argument
 // with a NUL byte and, on Windows, a batch file; it sets the Windows command line from WindowsCommandLine. env, if
-// set, is the whole environment, else Env, else the process environment; the bus's token and workspace go on top.
-func (r Real) command(name, path string, args []string, env []string) (*exec.Cmd, error) {
+// set, is the whole environment, else Env, else the process environment. A program that joins the hub gets the bus's token
+// and workspace on top; any other one gets no variable of the hub.
+func (r Real) command(name, path string, args []string, env []string, joins bool) (*exec.Cmd, error) {
 	if err := checkArgs(name, args); err != nil {
 		return nil, err
 	}
@@ -249,15 +282,18 @@ func (r Real) command(name, path string, args []string, env []string) (*exec.Cmd
 	if env == nil {
 		env = r.Env
 	}
-	if r.Hub != nil {
+	c.Env = env
+	switch {
+	case !joins:
+		c.Env = slices.DeleteFunc(c.Environ(), func(kv string) bool {
+			k, _, _ := strings.Cut(kv, "=")
+			return slices.Contains([]string{sio.HubTokenEnv, sio.HubWorkspaceEnv, sio.HubDirEnv}, k)
+		})
+	case r.Hub != nil:
 		if hub := r.Hub(); len(hub) > 0 {
-			if env == nil {
-				env = os.Environ()
-			}
-			env = ChildEnv(env, hub)
+			c.Env = ChildEnv(c.Environ(), hub)
 		}
 	}
-	c.Env = env
 	if err := prepare(name, c); err != nil {
 		return nil, err
 	}
@@ -280,7 +316,7 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	if err != nil {
 		return sio.Result{}, missing(name)
 	}
-	c, err := r.command(name, p, args, env)
+	c, err := r.command(name, p, args, env, joins(name))
 	if err != nil {
 		return sio.Result{}, err
 	}

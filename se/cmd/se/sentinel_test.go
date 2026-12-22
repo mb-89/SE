@@ -47,11 +47,11 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 		t.Cleanup(stop)
 	}
 	top := t.TempDir()
-	if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte("name: proj\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	env := map[string]string{"HOME": "/home/of-no-one"} // outside the temp folder
-	t.Cleanup(startSentinel(nil, env, top, busHub{b}, follow))
+	t.Cleanup(startSentinel(nil, env, top, busHub{b}, follow, nil))
 	return bridgehead.Bridge{Env: env, At: func(cwd string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: busHub{b}, Files: disk(nil, env, top)}, true
 	}}, b
@@ -176,7 +176,7 @@ func TestNoSettingsIsSaid(t *testing.T) {
 // A key that SE itself writes in se.yaml is no unknown key: se id adds the prefix of a project there.
 func TestAKeyWithItsOwnReaderIsNoFinding(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
-	if err := tree.Seed("se.yaml", []byte("ids.prefixes.XYZ: an example\nrule.trc-001.on: false\nnope: 1\n")); err != nil {
+	if err := tree.Seed("se.yaml", []byte("project:\nids.prefixes.XYZ: an example\nrule.trc-001.on: false\nnope: 1\n")); err != nil {
 		t.Fatal(err)
 	}
 	_, b := liveOn(t, tree)
