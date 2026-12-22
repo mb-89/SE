@@ -388,7 +388,7 @@ func (c *Checker) Names() (msg.Names, error) {
 		if err != nil {
 			return nil, &msg.Refusal{ID: IDNames, Cause: "the " + part + " of the contracts do not read: " + err.Error(),
 				Expectation: "every " + part + " entry of contracts.cue is concrete",
-				Remedy:      "run cue vet on ch6/i2/contracts and fix what it names", Link: msg.Contracts}
+				Remedy:      "fix it in se/internal/msg/contracts.cue, or in the examples.cue the cause names", Link: msg.Contracts}
 		}
 	}
 	out := msg.Names{}

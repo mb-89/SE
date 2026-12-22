@@ -1,7 +1,8 @@
 // 6.3 Contracts between elements, as CUE assume-guarantee contracts (contract-language-research.md, DEC-U34).
-// This package replaces names.yaml and types.yaml. SE embeds a copy (se/internal/msg/contracts.cue): it generates
-// SE's Go types from it (`go generate ./internal/msg`, cue exp gengotypes, steered by the @go attributes) and checks
-// every message it receives with it (MSG1.4). No JSON copy is kept; a tool that needs JSON runs `cue export`.
+// This package replaces names.yaml and types.yaml. It is the one source (MSG2): SE embeds this file, generates
+// its Go types from it (`go generate ./internal/msg`, cue exp gengotypes, steered by the @go attributes) and checks
+// every message it receives with it (MSG1.4). No JSON copy is kept; a script that needs JSON runs
+// `go run ./tests/contracts/write -view` in se/.
 // The source is in definitions (#types, #requests, #values); the regular fields at the end are the concrete
 // view that the export writes. `does` and `holds` are text for people; no test reads them.
 //
@@ -10,7 +11,7 @@
 // A request with `reserved: true` is a reserved act (F64) for each ask that meets `act`.
 // This file is the catalog (MOD1.4): each name's meaning and types. The examples, error cases and story lists of
 // a name are in examples.cue in the folder of the module that answers or writes it; examples.cue here holds their
-// shape. The chapter 6 copy, ch6/i2/contracts/contracts.cue, is the record of chapter 6; this file is the source.
+// shape. The page of chapter 6, ch6/i2/contracts.md, is written from them (go run ./tests/contracts/write).
 package msg
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -296,7 +297,7 @@ package msg
 // A value with no record in it.
 #Empty: close({})
 
-// The story line an example or an error case comes from. contracts63.py checks it against stories/.
+// The story line an example or an error case comes from. tests/contracts checks it against stories/.
 #From: {story: =~"^story-", line: #Text}
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1015,7 +1016,7 @@ not_commands: {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Choices between code that the contracts make (DEC-U34: no person reviews them), and the points still open.
-// contracts63.py writes both into contracts.md.
+// tests/contracts/write writes both into ch6/i2/contracts.md.
 
 choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
@@ -1043,7 +1044,7 @@ open: []
 
 // ---------------------------------------------------------------------------------------------------------------
 // The concrete view of the catalog, as `cue export` writes it. internal/msg/examples.cue adds each name's examples to it
-// for the tests. contracts63.py, cut64.py and verify65.py read the view of the chapter 6 record.
+// for the tests. cut64.py and verify65.py of chapter 6 read it (tests/contracts/write -view).
 
 types: {for t, _ in #types {(t): v: 1}}
 
