@@ -235,6 +235,8 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the changed files ("+vcs.Line(err)+")", "se push again"), ""
 	}
+	asked := x
+	asked.VCS = compared{x.VCS, base, slices.Clone(changed)}
 	// Every error that is open stops the push, and the answer names them all: the person repairs them in one go.
 	var stop []cli.Note
 	var details []string
@@ -248,7 +250,7 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no guard saw
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + "; commit, then se push"})
 	}
-	r, err := checks.Blocking(x, changed)
+	r, err := checks.Blocking(asked, changed)
 	var nw state.Newer
 	var not sio.NotChecked
 	switch {
@@ -295,6 +297,20 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return r.Tell(a), id
+}
+
+// compared is Git with its answer to what differs from the commit base: the merge stays as it is while the checks read it.
+type compared struct {
+	sio.VersionControl
+	base  string
+	paths []string
+}
+
+func (c compared) Changed(base string) ([]string, error) {
+	if base == c.base {
+		return slices.Clone(c.paths), nil
+	}
+	return c.VersionControl.Changed(base)
 }
 
 // still gives the findings without those of a test that the run of this push closed: a test that passes in this very push

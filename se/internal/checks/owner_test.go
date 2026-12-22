@@ -19,6 +19,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/settings"
+	"se/internal/state"
 	"se/internal/testkit/fakehub"
 	"se/internal/testkit/itemindex"
 )
@@ -218,6 +219,47 @@ func TestOwnerComparesForAChangedText(t *testing.T) {
 		if got := LookText(w.x); strings.Contains(got, c.look) != true || (got == "") != (c.look == "") {
 			t.Errorf("%s with %q: the open looks are %q; want %q", c.file, c.text, got, c.look)
 		}
+	}
+}
+
+// trc-002: while a se push has its merge checked out, the owner compares nothing with Git: the push looks itself. At the
+// end the owner looks at the tree that is there then. The record of the push can come with a file that all rests on.
+func TestOwnerWaitsForTheEndOfAPush(t *testing.T) {
+	for _, with := range []string{"", "se.yaml"} {
+		t.Run(with, func(t *testing.T) { waitsForAPush(t, with) })
+	}
+}
+
+func waitsForAPush(t *testing.T, with string) {
+	t.Helper()
+	const req = "docs/requirements.md"
+	w := newOwned(t, map[string]string{req: "- R1: a day costs at most 15 euros\n", "tests/test_fee.py": "# serves: R1\ndef test_max():\n    pass\n"})
+	g := w.git.VersionControl.(*vcs.Fake)
+	on, err := g.Branch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	at, _ := g.Head("HEAD")
+	if err := g.Checkout(at.ID); err != nil {
+		t.Fatal(err)
+	}
+	was := w.git.n.Load()
+	if with != "" {
+		_ = w.disk().Seed(with, []byte("rule.doc-003.level: \"error\"\n"))
+		w.src.Emit(with)
+	}
+	w.edit(state.UnderWayPath, "branch: "+on+"\n")
+	w.edit(req, "- R1: a day costs at most 20 euros\n")
+	if n := w.git.n.Load() - was; n != 0 {
+		t.Errorf("during the push the owner compares the files %d times; want 0", n)
+	}
+	if got := w.open(); len(got) != 0 {
+		t.Errorf("during the push: %v; want no look of a tree that goes again", got)
+	}
+	_ = g.Checkout(on)
+	w.edit(state.UnderWayPath, "")
+	if got := w.open(); !slices.Equal(got, []string{"trc-002 tests/test_fee.py"}) {
+		t.Errorf("after the push: %v; want the look that the change of R1 opens", got)
 	}
 }
 

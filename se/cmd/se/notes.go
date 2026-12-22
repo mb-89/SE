@@ -11,6 +11,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/settings"
+	"se/internal/state"
 	"se/internal/testsel/part"
 )
 
@@ -32,7 +33,7 @@ func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock, door func(
 		return func() statusbar.Notes {
 			mu.Lock()
 			defer mu.Unlock()
-			if at.IsZero() || c.Now().Sub(at) >= notesEvery {
+			if at.IsZero() || c.Now().Sub(at) >= notesEvery && !(known && (&state.Merges{Files: x.Files, Git: x.VCS}).Now()) {
 				if !known {
 					x, known = notesIO(mem, env, top)
 				}

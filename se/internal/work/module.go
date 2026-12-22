@@ -7,11 +7,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	pstate "se/internal/state"
 	"se/internal/vc"
 	"se/internal/work/state"
 )
@@ -39,6 +41,8 @@ type Module struct {
 	Folder string
 	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).
 	Queue func() Waiting
+	// Merges knows whether se push has a commit of its own checked out; nil: it never has.
+	Merges Merges
 	// Base is the branch the push merges into the package; "" means main.
 	Base string
 
@@ -52,7 +56,31 @@ type Module struct {
 	fault  *Fault         // why the last derivation failed; nil: it did not
 	past   readGit        // what is known of the history
 	at     tip            // the history that the last derivation read
+	late   atomic.Bool    // a derivation waits for the end of a se push
 }
+
+// Merges says whether se push has a commit of its own checked out. It hears of each file that changes (state.Merges).
+type Merges interface {
+	Heard(p string)
+	Now() bool
+}
+
+// heard tells Merges the files of v; a write with none says that any file may have changed.
+func (m *Module) heard(v sio.Value) {
+	if m.Merges == nil {
+		return
+	}
+	if len(v.Messages) == 0 {
+		m.Merges.Heard(pstate.UnderWayPath)
+	}
+	for _, x := range v.Messages {
+		if it, ok := x.(*msg.Item); ok {
+			m.Merges.Heard(it.Path)
+		}
+	}
+}
+
+func (m *Module) merging() bool { return m.Merges != nil && m.Merges.Now() }
 
 // Serve answers next/get on the port until stop.
 func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextName, m.Ask) }
@@ -60,19 +88,25 @@ func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextNam
 // Run writes work/state now and again after each change: a write of steps/resolved, or one of items/changed that names
 // a file that a step owns, derives the step states again; a write of a counted value writes its counts, from what the
 // watch brought; each minute of clock/minute checks the head commit, and a new one derives the states again. So does a
-// minute after a derivation that failed. The start and each minute also take the person's queue. It runs until stop.
+// minute after a derivation that failed. While se push has its merge checked out, the derivation waits for the end of the
+// push. The start and each minute also take the person's queue. It runs until stop.
 func (m *Module) Run() (stop func(), err error) {
-	derive := func(sio.Value) { _ = m.Refresh(true) }
+	derive := func(sio.Value) {
+		if m.late.Store(m.merging()); !m.late.Load() {
+			_ = m.Refresh(true)
+		}
+	}
 	watches := map[string]func(sio.Value){stepsName: derive,
 		itemsName: func(v sio.Value) {
-			if m.touched(v) {
+			m.heard(v)
+			if m.late.Load() || m.touched(v) {
 				derive(v)
 			}
 		},
 		settingsName: func(sio.Value) { _ = m.Refresh(false) },
 		minuteName: func(v sio.Value) {
 			m.takeQueue()
-			if m.moved() {
+			if m.late.Load() || m.merging() || m.moved() {
 				derive(v)
 			}
 		}}

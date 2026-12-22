@@ -444,3 +444,36 @@ func TestPushSparesOldPlaces(t *testing.T) {
 		}
 	}
 }
+
+// changes counts the comparisons of the files with each commit: each starts programs.
+type changes struct {
+	*vcs.Fake
+	n map[string]int
+}
+
+func (c *changes) Changed(base string) ([]string, error) {
+	c.n[base]++
+	return c.Fake.Changed(base)
+}
+
+// The push compares its merge with the dev branch once, also when the checks look at what the change of a text opens.
+func TestPushComparesTheMergeOnce(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("docs/requirements.md", []byte("- R1: a day costs at most 15 euros\n"))
+	if _, err := g.Commit("work: a requirement", nil, []string{"docs/requirements.md"}); err != nil {
+		t.Fatal(err)
+	}
+	at, err := g.Head("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed(".se/results/looks-from.txt", []byte(at.ID+"\n")) // SE knows the project from its first commit on
+	c := &changes{g, map[string]int{}}
+	x.VCS = c
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if c.n[at.ID] != 1 {
+		t.Errorf("compared %d times; want once: %v", c.n[at.ID], c.n)
+	}
+}

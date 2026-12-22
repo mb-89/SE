@@ -67,6 +67,8 @@ type Owner struct {
 	looked  string                       // the commits and the runs that open rests on
 	still   string                       // the commits and the texts with which no look is open, whatever else changes; "" for none
 
+	merges state.Merges // whether a push has the tree
+
 	besides sync.Mutex   // guards theirs
 	theirs  []string     // the files whose findings a run beside the owner kept
 	heard   atomic.Value // the mark that files/changed told last
@@ -88,6 +90,7 @@ func Own(x sio.IO, p sio.HubPort) (func(), error) { return own(&Owner{x: x}, p) 
 
 func own(o *Owner, p sio.HubPort) (func(), error) {
 	o.wake, o.due = make(chan struct{}, 1), map[string]bool{}
+	o.merges.Files, o.merges.Git = o.x.Files, o.x.VCS
 	o.said = "?" // an owner before this one can have left its finding
 	unwatch, err := p.Watch(items.FilesName, func(v sio.Value) {
 		for _, m := range v.Messages {
@@ -236,7 +239,7 @@ func (o *Owner) look() error {
 	if len(o.due) > 0 || len(o.bad) > 0 {
 		return nil
 	}
-	if !o.se {
+	if !o.se || o.merges.Now() { // the push looks at its merge itself
 		return nil
 	}
 	base, err := settled(o.x)
@@ -354,7 +357,11 @@ func (o *Owner) pull() error {
 		}
 		return tree, nil
 	}
-	if ch.All || ch.New {
+	for _, p := range ch.Paths {
+		o.merges.Heard(p)
+	}
+	if ch.All || ch.New { // it names no file that Git ignores, as the record of a push
+		o.merges.Heard(state.UnderWayPath)
 		if _, err := inTree(); err != nil {
 			return err
 		}
