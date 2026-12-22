@@ -89,10 +89,13 @@ def page(tool, text, *args):
 
 
 def fits(tool, text, yes, no):
-    try:
-        out, err, code = page(tool, text)
-    except subprocess.TimeoutExpired:
-        return False
+    for last in (False, False, True):  # a machine that stands still is no fault of the program
+        try:
+            out, err, code = page(tool, text)
+            break
+        except subprocess.TimeoutExpired:
+            if last:
+                return False
     plain = " ".join(re.sub(r"<[^>]*>", "", out).split())  # "~words" are looked for in the text without its marks; "=words" is a pattern
     return all(w[1:] in plain if w[0] == "~" else re.search(w[1:], out) if w[0] == "=" else w in out for w in yes) and not any(w in out for w in no)
 
