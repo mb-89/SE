@@ -747,8 +747,9 @@ entry is named here. The usage itself is in the stories (`stories/`).
 
 ### DEC-U13 Settings in `se.yaml` (from the 6.1 walk)
 
-- **Change:** `se.yaml` at the top level marks an SE project and holds its settings as key-value pairs. Each
-  parameter's description is Markdown, one per parameter.
+- **Change:** `se.yaml` at the top level holds the settings as key-value pairs, and its key `project:` marks an SE
+  project. Other tools keep their sections in the same file, such as `runme:`. A file with only such sections marks no
+  SE project. Each parameter's description is Markdown, one per parameter.
 - **Why:** C10 says YAML. Values are no prose; descriptions are.
 - **Rejected:** `se.toml`; settings in a Markdown file.
 - **Applies to:** F13, ST1 D2, Story 4.
