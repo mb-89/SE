@@ -181,6 +181,17 @@ func TestTheBarIsTheSignOfSEAsStory1Says(t *testing.T) {
 	}
 }
 
+// F8.h, story 3: SE gets to the point. The person reads the point first, then what they need to act on it.
+func TestTheAgentLeadsWithThePoint(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "The first sentence of each answer is its point: the result, the verdict or the one question") {
+		t.Error("the agent file does not make the agent lead with the point")
+	}
+}
+
 // Story 3: SE asks where it lacks something. An example that the agent makes up is no example of the person.
 func TestTheAgentAsksForAnExample(t *testing.T) {
 	b, err := os.ReadFile("../agents/se.md")
