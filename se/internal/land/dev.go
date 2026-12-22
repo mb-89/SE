@@ -24,7 +24,8 @@ import (
 // committed (E6), runs its affected tests (E7) and refuses on an open error or critical finding. Untracked files
 // take no part. Then it pushes the merge commit to the remote, and only then the dev branch here moves to it: a push that
 // is refused, by a check or by the remote, publishes and leaves nothing. With no remote the merge stays local and the
-// answer says so. The working tree comes back as it was, also when the push was ended half way (inTree).
+// answer says so. In a project that se-flow manages it checks the same merge, of the card's branch work/<id> with the
+// remote's default branch, and pushes the card's branch as it is: no default branch moves. The working tree comes back as it was, also when the push was ended half way (inTree).
 func Push(x sio.IO, schema state.Schema) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
@@ -41,6 +42,8 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 	switch {
 	case err != nil:
 		return cli.Refuse(vcs.Line(err), state.NameDefault+", then se push")
+	case state.Flow(x.VCS):
+		return pushCard(x, schema, work, main, remote)
 	case work == main:
 		return cli.Refuse("on "+main+": no work branch to push", "se push on the work branch")
 	}
@@ -59,31 +62,48 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 	if err := x.VCS.FastForward(main, base); err != nil { // before the work: nothing may hold the branch at the end
 		return stuck(main, err, "se push")
 	}
-	onMain, err := x.VCS.Log(main)
-	if err != nil {
-		return cli.Fail("cannot read "+main+" ("+vcs.Line(err)+")", "se push again")
+	to := target{main: main, remote: remote, far: far, base: base}
+	onMain, none, no := to.leave(x.VCS, work)
+	// merges of an earlier se push, checked then, that the remote does not have: the remote is new
+	if none && remote != "" && far != base && onMain[0].Trailers.Get("SE-Push-Dev") != "" {
+		if no := to.publish(x, base); no != nil {
+			return *no
+		}
+		return cli.Result(fmt.Sprintf("pushed %.6s to %s: checked and merged by an earlier se push", base, main))
 	}
-	mine, err := x.VCS.Log(work)
-	if err != nil {
-		return cli.Fail("cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
+	if no != nil {
+		return *no
 	}
-	from := slices.IndexFunc(mine, func(c sio.Commit) bool { // where the work leaves the dev branch
+	return aside(x, work, base, func(untracked []string) cli.Answer { return pushDev(x, schema, work, to, onMain, untracked) })
+}
+
+// leave gives the commits of the dev branch at to.base, and sets to.from to the commit where work leaves them. none: work
+// has no commit of its own, which refuses the push.
+func (to *target) leave(g sio.VersionControl, work string) (onMain []sio.Commit, none bool, no *cli.Answer) {
+	stop := func(a cli.Answer) ([]sio.Commit, bool, *cli.Answer) { return onMain, none, &a }
+	onMain, err := g.Log(to.base)
+	if err != nil {
+		return stop(cli.Fail("cannot read "+to.main+" ("+vcs.Line(err)+")", "se push again"))
+	}
+	mine, err := g.Log(work)
+	if err != nil {
+		return stop(cli.Fail("cannot read "+work+" ("+vcs.Line(err)+")", "se push again"))
+	}
+	from := slices.IndexFunc(mine, func(c sio.Commit) bool {
 		return slices.ContainsFunc(onMain, func(m sio.Commit) bool { return m.ID == c.ID })
 	})
-	to := target{main: main, remote: remote, far: far, base: base}
+	if none = from == 0; none {
+		return stop(cli.Refuse("nothing to push: "+work+" has no commit that "+to.main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push"))
+	}
 	if from > 0 {
 		to.from = mine[from].ID
 	}
-	if from == 0 {
-		// merges of an earlier se push, checked then, that the remote does not have: the remote is new
-		if remote != "" && far != base && onMain[0].Trailers.Get("SE-Push-Dev") != "" {
-			if no := to.publish(x, base); no != nil {
-				return *no
-			}
-			return cli.Result(fmt.Sprintf("pushed %.6s to %s: checked and merged by an earlier se push", base, main))
-		}
-		return cli.Refuse("nothing to push: "+work+" has no commit that "+main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push")
-	}
+	return onMain, false, nil
+}
+
+// aside runs do, which merges work onto the commit base, with the tracked changes that are not committed put aside: the
+// committed state is checked and pushed (C18 use 4). do gets the untracked files. inTree gives the changes back.
+func aside(x sio.IO, work, base string, do func(untracked []string) cli.Answer) cli.Answer {
 	untracked, dirty, err := local(x.VCS)
 	if err != nil {
 		return cli.Fail("cannot list the local changes ("+vcs.Line(err)+")", "se push again")
@@ -91,12 +111,12 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 	if err := mark(x, state.UnderWay{Branch: work, At: base, Making: mergeMessage(work), Aside: dirty}); err != nil {
 		return cli.Fail("cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se push again")
 	}
-	if len(dirty) > 0 { // the committed state is checked and pushed (C18 use 4)
+	if len(dirty) > 0 {
 		if err := x.VCS.Stash(); err != nil {
 			return cli.Fail("cannot put the uncommitted changes aside ("+vcs.Line(err)+")", "commit or stash them, then se push")
 		}
 	}
-	a := pushDev(x, schema, work, to, onMain, untracked)
+	a := do(untracked)
 	if a.Kind == cli.Done && len(dirty) > 0 {
 		stay := "1 file stays"
 		if len(dirty) > 1 {
@@ -110,7 +130,7 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 // mergeMessage is the message of the merge commit of a push.
 func mergeMessage(work string) string { return "push " + work + " to dev" }
 
-// target is where a push goes: the dev branch main at base, its remote ("" for none) with main at far there, and the
+// target is where a push goes: the branch main (the dev branch, or the branch of a card) at base, its remote ("" for none) with main at far there, and the
 // commit from which the work starts.
 type target struct{ main, remote, far, base, from string }
 
@@ -144,30 +164,36 @@ func stuck(branch string, err error, again string) cli.Answer {
 	return cli.Fail("cannot move "+branch+" ("+vcs.Line(err)+")", again+" again")
 }
 
-// pushDev merges the committed work branch onto the dev branch, checks the merge and pushes it, with a working tree that
-// holds no tracked change. It leaves the merge checked out: inTree puts the work branch back.
-func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio.Commit, untracked []string) cli.Answer {
+// merged merges the committed work branch onto the dev branch and checks the merge, with a working tree that holds no
+// tracked change. It answers the push's answer and the merge commit, and leaves that commit checked out: inTree puts the
+// work branch back.
+func merged(x sio.IO, schema state.Schema, work string, to target, onMain []sio.Commit, untracked []string) (cli.Answer, string) {
 	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(onMain))}}
 	chat, found, err := state.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)
 	if e := checks.Apply(x, found); e != nil { // before the checks: a critical finding of the chat layer blocks
-		return cli.Fail("cannot keep the findings of the chat settings ("+e.Error()+")", "se push again")
+		return cli.Fail("cannot keep the findings of the chat settings ("+e.Error()+")", "se push again"), ""
 	}
 	if err != nil {
-		return cli.Refuse("cannot read the chat settings ("+err.Error()+")", "se config show")
+		return cli.Refuse("cannot read the chat settings ("+err.Error()+")", "se config show"), ""
 	}
 	for _, c := range chat {
 		trailers = append(trailers, sio.Trailer{Key: "SE-Chat-Setting", Value: c})
 	}
 	if line, recorded, err := checks.Line(x); err != nil {
-		return cli.Fail("cannot read from where the project looks again ("+vcs.Line(err)+")", "se push again")
+		return cli.Fail("cannot read from where the project looks again ("+vcs.Line(err)+")", "se push again"), ""
 	} else if !recorded { // once, in the history: from here on it is the same on every machine
 		trailers = append(trailers, sio.Trailer{Key: state.LookLine, Value: line})
 	}
 	if err := x.VCS.Checkout(to.base); err != nil {
 		return cli.Refuse("cannot check out "+to.main+" ("+vcs.Line(err)+")",
-			"move the untracked files that "+to.main+" also holds out of the way, then se push")
+			"move the untracked files that "+to.main+" also holds out of the way, then se push"), ""
 	}
-	a, id := gate(x, work, to.main, to.base, trailers, untracked)
+	return gate(x, work, to.main, to.base, trailers, untracked)
+}
+
+// pushDev pushes the checked merge of the work branch to the dev branch.
+func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio.Commit, untracked []string) cli.Answer {
+	a, id := merged(x, schema, work, to, onMain, untracked)
 	if a.Kind != cli.Done {
 		return a
 	}

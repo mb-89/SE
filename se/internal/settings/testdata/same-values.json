@@ -28,6 +28,13 @@
   "Why": ""
  },
  {
+  "Key": "finding.prose.baseball",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "finding.prose.enumeration",
   "Value": "warn",
   "Source": "default",
@@ -67,6 +74,13 @@
   "Value": "error",
   "Source": "project",
   "By": "project",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.ste",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
   "Why": ""
  },
  {
@@ -128,6 +142,13 @@
  {
   "Key": "guard.git.dev-branch",
   "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.flow-merge",
+  "Value": "off",
   "Source": "default",
   "By": "se",
   "Why": ""

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"sort"
 	"strings"
@@ -25,14 +26,15 @@ type Template struct {
 	Mod           string    // the module that holds it: se-std, or a company module (SET1.3); "" is se-std
 	schema        cue.Value // the content definition, #<Name>
 	ctx           *cue.Context
-	Layout        Node            // the layout tree
-	Tokens        json.RawMessage // the style tokens (DTCG)
-	Valid         map[string]any  // the valid examples by file name, decoded as JSON
-	Ancestry      []string        // the templates this one specializes, nearest first (SET1.2, A3)
-	HomeForm      string          // the form of its home: HomeFenced or HomeFrontMatter (SET1.4, W2)
-	std           fs.FS           // the data module, for the ancestry of a widget's template
-	content       []byte          // the source of content.cue with its ancestors, for a template that extends this one
-	file          string          // its name in errors
+	Layout        Node              // the layout tree
+	Tokens        json.RawMessage   // the style tokens (DTCG)
+	Valid         map[string]any    // the valid examples by file name, decoded as JSON
+	Ancestry      []string          // the templates this one specializes, nearest first (SET1.2, A3)
+	HomeForm      string            // the form of its home: HomeFenced or HomeFrontMatter (SET1.4, W2)
+	std           fs.FS             // the data module, for the ancestry of a widget's template
+	content       []byte            // the source of content.cue with its ancestors, for a template that extends this one
+	file          string            // its name in errors
+	files         map[string][]byte // the files that make it, as <module>/<path>, for the archive (PS2.3)
 }
 
 // Ref gives the template reference of a home: se-std/<name>@<version>.
@@ -71,6 +73,11 @@ func Load(std fs.FS, name string) (*Template, error) {
 // from std. A company template that names a base in its template.extends is unified with it: the base is in the
 // scope of the company's content.cue as `base` (SET1.3, M5).
 func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
+	whole, got := std, map[string][]byte{}
+	if base != nil {
+		maps.Copy(got, base.files)
+	}
+	std, src = recorder{std, Module, got}, recorder{src, mod, got}
 	read := func(p string) ([]byte, error) {
 		b, err := fs.ReadFile(src, p)
 		if err != nil {
@@ -85,7 +92,7 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 	ctx := cuecontext.New()
 	file := mod + "/" + name + "/content.cue"
 	def := defName(name)
-	t := &Template{Name: name, Mod: mod, ctx: ctx, std: std, content: content, file: file}
+	t := &Template{Name: name, Mod: mod, ctx: ctx, std: whole, content: content, file: file, files: got}
 	var c cue.Value
 	if mod == Module { // a template of se-std: its ancestry is in se-std too (SET1.4)
 		c, err = compile(ctx, std, t, name, content)

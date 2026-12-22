@@ -146,11 +146,66 @@ func TestProseSentences(t *testing.T) {
 	} {
 		var got []int
 		for _, f := range Prose([]byte(c.text)) {
-			got = append(got, f.Line)
+			if strings.HasPrefix(f.Cause, "SE.Sentences") {
+				got = append(got, f.Line)
+			}
 		}
 		if len(got) != len(c.lines) || len(got) > 0 && got[0] != c.lines[0] {
 			t.Errorf("%q: lines %v, want %v", c.text, got, c.lines)
 		}
+	}
+}
+
+// F32.d: each table has a header row, and a table of keys and values names its columns so.
+func TestProseTables(t *testing.T) {
+	const (
+		none    = "SE.Tables: Give each table a header row."
+		keys    = "SE.Tables: Name the columns of a key-value table Key and Value."
+		addTwo  = `add the header "| Key | Value |" and "|---|---|" above the first row`
+		addMore = "add a header row that names each column, and a delimiter row under it"
+		write   = `write the header "| Key | Value |"`
+	)
+	for name, c := range map[string]struct {
+		text, cause, remedy string
+		line                int
+	}{
+		"no delimiter row":     {"Text.\n\n| port | 80 |\n| host | a |\n", none, addTwo, 3},
+		"no header, wide":      {"| a | b | c |\n| d | e | f |\n", none, addMore, 1},
+		"one row alone":        {"| port | 80 |\n", none, addTwo, 1},
+		"empty header":         {"| | |\n|---|---|\n| port | 80 |\n", none, write, 1},
+		"empty header, wide":   {"| | | |\n|---|:-:|--:|\n| a | b | c |\n", none, addMore, 1},
+		"Field and Value":      {"| Field | Value |\n|---|---|\n| port | 80 |\n", keys, write, 1},
+		"Key and Meaning":      {"| **Key** | Meaning |\n|---|---|\n| port | 80 |\n", keys, write, 1},
+		"after a code block":   {"```\n| a | b |\n```\n| port | 80 |\n| host | a |\n", none, addTwo, 4},
+		"lines of Windows":     {"| port | 80 |\r\n| host | a |\r\n", none, addTwo, 1},
+		"Key and Value":        {"| Key | Value |\n|---|---|\n| port | 80 |\n", "", "", 0},
+		"small letters":        {"| key | value |\n| :-- | --: |\n| port | 80 |\n", "", "", 0},
+		"columns with meaning": {"| Tool | Checks |\n|---|---|\n| vet | code |\n", "", "", 0},
+		"three columns":        {"| Key | Value | Why |\n|---|---|---|\n| port | 80 | web |\n", "", "", 0},
+		"code as header":       {"| `a` | `b` |\n|---|---|\n| 1 | 2 |\n", "", "", 0},
+		"a mark in code":       {"| Key | Value `a|b` |\n|---|---|\n| 1 | 2 |\n", keys, write, 1},
+		"an escaped mark":      {"| Key \\| name | Checks |\n|---|---|\n| 1 | 2 |\n", "", "", 0},
+		"a fenced table":       {"```\n| port | 80 |\n| host | a |\n```\n", "", "", 0},
+		"no table":             {"|x| is the size of x.\n", "", "", 0},
+	} {
+		var found []Finding
+		for _, f := range Prose([]byte(c.text)) {
+			if strings.HasPrefix(f.Cause, "SE.Tables") {
+				found = append(found, f)
+			}
+		}
+		if c.cause == "" {
+			if len(found) > 0 {
+				t.Errorf("%s: %+v; want no finding", name, found)
+			}
+			continue
+		}
+		if len(found) != 1 || found[0].Line != c.line || found[0].Cause != c.cause || found[0].Remedy != c.remedy {
+			t.Errorf("%s: %+v; want line %d, %s, %s", name, found, c.line, c.cause, c.remedy)
+		}
+	}
+	if e, _ := Expectation(proseRule); !strings.HasSuffix(e, "and each table has a header row (Key and Value on a key-value table)") {
+		t.Errorf("the expectation of the prose rule is %q", e)
 	}
 }
 

@@ -88,6 +88,7 @@ func guarded() map[string][]string {
 		"git.hooks-path":        {"git config core.hooksPath x"},
 		"git.push-release":      {"git push origin HEAD:release"},
 		"git.dev-branch":        {"git push origin HEAD:main"},
+		"git.flow-merge":        {"gh pr merge 12 --squash"},
 		"tests.direct":          {"go test ./..."},
 		"settings.files":        {"cp a.txt se.yaml"},
 		"settings.agent-change": {"se config set rule.x off"},
@@ -103,7 +104,8 @@ func guarded() map[string][]string {
 	}
 }
 
-// Each guard finds its command in each form of the line. The log tells it: another guard may refuse the line first.
+// Each guard finds its command in each form of the line, in a project that se-flow manages: each rule holds there. The log
+// tells it: another guard may refuse the line first.
 func TestEachGuardReadsEachForm(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}, Repo: "/w/proj", Temp: "/tmp/se"})
 	for p, text := range map[string]string{"se.yaml": "{}\n", "close.graphql": "mutation { closeIssue(input: {issueId: 7}) { issue { id } } }", "card.md": "---\ntemplate: work-item\n---\n"} {
@@ -124,7 +126,7 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 	}
 	e.In(func(*msg.Action) (Place, func()) {
 		return Place{IO: sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Dir: "/w/proj", Env: map[string]string{"HOME": "/home/p"}},
-			Release: func() string { return "release" }}, func() {}
+			Release: func() string { return "release" }, Flow: func() bool { return true }}, func() {}
 	})
 	read := 0
 	for name, cmds := range guarded() {

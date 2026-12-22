@@ -20,6 +20,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/sedoc"
 )
 
 // The names this file answers, and the value it writes.
@@ -82,6 +83,7 @@ func (s *Server) on(p sio.HubPort) {
 	s.port = p
 	if s.rep == nil {
 		s.rep = NewReporter(p)
+		s.rep.Tree(s.tree)
 	}
 }
 
@@ -323,7 +325,11 @@ func merge(p string, old []byte, template string, fields map[string]any, body an
 				"fields hold YAML values", "give "+k+" a text, a number, a list or a map")
 		}
 	}
-	_ = setKey(m, "template", template)
+	var was struct {
+		Template string `yaml:"template"`
+	}
+	_ = m.Decode(&was) // an item that names no template, or no text, has no version to keep
+	_ = setKey(m, "template", sedoc.Pin(was.Template, template))
 	var b bytes.Buffer
 	enc := yaml.NewEncoder(&b)
 	enc.SetIndent(2)

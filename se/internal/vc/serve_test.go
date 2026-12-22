@@ -192,7 +192,7 @@ func TestOutsideAssumeIsRefused(t *testing.T) {
 // The other read ops answer items with the port's answers.
 func TestReadOps(t *testing.T) {
 	f, _ := world(t)
-	for op, key := range map[string]string{"log": "log", "files": "files", "changed": "changed"} {
+	for op, key := range map[string]string{"log": "log", "files": "files", "changed": "changed", "unmerged": "unmerged"} {
 		got, err := Serve(f, ask(t, "vc/read", map[string]any{"op": op, "ref": "HEAD"}, "agent", "s-41"))
 		if err != nil {
 			t.Fatalf("%s: %v", op, err)

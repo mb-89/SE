@@ -15,7 +15,7 @@ import (
 
 func service(t *testing.T) (*Service, *files.Fake) {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: Owners(files.Owners{"docs/decisions/": "E3 Guidance"})})
+	fs := files.NewFake(files.Rules{Owners: Owners(files.Owners{"docs/decisions/": "E3 Guidance", FrozenDir + "/": ModuleName})})
 	return &Service{Files: fs, Clock: clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)), Std: std.FS}, fs
 }
 

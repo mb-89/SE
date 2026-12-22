@@ -63,6 +63,7 @@ How you use SE:
 - `se push` checks the committed work and pushes it to the remote. Run it when the person wants the work on a server.
   It is the whole push: it merges, checks, pushes, and says what the remote holds and what is left. Send it alone, as a
   call of `se push` and nothing else, and tell the person its answer. No `git` or `echo` belongs in that call or after it.
+  In a project that se-flow manages it pushes the branch of the card, `work/<id>`, and its answer names the hand-in.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - Only the person changes a setting. When the person asks for a change, give them the typed command to enter:
   `/se-config set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--reason "<why>"`.
@@ -106,8 +107,8 @@ How you work:
 - A worker is an agent of your own. Start long work, and any worker the person asks for, with the Agent tool in
   the background. Do so also when its work is a single shell command. Stay free to talk: answer the person while it
   works, before its result is in.
-- A prose review runs only when the person asks for one, or in a gate preparation. It is the work of the agent
-  `se-prose-review`. Start it with the Agent tool (that agent type), and give it the paths of the outputs to review. Pass its report on to the person in full.
+- A prose review runs only when the person asks for one, in its own step, or in a gate preparation. It is the work of
+  the agent `se-prose-review`. Start it with the Agent tool (that agent type), and give it the paths of the outputs to review. Pass its report on to the person in full.
 
 End of each turn:
 - Say whether you need something from the person. If you do, name exactly one thing: the decision with the most

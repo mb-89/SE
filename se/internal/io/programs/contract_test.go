@@ -140,7 +140,7 @@ func TestFakeNotTaught(t *testing.T) {
 	}
 }
 
-// C38 use 3: one adapter per program: apm, contextgit, pytest (testmon), go, jest, git-cliff, and the harness
+// C38 use 3: one adapter per program: apm, contextgit, pytest (testmon), go, jest, and the harness
 // programs claude and copilot (E5, E9; CR-13 #415), and obs-document and obs-html for the pages (PG1.1). The system package manager is the OS door's (C44). Vale and
 // lefthook are gone (CR-13 #828, #829).
 func TestAdapters(t *testing.T) {
@@ -153,7 +153,7 @@ func TestAdapters(t *testing.T) {
 	if slices.Contains(l, "apt") || slices.Contains(l, "winget") {
 		t.Skipf("not implemented: the package manager moves to the OS door (C44, a stand-in): %v", l)
 	}
-	want := []string{"apm", "claude", "contextgit", "copilot", "git-cliff", "go", "jest", "node", "npm", "obs-document", "obs-html", "pytest", "uv"}
+	want := []string{"apm", "claude", "contextgit", "copilot", "go", "jest", "node", "npm", "obs-document", "obs-html", "pytest", "uv"}
 	got := slices.Clone(l)
 	slices.Sort(got)
 	if !slices.Equal(got, want) {

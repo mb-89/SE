@@ -9,7 +9,7 @@ import (
 in: {
 	source:  "compact" | "resume"
 	package: string | *""
-	// known: a writer of work/state or of a findings value answered
+	// known: a writer of work/state answered, or each writer of findings, or there is a finding
 	known: bool
 	// state: the work/state message; its values hold the step, the out-of-date steps and Q
 	state?: values: {

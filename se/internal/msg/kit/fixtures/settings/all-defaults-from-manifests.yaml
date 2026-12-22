@@ -25,6 +25,12 @@
   v: 1
   value: warn
 - by: se
+  key: finding.prose.baseball
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
   key: finding.prose.enumeration
   source: default
   type: settings
@@ -56,6 +62,12 @@
   value: warn
 - by: se
   key: finding.prose.sentence
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
+  key: finding.prose.ste
   source: default
   type: settings
   v: 1
@@ -114,6 +126,12 @@
   type: settings
   v: 1
   value: warn
+- by: se
+  key: guard.git.flow-merge
+  source: default
+  type: settings
+  v: 1
+  value: "off"
 - by: se
   key: guard.git.force-push
   source: default
