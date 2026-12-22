@@ -34,9 +34,14 @@ type Real struct {
 }
 
 func (r *Real) git(stdin string, args ...string) (string, error) {
+	return r.gitWith(nil, stdin, args...)
+}
+
+// gitWith is git with more variables of the environment for this one call.
+func (r *Real) gitWith(env []string, stdin string, args ...string) (string, error) {
 	c := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
-	if len(r.Env) > 0 {
-		c.Env = append(c.Environ(), r.Env...)
+	if len(r.Env)+len(env) > 0 {
+		c.Env = append(append(c.Environ(), r.Env...), env...)
 	}
 	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
@@ -244,8 +249,45 @@ func trailers(s string) sio.Trailers {
 	return out
 }
 
+// ownIndex gives the environment in which git reads a copy of the index, and the end of the copy. git diff writes the
+// index again after an edit, also with GIT_OPTIONAL_LOCKS=0, and holds .git/index.lock for it. SE compares in the
+// background, so a git add of the person or the agent at that moment would fail. The copy keeps the time of the index:
+// git takes a file for unchanged when its entry is older than the index. With no copy, git reads the index itself.
+func (r *Real) ownIndex() (env []string, done func()) {
+	none := func() {}
+	out, err := r.git("", "rev-parse", "--git-path", "index")
+	if err != nil {
+		return nil, none
+	}
+	index := filepath.FromSlash(strings.TrimRight(out, "\r\n"))
+	if !filepath.IsAbs(index) {
+		index = filepath.Join(r.Dir, index)
+	}
+	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less
+	if err != nil {
+		return nil, none
+	}
+	b, err := os.ReadFile(index)
+	if err != nil {
+		return nil, none
+	}
+	dir, err := os.MkdirTemp("", "se-index-")
+	if err != nil {
+		return nil, none
+	}
+	done = func() { _ = os.RemoveAll(dir) }
+	own := filepath.Join(dir, "index")
+	if os.WriteFile(own, b, 0o600) != nil || os.Chtimes(own, st.ModTime(), st.ModTime()) != nil {
+		done()
+		return nil, none
+	}
+	return []string{"GIT_INDEX_FILE=" + own}, done
+}
+
 func (r *Real) Changed(base string) ([]string, error) {
-	d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
+	env, done := r.ownIndex()
+	defer done()
+	d, err := r.gitWith(env, "", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
 	if err != nil {
 		return nil, err
 	}
