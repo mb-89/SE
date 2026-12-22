@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -393,7 +392,6 @@ func (r Real) List(dir string) ([]string, error) {
 	for _, e := range es {
 		out = append(out, e.Name())
 	}
-	sort.Strings(out)
 	return out, nil
 }
 

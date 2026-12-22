@@ -9,9 +9,9 @@ import (
 )
 
 // A run that ran nothing must not look like a pass: its first line starts with why, and with tests.exit on its exit code
-// is not 0.
+// is not 0. A failed test gives 1, whatever tests.exit says.
 
-// The exit codes of se test with tests.exit on. 5 is pytest's own code for "no tests ran". 1 to 3 are the codes of an
+// The exit codes of se test beside 0. 5 is pytest's own code for "no tests ran". 1 to 3 are the codes of an
 // answer (cli.Kind): a failed test shares 1, as a CI job expects.
 const (
 	exitFailed = 1
@@ -76,11 +76,9 @@ func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
 	})
 }
 
-// exit gives the exit code of the run with tests.exit on.
+// exit gives the exit code of a run with no failed test, with tests.exit on.
 func (o Outcome) exit(x sio.IO, ask Ask, changed []string) int {
 	switch {
-	case o.Failed > 0:
-		return exitFailed
 	case len(o.failed) > 0 || o.ranNothing(x, ask, changed) != "":
 		return exitNotRun
 	case slices.ContainsFunc(o.none, func(l string) bool { return o.files(x, changed, l) }):

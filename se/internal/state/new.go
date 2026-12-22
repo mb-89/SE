@@ -69,9 +69,17 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 	if here {
 		g, fs, err = x.VCS, x.Files, x.VCS.Init("main")
 	} else {
-		_, ferr := x.Files.Read(name)
-		if _, err := x.Files.List(name); !errors.Is(err, sio.ErrNotFound) || !errors.Is(ferr, sio.ErrNotFound) {
+		_, file := x.Files.Read(name)
+		_, folder := x.Files.List(name)
+		switch {
+		case file == nil || folder == nil:
 			return cli.Refuse(name+" exists", "se new <name> with a new name")
+		case !errors.Is(file, sio.ErrNotFound) || !errors.Is(folder, sio.ErrNotFound):
+			why := file
+			if errors.Is(file, sio.ErrNotFound) {
+				why = folder
+			}
+			return cli.Fail("cannot tell whether "+name+" exists ("+why.Error()+")", "se new "+name+" again")
 		}
 		if g, err = x.VCS.New(name); err == nil {
 			fs, err = x.Files.In(name)
@@ -190,6 +198,8 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 			return nil, err
 		}
 		paths = append(paths, projectFile)
+	} else if err != nil {
+		return nil, err
 	}
 	var junk []string
 	old, err := f.Read(".gitignore")

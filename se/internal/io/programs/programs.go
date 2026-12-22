@@ -65,7 +65,7 @@ func shellBeside(path string) string {
 }
 
 func missing(name string) error {
-	return fmt.Errorf("%s is not installed; remedy: RUNME setup repair", name)
+	return fmt.Errorf("%s %w; remedy: RUNME setup repair", name, sio.ErrNotInstalled)
 }
 
 // Real runs programs on this machine. Env, if set, is the whole environment of the program.

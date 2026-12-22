@@ -368,6 +368,8 @@ func walk(f sio.Files, p string) ([]string, error) {
 	switch {
 	case errors.Is(lerr, sio.ErrNotFound) && errors.Is(err, sio.ErrNotFound):
 		return []string{p + " missing"}, nil
+	case lerr != nil && errors.Is(err, sio.ErrNotFound):
+		return nil, lerr
 	case lerr != nil:
 		return nil, err
 	}
