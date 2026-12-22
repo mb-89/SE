@@ -30,25 +30,52 @@ func TestPushWithAFault(t *testing.T) {
 }
 
 // No fault opens the gate: a push that a finding stops is stopped too when a door fails, in each call. The finding is
-// one of the checks of this push, or an open critical one of another file.
+// one of the checks of this push, or an open critical one of another file. So it is with a handover file in the work, and
+// with a test that fails.
 func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
-	for name, stop := range map[string]func(x sio.IO, g *vcs.Fake){
-		"an error of the checks": func(x sio.IO, g *vcs.Fake) {
+	for name, stop := range map[string]func(x sio.IO, g *vcs.Fake) sio.IO{
+		"an error of the checks": func(x sio.IO, g *vcs.Fake) sio.IO {
 			_ = x.Files.(*files.Fake).Seed("ch6/contracts.json", []byte(noUsers))
 			if _, err := g.CommitAll("contracts", false); err != nil {
 				t.Fatal(err)
 			}
+			return x
 		},
-		"an open critical finding": func(x sio.IO, _ *vcs.Fake) {
+		"an open critical finding": func(x sio.IO, _ *vcs.Fake) sio.IO {
 			given(t, x, api.Finding{Rule: "se-003", Path: ".se/op.log", Severity: "critical", Cause: "it does not read", Remedy: "repair it"})
+			return x
+		},
+		"a handover file": func(x sio.IO, g *vcs.Fake) sio.IO {
+			_ = x.Files.(*files.Fake).Seed("docs/handover.md", []byte("# Handover\n"))
+			if _, err := g.Commit("handover", nil, []string{"docs/handover.md"}); err != nil {
+				t.Fatal(err)
+			}
+			return x
+		},
+		"a test that fails": func(x sio.IO, g *vcs.Fake) sio.IO {
+			result := "FAILED"
+			return pyWorld(t, x, func(p, s string) {
+				_ = x.Files.(*files.Fake).Seed(p, []byte(s))
+				if _, err := g.Commit(p, nil, []string{p}); err != nil {
+					t.Fatal(err)
+				}
+			}, &result)
 		},
 	} {
+		x, _, g := world(t)
+		x = stop(x, g)
+		if a := Push(x, schema()); a.Kind != cli.Refusal {
+			t.Fatalf("%s, with no fault: %+v", name, a)
+		}
 		faults.Each(t, func(d *faults.Doors) {
 			x, _, g := world(t)
 			b := far(t, g)
-			stop(x, g)
+			x = stop(x, g)
 			was := b.Refs["main"]
 			a := Push(d.Wrap(x), schema())
+			if len(a.Warnings) > 0 && strings.Contains(a.Warnings[0].Cause, "python tests not run: pytest stopped") {
+				return // SE's rule se-007: tests that cannot run are a warning, which stops the release and not the push
+			}
 			if a.Kind == cli.Done || b.Refs["main"] != was {
 				t.Errorf("%s: %s fails, and the push goes through: %+v", name, d.Last, a)
 			}
