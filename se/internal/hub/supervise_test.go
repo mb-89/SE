@@ -339,11 +339,12 @@ func TestCrashAnswersInFlight(t *testing.T) {
 	if ref == nil || ref.Cause != "echo stopped while it answered; ask again" {
 		t.Fatalf("%+v; want the refusal echo stopped while it answered; ask again", ref)
 	}
-	if r.procs.Started(echoBin) != 2 {
-		t.Fatalf("started %d; want a restart", r.procs.Started(echoBin))
-	}
+	// The refusal comes before the restart: the next answer shows that the new process runs.
 	if again := pid(answered(t, conn, "ws-a", "echo/ask", `"hi"`)); again == first {
 		t.Errorf("the answer after the crash came from the dead process %s", first)
+	}
+	if r.procs.Started(echoBin) != 2 {
+		t.Fatalf("started %d; want a restart", r.procs.Started(echoBin))
 	}
 	if n := r.sup.Faults("echo", echoV); n != 1 {
 		t.Errorf("%d faults; want 1", n)
