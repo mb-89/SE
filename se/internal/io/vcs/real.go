@@ -84,10 +84,12 @@ func causeFirst(text string) string {
 // writes and what it takes, and SE reads the one and gives the other: they do not count here.
 func settings() []string {
 	return []string{
-		"color.ui=false",           // no pager: git starts one for a terminal only
-		"log.showSignature=false",  // it writes what gpg says before each commit
-		"log.showRoot=true",        // the files of the first commit
-		"diff.orderFile=/dev/null", // so on Windows, too
+		"color.ui=false",             // no pager: git starts one for a terminal only
+		"color.transport=false",      // of a refused push: color.ui does not reach it
+		"log.showSignature=false",    // it writes what gpg says before each commit
+		"log.showRoot=true",          // the files of the first commit
+		"diff.orderFile=/dev/null",   // so on Windows, too
+		"diff.autoRefreshIndex=true", // else a file that was only touched is a change
 		"status.showUntrackedFiles=normal",
 		"trailer.separators=:",
 		"i18n.logOutputEncoding=UTF-8", "i18n.commitEncoding=UTF-8",

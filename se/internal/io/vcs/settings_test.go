@@ -269,3 +269,25 @@ func TestAReadStartsNoHook(t *testing.T) {
 		t.Error("a read ran a program of the repository")
 	}
 }
+
+// Two settings of the person that the suite does not meet: git then names a file that was only touched, and colours the
+// line of a refused push that SE gives.
+func TestATouchedFileAndARefusedPushUnderSettings(t *testing.T) {
+	r, remote := keptRepo(t), t.TempDir()
+	run(t, remote, "init", "-q", "--bare", "-b", "main")
+	run(t, r.Dir, "push", "-q", remote, "main")
+	run(t, r.Dir, "commit", "-q", "--amend", "-m", "another")
+	for _, kv := range [][2]string{{"diff.autoRefreshIndex", "false"}, {"color.transport", "always"}} {
+		run(t, r.Dir, "config", kv[0], kv[1])
+	}
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(filepath.Join(r.Dir, "a.md"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	if ch, err := r.Changed("HEAD"); err != nil || len(ch) > 0 {
+		t.Errorf("a touched file: changed %v %v; want none", ch, err)
+	}
+	if err := r.Push(remote, "main"); err == nil || !strings.HasPrefix(Line(err), "! [rejected]") {
+		t.Errorf("a refused push: %v; want its line first", err)
+	}
+}
