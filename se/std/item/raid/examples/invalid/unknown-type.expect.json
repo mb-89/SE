@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/type",
+    "rule": "doc.value",
+    "observed": "\"rsk\"",
+    "allowed": "\"risk\", \"assumption\", \"issue\", \"dependency\", \"decision\", \"debt\""
+  }
+]

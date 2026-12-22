@@ -1,0 +1,11 @@
+{
+  "type": "risk",
+  "id": "R2",
+  "body": {
+    "lead": "A test bench is late",
+    "outline": "",
+    "sections": {}
+  },
+  "probability": 2,
+  "impact": 3
+}
