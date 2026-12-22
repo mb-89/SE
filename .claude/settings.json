@@ -12,7 +12,6 @@
       "mcp__flow__claim",
       "mcp__flow__release",
       "mcp__flow__moves",
-      "mcp__flow__why",
       "mcp__flow__how",
       "mcp__flow__settings",
       "mcp__flow__check",
@@ -20,7 +19,11 @@
       "mcp__flow__new",
       "mcp__flow__push",
       "mcp__flow__round",
-      "mcp__flow__watch"
+      "mcp__flow__watch",
+      "mcp__flow__help",
+      "mcp__flow__close",
+      "mcp__flow__look",
+      "mcp__flow__retro"
     ],
     "deny": [
       "Bash(node *flow.html bless *)",

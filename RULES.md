@@ -12,7 +12,7 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
 - **No special treatment** for single commands (such as `se push release`).
 - **A missing version is the latest.** Whatever wants an old version declares it.
 - **No card without a trace.** Every card serves requirement facets that have a 6.5 sentence. A card that
-  fails a check never leaves the box. It is written only through se-flow (its tools `new` and `push`, TR1). The plan places a
+  fails a check never leaves the box. It is written only through se-flow (`node flow.html new` or `push`, TR1). The plan places a
   card, it does not gate it. The card is blocked by the card it depends on, or a blocker of one of the next milestones.
 - **obs and obs-html for documents.** Reports, field reports, retros, handovers and review documents are an obs vault.
   A vault is Markdown notes, built into one page with obs-html. Use what they provide; do not build a page by hand. obs and
@@ -46,8 +46,9 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
   person talks to. It starts one integrator for each repository with work, and the integrator starts a worker for each
   card. Their steps are se-flow's: the MCP tool `how` of the server flow gives them. A worker starts no agent of its own.
 - **A card moves only through the tools of the flow**, and nothing starts by itself. A round of the integrator starts the
-  workers, the runs on API credits and the merge. An output goes into main after the yes of the person. It goes by itself
-  where its design is blessed, its checks are green, and it changes nothing the person sees (`visible` in `flow.yaml`).
+  workers, the runs on API credits and the merge. A design starts, and an output goes into main, after the yes of the person.
+  Either goes by the rule where its checks are green and the person would notice nothing (`by_rule` and `visible` in
+  `flow.yaml`).
 - **Harness-neutral.** SE and its benchmark depend on no feature of one harness. Claude is built first; Copilot is
   backlogged (Story 13), not excluded. Windows is debt D1; macOS is untested.
 - **No human tests**, TDD always.
