@@ -151,6 +151,9 @@ func nodesOf(p string, b []byte) []Node {
 	if path.Ext(p) == ".md" {
 		var out []Node
 		for _, r := range items.Definitions(p, b) {
+			if r.Later {
+				continue // in the backlog: no part of the trace, as an item with state: backlogged
+			}
 			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own, Own: r.Own}
 			for _, id := range r.On {
 				n.rests(id, whyServes)
