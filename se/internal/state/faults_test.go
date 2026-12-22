@@ -1,0 +1,111 @@
+package state
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/vcs"
+	"se/internal/testkit/faults"
+)
+
+// Whatever call of a door fails during a command that writes, the person reads it, and the same command again does the
+// whole job (or says that it is done).
+func TestCommandsWithAFault(t *testing.T) {
+	// headAdds says whether the last commit is the message with these files alone, and nothing is left to commit.
+	headAdds := func(g *vcs.Fake, message string, ps ...string) error {
+		l, err := g.Log("HEAD")
+		if err != nil || len(l) < 2 || !strings.HasPrefix(l[0].Message, message) || !slices.Equal(l[0].Files, ps) || len(ps) > 0 && strings.HasPrefix(l[1].Message, message) {
+			return fmt.Errorf("the commits: %+v %v", l, err)
+		}
+		left, err := g.Changed("HEAD")
+		if err != nil || len(left) != 0 {
+			return fmt.Errorf("not committed: %v %v", left, err)
+		}
+		return nil
+	}
+	holds := func(x sio.IO, p, text string) error {
+		if b, err := x.Files.Read(p); err != nil || !strings.Contains(string(b), text) {
+			return fmt.Errorf("%s is %q %v; want %q in it", p, b, err, text)
+		}
+		return nil
+	}
+	output := func(tree *files.Fake) { _ = tree.Seed("ch6/goals.md", []byte("# Goals\n")) }
+	for name, c := range map[string]struct {
+		given   func(tree *files.Fake, g *vcs.Fake)
+		command func(x sio.IO) cli.Answer
+		check   func(x sio.IO, g *vcs.Fake) error
+		done    string // the refusal of a second run after a whole first one
+		half    string // the refusal of a second run after a first one that left something, and said what to do
+	}{
+		"a step": {
+			given:   func(tree *files.Fake, _ *vcs.Fake) { output(tree) },
+			command: func(x sio.IO) cli.Answer { return CommitStep(x, "kickoff") },
+			check:   func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step kickoff", "ch6/goals.md") },
+			done:    "committed already"},
+		"step done": {
+			given: func(tree *files.Fake, g *vcs.Fake) { output(tree); _, _ = g.CommitAll("squashed", false) },
+			command: func(x sio.IO) cli.Answer {
+				return StepCmd(x, []string{"done", "kickoff", "--reason", "squashed"})
+			},
+			check: func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step kickoff (marked done)") }},
+		"a setting of the project": {
+			command: func(x sio.IO) cli.Answer {
+				return config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
+			},
+			check: func(x sio.IO, g *vcs.Fake) error {
+				return errors.Join(holds(x, "se.yaml", "rule.tst-002.level"), headAdds(g, "settings: rule.tst-002.level = warning", "se.yaml"))
+			}},
+		"a setting of the chat": {
+			command: func(x sio.IO) cli.Answer {
+				return config(x, schema, "c1", "cli", "se config set", []string{"set", "learn.retro_every", "7"})
+			},
+			check: func(x sio.IO, _ *vcs.Fake) error { return holds(x, ".se/sessions/c1.yaml", "7") }},
+		"a new project": {
+			command: func(x sio.IO) cli.Answer { return New(x, []string{"demo"}) },
+			check: func(x sio.IO, _ *vcs.Fake) error {
+				return errors.Join(holds(x, "demo/.gitignore", ".se/"), holds(x, "demo/se.yaml", ""))
+			},
+			half: "demo exists"}, // the first answer says: remove it
+		"the missing files": {
+			given:   func(tree *files.Fake, _ *vcs.Fake) { _ = tree.Seed(".gitignore", []byte("mine")) },
+			command: func(x sio.IO) cli.Answer { return New(x, nil) },
+			check: func(x sio.IO, _ *vcs.Fake) error {
+				return errors.Join(holds(x, ".gitignore", "mine\n# files SE"), holds(x, "se.yaml", "rule.doc-003.on: false"))
+			}},
+		"a change request": {
+			given: func(tree *files.Fake, _ *vcs.Fake) { _ = tree.Seed("docs/changes/CR-4.md", []byte("theirs\n")) },
+			command: func(x sio.IO) cli.Answer {
+				return Change(x, []string{"add", "an idea", "--enters", "kickoff"}, items)
+			},
+			check: func(x sio.IO, _ *vcs.Fake) error {
+				return errors.Join(holds(x, "docs/changes/CR-4.md", "theirs"), holds(x, "docs/changes/CR-5.md", "an idea"))
+			}},
+		"the handover": {
+			command: func(x sio.IO) cli.Answer { return Handover(x) },
+			check:   func(x sio.IO, _ *vcs.Fake) error { return holds(x, ".se/handover.md", "Next: kickoff") }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+				x, tree, g := project(t, "work")
+				if c.given != nil {
+					c.given(tree, g)
+				}
+				return x, func(a cli.Answer) error {
+					if c.half != "" && strings.Contains(a.Note.Cause, c.half) {
+						return nil
+					}
+					if a.Kind != cli.Done && (c.done == "" || !strings.Contains(a.Note.Cause, c.done)) {
+						return errors.New("the next try did not go through")
+					}
+					return c.check(x, g)
+				}
+			}, c.command)
+		})
+	}
+}

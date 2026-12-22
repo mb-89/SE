@@ -31,9 +31,17 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if strings.ContainsAny(name, `/\`) || name == "." || name == ".." {
 		return cli.Refuse(name+" is not a folder name", "se new <name>, with a name and no path")
 	}
-	_, ferr := x.Files.Read(name)
-	if _, err := x.Files.List(name); !errors.Is(err, sio.ErrNotFound) || !errors.Is(ferr, sio.ErrNotFound) {
+	_, file := x.Files.Read(name)
+	_, folder := x.Files.List(name)
+	switch {
+	case file == nil || folder == nil:
 		return cli.Refuse(name+" exists", "se new <name> with a new name")
+	case !errors.Is(file, sio.ErrNotFound) || !errors.Is(folder, sio.ErrNotFound):
+		why := file
+		if errors.Is(file, sio.ErrNotFound) {
+			why = folder
+		}
+		return cli.Fail("cannot tell whether "+name+" exists ("+why.Error()+")", "se new "+name+" again")
 	}
 	g, err := x.VCS.New(name)
 	if err != nil {
@@ -87,6 +95,8 @@ func missing(f sio.Files, starters []Starter) ([]string, error) {
 			return nil, err
 		}
 		paths = append(paths, projectFile)
+	} else if err != nil {
+		return nil, err
 	}
 	old, err := f.Read(".gitignore")
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {

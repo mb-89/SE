@@ -10,9 +10,10 @@ import (
 )
 
 // Mode is the project mode (C13): "SE" in a Git repository with the marker file se.yaml in its root (DEC-U13), else
-// "foreign". A folder in no Git repository is foreign, se.yaml or not (C13 error 1).
+// "foreign". A folder in no Git repository is foreign, se.yaml or not (C13 error 1). A marker that cannot be read now, as
+// when another program holds it, is a marker: the rules of the project stay, and the command that needs the file says why.
 func Mode(x sio.IO) string {
-	if _, err := x.Files.Read(projectFile); err != nil || !InRepo(x.VCS) {
+	if _, err := x.Files.Read(projectFile); errors.Is(err, sio.ErrNotFound) || !InRepo(x.VCS) {
 		return "foreign"
 	}
 	return "SE"

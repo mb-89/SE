@@ -1,0 +1,87 @@
+package land
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/vcs"
+	"se/internal/state"
+	"se/internal/testkit/faults"
+)
+
+// Whatever call fails during a push, the person reads it, has every change, and the next push does the whole job.
+func TestPushWithAFault(t *testing.T) {
+	for _, remote := range []bool{true, false} {
+		faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+			x, tree, g := world(t)
+			if remote {
+				far(t, g)
+			}
+			_ = tree.Seed("a.md", []byte("changed\n"))
+			return x, func(a cli.Answer) error { return pushed(x, g, a, remote) }
+		}, func(x sio.IO) cli.Answer { return Push(x, schema()) })
+	}
+}
+
+func TestReleaseWithAFault(t *testing.T) {
+	faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+		x, tree, g, _ := releaseWorld(t)
+		commit(t, tree, g, "notes/a.txt", "feat: a")
+		far(t, g)
+		return x, func(a cli.Answer) error { return released(x, g, a) }
+	}, func(x sio.IO) cli.Answer {
+		a, _ := release(x, "y\n")
+		return a
+	})
+}
+
+// pushed says what is wrong after a push of the world of these tests.
+func pushed(x sio.IO, g *vcs.Fake, a cli.Answer, remote bool) error {
+	if a.Kind != cli.Done && !strings.Contains(a.Note.Cause, "nothing to push") {
+		return errors.New("the next push did not go through")
+	}
+	if b, err := x.Files.Read("a.md"); string(b) != "changed\n" {
+		return fmt.Errorf("a.md is %q %v", b, err)
+	}
+	if b, err := g.Branch(); b != "work" {
+		return fmt.Errorf("on %q %v", b, err)
+	}
+	if b, err := g.Show("main", "notes/a.md"); string(b) != "A note.\n" {
+		return fmt.Errorf("main holds the note %q %v", b, err)
+	}
+	if main, _ := g.Head("main"); remote && g.Bare("/far").Refs["main"] != main.ID {
+		return errors.New("the remote has another main")
+	}
+	if _, ok, err := state.ReadUnderWay(x.Files); ok || err != nil {
+		return errors.New("the record stays")
+	}
+	if _, err := g.Stash(); err != nil {
+		return err
+	}
+	if err := errors.Join(g.Unstash(), g.Unstash()); !errors.Is(err, sio.ErrNotFound) {
+		return errors.New("something is still put aside")
+	}
+	return nil
+}
+
+// released says what is wrong after a release of the world of these tests.
+func released(_ sio.IO, g *vcs.Fake, a cli.Answer) error {
+	if a.Kind != cli.Done && !strings.Contains(a.Note.Remedy, "git push origin v0.1.0") {
+		return errors.New("the next release did not go through")
+	}
+	if b, err := g.Branch(); b != "main" {
+		return fmt.Errorf("on %q %v", b, err)
+	}
+	tip, _ := g.Head("release")
+	if tags, _ := g.Tags(); len(tags) != 1 || tags[0].ID != tip.ID || g.Bare("/far").Refs["release"] != tip.ID {
+		return fmt.Errorf("tags %v, release at %s, the remote's at %s", tags, tip.ID, g.Bare("/far").Refs["release"])
+	}
+	if g.Bare("/far").Tags["v0.1.0"] == "" && a.Kind == cli.Done && len(a.Warnings) == 0 {
+		return errors.New("the remote has no tag, and the answer does not say it")
+	}
+	return nil
+}

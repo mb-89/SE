@@ -130,10 +130,16 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if refused != nil {
 		return *refused
 	}
-	if old, ok := keysOf(l.data)[key]; ok && old == text && (l.whys[key] != "" || !settings.IsGuard(key)) {
+	if old, ok := keysOf(l.data)[key]; ok && old == text && (l.whys[key] != "" || !settings.IsGuard(key)) && (!project || committed(x.VCS, p)) {
 		return cli.Result("already set; nothing changed")
 	}
 	return store(x, p, write(l.data, key, text, reason), trailers, "settings: "+key+" = "+text, source, op, done)
+}
+
+// committed says whether HEAD holds the file as it is: a setting whose commit failed is not set for the project.
+func committed(g sio.VersionControl, p string) bool {
+	changed, err := g.Changed("HEAD")
+	return err == nil && !slices.Contains(changed, p)
 }
 
 // setArgs reads the arguments of `set`: its words, --project, and the reason after --reason.
@@ -346,7 +352,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 			lines = append(lines, "last handover ("+handoverPath+"):", handover)
 		}
 	}
-	if u, ok := ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
+	if u, ok, _ := ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
 		cause, fix := u.Said()
 		lines = append(lines, cause+"; remedy: "+fix)
 	}
