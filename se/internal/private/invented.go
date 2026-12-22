@@ -55,15 +55,15 @@ func notInTest(_ []string, soft bool) bool { return !soft }
 
 // realKey counts a token of a known form in each file, unless its signs are not random.
 func realKey(g []string, _ bool) bool {
-	_, body, ok := strings.Cut(g[0], "_")
-	if !ok {
-		_, body, ok = strings.Cut(g[0], "-")
+	key := g[0]
+	if i := strings.IndexAny(key, "_-"); i > 0 && i < longPrefix {
+		return random(key[i+1:])
 	}
-	if !ok {
-		body = g[0][min(4, len(g[0])):]
-	}
-	return random(body)
+	return random(key[min(4, len(key)):])
 }
+
+// longPrefix is longer than each start of a known form (github_): a _ or - further on is a sign of the token itself.
+const longPrefix = 8
 
 // keyBody is a line of a key block.
 var keyBody = regexp.MustCompile(`[A-Za-z0-9+/=]{32,}`)

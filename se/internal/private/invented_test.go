@@ -91,3 +91,36 @@ func TestTextsOfNameTheirFile(t *testing.T) {
 		t.Error("an address in the name of a file goes out")
 	}
 }
+
+// F54.d: each kind of a real secret stops a send. The first ones have a form of their own, or a long random value: they stop it in
+// a test too. The others are known by the place where they stand, and in a test such a short value is made up.
+func TestEachKindOfSecretStops(t *testing.T) {
+	const mixed = "q7Zt2LmXv9KcR4sWb1NyE8uHd3PfJ6Ga5TkQ"
+	everywhere := map[string]string{
+		"GitHub token": "ghp_" + mixed, "GitHub token of an app": "ghs_" + mixed, "GitHub token with rights": "github_pat_" + "11A" + mixed,
+		"GitLab token": "glpat-" + mixed[:20], "Slack token": "xoxb-" + "2718281828-" + mixed[:24], "npm token": "npm_" + mixed, "Hugging Face token": "hf_" + mixed,
+		"AWS key": "AKIA" + "QZ7M2XW9KD4RTB6P", "AWS key for a time": "ASIA" + "QZ7M2XW9KD4RTB6P",
+		"Google key": "AIza" + mixed[:33] + "_a", "Google key with a line": "AIza" + "a_" + mixed[:33], "sk- key": "sk-" + mixed,
+		"JSON web token": "eyJ" + "hbGciOiJIUzI1NiJ9" + ".eyJ" + "zdWIiOiI0MiJ9" + ".Zk4Lw8TnQb1V-a", "private key": "-----BEGIN RSA PRIVATE " + "KEY-----\n" + mixed + mixed[:20] + "\n",
+		"header": "Authorization: Bearer " + mixed, "header with a key": "X-Api-Key: " + mixed, "long value": "TOKEN=" + mixed, "long flag": "--token " + mixed,
+	}
+	place := map[string]string{
+		"password": "PASSWORD=hunter22", "flag": "--password hunter22", "login of an address": "https://jroe:hunter22@git.corp.net/r", "login of curl": "curl -u jroe:hunter22 x",
+		"short key in a header": "X-Api-Key: abd123dff456gkk",
+	}
+	for _, p := range []string{"src/a.go", "src/a_test.go"} {
+		for kind, line := range everywhere {
+			if !stops(Public(), p, line) {
+				t.Errorf("%s: a %s goes out", p, kind)
+			}
+		}
+	}
+	for kind, line := range place {
+		if !stops(Public(), "src/a.go", line) {
+			t.Errorf("a %s goes out", kind)
+		}
+		if stops(Public(), "src/a_test.go", line) {
+			t.Errorf("a made-up %s in a test stops a send", kind)
+		}
+	}
+}
