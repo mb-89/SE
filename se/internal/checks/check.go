@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/items"
+	"se/internal/learn/retro"
 	"se/internal/state"
 )
 
@@ -521,6 +522,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: "tst-002", reads: contracts, find: untested, tree: true},
 		{id: "ids-001", reads: md, find: duplicateID, tree: true},
 		{id: "ids-002", reads: md, find: notTaken, tree: true},
+		{id: "ret-001", reads: retro.IsFile, find: aRetro},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
@@ -542,7 +544,7 @@ const FailRule = "se-006"
 // locked (C04): each has rule.<id>.on and .level. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
-		"trc-001": "warning", lookRule: "error", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
+		"trc-001": "warning", lookRule: "error", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning", "ret-001": "error",
 		issuerefs.Defers: "warning", issuerefs.Bare: "warning",
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
 		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",

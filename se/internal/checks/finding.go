@@ -88,6 +88,7 @@ func expectations() map[string]string {
 		"se-009":           "the suite of the OS door passes on this machine",
 		"ids-001":          "each ID names one item of the project",
 		"ids-002":          "each item ID was taken from the ID service (se id)",
+		"ret-001":          "a retro report and its times stay out of the repository (F57.h)",
 		"issuerefs.defers": "the repository reads without the issues: no sentence sends the reader to an issue",
 		"issuerefs.bare":   "the repository reads without the issues: no sentence, list item or cell is only an issue reference",
 	}

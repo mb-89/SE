@@ -429,6 +429,11 @@
         topic: prose.vale
       - kind: rule
         see:
+          - retro
+        text: A retro report holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores. Take a report out with git rm --cached.
+        topic: ret-001
+      - kind: rule
+        see:
           - id
         text: Each ID names one item, so that a trace and a link reach the item they mean. Two branches can draw one ID while they are apart; the finding shows when their work meets, on the newer file. Give that file a new ID with se id, and change the links to it.
         topic: ids-001
@@ -706,7 +711,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 9d591a5a47b0
+  hash: ef08bd96ba2f
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1388,6 +1393,9 @@
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         topic: private.list
+      - kind: guard
+        text: A retro and its times are private, so no commit adds a retro report.
+        topic: guard.git.retro
       - kind: term
         see:
           - note
@@ -1490,9 +1498,15 @@
         name:
           - notes/local
         port: call note note
-    sentinel: []
+    sentinel:
+      - expectation: a commit adds no retro report (F57.h)
+        help: A retro and its times are private, so no commit adds a retro report.
+        level: block
+        match: []
+        name: git.retro
+        remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
     title: Learn
-  hash: 86c04bcda714
+  hash: 1f7f421ec01f
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item

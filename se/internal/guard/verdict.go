@@ -61,8 +61,8 @@ type Place struct {
 	sio.IO
 	// Release gives the release branch; nil: none.
 	Release func() string
-	// Handover gives the cause why a commit now adds a handover file (HND1); "" when it adds none.
-	Handover func() string
+	// Adds gives the private files that a commit now adds: a handover (HND1), a retro (LN2.12).
+	Adds func() []line.Entry
 	// Home gives the refusal of the commit of the shell line rd that takes a file which SE derived (PS2.4), or nil.
 	Home func(rd line.Reading) *msg.Refusal
 	// Flow says whether se-flow manages the project; nil: it does not.
@@ -88,7 +88,6 @@ func (e *Element) WithSettings(follow func() error) *Element {
 const (
 	Outside  = "files.outside"
 	link     = "files.link-outside"
-	handover = "git.handover"
 	replaced = "tools.replaced"
 )
 

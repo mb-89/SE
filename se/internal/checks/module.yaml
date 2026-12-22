@@ -205,6 +205,10 @@ help:
     kind: rule
     text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
     see: [release]
+  - topic: ret-001
+    kind: rule
+    text: A retro report holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores. Take a report out with git rm --cached.
+    see: [retro]
   - topic: ids-001
     kind: rule
     text: Each ID names one item, so that a trace and a link reach the item they mean. Two branches can draw one ID while they are apart; the finding shows when their work meets, on the newer file. Give that file a new ID with se id, and change the links to it.
