@@ -214,7 +214,7 @@ func (r *Reporter) checkItem(e Entry, name string, t *templates.Template) []msg.
 		}
 		return e.Lines[top]
 	}
-	return templates.Findings("items", e.Path, t.Name, templates.Check(t, templates.ItemOf(t, e.Fields, e.Body)), line)
+	return append(templates.Findings("items", e.Path, t.Name, templates.Check(t, templates.ItemOf(t, e.Fields, e.Body)), line), facetFindings(e)...)
 }
 
 // Report makes the server write the findings of the index through r after each put.

@@ -1242,6 +1242,9 @@
         text: Every item has the fields that its template requires. Add the field that the finding names.
         topic: items.field-missing
       - kind: rule
+        text: Each facet of a requirement has its own letter, a name and a text, so that a card or a test can name it, such as F31.a. A requirement of one sentence has one facet with no letter. Give a new facet the next letter, and never one that was used before.
+        topic: items.facet
+      - kind: rule
         text: An item stays on the version of its template that it started with, also when the template changes. To move it, write the version that the finding names into the field template.
         topic: items.template-old
       - kind: rule
@@ -1321,7 +1324,7 @@
         port: call request item
     sentinel: []
     title: Items
-  hash: c9e36ba26a90
+  hash: d096f3376f86
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
