@@ -32,7 +32,7 @@ jobs:
       - name: Git identity for the tests' repositories
         run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
       - name: The install and the file swap (unit tests)
-        run: go test -count=1 ./internal/install/... ./internal/io/files/... ./internal/io/programs/... ./internal/hub/
+        run: go test -count=1 ./internal/install/... ./internal/io/files/... ./internal/io/localdoor/... ./internal/io/programs/... ./internal/hub/
       - name: Install over a running hub (HUB1.10, HUB1.12)
         if: ${{ !cancelled() }}
         env:
