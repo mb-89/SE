@@ -92,7 +92,8 @@ func putBack(x sio.IO, again string) (told string, no *cli.Answer) {
 				"git branch <name> "+c.ID[:7]+", git checkout "+u.Branch+", then "+again))
 		}
 		if err := x.VCS.Checkout(u.Branch); err != nil {
-			return refuse(cli.Fail("cannot check out "+u.Branch+" again ("+vcs.Line(err)+")", "git checkout "+u.Branch+", then "+again))
+			return refuse(cli.Fail("cannot check out "+u.Branch+" again ("+vcs.Line(err)+")",
+				"git merge --abort, if a merge is open; git checkout "+u.Branch+"; then "+again))
 		}
 		on = u.Branch
 	}

@@ -413,3 +413,24 @@ func TestReleaseAfterARefusedPush(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 }
+
+// Killed inside a merge with a conflict: git checks nothing out before that merge is given up, and the refusal says so.
+func TestPushEndedInsideAMerge(t *testing.T) {
+	x, _, g := half(t)
+	x.VCS = open{g}
+	a := Push(x, schema())
+	if a.Kind != cli.Critical || !strings.HasPrefix(a.Note.Remedy, "git merge --abort, if a merge is open; git checkout work; then se push") {
+		t.Errorf("%+v", a)
+	}
+	x.VCS = g
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Errorf("after the abort: %+v", a)
+	}
+}
+
+// open is a repository with an open merge.
+type open struct{ *vcs.Fake }
+
+func (open) Checkout(string) error {
+	return errors.New("error: you need to resolve your current index first")
+}
