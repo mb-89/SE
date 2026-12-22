@@ -1752,6 +1752,54 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.agent.pages/show.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent pages/show: Takes the answer of example \"se open form-requirement\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.pages/show.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.pages/show.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent pages/show: Passes on the refusal of error case \"no such page\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.pages/show.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.agent.pages/snapshot.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "agent pages/snapshot: Takes the answer of example \"se snapshot status\": the fake responder gives it; the caller does not fail",
@@ -5532,6 +5580,54 @@
   "run": {
    "args": {
     "case": "CT.shell.pages/open.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.pages/show.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell pages/show: Takes the answer of example \"se open form-requirement\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.pages/show.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.pages/show.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell pages/show: Passes on the refusal of error case \"no such page\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.pages/show.2"
    },
    "call": "pending"
   },
@@ -9948,6 +10044,78 @@
   "run": {
    "args": {
     "case": "CT.pages.pages/open.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.pages/show.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "pages pages/show: Answers example \"se open form-requirement\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.pages/show.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.pages/show.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "pages pages/show: Refuses error case \"no such page\": a refusal with Q5 that meets the case. Nothing is written",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.pages/show.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.pages/show.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "pages pages/show: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.pages/show.3"
    },
    "call": "pending"
   },

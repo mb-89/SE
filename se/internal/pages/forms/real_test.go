@@ -189,7 +189,7 @@ func TestRealSend(t *testing.T) {
 	link = w.ask(ShowName, map[string]any{"page": "form-requirement", "item": "docs/req/f31.md"}).Link
 	w.pages.serve.Close()
 	link = w.ask(ShowName, map[string]any{"page": "form-requirement", "item": "docs/req/f31.md"}).Link
-	token := w.pages.serve.token
+	_, token, _ := strings.Cut(link, "t=")
 	got = driveAndStop(t, w, link, file)
 	b, err := os.ReadFile(file)
 	if err != nil {

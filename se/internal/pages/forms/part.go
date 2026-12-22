@@ -61,7 +61,7 @@ type Workspace struct {
 	mu    sync.Mutex
 	list  *data.List
 	in    form.Input
-	serve *Server
+	serve *browser.Server
 }
 
 // Serve answers pages/show, pages/snapshot and pages/form until stop. The templates load at the first of them, so a
@@ -125,7 +125,7 @@ func (w *Workspace) load() error {
 		}
 	}
 	w.list, w.in = list, in
-	w.serve = &Server{Pages: list, In: in, Touch: w.Touch, Reader: w.reader(&msg.Request{Actor: "person", Proof: "page button"})}
+	w.serve = (&served{list, in, w.reader(&msg.Request{Actor: "person", Proof: "page button"})}).server(w.Touch)
 	return nil
 }
 
@@ -195,6 +195,9 @@ func (w *Workspace) show(r *msg.Request) (*msg.Answer, error) {
 	}
 	if _, err := p.Bytes(data.Ask{Served: true}, map[string]string{form.Item: item}); err != nil {
 		return nil, err // a wrong item is refused here, not in the browser
+	}
+	if item == form.New {
+		item = ""
 	}
 	link, err := w.serve.Address(name, item)
 	if err != nil {
