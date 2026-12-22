@@ -127,15 +127,15 @@ func overhaulClasses(o Overhaul) []Class {
 	for _, h := range o.Hotspots {
 		kinds[h.Kind]++
 		if h.Kind == Central && len(central) < mostTold {
-			central = append(central, Finding{code(h.File), fmt.Sprintf("%.0f %% of the packages rebuild; %s changed it", h.Reach*100, count(h.Cards, "card", "cards")),
-				"split it by owner"})
+			central = append(central, Finding{code(h.File), count(h.Cards, "card", "cards") + " changed it, " + h.Finding,
+				"split it, so that each card changes a file of its own"})
 		}
 	}
 	if len(central) > 0 {
 		out = append(out, Class{"Central files", central})
 	}
 	if n := kinds[Copy]; n > 0 {
-		out = append(out, Class{"Copies", []Finding{{count(n, "group of files that are copies", "groups of files that are copies"), "see the table of the overhaul", "keep one file of each group, or write down why more stay"}}})
+		out = append(out, Class{"Copies", []Finding{{count(n, "file is a copy", "files are copies"), "see the table of the overhaul", "keep one of the two, or write down why more stay"}}})
 	}
 	if n := kinds[Old]; n > 0 {
 		out = append(out, Class{"Old names", []Finding{{count(n, "file has an old name", "files have old names"), "see the table of the overhaul", "rename each, or remove what is old"}}})

@@ -2,7 +2,6 @@ package learn
 
 import (
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -499,10 +498,6 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	if on, err := x.VCS.Shallow(); err == nil && on {
 		not("the whole churn", fmt.Sprintf("this clone holds only the newest %s", count(len(log), "commit", "commits")), "git fetch --unshallow")
 	}
-	t.Packages, err = packages(x, t)
-	if err != nil {
-		not("the reach of the files", err.Error(), "repair the Go tool or the module; then no central file stays hidden")
-	}
 	o.Hotspots = retro.Hotspots(t, o.Limits)
 	return o
 }
@@ -510,7 +505,7 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 // limits gives the limits of the hotspots from the settings.
 func limits(x sio.IO) retro.Limits {
 	l := retro.DefaultLimits()
-	for key, to := range map[string]*int{"reach_pct": &l.ReachPct, "cards": &l.Cards, "days": &l.Days, "copy_pct": &l.CopyPct} {
+	for key, to := range map[string]*int{"cards": &l.Cards, "days": &l.Days, "copy_pct": &l.CopyPct} {
 		v, _ := setting(x, "learn.overhaul_"+key)
 		switch n := v.(type) {
 		case int:
@@ -534,7 +529,7 @@ func limits(x sio.IO) retro.Limits {
 
 // readable says whether the overhaul reads the text of the file: code, contracts and settings.
 func readable(p string) bool {
-	return path.Base(p) == "go.mod" || slices.Contains([]string{".go", ".cue", ".yaml", ".yml", ".py", ".js", ".ts", ".sh", ".css", ".ps1", ".cmd"}, path.Ext(p))
+	return slices.Contains([]string{".go", ".cue", ".yaml", ".yml", ".py", ".js", ".ts", ".sh", ".css", ".ps1", ".cmd"}, path.Ext(p))
 }
 
 // changes gives the commits as the hotspots read them.
@@ -547,86 +542,10 @@ func changes(log []sio.Commit) []retro.Change {
 	return out
 }
 
-// packages lists the Go packages of the modules that the commits of the window touched: no other module can hold a
-// central file. A module that the Go tool cannot list is an error; the others stay.
-func packages(x sio.IO, t retro.Tree) ([]retro.Package, error) {
-	touched := map[string]bool{}
-	for _, c := range t.Changes {
-		if len(c.Files) >= retro.Bulk {
-			continue
-		}
-		for _, f := range c.Files {
-			for d := path.Dir(f); ; d = path.Dir(d) {
-				if _, ok := t.Files[path.Join(d, "go.mod")]; ok {
-					touched[d] = true
-					break
-				}
-				if d == "." || d == "/" {
-					break
-				}
-			}
-		}
-	}
-	if len(touched) == 0 {
-		return nil, errors.New("no commit of the time window touched a Go module")
-	}
-	var dirs []string
-	for d := range touched {
-		dirs = append(dirs, d)
-	}
-	slices.Sort(dirs)
-	var out []retro.Package
-	var errs error
-	for _, d := range dirs { // unbatched: the Go tool lists one module per call
-		res, err := x.Programs.Run("go", []string{"-C", d, "list", "-deps",
-			"-json=ImportPath,Dir,Standard,ForTest,Deps,GoFiles,CgoFiles,EmbedFiles", "./..."}, "")
-		if err == nil && res.Exit != 0 {
-			err = fmt.Errorf("go list in %s: %s", d, firstLine(res.Stderr))
-		}
-		if err != nil {
-			errs = errors.Join(errs, err)
-			continue
-		}
-		ps, err := listed(d, res.Stdout, x.Files.Rel)
-		out, errs = append(out, ps...), errors.Join(errs, err)
-	}
-	return out, errs
-}
-
-func firstLine(s string) string {
-	l, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
-	return l
-}
-
 // lastLine gives the last line of s: a program names its error there, after its usage.
 func lastLine(s string) string {
 	s = strings.TrimSpace(s)
 	return s[strings.LastIndex(s, "\n")+1:]
-}
-
-// listed reads the output of go list in the folder of a module: the packages of the repository, with the paths that rel gives.
-func listed(module, out string, rel func(string) (string, error)) ([]retro.Package, error) {
-	var ps []retro.Package
-	for d := json.NewDecoder(strings.NewReader(out)); d.More(); {
-		var p struct {
-			ImportPath, Dir, ForTest            string
-			Standard                            bool
-			Deps, GoFiles, CgoFiles, EmbedFiles []string
-		}
-		if err := d.Decode(&p); err != nil {
-			return ps, err
-		}
-		dir, err := rel(p.Dir)
-		if p.Standard || p.ForTest != "" || err != nil {
-			continue // a package of the Go tool, of another module, or a test's
-		}
-		k := retro.Package{Path: p.ImportPath, Module: module, Deps: p.Deps}
-		for _, f := range slices.Concat(p.GoFiles, p.CgoFiles, p.EmbedFiles) {
-			k.Files = append(k.Files, path.Join(dir, f))
-		}
-		ps = append(ps, k)
-	}
-	return ps, nil
 }
 
 // store scrubs the vault with the private check, writes it, lets obs build its page, and writes the record last:

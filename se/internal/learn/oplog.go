@@ -179,7 +179,6 @@ func Settings() map[string]any {
 	l := retro.DefaultLimits()
 	return map[string]any{
 		"learn.retro_every":        20,
-		"learn.overhaul_reach_pct": l.ReachPct,
 		"learn.overhaul_cards":     l.Cards,
 		"learn.overhaul_days":      l.Days,
 		"learn.overhaul_copy_pct":  l.CopyPct,

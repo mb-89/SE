@@ -104,7 +104,7 @@ func BottomLine(r Report) string {
 			}
 		}
 		if len(central) > 0 {
-			out = append(out, fmt.Sprintf("A change reaches too far from %s, first of all %s.", count(len(central), "file", "files"), central[0]))
+			out = append(out, fmt.Sprintf("Many cards change %s, first of all %s.", count(len(central), "file", "files"), central[0]))
 		}
 	}
 	shares, _ := Shares(r.Chats)
@@ -184,27 +184,23 @@ func (b *book) overhaul(o Overhaul) note {
 		kinds[h.Kind]++
 	}
 	var s strings.Builder
-	reach := "No file is central."
+	busy := "No file is central."
 	if n := kinds[Central]; n > 0 {
-		reach = "A change reaches too far from " + count(n, "central file", "central files") + "."
+		busy = "Many cards change " + count(n, "central file", "central files") + "."
 	}
-	s.WriteString(bluf(fmt.Sprintf("%s There are %s, and %s.", reach, count(kinds[Copy], "group of copies", "groups of copies"),
+	s.WriteString(bluf(fmt.Sprintf("%s There are %s, and %s.", busy, count(kinds[Copy], "copy", "copies"),
 		count(kinds[Old], "file with an old name", "files with old names"))))
 	s.WriteString("This is an overhaul because " + o.Why + ".\n\n")
-	fmt.Fprintf(&s, "A file is central when %d %% of the packages rebuild after a change and %d cards changed it in %d days. "+
-		"Two files are copies when %d %% of their lines or names are the same. A commit of %d files or more counts for no file.\n",
-		o.Limits.ReachPct, o.Limits.Cards, o.Limits.Days, o.Limits.CopyPct, Bulk)
+	fmt.Fprintf(&s, "A file is central when %d cards changed it in %d days. "+
+		"Two files are copies when %d %% of their lines are the same. A commit of %d files or more counts for no file.\n",
+		o.Limits.Cards, o.Limits.Days, o.Limits.CopyPct, Bulk)
 	for _, k := range []struct{ kind, title, none string }{{Central, "Central files", "No file is central."}, {Copy, "Copies", "No file is a copy."}, {Old, "Old names", "No name is old."}} {
 		var rows [][]string
 		for _, h := range o.Hotspots {
 			if h.Kind == k.kind {
-				reach := "?"
-				if h.Reach >= 0 {
-					reach = fmt.Sprintf("%.0f %%", h.Reach*100)
-				}
 				row := []string{code(h.File), h.Finding}
-				if k.kind == Central { // its reach and its cards make it central; a copy or an old name is one at any reach
-					row = []string{code(h.File), reach, fmt.Sprint(h.Commits), fmt.Sprint(h.Cards), h.Finding}
+				if k.kind == Central {
+					row = []string{code(h.File), fmt.Sprint(h.Commits), fmt.Sprint(h.Cards), h.Finding}
 				}
 				rows = append(rows, row)
 			}
@@ -216,7 +212,7 @@ func (b *book) overhaul(o Overhaul) note {
 		}
 		head := []string{"File", "Finding"}
 		if k.kind == Central {
-			head = []string{"File", "Reach", "Commits", "Cards", "Finding"}
+			head = []string{"File", "Commits", "Cards", "Size"}
 		}
 		s.WriteString(b.table(strings.ReplaceAll(strings.ToLower(k.title), " ", "-"), head, rows))
 	}

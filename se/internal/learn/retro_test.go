@@ -2,7 +2,6 @@ package learn
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -213,57 +212,28 @@ func TestRetroNamesTheSessionsOfOtherMachines(t *testing.T) {
 	}
 }
 
-// F22.g: an overhaul reads the repository through the doors: the central file by go list and the log, and
-// what it cannot check by its name.
+// F22.g: an overhaul reads the repository through the doors: the central file by the log, the old name, and what it
+// cannot check by its name.
 func TestOverhaulMeasuresTheRepository(t *testing.T) {
 	x, tree, g, _, _ := retroWorld(t)
-	seed := map[string]string{
-		"app/go.mod":               "module app\n",
-		"app/io/io.go":             "package io\n\ntype Files interface{ Read(p string) ([]byte, error) }\n",
-		"app/io/files/module.yaml": "template: manifest/1\nelement: files\ndoor:\n  leads: [files]\n",
-		"app/run/run.go":           "package run\n\nimport \"app/io\"\n\nfunc Run(f io.Files, n int) {\n\tif n > 1 {\n\t\t_, _ = f.Read(\"a\")\n\t}\n}\n",
-		"app/legacy/x.go":          "package legacy\n",
-	}
+	_ = tree.Seed("app/legacy/x.go", []byte("package legacy\n"))
 	for i := range 5 {
-		for p, b := range seed {
-			_ = tree.Seed(p, []byte(b))
-		}
-		_ = tree.Seed("app/io/io.go", []byte(seed["app/io/io.go"]+strings.Repeat("\n", i)))
+		_ = tree.Seed("app/io.go", []byte("package app\n"+strings.Repeat("\n", i)))
 		if _, err := g.CommitAll("AB"+string(rune('1'+i))+" change", false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	x.Programs.(*programs.Fake).TeachProgram("go", func(args []string, _ string) sio.Result {
-		if !slices.Equal(args[:3], []string{"-C", "app", "list"}) {
-			return sio.Result{Exit: 1, Stderr: "wrong call " + strings.Join(args, " ")}
-		}
-		dir := func(d string) string { return "/repo/app/" + d }
-		return sio.Result{Stdout: `{"ImportPath":"fmt","Dir":"/usr/fmt","Standard":true}
-{"ImportPath":"app/io","Dir":"` + dir("io") + `","GoFiles":["io.go"]}
-{"ImportPath":"app/run","Dir":"` + dir("run") + `","GoFiles":["run.go"],"Deps":["app/io","fmt"]}`}
-	})
-	x.Files = relFiles{tree}
 	r := mustRetro(t, x, Ask{Overhaul: true}).Report
-	o := r.Overhaul
-	if i := slices.IndexFunc(o.Hotspots, func(h retro.Hotspot) bool { return h.Kind == retro.Central }); i < 0 || o.Hotspots[i].File != "app/io/io.go" || o.Hotspots[i].Reach != 1 {
-		t.Errorf("the hotspots: %+v; not checked: %+v", o.Hotspots, r.NotChecked)
+	var got []string
+	for _, h := range r.Overhaul.Hotspots {
+		got = append(got, h.Kind+" "+h.File)
 	}
-	if !slices.ContainsFunc(o.Hotspots, func(h retro.Hotspot) bool { return h.Kind == retro.Old && h.File == "app/legacy/x.go" }) {
-		t.Errorf("the old name is not found: %+v", o.Hotspots)
+	if want := []string{"central app/io.go", "old name app/legacy/x.go"}; !slices.Equal(got, want) {
+		t.Errorf("the hotspots: %v; want %v", got, want)
 	}
 	if !names(r.NotChecked, "the full test suite") {
 		t.Errorf("not checked: %+v", r.NotChecked)
 	}
-}
-
-// relFiles gives the absolute paths of the fake Go tool as paths of the repository, as the real files door does.
-type relFiles struct{ sio.Files }
-
-func (f relFiles) Rel(p string) (string, error) {
-	if r, ok := strings.CutPrefix(p, "/repo/"); ok {
-		return r, nil
-	}
-	return "", errors.New("outside")
 }
 
 // A shallow clone holds a part of the history, so the churn is not whole: the version control door says it, also in a
@@ -275,24 +245,6 @@ func TestOverhaulInAShallowClone(t *testing.T) {
 		if r := mustRetro(t, x, Ask{Overhaul: true}).Report; names(r.NotChecked, "the whole churn") != on {
 			t.Errorf("shallow %v: not checked: %+v", on, r.NotChecked)
 		}
-	}
-}
-
-// When the Go tool fails, the overhaul names the reach as not checked and still finds the rest.
-func TestOverhaulWithoutTheGoTool(t *testing.T) {
-	x, tree, g, _, _ := retroWorld(t)
-	_ = tree.Seed("app/go.mod", []byte("module app\n"))
-	_ = tree.Seed("app/old.go", []byte("package app\n"))
-	if _, err := g.CommitAll("two", false); err != nil {
-		t.Fatal(err)
-	}
-	x.Programs.(*programs.Fake).TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stderr: "no network\nmore"} })
-	r := mustRetro(t, x, Ask{Overhaul: true}).Report
-	if !names(r.NotChecked, "the reach of the files", "go list in app: no network") {
-		t.Errorf("not checked: %+v", r.NotChecked)
-	}
-	if len(r.Overhaul.Hotspots) != 1 || r.Overhaul.Hotspots[0].Reach != -1 {
-		t.Errorf("%+v", r.Overhaul.Hotspots)
 	}
 }
 
