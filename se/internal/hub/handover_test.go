@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -240,6 +241,43 @@ func TestAHungProjectHoldsNoOther(t *testing.T) {
 	})
 	within("a finding", func() { r.ph.finding(portTaken) })
 	within("the end of the daemon", r.ph.close)
+}
+
+// An open project whose folder does not answer any more is given out no more, and holds no other and no new part.
+func TestAFolderThatStopsToAnswerHoldsNoOther(t *testing.T) {
+	r := newMachineRig(t)
+	never := make(chan struct{})
+	defer close(never)
+	var hangs atomic.Bool
+	r.ph.starts.folder = func(top string) string {
+		if top == "/w/hung" && hangs.Load() {
+			<-never
+		}
+		return "project"
+	}
+	for _, top := range []string{"/w/hung", "/w/b"} {
+		if _, ok := r.ph.workspace(top); !ok {
+			t.Fatalf("%s does not open", top)
+		}
+	}
+	hangs.Store(true)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		r.ph.starts.renewAll()
+		if _, ok := r.ph.workspace("/w/b"); !ok {
+			t.Error("the other project is not given out")
+		}
+		if _, ok := r.ph.workspace("/w/hung"); ok {
+			t.Error("the hung project is given out: its parts would wait for the disk")
+		}
+		r.ph.close()
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second): // a hang guard only
+		t.Error("the hung project holds the daemon")
+	}
 }
 
 // A project whose folder does not answer after a crash holds none of the others that were open.

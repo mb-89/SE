@@ -255,6 +255,9 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	case <-clock.Real{}.After(PartWait):
 		return nil, false
 	}
+	if !module.AtMost(PartWait, func() { p.starts.renew(top) }) { // no ask reaches the parts of the folder that was there
+		return nil, false
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	b, ok := p.buses[ws]
@@ -431,33 +434,48 @@ func (keptBus) Close()                                      {}
 
 // starts are the starters that parts gave Host.Each (PS3.7): each runs once for every workspace bus the daemon
 // opens, before the bus is given out, and its stop runs when the daemon ends. They run again when another build resets
-// the values of the workspace: a writer writes only what changed since its last write. A starter that does not come
-// back holds its own workspace only.
+// the values of the workspace: a writer writes only what changed since its last write. They run again too when the top
+// folder is another one, or becomes or stops being an SE project: a part looks at the folder when it starts. While the
+// folder is gone, no part of the workspace runs. A starter that does not come back holds its own workspace only.
 type starts struct {
-	mu    sync.Mutex // held for a moment only: no starter runs under it
-	fns   []func(top string, h sio.Hub) func()
-	opens []*opened
+	mu     sync.Mutex // held for a moment only: no starter runs and no folder is read under it
+	fns    []func(top string, h sio.Hub) func()
+	opens  []*opened
+	folder func(top string) string // Doors.Folder; nil: the folder is not followed
 }
 
 // opened is a workspace bus the daemon opened: its top folder, its hub and the stops of its starters.
 type opened struct {
 	top   string
 	h     sio.Hub
-	mu    sync.Mutex // held while its starters or its stops run
+	mu    sync.Mutex // held while the folder is read, and while its starters or its stops run
+	stamp string     // the stamp of the top folder that the starters saw
+	ran   int        // how many of starts.fns ran
 	stops []func()
 }
 
-// start runs the starters fns (o.mu held).
-func (o *opened) start(fns ...func(top string, h sio.Hub) func()) {
-	for _, fn := range fns {
-		o.stops = append(o.stops, fn(o.top, o.h))
+// run runs the starters that did not run for o since its last stop (o.mu held).
+func (s *starts) run(o *opened) {
+	s.mu.Lock()
+	fns := slices.Clone(s.fns)
+	s.mu.Unlock()
+	for ; o.ran < len(fns); o.ran++ {
+		o.stops = append(o.stops, fns[o.ran](o.top, o.h))
 	}
+}
+
+// stampOf gives the stamp of the folder top now.
+func (s *starts) stampOf(top string) string {
+	if s.folder == nil {
+		return ""
+	}
+	return s.folder(top)
 }
 
 // stop runs the stops, the last first (o.mu held).
 func (o *opened) stop() {
 	stops := o.stops
-	o.stops = nil
+	o.stops, o.ran = nil, 0
 	for _, s := range slices.Backward(stops) {
 		if s != nil {
 			s()
@@ -469,15 +487,21 @@ func (o *opened) stop() {
 func (s *starts) each(start func(top string, h sio.Hub) func()) {
 	s.mu.Lock()
 	s.fns = append(s.fns, start)
-	opens := slices.Clone(s.opens)
 	s.mu.Unlock()
-	for _, o := range opens {
+	for _, o := range s.of("") {
 		module.AtMost(PartWait, func() {
 			o.mu.Lock()
 			defer o.mu.Unlock()
-			o.start(start)
+			s.run(o)
 		})
 	}
+}
+
+// of gives the open workspace of top, or each one for "".
+func (s *starts) of(top string) []*opened {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.DeleteFunc(slices.Clone(s.opens), func(o *opened) bool { return top != "" && o.top != top })
 }
 
 // opened runs every starter for the new workspace bus h of top.
@@ -487,23 +511,54 @@ func (s *starts) opened(top string, h sio.Hub) {
 	defer o.mu.Unlock()
 	s.mu.Lock()
 	s.opens = append(s.opens, o)
-	fns := slices.Clone(s.fns)
 	s.mu.Unlock()
-	o.start(fns...)
+	o.stamp = s.stampOf(top)
+	s.run(o)
 }
 
 // again stops the starters of the workspace of top and runs them anew.
 func (s *starts) again(top string) {
-	s.mu.Lock()
-	opens, fns := slices.Clone(s.opens), slices.Clone(s.fns)
-	s.mu.Unlock()
-	for _, o := range opens {
-		if o.top == top {
-			o.mu.Lock()
-			o.stop()
-			o.start(fns...)
-			o.mu.Unlock()
-		}
+	for _, o := range s.of(top) {
+		o.mu.Lock()
+		o.stop()
+		o.stamp = s.stampOf(top)
+		s.run(o)
+		o.mu.Unlock()
+	}
+}
+
+// renew stops the starters of the workspace of top when its folder is another one now, and runs them anew when there
+// is a folder.
+func (s *starts) renew(top string) {
+	for _, o := range s.of(top) {
+		o.mu.Lock()
+		s.follow(o)
+		o.mu.Unlock()
+	}
+}
+
+// renewAll is renew for each workspace, and waits for none. It leaves out one that is at work: its starters still run,
+// or its disk does not answer.
+func (s *starts) renewAll() {
+	for _, o := range s.of("") {
+		go func() {
+			if o.mu.TryLock() {
+				defer o.mu.Unlock()
+				s.follow(o)
+			}
+		}()
+	}
+}
+
+// follow is renew for o (o.mu held).
+func (s *starts) follow(o *opened) {
+	now := s.stampOf(o.top)
+	if now == o.stamp {
+		return
+	}
+	o.stop()
+	if o.stamp = now; now != "" {
+		s.run(o)
 	}
 }
 
@@ -538,7 +593,7 @@ func (s *starts) stop() {
 	s.opens = nil
 	s.mu.Unlock()
 	for _, o := range slices.Backward(opens) {
-		if o.mu.TryLock() {
+		if module.AtMost(stopWait/10, o.mu.Lock) {
 			o.stop()
 			o.mu.Unlock()
 		}

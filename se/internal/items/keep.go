@@ -18,7 +18,7 @@ type KeepOptions struct {
 	Clock sio.Clock
 	// Source opens the file watcher door. nil, or an error of it: no watcher, and each ask reads what Git says changed.
 	Source func() (sio.Watcher, error)
-	// Also says of a file that is no Markdown whether items/changed names it too (WatchOptions.Also).
+	// Also says of a file that is no Markdown, or is gone, whether items/changed names it too (WatchOptions.Also).
 	Also func(p string) bool
 	// Local says of a path that SE keeps it on this machine only (WatchOptions.Local).
 	Local func(p string) bool

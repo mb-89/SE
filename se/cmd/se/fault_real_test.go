@@ -219,7 +219,7 @@ func TestRealACrashedHubComesBack(t *testing.T) {
 func TestRealANewBuildLosesNothing(t *testing.T) {
 	passesOn(t)
 	r := newFaultRig(t)
-	r.until("the values are there", 10*time.Second, func() bool { return strings.HasPrefix(r.run("status"), "proj") })
+	r.until("the values are there", 10*time.Second, func() bool { return strings.Contains(r.run("status"), "proj, step") })
 	old := r.pid()
 	r.install()
 	n := 0
@@ -231,7 +231,7 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 			t.Fatal("no new daemon")
 		}
 	}
-	if s := r.run("status"); !strings.HasPrefix(s, "proj") {
+	if s := r.run("status"); !strings.Contains(s, "proj, step") {
 		t.Errorf("se status after the handover: %s; want the values of before", s)
 	}
 }

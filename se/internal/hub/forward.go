@@ -22,6 +22,7 @@ type forward struct {
 	host  Host
 	mu    sync.Mutex
 	wss   map[string]*opened  // workspace -> its top folder and bus
+	runs  map[string]int      // workspace -> how often its starters ran
 	stops map[string]func()   // the id of a watch or a responder -> its stop
 	subs  map[string][]func() // workspace -> the stops of its subscriptions
 	names map[string]string   // the id of a responder -> its workspace and name
@@ -31,7 +32,7 @@ type forward struct {
 // newForward serves the subjects of the module host on conn, for the daemon's host h; the starter of each
 // workspace comes from f.starter, which the caller gives h.Each.
 func newForward(conn Conn, h Host) (*forward, error) {
-	f := &forward{conn: conn, host: h, wss: map[string]*opened{}, stops: map[string]func(){},
+	f := &forward{conn: conn, host: h, wss: map[string]*opened{}, runs: map[string]int{}, stops: map[string]func(){},
 		subs: map[string][]func(){}, names: map[string]string{}, gone: make(chan struct{})}
 	serve := map[string]func([]byte) []byte{
 		module.ListSubject: func([]byte) []byte { return mustJSON(f.list()) },
@@ -70,7 +71,7 @@ func (f *forward) list() []module.Opened {
 	defer f.mu.Unlock()
 	out := make([]module.Opened, 0, len(f.wss))
 	for ws, o := range f.wss {
-		out = append(out, module.Opened{Top: o.top, Workspace: ws, Waits: waitsOf(o.h)})
+		out = append(out, module.Opened{Top: o.top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(o.h)})
 	}
 	return out
 }
@@ -122,8 +123,10 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	f.mu.Lock()
 	f.wss[ws] = &opened{top: top, h: h}
 	f.subs[ws] = stops
+	f.runs[ws]++
+	o := module.Opened{Top: top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(h)}
 	f.mu.Unlock()
-	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(module.Opened{Top: top, Workspace: ws, Waits: waitsOf(h)}), module.HostWait)
+	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(o), module.HostWait)
 	return func() {
 		f.mu.Lock()
 		subs := f.subs[ws]

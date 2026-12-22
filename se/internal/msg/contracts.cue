@@ -326,7 +326,7 @@ package msg
 	many:      "set"
 	key:       "path"
 	event:     true
-	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash"
+	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash; and each file of the process that changed or is gone, whatever its kind: the model and the paths that the steps own (a file that is gone has the hash of no bytes)"
 	invariant: #Items
 	default:   #Empty // no change
 }
@@ -512,6 +512,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "the next action toward the goal for this role, computed, nothing written"
+	wait:     30 // it reads the history and compares the tree with the checkpoint of each step
 	assume: args: close({})
 	guarantee: #Answer & {text: #Text}
 }
@@ -847,6 +848,7 @@ package msg
 	asks:    "request"
 	answers: "item"
 	does:    "log, show, files, changed, remotes (DEC-U11)"
+	wait:    10 // git reads each file of a big or cold tree
 	assume: args: close({op: "log" | "head" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }

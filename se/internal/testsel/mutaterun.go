@@ -1,11 +1,12 @@
 package testsel
 
 // mutaterun.go is `se test --mutate`: it breaks the functions that a change touches, or the named ones, one break at a
-// time, runs only the tests that reach the break, and names each break that no test sees. The build takes the broken
-// files from .se/ (go's -overlay): no file of the working tree changes. The tries are kept by the content that they
-// build from, so a second call goes on where the first one stopped.
+// time, runs only the tests that reach the break, and names each break that no test sees. A break can do anything to
+// the files around it, so the tests build and run in a copy of the tree in .se/, never in the working tree. The tries
+// are kept by the content that they build from, so a second call goes on where the first one stopped.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,35 +27,42 @@ import (
 
 const (
 	mutateDir = resultsDir + "breaks/"
-	// mutateLimit is the time after which no new break is tried; the next call goes on from there.
+	// mutateWork holds the files of the run that goes; a run that was stopped leaves them, and the next one takes them.
+	mutateWork = mutateDir + "work/"
+	mutateTree = mutateWork + "tree/" // the copy of the tree
+	// mutateLimit is the time after which no new break is tried; the next call goes on from there. The driver ends each
+	// run after 3 minutes at most, so a call ends.
 	mutateLimit = 5 * time.Minute
 	// mutateRebuilds is how often a build is tried again without the breaks that do not build.
 	mutateRebuilds = 8
 )
 
-// mutateTest is what is known of one test: its time alone, whether it passes alone with no break, and the numbers of
-// the breaks it reaches.
+// mutateTest is what is known of one test: its time, whether it passes with no break, whether it skips itself, whether
+// it passes only when no other test runs (it takes a fixed port, say), and the numbers of the breaks it reaches.
 type mutateTest struct {
 	Ms      int64
 	Passes  bool
+	Skips   bool  `json:",omitempty"`
+	Alone   bool  `json:",omitempty"`
 	Reaches []int `json:",omitempty"`
 }
 
-// mutatePlan is what the driver gets: the tests, the breaks to try, what is known of the tests (nil: find it out), and
-// the time after which it starts nothing more.
+// mutatePlan is what the driver gets: the tests not yet seen with no break, the breaks to try, what is known of the
+// other tests, the time after which it starts nothing more, and the folder above the copy of the tree.
 type mutatePlan struct {
-	Tests []string
-	Try   []int
-	Known map[string]mutateTest
-	Until int64
+	Unseen []string
+	Try    []int
+	Known  map[string]mutateTest
+	Until  int64
+	Above  string
 }
 
-// mutateRan is what the driver answers: the tests, whether each was seen alone, and per tried break the test that
-// failed ("" for none).
+// mutateRan is what the driver answers: the tests still not seen, the others, and per tried break the test that failed
+// ("" for none). It tries no break before it has seen every test.
 type mutateRan struct {
-	Done  bool
-	Known map[string]mutateTest
-	Tried map[string]string
+	Unseen []string
+	Known  map[string]mutateTest
+	Tried  map[string]string
 }
 
 // mutateKept is what .se/results/breaks/ keeps of the tests of one package on the breaks of another: valid for Inputs,
@@ -75,14 +83,29 @@ type Survivor struct {
 type Mutation struct {
 	Funcs, Breaks, Caught, Later, Unbuilt int
 	Survivors                             []Survivor
+	NotAsked                              map[string]bool // the tests that can see a survivor and did not say: suite-only, or skipped by themselves
 	Notes                                 []cli.Note
 	Took                                  time.Duration
 }
 
 // Mutate breaks the functions that the ask names, or for an ask with no name those that differ from HEAD (all of them
-// with Every), and gives the breaks that no test sees.
-func Mutate(x sio.IO, ask Ask, changed []string) (Mutation, error) {
-	var out Mutation
+// with Every), and gives the breaks that no test sees. One run at a time: a second one waits for the lock of the work
+// folder, and after its limit the files door names it.
+func Mutate(x sio.IO, ask Ask, changed []string) (out Mutation, err error) {
+	err = x.Files.Update(mutateDir+"lock", owner, func([]byte) ([]byte, error) {
+		defer func() {
+			tidy(x.Files, mutateWork, nil)
+			_ = x.Files.Remove(path.Clean(mutateWork), owner)
+		}()
+		var err error
+		out, err = mutate(x, ask, changed)
+		return nil, err
+	})
+	return out, err
+}
+
+func mutate(x sio.IO, ask Ask, changed []string) (Mutation, error) {
+	out := Mutation{NotAsked: map[string]bool{}}
 	start := x.Clock.Now()
 	for _, m := range goModules(x, changed) {
 		w, err := mutateWorldOf(x, m, changed)
@@ -99,20 +122,56 @@ func Mutate(x sio.IO, ask Ask, changed []string) (Mutation, error) {
 	return out, nil
 }
 
+// tidy removes what is below the folder dir, but the files that keep holds. It removes a link to a folder and does not
+// follow it. What cannot go stays: it costs space, and copyTree writes each file that a run needs.
+func tidy(f sio.Files, dir string, keep map[string][]byte) {
+	names, _ := f.List(dir)
+	for _, n := range names {
+		p := path.Join(dir, n)
+		if _, ok := keep[p]; ok || f.Remove(p, owner) == nil {
+			continue
+		}
+		tidy(f, p, keep) // a folder with files in it
+		_ = f.Remove(p, owner)
+	}
+}
+
+// frozen is the files door with each file as at its first read: the keys and the copy of the tree hold one content,
+// whatever is edited meanwhile.
+type frozen struct {
+	sio.Files
+	read map[string][]byte
+}
+
+func (f frozen) Read(p string) ([]byte, error) {
+	if b, ok := f.read[p]; ok {
+		return b, nil
+	}
+	b, err := f.Files.Read(p)
+	if err == nil {
+		f.read[p] = b
+	}
+	return b, err
+}
+
 // mutateWorld is what a run knows of one Go module of the repository.
 type mutateWorld struct {
-	x           sio.IO
-	m, root     string // the module's folder in the repository; the repository's folder, absolute, with "/"
+	x           sio.IO    // its files are frozen
+	disk        sio.Files // the files as they are
+	m, root     string    // the module's folder in the repository; the repository's folder, absolute, with "/"
 	changed     []string
+	copied      map[string][]byte // the copy of the tree: each path in .se/ with its content
+	loose       string            // the hash of the files that are not Go's: only built code holds a break
 	plain       map[string]goPackage
 	dirs        map[string]string
 	deps, built map[string][]string // per package with tests
-	tests       map[string][]goTest
-	rest        map[string]string // per package with tests: the hash of the other files its tests can read
+	tests, only map[string][]goTest // the tests, and the suite-only ones, which do not run
 	modules     []checks.Module
 }
 
 func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
+	disk := x.Files
+	x.Files = frozen{disk, map[string][]byte{}}
 	plain, mains, dirs, err := goPackages(x, m)
 	if err != nil {
 		return nil, err
@@ -122,29 +181,58 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 		return nil, err
 	}
 	w := &mutateWorld{x: x, m: m, changed: changed, plain: plain, dirs: dirs, modules: modules,
-		deps: map[string][]string{}, built: map[string][]string{}, tests: map[string][]goTest{}, rest: map[string]string{}}
+		disk: disk, deps: map[string][]string{}, built: map[string][]string{}, tests: map[string][]goTest{}, only: map[string][]goTest{},
+		copied: map[string][]byte{}}
 	data := testdata(x, selection{changed: changed}, dirs)
-	loose, whole := treeHashes(x, changed)
+	w.loose, _ = treeHashes(x)
+	committed, err := x.VCS.Files("HEAD")
+	if err != nil {
+		return nil, err
+	}
+	inTree := slices.Concat(committed, changed, moduleFiles(m))
 	for ip, p := range plain {
 		abs := strings.ReplaceAll(p.Dir, `\`, "/")
 		w.root = strings.TrimSuffix(strings.TrimSuffix(abs, dirs[ip]), "/")
 		if dirs[ip] == "." {
 			w.root = abs
 		}
-		tests, leaves, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
+		all, _, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
 		if err != nil {
 			return nil, err
 		}
-		tests = slices.DeleteFunc(tests, func(t goTest) bool { return t.suiteOnly })
-		if len(tests) > 0 {
-			w.deps[ip] = goDeps(plain, mains, ip)
-			w.built[ip], w.tests[ip], w.rest[ip] = buildFiles(plain, dirs, w.deps[ip], data[ip]), tests, loose
-			if leaves {
-				w.rest[ip] = whole
+		for _, t := range all {
+			if t.suiteOnly {
+				w.only[ip] = append(w.only[ip], t)
+			} else {
+				w.tests[ip] = append(w.tests[ip], t)
 			}
+		}
+		if len(all) > 0 {
+			w.deps[ip] = goDeps(plain, mains, ip)
+			w.built[ip] = buildFiles(plain, dirs, w.deps[ip], data[ip])
+			inTree = append(inTree, w.built[ip]...)
+		}
+	}
+	for _, p := range inTree {
+		if b, err := x.Files.Read(p); err == nil && !strings.HasPrefix(p, ".se/") { // else it is gone, or a link to a folder
+			w.copied[mutateTree+p] = b
 		}
 	}
 	return w, nil
+}
+
+// copyTree makes the copy of the tree as the tree was at the start: what the tests before did to it goes.
+func (w *mutateWorld) copyTree() error {
+	tidy(w.disk, mutateTree, w.copied)
+	for p, b := range w.copied {
+		if now, err := w.disk.Read(p); err == nil && bytes.Equal(now, b) {
+			continue
+		}
+		if err := w.disk.Write(p, b, owner); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // chosen gives the breaks that the ask names; with no name, those in a function that differs from HEAD.
@@ -206,9 +294,16 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		return strings.Compare(a, b)
 	})
 	reached, later := map[int]int{}, map[int]bool{}
+	notAsked := map[string]bool{}
 	for _, u := range users {
 		if len(todo) == 0 {
 			break
+		}
+		for _, t := range w.only[u] {
+			notAsked[w.dirs[u]+"::"+t.name] = true
+		}
+		if len(w.tests[u]) == 0 {
+			continue
 		}
 		kept, err := w.try(ip, u, files, all, todo, until)
 		if err != nil {
@@ -221,7 +316,10 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		}
 		var alone []string
 		for n, t := range kept.Known {
-			if !t.Passes {
+			switch {
+			case t.Skips:
+				notAsked[w.dirs[u]+"::"+n] = true
+			case !t.Passes:
 				alone = append(alone, n)
 			}
 			for _, b := range t.Reaches {
@@ -232,7 +330,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		}
 		if len(alone) > 0 {
 			slices.Sort(alone)
-			out.Notes = append(out.Notes, cli.Note{Cause: fmt.Sprintf("%d %s of %s left out, for they do not pass alone with no break: %s",
+			out.Notes = append(out.Notes, cli.Note{Cause: fmt.Sprintf("%d %s of %s left out, for they do not pass with no break in a copy of the tree (it keeps no file modes): %s",
 				len(alone), plural(len(alone), "test"), u, Brief(alone)), Remedy: "se test " + w.dirs[u]})
 		}
 		todo = slices.DeleteFunc(todo, func(b Break) bool {
@@ -254,6 +352,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 			out.Later++
 		} else {
 			out.Survivors = append(out.Survivors, Survivor{b, reached[b.n]})
+			maps.Copy(out.NotAsked, notAsked)
 		}
 	}
 	return nil
@@ -266,10 +365,10 @@ func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Bre
 	if err != nil {
 		return mutateKept{}, err
 	}
-	sum = hash([]byte(mutateVersion + " " + ip + " " + sum + " " + w.rest[u]))
+	sum = hash([]byte(mutateVersion + " " + ip + " " + sum + " " + w.loose))
 	at := mutateDir + hash([]byte(ip + " " + u))[:16] + ".json"
 	kept := mutateKept{Inputs: sum}
-	if b, err := w.x.Files.Read(at); err == nil {
+	if b, err := w.disk.Read(at); err == nil {
 		var old mutateKept
 		if json.Unmarshal(b, &old) == nil && old.Inputs == sum {
 			kept = old
@@ -278,7 +377,7 @@ func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Bre
 	if kept.Tried == nil {
 		kept.Tried = map[string]string{}
 	}
-	hit := map[int]bool{}
+	seen, hit := kept.Known != nil && len(kept.Unseen) == 0, map[int]bool{}
 	for _, t := range kept.Known {
 		for _, n := range t.Reaches {
 			hit[n] = hit[n] || t.Passes
@@ -290,7 +389,7 @@ func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Bre
 		if _, done := kept.Tried[n]; done || slices.Contains(kept.Unbuilt, b.id) {
 			continue
 		}
-		if kept.Known != nil && !hit[b.n] { // no test of u reaches it
+		if seen && !hit[b.n] { // no test of u reaches it
 			kept.Tried[n] = ""
 			continue
 		}
@@ -299,47 +398,40 @@ func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Bre
 	if len(numbers) == 0 || !w.x.Clock.Now().Before(until) {
 		return kept, nil
 	}
-	plan := mutatePlan{Try: numbers, Known: kept.Known, Until: until.UnixMilli()}
-	for _, t := range w.tests[u] {
-		plan.Tests = append(plan.Tests, t.name)
+	plan := mutatePlan{Unseen: kept.Unseen, Try: numbers, Known: kept.Known, Until: until.UnixMilli(), Above: w.root + "/" + path.Clean(mutateWork)}
+	if kept.Known == nil {
+		for _, t := range w.tests[u] {
+			plan.Unseen = append(plan.Unseen, t.name)
+		}
 	}
 	ran, unbuilt, err := w.drive(ip, u, files, all, kept.Unbuilt, plan)
 	if err != nil {
 		return kept, err
 	}
-	kept.Unbuilt = unbuilt
-	if ran.Done { // else the time ended before each test was seen alone
-		kept.Known = ran.Known
-		maps.Copy(kept.Tried, ran.Tried)
-	}
+	kept.Unbuilt, kept.Unseen, kept.Known = unbuilt, ran.Unseen, ran.Known
+	maps.Copy(kept.Tried, ran.Tried)
 	b, err := json.Marshal(kept)
 	if err != nil {
 		return kept, err
 	}
-	return kept, w.x.Files.Write(at, append(b, '\n'), owner)
+	return kept, w.disk.Write(at, append(b, '\n'), owner)
 }
 
-// drive builds the tests of the package u with the breaks of the package ip in, and runs the driver with the plan. A
-// break that does not build is left out, and the build is tried again. Its files lie in .se/ and go at the end.
+// drive builds the tests of the package u with the breaks of the package ip in, and runs the driver with the plan, in a
+// fresh copy of the tree. A break that does not build is left out, and the build is tried again. The broken files lie
+// beside the copy (go's -overlay), so a test that reads the sources finds them as they are.
 func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, unbuilt []string, plan mutatePlan) (
 	ran mutateRan, left []string, err error) {
-	work := mutateDir + "work-" + hash([]byte(ip + " " + u))[:16] + "/"
-	replace, n := map[string]string{}, 0
-	put := func(place string, text []byte) error {
-		p, known := replace[place]
-		if !known {
-			p = work + strconv.Itoa(n) + ".txt"
-			n++
-			replace[place] = p
-		}
-		return w.x.Files.Write(p, text, owner)
+	if err := w.copyTree(); err != nil {
+		return ran, nil, err
 	}
-	defer func() {
-		for _, p := range replace {
-			err = errors.Join(err, w.x.Files.Remove(p, owner))
+	replace := map[string]string{}
+	put := func(place string, text []byte) error {
+		if replace[place] == "" { // the compiler names this file: its last word is the word of the place
+			replace[place] = mutateWork + strconv.Itoa(len(replace)) + "/" + path.Base(place)
 		}
-		err = errors.Join(err, w.x.Files.Remove(work+"overlay.json", owner), w.x.Files.Remove(strings.TrimSuffix(work, "/"), owner))
-	}()
+		return w.disk.Write(replace[place], text, owner)
+	}
 	name, first := "", w.tests[u][0].file
 	for p, b := range files {
 		if name, err = packageName(p, b); err != nil {
@@ -376,49 +468,46 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 				return ran, nil, err
 			}
 		}
-		if err := w.overlay(work, replace); err != nil {
+		if err := w.overlay(replace); err != nil {
 			return ran, nil, err
 		}
-		if r, err = w.goTest(u, work); err != nil {
+		if r, err = w.goTest(u); err != nil {
 			return ran, nil, err
 		}
 		if _, answer, ok := strings.Cut(r.Stdout, "\n"+mutateMark); ok {
 			answer, _, _ = strings.Cut(answer, "\n")
 			return ran, slices.Sorted(maps.Keys(leaveOut)), json.Unmarshal([]byte(answer), &ran)
 		}
-		said := r.Stdout + "\n" + r.Stderr
-		for place, p := range replace { // the compiler names the file in .se/
-			said = strings.ReplaceAll(strings.ReplaceAll(said, `\`, "/"), p, place)
-		}
-		if !unbuildable(said, all, leaveOut) {
+		if !unbuildable(strings.ReplaceAll(r.Stdout+"\n"+r.Stderr, `\`, "/"), all, leaveOut) {
 			break
 		}
 	}
 	return ran, nil, errors.New(strings.Join(strings.Fields(strings.Join(tail(r.Stdout+"\n"+r.Stderr), " ")), " "))
 }
 
-// overlay writes the file that tells go which file of .se/ stands for which file of the tree.
-func (w *mutateWorld) overlay(work string, replace map[string]string) error {
+// overlay writes the file that tells go which file stands for which file of the copy of the tree.
+func (w *mutateWorld) overlay(replace map[string]string) error {
 	abs := map[string]string{}
 	for place, p := range replace {
-		abs[w.root+"/"+place] = w.root + "/" + p
+		abs[w.root+"/"+mutateTree+place] = w.root + "/" + p
 	}
 	b, err := json.Marshal(map[string]any{"Replace": abs})
 	if err != nil {
 		return err
 	}
-	return w.x.Files.Write(work+"overlay.json", b, owner)
+	return w.disk.Write(mutateWork+"overlay.json", b, owner)
 }
 
-// goTest runs the driver in the test binary of the package u: sealed, but for the suite of an I/O module (goRun).
-func (w *mutateWorld) goTest(u, work string) (sio.Result, error) {
+// goTest runs the driver in the test binary of the package u: sealed, but for the suite of an I/O module (goRun). It
+// has no limit of go's own, which would cost all results: the driver limits each run and starts none after its time.
+func (w *mutateWorld) goTest(u string) (sio.Result, error) {
 	run := w.x.Programs.Sealed
 	g := goPkg{tests: w.tests[u]}
 	if w.x.Env[RealVar] == "1" || slices.ContainsFunc(w.modules, func(md checks.Module) bool { return md.IO && g.runs(md.Suite) }) {
 		run = w.x.Programs.Run
 	}
-	return run("go", inModule(w.m, []string{"test", "-overlay", w.root + "/" + work + "overlay.json", "-vet=off", "-count=1", "-v",
-		"-timeout=" + (mutateLimit + 3*time.Minute).String(), "-run", "^" + driverTest + "$", u}), "")
+	return run("go", inModule(path.Join(mutateTree, w.m), []string{"test", "-overlay", w.root + "/" + mutateWork + "overlay.json",
+		"-vet=off", "-count=1", "-v", "-timeout=0", "-run", "^" + driverTest + "$", u}), "")
 }
 
 // buildError is a place that the compiler names.
@@ -466,8 +555,8 @@ func mutateAnswer(x sio.IO, ask Ask, update bool, changed []string, progress io.
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	if o.Later > 0 {
-		a = a.Warn(fmt.Sprintf("%d %s not tried to the end in the time of one call", o.Later, plural(o.Later, "break")),
-			"the same command again: it goes on from here")
+		a = a.Warn(fmt.Sprintf("%d %s not tried to the end: the time of one call was over, or a test failed without the break too",
+			o.Later, plural(o.Later, "break")), "the same command again: it goes on from here")
 	}
 	return a
 }
@@ -514,6 +603,10 @@ func (o Mutation) lines() []string {
 		if called[at] {
 			out = append(out, unreachedLine(places[at]))
 		}
+	}
+	if n := len(o.NotAsked); n > 0 {
+		out = append(out, fmt.Sprintf("not asked, for it is suite-only or skips itself: %d %s (%s); a break that no other test sees is listed too",
+			n, plural(n, "test"), Brief(slices.Sorted(maps.Keys(o.NotAsked)))))
 	}
 	return out
 }

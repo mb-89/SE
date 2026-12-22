@@ -60,6 +60,57 @@ func TestChangedLeavesTheIndex(t *testing.T) {
 	}
 }
 
+// git diff starts git status in a submodule, which reads the index of the submodule itself: it must not write it.
+func TestChangedLeavesTheIndexOfASubmodule(t *testing.T) {
+	r, dir := indexRepo(t)
+	_, sub := indexRepo(t)
+	for _, args := range [][]string{{"-c", "protocol.file.allow=always", "submodule", "--quiet", "add", sub, "sub"},
+		{"commit", "-q", "-m", "sub"}} {
+		if err := r.run("", args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	index := filepath.Join(dir, ".git", "modules", "sub", "index")
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(filepath.Join(dir, "sub", "a"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.Changed("HEAD"); err != nil || len(got) != 0 {
+		t.Fatalf("Changed: %v, %v; want none", got, err)
+	}
+	if after, err := os.ReadFile(index); err != nil || !slices.Equal(before, after) {
+		t.Errorf("Changed wrote the index of the submodule (%v)", err)
+	}
+}
+
+// A program that ends during a comparison leaves its copy of the index: Sweep takes the old ones, not one in use.
+func TestSweep(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	t.Setenv("TMP", tmp)
+	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	for name, age := range map[string]time.Duration{indexTemp + "1": 2 * time.Hour, showTemp + "1": 2 * time.Hour, indexTemp + "2": 0,
+		"other": 2 * time.Hour} {
+		dir := filepath.Join(tmp, name)
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		put(t, dir, "index", "x")
+		if err := os.Chtimes(dir, now.Add(-age), now.Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	Sweep(now)
+	left, _ := filepath.Glob(filepath.Join(tmp, "*"))
+	if want := []string{filepath.Join(tmp, "other"), filepath.Join(tmp, indexTemp+"2")}; !slices.Equal(left, want) {
+		t.Errorf("left %v; want %v", left, want)
+	}
+}
+
 // An edit in the same moment as the commit, of the same length: only the time of the index tells git to read the file.
 func TestChangedSeesAnEditAtTheCommit(t *testing.T) {
 	r, dir := indexRepo(t)
