@@ -38,6 +38,7 @@ ports:
   doc-render: {port: call request answer, name: doc/render}
   doc-trust: {port: call request answer, name: doc/trust}
   id: {port: call request answer, name: ids/take}
+  check: {port: call request item, name: checks/run}
   guard: {port: call action verdict, name: guard/check}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

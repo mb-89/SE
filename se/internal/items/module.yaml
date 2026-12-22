@@ -53,8 +53,11 @@ ports:
   query: {port: answer request item, name: items/query}
   put: {port: answer request item, name: items/put}
   ids: {port: answer request item, name: items/ids}
+  files: {port: out state, name: files/changed}
+  since: {port: answer request item, name: files/since}
   vc-read: {port: call request item, name: vc/read}
   log: {port: call log answer, name: log/append}
+  steps: {port: in step, name: steps/resolved}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/items]

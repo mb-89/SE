@@ -264,7 +264,7 @@
         text: the level of the finding that Vale, the prose checker, does not run
         topic: finding.prose.vale
       - kind: parameter
-        text: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
+        text: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
         topic: checks.background
       - kind: parameter
         text: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
@@ -519,7 +519,7 @@
       - help: the level of the finding that Vale, the prose checker, does not run
         key: finding.prose.vale
         schema: '"off" | "info" | "warn" | "error" | *"critical"'
-      - help: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
+      - help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
         key: checks.background
         schema: '"off" | *"on"'
       - help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
@@ -542,6 +542,10 @@
         name:
           - findings/se
         port: out finding
+      files:
+        name:
+          - files/changed
+        port: in state
       findings:
         name:
           - findings/checks
@@ -582,10 +586,18 @@
         name:
           - programs/run
         port: call request answer
+      run-files:
+        name:
+          - checks/run
+        port: answer request item
       settings:
         name:
           - settings/effective
         port: in settings
+      since:
+        name:
+          - files/since
+        port: call request item
       start:
         name:
           - release/start
@@ -638,7 +650,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: c238566c12fb
+  hash: f5e8a9a9f040
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -680,6 +692,10 @@
         name:
           - cfg/set
         port: call request settings
+      check:
+        name:
+          - checks/run
+        port: call request item
       cockpit:
         name:
           - pages/open
@@ -779,7 +795,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: 4d227838eebd
+  hash: ba73d16bdb44
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1209,6 +1225,10 @@
         name:
           - items/changed
         port: out item
+      files:
+        name:
+          - files/changed
+        port: out state
       findings:
         name:
           - findings/items
@@ -1233,13 +1253,21 @@
         name:
           - items/query
         port: answer request item
+      since:
+        name:
+          - files/since
+        port: answer request item
+      steps:
+        name:
+          - steps/resolved
+        port: in step
       vc-read:
         name:
           - vc/read
         port: call request item
     sentinel: []
     title: Items
-  hash: 0cd9259d9e05
+  hash: 6066aa749bb4
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item

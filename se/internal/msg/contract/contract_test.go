@@ -207,8 +207,8 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 64 {
-		t.Errorf("%d names, want 18 values (one the family findings/*) and 46 requests", len(names))
+	if len(names) != 67 {
+		t.Errorf("%d names, want 19 values (one the family findings/*) and 48 requests", len(names))
 	}
 	ms, err := resolve.Core()
 	if err != nil {

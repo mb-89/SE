@@ -62,9 +62,10 @@ func toolSmoke() map[string]map[string]any {
 	}
 }
 
-// refusals are the refusals that are the right answer here, by command or tool.
+// refusals are the refusals that are the right answer here, by command or tool. A release takes no warning, and the
+// documents of this test trace to nothing.
 func refusals() map[string]string {
-	return map[string]string{"se_cfg_set": "/se:cfg set"}
+	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: "}
 }
 
 // dead says that nobody answers.
@@ -104,7 +105,7 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 		delete(words, name)
 		out, code := run(append(append([]string{"se"}, strings.Fields(name)...), args...)...)
 		if proof := slices.Contains(person(), name); proof != (code == 2 && strings.Contains(out, "a reserved act of a person")) ||
-			!proof && code != 0 || dead.MatchString(out) {
+			!proof && (code != 0) != (refusals()[name] != "") || !strings.Contains(out, refusals()[name]) || dead.MatchString(out) {
 			t.Errorf("se %s %v: %d %s", name, args, code, out)
 		}
 	}
@@ -157,7 +158,8 @@ func TestTypedNewMakesTheProject(t *testing.T) {
 	if last := a.Log()[len(a.Log())-1]; last.Kind != "answer" || !strings.Contains(last.Text, "new SE project brake-test-rig in this folder") {
 		t.Fatalf("/se:new: %+v", last)
 	}
-	out, refused := a.mcp.call(t, "se_note", map[string]any{"text": "the pump is loud"})
+	// Claude Code tells SE of the call first: the hub then opens the folder as the project that it is now.
+	out, refused := a.call(t, 1, Act{Tool: "mcp__plugin_se_se__se_note", Input: map[string]any{"text": "the pump is loud"}})
 	id := regexp.MustCompile(`n-[0-9a-f]{12}`).FindString(out)
 	if want := noteID(a.chat, "the pump is loud"); refused || id != want {
 		t.Errorf("se_note: refused %v %s; want the note %s of this session", refused, out, want)

@@ -110,7 +110,8 @@ func ProjectGuidance(f sio.Files) (*Resolution, []msg.Finding) {
 // ModelFile says whether the path p of the project is a file of its process model.
 func ModelFile(p string) bool { return path.Dir(p) == ModelDir && path.Ext(p) == ".cue" }
 
-// modelFiles reads the .cue files of process/ into a file system; none when the folder is missing.
+// modelFiles reads the .cue files of process/ into a file system, by their paths in the project; none when the folder
+// is missing.
 func modelFiles(f sio.Files) (fs.FS, error) {
 	names, err := f.List(ModelDir)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -121,11 +122,12 @@ func modelFiles(f sio.Files) (fs.FS, error) {
 		if path.Ext(n) != ".cue" {
 			continue
 		}
-		b, err := f.Read(path.Join(ModelDir, path.Base(n)))
+		p := path.Join(ModelDir, path.Base(n))
+		b, err := f.Read(p)
 		if err != nil {
 			return nil, err
 		}
-		out[path.Base(n)] = &fstest.MapFile{Data: b}
+		out[p] = &fstest.MapFile{Data: b}
 	}
 	if len(out) == 0 {
 		return fstest.MapFS{}, nil

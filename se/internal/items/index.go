@@ -120,11 +120,12 @@ type Index struct {
 	states  map[string]kept // the kept derived states, by key (watch.go)
 	kept    keptValues      // the computed derived values and compiled calculations (derive.go)
 	lazy    lazy            // what a query makes on first use (lazy.go)
+	journal journal         // what changed since the start (since.go)
 }
 
 func newIndex() *Index {
 	x := &Index{working: map[string]bool{}, entries: map[string]*Entry{}, used: map[string]bool{}, counts: map[string]int{},
-		others: map[string]bool{}}
+		others: map[string]bool{}, journal: newJournal()}
 	x.derive()
 	return x
 }
@@ -223,6 +224,7 @@ func (c *client) load() (*Index, Stats, error) {
 		x.use(id)
 	}
 	x.names(moved)
+	x.begin(moved)
 	x.base = sv.Base
 	again := markdownOf(append(moved, sv.Working...))
 	var s Stats
@@ -272,6 +274,7 @@ func (c *client) build(s *Stats) (*Index, error) {
 	}
 	x.base, x.working = base, markdownOf(moved)
 	x.names(slices.Concat(all, moved))
+	x.begin(moved)
 	for _, p := range slices.Sorted(maps.Keys(markdownOf(append(all, moved...)))) {
 		if err := c.fromTree(x, p); err != nil {
 			return nil, err
@@ -511,16 +514,24 @@ func (l lookup) drop(key, p string) {
 func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
 	do(x.byID, e.ID)
 	do(x.byName, strings.TrimSuffix(path.Base(e.Path), ".md"))
-	if Planted(e.Path) { // an ID in test data is no item of the project
-		return
-	}
-	for _, id := range append(slices.Clone(e.Parts), e.Named) {
+	for _, id := range e.defines() {
 		do(x.ids, id)
 	}
-	if e.Named != "" {
+	if e.names() {
 		do(x.items, vc.NormalID(e.Named))
 	}
 }
+
+// defines gives the IDs that e defines; an ID in test data is no item of the project.
+func (e *Entry) defines() []string {
+	if Planted(e.Path) {
+		return nil
+	}
+	return append(slices.Clone(e.Parts), e.Named)
+}
+
+// names says whether e is an item of the project with an ID.
+func (e *Entry) names() bool { return e.Named != "" && !Planted(e.Path) }
 
 // use notes that an ID in its normal form is in use. It stays so: a branch may still hold the item that went.
 func (x *Index) use(id string) {

@@ -140,7 +140,8 @@ type VersionControl interface {
 	Show(ref, path string) ([]byte, error)
 	// Files gives the paths of the files committed at ref (the release tree), sorted.
 	Files(ref string) ([]string, error)
-	// Changed gives the paths where the working tree differs from base, untracked files included.
+	// Changed gives the paths where the working tree differs from base, untracked files included. For a base "a..b" it
+	// gives the paths where the commit b differs from the commit a, and does not look at the working tree.
 	Changed(base string) ([]string, error)
 	// Untracked gives the files of the working tree that Git does not track.
 	Untracked() ([]string, error)

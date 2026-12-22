@@ -26,6 +26,8 @@ type hostRig struct {
 	got    chan sio.Hub
 	fwd    *forward
 	orphan chan []byte // the last stand, when the hub ended and left the module host
+	// stopped gets a value at each stop of the part in a workspace.
+	stopped chan struct{}
 }
 
 // newHostRig starts the module host through the supervisor, as Serve does (H3), and opens the workspace at top.
@@ -33,9 +35,9 @@ func newHostRig(t *testing.T) *hostRig {
 	rec := Record{Components: []Component{{Name: module.HostName, Version: hostVersion, Program: hostBin,
 		Args: []string{"modules", "probe"}, Hub: true, Enabled: true}}}
 	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4),
-		orphan: make(chan []byte, 1)}
+		orphan: make(chan []byte, 1), stopped: make(chan struct{}, 4)}
 	parts := map[string]module.Part{"probe": func(host module.Host) (func(), error) {
-		host.Each(func(_ string, hb sio.Hub) func() { h.got <- hb; return func() {} })
+		host.Each(func(_ string, hb sio.Hub) func() { h.got <- hb; return func() { h.stopped <- struct{}{} } })
 		return func() {}, nil
 	}}
 	h.procs.Program(hostBin, func(p *FakeProc) int {
@@ -86,6 +88,19 @@ func (h *hostRig) port(instance string) sio.HubPort {
 		h.t.Fatal(err)
 	}
 	return p
+}
+
+// The daemon starts the parts of a workspace again when its values or its folder are new: those of the module host too.
+func TestThePartsOfTheModuleHostStartAgain(t *testing.T) {
+	h := newHostRig(t)
+	h.part()
+	h.fwd.starter(h.top, keptBus{h.bus})
+	h.part()
+	select {
+	case <-h.stopped:
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Error("the parts started again and the first ones were not stopped")
+	}
 }
 
 // T1 (MOD1.9.2): through the forwarded subjects, the part in the module host writes its value, reads, watches,

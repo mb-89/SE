@@ -51,6 +51,9 @@ type Doors struct {
 	Program func() string
 	// Folder gives the folder dir as a read-only file system (files.Folder); nil: nothing is installed.
 	Folder func(dir string) fs.FS
+	// Stamp gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
+	// becomes or stops being an SE project; "" when it is gone. nil: the daemon does not follow the folders.
+	Stamp func(top string) string
 	// ModuleHost is the command of the module host, its program and first arguments (MOD1.9.2 H3);
 	// the hub adds the installed modules whose parts it runs (MOD1.11). None: the
 	// daemon starts no module host.

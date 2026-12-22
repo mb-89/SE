@@ -106,7 +106,7 @@ package msg
 #State: {
 	#Stamp...
 	type:   "state"
-	kind:   "status" | "release" | "clock"
+	kind:   "status" | "release" | "clock" | "files"
 	values: {...}
 }
 
@@ -373,9 +373,16 @@ package msg
 	many:      "set"
 	key:       "path"
 	event:     true
-	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash"
+	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash; and each file of the process that changed or is gone, whatever its kind: the model and the paths that the steps own (a file that is gone has the hash of no bytes)"
 	invariant: #Items
 	default:   #Empty // no change
+}
+
+#values: "files/changed": {
+	type:      "state"
+	holds:     "the mark of the last change of the project's files that the item index saw; who needs the paths asks files/since"
+	invariant: #State & {kind: "files", values: close({mark: #Text})}
+	default:   #Empty // the index did not start yet
 }
 
 #values: "settings/effective": {
@@ -562,6 +569,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "the next action toward the goal for this role, computed, nothing written"
+	wait:     30 // it reads the history and compares the tree with the checkpoint of each step
 	assume: args: close({})
 	guarantee: #Answer & {text: #Text}
 }
@@ -711,6 +719,14 @@ package msg
 	does:    "the verdict for a tree and a target (CK1 D3): dev refuses on any open error or critical finding; release also on a warning; a verdict for the same tree is reused"
 	assume: args: close({tree: #Text, target: "dev" | "release"})
 	guarantee: #Verdict
+}
+
+#requests: "checks/run": {
+	asks:     "request"
+	answers:  "item"
+	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. The session is the chat whose rule levels count"
+	assume: args: close({paths: [#Text, ...#Text]} | {all: true})
+	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _}}
 }
 
 #requests: "release/start": {
@@ -881,6 +897,14 @@ package msg
 	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], used?: [...string], count?: int}}
 }
 
+#requests: "files/since": {
+	asks:    "request"
+	answers: "item"
+	does:    "says which files of the project changed after the mark of an earlier answer, and which IDs came or went with them; all stands for more files than it names, and new for a mark that this start of the index did not give"
+	assume: args: close({mark?: string})
+	guarantee: #Item & {fields: {mark: #Text, all: bool, new: bool, paths: _, ids: _, twice: _}}
+}
+
 #requests: "items/put": {
 	asks:    "request"
 	answers: "item"
@@ -901,6 +925,7 @@ package msg
 	asks:    "request"
 	answers: "item"
 	does:    "log, show, files, changed, remotes (DEC-U11)"
+	wait:    10 // git reads each file of a big or cold tree
 	assume: args: close({op: "log" | "head" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }

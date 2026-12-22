@@ -37,9 +37,6 @@ func detached(run *exec.Cmd) *exec.Cmd {
 // LeadsSession has no meaning on Windows, where the starter detaches the daemon; the door suite skips its case.
 func LeadsSession(int) (bool, error) { return false, ErrSessionsUnknown }
 
-// lower leaves the priority as it is on Windows (CK3.3 L5); the background run starts as a normal process.
-func lower(int) {}
-
 // passesHandles: the starter (cmd /c start) passes none on.
 const passesHandles = false
 

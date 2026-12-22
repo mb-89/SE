@@ -37,10 +37,15 @@ func (h HubGit) Log(ref string) ([]sio.Commit, error) {
 	return out, err
 }
 
-// Head gives the newest commit of ref, with no files (VC1.5): one commit, whatever the history.
+// Head gives the newest commit of ref, with no files (VC1.5): one commit, whatever the history. A ref with no commit
+// gives sio.ErrNotFound.
 func (h HubGit) Head(ref string) (sio.Commit, error) {
 	var out sio.Commit
 	err := h.decode(map[string]any{"op": "head", "ref": ref}, "head", &out)
+	var r *msg.Refusal
+	if errors.As(err, &r) && r.ID == "vc.ref.unknown" {
+		return out, sio.ErrNotFound
+	}
 	return out, err
 }
 

@@ -163,6 +163,27 @@ func TestAResetStartsTheWritersAgain(t *testing.T) {
 	}
 }
 
+// A part looks at the folder of its workspace when it starts. So the parts start again when the folder is another one
+// or becomes an SE project, and none runs while it is gone.
+func TestAnotherFolderStartsThePartsAgain(t *testing.T) {
+	r := newMachineRig(t)
+	stamp, stops := "foreign", 0
+	r.ph.starts.folder = func(string) string { return stamp }
+	r.ph.starts.each(func(string, sio.Hub) func() { return func() { stops++ } })
+	for _, c := range []struct {
+		stamp         string
+		starts, stops int
+	}{{"foreign", 1, 0}, {"foreign", 1, 0}, {"project", 2, 1}, {"", 2, 2}, {"", 2, 2}, {"project", 3, 2}} {
+		stamp = c.stamp
+		if _, ok := r.ph.workspace("/w/a"); !ok {
+			t.Fatal("the workspace does not open")
+		}
+		if r.started["/w/a"] != c.starts || stops != c.stops {
+			t.Errorf("folder %q: %d starts, %d stops; want %d, %d", c.stamp, r.started["/w/a"], stops, c.starts, c.stops)
+		}
+	}
+}
+
 // T1 (HUB1.9): a machine finding reaches the workspace opened before it and the one opened after it, as a member
 // of findings/*; the same ID replaces the kept finding.
 func TestPortTakenIsAFinding(t *testing.T) {

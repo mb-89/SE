@@ -412,6 +412,33 @@ func label(text, name string, all []msg.Named) string {
 	return rest[:end]
 }
 
+// Traced says whether a document of the process traces the code file p with the text own: an output that must name items
+// names the file, or its folder below a top one, or the file is such an output itself and names an item. doc is the
+// document where a file can be named; "" when the process has none. read gives the text of a file, "" for none.
+func Traced(holds []msg.Hold, p, own string, read func(p string) string) (doc string, ok bool) {
+	dir := path.Dir(p) + "/"
+	for _, h := range holds {
+		for _, n := range h.Names {
+			ids := itemIDs(read(n.From), n.Prefix)
+			switch {
+			case strings.HasSuffix(h.In, "/"):
+				if strings.HasPrefix(p, h.In) && slices.ContainsFunc(ids, func(id string) bool { return names(own, id) }) {
+					return doc, true
+				}
+			case len(h.Lines) > 0: // the document of the parts: it also names the test command
+				text := read(h.In)
+				if text != "" {
+					doc = h.In
+				}
+				if strings.Contains(text, p) || strings.Count(dir, "/") > 1 && strings.Contains(text, dir) {
+					return doc, true
+				}
+			}
+		}
+	}
+	return doc, false
+}
+
 // Lack is an item with no example, and the line of the text where it starts.
 type Lack struct {
 	ID   string

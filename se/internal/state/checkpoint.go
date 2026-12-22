@@ -239,7 +239,7 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 	}
 	model, err := Model(x.Files)
 	if err != nil {
-		return refuse(unreadable(err, "check "+modelPath))
+		return refuse(unreadable(err, "check "+ModelPath))
 	}
 	step, ok := findStep(model, id)
 	if !ok {
@@ -327,7 +327,13 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if a := says(x, step); a != nil {
 		return *a
 	}
-	if log, err := x.VCS.Log("HEAD"); err != nil || !holds(x.VCS, log, step) {
+	held := false
+	if log, err := x.VCS.Log("HEAD"); err == nil {
+		if held, err = holds(x.VCS, log, step); err != nil {
+			return cli.Fail("cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+		}
+	}
+	if !held {
 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}

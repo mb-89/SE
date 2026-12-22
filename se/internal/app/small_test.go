@@ -512,3 +512,30 @@ func TestAFolderWithNoTestBesideTestsThatRan(t *testing.T) {
 		}
 	}
 }
+
+// In the small process the shape names each file with the requirement that it serves, and a test names its requirement in
+// its code: that is the trace. A file that no document names is a finding, with the place to name it.
+func TestTheShapeIsTheTraceOfASmallProject(t *testing.T) {
+	x, write, _ := small(t)
+	write("docs/need.md", goodNeed)
+	write("docs/shape.md", goodShape)
+	write("tests/test_dupes.py", goodTest)
+	write("src/dupes.py", goodCode)
+	write("src/stray.py", "x = 1\n")
+	if code, _, errs := run(x, "", "check", "--all"); code != 0 {
+		t.Fatal(errs)
+	}
+	o, err := checks.Open(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range o.Findings {
+		if f.Rule == "trc-001" {
+			got = append(got, f.Path+": "+f.Remedy)
+		}
+	}
+	if len(got) != 1 || !strings.HasPrefix(got[0], "src/stray.py: name the file in docs/shape.md") {
+		t.Errorf("trace findings %q; want the one of src/stray.py", got)
+	}
+}

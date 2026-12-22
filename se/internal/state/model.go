@@ -18,7 +18,8 @@ import (
 // processDir holds a project's own process: its .cue files, in the form of the installed process (ST1.9, PS1.1).
 const (
 	processDir = "process"
-	modelPath  = processDir + "/" // the folder, as findings and remedies name it
+	// ModelPath is the folder, as findings and remedies name it.
+	ModelPath = processDir + "/"
 )
 
 // Step is one step of the process model (C42).

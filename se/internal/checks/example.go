@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/state"
 	wstate "se/internal/work/state"
 )
 
@@ -14,15 +13,11 @@ const ExampleRule = "no-example"
 // noExample gives a finding for each requirement of the file p that names no concrete input or output. The process model says
 // which items of which file owe one.
 func noExample(x sio.IO, t *checkRun, p string, b []byte) []Finding {
-	if state.Mode(x) != "SE" {
+	if !t.se() {
 		return nil
 	}
-	if !t.modelRead {
-		t.modelRead = true
-		t.model, _ = state.Model(x.Files) // a model that cannot be read has a finding of its own
-	}
 	var out []Finding
-	for _, s := range t.model {
+	for _, s := range t.steps() { // none when the model cannot be read: that has a finding of its own
 		for _, h := range s.Holds {
 			if p != h.In && !(strings.HasSuffix(h.In, "/") && strings.HasPrefix(p, h.In)) {
 				continue

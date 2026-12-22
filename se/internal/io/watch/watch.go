@@ -21,7 +21,7 @@ import (
 // overflow, which reaches the reader as Lost.
 const buffer = 4096
 
-// skip tells whether a path relative to the root is not watched: .git and everything in it.
+// skip tells whether a path relative to the root is not watched: .git, a folder or a file, and everything in it.
 func skip(rel string) bool {
 	return rel == ".git" || strings.HasPrefix(rel, ".git/")
 }
@@ -113,7 +113,10 @@ func (r *Real) add(dir string, found func(string)) error {
 		}
 		rel, ok := r.rel(p)
 		if ok && skip(rel) {
-			return filepath.SkipDir
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil // the .git of a linked worktree is a file: SkipDir would skip the rest of its folder
 		}
 		if d.IsDir() {
 			err := r.w.Add(p)

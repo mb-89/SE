@@ -11,7 +11,9 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/state"
+	wstate "se/internal/work/state"
 )
 
 // Module is one module of `modules.yaml` (C17, modules/1): its folder, whether it is an I/O module, its contract
@@ -25,6 +27,7 @@ type Module struct {
 }
 
 const (
+	templatesDir  = "templates/" // the templates of the steps' outputs (C15)
 	modulesPath   = "modules.yaml"
 	modulesFormat = "modules/1"
 )
@@ -126,6 +129,14 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		if inModule() {
 			return nil
 		}
+		doc, ok := t.shaped(p, b)
+		if ok {
+			return nil
+		}
+		if doc != "" {
+			return []Finding{{Cause: p + " serves no requirement that a document names",
+				Remedy: "name the file in " + doc + ", with what it does and the requirement it serves; or delete it"}}
+		}
 		return []Finding{{Cause: p + " has no serves line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"}}
 	}
 	if slices.ContainsFunc(t.modules(""), func(m Module) bool { return slices.Contains(to, m.Name) }) {
@@ -145,6 +156,19 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		cause += " (no item " + strings.Join(to, ", ") + ")"
 	}
 	return []Finding{{Cause: cause, Remedy: remedy}}
+}
+
+// shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
+func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
+	var holds []msg.Hold
+	for _, s := range t.steps() {
+		holds = append(holds, s.Holds...)
+	}
+	return wstate.Traced(holds, p, string(b), func(p string) string {
+		t.rests.links = append(t.rests.links, p)
+		text, _ := t.read(p) // a document that is not there names nothing
+		return string(text)
+	})
 }
 
 // tracesOf gives the name of the item or the code file p and what it traces to; a name of "" when p needs no trace. A
@@ -205,25 +229,21 @@ func headings(b []byte) []string {
 
 // templateGap is tpl-001 (C05, F8): each heading of the step's template that an output of the step lacks, in an
 // SE project. The template is `templates/<template>.md` as the process model names it for the step (C15).
-func templateGap(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
-	if state.Mode(x) != "SE" {
+func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
+	if !t.se() {
 		return nil
 	}
-	model, err := state.Model(x.Files)
-	if err != nil {
-		return nil
-	}
-	s, ok := state.Owner(model, p)
+	s, ok := state.Owner(t.steps(), p)
 	if !ok || s.Template == "" {
 		return nil
 	}
-	tp := "templates/" + s.Template + ".md"
-	t, err := x.Files.Read(tp)
+	tp := templatesDir + s.Template + ".md"
+	template, err := x.Files.Read(tp)
 	if err != nil {
 		return nil
 	}
 	var out []Finding
-	for _, h := range headings(t) {
+	for _, h := range headings(template) {
 		if !slices.Contains(headings(b), h) {
 			out = append(out, Finding{Cause: fmt.Sprintf("heading %q of %s is missing", h, tp),
 				Remedy: "add the heading " + h + " to " + p})
@@ -255,10 +275,18 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
 	if !ok || !m.IO {
 		return nil
 	}
-	args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
-	stale, err := api.Call(x, "E7.io_stale", args)
-	t.miss("tst-003", err)
-	if stale != true {
+	t.rests.suite = m.Name
+	stale, asked := t.stale[m.Name]
+	if !asked {
+		args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
+		v, err := api.Call(x, "E7.io_stale", args)
+		t.miss("tst-003", err)
+		stale = v == true
+		if err == nil { // else the next file of the module tells it too
+			t.stale[m.Name] = stale
+		}
+	}
+	if !stale {
 		return nil
 	}
 	return []Finding{{Cause: "module " + m.Name + " changed since its suite last passed against the real module",
