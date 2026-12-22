@@ -43,7 +43,7 @@ func grouped(name string, n msg.Name) error {
 	if n.Group != "" {
 		return nil
 	}
-	return refused(name+" is no set in groups", "a set whose contract in "+msg.Contracts+" names a group",
+	return refused("hub.set.whole", name+" is no set in groups", "a set whose contract in "+msg.Contracts+" names a group",
 		"read or write the whole value")
 }
 
@@ -91,7 +91,7 @@ func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]ms
 	for _, m := range ms {
 		g := msg.Field(m, n.Group)
 		if len(next[g]) == 0 && len(groups) > 0 && !slices.Contains(groups, g) {
-			return refused(fmt.Sprintf("a change of %s gives a member of the group %q, which it did not name", name, g),
+			return refused("hub.set.group", fmt.Sprintf("a change of %s gives a member of the group %q, which it did not name", name, g),
 				"a change gives members of the groups it names only", "name the group in the change")
 		}
 		next[g] = append(next[g], m)

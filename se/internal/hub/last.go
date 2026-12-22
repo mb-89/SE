@@ -35,7 +35,7 @@ const idLeaves = "hub.leaves"
 
 // leavesReply is the reply of a hub that leaves.
 func leavesReply() []byte {
-	return refusedReply(refusedID(idLeaves, "the hub leaves its place to a new one", "the new hub answers in a moment",
+	return refusedReply(refused(idLeaves, "the hub leaves its place to a new one", "the new hub answers in a moment",
 		"run the command again"))
 }
 

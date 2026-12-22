@@ -26,11 +26,11 @@ const hubRuns = "another hub runs"
 func lockHub(try TryLock, dir string) (func(), error) {
 	unlock, held, err := try(filepath.Join(dir, lockFile))
 	if held {
-		return nil, refused(hubRuns+" in "+dir, "one hub per machine and runtime folder",
+		return nil, refused("hub.runs", hubRuns+" in "+dir, "one hub per machine and runtime folder",
 			"use the hub that runs; stop its process first to start a new one")
 	}
 	if err != nil {
-		return nil, refused("the hub lock in "+dir+" cannot be taken: "+err.Error(),
+		return nil, refused("hub.lock", "the hub lock in "+dir+" cannot be taken: "+err.Error(),
 			"se can write its runtime folder", "check that the runtime folder of se belongs to you and has room")
 	}
 	return unlock, nil

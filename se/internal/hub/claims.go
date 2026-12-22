@@ -9,7 +9,6 @@ package hub
 import (
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"slices"
 	"sort"
 	"sync"
@@ -73,11 +72,11 @@ func countOf(c countAnswer) counted { return counted{CountSubject(c.Resource), m
 func (t *tally) answer(subject string, data []byte, holder string) (reply []byte, changed *counted) {
 	var a claimAsk
 	if err := json.Unmarshal(data, &a); err != nil || a.Resource == "" {
-		return mustJSON(msg.Reply{Refused: refused("the ask on "+subject+" names no resource",
+		return mustJSON(msg.Reply{Refused: refused("hub.ask.invalid", "the ask on "+subject+" names no resource",
 			`an ask {"resource": "<the resource>", "by": "<the instance>"}`, "send the resource that you use")}), nil
 	}
 	if holder == "" {
-		return mustJSON(msg.Reply{Refused: refused("the hub cannot tell who asks on "+subject,
+		return mustJSON(msg.Reply{Refused: refused("hub.claim.unknown", "the hub cannot tell who asks on "+subject,
 			"a claim comes from a workspace connection, which the hub knows", "claim from a workspace connection")}), nil
 	}
 	t.mu.Lock()
@@ -218,7 +217,7 @@ func (c *Claims) again() {
 func (c *Claims) ask(subject, resource string) (int, error) {
 	data, err := c.conn.Request(subject, mustJSON(claimAsk{Resource: resource, By: c.by}), c.wait)
 	if err != nil {
-		return 0, refused("the hub did not answer "+subject+" for "+resource+": "+err.Error(),
+		return 0, refused("hub.claim.unanswered", "the hub did not answer "+subject+" for "+resource+": "+err.Error(),
 			"the machine's hub counts the users of each resource while se runs", "run the command again: se starts a new hub")
 	}
 	var r struct {
@@ -226,7 +225,7 @@ func (c *Claims) ask(subject, resource string) (int, error) {
 		Refused *msg.Refusal `json:"refused"`
 	}
 	if err := json.Unmarshal(data, &r); err != nil {
-		return 0, fmt.Errorf("the hub's reply to %s: %w", subject, err)
+		return 0, brokenReply(subject, err)
 	}
 	if r.Refused != nil {
 		return 0, r.Refused

@@ -49,7 +49,7 @@ func (k book) register(ask []byte, newToken func() string) (reply []byte, change
 		Workspace string `json:"workspace"`
 	}
 	if json.Unmarshal(ask, &a) != nil || a.Workspace == "" {
-		r, _ := json.Marshal(msg.Reply{Refused: refused("the ask on "+registerSubject+" names no workspace",
+		r, _ := json.Marshal(msg.Reply{Refused: refused("hub.ask.invalid", "the ask on "+registerSubject+" names no workspace",
 			`an ask {"workspace": "<the workspace's folder>"}`, "send the workspace's folder")})
 		return r, false
 	}

@@ -206,7 +206,7 @@ func (s *Supervisor) start(m *mod) {
 	p, err := s.c.Procs.Start(m.comp.Program, m.comp.Args, env, func(code int, text string) { s.exited(m, r, code, text) })
 	if err != nil {
 		m.run = nil
-		m.refusal = refused(m.comp.Name+" "+m.comp.Version+" does not start: "+err.Error(),
+		m.refusal = refused("hub.module.start", m.comp.Name+" "+m.comp.Version+" does not start: "+err.Error(),
 			"the program of each installed module runs", "run the installer again to repair "+m.comp.Name)
 		r.close()
 		close(r.gone)
@@ -250,7 +250,7 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 		if err != nil {
 			said = "a hello the hub cannot read (" + err.Error() + ")"
 		}
-		m.refusal = refused(fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the install "+
+		m.refusal = refused("hub.module.hello", fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the install "+
 			"record names %s", m.comp.Name, m.comp.Version, said, module.Protocol, strings.Join(want, ", ")),
 			"a module program says the protocol of the hub and the names of its entry in "+RecordFile,
 			"run the installer again to repair "+m.comp.Name)
@@ -372,13 +372,13 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 	if modules != "" {
 		b, err := s.c.Read(filepath.Join(modules, RecordFile))
 		if err != nil {
-			return refused("the workspace's module folder "+modules+" has no "+RecordFile+": "+err.Error(),
+			return refused("hub.modules.none", "the workspace's module folder "+modules+" has no "+RecordFile+": "+err.Error(),
 				"a workspace in editable mode names a folder with the install record of its own builds",
 				"build the workspace's modules into "+modules+", or register without a module folder")
 		}
 		own, err := ReadRecord(b)
 		if err != nil {
-			return refused("the record of "+modules+" is broken: "+err.Error(),
+			return refused("hub.modules.broken", "the record of "+modules+" is broken: "+err.Error(),
 				"an install record as the installer writes it", "build the workspace's modules again")
 		}
 		for _, c := range own.Components {
@@ -429,7 +429,7 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 // module is disabled, starting, broken, or stopped while it answered (S5, S11, S12, S13).
 func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask []byte) []byte {
 	if m == nil {
-		return refusedReply(refused(comp.Name+" is disabled", "an installed, enabled module answers its names",
+		return refusedReply(refused("hub.module.disabled", comp.Name+" is disabled", "an installed, enabled module answers its names",
 			"enable "+comp.Name+", or install it"))
 	}
 	s.mu.Lock()
@@ -475,7 +475,7 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 		b, err := m.conn.Request(module.Subject(workspace, name), ask, most)
 		res <- result{b, err}
 	}()
-	stopped := refused(comp.Name+" stopped while it answered; ask again",
+	stopped := refused("hub.module.stopped", comp.Name+" stopped while it answered; ask again",
 		"a module answers each ask it takes", "ask again; the hub starts "+comp.Name+" again")
 	select {
 	case x := <-res:
@@ -499,7 +499,7 @@ func (s *Supervisor) starting(m *mod) *msg.Refusal {
 	n := int(math.Ceil(m.lastStart.Seconds()))
 	s.mu.Unlock()
 	n = max(n, 1)
-	return refused(fmt.Sprintf("%s is starting, ask again in %d s", m.comp.Name, n),
+	return refused("hub.module.starting", fmt.Sprintf("%s is starting, ask again in %d s", m.comp.Name, n),
 		"the hub answers at once; a module answers once it has said hello", fmt.Sprintf("ask again in %d s", n))
 }
 
@@ -507,7 +507,7 @@ func (s *Supervisor) starting(m *mod) *msg.Refusal {
 func (s *Supervisor) brokenRefusal(m *mod) *msg.Refusal {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return refused(fmt.Sprintf("%s is broken: it failed %d times within a minute; last exit: %s", m.comp.Name,
+	return refused("hub.module.broken", fmt.Sprintf("%s is broken: it failed %d times within a minute; last exit: %s", m.comp.Name,
 		len(m.faults), m.lastExit), "a module runs until the hub stops it",
 		"ask again in a minute; if it fails again, run the installer again to repair "+m.comp.Name)
 }
