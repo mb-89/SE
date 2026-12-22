@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/process/guards/line"
@@ -88,7 +89,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 				}
 				list = l
 			}
-			if err := e.pushes(list, repo(r), p, made); err != nil {
+			if err := e.pushes(list, repo(r), p, made); err != nil && !errors.Is(err, vcs.ErrNoRepo) { // no repository: git sends nothing
 				return refuse(err)
 			}
 			continue

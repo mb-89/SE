@@ -223,3 +223,12 @@ func TestMadeUpNamesOfATestPass(t *testing.T) {
 	commit(t, tree, g, "a.go", "// mail jane@corp.net\n", "code")
 	refusedSend(t, "an address in code", call(t, x, "git push origin work"), "a.go line 1 column 9: email-address")
 }
+
+// A push from a folder that holds no repository sends nothing, so it passes, and git says why it fails.
+func TestPushFromNoRepositoryPasses(t *testing.T) {
+	x, _, _ := sending(t, public, false)
+	x.VCS = vcs.NewFake(x.Files.(*files.Fake))
+	if a := call(t, x, "git push origin main"); a.Kind != cli.Done {
+		t.Errorf("%+v", a)
+	}
+}

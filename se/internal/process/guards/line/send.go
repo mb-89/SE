@@ -101,11 +101,17 @@ func (r Ran) Makes() bool {
 // option that gives it.
 type Said struct{ Name, Text, File string }
 
-// ghTexts are the options of gh that take a text, and ghFiles those that take a file with one.
-var (
-	ghTexts = map[string]string{"--title": "title", "-t": "title", "--body": "body", "-b": "body", "--notes": "notes", "-n": "notes",
+// ghTexts gives the options of gh that take a text, each with the name of the text, and ghFiles those that take a file with one.
+func ghTexts() map[string]string {
+	return map[string]string{"--title": "title", "-t": "title", "--body": "body", "-b": "body", "--notes": "notes", "-n": "notes",
 		"--comment": "comment", "-c": "comment", "--subject": "subject", "--desc": "description", "-d": "description", "--description": "description", "--message": "message"}
-	ghFiles = map[string]string{"--body-file": "body", "--notes-file": "notes", "-F": "body", "--input": "input"}
+}
+
+func ghFiles() map[string]string {
+	return map[string]string{"--body-file": "body", "--notes-file": "notes", "-F": "body", "--input": "input"}
+}
+
+var (
 	// ghHost is the host in front of a repository: HOST/OWNER/REPO, or an address of the web.
 	ghHost = regexp.MustCompile(`^(?:https?://)?([^/\s]+\.[^/\s]+)/[^/\s]+/[^/\s]+`)
 	// flowTool is the tool of se-flow, wherever it is.
@@ -177,10 +183,10 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 			} else {
 				texts = append(texts, Said{Name: k, Text: text})
 			}
-		case ghFiles[name] != "" && (!api || name == "--input"):
-			texts = append(texts, Said{Name: ghFiles[name], File: value()})
-		case ghTexts[name] != "" && !api:
-			texts = append(texts, Said{Name: ghTexts[name], Text: value()})
+		case ghFiles()[name] != "" && (!api || name == "--input"):
+			texts = append(texts, Said{Name: ghFiles()[name], File: value()})
+		case ghTexts()[name] != "" && !api:
+			texts = append(texts, Said{Name: ghTexts()[name], Text: value()})
 		}
 	}
 	return host, texts, true

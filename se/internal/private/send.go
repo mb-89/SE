@@ -2,8 +2,6 @@ package private
 
 import (
 	"fmt"
-	"net"
-	"net/url"
 	"path"
 	"regexp"
 	"slices"
@@ -40,21 +38,20 @@ var scpAddress = regexp.MustCompile(`^(?:[^@/\\:]+@)?(\[[0-9a-fA-F:]+\]|[^/\\:@]
 // computer has none: "".
 func HostOf(address string) string {
 	address = strings.TrimSpace(address)
-	if scheme, _, ok := strings.Cut(address, "://"); ok {
-		u, err := url.Parse(address)
+	if scheme, rest, ok := strings.Cut(address, "://"); ok {
 		if strings.EqualFold(scheme, "file") {
 			return ""
 		}
-		if err != nil { // a password that is not escaped: what stands between the last @ and the path
-			_, rest, _ := strings.Cut(address, "://")
-			rest, _, _ = strings.Cut(rest, "/")
-			rest = rest[strings.LastIndex(rest, "@")+1:]
-			if h, _, err := net.SplitHostPort(rest); err == nil {
-				rest = h
-			}
-			return strings.ToLower(rest)
+		if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+			rest = rest[:i]
 		}
-		return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+		host := rest[strings.LastIndex(rest, "@")+1:]
+		if in, ok := strings.CutPrefix(host, "["); ok { // an address of IPv6 holds colons
+			host, _, _ = strings.Cut(in, "]")
+		} else {
+			host, _, _ = strings.Cut(host, ":")
+		}
+		return strings.TrimSuffix(strings.ToLower(host), ".")
 	}
 	if m := scpAddress.FindStringSubmatch(address); m != nil {
 		return strings.TrimSuffix(strings.ToLower(strings.Trim(m[1], "[]")), ".")
