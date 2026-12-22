@@ -190,7 +190,7 @@ func schemaRefusal(key string, err error) *msg.Refusal {
 func item(name string, m msg.Message) (*msg.Item, error) {
 	it, ok := m.(*msg.Item)
 	if !ok {
-		return nil, &msg.Refusal{ID: "settings.message", Cause: name + " holds a " + msg.NameOf(m) + ", not an item",
+		return nil, &msg.Refusal{ID: "msg.type", Cause: name + " holds a " + msg.NameOf(m) + ", not an item",
 			Expectation: name + " holds items (contracts.cue)",
 			Remedy:      "fix the writer of " + name}
 	}

@@ -35,7 +35,7 @@ func (l *Log) Read(ask msg.Message) ([]msg.Message, error) {
 		s = v
 	}
 	if s == "" {
-		return nil, &msg.Refusal{Cause: "log/read names no session", Expectation: "args.session, or the ask's session",
+		return nil, &msg.Refusal{ID: "log.no-session", Cause: "log/read names no session", Expectation: "args.session, or the ask's session",
 			Remedy: "name the session whose log to read"}
 	}
 	if err := session(s); err != nil {
@@ -86,12 +86,12 @@ func (l *Log) Lines(session string) (Lines, error) {
 	})
 	l.mu.Unlock()
 	if err != nil {
-		return Lines{}, &msg.Refusal{Cause: fmt.Sprintf("the log of session %s cannot be read: %v", session, err),
+		return Lines{}, &msg.Refusal{ID: "log.read", Cause: fmt.Sprintf("the log of session %s cannot be read: %v", session, err),
 			Expectation: "the hub's log stream is readable",
 			Remedy:      stateRemedy}
 	}
 	if b.Len() == 0 {
-		return Lines{}, &msg.Refusal{Cause: "no log of session " + session,
+		return Lines{}, &msg.Refusal{ID: "log.not-found", Cause: "no log of session " + session,
 			Expectation: "a session that wrote to the log in this workspace",
 			Remedy:      "name a session of this workspace; old lines may have gone past the log's limit"}
 	}
@@ -163,7 +163,7 @@ func fields() map[string]func(e *msg.Log) string {
 // keeps the lines at or after a time. Every other form is refused with Q5.
 func parseFilter(f string) (func(*msg.Log) bool, error) {
 	bad := func(why string) error {
-		return &msg.Refusal{Cause: fmt.Sprintf("log/read cannot read the filter %q: %s", f, why),
+		return &msg.Refusal{ID: "log.filter", Cause: fmt.Sprintf("log/read cannot read the filter %q: %s", f, why),
 			Expectation: "terms \"name: value\" or words, joined by \"and\"; names time, since, source, kind, " +
 				"text, step, tokens; \"*\" as a wildcard",
 			Remedy: "write the filter in that form; or, not, brackets and /regular expressions/ come with the " +

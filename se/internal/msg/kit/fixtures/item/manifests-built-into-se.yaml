@@ -1212,6 +1212,12 @@
       - description: SE cannot connect the port of a module, because its declaration is wrong.
         id: resolve.port.bad
         remedy: correct the port in the module.yaml that the line names
+      - description: A part of SE got a message of a kind that it does not take.
+        id: msg.type
+        remedy: run RUNME setup install, so that all parts of SE have one version; if the line comes again, report it as a fault of SE
+      - description: Two parts of SE of different versions talk to each other, and one does not read the messages of the other.
+        id: msg.version
+        remedy: run RUNME setup install, so that all parts of SE have one version
     help:
       - kind: error
         text: 'The hub of this machine does not answer. Remedy: run the command again; se starts a new hub.'
@@ -1396,6 +1402,12 @@
       - kind: error
         text: 'SE cannot connect the port of a module, because its declaration is wrong. Remedy: correct the port in the module.yaml that the line names.'
         topic: resolve.port.bad
+      - kind: error
+        text: 'A part of SE got a message of a kind that it does not take. Remedy: run RUNME setup install, so that all parts of SE have one version; if the line comes again, report it as a fault of SE.'
+        topic: msg.type
+      - kind: error
+        text: 'Two parts of SE of different versions talk to each other, and one does not read the messages of the other. Remedy: run RUNME setup install, so that all parts of SE have one version.'
+        topic: msg.version
       - kind: rule
         text: A part of SE broke while it worked on one request. SE refused that request and went on. Report the text of the finding as a fault of SE.
         topic: hub.part.panic
@@ -1422,7 +1434,7 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: 0438323e269a
+  hash: badaf941db4e
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item
@@ -1857,6 +1869,37 @@
         purpose: run the retro, and the overhaul first when one is due
         request: retro/run
     element: learn
+    errors:
+      - description: The note is empty.
+        id: notes.no-text
+        remedy: write the note after the command, like /se:note <text>
+      - description: A note belongs to the session in which you write it, and this one comes from no session.
+        id: notes.no-session
+        remedy: type /se:note in the chat, or se note in a shell of the session
+      - description: This folder is no SE project, so SE keeps no note here.
+        id: notes.no-project
+        remedy: run se new to make it one, or go to the folder of your project
+      - description: The part of SE that keeps the notes gave no answer that names the note. The note may be lost.
+        id: notes.no-id
+        remedy: write the note again; if the line comes again, run RUNME setup install
+      - description: SE collects notes for a gate or for a retro, and the request names neither.
+        id: notes.no-target
+        remedy: name the gate or the retro, or collect from within the session
+      - description: The list of your open notes is for you alone. An agent does not read it.
+        id: notes.person-only
+        remedy: look at the notes in the cockpit; se status N gives their number
+      - description: SE cannot open the report that it drafted from the notes.
+        id: notes.report.unreadable
+        remedy: check that the file is there and that you may read it, then collect again
+      - description: SE cannot read the report on the notes, because its form was changed.
+        id: notes.report.form
+        remedy: 'keep the headings of the draft, and write one line key: value for each field'
+      - description: The report on the notes still has empty fields.
+        id: notes.report.incomplete
+        remedy: fill the fields that the line names, then collect again
+      - description: The report names an issue that SE could not read.
+        id: notes.report.issue
+        remedy: check the number of the issue in the report
     help:
       - kind: command
         text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
@@ -1867,6 +1910,36 @@
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         topic: private.list
+      - kind: error
+        text: 'The note is empty. Remedy: write the note after the command, like /se:note <text>.'
+        topic: notes.no-text
+      - kind: error
+        text: 'A note belongs to the session in which you write it, and this one comes from no session. Remedy: type /se:note in the chat, or se note in a shell of the session.'
+        topic: notes.no-session
+      - kind: error
+        text: 'This folder is no SE project, so SE keeps no note here. Remedy: run se new to make it one, or go to the folder of your project.'
+        topic: notes.no-project
+      - kind: error
+        text: 'The part of SE that keeps the notes gave no answer that names the note. The note may be lost. Remedy: write the note again; if the line comes again, run RUNME setup install.'
+        topic: notes.no-id
+      - kind: error
+        text: 'SE collects notes for a gate or for a retro, and the request names neither. Remedy: name the gate or the retro, or collect from within the session.'
+        topic: notes.no-target
+      - kind: error
+        text: 'The list of your open notes is for you alone. An agent does not read it. Remedy: look at the notes in the cockpit; se status N gives their number.'
+        topic: notes.person-only
+      - kind: error
+        text: 'SE cannot open the report that it drafted from the notes. Remedy: check that the file is there and that you may read it, then collect again.'
+        topic: notes.report.unreadable
+      - kind: error
+        text: 'SE cannot read the report on the notes, because its form was changed. Remedy: keep the headings of the draft, and write one line key: value for each field.'
+        topic: notes.report.form
+      - kind: error
+        text: 'The report on the notes still has empty fields. Remedy: fill the fields that the line names, then collect again.'
+        topic: notes.report.incomplete
+      - kind: error
+        text: 'The report names an issue that SE could not read. Remedy: check the number of the issue in the report.'
+        topic: notes.report.issue
       - kind: term
         see:
           - note
@@ -1971,7 +2044,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 53f439992ef5
+  hash: 3c479101990f
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1982,7 +2055,86 @@
       - internal/log
     commands: []
     element: log
-    help: []
+    errors:
+      - description: A part of SE asked for something that nobody can do with a note.
+        id: notes.op
+        remedy: run RUNME setup install, so that all parts of SE have one version
+      - description: A note came without its text or without its session, so SE does not keep it.
+        id: notes.no-content
+        remedy: write the note again
+      - description: Another note has the same number already. SE keeps the first one.
+        id: notes.taken
+        remedy: write the note again; it gets a new number
+      - description: SE keeps no note with this number on this machine. It may be deleted.
+        id: notes.not-found
+        remedy: check the number; the retro may have taken the note already
+      - description: A kept note is damaged, and SE cannot read it.
+        id: notes.parse
+        remedy: write the note again; the damaged one is of no use
+      - description: SE cannot store or read the notes on this machine.
+        id: notes.write
+        remedy: check that the disk has room, then run the command again; SE starts its background program anew
+      - description: The number of the note holds a character that no number of a note has.
+        id: notes.bad-id
+        remedy: copy the number as SE showed it
+      - description: SE could not write a line of its log. The work goes on, and the log has a gap.
+        id: log.write
+        remedy: check that the disk has room; the next line that SE writes names the gap
+      - description: SE cannot read its log.
+        id: log.read
+        remedy: run the command again; SE starts its background program anew
+      - description: The request names no session, and SE keeps one log for each.
+        id: log.no-session
+        remedy: name the session whose log you want
+      - description: SE has no log of this session in this project. Old lines go when the log is full.
+        id: log.not-found
+        remedy: check the name of the session, and that you are in its project
+      - description: The name of the session holds a character that no session has.
+        id: log.bad-session
+        remedy: copy the name of the session as the harness gives it
+      - description: SE cannot read what you search for in the log.
+        id: log.filter
+        remedy: 'write words, or name: value, and join them with and; the line names what you can search for'
+    help:
+      - kind: error
+        text: 'A part of SE asked for something that nobody can do with a note. Remedy: run RUNME setup install, so that all parts of SE have one version.'
+        topic: notes.op
+      - kind: error
+        text: 'A note came without its text or without its session, so SE does not keep it. Remedy: write the note again.'
+        topic: notes.no-content
+      - kind: error
+        text: 'Another note has the same number already. SE keeps the first one. Remedy: write the note again; it gets a new number.'
+        topic: notes.taken
+      - kind: error
+        text: 'SE keeps no note with this number on this machine. It may be deleted. Remedy: check the number; the retro may have taken the note already.'
+        topic: notes.not-found
+      - kind: error
+        text: 'A kept note is damaged, and SE cannot read it. Remedy: write the note again; the damaged one is of no use.'
+        topic: notes.parse
+      - kind: error
+        text: 'SE cannot store or read the notes on this machine. Remedy: check that the disk has room, then run the command again; SE starts its background program anew.'
+        topic: notes.write
+      - kind: error
+        text: 'The number of the note holds a character that no number of a note has. Remedy: copy the number as SE showed it.'
+        topic: notes.bad-id
+      - kind: error
+        text: 'SE could not write a line of its log. The work goes on, and the log has a gap. Remedy: check that the disk has room; the next line that SE writes names the gap.'
+        topic: log.write
+      - kind: error
+        text: 'SE cannot read its log. Remedy: run the command again; SE starts its background program anew.'
+        topic: log.read
+      - kind: error
+        text: 'The request names no session, and SE keeps one log for each. Remedy: name the session whose log you want.'
+        topic: log.no-session
+      - kind: error
+        text: 'SE has no log of this session in this project. Old lines go when the log is full. Remedy: check the name of the session, and that you are in its project.'
+        topic: log.not-found
+      - kind: error
+        text: 'The name of the session holds a character that no session has. Remedy: copy the name of the session as the harness gives it.'
+        topic: log.bad-session
+      - kind: error
+        text: 'SE cannot read what you search for in the log. Remedy: write words, or name: value, and join them with and; the line names what you can search for.'
+        topic: log.filter
     parameters: []
     ports:
       append:
@@ -1999,7 +2151,7 @@
         port: answer request log
     sentinel: []
     title: Log
-  hash: 2b81510718f2
+  hash: c61c8b65fd70
   path: se/internal/log/module.yaml
   template: manifest/1
   type: item
@@ -2881,9 +3033,6 @@
       - description: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
         id: settings.query
         remedy: give the name of a setting; se cfg get '*' lists them all
-      - description: A part of SE sent a message about the settings that another part cannot read.
-        id: settings.message
-        remedy: run RUNME setup install, so that all parts of SE have one version
       - description: No setting has this name.
         id: settings.key.unknown
         remedy: look the name up with se cfg get '*', then correct it
@@ -2996,9 +3145,6 @@
       - kind: error
         text: 'SE cannot read what you asked for. It takes a key, a key with *, or a filter. Remedy: give the name of a setting; se cfg get ''*'' lists them all.'
         topic: settings.query
-      - kind: error
-        text: 'A part of SE sent a message about the settings that another part cannot read. Remedy: run RUNME setup install, so that all parts of SE have one version.'
-        topic: settings.message
       - kind: error
         text: 'No setting has this name. Remedy: look the name up with se cfg get ''*'', then correct it.'
         topic: settings.key.unknown
@@ -3173,7 +3319,7 @@
         name: settings.agent-change
         remedy: tell the person to type /se-config
     title: Settings
-  hash: 82ee04248b93
+  hash: 52fd413a239e
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item

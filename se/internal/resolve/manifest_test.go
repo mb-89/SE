@@ -224,6 +224,16 @@ func TestManifestErrors(t *testing.T) {
 	refusal(t, "two manifests", err, "tank.a", "root/a.yaml")
 }
 
+// ER1.4, new 6.5 sentence: the ID of an error may start with the first word of a request that the module answers.
+func TestIDOfARequestName(t *testing.T) {
+	const add = "errors:\n  - {id: notes.no-text, description: d, remedy: r}\nports:\n  "
+	if _, err := resolve.Parse("x.yaml", []byte(minimal+add+"add: {port: answer request answer, name: notes/add}\n")); err != nil {
+		t.Errorf("a module that answers notes/add: %v", err)
+	}
+	_, err := resolve.Parse("x.yaml", []byte(minimal+add+"add: {port: call request answer, name: notes/add}\n"))
+	refusal(t, "a module that asks notes/add", err, "errors[0].id")
+}
+
 // M5: the item of a manifest carries its path, template, hash and fields, and one help entry per command,
 // parameter and guard before the extra entries.
 func TestItemCarriesTheManifest(t *testing.T) {

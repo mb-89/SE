@@ -200,6 +200,12 @@ errors:
   - id: resolve.port.bad
     description: SE cannot connect the port of a module, because its declaration is wrong.
     remedy: correct the port in the module.yaml that the line names
+  - id: msg.type
+    description: A part of SE got a message of a kind that it does not take.
+    remedy: run RUNME setup install, so that all parts of SE have one version; if the line comes again, report it as a fault of SE
+  - id: msg.version
+    description: Two parts of SE of different versions talk to each other, and one does not read the messages of the other.
+    remedy: run RUNME setup install, so that all parts of SE have one version
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

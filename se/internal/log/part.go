@@ -85,7 +85,7 @@ func Starter(told func(top string, n int), open func(top string, h sio.Hub) (hub
 		stop, err := p.Answer(NotesName, func(ask msg.Message) ([]msg.Message, error) {
 			n := store()
 			if n == nil {
-				return nil, &msg.Refusal{Cause: "this folder is no SE project, so SE keeps no note here",
+				return nil, &msg.Refusal{ID: "notes.no-project", Cause: "this folder is no SE project, so SE keeps no note here",
 					Expectation: "a note in an SE project", Remedy: "se new makes the folder an SE project"}
 			}
 			return n.Local(ask)

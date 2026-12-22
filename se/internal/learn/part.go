@@ -66,7 +66,7 @@ func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 		}
 		stop, err := p.Answer(notes.AddName, func(ask msg.Message) ([]msg.Message, error) {
 			if !project(top) {
-				return nil, &msg.Refusal{Cause: "this folder is no SE project, so SE keeps no note here",
+				return nil, &msg.Refusal{ID: "notes.no-project", Cause: "this folder is no SE project, so SE keeps no note here",
 					Expectation: "a note in an SE project", Remedy: "se new makes the folder an SE project; then send the note again"}
 			}
 			return add(l, ask)

@@ -43,6 +43,39 @@ help:
     text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
     see: [retro]
 
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: notes.no-text
+    description: The note is empty.
+    remedy: write the note after the command, like /se:note <text>
+  - id: notes.no-session
+    description: A note belongs to the session in which you write it, and this one comes from no session.
+    remedy: type /se:note in the chat, or se note in a shell of the session
+  - id: notes.no-project
+    description: This folder is no SE project, so SE keeps no note here.
+    remedy: run se new to make it one, or go to the folder of your project
+  - id: notes.no-id
+    description: The part of SE that keeps the notes gave no answer that names the note. The note may be lost.
+    remedy: write the note again; if the line comes again, run RUNME setup install
+  - id: notes.no-target
+    description: SE collects notes for a gate or for a retro, and the request names neither.
+    remedy: name the gate or the retro, or collect from within the session
+  - id: notes.person-only
+    description: The list of your open notes is for you alone. An agent does not read it.
+    remedy: look at the notes in the cockpit; se status N gives their number
+  - id: notes.report.unreadable
+    description: SE cannot open the report that it drafted from the notes.
+    remedy: check that the file is there and that you may read it, then collect again
+  - id: notes.report.form
+    description: SE cannot read the report on the notes, because its form was changed.
+    remedy: "keep the headings of the draft, and write one line key: value for each field"
+  - id: notes.report.incomplete
+    description: The report on the notes still has empty fields.
+    remedy: fill the fields that the line names, then collect again
+  - id: notes.report.issue
+    description: The report names an issue that SE could not read.
+    remedy: check the number of the issue in the report
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Learn"

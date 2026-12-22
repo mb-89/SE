@@ -92,7 +92,7 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
-				return nil, &msg.Refusal{ID: "settings.message", Cause: name + " got no request", Expectation: "a request message", Remedy: "send a request"}
+				return nil, &msg.Refusal{ID: "msg.type", Cause: name + " got no request", Expectation: "a request message", Remedy: "send a request"}
 			}
 			return fn(r)
 		})
@@ -287,7 +287,7 @@ func InForce(v sio.Value, chat string) (map[string]*msg.Settings, error) {
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Settings)
 		if !ok {
-			return nil, &msg.Refusal{ID: "settings.message", Cause: Name + " holds a " + msg.NameOf(m) + ", not a settings message",
+			return nil, &msg.Refusal{ID: "msg.type", Cause: Name + " holds a " + msg.NameOf(m) + ", not a settings message",
 				Expectation: Name + " holds settings", Remedy: "fix the writer of " + Name}
 		}
 		if s.Session == "" || s.Session == chat { // a chat's own values come after the project's

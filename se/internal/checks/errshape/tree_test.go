@@ -15,7 +15,7 @@ import (
 // moved are the folders whose errors all have their IDs, from se/. Each move card of ER1 adds its own.
 func moved() []string {
 	return []string{"internal/hub", "internal/agent", "internal/mcp", "internal/io", "internal/module", "internal/tools", "cmd/se-hook", "cmd/se-hub",
-		"internal/settings", "internal/resolve"}
+		"internal/settings", "internal/resolve", "internal/learn/notes", "internal/log"}
 }
 
 // ER1.2 and ER1.3, new 6.5 sentence: err.shape gives no finding for the folders of moved. That se help shows each declared ID

@@ -110,9 +110,6 @@ errors:
   - id: settings.query
     description: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
     remedy: give the name of a setting; se cfg get '*' lists them all
-  - id: settings.message
-    description: A part of SE sent a message about the settings that another part cannot read.
-    remedy: run RUNME setup install, so that all parts of SE have one version
   - id: settings.key.unknown
     description: No setting has this name.
     remedy: look the name up with se cfg get '*', then correct it

@@ -273,7 +273,7 @@ func parseRefusal(line int, what string) error {
 	if line > 0 {
 		where = fmt.Sprintf("line %d of the notes report body", line)
 	}
-	return &msg.Refusal{Cause: where + " " + what, Expectation: "the file as SE drafted it, with the values filled",
+	return &msg.Refusal{ID: "notes.report.form", Cause: where + " " + what, Expectation: "the file as SE drafted it, with the values filled",
 		Remedy: "keep the headings of the draft; write one \"key: value\" line per field"}
 }
 
@@ -334,7 +334,7 @@ func (rp Reporter) issue(number int, body string) error {
 	}
 	it, ok := answerOf(a).(*msg.Item)
 	if !ok {
-		return &msg.Refusal{Cause: fmt.Sprintf("host/issues answered the read of issue %d with no item", number),
+		return &msg.Refusal{ID: "notes.report.issue", Cause: fmt.Sprintf("host/issues answered the read of issue %d with no item", number),
 			Expectation: "host/issues answers a read with the issue", Remedy: "check the forge door (VC3.1)"}
 	}
 	old, _, _ := strings.Cut(it.Body, "\n\n"+ReportHeading+"\n")
