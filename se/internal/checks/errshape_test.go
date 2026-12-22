@@ -160,7 +160,12 @@ func TestErrShapeStopsOnlyTheNew(t *testing.T) {
 	if err := x.VCS.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	for add, want := range map[string]int{"// A comment.\n": 0, "var d = cli.Fail(\"\", \"d\", \"r\")\n": 1} {
+	// The new one first: SE never looked at this project before, and the place stops the push all the same.
+	for _, c := range []struct {
+		add  string
+		want int
+	}{{"var d = cli.Fail(\"\", \"d\", \"r\")\n", 1}, {"// A comment.\n", 0}} {
+		add, want := c.add, c.want
 		_ = x.Files.(*files.Fake).Seed(bare, []byte(plantErr()[bare]+add))
 		if _, err := x.VCS.(*vcs.Fake).CommitAll("work", false); err != nil {
 			t.Fatal(err)
