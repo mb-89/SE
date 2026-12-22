@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,6 +29,27 @@ type kept struct {
 	in   io.WriteCloser
 	out  *bufio.Reader
 	errs *bytes.Buffer // the process's stderr: "not a git repository" ends it at once
+	at   place         // the repository that the process reads
+}
+
+// place is what tells a repository from another one made later at the same path: its folder, and its config file as it is
+// written. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
+type place struct {
+	dir    os.FileInfo
+	config string
+}
+
+func placeOf(dir string) place {
+	p := place{}
+	p.dir, _ = os.Stat(dir)
+	if fi, err := os.Stat(filepath.Join(dir, ".git", "config")); err == nil {
+		p.config = fmt.Sprint(fi.Size(), " ", fi.ModTime().UnixNano())
+	}
+	return p
+}
+
+func (p place) same(q place) bool {
+	return p.config == q.config && (p.dir == nil) == (q.dir == nil) && (p.dir == nil || os.SameFile(p.dir, q.dir))
 }
 
 // errMissing: the kept process does not have the object asked for.
@@ -75,8 +98,12 @@ func (k *kept) stop() error {
 func (k *kept) ask(dir string, env []string, verb, obj string) (id, typ string, body []byte, err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if now := placeOf(dir); k.cmd != nil && !k.at.same(now) {
+		_ = k.stop()
+	}
 	for try := 0; try < 2; try++ {
 		if k.cmd == nil {
+			k.at = placeOf(dir)
 			if err = k.start(dir, env); err != nil {
 				return
 			}
