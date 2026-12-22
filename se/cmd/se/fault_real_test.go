@@ -223,9 +223,8 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 	stands := func() bool { p := r.pid(); return p != old && p != 0 }
 	checked := func() {
 		t.Helper()
-		at := time.Now()
 		if got := r.hook(); got != "deny" {
-			t.Fatalf("hook %d in the handover, after %s: %q; want the guard's answer", n, time.Since(at), got)
+			t.Fatalf("hook %d in the handover: %q; want the guard's answer", n, got)
 		}
 		n++
 	}
