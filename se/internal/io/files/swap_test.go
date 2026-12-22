@@ -12,13 +12,17 @@ import (
 type lockedDisk struct {
 	files   map[string]string
 	running map[string]bool
-	held    time.Duration // how long another program holds a file that is no program
+	scanned bool          // another program holds the new file, .tmp, as a virus scanner does
+	held    time.Duration // how long another program holds .tmp, or a file that is no program
 	waited  time.Duration
 }
 
 func (d *lockedDisk) rename(from, to string) error {
-	if d.running[to] {
+	if d.running[to] || d.scanned && from == ".tmp" {
 		return &fs.PathError{Op: "rename", Path: to, Err: fs.ErrPermission}
+	}
+	if _, there := d.files[from]; !there {
+		return &fs.PathError{Op: "rename", Path: from, Err: fs.ErrNotExist}
 	}
 	d.files[to] = d.files[from]
 	delete(d.files, from)
@@ -32,6 +36,7 @@ func (d *lockedDisk) disk() disk {
 	return disk{d.rename, func(err error) bool { return errors.Is(err, fs.ErrPermission) }, func(w time.Duration) {
 		if d.waited += w; d.waited >= d.held { // the reader lets go
 			clear(d.running)
+			d.scanned = false
 		}
 	}}
 }
@@ -70,5 +75,24 @@ func TestSwapWaitsForAReader(t *testing.T) {
 		if !whole && (!errors.Is(err, fs.ErrPermission) || d.files["a.yaml"] != "old" || len(d.files) != 2 || d.waited > 2*patience) {
 			t.Errorf("held for %v: %v after %v, files %v; want the refusal of the system within %v", held, err, d.waited, d.files, 2*patience)
 		}
+	}
+}
+
+// A scanner that holds the new program for a moment delays the swap. One that holds it on and on ends it, and the old
+// program is in its place again, whether it runs or not.
+func TestSwapKeepsAProgram(t *testing.T) {
+	for held, want := range map[time.Duration]string{30 * time.Millisecond: "build B", time.Hour: "build A"} {
+		for _, runs := range []bool{false, true} {
+			d := &lockedDisk{files: map[string]string{"se.exe": "build A", ".tmp": "build B"}, running: map[string]bool{"se.exe": runs},
+				scanned: true, held: held}
+			err := d.disk().swap(".tmp", "se.exe")
+			if d.files["se.exe"] != want || (err == nil) != (want == "build B") || d.waited > 2*patience {
+				t.Errorf("held for %v, runs %v: %v after %v, files %v; want se.exe %s", held, runs, err, d.waited, d.files, want)
+			}
+		}
+	}
+	d := &lockedDisk{files: map[string]string{".tmp": "build A"}, running: map[string]bool{}, scanned: true, held: 30 * time.Millisecond}
+	if err := d.disk().swap(".tmp", "se.exe"); err != nil || d.files["se.exe"] != "build A" { // the first install
+		t.Errorf("no program yet: %v, files %v; want se.exe build A", err, d.files)
 	}
 }

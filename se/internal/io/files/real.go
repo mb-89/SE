@@ -424,24 +424,28 @@ func (d disk) patient(do func() error) error {
 
 // swap renames tmp over full. On Windows another program may hold full. A program that runs is never let go, so its
 // file moves aside at once to the first of <name>.old, <name>.old1, ... that swap can take, and keeps its image under
-// that name; a later swap replaces that file once it no longer runs (HUB1.12). Any other file is held for a moment
-// only: swap waits for it, and moves nothing aside.
+// that name; a later swap replaces that file once it no longer runs (HUB1.12). Any other file, tmp too, is held for a
+// moment only: swap waits for it. When the wait does not help, the program goes back to its place.
 func (d disk) swap(tmp, full string) error {
 	err := d.rename(tmp, full)
 	if err == nil || !d.busy(err) {
 		return err
 	}
-	if !strings.EqualFold(filepath.Ext(full), ".exe") {
-		return d.patient(func() error { return d.rename(tmp, full) })
-	}
+	put := func() error { return d.patient(func() error { return d.rename(tmp, full) }) }
 	for i := range asideMax {
+		if !strings.EqualFold(filepath.Ext(full), ".exe") {
+			break
+		}
 		aside := full + ".old"
 		if i > 0 {
 			aside += strconv.Itoa(i)
 		}
 		if d.rename(full, aside) == nil {
-			return d.rename(tmp, full)
+			if err = put(); err != nil {
+				err = errors.Join(err, d.patient(func() error { return d.rename(aside, full) }))
+			}
+			return err
 		}
 	}
-	return err
+	return put()
 }
