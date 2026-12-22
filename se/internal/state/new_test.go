@@ -45,3 +45,11 @@ func TestNewWithNoGitIdentity(t *testing.T) {
 		t.Fatalf("%q\nwant %q", errs.String(), want)
 	}
 }
+
+// se new in a repository makes a repository inside it: the answer says that this one does not hold its files.
+func TestNewInsideARepository(t *testing.T) {
+	x, _, _ := project(t, "work")
+	if a := New(x, []string{"demo"}); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "demo is a repository inside this one") {
+		t.Errorf("%+v", a)
+	}
+}

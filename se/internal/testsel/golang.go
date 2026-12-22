@@ -257,8 +257,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			return slices.Contains(files, c) || isGone && (was == dirs[ip] || !strings.HasSuffix(c, "_test.go") &&
 				slices.ContainsFunc(deps, func(d string) bool { return dirs[d] == was }))
 		})
+		wanted := slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool {
+			return s.ask.Wants(path.Join(dirs[ip], f) + "::" + buildName)
+		})
 		if len(tests) == 0 {
-			if touched && slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool { return s.ask.Wants(path.Join(dirs[ip], f)) }) {
+			if touched && wanted {
 				build = append(build, ip)
 			}
 			continue
@@ -305,8 +308,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		for _, id := range c.Run {
 			g.tests = append(g.tests, byID[id])
 		}
-		if len(g.tests) > 0 {
+		switch {
+		case len(g.tests) > 0:
 			todo = append(todo, g)
+		case wanted && len(s.ask.Names) > 0: // its code is named, and no test of it
+			build = append(build, ip)
 		}
 	}
 	kept := func(ip, id, inputs string) bool { // a pass is kept; for every test, it holds for the rest of the tree too

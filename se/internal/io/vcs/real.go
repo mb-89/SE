@@ -164,7 +164,8 @@ func Top(dir string) string {
 
 // Line is the line of git's message that says what happened, as SE answers in one line (C43): for a refused push
 // the remote's reason (C37), its first "remote:" line or else its "! [rejected]" line; for anything else the first
-// line that is not blank, a hint, a warning or the "To <url>" line of a push. The module's errors keep git's text.
+// line that is not blank, a hint, a warning or the "To <url>" line of a push, with the first name of a list below it.
+// The module's errors keep git's text.
 func Line(err error) string {
 	ls := lines(err.Error())
 	for _, prefix := range []string{"remote: ", "! ["} {
@@ -174,8 +175,11 @@ func Line(err error) string {
 			}
 		}
 	}
-	for _, l := range ls {
+	for i, l := range ls {
 		if !strings.HasPrefix(l, "hint:") && !strings.HasPrefix(l, "warning:") && !strings.HasPrefix(l, "To ") {
+			if strings.HasSuffix(l, ":") && i+1 < len(ls) { // the names stand below it
+				l += " " + ls[i+1]
+			}
 			return l
 		}
 	}
@@ -239,8 +243,20 @@ func (r *Real) Commit(message string, trailers sio.Trailers, paths []string) (st
 	if strings.TrimSpace(st) == "" {
 		return "", errors.New("nothing to commit, working tree clean")
 	}
-	if _, err := r.git("", append([]string{"add", "-A"}, spec...)...); err != nil {
+	there, err := r.git("", append([]string{"ls-files", "-z", "--cached", "--others", "--exclude-standard"}, spec...)...)
+	if err != nil {
 		return "", err
+	}
+	fs := names(there)
+	// a deletion that is staged leaves nothing to add, and git add refuses a path that is nowhere
+	add := r.pathspec(slices.DeleteFunc(slices.Clone(paths), func(p string) bool {
+		p = path.Clean(p)
+		return p != "." && !slices.ContainsFunc(fs, func(f string) bool { return f == p || strings.HasPrefix(f, p+"/") })
+	}))
+	if add != nil { // git add -A with no path takes the whole tree
+		if _, err := r.git("", append([]string{"add", "-A"}, add...)...); err != nil {
+			return "", err
+		}
 	}
 	if _, err := r.git(Message(message, trailers), append([]string{"commit", "-q", "-F", "-"}, spec...)...); err != nil {
 		return "", err
@@ -636,20 +652,38 @@ func folder(dir string) error {
 	return nil
 }
 
+// aside is the name of the entry that Stash makes: the working trees of a repository share one list, so it names the tree.
+func (r *Real) aside() string { return "se: put aside in " + r.Dir }
+
 // Stash: see sio.VersionControl. It compares refs/stash before and after: git stash push makes no entry when there is no
 // change.
 func (r *Real) Stash() (bool, error) {
 	before, _ := r.git("", "rev-parse", "-q", "--verify", "refs/stash")
-	if _, err := r.git("", append([]string{"stash", "push", "-q", "-m", "se: put aside"}, r.all()...)...); err != nil {
+	if _, err := r.git("", append([]string{"stash", "push", "-q", "-m", r.aside()}, r.all()...)...); err != nil {
 		return false, err
 	}
 	after, _ := r.git("", "rev-parse", "-q", "--verify", "refs/stash")
 	return after != before, nil
 }
 
-// Unstash: see sio.VersionControl. --index gives back what was staged as staged.
+// Unstash: see sio.VersionControl. --index gives back what was staged as staged. ErrNotFound: nothing is put aside. Any
+// other error names the entry, which stays.
 func (r *Real) Unstash() error {
-	return r.run("", "stash", "pop", "-q", "--index")
+	out, err := r.git("", "stash", "list", "-z", "--no-show-signature", "--format=%gd %gs")
+	if err != nil {
+		return err
+	}
+	for _, l := range names(out) {
+		entry, name, _ := strings.Cut(l, " ")
+		if !strings.HasSuffix(name, ": "+r.aside()) {
+			continue
+		}
+		if err := r.run("", "stash", "pop", "-q", "--index", entry); err != nil {
+			return fmt.Errorf("%s holds the changes: %w", entry, err)
+		}
+		return nil
+	}
+	return fmt.Errorf("no stash entry %q: %w", r.aside(), sio.ErrNotFound)
 }
 
 // Push answers the remote's reason, unchanged, when the push is refused (C26).
@@ -711,9 +745,28 @@ func (r *Real) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 	return strings.TrimSpace(id), nil, err
 }
 
+// FastForward: see sio.VersionControl. When another working tree has the branch checked out, its files move too. A tree
+// with changes that are not committed holds the branch, also when there is nothing to move: sio.Refused.
 func (r *Real) FastForward(branch, id string) error {
 	if b, _ := r.Branch(); b == branch {
 		return fmt.Errorf("fatal: %s is checked out", branch)
+	}
+	other, err := r.treeOn(branch)
+	if err != nil {
+		return err
+	}
+	if other != nil {
+		changed, err := other.git("", "status", "--porcelain", "-z", "--untracked-files=no")
+		if err != nil {
+			return err
+		}
+		if changed != "" {
+			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", with changes that are not committed"}
+		}
+		if err := other.run("", "merge", "-q", "--ff-only", id); err != nil { // an untracked file is in the way
+			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", which cannot move: " + Line(err)}
+		}
+		return nil
 	}
 	old, err := r.git("", "rev-parse", "--verify", "-q", "refs/heads/"+branch)
 	if err != nil { // a missing branch starts at id
@@ -724,6 +777,22 @@ func (r *Real) FastForward(branch, id string) error {
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
 	}
 	return r.run("", "update-ref", "refs/heads/"+branch, id, strings.TrimSpace(old))
+}
+
+// treeOn gives the other working tree that has the branch checked out; nil: none, or one whose folder is gone.
+func (r *Real) treeOn(branch string) (*Real, error) {
+	out, err := r.git("", "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil, err
+	}
+	for _, tree := range strings.Split(out, "\n\n") {
+		ls := lines(tree)
+		if len(ls) > 0 && slices.Contains(ls, "branch refs/heads/"+branch) &&
+			!slices.ContainsFunc(ls, func(l string) bool { return strings.HasPrefix(l, "prunable") }) {
+			return &Real{Dir: filepath.FromSlash(strings.TrimPrefix(ls[0], "worktree ")), Env: r.Env}, nil
+		}
+	}
+	return nil, nil
 }
 
 func (r *Real) BranchDelete(name string) error {
