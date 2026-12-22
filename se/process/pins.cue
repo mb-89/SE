@@ -1,5 +1,5 @@
 // The pins of the guidance (PS1.2 G6): each use's notes with the digest of their text.
-// SE's own are written by `go test ./internal/process -run TestInstalledPins -update`.
+// SE's own are written by `se test --update se/internal/process/guidance_test.go::TestInstalledPins`.
 package model
 
 pins: {

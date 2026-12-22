@@ -46,10 +46,12 @@ in: {
 	][0]
 }
 
-_rank: {critical: 0, error: 1}
+// severities ranks the severities that the agent gets back. Go hands the rule no other finding: a project has
+// thousands, and the rule takes seconds for them.
+severities: {critical: 0, error: 1}
 
-_open: [for f in in.findings if _rank[f.severity] != _|_ {
-	rank: _rank[f.severity]
+_open: [for f in in.findings if severities[f.severity] != _|_ {
+	rank: severities[f.severity]
 	rule: f.rule
 	where: [
 		if f.path != _|_ if f.line != _|_ if f.line > 0 {"\(f.path):\(f.line)"},
@@ -109,7 +111,7 @@ out: lines: [
 	for q in _q {"waiting for you: \(q) " + [if q == 1 {"item"}, "items"][0]},
 	if len(_sorted) > 0 {"open: " + (#more & {
 		xs: [for f in _sorted {
-			"\([for k, v in _rank if v == f.rank {
+			"\([for k, v in severities if v == f.rank {
 				k
 			}][0]) " + (#cut & {
 				s: f.rule

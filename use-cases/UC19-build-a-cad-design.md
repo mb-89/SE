@@ -1,5 +1,6 @@
 ---
 kind: use-case
+state: backlogged
 id: UC19
 title: "Build a CAD design"
 ---

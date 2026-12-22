@@ -12,6 +12,7 @@ package msg
 import (
 	_ "embed"
 	"reflect"
+	"strings"
 )
 
 // ContractsCUE is the catalog that SE is built with. msg/contract compiles it. SE does not embed the examples.
@@ -52,6 +53,17 @@ func SetStamp(m Message, s Stamp) {
 	v.FieldByName("V").SetInt(int64(s.V))
 	v.FieldByName("At").SetString(s.At)
 	v.FieldByName("Source").SetString(s.Source)
+}
+
+// Field gives the text field of m whose JSON name is field; "" when m has none.
+func Field(m Message, field string) string {
+	v := reflect.ValueOf(m).Elem()
+	for i := range v.NumField() {
+		if name, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("json"), ","); name == field && v.Field(i).Kind() == reflect.String {
+			return v.Field(i).String()
+		}
+	}
+	return ""
 }
 
 // Reply is the hub's reply to a request: an answer, or a refusal (#Reply). Exactly one of the two is set. CUE

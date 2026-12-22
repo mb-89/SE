@@ -12,9 +12,9 @@ var idForm = regexp.MustCompile(`^REQ-[0-9A-Z]{5}$`)
 
 // T1 (VC2.6, card): the agent's MCP tool se_id gives a new ID of the prefix's form, through ids/take.
 func TestAgentTakesAnID(t *testing.T) {
-	x, _ := publishWorld(t, "")
+	x := hubWorld(t)
 	daemon(t, x)
-	text, isErr := callTool(t, x, nil, "se_id", `{"prefix": "REQ"}`)
+	text, isErr := callTool(t, x, "se_id", `{"prefix": "REQ"}`)
 	if isErr || !idForm.MatchString(strings.TrimSpace(text)) {
 		t.Fatalf("se_id: %q, error %v", text, isErr)
 	}

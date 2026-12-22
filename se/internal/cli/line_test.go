@@ -199,7 +199,7 @@ func TestParserIsGenerated(t *testing.T) {
 			continue
 		}
 		tool, _ := reg.Get(name)
-		args, err := cli.Parse(tool, ex.words[len(strings.Fields(name)):])
+		args, _, err := cli.ParseCorrected(tool, ex.words[len(strings.Fields(name)):])
 		if err != nil {
 			t.Errorf("%s: %v", ex.line, err)
 			continue
@@ -223,7 +223,7 @@ func TestParserIsGenerated(t *testing.T) {
 		w := strings.Fields(c.line)
 		name, _ := l.Find(w)
 		tool, _ := reg.Get(name)
-		_, err := cli.Parse(tool, w[len(strings.Fields(name)):])
+		_, _, err := cli.ParseCorrected(tool, w[len(strings.Fields(name)):])
 		if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, c.cause) {
 			t.Errorf("se %s: the cause %q does not name %s", c.line, r.Cause, c.cause)
 		}
@@ -389,7 +389,7 @@ func TestStatusReadsWorkState(t *testing.T) {
 	h := fakehub.New(t, "shell")
 	l := cli.Line{Tools: reg, Hub: h.Hub()}
 	code, out, errs := run(l, "status")
-	if code != 0 || out != "Q ? N ? S ? I ? W ? E ? C ?\n" || !strings.Contains(errs, "no element writes work/state yet") {
+	if code != 0 || out != "Q ? N ? S ? I ? W ? E ? C ?\n" || !strings.Contains(errs, "not checked: work/state is missing") {
 		t.Errorf("the default: %d %q %q", code, out, errs)
 	}
 	h = fakehub.New(t, "shell")
@@ -459,8 +459,8 @@ func TestStatusFilter(t *testing.T) {
 	h = fakehub.New(t, "shell") // the default: every count is not known
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "C")
 	if code != 0 || out != "C??  open findings: critical; more: the findings below\n"+
-		"     no findings\n" ||
-		!strings.Contains(errs, "no element writes work/state yet") {
+		"     not known: no check of the whole tree ran; se check --all runs it\n" ||
+		!strings.Contains(errs, "not checked: work/state is missing") {
 		t.Errorf("the default: %d %q %q", code, out, errs)
 	}
 }

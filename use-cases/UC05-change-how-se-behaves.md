@@ -2,6 +2,7 @@
 kind: use-case
 id: UC5
 title: "Change how SE behaves"
+traces: [Story 3.1]
 ---
 
 # UC5 Change how SE behaves

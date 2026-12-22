@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """Pugh engine: totals, vetoes, the suggestion, the Pareto front, weak spots and sensitivity.
 
 Usage: pugh.py CRITERIA.json MARKS.json [--datum L0] [--prefer L2] [--json OUT.json]

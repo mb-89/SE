@@ -285,6 +285,23 @@ func TestClientsShareTheResident(t *testing.T) {
 	if v, err := portOf(t, b.client("/work/b", nil), "agent").Read("work/state"); err != nil || v.Provided {
 		t.Errorf("another workspace reads the value: %+v %v", v, err)
 	}
+	checks := portOf(t, first, "checks") // a set in groups: a change of one, and the counts, which hold no member
+	if err := checks.Write(findingsSet, found("a.md", 1, "error"), found("b.md", 1, "warning")); err != nil {
+		t.Fatal(err)
+	}
+	err = checks.Change(findingsSet, []string{"a.md"}, func(now []msg.Message) ([]msg.Message, error) {
+		if len(now) != 1 {
+			t.Errorf("the change got %d members; want the 1 of a.md", len(now))
+		}
+		return nil, nil
+	})
+	if v, cerr := portOf(t, second, "pages").Count(findingsSet); err != nil || cerr != nil || len(v.Messages) != 0 ||
+		v.Counts["error"] != 0 || v.Counts["warning"] != 1 {
+		t.Errorf("the counts after a change of a.md: %+v %v %v; want 1 warning", v, err, cerr)
+	}
+	if v, err := portOf(t, second, "pages").Read(findingsSet, "b.md"); err != nil || len(v.Messages) != 1 {
+		t.Errorf("the group b.md: %+v %v; want 1 member", v, err)
+	}
 	child := b.client("/tmp/worktree", first.ChildEnv())
 	if v, err := portOf(t, child, "agent").Read("work/state"); err != nil || !v.Provided {
 		t.Errorf("a program of the first se, in another folder: %+v %v; want its workspace", v, err)

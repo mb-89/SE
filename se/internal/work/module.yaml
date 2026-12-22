@@ -18,22 +18,6 @@ commands:
       tool: merges, asks the checks and pushes the agent's work
     request: push/package
     replaces: [git push by the agent]
-  - name: plan publish
-    purpose: keep the package issues of the forge in step with the blessed plan
-    help: One issue per package of the cut, in plan order, with its blocked-by links. A dry run counts and writes nothing; write writes. An issue that waits for the person keeps its text.
-    places:
-      tool: publishes the plan to the package issues, or counts what it would write
-    request: plan/publish
-    inputs:
-      - name: write
-        type: bool
-        help: write to the forge; without it, a dry run
-      - name: iter
-        type: text
-        help: the iteration, for example 2; without it, from the folder of the cut
-      - name: cut
-        type: text
-        help: the path of the cut; without it, ch6/i<n>/packages.yaml of the highest n
   - name: status
     purpose: print the status summary, or the counts and items a filter selects
     help: "Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S."
@@ -47,10 +31,6 @@ commands:
         help: "the counts to list - for example S, kind: S, or W or E"
         positional: true
 parameters:
-  - key: plan.repos
-    type: list
-    default: []
-    help: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
   - key: plan.deadline
     type: text
     default: ""
@@ -88,7 +68,6 @@ ports:
   backlog: {port: answer request verdict, name: work/backlog}
   unbacklog: {port: answer request answer, name: work/unbacklog}
   plan-bless: {port: answer request verdict, name: plan/bless}
-  publish: {port: answer request answer, name: plan/publish}
   verdict: {port: call request verdict, name: checks/verdict}
   guard: {port: call action verdict, name: guard/check}
   start: {port: call request session, name: session/start}
@@ -102,12 +81,10 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".gitignore"}
-  - {path: ".se/sessions/", local: true}
   - {path: "docs/changes/", format: change/1}
   - {path: ".se/handover.md", format: handover/1, local: true}
   - {path: "process/"}
-  - {path: "se.yaml"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/work]
+code: [internal/work, internal/delegate, internal/issues]
 part: true

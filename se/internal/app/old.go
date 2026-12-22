@@ -12,7 +12,7 @@ import (
 // The old commands of iteration 1 (RG1.2 L9). The command line comes from the manifests now (internal/cli, Line);
 // the old TOML registry is gone. The old commands stay here, hidden, until the packages that rebuild their elements
 // remove them: se -h does not list them, and they run only under a name that no manifest declares. se mcp serves
-// the agent tools of the manifests, not these (RG1.3). registry/old-tools.yaml says what becomes of each.
+// the agent tools of the manifests, not these (RG1.3).
 
 // oldTool is one old command: its name, what it is for with its usage, and whether se runs it.
 type oldTool struct {
@@ -36,11 +36,10 @@ func oldHelp() map[string]string {
 		"new":         "start an SE project, or write what an SE project lacks in this repository: se new [<name>]",
 		"push":        "push the work to the dev branch (se push dev) or to the release branch (se push release)",
 		"raid":        "add or close an entry of the RAID register docs/raid.md: se raid add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>",
-		"retro":       "run a retro over the chats since the last retro",
 		"showcase":    "show SE at work: a scratch project in the temp folder, and your agent with the SE agent on a small goal",
 		"state":       "show the steps done, open and next: se state [--json]",
 		"step":        "mark a step done without its tool: se step done <id> --reason <why>",
-		"test":        "run the tests the changes affect: se test [--all]",
+		"test":        "run the tests: se test (what the change touches) | --all | <test, file or folder>... | --update <golden test>...",
 		"release-run": "merge the default branch into the release branch in the background: se release starts it",
 		"trace":       "check the trace from requirements to tests: se trace <id>",
 		"version":     "show the version of SE and of its installed files",

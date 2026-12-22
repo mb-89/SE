@@ -167,6 +167,7 @@ sentinel:
 		t.Fatalf("Parse: %v", err)
 	}
 	h := fakehub.New(t, Instance)
+	h.Given(SettingsName, "settings/a-session-setting.yaml")
 	e := NewFrom(h.Port(), session, append(manifests(t), m))
 	stop, err := e.Serve()
 	if err != nil {

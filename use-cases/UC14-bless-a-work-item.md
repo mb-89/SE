@@ -2,6 +2,7 @@
 kind: use-case
 id: UC14
 title: "Bless a work item"
+traces: [Story 10]
 ---
 
 # UC14 Bless a work item

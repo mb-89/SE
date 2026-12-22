@@ -3,7 +3,6 @@ package resolve_test
 import (
 	"bytes"
 	"encoding/json"
-	"flag"
 	"os"
 	"testing"
 
@@ -12,14 +11,13 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
+	"se/internal/testkit/golden"
 )
 
-// The contract tests of registry/manifests for its writer (contracts.md, process). Run `go test ./internal/registry
-// -update` after a change of a built-in manifest: it writes the default fixture again.
+// The contract tests of registry/manifests for its writer (contracts.md, process). Run
+// `se test --update se/internal/resolve` after a change of a built-in manifest: it writes the default fixture again.
 
 const defaultFixture = "item/manifests-built-into-se.yaml"
-
-var update = flag.Bool("update", false, "write the fixture "+defaultFixture+" from the built-in manifests")
 
 func builtinValue(t *testing.T) []*msg.Item {
 	t.Helper()
@@ -82,12 +80,12 @@ func TestWritesExampleSeH(t *testing.T) {
 // C2: Writes the default: with only the inputs of the default, the value equals the default.
 func TestWritesTheDefault(t *testing.T) {
 	items := builtinValue(t)
-	if *update {
+	if golden.Renew() {
 		writeFixture(t, items)
 	}
 	want := kit.Load(t, defaultFixture)
 	if len(want) != len(items) {
-		t.Fatalf("%d items, the default has %d; run go test ./internal/resolve -update", len(items), len(want))
+		t.Fatalf("%d items, the default has %d; remedy: %s", len(items), len(want), golden.Remedy(t))
 	}
 	for i, w := range want {
 		wi, ok := w.(*msg.Item)
@@ -95,7 +93,7 @@ func TestWritesTheDefault(t *testing.T) {
 			t.Fatalf("the default holds a %T", w)
 		}
 		if a, b := comparable(t, items[i]), comparable(t, wi); !bytes.Equal(a, b) {
-			t.Errorf("item %d differs from the default; run go test ./internal/resolve -update\n got %s\nwant %s", i, a, b)
+			t.Errorf("item %d differs from the default; remedy: %s\n got %s\nwant %s", i, golden.Remedy(t), a, b)
 		}
 	}
 }
@@ -137,7 +135,7 @@ func writeFixture(t *testing.T, items []*msg.Item) {
 	}
 	var out bytes.Buffer
 	out.WriteString("# registry/manifests, the default: the manifests built into SE. Written by\n")
-	out.WriteString("# go test ./internal/resolve -update; do not edit it by hand.\n")
+	out.WriteString("# se test --update se/internal/resolve; do not edit it by hand.\n")
 	enc := yaml.NewEncoder(&out)
 	enc.SetIndent(2)
 	if err := enc.Encode(list); err != nil {
@@ -146,5 +144,5 @@ func writeFixture(t *testing.T, items []*msg.Item) {
 	if err := os.WriteFile("../msg/kit/fixtures/"+defaultFixture, out.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Fatalf("wrote %s; run the tests again without -update", defaultFixture)
+	t.Skipf("wrote %s", defaultFixture)
 }

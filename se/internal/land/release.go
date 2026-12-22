@@ -23,7 +23,7 @@ import (
 func Settings() map[string]any { return map[string]any{"release.branch": "release"} }
 
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
-const owner = "checks"
+const owner = checks.ModuleName
 
 // PushRelease is `se push release` (C32). It reads the project settings and the defaults only, never a chat's (Q9).
 // It merges the committed dev branch into the release branch (`release.branch`) in a temporary tree (its commit,
@@ -56,11 +56,11 @@ func PushRelease(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 		return cli.Refuse(vcs.Line(err), "check out a branch, then se push release")
 	}
 	if start == "HEAD" { // no branch checked out: come back to the commit
-		log, err := x.VCS.Log("HEAD")
+		c, err := x.VCS.Head("HEAD")
 		if err != nil {
 			return cli.Fail("cannot read HEAD ("+vcs.Line(err)+")", "se push release again")
 		}
-		start = log[0].ID
+		start = c.ID
 	}
 	a := toRelease(x, schema, t, main, branch, remote)
 	if err := x.VCS.Checkout(start); err != nil {
@@ -71,13 +71,13 @@ func PushRelease(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 
 // toRelease does the push to release from the branch of the call; PushRelease checks that branch out again after it.
 func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
-	dev, err := x.VCS.Log(main)
+	dev, err := x.VCS.Head(main)
 	if err != nil {
 		return cli.Fail("cannot read "+main+" ("+vcs.Line(err)+")", "se push release again")
 	}
 	rel, err := x.VCS.Log(branch)
 	first := err != nil // no release branch yet: it starts from the dev branch
-	tip := dev[0].ID
+	tip := dev.ID
 	if !first {
 		tip = rel[0].ID
 	}
@@ -85,7 +85,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Refuse("cannot check out "+branch+" ("+vcs.Line(err)+")",
 			"move the untracked files that "+branch+" also holds out of the way, then se push release")
 	}
-	if !first && !slices.ContainsFunc(rel, func(c sio.Commit) bool { return c.ID == dev[0].ID }) {
+	if !first && !slices.ContainsFunc(rel, func(c sio.Commit) bool { return c.ID == dev.ID }) {
 		id, conflicts, err := x.VCS.Merge(main, "push "+main+" to "+branch, nil)
 		switch {
 		case err != nil:
@@ -113,7 +113,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Fail("cannot list the release tree ("+vcs.Line(err)+")", "se push release again")
 	}
 	// the project settings and the defaults only (Q9); the findings of files that are gone close
-	if _, _, err := checks.Paths(x, "", append(slices.Clip(files), checks.Gone(x, files)...)); err != nil {
+	if _, err := checks.Whole(x, "", files); err != nil {
 		return stopped(err, "check the release tree")
 	}
 	suite, err := testsel.All(x, files, tip)

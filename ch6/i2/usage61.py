@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """6.1 check (ad hoc, until the runner's case generator AT1.2 replaces it). Reads stories/story-*.md.
 Each row of a story's table has one usage under "## Usage", with the row's "You do" text as its heading. A row
 where SE does nothing needs no usage. A usage with a fenced block needs an "# expect:" line. A usage without a

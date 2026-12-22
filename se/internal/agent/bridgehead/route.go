@@ -35,13 +35,16 @@ func filters() map[string]bool {
 // Caught says whether the filter table catches the hook event.
 func Caught(event string) bool { return filters()[event] }
 
-// Place is what the route needs of the workspace of an event: its hub, its files, its state folder's notes and
-// the files port of the status band's feed (AB5; nil: no feed is written).
+// Place is what the route needs of the workspace of an event: its hub, its files, its state folder's notes, the
+// files port of the status band's feed (AB5; nil: no feed is written), and Prompt, which applies a typed prompt that
+// SE's shell commands answer (/se-config) and gives its text; false or nil: the prompt is the agent's alone.
 type Place struct {
 	Hub   sio.Hub
 	Files start.Reader
 	Notes typed.Notes
 	Feed  *statusbar.Writer
+
+	Prompt func(chat, prompt string) (string, bool)
 }
 
 // Bridge is the hook route of the local door (H1): the daemon's environment, and the workspace of a folder.
@@ -67,6 +70,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		Hook    string `json:"hook_event_name"`
 		Cwd     string `json:"cwd"`
 		Session string `json:"session_id"`
+		Prompt  string `json:"prompt"`
 	}
 	if json.Unmarshal(body, &m) != nil {
 		return pass()
@@ -92,6 +96,11 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		}
 	}
 	code, out, errs := RunWith(body, env, p.Hub, p.Files, p.Notes, p.Feed)
+	if m.Hook == "UserPromptSubmit" && p.Prompt != nil {
+		if text, ok := p.Prompt(m.Session, m.Prompt); ok { // the prompt goes on: the transcript keeps it for C04 error 4
+			out = strings.TrimSpace(out + "\n" + text)
+		}
+	}
 	return httpForm(m.Hook, code, out, errs)
 }
 

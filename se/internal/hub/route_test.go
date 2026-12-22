@@ -97,7 +97,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		stop, err := agent.Watch("findings/*", func(v sio.Value) {
 			mu.Lock()
 			defer mu.Unlock()
-			seen = append(seen, len(v.Messages))
+			seen = append(seen, v.Counts["info"]+v.Counts["warning"]+v.Counts["error"]+v.Counts["critical"])
 		})
 		if err != nil {
 			t.Fatalf("Watch: %v", err)
@@ -208,8 +208,10 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 		defer stop()
 		work := portOf(t, b, "work")
-		for range 2 {
-			if err := work.Write("work/state", one(t, "state/se-status.yaml")); err != nil {
+		for i := range 2 {
+			s := one(t, "state/se-status.yaml").(*msg.State)
+			s.Values["W"] = i
+			if err := work.Write("work/state", s); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -641,6 +643,19 @@ func TestRouterHasNoElements(t *testing.T) {
 				p != "se/internal/io" && !strings.HasPrefix(p, "se/internal/io/") {
 				t.Errorf("%s imports %s", f, p)
 			}
+		}
+	}
+}
+
+// A request that declares its own wait in contracts.cue is waited for that long; any other for the bus's wait.
+func TestARequestDeclaresItsWait(t *testing.T) {
+	names, err := embedded(t).Checker.Names()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]time.Duration{"retro/run": 10 * time.Minute, "notes/add": 5 * time.Second} {
+		if got := callWait(names[name], wait); got != want {
+			t.Errorf("%s waits %s; want %s", name, got, want)
 		}
 	}
 }

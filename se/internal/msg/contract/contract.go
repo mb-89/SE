@@ -8,12 +8,16 @@ package contract
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
@@ -52,7 +56,15 @@ type Checker struct {
 	root  cue.Value
 	types cue.Value
 	keeps map[string][2][]string // type -> the stamp fields it keeps: always, in an answer (MOD1.10)
+	hash  string                 // of the source it was compiled from
+	runs  atomic.Int64           // how many messages were checked
 }
+
+// Runs gives the number of messages checked so far: a test holds the cost of a step with it.
+func (c *Checker) Runs() int64 { return c.runs.Load() }
+
+// Hash gives the hash of the contracts the checker holds: two checkers with one hash accept the same messages.
+func (c *Checker) Hash() string { return c.hash }
 
 // New compiles the contracts SE is built with.
 func New() (*Checker, error) {
@@ -70,7 +82,9 @@ func Compile(src string) (*Checker, error) {
 			Remedy:      "fix se/internal/msg/contracts.cue or the examples.cue the cause names, and run go generate ./internal/msg",
 			Link:        msg.Contracts}
 	}
-	c := &Checker{src: src, next: make(chan *Checker, 1), ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{}}
+	sum := sha256.Sum256([]byte(src))
+	c := &Checker{src: src, next: make(chan *Checker, 1), ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{},
+		hash: hex.EncodeToString(sum[:])}
 	it, _ := root.LookupPath(cue.ParsePath("keeps")).Fields()
 	for it != nil && it.Next() {
 		var k [2][]string
@@ -84,6 +98,7 @@ func Compile(src string) (*Checker, error) {
 // Check checks one encoded message against the CUE definition of its type. It gives nil, or a *msg.Refusal that
 // names the first field, in the order of the definition, that breaks a rule.
 func (c *Checker) Check(data []byte) error {
+	c.runs.Add(1)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.used++; c.used == renewAfter {
@@ -348,8 +363,14 @@ func frame(cause string) error {
 // and answers.
 func (c *Checker) Names() (msg.Names, error) {
 	var doc struct {
-		Values   map[string]struct{ Type string }          `json:"values"`
-		Requests map[string]struct{ Asks, Answers string } `json:"requests"`
+		Values map[string]struct {
+			Type, Group, Count string
+			Event              bool
+		} `json:"values"`
+		Requests map[string]struct {
+			Asks, Answers string
+			Wait          int
+		} `json:"requests"`
 	}
 	for _, part := range []string{"values", "requests"} {
 		b, err := c.root.LookupPath(cue.ParsePath(part)).MarshalJSON()
@@ -364,7 +385,7 @@ func (c *Checker) Names() (msg.Names, error) {
 	}
 	out := msg.Names{}
 	for n, v := range doc.Values {
-		out[n] = msg.Name{Kind: msg.KindValue, Type: v.Type}
+		out[n] = msg.Name{Kind: msg.KindValue, Type: v.Type, Group: v.Group, Count: v.Count, Event: v.Event}
 	}
 	for n, r := range doc.Requests {
 		if _, twice := out[n]; twice {
@@ -372,7 +393,8 @@ func (c *Checker) Names() (msg.Names, error) {
 				Expectation: "a name is either a value or a request", Remedy: "rename one of the two in contracts.cue",
 				Link: msg.Contracts}
 		}
-		out[n] = msg.Name{Kind: msg.KindRequest, Type: r.Asks, Answers: r.Answers}
+		out[n] = msg.Name{Kind: msg.KindRequest, Type: r.Asks, Answers: r.Answers,
+			Wait: time.Duration(r.Wait) * time.Second}
 	}
 	return out, nil
 }

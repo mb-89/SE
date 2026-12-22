@@ -137,7 +137,11 @@ func (r Real) Post(at Standing, op string, body []byte) ([]byte, error) {
 	if at.Port == 0 {
 		return nil, ErrDown
 	}
-	return r.Doors.Post(at.Port, at.Token, Route+"/"+op, body, ClientWait)
+	limit := ClientWait
+	if op == opPing {
+		limit = startWait
+	}
+	return r.Doors.Post(at.Port, at.Token, Route+"/"+op, body, limit)
 }
 
 // newToken gives 32 random bytes in hex.

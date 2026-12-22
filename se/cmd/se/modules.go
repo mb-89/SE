@@ -15,7 +15,7 @@ import (
 // parts are the parts of the resident, in the order of their start: the sentinel first, so no hook passes before it.
 func parts(env map[string]string) []hub.NamedPart {
 	return []hub.NamedPart{
-		{Name: "sentinel", Run: sentinel()}, {Name: "steps", Run: stepsPart(env)}, {Name: "vc", Run: vcPart(env)},
+		{Name: "sentinel", Run: sentinel(env)}, {Name: "steps", Run: stepsPart(env)}, {Name: "vc", Run: vcPart(env)},
 		{Name: "band", Run: band(env)}, {Name: "sedoc", Run: sedoc.Run}, {Name: "answers", Run: answers(env)},
 		{Name: "checks", Run: part.Run}, {Name: "work", Run: work.Run},
 	}

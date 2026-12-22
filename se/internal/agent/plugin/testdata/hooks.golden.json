@@ -2,6 +2,7 @@
   "hooks": {
     "PostToolUse": [
       {
+        "matcher": "Write|Edit|MultiEdit",
         "hooks": [
           {
             "type": "command",
@@ -40,6 +41,7 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",
@@ -68,6 +70,7 @@
     ],
     "SessionEnd": [
       {
+        "matcher": "clear",
         "hooks": [
           {
             "type": "command",
@@ -108,16 +111,6 @@
           {
             "type": "command",
             "command": "/i/bin/se-hook --harness claude"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/i/bin/se hook Stop"
           }
         ]
       }

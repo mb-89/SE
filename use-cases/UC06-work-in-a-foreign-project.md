@@ -2,6 +2,7 @@
 kind: use-case
 id: UC6
 title: "Work in a foreign project"
+traces: [Story 4]
 ---
 
 # UC6 Work in a foreign project

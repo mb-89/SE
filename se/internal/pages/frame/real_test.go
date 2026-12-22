@@ -10,6 +10,7 @@ import (
 
 	"se/internal/io/clock"
 	"se/internal/io/programs"
+	"se/internal/testkit/real"
 )
 
 // The real suite meets obs, obs-html and the style (SE_REAL=1). It needs obs-html of the branch
@@ -18,23 +19,10 @@ import (
 //
 //	uv tool install "git+https://github.com/mb-89/obs-html@claude/se-ui-provisional" --with-executables-from obs
 //	git clone -b claude/se-ui-provisional https://github.com/mb-89/obs-html-style-generic
-const install = `uv tool install "git+https://github.com/mb-89/obs-html@claude/se-ui-provisional" --with-executables-from obs; ` +
-	`git clone -b claude/se-ui-provisional https://github.com/mb-89/obs-html-style-generic and set SE_OBS_STYLE to it`
 
 func realFrame(t *testing.T) Frame {
 	t.Helper()
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("real module: set SE_REAL=1")
-	}
-	for _, p := range []string{"obs-document", "obs-html"} {
-		if _, err := exec.LookPath(p); err != nil {
-			t.Fatalf("%s is not installed; remedy: %s", p, install)
-		}
-	}
-	style := os.Getenv("SE_OBS_STYLE")
-	if style == "" {
-		t.Fatalf("SE_OBS_STYLE is not set; remedy: %s", install)
-	}
+	style := real.Obs(t)
 	return Frame{ // the doors as a main builds them (AT1.5 B9)
 		Programs: func(env []string) Runner { return programs.Real{Env: append(os.Environ(), env...)} },
 		Files:    tempFiles(),

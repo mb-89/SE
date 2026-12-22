@@ -64,9 +64,9 @@ func TestOneFileChangeRunsSmallSubset(t *testing.T) {
 	if !mapsEqual(o.Left, want) {
 		t.Errorf("left %v, want %v", o.Left, want)
 	}
-	a := Test(x, []string{"--all"}, nil)
+	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "2 not run: "+ReasonNotTouched) {
-		t.Errorf("se test --all: %+v", a)
+		t.Errorf("se test: %+v", a)
 	}
 }
 
@@ -149,18 +149,17 @@ func TestPassedOnSameInputsReused(t *testing.T) {
 	}
 }
 
-// S-7 (bless change 2): a test runs only when it is asked AND touched.
+// S-7 (bless change 2): of an ask for all, only the touched tests run; a named test runs, touched or not.
 func TestAskAndTouched(t *testing.T) {
 	x, _, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
-	// c touches b only. Asked for a: a is not touched, b is not asked; nothing runs.
+	// c touches b only. Asked for a: a runs, b is not asked.
 	o, err := SelectAsk(x, Ask{Names: []string{"a"}}, "HEAD", []string{"c/c.go"}, "t1")
-	want := map[string]string{"a/a_test.go::TestA": ReasonNotTouched, "a/a_test.go::TestA2": ReasonNotTouched,
-		"b/b_test.go::TestB": ReasonNotAsked}
-	if err != nil || o.Selected != 0 || len(runs) != 0 || !mapsEqual(o.Left, want) {
+	if err != nil || o.Selected != 2 || len(runs) != 1 || !mapsEqual(o.Left, map[string]string{"b/b_test.go::TestB": ReasonNotAsked}) {
 		t.Fatalf("asked a: %+v %v %q", o, err, runs)
 	}
+	runs = nil
 	// Asked for the touched test by its id: it runs.
 	o, err = SelectAsk(x, Ask{Names: []string{"b/b_test.go::TestB"}}, "HEAD", []string{"c/c.go"}, "t2")
 	if err != nil || o.Selected != 1 || len(runs) != 1 || runs[0] != "test -json -count=1 -run ^(TestB)$ m/b" {

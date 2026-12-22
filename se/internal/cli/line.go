@@ -263,17 +263,13 @@ func usageOf(in resolve.Input) string {
 	return "[" + s + "]"
 }
 
-// Parse reads the words after a command's name into the args of its request (RG1 D2), by the tool's inputs: a flag
+// ParseCorrected reads the words after a command's name into the args of its request (RG1 D2), by the tool's inputs: a flag
 // --<input> takes the next word, a bool flag none; --<value> sets the input that has the value among its values;
 // the positional inputs take the words in order, and the last text positional takes the rest, joined by spaces. A
 // - of an input's name is _ in the args; a declared default fills an input not given. Bad input is a refusal.
-func Parse(t resolve.Tool, words []string) (map[string]any, error) {
-	args, _, err := ParseCorrected(t, words)
-	return args, err
-}
-
-// ParseCorrected is Parse with the corrections it made (RG1.4, F33): a flag name or a value of an input with values
-// that has one certain reading (resolve.Correct) is read as it; two readings are refused, naming both.
+//
+// It also gives the corrections it made (RG1.4, F33): a flag name or a value of an input with values that has one
+// certain reading (resolve.Readings) is read as it; two readings are refused, naming both.
 func ParseCorrected(t resolve.Tool, words []string) (map[string]any, []resolve.Correction, error) {
 	return parse(t, words, nil)
 }
@@ -577,8 +573,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, counts(s, fs, sel, f))
 	}
 	if !v.Provided {
-		fmt.Fprintln(stderr, "se: warning: no element writes work/state yet, so ? marks what is unknown; remedy: "+
-			"none needed; the counts come when the work queue is built")
+		fmt.Fprintln(stderr, "se: warning: "+v.Need("").Error()+", so ? marks what is unknown; remedy: se next writes it")
 	}
 	return 0
 }
@@ -686,7 +681,10 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f strin
 		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, more)
 		if k.more == "" { // a finding count: its items are in the findings family
 			list := fs[k.letter]
-			if len(list) == 0 {
+			switch {
+			case len(list) == 0 && cell == "??":
+				b.WriteString("     not known: no check of the whole tree ran; se check --all runs it\n")
+			case len(list) == 0:
 				b.WriteString("     no findings\n")
 			}
 			for _, x := range list {

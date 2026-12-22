@@ -8,10 +8,8 @@ import (
 	"testing/fstest"
 
 	"se/internal/checks/boundary"
-	"se/internal/checks/designinput"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/templates"
 	"se/internal/testkit/fakehub"
 )
 
@@ -37,11 +35,6 @@ func everyFinding(t *testing.T) map[string][]msg.Finding {
 		t.Fatalf("boundary.Git: %v", err)
 	}
 	out["VC1.3 boundary"] = b
-	set, found := templates.Load(templates.Default())
-	if len(found) > 0 {
-		t.Fatalf("the default templates give findings: %v", found)
-	}
-	out["DI1.1 design input"] = designinput.CheckFile(set, "prelim/design-input/X1.md", []byte("---\nid: X1\n---\n# X1\n"))
 	rules := mapsKeys(levels())
 	slices.Sort(rules)
 	for _, rule := range rules {
@@ -143,8 +136,8 @@ func TestIDRule(t *testing.T) {
 	}
 }
 
-// T5: Publish refuses a finding out of the shape and two findings with one id; nothing is written.
-func TestPublishRefusesABrokenFinding(t *testing.T) {
+// T5: a write refuses a finding out of the shape and two findings with one id; nothing is written.
+func TestAWriteRefusesABrokenFinding(t *testing.T) {
 	good := New("links.missing", "error", "docs/plan.md", 14, "", "c", "e", "r")
 	noExpectation := good
 	noExpectation.ID, noExpectation.Expectation = "links.missing@docs/plan.md:15", ""
@@ -153,7 +146,7 @@ func TestPublishRefusesABrokenFinding(t *testing.T) {
 		"two with one id": {good, good},
 	} {
 		h := fakehub.New(t, "checks")
-		kit.Refused(t, Publish(h.Port(), fs))
+		kit.Refused(t, publish(h.Port(), fs))
 		if v := h.Read(FindingsName); v.Provided {
 			t.Errorf("%s: findings/checks is written", name)
 		}

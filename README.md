@@ -14,7 +14,7 @@ se/RUNME.cmd showcase
 ```
 ## Who it is for
 
-People who build software with Claude Code or GitHub Copilot, and who want the agent to work to a method: requirements, design and tests before code.
+People who build software with Claude Code or GitHub Copilot, and who want the agent to work to a method. The method: requirements, design and tests before code.
 
 ## Further reading
 

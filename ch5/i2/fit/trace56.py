@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """5.6 trace: does every requirement reach the chosen structure?
 
 Path 1 (functions): requirement or facet -> functions that cite it (ch4 model) -> the 5.1 facets of those functions

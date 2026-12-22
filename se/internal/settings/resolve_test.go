@@ -3,7 +3,6 @@ package settings
 import (
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -76,18 +75,19 @@ func TestThreeLayersResolveInOrder(t *testing.T) {
 
 // T2 (card): a hand edit of se.yaml applies at the next read.
 func TestHandEditAppliesAtNextRead(t *testing.T) {
-	files := fstest.MapFS{ProjectFile: {Data: []byte("components:\n  se:\n    config:\n      checks:\n        finding:\n          no-example: info\n")}}
-	h := fakeWriter(t, files, nil)
+	h := owner(t, map[string]string{ProjectFile: "components:\n  se:\n    config:\n      checks:\n        finding:\n          no-example: info\n"})
 	ss := h.write(t)
 	if s := find(t, ss, "finding.no-example"); s.Value != "info" || s.Source != "project" {
 		t.Fatalf("first read: %v (%s); want info (project)", s.Value, s.Source)
 	}
-	files[ProjectFile] = &fstest.MapFile{Data: []byte("components:\n  se:\n    config:\n      checks:\n        finding:\n          no-example: critical\n")}
+	h.put(t, ProjectFile, "components:\n  se:\n    config:\n      checks:\n        finding:\n          no-example: critical\n")
 	ss = h.write(t)
 	if s := find(t, ss, "finding.no-example"); s.Value != "critical" {
 		t.Errorf("after the hand edit: %v; want critical", s.Value)
 	}
-	delete(files, ProjectFile)
+	if err := h.tree.Remove(ProjectFile, instance); err != nil {
+		t.Fatal(err)
+	}
 	ss = h.write(t)
 	if s := find(t, ss, "finding.no-example"); s.Value != "error" || s.Source != "default" {
 		t.Errorf("after se.yaml is gone: %v (%s); want error (default)", s.Value, s.Source)

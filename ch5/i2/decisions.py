@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """Write ch5/i2/decisions.md: per facet the engine's winner, its runner-up, and the person's decision (walk.json)."""
 import json, os
 D = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(os.path.dirname(D))

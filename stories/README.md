@@ -7,9 +7,9 @@ title: "SE learning path: your first two weeks"
 
 SE learning path: your first two weeks
 
-As a developer who joins a team that uses SE, I want to learn SE and the method while I do real work, so that I am productive from the first day. Week 1: you work on the team's project, which a colleague maintains. Week 2: you design and build your own project. Each step links to the story and the chapter where the facts live.
+As a developer who joins a team that uses SE, I want to learn SE and the method while I do real work. The goal is that I am productive from the first day. Week 1: you work on the team's project, which a colleague maintains. Week 2: you design and build your own project. Each step links to the story and the chapter where the facts live.
 
-Each day links to its full story, one file per story in this folder. Each story's "Usage" section shows, per row, how a user would like to use SE: the command or page action and what it must show. These blocks are the acceptance tests (CR-19, 6.1). Each command declares what it does in each place: in the shell as `se <command>`, in a session as `/se:<command>`, and as a tool for the agent. A place it declares nothing for, it does not appear in. Usually the shell does the mechanical part, and the session form adds a skill, an agent's judgment. A person has no shell in a cloud session, so every act of a person is also reachable as `/se:<command>` or on a page; where a page exists, the page is the person's place. The shell keeps what is local to the machine, such as opening a local tool. A reserved act (project setting, guard override, backlog, bless, gate verdict, release confirmation; F64.a) is refused when the agent runs it. Every command and subcommand prints its help with `-h`; a story shows it once, where the command first appears. Every question about SE goes to one help: `/se:help <question>` in a session, `se help <words>` in the shell. There is no separate explain or why command. Every list takes the same filter language, the one of quackitect's log viewer: words, `name: value`, `and`, `or`, `not`, brackets, wildcards and `/regular expressions/`. A command exists only where it has a mechanical part; for the rest, the person tells the agent in plain words. Help only shows help and never runs a command: when a command does what you ask, help names it and shows how to call it. Each code fence names where its lines run: `shell`, `session` for an agent session with SE on your machine, or `cloud` for an agent session in the cloud, or `page` for an action on an SE page, written as the page, a colon and the action. A shell line is the same in every shell: what would differ between shells runs through `RUNME`. A story shows what a user does and sees in the main use. A warning or another small reaction is not a story row: the user sees it when it happens. A side story is told from another stakeholder. "New" marks a small idea with no story yet.
+Each day links to its full story, one file per story in this folder. Each story's "Usage" section shows, per row, how a user would like to use SE. A row shows the command or page action and what it must show. These blocks are the acceptance tests (CR-19, 6.1). Each command declares what it does in each place. The places are: in the shell as `se <command>`, in a session as `/se:<command>`, and as a tool for the agent. A place it declares nothing for, it does not appear in. Usually the shell does the mechanical part, and the session form adds a skill, an agent's judgment. A person has no shell in a cloud session, so every act of a person is also reachable as `/se:<command>` or on a page. Where a page exists, the page is the person's place. The shell keeps what is local to the machine, such as opening a local tool. A reserved act (project setting, guard override, backlog, bless, gate verdict, release confirmation; F64.a) is refused when the agent runs it. Every command and subcommand prints its help with `-h`; a story shows it once, where the command first appears. Every question about SE goes to one help: `/se:help <question>` in a session, `se help <words>` in the shell. There is no separate explain or why command. Every list takes the same filter language, the one of quackitect's log viewer: words, `name: value`, `and`, `or`, `not`, brackets, wildcards and `/regular expressions/`. A command exists only where it has a mechanical part; for the rest, the person tells the agent in plain words. Help only shows help and never runs a command: when a command does what you ask, help names it and shows how to call it. Each code fence names where its lines run. It names `shell`, `session` for an agent session with SE on your machine, or `cloud` for an agent session in the cloud. Or it names `page` for an action on an SE page, written as the page, a colon and the action. A shell line is the same in every shell: what would differ between shells runs through `RUNME`. A story shows what a user does and sees in the main use. A warning or another small reaction is not a story row: the user sees it when it happens. A side story is told from another stakeholder. "New" marks a small idea with no story yet.
 
 Week 1: the team's project
 
@@ -41,6 +41,7 @@ Full story: [[story-09-develop-and-release-se|Story 9: develop and release SE]]
 The story switches to the colleague who develops SE. They change it, release it and run the benchmark, while you work on.
 
 **Side story · Story 16: use a tool with or without SE**
+
 Back from the release, the colleague mentions that some of SE's tools run on their own or inside SE. The flow cockpit, for example, runs the work of any project that keeps its work in GitHub issues, also one that SE does not manage. You try it on a side project.
 
 Full story: [[story-16-use-a-tool-with-or-without-se|Story 16: use a tool with or without SE]]
@@ -64,6 +65,7 @@ Week 2: your own project
 **Day 6**
 
 **Story 2: start a project · Chapter 1**
+
 First, you see that the team's last release went out, with its documentation hosted as pages (Story 5). Then the team gives you your own project. You start it and write the vision.
 
 Full story: [[story-02-start-a-project|Story 2: start a project]]
@@ -115,11 +117,13 @@ Full story: [[story-04-work-on-a-foreign-project|Story 4: work on a foreign proj
 Full story: [[story-06-remove-se|Story 6: remove SE]]
 
 **Story 13: work with Copilot** (backlogged: Copilot support is not in this iteration)
-As a teammate who uses GitHub Copilot, I want to work in an SE project with my own agent, so that the team does not have to share one harness.
+
+As a teammate who uses GitHub Copilot, I want to work in an SE project with my own agent. The goal is that the team does not have to share one harness.
 
 Full story: [[story-08-read-the-work-without-se|Story 8: read the work without SE]]
 
 **Story 14: build a CAD design** (backlogged: a CAD showcase is not in this iteration)
+
 As an engineer, I want to design a part in CAD with SE, so that SE shows that its process is not specific to software.
 
 **Decisions and open points**
@@ -130,4 +134,4 @@ As an engineer, I want to design a part in CAD with SE, so that SE shows that it
 - Off the path: Stories 4, 6, 8 and 13 (backlogged), at the bottom. Story 7 (the retro and the overhaul) closes week 2.
 - SE's own book is the template for the documentation SE writes for other projects, the learning path included.
 - Open: day 5 (a five-day week; fill it later).
-- Streams and backlogging (Story 12): streams exist only inside chapter 7, planned in step 6.7, with sync points between them; never across gates or iterations. Backlogged is an attribute with a reason on any trace item; it clips the item and everything below it.
+- Streams and backlogging (Story 12): streams exist only inside chapter 7, planned in step 6.7, with sync points between them. They never run across gates or iterations. Backlogged is an attribute with a reason on any trace item; it clips the item and everything below it.

@@ -186,11 +186,6 @@
     "Type": "request",
     "Answers": "verdict"
   },
-  "plan/publish": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
   "plan/schedule": {
     "Kind": "value",
     "Type": "package",

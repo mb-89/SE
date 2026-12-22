@@ -120,7 +120,8 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 	return h
 }
 
-// offBus is the hub of a process with the hub off: it runs the steps and the vc/read parts itself (PS1.5).
+// offBus is the hub of a process with the hub off: it runs the settings, the steps and the vc/read
+// parts itself (PS1.5).
 func offBus(env map[string]string, top string, static *hub.Static) (*hub.Bus, error) {
 	c, err := hub.Embedded()
 	if err != nil {
@@ -135,6 +136,7 @@ func offBus(env map[string]string, top string, static *hub.Static) (*hub.Bus, er
 	}
 	b, err := hub.OpenOff(static, clock.Real{}, env, top, c, hub.Options{})
 	if err == nil {
+		startSettings(disk(env, top), b, clock.Real{})
 		startSteps(disk(env, top), b, clock.Real{})
 		startVCRead(env, top, b, vc.NewIDs())
 	}

@@ -18,9 +18,9 @@ named error cases. Generate the tests from fixed rules per port direction. Do no
   refusal of a field the type does not have.
 - **types.yaml** names the fields of the 15 types as prose strings. No CUE file exists yet. `se/go.mod` has no CUE
   module, and no `msgtest` package exists in `se/`.
-- **contracts63.py** already checks the wiring mechanically: one writer, one responder, types agree, every command
-  and page action of the stories reaches a name, every reserved act of F64.a is marked `act`. It adds the F64
-  refusal line for an act.
+- **contracts63.py** already checks the wiring mechanically. It checks one writer, one responder and that types agree.
+  It checks that every command and page action of the stories reaches a name, and that every reserved act of F64.a is
+  marked `act`. It adds the F64 refusal line for an act.
 - **ports.yaml** already gives the frame of each element. An element with no call port to `programs/run` cannot run
   a program. So "runs nothing" in `help/ask` is already true by the wiring, not by a test.
 - **quackitect** (`mb-89/quackitect`, read on 2026-12-13): "the fake keeps a contract". One suite of cases runs

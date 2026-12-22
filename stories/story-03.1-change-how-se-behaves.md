@@ -7,7 +7,8 @@ title: "change how SE behaves"
 # Story 3.1: change how SE behaves
 
 **Want**
-As a user, I want to change how SE behaves while I work, for this chat or for the project, so that a half-finished or wrong part never blocks me.
+
+As a user, I want to change how SE behaves while I work, for this chat or for the project. The goal is that a half-finished or wrong part never blocks me.
 
 | You do | SE does |
 |---|---|
@@ -47,7 +48,7 @@ A project setting is a reserved act: the shell or the cockpit's settings view, n
 /se:cfg set finding.no-example warn --project
 # expect: refused: "a project setting is set in the shell or on the cockpit's settings view"
 ```
-If spike SP7 holds, SE catches this typed command before the model and applies it: the person typed it, so it counts
+If spike SP7 holds, SE catches this typed command before the model and applies it. The person typed it, so it counts
 as the person's act.
 
 ### Ask what is set

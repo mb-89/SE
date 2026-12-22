@@ -50,8 +50,12 @@ func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	if _, err := g.CommitAll("work: add a note", false); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
-		Hub: fakeHub(t)}, tree, g
+	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
+		Hub: fakeHub(t)}
+	if _, err := checks.Whole(x, "", nil); err != nil { // the whole tree was checked: the open findings are known
+		t.Fatal(err)
+	}
+	return x, tree, g
 }
 
 // fakeHub gives a hub on a fake machine: the open findings live in it (CK1.5).
@@ -283,5 +287,26 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 	}
 	if b, _ := g.Branch(); b != "work" {
 		t.Fatalf("branch %q", b)
+	}
+}
+
+// A push to dev with a hub that knows no findings is refused, and the dev branch stays: "no error finding" is not
+// known. After a check of the whole tree the same push goes through.
+func TestPushRefusesWhenNothingIsKnown(t *testing.T) {
+	x, _, g := world(t)
+	x.Hub = fakeHub(t) // the hub started again: it lost the findings
+	before, _ := g.Log("main")
+	a := PushDev(x, schema())
+	if a.Kind != cli.Refusal || a.Note.Cause != "not checked: findings/checks is missing" || !strings.Contains(a.Note.Remedy, "se check --all") {
+		t.Fatalf("%+v; want a refusal that says what is not known", a)
+	}
+	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
+		t.Error("the refused push moved main")
+	}
+	if a := checks.Check(x, []string{"--all"}); a.Kind != cli.Done {
+		t.Fatalf("se check --all: %+v", a)
+	}
+	if a := PushDev(x, schema()); a.Kind != cli.Done {
+		t.Errorf("after se check --all: %+v; want the push", a)
 	}
 }

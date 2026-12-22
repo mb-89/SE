@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -340,11 +341,45 @@ func workFolders(b []byte, root, home string) []string {
 
 // Version reads the transcript the event named, else the chat's transcript in the project folder.
 func (r Real) Version(chat, at string) string {
-	if b, err := os.ReadFile(at); at != "" && err == nil {
-		return version(lines(string(b)))
+	if v, err := newest(at); err == nil {
+		return v
 	}
-	l, _ := r.Transcript(chat)
-	return version(l)
+	for _, d := range r.folders("") {
+		if v, err := newest(filepath.Join(d, chat+".jsonl")); err == nil && chat != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// tail is the part of a transcript that newest reads first, in bytes.
+const tail = 64 << 10
+
+// newest gives the version in the transcript file p. The harness writes it in nearly every entry, so the search starts
+// at the end of the file, which may be long, and takes a longer part only when the part before names none.
+func newest(p string) (string, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	size, err := f.Seek(0, io.SeekEnd)
+	if err != nil {
+		return "", err
+	}
+	for n := int64(tail); ; n *= 8 {
+		b := make([]byte, min(n, size))
+		if _, err := f.ReadAt(b, size-int64(len(b))); err != nil && err != io.EOF {
+			return "", err
+		}
+		text := string(b)
+		if n < size {
+			_, text, _ = strings.Cut(text, "\n") // the first line may be a part of an entry
+		}
+		if v := version(lines(text)); v != "" || n >= size {
+			return v, nil
+		}
+	}
 }
 
 func (r Real) Transcript(chat string) ([]string, error) {
@@ -364,6 +399,9 @@ func (r Real) Transcripts(since time.Time, at string) (map[string][]string, erro
 			chat := strings.TrimSuffix(filepath.Base(n), ".jsonl")
 			if _, ok := all[chat]; ok {
 				continue
+			}
+			if fi, err := os.Stat(n); err != nil || fi.ModTime().Before(since) {
+				continue // not written since then: it holds no entry to keep, and is not opened
 			}
 			if b, err := os.ReadFile(n); err == nil {
 				all[chat] = lines(string(b))

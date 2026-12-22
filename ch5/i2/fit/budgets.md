@@ -36,7 +36,7 @@ Margin kept: 100 s (33 %).
 |---|---|---|
 | Agent binding | 1 | the push request in, the verdict out |
 | Version control | 10 | commit, merge dev into the work branch (fetch and push are network waits) |
-| Checks | 173 | select tests (5), run the affected tests (worst: the whole suite, 120, Q11.a), the other checks on the warm model (28), a retest after dev moved under 3 workers (20) |
+| Checks | 173 | select tests (5), run the affected tests (worst: the whole suite, 120, Q11.a). It also covers the other checks on the warm model (28) and a retest after dev moved under 3 workers (20) |
 | Process steps | 5 | the pre-push guard's verdict |
 | Work queue | 5 | the merge rule: pull request, retest when main moved |
 | Items | 5 | reconcile the index with the merged tree |

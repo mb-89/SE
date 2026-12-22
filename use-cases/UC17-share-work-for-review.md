@@ -2,6 +2,7 @@
 kind: use-case
 id: UC17
 title: "Share work for review"
+traces: [Story 15]
 ---
 
 # UC17 Share work for review

@@ -59,7 +59,7 @@ of ch7/i2/research/half-the-code.md). The moves below are where the gain comes f
 - `gofmt -l .` gives nothing (in `se/`).
 - `go vet ./...` passes, and `GOOS=windows go vet ./...` passes.
 - The full test suite passes. SE's guard refuses a direct `go test` in an agent session: run `se test --all` (build
-  `se` from the branch first). It selects only the tests that the uncommitted changes touch, so mark every test
+  `se` from the branch first). It selects only the tests that the uncommitted changes touch. So mark every test
   file for the run (append one unique comment line, run, remove the line again). Then it selects the whole suite,
   TestTodaysTree (the tree-wide boundary test) and the contract tests included. A log with "0 selected" is a failure.
   On a CI runner with no guard, `go test -count=1 ./...` in `se/` is the same gate.
@@ -75,7 +75,7 @@ of ch7/i2/research/half-the-code.md). The moves below are where the gain comes f
 
 ## Risks and what the tests pin
 
-- Step 15 put the sedoc gate on CUE and lost one case: the mark of a wrong criterion key, in a candidate that is not the datum, must show as unknown. Step 17 restored it; TestWrongKeyNamesItsMarks pins it. A stricter test with exact paths and allowed values is on branch half2-sedoc (commit 1197fee9, TestWrongKeyListsItsMarks): add it first.
+- Step 15 put the sedoc gate on CUE and lost one case. The mark of a wrong criterion key, in a candidate that is not the datum, must show as unknown. Step 17 restored it; TestWrongKeyNamesItsMarks pins it. A stricter test with exact paths and allowed values is on branch half2-sedoc (commit 1197fee9, TestWrongKeyListsItsMarks): add it first.
 - The four invalid se-std examples and the draft and complete cases pin the gate's errors.
 
 ## Done

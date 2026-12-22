@@ -7,7 +7,8 @@ title: "bless a work item"
 # Story 10: bless a work item
 
 **Want**
-As a user, I want each piece of work as one page that SE proposes and I bless twice, first the design input and then the output, so that I steer the work without writing it.
+
+As a user, I want each piece of work as one page that SE proposes and I bless twice. I bless first the design input and then the output. The goal is that I steer the work without writing it.
 
 | You do | SE does |
 |---|---|

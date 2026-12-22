@@ -19,7 +19,7 @@ import (
 // PR1's element on the real programs module.
 type runner struct{ r *programs.Runner }
 
-func (runner) Read(string) (sio.Value, error) { return sio.Value{}, nil }
+func (runner) Read(string, ...string) (sio.Value, error) { return sio.Value{}, nil }
 func (p runner) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	if name != "programs/run" {
 		return nil, &msg.Refusal{Cause: "the real suite answers programs/run only: " + name}

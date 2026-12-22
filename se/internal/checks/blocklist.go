@@ -33,9 +33,6 @@ type hit struct {
 	moved  bool
 }
 
-// listFormat is the format line of a shell block list (C29, C41).
-const listFormat = "blocklist/1"
-
 // The placeholders of a match for the branches a git command writes: the dev branch (the default branch) and the
 // release branch (release.branch).
 const (

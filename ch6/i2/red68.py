@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """6.8 Red for the right reason, concept form (ad hoc, until the red run AT1.3 replaces it). Reads the green
 points of plan67.py, the schedule of ch6/i2/packages.md and ch6/i2/integration.yaml.
 Step 1: each test is red for its reason. It turns green at the last package it needs. That package must come after
@@ -91,9 +92,9 @@ out = ['# 6.8 Red for the right reason', '',
        'is not built yet. Each integration test has a then clause that fails if SE does nothing.', '',
        f'{len(rows)} tests ({sum(1 for r in rows if r[0] == "integration")} integration, '
        f'{sum(1 for r in rows if r[0] == "story")} story); can fail: {len(T) - len(weak)} of {len(T)} integration '
-       f'tests (judged ones not counted as weak). Contract tests on {ct_pk} packages: {ct_red} red at the red run, '
-       f'{ct_own} written red in the build of a package before it, with the contract kit ({KIT}). Their can-fail '
-       'check is the runner\'s can-fail mode at the red run. Errors: {len(errors)}.', '']
+       f'tests (judged ones not counted as weak). Contract tests on {ct_pk} packages: {ct_red} red at the red run. '
+       f'{ct_own} were written red in the build of a package before it, with the contract kit ({KIT}). Their can-fail '
+       'check is the runner\'s can-fail mode at the red run. Errors: ' + str(len(errors)) + '.', '']
 if errors:
     out += ['## Errors', ''] + [f'- {e}' for e in errors] + ['']
 out += ['## Each test and its red reason', '',

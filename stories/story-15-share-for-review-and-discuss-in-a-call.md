@@ -7,7 +7,8 @@ title: "share for review and discuss in a call"
 # Story 15: share for review and discuss in a call
 
 **Want**
-As a user, I want to send my design to colleagues who do not use SE, get their comments back at their places, and settle unclear comments in a call that the agent follows, so that no comment is lost and the answers reach the work.
+
+As a user, I want to send my design to colleagues who do not use SE and get their comments back at their places. I also want to settle unclear comments in a call that the agent follows. The goal is that no comment is lost and the answers reach the work.
 
 | You do | SE does |
 |---|---|

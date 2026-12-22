@@ -126,6 +126,9 @@ type VersionControl interface {
 
 	// Log gives the commits of ref and its ancestors, newest first.
 	Log(ref string) ([]Commit, error)
+	// LogSince is Log for the commits made at since or later: the read stops at the first older one, whatever the
+	// length of the history. The zero time gives them all.
+	LogSince(ref string, since time.Time) ([]Commit, error)
 	// Head gives the newest commit of ref, with no files: one commit, whatever the length of the history (VC1.5). A
 	// ref with no commit gives ErrNotFound.
 	Head(ref string) (Commit, error)
@@ -492,12 +495,21 @@ type Hub interface {
 // HubPort is one element instance's port on the hub. It works by standard name (contracts.cue); the wiring decides
 // what the instance may do with each name. Every refusal is a *msg.Refusal.
 type HubPort interface {
-	// Write makes ms the value of name. Only the one writer of name writes; ms have the name's type.
+	// Write makes ms the value of name. Only the one writer of name writes; ms have the name's type. A write equal to
+	// the value now is not published.
 	Write(name string, ms ...msg.Message) error
-	// Read gives the value of name: the last write, or the default, not provided, while no writer answers.
-	Read(name string) (Value, error)
+	// Change gives fn the members of the groups of the set name and makes the members that fn gives theirs. It reads,
+	// checks and writes these groups only, and nothing when nothing changed. A writer that runs in several processes
+	// holds a lock around it.
+	Change(name string, groups []string, fn func(now []msg.Message) ([]msg.Message, error)) error
+	// Read gives the value of name: the last write, or the default, not provided, while no writer answers. With
+	// groups, it gives only the members of these groups of a set.
+	Read(name string, groups ...string) (Value, error)
+	// Count gives the counts of a set in groups, and no member.
+	Count(name string) (Value, error)
 	// Watch calls fn with the writes of name after the call, in order, until stop. Writes close together may reach
-	// fn as one, the last; the last write always reaches it (HUB1.13).
+	// fn as one, the last; the last write always reaches it (HUB1.13). A set in groups gives its counts, no
+	// member: a watcher that needs members reads the groups it needs.
 	Watch(name string, fn func(Value)) (stop func(), err error)
 	// Call asks the one responder of name and gives its answer, or its refusal. An answer is one message or a list
 	// (log/read gives log lines); one message comes as a list of one.
@@ -522,10 +534,14 @@ type Value struct {
 	Name string
 	// Messages hold the value: one message, or the members of a set or list. None for an empty value.
 	Messages []msg.Message
+	// Counts are the numbers of members of a set in groups (Count, Watch), by the field its contract counts.
+	Counts map[string]int
 	// Provided is false while no writer answers: Messages then hold the default of contracts.cue.
 	Provided bool
 	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none".
 	Unknown bool
+	// Missing names the members of a family that have a writer and no value yet.
+	Missing []string
 	// Fixture names the recorded fixture of a default (contracts.cue `default.fixture`). Messages hold it when the
 	// hub could load it.
 	Fixture string

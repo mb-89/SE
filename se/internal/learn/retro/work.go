@@ -1,0 +1,254 @@
+package retro
+
+import (
+	"cmp"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Share is one kind of work with its part of the working time.
+type Share struct {
+	What         string
+	Part         float64 // of the working time, 0 to 1
+	Runs, Failed int
+}
+
+// Thinking is the share of the agent's own thinking and writing.
+const Thinking = "the agent thinks and writes"
+
+// Shares gives each kind of work with its part of the working time of all chats, the largest first, and the part of
+// the whole time that the sessions waited for a message.
+func Shares(chats []Chat) (shares []Share, wait float64) {
+	by := map[string]*Share{}
+	var work, waited time.Duration
+	add := func(what string, d time.Duration) *Share {
+		if by[what] == nil {
+			by[what] = &Share{What: what}
+		}
+		by[what].Part += float64(d)
+		return by[what]
+	}
+	for _, c := range chats {
+		work += c.Work()
+		waited += c.Wait
+		if c.Think > 0 {
+			add(Thinking, c.Think)
+		}
+		for _, k := range c.Calls {
+			s := add(k.Verb, k.Share)
+			s.Runs++
+			if k.Failed || k.Refused != "" {
+				s.Failed++
+			}
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(by)) {
+		s := *by[k]
+		if work > 0 {
+			s.Part /= float64(work)
+		}
+		shares = append(shares, s)
+	}
+	slices.SortStableFunc(shares, func(a, b Share) int { return cmp.Or(cmp.Compare(b.Part, a.Part), b.Runs-a.Runs) })
+	if work+waited > 0 {
+		wait = float64(waited) / float64(work+waited)
+	}
+	return shares, wait
+}
+
+// Slow is one slow call: the call, its chat and its part of the working time of all chats.
+type Slow struct {
+	Call
+	Chat string
+	Part float64
+}
+
+// Slowest gives the n calls that took longest, the slowest first. A call that took no time is none.
+func Slowest(chats []Chat, n int) []Slow {
+	var all []Slow
+	var work time.Duration
+	for _, c := range chats {
+		work += c.Work()
+		for _, k := range c.Calls {
+			if k.Took > 0 {
+				all = append(all, Slow{k, c.ID, float64(k.Share)})
+			}
+		}
+	}
+	slices.SortStableFunc(all, func(a, b Slow) int { return cmp.Compare(b.Took, a.Took) })
+	all = all[:min(n, len(all))]
+	for i := range all {
+		all[i].Part /= float64(max(work, 1))
+	}
+	return all
+}
+
+// Again is one command that ran several times in the same words.
+type Again struct {
+	Text         string
+	Verb         string
+	Runs, Failed int
+	Part         float64 // of the working time
+}
+
+// Repeats gives the shell commands that ran at least atLeast times in the same words within one chat, the costliest
+// first, and the sequences of steps that repeat.
+func Repeats(chats []Chat, atLeast int) (same []Again, seqs []Sequence) {
+	var work time.Duration
+	var verbs [][]string
+	for _, c := range chats {
+		work += c.Work()
+		var vs []string
+		by := map[string]*Again{}
+		var order []string
+		for _, k := range c.Calls {
+			vs = append(vs, k.Verb)
+			if k.Text == k.Verb && !strings.Contains(k.Text, " ") { // a tool call that shows no words of its own
+				continue
+			}
+			if by[k.Text] == nil {
+				by[k.Text] = &Again{Text: k.Text, Verb: k.Verb}
+				order = append(order, k.Text)
+			}
+			a := by[k.Text]
+			a.Runs++
+			a.Part += float64(k.Share)
+			if k.Failed {
+				a.Failed++
+			}
+		}
+		for _, t := range order {
+			if by[t].Runs >= atLeast {
+				same = append(same, *by[t])
+			}
+		}
+		verbs = append(verbs, vs)
+	}
+	for i := range same {
+		same[i].Part /= float64(max(work, 1))
+	}
+	slices.SortStableFunc(same, func(a, b Again) int { return cmp.Or(cmp.Compare(b.Part, a.Part), b.Runs-a.Runs) })
+	return same, mine(verbs)
+}
+
+// OpLine is one line of the operation log .se/op.log (C06).
+type OpLine struct {
+	At                 time.Time
+	Source, Op, Result string
+	Details            []string
+}
+
+// OpLines reads the lines of the operation log from since on. A line in no known form is left out.
+func OpLines(lines []string, since time.Time) []OpLine {
+	var out []OpLine
+	for _, l := range lines {
+		f := strings.Split(l, "\t")
+		if len(f) < 4 {
+			continue
+		}
+		at, err := time.Parse(time.RFC3339, f[0])
+		if err != nil || at.Before(since) {
+			continue
+		}
+		out = append(out, OpLine{at, f[1], f[2], f[3], f[4:]})
+	}
+	return out
+}
+
+// Guard is what one guard did: how often, and what it said of one call, or the call.
+type Guard struct {
+	Name, Sample string
+	Count        int
+}
+
+// Guards gives the refusals, the overrides and the calls that no guard could read, each by guard, most first. The
+// chats show the refusals of the agent's calls. The operation log shows those of the person's commands, and those of
+// the agent's calls only when no chat can be read.
+func Guards(chats []Chat, op []OpLine) (refusals, overrides, unseen []Guard) {
+	r, o, u := tally{}, tally{}, tally{}
+	for _, c := range chats {
+		for _, k := range c.Calls {
+			if k.Refused != "" {
+				r.add(k.Refused, k.Cause)
+			}
+		}
+	}
+	for _, l := range op {
+		switch {
+		case l.Result == "refused" && (l.Source != "hook" || len(chats) == 0):
+			name := l.Op
+			if l.Source == "hook" {
+				name = strings.TrimPrefix(strings.Join(l.Details, " "), "module=")
+			}
+			r.add(short(name, 60), l.Op)
+		case l.Result == "allowed" && len(l.Details) > 0:
+			if g, _, ok := strings.Cut(l.Details[0], " off: "); ok && strings.HasPrefix(g, "guard.") {
+				o.add(g, l.Op)
+			}
+			if w, ok := strings.CutPrefix(l.Details[0], "unguarded: "); ok {
+				name, _, _ := strings.Cut(w, ",")
+				if strings.HasPrefix(name, "an unknown variable") {
+					name = "an unknown variable or substitution"
+				}
+				u.add(short(name, 60), l.Op)
+			}
+		}
+	}
+	return r.sorted(), o.sorted(), u.sorted()
+}
+
+type tally map[string]*Guard
+
+func (t tally) add(name, sample string) {
+	if t[name] == nil {
+		t[name] = &Guard{Name: name, Sample: sample}
+	}
+	t[name].Count++
+}
+
+func (t tally) sorted() []Guard {
+	var out []Guard
+	for _, k := range slices.Sorted(maps.Keys(t)) {
+		out = append(out, *t[k])
+	}
+	slices.SortStableFunc(out, func(a, b Guard) int { return b.Count - a.Count })
+	return out
+}
+
+// total counts the calls of gs.
+func total(gs []Guard) int {
+	n := 0
+	for _, g := range gs {
+		n += g.Count
+	}
+	return n
+}
+
+// percent gives a share as the person reads it: "42 %", "0.4 %".
+func percent(p float64) string {
+	switch {
+	case p <= 0:
+		return "0 %"
+	case p < 0.001:
+		return "under 0.1 %"
+	case p < 0.0995:
+		return fmt.Sprintf("%.1f %%", p*100)
+	}
+	return fmt.Sprintf("%.0f %%", p*100)
+}
+
+// took gives a time as the person reads it: "3 min 20 s".
+func took(d time.Duration) string {
+	switch {
+	case d < time.Second:
+		return "under 1 s"
+	case d < time.Minute:
+		return fmt.Sprintf("%d s", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%d min %d s", int(d.Minutes()), int(d.Seconds())%60)
+	}
+	return fmt.Sprintf("%d h %d min", int(d.Hours()), int(d.Minutes())%60)
+}

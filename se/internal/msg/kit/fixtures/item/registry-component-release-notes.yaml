@@ -1,0 +1,13 @@
+# registry/manifests, the input of the cfg/set example of a component. Recorded by ST1.2.
+- type: item
+  v: 1
+  path: se/internal/settings/module.yaml
+  template: manifest/1
+  hash: 5e1a0c2f9b7d
+  fields:
+    element: settings
+    commands: []
+    parameters: 
+      - {key: component.release-notes, type: text, default: "on", values: ["on", "off"], help: whether the component loads}
+    help: []
+  body: ""

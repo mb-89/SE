@@ -41,6 +41,7 @@ package msg
 	paths:  [...string]
 	act?:   #Text @go(,type=string)
 	proof?: "page button" | "shell prompt" | "typed command"
+	session?: #Text @go(,type=string) // the chat the action comes from
 }
 
 #Verdict: {
@@ -117,6 +118,7 @@ package msg
 	by:     #Text @go(,type=string)
 	why?:   #Text @go(,type=string)
 	was?:   _      // the value before this change
+	session?: #Text @go(,type=string) // the chat that a session value of settings/effective belongs to
 }
 
 #Step: {
@@ -259,6 +261,7 @@ package msg
 	answers:  string
 	does:     string // text for people (was responder_does)
 	reserved: *false | true
+	wait?:    int & >0 // seconds a caller waits for the answer, for a request whose work takes longer than the hub's wait
 	act:      _
 	if !reserved {act: null}
 	if reserved {act: {...}}
@@ -278,6 +281,9 @@ package msg
 	holds:     string                  // text for people
 	many:      *"one" | "set" | "list" // open point 2: a value of many records is a set keyed by its ID field
 	key?:      string
+	group?:    string // the field that groups the members of a set: the hub keeps each group as an entry of its own
+	count?:    string // the field whose values the hub counts: who needs the numbers reads no member
+	event?:    true   // each write is news: the hub publishes an equal one too
 	invariant: _
 	default:   #Fixture | #Unknown | *#Empty | invariant // * : an empty set meets #Empty and the invariant alike (CUE v0.18)
 	// The examples, error cases and story lists of a name: in its module's examples.cue (MOD1.4), shaped by
@@ -307,6 +313,7 @@ package msg
 	type:      "session"
 	many:      "set"
 	key:       "session"
+	event:     true
 	holds:     "start, resume, compaction and end of each agent session, with its id, role (main or worker) and package"
 	invariant: #Sessions
 	default:   #Empty // no session
@@ -316,6 +323,7 @@ package msg
 	type:      "item"
 	many:      "set"
 	key:       "path"
+	event:     true
 	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash"
 	invariant: #Items
 	default:   #Empty // no change
@@ -325,7 +333,7 @@ package msg
 	type:  "settings"
 	many:  "set"
 	key:   "key"
-	holds: "every registered parameter with its effective value, its source (default, project, session) and who set it"
+	holds: "every registered parameter with its effective value, its source (default, project, session) and who set it; after them, each chat's own values, with their session"
 	invariant: #SettingsSet & {
 		// cfg/set: a guard needs --why
 		[string]~(K,_): {let R = self, if K =~ "^guard\\." && R.source != "default" {why!: #Text}}
@@ -369,6 +377,8 @@ package msg
 	type:      "finding"
 	many:      "set"
 	key:       "id"
+	group:     "path"
+	count:     "severity"
 	holds:     "the open findings of one module: of the monitors, the prose check and the tests (checks); the items that cannot be read (items); of the process (process); of the installation (install); of the machine that the hub daemon runs on with (hub)"
 	invariant: #Findings
 	default:   #Unknown // shown as "?", never as no findings
@@ -610,8 +620,9 @@ package msg
 #requests: "retro/run": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "runs the overhaul first when one is due, then the retro; writes the retro report page"
-	assume: args: close({})
+	does:     "runs the overhaul first when one is due or asked for, then the retro; writes the retro report as a vault in the local store"
+	wait:     600 // the overhaul lists the packages with the Go tool and builds the page
+	assume: args: close({overhaul?: bool})
 	guarantee: #Answer
 }
 
@@ -838,14 +849,6 @@ package msg
 	guarantee: #Item
 }
 
-#requests: "plan/publish": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "keeps the package issues of the forge in step with the blessed plan: one issue per package, in plan order, with its blocked-by links (IS1.1); a dry run unless write is true"
-	assume: args: close({write?: bool, iter?: #Text, cut?: #Text})
-	guarantee: #Answer
-}
-
 #requests: "log/append": {
 	asks:      "log"
 	answers:   "answer"
@@ -941,6 +944,7 @@ requests: {for n, r in #requests {
 		answers: r.answers
 		does: r.does
 		reserved: r.reserved
+		if r.wait != _|_ {wait: r.wait}
 	}
 }}
 
@@ -950,6 +954,9 @@ values: {for n, v in #values {
 		holds: v.holds
 		many: v.many
 		if v.many == "set" {key: v.key}
+		if v.group != _|_ {group: v.group}
+		if v.count != _|_ {count: v.count}
+		if v.event != _|_ {event: v.event}
 
 		default: v.default
 	}

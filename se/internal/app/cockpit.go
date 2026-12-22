@@ -7,6 +7,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/issues"
 	"se/internal/msg"
+	"se/internal/pages"
 	"se/internal/pages/data"
 )
 
@@ -14,7 +15,7 @@ import (
 // its link for the project's repository. No server starts, and no file of the page is in SE.
 
 // cockpitInstance is the module of the wiring that answers pages/open.
-const cockpitInstance = "pages"
+const cockpitInstance = pages.ModuleName
 
 // cockpitRepo gives owner/name of the remote origin on GitHub; "" for none.
 func cockpitRepo(vc sio.VersionControl) string {

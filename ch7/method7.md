@@ -2,7 +2,7 @@
 
 Steps after verification planning (NASA verification matrix, 15288 verification), ISO/IEC/IEEE 29119-3 test documentation, the integration strategies of Pezzè and Young (ch. 21) and double-loop TDD (Freeman and Pryce; acceptance tests from stories, Adzic). Sources: `ch7/sources.md`. Second version, 9 Dec, after the failed gate 7 (`gate-reviews/gate7-answers.md`). Tests are written before the build, from the outside. The outer loop: each story row becomes an acceptance case. The inner loop (red, green, refactor) is chapter 8. Every case runs with no person. What depends on the operating system is tested only in the OS door's suite; another operating system is accepted test debt (CR-12).
 - 7.1 Verification plan: each requirement keeps its method from chapter 3 and gets a level and its cases. Only a ready or judged case counts. Each assumption a design rests on gets a test first (wave 0).
-- 7.2 Tests and stand-ins: acceptance cases from the story rows; requirement cases from each verification sentence; no cases for contract lines or design behaviours (CR-14: their checks are Go tests next to the code, written test-first in chapter 8); judged tests only where no mechanical test can check. A reader who did not write them looks back from each case to the words it serves. A gap goes to a change request now.
+- 7.2 Tests and stand-ins: acceptance cases from the story rows. Requirement cases come from each verification sentence. Contract lines and design behaviours get no cases (CR-14: their checks are Go tests next to the code, written test-first in chapter 8). Judged tests exist only where no mechanical test can check. A reader who did not write them looks back from each case to the words it serves. A gap goes to a change request now.
 - 7.3 Waves: a tool orders the tests. Wave 0: the assumptions, against the real harnesses and bought parts. Wave 1: a walking skeleton through every element. Then what unblocks the most; then whole end-to-end paths.
 - 7.4 Red for the right reason: every case fails against the stand-ins for the right reason, and its want can fail.
 - 7.5 Gate preparation, then an outside review. Chapter 8 does not start before gate 7 passes.
@@ -11,7 +11,7 @@ Steps after verification planning (NASA verification matrix, 15288 verification)
 **Goals**
 - The build starts with every test written and red for the right reason.
 - Cases come from the outside (stories, use cases, requirements), not from the code. Edge cases and contract lines are Go tests in the package that owns them (CR-14). Each case checks all that its words say, and says which words it serves.
-- No case needs a person, and almost none a model. Work tests (every change) need no model, no clock and no real harness. The release suite adds the suite-only tests: real headless agent runs, timed tests, and judged tests (a model judges against a rubric) where no mechanical test can substitute. The benchmark runs at overhauls.
+- No case needs a person, and almost none a model. Work tests (every change) need no model, no clock and no real harness. The release suite adds the suite-only tests. These are real headless agent runs, timed tests, and judged tests (a model judges against a rubric) where no mechanical test can substitute. The benchmark runs at overhauls.
 - The waves are the build order. Each wave ends green before the next starts. The first wave is a thin path through every element.
 - What a design assumes about the harnesses and bought parts is tested first, before anything is built on it.
 
@@ -19,9 +19,9 @@ Steps after verification planning (NASA verification matrix, 15288 verification)
 - every step above has its inputs and its outputs
 - each requirement verified by test has a ready or judged case; the matrix counts nothing else (tool)
 - each story row has an acceptance case; each use case path and each clause of a verification sentence maps to a case (tool)
-- each case checks its exit code; where its words name a place (branch, tag, remote, file), it checks that place and that nothing else changed; each refusal checks its remedy (tool)
+- each case checks its exit code. Where its words name a place (branch, tag, remote, file), it checks that place and that nothing else changed. Each refusal checks its remedy (tool)
 - no case needs a person; only the OS door's suite depends on the operating system (tool)
-- each judged test has a fixture, a run, a rubric and a pass rule, says why no mechanical test can substitute, and runs in the release suite (tool)
+- each judged test has a fixture, a run, a rubric and a pass rule. The test says why no mechanical test can substitute, and the test runs in the release suite (tool)
 - no case is underspecified: each gap is in a change request (tool)
 - the look-back read finds no case that checks less than its words, or that contradicts a story
 - every case is in one wave; wave 1 crosses every element (tool)
@@ -45,7 +45,7 @@ Steps after verification planning (NASA verification matrix, 15288 verification)
 - The assumptions a design rests on
 
 **Process**
-1. Matrix (tool): each requirement with its method from chapter 3, the elements and contracts that cover it (6.2), a level (element, contract or system) and its cases. Only a ready or judged case counts; a requirement verified by test with neither is a gap.
+1. Matrix (tool): each requirement with its method from chapter 3 and the elements and contracts that cover it (6.2). The matrix also gives each requirement a level (element, contract or system) and its cases. Only a ready or judged case counts; a requirement verified by test with neither is a gap.
 2. Method (agent): a demonstration is a system case through the real program, run headless. An inspection is a tool check, or a judged test where only judgment can read it. Where a field names more than one method, say which part each checks.
 3. Assumptions (agent): each assumption or dependency a design rests on gets a test against the real thing (wave 0).
 4. Check (tool): each requirement has a method and a level; each one verified by test has a ready or judged case.
@@ -64,7 +64,7 @@ Steps after verification planning (NASA verification matrix, 15288 verification)
 **Enablers**
 - Requirements verification matrix (NASA SE Handbook, appendix D)
 - Verification planned with the requirements (NASA SWE-028)
-- Tools: `ch7/matrix.py`, `tools/trace.py`
+- Tools: `ch7/matrix.py`, the trace check (`se/internal/checks/trace`)
 
 **Why the step pays**
 A requirement with no planned verification is found at the end, when it costs most. The matrix shows it now, and counts only what runs.
@@ -88,13 +88,13 @@ Never. A change request runs it for its changed requirements only.
 - Each budget
 
 **Process**
-1. Scaffold (tool): one case file per source; one stand-in per element, where every offered call answers "not implemented"; one draft per story row, use case path and verification clause.
+1. Scaffold (tool): one case file per source. The tool also writes one stand-in per element, where every offered call answers "not implemented". The tool also writes one draft per story row, use case path and verification clause.
 2. Acceptance cases (agent): one per story row, from the person's side, through the real program. The outer loop.
 3. Requirement cases (agent): from each verification sentence. Each noun and condition in it (who, where, when, which branch, tag or file) is checked.
-4. Form of every case (agent): Each case checks its exit code; where the words name a place, the case checks that place and that nothing else changed; each refusal checks its remedy.
-5. Judged tests (agent): avoid them. First split: what the engine decides is an exact case; only the agent's judgment is left. A judged test has a fixture, a run, a rubric and a pass rule; a model judges; it runs in the release suite only (C6 suite-only). A deterministic result is never a judged test.
-6. Fakes (agent): one for each slow or outside part (git remote, harness, model, clock, operating system), so a case needs no person and no wall clock (C6). The real harness runs headless.
-7. Look back (agent that did not write the cases): from each case to the words it serves and the value behind them. A case that checks less than its words, or that contradicts a story, is a finding; a story that contradicts a design goes back to 6.2.
+4. Form of every case (agent): Each case checks its exit code. Where the words name a place, the case checks that place and that nothing else changed. Each refusal checks its remedy.
+5. Judged tests (agent): avoid them. First split: what the engine decides is an exact case; only the agent's judgment is left. A judged test has a fixture, a run, a rubric and a pass rule. A model judges. A judged test runs in the release suite only (C6 suite-only). A deterministic result is never a judged test.
+6. Fakes (agent): one for each slow or outside part (git remote, harness, model, clock, operating system). With these fakes, a case needs no person and no wall clock (C6). The real harness runs headless.
+7. Look back (agent that did not write the cases): from each case to the words it serves and the value behind them. A case that checks less than its words, or that contradicts a story, is a finding. A story that contradicts a design goes back to 6.2.
 8. Gaps (agent): a case that cannot be written because a contract or design does not say enough is a change request against chapter 6, now. No case stays underspecified.
 
 **Outputs**
@@ -135,7 +135,7 @@ When the stories, requirements, contracts and designs of an element did not chan
 **Process**
 1. Graph (tool): which element needs which, from the contracts each uses.
 2. Wave 0 (tool): the assumption tests. They run now, against the real harnesses and parts.
-3. Wave 1 (tool; the agent checks it): a walking skeleton: the smoke cases, install and first session (stories 1 and 2), and one case per element not yet crossed.
+3. Wave 1 (tool; the agent checks it): a walking skeleton. It has the smoke cases, install and first session (stories 1 and 2), and one case per element not yet crossed.
 4. Wave 2 (tool): the other story rows and use case paths. Wave 3: the requirements' verification cases, the judged tests and any case not written yet.
 5. Check (tool): every case is in one wave; wave 1 crosses every element.
 
@@ -173,7 +173,7 @@ When a change adds no test that crosses elements: its tests join the first open 
 **Process**
 1. Run (tool): every test against the stand-ins.
 2. Sort (tool): fails with "not implemented" from a stand-in: right. Passes: a finding (the test checks nothing, or the stand-in does too much). Fails for another reason (a fixture, a typo): a finding.
-3. Can fail (tool): each want once against a wrong answer: the right text with the wrong exit code, or the right result in the wrong place. The case must fail. For a case written after its code: break the feature once and see the case fail (red on revert).
+3. Can fail (tool): each want once against a wrong answer. A wrong answer is the right text with the wrong exit code, or the right result in the wrong place. The case must fail. For a case written after its code: break the feature once and see the case fail (red on revert).
 4. Fix (agent): each finding, until every test is red for the right reason.
 5. Record (tool): the red report, kept with the cases.
 

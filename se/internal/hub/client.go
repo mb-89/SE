@@ -19,32 +19,38 @@ const Route = "bus"
 
 // The operations of a client.
 const (
-	opPing  = "ping"
-	opRead  = "read"
-	opWrite = "write"
-	opCall  = "call"
+	opPing   = "ping"
+	opRead   = "read"
+	opCount  = "count"
+	opWrite  = "write"
+	opChange = "change"
+	opCall   = "call"
 )
 
-// ClientWait is how long a client waits for the resident: a little longer than the resident waits for a responder.
-const ClientWait = wait + time.Second
+// ClientWait is how long a client waits for the resident. The resident bounds each ask itself, by the wait of its
+// request in contracts.cue, so this is only longer than the longest of them.
+const ClientWait = 11 * time.Minute
 
 // TopEnv carries the top folder of the workspace to the programs se starts: a worker in another folder then still
 // works in the workspace of the se that started it.
 const TopEnv = "SE_WORKSPACE_TOP"
 
-// ask is the body of an operation: the workspace's top folder, the instance whose port acts, the name, and the
-// messages.
+// ask is the body of an operation: the workspace's top folder, the instance whose port acts, the name, the
+// groups of a set, and the messages.
 type ask struct {
 	Top      string            `json:"top"`
 	Instance string            `json:"instance"`
 	Name     string            `json:"name"`
+	Groups   []string          `json:"groups,omitempty"`
 	Messages []json.RawMessage `json:"messages,omitempty"`
 }
 
 // reply is the answer of an operation: the messages, the flags of a value, and the refusal or the error.
 type reply struct {
 	Messages []json.RawMessage `json:"messages,omitempty"`
+	Counts   map[string]int    `json:"counts,omitempty"`
 	Provided bool              `json:"provided,omitempty"`
+	Missing  []string          `json:"missing,omitempty"`
 	Unknown  bool              `json:"unknown,omitempty"`
 	Fixture  string            `json:"fixture,omitempty"`
 	Refused  *msg.Refusal      `json:"refused,omitempty"`
@@ -99,9 +105,13 @@ func answerOf(op string, a ask, h sio.Hub) reply {
 	var v sio.Value
 	switch op {
 	case opRead:
-		v, err = p.Read(a.Name)
+		v, err = p.Read(a.Name, a.Groups...)
+	case opCount:
+		v, err = p.Count(a.Name)
 	case opWrite:
 		err = p.Write(a.Name, ms...)
+	case opChange:
+		err = p.Change(a.Name, a.Groups, func([]msg.Message) ([]msg.Message, error) { return ms, nil })
 	case opCall:
 		if len(ms) != 1 {
 			return failed(errors.New("a call takes one ask"))
@@ -117,7 +127,8 @@ func answerOf(op string, a ask, h sio.Hub) reply {
 	if err != nil {
 		return failed(err)
 	}
-	return reply{Messages: raw, Provided: v.Provided, Unknown: v.Unknown, Fixture: v.Fixture}
+	return reply{Messages: raw, Counts: v.Counts, Provided: v.Provided, Unknown: v.Unknown, Missing: v.Missing,
+		Fixture: v.Fixture}
 }
 
 // Client is the hub of one workspace through the local door. It starts the resident when none answers.
@@ -188,20 +199,48 @@ type clientPort struct {
 }
 
 func (p clientPort) Write(name string, ms ...msg.Message) error {
+	return p.write(opWrite, ask{Name: name}, ms)
+}
+
+// write does op with the messages ms.
+func (p clientPort) write(op string, a ask, ms []msg.Message) error {
 	raw, err := encodeAll(ms)
 	if err == nil {
-		_, err = p.c.do(opWrite, ask{Instance: p.instance, Name: name, Messages: raw})
+		a.Instance, a.Messages = p.instance, raw
+		_, err = p.c.do(op, a)
 	}
 	return err
 }
 
-func (p clientPort) Read(name string) (sio.Value, error) {
-	r, err := p.c.do(opRead, ask{Instance: p.instance, Name: name})
+// Change reads the groups, and writes what fn makes of them.
+func (p clientPort) Change(name string, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
+	v, err := p.Read(name, groups...)
+	if err != nil {
+		return err
+	}
+	ms, err := fn(v.Messages)
+	if err != nil {
+		return err
+	}
+	return p.write(opChange, ask{Name: name, Groups: groups}, ms)
+}
+
+func (p clientPort) Read(name string, groups ...string) (sio.Value, error) {
+	return p.value(opRead, ask{Name: name, Groups: groups})
+}
+
+func (p clientPort) Count(name string) (sio.Value, error) { return p.value(opCount, ask{Name: name}) }
+
+// value does op and gives the value of its reply.
+func (p clientPort) value(op string, a ask) (sio.Value, error) {
+	a.Instance = p.instance
+	r, err := p.c.do(op, a)
 	if err != nil {
 		return sio.Value{}, err
 	}
 	ms, err := decodeAll(r.Messages)
-	return sio.Value{Name: name, Messages: ms, Provided: r.Provided, Unknown: r.Unknown, Fixture: r.Fixture}, err
+	return sio.Value{Name: a.Name, Messages: ms, Counts: r.Counts, Provided: r.Provided, Unknown: r.Unknown,
+		Missing: r.Missing, Fixture: r.Fixture}, err
 }
 
 func (p clientPort) Call(name string, m msg.Message) ([]msg.Message, error) {

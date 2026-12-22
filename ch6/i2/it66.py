@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """6.6 integration test check (ad hoc, until the Go plan tool PL1 replaces it). Reads ch6/i2/integration.yaml, the
 6.6 sentences of ch6/i2/verification.md (verify65.py) and the schedule of ch6/i2/packages.md (cut64.py). Checks:
 each 6.6 sentence has exactly one test and each test serves a 6.6 sentence; the fields of each kind; extra needs

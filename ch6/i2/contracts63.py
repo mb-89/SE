@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """6.3 Contracts between elements: check the contracts and the wiring, and generate every contract test.
 
 Runs `cue vet` and `cue export` on the CUE package ch6/i2/contracts/ (contracts.cue); no JSON copy is written
@@ -315,10 +316,10 @@ for n, b in sorted(bound.items()):
             for k, e in spec['examples'].items():
                 add(f'Answers example "{k}": the answer meets guarantee and the example; the calls are the scripted ones, in order' + (f'; writes {", ".join(e["writes"])}' if e['writes'] else ''))
             for k, e in spec['errors'].items():
-                if e['refuses']: add(f'Refuses error case "{k}": a refusal with Q5 that meets the case; nothing is written')
+                if e['refuses']: add(f'Refuses error case "{k}": a refusal with Q5 that meets the case. Nothing is written')
                 else: add(f'Answers error case "{k}": the answer meets guarantee and the case' + (f'; writes {", ".join(e["writes"])}' if e['writes'] else ''))
             for k, e in spec['examples'].items():
-                if e['acts']: add(f'Refuses an agent (F64): example "{k}" with actor agent and no proof; a refusal with Q5 whose remedy names {places(spec)}; nothing is written')
+                if e['acts']: add(f'Refuses an agent (F64): example "{k}" with actor agent and no proof. It gives a refusal with Q5. Its remedy names {places(spec)}. Nothing is written')
             add('Refuses a newer major version: the first example\'s ask with v: 2; a refusal with Q5 (MSG1 G2)')
         elif dr == 'call':
             always('Sends within assume: the kit checks every ask the instance sends against assume')

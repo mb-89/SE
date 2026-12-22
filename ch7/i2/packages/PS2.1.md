@@ -51,10 +51,9 @@ version follows the hub, which is the question above. Test T-8 is new.
 
 ## What the package does
 
-It loads the item templates from CUE, resolves each derived template against its parent chain, lets CUE check the
-merged template, gives each its content version and the source of each field, and writes its JSON Schema with SE's
-own walker. PG1.4 reads the schema; PS2.2 checks items with the evaluated
-template.
+It loads the item templates from CUE, resolves each derived template against its parent chain, and lets CUE check
+the merged template. It gives each template its content version and the source of each field. It writes the JSON
+Schema of each template with SE's own walker. PG1.4 reads the schema; PS2.2 checks items with the evaluated template.
 
 ## Decisions
 
@@ -62,7 +61,7 @@ template.
 |---|---|---|---|
 | T1 | Package `se/internal/templates`, `derive.go`: `Load(fsys) (*Set, []msg.Finding)`, `Set.Get(name)`, `Template{Name, Parents, Version, Value, Schema}`. The templates live in `se/process/templates/*.cue`, embedded, CUE package `templates`. In a module, `fsys` is built from the template files the hub pushes; `Load` reads no disk. | The card's `where`; DEC-8a. | |
 | T2 | Derivation by a declaration attribute: `#Requirement: {@extends(Item), verification: ...}`. One parent per template. SE parses the files (CUE parser), builds the merged definition of each template, writes the merged source and compiles it with CUE. A template that embeds another template (`{#Item, ...}`) or unifies with one (`#Item & {...}`) at its top is a finding with the remedy "write @extends(Item)". An unknown parent and a cycle are findings naming the chain. | The bless: inheritance with replace. The files stay valid CUE: a child read alone by CUE tools is just smaller. One derivation rule. | Plain CUE unification: narrow only (refused at bless). SE gives CUE embedding a replace meaning: `cue vet` would refuse the same files, and one text would mean two things. quack5's `$ref` with replacing keys: not CUE (DEC-8a). Several parents: the order of a conflict is a second rule. |
-| T3 | Merge by top-level field name: the parent's fields in the parent's order, each one the child writes replaced by the child's field, then the child's new fields. A replaced field is replaced whole, a nested struct too; to change one sub-field, write the struct again or derive the nested template. A child cannot remove a parent's field. The parent's help text stays when the child's field has none. | Normal inheritance, as the person asked; the field is the unit a person sees in a form. | A deep merge of nested structs: a second rule for authors. A delete marker: not normal inheritance. |
+| T3 | Merge by top-level field name: the parent's fields come in the parent's order. Each one the child writes is replaced by the child's field. Then come the child's new fields. A replaced field is replaced whole, a nested struct too; to change one sub-field, write the struct again or derive the nested template. A child cannot remove a parent's field. The parent's help text stays when the child's field has none. | Normal inheritance, as the person asked; the field is the unit a person sees in a form. | A deep merge of nested structs: a second rule for authors. A delete marker: not normal inheritance. |
 | T4 | Required: a field an item must write is `name!:`. A child's field with no mark takes the parent's mark, so required stays required. A child that writes `name?:` makes it optional; the child wins. | The bless asks for a simple rule. SP2's trap (`kind: "failure"` in a child dropping the duty) cannot happen. | A loader check that refuses a child without `!` (the design before bless): a rule authors must learn and a finding they must fix. Drop the mark with the value: a silent loss of a duty. |
 | T5 | Version: `<name>@<first 8 hex of SHA-256 of the merged, expanded definition>` (`Syntax(cue.Final())`). | SP2: a hash of the raw syntax misses a parent's change; the merged definition holds the parent's fields. F44.b needs a version people need not raise. | A version field people raise; a CUE module version (too coarse). |
 | T6 | JSON Schema (draft 2020-12) from SE's own walker, ported from the SP2 probe (`ownSchema`), with each doc comment as `description`. It covers structs, closedness, required and optional fields, defaults, enums, string patterns, `!=""`, integer bounds and lists with a minimum length. A template outside that subset is a finding naming the construct, not a wrong schema. | SP2: CUE's own generators write wrong schemas and drop help texts. PG1.4 takes this schema. | `jsonschema.Generate`, `openapi.Generate` (SP2: wrong or refused). |
@@ -100,11 +99,11 @@ None of the hub. No contract row for PS2.1. Types: `msg.Finding`.
 - T-4 `TestRequiredKeptInChild`: a child that writes a new value for a required field without a mark keeps it
   required; a child that writes `?` makes it optional.
 - T-5 `TestVersionFollowsParent`: a change in `#Item` changes the version of `#Requirement` and of its child.
-- T-6 `TestSchemaAcceptedWithDescriptions`: each schema passes a draft 2020-12 validator; good and seeded bad items
-  give the same errors as CUE (SP2's table); every doc comment is a `description`, also an inherited one.
+- T-6 `TestSchemaAcceptedWithDescriptions`: each schema passes a draft 2020-12 validator. Good and seeded bad items
+  give the same errors as CUE (SP2's table). Every doc comment is a `description`, also an inherited one.
 - T-7 `TestUnsupportedConstructNamed`: a disjunction of structs gives a finding, no schema.
 - T-8 `TestSameSetAfterRestart` (DEC-U46): two loads of the same files, with a new cache between them, give
-  equal versions and schemas; another workspace's files give their own set.
+  equal versions and schemas. Another workspace's files give their own set.
 - T-9 `TestSourceNamesTemplate` (for EX1.2): in a chain of three, each field's source is the template that set it.
 - T-10 `TestBadParentNamed`: an unknown parent and a cycle each give a finding that names the chain.
 - T-11 `TestEmbeddedDefaultLoads`: the embedded templates load with no findings.

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """Write the iteration 2 5.1 decision note (Obsidian Markdown with an obs pugh fence) from marks-W-vs-O.json and the engine.
 
 Usage (from the repository root): python3 ch5/i2/note51.py

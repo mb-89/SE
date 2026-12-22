@@ -6,7 +6,7 @@ package msg
 	examples: "a session setting": {
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
 		when: [{name: "cfg/set", ask: {args: {key: "finding.no-example", value: "warn", scope: "session"}, actor: "person", proof: "typed command", session: "s-41"}}]
-		then: "finding.no-example": {value: "warn", source: "session", by: "person"}
+		then: "finding.no-example": {value: "warn", source: "session", by: "person", session: "s-41"}
 	}
 }
 

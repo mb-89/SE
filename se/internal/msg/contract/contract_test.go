@@ -130,6 +130,24 @@ func TestCheckCost(t *testing.T) {
 	})
 }
 
+// The set of the findings names the field that groups its members and the field that is counted; both are text fields
+// of its type. The session events and the changed items are news
+// each time.
+func TestNamesGiveGroupsAndEvents(t *testing.T) {
+	names, err := checker(t).Names()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &msg.Finding{Path: "docs/a.md", Severity: "error"}
+	n := names["findings/*"]
+	if msg.Field(f, n.Group) != "docs/a.md" || msg.Field(f, n.Count) != "error" {
+		t.Errorf("findings/*: group %q, count %q; want path and severity", n.Group, n.Count)
+	}
+	if !names["session/events"].Event || !names["items/changed"].Event || n.Event {
+		t.Error("session/events and items/changed are values of events, findings/* is not")
+	}
+}
+
 // K-7: the names, kinds, types and defaults read from the compiled CUE are those of the contracts.json that SE
 // read before (golden table written from it before it went). MOD1.4: the four findings names are the family
 // findings/*, with their kind, type and default.
@@ -188,8 +206,8 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 61 {
-		t.Errorf("%d names, want 17 values (one the family findings/*) and 44 requests", len(names))
+	if len(names) != 60 {
+		t.Errorf("%d names, want 17 values (one the family findings/*) and 43 requests", len(names))
 	}
 	plan, errs := resolve.BuiltinPlan(names) // MOD1.2: the wiring of the built-in modules
 	if len(errs) > 0 {
@@ -201,8 +219,8 @@ func TestRealWiringLoads(t *testing.T) {
 	}
 	for n := range names {
 		if msg.IsFamily(n) {
-			if got := w.Members(n); len(got) != 6 {
-				t.Errorf("the family %s has the members %v, want 6 (the hub's, HUB1.9; the Work queue's, WQ5.2)", n, got)
+			if got := w.Members(n); len(got) != 8 {
+				t.Errorf("the family %s has the members %v, want 8 (the hub's, HUB1.9; the Work queue's, WQ5.2; SE's own faults, findings/se; the settings not in force)", n, got)
 			}
 			continue
 		}

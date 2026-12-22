@@ -37,7 +37,6 @@ ports:
   benchmark: {port: call request answer, name: benchmark/run}
   history: {port: call request answer, name: benchmark/history}
   push: {port: call request verdict, name: push/package}
-  publish: {port: call request answer, name: plan/publish}
   cockpit: {port: call request answer, name: pages/open}
   snapshot: {port: call request answer, name: pages/snapshot}
   doc-create: {port: call request answer, name: doc/create}
@@ -52,7 +51,7 @@ owns:
   - {path: ".se/status.json", local: true}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/agent, internal/mcp]
+code: [internal/agent, internal/mcp, cmd/se-hook]
 
 # The agent binding's hook duties (MOD1.7): rows of the hook table H. {install} is the installation folder; door:
 # true posts the event to the local door (AB1.5).
@@ -61,11 +60,10 @@ hooks:
   - {event: SessionStart, command: "{install}/bin/se-hook --harness claude"}
   - {event: UserPromptExpansion, door: true}
   - {event: UserPromptSubmit, door: true}
-  - {event: PostToolUse, command: "{install}/bin/se hook PostToolUse"}
+  - {event: PostToolUse, matcher: "Write|Edit|MultiEdit", command: "{install}/bin/se hook PostToolUse"}
   - {event: PreCompact, command: "{install}/bin/se hook PreCompact"}
   - {event: PreCompact, door: true}
-  - {event: Stop, command: "{install}/bin/se hook Stop"}
-  - {event: SessionEnd, command: "{install}/bin/se hook SessionEnd"}
+  - {event: SessionEnd, matcher: clear, command: "{install}/bin/se hook SessionEnd"}
   - {event: SessionEnd, door: true}
 # The agent files of the module (E5), from its folder.
 agents: [agents/se.md]

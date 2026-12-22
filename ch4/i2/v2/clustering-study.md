@@ -20,11 +20,11 @@ says little about who belongs together, so a tie counts 1 / (readers of the type
 
 ## What the poor fit means
 
-The model was not bad; the measurement was. Five message types are read by almost every function: `request` and
-`answer` (anyone asks the person or the agent, and gets an answer), and `item`, `settings` and `finding` (the shared
-records). On a flat DSM such types tie everything to everything, so no grouping can look modular. The DSM literature
-names this: bus elements (Sharman and Yassine 2004) and design rules (Baldwin and Clark 2000), the few things every
-module sees, fixed first, so that everything else can stay hidden inside modules. A clustering run with them in
+The model was not bad; the measurement was. Five message types are read by almost every function. They are `request`
+and `answer` (anyone asks the person or the agent, and gets an answer). The others are `item`, `settings` and `finding`
+(the shared records). On a flat DSM such types tie everything to everything, so no grouping can look modular. The DSM literature
+names this: bus elements (Sharman and Yassine 2004) and design rules (Baldwin and Clark 2000). They are the few
+things every module sees. They are fixed first, so that everything else can stay hidden inside modules. A clustering run with them in
 measures the bus, not the modules. Later extensions of Yu, Yassine and Goldberg's (2007) clustering detect buses for the same reason.
 
 Once the bus is out (case 2), a clear structure appears (Q 0.39), with four modules and three loners:
@@ -36,23 +36,26 @@ Once the bus is out (case 2), a clear structure appears (Q 0.39), with four modu
 - **Merge queue:** Keep the repository, Bless and merge, Dispatch packages (around `package`).
 - Alone: Manage the installation, Run the benchmark, Explain. They touch only the bus.
 
-Between the modules run 6 narrow types on 5 links; between the subject rows run 15 type crossings on 11 links. The
-subject rows cut through the agent session (settings and guards apart from the agent) and through the person's view
-(state apart from what shows it).
+Between the modules run 6 narrow types on 5 links. Between the subject rows run 15 type crossings on 11 links. The
+subject rows cut through the agent session (settings and guards apart from the agent). They also cut through the
+person's view (state apart from what shows it).
 
 ## Are we missing router elements?
 
 No: the hub is the router, and `request`/`answer` is its ask-anyone channel. What was missing is a decision: which
 types are design rules. A missing mediator shows differently: after the bus is out, one big ball stays that will not
-split. Then the remedy is one of three, tried in this order: split a broad type into narrower ones (who really reads
-what), move a function that sits between two groups, or add a mediator that owns the shared decision.
+split. Then the remedy is one of three, tried in this order:
+- split a broad type into narrower ones (who really reads what);
+- move a function that sits between two groups;
+- or add a mediator that owns the shared decision.
 
 ## Does it make sense in the real world?
 
 Yes, it is how bus-based systems are built: a car's network signals, an operating system's system calls, a shared
-domain model with published records. The bus types are few, stable, versioned and tested as contracts (Q11.c); the
-modules may be complicated inside; between modules only narrow, named types run. For us this means: the five design
-rule types get the strictest contracts, and the six narrow types are the real interfaces 5.5 and chapter 6 must specify.
+domain model with published records. The bus types are few, stable, versioned and tested as contracts (Q11.c). The
+modules may be complicated inside. Between modules only narrow, named types run. For us this means two things. The
+five design rule types get the strictest contracts. The six narrow types are the real interfaces 5.5 and chapter 6
+must specify.
 
 ## How far can the scores go, and what does it cost?
 
@@ -79,13 +82,13 @@ counts every function that reads a bus type: each is a module that a change to t
   nearly every function then depends on nearly every shared type. At the end everything is on the bus, one module
   remains, and Q falls to 0.
 - That end point is a known pattern with a known cost: integration through a shared database (Hohpe and Woolf, Shared
-  Database), which microservices answer with "a database per service". The coupling has not gone; it hides in the
+  Database). Microservices answer it with "a database per service". The coupling has not gone; it hides in the
   shared types. So a high Q is only worth something together with a small bus.
-- The way up that does make sense is to make types narrower, not to put more on the bus: split a broad type so fewer
-  functions read each part (an `item` kind that only checks read; settings each module owns), or let a module keep
+- The way up that does make sense is to make types narrower, not to put more on the bus. Split a broad type so fewer
+  functions read each part (an `item` kind that only checks read; settings each module owns). Or let a module keep
   what only it reads. Each such split lowers the bus reads and the crossings together.
 - Which types belong on the bus is decided by breadth, not by the score. Writers and readers per type (of 20
-  functions): request 11 readers, item 9 readers, settings 8 readers, answer 7 writers, finding 7 writers; the next
+  functions): request 11 readers, item 9 readers, settings 8 readers, answer 7 writers, finding 7 writers. The next
   broadest have 4. So the bus is these five, and it stops there. Moving a narrower type (step, session, verdict) onto
   the bus would raise Q while hiding a real interface between two modules.
 
@@ -94,9 +97,9 @@ counts every function that reads a bus type: each is a module that a change to t
 - Whole system: 100 of the 190 possible function pairs are tied. Wired point to point that is 100 interfaces; through
   the hub it is 20 spokes. The hub cuts the wiring from growing with n² to growing with n. It does not cut the
   contracts: the 15 message types stay, so they must stay few and narrow.
-- Inside the four modules: 5 of 10, 4 of 10, 3 of 6 and 3 of 3 pairs are tied, against 5, 5, 4 and 3 spokes with a
-  local hub. A local hub saves nothing at this size. The rule: add a hub inside a module when its tied pairs exceed
-  its members; with all pairs tied that happens from 4 members on.
+- Inside the four modules: 5 of 10, 4 of 10, 3 of 6 and 3 of 3 pairs are tied. A local hub would have 5, 5, 4 and 3
+  spokes. A local hub saves nothing at this size. The rule: add a hub inside a module when its tied pairs exceed
+  its members. With all pairs tied that happens from 4 members on.
 - Known bias: the person prefers the hub structure from experience, where it paid every time and its absence was
   regretted. It is recorded as a bias; the graft check in 5.3 still tests a line without a hub.
 

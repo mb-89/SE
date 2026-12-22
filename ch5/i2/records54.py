@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """Draft the 5.4 decision records: one per facet of the winner's line W that had more than one option.
 
 The tool fills what the box and the marks know: the choice, each rejected option with its points and its
