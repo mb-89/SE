@@ -8,7 +8,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -28,36 +27,32 @@ type home struct {
 	tree   place  // the top folder, when git answered
 }
 
-// memo keeps the answers of git for the life of a Real.
-type memo struct {
-	homed, configured sync.Mutex // each lets one caller ask git
-	home              home
-	config            config
-}
-
 // errAsk: the files do not say it plainly, so git must.
 var errAsk = errors.New("ask git")
 
 // At gives the git of the repository that holds the folder dir, in its top folder; in dir where there is none.
-func At(dir string) *Real {
-	r := &Real{Dir: dir}
-	h, err := r.where()
-	r.late = errors.Is(err, ErrLate)
-	if err == nil && h.top != "" {
-		r.Dir, r.known.home.at = h.top, h.tree
-	}
-	return r
-}
+func At(dir string) *Real { return In(nil, dir) }
 
 // where asks git for the repository of r.Dir, the first time and when the repository is another one than before. A
 // refusal of git is asked again each time.
 func (r *Real) where() (home, error) {
-	k := &r.known
-	k.homed.Lock()
-	defer k.homed.Unlock()
-	if h := k.home; h.dir != "" && h.at.same(placeOf(r.Dir)) && h.tree.same(placeOf(h.top)) {
+	k := r.facts()
+	holds := func(h home) bool { return h.dir != "" && h.at.same(placeOf(r.Dir)) && h.tree.same(placeOf(h.top)) }
+	k.mu.Lock()
+	h := k.home
+	k.mu.Unlock()
+	if holds(h) {
 		return h, nil
 	}
+	h, err := shared(k, "home", r.whereNow)
+	if err == nil && !holds(h) { // the answer to another part, from before the folder was another one
+		h, err = r.whereNow()
+	}
+	return h, err
+}
+
+// whereNow is where with no answer of before.
+func (r *Real) whereNow() (home, error) {
 	h := home{at: placeOf(r.Dir)}
 	out, err := r.git("", "rev-parse", "--absolute-git-dir", "--git-common-dir", "--show-toplevel")
 	ls := strings.SplitN(out, "\n", 3)
@@ -72,7 +67,10 @@ func (r *Real) where() (home, error) {
 		h.common = filepath.Join(r.Dir, h.common)
 	}
 	h.tree = placeOf(h.top)
+	k := r.facts()
+	k.mu.Lock()
 	k.home = h
+	k.mu.Unlock()
 	return h, nil
 }
 
@@ -165,18 +163,30 @@ func stamp(p string) string {
 
 // config gives the settings of the repository: git lists them once, and again when one of their files changed.
 func (r *Real) config() (config, error) {
-	k := &r.known
-	k.configured.Lock()
-	defer k.configured.Unlock()
-	if c := k.config; c.files != nil {
-		same := true
+	k := r.facts()
+	holds := func(c config) bool {
 		for p, was := range c.files {
-			same = same && stamp(p) == was
+			if stamp(p) != was {
+				return false
+			}
 		}
-		if same {
-			return c, nil
-		}
+		return c.files != nil
 	}
+	k.mu.Lock()
+	c := k.config
+	k.mu.Unlock()
+	if holds(c) {
+		return c, nil
+	}
+	c, err := shared(k, "config", r.configNow)
+	if err == nil && !holds(c) { // the answer to another part, from before the change
+		c, err = r.configNow()
+	}
+	return c, err
+}
+
+// configNow is config with no answer of before.
+func (r *Real) configNow() (config, error) {
 	env := map[string]string{}
 	for _, kv := range r.command(nil, nil, "config").Env {
 		k, v, _ := strings.Cut(kv, "=")
@@ -229,7 +239,10 @@ func (r *Real) config() (config, error) {
 		add("HEAD", h.dir)
 		add("config.worktree", h.dir)
 	}
+	k := r.facts()
+	k.mu.Lock()
 	k.config = c
+	k.mu.Unlock()
 	return c, nil
 }
 

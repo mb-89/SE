@@ -82,6 +82,7 @@ type Memory struct {
 	took  bool             // a command found something there
 	loads map[string]*load // by the top folder: the kept memory that comes in (Keep)
 	born  int64            // when the process started, in nanoseconds
+	other map[string]any   // what another door keeps in this process (Beside)
 }
 
 // load is a kept memory that comes in. Each channel closes when it is there, or when a read waited long enough.
@@ -96,6 +97,21 @@ type load struct {
 // NewMemory gives an empty memory: main makes the one of its process, and gives it to each Real.
 func NewMemory() *Memory {
 	return &Memory{files: map[string]Known{}, loads: map[string]*load{}, born: time.Now().UnixNano()}
+}
+
+// Beside gives what another door keeps in this process under name. make makes it the first time; nil: the answer is nil
+// then.
+func (m *Memory) Beside(name string, make func() any) any {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if v, ok := m.other[name]; ok || make == nil {
+		return v
+	}
+	if m.other == nil {
+		m.other = map[string]any{}
+	}
+	m.other[name] = make()
+	return m.other[name]
 }
 
 // Patient gives the files f for a reader that has time: it rather waits a moment than opens a file for nothing. It waits

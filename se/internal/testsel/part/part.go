@@ -78,7 +78,7 @@ func WorkspaceIO(mem *files.Memory, env map[string]string, top string) (sio.IO, 
 	if !sio.IsProject(fs) {
 		return sio.IO{}, false
 	}
-	return sio.IO{Files: fs, VCS: &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local}, Clock: clock.Real{},
+	return sio.IO{Files: fs, VCS: &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local, Memory: mem}, Clock: clock.Real{},
 		Programs: programs.Real{Dir: top}, Harness: harness.NewReal(top, env), Env: env, Dir: top,
 		Calls: sio.Calls{"E7.io_stale": testsel.IOStaleCall, "E7.seen": testsel.SeenCall}}, true
 }

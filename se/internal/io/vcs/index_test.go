@@ -284,7 +284,7 @@ func TestChangedDoesNotSettleFilesOfTheFuture(t *testing.T) {
 		}
 	}
 	b, err := os.ReadFile(trace)
-	if n := bytes.Count(b, []byte(": git diff")); err != nil || n != 3 {
+	if n := bytes.Count(b, []byte(": git status")); err != nil || n != 3 {
 		t.Fatalf("%d comparisons in the trace, %v; want 3", n, err)
 	}
 	if n := bytes.Count(b, []byte(": git update-index")); n > 0 {

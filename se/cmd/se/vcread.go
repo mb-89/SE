@@ -30,7 +30,7 @@ func startVCRead(mem *files.Memory, env map[string]string, top string, h sio.Hub
 	if err != nil {
 		return func() {}
 	}
-	g := &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local}
+	g := &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local, Memory: mem}
 	stop, err := p.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
 		data, err := msg.Encode(ask)
 		if err != nil {

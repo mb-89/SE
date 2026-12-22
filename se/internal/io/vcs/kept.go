@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -263,8 +262,8 @@ func (r *Real) Files(ref string) ([]string, error) {
 	var out []string
 	id, err := r.tip(ref)
 	if err == nil {
-		if l := r.list.Load(); l != nil && l.id == id {
-			return slices.Clone(l.files), nil
+		if fs, ok := r.facts().filesOf(id, r.Local); ok {
+			return fs, nil
 		}
 		ref = id
 	}
@@ -319,7 +318,7 @@ func (r *Real) Files(ref string) ([]string, error) {
 	walked := walk(tree, prefix)
 	sort.Strings(out)
 	if err == nil && walked == nil {
-		r.list.Store(&listed{id, slices.Clone(out)})
+		r.facts().keepFiles(id, r.Local, out)
 	}
 	return out, walked
 }
