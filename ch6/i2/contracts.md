@@ -59,12 +59,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `benchmark/run` | request | request → answer | benchmark | agent, shell | 3 | 0 |
 | `cfg/get` | request | request → settings | settings | agent, pages, shell | 2 | 0 |
 | `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
+| `checks/run` | request | request → item | checks | shell | 1 | 1 |
 | `checks/verdict` | request | request → verdict | checks | process, work | 1 | 1 |
 | `clock/minute` | value | state | clock | checks, work | 1 | 0 |
 | `doc/create` | request | request → answer | sedoc | agent, shell | 1 | 1 |
 | `doc/get` | request | request → answer | sedoc | agent, shell | 1 | 1 |
 | `doc/patch` | request | request → answer | sedoc | agent, shell | 1 | 1 |
 | `doc/render` | request | request → answer | sedoc | agent, shell | 1 | 0 |
+| `files/changed` | value | state | items | checks | 1 | 0 |
+| `files/since` | request | request → item | items | checks | 1 | 0 |
 | `findings/checks` | value | finding | checks | agent, pages, shell, work | 1 | 0 |
 | `findings/hub` | value | finding | hub | agent, pages, shell, work | 1 | 0 |
 | `findings/install` | value | finding | install | agent, pages, shell, work | 1 | 0 |
@@ -99,7 +102,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `plan/schedule` | value | package | work | pages | 2 | 0 |
 | `programs/run` | request | request → answer | programs | checks, learn | 1 | 0 |
 | `project/new` | request | request → answer | process | agent, shell | 1 | 1 |
-| `push/package` | request | request → verdict | work | agent | 1 | 2 |
+| `push/package` | request | request → verdict | work | agent, shell | 1 | 2 |
 | `registry/manifests` | value | item | process | agent, help, settings, shell | 1 | 0 |
 | `release/confirm` | request (act) | request → verdict | checks | pages, shell | 2 | 0 |
 | `release/start` | request | request → answer | checks | agent, shell | 3 | 0 |
@@ -465,7 +468,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### shell (Command line): 86 tests
+### shell (Command line): 90 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -498,6 +501,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "project scope from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "two matches without --batch": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "a chat setting from the shell": its cause, expectation and remedy reach the output unchanged (Q5)
+- `checks/run`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "a link to a file that is not there": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "the item index does not answer": its cause, expectation and remedy reach the output unchanged (Q5)
 - `doc/create`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an agent creates the transport matrix": the fake responder gives it; the caller does not fail
@@ -575,6 +582,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "brake-test-rig": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "the folder is already a Git repository": its cause, expectation and remedy reach the output unchanged (Q5)
+- `push/package`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the agent pushes WP-12": the fake responder gives it; the caller does not fail
+  - Takes the answer of error case "main moved"
+  - Takes the answer of error case "an open error finding"
 - `registry/manifests`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "se -h" (MSG1 `Expects`)
@@ -679,8 +691,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "merge WP-12 onto main": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### checks (Checks): 47 tests
+### checks (Checks): 54 tests
 
+- `checks/run`
+  - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses error case "the item index does not answer": a refusal with Q5 that meets the case. Nothing is written
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `checks/verdict`
   - Answers example "the merged tree of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers error case "an open error finding": the answer meets guarantee and the case
@@ -689,6 +705,13 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "09:12" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `files/changed`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "an edit of a.go" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `files/since`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "an item that another names goes": the fake responder gives it; the caller does not fail
 - `findings/checks`
   - Writes example "a link that names no item": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
@@ -1004,8 +1027,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### items (Items): 22 tests
+### items (Items): 26 tests
 
+- `files/changed`
+  - Writes example "an edit of a.go": the value holds a message that meets then and the invariant
+  - Writes the default: with only the inputs of the default, the value equals the default
+  - Writes within the invariant: the kit checks every message the instance writes
+- `files/since`
+  - Answers example "an item that another names goes": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `findings/items`
   - Writes example "bad YAML in F12": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default

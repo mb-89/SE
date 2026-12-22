@@ -25,6 +25,11 @@
     "Type": "request",
     "Answers": "settings"
   },
+  "checks/run": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
+  },
   "checks/verdict": {
     "Kind": "request",
     "Type": "request",
@@ -55,6 +60,17 @@
     "Kind": "request",
     "Type": "request",
     "Answers": "answer"
+  },
+  "files/changed": {
+    "Kind": "value",
+    "Type": "state",
+    "Answers": "",
+    "Default": {}
+  },
+  "files/since": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
   },
   "findings/*": {
     "Kind": "value",

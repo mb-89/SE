@@ -41,15 +41,6 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/i/bin/se-hook --se hook PreToolUse"
-          }
-        ]
-      },
-      {
         "hooks": [
           {
             "type": "http",

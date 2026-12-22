@@ -166,8 +166,22 @@ func door(ev sio.Event, cmd string) (string, error) {
 	return strings.TrimSpace(encode(in)), nil
 }
 
+// WithChat gives env with the chat named: a call of se in it is the agent's.
+func WithChat(env map[string]string, chat string) map[string]string {
+	out := map[string]string{chatVar: chat}
+	for k, v := range env {
+		if k != chatVar {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 // depthVar is the Claude Code setting of the subagent spawn depth; unset counts as 1 (C39).
 const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
+
+// SessionVar names the session to a program that Claude Code starts, such as the MCP server.
+const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
 // caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's.
 func caller(env map[string]string) sio.Caller {

@@ -20,6 +20,8 @@ type KeepOptions struct {
 	Source func() (sio.Watcher, error)
 	// Also says of a file that is no Markdown whether items/changed names it too (WatchOptions.Also).
 	Also func(p string) bool
+	// Local says of a path that SE keeps it on this machine only (WatchOptions.Local).
+	Local func(p string) bool
 	// Now starts the index at once, not at the first ask.
 	Now bool
 }
@@ -40,7 +42,7 @@ type run struct {
 	ready chan struct{} // closed once the start ended; the other fields are set then
 	s     *Server       // nil when err says why the start failed
 	err   error
-	stop  func()
+	stop  func() // nil when err says why the start failed
 }
 
 // Keep answers the requests of items on o.Port with an index of the workspace, until stop.
@@ -73,7 +75,7 @@ func (k *keeper) start() *run {
 			return k.last
 		}
 	}
-	r := &run{ready: make(chan struct{}), stop: func() {}}
+	r := &run{ready: make(chan struct{})}
 	k.last = r
 	if k.closed {
 		r.err = errors.New("the element is closed")
@@ -83,9 +85,6 @@ func (k *keeper) start() *run {
 	go func() {
 		defer close(r.ready)
 		r.err = k.open(r)
-		if r.err != nil {
-			r.stop()
-		}
 	}()
 	return r
 }
@@ -95,22 +94,24 @@ func (k *keeper) start() *run {
 func (k *keeper) open(r *run) error {
 	var src sio.Watcher
 	if k.o.Source != nil {
-		if w, err := k.o.Source(); err == nil {
-			src = w
-			r.stop = func() { _ = w.Close() }
+		src = opened(k.o.Source) // when it does not open, the watcher tries again
+	}
+	fail := func(err error) error {
+		if src != nil {
+			_ = src.Close()
 		}
+		return err
 	}
 	x, _, err := Start(k.o.Options)
 	if err != nil {
-		return err
+		return fail(err)
 	}
-	w, err := Watch(x, WatchOptions{Port: k.o.Port, Tree: k.o.Tree, Session: k.o.Session, Source: src, Clock: k.o.Clock,
-		Also: k.o.Also})
+	w, err := Watch(x, WatchOptions{Port: k.o.Port, Tree: k.o.Tree, Session: k.o.Session, Source: src, Open: k.o.Source, Clock: k.o.Clock,
+		Also: k.o.Also, Local: k.o.Local})
 	if err != nil {
-		return err
+		return fail(err)
 	}
-	door := r.stop
-	r.stop = func() { w.Close(); door() }
+	r.stop = w.Close
 	r.s = NewServer(x, k.o.Tree)
 	r.s.Fresh = w.Fresh
 	r.s.on(k.o.Port)

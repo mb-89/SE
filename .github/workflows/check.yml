@@ -38,6 +38,11 @@ jobs:
       - name: Tests
         working-directory: se
         run: go test -count=1 ./...
+      - name: Each offer of the built se with its daemon has an answer
+        working-directory: se
+        env:
+          SE_REAL: "1"
+        run: go test -count=1 -run TestRealOffersAnswer ./cmd/se/
       - name: CUE for the plan check
         run: go install cuelang.org/go/cmd/cue@v0.18.1
       - name: Plan check

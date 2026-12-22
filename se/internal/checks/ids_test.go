@@ -27,7 +27,7 @@ func TestDuplicateIDAfterMerge(t *testing.T) {
 	if err := g.CheckoutNew("other"); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed("docs/b.md", []byte("---\nid: REQ-AAAAA\n---\n"))
+	_ = tree.Seed("docs/b.md", []byte("---\nid: req-aaaaa\n---\n")) // one ID in any case (U1)
 	if _, err := g.CommitAll("b", false); err != nil {
 		t.Fatal(err)
 	}

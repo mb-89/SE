@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -36,9 +35,7 @@ type hub struct {
 }
 
 var (
-	oneIssue  = regexp.MustCompile(`^/repos/([^/]+/[^/]+)/issues/(\d+)$`)
 	allIssues = regexp.MustCompile(`^/repos/([^/]+/[^/]+)/issues$`)
-	oneLabel  = regexp.MustCompile(`^/repos/([^/]+/[^/]+)/issues/(\d+)/labels/(.+)$`)
 )
 
 func newHub(t *testing.T, f *issues.Fake) *hub {
@@ -91,38 +88,7 @@ func (h *hub) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var out any
-	if m := oneLabel.FindStringSubmatch(r.URL.Path); m != nil && r.Method == http.MethodDelete {
-		n, _ := strconv.Atoi(m[2])
-		if err := h.fake.RemoveLabel(m[1], n, m[3]); err != nil {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"message":"Label does not exist"}`))
-			return
-		}
-		h.count()
-		_, _ = w.Write([]byte(`[]`))
-		return
-	}
-	if m := oneIssue.FindStringSubmatch(r.URL.Path); m != nil {
-		n, _ := strconv.Atoi(m[2])
-		if n < 1 || n > len(h.fake.All(m[1])) {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"message":"Not Found"}`))
-			return
-		}
-		if r.Method == http.MethodPatch {
-			var in struct{ Body string }
-			_ = json.NewDecoder(r.Body).Decode(&in)
-			i, err := h.fake.Update(m[1], n, issues.Change{Body: in.Body})
-			if err != nil {
-				w.WriteHeader(http.StatusInternalServerError)
-				return
-			}
-			h.count()
-			_ = json.NewEncoder(w).Encode(asJSON(i))
-			return
-		}
-		out = asJSON(h.fake.Now(m[1], n))
-	} else if m := allIssues.FindStringSubmatch(r.URL.Path); m != nil && r.Method == http.MethodGet {
+	if m := allIssues.FindStringSubmatch(r.URL.Path); m != nil && r.Method == http.MethodGet {
 		list := []map[string]any{}
 		want := strings.Split(r.URL.Query().Get("labels"), ",")
 		for _, i := range h.fake.All(m[1]) {
@@ -185,25 +151,25 @@ func each(t *testing.T, run func(t *testing.T, host issues.Host, f *issues.Fake)
 	})
 }
 
-// H1: Get gives the fields of the issue protocol.
-func TestGetGivesTheIssue(t *testing.T) {
+// twelve gives issue 12 of a read of the packages.
+func twelve(host issues.Host) (issues.Issue, error) {
+	is, err := host.List(repo, []string{"se:package"})
+	if err != nil {
+		return issues.Issue{}, err
+	}
+	return is[len(is)-1], nil
+}
+
+// H1: a read gives the fields of the issue protocol.
+func TestReadGivesTheIssue(t *testing.T) {
 	each(t, func(t *testing.T, host issues.Host, _ *issues.Fake) {
-		i, err := host.Get(repo, 12)
+		i, err := twelve(host)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if i.Repo != repo || i.Number != 12 || i.Title != "WP-12" || i.Body != "plan of WP-12" || i.State != "open" ||
 			strings.Join(i.Labels, ",") != "se:package,se:iter-2" || i.BlockedBy != 1 || i.OpenBlockers != 1 {
 			t.Fatalf("got %+v", i)
-		}
-	})
-}
-
-// H8: a missing issue is ErrNotFound.
-func TestGetMissingIsNotFound(t *testing.T) {
-	each(t, func(t *testing.T, host issues.Host, _ *issues.Fake) {
-		if _, err := host.Get(repo, 99); !errors.Is(err, issues.ErrNotFound) {
-			t.Fatalf("want ErrNotFound, got %v", err)
 		}
 	})
 }
@@ -225,28 +191,16 @@ func TestListGivesThePackages(t *testing.T) {
 	})
 }
 
-// H11 (MSG1.6 D5): RemoveLabel removes one label and keeps the others.
-func TestRemoveLabel(t *testing.T) {
-	each(t, func(t *testing.T, host issues.Host, f *issues.Fake) {
-		if err := host.RemoveLabel(repo, 12, "se:iter-2"); err != nil {
-			t.Fatal(err)
-		}
-		if got := strings.Join(f.Now(repo, 12).Labels, ","); got != "se:package" {
-			t.Fatalf("labels %q", got)
-		}
-	})
-}
-
-// H2: a second read of an unchanged issue sends If-None-Match and costs no rate (the card's test).
-func TestUnchangedIssueCostsNoRate(t *testing.T) {
+// H2: a second read of unchanged issues sends If-None-Match and costs no rate (the card's test).
+func TestUnchangedIssuesCostNoRate(t *testing.T) {
 	h := newHub(t, world())
 	d := h.door(t)
-	if _, err := d.Get(repo, 12); err != nil {
+	if _, err := twelve(d); err != nil {
 		t.Fatal(err)
 	}
 	before := h.Rate()
 	for range 20 {
-		i, err := d.Get(repo, 12)
+		i, err := twelve(d)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -270,11 +224,11 @@ func TestNoLocalCache(t *testing.T) {
 	f := world()
 	h := newHub(t, f)
 	d := h.door(t)
-	if _, err := d.Get(repo, 12); err != nil {
+	if _, err := twelve(d); err != nil {
 		t.Fatal(err)
 	}
 	f.Edit(repo, 12, func(i *issues.Issue) { i.Body = "changed" })
-	i, err := d.Get(repo, 12)
+	i, err := twelve(d)
 	if err != nil {
 		t.Fatal(err)
 	}
