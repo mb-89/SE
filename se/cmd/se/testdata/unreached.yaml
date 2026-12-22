@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 412
+most: 411
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -65,7 +65,6 @@ waiting:
       - internal/hub.Claims.Count
       - internal/hub.Claims.Release
       - internal/hub.Claims.Watch
-  - {card: "MOD1.14 #2762", parts: [internal/resolve.Complete]}
   - {card: "ST1.7 #2500", parts: [internal/hub.VersionOf, internal/settings.Pin]}
   - card: "IT1.6 #2655"
     parts:

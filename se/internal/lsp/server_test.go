@@ -50,7 +50,7 @@ func newWorld(t *testing.T, tops ...string) *world {
 	for _, top := range tops {
 		w.hubs[top] = fakehub.New(t, "checks")
 	}
-	w.s = New(Options{Version: "9.9", Clock: w.clock, Templates: func(string) *templates.Set { return w.set },
+	w.s = New(Options{Version: "9.9", Clock: w.clock, Catalog: names(t), Templates: func(string) *templates.Set { return w.set },
 		At: func(dir string) (Place, bool, bool) {
 			w.asks = append(w.asks, dir)
 			for top, h := range w.hubs {
@@ -258,7 +258,7 @@ func TestLifecycle(t *testing.T) {
 	w := newWorld(t, "/w")
 	e := editor{w, "a"}
 	r := e.post(true, false, begin("file:///w"))
-	if want := `{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true}},"serverInfo":{"name":"se","version":"9.9"}}}`; string(r.Messages[0]) != want {
+	if want := `{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"completionProvider":{"triggerCharacters":[" ","/","."]}},"serverInfo":{"name":"se","version":"9.9"}}}`; string(r.Messages[0]) != want {
 		t.Errorf("initialize\n got  %s\n want %s", r.Messages[0], want)
 	}
 	for ask, want := range map[string]string{

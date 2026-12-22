@@ -301,7 +301,7 @@
       - kind: topic
         see:
           - cfg get
-        text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs an extension that starts any language server; give it the command se and the argument lsp. The findings are those of se findings --open.
+        text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs an extension that starts any language server; give it the command se and the argument lsp. The findings are those of se findings --open.
         topic: lsp
       - kind: term
         see:
@@ -709,7 +709,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: a18bfb4a1ab4
+  hash: e340394610ae
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
