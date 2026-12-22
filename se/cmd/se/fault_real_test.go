@@ -208,6 +208,30 @@ func TestRealACrashedHubComesBack(t *testing.T) {
 	}
 }
 
+// The hub and its module host end at once, as when the system ends all of them: no hook starts a hub, and neither can start
+// the other. The MCP server of an open session does, on each system.
+func TestRealASessionBringsItsHubBack(t *testing.T) {
+	r := newFaultRig(t)
+	c := exec.Command(r.se, "mcp")
+	c.Dir, c.Env = r.proj, r.env
+	in, err := c.StdinPipe()
+	if err == nil {
+		err = c.Start()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = in.Close(); _ = c.Wait() }) // before the hub of the test ends, for it would come back
+	time.Sleep(3 * time.Second)                        // the server knows the hub
+	old := r.pid()
+	kill(t, real.Child(old, "se"))
+	kill(t, old)
+	r.until("a hook is checked again", 30*time.Second, func() bool { return r.hook() == "deny" })
+	if r.pid() == old {
+		t.Error("the same daemon still stands")
+	}
+}
+
 // A new build takes over while sessions work: each hook gets the guard's answer, also in the gap, and the values stay,
 // also over a second handover with nobody at work.
 func TestRealANewBuildLosesNothing(t *testing.T) {
