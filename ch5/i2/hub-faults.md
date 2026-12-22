@@ -20,8 +20,24 @@ One run per fault, thirty of the new version, with the integration branch at `4d
 | c. Guard panics in an ask | both processes end; 13 hooks per session lost; values gone | that hook says "not checked"; 0 lost; values stay |
 | c. Guard panics in a goroutine | 6 or 7 hooks per session lost; values gone | 4 to 6 per session lost; values back by themselves |
 | c. Hub killed, only hooks open | never checked again (150 hooks) | checked again after 222 and 281 ms; values back by themselves |
-| d. New version, 5 times before, 30 after | 4 to 7 hooks per session lost each time; values gone | 0 lost in 30 of 30; values stay |
+| d. New version, 5 times before, 30 after | 4 to 7 hooks per session lost each time; values gone | no hook lost in 30 of 30; values stay |
 | d. `se check --all` started while a new version takes over | 5 of 10 end with "connection closed" | 0 of 10 |
+
+The same faults again after the join with the review's repairs and the lighter daemon, base `204a9c6`:
+
+| Fault | Joined | With the last repair |
+|---|---|---|
+| a. Documents panics in a goroutine | 1 of 42 asks lost | 0 of 45 lost |
+| b. Guard hangs, 36 s | 3 hooks say "not checked" | the same |
+| c. Guard panics in a goroutine | 7 or 8 hooks per session lost | the same |
+| c. Hub killed, only hooks open | checked again after 686 ms | after 381 and 1403 ms |
+| d. New version, 30 times | no hook lost; one `se doc` lost in 3 of 30 | no hook and no `se doc` lost in 30 |
+| d. Two new versions in a row, nobody at work | values stay in 16 of 16 | the real test has the case: 2 of 2 |
+| d. `se check --all` started while a new version takes over | 0 of 10 broken | 0 of 10 broken |
+
+The container was slower in these runs: a session made about 130 hooks where it made 640 before. The branch before the
+join lost an `se doc` in 3 of 10 new versions, which this note did not tell. The cause: a client finds the hub before the
+module host serves. Such an ask got "no responder" at once.
 
 ## What changed
 
@@ -37,6 +53,7 @@ One run per fault, thirty of the new version, with the integration branch at `4d
   defaults the values win, also when the contracts changed. When the defaults changed, the new defaults win.
 - **A command at work.** A hub that leaves answers what it took, for at most 1 s, and refuses each new ask. Then it ends
   its clients' connections and reads its values last, so no write is lost. A command goes on with the next hub. An ask
+  that nobody answers yet waits for its responder up to 2 s, for the module host may still start. An ask
   that was cut is not asked again: its responder may have done it, and the refusal says so.
 - **Crash of the hub.** The module host outlives it for a moment and starts it again, at most three times a minute.
 - **The hook.** Each tool call gets an answer within 1.8 s, whatever in the daemon hangs or breaks.
@@ -67,7 +84,7 @@ starts. Nothing is stored. Measured with kill -9, no command and no new chat; be
   `findings/se` holds faults that a command of SE reported; the next fault writes it.
 - Nobody writes these today, before a crash or after it: `registry/manifests`, `steps/gates`, `trace/current`,
   `results/tests`, `release/status`, `plan/schedule`, `notes/open`, `benchmark/advice`, `install/record`,
-  `findings/items`, `findings/process`, `findings/install`. A reader gets the default.
+  `findings/items`, `findings/install`. A reader gets the default.
 - **GitHub.** A fresh hub reads the plan once: 5 requests for 439 cards. Three clones of one repository cost 15 before,
   and 5 now, for they share one door. The minutes after it cost nothing while the plan is the same.
 - When the hub and the module host are killed together, nobody starts a hub until the next `se` command.
