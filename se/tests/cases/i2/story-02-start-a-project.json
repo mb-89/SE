@@ -90,7 +90,7 @@
    "stdout_contains": [
     "true",
     "se.yaml",
-    "name: \"{name}\""
+    "project:\n  name: {name}\n"
    ]
   },
   "status": "ready",

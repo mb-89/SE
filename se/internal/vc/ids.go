@@ -443,8 +443,9 @@ func SitePage(b []byte) bool {
 	return false
 }
 
-// frontKeys gives each top-level key of a Markdown file's front matter with its value; an indented one is of something in
-// the page. None for a file with no front matter.
+// frontKeys gives each top-level key of a Markdown file's front matter with its value, and each key of se:, where a
+// document from a template of SE has its own. Any other indented one is of something in the page. None for a file with no
+// front matter.
 func frontKeys(b []byte) iter.Seq2[string, string] {
 	return func(yield func(k, v string) bool) {
 		s, ok := strings.CutPrefix(string(b), "---\n")
@@ -452,7 +453,13 @@ func frontKeys(b []byte) iter.Seq2[string, string] {
 			return
 		}
 		s, _, _ = strings.Cut(s, "\n---")
+		own := false // in se:
 		for _, l := range strings.Split(s, "\n") {
+			if !strings.HasPrefix(l, " ") {
+				own = strings.TrimRight(l, " ") == "se:"
+			} else if own {
+				l = strings.TrimLeft(l, " ")
+			}
 			if k, v, ok := strings.Cut(l, ":"); ok && !yield(strings.TrimRight(k, " "), strings.Trim(strings.TrimSpace(v), `"'`)) {
 				return
 			}
