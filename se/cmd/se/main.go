@@ -25,6 +25,8 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/learn"
+	"se/internal/log"
 	"se/internal/module"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -135,6 +137,8 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 				startVCRead(env, top, b, vc.NewIDs())
 				startItems(env, top, b, false)
 				work.Start(top, disk(env, top), b)
+				log.Start(top, hub.Workspace(top), b)
+				learn.Start(disk(env, top), b)
 			}
 			return b, err
 		}

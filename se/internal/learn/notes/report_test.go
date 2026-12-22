@@ -249,7 +249,7 @@ func TestNoForgeFileAlone(t *testing.T) {
 func TestReportedNotesDeleted(t *testing.T) {
 	notes := workerNotes()[:2]
 	h := fakehub.New(t, instance)
-	l := NewWith(h.Port(), Local{Port: h.Port()}, []msg.Message{notes[0], notes[1], &msg.Note{ID: "n-7",
+	l := NewWith(h.Port(), keepOnly{Local{Port: h.Port()}}, []msg.Message{notes[0], notes[1], &msg.Note{ID: "n-7",
 		Session: "s-41"}})
 	stop, err := l.Serve()
 	if err != nil {

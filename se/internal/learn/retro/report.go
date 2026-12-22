@@ -19,7 +19,8 @@ type Report struct {
 	OpLog   bool // the operation log was there
 	Steps   []StepMeasure
 	Commits int
-	Notes   int // the open notes; -1: not known
+	Notes   int     // the open notes; -1: not known
+	Noted   []Noted // the open notes that this report takes
 
 	Missing     []Missing
 	NotChecked  []Missing
@@ -32,6 +33,9 @@ type Report struct {
 
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
 type Missing struct{ What, Why, Remedy string }
+
+// Noted is an open note: where it came from and its words, without private data.
+type Noted struct{ ID, Session, Text string }
 
 // Overhaul is what the overhaul adds.
 type Overhaul struct {
@@ -68,6 +72,9 @@ func Vault(r Report) map[string]string {
 	notes := []note{b.actions(r, classes)}
 	if r.Overhaul != nil {
 		notes = append(notes, b.overhaul(*r.Overhaul)...)
+	}
+	if len(r.Noted) > 0 {
+		notes = append(notes, b.noted(r))
 	}
 	notes = append(notes, b.time(r), b.repeats(r), b.guards(r), b.sessions(r), b.unchecked(r), anything(r))
 	var list strings.Builder
@@ -154,6 +161,17 @@ func BottomLine(r Report) string {
 		out = append(out, fmt.Sprintf("%s in %s, each with one action.", count(n, "finding", "findings"), count(len(classes), "class", "classes")))
 	}
 	return strings.Join(out, " ")
+}
+
+// noted is the chapter of the open notes. They are closed once the report is stored, so it holds each one whole.
+func (b *book) noted(r Report) note {
+	var rows [][]string
+	for _, n := range r.Noted {
+		text := strings.NewReplacer("|", "\\|", "\n", "<br>").Replace(strings.TrimSpace(n.Text))
+		rows = append(rows, []string{text, code(n.Session), n.ID})
+	}
+	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "open note is", "open notes are"))+
+		" here. This report takes them: they are not open any more.") + b.table("", []string{"Note", "Session", "ID"}, rows)}
 }
 
 func (b *book) actions(r Report, cs []Class) note {

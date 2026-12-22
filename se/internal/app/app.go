@@ -234,6 +234,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if len(args) > 0 && args[0] == "id" { // VC2.6: the vc part answers ids/take, in the daemon or, hub off, here
 		line.Answered = answeredBy(idRequests(x))
 	}
+	if args[0] == "note" {
+		line.Answered = answeredBy(noteRequests(x))
+	}
 	if args[0] == "cfg" {
 		line.Answered = answeredBy(settingRequests(x))
 	}

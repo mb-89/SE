@@ -5,6 +5,7 @@ import (
 
 	"se/internal/hub"
 	sio "se/internal/io"
+	"se/internal/learn/notes"
 	"se/internal/sedoc"
 	"se/internal/settings"
 	"se/internal/work"
@@ -31,6 +32,15 @@ func documentRequests(x sio.IO) []string {
 		return nil
 	}
 	return []string{sedoc.CreateName, sedoc.PatchName, sedoc.GetName, sedoc.RenderName}
+}
+
+// noteRequests gives notes/add (LN1.1) when there is a hub: the Learn module's part answers it, in the daemon or, with
+// the hub off, in this process.
+func noteRequests(x sio.IO) []string {
+	if x.Hub == nil {
+		return nil
+	}
+	return []string{notes.AddName}
 }
 
 // settingRequests gives cfg/get and cfg/set (ST1.2) when there is a hub: the owner of the settings answers them, in the
