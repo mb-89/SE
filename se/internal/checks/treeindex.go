@@ -139,12 +139,15 @@ func (t *treeIndex) build() {
 			}
 		}
 		if !md {
-			for _, l := range comments(b, "serves", "traces") {
+			named := comments(b, "serves", "traces")
+			for _, l := range named {
 				for _, id := range ids(l) {
 					t.served[id] = true
 				}
 			}
-			t.tests = append(t.tests, testsIn(p, b)...)
+			if len(named) > 0 { // only a test that names something is part of the trace
+				t.tests = append(t.tests, testsIn(p, b)...)
+			}
 		}
 	}
 	for _, m := range t.modules("") {

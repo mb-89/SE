@@ -115,6 +115,7 @@ func requirementsIn(p string, b []byte) []Requirement {
 				continue
 			}
 		}
+		may := strings.ContainsAny(l, "0123456789") // an ID has a digit
 		if !strings.HasPrefix(strings.TrimSpace(l), "|") {
 			asides = nil
 		} else if i+1 < len(lines) && ruleRow.MatchString(lines[i+1]) && strings.Contains(lines[i+1], "|") {
@@ -123,7 +124,7 @@ func requirementsIn(p string, b []byte) []Requirement {
 				asides[n] = asideName.MatchString(strings.Trim(c, "*_ "))
 			}
 			continue
-		} else if m := reqRow.FindStringSubmatch(l); m != nil {
+		} else if m := partsOf(reqRow, l, may); m != nil {
 			var text []string
 			for n, c := range cells(l) {
 				if n > 0 && !asides[n] {
@@ -136,7 +137,7 @@ func requirementsIn(p string, b []byte) []Requirement {
 			}
 			continue
 		}
-		if m := reqLine.FindStringSubmatch(l); m != nil && !noID.MatchString(m[3]) {
+		if m := partsOf(reqLine, l, may); m != nil && !noID.MatchString(m[3]) {
 			fresh := i == first || strings.TrimSpace(lines[i-1]) == "" || headingAt.MatchString(lines[i-1]) || open >= 0 && level == 0 && !gap
 			if m[2] != "" || m[4] != "" && fresh {
 				add(m[3], i, m[5])
@@ -162,6 +163,14 @@ func requirementsIn(p string, b []byte) []Requirement {
 		out[i].Text = plain(out[i].Text)
 	}
 	return out
+}
+
+// partsOf gives the parts of the line that r reads, when it may: most lines of a page have no ID, and need no reading.
+func partsOf(r *regexp.Regexp, l string, may bool) []string {
+	if !may {
+		return nil
+	}
+	return r.FindStringSubmatch(l)
 }
 
 // cells gives the cells of a table row.
