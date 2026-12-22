@@ -397,12 +397,24 @@ func (f *Fake) ancestors(id string) map[string]bool {
 }
 
 func (f *Fake) Log(ref string) ([]sio.Commit, error) {
-	id, err := f.resolve(ref)
+	base, tip, ranged := strings.Cut(ref, "..")
+	if !ranged {
+		tip = ref
+	}
+	id, err := f.resolve(tip)
 	if err != nil {
 		return nil, err
 	}
+	in := f.ancestors(id)
+	if ranged {
+		if base, err = f.resolve(base); err != nil {
+			return nil, err
+		}
+		old := f.ancestors(base)
+		maps.DeleteFunc(in, func(c string, _ bool) bool { return old[c] })
+	}
 	var out []sio.Commit
-	for _, a := range f.sorted(f.ancestors(id)) {
+	for _, a := range f.sorted(in) {
 		c := f.graph.commits[a]
 		out = append(out, c.out())
 		out[len(out)-1].Files = slices.Clone(c.files)

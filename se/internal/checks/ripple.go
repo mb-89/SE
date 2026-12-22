@@ -1,0 +1,763 @@
+package checks
+
+import (
+	"errors"
+	"fmt"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"se/internal/api"
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/items"
+	"se/internal/state"
+)
+
+// The ripple of a change (stories 3 and 3.2). When the text of a node changed, each node that rests on it is open: look
+// again. Only what rests on it directly is open: when a requirement follows its use case, its own text changed, and that
+// opens the look at its design, its code and its tests. When it still fits, the ripple ends there.
+//
+// Only a change since the last push counts, so the history of a project is quiet. Nothing is stored: Git tells what the
+// texts were, and a person's "it still fits" is a commit.
+
+// lookRule is the rule of an open look.
+const lookRule = "trc-002"
+
+// FitsTrailer is the commit trailer of a node that still fits a changed text: "<node> <what it rests on> <hash of the
+// text>". The message of the commit gives the reason.
+const FitsTrailer = "SE-Fits"
+
+// Look is one open look: At rests on On, whose text was Was when At got its present form.
+type Look struct {
+	At  Node   `json:"at"`
+	On  Node   `json:"on"`
+	Was string `json:"was"`
+	Why string `json:"why"`
+	Via string `json:"via,omitempty"` // what At rests on, when that still fits On
+}
+
+// Seen is what one kept run of se test saw (E7.seen): the text of each requirement that a test serves, and the hash of
+// each of these tests. The runs come newest first.
+type Seen struct {
+	Time  time.Time
+	Texts map[string]string
+	Tests map[string]string
+}
+
+// textHash is the short hash of a text, as the trailer names it.
+func textHash(text string) string { return hashOf(plain(text))[:12] }
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+// Looks gives the open looks of the project now, in the order of work; none outside an SE project (C13).
+func Looks(x sio.IO) ([]Look, error) {
+	t := newRun(x)
+	if !t.se() {
+		return nil, nil
+	}
+	g := t.graph()
+	if t.broken != nil {
+		return nil, t.broken
+	}
+	return looks(x, g)
+}
+
+// graph gives the trace of the project from the owner of the findings, which has read each file. While none answers, or its
+// first check of the tree still runs, this process reads the files: that is quicker than the check.
+func (t *checkRun) graph() *graph {
+	if t.x.Hub != nil {
+		if res, ok := askOwner(t.x, "", map[string]any{"trace": true}); ok {
+			return newGraph(res.Nodes)
+		}
+	}
+	var all []Node
+	for _, p := range t.tree() {
+		if path.Ext(p) != ".md" && !isCode(p) {
+			continue
+		}
+		if b, err := t.read(p); err == nil {
+			all = append(all, nodesOf(p, b)...)
+		}
+	}
+	return newGraph(all)
+}
+
+// past reads what the project was: at the base, the state of the last push, and at each commit since.
+type past struct {
+	x       sio.IO
+	base    string
+	changed []string // the files that differ from the base now
+	log     []sio.Commit
+	logRead bool
+	seen    []Seen
+	files   map[string][]Node // "<commit>:<file>" -> its nodes then
+	place   map[string]string // an ID -> the page that changed since and held it at the base
+}
+
+// lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
+// the remote or, without one, here. On the dev branch itself with no remote it is the last merge of se push, else the
+// commit that made the repository an SE project. "" with no commit.
+func lastPush(g sio.VersionControl) (string, error) {
+	head, err := g.Head("HEAD")
+	if errors.Is(err, sio.ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	branch, _ := g.Branch()
+	main, remote, err := g.DefaultBranch()
+	dev := ""
+	if err == nil && remote != "" {
+		dev = remote + "/" + main
+	} else if err == nil && branch != main {
+		dev = main
+	}
+	if dev != "" {
+		if far, err := g.Head(dev); err == nil {
+			_, from, err := g.Trailed(far.ID+"..HEAD", FitsTrailer)
+			if err != nil {
+				return "", err
+			}
+			if len(from) > 0 {
+				return from[0], nil
+			}
+			return head.ID, nil // the dev branch has it all
+		}
+	}
+	log, err := g.Log("HEAD")
+	if err != nil {
+		return "", err
+	}
+	for i, c := range log {
+		if c.Trailers.Get("SE-Push-Dev") != "" || slices.Contains(c.Files, "se.yaml") && (i+1 == len(log) || !had(g, log[i+1].ID)) {
+			return c.ID, nil
+		}
+	}
+	return head.ID, nil // se.yaml is not committed yet
+}
+
+// had says whether the project was an SE project at the commit.
+func had(g sio.VersionControl, rev string) bool {
+	_, err := g.Show(rev, "se.yaml")
+	return err == nil
+}
+
+// looks gives the open looks of the graph g.
+func looks(x sio.IO, g *graph) ([]Look, error) {
+	base, err := lastPush(x.VCS)
+	if err != nil || base == "" {
+		return nil, err
+	}
+	h := &past{x: x, base: base, files: map[string][]Node{}, place: map[string]string{}}
+	if h.changed, err = x.VCS.Changed(base); err != nil {
+		return nil, err
+	}
+	was := map[string]string{} // the texts of the pages that changed, at the base
+	for _, p := range h.changed {
+		if path.Ext(p) != ".md" {
+			continue
+		}
+		for _, n := range h.at(base, p) {
+			if _, ok := was[n.ID]; !ok {
+				was[n.ID], h.place[n.ID] = n.Text, p
+			}
+		}
+	}
+	moved := map[int]bool{} // the nodes whose text changed since the base, or that came since
+	for i, n := range g.nodes {
+		if stage(n.Kind) < stage(kindCode) && len(g.below[i]) > 0 && slices.Contains(h.changed, n.Path) {
+			text, ok := was[n.ID]
+			moved[i] = !ok || plain(text) != plain(n.Text)
+		}
+	}
+	return h.open(g, moved)
+}
+
+// open gives the open looks at what rests on the nodes that moved. A story and a use case say what a person wants in their own
+// words, so a use case that still fits its changed story opens what rests on the use case. A requirement and a design are
+// what the work rests on: when one still fits, nothing below it changes, and the ripple ends.
+func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
+	var out []Look
+	for on := range g.nodes {
+		if !moved[on] && !h.ran(g.nodes[on]) {
+			continue
+		}
+		if ok, err := h.said(g.nodes[on], g.nodes[on], -1); err != nil {
+			return nil, err
+		} else if ok { // the words changed, and not what they mean
+			continue
+		}
+		var mine []Look
+		done := map[int]bool{on: true}
+		for q := []int{on}; len(q) > 0; q = q[1:] {
+			ls, fit, err := h.step(g, on, q[0], done)
+			if err != nil {
+				return nil, err
+			}
+			mine, q = append(mine, ls...), append(q, fit...)
+		}
+		waits := func(l Look) bool { // something between the change and it is open
+			return l.Via != "" && slices.ContainsFunc(g.above[g.at[l.At.ID]], func(e edge) bool {
+				return slices.ContainsFunc(mine, func(m Look) bool { return m.At.ID == g.nodes[e.to].ID })
+			})
+		}
+		for _, l := range mine {
+			if !waits(l) {
+				out = append(out, l)
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Look) int { return g.at[a.At.ID] - g.at[b.At.ID] })
+	return out, nil
+}
+
+// step gives the open looks at what rests on the node from, for the change of on, and the stories and use cases that a
+// person said still fit it. A requirement can have tests of a part that did not change, so one test that follows is
+// enough; and its tests stand for the code that serves it.
+func (h *past) step(g *graph, on, from int, done map[int]bool) (open []Look, fit []int, err error) {
+	var tests []Look
+	tested, followed := false, false
+	for _, e := range g.below[from] {
+		tested = tested || g.nodes[e.to].Kind == kindTest
+	}
+	for _, e := range g.below[from] {
+		at := g.nodes[e.to]
+		if done[e.to] || tested && at.Kind == kindCode {
+			continue
+		}
+		done[e.to] = true
+		to := g.nodes[on]
+		if from == on {
+			to = to.as(e)
+		}
+		was, said, err := h.fits(at, to)
+		if err != nil {
+			return nil, nil, err
+		}
+		l := Look{At: at, On: to, Was: was, Why: e.why}
+		if from != on {
+			l.Via = g.nodes[from].ID
+		}
+		switch {
+		case at.Kind == kindTest && was == "":
+			followed = true
+		case at.Kind == kindTest:
+			tests = append(tests, l)
+		case was != "":
+			open = append(open, l)
+		case said && stage(at.Kind) < stage(items.KindRequirement):
+			fit = append(fit, e.to)
+		}
+	}
+	if !followed {
+		open = append(open, tests...)
+	}
+	return open, fit, nil
+}
+
+// ran says whether a kept run of se test saw the node with another text: the change of a text that is not committed yet.
+func (h *past) ran(on Node) bool {
+	return slices.ContainsFunc(h.runs(), func(s Seen) bool {
+		was, ok := s.Texts[on.ID]
+		return ok && plain(was) != plain(on.Text)
+	})
+}
+
+// runs gives the kept runs of se test, read once.
+func (h *past) runs() []Seen {
+	if h.seen == nil {
+		got, _ := api.Call(h.x, "E7.seen", nil) // none: Git alone tells
+		h.seen, _ = got.([]Seen)
+		if h.seen == nil {
+			h.seen = []Seen{}
+		}
+	}
+	return h.seen
+}
+
+// at gives the nodes of the file p at the commit rev.
+func (h *past) at(rev, p string) []Node {
+	k := rev + ":" + p
+	ns, ok := h.files[k]
+	if !ok {
+		if b, err := h.x.VCS.Show(rev, p); err == nil {
+			ns = nodesOf(p, b)
+		}
+		h.files[k] = ns
+	}
+	return ns
+}
+
+// then gives the node n as it was at the commit rev: on its file of today, or on another that changed since the base.
+// exact reads its file of today at rev itself, for a commit that two lines of work can disagree on.
+func (h *past) then(rev string, n Node, exact bool) (Node, bool) {
+	for i, p := range h.places(n) {
+		rev := rev
+		if !exact || i > 0 {
+			rev = h.version(rev, p)
+		}
+		for _, o := range h.at(rev, p) {
+			if o.ID == n.ID || n.Kind == kindTest && o.Kind == kindTest && o.Name == n.Name || n.Kind == kindCode && o.Kind == kindCode && o.Hash == n.Hash {
+				return o, true
+			}
+		}
+	}
+	return Node{}, false
+}
+
+// version gives the commit that made the file p what it is at rev, so that one version of a file is read once.
+func (h *past) version(rev, p string) string {
+	i := slices.IndexFunc(h.log, func(c sio.Commit) bool { return c.ID == rev })
+	if i < 0 {
+		return rev
+	}
+	for _, c := range h.log[i:] {
+		if slices.Contains(c.Files, p) {
+			return c.ID
+		}
+	}
+	return h.base
+}
+
+// places gives the files that can hold the node n at a commit since the base, its file of today first.
+func (h *past) places(n Node) []string {
+	ps := []string{n.Path}
+	more := []string{h.place[n.ID]}
+	if n.Kind == kindTest || n.Kind == kindCode {
+		more = h.changed
+	}
+	for _, p := range more {
+		if p != "" && p != n.Path && path.Ext(p) == path.Ext(n.Path) && IsTest(p) == IsTest(n.Path) {
+			ps = append(ps, p)
+		}
+	}
+	return ps
+}
+
+// commits gives the commits since the base, the newest first, read once.
+func (h *past) commits() ([]sio.Commit, error) {
+	if !h.logRead {
+		var err error
+		if h.log, err = h.x.VCS.Log(h.base + "..HEAD"); err != nil {
+			return nil, err
+		}
+		h.logRead = true
+	}
+	return h.log, nil
+}
+
+// fits says whether the node at was last changed for the text that on has now: was is "" when it was, or when a person said
+// that it still fits; else the text that it was written for.
+func (h *past) fits(at, on Node) (was string, said bool, err error) {
+	log, err := h.commits()
+	if err != nil {
+		return "", false, err
+	}
+	born, err := h.born(at, log)
+	if err != nil {
+		return "", false, err
+	}
+	if born >= 0 {
+		rev := h.base
+		if born < len(log) {
+			rev = log[born].ID
+		}
+		if old, ok := h.then(rev, on, true); ok && plain(old.as(edge{part: on.part}).says()) != plain(on.says()) {
+			was = old.as(edge{part: on.part}).says()
+		}
+	}
+	if was == "" && at.Kind == kindTest {
+		if was = h.tested(at, on); was != "" {
+			born = len(log)
+		}
+	}
+	if was == "" {
+		return "", false, nil
+	}
+	if said, err = h.said(at, on, born); said {
+		was = ""
+	}
+	return was, said, err
+}
+
+// said says whether a person said that at still fits the text on has now, in one of the first n commits of the log: a word
+// from before the last change of at is about another form of it. n under 0 stands for every commit.
+func (h *past) said(at, on Node, n int) (bool, error) {
+	log, err := h.commits()
+	if err != nil {
+		return false, err
+	}
+	if n >= 0 {
+		log = log[:n]
+	}
+	want := at.ID + " " + on.ID + " " + textHash(on.says())
+	return slices.ContainsFunc(log, func(c sio.Commit) bool {
+		return slices.ContainsFunc(c.Trailers, func(t sio.Trailer) bool { return t.Key == FitsTrailer && t.Value == want })
+	}), nil
+}
+
+// born gives the place in log of the commit that gave the node its present form: len(log) is the base, and -1 stands for a
+// form that is not committed. Only a commit that names a file of the node can be it, so the others are not read. The
+// newest of these can be of a side branch that has another form: the search begins at the first with this one.
+func (h *past) born(n Node, log []sio.Commit) (int, error) {
+	head := h.base
+	if len(log) > 0 {
+		head = log[0].ID
+	}
+	if now, ok := h.then(head, n, true); !ok || now.Hash != n.Hash {
+		return -1, nil
+	}
+	ps, born := h.places(n), -1
+	for i := 0; i <= len(log); i++ {
+		rev := h.base
+		if i < len(log) {
+			if rev = log[i].ID; !slices.ContainsFunc(log[i].Files, func(p string) bool { return slices.Contains(ps, p) }) {
+				continue
+			}
+		}
+		if old, ok := h.then(rev, n, false); ok && old.Hash == n.Hash {
+			born = i
+		} else if born >= 0 {
+			break
+		}
+	}
+	return max(born, 0), nil
+}
+
+// tested gives the text of on that the kept runs of se test saw first with the test in its present form, when it is not
+// the text now. They tell the order of two changes that are not committed.
+func (h *past) tested(at, on Node) string {
+	was := ""
+	for _, s := range h.runs() {
+		sum, ok := s.Tests[at.ID]
+		if ok && sum != at.Hash {
+			break
+		}
+		if text, ok2 := s.Texts[on.ID]; ok && ok2 {
+			was = facets(text, on.part)
+		}
+	}
+	if plain(was) == plain(on.says()) {
+		return ""
+	}
+	return was
+}
+
+// apart gives the words in which two texts differ, each with the few words around it.
+func apart(was, now string) (string, string) {
+	split := func(s string) []string { return strings.Fields(strings.ReplaceAll(s, "<br>", " ")) }
+	a, b := split(was), split(now)
+	i := 0
+	for i < len(a) && i < len(b) && plain(a[i]) == plain(b[i]) {
+		i++
+	}
+	j := 0
+	for j < len(a)-i && j < len(b)-i && plain(a[len(a)-1-j]) == plain(b[len(b)-1-j]) {
+		j++
+	}
+	const around, most = 3, 14
+	cut := func(w []string) string {
+		from, to := max(i-around, 0), min(len(w)-j+around, len(w))
+		mid := w[from:to]
+		if len(mid) > most {
+			return strings.Join(mid[:most], " ") + " ..."
+		}
+		return strings.Join(mid, " ")
+	}
+	return cut(a), cut(b)
+}
+
+// finding is the open finding of the look.
+func (l Look) finding() Finding {
+	was, now := apart(l.Was, l.On.says())
+	fits := l.At.ID
+	if strings.ContainsAny(fits, " '\"$`") {
+		fits = "'" + strings.ReplaceAll(fits, "'", `'\''`) + "'"
+	}
+	name := l.At.ID
+	if l.At.Kind == kindTest {
+		name = l.At.Name
+	}
+	why := "serves"
+	if l.Why != "serves" {
+		why = l.Why
+	}
+	on := l.On.name()
+	if l.Via != "" {
+		on = l.Via + ", which rests on " + on
+	}
+	return Finding{Rule: lookRule, Path: l.At.Path, Line: l.At.Line, Severity: levels()[lookRule],
+		Cause:  fmt.Sprintf("look again at %s: it %s %s, whose text changed from %q to %q", name, why, on, was, now),
+		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"`, name, fits)}
+}
+
+// Trace is `se trace <id>`: what the item, the code file or the test rests on, and what hangs on it, over every step of
+// the chain. A question before a change. The change itself opens the looks (Looks).
+func Trace(x sio.IO, args []string) cli.Answer {
+	if len(args) != 1 {
+		return cli.Refuse("name one item, code file or test", "se trace <id>")
+	}
+	t := newRun(x)
+	g := t.graph()
+	if t.broken != nil {
+		return cli.Fail("cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
+	}
+	i, near := g.named(args[0])
+	if i < 0 {
+		if len(near) == 0 {
+			return cli.Refuse("nothing has the ID "+args[0], fmt.Sprintf("give the item its ID: a line of its own (- %[1]s: <text>), or the front matter of a Markdown file (id: %[1]s)", args[0]))
+		}
+		return cli.Refuse("nothing has the ID "+args[0], "se trace "+strings.Join(near, " or se trace "))
+	}
+	return cli.Result(g.told(i))
+}
+
+// named gives the node that a person means: by its ID, by its path, or by the name of a test. near are the IDs that are
+// close when there is none.
+func (g *graph) named(id string) (i int, near []string) {
+	if i, _, ok := g.find(id); ok {
+		return i, nil
+	}
+	var all, tests []string
+	for _, n := range g.nodes {
+		all = append(all, n.ID)
+		if n.Kind == kindTest && (n.Name == id || strings.HasSuffix(n.Name, "::"+id) || n.Path == id) {
+			tests = append(tests, n.ID)
+		}
+	}
+	if len(tests) == 1 {
+		return g.at[tests[0]], nil
+	}
+	if len(tests) > 1 {
+		return -1, tests[:min(len(tests), 3)]
+	}
+	return -1, cli.Closest(id, all)
+}
+
+// told is the answer about the node i.
+func (g *graph) told(i int) string {
+	n := g.nodes[i]
+	head := n.label()
+	if n.ID == n.Path || n.Kind == kindTest {
+		head += " (" + kindName(n.Kind) + ")"
+	} else {
+		head = strings.Replace(head, "("+n.Path, "("+kindName(n.Kind)+", "+n.Path, 1)
+	}
+	lines := []string{head}
+	up := g.reach(i, g.above)
+	slices.Reverse(up)
+	if len(up) == 0 {
+		lines = append(lines, "rests on: nothing")
+	} else {
+		slices.SortStableFunc(up, func(a, b int) int { return stage(g.nodes[b].Kind) - stage(g.nodes[a].Kind) })
+		slices.SortStableFunc(up, func(a, b int) int {
+			if d := stage(g.nodes[b].Kind) - stage(g.nodes[a].Kind); d != 0 {
+				return d
+			}
+			return a - b
+		})
+		lines = append(lines, fmt.Sprintf("rests on %d, the nearest first:", len(up)))
+		in := append(slices.Clone(up), i)
+		for _, u := range up {
+			lines = append(lines, g.row(u)+": "+g.because(g.below[u], in, u, true))
+		}
+	}
+	down := g.reach(i, g.below)
+	if len(down) == 0 {
+		gap := ""
+		if n.Kind == items.KindRequirement || n.Kind == items.KindUseCase || n.Kind == items.KindStory {
+			gap = " (a gap: nothing serves it)"
+		}
+		return strings.Join(append(lines, "a change touches: nothing"+gap), "\n")
+	}
+	lines = append(lines, fmt.Sprintf("a change touches %d, in the order of work:", len(down)))
+	in := append(slices.Clone(down), i)
+	for len(down) > 0 { // the nodes of one step of the work stand together
+		kind := g.nodes[down[0]].Kind
+		n := slices.IndexFunc(down, func(d int) bool { return stage(g.nodes[d].Kind) != stage(kind) })
+		if n < 0 {
+			n = len(down)
+		}
+		for k, d := range down[:n] {
+			if k == shownRows && n > shownRows+1 {
+				lines = append(lines, fmt.Sprintf("  %-11s %d more: %s", kindName(kind), n-k, g.shorts(down[k:n])))
+				break
+			}
+			lines = append(lines, g.row(d)+": "+g.because(g.above[d], in, d, false))
+		}
+		down = down[n:]
+	}
+	switch alone := g.alone(i, in[:len(in)-1]); {
+	case len(alone) == len(in)-1:
+		lines = append(lines, "without "+g.short(i)+" nothing needs them")
+	case len(alone) > 0:
+		lines = append(lines, "without "+g.short(i)+" nothing needs: "+g.shorts(alone))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// row is the start of the line of a node: its kind and its label.
+func (g *graph) row(i int) string {
+	return fmt.Sprintf("  %-11s %s", kindName(g.nodes[i].Kind), g.nodes[i].label())
+}
+
+// shownRows is the number of nodes of one step of the work that se trace tells with their reason; it names the others.
+const shownRows = 8
+
+// shorts names the nodes, the first 30 of them.
+func (g *graph) shorts(is []int) string {
+	var names []string
+	for k, i := range is {
+		if k == 30 {
+			names = append(names, fmt.Sprintf("and %d more", len(is)-k))
+			break
+		}
+		names = append(names, g.short(i))
+	}
+	return strings.Join(names, ", ")
+}
+
+// short is the name of a node inside a line.
+func (g *graph) short(i int) string {
+	if n := g.nodes[i]; n.Kind == kindTest {
+		return n.Name
+	}
+	return g.nodes[i].ID
+}
+
+// because gives the reason of the links es of a line, of those that stay among the nodes in: "serves R1, R2", or from the
+// other side "R1, R2 serve it".
+func (g *graph) because(es []edge, in []int, _ int, other bool) string {
+	by := map[string][]string{}
+	var whys []string
+	for _, e := range es {
+		if !slices.Contains(in, e.to) {
+			continue
+		}
+		if by[e.why] == nil {
+			whys = append(whys, e.why)
+		}
+		name := g.short(e.to)
+		if !other {
+			name = g.nodes[e.to].as(e).name()
+		}
+		by[e.why] = append(by[e.why], name)
+	}
+	var parts []string
+	for _, w := range whys {
+		names := strings.Join(by[w], ", ")
+		switch {
+		case !other:
+			parts = append(parts, w+" "+names)
+		case len(by[w]) == 1:
+			parts = append(parts, names+" "+w+" it")
+		default:
+			first, rest, _ := strings.Cut(w, " ")
+			parts = append(parts, strings.TrimRight(names+" "+strings.TrimSuffix(first, "s")+" "+rest, " ")+" it")
+		}
+	}
+	return strings.Join(parts, "; ")
+}
+
+// Fits is `se fits <id>... --why <reason>`: a person's word that each named item, code file or test still fits the changed
+// text that it rests on. The changed item itself can be named too: its words changed, and not what they mean, so nothing
+// that rests on it is open. It closes the looks with one commit that has no file.
+func Fits(x sio.IO, args []string) cli.Answer {
+	const usage = `se fits <id>... --why "<reason>"`
+	var names []string
+	why := ""
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; {
+		case a == "--why" && i+1 < len(args):
+			i++
+			why = strings.Join(strings.Fields(args[i]), " ")
+		case strings.HasPrefix(a, "-"):
+			return cli.Refuse("unknown option "+a, usage)
+		default:
+			names = append(names, strings.TrimSuffix(a, ","))
+		}
+	}
+	if state.Mode(x) != "SE" {
+		return state.Foreign(x, "SE keeps no trace here", "")
+	}
+	if len(names) == 0 {
+		return cli.Refuse("se fits names nothing", usage)
+	}
+	open, err := Looks(x)
+	if err != nil {
+		return cli.Fail("cannot read the open looks ("+err.Error()+")", usage)
+	}
+	if why == "" {
+		return cli.Refuse("no reason", usage+": why it still fits the text that changed")
+	}
+	var tr sio.Trailers
+	var said []string
+	for _, n := range names {
+		var on []string
+		word := " still fits "
+		for _, l := range open {
+			at := l.At.ID
+			switch n {
+			case l.At.ID, l.At.Name:
+			case l.On.ID: // the changed item itself, whole
+				at, word, l.On.part = n, " means what it did", ""
+			default:
+				continue
+			}
+			t := sio.Trailer{Key: FitsTrailer, Value: at + " " + l.On.ID + " " + textHash(l.On.says())}
+			if !slices.Contains(tr, t) {
+				tr, on = append(tr, t), append(on, l.On.name())
+			}
+		}
+		if len(on) == 0 {
+			return cli.Refuse(n+" has no open look", "se check --trace names the open ones")
+		}
+		if word == " still fits " {
+			word += strings.Join(on, ", ")
+		}
+		said = append(said, n+word)
+	}
+	what := strings.Join(said, ", ")
+	if _, err := x.VCS.CommitEmpty(what+"\n\n"+why, tr); err != nil {
+		return cli.Fail("cannot commit it ("+err.Error()+")", usage)
+	}
+	left, err := Looks(x)
+	if err != nil {
+		return cli.Fail("cannot read the open looks ("+err.Error()+")", "se check --trace")
+	}
+	closed := len(slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
+		return slices.ContainsFunc(left, func(l Look) bool { return l.At.ID == o.At.ID && l.On.ID == o.On.ID })
+	}))
+	head := "1 look"
+	if closed != 1 {
+		head = fmt.Sprintf("%d looks", closed)
+	}
+	return cli.Result(what + ": " + head + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+}
+
+// openLine says how many looks are open, and names the next one.
+func openLine(ls []Look) string {
+	if len(ls) == 0 {
+		return "nothing is open"
+	}
+	f := ls[0].finding()
+	return fmt.Sprintf("%d open, next: %s; remedy: %s", len(ls), f.Cause, f.Remedy)
+}
+
+// lookFindings closes the rule on each file of was, and opens a finding for each look of now.
+func lookFindings(now, was []Look) []Finding {
+	var out []Finding
+	for _, l := range was {
+		if !slices.ContainsFunc(out, func(f Finding) bool { return f.Path == l.At.Path }) {
+			out = append(out, api.Closed(lookRule, l.At.Path))
+		}
+	}
+	for _, l := range now {
+		out = append(out, l.finding())
+	}
+	return out
+}

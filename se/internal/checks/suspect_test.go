@@ -47,7 +47,7 @@ func passes() map[string]string {
 // states gives "R1 fine, R2 suspect" of the project now.
 func states(t *testing.T, x sio.IO) string {
 	t.Helper()
-	vs, _, err := Requirements(x)
+	vs, _, _, err := Requirements(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestSuspectWithNoCommitBetween(t *testing.T) {
 	want(t, x, "the kept runs", "R1 fine, R2 fine, R3 suspect")
 	commit()
 	want(t, x, "both committed at once", "R1 fine, R2 fine, R3 suspect")
-	if a := Check(x, []string{"--trace", "--confirm", "R3", "--why", "the test reads the value"}); a.Kind != cli.Done {
+	if a := Fits(x, []string{"test_lost", "--why", "the test reads the value"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	want(t, x, "confirmed", "R1 fine, R2 fine, R3 fine")
@@ -177,44 +177,15 @@ func TestSuspectAnswer(t *testing.T) {
 	a := Check(x, []string{"--trace", "R1"})
 	want := `NOT fine: 1 of 1 requirement (1 suspect)
 R1 suspect (docs/requirements.md:3): its text changed after tests/test_fee.py::test_max last changed
-  the test was written for: a day costs at most 15 euros
-  the text now:             a day costs at most 20 euros
-  remedy: change the test and the code to the text now, then se test; a test that fits as it is: se check --trace --confirm R1 --why "<reason>"`
+  it was written for: a day costs at most 15 euros
+  the text now:       a day costs at most 20 euros
+  remedy: change test_max, or say that it still fits: se fits tests/test_fee.py::test_max --why "<reason>"`
 	if a.Kind != cli.Done || a.Result != want {
 		t.Errorf("got\n%s\nwant\n%s", a.Result, want)
 	}
 	if a := Check(x, []string{"--trace", "R7"}); a.Kind != cli.Refusal {
 		t.Errorf("an unknown requirement: %+v", a)
 	}
-}
-
-// The person confirms that the test fits the new text: the reason and the text go into a commit, so every machine knows
-// it. A later change of the text is suspect again. Only a suspect can be confirmed, and only with a reason.
-func TestConfirm(t *testing.T) {
-	x, write, commit := fees(t, nil, passes())
-	if a := Check(x, []string{"--trace", "--confirm", "R1", "--why", "x"}); a.Kind != cli.Refusal {
-		t.Errorf("a fine requirement: %+v", a)
-	}
-	write("docs/requirements.md", strings.Replace(feeReq, "a day costs", "one day costs", 1))
-	if a := Check(x, []string{"--trace", "--confirm", "R1"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "--why") {
-		t.Errorf("no reason: %+v", a)
-	}
-	a := Check(x, []string{"--trace", "--confirm", "R1", "--why", "only the wording"})
-	if a.Kind != cli.Done {
-		t.Fatalf("%+v", a)
-	}
-	want(t, x, "confirmed", "R1 fine, R2 fine")
-	log, _ := x.VCS.Log("HEAD")
-	if !strings.Contains(log[0].Message, "only the wording") || !strings.HasPrefix(log[0].Trailers.Get(ConfirmTrailer), "R1 ") {
-		t.Errorf("the commit: %+v", log[0])
-	}
-	commit()
-	want(t, x, "the text committed after it", "R1 fine, R2 fine")
-	if a := Check(x, []string{"--trace"}); !strings.Contains(a.Result, "R1 fine: tests/test_fee.py::test_max (confirmed: only the wording)") {
-		t.Error(a.Result)
-	}
-	write("docs/requirements.md", strings.Replace(feeReq, "15", "20", 1))
-	want(t, x, "changed again", "R1 suspect, R2 fine")
 }
 
 // A project with no requirement, and one whose tests name none: the check says so, and no finding comes.
@@ -234,7 +205,7 @@ func TestNothingToTrace(t *testing.T) {
 	}
 }
 
-// A foreign project keeps no results: the check says how it gets them, and tells a suspect from Git alone.
+// A foreign project keeps no results and has no looks: the check says how it gets them.
 func TestForeignProject(t *testing.T) {
 	x, write, commit := fees(t, nil, nil)
 	if err := x.Files.Remove("se.yaml", "settings"); err != nil {
@@ -242,7 +213,7 @@ func TestForeignProject(t *testing.T) {
 	}
 	commit()
 	write("docs/requirements.md", strings.Replace(feeReq, "15", "20", 1))
-	want(t, x, "from Git", "R1 suspect, R2 not run")
+	want(t, x, "from Git", "R1 not run, R2 not run")
 	if a := Check(x, []string{"--trace"}); !strings.Contains(a.Result, "this is no SE project. A file se.yaml") {
 		t.Error(a.Result)
 	}

@@ -398,8 +398,8 @@ func (p meterPort) Change(name string, groups []string, fn func([]msg.Message) (
 	})
 }
 
-// A prompt of the person tells the agent each suspect: the person changed a requirement by hand and asks for something
-// else. The agent need not run a check to see it. With no suspect, no page of requirements, or no SE project, a prompt
+// A prompt of the person tells the agent each open look: the person changed a requirement by hand and asks for something
+// else. The agent need not run a check to see it. With no open look, no page of requirements, or no SE project, a prompt
 // adds nothing.
 func TestPromptTellsTheSuspects(t *testing.T) {
 	x, tree := world(t, true)
@@ -418,14 +418,14 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 	}
 	_ = tree.Seed("docs/requirements.md", []byte("- R1: a day costs at most 20 euros\n- R2: no test\n"))
 	got := ask()
-	for _, want := range []string{"se: 1 requirement is suspect: its text changed after its test. ", "R1 suspect (docs/requirements.md:1)",
-		"a day costs at most 15 euros", "a day costs at most 20 euros"} {
+	for _, want := range []string{"se: a text changed, and what rests on it was not looked at again.", "look again at 1:\n  test (tests/test_fee.py:1): test_max: it serves R1",
+		`"costs at most 15 euros"`, `"costs at most 20 euros"`, `se fits tests/test_fee.py::test_max --why "<reason>"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in\n%s", want, got)
 		}
 	}
 	if strings.Contains(got, "R2") {
-		t.Errorf("it names more than the suspects:\n%s", got)
+		t.Errorf("it names more than the open looks:\n%s", got)
 	}
 	m := &reads{read: map[string]int{}} // the next prompt with no change between reads the changed files only
 	if again := s.Tell(m.over(x)); again != got || m.read["tests/test_fee.py"] != 0 {

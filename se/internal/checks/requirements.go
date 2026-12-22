@@ -23,12 +23,10 @@ type Requirement = items.Requirement
 // its own lines with the values and helpers of its file that it uses.
 type ServingTest struct {
 	ID, File, Name string
+	Line           int
 	Serves         []string
 	Hash           string
 }
-
-// textHash is the short hash of the text of a requirement, as a confirmation names it.
-func textHash(text string) string { return hashOf(text)[:12] }
 
 func hashOf(s string) string {
 	h := sha256.Sum256([]byte(s))
@@ -111,7 +109,7 @@ func testsIn(p string, b []byte) []ServingTest {
 	parts := chunks(lines, inTest)
 	var out []ServingTest
 	for _, s := range tests {
-		t := ServingTest{ID: p + "::" + s.name, File: p, Name: s.name, Serves: slices.Clone(file)}
+		t := ServingTest{ID: p + "::" + s.name, File: p, Name: s.name, Line: s.from + 1, Serves: slices.Clone(file)}
 		for i := s.from; i < s.end; i++ {
 			t.Serves = append(t.Serves, marked[i]...)
 		}
@@ -234,12 +232,12 @@ func sortedKeys(m map[int][]string) []int {
 
 // ran says whether the result of the test id belongs to t: its id, a case of it (pytest: "[...]"), or a name of Jest,
 // which puts the names of the describe blocks before it and fills the marks of a table test.
-func (t ServingTest) ran(id string) bool {
+func (t Node) ran(id string) bool {
 	if id == t.ID || strings.HasPrefix(id, t.ID+"[") {
 		return true
 	}
-	name, ok := strings.CutPrefix(id, t.File+"::")
-	if !ok || testAt(t.File) != jsTestAt {
+	name, ok := strings.CutPrefix(id, t.Path+"::")
+	if !ok || testAt(t.Path) != jsTestAt {
 		return ok && t.Name == "" // a file that is one test: each result of the file
 	}
 	if name == t.Name || strings.HasSuffix(name, " "+t.Name) {

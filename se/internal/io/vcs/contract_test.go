@@ -93,6 +93,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if l, err := r.g.Log(one + "..HEAD"); err != nil || len(l) != 1 || l[0].ID != two { // a range
+			t.Fatalf("the commits after one: %v %v; want %s alone", l, err, two)
+		}
+		if l, err := r.g.Log("HEAD.." + one); err != nil || len(l) != 0 {
+			t.Fatalf("an empty range: %v %v", l, err)
+		}
 		r.write("dirty.txt", "not committed\n")
 		id, conflicts, err = r.g.MergeInto("main", "release", "Merge main into release", nil)
 		if err != nil || len(conflicts) != 0 || id == "" || id == one {

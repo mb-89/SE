@@ -18,7 +18,7 @@ import (
 )
 
 // Name is the value the trace is written to.
-const Name = "trace/current"
+const Name = checks.TraceName
 
 // The rules of the trace findings.
 const (

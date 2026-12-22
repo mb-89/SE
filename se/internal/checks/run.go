@@ -35,13 +35,8 @@ type checkRun struct {
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
-	// tests are the tests of the project that name something, and hist the changes of both sides, read once and only for
-	// the verdict per requirement
-	tests     []ServingTest
-	testsRead bool
-	hist      *history
-	missed    []Missed // the rules that could not do their work on the file in work
-	broken    error    // an input that is there and cannot be read: the run gives no answer
+	missed  []Missed // the rules that could not do their work on the file in work
+	broken  error    // an input that is there and cannot be read: the run gives no answer
 }
 
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
@@ -281,37 +276,6 @@ func servedBy(b []byte) []string {
 	var out []string
 	for _, l := range comments(b, "serves", "traces") {
 		out = append(out, ids(l)...)
-	}
-	return out
-}
-
-// serving gives the tests of the project that name something.
-func (t *checkRun) serving() []ServingTest {
-	if t.testsRead {
-		return t.tests
-	}
-	t.testsRead = true
-	for _, p := range t.tree() {
-		if !IsTest(p) {
-			continue
-		}
-		if b, err := t.read(p); err == nil && len(comments(b, "serves", "traces")) > 0 {
-			t.tests = append(t.tests, testsIn(p, b)...)
-		}
-	}
-	return t.tests
-}
-
-// pages gives the requirements of every page of the project, with their texts: the index knows only their IDs.
-func (t *checkRun) pages() []Requirement {
-	var out []Requirement
-	for _, p := range t.tree() {
-		if path.Ext(p) != ".md" {
-			continue
-		}
-		if b, err := t.read(p); err == nil {
-			out = append(out, items.Requirements(p, b)...)
-		}
 	}
 	return out
 }

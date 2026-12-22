@@ -351,7 +351,7 @@
       - kind: rule
         see:
           - release
-        text: The test of a requirement fits the text that the requirement has now. A finding says that the text changed after its test last changed, so the test passes with the old text. Change the test and the code to the text now, then run se test. When the test fits as it is, a person says so - se check --trace --confirm <id> --why "<reason>". se check --trace <id> shows both texts.
+        text: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it. Change what it names, and the next step opens. When it fits as it is, a person says so - se fits <id> --why "<reason>". When only the words of the changed text changed, a person names that text itself in se fits. se trace <id> names all that rests on an item, and se check --trace what is open.
         topic: trc-002
       - kind: rule
         text: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches. Name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it, or add the comment line traces with the ID.
@@ -687,7 +687,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 3b4d0e43f9d7
+  hash: b69d820a6d6d
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

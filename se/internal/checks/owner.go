@@ -29,6 +29,9 @@ const RunName = "checks/run"
 // SuitesPath is the file of the passes of the I/O modules' suites, which tst-003 rests on.
 const SuitesPath = ".se/io-suites.yaml"
 
+// TraceName is the value on the hub that holds the trace of the project.
+const TraceName = "trace/current"
+
 const (
 	passBatch = 32                     // the files that the owner checks before it lets an ask in
 	allWait   = 500 * time.Millisecond // the time that an ask for every file takes before the next ask gets in
@@ -54,6 +57,9 @@ type Owner struct {
 	left    *keptFile                    // the rules that the tree leaves out, as kept last; nil: a check of the whole tree goes
 	bad     map[string]error             // the files whose last check failed
 	said    string                       // the cause in the owner's finding, "" for none
+	trace   *graph                       // the trace of the files; nil: a file with a node changed
+	open    []Look                       // the open looks of trace, as kept last
+	looked  string                       // the commits and the runs that open rests on
 
 	heard atomic.Value // the mark that files/changed told last
 	wake  chan struct{}
@@ -65,6 +71,7 @@ type followed struct {
 	res    Result
 	rests  rests
 	serves []string // the contract uses that a code file names in `serves:` lines
+	nodes  []Node   // what the file gives to the trace
 }
 
 // Own starts the owner of the workspace of x on the port p of the checks. It returns at once: the owner checks the tree
@@ -159,7 +166,7 @@ func (o *Owner) step() (more bool, err error) {
 	if len(batch) > 0 {
 		err = o.check(batch)
 	} else {
-		err = o.leave()
+		err = cmp.Or(o.leave(), o.look())
 	}
 	o.tell(cmp.Or(err, o.failure()))
 	if len(batch) == 0 && o.told != nil {
@@ -187,6 +194,85 @@ func (o *Owner) leave() error {
 		o.left = &now
 	}
 	return err
+}
+
+// look keeps the open looks as findings and writes the trace, when no file is due and what they rest on changed: a node, a
+// commit, what the dev branch has, or a run of the tests. It reads no file of the tree. The caller holds o.mu.
+func (o *Owner) look() error {
+	if len(o.due) > 0 || len(o.bad) > 0 {
+		return nil
+	}
+	if o.inputs[settings.ProjectFile] == ([sha256.Size]byte{}) { // no SE project (C13)
+		return nil
+	}
+	base, err := lastPush(o.x.VCS)
+	if err != nil {
+		return err
+	}
+	head, _ := o.x.VCS.Head("HEAD")
+	h := &past{x: o.x}
+	at := base + " " + head.ID
+	if rs := h.runs(); len(rs) > 0 {
+		at += " " + rs[0].Time.String()
+	}
+	if o.trace != nil && at == o.looked {
+		return nil
+	}
+	g := newGraph(o.nodes())
+	open, err := looks(o.x, g)
+	if err != nil {
+		return err
+	}
+	severity := ""
+	if len(open) > 0 {
+		on := false
+		if severity, on = level(state.Read(o.x, Settings(), ""), lookRule, ""); !on {
+			open = nil
+		}
+	}
+	fs, err := lookChanges(o.x, open)
+	if err != nil {
+		return err
+	}
+	ks, err := keptLooks(fs, severity, &Result{})
+	if err == nil && len(ks) > 0 {
+		err = keepAll(o.x, ks, false)
+	}
+	if err == nil {
+		err = publishTrace(o.x, g, open)
+	}
+	if err == nil {
+		o.trace, o.open, o.looked = g, open, at
+	}
+	return err
+}
+
+// publishTrace writes the trace on the hub: what each node rests on, and the open looks as its suspects. The status counts them.
+func publishTrace(x sio.IO, g *graph, open []Look) error {
+	p, err := portOf(x)
+	if p == nil || err != nil {
+		return err
+	}
+	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{},
+		Suspects: map[string][]string{}, Clipped: []string{}}
+	for i, n := range g.nodes {
+		for _, e := range g.above[i] {
+			tr.Links[n.ID] = append(tr.Links[n.ID], g.nodes[e.to].ID)
+		}
+	}
+	for _, l := range open {
+		tr.Suspects[l.On.ID] = append(tr.Suspects[l.On.ID], l.At.ID)
+	}
+	return p.Write(TraceName, tr)
+}
+
+// nodes gives the nodes of every file. The caller holds o.mu.
+func (o *Owner) nodes() []Node {
+	var out []Node
+	for _, f := range o.files {
+		out = append(out, f.nodes...)
+	}
+	return out
 }
 
 // restsOn says whether the project of a run is read from p, so that findings of the whole tree rest on it: the settings,
@@ -321,7 +407,7 @@ func (o *Owner) again(tree map[string]bool) error {
 	}
 	o.project = newProject()
 	o.files, o.inputs, o.outside = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}
-	o.suites, o.due, o.bad, o.left = map[string]bool{}, map[string]bool{}, map[string]error{}, nil
+	o.suites, o.due, o.bad, o.left, o.trace = map[string]bool{}, map[string]bool{}, map[string]error{}, nil, nil
 	for p := range tree {
 		if restsOn(p) {
 			o.inputs[p] = o.sum(p)
@@ -367,6 +453,7 @@ func (o *Owner) check(ps []string) error {
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			o.bad[p] = err
 			delete(o.files, p)
+			o.trace = nil
 			continue
 		}
 		if err == nil {
@@ -377,6 +464,7 @@ func (o *Owner) check(ps []string) error {
 			if isCode(p) {
 				f.serves = servedBy(b)
 			}
+			f.nodes = nodesOf(p, b)
 			t.texts[p], now[p] = b, f
 		}
 		run = append(run, p)
@@ -403,6 +491,9 @@ func (o *Owner) check(ps []string) error {
 		f, there := now[p]
 		if held && !slices.Equal(was.serves, f.serves) {
 			o.dueWhere(func(f followed) bool { return f.rests.uses })
+		}
+		if !reflect.DeepEqual(was.nodes, f.nodes) {
+			o.trace = nil
 		}
 		switch {
 		case there:
@@ -456,6 +547,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			Remedy: "send a request message"}
 	}
 	all, _ := r.Args["all"].(bool)
+	trace, _ := r.Args["trace"].(bool)
 	var ps []string
 	list, _ := r.Args["paths"].([]any)
 	for _, v := range list {
@@ -463,7 +555,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			ps = append(ps, p)
 		}
 	}
-	if len(ps) == 0 && !all {
+	if len(ps) == 0 && !all && !trace {
 		return nil, &msg.Refusal{Cause: "the ask names no file", Expectation: "paths: at least one path of the repository",
 			Remedy: "name the files to check"}
 	}
@@ -477,7 +569,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			o.nudge()
 		}
 	}()
-	if all {
+	if all || trace {
 		until := o.x.Clock.Now().Add(allWait)
 		for len(o.due) > 0 {
 			if !o.x.Clock.Now().Before(until) {
@@ -490,11 +582,24 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		if err := o.failure(); err != nil {
 			return nil, err
 		}
+		if trace {
+			return items.Record(RunName, Result{Nodes: o.nodes()})
+		}
+		if err := o.look(); err != nil {
+			return nil, err
+		}
 		ps = slices.Sorted(maps.Keys(o.files))
 	}
 	res, err := o.findings(r.Session, ps)
 	if err = cmp.Or(err, o.leave()); err != nil {
 		return nil, err
+	}
+	if severity, on := level(state.Read(o.x, Settings(), r.Session), lookRule, ""); all && on {
+		for _, l := range o.open {
+			f := l.finding()
+			f.Severity = severity
+			res.Found = append(res.Found, f)
+		}
 	}
 	return items.Record(RunName, res)
 }
@@ -554,10 +659,15 @@ func asked(x sio.IO, chat string, ps []string, whole bool) (res Result, ok bool)
 	if whole {
 		args = map[string]any{"all": true}
 	}
+	return askOwner(x, chat, args)
+}
+
+// askOwner asks the owner until it checked every file that the answer needs.
+func askOwner(x sio.IO, chat string, args map[string]any) (Result, bool) {
 	for {
 		res, err := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, args)
-		if err != nil || res.Due == 0 {
-			return res, err == nil
+		if err != nil || res.Due == 0 || args["trace"] != nil {
+			return res, err == nil && res.Due == 0
 		}
 	}
 }

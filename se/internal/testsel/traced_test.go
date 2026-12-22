@@ -56,7 +56,7 @@ func feeWorld(t *testing.T) (x sio.IO, write func(p, text string), run *string) 
 
 func reqStates(t *testing.T, x sio.IO) string {
 	t.Helper()
-	vs, _, err := checks.Requirements(x)
+	vs, _, _, err := checks.Requirements(x)
 	if err != nil {
 		t.Fatal(err)
 	}

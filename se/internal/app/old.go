@@ -18,7 +18,7 @@ func oldHelp() map[string]string {
 	return map[string]string{
 		"bench":       "time SE's overhead per use against its limits: se bench [--agent]",
 		"change":      `record a change of the requirements: se change add "<idea>" --enters <step> | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"`,
-		"check":       "check files: se check <path> | --changed | --all | --trace [<requirement>...]",
+		"check":       "check files: se check <path> | --changed | --all | --trace [<requirement>...] (what to look at again, and what each requirement stands at)",
 		"config":      "show or set settings: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>",
 		"correct":     "keep the person's correction: se correct <words>",
 		"explain":     "explain what guidance was loaded and why",
@@ -32,7 +32,8 @@ func oldHelp() map[string]string {
 		"step":        "mark a step done without its tool: se step done <id> --reason <why>",
 		"test":        "run the tests: se test (what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...] (which faults no test sees)",
 		"release-run": "merge the default branch into the release branch in the background: se release starts it",
-		"trace":       "check the trace from requirements to tests: se trace <id>",
+		"trace":       "tell what an item, a code file or a test rests on, and what a change of it touches: se trace <id>",
+		"fits":        `say that what rests on a changed text still fits it: se fits <id>... --why "<reason>"`,
 		"version":     "show the version of SE",
 	}
 }

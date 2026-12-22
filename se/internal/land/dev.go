@@ -200,11 +200,14 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	if err != nil {
 		return cli.Fail("cannot list the changed files ("+vcs.Line(err)+")", "se push again"), ""
 	}
+	// Every error that is open stops the push, and the answer names them all: the person repairs them in one go.
+	var stop []cli.Note
+	var details []string
 	if ps, err := checks.Handovers(x, id, base); err != nil {
 		return cli.Fail("cannot list the files of the merge ("+vcs.Line(err)+")", "se push again"), ""
 	} else if len(ps) > 0 { // HND1: no handover reaches the dev branch
 		cause, remedy := checks.HandoverRefusal(ps)
-		return cli.Refuse(cause, remedy+", commit, then se push"), ""
+		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + ", commit, then se push"})
 	}
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	r, err := checks.Blocking(x, changed)
@@ -218,36 +221,54 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	case err != nil:
 		return cli.Fail("cannot check the merged tree ("+err.Error()+")", "se push again"), ""
 	case len(r.Blocking) > 0:
-		details := []string{fmt.Sprintf("findings=%d", len(r.Blocking))}
+		stop = append(stop, blocking(r.Blocking)...)
+		details = append(details, fmt.Sprintf("findings=%d", len(r.Blocking)))
 		for _, f := range r.Blocking {
 			if d := "rule=" + f.Rule; !slices.Contains(details, d) {
 				details = append(details, d)
 			}
 		}
-		return cli.Refuse(refusal(r.Blocking)).Log(details...), ""
 	}
-	run, err := testsel.Select(x, base, changed, id) // E7 runs the affected tests of the merged tree (C19)
+	res, notes, no := tested(x, main, work, base, id, changed)
 	switch {
-	case errors.Is(err, sio.ErrNotImplemented):
-		return cli.Stub(), ""
-	case err != nil:
-		return cli.Fail("cannot run the tests of the merged tree ("+err.Error()+")", "se push again"), ""
+	case no != nil && no.Kind == cli.Refusal:
+		stop, details = append(stop, no.Note), append(details, no.Details...)
+	case no != nil && len(stop) == 0:
+		return *no, ""
+	case no != nil:
+		stop = append(stop, cli.Note{Cause: cmp.Or(no.Note.Cause, "the tests of the merged tree did not run"), Remedy: cmp.Or(no.Note.Remedy, "se test")})
 	}
-	res := run.Results
-	if res.Selected > 0 {
-		if res, err = testsel.ResultsFor(x.Files, id); err != nil { // C10: the results of the merged tree
-			return cli.Refuse(err.Error(), "se test, then se push"), ""
-		}
-	}
-	if ids := run.FailedIDs(); len(ids) > 0 {
-		return cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, testsel.Brief(ids)),
-			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push")).Log(fmt.Sprintf("tests_failed=%d", res.Failed)), ""
+	if len(stop) > 0 {
+		return cli.RefuseAll("stop the push", "fix each one below, commit, then se push", stop).Log(details...), ""
 	}
 	a := cli.Result(line(id, main, r, res))
-	for _, n := range run.Notes {
+	for _, n := range notes {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return r.Tell(a), id
+}
+
+// tested runs the tests that the merged tree id affects (C19, C10), and answers why they do not let the push through.
+func tested(x sio.IO, main, work, base, id string, changed []string) (res testsel.Results, notes []cli.Note, no *cli.Answer) {
+	stop := func(a cli.Answer) (testsel.Results, []cli.Note, *cli.Answer) { return res, nil, &a }
+	run, err := testsel.Select(x, base, changed, id)
+	switch {
+	case errors.Is(err, sio.ErrNotImplemented):
+		return stop(cli.Stub())
+	case err != nil:
+		return stop(cli.Fail("cannot run the tests of the merged tree ("+err.Error()+")", "se push again"))
+	}
+	res = run.Results
+	if res.Selected > 0 {
+		if res, err = testsel.ResultsFor(x.Files, id); err != nil {
+			return stop(cli.Refuse(err.Error(), "se test, then se push"))
+		}
+	}
+	if ids := run.FailedIDs(); len(ids) > 0 {
+		return stop(cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, testsel.Brief(ids)),
+			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push")).Log(fmt.Sprintf("tests_failed=%d", res.Failed)))
+	}
+	return res, run.Notes, nil
 }
 
 // line is the line of a push to dev (C18): what the checks found on the merged tree, with the warnings named, the tests of
@@ -298,26 +319,17 @@ func number(onMain []sio.Commit) int {
 	return n + 1
 }
 
-// refusal gives the cause and the remedy of a push refused for open findings (F26): per severity the count and
-// where they are, then each remedy once.
-func refusal(found []checks.Finding) (cause, remedy string) {
-	var parts []string
-	var blocking []checks.Finding // the critical ones first: their remedies come first
+// blocking gives each finding that stops a push (F26) with its own remedy, the critical ones first.
+func blocking(found []checks.Finding) []cli.Note {
+	var out []cli.Note
 	for _, sev := range []string{"critical", "error"} {
-		var where []string
 		for _, f := range found {
 			if f.Severity == sev {
-				where = append(where, f.Rule+" in "+at(f))
-				blocking = append(blocking, f)
+				out = append(out, cli.Note{Cause: sev + " " + f.Rule + " in " + at(f) + ": " + f.Cause, Remedy: f.Remedy})
 			}
 		}
-		if len(where) == 1 {
-			parts = append(parts, "1 "+sev+" finding ("+where[0]+")")
-		} else if len(where) > 1 {
-			parts = append(parts, fmt.Sprintf("%d %s findings (%s)", len(where), sev, strings.Join(where, ", ")))
-		}
 	}
-	return strings.Join(parts, ", "), strings.Join(remedies(blocking), "; ")
+	return out
 }
 
 // remedies gives the remedy of each finding, each once.

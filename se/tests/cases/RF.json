@@ -4328,14 +4328,14 @@
     "D1",
     "src/a.go",
     "src/a_test.go",
-    "serves only R1: "
+    "without R1 nothing needs: "
    ],
    "unchanged": [
     ".se"
    ]
   },
   "status": "ready",
-  "note": "D2 serves R2 too, so it is not in \"serves only R1\"; the want reads the line only as far as its start. C30.u2 is CR-13 part 2 #42.",
+  "note": "D2 serves R2 too, so it is not in the line \"without R1 nothing needs\"; the want reads the line only as far as its start. C30.u2 is CR-13 part 2 #42.",
   "wave": 3
  },
  {

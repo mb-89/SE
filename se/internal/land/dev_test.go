@@ -97,7 +97,7 @@ func TestPushDevProse(t *testing.T) {
 	if _, err := g.Commit("work: note two", nil, []string{"notes/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema()); a.Kind != cli.Refusal || a.Note.Cause != "1 error finding (doc-003 in notes/a.md:1)" ||
+	if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "error doc-003 in notes/a.md:1: ") ||
 		a.Note.Remedy != `replace "leverage" with "use"` {
 		t.Fatalf("error: %+v", a)
 	}
@@ -350,5 +350,43 @@ func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 	}
 	if o, err := checks.Open(x); err != nil || !o.Known {
 		t.Errorf("after the push: %+v %v; want the open findings known", o, err)
+	}
+}
+
+// Every open error stops a push, and the answer names all of them at once, each with its own remedy: a handover, a
+// use case whose requirement was not looked at, and a contract with no user.
+func TestPushTellsEveryErrorAtOnce(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("docs/use-cases.md", []byte("- UC1: a day costs at most 15 euros\n"))
+	_ = tree.Seed("docs/requirements.md", []byte("- R1: the fee stops at 15 euros (serves UC1)\n"))
+	if _, err := g.CommitAll("work: a use case", false); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("docs/use-cases.md", []byte("- UC1: a day costs at most 20 euros\n"))
+	_ = tree.Seed("docs/handover.md", []byte("Next: b.\n"))
+	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
+	if _, err := g.CommitAll("work: three errors", false); err != nil {
+		t.Fatal(err)
+	}
+	a := Push(x, schema())
+	var out strings.Builder
+	if code := a.Write("se push", &out, &out); code != 2 {
+		t.Errorf("exit %d", code)
+	}
+	want := []string{"se: refused: 3 errors stop the push; remedy: fix each one below, commit, then se push",
+		"  1. the commit adds a handover (docs/handover.md)",
+		"  2. error trc-002 in docs/requirements.md:1: look again at R1: it serves UC1, whose text changed from",
+		"  3. error des-004 in ch6/contracts.json:1: "}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != len(want) {
+		t.Fatalf("got\n%s", out.String())
+	}
+	for i, l := range lines {
+		if !strings.HasPrefix(l, want[i]) || !strings.Contains(l, "; remedy: ") {
+			t.Errorf("line %d: %s; want %s", i, l, want[i])
+		}
+	}
+	if b, _ := g.Branch(); b != "work" {
+		t.Errorf("on %s", b)
 	}
 }

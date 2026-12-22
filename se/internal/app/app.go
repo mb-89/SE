@@ -46,6 +46,7 @@ func commands() map[string]command {
 			return learn.Raid(x, args, foreign(x))
 		},
 		"trace":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
+		"fits":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
 		"version":     func(sio.IO, []string, cli.Term) cli.Answer { return cli.Result(state.Version) },
 		"showcase":    showcase,
 		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
