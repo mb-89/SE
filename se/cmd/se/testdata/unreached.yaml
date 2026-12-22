@@ -3,7 +3,7 @@
 # An RD1 card or RG1.8 beside a part means that no card calls it: that card rewrites its folder and leaves the part out.
 
 # Code that only tests use, by folder. A fake beside its door is known by its name.
-test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools/benchmark]
+test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests]
 
 # The number of functions that no program and no test tool reaches.
 most: 110
@@ -109,7 +109,6 @@ waiting:
 names:
   - {card: "AB2.1 #2547", names: [session/start]}
   - {card: "AB3.2 #2551", names: [person/ask]}
-  - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run]}
   - {card: "CK3.4 #2531", names: [results/tests]}
   - {card: "CK5.2 #2537", names: [programs/run]}
   - {card: "CK5.4 #2539", names: [release/confirm]}

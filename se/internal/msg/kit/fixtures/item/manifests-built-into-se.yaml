@@ -47,18 +47,10 @@
         name:
           - retro/accept
         port: call request answer
-      advice:
-        name:
-          - benchmark/advice
-        port: in answer
       ask:
         name:
           - person/ask
         port: answer request answer
-      benchmark:
-        name:
-          - benchmark/run
-        port: call request answer
       cfg-get:
         name:
           - cfg/get
@@ -102,10 +94,6 @@
       help:
         name:
           - help/ask
-        port: call request answer
-      history:
-        name:
-          - benchmark/history
         port: call request answer
       id:
         name:
@@ -175,7 +163,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: f1b37a71e88c
+  hash: 7d2f42560821
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -674,14 +662,6 @@
         path: registry/
     parameters: []
     ports:
-      advice:
-        name:
-          - benchmark/advice
-        port: in answer
-      benchmark:
-        name:
-          - benchmark/run
-        port: call request answer
       cfg-get:
         name:
           - cfg/get
@@ -730,10 +710,6 @@
         name:
           - help/ask
         port: call request answer
-      history:
-        name:
-          - benchmark/history
-        port: call request answer
       id:
         name:
           - ids/take
@@ -781,7 +757,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: ad3b4d8fe629
+  hash: e91a2657f4e3
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1460,10 +1436,6 @@
         name:
           - retro/accept
         port: call request answer
-      advice:
-        name:
-          - benchmark/advice
-        port: in answer
       backlog:
         name:
           - work/backlog
@@ -1579,7 +1551,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 6a317ea5f9ed
+  hash: d0f0f095ba67
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -2525,66 +2497,6 @@
     title: Work queue
   hash: 3be8dadb1bfc
   path: se/internal/work/module.yaml
-  template: manifest/1
-  type: item
-  v: 1
-- body: ""
-  fields:
-    code:
-      - tools/benchmark
-    commands: []
-    element: benchmark
-    help:
-      - kind: term
-        text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
-        topic: benchmark
-    note: a component, installed only in SE's own clones (DEC-U12); its history is items in SE's repository
-    owns:
-      - items: true
-        path: tools/benchmark/history/
-        remedy: write the history under tools/benchmark/history/
-    parameters: []
-    ports:
-      advice:
-        name:
-          - benchmark/advice
-        port: out answer
-      history:
-        name:
-          - benchmark/history
-        port: answer request answer
-      log:
-        name:
-          - log/append
-        port: call log answer
-      put:
-        name:
-          - items/put
-        port: call request item
-      query:
-        name:
-          - items/query
-        port: call request item
-      read-log:
-        name:
-          - log/read
-        port: call request log
-      release:
-        name:
-          - release/status
-        port: in state
-      run:
-        name:
-          - benchmark/run
-        port: answer request answer
-      start:
-        name:
-          - session/start
-        port: call request session
-    sentinel: []
-    title: Benchmark
-  hash: 8cd1f86d45b4
-  path: se/tools/benchmark/module.yaml
   template: manifest/1
   type: item
   v: 1

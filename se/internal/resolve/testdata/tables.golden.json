@@ -66,8 +66,7 @@
   "items": {
     "docs/": "process",
     "docs/findings/": "learn",
-    "docs/retro/": "learn",
-    "tools/benchmark/history/": "benchmark"
+    "docs/retro/": "learn"
   },
   "local": [
     ".se/sessions/",

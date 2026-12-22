@@ -16,7 +16,6 @@ ports:
   status: {port: in state, name: work/state, relies: [values]}
   findings: {port: in finding, name: "findings/*"}
   release: {port: in state, name: release/status}
-  advice: {port: in answer, name: benchmark/advice}
   next: {port: call request answer, name: next/get}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
@@ -25,8 +24,6 @@ ports:
   note: {port: call request answer, name: notes/add}
   release-start: {port: call request answer, name: release/start}
   confirm: {port: call request verdict, name: release/confirm}
-  benchmark: {port: call request answer, name: benchmark/run}
-  history: {port: call request answer, name: benchmark/history}
   push: {port: call request verdict, name: push/package}
   retro: {port: call request answer, name: retro/run}
   cockpit: {port: call request answer, name: pages/open}

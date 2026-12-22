@@ -33,7 +33,6 @@ ports:
   status: {port: in state, name: work/state}
   release: {port: in state, name: release/status}
   notes: {port: in note, name: notes/open}
-  advice: {port: in answer, name: benchmark/advice}
   open: {port: answer request answer, name: pages/open}
   note: {port: call request answer, name: notes/add}
   query: {port: call request item, name: items/query}

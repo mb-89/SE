@@ -19,7 +19,6 @@ ports:
   release: {port: in state, name: release/status}
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
-  advice: {port: in answer, name: benchmark/advice}
   start: {port: answer request session, name: session/start}
   ask: {port: answer request answer, name: person/ask}
   guard: {port: call action verdict, name: guard/check}
@@ -32,8 +31,6 @@ ports:
   retro: {port: call request answer, name: retro/run}
   accept: {port: call request answer, name: retro/accept}
   release-start: {port: call request answer, name: release/start}
-  benchmark: {port: call request answer, name: benchmark/run}
-  history: {port: call request answer, name: benchmark/history}
   push: {port: call request verdict, name: push/package}
   cockpit: {port: call request answer, name: pages/open}
   doc-create: {port: call request answer, name: doc/create}

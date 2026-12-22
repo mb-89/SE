@@ -30,15 +30,12 @@ import (
 	"se/internal/settings"
 	"se/internal/vc"
 	"se/internal/work"
-	"se/tools/benchmark"
 )
 
 // hosts are the programs that open other modules' ports, each with the card that removes it (MOD1.8 P2). The list
 // only shrinks.
 func hosts() map[string]string {
-	return map[string]string{
-		"tools/benchmark/replay": "hosts the log module on purpose, for the replay",
-	}
+	return map[string]string{}
 }
 
 // words are the constants that name a module and may, each with its reason: the word means something else, or the
@@ -195,7 +192,6 @@ func TestNameIsDeclared(t *testing.T) {
 		"internal/process/module.yaml": process.ModuleName, "internal/settings/module.yaml": settings.ModuleName,
 		"internal/sedoc/module.yaml": sedoc.ModuleName,
 		"internal/vc/module.yaml":    vc.ModuleName, "internal/work/module.yaml": work.ModuleName,
-		"tools/benchmark/module.yaml": benchmark.ModuleName,
 	}
 	ms := builtinModules(t)
 	if len(ms) != len(got) {

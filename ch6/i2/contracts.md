@@ -54,9 +54,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 | Name | Kind | Type | Writer or responder | Readers or callers | Examples | Error cases |
 |---|---|---|---|---|---|---|
-| `benchmark/advice` | value | answer | benchmark | agent, pages, shell | 1 | 0 |
-| `benchmark/history` | request | request → answer | benchmark | agent, shell | 3 | 0 |
-| `benchmark/run` | request | request → answer | benchmark | agent, shell | 3 | 0 |
 | `cfg/get` | request | request → settings | settings | agent, pages, shell | 2 | 0 |
 | `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
 | `checks/run` | request | request → item | checks | shell | 1 | 1 |
@@ -119,22 +116,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 102 tests
+### agent (Agent binding): 91 tests
 
-- `benchmark/advice`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "advice at the release of 0.4.0" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `benchmark/history`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the history": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the last three runs": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "a filter": the fake responder gives it; the caller does not fail
-- `benchmark/run`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "se benchmark run": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "se benchmark run --no-ask": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "/se:benchmark": the fake responder gives it; the caller does not fail
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "one key": the fake responder gives it; the caller does not fail
@@ -283,12 +266,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### pages (Pages): 102 tests
+### pages (Pages): 99 tests
 
-- `benchmark/advice`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "advice at the release of 0.4.0" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "one key": the fake responder gives it; the caller does not fail
@@ -437,22 +416,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### shell (Command line): 87 tests
+### shell (Command line): 76 tests
 
-- `benchmark/advice`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "advice at the release of 0.4.0" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `benchmark/history`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the history": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the last three runs": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "a filter": the fake responder gives it; the caller does not fail
-- `benchmark/run`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "se benchmark run": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "se benchmark run --no-ask": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "/se:benchmark": the fake responder gives it; the caller does not fail
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "one key": the fake responder gives it; the caller does not fail
@@ -1081,44 +1046,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-
-### benchmark (Benchmark): 20 tests
-
-- `benchmark/advice`
-  - Writes example "advice at the release of 0.4.0": the value holds a message that meets then and the invariant
-  - Writes the default: with only the inputs of the default, the value equals the default
-  - Writes within the invariant: the kit checks every message the instance writes
-- `benchmark/history`
-  - Answers example "the history": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "the last three runs": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "a filter": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `benchmark/run`
-  - Answers example "se benchmark run": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "se benchmark run --no-ask": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "/se:benchmark": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `items/put`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a field report without an issue": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "a path the caller does not own": its cause, expectation and remedy reach the output unchanged (Q5)
-  - Takes the answer of error case "an answer the template does not allow"
-- `items/query`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the interface requirements": the fake responder gives it; the caller does not fail
-- `log/append`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
-- `log/read`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the overrides since the last retro": the fake responder gives it; the caller does not fail
-- `release/status`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "a failing release" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `session/start`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a worker for WP-12": the fake responder gives it; the caller does not fail
 
 ### hub (Hub): 2 tests
 

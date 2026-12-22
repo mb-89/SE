@@ -1,8 +1,7 @@
 // Package bridgehead is the far side of the hook bridgehead (AB1.5, DEC-U84): it runs in the daemon, behind the
 // local door's hook route. It turns one hook event into a hub message of the instance agent and the verdict into
 // the hook's answer. Its filter table names the events it catches; any other event passes at once. When SE cannot
-// answer, the call passes with no text: a stalled SE must never stall the agent (DEC-3b, C25). The route and the
-// benchmark's replay (BM1.1) both call Run, so the replay measures the logic that ships.
+// answer, the call passes with no text: a stalled SE must never stall the agent (DEC-3b, C25).
 package bridgehead
 
 import (
@@ -37,13 +36,8 @@ const (
 	GuardName  = "guard/check"
 )
 
-// Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3): the exit
-// code, standard output and standard error for the harness.
-func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
-	return RunAt(stdin, env, Place{Hub: h, Files: fs})
-}
-
-// RunAt is Run at the place p of the event's workspace.
+// RunAt answers one hook event at the place p of the event's workspace: the exit code, standard output and standard
+// error for the harness.
 func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	h, fs := p.Hub, p.Files
 	ad := harness.Real{}
