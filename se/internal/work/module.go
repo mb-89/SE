@@ -116,15 +116,15 @@ func (m *Module) touched(v sio.Value) bool {
 	})
 }
 
-// moved says whether the states of the last derivation are not of the head commit, or the last derivation gave none.
+// moved says whether the states of the last derivation are not of the history of now, or the last derivation gave none.
 func (m *Module) moved() bool {
 	if m.foreign() {
 		return false
 	}
-	c, _ := HubGit{m.Port}.Head("HEAD") // one commit, not the history (VC1.5)
+	now, _ := HubGit{m.Port}.tip() // one commit, not the history (VC1.5)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.last == nil || c.ID != m.past.head
+	return m.last == nil || now != m.past.tip
 }
 
 // Refresh writes work/state. With derive, it first derives the step states again from steps/resolved, the log and
@@ -194,20 +194,31 @@ func (m *Module) project() string {
 	return ""
 }
 
+// tip is a state of the history: its head commit ("": none), and the mark of where a shallow clone is cut.
+type tip struct{ head, cut string }
+
+func (h HubGit) tip() (tip, error) {
+	c, cut, err := h.newest("HEAD")
+	if errors.Is(err, sio.ErrNotFound) {
+		return tip{}, nil
+	}
+	return tip{c.ID, cut}, err
+}
+
 // history gives version control at the head commit. Of the log it keeps the checkpoints. When the head commit goes on from
 // the last one, only the commits after that one are read. The caller holds the lock.
 func (m *Module) history() (readGit, error) {
 	g := HubGit{m.Port}
-	c, err := g.Head("HEAD")
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	at, err := g.tip()
+	if err != nil {
 		return readGit{}, err
 	}
-	if c.ID == m.past.head && m.past.between != nil {
+	if at == m.past.tip && m.past.between != nil {
 		return m.past, nil
 	}
-	now := readGit{HubGit: g, head: c.ID, between: map[string][]string{}, held: map[string]error{}}
-	if c.ID != "" {
-		if now.marks, now.from, now.held, err = m.past.upTo(g, c.ID); err != nil {
+	now := readGit{HubGit: g, tip: at, between: map[string][]string{}, held: map[string]error{}}
+	if at.head != "" {
+		if now.marks, now.from, now.held, err = m.past.upTo(g, at); err != nil {
 			return readGit{}, err
 		}
 	}
@@ -219,16 +230,17 @@ func (m *Module) history() (readGit, error) {
 // differ between two commits, and whether a commit holds a path.
 type readGit struct {
 	HubGit
-	head    string // "": no commit
+	tip
 	marks   []sio.Commit
 	from    []string
 	between map[string][]string
 	held    map[string]error // "<commit>:<path>" -> what Files said of it
 }
 
-// upTo gives the checkpoints of head from h, where its history begins, and what is known of its commits.
-func (g readGit) upTo(h HubGit, head string) (marks []sio.Commit, from []string, held map[string]error, err error) {
-	if g.head != "" {
+// upTo gives the checkpoints of now from h, where its history begins, and what is known of its commits.
+func (g readGit) upTo(h HubGit, now tip) (marks []sio.Commit, from []string, held map[string]error, err error) {
+	head := now.head
+	if g.head != "" && g.cut == now.cut { // else older commits came
 		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log.
 		more, edge, err := h.Trailed(g.head+".."+head, vc.TrailerStep)
 		if err == nil && slices.Contains(edge, g.head) && (len(edge) == 1 || len(more) == 0) {

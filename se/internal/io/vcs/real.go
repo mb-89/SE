@@ -6,6 +6,7 @@ package vcs
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -510,10 +511,24 @@ func (r *Real) Branch() (string, error) {
 	return strings.TrimSpace(b), err
 }
 
-// Shallow: see sio.VersionControl. Git answers: in a linked worktree .git is a file, and the mark is in the main one.
+// Shallow: see sio.VersionControl.
 func (r *Real) Shallow() (bool, error) {
-	out, err := r.git("", "rev-parse", "--is-shallow-repository")
-	return strings.TrimSpace(out) == "true", err
+	cut, err := r.Cut()
+	return cut != "", err
+}
+
+// Cut: see sio.VersionControl. Git keeps the commits at which the history is cut in the file shallow: in a linked
+// worktree, of the main repository.
+func (r *Real) Cut() (string, error) {
+	p, err := r.gitPath("shallow")
+	if err != nil {
+		return "", err
+	}
+	b, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
+		return "", nil
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(b)), err
 }
 
 // DefaultBranch: see sio.VersionControl.

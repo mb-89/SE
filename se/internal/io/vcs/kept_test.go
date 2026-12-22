@@ -279,3 +279,29 @@ func TestAPathWithADotInASubmodule(t *testing.T) {
 		t.Errorf("files at ./a.md: %v %v", fs, err)
 	}
 }
+
+// Where a shallow clone is cut changes with each fetch that brings older commits; nothing cuts a whole repository.
+func TestCutFollowsAFetch(t *testing.T) {
+	r := keptRepo(t)
+	for range 3 {
+		run(t, r.Dir, "commit", "-q", "--allow-empty", "-m", "more")
+	}
+	top := t.TempDir()
+	run(t, top, "clone", "-q", "--depth", "1", "file://"+filepath.ToSlash(r.Dir), "clone")
+	clone := real(t, &Real{Dir: filepath.Join(top, "clone"), Env: author})
+	cut := func() string {
+		t.Helper()
+		s, err := clone.Cut()
+		if on, serr := clone.Shallow(); err != nil || serr != nil || on != (s != "") {
+			t.Fatalf("cut %q %v, shallow %v %v", s, err, on, serr)
+		}
+		return s
+	}
+	first := cut()
+	run(t, clone.Dir, "fetch", "-q", "--deepen=1")
+	second := cut()
+	run(t, clone.Dir, "fetch", "-q", "--unshallow")
+	if last := cut(); first == "" || second == "" || first == second || last != "" {
+		t.Errorf("cut %q, then %q, then %q; want two marks and none", first, second, last)
+	}
+}

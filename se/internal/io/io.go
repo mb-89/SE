@@ -164,6 +164,9 @@ type VersionControl interface {
 	DefaultBranch() (branch, remote string, err error)
 	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
 	Shallow() (bool, error)
+	// Cut gives a mark of where a shallow clone is cut, "" for a whole repository. A fetch that brings older commits
+	// changes it: what was read of the history before is then not all of it.
+	Cut() (string, error)
 	// Checkout moves to a branch, or to a commit id with no branch (detached HEAD). Untracked files stay.
 	Checkout(ref string) error
 	// CheckoutNew makes a branch at HEAD and moves to it.

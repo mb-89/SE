@@ -48,13 +48,21 @@ func (h HubGit) Files(ref string) ([]string, error) {
 // Head gives the newest commit of ref, with no files (VC1.5): one commit, whatever the history. A ref with no commit
 // gives sio.ErrNotFound.
 func (h HubGit) Head(ref string) (sio.Commit, error) {
-	var out sio.Commit
-	err := h.decode(map[string]any{"op": "head", "ref": ref}, "head", &out)
+	c, _, err := h.newest(ref)
+	return c, err
+}
+
+// newest is Head, and the mark of where the history is cut (sio.VersionControl.Cut).
+func (h HubGit) newest(ref string) (c sio.Commit, cut string, err error) {
+	it, err := h.call(map[string]any{"op": "head", "ref": ref})
 	var r *msg.Refusal
 	if errors.As(err, &r) && r.ID == "vc.ref.unknown" {
-		return out, sio.ErrNotFound
+		return c, "", sio.ErrNotFound
 	}
-	return out, err
+	if err != nil {
+		return c, "", err
+	}
+	return c, cut, errors.Join(field(it, "head", &c), field(it, "cut", &cut))
 }
 
 // unheld gives sio.ErrNotFound for the refusal of a path that the ref does not hold, else err.

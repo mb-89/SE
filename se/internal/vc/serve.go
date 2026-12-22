@@ -109,7 +109,7 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 			log = append(log, e)
 		}
 		fields["log"], where = log, where+" "+ref
-	case "head": // the newest commit of ref, with no files: its cost does not grow with the history (VC1.5)
+	case "head": // the newest commit of ref, with no files, and where the history is cut: one cost for any history (VC1.5)
 		c, err := v.Head(ref)
 		if errors.Is(err, sio.ErrNotFound) {
 			r := refuse(ref+" has no commit", "head reads the newest commit of a ref that has one",
@@ -120,7 +120,11 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 		if err != nil {
 			return nil, failed(op, err)
 		}
-		fields["head"], where = commitFields(c), where+" "+ref
+		cut, err := v.Cut()
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		fields["head"], fields["cut"], where = commitFields(c), cut, where+" "+ref
 	case "trailed": // the commits with a checkpoint's trailer, and where the ref begins: no file list
 		cs, from, err := v.Trailed(ref, TrailerStep)
 		if err != nil {

@@ -329,6 +329,7 @@ func TestTheKeptHistoryTellsAsTheWhole(t *testing.T) {
 	start := x.head()
 	branch, err := r.g.Branch()
 	must(err)
+	middle := ""
 	for _, c := range []struct {
 		name string
 		do   func()
@@ -346,10 +347,14 @@ func TestTheKeptHistoryTellsAsTheWhole(t *testing.T) {
 			must(err)
 		}},
 		{"back", func() { must(r.g.Checkout(branch)) }},
-		{"a commit beside it", func() { r.checkpoint("3.2", "# beside\n") }},
+		{"a commit beside it", func() { r.checkpoint("3.2", "# beside\n"); middle = x.head() }},
 		{"a merge of an older checkpoint", func() { _, _, err := r.g.Merge("side", "merge", nil); must(err) }},
 		{"the first commit", func() { must(r.g.Checkout(start)) }},
 		{"and the branch again", func() { must(r.g.Checkout(branch)) }},
+		{"a clone with the newest commit only", func() { r.g.SetCut(x.head()) }},
+		{"a commit there", func() { commit("README.md", "# short\n") }},
+		{"a fetch of some older commits", func() { r.g.SetCut(middle) }},
+		{"a fetch of all", func() { r.g.SetCut("") }},
 	} {
 		c.do()
 		x.minute()
