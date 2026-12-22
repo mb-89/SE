@@ -89,7 +89,7 @@ func TestRealClaimIsExclusive(t *testing.T) {
 	if ok, err := r.Claim(); ok || err != nil {
 		t.Errorf("second claim: %v, %v; want held", ok, err)
 	}
-	c.Advance(6 * time.Second)
+	c.Advance(claimStale + time.Second)
 	if ok, err := r.Claim(); !ok || err != nil {
 		t.Errorf("a stale claim: %v, %v; want taken", ok, err)
 	}

@@ -54,7 +54,7 @@ func TestClaimHeldWaits(t *testing.T) {
 	})
 	t.Run("a stale claim is taken", func(t *testing.T) {
 		f, c := fakeMachine()
-		f.HoldClaim(c.Now().Add(-6 * time.Second))
+		f.HoldClaim(c.Now().Add(-claimStale - time.Second))
 		conn, _, err := Start(f, c, "ws-one")
 		if err != nil {
 			t.Fatalf("Start: %v", err)
@@ -80,8 +80,8 @@ func TestStartGivesUp(t *testing.T) {
 	start := c.Now()
 	_, _, err := Start(f, c, "ws-one")
 	var r *msg.Refusal
-	if !errors.As(err, &r) || !strings.Contains(r.Cause, startWait.String()) || r.Remedy == "" {
-		t.Fatalf("want a refusal that names the wait, got %v", err)
+	if !errors.As(err, &r) || !strings.Contains(r.Cause, startWait.String()+": no standing file") || r.Remedy == "" {
+		t.Fatalf("want a refusal that names the wait and what was missing, got %v", err)
 	}
 	if waited := c.Now().Sub(start); waited < startWait || waited > startWait+10*time.Millisecond {
 		t.Errorf("waited %v, want %v", waited, startWait)

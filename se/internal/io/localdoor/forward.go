@@ -37,7 +37,7 @@ type World struct {
 
 // StartWait is how long a SessionStart waits for the hub that it started: as long as a start may take (hub.startWait;
 // a test of the hub compares the two). The harness gives this hook more time than that.
-const StartWait = 4 * time.Second
+const StartWait = 10 * time.Second
 
 // pause is the time between two posts of a SessionStart that waits.
 const pause = 50 * time.Millisecond

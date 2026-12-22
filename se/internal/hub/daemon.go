@@ -32,12 +32,10 @@ const hostVersion = "1.0.0"
 // A daemon that hands over (HandsOver) leaves its values in d.Left, holds the start claim, so that no client starts a
 // hub in between, and takes nothing with it that the next one needs.
 func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) (end error) {
-	ZZ("serve")
 	m, files, c := Real{Dir: dir, Doors: d}, d.files(dir), d.Clock
 	if _, err := files.Head(folderMark, "se", owner); err != nil { // the lock needs its folder
 		return err
 	}
-	ZZ("folder")
 	try := d.Lock
 	if d.Left == nil || !d.Left.Handed {
 		try = func(path string) (func(), bool, error) {
@@ -58,7 +56,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer unlock()
-	ZZ("lock")
 	b, _ := files.Read(bookFile)
 	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), imported: map[string]bool{}}
 	// JetStream keeps the values in memory only (HUB1.5, DEC-U73); no account may store a file. The server still
@@ -70,7 +67,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if err := emptyFolder(files, jsFolder); err != nil {
 		return err
 	}
-	ZZ("jsfolder")
 	s, err := server.NewServer(&server.Options{
 		Host: "127.0.0.1", Port: server.RANDOM_PORT, NoLog: true, NoSigs: true,
 		MaxPayload: 8 << 20, CustomClientAuthentication: a,
@@ -80,13 +76,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	a.srv = s
-	ZZ("newserver")
 	go s.Start()
 	defer func() { s.Shutdown(); s.WaitForShutdown() }()
 	if !ready(s, c) {
 		return errors.New("the hub did not get ready in " + startWait.String())
 	}
-	ZZ("ready")
 	nc, err := nats.Connect(s.ClientURL(), nats.Token(a.admin), nats.InProcessServer(s))
 	if err != nil {
 		return err
@@ -122,7 +116,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 	a.mu.Unlock()
-	ZZ("connected")
 	handed, known := false, false // known: something tells which sessions are open
 	var reopen []string           // what the hub before this one had open
 	if d.Left != nil {
@@ -160,7 +153,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	ph.endHost = func() { sup.End(module.HostName) }
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
 	sup.Start()
-	ZZ("modulehost-started")
 	ph.register = func(data []byte) []byte {
 		return a.register(data, func(changed bool) error {
 			if changed {
@@ -257,23 +249,20 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			ph.leave()
 		}
 	}()
-	ZZ("parts")
-	for i, p := range parts {
+	for _, p := range parts {
 		stop, err := p(host)
 		if err != nil {
 			return err
 		}
 		defer within(partStopWait, stop)
-		ZZ(fmt.Sprint("part", i))
 	}
 	if hosted != nil { // after the daemon's own parts: the parts of the module host ask them at their start (vc/read)
 		ph.starts.each(hosted)
 	}
-	ZZ("hosted")
+	// Only now does a client find the hub: its first ask finds every part.
 	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
 		return err
 	}
-	ZZ("standing")
 	if handed { // the last daemon took the claim for this one
 		m.Release()
 	}

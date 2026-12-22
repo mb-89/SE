@@ -153,7 +153,6 @@ const IdleEnv = "SE_HUB_IDLE"
 func serveHub(env map[string]string) int {
 	start, runs := self(), programs.Process{}.Stamp() // first: a new install can take the file at any time
 	b, handle, _ := programs.Process{}.Left()         // what the daemon left whose place this one takes (hub.HandsOver)
-	hub.ZZ("left")
 	socket := &localdoor.Socket{File: handle}
 	left := hub.LeftOf(b, env)
 	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
@@ -162,9 +161,7 @@ func serveHub(env map[string]string) int {
 		osdoor.Real{}.Forget(k)
 		delete(env, k)
 	}
-	hub.ZZ("forgot")
 	vcs.Sweep(clock.Real{}.Now())
-	hub.ZZ("swept")
 	done := make(chan struct{})
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)

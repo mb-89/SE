@@ -25,10 +25,11 @@ const (
 	// registerSubject is the request that gives a workspace its token.
 	registerSubject = "hub.register"
 	// claimStale is the age after which a start claim counts as left behind.
-	claimStale = 5 * time.Second
-	// startWait is how long a start waits for a hub that answers. The first start of a new program can take over 2 s on
-	// Windows, which reads the whole file first. It stays below claimStale: else a slow start counts as left behind.
-	startWait = 4 * time.Second
+	claimStale = 12 * time.Second
+	// startWait is how long a start waits for a hub that answers. A hub stands after 0.1 s to 0.5 s, but on a Windows
+	// machine whose processors and disk are busy it took up to 7 s, and each of them came. It stays below claimStale: else
+	// a slow start counts as left behind.
+	startWait = 10 * time.Second
 	// poll is the pause between two looks for the hub.
 	poll = time.Millisecond
 	// IdleStop is how long the daemon runs without a client before it stops (HUB1 D1).
@@ -181,7 +182,8 @@ func ensure(m Machine, c sio.Clock) (Standing, Conn, error) {
 	}()
 	for {
 		st, err := m.Standing()
-		if admin, derr := dialIf(m, st, err, st.Admin); derr == nil {
+		admin, why := dialIf(m, st, err, st.Admin)
+		if why == nil {
 			return st, admin, nil
 		}
 		if !claimed {
@@ -199,7 +201,7 @@ func ensure(m Machine, c sio.Clock) (Standing, Conn, error) {
 			}
 		}
 		if !c.Now().Before(end) {
-			return st, nil, refused("no hub answered within "+startWait.String(),
+			return st, nil, refused("no hub answered within "+startWait.String()+": "+why.Error(),
 				"the first se call of the machine starts the hub daemon, which answers in a moment",
 				"run the command again; if it fails again, remove the runtime folder of se and run it once more")
 		}
