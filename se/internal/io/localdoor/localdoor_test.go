@@ -1,6 +1,7 @@
 package localdoor
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -8,7 +9,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"se/internal/msg"
 )
@@ -220,4 +223,121 @@ func TestDecode(t *testing.T) {
 	if json.Unmarshal(c.Bytes(), &m) != nil || len(m) != 2 {
 		t.Errorf("hook.json: %s", c.Bytes())
 	}
+}
+
+// A post that comes between two daemons waits in the socket and is answered by the second one, on the same port; a
+// daemon with another port gets a socket of its own.
+func TestTheSocketPassesOn(t *testing.T) {
+	first := &Socket{}
+	ln, err := first.listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.File == nil {
+		t.Skip("no handle on a socket on this system: a hook in the gap passes with no check")
+	}
+	a := ln.Addr().String()
+	_ = ln.Close() // the first daemon's door ends
+	c, err := net.DialTimeout("tcp", a, time.Second)
+	if err != nil {
+		t.Fatalf("a hook between two daemons: %v; want it to wait", err)
+	}
+	defer c.Close()
+	second := &Socket{File: first.File}
+	next, err := second.listen(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.Close()
+	got, err := next.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = got.Close()
+	if second.File == nil {
+		t.Error("the second daemon has no socket for a third one")
+	}
+	_ = next.Close()
+	moved, err := second.listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer moved.Close()
+	if moved.Addr().String() == a {
+		t.Error("the old port again; want the one that was asked for")
+	}
+	_ = second.File.Close()
+}
+
+// A door that ends tells each caller to close its connection with the answer: else it closes a kept connection at the
+// moment when a hook comes on it, and that hook gets no answer.
+func TestADoorThatEndsLetsItsConnectionsGo(t *testing.T) {
+	d := door(t)
+	ask := func() string {
+		w := postTo(d, "/hook/claude", "127.0.0.1:27190", strings.Repeat("ab", 32), "application/json", "{}")
+		if w.Code != 200 {
+			t.Fatalf("the post is refused: %d", w.Code)
+		}
+		return w.Header().Get("Connection")
+	}
+	if got := ask(); got != "" {
+		t.Errorf("a door at work answers with Connection %q; want the connection kept", got)
+	}
+	d.end()
+	if got := ask(); got != "close" {
+		t.Errorf("a door that ends answers with Connection %q; want close", got)
+	}
+}
+
+// lateListener gives one connection after it was closed, as a socket does that took one in that moment.
+type lateListener struct {
+	closed chan struct{}
+	once   sync.Once
+	conn   net.Conn
+	port   int
+}
+
+func (l *lateListener) Accept() (net.Conn, error) {
+	<-l.closed
+	time.Sleep(20 * time.Millisecond)
+	if c := l.conn; c != nil {
+		l.conn = nil
+		return c, nil
+	}
+	return nil, net.ErrClosed
+}
+func (l *lateListener) Close() error   { l.once.Do(func() { close(l.closed) }); return nil }
+func (l *lateListener) Addr() net.Addr { return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: l.port} }
+
+// A hook that the door took in the moment of its end gets its answer.
+func TestADoorThatEndsAnswersItsLastHook(t *testing.T) {
+	here, there := net.Pipe()
+	defer here.Close()
+	_ = here.SetDeadline(time.Now().Add(5 * time.Second)) // a hang guard only
+	files := memFiles{}
+	stop, err := Open(Setup{Env: map[string]string{HubDirEnv: "/run/t"}, Read: files.read, Write: files.write,
+		Listen: func(string) (net.Listener, error) {
+			return &lateListener{closed: make(chan struct{}), conn: there, port: 27190}, nil
+		}, Routes: map[string]Route{"hook": func(string, []byte, func(string) string) []byte { return []byte(`{}`) }}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Decode(files["/run/t/hook.json"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped := make(chan struct{})
+	go func() { stop(); close(stopped) }()
+	time.Sleep(letGo + 100*time.Millisecond) // the door ends now, and the hook is on its way
+	r, _ := http.NewRequest(http.MethodPost, "http://127.0.0.1:27190/hook/claude", strings.NewReader("{}"))
+	r.Header.Set("Authorization", "Bearer "+c.Token)
+	r.Header.Set("Content-Type", "application/json")
+	if err := r.Write(here); err != nil {
+		t.Fatalf("the hook was cut: %v", err)
+	}
+	res, err := http.ReadResponse(bufio.NewReader(here), r)
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("the last hook: %+v %v; want its answer", res, err)
+	}
+	<-stopped
 }

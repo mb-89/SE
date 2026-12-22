@@ -26,6 +26,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/testkit/cost"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/real"
 )
 
 // R-2 (card, SE_REAL=1): with the real daemon, a PreToolUse by HTTP passes or is denied as guard/check says, a
@@ -191,7 +192,8 @@ func newRealRig(t *testing.T) *realRig {
 			t.Fatalf("go build %s: %v\n%s", p, err, out)
 		}
 	}
-	env := append(os.Environ(), hub.DirEnv+"="+run, "CLAUDE_CODE_ENTRYPOINT=remote")
+	// a config folder of its own: where the developer's holds SE's plugin, the status bar shows and the start says nothing
+	env := append(os.Environ(), hub.DirEnv+"="+run, "CLAUDE_CODE_ENTRYPOINT=remote", "CLAUDE_CONFIG_DIR="+filepath.Join(tmp, "claude"))
 	m := hub.Real{Dir: run, Exe: filepath.Join(bin, "se"+exe), Args: []string{"hub"}, Env: env,
 		Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	b, err := hub.Open(m, clock.Real{}, hub.Workspace(proj), fakehub.Contracts(t), hub.Options{})
@@ -201,9 +203,7 @@ func newRealRig(t *testing.T) *realRig {
 	t.Cleanup(func() {
 		b.Close()
 		if st, err := m.Standing(); err == nil {
-			if p, err := os.FindProcess(st.Pid); err == nil {
-				_ = p.Kill()
-			}
+			real.StopHub(st.Pid)
 		}
 	})
 	got := make(chan string, 4)

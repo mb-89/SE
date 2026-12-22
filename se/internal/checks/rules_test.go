@@ -51,7 +51,7 @@ func rulesOf(t *testing.T, x sio.IO, p string) string {
 	return strings.Join(out, "; ")
 }
 
-// trc-001 (C30): a code file with no traces line; an item whose traces name no item; a story traces to nothing by
+// trc-001 (C30): a code file with no serves line; an item whose traces name no item; a story traces to nothing by
 // design; a code file in a module folder of modules.yaml, or in a code folder of an element's manifest, traces to its
 // module. Test data is read by no rule.
 func TestTraces(t *testing.T) {
@@ -81,9 +81,9 @@ func TestTraces(t *testing.T) {
 	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "design/D3.md": "", "design/D5.md": "", "design/D6.md": "",
 		"design/D4.md": "trc-001:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
 		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",
-		"app/internal/tank/t.go": "trc-001:app/internal/tank/t.go has no traces line",
-		"src/b.go":               "trc-001:src/b.go has no traces line",
-		"src/c.go":               "trc-001:src/c.go traces to nothing (no item D9)",
+		"app/internal/tank/t.go": "trc-001:app/internal/tank/t.go has no serves line",
+		"src/b.go":               "trc-001:src/b.go has no serves line",
+		"src/c.go":               "trc-001:src/c.go serves nothing (no item D9)",
 		"design/D2.md":           "trc-001:D2 traces to nothing (no item R9)"} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q", p, got)

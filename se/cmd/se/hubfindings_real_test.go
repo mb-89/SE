@@ -14,6 +14,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
+	"se/internal/testkit/real"
 )
 
 // HUB1.9 R1 (card, SE_REAL=1): a program holds the port of the person's hook.json; the daemon starts and runs on
@@ -62,9 +63,7 @@ func TestRealPortTakenShows(t *testing.T) {
 		r := hub.Real{Dir: filepath.Join(xdg, "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{},
 			Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {
-			if p, err := os.FindProcess(st.Pid); err == nil {
-				_ = p.Kill()
-			}
+			real.StopHub(st.Pid)
 		}
 	})
 	sh := func(name string, args ...string) string {

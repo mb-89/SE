@@ -189,7 +189,7 @@ func TestOwnerChecksWhatAChangeAlters(t *testing.T) {
 		{"the linked picture goes", "docs/img/p.png", "", "docs/index.md"},
 		{"the linked folder empties", "docs/sub/c.md", "", "docs/index.md docs/sub/c.md"},
 		{"a use is not served", "src/f.go", "// traces: REQ-AAAAA\npackage src\n", "contracts.json src/f.go"},
-		{"a new file serves it", "src/g.go", "// traces: REQ-AAAAA\n// serves: C1.u1\npackage src\n", "contracts.json src/g.go"},
+		{"a new file serves it", "src/g.go", "// traces: REQ-AAAAA\n// Serves: C1.u1\npackage src\n", "contracts.json src/g.go"},
 		{"a mention of an ID", "docs/other.md", "REQ-BBBBB and B2.\n", "docs/other.md"},
 		{"the same bytes", "docs/other.md", "REQ-BBBBB and B2.\n", ""},
 		{"the same bytes of code", "src/no.go", "package src\n", ""},

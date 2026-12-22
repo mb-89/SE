@@ -240,3 +240,24 @@ func TestAfterAbsolutePath(t *testing.T) {
 		t.Fatalf("through a link: %+v", a)
 	}
 }
+
+// se findings --open counts what is open per severity, the worst first: a person decides by it whether a push waits.
+// A severity with none is not named, and with nothing open there is no list of zeros.
+func TestOpenFindingsAreCounted(t *testing.T) {
+	x, _ := kvIO(t, kvHub(t))
+	if _, err := Whole(x, "", nil); err != nil { // a check ran: the findings are known
+		t.Fatal(err)
+	}
+	if a := Findings(x, []string{"--open"}); a.Result != "0 open" {
+		t.Errorf("none: %q", a.Result)
+	}
+	f := func(rule, path, severity string) Finding {
+		return Finding{Rule: rule, Path: path, Severity: severity, Cause: "c", Remedy: "r"}
+	}
+	if err := Apply(x, []Finding{f("doc-003", "a.md", "warning"), f("doc-003", "b.md", "warning"), f("des-004", "c.json", "error")}); err != nil {
+		t.Fatal(err)
+	}
+	if head, _, _ := strings.Cut(Findings(x, nil).Result, "\n"); head != "3 open (1 error, 2 warning)" {
+		t.Errorf("three: %q", head)
+	}
+}

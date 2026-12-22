@@ -54,6 +54,9 @@ type page struct {
 	next string
 }
 
+// requestWait ends a request that gets no answer: a hanging one would keep its caller, and its data, waiting for good.
+const requestWait = 30 * time.Second
+
 // NewFrom gives the door with the first token it finds: GH_TOKEN, else GITHUB_TOKEN, else the login of gh (gh auth
 // token) through the programs door p, when p is not nil (MS1.6). No token is the refusal NoToken. The token stays in
 // memory only: it is never written to a file or a log.
@@ -67,7 +70,7 @@ func NewFrom(env map[string]string, p sio.Programs, now func() time.Time) (*Real
 	if t == "" {
 		return nil, NoToken(p != nil)
 	}
-	return &Real{Base: API, Token: t, Client: http.DefaultClient, Now: now}, nil
+	return &Real{Base: API, Token: t, Client: &http.Client{Timeout: requestWait}, Now: now}, nil
 }
 
 // NoTokenID is the ID of the refusal, and of the finding, that SE found no GitHub token (MS1.6).

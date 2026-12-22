@@ -124,6 +124,9 @@ type Options struct {
 	// Static is the router of this process, which OpenSE uses with the hub off (HUB1.3); nil gives a router of the
 	// bus's own.
 	Static *Static
+	// Fault hears of each responder and watcher of this bus that panics or is stuck. nil: nobody watches them; a
+	// panic of a responder is still a refusal of its ask.
+	Fault func(Fault)
 }
 
 // Bus is the hub as the element instances of one process see it: one connection, the wiring, and the workspace's
@@ -146,6 +149,8 @@ type Bus struct {
 
 	mu        sync.Mutex
 	answering map[string]bool // the requests this bus answers; false: its responder is not on the hub yet
+	leaving   bool            // the daemon leaves its place: no new ask from outside (leave)
+	working   int             // the asks that the responders have now
 	id        string          // the last part of the subjects on which only this bus answers
 }
 
@@ -161,11 +166,14 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 	if err != nil {
 		return nil, err
 	}
-	conn, token, err := startAt(m, clock, workspace, "", top)
+	conn, err := lastingOver(m, clock, func() (conn Conn, err error) {
+		conn, b.token, err = startAt(m, clock, workspace, "", top)
+		return conn, err
+	})
 	if err != nil {
 		return nil, err
 	}
-	b.token = token
+	conn.fill = b.fill
 	return b.connect(conn)
 }
 
@@ -221,7 +229,7 @@ func (b *Bus) connect(conn Conn) (*Bus, error) {
 	bk, err := conn.Bucket(BucketName(b.workspace))
 	if err == nil {
 		b.seed = seedOf(b.defaults, b.checker.Hash())
-		err = seed(bk, b.checker.Hash(), b.defaults)
+		err = b.fill(bk)
 	}
 	if err != nil {
 		conn.Close()
@@ -231,6 +239,9 @@ func (b *Bus) connect(conn Conn) (*Bus, error) {
 	b.conn, b.values = conn, bk
 	return b, nil
 }
+
+// fill fills the bucket bk with the defaults of b (seed).
+func (b *Bus) fill(bk Bucket) error { return seed(bk, b.checker.Hash(), b.defaults) }
 
 // onReset calls fn each time a build with other defaults resets the values (seed), until the bus closes.
 func (b *Bus) onReset(fn func()) {
@@ -546,6 +557,7 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 	if n.Group != "" {
 		return p.watchCounts(name, n, fn)
 	}
+	fn = p.b.watched(name, n, fn)
 	stop, err := p.b.values.Watch(name, func(data []byte) {
 		if !written(data) {
 			return // a reset to the default is no write (V7)
@@ -563,6 +575,7 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 // watchCounts calls fn with the counts of the set in groups name after each write that changes the set; for a family,
 // a write of a member (MOD1 D13). It reads no member of the set.
 func (p *port) watchCounts(name string, n msg.Name, fn func(sio.Value)) (func(), error) {
+	fn = p.b.watched(name, n, fn)
 	sets := []string{name}
 	if msg.IsFamily(name) {
 		sets = p.b.wiring.Members(name)
@@ -651,9 +664,14 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 			s()
 		}
 	}
-	answer := func(data []byte) []byte { return p.respond(name, n, fn, data) }
 	for _, on := range []string{subject, subject + "." + b.id} { // for every caller, and for this bus alone
-		s, err := b.conn.Answer(on, answer)
+		s, err := b.conn.Answer(on, func(data []byte) []byte {
+			if !b.begin(on == subject) {
+				return leavesReply()
+			}
+			defer b.end()
+			return p.respond(name, n, fn, data)
+		})
 		if err != nil {
 			stop()
 			return nil, p.lost(err)
@@ -675,7 +693,11 @@ func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Mess
 	if err := p.b.checker.Check(data); err != nil {
 		return refusedReply(asRefusal(err, name, p.instance))
 	}
-	out, err := fn(ask)
+	var out []msg.Message
+	var err error
+	if broke := p.b.tend(name, n, func() { out, err = fn(ask) }); broke != nil {
+		err = broke
+	}
 	if err != nil {
 		return refusedReply(asRefusal(err, name, p.instance))
 	}
@@ -897,10 +919,11 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		b.off = true
 		return b.connect(r.Conn())
 	}
-	conn, err := Join(m, clock, env)
+	conn, err := lastingOver(m, clock, func() (Conn, error) { return Join(m, clock, env) })
 	if err != nil {
 		return nil, err
 	}
+	conn.fill = b.fill
 	b.token = env[TokenEnv]
 	return b.connect(conn)
 }

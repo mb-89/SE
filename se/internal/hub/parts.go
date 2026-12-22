@@ -2,6 +2,7 @@ package hub
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -47,6 +48,101 @@ type partHost struct {
 	machine  findings
 	starts   starts
 	sessions sessions
+	hosted   func(ws, name string) bool // says whether the module host answers name in ws
+	endHost  func()                     // ends the module host, which then starts again
+	ofHost   []string                   // the critical findings that end when the module host serves again
+	again    chan stuck                 // the parts of this daemon that are stuck: it starts again
+}
+
+// stuck is a part of the daemon that does not come back: the workspace it served and why.
+type stuck struct{ workspace, why string }
+
+// fault gives the listener of the faults in the workspace ws. A fault is a finding of the machine. A stuck part is
+// ended with its process: the module host, or this daemon, and the hub or the program starts it again.
+func (p *partHost) fault(ws string) func(Fault) {
+	return func(f Fault) {
+		if !f.Stuck {
+			p.finding(faultFinding("hub.part.panic", f.Name, "warning", "the part that serves "+f.Name+" broke: "+f.Cause))
+			return
+		}
+		why := "the part that serves " + f.Name + " is stuck: " + f.Cause
+		told := faultFinding("hub.part.stuck", f.Name, "critical", why)
+		if p.hosted != nil && p.hosted(ws, f.Name) {
+			p.untilUp(told) // before the end of the process: the next one takes the finding back
+			p.endHost()
+			return
+		}
+		select {
+		case p.again <- stuck{ws, why}:
+		default: // one is enough
+		}
+		p.finding(told)
+	}
+}
+
+// down tells that the module name ended by itself; broken: it stays down for now.
+func (p *partHost) down(name, text string, broken bool) {
+	if !broken {
+		p.finding(faultFinding("hub.module.down", name, "warning", name+" ended and was started again: "+text))
+		return
+	}
+	p.untilUp(faultFinding("hub.module.down", name, "critical", "the parts of "+name+" do not answer now: "+text))
+}
+
+// up tells that the module host serves again: what was critical because of it is a warning now, for it did happen.
+func (p *partHost) up() {
+	p.mu.Lock()
+	ids := p.ofHost
+	p.ofHost = nil
+	p.mu.Unlock()
+	if len(ids) == 0 {
+		return
+	}
+	p.machine.change(func(l map[string]msg.Finding) {
+		for _, id := range ids {
+			if f, ok := l[id]; ok {
+				f.Severity, f.Cause = "warning", f.Cause+"; it was started again"
+				l[id] = f
+			}
+		}
+	}, p.starts.hubs())
+}
+
+// untilUp keeps f, a critical finding that ends when the module host serves again.
+func (p *partHost) untilUp(f msg.Finding) {
+	p.mu.Lock()
+	p.ofHost = append(p.ofHost, f.ID)
+	p.mu.Unlock()
+	p.finding(f)
+}
+
+// leave makes every bus of the daemon answer what it took and take no more; the one of a stuck part is closed already.
+func (p *partHost) leave(but string) {
+	p.mu.Lock()
+	buses := maps.Clone(p.buses)
+	p.mu.Unlock()
+	delete(buses, but)
+	var wg sync.WaitGroup
+	for _, b := range buses {
+		wg.Go(func() { b.leave(clock.Real{}) })
+	}
+	wg.Wait()
+}
+
+// drop closes the bus of the workspace ws: the asks that wait for its stuck part get their error at once.
+func (p *partHost) drop(ws string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if b := p.buses[ws]; b != nil {
+		b.Close()
+	}
+}
+
+// opened gives the workspaces whose bus the daemon opened.
+func (p *partHost) opened() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Sorted(maps.Keys(p.buses))
 }
 
 // compile compiles the contracts once, at the first use (DEC-U84).
@@ -110,7 +206,7 @@ func (p *partHost) dial(ws string) (*Bus, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := NewBus(natsConn{nc: nc}, clock.Real{}, ws, p.c, Options{Wait: PartWait})
+	b, err := NewBus(natsConn{nc: nc}, clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws)})
 	if err != nil {
 		nc.Close()
 		return nil, err
@@ -200,9 +296,19 @@ func (p *partHost) finding(f msg.Finding) { p.machine.set(f, p.starts.hubs()) }
 // clear removes the machine finding id from every open workspace.
 func (p *partHost) clear(id string) { p.machine.clear(id, p.starts.hubs()) }
 
-// close stops the starts and closes the buses of the parts.
+// stopWait is how long the daemon waits at its end for its parts to stop. The process ends anyway, and with a
+// handover hooks already wait for the next one.
+const stopWait = time.Second
+
+// close stops the starts and closes the buses of the parts. A part that does not come back from its stop, or an item
+// index that still reads the project, ends with the process.
 func (p *partHost) close() {
-	p.starts.stop()
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); _ = module.Caught(p.starts.stop) }()
+	select {
+	case <-stopped:
+	case <-clock.Real{}.After(stopWait):
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, b := range p.buses {
@@ -341,4 +447,17 @@ func (s *sessions) live(now time.Time) bool {
 		}
 	}
 	return len(s.last) > 0
+}
+
+// kept gives the open sessions for the next daemon, and take puts those of the last one back.
+func (s *sessions) kept() map[string]time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.last)
+}
+
+func (s *sessions) take(last map[string]time.Time) {
+	for id, t := range last {
+		s.seen(id, true, t)
+	}
 }

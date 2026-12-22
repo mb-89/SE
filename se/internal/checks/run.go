@@ -270,7 +270,7 @@ func (t *checkRun) serves() map[string]bool {
 
 // servedBy gives the contract uses that the code b names in `serves:` lines.
 func servedBy(b []byte) []string {
-	if !bytes.Contains(b, []byte("serves:")) {
+	if !bytes.Contains(bytes.ToLower(b), []byte("serves:")) { // the search of a line costs more
 		return nil
 	}
 	var out []string

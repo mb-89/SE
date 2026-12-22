@@ -22,13 +22,13 @@ import (
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
 // hands it to hub.Serve; the hub names neither (DEC-U88).
-func localDoor(env map[string]string) hub.Part {
+func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		var mu sync.Mutex
 		notes := bandNotes(env, clock.Real{})   // the band's notes, also when a hook writes the feed (AB5.7)
 		places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 		tops := map[string]string{}             // by cwd, also for a folder of no workspace
-		b := bridgehead.Bridge{Env: env, Session: h.Session, At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -46,10 +46,13 @@ func localDoor(env map[string]string) hub.Part {
 				mu.Unlock()
 			}
 			hb, ok := h.Workspace(top)
-			if !ok { // not cached: the workspace may register later
+			if !ok && top == "" {
 				return bridgehead.Place{}, false
 			}
 			fs := disk(env, top)
+			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
+				return bridgehead.Place{Files: fs}, true
+			}
 			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
 				Prompt: func(chat, prompt string) (string, bool) {
 					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
@@ -68,7 +71,7 @@ func localDoor(env map[string]string) hub.Part {
 			mu.Unlock()
 			return p, true
 		}}
-		return localdoor.OpenReal(env, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
+		return localdoor.OpenReal(env, socket, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
 			func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 	}
 }

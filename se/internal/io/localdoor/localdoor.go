@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/io/clock"
 	"se/internal/msg"
 )
 
@@ -156,7 +157,11 @@ type Door struct {
 	cfg    Config
 	routes map[string]Route
 	touch  func()
+	ending bool // each answer closes its connection
 }
+
+// end makes each answer from now on close its connection.
+func (d *Door) end() { d.mu.Lock(); d.ending = true; d.mu.Unlock() }
 
 // New gives a door with the config c and no routes.
 func New(c Config) *Door { return &Door{cfg: c, routes: map[string]Route{}} }
@@ -213,8 +218,15 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if touch != nil {
 		touch()
 	}
+	answer := route(rest, body, r.Header.Get)
+	d.mu.RLock()
+	ending := d.ending
+	d.mu.RUnlock()
+	if ending {
+		w.Header().Set("Connection", "close")
+	}
 	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(route(rest, body, r.Header.Get))
+	_, _ = w.Write(answer)
 }
 
 // tokenOK compares the bearer token in constant time.
@@ -233,6 +245,8 @@ type Setup struct {
 	Rand       io.Reader // nil: crypto/rand
 	Routes     map[string]Route
 	Touch      func()
+	// Again: this daemon takes the place of another one, so an isolated door keeps the port and token of its hook.json.
+	Again bool
 	// Refuse takes an error the daemon runs on with: a taken port, a broken hook.json. nil drops it.
 	Refuse func(*msg.Refusal)
 }
@@ -250,7 +264,7 @@ func Open(s Setup) (stop func(), err error) {
 	}
 	path := ConfigPath(s.Env, s.GOOS, s.Home)
 	var cfg Config
-	isolated := s.Env[HubDirEnv] != ""
+	isolated := s.Env[HubDirEnv] != "" && !s.Again
 	if isolated {
 		rnd := s.Rand
 		if rnd == nil {
@@ -290,17 +304,84 @@ func Open(s Setup) (stop func(), err error) {
 		d.Handle(name, r)
 	}
 	d.Touch(s.Touch)
-	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second}
-	go func() { _ = srv.Serve(ln) }()
-	return func() { _ = srv.Close() }, nil
+	busy := &conns{}
+	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second, ConnState: busy.state}
+	served := make(chan struct{})
+	go func() { defer close(served); _ = srv.Serve(ln) }()
+	return func() { // the posts in hand get their answer first; a hook waits at most 2 s for it
+		d.end()
+		clock.Real{}.Sleep(letGo)
+		_ = ln.Close()
+		<-served // each connection that the socket gave is counted now
+		for end := time.Now().Add(2 * time.Second); busy.any() && time.Now().Before(end); {
+			clock.Real{}.Sleep(time.Millisecond)
+		}
+		_ = srv.Close() // not Shutdown: that one drops a post that it reads after its begin
+	}, nil
 }
 
-// OpenReal is Open on this machine: the user's config folder, private files, and a TCP listener on the loopback
+// conns are the connections with a post on its way or in hand.
+type conns struct {
+	mu sync.Mutex
+	m  map[net.Conn]bool
+}
+
+// state follows a connection (http.Server.ConnState).
+func (c *conns) state(x net.Conn, s http.ConnState) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s != http.StateNew && s != http.StateActive {
+		delete(c.m, x)
+		return
+	}
+	if c.m == nil {
+		c.m = map[net.Conn]bool{}
+	}
+	c.m[x] = true
+}
+
+func (c *conns) any() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.m) > 0 }
+
+// letGo is how long a door that ends still serves, so that callers at work leave their kept connections.
+const letGo = 50 * time.Millisecond
+
+// Socket is the socket the door listens on, past the end of the door: a daemon that hands over gives it to the next
+// one. A hook that comes between the two waits in the socket's queue, and is not lost. Where a program passes no
+// handles (Windows) there is none, and such a hook passes with no check, as with no daemon (DEC-U86).
+type Socket struct {
+	File *os.File // from the last daemon, then this door's own; nil: none
+}
+
+// listen listens on the address a: on the socket of the last daemon when it is the one of a, else on a new one.
+func (s *Socket) listen(a string) (net.Listener, error) {
+	var ln net.Listener
+	if s.File != nil {
+		ln, _ = net.FileListener(s.File)
+		_ = s.File.Close()
+		s.File = nil
+		if ln != nil && ln.Addr().String() != a { // a new install took another port
+			_ = ln.Close()
+			ln = nil
+		}
+	}
+	if ln == nil {
+		var err error
+		if ln, err = net.Listen("tcp", a); err != nil {
+			return nil, err
+		}
+	}
+	if t, ok := ln.(*net.TCPListener); ok {
+		s.File, _ = t.File() // none on Windows
+	}
+	return ln, nil
+}
+
+// OpenReal is Open on this machine: the user's config folder, private files, and the TCP socket s on the loopback
 // address.
-func OpenReal(env map[string]string, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
+func OpenReal(env map[string]string, s *Socket, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
 	home, _ := os.UserHomeDir()
 	return Open(Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: writePrivate,
-		Listen: func(a string) (net.Listener, error) { return net.Listen("tcp", a) }, Routes: routes, Touch: touch,
+		Listen: s.listen, Again: s.File != nil, Routes: routes, Touch: touch,
 		Refuse: refuse})
 }
 

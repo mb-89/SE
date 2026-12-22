@@ -3,11 +3,14 @@ package bridgehead
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	sio "se/internal/io"
+	harnessio "se/internal/io/harness"
+	"se/internal/module"
 )
 
 // The headers of a hook that carry the harness's variables (H5 and H10): the role and package of a session that
@@ -50,6 +53,10 @@ type Place struct {
 // Bridge is the hook route of the local door (H1): the daemon's environment, and the workspace of a folder.
 type Bridge struct {
 	Env map[string]string // the daemon's environment: the home folder and the harness's config folder
+	// Clock ends the wait of a hook for its answer (AnswerWait); nil: a hook waits as long as it takes.
+	Clock interface {
+		After(d time.Duration) <-chan time.Time
+	}
 	// At gives the place of the workspace that holds the folder cwd; false: no workspace of the hub (H9).
 	At func(cwd string) (Place, bool)
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
@@ -60,9 +67,49 @@ type Bridge struct {
 // pass gives the default answer: the call goes on.
 func pass() []byte { return []byte(`{}`) }
 
-// Route answers one hook post of the harness: {} unless the filter table catches the event and SE answers.
-// Only Claude Code's dialect is read today; another harness passes.
+// AnswerWait is how long the route works on a hook: under the 2 s after which the harness goes on with no answer
+// (AB1.5 H14), and over the wait of the hub's calls. A hook thus always gets an answer that says what happened.
+const AnswerWait = 1800 * time.Millisecond
+
+// Route answers one hook post of the harness (route). A tool call whose answer does not come, because something in
+// the daemon is stuck or breaks, passes, and its answer says that nobody checked it.
 func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
+	var late <-chan time.Time
+	if b.Clock != nil {
+		late = b.Clock.After(AnswerWait)
+	}
+	type result struct {
+		answer []byte
+		broke  error
+	}
+	got := make(chan result, 1)
+	go func() {
+		var r result
+		r.broke = module.Caught(func() { r.answer = b.route(harness, body, header) })
+		got <- r
+	}()
+	cause := "no answer within " + AnswerWait.String()
+	select {
+	case r := <-got:
+		if r.broke == nil {
+			return r.answer
+		}
+		cause = r.broke.Error()
+	case <-late:
+	}
+	var m struct {
+		Hook string `json:"hook_event_name"`
+	}
+	if harness != "claude" || json.Unmarshal(body, &m) != nil || m.Hook != "PreToolUse" {
+		return pass()
+	}
+	code, out, errs := harnessio.Real{}.Answer(unchecked("pre-tool", cause))
+	return httpForm(m.Hook, code, out, errs)
+}
+
+// route answers one hook post of the harness: {} unless the filter table catches the event and SE answers.
+// Only Claude Code's dialect is read today; another harness passes.
+func (b Bridge) route(harness string, body []byte, header func(key string) string) []byte {
 	if harness != "claude" {
 		return pass()
 	}

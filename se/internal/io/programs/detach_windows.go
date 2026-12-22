@@ -36,3 +36,8 @@ func detached(run *exec.Cmd) *exec.Cmd {
 
 // LeadsSession has no meaning on Windows, where the starter detaches the daemon; the door suite skips its case.
 func LeadsSession(int) (bool, error) { return false, ErrSessionsUnknown }
+
+// passesHandles: the starter (cmd /c start) passes none on.
+const passesHandles = false
+
+func inherited() *os.File { return nil }

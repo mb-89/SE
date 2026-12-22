@@ -1,7 +1,6 @@
 package app
 
 import (
-	"path/filepath"
 	"slices"
 
 	"se/internal/hub"
@@ -11,45 +10,13 @@ import (
 	"se/internal/work"
 )
 
-// The answer of the Work queue that `se mcp` runs on the machine's hub, so the agent's tools reach it: next/get, with
-// the Work module's writer of work/state (WQ1.2). The Work queue module takes it over when it runs in the hub
-// (DEC-U46); then this file goes.
-
-// workInstance is the module of the wiring that answers next/get.
-const workInstance = work.ModuleName
-
-// serveNext runs the Work module on the hub of x (WQ1.2): its writer of work/state and its answer to next/get. What
-// the module reads, vc/read and steps/resolved, the daemon's parts give (PS1.5). It gives the requests it answers and
-// the stop. With no hub, it answers none.
-func serveNext(x sio.IO) (answered []string, stop func(), err error) {
-	if x.Hub == nil || x.Files == nil || x.VCS == nil {
-		return nil, func() {}, nil
+// nextRequests gives next/get (WQ1.2) when there is a hub: the Work queue's part answers it, in the daemon or, with the
+// hub off, in this process.
+func nextRequests(x sio.IO) []string {
+	if x.Hub == nil {
+		return nil
 	}
-	var stops []func()
-	stop = func() {
-		for i := len(stops) - 1; i >= 0; i-- {
-			stops[i]()
-		}
-	}
-	fail := func(err error) ([]string, func(), error) { stop(); return nil, nil, err }
-	var s func()
-	p, err := x.Hub.Port(workInstance)
-	if err != nil {
-		return fail(err)
-	}
-	m := &work.Module{Port: p, Files: x.Files, Folder: filepath.Base(filepath.Clean(x.Dir))}
-	if x.Dir == "" {
-		m.Folder = ""
-	}
-	if s, err = m.Run(); err != nil {
-		return fail(err)
-	}
-	stops = append(stops, s)
-	if s, err = m.Serve(); err != nil {
-		return fail(err)
-	}
-	stops = append(stops, s)
-	return []string{work.NextName}, stop, nil
+	return []string{work.NextName}
 }
 
 // answeredBy gives the Answered function of the command line for the requests given.

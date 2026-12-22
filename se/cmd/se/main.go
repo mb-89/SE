@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -29,6 +30,7 @@ import (
 	"se/internal/settings"
 	"se/internal/tools"
 	"se/internal/vc"
+	"se/internal/work"
 )
 
 func main() {
@@ -46,7 +48,11 @@ func main() {
 		os.Exit(serveHub(env))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
-		os.Exit(module.MainHost(hostParts(), os.Args[2:]))
+		code := module.MainHost(hostParts(), os.Args[2:])
+		if code == 0 { // a hub that ends ends this process first: the hub crashed
+			reviveHub()
+		}
+		os.Exit(code)
 	}
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{})))
@@ -123,11 +129,12 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		}
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
-			if err == nil { // no daemon: this process runs the daemon's settings, steps, vc/read and items parts itself (PS1.5)
+			if err == nil { // no daemon: this process runs the daemon's parts itself (PS1.5)
 				startSettings(disk(env, top), b, clock.Real{})
 				startSteps(disk(env, top), b)
 				startVCRead(env, top, b, vc.NewIDs())
 				startItems(env, top, b, false)
+				work.Start(top, disk(env, top), b)
 			}
 			return b, err
 		}
@@ -146,6 +153,13 @@ const IdleEnv = "SE_HUB_IDLE"
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
 // of the registry: se starts it, detached, on first use.
 func serveHub(env map[string]string) int {
+	b, handle, _ := programs.Process{}.Left() // what the daemon left whose place this one takes (hub.HandsOver)
+	socket := &localdoor.Socket{File: handle}
+	left := &hub.Left{}
+	if json.Unmarshal(b, left) != nil {
+		left = &hub.Left{}
+	}
+	programs.Process{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
 	done := make(chan struct{})
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
@@ -164,10 +178,16 @@ func serveHub(env map[string]string) int {
 	}
 	doors := hubDoors()
 	doors.Env = env
+	doors.Left = left
 	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), localDoor(env))
-	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over, with the lock now free (HUB1.10)
-		if err := (programs.Process{}).Detached(self(), []string{"hub"}, os.Environ()); err != nil {
+	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), localDoor(env, socket))
+	if hub.HandsOver(err) { // a new build (HUB1.10) or a stuck part: another daemon takes over, with the lock now free
+		next := os.Environ()
+		if errors.Is(err, hub.ErrStuck) {
+			next, _ = hub.AgainEnv(next, err.Error(), clock.Real{}.Now())
+		}
+		b, _ := json.Marshal(left)
+		if err := (programs.Process{}).Successor(self(), []string{"hub"}, next, b, socket.File); err != nil {
 			fmt.Fprintln(os.Stderr, "se hub: the new build did not start:", err)
 			return 1
 		}
@@ -181,6 +201,15 @@ func serveHub(env map[string]string) int {
 		return 1
 	}
 	return 0
+}
+
+// reviveHub starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
+// no check. Its values are gone (DEC-U73). A client that starts one at the same moment is no matter: one hub gets
+// the lock.
+func reviveHub() {
+	if env, ok := hub.AgainEnv(os.Environ(), "it crashed, and its values are gone", clock.Real{}.Now()); ok {
+		_ = programs.Process{}.Detached(self(), []string{"hub"}, env)
+	}
 }
 
 // hubDir is the hub's runtime folder on this machine.
