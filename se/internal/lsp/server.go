@@ -639,9 +639,11 @@ func (c *session) publish(sp *space, p string) {
 			set = c.s.o.Templates(sp.place.Top)
 		}
 		own := items.CheckText(p, []byte(d.text), set, sp.docs)
-		// The set holds SE's own templates. An item can name one that nothing reads yet, and se check does not mark it.
-		own = slices.DeleteFunc(own, func(f msg.Finding) bool { return f.Rule == items.RuleTemplateUnknown })
-		rules := items.TextRules()
+		// The set holds SE's own templates. An item can name one that nothing reads yet, and se check does not mark it: the
+		// daemon alone says that a template is unknown.
+		unknown := func(rule string) bool { return rule == items.RuleTemplateUnknown }
+		own = slices.DeleteFunc(own, func(f msg.Finding) bool { return unknown(f.Rule) })
+		rules := slices.DeleteFunc(items.TextRules(), unknown)
 		fs = append(slices.DeleteFunc(slices.Clone(fs), func(f msg.Finding) bool { return slices.Contains(rules, f.Rule) }), own...)
 		slices.SortStableFunc(fs, cmpFinding)
 	}

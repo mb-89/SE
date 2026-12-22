@@ -218,6 +218,12 @@ func TestTextReplacesSavedItemFindings(t *testing.T) {
 	w.want("the saved file", first, uri+": 1 0 items.field-missing, 3 6 doc-003")
 	w.want("the text is good", told(e.post(true, false, text("didOpen", uri, good, 1))), uri+": 3 6 doc-003")
 	w.want("closed again", told(e.post(true, false, text("didClose", uri, "", 0))), uri+": 1 0 items.field-missing, 3 6 doc-003")
+
+	// The text check leaves an unknown template to the daemon, so what the daemon says of it stays while the file is open.
+	w.finds("/w", "findings/items", finding("items.template-unknown", "error", "docs/F1.md", 5, "pump"))
+	const both = uri + ": 1 4 items.template-unknown, 3 6 doc-003"
+	w.want("a template that nobody knows", told(e.post(true, false)), both)
+	w.want("the same, open", told(e.post(true, false, text("didOpen", uri, good, 1))), both)
 }
 
 // L5: many editors with many folders: each hears of its own workspaces, also from a folder below the top. The end of one
