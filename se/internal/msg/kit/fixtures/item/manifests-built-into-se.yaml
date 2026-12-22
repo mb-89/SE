@@ -477,7 +477,7 @@
         text: A command of SE failed by its own fault, not yours. Run it again as the finding says; the finding closes when the command works. A push to dev shows the open ones.
         topic: se-006
       - kind: rule
-        text: A check needed test results, and the tests did not run. Run se test.
+        text: A check needed test results, and the tests did not run. Run se test. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it.
         topic: se-007
       - kind: rule
         text: SE's hooks and installed files must be in force, or its checks do not run. Run the setup of SE again as the finding says.
@@ -696,7 +696,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 484fcb05daeb
+  hash: 4cf556ec3454
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

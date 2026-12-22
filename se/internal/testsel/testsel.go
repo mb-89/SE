@@ -94,7 +94,7 @@ func adapters() map[string]adapter {
 
 // Outcome is one run of tests: the results kept for the tree (C10), the tests known, what did not run, and the
 // time it took. In the release suite, NotRun names the languages whose tests did not run and Found holds a finding
-// se-007 for each.
+// se-007 for each, and one for each test that measured nothing.
 type Outcome struct {
 	Results
 	Total  int
@@ -118,6 +118,8 @@ type Outcome struct {
 	none   []string // the languages that SE has no runner for
 	built  []string // the folders of the packages that were only compiled, and build
 	asked  []string // the tests and files that ran for their open finding
+	// skipped holds the reason of each test, or case of one, that skipped itself.
+	skipped map[string]string
 }
 
 // skip is a language whose tests did not run, and why.
@@ -164,7 +166,7 @@ func noRunner(langs []string) []cli.Note {
 
 // All runs every test of every language of the files (the release suite, F15) and keeps the results for the tree.
 // The tests of a language SE has no runner for, or whose runner did not run, did not run: a note, and a finding
-// se-007 on the language's first file (C32 error 2).
+// se-007 on the language's first file (C32 error 2). A test that measured nothing here gives one too (F10.a).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
 	o, err := run(x, langs, selection{all: true, reuse: true}, tree)
@@ -180,6 +182,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 		o.Found = append(o.Found, api.Finding{Rule: NotRunRule, Path: files[i], Severity: "warning",
 			Cause: "tests not run: " + s.cause, Remedy: s.remedy})
 	}
+	o.Found = append(o.Found, measuring(o.Tests, o.skipped)...)
 	return o, err
 }
 
@@ -260,7 +263,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		all.add(r)
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked = all.built, all.asked
+	o.built, o.asked, o.skipped = all.built, all.asked, all.skipped
 	o.Selected = len(o.Tests)
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)

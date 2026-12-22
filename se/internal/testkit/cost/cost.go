@@ -61,18 +61,35 @@ func Budget(d time.Duration) uint64 {
 	return uint64(float64(d) / float64(time.Millisecond) * ReadFactor().InstructionsPerMs)
 }
 
+// NotMeasured starts the reason of each count that did not run. se test knows a missing measurement by it, and keeps it
+// as a warning (F10.a).
+const NotMeasured = "not measured: "
+
 // Why gives the reason why no count can run here, or "" when it can.
 func Why() string {
+	valgrind := false
+	if runtime.GOOS == "linux" { // no search of PATH where it does not matter
+		_, err := exec.LookPath("valgrind")
+		valgrind = err == nil
+	}
+	return whyNot(runtime.GOOS, runtime.GOARCH, requests, raceOn(), valgrind)
+}
+
+// whyNot is Why for a system: requests says whether its build has the client requests of Cachegrind, race whether the
+// race detector is on, and valgrind whether Valgrind is there. The reason is "not measured: <cause>; remedy: <remedy>".
+func whyNot(goos, goarch string, requests, race, valgrind bool) string {
+	cause, remedy := "", ""
 	switch {
-	case runtime.GOOS != "linux" || !requests:
-		return "instructions are counted with Cachegrind on linux/amd64 only, not on " + runtime.GOOS + "/" + runtime.GOARCH
-	case raceOn():
-		return "no count under the race detector: Valgrind cannot run its shadow memory, and it multiplies the count"
+	case goos != "linux" || !requests:
+		cause, remedy = "instructions are counted on linux/amd64 only, not on "+goos+"/"+goarch, "run the cost tests on linux/amd64"
+	case race: // Valgrind cannot run its shadow memory
+		cause, remedy = "the race detector is on, and it multiplies the count", "run se test without -race"
+	case !valgrind:
+		cause, remedy = "valgrind is missing", "install valgrind: apt install valgrind"
+	default:
+		return ""
 	}
-	if _, err := exec.LookPath("valgrind"); err != nil {
-		return "valgrind is missing: install it (apt install valgrind) to count instructions"
-	}
-	return ""
+	return NotMeasured + cause + "; remedy: " + remedy
 }
 
 // AtMost fails t when op runs more instructions than budget converts to (Budget). It runs as the subtest label:
