@@ -160,6 +160,9 @@ func BottomLine(r Report) string {
 	if n > 0 {
 		out = append(out, fmt.Sprintf("%s in %s, each with one action.", count(n, "finding", "findings"), count(len(classes), "class", "classes")))
 	}
+	if len(r.NotChecked) > 0 {
+		out = append(out, count(len(r.NotChecked), "part was", "parts were")+" not checked.")
+	}
 	return strings.Join(out, " ")
 }
 
