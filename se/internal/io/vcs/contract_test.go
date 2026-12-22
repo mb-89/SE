@@ -1341,7 +1341,12 @@ func TestReal(t *testing.T) {
 			},
 			spare: func() string { spares++; return filepath.Join(d, fmt.Sprintf("w%d", spares)) },
 			worktree: func(dir string) (string, string, string, bool, bool) {
-				if _, err := os.Stat(dir); err != nil || !strings.Contains(gitOut(t, repo(dir), "worktree", "list", "--porcelain"), "worktree "+filepath.ToSlash(dir)+"\n") {
+				at, err := os.Stat(dir)
+				if err != nil || !slices.ContainsFunc(strings.Split(gitOut(t, repo(dir), "worktree", "list", "--porcelain"), "\n"), func(l string) bool {
+					p, ok := strings.CutPrefix(l, "worktree ") // Git writes a short name of Windows (RUNNER~1) in full
+					fi, err := os.Stat(p)
+					return ok && err == nil && os.SameFile(fi, at)
+				}) {
 					return "", "", "", false, false
 				}
 				branch := strings.TrimSpace(gitOut(t, dir, "branch", "--show-current"))

@@ -577,6 +577,9 @@ func (w *realWorld) state() *state {
 	// check wrote them
 	if r := w.se(&Case{Extra: map[string]string{}}, nil, "", []string{"findings", "--open"}); !strings.HasPrefix(r.Stdout, "? open") {
 		st.Files[hubFindings] = r.Stdout
+		if r.Exit != 0 {
+			st.Files[hubFindings] += fmt.Sprintf("exit %d: %s%v", r.Exit, r.Stderr, r.Err)
+		}
 	}
 	git := func(args ...string) (string, bool) {
 		cmd := exec.Command("git", args...)
