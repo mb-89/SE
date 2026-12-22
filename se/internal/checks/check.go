@@ -61,6 +61,10 @@ func Check(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("name the files to check once", usage)
 	}
 	for _, p := range slices.Clone(paths) {
+		_, unread := x.Files.Read(p)
+		if unread == nil {
+			continue
+		}
 		if isDir(x.Files, p) {
 			tree, err := Tree(x.VCS)
 			if err != nil {
@@ -75,7 +79,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 			}
 			continue
 		}
-		if exists(x.Files, p) {
+		if !errors.Is(unread, sio.ErrNotFound) {
 			continue
 		}
 		o, err := openAt(x, "", p)
