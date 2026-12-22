@@ -41,12 +41,12 @@ func (s Step) ownerOf(p string) string {
 	return ""
 }
 
-// Git is what the derivation needs of version control: the log, a file at a ref and the changed paths. The Git
+// Git is what the derivation needs of version control: the log, a file at a ref, the files of a ref and the changed paths. The Git
 // door gives it, and so does the Work module's reader of vc/read.
 type Git interface {
 	Log(ref string) ([]sio.Commit, error)
 	Show(ref, path string) ([]byte, error)
-	Changed(base string) ([]string, error)
+	Tree
 }
 
 // Early is a step that is done before one of its inputs.
@@ -75,6 +75,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	if g == nil {
 		return st, st.derive(steps, f, map[string]bool{})
 	}
+	f = InGit(g, f)
 	ids := map[string]string{} // trailer value -> step id
 	byID := map[string]Step{}
 	for _, s := range steps {
@@ -221,7 +222,7 @@ func Holds(g Git, log []sio.Commit, s Step) bool {
 // InputHash gives the input paths of step s (the owned paths of its input steps) and the hash of its inputs, the
 // value of SE-Inputs: the SHA-256 of the line "definition <def_hash>" when s has one (F43, W3), then one line per
 // input file, "<path> sha256=<hex>" (a folder: each file below it) or "<path> missing". The files are read as they
-// are now, uncommitted edits included.
+// are now, uncommitted edits included. f is InGit in a repository: a file that Git ignores is no input.
 func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, err error) {
 	for _, in := range s.Inputs {
 		for _, m := range steps {

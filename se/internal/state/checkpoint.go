@@ -10,6 +10,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/vc"
+	wstate "se/internal/work/state"
 )
 
 // Version is the SE version that the `SE-Version:` trailer records (F18).
@@ -42,7 +43,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		}
 		return cli.Refuse("step "+step.ID+" has no output; nothing committed", fix)
 	}
-	_, hash, err := Inputs(x.Files, model, step)
+	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
 	if err != nil {
 		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
@@ -161,7 +162,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}
-	_, hash, err := Inputs(x.Files, model, step)
+	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
 	if err != nil {
 		return cli.Fail("cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}

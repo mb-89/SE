@@ -57,6 +57,13 @@ func (h HubGit) Show(ref, p string) ([]byte, error) {
 	return []byte(it.Body), nil
 }
 
+// Files gives the paths of the files committed at ref.
+func (h HubGit) Files(ref string) ([]string, error) {
+	var out []string
+	err := h.decode(map[string]any{"op": "files", "ref": ref}, "files", &out)
+	return out, err
+}
+
 // Changed gives the paths where the working tree differs from base, untracked files included.
 func (h HubGit) Changed(base string) ([]string, error) {
 	var out []string
