@@ -16,7 +16,6 @@ import (
 	"path"
 	"sort"
 	"strings"
-	"sync"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -61,23 +60,6 @@ type Set struct {
 	byKey map[string]*Template
 	names []string
 	root  cue.Value
-}
-
-// Data gives a regular (not #) field of the template files as plain Go values, such as the work item template's
-// workItem (PS2.10). It gives an error when the field is absent or not concrete.
-func (s *Set) Data(field string) (any, error) {
-	if s == nil || !s.root.Exists() {
-		return nil, fmt.Errorf("no templates are loaded")
-	}
-	v := s.root.LookupPath(cue.ParsePath(field))
-	if !v.Exists() {
-		return nil, fmt.Errorf("the templates have no field %s", field)
-	}
-	var out any
-	if err := v.Decode(&out); err != nil {
-		return nil, fmt.Errorf("the field %s is not concrete: %s", field, oneLine(err))
-	}
-	return out, nil
 }
 
 // Get gives a template by name: "Requirement", "#Requirement" or "requirement". It gives nil for no such template.
@@ -470,38 +452,4 @@ func finding(what, file string, line int, tmpl, cause, expect, remedy string) ms
 
 func oneLine(err error) string {
 	return strings.Join(strings.Fields(err.Error()), " ")
-}
-
-// Cache keeps loaded sets by the SHA-256 of their files (T10, DEC-U46). The module that loads templates holds
-// one; a restart makes a new one and loses nothing but time. There is no package-level cache.
-type Cache struct {
-	mu sync.Mutex
-	m  map[string]cached
-}
-
-type cached struct {
-	set *Set
-	fs  []msg.Finding
-}
-
-// NewCache gives an empty cache.
-func NewCache() *Cache { return &Cache{m: map[string]cached{}} }
-
-// Load is Load with the cache: the same files give the same set.
-func (c *Cache) Load(fsys fs.FS) (*Set, []msg.Finding) {
-	_, hash, err := read(fsys)
-	if err != nil {
-		return Load(fsys)
-	}
-	c.mu.Lock()
-	hit, ok := c.m[hash]
-	c.mu.Unlock()
-	if ok {
-		return hit.set, hit.fs
-	}
-	set, fs := Load(fsys)
-	c.mu.Lock()
-	c.m[hash] = cached{set, fs}
-	c.mu.Unlock()
-	return set, fs
 }

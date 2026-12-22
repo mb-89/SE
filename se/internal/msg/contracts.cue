@@ -446,7 +446,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (26)
+// Requests (23)
 
 #requests: "guard/check": {
 	asks:      "action"
@@ -612,21 +612,6 @@ package msg
 	guarantee: #Answer & {link: #Text}
 }
 
-#requests: "items/get": {
-	asks:    "request"
-	answers: "item"
-	does:    "reads one item by path from the warm index"
-	assume: args: close({path: #Text})
-	guarantee: #Item
-}
-
-#requests: "items/query": {
-	asks:    "request"
-	answers: "item"
-	does:    "the items of a template that a filter matches (the filter language, DEC-U5)"
-	assume: args: close({template?: #Text, filter?: #Text})
-	guarantee: #Items
-}
 #requests: "items/ids": {
 	asks:    "request"
 	answers: "item"
@@ -641,21 +626,6 @@ package msg
 	does:    "says which files of the project changed after the mark of an earlier answer, and which IDs came or went with them; all stands for more files than it names, and new for a mark that this start of the index did not give"
 	assume: args: close({mark?: string})
 	guarantee: #Item & {fields: {mark: #Text, all: bool, new: bool, paths: _, ids: _, twice: _}}
-}
-
-#requests: "items/put": {
-	asks:    "request"
-	answers: "item"
-	does:    "writes an item in a path the caller owns, or the answer fields of a returned form, checked against the template (PG2)"
-	assume: {
-		source: "learn" | "pages" | "process"
-		args:   close({path: #Text, template: #Text, fields: {...}, body?: string})
-		// the owners of the paths (packages.yaml `where`, LN1, PG2)
-		if source == "learn" {args: path: =~"^docs/(findings|retro)/"}
-		if source == "process" {args: path: =~"^docs/" & !~"^docs/(findings|retro)/"}
-		if source == "pages" {args: body?: _|_} // only the answer fields of a returned form
-	}
-	guarantee: #Item
 }
 
 #requests: "vc/read": {

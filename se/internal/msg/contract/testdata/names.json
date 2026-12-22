@@ -88,22 +88,7 @@
     "Answers": "",
     "Default": {}
   },
-  "items/get": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "item"
-  },
   "items/ids": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "item"
-  },
-  "items/put": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "item"
-  },
-  "items/query": {
     "Kind": "request",
     "Type": "request",
     "Answers": "item"

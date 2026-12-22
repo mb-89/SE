@@ -112,9 +112,7 @@ func (k *keeper) open(r *run) error {
 		return fail(err)
 	}
 	r.stop = w.Close
-	r.s = NewServer(x, k.o.Tree)
-	r.s.Fresh = w.Fresh
-	r.s.on(k.o.Port)
+	r.s = &Server{x: x, Fresh: w.Fresh}
 	return nil
 }
 

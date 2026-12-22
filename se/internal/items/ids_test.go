@@ -32,7 +32,7 @@ func TestIDsOfTheProject(t *testing.T) {
 	w.seed("x/testdata/c.md", named("REQ-7K3MQ", "| F77 | planted |\n"))
 	w.commit()
 	x, _ := w.start()
-	s := NewServer(x, w.tree)
+	s := &Server{x: x}
 	ask := func(args map[string]any) (got idsAnswer) {
 		t.Helper()
 		ms, err := s.Ask(&msg.Request{Kind: IDsName, Args: args, Actor: "agent", Session: "s"})
@@ -81,18 +81,10 @@ func TestChangesEqualAFreshIndex(t *testing.T) {
 			es = append(es, parse(p, []byte(t)))
 		}
 		fresh := fromEntries(es)
-		for _, l := range [][2]any{{x.byID, fresh.byID}, {x.byName, fresh.byName}, {x.ids, fresh.ids}, {x.items, fresh.items}, {x.valued, fresh.valued}} {
+		for _, l := range [][2]any{{x.ids, fresh.ids}, {x.items, fresh.items}} {
 			if !reflect.DeepEqual(l[0], l[1]) {
 				t.Fatalf("step %d, %s: %v; a fresh index has %v", step, p, l[0], l[1])
 			}
-		}
-		for p := range files {
-			if !slices.Equal(x.Backlinks(p), fresh.Backlinks(p)) {
-				t.Fatalf("step %d: the links to %s: %v; a fresh index has %v", step, p, x.Backlinks(p), fresh.Backlinks(p))
-			}
-		}
-		if got, want := x.Search("f3"), fresh.Search("f3"); !slices.Equal(got, want) {
-			t.Fatalf("step %d: a search gives %v; a fresh index %v", step, got, want)
 		}
 	}
 }
@@ -107,7 +99,6 @@ func TestAChangeCostsItsFile(t *testing.T) {
 		x := fromEntries(es)
 		return testing.AllocsPerRun(50, func() {
 			x.apply([]Entry{parse("docs/n7.md", []byte(named("R-7", "[[R-1]]\n")))}, nil)
-			x.views()
 			x.Known([]string{"R-7", "R-8"})
 		})
 	}

@@ -259,25 +259,25 @@ func TestAskRaw(t *testing.T) {
 // F9: ScriptJSON reads the calls of contracts.cue; the Hub's sio.Hub opens only the instance's port.
 func TestScriptJSONAndHub(t *testing.T) {
 	f := run(func(kt kit.T) {
-		h := New(kt, "learn")
-		h.ScriptJSON([]byte(`[{"name": "notes/local", "reply": {"answer": {"type": "note", "id": "n-3", "session": "w-12",
-			"text": "the rig needs a second sensor", "v": 1}}}, {"name": "items/put", "reply": {"answer": {"type": "item",
+		h := New(kt, "checks")
+		h.ScriptJSON([]byte(`[{"name": "log/append", "reply": {"answer": {"type": "answer", "text": "logged",
+			"needs_person": false, "v": 1}}}, {"name": "items/ids", "reply": {"answer": {"type": "item",
 			"path": "issues/12", "template": "issue", "hash": "a1", "fields": {}, "body": "", "v": 1}}}]`))
-		p, err := h.Hub().Port("learn")
+		p, err := h.Hub().Port("checks")
 		if err != nil {
 			kt.Fatalf("Hub().Port: %v", err)
 		}
 		if _, err := h.Hub().Port("work"); err == nil {
 			kt.Errorf("the fake hub opens the port of another instance")
 		}
-		note := kit.Load(kt, "note/two-open-notes.yaml")[0]
-		if a, err := p.Call("notes/local", note); err != nil || a[0].(*msg.Note).ID != "n-3" {
-			kt.Errorf("notes/local: %v %v", a, err)
+		line := kit.Load(kt, "log/an-operation.yaml")[0]
+		if a, err := p.Call("log/append", line); err != nil || a[0].(*msg.Answer).Text != "logged" {
+			kt.Errorf("log/append: %v %v", a, err)
 		}
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
-		ask.Kind = "items/put"
-		if a, err := p.Call("items/put", ask); err != nil || a[0].(*msg.Item).Path != "issues/12" {
-			kt.Errorf("items/put: %v %v", a, err)
+		ask.Kind = "items/ids"
+		if a, err := p.Call("items/ids", ask); err != nil || a[0].(*msg.Item).Path != "issues/12" {
+			kt.Errorf("items/ids: %v %v", a, err)
 		}
 		h.Done()
 	})

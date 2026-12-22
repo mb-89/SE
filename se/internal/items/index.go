@@ -18,7 +18,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -36,7 +35,7 @@ import (
 const File = "index.json"
 
 // Version is the format version of the saved index. A saved index of another version is rebuilt.
-const Version = 5
+const Version = 6
 
 // Store is the door of the saved index: whole files in the state folder (statedir.Real, statedir.Fake).
 type Store interface {
@@ -56,22 +55,12 @@ func Folder(o sio.OS, workspace string) (string, error) {
 // Entry is one indexed Markdown file. An item stores inputs only (C11): what is derived is computed on read.
 type Entry struct {
 	Path     string         `json:"path"`
-	ID       string         `json:"id"`                  // the front matter id, else the file name without .md
-	Template string         `json:"template,omitempty"`  // the front matter template
-	Hash     string         `json:"hash"`                // the SHA-256 of the file's bytes, in hex
-	Fields   map[string]any `json:"fields,omitempty"`    // the front matter; none for a file without one
-	Body     string         `json:"body"`                // the text after the front matter
-	BodyLine int            `json:"body_line,omitempty"` // the line of the file where the body starts
-	Lines    map[string]int `json:"lines,omitempty"`     // the line of the file of each top-level front matter key
-	Links    []string       `json:"links,omitempty"`     // the [[...]] targets of the front matter and the body
-	Parts    []string       `json:"parts,omitempty"`     // the IDs that the page defines beside its own: rows, sections, facets
-	Problem  string         `json:"problem,omitempty"`   // why the front matter could not be read
-	Named    string         `json:"named,omitempty"`     // the ID that the front matter names, also when it cannot be read
-}
-
-// Link is one wiki link of an item: its target as written, and the path it reaches ("" for none).
-type Link struct {
-	From, Target, To string
+	Template string         `json:"template,omitempty"` // the front matter template
+	Hash     string         `json:"hash"`               // the SHA-256 of the file's bytes, in hex
+	Fields   map[string]any `json:"fields,omitempty"`   // the front matter; none for a file without one
+	Body     string         `json:"body"`               // the text after the front matter
+	Parts    []string       `json:"parts,omitempty"`    // the IDs that the page defines beside its own: rows, sections, facets
+	Named    string         `json:"named,omitempty"`    // the ID that the front matter names, also when it cannot be read
 }
 
 // Options are what the index needs.
@@ -108,18 +97,11 @@ type Index struct {
 	base    string
 	working map[string]bool
 	entries map[string]*Entry
-	byID    lookup          // id to the paths that have it
-	byName  lookup          // file name without .md to the paths that have it
 	ids     lookup          // an ID as written, of an item or of a part of a page, to the paths that hold it
 	items   lookup          // an item's ID in its normal form to the paths that name it (ids.go)
 	used    map[string]bool // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
 	counts  map[string]int  // the number of used by prefix
 	others  map[string]bool // the IDs in the names of files that are no Markdown
-	valued  map[string]bool // the paths with a link to a value (values.go)
-	gen     uint64          // the number of changes: a kept state of another generation is old (watch.go)
-	states  map[string]kept // the kept derived states, by key (watch.go)
-	kept    keptValues      // the computed derived values and compiled calculations (derive.go)
-	lazy    lazy            // what a query makes on first use (lazy.go)
 	journal journal         // what changed since the start (since.go)
 }
 
@@ -387,57 +369,22 @@ func markdownOf(ps []string) map[string]bool {
 // problem, so that a check can report it (IT1.5).
 func parse(p string, data []byte) Entry {
 	h := sha256.Sum256(data)
-	e := Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md"), Hash: hex.EncodeToString(h[:])}
+	e := Entry{Path: p, Hash: hex.EncodeToString(h[:]), Named: vc.ItemID(data)}
 	head, body, ok := fenced(string(data))
 	e.Body = body
-	e.BodyLine = 1
 	if ok {
-		e.BodyLine = strings.Count(head, "\n") + 4 // the two rulers and the lines of the head
 		var front map[string]any
-		if err := yaml.Unmarshal([]byte(head), &front); err != nil {
-			e.Problem = "the front matter is no YAML map: " + firstLine(err.Error())
-		} else if b, err := json.Marshal(front); err != nil {
-			e.Problem = "the front matter has a value JSON cannot hold: " + firstLine(err.Error())
-		} else {
+		if err := yaml.Unmarshal([]byte(head), &front); err == nil {
 			// The JSON round trip gives the values the saved index gives back (numbers, times), so a loaded entry
-			// equals a parsed one.
-			_ = json.Unmarshal(b, &e.Fields)
-			e.Lines = keyLines(head)
+			// equals a parsed one. A front matter that does not read, or that JSON cannot hold, gives no field.
+			if b, err := json.Marshal(front); err == nil {
+				_ = json.Unmarshal(b, &e.Fields)
+			}
 		}
-		if id, ok := e.Fields["id"].(string); ok && id != "" {
-			e.ID = id
-		}
-		if t, ok := e.Fields["template"].(string); ok {
-			e.Template = t
-		}
+		e.Template, _ = e.Fields["template"].(string)
 	}
-	e.Named = vc.ItemID(data)
 	e.Parts = partsOf(e.Named, data)
-	e.Links = append(bracketed(head), bracketed(body)...)
-	if len(e.Links) == 0 {
-		e.Links = nil
-	}
 	return e
-}
-
-// keyLines gives the line in the file of each top-level key of a front matter: the head starts at line 2, after
-// the first ruler. A finding of a field points there (PS2.2 C9).
-func keyLines(head string) map[string]int {
-	var n yaml.Node
-	if yaml.Unmarshal([]byte(head), &n) != nil || len(n.Content) == 0 || n.Content[0].Kind != yaml.MappingNode {
-		return nil
-	}
-	m := n.Content[0]
-	out := map[string]int{}
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		out[m.Content[i].Value] = m.Content[i].Line + 1
-	}
-	return out
-}
-
-func firstLine(s string) string {
-	l, _, _ := strings.Cut(s, "\n")
-	return l
 }
 
 const openFence = "---\n"
@@ -462,29 +409,6 @@ func fenced(text string) (head, body string, ok bool) {
 		body = ""
 	}
 	return head, body, true
-}
-
-// bracketed gives what stands inside every [[ ]] of a text. A link that names a placeholder in angle brackets,
-// like [[<name>]], is no link. Ported from quackitect (src/index/front.go).
-func bracketed(said string) []string {
-	var out []string
-	rest := said
-	for {
-		open := strings.Index(rest, "[[")
-		if open < 0 {
-			return out
-		}
-		rest = rest[open+2:]
-		shut := strings.Index(rest, "]]")
-		if shut < 0 {
-			return out
-		}
-		target := strings.TrimSpace(rest[:shut])
-		if target != "" && !strings.ContainsAny(target, "<>\n") {
-			out = append(out, target)
-		}
-		rest = rest[shut+2:]
-	}
 }
 
 // lookup is a key to the paths that have it, sorted.
@@ -512,8 +436,6 @@ func (l lookup) drop(key, p string) {
 
 // keys calls do for each key of e in each lookup.
 func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
-	do(x.byID, e.ID)
-	do(x.byName, strings.TrimSuffix(path.Base(e.Path), ".md"))
 	for _, id := range e.defines() {
 		do(x.ids, id)
 	}
@@ -560,9 +482,6 @@ func (x *Index) put(e *Entry) {
 		x.use(vc.NormalID(e.Named))
 	}
 	x.use(vc.NameID(e.Path))
-	if slices.ContainsFunc(e.Links, func(t string) bool { return valueName(anchor(t)) != "" }) {
-		x.valued[e.Path] = true
-	}
 }
 
 // drop takes the entry of p out of the index and its lookups. The caller holds the write lock.
@@ -572,7 +491,6 @@ func (x *Index) drop(p string) {
 		return
 	}
 	x.keys(e, func(l lookup, key string) { l.drop(key, p) })
-	delete(x.valued, p)
 	delete(x.entries, p)
 }
 
@@ -580,20 +498,12 @@ func (x *Index) drop(p string) {
 func (x *Index) derive() {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	x.gen++
-	x.byID, x.byName, x.ids, x.items, x.valued = lookup{}, lookup{}, lookup{}, lookup{}, map[string]bool{}
+	x.ids, x.items = lookup{}, lookup{}
 	es := x.entries
 	x.entries = make(map[string]*Entry, len(es))
 	for _, p := range slices.Sorted(maps.Keys(es)) {
 		x.put(es[p])
 	}
-}
-
-// Len gives the number of items.
-func (x *Index) Len() int {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	return len(x.entries)
 }
 
 // Get gives the item at path.
@@ -605,17 +515,6 @@ func (x *Index) Get(p string) (Entry, bool) {
 		return Entry{}, false
 	}
 	return *e, true
-}
-
-// ByID gives the item with the id.
-func (x *Index) ByID(id string) (Entry, bool) {
-	x.mu.RLock()
-	ps := x.byID[id]
-	x.mu.RUnlock()
-	if len(ps) == 0 {
-		return Entry{}, false
-	}
-	return x.Get(ps[0])
 }
 
 // All gives every item, sorted by path.
@@ -634,68 +533,4 @@ func (x *Index) All() []Entry {
 func (x *Index) Hash(p string) (string, bool) {
 	e, ok := x.Get(p)
 	return e.Hash, ok
-}
-
-// Links gives the wiki links of the item at path, each with the path it reaches.
-func (x *Index) Links(p string) []Link {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	e, ok := x.entries[p]
-	if !ok {
-		return nil
-	}
-	out := make([]Link, 0, len(e.Links))
-	for _, t := range e.Links {
-		out = append(out, Link{From: p, Target: t, To: x.resolve(t)})
-	}
-	return out
-}
-
-// resolve gives the path a link target reaches: the path as written, the path with .md, an id, then a file name
-// that only one file has, as Obsidian does. An anchor (#) and an alias (|) are left out.
-func (x *Index) resolve(target string) string {
-	name := linkName(target)
-	if name == "" {
-		return ""
-	}
-	for _, p := range []string{name, name + ".md"} {
-		if _, ok := x.entries[p]; ok {
-			return p
-		}
-	}
-	if ps := x.byID[name]; len(ps) > 0 {
-		return ps[0]
-	}
-	if ps := x.byName[strings.TrimSuffix(name, ".md")]; len(ps) == 1 {
-		return ps[0]
-	}
-	return ""
-}
-
-// Broken gives every link that reaches no item, sorted by item.
-func (x *Index) Broken() []Link {
-	var out []Link
-	for _, e := range x.All() {
-		for _, l := range x.Links(e.Path) {
-			if l.To == "" {
-				out = append(out, l)
-			}
-		}
-	}
-	return out
-}
-
-// Search gives the paths of the items whose id, fields or body hold text, case ignored, sorted.
-func (x *Index) Search(text string) []string {
-	want := strings.ToLower(text)
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	var out []string
-	for p, e := range x.entries {
-		if strings.Contains(x.lower(e), want) {
-			out = append(out, p)
-		}
-	}
-	sort.Strings(out)
-	return out
 }

@@ -553,10 +553,6 @@
         name:
           - log/append
         port: call log answer
-      query:
-        name:
-          - items/query
-        port: call request item
       run-files:
         name:
           - checks/run
@@ -609,7 +605,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 957663b94f6e
+  hash: 0e7a729be711
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -765,17 +761,13 @@
         name:
           - registry/manifests
         port: in item
-      query:
-        name:
-          - items/query
-        port: call request item
       settings:
         name:
           - settings/effective
         port: in settings
     sentinel: []
     title: Help
-  hash: bb9e76c9bcff
+  hash: ca91854fc805
   path: se/internal/help/module.yaml
   template: manifest/1
   type: item
@@ -1135,14 +1127,6 @@
         name:
           - files/changed
         port: out state
-      findings:
-        name:
-          - findings/items
-        port: out finding
-      get:
-        name:
-          - items/get
-        port: answer request item
       ids:
         name:
           - items/ids
@@ -1151,14 +1135,6 @@
         name:
           - log/append
         port: call log answer
-      put:
-        name:
-          - items/put
-        port: answer request item
-      query:
-        name:
-          - items/query
-        port: answer request item
       since:
         name:
           - files/since
@@ -1173,7 +1149,7 @@
         port: call request item
     sentinel: []
     title: Items
-  hash: 14cce5727882
+  hash: cd08d64ea62f
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
@@ -1272,10 +1248,6 @@
         name:
           - notes/open
         port: out note
-      put:
-        name:
-          - items/put
-        port: call request item
       retro:
         name:
           - retro/run
@@ -1294,7 +1266,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: e4bdcb3ccee8
+  hash: 7bdd28750714
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1376,10 +1348,6 @@
           - expectation
           - remedy
           - link
-      get:
-        name:
-          - items/get
-        port: call request item
       items:
         name:
           - items/changed
@@ -1404,14 +1372,6 @@
         name:
           - work/packages
         port: in package
-      put:
-        name:
-          - items/put
-        port: call request item
-      query:
-        name:
-          - items/query
-        port: call request item
       settings:
         name:
           - settings/effective
@@ -1428,7 +1388,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 66a09f4bb46e
+  hash: fd30a872c21a
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -1602,14 +1562,6 @@
         name:
           - notes/open
         port: in note
-      put:
-        name:
-          - items/put
-        port: call request item
-      query:
-        name:
-          - items/query
-        port: call request item
       settings:
         name:
           - settings/effective
@@ -1763,7 +1715,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: c0bd9c32f44c
+  hash: 4f201081680e
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2298,10 +2250,6 @@
         name:
           - push/package
         port: answer request verdict
-      query:
-        name:
-          - items/query
-        port: call request item
       queue:
         name:
           - work/packages
@@ -2328,7 +2276,7 @@
         port: call request item
     sentinel: []
     title: Work queue
-  hash: d4aca9cf65fd
+  hash: 0e48fe246a76
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

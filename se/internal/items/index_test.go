@@ -181,15 +181,12 @@ func TestColdStartIndexesEachMarkdownFile(t *testing.T) {
 	w.seed(".se/sessions/s-41.md", item("S", "local", ""))
 
 	x, s := w.start()
-	if !s.Rebuilt || s.Items != 5 || x.Len() != 5 {
-		t.Errorf("stats %+v, Len %d; want a build of 5 items", s, x.Len())
+	if !s.Rebuilt || s.Items != 5 || len(x.entries) != 5 {
+		t.Errorf("stats %+v, Len %d; want a build of 5 items", s, len(x.entries))
 	}
 	e, ok := x.Get("docs/F12.md")
-	if !ok || e.Fields["title"] != "New title" || e.ID != "F12" || e.Template != "requirement" || e.Hash != sum(edited) {
-		t.Errorf("docs/F12.md: %+v %v; want the edit of the working tree, id F12, template requirement, its hash", e, ok)
-	}
-	if want := []string{"F13", "F14"}; !reflect.DeepEqual(e.Links, want) {
-		t.Errorf("links of docs/F12.md: %v; want %v", e.Links, want)
+	if !ok || e.Fields["title"] != "New title" || e.Template != "requirement" || e.Hash != sum(edited) {
+		t.Errorf("docs/F12.md: %+v %v; want the edit of the working tree, template requirement, its hash", e, ok)
 	}
 	if !strings.Contains(e.Body, "# F12") || strings.Contains(e.Body, "title:") {
 		t.Errorf("body of docs/F12.md: %q; want the text after the front matter", e.Body)
@@ -197,19 +194,16 @@ func TestColdStartIndexesEachMarkdownFile(t *testing.T) {
 	if e, ok := x.Get("docs/F14.md"); !ok || e.Fields["title"] != "Untracked" {
 		t.Errorf("the untracked docs/F14.md: %+v %v", e, ok)
 	}
-	if e, ok := x.Get("docs/plain.md"); !ok || e.ID != "plain" || len(e.Fields) != 0 || !slices.Equal(e.Links, []string{"F12"}) {
-		t.Errorf("docs/plain.md: %+v %v; want id plain, no fields, the link F12", e, ok)
+	if e, ok := x.Get("docs/plain.md"); !ok || len(e.Fields) != 0 {
+		t.Errorf("docs/plain.md: %+v %v; want no fields", e, ok)
 	}
-	if e, ok := x.Get("docs/bad.md"); !ok || e.Problem == "" || e.ID != "bad" {
-		t.Errorf("docs/bad.md: %+v %v; want an item with the YAML problem", e, ok)
+	if e, ok := x.Get("docs/bad.md"); !ok || len(e.Fields) != 0 {
+		t.Errorf("docs/bad.md: %+v %v; want an item with no fields: its front matter does not read", e, ok)
 	}
 	for _, p := range []string{"main.go", ".se/sessions/s-41.md"} {
 		if _, ok := x.Get(p); ok {
 			t.Errorf("%s is indexed", p)
 		}
-	}
-	if e, ok := x.ByID("F13"); !ok || e.Path != "docs/F13.md" {
-		t.Errorf("ByID(F13): %+v %v", e, ok)
 	}
 	ops := w.ops()
 	if !slices.Equal(ops, []string{"head", "files", "changed"}) {
@@ -262,8 +256,8 @@ func TestRestartReconciles(t *testing.T) {
 
 	w.reset()
 	x, s := w.start()
-	if s.Rebuilt || s.Read != 0 || x.Len() != 10 {
-		t.Errorf("a restart with no change: %+v, Len %d; want a reconcile with 0 reads of 10 items", s, x.Len())
+	if s.Rebuilt || s.Read != 0 || len(x.entries) != 10 {
+		t.Errorf("a restart with no change: %+v, Len %d; want a reconcile with 0 reads of 10 items", s, len(x.entries))
 	}
 	if ops := w.ops(); !slices.Equal(ops, []string{"changed"}) {
 		t.Errorf("vc/read ops of a reconcile: %v; want [changed]", ops)
@@ -346,8 +340,8 @@ func TestRestartRebuilds(t *testing.T) {
 				t.Fatal(err)
 			}
 			x, s := w.start()
-			if !s.Rebuilt || s.Reason == "" || x.Len() != 1 {
-				t.Errorf("stats %+v, Len %d; want a rebuild with its reason and 1 item", s, x.Len())
+			if !s.Rebuilt || s.Reason == "" || len(x.entries) != 1 {
+				t.Errorf("stats %+v, Len %d; want a rebuild with its reason and 1 item", s, len(x.entries))
 			}
 		})
 	}
@@ -379,38 +373,6 @@ func TestRestartRebuilds(t *testing.T) {
 			t.Errorf("a restart on the new base: %+v; want no read", s)
 		}
 	})
-}
-
-// T9 (IF3.a, IF3.b): a link check over a sample project.
-func TestLinkCheck(t *testing.T) {
-	w := newWorld(t)
-	w.seed("docs/a.md", "---\nid: A\nparent: \"[[B-1]]\"\n---\n"+
-		"[[docs/b]] [[docs/b.md]] [[c]] [[docs/b#Heading]] [[docs/b|the b]] [[missing]] [[<name>]]\n")
-	w.seed("docs/b.md", item("B-1", "B", ""))
-	w.seed("notes/c.md", "# C\n")
-	w.commit()
-	x, _ := w.start()
-	want := []Link{
-		{"docs/a.md", "B-1", "docs/b.md"},
-		{"docs/a.md", "docs/b", "docs/b.md"},
-		{"docs/a.md", "docs/b.md", "docs/b.md"},
-		{"docs/a.md", "c", "notes/c.md"},
-		{"docs/a.md", "docs/b#Heading", "docs/b.md"},
-		{"docs/a.md", "docs/b|the b", "docs/b.md"},
-		{"docs/a.md", "missing", ""},
-	}
-	if got := x.Links("docs/a.md"); !reflect.DeepEqual(got, want) {
-		t.Errorf("links of docs/a.md:\n%v\nwant\n%v", got, want)
-	}
-	if got := x.Broken(); !reflect.DeepEqual(got, []Link{{"docs/a.md", "missing", ""}}) {
-		t.Errorf("broken links: %v; want the one to missing", got)
-	}
-	if got := x.Search("b-1"); !slices.Equal(got, []string{"docs/a.md", "docs/b.md"}) {
-		t.Errorf("Search(b-1): %v", got)
-	}
-	if h, ok := x.Hash("notes/c.md"); !ok || h != sum("# C\n") {
-		t.Errorf("Hash(notes/c.md): %q %v", h, ok)
-	}
 }
 
 // assumeVcRead is the assume of vc/read (contracts.cue) and #Request, as Go checks.
@@ -462,8 +424,8 @@ func TestContractVcReadTakesTheRemotes(t *testing.T) {
 	if err != nil || x == nil {
 		t.Fatalf("Start on the answer \"the remotes\": %v", err)
 	}
-	if x.Len() != 0 || s.Reason == "" {
-		t.Errorf("stats %+v, Len %d; want an empty index with its reason", s, x.Len())
+	if len(x.entries) != 0 || s.Reason == "" {
+		t.Errorf("stats %+v, Len %d; want an empty index with its reason", s, len(x.entries))
 	}
 	h.Done()
 }
@@ -503,7 +465,7 @@ func TestContractLogAppend(t *testing.T) {
 	appended, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "answer/a-log-line-appended.yaml")[0]})
 	h.Script(fakehub.Call{Name: "log/append", Ask: json.RawMessage(`{"session": "s-41", "kind": "operation"}`), Reply: appended})
 	x, s, err := Start(Options{Port: h.Port(), Tree: tree, Store: statedir.NewFake(), Root: "/r", Session: "s-41"})
-	if err != nil || x.Len() != 1 || s.Warning != "" {
+	if err != nil || len(x.entries) != 1 || s.Warning != "" {
 		t.Fatalf("Start: %v, stats %+v; want 1 item and no warning", err, s)
 	}
 	h.Done()
@@ -532,7 +494,7 @@ func TestContractLogAppend(t *testing.T) {
 		h.Script(fakehub.Call{Name: "log/append", Reply: json.RawMessage(
 			`{"refused": {"cause": "the disk is full", "expectation": "the log takes the line", "remedy": "free space"}}`)})
 		x, s, err := Start(Options{Port: h.Port(), Tree: tree, Store: statedir.NewFake(), Root: "/r"})
-		if err != nil || x.Len() != 1 || !strings.Contains(s.Warning, "the disk is full") {
+		if err != nil || len(x.entries) != 1 || !strings.Contains(s.Warning, "the disk is full") {
 			t.Errorf("Start: %v, stats %+v; want 1 item and a warning that names the cause", err, s)
 		}
 		h.Done()
@@ -546,8 +508,8 @@ func TestSaveFailureWarns(t *testing.T) {
 	w.commit()
 	w.store.Fail(errors.New("disk full"))
 	x, s := w.start()
-	if x.Len() != 1 || !strings.Contains(s.Warning, "disk full") {
-		t.Errorf("stats %+v, Len %d; want the item and a warning", s, x.Len())
+	if len(x.entries) != 1 || !strings.Contains(s.Warning, "disk full") {
+		t.Errorf("stats %+v, Len %d; want the item and a warning", s, len(x.entries))
 	}
 }
 
@@ -561,15 +523,12 @@ func TestTwoThousandItems(t *testing.T) {
 	w := twoThousand(t, n)
 	cost.AtMost(t, "cold index", cold, func() { w.start() })
 	x, s := w.start()
-	if !s.Rebuilt || x.Len() != n || s.Read != n {
+	if !s.Rebuilt || len(x.entries) != n || s.Read != n {
 		t.Errorf("stats %+v; want a build that read %d items", s, n)
-	}
-	if b := x.Broken(); len(b) != 0 {
-		t.Errorf("%d broken links, first %v", len(b), b[0])
 	}
 	cost.AtMost(t, "restart", warm, func() { w.start() })
 	x, s = w.start()
-	if s.Rebuilt || s.Read != 0 || x.Len() != n {
+	if s.Rebuilt || s.Read != 0 || len(x.entries) != n {
 		t.Errorf("stats %+v; want a reconcile with no read", s)
 	}
 }
@@ -584,39 +543,4 @@ func twoThousand(t *testing.T, n int) *world {
 	}
 	w.commit()
 	return w
-}
-
-// T11 (Q21.a, Q21.c): at 50,000 items a search, a link query and a hash query each cost at most 100 ms, counted
-// in instructions (internal/testkit/cost). The wall time is in overhaul_test.go.
-func TestQueriesAtFiftyThousand(t *testing.T) {
-	if testing.Short() {
-		t.Skip("50,000 items: not in -short")
-	}
-	const budget = 100 * time.Millisecond
-	x := needleIndex()
-	for _, q := range indexQueries(x) {
-		if !q.ok() {
-			t.Errorf("%s: wrong answer", q.name)
-		}
-		cost.AtMost(t, q.name, budget, func() { q.ok() })
-	}
-}
-
-// needleIndex gives the index of 50,000 items where R31337 holds the word quokka.
-func needleIndex() *Index {
-	es := fiftyThousand(50000)
-	es[31337] = parse("docs/R31337.md", []byte(item("R31337", "Requirement", "The needle word is quokka.")))
-	return fromEntries(es)
-}
-
-// indexQueries are the queries of T11 (TestQueriesAtFiftyThousand, and the overhaul).
-func indexQueries(x *Index) []query {
-	return []query{
-		{"search", func() bool { return slices.Equal(x.Search("QUOKKA"), []string{"docs/R31337.md"}) }},
-		{"link query", func() bool {
-			ls := x.Links("docs/R49999.md")
-			return len(ls) == 1 && ls[0].To == "docs/R0.md"
-		}},
-		{"hash query", func() bool { h, ok := x.Hash("docs/R4242.md"); return ok && len(h) == 64 }},
-	}
 }

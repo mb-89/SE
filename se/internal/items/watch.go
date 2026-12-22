@@ -37,8 +37,6 @@ type WatchOptions struct {
 	Open   func() (sio.Watcher, error)
 	Clock  sio.Clock // the clock port: the timer of a burst
 	Window time.Duration
-	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5).
-	Reporter *Reporter
 	// Also, when set, says of a file that is no Markdown, or is gone, whether items/changed names it too: a reader
 	// follows it.
 	Also func(p string) bool
@@ -55,7 +53,6 @@ type Burst struct {
 	Read    int      // files read from the working tree
 	Changed []string // paths whose bytes changed since the watcher last saw them, sorted
 	Gone    []string // paths that left the index, sorted
-	Shown   []string // items whose file did not change but whose shown values did (IT2.2), sorted
 	Rescan  bool     // events were lost: the burst read every path that differs from the base
 	Err     error    // a vc/read, read or write that failed; the burst did what it could
 }
@@ -104,10 +101,6 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 	x.mu.RUnlock()
 	if err := o.Port.Write(ChangedName); err != nil {
 		return nil, fmt.Errorf("items: write %s: %w", ChangedName, err)
-	}
-	if o.Reporter != nil {
-		// A failed write is written again after the next burst.
-		_ = o.Reporter.Index(x)
 	}
 	if err := w.tell(); err != nil {
 		return nil, err
@@ -398,10 +391,6 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 		}
 		items = append(items, &msg.Item{Path: p, Hash: at, Fields: map[string]any{}})
 	}
-	var was map[string]string // what the items with a value link show, before the burst (IT2.2)
-	if len(apply) > 0 || len(b.Gone) > 0 {
-		was = w.x.views()
-	}
 	w.x.apply(apply, b.Gone)
 	w.x.mu.Lock()
 	w.x.names(others)
@@ -412,14 +401,6 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	w.x.mu.Unlock()
 	if err := w.tell(); err != nil {
 		fail(err)
-	}
-	if was != nil {
-		items = append(items, w.shown(&b, was)...)
-	}
-	if w.o.Reporter != nil && (len(apply) > 0 || len(b.Gone) > 0) {
-		if err := w.o.Reporter.Index(w.x); err != nil {
-			fail(fmt.Errorf("items: write %s: %w", FindingsName, err))
-		}
 	}
 	if len(items) > 0 {
 		if err := w.o.Port.Write(ChangedName, items...); err != nil {
@@ -452,7 +433,6 @@ func (x *Index) apply(es []Entry, gone []string) {
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	x.gen++
 	var both []*Entry // the entries before the change and after it
 	for i := range es {
 		both = append(both, x.entries[es[i].Path], &es[i])
@@ -469,61 +449,6 @@ func (x *Index) apply(es []Entry, gone []string) {
 		x.drop(p)
 		x.working[p] = true
 	}
-}
-
-// kept is a derived value and the generation of the index it was computed at.
-type kept struct {
-	gen uint64
-	val any
-}
-
-// State gives the derived value of key (Q21.e). compute runs when the index changed since the value was kept, or
-// when no value is kept; else the kept value comes back. compute reads the index; it must not change it.
-func (x *Index) State(key string, compute func() any) any {
-	x.mu.RLock()
-	gen := x.gen
-	k, ok := x.states[key]
-	x.mu.RUnlock()
-	if ok && k.gen == gen {
-		return k.val
-	}
-	v := compute()
-	x.mu.Lock()
-	if x.states == nil {
-		x.states = map[string]kept{}
-	}
-	if x.gen == gen { // a change during compute: do not keep a value of the old index
-		x.states[key] = kept{gen, v}
-	}
-	x.mu.Unlock()
-	return v
-}
-
-// generation gives the number of derives so far.
-func (x *Index) generation() uint64 {
-	x.mu.RLock()
-	defer x.mu.RUnlock()
-	return x.gen
-}
-
-// shown gives the items whose file the burst did not change but whose shown values it did: a value they use, its
-// guess mark, or an input of a derived value they use (IT2.2, F63.c). Each goes to items/changed again with its
-// derived fields, so that an open page shows the new value. It adds their paths to b.Shown.
-func (w *Watcher) shown(b *Burst, was map[string]string) []msg.Message {
-	var out []msg.Message
-	now := w.x.views()
-	for _, p := range slices.Sorted(maps.Keys(now)) {
-		if v, ok := was[p]; !ok || v == now[p] || slices.Contains(b.Changed, p) {
-			continue
-		}
-		e, ok := w.x.Get(p)
-		if !ok {
-			continue
-		}
-		b.Shown = append(b.Shown, p)
-		out = append(out, w.x.derived(e))
-	}
-	return out
 }
 
 // pathSet gives the paths of vc/read op at ref as a set. A failed vc/read goes to fail and gives the empty set.

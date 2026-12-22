@@ -27,25 +27,6 @@ func TestOverhaulTwoThousandItems(t *testing.T) {
 	})
 }
 
-// T11 (Q21.a, Q21.c): a search, a link query and a hash query at 50,000 items, each within 100 ms.
-func TestOverhaulQueriesAtFiftyThousand(t *testing.T) {
-	cost.Overhaul(t)
-	x := needleIndex()
-	for _, q := range indexQueries(x) {
-		cost.Turns(t, q.name+" at 50,000 items", 100*time.Millisecond, cost.Same(func() { q.ok() }))
-	}
-}
-
-// K5: links both ways at 50,000 items, each within 100 ms (Q21).
-func TestOverhaulLinksAtFiftyThousand(t *testing.T) {
-	cost.Overhaul(t)
-	const n, hub = 50000, 5000
-	x := fromEntries(linkEntries(n, hub))
-	for _, q := range linkQueries(x, hub) {
-		cost.Turns(t, q.name+" at 50,000 items", 100*time.Millisecond, cost.Same(func() { q.ok() }))
-	}
-}
-
 // W7 (Q21.d): the work of one burst at 50,000 items within half of the time the window leaves.
 func TestOverhaulBurstAtFiftyThousand(t *testing.T) {
 	cost.Overhaul(t)

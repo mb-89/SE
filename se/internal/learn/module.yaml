@@ -57,7 +57,6 @@ ports:
   add: {port: answer request answer, name: notes/add}
   retro: {port: answer request answer, name: retro/run}
   store-local: {port: call note note, name: notes/local}
-  put: {port: call request item, name: items/put}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

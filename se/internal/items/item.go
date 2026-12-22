@@ -5,84 +5,20 @@ package items
 // `source`: a port stamps its own instance on every ask, so a caller cannot name another.
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
 	"maps"
-	"path"
 	"slices"
 	"strings"
-	"sync"
-
-	"gopkg.in/yaml.v3"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/msg"
-	"se/internal/resolve"
 )
 
-// The names this file answers, and the value it writes.
-const (
-	GetName      = "items/get"
-	PutName      = "items/put"
-	FindingsName = "findings/items"
-)
-
-// remedy gives the remedy of a writer outside its paths: its module's remedy: (MOD1.5), or else the items paths it
-// owns (O5).
-func remedy(items files.Owners, remedies map[string]string, source string) string {
-	if r := remedies[source]; r != "" {
-		return r
-	}
-	var mine []string
-	for p, o := range items {
-		if o == source {
-			mine = append(mine, p)
-		}
-	}
-	slices.Sort(mine)
-	return "write under " + strings.Join(mine, " or ")
-}
-
-// Server is the Items element's responder of items/get, items/put and items/query. Its asks are safe at the same time.
+// Server is the Items element's responder of items/ids and files/since. Its asks are safe at the same time.
 type Server struct {
-	x    *Index
-	tree sio.Files
-
-	// items are the paths items/put writes for a caller: the items: entries of the modules' owns: (MOD1.5)
-	items    files.Owners
-	remedies map[string]string // module -> the remedy of its refused put
-
-	mu   sync.Mutex  // one put at a time: the index and the findings change together
-	port sio.HubPort // the port of Serve; nil before Serve
-
+	x *Index
 	// Fresh, when set, brings the index up to the working tree before a read (Watcher.Fresh).
 	Fresh func() error
-	rep   *Reporter // the one writer of findings/items (IT1.5); nil before Serve or Report
-}
-
-// NewServer gives the responder over the index x and the working tree. The template check of a put is the
-// reporter's (PS2.2): give it the template set with Reporter.Templates.
-func NewServer(x *Index, tree sio.Files) *Server {
-	t := resolve.BuiltinTable()
-	return &Server{x: x, tree: tree, items: files.Owners(t.Items), remedies: t.Remedy}
-}
-
-// Serve answers items/get, items/put, items/query and items/ids on the port of the instance items until stop.
-func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
-	s.on(p)
-	return answerAll(p, s.Ask)
-}
-
-// on makes p the port of the server and of its reporter.
-func (s *Server) on(p sio.HubPort) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.port = p
-	if s.rep == nil {
-		s.rep = NewReporter(p)
-	}
 }
 
 // answerAll answers each request of the element on p with ask.
@@ -93,7 +29,7 @@ func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (sto
 			stop()
 		}
 	}
-	for _, name := range []string{GetName, PutName, QueryName, IDsName, SinceName} {
+	for _, name := range []string{IDsName, SinceName} {
 		stop, err := p.Answer(name, ask)
 		if err != nil {
 			stopAll()
@@ -104,18 +40,7 @@ func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (sto
 	return stopAll, nil
 }
 
-// Raw reads an ask strictly from JSON, as the hub does, and answers it. A newer version, an unknown field or
-// another type is refused with Q5 before anything is read or written. The ask's `source` is trusted as the hub's
-// stamp: only the hub hands bytes to Raw.
-func (s *Server) Raw(data []byte) ([]msg.Message, error) {
-	var r msg.Request
-	if err := msg.DecodeInto(data, &r); err != nil {
-		return nil, err
-	}
-	return s.Ask(&r)
-}
-
-// Ask answers one request of items/get, items/put, items/query or items/ids.
+// Ask answers one request of items/ids or files/since.
 func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
@@ -128,44 +53,24 @@ func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
 			Link:        msg.Contracts}
 	}
-	if s.Fresh != nil && r.Kind != PutName {
+	if s.Fresh != nil {
 		if err := s.Fresh(); err != nil {
 			return nil, refuse("the item index cannot follow the working tree: "+err.Error(),
 				"an answer from the index is the answer of the files", "check the files and Git as the cause says, then ask again")
 		}
 	}
 	switch r.Kind {
-	case GetName:
-		return s.get(r)
-	case PutName:
-		return s.put(r)
-	case QueryName:
-		return s.query(r)
 	case IDsName:
 		return s.ids(r)
 	case SinceName:
 		return s.since(r)
 	}
-	return nil, refuse("items does not answer "+r.Kind, "items answers items/get, items/put, items/query, items/ids and files/since",
+	return nil, refuse("items does not answer "+r.Kind, "items answers items/ids and files/since",
 		"ask the element that answers "+r.Kind)
 }
 
 func refuse(cause, expectation, remedy string) *msg.Refusal {
 	return &msg.Refusal{Cause: cause, Expectation: expectation, Remedy: remedy}
-}
-
-// get answers items/get from the index.
-func (s *Server) get(r *msg.Request) ([]msg.Message, error) {
-	if err := args(r, []string{"path"}, nil); err != nil {
-		return nil, err
-	}
-	p := r.Args["path"].(string)
-	e, ok := s.x.Get(p)
-	if !ok {
-		return nil, refuse(p+" is no item in the index", "items/get reads an item that the warm index holds",
-			"check the path; items/query lists the items")
-	}
-	return []msg.Message{s.x.derived(e)}, nil
 }
 
 // answer gives the item message of an entry (#Item).
@@ -194,176 +99,4 @@ func args(r *msg.Request, texts, others []string) error {
 		}
 	}
 	return nil
-}
-
-// put answers items/put: the owner check, the write through the files port, the index, the template check.
-func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
-	if err := args(r, []string{"path", "template"}, []string{"fields", "body"}); err != nil {
-		return nil, err
-	}
-	fields, ok := r.Args["fields"].(map[string]any)
-	if !ok {
-		return nil, refuse("items/put has no map fields", "the contract of items/put takes the fields as a map",
-			"give fields, {} for none")
-	}
-	for _, k := range slices.Sorted(maps.Keys(fields)) {
-		if strings.HasPrefix(k, derivedPrefix) {
-			return nil, refuse("the field "+k+" is derived by SE", "a put writes inputs only; fields that start "+
-				"with "+derivedPrefix+" are computed on read (C11)", "leave out "+k)
-		}
-	}
-	body, hasBody := r.Args["body"]
-	if hasBody {
-		if _, ok := body.(string); !ok {
-			return nil, refuse("the body is not a text", "the contract of items/put takes the body as a text",
-				"give the body as a text")
-		}
-	}
-	p, template, source := r.Args["path"].(string), r.Args["template"].(string), r.Source
-	if err := clean(p); err != nil {
-		return nil, err
-	}
-	by, err := s.owner(source, p, hasBody)
-	if err != nil {
-		return nil, err
-	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var written []byte
-	err = s.tree.Update(p, by, func(old []byte) ([]byte, error) {
-		b, err := merge(p, old, template, fields, body, hasBody)
-		written = b
-		return b, err
-	})
-	var no *sio.Refused
-	if errors.As(err, &no) {
-		return nil, refuse(no.Msg, "a caller writes only the paths it owns",
-			"write a path that the files port gives to "+source)
-	}
-	var q5 *msg.Refusal
-	if errors.As(err, &q5) {
-		return nil, q5
-	}
-	if err != nil {
-		return nil, refuse("the write of "+p+" failed: "+err.Error(), p+" is written whole",
-			"fix the cause, then put again")
-	}
-	e := parse(p, written)
-	s.x.apply([]Entry{e}, nil) // a path written by SE differs from the base until the next commit
-	s.findOn()
-	return []msg.Message{answer(e)}, nil
-}
-
-// clean refuses a path that is not a clean, relative Markdown path in the repository.
-func clean(p string) error {
-	q := path.Clean(p)
-	if q != p || path.IsAbs(p) || q == ".." || strings.HasPrefix(q, "../") || strings.Contains(p, `\`) {
-		return refuse(p+" is not a clean path of the repository",
-			"items/put takes a relative path in the repository, with no . or .. part",
-			"give the path from the repository's root, as "+strings.TrimPrefix(path.Clean("/"+p), "/"))
-	}
-	if !markdown(p) {
-		return refuse(p+" is no Markdown file", "an item is a .md file", "give the path of a .md file")
-	}
-	return nil
-}
-
-// owner checks that source may write p and gives the element the files port writes for: the source itself, or
-// for a form answer of pages, the owner of the path.
-func (s *Server) owner(source, p string, hasBody bool) (string, error) {
-	switch {
-	case slices.Contains(slices.Collect(maps.Values(s.items)), source):
-		if o := s.items.Owner(p); o != source {
-			return "", refuse(source+" does not own "+p, "a caller writes only the paths it owns", remedy(s.items, s.remedies, source))
-		}
-		return source, nil
-	case source == "pages":
-		if hasBody {
-			return "", refuse("pages sends a body for "+p, "pages writes only the answer fields of a returned form",
-				"send the answers as fields, without a body")
-		}
-		if _, ok := s.x.Get(p); !ok {
-			return "", refuse(p+" is no item; pages answers only a returned form",
-				"pages writes only the answer fields of a returned form", "open the form with items/get first")
-		}
-		o := s.items.Owner(p)
-		if o == "" {
-			return "", refuse("pages does not own "+p, "a form lies in a path that an element owns",
-				"answer a form under docs/")
-		}
-		return o, nil
-	}
-	who := source
-	if who == "" {
-		who = "an ask with no source"
-	}
-	return "", refuse(who+" is no writer of items/put", "learn, pages and process write items",
-		"put through the element that owns the path")
-}
-
-// merge gives the new bytes of the item at p: the fields set in the front matter, key by key, the other keys,
-// their order and comments kept; the template set; a given body replaces the old one.
-func merge(p string, old []byte, template string, fields map[string]any, body any, hasBody bool) ([]byte, error) {
-	head, oldBody, _ := fenced(string(old))
-	doc := &yaml.Node{Kind: yaml.DocumentNode}
-	if strings.TrimSpace(head) != "" {
-		if err := yaml.Unmarshal([]byte(head), doc); err != nil || len(doc.Content) != 1 ||
-			doc.Content[0].Kind != yaml.MappingNode {
-			return nil, refuse("the front matter of "+p+" is no YAML map", "a put changes an item it can read",
-				"fix the front matter of "+p+", then put again")
-		}
-	} else {
-		doc.Content = []*yaml.Node{{Kind: yaml.MappingNode}}
-	}
-	m := doc.Content[0]
-	for _, k := range slices.Sorted(maps.Keys(fields)) {
-		if err := setKey(m, k, fields[k]); err != nil {
-			return nil, refuse("the field "+k+" of "+p+" is no YAML value: "+err.Error(),
-				"fields hold YAML values", "give "+k+" a text, a number, a list or a map")
-		}
-	}
-	_ = setKey(m, "template", template)
-	var b bytes.Buffer
-	enc := yaml.NewEncoder(&b)
-	enc.SetIndent(2)
-	if err := enc.Encode(doc); err != nil {
-		return nil, err
-	}
-	_ = enc.Close()
-	text := oldBody
-	if hasBody {
-		text = body.(string)
-		if text != "" && !strings.HasSuffix(text, "\n") {
-			text += "\n"
-		}
-	}
-	return []byte("---\n" + b.String() + "---\n" + text), nil
-}
-
-// setKey sets the value of k in the mapping m, in its place, or adds it at the end.
-func setKey(m *yaml.Node, k string, v any) error {
-	var n yaml.Node
-	if err := n.Encode(v); err != nil {
-		return err
-	}
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		if m.Content[i].Value == k {
-			n.LineComment = m.Content[i+1].LineComment
-			m.Content[i+1] = &n
-			return nil
-		}
-	}
-	m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, &n)
-	return nil
-}
-
-// findOn reports the findings of the index after a put of p, through the one writer of findings/items (IT1.5).
-// The put entered the index, so the template check of the index checks it (PS2.2 C5).
-func (s *Server) findOn() {
-	if s.rep == nil {
-		return
-	}
-	// A failed write leaves the findings in the reporter; the next report writes them again.
-	_ = s.rep.Index(s.x)
 }

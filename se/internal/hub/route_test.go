@@ -100,7 +100,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			}
 		}
 		write("checks", "finding/a-link-that-names-no-item.yaml")
-		write("items", "finding/bad-yaml-in-f12.yaml")
+		write("work", "finding/bad-yaml-in-f12.yaml")
 		v, err := agent.Read("findings/*")
 		if err != nil || !v.Provided || v.Unknown || len(v.Messages) != 2 {
 			t.Fatalf("findings/* after two writers: %+v %v; want both, provided", v, err)

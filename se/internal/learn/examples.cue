@@ -39,9 +39,6 @@ package msg
 	examples: "/se:retro": {
 		from: {story: "story-07-se-learns-from-its-own-work", line: "/se:retro"}
 		given: "settings/effective": #Fixture & {fixture: "settings/all-defaults-from-manifests.yaml"}
-		calls: [
-			{name: "items/put", ask: {source: "learn", args: {path: "docs/retro/retro-3.md", template: "retro-report"}}, reply: answer: {path: "docs/retro/retro-3.md", template: "retro-report", hash: "b2", fields: {}, body: ""}},
-		]
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
 		answer: link: #Text
 	}

@@ -43,7 +43,7 @@ func newSince(t *testing.T, seeds map[string]string) (*rig, string) {
 	}
 	w.commit()
 	r := newRig(t, w)
-	stop, err := NewServer(r.x, w.tree).Serve(w.port)
+	stop, err := answerAll(w.port, (&Server{x: r.x}).Ask)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestTheWatcherStartsAgain(t *testing.T) {
 	full := errors.New("no more watches")
 	next := watch.NewFake()
 	opens := make(chan error, 2)
-	r := watchAgain(t, w, x, nil, func() (sio.Watcher, error) {
+	r := watchAgain(t, w, x, func() (sio.Watcher, error) {
 		err := <-opens
 		if err != nil {
 			return nil, err

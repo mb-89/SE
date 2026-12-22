@@ -92,7 +92,7 @@ func TestOpenMostSevereFirstCapped(t *testing.T) {
 	h.GivenMessages("findings/checks", finding("e1", "links.missing", "error", "b.md", 2),
 		finding("e2", "links.missing", "error", "a.md", 0), finding("w1", "prose.long", "warning", "a.md", 1),
 		finding("i1", "prose.tip", "info", "a.md", 1))
-	h.GivenMessages("findings/items", finding("e3", "item.field", "error", "f.md", 1),
+	h.GivenMessages("findings/work", finding("e3", "item.field", "error", "f.md", 1),
 		finding("e4", "item.anchor", "error", "", 0), finding("w2", "item.style", "warning", "f.md", 1))
 	h.GivenMessages("findings/install", finding("c1", "install.gone", "critical", "", 0))
 	same(t, "seven open findings", restate(t, h, "compact", ""), []string{

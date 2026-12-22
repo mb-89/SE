@@ -67,7 +67,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `findings/checks` | value | finding | checks | agent, pages, shell, work | 1 | 0 |
 | `findings/hub` | value | finding | hub | agent, pages, shell, work | 1 | 0 |
 | `findings/install` | value | finding | install | agent, pages, shell, work | 1 | 0 |
-| `findings/items` | value | finding | items | agent, pages, shell, work | 1 | 0 |
 | `findings/process` | value | finding | process | agent, pages, shell, work | 1 | 0 |
 | `findings/settings` | value | finding | settings | agent, pages, shell, work | 1 | 0 |
 | `findings/work` | value | finding | work | agent, pages, shell | 1 | 0 |
@@ -76,10 +75,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `ids/take` | request | request → answer | vc | agent, shell | 1 | 1 |
 | `install/record` | value | item | install | agent, process, settings | 1 | 0 |
 | `items/changed` | value | item | items | checks, pages, process, work | 1 | 0 |
-| `items/get` | request | request → item | items | pages | 4 | 0 |
 | `items/ids` | request | request → item | items | checks, vc | 2 | 0 |
-| `items/put` | request | request → item | items | benchmark, learn, pages, process | 1 | 2 |
-| `items/query` | request | request → item | items | benchmark, checks, help, pages, process, work | 1 | 0 |
 | `log/append` | request | log → answer | log | agent, benchmark, checks, items, learn, pages, process, programs, settings, vc, work | 1 | 0 |
 | `next/get` | request | request → answer | work | agent, shell | 3 | 0 |
 | `notes/add` | request | request → answer | learn | agent, pages, shell | 2 | 0 |
@@ -101,7 +97,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 82 tests
+### agent (Agent binding): 79 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -145,10 +141,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `findings/install`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `findings/items`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/process`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -238,7 +230,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### pages (Pages): 60 tests
+### pages (Pages): 46 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -269,10 +261,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `findings/items`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "bad YAML in F12" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/process`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "an output of step 6.3 is missing" (MSG1 `Expects`)
@@ -285,20 +273,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a hand edit of F12" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `items/get`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "open WP-12": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the design input of WP-12": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "open WP-14": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the review of gate 6": the fake responder gives it; the caller does not fail
-- `items/put`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a field report without an issue": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "a path the caller does not own": its cause, expectation and remedy reach the output unchanged (Q5)
-  - Takes the answer of error case "an answer the template does not allow"
-- `items/query`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the interface requirements": the fake responder gives it; the caller does not fail
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
@@ -338,7 +312,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### shell (Command line): 73 tests
+### shell (Command line): 70 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -387,10 +361,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `findings/install`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `findings/items`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/process`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -461,7 +431,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 31 tests
+### process (Process steps): 27 tests
 
 - `findings/process`
   - Writes example "an output of step 6.3 is missing": the value holds a message that meets then and the invariant
@@ -480,14 +450,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a hand edit of F12" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `items/put`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a field report without an issue": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "a path the caller does not own": its cause, expectation and remedy reach the output unchanged (Q5)
-  - Takes the answer of error case "an answer the template does not allow"
-- `items/query`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the interface requirements": the fake responder gives it; the caller does not fail
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
@@ -513,7 +475,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 
-### checks (Checks): 38 tests
+### checks (Checks): 37 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -550,9 +512,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "two items with one ID": the fake responder gives it; the caller does not fail
   - Takes the answer of example "new IDs of a prefix": the fake responder gives it; the caller does not fail
-- `items/query`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the interface requirements": the fake responder gives it; the caller does not fail
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
@@ -577,13 +536,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 18 tests
+### learn (Learn): 15 tests
 
-- `items/put`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a field report without an issue": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "a path the caller does not own": its cause, expectation and remedy reach the output unchanged (Q5)
-  - Takes the answer of error case "an answer the template does not allow"
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
@@ -610,7 +564,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### work (Work queue): 57 tests
+### work (Work queue): 52 tests
 
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -627,10 +581,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `findings/install`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "the project needs SE 0.10" (MSG1 `Expects`)
-  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `findings/items`
-  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
-  - Reads example "bad YAML in F12" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/process`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -649,9 +599,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a hand edit of F12" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `items/query`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the interface requirements": the fake responder gives it; the caller does not fail
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
@@ -720,7 +667,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "a ref with no commit": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### items (Items): 30 tests
+### items (Items): 17 tests
 
 - `files/changed`
   - Writes example "an edit of a.go": the value holds a message that meets then and the invariant
@@ -729,31 +676,13 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `files/since`
   - Answers example "an item that another names goes": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `findings/items`
-  - Writes example "bad YAML in F12": the value holds a message that meets then and the invariant
-  - Writes the default: with only the inputs of the default, the value equals the default
-  - Writes within the invariant: the kit checks every message the instance writes
 - `items/changed`
   - Writes example "a hand edit of F12": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
-- `items/get`
-  - Answers example "open WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "the design input of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "open WP-14": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "the review of gate 6": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `items/ids`
   - Answers example "two items with one ID": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "new IDs of a prefix": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `items/put`
-  - Answers example "a field report without an issue": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "a path the caller does not own": a refusal with Q5 that meets the case. Nothing is written
-  - Answers error case "an answer the template does not allow": the answer meets guarantee and the case; writes findings/items
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `items/query`
-  - Answers example "the interface requirements": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -848,7 +777,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### help (Help): 14 tests
+### help (Help): 13 tests
 
 - `help/ask`
   - Answers example "the general help": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -858,9 +787,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "gate has no exact entry": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "what do we do next": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `items/query`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the interface requirements": the fake responder gives it; the caller does not fail
 - `registry/manifests`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "se -h" (MSG1 `Expects`)

@@ -31,9 +31,6 @@ ports:
   notes: {port: in note, name: notes/open}
   open: {port: answer request answer, name: pages/open}
   note: {port: call request answer, name: notes/add}
-  query: {port: call request item, name: items/query}
-  get: {port: call request item, name: items/get}
-  put: {port: call request item, name: items/put}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
   confirm: {port: call request verdict, name: release/confirm}

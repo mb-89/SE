@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests]
 
 # The number of functions that no program and no test tool reaches.
-most: 64
+most: 42
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -45,32 +45,11 @@ waiting:
     parts:
       - internal/log.Log.AppendRaw
       - internal/sedoc.Template.Render
-  - card: "SET1.6 #2769"
-    parts:
-      - internal/templates.Cache.Load
-      - internal/templates.NewCache
-      - internal/templates.NewProcessReporter
-      - internal/templates.Outputs
-      - internal/templates.Set.Data
-      - internal/templates.Union.Writes
   - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
   - {card: "MOD1.14 #2762", parts: [internal/resolve.Complete]}
   - {card: "ST1.7 #2500", parts: [internal/hub.VersionOf]}
   - card: "IT1.6 #2655"
     parts:
-      - internal/items.Index.Backlinks
-      - internal/items.Index.Broken
-      - internal/items.Index.ByID
-      - internal/items.Index.Linked
-      - internal/items.Index.Search
-      - internal/items.Index.generation
-      - internal/items.Index.stale
-      - internal/items.Reporter.Templates
-      - internal/items.Reporter.checks
-      - internal/items.Server.Raw
-      - internal/items.Server.Report
-      - internal/items.Server.Serve
-      - internal/items/values.Shape
       - internal/items/filter.Parse
       - internal/items/filter.ParseYAML
       - internal/items/filter.Run

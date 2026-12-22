@@ -311,30 +311,17 @@ func TestUnsupportedConstructNamed(t *testing.T) {
 	}
 }
 
-// T-8, DEC-U46: the same files give the same set after a restart; another workspace gets its own set.
-func TestSameSetAfterRestart(t *testing.T) {
-	ws1 := fstest.MapFS{"item.cue": {Data: []byte(base)}, "children.cue": {Data: []byte(children)}}
-	ws2 := fstest.MapFS{"item.cue": {Data: []byte(strings.Replace(base, "*\"draft\"", "*\"review\"", 1))}}
-	cache := NewCache()
-	a, _ := cache.Load(ws1)
-	if b, _ := cache.Load(ws1); b != a {
-		t.Error("the cache does not give the same set for the same files")
-	}
-	cache = NewCache() // the restart
-	b, _ := cache.Load(ws1)
-	if a == b {
-		t.Fatal("the cache survived the restart")
-	}
+// T-8: the same files give the same set at each load.
+func TestSameFilesGiveTheSameSet(t *testing.T) {
+	ws := fstest.MapFS{"item.cue": {Data: []byte(base)}, "children.cue": {Data: []byte(children)}}
+	a, _ := Load(ws)
+	b, _ := Load(ws)
 	for _, n := range a.Names() {
 		ja, _ := json.Marshal(a.Get(n).Schema)
 		jb, _ := json.Marshal(b.Get(n).Schema)
 		if a.Get(n).Version != b.Get(n).Version || string(ja) != string(jb) {
-			t.Errorf("%s differs after a restart", n)
+			t.Errorf("%s differs at the second load", n)
 		}
-	}
-	c, _ := cache.Load(ws2)
-	if c.Get("Requirement") != nil || c.Get("Item").Version == a.Get("Item").Version {
-		t.Error("another workspace sees the first workspace's set")
 	}
 }
 

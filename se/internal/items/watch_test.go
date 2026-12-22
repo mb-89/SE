@@ -10,11 +10,9 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/watch"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/resolve"
 	"se/internal/testkit/cost"
 )
 
@@ -39,16 +37,10 @@ func newRig(t *testing.T, w *world) *rig {
 	return watchOn(t, w, x)
 }
 
-func watchOn(t *testing.T, w *world, x *Index) *rig { t.Helper(); return watchWith(t, w, x, nil) }
+func watchOn(t *testing.T, w *world, x *Index) *rig { t.Helper(); return watchAgain(t, w, x, nil) }
 
-// watchWith gives a rig whose watcher reports the index findings through rep (IT1.5); nil for none.
-func watchWith(t *testing.T, w *world, x *Index, rep *Reporter) *rig {
-	t.Helper()
-	return watchAgain(t, w, x, rep, nil)
-}
-
-// watchAgain is watchWith with the open of another watcher door.
-func watchAgain(t *testing.T, w *world, x *Index, rep *Reporter, open func() (sio.Watcher, error)) *rig {
+// watchAgain is watchOn with the open of another watcher door.
+func watchAgain(t *testing.T, w *world, x *Index, open func() (sio.Watcher, error)) *rig {
 	t.Helper()
 	r := &rig{world: w, x: x, src: watch.NewFake(), clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)),
 		armed: make(chan struct{}, 64), bursts: make(chan Burst, 64)}
@@ -57,7 +49,7 @@ func watchAgain(t *testing.T, w *world, x *Index, rep *Reporter, open func() (si
 		t.Fatal(err)
 	}
 	r.w, err = Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Session: "s-41", Source: r.src, Open: open, Clock: r.clock,
-		Reporter: rep, OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed,
+		OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed,
 		Local: func(p string) bool { return strings.HasPrefix(p, ".se/") }})
 	if err != nil {
 		t.Fatalf("Watch: %v", err)
@@ -221,15 +213,6 @@ func TestOutsideEditReachesTheAnswers(t *testing.T) {
 	if e, _ := r.x.Get("docs/F12.md"); e.Fields["title"] != "New" {
 		t.Errorf("Get gives %v", e.Fields)
 	}
-	if got := r.x.Search("quokka"); !slices.Equal(got, []string{"docs/F12.md"}) {
-		t.Errorf("Search gives %v", got)
-	}
-	if got := r.x.Backlinks("docs/F14.md"); len(got) != 1 || got[0].From != "docs/F12.md" {
-		t.Errorf("links to docs/F14.md: %v; want the one of docs/F12.md", got)
-	}
-	if got := r.x.Backlinks("docs/F13.md"); len(got) != 0 {
-		t.Errorf("links to docs/F13.md: %v; want none", got)
-	}
 	if got := itemPaths(r.changed()); !slices.Equal(got, []string{"docs/F12.md"}) {
 		t.Errorf("items/changed: %v", got)
 	}
@@ -243,7 +226,7 @@ func TestBurstDerivesOnce(t *testing.T) {
 	}
 	w.commit()
 	r := newRig(t, w)
-	gen := r.x.generation()
+	mark := r.x.Since("").Mark
 	for n := range 3 {
 		for i := range 10 {
 			r.edit(fmt.Sprintf("docs/R%d.md", i), item(fmt.Sprintf("R%d", i), fmt.Sprintf("Edit %d", n), ""))
@@ -253,8 +236,8 @@ func TestBurstDerivesOnce(t *testing.T) {
 	if len(b.Changed) != 10 || b.Read != 10 {
 		t.Errorf("burst: %d changed, %d read; want 10 and 10 (each path read once)", len(b.Changed), b.Read)
 	}
-	if d := r.x.generation() - gen; d != 1 {
-		t.Errorf("the burst derived %d times; want once", d)
+	if got := r.x.Since(mark); len(got.Paths) != 10 {
+		t.Errorf("the burst changed %v; want the 10 files", got.Paths)
 	}
 	select {
 	case b := <-r.bursts:
@@ -262,11 +245,11 @@ func TestBurstDerivesOnce(t *testing.T) {
 	default:
 	}
 	// A touch: the same bytes.
-	gen = r.x.generation()
+	mark = r.x.Since("").Mark
 	r.src.Write("docs/R3.md")
 	b = r.burst()
-	if len(b.Changed) != 0 || r.x.generation() != gen {
-		t.Errorf("a touch: changed %v, %d derives; want none", b.Changed, r.x.generation()-gen)
+	if now := r.x.Since("").Mark; len(b.Changed) != 0 || now != mark {
+		t.Errorf("a touch: changed %v, the mark %s, was %s; want no change", b.Changed, now, mark)
 	}
 	if got := itemPaths(r.changed()); len(got) != 10 {
 		t.Errorf("after a touch items/changed holds %v; want the last burst's 10 items, not written again", got)
@@ -297,9 +280,6 @@ func TestNewIgnoredAndDeleted(t *testing.T) {
 		if _, ok := r.x.Get(p); ok {
 			t.Errorf("%s is indexed", p)
 		}
-	}
-	if bl := r.x.Broken(); len(bl) != 1 || bl[0].Target != "F13" {
-		t.Errorf("Broken: %v; want the link to the deleted F13", bl)
 	}
 	if got := itemPaths(r.changed()); !slices.Equal(got, []string{"docs/F14.md"}) {
 		t.Errorf("items/changed: %v; want the new item only (a deleted item has no #Item)", got)
@@ -369,59 +349,6 @@ func TestLostEventsRescan(t *testing.T) {
 	}
 }
 
-// W5: a put of IT1.3 is published by the watcher, as an edit on disk.
-func TestPutIsPublished(t *testing.T) {
-	w := newWorldWith(t, files.Owners(resolve.BuiltinTable().Items))
-	w.seed("docs/findings/F1.md", item("F1", "One", ""))
-	w.commit()
-	r := newRig(t, w)
-	s := NewServer(r.x, w.tree)
-	put := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/findings/F1.md", "template": "finding",
-		"fields": map[string]any{"title": "Two"}}, Actor: "agent", Session: "s-41"}
-	put.Source = "learn"
-	if _, err := s.Ask(put); err != nil {
-		t.Fatalf("put: %v", err)
-	}
-	r.src.Write("docs/findings/F1.md")
-	b := r.burst()
-	if !slices.Equal(b.Changed, []string{"docs/findings/F1.md"}) {
-		t.Errorf("burst %+v; want the put item published", b)
-	}
-	if got := itemPaths(r.changed()); !slices.Equal(got, []string{"docs/findings/F1.md"}) {
-		t.Errorf("items/changed: %v", got)
-	}
-}
-
-// W6 (Q21.e): two state queries with no change between them compute once.
-func TestStateComputesOnce(t *testing.T) {
-	w := newWorld(t)
-	w.seed("docs/F12.md", item("F12", "One", ""))
-	w.commit()
-	r := newRig(t, w)
-	n := 0
-	state := func() any {
-		return r.x.State("step 6.3", func() any { n++; h, _ := r.x.Hash("docs/F12.md"); return h })
-	}
-	a, b := state(), state()
-	if n != 1 || a != b {
-		t.Errorf("two queries with no change: %d computes; want 1", n)
-	}
-	r.src.Write("docs/F12.md")
-	r.burst()
-	state()
-	if n != 1 {
-		t.Errorf("after a touch: %d computes; want still 1", n)
-	}
-	r.edit("docs/F12.md", item("F12", "Two", ""))
-	r.burst()
-	if c := state(); n != 2 || c == a {
-		t.Errorf("after an edit: %d computes, value %v; want 2 and the new hash", n, c)
-	}
-	if other := r.x.State("another", func() any { return 7 }); other != 7 {
-		t.Errorf("another key gives %v", other)
-	}
-}
-
 // W7 (Q21.d): at 50,000 items the work of one burst costs at most half of the time the window leaves, counted in
 // instructions (internal/testkit/cost). The wall time is in overhaul_test.go.
 func TestBurstAtFiftyThousand(t *testing.T) {
@@ -441,7 +368,7 @@ func TestBurstAtFiftyThousand(t *testing.T) {
 	cost.AtMost(t, "one burst", budget, func() { r.clock.Advance(Window); <-r.bursts })
 	r.clock.Advance(Window)
 	b := r.nextBurst()
-	if !slices.Equal(b.Changed, []string{"docs/R4242.md"}) || !slices.Equal(x.Search("quokka"), []string{"docs/R4242.md"}) {
+	if !slices.Equal(b.Changed, []string{"docs/R4242.md"}) || x.entries["docs/R4242.md"].Hash != sum(edit) {
 		t.Errorf("burst %+v; want the edit in the answers", b)
 	}
 }
