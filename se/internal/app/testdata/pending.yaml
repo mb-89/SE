@@ -1,0 +1,24 @@
+# What se does in the process of the caller, each with the packages of other modules that it calls and the open card that
+# will move it to its module. Every other command sends its request on the hub. requests_test.go reads this file.
+# The list only gets shorter: take a command off when it sends a request, and a package when no command calls it.
+
+# The number of commands.
+most: 26
+
+pending:
+  - card: "MOD1.12 #2760" # the hook door
+    commands: [hook]
+    packages: [checks, guard, learn, release, state, testsel]
+  - card: "MOD2 #2863" # they act on the folder, the chat or the terminal of the caller (cli.Here); a module has none of the three
+    commands: [new, push, release, retro]
+    packages: [checks, land, learn, process, state]
+  - card: "MOD2 #2863" # the server of the agent's tools, and the merge that se release starts
+    commands: [mcp, release-run]
+    packages: [mcp, release, state]
+  - card: "RG1.8 #2864" # the commands of iteration 1 (old.go), and a step of the process by its name
+    commands: [bench, change, check, config, correct, explain, findings, fits, house-rules, mode, raid, showcase, state,
+      step, "step <id>", test, trace, version]
+    packages: [checks, guidance, install, learn, state, testsel]
+  - card: "RG1.8 #2864" # no command of its own: the settings of every module in one table, which se config and se new read
+    commands: ["the table of the settings"]
+    packages: [checks, delegate, land, learn, state, vc]

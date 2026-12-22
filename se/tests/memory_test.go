@@ -16,6 +16,7 @@ import (
 
 	"se/internal/app"
 	"se/internal/checks"
+	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -25,6 +26,8 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/pages"
+	"se/internal/pages/data"
 	"se/internal/runme"
 	"se/internal/settings"
 	"se/tests/sandbox"
@@ -133,7 +136,9 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 func (m *memory) answer(x sio.IO) {
 	m.quiet()
 	x.Hub = hub.Kept(m.daemon)
-	for _, a := range app.Answerers() {
+	for _, a := range append(app.Answerers(), // and those that the daemon adds
+		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
+		app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })) {
 		if a.Module == checks.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
 			continue
 		}

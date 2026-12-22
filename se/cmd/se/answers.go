@@ -6,11 +6,21 @@ import (
 	"time"
 
 	"se/internal/app"
+	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/pages"
+	"se/internal/pages/data"
 )
+
+// answerers gives the answers that the daemon runs: those of the command line, of the pages and of the help.
+func answerers() []app.Answerer {
+	return append(app.Answerers(),
+		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
+		app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) }))
+}
 
 // answers is the part of the daemon that runs the answers a of one element in each workspace it opens. They run once,
 // in the daemon, whatever number of sessions and shells ask.
