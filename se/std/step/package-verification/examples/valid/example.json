@@ -1,0 +1,33 @@
+{
+  "id": "REC-1-PV1",
+  "title": "The reader",
+  "bottom_line": "Fail: a value has no unit.",
+  "overview": "The package of the reader against the checks of its card.",
+  "card": "REC-1",
+  "commit": "9abe9cd",
+  "result": "fail",
+  "checks": [
+    {
+      "id": "C1",
+      "check": "Both values are there.",
+      "source": "O2",
+      "result": "pass",
+      "evidence": "The test ran: 88 and 38.5."
+    },
+    {
+      "id": "C2",
+      "check": "Each value has a unit.",
+      "source": "F12",
+      "result": "fail",
+      "evidence": "The speed has none."
+    }
+  ],
+  "findings": [
+    {
+      "id": "V1",
+      "check": "C2",
+      "description": "The speed has no unit.",
+      "remedy": "Write km/h beside it."
+    }
+  ]
+}

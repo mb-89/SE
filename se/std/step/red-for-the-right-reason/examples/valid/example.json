@@ -1,0 +1,30 @@
+{
+  "id": "REC-1.RED1",
+  "title": "The unit of the speed",
+  "bottom_line": "Red: the record has no unit yet.",
+  "overview": "A test for the unit was written first and run once.",
+  "card": "REC-1",
+  "serves": [
+    "F12"
+  ],
+  "test": "reader_test.go::TestSpeedHasAUnit",
+  "command": "se test reader_test.go",
+  "exit_code": 1,
+  "shows": "The speed of a record has its unit.",
+  "run": "=== RUN TestSpeedHasAUnit\n    reader_test.go:12: the speed is \"88\"; want \"88 km/h\"\n--- FAIL: TestSpeedHasAUnit",
+  "assertion": "the speed is \"88\"; want \"88 km/h\"",
+  "questions": {
+    "R1": {
+      "met": "yes",
+      "evidence": "Line 12."
+    },
+    "R2": {
+      "met": "yes",
+      "evidence": "The output has no other error, and one test ran."
+    },
+    "R3": {
+      "met": "yes",
+      "evidence": "Nothing writes a unit yet."
+    }
+  }
+}

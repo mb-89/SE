@@ -1,0 +1,20 @@
+[
+  {"fault": "no card",
+   "patch": [{"op": "remove", "path": "/card"}],
+   "errors": [{"path": "/card", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a step with no check",
+   "patch": [{"op": "remove", "path": "/steps/1/check"}],
+   "errors": [{"path": "/steps/1/check", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a column of its own",
+   "patch": [{"op": "add", "path": "/steps/0/hours", "value": 3}],
+   "errors": [{"path": "/steps/0/hours", "rule": "doc.unknown", "says": ""}]},
+  {"fault": "no goal",
+   "patch": [{"op": "remove", "path": "/overview"}],
+   "errors": [{"path": "/overview", "rule": "doc.missing", "says": ""}]},
+  {"fault": "two steps S1",
+   "patch": [{"op": "replace", "path": "/steps/1/id", "value": "S1"}],
+   "errors": [{"path": "/steps", "rule": "doc.rule", "says": "ID of its own"}]},
+  {"fault": "two risks R1",
+   "patch": [{"op": "add", "path": "/risks/-", "value": {"id": "R1", "risk": "a", "answer": "b"}}],
+   "errors": [{"path": "/risks", "rule": "doc.rule", "says": "ID of its own"}]}
+]

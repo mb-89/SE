@@ -1,0 +1,32 @@
+{
+  "id": "DR-1",
+  "title": "Records go into a database",
+  "bottom_line": "A database in the car; a search takes a second.",
+  "overview": "The choice of the store after the matrix.",
+  "source": "step",
+  "card": "REC-1",
+  "serves": [
+    "F12"
+  ],
+  "status": "decided",
+  "question": "Where do the records go? The build starts now.",
+  "options": [
+    {
+      "id": "A1",
+      "option": "Do nothing: files.",
+      "for": "nothing to build",
+      "against": "slow to search"
+    },
+    {
+      "id": "A2",
+      "option": "A database.",
+      "for": "finds a record fast",
+      "against": "needs a backup"
+    }
+  ],
+  "chosen": "A2",
+  "why": "Engineers search each day; a backup is cheap.",
+  "consequences": [
+    "The card of the record gains a backup."
+  ]
+}

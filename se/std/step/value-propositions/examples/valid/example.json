@@ -1,0 +1,39 @@
+{
+  "id": "VP-SET",
+  "title": "The brake test record",
+  "bottom_line": "Test drivers save an hour for each test.",
+  "overview": "Two groups gain from one record of each test.",
+  "propositions": [
+    {
+      "id": "VP1",
+      "for_whom": "test drivers",
+      "need": "less writing after a test",
+      "offer": "a record that fills itself",
+      "benefit": "an hour less for each test",
+      "alternative": "a paper form"
+    },
+    {
+      "id": "VP2",
+      "for_whom": "engineers",
+      "need": "tests that compare",
+      "offer": "one form for all tests",
+      "benefit": "fewer repeated tests",
+      "alternative": "none"
+    }
+  ],
+  "support": [
+    {
+      "proposition": "VP1",
+      "basis": "evidence",
+      "source_or_test": "the times of ten tests"
+    },
+    {
+      "proposition": "VP2",
+      "basis": "assumption",
+      "source_or_test": "count the repeated tests for a month"
+    }
+  ],
+  "not_offered": [
+    "the plan of the tests"
+  ]
+}

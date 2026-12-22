@@ -1,0 +1,20 @@
+[
+  {"fault": "a likelihood of its own",
+   "patch": [{"op": "replace", "path": "/risks/0/likelihood", "value": "often"}],
+   "errors": [{"path": "/risks/0/likelihood", "rule": "doc.value", "says": "\"low\", \"medium\", \"high\""}]},
+  {"fault": "a response of its own",
+   "patch": [{"op": "replace", "path": "/risks/1/response", "value": "ignore"}],
+   "errors": [{"path": "/risks/1/response", "rule": "doc.value", "says": ""}]},
+  {"fault": "no cause",
+   "patch": [{"op": "remove", "path": "/risks/0/cause"}],
+   "errors": [{"path": "/risks/0/cause", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a low risk first",
+   "patch": [{"op": "replace", "path": "/risks/0/likelihood", "value": "low"}, {"op": "replace", "path": "/risks/0/impact", "value": "low"}],
+   "errors": [{"path": "/risks", "rule": "doc.rule", "says": "highest rating"}]},
+  {"fault": "one ID twice",
+   "patch": [{"op": "replace", "path": "/risks/1/id", "value": "R2"}],
+   "errors": [{"path": "/risks", "rule": "doc.rule", "says": "ID of its own"}]},
+  {"fault": "eleven risks",
+   "patch": [{"op": "add", "path": "/risks/-", "value": {"id": "R3", "risk": "r", "cause": "c", "likelihood": "low", "impact": "low", "response": "accept", "action": "a"}}, {"op": "add", "path": "/risks/-", "value": {"id": "R4", "risk": "r", "cause": "c", "likelihood": "low", "impact": "low", "response": "accept", "action": "a"}}, {"op": "add", "path": "/risks/-", "value": {"id": "R5", "risk": "r", "cause": "c", "likelihood": "low", "impact": "low", "response": "accept", "action": "a"}}, {"op": "add", "path": "/risks/-", "value": {"id": "R6", "risk": "r", "cause": "c", "likelihood": "low", "impact": "low", "response": "accept", "action": "a"}}, {"op": "add", "path": "/risks/-", "value": {"id": "R7", "risk": "r", "cause": "c", "likelihood": "low", "impact": "low", "response": "accept", "action": "a"}}, {"op": "add", "path": "/risks/-", "value": {"id": "R8", "risk": "r", "cause": "c", "likelihood": "low", "impact": "low", "response": "accept", "action": "a"}}, {"op": "add", "path": "/risks/-", "value": {"id": "R9", "risk": "r", "cause": "c", "likelihood": "low", "impact": "low", "response": "accept", "action": "a"}}, {"op": "add", "path": "/risks/-", "value": {"id": "R10", "risk": "r", "cause": "c", "likelihood": "low", "impact": "low", "response": "accept", "action": "a"}}, {"op": "add", "path": "/risks/-", "value": {"id": "R11", "risk": "r", "cause": "c", "likelihood": "low", "impact": "low", "response": "accept", "action": "a"}}],
+   "errors": [{"path": "/risks", "rule": "doc.rule", "says": "ten risks"}]}
+]

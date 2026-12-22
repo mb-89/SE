@@ -1,0 +1,23 @@
+[
+  {"fault": "no environment",
+   "patch": [{"op": "remove", "path": "/environment"}],
+   "errors": [{"path": "/environment", "rule": "doc.missing", "says": ""}]},
+  {"fault": "an unknown interface",
+   "patch": [{"op": "replace", "path": "/test_cases/0/interface", "value": "I4"}],
+   "errors": [{"path": "/test_cases/0/interface", "rule": "doc.value", "says": "I1"}]},
+  {"fault": "nothing to see",
+   "patch": [{"op": "replace", "path": "/test_cases/0/expected", "value": ""}],
+   "errors": [{"path": "/test_cases/0/expected", "rule": "doc.value", "says": ""}]},
+  {"fault": "a test that serves nothing here",
+   "patch": [{"op": "replace", "path": "/test_cases/0/serves", "value": "F99"}],
+   "errors": [{"path": "/test_cases/0/serves", "rule": "doc.value", "says": "F12"}]},
+  {"fault": "an interface with no test",
+   "patch": [{"op": "add", "path": "/interfaces/-", "value": {"id": "I2", "name": "a", "part_a": "b", "part_b": "c", "contract": "d"}}],
+   "errors": [{"path": "/test_cases", "rule": "doc.rule", "says": "has a test case"}]},
+  {"fault": "two interfaces I1",
+   "patch": [{"op": "add", "path": "/interfaces/-", "value": {"id": "I1", "name": "a", "part_a": "b", "part_b": "c", "contract": "d"}}],
+   "errors": [{"path": "/interfaces", "rule": "doc.rule", "says": "ID of its own"}]},
+  {"fault": "two tests T1",
+   "patch": [{"op": "replace", "path": "/test_cases/1/id", "value": "T1"}],
+   "errors": [{"path": "/test_cases", "rule": "doc.rule", "says": "ID of its own"}]}
+]

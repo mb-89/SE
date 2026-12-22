@@ -1,0 +1,43 @@
+{
+  "id": "CC-1",
+  "title": "Stories against elements",
+  "bottom_line": "One contradiction: two names for the reader.",
+  "overview": "The stories and the element structure were compared after the last change.",
+  "verdict": "inconsistent",
+  "sources": [
+    {
+      "id": "S1",
+      "document": "the stories",
+      "version": "2"
+    },
+    {
+      "id": "S2",
+      "document": "the element structure",
+      "version": "1"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "C1",
+      "statement": "The page shows the values.",
+      "source_a": "S1",
+      "source_b": "S2",
+      "result": "consistent"
+    },
+    {
+      "id": "C2",
+      "statement": "The reader takes the values.",
+      "source_a": "S1",
+      "source_b": "S2",
+      "result": "inconsistent",
+      "finding": "F1"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "description": "The stories call the reader a logger.",
+      "remedy": "Write reader in the stories."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "GP-5",
+  "title": "Chapter 5",
+  "bottom_line": "Both items hold; one point goes to the reviewer.",
+  "overview": "The chapter chose the store of the records.",
+  "step": "5.7",
+  "passes_when": [
+    {
+      "item": "Each choice has a record.",
+      "output": "ch5/decision-record/DR-1.md"
+    },
+    {
+      "item": "Each part fits its budget.",
+      "output": "ch5/allocation-and-fit/AL1.md"
+    }
+  ],
+  "points_from_earlier_chapters": [
+    {
+      "point": "Ask the drivers about the store.",
+      "from": "gate-4",
+      "state": "open"
+    }
+  ],
+  "start_reading": "DR-1, then AL1",
+  "stays_open": [
+    "N-12: is the page fast enough on an old phone?"
+  ]
+}

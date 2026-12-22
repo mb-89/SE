@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 426
+most: 480
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -128,6 +128,7 @@ waiting:
       - internal/pages/data.ReadBack
       - internal/pages/frame.Frame.Build
   - {card: "PG2.1 #2558", parts: [internal/pages/view]}
+  - {card: "PG2.3 #2560", parts: [internal/pages/forms/widgets]}
   - {card: "PG2.2 #2559", parts: [internal/pages/save]}
   - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
   - card: "VC3.2, the forge door for pull requests and releases"

@@ -1,0 +1,42 @@
+{
+  "id": "ES-1",
+  "title": "Parts of the record",
+  "bottom_line": "Two parts: the reader and the page.",
+  "overview": "The record is split where the car ends and the person starts.",
+  "element": "record",
+  "parent": "test-tools",
+  "sub_elements": [
+    {
+      "id": "reader",
+      "name": "Reader",
+      "responsibility": "takes the values from the car"
+    },
+    {
+      "id": "page",
+      "name": "Page",
+      "responsibility": "shows them"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "values",
+      "from": "reader",
+      "to": "page",
+      "what": "the values of one test"
+    }
+  ],
+  "carries": [
+    "F12",
+    "QR1"
+  ],
+  "allocation": [
+    {
+      "requirement": "F12",
+      "sub_element": "reader"
+    },
+    {
+      "requirement": "QR1",
+      "sub_element": "page"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+[
+  {"fault": "no story",
+   "patch": [{"op": "remove", "path": "/story"}],
+   "errors": [{"path": "/story", "rule": "doc.missing", "says": ""}]},
+  {"fault": "an empty cell",
+   "patch": [{"op": "replace", "path": "/usages/0/gets", "value": ""}],
+   "errors": [{"path": "/usages/0/gets", "rule": "doc.value", "says": ""}]},
+  {"fault": "no evidence",
+   "patch": [{"op": "remove", "path": "/questions/C2/evidence"}],
+   "errors": [{"path": "/questions/C2/evidence", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a step that is no number",
+   "patch": [{"op": "replace", "path": "/usages/0/story_step", "value": "first"}],
+   "errors": [{"path": "/usages/0/story_step", "rule": "doc.value", "says": ""}]},
+  {"fault": "two usages U1",
+   "patch": [{"op": "replace", "path": "/usages/1/id", "value": "U1"}],
+   "errors": [{"path": "/usages", "rule": "doc.rule", "says": "ID of its own"}]}
+]

@@ -1,0 +1,17 @@
+[
+  {"fault": "an ID of another form",
+   "patch": [{"op": "replace", "path": "/id", "value": "Q1"}],
+   "errors": [{"path": "/id", "rule": "doc.value", "says": ""}]},
+  {"fault": "no stimulus",
+   "patch": [{"op": "remove", "path": "/stimulus"}],
+   "errors": [{"path": "/stimulus", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a measure with no number",
+   "patch": [{"op": "replace", "path": "/response_measure", "value": "fast"}],
+   "errors": [{"path": "/response_measure", "rule": "doc.value", "says": ""}]},
+  {"fault": "a priority of its own",
+   "patch": [{"op": "replace", "path": "/priority", "value": "high"}],
+   "errors": [{"path": "/priority", "rule": "doc.value", "says": "\"must\", \"should\", \"could\""}]},
+  {"fault": "a placeholder",
+   "patch": [{"op": "replace", "path": "/artifact", "value": "<the part of the system that is hit>"}],
+   "errors": [{"path": "/artifact", "rule": "doc.value", "says": ""}]}
+]

@@ -1,0 +1,62 @@
+{
+  "id": "MB1",
+  "title": "The brake test record",
+  "bottom_line": "Two parameters, one variant to carry on.",
+  "overview": "The box combines the store and the page.",
+  "draws_on": [
+    "FS-1"
+  ],
+  "parameters": [
+    {
+      "id": "P1",
+      "parameter": "store the values",
+      "source": "FS-1"
+    },
+    {
+      "id": "P2",
+      "parameter": "show the values",
+      "source": "FS-1"
+    }
+  ],
+  "options": [
+    {
+      "id": "P1.a",
+      "parameter": "P1",
+      "option": "a file"
+    },
+    {
+      "id": "P1.b",
+      "parameter": "P1",
+      "option": "a database"
+    },
+    {
+      "id": "P2.a",
+      "parameter": "P2",
+      "option": "a page"
+    },
+    {
+      "id": "P2.b",
+      "parameter": "P2",
+      "option": "a print",
+      "note": "needs a printer"
+    }
+  ],
+  "incompatible": [
+    {
+      "id": "X1",
+      "one": "P1.b",
+      "other": "P2.b",
+      "reason": "The printer reads files only."
+    }
+  ],
+  "variants": [
+    {
+      "id": "V1",
+      "options": [
+        "P1.b",
+        "P2.a"
+      ],
+      "rationale": "It finds a record fast."
+    }
+  ]
+}

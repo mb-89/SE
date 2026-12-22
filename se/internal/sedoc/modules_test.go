@@ -99,7 +99,7 @@ func TestCompanyTightens(t *testing.T) {
 	if got := c.Valid["rigs.json"]; got == nil || len(c.Check(got, Complete)) != 0 {
 		t.Fatalf("acme/pugh refuses its own example")
 	}
-	if c.Ref() != "acme/pugh@1.0.0" || len(c.Ancestry) == 0 || c.Ancestry[0] != "se-std/pugh@1.0.0" {
+	if c.Ref() != "acme/pugh@1.0.0" || len(c.Ancestry) == 0 || c.Ancestry[0] != "se-std/pugh@1.1.0" {
 		t.Fatalf("ref %s, ancestry %v", c.Ref(), c.Ancestry)
 	}
 }

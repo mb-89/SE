@@ -1,0 +1,50 @@
+{
+  "id": "PT-1",
+  "title": "The brake test record",
+  "bottom_line": "The idea holds, but the cost is a guess.",
+  "overview": "The PR-FAQ of the record was asked eight hard questions.",
+  "tests": "PF-1",
+  "tests_version": "2",
+  "verdict": "revise",
+  "questions": {
+    "P1": {
+      "met": "yes",
+      "evidence": "Test drivers."
+    },
+    "P2": {
+      "met": "yes",
+      "evidence": "Ten tests, an hour of writing each."
+    },
+    "P3": {
+      "met": "yes",
+      "evidence": "A paper form."
+    },
+    "P4": {
+      "met": "yes",
+      "evidence": "The new sensors come in spring."
+    },
+    "P5": {
+      "met": "yes",
+      "evidence": "That a driver trusts it: three tests side by side."
+    },
+    "P6": {
+      "met": "no",
+      "blocks": true,
+      "evidence": "The text gives no number."
+    },
+    "P7": {
+      "met": "partly",
+      "evidence": "The answer on failed sensors is one word."
+    },
+    "P8": {
+      "met": "yes",
+      "evidence": "A driver who writes both."
+    }
+  },
+  "changes": [
+    {
+      "question": "P6",
+      "change": "Give the cost of a year."
+    }
+  ]
+}

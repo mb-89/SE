@@ -1,0 +1,40 @@
+{
+  "id": "DR-1-DC",
+  "title": "Where the record is stored",
+  "bottom_line": "One must and two weighted criteria.",
+  "overview": "The decision is about the store; its price is another decision.",
+  "decision": "DR-1",
+  "serves": [
+    "F12",
+    "Q3"
+  ],
+  "must": [
+    {
+      "id": "M1",
+      "criterion": "A record stays for ten years.",
+      "test": "The contract of the store says so.",
+      "source": "F12",
+      "why": "The law asks for it."
+    }
+  ],
+  "weighted": [
+    {
+      "id": "W1",
+      "criterion": "A record is found fast.",
+      "measure": "seconds to find one",
+      "scale": "0 is a minute, 5 is a second",
+      "weight": 70,
+      "source": "Q3",
+      "why": "Engineers search each day."
+    },
+    {
+      "id": "W2",
+      "criterion": "It needs little care.",
+      "measure": "hours in a month",
+      "scale": "0 is ten, 5 is none",
+      "weight": 30,
+      "source": "Q3",
+      "why": "Nobody has the time."
+    }
+  ]
+}

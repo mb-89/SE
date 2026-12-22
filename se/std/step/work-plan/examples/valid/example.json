@@ -1,0 +1,28 @@
+{
+  "id": "REC-1.plan",
+  "title": "The reader",
+  "bottom_line": "Two steps: read, then check.",
+  "overview": "The work delivers the values of one test in a file.",
+  "card": "REC-1",
+  "steps": [
+    {
+      "id": "S1",
+      "step": "Read the bus.",
+      "delivers": "two values",
+      "check": "a test with a recorded bus"
+    },
+    {
+      "id": "S2",
+      "step": "Check the values.",
+      "delivers": "a list of what is missing",
+      "check": "a test with no speed"
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "risk": "Another car has another bus.",
+      "answer": "Ask for its name first."
+    }
+  ]
+}

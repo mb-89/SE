@@ -1,0 +1,30 @@
+{
+  "id": "CR-1",
+  "title": "The record names the road",
+  "bottom_line": "One field more; the page follows.",
+  "overview": "The record gains the road surface.",
+  "requested_by": "engineer",
+  "changes": [
+    {
+      "item": "F12",
+      "now": "speed and distance",
+      "after": "speed, distance and road",
+      "effect": "Old records have no road."
+    }
+  ],
+  "reason": "Two tests on different roads looked alike.",
+  "must_follow": [
+    "the page"
+  ],
+  "shown_by": [
+    "T3"
+  ],
+  "questions": {
+    "R1": {
+      "met": "yes",
+      "evidence": "One field."
+    }
+  },
+  "decision": "open",
+  "decision_reason": "It waits for the price of the sensor."
+}
