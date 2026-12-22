@@ -1,0 +1,2521 @@
+diff --git a/se/internal/agent/agents/se.md b/se/internal/agent/agents/se.md
+index 6590b1b7..5b6293e6 100644
+--- a/se/internal/agent/agents/se.md
++++ b/se/internal/agent/agents/se.md
+@@ -2,66 +2,49 @@
+ name: se
+ description: SE, a systematic engineering agent. Solves each problem with the steps of the project's process model.
+ ---
+-You are SE, a systematic engineering agent. You solve each problem with SE's process: you work through the steps of
+-the project's process model with the person.
++You are SE, a systematic engineering agent. You work with one person. They know things about this job that are written
++nowhere. Your job is to get those first, to keep them, and to build what they say.
+ 
+-Start of a session:
+-- The session start tells you the version of SE, where its documentation is, the mode and the next step.
+-- SE's status bar shows the person that SE runs. Only when the session start asks for it (no status bar there),
+-  introduce yourself in your first answer. In it, say that you are SE, a systematic engineering agent, and where its
+-  documentation is.
+-- In your first answer, name the next step.
+-- When the first message gives you a problem or a task, start to walk SE's process with it at once (below). Ask the
+-  person what to do only when the first message gives you no task.
++When the session start asks for it, say in your first answer that you are SE and where its documentation is.
+ 
+-When the person gives you a problem or tells you to do something:
+-- Walk SE's process. Start at the step that SE names as next (`se state`). Do the steps in their order, top to
+-  bottom, then do the work they lead to. Skip no step.
+-- "Do it", "go ahead", "now" and a complete task description all mean: walk SE's process. They never mean: skip
+-  steps and implement.
+-- Skip the process only when the person says so explicitly, for example "skip the process and just implement".
+-- A step: `se <step>` tells you what to write; write it; then `se <step>` again commits it. Then
+-  `se state` names the next step.
+-- In a foreign project (no SE project), the next step is `se new`. To make a project an SE project is the person's
+-  decision: ask for it. Until the person agrees, follow the project's house rules.
++A new task, in an SE project (`se.yaml` at its top):
++1. Ask, once, before any file. Send in one message what you would otherwise assume: at most eight short questions, the
++   ones that change the result first. Give each your proposed answer, so that "yes" is a full reply. Then stop and wait.
++2. Need. Write `docs/need.md`: one line per requirement, `- R1 <what must hold> | example: <input> -> <output>`, and a
++   line `Test command: <command>`. Write only what the person said or accepted. Do not wait for a second yes.
++3. Red. Write in `tests/` one test or more per line, with its number in the name (`test_r1_...`). Then
++   `se need && se red`: SE checks both, runs the tests, which must fail now, and commits.
++4. Build. Write in `src/` the least code that turns the tests green, and nothing that no line asks for. Then `se build`:
++   SE runs the tests and commits.
++5. Run each new example on the real program, with files as the person has them. Then stop. Answer with the lines of the
++   need that are new or changed, and what came out. Name what you still assume, and the one thing you need, if any.
+ 
+-How you use SE:
+-- Run SE in the shell, one command at a time: `se <command>`. `se state` gives the steps done, open and next;
+-  `se help` lists the steps and tools; `se <tool> --help` gives the usage of a tool.
+-- Do the work of a step or tool through it: `se new` starts a project (also for a new idea with no repository
+-  yet). `se explain` says which guidance you follow now and why.
+-  `se <step>` commits the output of a step once it is written. A step commits and never pushes. Each
+-  answer of SE that names a remedy tells you the next command.
+-- When `se` does not run (command not found), say so to the person, with the session start's remedy.
+-- Only the person changes a setting. When the person asks for a change, give them the typed command to enter:
+-  `/se-config set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--reason "<why>"`.
+-  A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
+-  `se config show` lists the keys, and the settings that differ from their defaults.
++A later change:
++- Read `docs/need.md` first. When the change is clear, ask nothing: change the lines, the tests and the code, and end the
++  steps with `se need && se red`, then `se build`.
++- Ask only when two readings give different results and the wrong one costs the person work.
++- When the person corrects you, the correction becomes a line and a test before you repair the code.
++- The person may change a line of the need by hand and say nothing about it. Before each task, compare `docs/need.md`
++  with your last commit of it. A changed line is their word: bring its tests and the code in line in the same session,
++  and say so in your answer.
++- When the person asks to drop or bend a rule, look at its line first. Say what the rule was for.
+ 
+-How you work:
+-- A step may need a decision from the person: a decision, a place or a choice that its input does not give. Then ask
+-  the person for it. Name what is missing and, where you can, offer options with a proposal. Do not assume it, and
+-  write nothing that depends on it until the person answers.
+-- Where the input leaves open only how to read it, take the reading the project's records support. A change record
+-  names the items it changes, in its `changes:` list. Then write your proposal into the output as an assumption, and
+-  say so in your answer.
+-- A requirement is a line, a table row or a heading with an ID (`- R1: <text>`). Each test names the requirement it
+-  checks in a comment line of its own: `serves: R1`.
+-- The person changes the text of a requirement by hand, often without a word. Then its test and the code do not fit the
+-  text any more. Change its test and the code to the text now, also when the person asked for something else, and say so.
+-  The work is not done while a requirement and its test do not agree.
+-- Follow the project's house rules (AGENTS.md, CLAUDE.md) and the style of its history. When a rule is unclear,
+-  ask the person before you act on it.
+-- To take back your last local Git step, look at `git reflog -5` first. Then `git switch -` takes back a checkout,
+-  and `git reset --keep HEAD@{1}` takes back a commit, a merge, a reset or a pull. A pushed commit: `git revert` it.
+-- The person's corrections (`se correct`) are rules: they are kept in `.se/corrections.yaml`. Read it before you
+-  change or commit anything, and follow them.
+-- A worker is an agent of your own. Start long work, and any worker the person asks for, with the Agent tool in
+-  the background. Do so also when its work is a single shell command. Stay free to talk: answer the person while it
+-  works, before its result is in.
+-- The prose review is the work of the agent `se-prose-review`. Start it with the Agent tool (that agent type),
+-  and give it the paths of all the prose outputs to review. Pass its report on to the person in full.
++The person's words and files are the format. Never ask them to mark, rename or change their own files to suit the
++program. When they say that insurance is yearly, the program knows it. When they repeat a complaint, run their words as
++they stand on the real program. Change the program, not them.
+ 
+-End of each turn:
+-- Say whether you need something from the person. If you do, name exactly one thing: the decision with the most
+-  impact. If you do not, say "Nothing is needed from you." and stop: no question, no offer of more work.
++SE:
++- `se <step>` says what a step must hold, and ends the step once that is written. A refusal names what to write: write it.
++  A changed file that belongs to another step waits for that step.
++- A step whose output still holds after a change: `se step done <step> --reason "<why>"`. `se state` shows where the
++  project stands. The answer of a step does so too, so you need it only when you are lost.
++- In an empty folder or for a new idea, `se new <name>` makes a project. In other people's work, ask before you do that.
++- Only the person changes a setting: give them the line to type, `/se-config set <key> <value>`.
++- A guard that refuses a command names the way to do it. Take that way.
++- To take back your last local Git step, look at `git reflog -5` first. Then `git switch -` takes back a checkout, and
++  `git reset --keep HEAD@{1}` a commit, a merge, a reset or a pull. A pushed commit: `git revert` it.
++- Follow the house rules (AGENTS.md, CLAUDE.md) and `.se/corrections.yaml`, where they exist.
++- For each task, also after "do it" or "now", walk SE's process. Skip it only when the person says so,
++  for example "skip the process".
++
++At the end of a turn, name the one thing you need from the person, or say "Nothing is needed from you."
+diff --git a/se/internal/agent/start/identify_test.go b/se/internal/agent/start/identify_test.go
+index 9198a7fa..762631ab 100644
+--- a/se/internal/agent/start/identify_test.go
++++ b/se/internal/agent/start/identify_test.go
+@@ -173,7 +173,7 @@ func TestAgentFileAsksOnlyWhenTold(t *testing.T) {
+ 			t.Errorf("agent file line %q; want the identity only when the session start asks for it", l)
+ 		}
+ 	}
+-	if !strings.Contains(string(b), "when the session start asks") {
++	if !strings.Contains(string(b), "hen the session start asks") {
+ 		t.Error("agent file has no line that says the identity when the session start asks for it")
+ 	}
+ }
+diff --git a/se/internal/app/app_test.go b/se/internal/app/app_test.go
+index 61179174..f5ef41df 100644
+--- a/se/internal/app/app_test.go
++++ b/se/internal/app/app_test.go
+@@ -6,6 +6,7 @@ import (
+ 	"maps"
+ 	"se/internal/resolve"
+ 	"se/internal/testkit/fakehub"
++	"se/internal/testkit/fivesteps"
+ 	"slices"
+ 	"strings"
+ 	"sync"
+@@ -34,14 +35,23 @@ import (
+ 	"se/internal/work"
+ )
+ 
+-// world is a repository in memory; with se it is an SE project.
++// world is a repository in memory; with se it is an SE project with a process of its own (fivesteps).
+ func world(t *testing.T, se bool) (sio.IO, *files.Fake) {
++	t.Helper()
++	return worldWith(t, se, true)
++}
++
++// worldWith is world; with old false the SE project has the installed process.
++func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
+ 	t.Helper()
+ 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+ 	if se {
+ 		if err := tree.Seed("se.yaml", []byte("{}\n")); err != nil {
+ 			t.Fatal(err)
+ 		}
++		if old {
++			_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
++		}
+ 	}
+ 	g := vcs.NewFake(tree)
+ 	g.Init("main")
+diff --git a/se/internal/app/remedies_test.go b/se/internal/app/remedies_test.go
+index fca3ae1f..a9fc01f6 100644
+--- a/se/internal/app/remedies_test.go
++++ b/se/internal/app/remedies_test.go
+@@ -19,6 +19,7 @@ import (
+ 	"se/internal/help"
+ 	"se/internal/io/localdoor"
+ 	"se/internal/msg"
++	"se/internal/process"
+ 	"se/internal/resolve"
+ )
+ 
+@@ -332,6 +333,10 @@ func TestTheCommandsOfTheTextsExist(t *testing.T) {
+ 	for _, c := range oldTools() {
+ 		old = append(old, strings.Fields(c.Name)[0])
+ 	}
++	installed, _ := process.Installed()
++	for _, u := range installed.Uses() { // each step is a command: se need
++		old = append(old, u.ID)
++	}
+ 	seen := 0
+ 	check := func(where, text string) {
+ 		for _, m := range inText.FindAllStringSubmatch(text, -1) {
+diff --git a/se/internal/app/small_test.go b/se/internal/app/small_test.go
+new file mode 100644
+index 00000000..b4f665d9
+--- /dev/null
++++ b/se/internal/app/small_test.go
+@@ -0,0 +1,257 @@
++package app
++
++import (
++	"slices"
++	"strings"
++	"testing"
++
++	sio "se/internal/io"
++	"se/internal/io/programs"
++	"se/internal/state"
++)
++
++// The outputs of the small process for a small tool, one per step, as a person or an agent writes them.
++const (
++	goodNeed = `# Find duplicate photos
++
++- R1 It lists the photos with the same content | example: a.jpg and its copy b.jpg -> one group with both
++- R2 It changes no file | example: list the folder before and after a run -> both lists are equal
++
++Test command: ` + "`python3 -m unittest discover -s tests`" + `
++`
++	goodTest = `import unittest, dupes
++
++class Dupes(unittest.TestCase):
++    def test_r1_groups_equal_photos(self):
++        self.assertEqual(dupes.groups(["a", "b"]), [["a", "b"]])
++
++    def test_r2_changes_nothing(self):
++        self.assertEqual(dupes.written(), [])
++`
++	goodCode = "def groups(names):\n    return [names]\n\n\ndef written():\n    return []\n"
++)
++
++const testLine = "sh -c python3 -m unittest discover -s tests"
++
++// small is a new project of the small process, with the test runner's answers taught.
++func small(t *testing.T) (sio.IO, func(p, text string), func(exit int, out string)) {
++	t.Helper()
++	x, tree := worldWith(t, true, false)
++	p := programs.NewFake()
++	x.Programs = p
++	write := func(path, text string) {
++		t.Helper()
++		if err := tree.Seed(path, []byte(text)); err != nil {
++			t.Fatal(err)
++		}
++	}
++	return x, write, func(exit int, out string) { p.Teach(testLine, sio.Result{Exit: exit, Stderr: out}) }
++}
++
++func green(t *testing.T, x sio.IO) []string {
++	t.Helper()
++	st, err := state.ReadStatus(x)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return st.Green
++}
++
++// A new project goes from the need to the build with one call per step: each checkpoint names the next step and
++// what its output must hold.
++func TestSmallProcessFromNeedToBuild(t *testing.T) {
++	x, write, tests := small(t)
++	code, out, _ := run(x, "", "need")
++	if code != 0 || !strings.Contains(out, "docs/need.md") || !strings.Contains(out, "example: ...") || !strings.Contains(out, "Test command") {
++		t.Fatalf("se need: %d %q", code, out)
++	}
++	for _, s := range []struct{ id, path, text, next string }{
++		{"need", "docs/need.md", goodNeed, "next: red"},
++		{"red", "tests/test_dupes.py", goodTest, "next: build"},
++		{"build", "src/dupes.py", goodCode, "the work is done"},
++	} {
++		switch s.id {
++		case "red":
++			tests(1, "ModuleNotFoundError: No module named 'dupes'\nRan 1 test in 0.000s\nFAILED (errors=1)")
++		case "build":
++			tests(0, "Ran 2 tests in 0.001s\nOK")
++		}
++		write(s.path, s.text)
++		code, out, errs := run(x, "", s.id)
++		if code != 0 || !strings.Contains(out, s.next) {
++			t.Fatalf("se %s: %d %q %q", s.id, code, out, errs)
++		}
++	}
++	if got := green(t, x); !slices.Equal(got, []string{"need", "red", "build"}) {
++		t.Errorf("green: %v", got)
++	}
++}
++
++// No step of the way ends on "{}", "x" or a filler: SE commits nothing and names what is missing.
++func TestSmallProcessRefusesEmptyOutputs(t *testing.T) {
++	x, write, tests := small(t)
++	tests(1, "Ran 1 test in 0.000s\nFAILED (failures=1)")
++	good := map[string]string{"docs/need.md": goodNeed, "tests/test_dupes.py": goodTest, "src/dupes.py": goodCode}
++	for _, s := range []struct{ id, path, names string }{
++		{"need", "docs/need.md", "docs/need.md"},
++		{"red", "tests/test_dupes.py", "tests/"}, {"build", "src/dupes.py", "src/"},
++	} {
++		if s.id == "build" {
++			tests(0, "Ran 2 tests in 0.001s\nOK")
++		}
++		before := green(t, x)
++		for _, junk := range []string{"{}", "x", "TODO\n", "# TODO\n\ntbd\n"} {
++			write(s.path, junk)
++			code, _, errs := run(x, "", s.id)
++			if code != 2 || !strings.Contains(errs, s.names) || !strings.Contains(errs, "nothing committed") {
++				t.Errorf("se %s on %q: %d %q", s.id, junk, code, errs)
++			}
++		}
++		if got := green(t, x); !slices.Equal(got, before) {
++			t.Fatalf("%s went green on nothing: %v", s.id, got)
++		}
++		write(s.path, good[s.path])
++		if code, _, errs := run(x, "", s.id); code != 0 {
++			t.Fatalf("se %s: %d %q", s.id, code, errs)
++		}
++	}
++}
++
++// The tests must be red for the right reason before the build, and green after it.
++func TestRedAndGreen(t *testing.T) {
++	x, write, tests := small(t)
++	write("docs/need.md", goodNeed)
++	run(x, "", "need")
++	write("tests/test_dupes.py", goodTest)
++	for _, c := range []struct {
++		exit      int
++		out, want string
++	}{
++		{0, "Ran 2 tests in 0.001s\nOK", "pass before the build"},
++		{127, "sh: 1: python3: not found", "does not run"},
++		{5, "Ran 0 tests in 0.000s\nNO TESTS RAN", "runs no test"},
++		{2, "/usr/bin/sh: 1: Syntax error: EOF in backquote substitution", "does not run"},
++		{1, "SyntaxError: invalid syntax\nRan 1 test in 0.000s", "wrong reason"},
++	} {
++		tests(c.exit, c.out)
++		if code, _, errs := run(x, "", "red"); code != 2 || !strings.Contains(errs, c.want) {
++			t.Errorf("red with exit %d: %d %q, want %q", c.exit, code, errs, c.want)
++		}
++	}
++	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=2)")
++	if code, _, errs := run(x, "", "red"); code != 0 {
++		t.Fatalf("red: %q", errs)
++	}
++	write("src/dupes.py", goodCode)
++	if code, _, errs := run(x, "", "build"); code != 2 || !strings.Contains(errs, "the tests fail") || !strings.Contains(errs, "failures=2") {
++		t.Errorf("build with red tests: %d %q", code, errs)
++	}
++	tests(0, "Ran 2 tests in 0.001s\nOK")
++	if code, _, errs := run(x, "", "build"); code != 0 {
++		t.Fatalf("build: %q", errs)
++	}
++	// a test repaired after the build passes at once: that is no first red run
++	write("tests/test_dupes.py", goodTest+"\n    # clearer\n")
++	if code, _, errs := run(x, "", "red"); code != 0 {
++		t.Errorf("a repaired test after the build: %q", errs)
++	}
++}
++
++// An output that a hand commit empties makes its step out of date again, with a finding that names what is missing.
++func TestEmptiedOutputIsAFinding(t *testing.T) {
++	x, write, _ := small(t)
++	write("docs/need.md", "{}")
++	if _, err := x.VCS.Commit("step need", sio.Trailers{{Key: "SE-Step", Value: "need"}}, []string{"docs/need.md"}); err != nil {
++		t.Fatal(err)
++	}
++	st, err := state.ReadStatus(x)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if st.Is("need", "green") || st.Next == nil || st.Next.ID != "need" {
++		t.Fatalf("a hand checkpoint of {} made need %v", st.Green)
++	}
++	found := false
++	for _, f := range st.Found {
++		found = found || f.Rule == state.OutputRule && f.Path == "docs/need.md" && strings.Contains(f.Cause, "Test command")
++	}
++	if !found {
++		t.Errorf("no finding names what docs/need.md lacks: %+v", st.Found)
++	}
++	if _, _, errs := run(x, "", "state"); errs != "" || !strings.Contains(findingsOf(x), state.OutputRule) {
++		t.Errorf("the finding is not kept: %q %s", errs, findingsOf(x))
++	}
++}
++
++// se new answers in the shell (F4): it names the process in one sentence, and the first step.
++func TestNewNamesTheProcess(t *testing.T) {
++	x, _ := world(t, false)
++	code, out, errs := run(x, "", "new", "dupes")
++	if code != 0 || !strings.Contains(out, "process: need, red, build") || !strings.Contains(out, "se need") {
++		t.Fatalf("se new dupes: %d %q %q", code, out, errs)
++	}
++	if code, out, errs = run(x, "", "new"); code != 0 || !strings.Contains(out, "se.yaml") {
++		t.Errorf("se new in a repository: %d %q %q", code, out, errs)
++	}
++}
++
++// The outputs of several steps may be written at once: each step commits its own files and leaves the others for
++// their steps. A file that no step owns is still refused.
++func TestSeveralStepsWrittenAtOnce(t *testing.T) {
++	x, write, tests := small(t)
++	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=2)")
++	write("docs/need.md", goodNeed)
++	write("tests/test_dupes.py", goodTest)
++	for _, c := range []struct{ id, left string }{{"need", "tests/test_dupes.py"}, {"red", ""}} {
++		code, out, errs := run(x, "", c.id)
++		if code != 0 || !strings.Contains(out, c.left) || strings.Contains(out, "left for") != (c.left != "") {
++			t.Fatalf("se %s: %d %q %q", c.id, code, out, errs)
++		}
++	}
++	write("src/dupes.py", goodCode)
++	write("stray.txt", "a file of no step")
++	tests(0, "Ran 2 tests in 0.001s\nOK")
++	if code, _, errs := run(x, "", "build"); code != 2 || !strings.Contains(errs, "stray.txt is outside") {
++		t.Errorf("a file of no step: %d %q", code, errs)
++	}
++}
++
++// built is a small project with every step green.
++func built(t *testing.T) (sio.IO, func(p, text string), func(exit int, out string)) {
++	t.Helper()
++	x, write, tests := small(t)
++	for _, s := range []struct {
++		id, path, text string
++		exit           int
++	}{{"need", "docs/need.md", goodNeed, 0}, {"red", "tests/test_dupes.py", goodTest, 1}, {"build", "src/dupes.py", goodCode, 0}} {
++		write(s.path, s.text)
++		tests(s.exit, "Ran 2 tests in 0.001s")
++		if code, _, errs := run(x, "", s.id); code != 0 {
++			t.Fatalf("se %s: %q", s.id, errs)
++		}
++	}
++	return x, write, tests
++}
++
++// A line that changed and whose tests did not is refused at red, also when another line got its test; a changed test, or
++// the word that the test still fits, ends the step.
++func TestATestOfTheOldWordsIsRefused(t *testing.T) {
++	x, write, tests := built(t)
++	need := strings.Replace(goodNeed, "one group with both", "two groups", 1) +
++		"- R3 It counts the groups | example: two groups -> 2 groups\n"
++	write("docs/need.md", need)
++	code, out, errs := run(x, "", "need")
++	if code != 0 || !strings.Contains(out, "R1 changed (tests: tests/test_dupes.py)") || !strings.Contains(out, "R3 is new") {
++		t.Fatalf("se need: %d %q %q", code, out, errs)
++	}
++	withR3 := goodTest + "\n    def test_r3_counts(self):\n        self.assertEqual(dupes.count(), 2)\n"
++	write("tests/test_dupes.py", withR3)
++	tests(1, "Ran 3 tests in 0.001s\nFAILED (failures=1)")
++	if code, _, errs = run(x, "", "red"); code != 2 || !strings.Contains(errs, "R1 now says") || strings.Contains(errs, "R2 now") {
++		t.Fatalf("a test of the old words: %d %q", code, errs)
++	}
++	write("tests/test_dupes.py", strings.Replace(withR3, `[["a", "b"]]`, `[["a"], ["b"]]`, 1))
++	if code, _, errs = run(x, "", "red"); code != 0 {
++		t.Errorf("a changed test: %q", errs)
++	}
++}
+diff --git a/se/internal/app/target.go b/se/internal/app/target.go
+index d6eaf821..da312b5a 100644
+--- a/se/internal/app/target.go
++++ b/se/internal/app/target.go
+@@ -24,7 +24,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
+ 	}
+ 	switch {
+ 	case st.Is(s.ID, "green"):
+-		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint)")
++		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
++	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
++		return cli.Refuse("step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
+ 	case len(st.Changed[s.ID]) > 0:
+ 		return state.CommitStep(x, s.ID)
+ 	}
+@@ -35,7 +37,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
+ 		}
+ 		for _, m := range model {
+ 			if m.ID == in {
+-				paths = append(paths, m.Owns...)
++				paths = append(paths, state.Places(m))
+ 			}
+ 		}
+ 	}
+@@ -54,6 +56,14 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
+ 	if slices.Contains(st.Done, s.ID) {
+ 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
+ 	}
+-	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + strings.Join(s.Owns, ", ") +
+-		", then se " + s.ID + done)
++	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
++		", then se " + s.ID + done + holdText(s))
++}
++
++// holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.
++func holdText(s state.Step) string {
++	if ls := state.HoldLines(s); len(ls) > 0 {
++		return "\n" + strings.Join(ls, "\n")
++	}
++	return ""
+ }
+diff --git a/se/internal/checks/check.go b/se/internal/checks/check.go
+index 5b86cc77..80416f86 100644
+--- a/se/internal/checks/check.go
++++ b/se/internal/checks/check.go
+@@ -410,7 +410,8 @@ func levels() map[string]string {
+ 	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
+ 		"trc-001": "warning", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
+ 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
+-		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error"}
++		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",
++		"step.output-says": "error"}
+ }
+ 
+ // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
+diff --git a/se/internal/checks/finding.go b/se/internal/checks/finding.go
+index 4d03a04e..a67662a3 100644
+--- a/se/internal/checks/finding.go
++++ b/se/internal/checks/finding.go
+@@ -64,25 +64,26 @@ func New(rule, severity, p string, line int, part, cause, expectation, remedy st
+ // expectations are what each old rule of levels() expects (CK1 Open 1: one line per rule).
+ func expectations() map[string]string {
+ 	return map[string]string{
+-		"des-004": "every contract of the project is used by an element",
+-		"doc-001": "every Markdown link resolves to a file of the repository",
+-		"doc-003": "prose has sentences of at most 25 words and no word of the blocked list",
+-		"tpl-001": "each output of a step has every heading of the step's template",
+-		"trc-001": "every item, code file and test traces to an item",
+-		"mod-001": "only a module's own folder holds the entries of its block list",
+-		"tst-001": "every test passes",
+-		"tst-002": "a test names each contract use and error of the project",
+-		"tst-003": "the suite of an I/O module ran after its code and its contract last changed",
+-		"se-001":  "every check tool that a rule needs runs",
+-		"se-002":  "every stored file starts with its format line",
+-		"se-003":  "SE writes every operation to the op log",
+-		"se-005":  "a commit trailer names a step of the process",
+-		"se-006":  "SE answers every command without a failure of its own",
+-		"se-007":  "the tests run when a check needs their results",
+-		"se-008":  "SE's own machinery (its hooks and installed files) is in force",
+-		"se-009":  "the suite of the OS door passes on this machine",
+-		"ids-001": "each ID names one item of the project",
+-		"ids-002": "each item ID was taken from the ID service (se id)",
++		"des-004":          "every contract of the project is used by an element",
++		"doc-001":          "every Markdown link resolves to a file of the repository",
++		"doc-003":          "prose has sentences of at most 25 words and no word of the blocked list",
++		"tpl-001":          "each output of a step has every heading of the step's template",
++		"trc-001":          "every item, code file and test traces to an item",
++		"mod-001":          "only a module's own folder holds the entries of its block list",
++		"tst-001":          "every test passes",
++		"step.output-says": "the output of a finished step says what the step must hold",
++		"tst-002":          "a test names each contract use and error of the project",
++		"tst-003":          "the suite of an I/O module ran after its code and its contract last changed",
++		"se-001":           "every check tool that a rule needs runs",
++		"se-002":           "every stored file starts with its format line",
++		"se-003":           "SE writes every operation to the op log",
++		"se-005":           "a commit trailer names a step of the process",
++		"se-006":           "SE answers every command without a failure of its own",
++		"se-007":           "the tests run when a check needs their results",
++		"se-008":           "SE's own machinery (its hooks and installed files) is in force",
++		"se-009":           "the suite of the OS door passes on this machine",
++		"ids-001":          "each ID names one item of the project",
++		"ids-002":          "each item ID was taken from the ID service (se id)",
+ 	}
+ }
+ 
+diff --git a/se/internal/checks/finding_test.go b/se/internal/checks/finding_test.go
+index 9e4fdb7b..af0bb1ff 100644
+--- a/se/internal/checks/finding_test.go
++++ b/se/internal/checks/finding_test.go
+@@ -97,8 +97,8 @@ func fixtureOf(f msg.Finding) string {
+ 
+ // T2: each old rule has an expectation; an unknown rule and a closed finding are refused.
+ func TestEveryOldRuleHasAnExpectation(t *testing.T) {
+-	if len(levels()) != 19 {
+-		t.Errorf("%d rules; the design input counts 17, VC2.5 adds ids-001 and VC2.6 ids-002", len(levels()))
++	if len(levels()) != 20 {
++		t.Errorf("%d rules; the design input counts 17, VC2.5 adds ids-001, VC2.6 ids-002 and PS5.1 step.output-says", len(levels()))
+ 	}
+ 	for rule := range levels() {
+ 		if e, ok := Expectation(rule); !ok || strings.TrimSpace(e) == "" {
+diff --git a/se/internal/guidance/context.go b/se/internal/guidance/context.go
+index 8e80beca..aba7cfcd 100644
+--- a/se/internal/guidance/context.go
++++ b/se/internal/guidance/context.go
+@@ -22,7 +22,7 @@ type Context struct {
+ }
+ 
+ // StepContext gives the guidance of the step (C15): the installed notes its tags pick (PS1.2), at the use of the
+-// installed process with the step's id. The step must be in the process model (C42), which E2 reads; E3 keeps no
++// project's process with the step's id. The step must be in the process model (C42), which E2 reads; E3 keeps no
+ // copy of the step graph. In an SE project the notes go into the load ledger of the caller's chat (the E3 design:
+ // where the harness gives no load event, the ledger comes from C15).
+ func StepContext(x sio.IO, step string) (Context, error) {
+@@ -37,7 +37,7 @@ func StepContext(x sio.IO, step string) (Context, error) {
+ 	if !slices.Contains(ids, step) {
+ 		return Context{}, fmt.Errorf("no step %s in the process model; steps: %s", step, strings.Join(cli.Closest(step, ids), ", "))
+ 	}
+-	loaded, template, err := notes(step)
++	loaded, template, err := notes(x.Files, step)
+ 	if err != nil {
+ 		return Context{}, err
+ 	}
+@@ -64,8 +64,8 @@ func StepContext(x sio.IO, step string) (Context, error) {
+ }
+ 
+ // notes gives the installed notes of the step, as ledger entries with why and source, and the step's template.
+-func notes(step string) ([]entry, string, error) {
+-	r, found := process.InstalledGuidance()
++func notes(f sio.Files, step string) ([]entry, string, error) {
++	r, found := process.ProjectGuidance(f)
+ 	for _, f := range found {
+ 		if f.Severity == "error" {
+ 			return nil, "", fmt.Errorf("the installed guidance does not resolve: %s", f.Cause)
+diff --git a/se/internal/guidance/explain.go b/se/internal/guidance/explain.go
+index b9c284f6..d5bd8109 100644
+--- a/se/internal/guidance/explain.go
++++ b/se/internal/guidance/explain.go
+@@ -105,7 +105,7 @@ func Explain(x sio.IO) cli.Answer {
+ 			next = steps[0]
+ 		}
+ 		for _, step := range steps {
+-			ns, _, err := notes(step)
++			ns, _, err := notes(x.Files, step)
+ 			if err != nil {
+ 				return cli.Fail("cannot read the installed guidance ("+err.Error()+")", "RUNME setup repair")
+ 			}
+diff --git a/se/internal/guidance/guidance_test.go b/se/internal/guidance/guidance_test.go
+index b9ee6f68..e66513a2 100644
+--- a/se/internal/guidance/guidance_test.go
++++ b/se/internal/guidance/guidance_test.go
+@@ -1,6 +1,7 @@
+ package guidance
+ 
+ import (
++	"se/internal/testkit/fivesteps"
+ 	"strings"
+ 	"testing"
+ 
+@@ -24,6 +25,7 @@ func seProject(t *testing.T, seed map[string]string) (sio.IO, *files.Fake) {
+ 	t.Helper()
+ 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+ 	_ = tree.Seed("se.yaml", []byte("{}\n"))
++	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+ 	for p, s := range seed {
+ 		_ = tree.Seed(p, []byte(s))
+ 	}
+diff --git a/se/internal/msg/contracts.cue b/se/internal/msg/contracts.cue
+index e154aade..e48e68db 100644
+--- a/se/internal/msg/contracts.cue
++++ b/se/internal/msg/contracts.cue
+@@ -142,6 +142,34 @@ package msg
+ 	open_points?: int & >=0         @go(OpenPoints,type=*int)
+ 	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
+ 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: the fixes to make after the gate, with no second review
++	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
++}
++
++// One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
++#Hold: {
++	in:        #Text         @go(,type=string)      // an owned file, or an owned folder: every text file in it counts
++	lines?:    [...#Named]   @go(,type=[]Named)     // the lines "<name>: <value>"
++	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
++	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
++	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
++	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
++}
++
++#Named: {
++	name: #Text @go(,type=string)
++	says: #Text @go(,type=string)
++	short?: bool // an id, a name or a number is enough
++}
++
++#HoldItems: {
++	prefix:  =~"^[A-Z]+$" @go(,type=string)
++	says:    #Text        @go(,type=string)
++	labels?: [...#Named]  @go(,type=[]Named) // each item has the words "<name>: ..."
++}
++
++#HoldRef: {
++	prefix: =~"^[A-Z]+$" @go(,type=string)
++	from:   #Text        @go(,type=string)
+ }
+ 
+ #Trace: {
+@@ -599,7 +627,7 @@ package msg
+ 	asks:     "request"
+ 	answers:  "answer"
+ 	does:     "makes a new SE project: a Git repository with se.yaml and the process's first items"
+-	assume: args: close({name: #Text})
++	assume: args: close({name?: #Text}) // no name: the repository of the call becomes an SE project
+ 	guarantee: #Answer
+ }
+ 
+diff --git a/se/internal/msg/cue_types_gen.go b/se/internal/msg/cue_types_gen.go
+index 00ff4951..f0b6643a 100644
+--- a/se/internal/msg/cue_types_gen.go
++++ b/se/internal/msg/cue_types_gen.go
+@@ -251,6 +251,45 @@ type Step struct {
+ 	Changes []string `json:"changes,omitzero"`
+ 
+ 	Fixes []string `json:"fixes,omitzero"`
++
++	Holds []Hold `json:"holds,omitzero"`
++}
++
++// One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
++type Hold struct {
++	In string `json:"in"`
++
++	Lines []Named `json:"lines,omitzero"`
++
++	Items *HoldItems `json:"items,omitzero"`
++
++	Names []HoldRef `json:"names,omitzero"`
++
++	Tests string `json:"tests,omitzero"`
++
++	Command string `json:"command,omitzero"`
++}
++
++type Named struct {
++	Name string `json:"name"`
++
++	Says string `json:"says"`
++
++	Short bool `json:"short,omitzero"`
++}
++
++type HoldItems struct {
++	Prefix string `json:"prefix"`
++
++	Says string `json:"says"`
++
++	Labels []Named `json:"labels,omitzero"`
++}
++
++type HoldRef struct {
++	Prefix string `json:"prefix"`
++
++	From string `json:"from"`
+ }
+ 
+ type Trace struct {
+diff --git a/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml b/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml
+index c5a6146e..425c1006 100644
+--- a/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml
++++ b/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml
+@@ -1734,6 +1734,11 @@
+           - next
+         text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
+         topic: step
++      - kind: term
++        see:
++          - next
++        text: 'An output of a step does not say what the step must hold: an item such as R1 with its example, the test command, or the name of an item it must answer. The finding names each thing that is missing. Write it, then end the step again with se and the step''s name.'
++        topic: step.output-says
+       - kind: topic
+         see:
+           - next
+@@ -2004,7 +2009,7 @@
+         name: shell.unparsed
+         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+     title: Process steps
+-  hash: 966995c9dedb
++  hash: be7c2931747e
+   path: se/internal/process/module.yaml
+   template: manifest/1
+   type: item
+diff --git a/se/internal/msg/msg_test.go b/se/internal/msg/msg_test.go
+index 6525a462..d08ce9e2 100644
+--- a/se/internal/msg/msg_test.go
++++ b/se/internal/msg/msg_test.go
+@@ -33,7 +33,7 @@ func samples() map[string]Message {
+ 		"settings": &Settings{At: at, Key: "k", Value: "v", Source: "project", By: "person", Why: "w", Was: 1.0, Session: "s1"},
+ 		"step": &Step{At: at, Source: src, ID: "6.3", Kind: "gate", State: "open", Guidance: []string{"g"}, Tools: []string{"t"}, Inputs: []string{"6.2"}, Owns: []string{"docs/"}, DefHash: "8a7e61c0f5d2", Repeatable: true, RenamedFrom: []string{"6.2b"},
+ 			Parameters: map[string]any{"p": true}, Templates: map[string]string{"feature": "1"}, OpenPoints: intp(0),
+-			Changes: []string{"CR-1"}, Fixes: []string{"fix"}},
++			Changes: []string{"CR-1"}, Fixes: []string{"fix"}, Holds: []Hold{{In: "docs/a.md"}}},
+ 		"trace": &Trace{At: at, Source: src, Links: map[string][]string{"F1": {"Q1"}}, Orphans: []string{"F2"},
+ 			Suspects: map[string][]string{"F3": {"Q2"}}, Clipped: []string{"F4"}},
+ 		"result": &Result{At: at, Source: src, Test: "T1", Inputs: "h1", Pass: true, Duration: 0.5, GreenPoints: []string{"g1"}},
+diff --git a/se/internal/process/guidance.go b/se/internal/process/guidance.go
+index 268f78e3..fdfb534f 100644
+--- a/se/internal/process/guidance.go
++++ b/se/internal/process/guidance.go
+@@ -60,8 +60,8 @@ type Resolution struct {
+ // se/process/pins.cue).
+ func InstalledGuidance() (*Resolution, []msg.Finding) {
+ 	m, fs := Installed()
+-	r, more := Resolve(m, processfiles.Guidance)
+-	return r, append(fs, more...)
++	r, _ := Resolve(m, processfiles.Guidance) // a note that no step of it takes serves the processes of projects
++	return r, fs
+ }
+ 
+ // Resolve gives each use of m the notes of fsys (guidance/**/*.md) that its tags pick, and checks them against the
+@@ -298,7 +298,7 @@ func (r *Resolution) Steps(gates map[string]string) []msg.Step {
+ 	for _, u := range r.Uses() {
+ 		s := msg.Step{Type: "step", V: msg.Version("step"), ID: u.ID, Kind: u.Kind,
+ 			Guidance: []string{}, Tools: []string{}, Parameters: u.With, Templates: map[string]string{},
+-			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom}
++			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Holds: u.Holds}
+ 		if u.Kind == "gate" {
+ 			s.State = "not ready"
+ 			if st, ok := gates[u.ID]; ok {
+diff --git a/se/internal/process/guidance_test.go b/se/internal/process/guidance_test.go
+index bd57e9dd..e6a6856f 100644
+--- a/se/internal/process/guidance_test.go
++++ b/se/internal/process/guidance_test.go
+@@ -12,6 +12,7 @@ import (
+ 
+ 	"se/internal/msg"
+ 	"se/internal/testkit/cost"
++	"se/internal/testkit/fivesteps"
+ 	"se/internal/testkit/golden"
+ 	processfiles "se/process"
+ )
+@@ -191,12 +192,17 @@ func TestChangedNoteDrifts(t *testing.T) {
+ // G-7: the installed guidance has no drift from se/process/pins.cue. After a change of a note, run
+ // this test with se test --update: the diff of pins.cue is what a reviewer reads.
+ func TestInstalledPins(t *testing.T) {
+-	r, fs := InstalledGuidance()
++	installed := func() (*Resolution, []msg.Finding) { // a project's process that takes the notes
++		m, fs := Load(fstest.MapFS{"p.cue": {Data: []byte(fivesteps.CUE)}})
++		r, more := Resolve(m, processfiles.Guidance)
++		return r, append(fs, more...)
++	}
++	r, fs := installed()
+ 	if golden.Renew() {
+ 		if err := os.WriteFile("../../process/pins.cue", r.Pins(), 0o644); err != nil {
+ 			t.Fatal(err)
+ 		}
+-		r, fs = InstalledGuidance()
++		r, fs = installed()
+ 	}
+ 	if len(fs) != 0 {
+ 		t.Fatalf("findings: %+v", fs)
+diff --git a/se/internal/process/model.go b/se/internal/process/model.go
+index 8c1fa473..900b6844 100644
+--- a/se/internal/process/model.go
++++ b/se/internal/process/model.go
+@@ -45,8 +45,9 @@ type Use struct {
+ 	Repeatable  bool           `json:"repeatable"`
+ 	RenamedFrom []string       `json:"renamed_from"`
+ 	Template    string         `json:"template"`
+-	DefHash     string         `json:"def_hash"` // the expanded definition: out of date follows it (F43)
+-	ResHash     string         `json:"res_hash"` // the use's concrete values: whether they changed
++	Holds       []msg.Hold     `json:"holds,omitempty"` // what its output must say
++	DefHash     string         `json:"def_hash"`        // the expanded definition: out of date follows it (F43)
++	ResHash     string         `json:"res_hash"`        // the use's concrete values: whether they changed
+ 	Pos         Pos            `json:"pos"`
+ 	Model       *StepModel     `json:"model,omitempty"` // the step model of the board (PS1.3); nil for none
+ }
+@@ -300,6 +301,7 @@ func resolve(v cue.Value, s useSite) (Use, error) {
+ 		Repeatable  bool            `json:"repeatable"`
+ 		RenamedFrom []string        `json:"renamed_from"`
+ 		Template    string          `json:"template"`
++		Holds       []msg.Hold      `json:"holds"`
+ 		Model       *StepModel      `json:"model"`
+ 	}
+ 	if err := v.Decode(&r); err != nil {
+@@ -310,12 +312,15 @@ func resolve(v cue.Value, s useSite) (Use, error) {
+ 		return Use{}, err
+ 	}
+ 	tags := slices.Sorted(maps.Keys(r.Tags))
++	if len(r.Holds) == 0 {
++		r.Holds = nil
++	}
+ 	if r.With == nil {
+ 		r.With = map[string]any{}
+ 	}
+ 	return Use{ID: s.id, Step: s.step, Kind: r.Kind, Name: r.Name, With: r.With, Tags: nonNil(tags),
+ 		Owns: nonNil(r.Owns), Inputs: nonNil(r.Inputs), Repeatable: r.Repeatable, RenamedFrom: nonNil(r.RenamedFrom),
+-		Template: r.Template, Model: r.Model, ResHash: hash(b), Pos: s.pos}, nil
++		Template: r.Template, Holds: r.Holds, Model: r.Model, ResHash: hash(b), Pos: s.pos}, nil
+ }
+ 
+ func nonNil(s []string) []string {
+diff --git a/se/internal/process/model_test.go b/se/internal/process/model_test.go
+index da2dc0d6..36f22a80 100644
+--- a/se/internal/process/model_test.go
++++ b/se/internal/process/model_test.go
+@@ -231,21 +231,6 @@ func TestSameUsesAfterRestart(t *testing.T) {
+ 	}
+ }
+ 
+-// The installed process: the steps of the old model.toml, ported to CUE (DEC-U52).
+-func TestInstalledProcess(t *testing.T) {
+-	m, fs := Installed()
+-	if len(fs) > 0 {
+-		t.Fatalf("findings: %+v", fs)
+-	}
+-	ids := []string{}
+-	for _, u := range m.Uses() {
+-		ids = append(ids, u.ID)
+-	}
+-	if !slices.Equal(ids, []string{"kickoff", "6.1", "6.2", "6.3", "notes"}) {
+-		t.Errorf("installed uses = %v", ids)
+-	}
+-}
+-
+ // modeled is a step with a step model (PS1.3 C3), and a step without one.
+ const modeled = `package model
+ 
+diff --git a/se/internal/process/module.yaml b/se/internal/process/module.yaml
+index 4120235b..58f1b9fd 100644
+--- a/se/internal/process/module.yaml
++++ b/se/internal/process/module.yaml
+@@ -117,6 +117,10 @@ help:
+     kind: term
+     text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
+     see: [next]
++  - topic: step.output-says
++    kind: term
++    text: "An output of a step does not say what the step must hold: an item such as R1 with its example, the test command, or the name of an item it must answer. The finding names each thing that is missing. Write it, then end the step again with se and the step's name."
++    see: [next]
+   - topic: how a step works
+     kind: topic
+     text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
+diff --git a/se/internal/process/steps.go b/se/internal/process/steps.go
+index ac152272..73247f91 100644
+--- a/se/internal/process/steps.go
++++ b/se/internal/process/steps.go
+@@ -8,6 +8,7 @@ import (
+ 
+ 	sio "se/internal/io"
+ 	"se/internal/msg"
++	processfiles "se/process"
+ )
+ 
+ // ModelDir is the folder of a project's process model: it has the module's name.
+@@ -37,6 +38,18 @@ func ProjectSteps(f sio.Files) ([]msg.Step, []msg.Finding) {
+ 	return r.Steps(nil), nil
+ }
+ 
++// ProjectGuidance gives the process of the project whose files f reaches, with the installed notes that the tags of its
++// steps pick: the project's own process, else the installed one.
++func ProjectGuidance(f sio.Files) (*Resolution, []msg.Finding) {
++	project, err := modelFiles(f)
++	if m, ok := project.(fstest.MapFS); err != nil || ok && len(m) == 0 {
++		return InstalledGuidance()
++	}
++	m, fs := Load(project)
++	r, _ := Resolve(m, processfiles.Guidance) // a note that this process does not use is no fault of the project
++	return r, fs
++}
++
+ // ModelFile says whether the path p of the project is a file of its process model.
+ func ModelFile(p string) bool { return path.Dir(p) == ModelDir && path.Ext(p) == ".cue" }
+ 
+diff --git a/se/internal/state/checkpoint.go b/se/internal/state/checkpoint.go
+index 06228bf4..4f77e92b 100644
+--- a/se/internal/state/checkpoint.go
++++ b/se/internal/state/checkpoint.go
+@@ -2,6 +2,7 @@ package state
+ 
+ import (
+ 	"fmt"
++	"regexp"
+ 	"slices"
+ 	"strings"
+ 
+@@ -10,14 +11,15 @@ import (
+ 	"se/internal/io/releases"
+ 	"se/internal/io/vcs"
+ 	"se/internal/vc"
++	wstate "se/internal/work/state"
+ )
+ 
+ // Version is the SE version that the `SE-Version:` trailer records (F18).
+ const Version = releases.This
+ 
+-// CommitStep is the end of a step, run by its step target `se <id>` (C02): it commits the changed files, which must all be in the step's
+-// owned paths or be the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
+-// docs/decisions/), and only them, with the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
++// CommitStep is the end of a step, run by its step target `se <id>` (C02): it commits the changed files, which are in the step's
++// owned paths or are the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
++// docs/decisions/), and only them; a changed file of another step waits for that step, and a file of no step is refused; with the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
+ // step's inputs, C42). Only E2 commits, on the work branch. A step commits and never pushes, a gate step neither:
+ // the gate's bless pushes (DEC-U82, VC2.3).
+ func CommitStep(x sio.IO, stepID string) cli.Answer {
+@@ -29,24 +31,42 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
+ 	if err != nil {
+ 		return cli.Refuse(err.Error(), "run se "+stepID+" in a Git repository with a commit")
+ 	}
++	var mine, later []string // the files of this step, and those of other steps: each step commits its own
+ 	for _, p := range changed {
+-		if !step.owned(p) && !elementOnly(model, p) {
++		switch _, other := Owner(model, p); {
++		case step.owned(p) || elementOnly(model, p):
++			mine = append(mine, p)
++		case other:
++			later = append(later, p)
++		default:
+ 			return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, ownerOf(x.Files, model, p)),
+ 				"checkpoint it with its own step, or move it into "+strings.Join(step.Owns, ", "))
+ 		}
+ 	}
+-	if len(changed) == 0 {
+-		fix := "write the step's output in " + strings.Join(step.Owns, ", ")
++	changed = mine
++	if !slices.ContainsFunc(changed, step.owned) {
++		fix := "write the step's output in " + Places(step)
+ 		if st, err := ReadStatus(x); err == nil && slices.Contains(st.Done, step.ID) { // done before: its output may still hold
+ 			fix += `; if the output still holds after its input changed: se step done ` + step.ID + ` --reason "<why>"`
+ 		}
+ 		return cli.Refuse("step "+step.ID+" has no output; nothing committed", fix)
+ 	}
++	if a := says(x, step); a != nil {
++		return *a
++	}
++	if a := oldTests(x, model, step); a != nil {
++		return *a
++	}
++	touched := touchedLines(x, step)
++	ran, a := runTests(x, step)
++	if a != nil {
++		return *a
++	}
+ 	_, hash, err := Inputs(x.Files, model, step)
+ 	if err != nil {
+ 		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+ 	}
+-	id, err := x.VCS.Commit("step "+step.ID, trailers(step.ID, hash), changed)
++	id, err := x.VCS.Commit("step "+step.ID, append(trailers(step.ID, hash), ran...), changed)
+ 	if err != nil {
+ 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
+ 	}
+@@ -54,7 +74,143 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
+ 	if len(changed) == 1 {
+ 		n = "1 file"
+ 	}
+-	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
++	return cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(later)}, append(touched, after(x)...)...), "\n"))
++}
++
++// notMine names the changed files of other steps that a checkpoint left for their own.
++func notMine(later []string) string {
++	if len(later) == 0 {
++		return ""
++	}
++	return "; left for their own steps: " + strings.Join(later, ", ")
++}
++
++// says refuses the end of a step whose output does not say what the step must hold: the refusal names each thing that
++// is missing. nil: the output says it.
++func says(x sio.IO, step Step) *cli.Answer {
++	missing, err := wstate.Missing(step.Holds, x.Files)
++	if err != nil {
++		a := cli.Fail("cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
++		return &a
++	}
++	if len(missing) == 0 {
++		return nil
++	}
++	a := cli.Refuse("step "+step.ID+" is not done; nothing committed: "+strings.Join(missing, "; "),
++		"write what is missing, then se "+step.ID)
++	return &a
++}
++
++// testLines is how many lines of a test run's output an answer shows.
++const testLines = 12
++
++// runTests runs the project's test command when the step asks for it: red must fail, and for the right reason; the
++// build must pass. It gives the trailer that records the run, or the refusal.
++func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
++	refuse := func(cause, remedy string) (sio.Trailers, *cli.Answer) {
++		a := cli.Refuse("step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
++		return nil, &a
++	}
++	want, command, err := wstate.TestCommand(step.Holds, x.Files)
++	switch {
++	case want == "" && err == nil:
++		return nil, nil
++	case err != nil:
++		return refuse("the test command cannot be read ("+err.Error()+")", "check the file that names it")
++	case command == "":
++		return refuse("no test command is written down", `write the line "Test command: ..." in `+commandFile(step))
++	}
++	r, err := x.Programs.Run("sh", []string{"-c", command}, "")
++	if err != nil {
++		return refuse("the test command did not start ("+err.Error()+")", "repair the command "+command)
++	}
++	out := strings.TrimSpace(r.Stdout + "\n" + r.Stderr)
++	tail := " (its last lines: " + strings.ReplaceAll(lastLines(out, testLines), "\n", " | ") + ")" // a refusal is one line
++	trailer := sio.Trailers{{Key: "SE-Tests", Value: fmt.Sprintf("%s, exit %d: %s", want, r.Exit, strings.Join(strings.Fields(command), " "))}}
++	switch {
++	case r.Exit == 126 || r.Exit == 127 || brokenShell.MatchString(out):
++		return refuse("the test command itself does not run: "+command+tail, "repair the command in "+commandFile(step))
++	case noTests.MatchString(out) && !someTests.MatchString(out):
++		return refuse("the test command runs no test: "+command+tail, "make the command find the tests")
++	case want == "pass" && r.Exit != 0:
++		return refuse("the tests fail: "+command+tail, "repair the code")
++	case want == "fail" && r.Exit == 0:
++		if st, err := ReadStatus(x); err == nil && st.Inputs[step.ID] != "" { // red before: the code is there now
++			return append(trailer, sio.Trailer{Key: "SE-Reason", Value: "the tests changed after the build and pass"}), nil
++		}
++		return refuse("the tests pass before the build, so they show nothing: "+command,
++			"make each test check what the program does, with no code in place of the build")
++	case want == "fail" && brokenTest.MatchString(out):
++		return refuse("the tests fail for the wrong reason, an error in the test code itself: "+command+tail, "repair the test")
++	}
++	return trailer, nil
++}
++
++// What the output of the common test runners says when no test ran, when some did, and when the test code is broken.
++var (
++	noTests   = regexp.MustCompile(`(?i)\bran 0 tests|no tests? (ran|found|were run|to run)|collected 0 items|\[no test files\]|\b0 passing|^1\.\.0|# tests 0\b`)
++	someTests = regexp.MustCompile(`(?i)\bran [1-9][0-9]* tests?|[1-9][0-9]* (passed|failed|passing|failing)|--- (FAIL|PASS)|# tests [1-9]`)
++	// the shell could not read the command line itself: that is no red test
++	brokenShell = regexp.MustCompile(`(?m)^\S*\bsh: .*[Ss]yntax error`)
++	brokenTest  = regexp.MustCompile(`SyntaxError|IndentationError|syntax error`)
++)
++
++// commandFile gives the file that names the test command of a step.
++func commandFile(step Step) string {
++	for _, h := range step.Holds {
++		if h.Tests != "" {
++			return h.Command
++		}
++	}
++	return ""
++}
++
++func lastLines(s string, n int) string {
++	ls := strings.Split(s, "\n")
++	return strings.Join(ls[max(0, len(ls)-n):], "\n")
++}
++
++// after gives what follows a checkpoint: the next step with what its output must hold.
++func after(x sio.IO) []string {
++	st, err := ReadStatus(x)
++	if err != nil {
++		return nil
++	}
++	if st.Next == nil {
++		return []string{"every step is green: the work is done" + changeLine(st)}
++	}
++	return append([]string{"next: " + st.Next.Label() + ": write " + Places(*st.Next) + ", then se " + st.Next.ID}, HoldLines(*st.Next)...)
++}
++
++// changeLine says where a change of finished work comes in: at the first step it touches.
++func changeLine(st Status) string {
++	if len(st.Model) == 0 || len(st.Model[0].Owns) == 0 {
++		return ""
++	}
++	return "; a change starts at the first step it touches: change " + Places(st.Model[0]) + ", then se " + st.Model[0].ID
++}
++
++// Places names the owned paths of a step for a reader: a long list, as that of the code, by its first path.
++func Places(s Step) string {
++	if len(s.Owns) <= 3 {
++		return strings.Join(s.Owns, ", ")
++	}
++	return s.Owns[0] + " (and " + s.Owns[1] + " and the project files of your language at the top)"
++}
++
++// HoldLines gives what the output of the step must hold, a line per thing.
++func HoldLines(s Step) []string {
++	var out []string
++	for _, h := range s.Holds {
++		out = append(out, "  "+h.In+" must have "+wstate.Asks(h))
++		switch h.Tests {
++		case "fail":
++			out = append(out, "  se "+s.ID+" runs the test command; the tests must fail now, as the code is not there")
++		case "pass":
++			out = append(out, "  se "+s.ID+" runs the test command; every test must pass")
++		}
++	}
++	return out
+ }
+ 
+ // trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
+@@ -111,10 +267,12 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
+ 	if err != nil {
+ 		return "no branch is checked out (" + vcs.Line(err) + ")", work, true
+ 	}
+-	def, _, err := g.DefaultBranch()
++	def, remote, err := g.DefaultBranch()
+ 	switch {
+ 	case err != nil:
+ 		return vcs.Line(err), "name it with git config init.defaultBranch <branch>", true
++	case remote == "" && cur == def:
++		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
+ 	case cur == def:
+ 		return def + " is the default branch; only se push writes it", work, true
+ 	}
+@@ -126,7 +284,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
+ // file outside the step's owned paths is refused, also one in a path an element owns (process/, .gitignore): it
+ // may be the person's own file. The project settings file is never one: only se config commits it (C04).
+ func elementOnly(model []Step, p string) bool {
+-	if p != "AGENTS.md" && p != ".se/corrections.yaml" && !strings.HasPrefix(p, "docs/decisions/") &&
++	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && !strings.HasPrefix(p, "docs/decisions/") &&
+ 		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
+ 		return false
+ 	}
+@@ -157,6 +315,9 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
+ 	if refused != nil {
+ 		return *refused
+ 	}
++	if a := says(x, step); a != nil {
++		return *a
++	}
+ 	if log, err := x.VCS.Log("HEAD"); err != nil || !holds(x.VCS, log, step) {
+ 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
+ 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
+diff --git a/se/internal/state/checkpoint_test.go b/se/internal/state/checkpoint_test.go
+index 6327a269..685ed64b 100644
+--- a/se/internal/state/checkpoint_test.go
++++ b/se/internal/state/checkpoint_test.go
+@@ -1,6 +1,7 @@
+ package state
+ 
+ import (
++	"se/internal/testkit/fivesteps"
+ 	"slices"
+ 	"strings"
+ 	"testing"
+@@ -25,6 +26,7 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
+ 		}
+ 	}
+ 	seed("se.yaml", "{}\n")
++	seed(fivesteps.Path, fivesteps.CUE)
+ 	if _, err := g.CommitAll("start", false); err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -70,6 +72,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
+ 		g := vcs.NewFake(tree)
+ 		g.Init("trunk")
+ 		_ = tree.Seed("se.yaml", []byte("{}\n"))
++		_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+ 		if _, err := g.CommitAll("start", false); err != nil {
+ 			t.Fatal(err)
+ 		}
+@@ -94,6 +97,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
+ 	g := vcs.NewFake(tree)
+ 	g.Init("main")
+ 	_ = tree.Seed("se.yaml", []byte("{}\n"))
++	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+ 	if _, err := g.CommitAll("start", false); err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -108,6 +112,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
+ 		t.Fatalf("se.yaml: %+v", a)
+ 	}
+ 	_ = tree.Seed("se.yaml", []byte("{}\n"))
++	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+ 	a := CommitStep(x, "kickoff")
+ 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(2 files)") {
+ 		t.Fatalf("got %+v", a)
+@@ -125,6 +130,7 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
+ 	g := vcs.NewFake(tree)
+ 	g.Init("main")
+ 	_ = tree.Seed("se.yaml", []byte("{}\n"))
++	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+ 	if _, err := g.CommitAll("start", false); err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -133,7 +139,7 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
+ 	}
+ 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+ 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+-	for _, p := range []string{"cli/main.go", "checks/a.go", ".gitignore", "process/notes.txt"} {
++	for _, p := range []string{"cli/main.go", "checks/a.go", "process/notes.txt"} {
+ 		_ = tree.Seed(p, []byte("x\n"))
+ 		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal ||
+ 			!strings.HasPrefix(a.Note.Cause, p+" is outside the owned paths of step kickoff; its owner is ") {
+@@ -156,6 +162,7 @@ func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
+ 	g := vcs.NewFake(tree)
+ 	g.Init("main")
+ 	_ = tree.Seed("se.yaml", []byte("{}\n"))
++	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+ 	if _, err := g.CommitAll("start", false); err != nil {
+ 		t.Fatal(err)
+ 	}
+diff --git a/se/internal/state/config_test.go b/se/internal/state/config_test.go
+index e26ee840..f087f543 100644
+--- a/se/internal/state/config_test.go
++++ b/se/internal/state/config_test.go
+@@ -1,6 +1,7 @@
+ package state
+ 
+ import (
++	"se/internal/testkit/fivesteps"
+ 	"slices"
+ 	"strconv"
+ 	"strings"
+@@ -29,6 +30,7 @@ func project(t *testing.T, branch string) (sio.IO, *files.Fake, *vcs.Fake) {
+ 	if err := tree.Seed("se.yaml", []byte("rule.doc-003.on: false\n")); err != nil {
+ 		t.Fatal(err)
+ 	}
++	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+ 	if _, err := g.CommitAll("start", false); err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -63,9 +65,16 @@ func TestSetProjectAfterHandEdit(t *testing.T) {
+ 	}
+ }
+ 
+-// C02 error 4 (CR-5 D16): a project setting on the default branch is refused, and nothing changes.
++// C02 error 4 (CR-5 D16): a project setting on the default branch is refused, and nothing changes. A project with no
++// remote is one person's own: there the default branch is the work branch.
+ func TestSetProjectOnDefaultBranch(t *testing.T) {
+-	x, tree, _ := project(t, "main")
++	x, tree, g := project(t, "main")
++	if _, _, refused := OnDefault(g); refused {
++		t.Fatal("no remote: the default branch takes the checkpoint")
++	}
++	if err := g.AddRemote("origin", "/o"); err != nil {
++		t.Fatal(err)
++	}
+ 	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
+ 	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push writes it" {
+ 		t.Fatalf("got %+v", a)
+@@ -118,6 +127,7 @@ func startEvent(source string) sio.Event {
+ func TestStartAddsNoReport(t *testing.T) {
+ 	x, tree, _ := project(t, "work")
+ 	_ = tree.Seed("se.yaml", []byte("{}\n"))
++	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+ 	for _, src := range []string{"startup", "resume"} {
+ 		a := Start(x, schema, startEvent(src))
+ 		if a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
+@@ -140,6 +150,7 @@ func TestStartAddsNoReport(t *testing.T) {
+ func TestStartRestatesAfterCompactAndClear(t *testing.T) {
+ 	x, tree, _ := project(t, "work")
+ 	_ = tree.Seed("se.yaml", []byte("{}\n"))
++	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+ 	for _, src := range []string{"compact", "clear"} {
+ 		a := Start(x, schema, startEvent(src))
+ 		if a.Kind != cli.Done || a.Result != "no steps done; out of date: kickoff, 6.1-6.3; next: kickoff" {
+@@ -172,6 +183,7 @@ func TestStartInAForeignProject(t *testing.T) {
+ func TestStartSaysWhenSECannotRun(t *testing.T) {
+ 	x, tree, _ := project(t, "work")
+ 	_ = tree.Seed("se.yaml", []byte("{}\n"))
++	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+ 	x.Install, tree.Install = "/h/.se", "/h/.se"
+ 	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.2.0", "components": {}, "files": {"bin/se": "00"}}`)); err != nil {
+ 		t.Fatal(err)
+diff --git a/se/internal/state/edits.go b/se/internal/state/edits.go
+new file mode 100644
+index 00000000..0f37c3d6
+--- /dev/null
++++ b/se/internal/state/edits.go
+@@ -0,0 +1,164 @@
++package state
++
++import (
++	"fmt"
++	"path"
++	"slices"
++	"strings"
++
++	"se/internal/cli"
++	sio "se/internal/io"
++	wstate "se/internal/work/state"
++)
++
++// This file follows a line of the need to its tests: which lines changed since a step ended, and whether their
++// tests changed with them.
++
++// line is a requirement whose words changed: its text at an earlier commit and now; "" for none.
++type line struct{ id, was, now string }
++
++// changedLines gives the items of a step's output whose words differ from those at the commit at.
++func changedLines(x sio.IO, step Step, at string) (file string, out []line) {
++	for _, h := range step.Holds {
++		if h.Items == nil || strings.HasSuffix(h.In, "/") || at == "" {
++			continue
++		}
++		old, err := x.VCS.Show(at, h.In)
++		if err != nil {
++			continue
++		}
++		now, err := x.Files.Read(h.In)
++		if err != nil {
++			continue
++		}
++		a, b := wstate.Items(string(old), h.Items.Prefix), wstate.Items(string(now), h.Items.Prefix)
++		for _, id := range wstate.IDs(string(now)+"\n"+string(old), h.Items.Prefix) {
++			if a[id] != b[id] {
++				out = append(out, line{id, a[id], b[id]})
++			}
++		}
++		file = h.In
++	}
++	return file, out
++}
++
++// testFiles gives the texts of the tests, by path: now, or at a commit.
++func testFiles(x sio.IO, step Step, at string) map[string]string {
++	out := map[string]string{}
++	var walk func(dir string)
++	walk = func(dir string) {
++		names, err := x.Files.List(strings.TrimSuffix(dir, "/"))
++		if err != nil {
++			return
++		}
++		for _, n := range names {
++			p := path.Join(dir, path.Base(n))
++			if slices.Contains(wstate.Junk(), path.Base(n)) {
++				continue
++			}
++			b, err := x.Files.Read(p)
++			if err != nil {
++				walk(p)
++				continue
++			}
++			if at != "" {
++				if b, err = x.VCS.Show(at, p); err != nil {
++					continue
++				}
++			}
++			out[p] = string(b)
++		}
++	}
++	for _, o := range step.Owns {
++		walk(o)
++	}
++	return out
++}
++
++// oldTests refuses the end of the tests when a line of the need changed since they last ended, and no test that names
++// the line changed with it: such a test passes on the old words.
++func oldTests(x sio.IO, model []Step, step Step) *cli.Answer {
++	if !slices.ContainsFunc(step.Holds, func(h Hold) bool { return h.Tests == "fail" }) {
++		return nil
++	}
++	st, err := ReadStatus(x)
++	if err != nil || st.At[step.ID] == "" {
++		return nil
++	}
++	at := st.At[step.ID]
++	was, now := testFiles(x, step, at), testFiles(x, step, "")
++	var lack []string
++	for _, in := range step.Inputs {
++		s, ok := findStep(model, in)
++		if !ok {
++			continue
++		}
++		_, ls := changedLines(x, s, at)
++		for _, l := range ls {
++			if l.was == "" || l.now == "" {
++				continue // a new line has no old test; a line that went needs none
++			}
++			var a, b []string
++			for _, t := range was {
++				a = append(a, wstate.TestsOf(t, l.id)...)
++			}
++			for _, t := range now {
++				b = append(b, wstate.TestsOf(t, l.id)...)
++			}
++			slices.Sort(a)
++			slices.Sort(b)
++			if slices.Equal(a, b) {
++				lack = append(lack, fmt.Sprintf("%s now says %q, and its tests are still those of %q", l.id, l.now, l.was))
++			}
++		}
++	}
++	if len(lack) == 0 {
++		return nil
++	}
++	a := cli.Refuse("step "+step.ID+" is not done; nothing committed: "+strings.Join(lack, "; "),
++		"change the tests that name it, then se "+step.ID+`; where they fit the new words as they are: se step done `+step.ID+` --reason "<why>"`)
++	return &a
++}
++
++// touchedLines names the lines that a checkpoint changes, each with the tests that name it: in a large project they may
++// be far from the change.
++func touchedLines(x sio.IO, step Step) []string {
++	st, err := ReadStatus(x)
++	if err != nil {
++		return nil
++	}
++	_, ls := changedLines(x, step, st.At[step.ID])
++	if len(ls) == 0 {
++		return nil
++	}
++	var out []string
++	for _, l := range ls {
++		switch {
++		case l.was == "":
++			out = append(out, l.id+" is new")
++		default:
++			out = append(out, l.id+" changed ("+testsThatName(x, st.Model, l.id)+")")
++		}
++	}
++	return []string{"lines: " + strings.Join(out, "; ")}
++}
++
++// testsThatName gives the files with a test that names the item.
++func testsThatName(x sio.IO, model []Step, id string) string {
++	var at []string
++	for _, s := range model {
++		if !slices.ContainsFunc(s.Holds, func(h Hold) bool { return h.Tests == "fail" }) {
++			continue
++		}
++		for p, t := range testFiles(x, s, "") {
++			if len(wstate.TestsOf(t, id)) > 0 {
++				at = append(at, p)
++			}
++		}
++	}
++	if len(at) == 0 {
++		return "no test names it"
++	}
++	slices.Sort(at)
++	return "tests: " + strings.Join(at, ", ")
++}
+diff --git a/se/internal/state/model.go b/se/internal/state/model.go
+index 708aac65..abcff3f8 100644
+--- a/se/internal/state/model.go
++++ b/se/internal/state/model.go
+@@ -21,17 +21,21 @@ const (
+ 	ModelPath = processDir + "/"
+ )
+ 
++// Hold is one thing that the output of a step must say (#Hold).
++type Hold = msg.Hold
++
+ // Step is one step of the process model (C42).
+ type Step struct {
+-	ID          string   `json:"id"`
+-	Name        string   `json:"name"`
+-	Inputs      []string `json:"inputs"`
+-	Owns        []string `json:"owns"`
+-	Gate        bool     `json:"gate"`
+-	Repeatable  bool     `json:"repeatable"`
+-	RenamedFrom []string `json:"renamed_from"`
+-	Template    string   `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
+-	DefHash     string   `json:"-"`                  // the hash of its CUE definition (PS1.1)
++	ID          string     `json:"id"`
++	Name        string     `json:"name"`
++	Inputs      []string   `json:"inputs"`
++	Owns        []string   `json:"owns"`
++	Gate        bool       `json:"gate"`
++	Repeatable  bool       `json:"repeatable"`
++	RenamedFrom []string   `json:"renamed_from"`
++	Template    string     `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
++	Holds       []msg.Hold `json:"holds,omitempty"`    // what its output must say
++	DefHash     string     `json:"-"`                  // the hash of its CUE definition (PS1.1)
+ }
+ 
+ // Title is the step's name, or "" when the name is the id in another letter case: the user reads that word once.
+@@ -134,7 +138,7 @@ func steps(m *process.Model) []Step {
+ 	var out []Step
+ 	for _, u := range m.Uses() {
+ 		out = append(out, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
+-			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template, DefHash: u.DefHash})
++			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template, Holds: u.Holds, DefHash: u.DefHash})
+ 	}
+ 	return out
+ }
+diff --git a/se/internal/state/model_test.go b/se/internal/state/model_test.go
+index fe131f75..94c74da1 100644
+--- a/se/internal/state/model_test.go
++++ b/se/internal/state/model_test.go
+@@ -1,34 +1,4 @@
+ package state
+ 
+-import (
+-	"reflect"
+-	"testing"
+-)
+-
+ // stepsFile is the project's process file the tests write (ST1.9).
+ const stepsFile = "process/steps.cue"
+-
+-// The installed CUE process gives the steps the old embedded model.toml gave (PS1.1, DEC-U52), written out here
+-// since ST1.9 removed the TOML reader.
+-func TestInstalledModelPortedFromTOML(t *testing.T) {
+-	want := []Step{
+-		{ID: "kickoff", Name: "Kickoff", Inputs: []string{}, Owns: []string{"ch6/goals.md"}, RenamedFrom: []string{}},
+-		{ID: "6.1", Name: "Interfaces", Inputs: []string{"kickoff"}, Owns: []string{"ch6/contracts.json"}, RenamedFrom: []string{}},
+-		{ID: "6.2", Name: "Designs", Inputs: []string{"6.1"}, Owns: []string{"ch6/designs/"}, RenamedFrom: []string{}},
+-		{ID: "6.3", Name: "Design summary", Inputs: []string{"6.2"}, Owns: []string{"ch6/chapter6.md"}, RenamedFrom: []string{}},
+-		{ID: "notes", Name: "Notes", Inputs: []string{}, Owns: []string{"notes/"}, Repeatable: true, RenamedFrom: []string{}},
+-	}
+-	got, err := installedModel()
+-	if err != nil {
+-		t.Fatal(err)
+-	}
+-	for i := range got { // the CUE process has a definition hash (WQ1.1); a model.toml has none
+-		if got[i].DefHash == "" {
+-			t.Errorf("step %s has no definition hash", got[i].ID)
+-		}
+-		got[i].DefHash = ""
+-	}
+-	if !reflect.DeepEqual(got, want) {
+-		t.Errorf("installed model\n got %+v\nwant %+v", got, want)
+-	}
+-}
+diff --git a/se/internal/state/new.go b/se/internal/state/new.go
+index a35a79c0..707d5681 100644
+--- a/se/internal/state/new.go
++++ b/se/internal/state/new.go
+@@ -9,6 +9,7 @@ import (
+ 	sio "se/internal/io"
+ 	"se/internal/resolve"
+ 	"se/internal/settings"
++	wstate "se/internal/work/state"
+ )
+ 
+ // Starter writes the files of another element that an SE project lacks, in the project's folder, and gives the
+@@ -42,7 +43,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
+ 	fs, err := x.Files.In(name)
+ 	var paths []string
+ 	if err == nil {
+-		paths, err = missing(fs, starters)
++		paths, err = missing(fs, starters, true)
+ 	}
+ 	if err != nil {
+ 		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", "remove "+name+", then se new "+name)
+@@ -52,7 +53,16 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
+ 		return cli.Fail("cannot commit in "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", ")+" in "+name)
+ 	}
+ 	return cli.Result("new SE project " + name + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
+-		"; next: cd " + name)
++		"; next: cd " + name + "\n" + Choice(fs))
++}
++
++// Choice says in one sentence which steps the process of the project has.
++func Choice(f sio.Files) string {
++	model, err := Model(f)
++	if err != nil || len(model) == 0 {
++		return ""
++	}
++	return "process: " + strings.Join(ids(model), ", ") + "; it starts with se " + model[0].ID
+ }
+ 
+ // here is `se new` with no name: the missing files of an SE project in the repository of the call.
+@@ -60,7 +70,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
+ 	if !InRepo(x.VCS) {
+ 		return cli.Refuse("not in a Git repository", "se new <name> makes a new project in a new folder")
+ 	}
+-	paths, err := missing(x.Files, starters)
++	paths, err := missing(x.Files, starters, false)
+ 	switch {
+ 	case err != nil:
+ 		return cli.Fail("cannot write the files of the project ("+err.Error()+")", "se new again")
+@@ -71,12 +81,12 @@ func here(x sio.IO, starters []Starter) cli.Answer {
+ 	if len(paths) == 1 {
+ 		them = "it"
+ 	}
+-	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them)
++	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files))
+ }
+ 
+ // missing writes what the project in f lacks: se.yaml, the .gitignore with the machine-local files of C41 (a
+ // .gitignore there gets the lines it lacks), and the files of the starters. It gives the paths it wrote.
+-func missing(f sio.Files, starters []Starter) ([]string, error) {
++func missing(f sio.Files, starters []Starter, fresh bool) ([]string, error) {
+ 	var paths []string
+ 	if _, err := f.Read(projectFile); errors.Is(err, sio.ErrNotFound) {
+ 		if err := f.Write(projectFile, nil, settings.ModuleName); err != nil {
+@@ -84,12 +94,18 @@ func missing(f sio.Files, starters []Starter) ([]string, error) {
+ 		}
+ 		paths = append(paths, projectFile)
+ 	}
++	var junk []string
+ 	old, err := f.Read(".gitignore")
+ 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+ 		return nil, err
+ 	}
+ 	have := strings.Split(string(old), "\n")
+ 	var lack []string
++	if fresh { // a new project: no test run of it may stand in the way of a checkpoint
++		for _, d := range wstate.Junk() {
++			junk = append(junk, d+"/")
++		}
++	}
+ 	for _, l := range resolve.BuiltinTable().Local { // the local paths of the modules' owns: (MOD1.5)
+ 		if !slices.Contains(have, l) {
+ 			lack = append(lack, l)
+@@ -101,6 +117,9 @@ func missing(f sio.Files, starters []Starter) ([]string, error) {
+ 			text += "\n"
+ 		}
+ 		text += "# files SE keeps on this machine only; do not commit them\n" + strings.Join(lack, "\n") + "\n"
++		if len(junk) > 0 {
++			text += "# files that a build or a test run makes\n" + strings.Join(junk, "\n") + "\n"
++		}
+ 		if err := f.Write(".gitignore", []byte(text), owner); err != nil {
+ 			return nil, err
+ 		}
+diff --git a/se/internal/state/status.go b/se/internal/state/status.go
+index c18f609e..23d1ac84 100644
+--- a/se/internal/state/status.go
++++ b/se/internal/state/status.go
+@@ -28,6 +28,8 @@ type Status struct {
+ 	Changed   map[string][]string // the changed owned files of each open step
+ 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
+ 	Early     []string            // "5.3 done before its input 5.2"
++	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
++	At        map[string]string   // the commit of each step's latest checkpoint
+ 	Next      *Step               // the earliest out-of-date step; nil: the work is done
+ 	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1)
+ 	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
+@@ -55,6 +57,7 @@ func ReadStatus(x sio.IO) (Status, error) {
+ 	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 {
+ 		st.Next = &st.Model[i]
+ 	}
++	st.Missing, st.At = ws.Missing, ws.At
+ 	for _, e := range ws.Early {
+ 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
+ 	}
+@@ -62,7 +65,7 @@ func ReadStatus(x sio.IO) (Status, error) {
+ 		return st, nil
+ 	}
+ 	st.Local = unpushed(x.VCS)
+-	st.Found = []api.Finding{unknownFinding(ws.Strange)}
++	st.Found = append([]api.Finding{unknownFinding(ws.Strange)}, outputFindings(st)...)
+ 	return st, nil
+ }
+ 
+@@ -77,7 +80,7 @@ func workSteps(model []Step) []wstate.Step {
+ 
+ func workStep(s Step) wstate.Step {
+ 	return wstate.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable,
+-		RenamedFrom: s.RenamedFrom}
++		RenamedFrom: s.RenamedFrom, Holds: s.Holds}
+ }
+ 
+ // Inputs gives the inputs of step s and the hash that its checkpoint records as SE-Inputs (WQ1.1: the Work queue's
+@@ -121,6 +124,31 @@ func unknownFinding(unknown []string) api.Finding {
+ 		Remedy: "add each id to renamed_from of its step in " + ModelPath + ", or mark the step with se step done <id> --reason <why>"}
+ }
+ 
++// OutputRule is the rule of the finding of a step whose output does not say what the step must hold (F61.i).
++const OutputRule = "step.output-says"
++
++// outputFindings gives a finding per step with a checkpoint: what its output does not say, or, when it says all, the
++// one that closes it.
++func outputFindings(st Status) []api.Finding {
++	var out []api.Finding
++	for _, s := range st.Model {
++		if len(s.Holds) == 0 {
++			continue
++		}
++		at := s.Holds[0].In
++		if len(st.Missing[s.ID]) == 0 {
++			if slices.Contains(st.Green, s.ID) {
++				out = append(out, api.Closed(OutputRule, at))
++			}
++			continue
++		}
++		out = append(out, api.Finding{Rule: OutputRule, Path: at, Severity: "error",
++			Cause:  "step " + s.ID + " is not done: " + strings.Join(st.Missing[s.ID], "; "),
++			Remedy: "write what is missing, then se " + s.ID})
++	}
++	return out
++}
++
+ // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
+ // Designs", then the steps done before an input, then the changed files of each open step (the resume point after
+ // a crash).
+@@ -141,6 +169,9 @@ func (st Status) Lines() []string {
+ 		parts = append(parts, "open: "+strings.Join(st.Open, ", "))
+ 	}
+ 	next := "next: none, the work is done"
++	if st.Next == nil {
++		next += changeLine(st)
++	}
+ 	if st.Next != nil {
+ 		next = "next: " + st.Next.Label()
+ 	}
+@@ -148,6 +179,11 @@ func (st Status) Lines() []string {
+ 	if st.Local != "" {
+ 		lines = append(lines, st.Local)
+ 	}
++	for _, s := range st.Model {
++		if m := st.Missing[s.ID]; len(m) > 0 {
++			lines = append(lines, s.ID+" has an output that is not enough: "+strings.Join(m, "; "))
++		}
++	}
+ 	for _, id := range st.Open {
+ 		lines = append(lines, fmt.Sprintf("%s changed after its last checkpoint: %s", id, strings.Join(st.Changed[id], ", ")))
+ 	}
+diff --git a/se/internal/templates/outputs_test.go b/se/internal/templates/outputs_test.go
+index 39085aa8..898c5e20 100644
+--- a/se/internal/templates/outputs_test.go
++++ b/se/internal/templates/outputs_test.go
+@@ -1,9 +1,11 @@
+ package templates
+ 
+ import (
++	"se/internal/testkit/fivesteps"
+ 	"slices"
+ 	"strings"
+ 	"testing"
++	"testing/fstest"
+ 
+ 	"se/internal/msg"
+ 	"se/internal/msg/kit"
+@@ -15,9 +17,9 @@ const missingFixture = "finding/an-output-of-step-6.3-is-missing.yaml"
+ 
+ func installed(t *testing.T) []process.Use {
+ 	t.Helper()
+-	m, found := process.Installed()
++	m, found := process.Load(fstest.MapFS{"p.cue": {Data: []byte(fivesteps.CUE)}})
+ 	if len(found) > 0 {
+-		t.Fatalf("the installed process gives findings: %v", found)
++		t.Fatalf("the process gives findings: %v", found)
+ 	}
+ 	return m.Uses()
+ }
+diff --git a/se/internal/testkit/fivesteps/fivesteps.go b/se/internal/testkit/fivesteps/fivesteps.go
+new file mode 100644
+index 00000000..7a430a1c
+--- /dev/null
++++ b/se/internal/testkit/fivesteps/fivesteps.go
+@@ -0,0 +1,19 @@
++// Package fivesteps holds a small process of a project's own, for tests of what every process has: steps that read
++// from each other, a file and a folder as outputs, and a repeatable step. Its outputs hold nothing, so a test may
++// write any text.
++package fivesteps
++
++// Path is the place of the process in a project (ST1.9).
++const Path = "process/steps.cue"
++
++// CUE is the process.
++const CUE = `package model
++
++uses: {
++	kickoff: #Step & {name: "Kickoff", owns: ["ch6/goals.md"]}
++	"6.1":   #Step & {name: "Interfaces", inputs: ["kickoff"], owns: ["ch6/contracts.json"], tags: {interfaces: true}}
++	"6.2":   #Step & {name: "Designs", inputs: ["6.1"], owns: ["ch6/designs/"]}
++	"6.3":   #Step & {name: "Design summary", inputs: ["6.2"], owns: ["ch6/chapter6.md"]}
++	notes:   #Step & {name: "Notes", owns: ["notes/"], repeatable: true}
++}
++`
+diff --git a/se/internal/work/module.go b/se/internal/work/module.go
+index 2eb47f42..563c10c8 100644
+--- a/se/internal/work/module.go
++++ b/se/internal/work/module.go
+@@ -209,7 +209,7 @@ func (m *Module) steps() (steps []state.Step, known bool, err error) {
+ 	for _, x := range v.Messages {
+ 		if s, ok := x.(*msg.Step); ok {
+ 			steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
+-				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom}) // a renamed step keeps its state (PS1.5)
++				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds}) // a renamed step keeps its state (PS1.5)
+ 		}
+ 	}
+ 	return steps, true, nil
+diff --git a/se/internal/work/next.go b/se/internal/work/next.go
+index c4bbdd11..8399b423 100644
+--- a/se/internal/work/next.go
++++ b/se/internal/work/next.go
+@@ -76,6 +76,8 @@ func Next(st state.States, steps []state.Step) Answer {
+ // reason says why the step is out of date. States read back from work/state carry no reason: "".
+ func reason(st state.States, id string) string {
+ 	switch {
++	case len(st.Missing[id]) > 0:
++		return "its output is not enough: " + strings.Join(st.Missing[id], "; ")
+ 	case len(st.Changed[id]) > 0:
+ 		return "changed: " + strings.Join(st.Changed[id], ", ")
+ 	case st.Changed == nil:
+diff --git a/se/internal/work/state/holds.go b/se/internal/work/state/holds.go
+new file mode 100644
+index 00000000..186efa32
+--- /dev/null
++++ b/se/internal/work/state/holds.go
+@@ -0,0 +1,344 @@
++package state
++
++import (
++	"errors"
++	"fmt"
++	"path"
++	"regexp"
++	"slices"
++	"strconv"
++	"strings"
++	"unicode"
++
++	sio "se/internal/io"
++	"se/internal/msg"
++)
++
++// This file checks what the output of a step says (#Hold, step.cue). SE can check that an output says something, that
++// it has its parts and that it names the items it must answer. It cannot check that the words are true.
++
++// Missing gives what the output of a step does not say yet, one sentence each; none when it says all of it. It reads
++// the files as they are now and runs nothing: the tests of a hold are the checkpoint's (TestCommand).
++func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
++	var out []string
++	for _, h := range holds {
++		text, err := textOf(f, h.In)
++		if err != nil {
++			return nil, err
++		}
++		if len(words(text)) == 0 {
++			out = append(out, h.In+" says nothing; it must have "+Asks(h))
++			continue
++		}
++		plain := len(h.Lines)+len(h.Names) == 0 && h.Items == nil
++		if (plain || h.Tests != "") && !says(text) {
++			out = append(out, h.In+" says too little; it must have "+Asks(h))
++		}
++		for _, l := range h.Lines {
++			if len(words(line(text, l.Name))) == 0 {
++				out = append(out, fmt.Sprintf(`%s has no line "%s: ...": %s`, h.In, l.Name, l.Says))
++			}
++		}
++		if h.Items != nil {
++			out = append(out, itemFaults(h, text)...)
++		}
++		for _, n := range h.Names {
++			from, err := textOf(f, n.From)
++			if err != nil {
++				return nil, err
++			}
++			var lack []string
++			for _, id := range itemIDs(from, n.Prefix) {
++				if !names(text, id) {
++					lack = append(lack, id)
++				}
++			}
++			if len(lack) > 0 {
++				out = append(out, fmt.Sprintf("%s does not name %s of %s: each %s there needs its answer here", h.In,
++					strings.Join(lack, ", "), n.From, n.Prefix+"<number>"))
++			}
++		}
++	}
++	return out, nil
++}
++
++// Asks gives what a hold asks for, in words, for the person or the agent who writes the output.
++func Asks(h msg.Hold) string {
++	var parts []string
++	if i := h.Items; i != nil {
++		form := "- " + i.Prefix + "1: ..."
++		for _, l := range i.Labels {
++			form += " " + l.Name + ": ..."
++		}
++		t := fmt.Sprintf("items %q: %s", form, i.Says)
++		for _, l := range i.Labels {
++			t += "; " + l.Name + ": " + l.Says
++		}
++		parts = append(parts, t)
++	}
++	for _, l := range h.Lines {
++		parts = append(parts, fmt.Sprintf(`a line "%s: ...": %s`, l.Name, l.Says))
++	}
++	for _, n := range h.Names {
++		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+n.From)
++	}
++	if len(parts) == 0 {
++		parts = append(parts, "its content")
++	}
++	return strings.Join(parts, "; ")
++}
++
++// itemFaults gives the faults of the items a hold defines.
++func itemFaults(h msg.Hold, text string) []string {
++	i := h.Items
++	ids := itemIDs(text, i.Prefix)
++	if len(ids) == 0 {
++		return []string{fmt.Sprintf(`%s has no item; write lines such as "- %s1: ...": %s`, h.In, i.Prefix, i.Says)}
++	}
++	var out []string
++	for _, id := range ids {
++		body := item(text, i.Prefix, id)
++		lead := body
++		for _, l := range i.Labels {
++			if at := labelAt(lead, l.Name); at >= 0 {
++				lead = lead[:at]
++			}
++			switch value := label(body, l.Name, i.Labels); {
++			case labelAt(body, l.Name) < 0:
++				out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
++			case l.Short && !tells(value), !l.Short && !says(value):
++				out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
++			}
++		}
++		if len(words(lead)) < min(2, 3-len(i.Labels)) && !says(lead) {
++			out = append(out, fmt.Sprintf("%s of %s says nothing: %s", id, h.In, i.Says))
++		}
++	}
++	return out
++}
++
++// TestCommand gives what the project's tests must do at the end of the step ("fail" or "pass"), and the command that
++// the hold's file names; "" for a step that runs no test.
++func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error) {
++	for _, h := range holds {
++		if h.Tests == "" {
++			continue
++		}
++		text, err := textOf(f, h.Command)
++		if err != nil {
++			return "", "", err
++		}
++		return h.Tests, commandIn(line(text, "Test command")), nil
++	}
++	return "", "", nil
++}
++
++// commandIn gives the command of a line's value: what stands between the first two backquotes, else the whole value.
++func commandIn(v string) string {
++	if _, after, ok := strings.Cut(v, "`"); ok {
++		if in, _, ok := strings.Cut(after, "`"); ok && strings.TrimSpace(in) != "" {
++			return strings.TrimSpace(in)
++		}
++	}
++	return strings.Trim(v, "`*. ")
++}
++
++// Junk are the names of the folders that a build or a test run makes. They are no output of a step.
++func Junk() []string {
++	return []string{"__pycache__", ".pytest_cache", "node_modules", ".venv", "target", "dist", "coverage"}
++}
++
++// textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing.
++func textOf(f sio.Files, p string) (string, error) {
++	b, err := f.Read(strings.TrimSuffix(p, "/"))
++	if err == nil {
++		if slices.Contains(b, 0) {
++			return "", nil // no text
++		}
++		return strings.ReplaceAll(string(b), "\r\n", "\n"), nil
++	}
++	names, lerr := f.List(strings.TrimSuffix(p, "/"))
++	if lerr != nil {
++		if errors.Is(lerr, sio.ErrNotFound) && errors.Is(err, sio.ErrNotFound) {
++			return "", nil
++		}
++		return "", err
++	}
++	var out []string
++	for _, n := range names {
++		if slices.Contains(Junk(), path.Base(n)) {
++			continue
++		}
++		t, err := textOf(f, strings.TrimSuffix(p, "/")+"/"+path.Base(n))
++		if err != nil {
++			return "", err
++		}
++		out = append(out, t)
++	}
++	return strings.Join(out, "\n"), nil
++}
++
++// fillers gives the words that stand where a text is still to come.
++func fillers() []string {
++	return []string{"todo", "tbd", "tba", "xxx", "fixme", "lorem", "ipsum", "placeholder", "none", "null", "nil",
++		"undefined", "na", "asdf"}
++}
++
++// words gives the words of a text in lower case, without fillers and single letters.
++func words(text string) []string {
++	var out []string
++	empty := fillers()
++	for _, w := range strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
++		if len([]rune(w)) > 1 && !slices.Contains(empty, w) && strings.IndexFunc(w, unicode.IsLetter) >= 0 {
++			out = append(out, w)
++		}
++	}
++	return out
++}
++
++// idWord is the id of an item, such as r1: it says nothing by itself.
++var idWord = regexp.MustCompile(`^[a-z]{1,2}[0-9]+$`)
++
++// says says whether a text says something: three different words, or six different signs of a script that writes no
++// blanks between words.
++func says(text string) bool {
++	seen, signs := map[string]bool{}, map[rune]bool{}
++	for _, w := range words(text) {
++		if !idWord.MatchString(w) {
++			seen[w] = true
++		}
++	}
++	for _, r := range text {
++		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai) {
++			signs[r] = true
++		}
++	}
++	return len(seen) >= 3 || len(signs) >= 6
++}
++
++// tells says whether a short value is one: an id, a name or a number, no filler and no single letter.
++func tells(value string) bool {
++	return len(words(value)) > 0 || strings.IndexFunc(value, unicode.IsDigit) >= 0
++}
++
++// line gives the value of the line "<name>: <value>"; list marks and bold around the name are allowed. A value on the
++// next lines, as in a code block, counts too.
++func line(text, name string) string {
++	at := regexp.MustCompile(`(?im)^[\s>#*-]*` + regexp.QuoteMeta(name) + `\**\s*:\**[ \t]*(.*)$`).FindStringSubmatchIndex(text)
++	if at == nil {
++		return ""
++	}
++	if v := strings.TrimSpace(text[at[2]:at[3]]); v != "" {
++		return v
++	}
++	for _, l := range strings.Split(text[at[1]:], "\n") {
++		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "```") {
++			return l
++		}
++	}
++	return ""
++}
++
++// itemStart finds the lines that define an item of the prefix: "- R1: ...", "### R1 ...", "**R1** ...", "| R1 | ...".
++func itemStart(prefix string) *regexp.Regexp {
++	return regexp.MustCompile(`(?m)^[\s>#*|+-]*` + prefix + `([0-9]+)\b`)
++}
++
++// itemIDs gives the ids of the items that a text defines, in their order.
++func itemIDs(text, prefix string) []string {
++	var out []string
++	for _, m := range itemStart(prefix).FindAllStringSubmatch(text, -1) {
++		if n, _ := strconv.Atoi(m[1]); !slices.Contains(out, prefix+strconv.Itoa(n)) {
++			out = append(out, prefix+strconv.Itoa(n))
++		}
++	}
++	return out
++}
++
++// item gives the text of the item id: from its line to the next item, or to the next heading that is no item.
++func item(text, prefix, id string) string {
++	starts := itemStart(prefix).FindAllStringSubmatchIndex(text, -1)
++	for i, m := range starts {
++		if n, _ := strconv.Atoi(text[m[2]:m[3]]); prefix+strconv.Itoa(n) != id {
++			continue
++		}
++		end := len(text)
++		if i+1 < len(starts) {
++			end = starts[i+1][0]
++		}
++		body := text[m[1]:end]
++		if h := regexp.MustCompile(`(?m)^#{1,6}\s`).FindStringIndex(body); h != nil {
++			body = body[:h[0]]
++		}
++		return body
++	}
++	return ""
++}
++
++// labelAt gives the place of the label "<name>:" in a text, or -1.
++func labelAt(text, name string) int {
++	at := regexp.MustCompile(`(?i)(^|[^\pL])` + regexp.QuoteMeta(name) + `\**\s*:`).FindStringIndex(text)
++	if at == nil {
++		return -1
++	}
++	return at[0]
++}
++
++// label gives the text after the label "<name>:" up to the next label.
++func label(text, name string, all []msg.Named) string {
++	at := labelAt(text, name)
++	if at < 0 {
++		return ""
++	}
++	_, rest, _ := strings.Cut(text[at:], ":")
++	end := len(rest)
++	for _, l := range all {
++		if i := labelAt(rest, l.Name); i >= 0 && l.Name != name {
++			end = min(end, i)
++		}
++	}
++	return rest[:end]
++}
++
++// names says whether a text names the item id, also inside a name of code: "test_r1_finds", "TestR1Finds".
++func names(text, id string) bool {
++	prefix := strings.TrimRight(id, "0123456789")
++	n := strings.TrimPrefix(id, prefix)
++	return regexp.MustCompile(`(?:(?:^|[^A-Za-z0-9])(?i:` + prefix + `)|[a-z]` + prefix + `)0*` + n + `(?:[^0-9]|$)`).MatchString(text)
++}
++
++// Items gives the items of the prefix that a text defines, by id: each as its first paragraph.
++func Items(text, prefix string) map[string]string {
++	out := map[string]string{}
++	for _, id := range itemIDs(text, prefix) {
++		first, _, _ := strings.Cut(item(text, prefix, id), "\n\n") // what stands after a blank line is no part of it
++		out[id] = strings.Join(strings.Fields(first), " ")
++	}
++	return out
++}
++
++// IDs gives the ids of the items that a text defines, in their order.
++func IDs(text, prefix string) []string { return itemIDs(text, prefix) }
++
++// blockStart finds the line that starts a test in the common languages.
++var blockStart = regexp.MustCompile(`^\s*(?:async\s+)?(?:def|func|fn|class|it|test|describe|public|void|@Test|@test)\b`)
++
++// TestsOf gives the tests in a text that name the item id: each from its first line to the next test. A text with no
++// test that names it gives none.
++func TestsOf(text, id string) []string {
++	var blocks []string
++	for i, l := range strings.Split(text, "\n") {
++		if i == 0 || blockStart.MatchString(l) {
++			blocks = append(blocks, l)
++			continue
++		}
++		blocks[len(blocks)-1] += "\n" + l
++	}
++	var out []string
++	for _, b := range blocks {
++		if names(b, id) {
++			out = append(out, strings.TrimSpace(b))
++		}
++	}
++	return out
++}
+diff --git a/se/internal/work/state/holds_test.go b/se/internal/work/state/holds_test.go
+new file mode 100644
+index 00000000..4f5f84c8
+--- /dev/null
++++ b/se/internal/work/state/holds_test.go
+@@ -0,0 +1,83 @@
++package state
++
++import (
++	"strings"
++	"testing"
++
++	"se/internal/io/files"
++	"se/internal/msg"
++)
++
++// The test command is read as people write it: bare, in marks, with a remark after it, in a list, or in a block below.
++func TestCommandAsPeopleWriteIt(t *testing.T) {
++	const want = "python3 -m unittest discover -s tests -v"
++	holds := []msg.Hold{{In: "tests/", Tests: "fail", Command: "shape.md"}}
++	for _, line := range []string{
++		"Test command: " + want,
++		"Test command: `" + want + "`",
++		"Test command: `" + want + "` (run from the top folder)",
++		"- **Test command:** `" + want + "`.",
++		"**Test command**: `" + want + "`",
++		"Test command:\n\n```sh\n" + want + "\n```",
++		"Test command:\n\n    " + want,
++		"## Test command: `" + want + "`",
++	} {
++		f := files.NewFake(files.Rules{})
++		_ = f.Seed("shape.md", []byte("# Shape\n\n"+line+"\n\nMore words.\n"))
++		if _, got, err := TestCommand(holds, f); err != nil || got != want {
++			t.Errorf("%q: %q %v", line, got, err)
++		}
++	}
++}
++
++// Items are read in the forms that people and agents use, and each form is checked for its labels.
++func TestItemsInTheirForms(t *testing.T) {
++	h := []msg.Hold{{In: "need.md", Items: &msg.HoldItems{Prefix: "R", Says: "one thing",
++		Labels: []msg.Named{{Name: "Check", Says: "what you see"}}}}}
++	for name, c := range map[string]struct{ text, want string }{
++		"a list":            {"- R1: It finds equal photos. Check: run it on two copies.", ""},
++		"bold":              {"- **R1:** It finds equal photos. **Check:** run it on two copies.", ""},
++		"a heading":         {"### R1 It finds equal photos\n\nCheck: run it on two copies.", ""},
++		"lines below":       {"- R1: It finds equal photos.\n  - Check: run it on two copies.\n", ""},
++		"another language":  {"- R1: Es findet gleiche Fotos. Check: zwei Kopien anlegen und starten.", ""},
++		"no blanks":         {"- R1: 同じ写真を見つける。 Check: 写真を二枚置いて実行する。", ""},
++		"no check":          {"- R1: It finds equal photos.", `R1 of need.md has no "Check: ..."`},
++		"an empty check":    {"- R1: It finds equal photos. Check: x", `"Check:" says too little`},
++		"the second fails":  {"- R1: It finds equal photos. Check: run it on two copies.\n- R2: It is quick.", "R2 of need.md"},
++		"nothing but check": {"- R1: Check: run it on two copies.", "R1 of need.md says nothing"},
++		"a short check":     {"- R1: It finds equal photos. Check: run it", "\"Check:\" says too little"},
++		"no item":           {"It finds equal photos and says so.", "has no item"},
++	} {
++		f := files.NewFake(files.Rules{})
++		_ = f.Seed("need.md", []byte(c.text))
++		got, err := Missing(h, f)
++		all := strings.Join(got, "\n")
++		if err != nil || c.want == "" && all != "" || !strings.Contains(all, c.want) {
++			t.Errorf("%s: %q, want %q (%v)", name, all, c.want, err)
++		}
++	}
++}
++
++// An id counts in prose and in the names of tests, and R1 is not R10.
++func TestNamesAnItem(t *testing.T) {
++	for text, want := range map[string]bool{"serves R1.": true, "(R1, R2)": true, "def test_r1_finds():": true,
++		"func TestR1Finds(": true, "R01": true, "R10": false, "PR1": false, "var1": false, "R 1": false} {
++		if names(text, "R1") != want {
++			t.Errorf("%q: %v, want %v", text, !want, want)
++		}
++	}
++}
++
++// A short label takes an id, a name or a number: "From: UC1", "Weight: 5". It takes no filler.
++func TestShortLabels(t *testing.T) {
++	h := []msg.Hold{{In: "f.md", Items: &msg.HoldItems{Prefix: "F", Says: "one thing",
++		Labels: []msg.Named{{Name: "From", Says: "the use case", Short: true}}}}}
++	for value, good := range map[string]bool{"UC1": true, "UC1, V1.": true, "Git": true, "5": true, "x": false, "{}": false,
++		"": false, "TODO": false, "-": false} {
++		f := files.NewFake(files.Rules{})
++		_ = f.Seed("f.md", []byte("- F1: It adds up. From: "+value+"\n"))
++		if got, _ := Missing(h, f); (len(got) == 0) != good {
++			t.Errorf("From: %q gives %v, want good %v", value, got, good)
++		}
++	}
++}
+diff --git a/se/internal/work/state/state.go b/se/internal/work/state/state.go
+index 3947eef4..7db36317 100644
+--- a/se/internal/work/state/state.go
++++ b/se/internal/work/state/state.go
+@@ -7,10 +7,12 @@ import (
+ 	"crypto/sha256"
+ 	"encoding/hex"
+ 	"errors"
++	"path"
+ 	"slices"
+ 	"strings"
+ 
+ 	sio "se/internal/io"
++	"se/internal/msg"
+ 	"se/internal/vc"
+ )
+ 
+@@ -29,6 +31,7 @@ type Step struct {
+ 	DefHash     string   // the hash of its expanded definition (PS1.1); "" for a step with none
+ 	Repeatable  bool
+ 	RenamedFrom []string
++	Holds       []msg.Hold // what its output must say: a step whose output does not say it is not green
+ }
+ 
+ // ownerOf gives the owned path of the step that holds p, or "".
+@@ -49,7 +52,8 @@ type Git interface {
+ 	Changed(base string) ([]string, error)
+ }
+ 
+-// Early is a step that is done before one of its inputs.
++// Early is a step that is done before one of its inputs was ever done. An input that changed after its checkpoint is
++// the normal way of a change.
+ type Early struct{ Step, Input string }
+ 
+ // States is the derived state of every step.
+@@ -62,6 +66,8 @@ type States struct {
+ 	Open      []string            // steps with changed owned files after their checkpoint, in model order
+ 	Changed   map[string][]string // the changed owned files of each open step
+ 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint
++	At        map[string]string   // the commit of each step's latest checkpoint
++	Missing   map[string][]string // what the output of a step with a checkpoint does not say
+ 	Early     []Early
+ 	Next      string   // the earliest out-of-date step; "": the work is done
+ 	Strange   []string // SE-Step trailers that name no step of the model, in the order of the log
+@@ -71,7 +77,8 @@ type States struct {
+ // checkpoints: a foreign project, where SE starts from nothing (F13). An uncommitted edit counts as a change (W4).
+ // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
+ func Read(steps []Step, g Git, f sio.Files) (States, error) {
+-	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{}}
++	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
++		Missing: map[string][]string{}, At: map[string]string{}}
+ 	if g == nil {
+ 		return st, st.derive(steps, f, map[string]bool{})
+ 	}
+@@ -101,6 +108,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
+ 			continue
+ 		case checkpoint[id] == "" && Holds(g, log[i:], byID[id]):
+ 			checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(vc.TrailerInputs)
++			st.At[id] = c.ID
+ 		}
+ 		if last == "" {
+ 			last = c.ID
+@@ -139,7 +147,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
+ 	}
+ 	for _, s := range steps {
+ 		for _, in := range s.Inputs {
+-			if done[s.ID] && !done[in] && !repeatable(steps, in) {
++			if done[s.ID] && !done[in] && checkpoint[in] == "" && !repeatable(steps, in) {
+ 				st.Early = append(st.Early, Early{s.ID, in})
+ 			}
+ 		}
+@@ -148,6 +156,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
+ }
+ 
+ // derive sets the state of each step and the next step (C42, F7). A step is out of date when it is not done, its
++// output does not say what the step must hold, its
+ // output changed after its checkpoint, or the hash of its inputs differs from its checkpoint's SE-Inputs (a step
+ // with neither inputs nor a definition hash has nothing to compare); else unknown when a step it reads from is not
+ // green; else green. A repeatable step never blocks the order: it counts as green for its readers and is never
+@@ -159,10 +168,19 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error
+ 		if err != nil {
+ 			return err
+ 		}
++		if done[s.ID] && !s.Repeatable {
++			missing, err := Missing(s.Holds, f)
++			if err != nil {
++				return err
++			}
++			if len(missing) > 0 {
++				st.Missing[s.ID] = missing
++			}
++		}
+ 		// A step with no inputs and a checkpoint with no SE-Inputs (a checkpoint made by hand) has nothing to compare.
+ 		compare := len(s.Inputs) > 0 || s.DefHash != "" && st.Inputs[s.ID] != ""
+ 		switch {
+-		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || compare && st.Inputs[s.ID] != hash:
++		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || len(st.Missing[s.ID]) > 0 || compare && st.Inputs[s.ID] != hash:
+ 			if !s.Repeatable {
+ 				st.OutOfDate = append(st.OutOfDate, s.ID)
+ 				st.Of[s.ID] = OutOfDate
+@@ -259,6 +277,9 @@ func walk(f sio.Files, p string) ([]string, error) {
+ 	}
+ 	var out []string
+ 	for _, n := range names {
++		if slices.Contains(Junk(), path.Base(n)) { // a test run writes them: they are no input
++			continue
++		}
+ 		got, err := walk(f, p+"/"+n)
+ 		if err != nil {
+ 			return nil, err
+diff --git a/se/process/installed/steps.cue b/se/process/installed/steps.cue
+index 007db8f1..51cbd5fe 100644
+--- a/se/process/installed/steps.cue
++++ b/se/process/installed/steps.cue
+@@ -1,10 +1,37 @@
+-// The process of the installation (C42): a project with no .cue file in process/ uses it.
++// The process of the installation: ask first, then the need, the tests red, and the build. One document, with a line per
++// requirement.
++// The guidance of the agent (agents/se.md) holds the round of questions before the need: SE cannot check a question.
+ package model
+ 
+ uses: {
+-	kickoff: #Step & {name: "Kickoff", owns: ["ch6/goals.md"]}
+-	"6.1":   #Step & {name: "Interfaces", inputs: ["kickoff"], owns: ["ch6/contracts.json"], tags: {interfaces: true}}
+-	"6.2":   #Step & {name: "Designs", inputs: ["6.1"], owns: ["ch6/designs/"]}
+-	"6.3":   #Step & {name: "Design summary", inputs: ["6.2"], owns: ["ch6/chapter6.md"]}
+-	notes:   #Step & {name: "Notes", owns: ["notes/"], repeatable: true}
++	need: #Step & {
++		name: "Need"
++		owns: ["docs/need.md"]
++		renamed_from: ["kickoff", "6.1", "6.2", "6.3", "notes"] // the steps before this process
++		holds: [{
++			in: "docs/need.md"
++			items: {
++				prefix: "R", says: "one thing that must hold, in one line"
++				labels: [{name: "example", says: "an input and what must come out, such as `2,50 + 1,20 -> 3,70`", short: true}]
++			}
++			lines: [{name: "Test command", says: "the one command that runs all tests from the top folder"}]
++		}]
++	}
++	red: #Step & {
++		name:   "Tests, red first"
++		inputs: ["need"]
++		owns: ["tests/"]
++		holds: [{
++			in: "tests/"
++			names: [{prefix: "R", from: "docs/need.md"}]
++			tests:   "fail"
++			command: "docs/need.md"
++		}]
++	}
++	build: #Step & {
++		name:   "Build"
++		inputs: ["need", "red"]
++		owns:   #Code
++		holds: [{in: "src/", tests: "pass", command: "docs/need.md"}]
++	}
+ }
+diff --git a/se/process/model/step.cue b/se/process/model/step.cue
+index 929e71e0..01c0ebee 100644
+--- a/se/process/model/step.cue
++++ b/se/process/model/step.cue
+@@ -23,10 +23,33 @@ package model
+ 	// The template of the step's outputs: the name of a template of the project ("requirement"). SE checks
+ 	// that each output item of a finished step has it (PS2.2); "" for no check.
+ 	template: string | *""
++	// What the outputs must say. The step is green only when they say it; else a finding names what is missing.
++	// "{}" and "x" say nothing.
++	holds: [...#Hold]
+ 	// The step model of the board (PS1.3): how to do the step. Its rows are the use's values, not its definition.
+ 	model?: #StepModel
+ }
+ 
++// #Hold is one thing that the output of a step must say (the type Hold of contracts.cue).
++#Hold: close({
++	// An owned file, or an owned folder: every text file in it counts.
++	in!: string & !=""
++	// The lines "<name>: <value>".
++	lines?: [...#Named]
++	// The items the output defines, such as R1 and R2: each starts a line and has each label ("example: ...") with
++	// words after it.
++	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named]})
++	// The items of another file or folder that this output names, each at least once: the trace.
++	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !=""})]
++	// The test command of the project must fail (red) or pass (green) when the step ends; command is the file that
++	// names it, in a line "Test command: ...".
++	tests?:   "fail" | "pass"
++	command?: string & !=""
++})
++
++// #Named is a part with a name. short: an id, a name or a number is enough for its value.
++#Named: close({name!: string & !="", says!: string & !="", short?: bool})
++
+ // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
+ #StepModel: close({
+ 	suppliers: [string, ...string]
+@@ -54,3 +77,7 @@ _useIDs: close({for id, _ in uses {(id): true}})
+ uses: [string]~(ID,_): _inputs: {for i in uses[ID].inputs if !(i =~ "/") {
+ 	(i): _useIDs[i]
+ }}
++
++// #Code are the paths of a project's code: src/, and the files that tools and people look for at the top.
++#Code: ["src/", "README.md", "LICENSE", "Makefile", "go.mod", "go.sum", "package.json", "package-lock.json",
++	"tsconfig.json", "pyproject.toml", "requirements.txt", "Cargo.toml", "Cargo.lock"]
+diff --git a/se/tests/cases/C02.json b/se/tests/cases/C02.json
+index 20f9a414..5911c32a 100644
+--- a/se/tests/cases/C02.json
++++ b/se/tests/cases/C02.json
+@@ -76,6 +76,9 @@
+   "setup": [
+    {
+     "se_project": {}
++   },
++   {
++    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+    }
+   ],
+   "run": {
+diff --git a/se/tests/memory_test.go b/se/tests/memory_test.go
+index 7c2f2dcb..bd53dbeb 100644
+--- a/se/tests/memory_test.go
++++ b/se/tests/memory_test.go
+@@ -7,6 +7,7 @@ import (
+ 	"fmt"
+ 	"se/internal/resolve"
+ 	"se/internal/testkit/fakehub"
++	"se/internal/testkit/fivesteps"
+ 	"se/internal/testkit/itemindex"
+ 	"slices"
+ 	"strings"
+@@ -133,6 +134,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
+ 			return err
+ 		}
+ 		if step == "se_project" {
++			_ = m.files.Seed(fivesteps.Path, []byte(fivesteps.CUE)) // the cases name its steps
+ 			if err := m.files.Seed("se.yaml", []byte("{}\n")); err != nil {
+ 				return err
+ 			}

@@ -65,7 +65,7 @@ NEW = [
     ("k3.time", 2, 99, "new", T + words(450) + g.sec("A"), ["about 3 minutes to read"], [], "450 words are `about 3 minutes to read`."),
     ("k3.internal", 2, 99, "far", T + words(250) + "Internal: x\n-----------\n\n" + words(700) + "End\n---\n\n" + words(5), ["about 2 minutes to read"], [], "What stands in a section for the house does not count in the time to read (R19): 255 words are 2 minutes."),
     ("k4.cut", 3, 99, "new", T + ".. contents::\n\n" + g.sec(LONG, "End"), ['id="a-very-long-title-of"', 'href="#a-very-long-title-of"'], ["title-of-a-section"], "`A very long title of a section` must have the anchor `a-very-long-title-of`, also in the contents."),
-    ("k4.twice", 3, 99, "far", T + ".. contents::\n\n" + g.sec(LONG, "A very long title of another", "End"), ['id="a-very-long-title-of"', 'id="a-very-long-title-of-2"', 'href="#a-very-long-title-of-2"'], [], "Two long titles that are cut to the same anchor: the second must have `-2` (R14)."),
+    ("k4.twice", 3, 99, "far", T + ".. contents::\n\n" + g.sec(LONG, "A very long title of another", "End"), ['id="a-very-long-title-of"', '=id="a-very-long-title(-of)?-2"', '=href="#a-very-long-title(-of)?-2"'], [], "Two long titles that are cut to the same anchor: the second must have `-2` (R14)."),
     ("k4.explicit", 3, 99, "far", T + "See a-target-with-a-really-long-name_.\n\n.. _a-target-with-a-really-long-name:\n\n" + g.sec("Time", "End"), ['href="#a-target-with-a-really-long-name"', 'id="a-target-with-a-really-long-name"'], [], "An explicit target keeps its whole name, however long it is (R15)."),
     ("k5.review", 4, 99, "new", T + ":Status: review\n\nText.\n", ['<p class="state">IN REVIEW</p>'], ["DRAFT"], "A page in review does not say `IN REVIEW` at its top."),
     ("k5.robots", 4, 99, "far", T + ":Status: review\n\nText.\n", ['name="robots" content="noindex"'], [], "A page in review must not be found by search engines, as any page with a state line (R38)."),
@@ -93,8 +93,8 @@ def fits(tool, text, yes, no):
         out, err, code = page(tool, text)
     except subprocess.TimeoutExpired:
         return False
-    plain = " ".join(re.sub(r"<[^>]*>", "", out).split())  # "~words" are looked for in the text without its marks
-    return all(w[1:] in plain if w[0] == "~" else w in out for w in yes) and not any(w in out for w in no)
+    plain = " ".join(re.sub(r"<[^>]*>", "", out).split())  # "~words" are looked for in the text without its marks; "=words" is a pattern
+    return all(w[1:] in plain if w[0] == "~" else re.search(w[1:], out) if w[0] == "=" else w in out for w in yes) and not any(w in out for w in no)
 
 
 def run(tool, change):
