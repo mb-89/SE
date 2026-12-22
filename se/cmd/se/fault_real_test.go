@@ -348,3 +348,23 @@ func TestRealTheModuleHostComesBack(t *testing.T) {
 	r.until("another module host runs", 5*time.Second, func() bool { p := real.Child(r.pid(), "se"); return p != 0 && p != host })
 	r.until("the documents part answers after the crash", 5*time.Second, answered)
 }
+
+// The call that starts the hub may come from an agent that joined another workspace. The hub serves every workspace, so
+// its programs get no token of that one: a background se test would write into it.
+func TestRealTheHubDropsTheTokenOfItsClient(t *testing.T) {
+	r := newFaultRig(t)
+	real.StopHub(r.pid())
+	r.env = append(r.env, hub.TokenEnv+"="+r.token, hub.WorkspaceEnv+"=another-1a2b3c4d")
+	r.run("status")
+	host := 0
+	r.until("a module host runs", 10*time.Second, func() bool { host = real.Child(r.pid(), "se"); return host != 0 })
+	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(host), "environ"))
+	if err != nil {
+		t.Skip("the system does not show the environment of a process")
+	}
+	for _, k := range hub.ClientEnv() {
+		if bytes.Contains(b, []byte("\x00"+k+"=")) {
+			t.Errorf("the module host has %s of the client that started the hub", k)
+		}
+	}
+}

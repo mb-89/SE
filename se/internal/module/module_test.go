@@ -2,6 +2,7 @@ package module
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -141,5 +142,18 @@ func TestAHungProjectHoldsNoOtherInTheModuleHost(t *testing.T) {
 	case <-started:
 	case <-time.After(3 * HostWait): // a hang guard only
 		t.Error("the starter did not run for the other project")
+	}
+}
+
+// A program that a module starts gets neither the module's name nor its token.
+func TestAModuleKeepsItsTokenToItself(t *testing.T) {
+	for _, k := range []string{NameEnv, VersionEnv, TokenEnv, URLEnv, LocksEnv} {
+		t.Setenv(k, "mine")
+	}
+	s := realSys()
+	for _, k := range []string{NameEnv, VersionEnv, TokenEnv, URLEnv, LocksEnv} {
+		if v, there := os.LookupEnv(k); there || s.Env[k] != "mine" {
+			t.Errorf("%s: %q is still in the environment, and the module has %q", k, v, s.Env[k])
+		}
 	}
 }

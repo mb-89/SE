@@ -82,9 +82,6 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 // PassesHandles says whether a successor gets a handle on this program's socket: not on Windows.
 func (Process) PassesHandles() bool { return passesHandles }
 
-// Forget takes the variable name out of this program's environment: its children do not see it.
-func (Process) Forget(name string) { _ = os.Unsetenv(name) }
-
 // Left gives what the program left whose place this one takes: its input and its socket. ok is false for a program
 // that takes nobody's place. It takes the mark out of the environment and closes the socket to its children.
 func (Process) Left() (left []byte, door *os.File, ok bool) {

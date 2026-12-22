@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -154,9 +155,10 @@ func serveHub(env map[string]string) int {
 	b, handle, _ := programs.Process{}.Left()         // what the daemon left whose place this one takes (hub.HandsOver)
 	socket := &localdoor.Socket{File: handle, Keep: programs.Process{}.PassesHandles()}
 	left := hub.LeftOf(b, env)
-	programs.Process{}.Forget(hub.WhyEnv)                // told once: no child of this daemon tells it again
-	for _, k := range append(vcs.Bound(), hub.LeftEnv) { // the call that started this daemon may be a hook of git
-		programs.Process{}.Forget(k)
+	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
+	// The call that started this daemon may be a hook of git, or of an agent that joined another workspace.
+	for _, k := range slices.Concat(vcs.Bound(), hub.ClientEnv(), []string{hub.LeftEnv}) {
+		osdoor.Real{}.Forget(k)
 		delete(env, k)
 	}
 	vcs.Sweep(clock.Real{}.Now())
