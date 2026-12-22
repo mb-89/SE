@@ -1,0 +1,17 @@
+[
+  {"fault": "nothing changes",
+   "patch": [{"op": "replace", "path": "/changes", "value": []}],
+   "errors": [{"path": "/changes", "rule": "doc.value", "says": ""}]},
+  {"fault": "a decision of its own",
+   "patch": [{"op": "replace", "path": "/decision", "value": "later"}],
+   "errors": [{"path": "/decision", "rule": "doc.value", "says": "\"open\", \"accepted\", \"rejected\""}]},
+  {"fault": "no reason",
+   "patch": [{"op": "remove", "path": "/reason"}],
+   "errors": [{"path": "/reason", "rule": "doc.missing", "says": ""}]},
+  {"fault": "no answer to R1",
+   "patch": [{"op": "remove", "path": "/questions/R1"}],
+   "errors": [{"path": "/questions/R1", "rule": "doc.missing", "says": ""}]},
+  {"fault": "nobody asks",
+   "patch": [{"op": "remove", "path": "/requested_by"}],
+   "errors": [{"path": "/requested_by", "rule": "doc.missing", "says": ""}]}
+]

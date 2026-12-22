@@ -5,6 +5,7 @@ se-std/item@1.0.0: fb99e6f71fff31d2
 se-std/pugh@1.0.0: 01c18c3b4a5efbec
 se-std/step/allocation-and-fit@1.0.0: 0e8b65f2b7b92c3b
 se-std/step/applicability-matrix@1.0.0: 00e8aa1ad7915310
+se-std/step/change-request@1.0.0: f76cb23067f303b9
 se-std/step/consistency-check@1.0.0: 645b88b7aa905cdb
 se-std/step/context@1.0.0: da610febb59a7d9d
 se-std/step/contracts-between-elements@1.0.0: f38b51c9cb83f056
