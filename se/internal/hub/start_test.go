@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"se/internal/io/clock"
+	"se/internal/io/localdoor"
 	"se/internal/msg"
 )
 
@@ -63,6 +64,14 @@ func TestClaimHeldWaits(t *testing.T) {
 			t.Errorf("%d spawns, want 1", f.Spawns())
 		}
 	})
+}
+
+// se-hook starts the hub with no hub client, so it has a wait of its own: a shorter one would tell the agent that no SE
+// checks its calls, a moment before the hub stands and checks them.
+func TestTheHookWaitsAsLongAsAStart(t *testing.T) {
+	if localdoor.StartWait < startWait {
+		t.Errorf("se-hook waits %v for a hub that may take %v", localdoor.StartWait, startWait)
+	}
 }
 
 func TestStartGivesUp(t *testing.T) {

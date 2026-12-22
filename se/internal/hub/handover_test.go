@@ -3,8 +3,10 @@ package hub
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -131,29 +133,113 @@ func TestAStuckPartIsEnded(t *testing.T) {
 		t.Errorf("a stuck part of the module host: ended %v, a new daemon %v; want its process ended", ended, len(r.ph.again) > 0)
 	}
 	r.ph.fault(ws)(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
-	select {
-	case s := <-r.ph.again:
-		if s.workspace != ws {
-			t.Errorf("stuck in %q; want %q", s.workspace, ws)
-		}
-	default:
-		t.Error("a stuck guard asks for no new daemon")
-	}
+	r.stuck(t, ws)
 	r.ph.fault(ws)(Fault{Name: "vc/read", Cause: "panic: planted"})
 	var got []string
 	for _, f := range r.ph.machine.list {
 		got = append(got, f.ID+" "+f.Severity)
 	}
 	slices.Sort(got)
-	want := []string{"hub.part.panic@vc/read warning", "hub.part.stuck@doc/get critical", "hub.part.stuck@guard/check critical"}
+	want := []string{"hub.part.panic@vc/read@" + ws + " warning", "hub.part.stuck@doc/get@" + ws + " critical", "hub.part.stuck@guard/check@" + ws + " critical"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings %v; want %v", got, want)
 	}
 }
 
-// Only a new build and a stuck part hand over to another daemon.
+// What the last hub had open comes over in a variable too, for a hub that gets no input: all but the values. The input
+// wins where there is one, and a part of it counts as nothing.
+func TestWhatIsOpenComesOverInAVariable(t *testing.T) {
+	at := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	k := Left{Handed: true, Sessions: map[string]time.Time{"s-1": at}, Open: []string{"/w/a"},
+		Values: map[string]map[string][]byte{"a": {"clock/minute": []byte("x")}}}
+	env := k.InEnv([]string{"HOME=/h"})
+	name, text, _ := strings.Cut(env[len(env)-1], "=")
+	if len(env) != 2 || name != LeftEnv {
+		t.Fatalf("the environment is %v", env)
+	}
+	vars := map[string]string{LeftEnv: text}
+	if got := LeftOf(nil, vars); !got.Handed || !got.Sessions["s-1"].Equal(at) || !slices.Equal(got.Open, k.Open) || got.Values != nil {
+		t.Errorf("from the variable: %+v; want what is open", *got)
+	}
+	if got := LeftOf([]byte(`{"open":["/w/b"]}`), vars); !slices.Equal(got.Open, []string{"/w/b"}) {
+		t.Errorf("with an input: %+v; want the input", *got)
+	}
+	if got := LeftOf([]byte(`{"handed":true,"op`), nil); got.Handed || got.Open != nil {
+		t.Errorf("from a part of the input: %+v; want nothing", *got)
+	}
+	if got := LeftOf([]byte(`{"handed":true,"op`), vars); !slices.Equal(got.Open, k.Open) {
+		t.Errorf("from a part of the input, and the variable: %+v; want the variable", *got)
+	}
+}
+
+// A variable that is too long keeps every program from its start, so a hub that had very much open leaves out the
+// folders first: a hook or a command opens each one again.
+func TestAHubWithManyProjectsStillStartsTheNext(t *testing.T) {
+	k := Left{Handed: true, Sessions: map[string]time.Time{"s-1": time.Unix(0, 0)}}
+	for i := range 5000 {
+		k.Open = append(k.Open, fmt.Sprintf("/home/me/projects/number-%d", i))
+	}
+	_, text, _ := strings.Cut(k.InEnv(nil)[0], "=")
+	if got := LeftOf(nil, map[string]string{LeftEnv: text}); len(text) > maxVar || !got.Handed || len(got.Sessions) != 1 {
+		t.Errorf("%d bytes, handed %v, %d sessions; want %d bytes at most, with the session", len(text), got.Handed, len(got.Sessions), maxVar)
+	}
+	for i := range 5000 {
+		k.Sessions[fmt.Sprintf("session-%d", i)] = time.Unix(0, 0)
+	}
+	_, text, _ = strings.Cut(k.InEnv(nil)[0], "=")
+	if got := LeftOf(nil, map[string]string{LeftEnv: text}); len(text) > maxVar || !got.Handed {
+		t.Errorf("%d bytes, handed %v; want %d bytes at most", len(text), got.Handed, maxVar)
+	}
+}
+
+// stuck takes the next stuck parts that the daemon hears of: one in each of wss.
+func (r *machineRig) stuck(t *testing.T, wss ...string) {
+	t.Helper()
+	var got []string
+	for range wss {
+		select {
+		case s := <-r.ph.again:
+			got = append(got, s.workspace)
+		case <-time.After(5 * time.Second): // a hang guard only
+		}
+	}
+	slices.Sort(got)
+	slices.Sort(wss)
+	if !slices.Equal(got, wss) {
+		t.Errorf("the daemon hears of parts stuck in %v; want %v", got, wss)
+	}
+}
+
+// Parts stuck in two projects at the same moment: the daemon hears of both, and each project has a finding of its own.
+// The part that comes back leaves the finding of the other one critical.
+func TestTwoProjectsStuckAtOnce(t *testing.T) {
+	r := newMachineRig(t)
+	r.ph.again = make(chan stuck, 1)
+	back := make(chan struct{})
+	a, b := Workspace("/w/a"), Workspace("/w/b")
+	r.ph.fault(a)(Fault{Name: "guard/check", Stuck: true, Cause: "late", Back: back})
+	r.ph.fault(b)(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
+	r.stuck(t, a, b)
+	close(back)
+	want := []string{"critical", "warning"}
+	var got []string
+	if err := waitFor(func() bool {
+		got = nil
+		r.ph.machine.mu.Lock()
+		defer r.ph.machine.mu.Unlock()
+		for _, f := range r.ph.machine.list {
+			got = append(got, f.Severity)
+		}
+		slices.Sort(got)
+		return slices.Equal(got, want)
+	}); err != nil {
+		t.Errorf("the findings are %v; want %v", got, want)
+	}
+}
+
+// Only an end while somebody needs a hub hands over to another daemon.
 func TestWhoHandsOver(t *testing.T) {
-	for _, err := range []error{ErrReplaced, ErrStuck} {
+	for _, err := range []error{ErrReplaced, ErrStuck, ErrWoken} {
 		if !HandsOver(err) {
 			t.Errorf("%v: no handover", err)
 		}

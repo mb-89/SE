@@ -6,6 +6,7 @@ package vcs
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -16,7 +17,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	sio "se/internal/io"
@@ -33,9 +33,9 @@ type Real struct {
 	Env []string
 	// Local are the machine-local paths of the modules' owns: (MOD1.5): Git never takes them (C41).
 	Local []string
-	kept  kept                   // the kept process of the object reads (kept.go)
-	index atomic.Pointer[string] // the path of the index, once git gave it: it does not change
-	heads sync.Map               // the commit that Head gave last for a ref (string -> sio.Commit)
+	kept  kept     // the kept process of the object reads (kept.go)
+	paths sync.Map // the paths that git gave (gitPath): they do not change
+	heads sync.Map // the commit that Head gave last for a ref (string -> sio.Commit)
 }
 
 // Bound are the variables that bind git to one repository, or to the call that set them (git rev-parse
@@ -45,21 +45,16 @@ func Bound() []string {
 		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX", "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE", "GIT_CONFIG_PARAMETERS"}
 }
 
-// The folders of this door in the temp folder: a copy of the index, and a commit of a remote.
-const (
-	indexTemp = "se-index-"
-	showTemp  = "se-show-"
-)
+// indexTemp begins the name of a folder of this door in the temp folder: a copy of the index.
+const indexTemp = "se-index-"
 
 // Sweep removes the folders of this door in the temp folder that are older than an hour: a program that was ended
 // during a call left them.
 func Sweep(now time.Time) {
-	for _, name := range []string{indexTemp, showTemp} {
-		dirs, _ := filepath.Glob(filepath.Join(os.TempDir(), name+"*"))
-		for _, d := range dirs {
-			if st, err := os.Stat(d); err == nil && now.Sub(st.ModTime()) > time.Hour {
-				_ = os.RemoveAll(d)
-			}
+	dirs, _ := filepath.Glob(filepath.Join(os.TempDir(), indexTemp+"*"))
+	for _, d := range dirs {
+		if st, err := os.Stat(d); err == nil && now.Sub(st.ModTime()) > time.Hour {
+			_ = os.RemoveAll(d)
 		}
 	}
 }
@@ -80,12 +75,46 @@ func causeFirst(text string) string {
 	return text
 }
 
+// settings are the settings that each git command of SE gets. Those of the person or of the repository change what git
+// writes and what it takes, and SE reads the one and gives the other: they do not count here.
+func settings() []string {
+	return []string{
+		"color.ui=false",             // no pager: git starts one for a terminal only
+		"color.transport=false",      // of a refused push: color.ui does not reach it
+		"log.showSignature=false",    // it writes what gpg says before each commit
+		"log.showRoot=true",          // the files of the first commit
+		"diff.orderFile=/dev/null",   // so on Windows, too
+		"diff.autoRefreshIndex=true", // else a file that was only touched is a change
+		"status.showUntrackedFiles=normal",
+		"trailer.separators=:",
+		"i18n.logOutputEncoding=UTF-8", "i18n.commitEncoding=UTF-8",
+		"commit.cleanup=whitespace", // a line that begins with # stays
+		"merge.log=false",           // it writes a list after the trailers, which then are none
+	}
+}
+
+// quiet are more settings for a command that reads the working tree: git writes the index again then, and starts no
+// program that the repository names. The clean filters of the person stay: without them each of their files is changed.
+func quiet() []string { return []string{"core.fsmonitor=false", "core.hooksPath=/dev/null"} }
+
+// command is the git program with the settings and the language that SE reads, and with env more in the environment. at
+// are the flags that name the repository; args begins with the name of the command.
+func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
+	set := settings()
+	if slices.Contains([]string{"cat-file", "diff", "ls-files", "status", "update-index"}, args[0]) {
+		set = append(set, quiet()...)
+	}
+	for _, s := range set {
+		at = append(at, "-c", s)
+	}
+	c := exec.Command("git", append(at, args...)...)
+	c.Env = slices.Concat(c.Environ(), []string{"LANGUAGE=C"}, r.Env, env) // SE knows a refusal by its words
+	return c
+}
+
 // gitWith is git with more variables of the environment for this one call.
 func (r *Real) gitWith(env []string, stdin string, args ...string) (string, error) {
-	c := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
-	if len(r.Env)+len(env) > 0 {
-		c.Env = append(append(c.Environ(), r.Env...), env...)
-	}
+	c := r.command(env, []string{"-C", r.Dir}, args...)
 	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
@@ -122,7 +151,8 @@ func Top(dir string) string {
 
 // Line is the line of git's message that says what happened, as SE answers in one line (C43): for a refused push
 // the remote's reason (C37), its first "remote:" line or else its "! [rejected]" line; for anything else the first
-// line that is not blank, a hint, a warning or the "To <url>" line of a push. The module's errors keep git's text.
+// line that is not blank, a hint, a warning or the "To <url>" line of a push, with the first name of a list below it.
+// The module's errors keep git's text.
 func Line(err error) string {
 	ls := lines(err.Error())
 	for _, prefix := range []string{"remote: ", "! ["} {
@@ -132,8 +162,11 @@ func Line(err error) string {
 			}
 		}
 	}
-	for _, l := range ls {
+	for i, l := range ls {
 		if !strings.HasPrefix(l, "hint:") && !strings.HasPrefix(l, "warning:") && !strings.HasPrefix(l, "To ") {
+			if strings.HasSuffix(l, ":") && i+1 < len(ls) { // the names stand below it
+				l += " " + ls[i+1]
+			}
 			return l
 		}
 	}
@@ -197,8 +230,20 @@ func (r *Real) Commit(message string, trailers sio.Trailers, paths []string) (st
 	if strings.TrimSpace(st) == "" {
 		return "", errors.New("nothing to commit, working tree clean")
 	}
-	if _, err := r.git("", append([]string{"add", "-A"}, spec...)...); err != nil {
+	there, err := r.git("", append([]string{"ls-files", "-z", "--cached", "--others", "--exclude-standard"}, spec...)...)
+	if err != nil {
 		return "", err
+	}
+	fs := names(there)
+	// a deletion that is staged leaves nothing to add, and git add refuses a path that is nowhere
+	add := r.pathspec(slices.DeleteFunc(slices.Clone(paths), func(p string) bool {
+		p = path.Clean(p)
+		return p != "." && !slices.ContainsFunc(fs, func(f string) bool { return f == p || strings.HasPrefix(f, p+"/") })
+	}))
+	if add != nil { // git add -A with no path takes the whole tree
+		if _, err := r.git("", append([]string{"add", "-A"}, add...)...); err != nil {
+			return "", err
+		}
 	}
 	if _, err := r.git(Message(message, trailers), append([]string{"commit", "-q", "-F", "-"}, spec...)...); err != nil {
 		return "", err
@@ -262,24 +307,30 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 }
 
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
-// range builds on, each with the mark "-".
+// range builds on, each with the mark "-", and a commit with no parent is where a history begins.
 func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
-	out, err := r.git("", "log", "--boundary", "--format=%m%H%x1f%(trailers:only,unfold)%x1e", ref, "--")
+	out, err := r.git("", "log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e", ref, "--")
 	if err != nil {
 		return nil, nil, err
 	}
 	oldest := ""
 	for _, part := range strings.Split(out, "\x1e") {
-		id, ts, ok := strings.Cut(strings.TrimSpace(part), "\x1f")
-		if !ok {
+		f := strings.Split(strings.TrimSpace(part), "\x1f")
+		if len(f) < 4 {
 			continue
 		}
-		if edge, ok := strings.CutPrefix(id, "-"); ok {
-			from = append(from, edge)
+		id, outside := f[0][1:], f[0][0] == '-'
+		if outside || f[1] == "" { // the range goes on from it, or a history begins in it
+			from = append(from, id)
+		}
+		if outside {
 			continue
 		}
-		oldest = id[1:]
-		if c := (sio.Commit{ID: oldest, Trailers: trailers(ts)}); c.Trailers.Get(key) != "" {
+		oldest = id
+		if c := (sio.Commit{ID: id, Trailers: trailers(f[3])}); c.Trailers.Get(key) != "" {
+			if c.Date, err = time.Parse(time.RFC3339, f[2]); err != nil {
+				return nil, nil, err
+			}
 			cs = append(cs, c)
 		}
 	}
@@ -330,61 +381,70 @@ func trailers(s string) sio.Trailers {
 	return out
 }
 
-// indexPath gives the path of the index, "" when git gives none.
-func (r *Real) indexPath() string {
-	if p := r.index.Load(); p != nil {
-		return *p
+// gitPath gives the path of the file name of the repository; git refuses with no repository, or one of another user.
+func (r *Real) gitPath(name string) (string, error) {
+	if p, ok := r.paths.Load(name); ok {
+		return p.(string), nil
 	}
-	out, err := r.git("", "rev-parse", "--git-path", "index")
+	out, err := r.git("", "rev-parse", "--git-path", name)
 	if err != nil {
-		return ""
+		return "", err
 	}
 	p := filepath.FromSlash(strings.TrimRight(out, "\r\n"))
 	if !filepath.IsAbs(p) {
 		p = filepath.Join(r.Dir, p)
 	}
-	r.index.Store(&p)
-	return p
+	r.paths.Store(name, p)
+	return p, nil
 }
 
 // ownIndex gives the environment in which git reads a copy of the index, and the end of the copy. git diff writes the
 // index again after an edit, also with GIT_OPTIONAL_LOCKS=0, and holds .git/index.lock for it. SE compares in the
 // background, so a git add of the person or the agent at that moment would fail. The copy keeps the time of the index:
-// git takes a file for unchanged when its entry is older than the index. With no copy, git reads the index itself.
-// The variable GIT_OPTIONAL_LOCKS=0 is for the git status that git diff starts in each submodule: that one reads the
-// index of the submodule, and would write it again.
-func (r *Real) ownIndex() (env []string, done func()) {
+// git takes a file for unchanged when its entry is older than the index. With no copy
+// (copied is false), git reads the index itself. The variable GIT_OPTIONAL_LOCKS=0 is for the git status that git diff
+// starts in each submodule: that one reads the index of the submodule, and would write it again.
+func (r *Real) ownIndex(index string) (env []string, copied bool, done func()) {
 	env, none := []string{"GIT_OPTIONAL_LOCKS=0"}, func() {}
-	index := r.indexPath()
 	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less
 	if err != nil {
-		return env, none
+		return env, false, none
 	}
 	b, err := os.ReadFile(index)
 	if err != nil {
-		return env, none
+		return env, false, none
 	}
 	dir, err := os.MkdirTemp("", indexTemp)
 	if err != nil {
-		return env, none
+		return env, false, none
 	}
 	done = func() { _ = os.RemoveAll(dir) }
 	own := filepath.Join(dir, "index")
 	if os.WriteFile(own, b, 0o600) != nil || os.Chtimes(own, st.ModTime(), st.ModTime()) != nil {
 		done()
-		return env, none
+		return env, false, none
 	}
-	return append(env, "GIT_INDEX_FILE="+own), done
+	return append(env, "GIT_INDEX_FILE="+own), true, done
 }
 
 func (r *Real) Changed(base string) ([]string, error) {
+	index, err := r.gitPath("index")
+	if err != nil {
+		return nil, err // git diff itself would compare two files, with no repository
+	}
 	if strings.Contains(base, "..") {
 		d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
 		return names(d), err
 	}
-	env, done := r.ownIndex()
+	env, copied, done := r.ownIndex(index)
 	defer done()
-	d, err := r.gitWith(env, "", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
+	diff := func() ([]string, error) {
+		d, err := r.gitWith(env, "", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
+		ps := names(d)
+		sort.Strings(ps)
+		return ps, err
+	}
+	d, err := diff()
 	if err != nil {
 		return nil, err
 	}
@@ -392,7 +452,18 @@ func (r *Real) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := append(names(d), u...)
+	// git diff calls a file gone that the index does not hold. In the copy of the index it is there, so git compares it.
+	both := func(p string) bool { _, ok := slices.BinarySearch(d, p); return ok }
+	if back := slices.DeleteFunc(slices.Clone(u), func(p string) bool { return !both(p) }); copied && len(back) > 0 {
+		in := strings.Join(back, "\x00") + "\x00"
+		if _, err := r.gitWith(env, in, "update-index", "--add", "--replace", "--info-only", "-z", "--stdin"); err == nil {
+			u = slices.DeleteFunc(u, both)
+			if d, err = diff(); err != nil {
+				return nil, err
+			}
+		} // a file that git cannot read counts as changed
+	}
+	out := append(d, u...)
 	sort.Strings(out)
 	return slices.Compact(out), nil
 }
@@ -454,10 +525,24 @@ func (r *Real) Branch() (string, error) {
 	return strings.TrimSpace(b), err
 }
 
-// Shallow: see sio.VersionControl. Git answers: in a linked worktree .git is a file, and the mark is in the main one.
+// Shallow: see sio.VersionControl.
 func (r *Real) Shallow() (bool, error) {
-	out, err := r.git("", "rev-parse", "--is-shallow-repository")
-	return strings.TrimSpace(out) == "true", err
+	cut, err := r.Cut()
+	return cut != "", err
+}
+
+// Cut: see sio.VersionControl. Git keeps the commits at which the history is cut in the file shallow: in a linked
+// worktree, of the main repository.
+func (r *Real) Cut() (string, error) {
+	p, err := r.gitPath("shallow")
+	if err != nil {
+		return "", err
+	}
+	b, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
+		return "", nil
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(b)), err
 }
 
 // DefaultBranch: see sio.VersionControl.
@@ -521,8 +606,7 @@ type RealIdentity struct {
 func (r RealIdentity) Identity() (string, string, error) {
 	out, err := (&Real{Dir: cmp.Or(r.Dir, "."), Env: r.Env}).git("", "var", "GIT_AUTHOR_IDENT")
 	if err != nil {
-		if m := err.Error(); strings.Contains(m, "identity unknown") || strings.Contains(m, "auto-detect") ||
-			strings.Contains(m, "empty ident") {
+		if sio.NoIdentity(err.Error()) {
 			return "", "", nil
 		}
 		return "", "", err
@@ -554,20 +638,38 @@ func folder(dir string) error {
 	return nil
 }
 
+// aside is the name of the entry that Stash makes: the working trees of a repository share one list, so it names the tree.
+func (r *Real) aside() string { return "se: put aside in " + r.Dir }
+
 // Stash: see sio.VersionControl. It compares refs/stash before and after: git stash push makes no entry when there is no
 // change.
 func (r *Real) Stash() (bool, error) {
 	before, _ := r.git("", "rev-parse", "-q", "--verify", "refs/stash")
-	if _, err := r.git("", append([]string{"stash", "push", "-q", "-m", "se: put aside"}, r.all()...)...); err != nil {
+	if _, err := r.git("", append([]string{"stash", "push", "-q", "-m", r.aside()}, r.all()...)...); err != nil {
 		return false, err
 	}
 	after, _ := r.git("", "rev-parse", "-q", "--verify", "refs/stash")
 	return after != before, nil
 }
 
-// Unstash: see sio.VersionControl. --index gives back what was staged as staged.
+// Unstash: see sio.VersionControl. --index gives back what was staged as staged. ErrNotFound: nothing is put aside. Any
+// other error names the entry, which stays.
 func (r *Real) Unstash() error {
-	return r.run("", "stash", "pop", "-q", "--index")
+	out, err := r.git("", "stash", "list", "-z", "--no-show-signature", "--format=%gd %gs")
+	if err != nil {
+		return err
+	}
+	for _, l := range names(out) {
+		entry, name, _ := strings.Cut(l, " ")
+		if !strings.HasSuffix(name, ": "+r.aside()) {
+			continue
+		}
+		if err := r.run("", "stash", "pop", "-q", "--index", entry); err != nil {
+			return fmt.Errorf("%s holds the changes: %w", entry, err)
+		}
+		return nil
+	}
+	return fmt.Errorf("no stash entry %q: %w", r.aside(), sio.ErrNotFound)
 }
 
 // Push answers the remote's reason, unchanged, when the push is refused (C26).
@@ -579,9 +681,9 @@ func (r *Real) Remotes() ([]sio.Remote, error) {
 	}
 	rs := []sio.Remote{}
 	for _, l := range lines(out) {
-		f := strings.Fields(l)
-		if len(f) == 3 && f[2] == "(fetch)" {
-			rs = append(rs, sio.Remote{Name: f[0], URL: f[1]})
+		name, rest, _ := strings.Cut(l, "\t")
+		if url, _, ok := strings.Cut(rest, " (fetch)"); ok { // in a partial clone the filter comes after it
+			rs = append(rs, sio.Remote{Name: name, URL: url})
 		}
 	}
 	sort.Slice(rs, func(i, j int) bool { return rs[i].Name < rs[j].Name })
@@ -629,9 +731,28 @@ func (r *Real) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 	return strings.TrimSpace(id), nil, err
 }
 
+// FastForward: see sio.VersionControl. When another working tree has the branch checked out, its files move too. A tree
+// with changes that are not committed holds the branch, also when there is nothing to move: sio.Refused.
 func (r *Real) FastForward(branch, id string) error {
 	if b, _ := r.Branch(); b == branch {
 		return fmt.Errorf("fatal: %s is checked out", branch)
+	}
+	other, err := r.treeOn(branch)
+	if err != nil {
+		return err
+	}
+	if other != nil {
+		changed, err := other.git("", "status", "--porcelain", "-z", "--untracked-files=no")
+		if err != nil {
+			return err
+		}
+		if changed != "" {
+			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", with changes that are not committed"}
+		}
+		if err := other.run("", "merge", "-q", "--ff-only", id); err != nil { // an untracked file is in the way
+			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", which cannot move: " + Line(err)}
+		}
+		return nil
 	}
 	old, err := r.git("", "rev-parse", "--verify", "-q", "refs/heads/"+branch)
 	if err != nil { // a missing branch starts at id
@@ -642,6 +763,22 @@ func (r *Real) FastForward(branch, id string) error {
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
 	}
 	return r.run("", "update-ref", "refs/heads/"+branch, id, strings.TrimSpace(old))
+}
+
+// treeOn gives the other working tree that has the branch checked out; nil: none, or one whose folder is gone.
+func (r *Real) treeOn(branch string) (*Real, error) {
+	out, err := r.git("", "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil, err
+	}
+	for _, tree := range strings.Split(out, "\n\n") {
+		ls := lines(tree)
+		if len(ls) > 0 && slices.Contains(ls, "branch refs/heads/"+branch) &&
+			!slices.ContainsFunc(ls, func(l string) bool { return strings.HasPrefix(l, "prunable") }) {
+			return &Real{Dir: filepath.FromSlash(strings.TrimPrefix(ls[0], "worktree ")), Env: r.Env}, nil
+		}
+	}
+	return nil, nil
 }
 
 func (r *Real) BranchDelete(name string) error {

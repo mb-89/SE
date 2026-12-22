@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -96,7 +97,7 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 			log = append(log, e)
 		}
 		fields["log"], where = log, where+" "+ref
-	case "head": // the newest commit of ref, with no files: its cost does not grow with the history (VC1.5)
+	case "head": // the newest commit of ref, with no files, and where the history is cut: one cost for any history (VC1.5)
 		c, err := v.Head(ref)
 		if errors.Is(err, sio.ErrNotFound) {
 			r := refuse(ref+" has no commit", "head reads the newest commit of a ref that has one",
@@ -107,7 +108,11 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 		if err != nil {
 			return nil, failed(op, err)
 		}
-		fields["head"], where = commitFields(c), where+" "+ref
+		cut, err := v.Cut()
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		fields["head"], fields["cut"], where = commitFields(c), cut, where+" "+ref
 	case "trailed": // the commits with a checkpoint's trailer, and where the ref begins: no file list
 		cs, from, err := v.Trailed(ref, TrailerStep)
 		if err != nil {
@@ -115,7 +120,7 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 		}
 		log := []any{}
 		for _, c := range cs {
-			log = append(log, map[string]any{"id": c.ID, "trailers": trailerFields(c.Trailers)})
+			log = append(log, map[string]any{"id": c.ID, "date": dateField(c.Date), "trailers": trailerFields(c.Trailers)})
 		}
 		fields["trailed"], fields["from"], where = log, orEmpty(from), where+" "+ref
 	case "show":
@@ -164,13 +169,15 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 
 // commitFields gives the fields of a commit, without its files.
 func commitFields(c sio.Commit) map[string]any {
-	e := map[string]any{"id": c.ID, "date": c.Date.UTC().Format("2006-01-02T15:04:05Z"), "author": c.Author,
+	e := map[string]any{"id": c.ID, "date": dateField(c.Date), "author": c.Author,
 		"message": c.Message}
 	if len(c.Trailers) > 0 {
 		e["trailers"] = trailerFields(c.Trailers)
 	}
 	return e
 }
+
+func dateField(d time.Time) string { return d.UTC().Format("2006-01-02T15:04:05Z") }
 
 func trailerFields(ts sio.Trailers) []any {
 	out := []any{}
@@ -195,8 +202,14 @@ func hash(fields map[string]any, body string) string {
 	return hex.EncodeToString(h[:])[:12]
 }
 
-// failed is the refusal of a port call that failed: git's line is the cause.
+// failed is the refusal of a port call that failed: git's line is the cause. For a folder of another user git also names
+// the command that lets it in, and only the person can say that this is right.
 func failed(op string, err error) *msg.Refusal {
+	if _, add, ok := strings.Cut(err.Error(), "git config --global --add safe.directory"); ok {
+		dir, _, _ := strings.Cut(add, "\n")
+		return refuse(op+" failed: "+firstLine(err), "the repository belongs to the person who runs SE",
+			"if you trust its owner: git config --global --add safe.directory"+dir+", then ask again")
+	}
 	return refuse(op+" failed: "+firstLine(err), op+" works on this repository", "fix the cause, then ask again")
 }
 

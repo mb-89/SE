@@ -1,6 +1,8 @@
 package land
 
 import (
+	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -26,6 +28,9 @@ func Settings() map[string]any { return map[string]any{"release.branch": "releas
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
 const owner = checks.ModuleName
 
+// releases is the folder of the release records.
+const releases = ".se/releases/"
+
 // Release is `se release` (C32). It reads the project settings and the defaults only, never a chat's (Q9).
 // It merges the committed dev branch into the release branch (`release.branch`) in a temporary tree (its commit,
 // no branch checked out); at the first release the release branch starts from the dev branch. E6 checks that tree
@@ -41,10 +46,16 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
-		return cli.Refuse(vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se release")
+		return cli.Refuse(vcs.Line(err), state.NameDefault+", then se release")
 	}
 	v, _ := state.Read(x, schema, "").Get("release.branch")
 	branch, _ := v.Value.(string)
+	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
+}
+
+// toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
+// that branch out again.
+func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
 	switch _, dirty, err := local(x.VCS); { // every refusal that needs no check comes first: it changes nothing
 	case err != nil:
 		return cli.Fail("cannot list the local changes ("+vcs.Line(err)+")", "se release again")
@@ -56,38 +67,33 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Refuse(vcs.Line(err), "check out a branch, then se release")
 	}
-	if start == "HEAD" { // no branch checked out: come back to the commit
-		c, err := x.VCS.Head("HEAD")
-		if err != nil {
-			return cli.Fail("cannot read HEAD ("+vcs.Line(err)+")", "se release again")
-		}
-		start = c.ID
-	}
-	a := toRelease(x, schema, t, main, branch, remote)
-	if err := x.VCS.Checkout(start); err != nil {
-		return cli.Fail("cannot check out "+start+" again ("+vcs.Line(err)+")", "git checkout "+start)
-	}
-	return a
-}
-
-// toRelease does the push to release from the branch of the call; Release checks that branch out again after it.
-func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
 	dev, err := x.VCS.Head(main)
 	if err != nil {
 		return cli.Fail("cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
 	}
-	rel, err := x.VCS.Log(branch)
-	first := err != nil // no release branch yet: it starts from the dev branch
-	tip := dev.ID
-	if !first {
-		tip = rel[0].ID
+	base, far, apart, err := level(x.VCS, branch, remote)
+	switch {
+	case err != nil:
+		return cli.Refuse("cannot read "+branch+" of "+cmp.Or(remote, "this repository")+" ("+vcs.Line(err)+")", "make it answer, then se release")
+	case apart:
+		return cli.Refuse(fmt.Sprintf("%s and %s/%s each have commits that the other lacks", branch, remote, branch),
+			fmt.Sprintf("git checkout %s, git merge %s/%s, git checkout %s, then se release", branch, remote, branch, start))
+	}
+	tip := cmp.Or(base, dev.ID) // no release branch yet: it starts from the dev branch
+	way := state.UnderWay{Branch: start, At: tip, Making: "push " + main + " to " + branch}
+	if err := mark(x, way); err != nil {
+		return cli.Fail("cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
 	}
 	if err := x.VCS.Checkout(tip); err != nil {
 		return cli.Refuse("cannot check out "+branch+" ("+vcs.Line(err)+")",
 			"move the untracked files that "+branch+" also holds out of the way, then se release")
 	}
-	if !first && !slices.ContainsFunc(rel, func(c sio.Commit) bool { return c.ID == dev.ID }) {
-		id, conflicts, err := x.VCS.Merge(main, "push "+main+" to "+branch, nil)
+	merged, err := holds(x.VCS, tip, dev.ID)
+	if err != nil {
+		return cli.Fail("cannot read "+branch+" ("+vcs.Line(err)+")", "se release again")
+	}
+	if !merged {
+		id, conflicts, err := x.VCS.Merge(main, way.Making, nil)
 		switch {
 		case err != nil:
 			return cli.Fail("cannot merge "+main+" into "+branch+" ("+vcs.Line(err)+")", "se release again")
@@ -107,7 +113,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	last, since := lastTag(tags, log)
 	if last != "" && len(since) == 0 {
-		return cli.Refuse("nothing to release: no commit since "+last, "se push, then se release")
+		fix := "se push, then se release"
+		if remote != "" { // a release that was ended before its last push
+			fix += "; if " + remote + " lacks the tag: git push " + remote + " " + last
+		}
+		return cli.Refuse("nothing to release: no commit since "+last, fix)
 	}
 	files, err := x.VCS.Files(tip)
 	if err != nil {
@@ -161,7 +171,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		a = a.Warn(note.Cause, note.Remedy)
 	}
 	if err := x.VCS.FastForward(branch, tip); err != nil { // the release branch is prepared, also for a no (F15)
-		return cli.Fail("cannot move "+branch+" ("+vcs.Line(err)+")", "se release again")
+		return stuck(branch, err, "se release")
 	}
 	if t.In == nil { // an agent or a pipe: the yes is a person's
 		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
@@ -172,21 +182,26 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return a
 	}
 	name := "v" + version
-	p := ".se/releases/" + version + ".yaml"
-	if err := x.Files.Write(p, record(version, branch, items), owner); err != nil {
-		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "se release again")
+	p := releases + version + ".yaml"
+	id, rec := tip, record(version, branch, items)
+	if b, err := x.VCS.Show("HEAD", p); err != nil || !bytes.Equal(b, rec) { // else a release that was ended made it
+		way.At, way.Making = tip, "release "+version
+		if err := errors.Join(mark(x, way), x.Files.Write(p, rec, owner)); err != nil {
+			return cli.Fail("cannot write "+p+" ("+err.Error()+")", "se release again")
+		}
+		if id, err = x.VCS.Commit(way.Making, nil, []string{p}); err != nil {
+			return cli.Fail("cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
+		}
 	}
-	id, err := x.VCS.Commit("release "+version, nil, []string{p})
-	if err != nil {
-		return cli.Fail("cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
+	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
+		if cause, moved := publish(x.VCS, remote, branch, id, far); moved {
+			return cli.Refuse("no tag: "+branch+" not pushed: "+cause, "se release")
+		} else if cause != "" {
+			return cli.Refuse("no tag: "+branch+" not pushed: "+cause, "se release, once the remote takes the push")
+		}
 	}
 	if err := x.VCS.FastForward(branch, id); err != nil {
-		return cli.Fail("cannot move "+branch+" ("+vcs.Line(err)+")", "se release again")
-	}
-	if remote != "" {
-		if err := x.VCS.Push(remote, branch); err != nil {
-			return cli.Refuse("no tag: "+branch+" not pushed: "+vcs.Line(err), "se release, once the remote takes the push")
-		}
+		return stuck(branch, err, "se release")
 	}
 	if err := x.VCS.Tag(name, "release "+version+"\n\n"+strings.Join(items, "\n")+"\n"); err != nil {
 		return cli.Fail("cannot tag "+name+" ("+vcs.Line(err)+")", "se release again")

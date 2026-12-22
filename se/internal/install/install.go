@@ -465,9 +465,6 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	return withWarn(cli.Answer{Exit: exit})
 }
 
-// identityRemedy is how the person gives Git an identity by hand.
-const identityRemedy = `git config --global user.name "<your name>"; git config --global user.email "<your email>"`
-
 // identity asks for the person's name and email once when Git has no identity, and saves them in Git's global
 // settings (CR-13 #846, the person's decision of 10 Dec): SE commits from its first step on (se new). It gives the
 // line of the report, or the warning when Git keeps no identity.
@@ -478,7 +475,7 @@ func (s *setup) identity() (string, *cli.Note) {
 	name, email, err := s.x.Identity.Identity()
 	switch {
 	case err != nil:
-		return "", &cli.Note{Cause: "cannot read Git's identity (" + err.Error() + ")", Remedy: identityRemedy}
+		return "", &cli.Note{Cause: "cannot read Git's identity (" + err.Error() + ")", Remedy: cli.IdentityRemedy}
 	case name != "" && email != "":
 		return "", nil
 	}
@@ -491,11 +488,11 @@ func (s *setup) identity() (string, *cli.Note) {
 		fmt.Fprintln(s.t.Out)
 	}
 	if name == "" || email == "" {
-		return "", &cli.Note{Cause: "Git has no identity: SE cannot commit", Remedy: identityRemedy +
+		return "", &cli.Note{Cause: "Git has no identity: SE cannot commit", Remedy: cli.IdentityRemedy +
 			"; or RUNME setup install --git-name <name> --git-email <email>"}
 	}
 	if err := s.x.Identity.SetIdentity(name, email); err != nil {
-		return "", &cli.Note{Cause: "cannot save Git's identity (" + err.Error() + ")", Remedy: identityRemedy}
+		return "", &cli.Note{Cause: "cannot save Git's identity (" + err.Error() + ")", Remedy: cli.IdentityRemedy}
 	}
 	return "Git identity saved: " + name + " <" + email + "> (git config --global)", nil
 }

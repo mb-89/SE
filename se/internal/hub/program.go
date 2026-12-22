@@ -6,32 +6,32 @@ import "errors"
 // that runs the daemon then starts the new build in its place.
 var ErrReplaced = errors.New("the program of the hub was replaced: a new build starts in its place")
 
-// programWatch follows the daemon's program file by its stamp (Doors.Program): the stamp at the start, and the door
-// that gives the stamp now. With no door, or no file at the start, there is nothing to follow.
+// programWatch follows the daemon's program file by its stamp (Doors.Program), against the stamp of the build that the
+// daemon runs (Doors.Runs). With no door, or no stamp of the build, there is nothing to follow.
 type programWatch struct {
+	runs  string
 	stamp func() string
-	first string
+	last  string // the stamp at the last look
 }
 
-// newProgramWatch takes the stamp of the program at the daemon's start.
-func newProgramWatch(stamp func() string) programWatch {
-	w := programWatch{stamp: stamp}
-	if stamp != nil {
-		w.first = stamp()
-	}
-	return w
+func newProgramWatch(runs string, stamp func() string) *programWatch {
+	return &programWatch{runs: runs, stamp: stamp, last: runs}
 }
 
 // check says whether the daemon stops for its program: ErrReplaced when another file is there now (a new install),
-// no error when the file is gone (SE was removed). While the file is the one it started from, it goes on.
-func (w programWatch) check() (stop bool, err error) {
-	if w.stamp == nil || w.first == "" {
+// no error when the file is gone (SE was removed). It waits for a second look that finds the same: until then the file
+// may still be written, or be away for the moment of an install on Windows.
+func (w *programWatch) check() (stop bool, err error) {
+	if w.stamp == nil || w.runs == "" {
 		return false, nil
 	}
-	switch now := w.stamp(); now {
-	case w.first:
+	now := w.stamp()
+	same := now == w.last
+	w.last = now
+	switch {
+	case now == w.runs || !same:
 		return false, nil
-	case "":
+	case now == "":
 		return true, nil
 	default:
 		return true, ErrReplaced

@@ -9,8 +9,8 @@ import (
 	"se/internal/msg"
 )
 
-// HubGit reads version control through vc/read on the hub (N5): the log with its trailers, a file at a ref and
-// the changed paths. It is what state.Read needs; the Work module owns no Git door.
+// HubGit reads version control through vc/read on the hub (N5): the checkpoints, the files of a commit and the
+// changed paths. It is what state.Read needs; the Work module owns no Git door.
 type HubGit struct{ Port sio.HubPort }
 
 // call asks vc/read with args and gives the item of the answer.
@@ -48,22 +48,21 @@ func (h HubGit) Files(ref string) ([]string, error) {
 // Head gives the newest commit of ref, with no files (VC1.5): one commit, whatever the history. A ref with no commit
 // gives sio.ErrNotFound.
 func (h HubGit) Head(ref string) (sio.Commit, error) {
-	var out sio.Commit
-	err := h.decode(map[string]any{"op": "head", "ref": ref}, "head", &out)
-	var r *msg.Refusal
-	if errors.As(err, &r) && r.ID == "vc.ref.unknown" {
-		return out, sio.ErrNotFound
-	}
-	return out, err
+	c, _, err := h.newest(ref)
+	return c, err
 }
 
-// Show gives the bytes of a file at ref, or sio.ErrNotFound when the ref does not hold it.
-func (h HubGit) Show(ref, p string) ([]byte, error) {
-	it, err := h.call(map[string]any{"op": "show", "ref": ref, "path": p})
-	if err != nil {
-		return nil, unheld(err)
+// newest is Head, and the mark of where the history is cut (sio.VersionControl.Cut).
+func (h HubGit) newest(ref string) (c sio.Commit, cut string, err error) {
+	it, err := h.call(map[string]any{"op": "head", "ref": ref})
+	var r *msg.Refusal
+	if errors.As(err, &r) && r.ID == "vc.ref.unknown" {
+		return c, "", sio.ErrNotFound
 	}
-	return []byte(it.Body), nil
+	if err != nil {
+		return c, "", err
+	}
+	return c, cut, errors.Join(field(it, "head", &c), field(it, "cut", &cut))
 }
 
 // unheld gives sio.ErrNotFound for the refusal of a path that the ref does not hold, else err.

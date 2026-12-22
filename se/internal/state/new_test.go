@@ -40,8 +40,16 @@ func TestNewWithNoGitIdentity(t *testing.T) {
 	a := New(x, []string{"p"})
 	var out, errs strings.Builder
 	a.Write("se new p", &out, &errs)
-	want := "se: critical: cannot commit in p (Author identity unknown); remedy: commit se.yaml, .gitignore in p\n"
+	want := "se: critical: cannot commit in p (Author identity unknown); remedy: " + cli.IdentityRemedy + "; then commit se.yaml, .gitignore in p\n"
 	if a.Kind != cli.Critical || errs.String() != want {
 		t.Fatalf("%q\nwant %q", errs.String(), want)
+	}
+}
+
+// se new in a repository makes a repository inside it: the answer says that this one does not hold its files.
+func TestNewInsideARepository(t *testing.T) {
+	x, _, _ := project(t, "work")
+	if a := New(x, []string{"demo"}); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "demo is a repository inside this one") {
+		t.Errorf("%+v", a)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	stdio "io"
 	"path"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"se/internal/msg"
@@ -132,10 +133,10 @@ type VersionControl interface {
 	// Head gives the newest commit of ref, with no files: one commit, whatever the length of the history (VC1.5). A
 	// ref with no commit gives ErrNotFound.
 	Head(ref string) (Commit, error)
-	// Trailed gives the commits of ref and its ancestors that have a trailer with the key, newest first, each with its ID
-	// and its trailers only: no file list is read. ref may be a range "a..b", the commits of b that a lacks. from says
-	// where the commits begin: for a range the commits outside it that it builds on, so from is a alone when b holds a
-	// and no commit of the range is older; else the oldest commit.
+	// Trailed gives the commits of ref and its ancestors that have a trailer with the key, newest first, each with its ID,
+	// its date and its trailers only: no file list is read. ref may be a range "a..b", the commits of b that a lacks. from says
+	// where the commits begin: for a range the commits outside it that it builds on, and each commit of the range with
+	// no parent, so from is a alone when b goes on from a and no commit of the range is older; else the oldest commit.
 	Trailed(ref, key string) (cs []Commit, from []string, err error)
 	// Show gives the bytes of a file as committed at ref, or ErrNotFound (also for a ref that does not exist).
 	Show(ref, path string) ([]byte, error)
@@ -164,6 +165,9 @@ type VersionControl interface {
 	DefaultBranch() (branch, remote string, err error)
 	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
 	Shallow() (bool, error)
+	// Cut gives a mark of where a shallow clone is cut, "" for a whole repository. A fetch that brings older commits
+	// changes it: what was read of the history before is then not all of it.
+	Cut() (string, error)
 	// Checkout moves to a branch, or to a commit id with no branch (detached HEAD). Untracked files stay.
 	Checkout(ref string) error
 	// CheckoutNew makes a branch at HEAD and moves to it.
@@ -210,6 +214,11 @@ type Moved struct{ Remote, Branch, Now string }
 
 func (m *Moved) Error() string {
 	return "the remote moved: " + m.Remote + "/" + m.Branch + " is at " + m.Now
+}
+
+// NoIdentity says whether the text of Git says that it knows no author or committer.
+func NoIdentity(text string) bool {
+	return strings.Contains(text, "identity unknown") || strings.Contains(text, "auto-detect email") || strings.Contains(text, "empty ident")
 }
 
 // Identity is the identity Git commits with (CR-13 #846). Only Installation uses it (VC1 D4).

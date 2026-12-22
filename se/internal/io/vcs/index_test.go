@@ -93,7 +93,7 @@ func TestSweep(t *testing.T) {
 	t.Setenv("TMPDIR", tmp)
 	t.Setenv("TMP", tmp)
 	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
-	for name, age := range map[string]time.Duration{indexTemp + "1": 2 * time.Hour, showTemp + "1": 2 * time.Hour, indexTemp + "2": 0,
+	for name, age := range map[string]time.Duration{indexTemp + "1": 2 * time.Hour, indexTemp + "2": 0,
 		"other": 2 * time.Hour} {
 		dir := filepath.Join(tmp, name)
 		if err := os.Mkdir(dir, 0o700); err != nil {

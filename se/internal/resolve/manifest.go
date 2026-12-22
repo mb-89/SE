@@ -25,6 +25,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"se"
+	"se/internal/api"
 	"se/internal/msg"
 )
 
@@ -249,7 +250,6 @@ var (
 	commandPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$`)
 	keyPattern     = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*$`)
 	requestPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$`)
-	unknownField   = regexp.MustCompile(`field (\S+) not found in type \S+`)
 )
 
 // problems collects the broken rules of one file and gives them as one refusal.
@@ -338,9 +338,7 @@ func Parse(path string, data []byte) (*Manifest, error) {
 	dec.KnownFields(true)
 	var m Manifest
 	if err := dec.Decode(&m); err != nil {
-		cause := strings.TrimPrefix(strings.ReplaceAll(err.Error(), "\n ", ""), "yaml: ")
-		cause = strings.Replace(cause, "unmarshal errors: ", "", 1)
-		cause = unknownField.ReplaceAllString(cause, "the field $1 is not a field of "+Template)
+		cause := api.YAMLCause(err)
 		if errors.Is(err, io.EOF) {
 			cause = "the file is empty"
 		}

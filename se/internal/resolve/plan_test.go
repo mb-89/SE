@@ -2,6 +2,7 @@ package resolve_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -220,5 +221,14 @@ func TestTypeMismatch(t *testing.T) {
 	_, errs := resolve.Check(p, tinyNames(), modules(t, echoMod, showMod, logMod))
 	if !slices.Contains(ids(errs), resolve.IDTypeMismatch) {
 		t.Errorf("errors %v; want %s", ids(errs), resolve.IDTypeMismatch)
+	}
+}
+
+// A person who makes an error in se.yaml reads which line has it: the answer of a command shows the first line of a cause.
+func TestReadProjectNamesTheLine(t *testing.T) {
+	_, err := resolve.ReadProject([]byte("some plain words\n"))
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.Cause != "se.yaml does not read: line 1: the str `some pl...` does not fit here" {
+		t.Errorf("%v; want the line and the text", err)
 	}
 }

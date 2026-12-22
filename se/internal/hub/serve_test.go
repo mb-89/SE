@@ -48,7 +48,7 @@ func TestRealValuesComeOverTwice(t *testing.T) {
 	d.Left = &Left{}
 	var build atomic.Value
 	build.Store("1")
-	d.Program = func() string { return build.Load().(string) }
+	d.Runs, d.Program = "1", func() string { return build.Load().(string) }
 	r, _, end := served(t, dir, time.Second, d)
 	b, err := Open(r, d.Clock, "ws-one", embedded(t), Options{Wait: time.Second})
 	if err != nil {
@@ -62,6 +62,7 @@ func TestRealValuesComeOverTwice(t *testing.T) {
 		if err := ended(t, end); !errors.Is(err, ErrReplaced) {
 			t.Fatalf("the hub ended with %v; want a handover", err)
 		}
+		d.Runs = next
 		_, _, end = served(t, dir, time.Second, d)
 	}
 	if v, err := portOf(t, b, "checks").Read(clock.Name); err != nil || !v.Provided {
@@ -103,6 +104,35 @@ func TestRealAHubAfterACrashHoldsOn(t *testing.T) {
 			}
 		}
 		close(done)
+	}
+}
+
+// An idle hub whose door greets a session while it ends leaves its place to another hub, which knows the session. A hub
+// that a person ends stays off.
+func TestRealASessionAtTheIdleEndGetsAHub(t *testing.T) {
+	for _, stopped := range []bool{false, true} {
+		d := realDoors()
+		d.Left = &Left{}
+		dir := filepath.Join(t.TempDir(), "run")
+		r, done, end := served(t, dir, 200*time.Millisecond, d, func(h Host) (func(), error) {
+			return func() { h.Session("s-1", true) }, nil // the last hook that the door took
+		})
+		if stopped {
+			close(done)
+		}
+		err := ended(t, end)
+		if HandsOver(err) == stopped {
+			t.Errorf("stopped by a person %v: the hub ended with %v", stopped, err)
+		}
+		if stopped {
+			continue
+		}
+		if _, ok := d.Left.Sessions["s-1"]; !ok || !d.Left.Handed {
+			t.Errorf("the next hub gets %+v; want the open session", *d.Left)
+		}
+		if ok, _ := r.Claim(); ok {
+			t.Error("the start claim is free: a client could start a hub in between")
+		}
 	}
 }
 
@@ -223,6 +253,81 @@ func TestRealTheWordAfterACrashReachesTheHubThatStands(t *testing.T) {
 	case err := <-end:
 		t.Errorf("the hub ended with %v while a session is open", err)
 	case <-time.After(2500 * time.Millisecond):
+		close(done)
+		_ = ended(t, end)
+	}
+}
+
+// A hub that takes the place of another one comes first: a hub that a client or se-hook starts in the gap waits for it.
+func TestRealTheHubWithTheHandoverComesFirst(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	dir := filepath.Join(t.TempDir(), "run")
+	d := realDoors()
+	if ok, err := (Real{Dir: dir, Doors: d}).claim(handMark); !ok || err != nil { // the last act of the hub before
+		t.Fatalf("the claim: %v %v", ok, err)
+	}
+	gap := make(chan error, 1)
+	go func() { gap <- Serve(dir, time.Second, nil, d, "") }()
+	time.Sleep(300 * time.Millisecond)
+	d.Left = &Left{Handed: true}
+	r, done, end := served(t, dir, time.Second, d)
+	if err := ended(t, gap); !HubRuns(err) {
+		t.Errorf("the hub of the gap ended with %v; want another hub runs", err)
+	}
+	if ok, _ := r.Claim(); !ok {
+		t.Error("the claim of the handover stays")
+	}
+	close(done)
+	if err := ended(t, end); err != nil {
+		t.Errorf("the hub with the handover ended with %v", err)
+	}
+}
+
+// A hub with a handover that finds another one gives it what it holds: the open sessions, and the values of each
+// workspace that has none there. That is no crash, so there is no finding of one.
+func TestRealAHandoverReachesTheHubThatStands(t *testing.T) {
+	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	old := openOn(t, machine{m: NewFake(c), c: c}, "a", embedded(t))
+	if err := portOf(t, old, "clock").Write(clock.Name, clock.Message(c.Now())); err != nil {
+		t.Fatal(err)
+	}
+	all, err := bucketOf(t, old).All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "run")
+	d := realDoors()
+	r, done, end := served(t, dir, 200*time.Millisecond, d)
+	m := machine{m: r, c: d.Clock}
+	used := openOn(t, m, "used", embedded(t))
+	conn, _, err := Start(r, d.Clock, "a") // the hub knows the workspace, and nobody uses its values yet
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	late := d
+	late.Left = &Left{Handed: true, Sessions: map[string]time.Time{"s-1": time.Now()},
+		Values: map[string]map[string][]byte{"a": all, "used": all}}
+	if err := Serve(dir, time.Second, nil, late, ""); !HubRuns(err) {
+		t.Fatalf("the second hub ended with %v; want another hub runs", err)
+	}
+	if v, err := portOf(t, openOn(t, m, "a", embedded(t)), "checks").Read(clock.Name); err != nil || !v.Provided {
+		t.Errorf("a workspace with no values: %+v %v; want the values of the handover", v, err)
+	}
+	if v, err := portOf(t, used, "checks").Read(clock.Name); err != nil || v.Provided {
+		t.Errorf("a workspace in use: %+v %v; want its own values", v, err)
+	}
+	if v, err := portOf(t, used, "work").Read("findings/*"); err != nil || len(v.Messages) != 0 {
+		t.Errorf("the findings are %+v %v; want none", v, err)
+	}
+	conn.Close()
+	used.Close()
+	select {
+	case err := <-end:
+		t.Errorf("the hub ended with %v while a session is open", err)
+	case <-time.After(time.Second):
 		close(done)
 		_ = ended(t, end)
 	}

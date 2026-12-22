@@ -1,10 +1,13 @@
 package vcs
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -192,5 +195,141 @@ func TestLinkedWorktree(t *testing.T) {
 	}
 	if was.same(placeOf(tree)) {
 		t.Error("the worktree of another repository is the same place")
+	}
+}
+
+// run runs git in dir as another program would.
+func run(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	c := exec.Command("git", args...)
+	c.Dir, c.Env = dir, append(os.Environ(), author...)
+	if out, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v: %s", args, err, out)
+	}
+}
+
+// A repository may name its objects by SHA-256: the IDs are longer.
+func TestSHA256(t *testing.T) {
+	from := t.TempDir()
+	run(t, from, "init", "-q", "-b", "main", "--object-format=sha256")
+	put(t, from, "a.md", "a\n")
+	if err := os.Mkdir(filepath.Join(from, "d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	put(t, from, "d/x", "x\n")
+	big := real(t, &Real{Dir: from, Env: author})
+	id, err := big.Commit("all", nil, []string{"."})
+	if err != nil || len(id) != 64 {
+		t.Fatalf("commit: %q %v", id, err)
+	}
+	show(t, big)
+	for ref, want := range map[string][]string{"HEAD": {"a.md", "d/x"}, id + ":d": {"d/x"}} {
+		if fs, err := big.Files(ref); err != nil || !reflect.DeepEqual(fs, want) {
+			t.Errorf("files at %s: %v %v; want %v", ref, fs, err, want)
+		}
+	}
+	if c, err := big.Head("HEAD"); err != nil || c.ID != id {
+		t.Errorf("head: %+v %v", c, err)
+	}
+}
+
+// The hub keeps the temp folder of the call that started it, and lives longer than that folder.
+func TestTheTempFolderIsGone(t *testing.T) {
+	r := keptRepo(t)
+	for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(k, filepath.Join(r.Dir, "gone"))
+	}
+	show(t, r)
+	if _, err := r.CommitEmpty("next", nil); err != nil {
+		t.Errorf("commit: %v", err)
+	}
+}
+
+// git gives GIT_DIR to its hooks. Whatever repository git takes then, all answers are of the same one.
+func TestOneRepositoryUnderAHook(t *testing.T) {
+	a, b := keptRepo(t), keptRepo(t)
+	run(t, a.Dir, "commit", "-q", "--allow-empty", "-m", "of a")
+	t.Setenv("GIT_DIR", filepath.Join(a.Dir, ".git"))
+	id, err := b.CommitEmpty("next", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := b.Head("HEAD"); err != nil || c.ID != id || c.Message != "next" {
+		t.Errorf("head: %+v %v; want the commit %s that was made", c, err, id)
+	}
+}
+
+// A submodule names its working tree in its settings, and git takes ./a.md from there.
+func TestAPathWithADotInASubmodule(t *testing.T) {
+	sub, top := keptRepo(t), keptRepo(t)
+	run(t, top.Dir, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", sub.Dir, "sub")
+	r := real(t, &Real{Dir: filepath.Join(top.Dir, "sub"), Env: author})
+	show(t, r)
+	if b, err := r.Show("HEAD", "./a.md"); err != nil || string(b) != "a\n" {
+		t.Errorf("./a.md: %q %v", b, err)
+	}
+	if fs, err := r.Files("HEAD:./a.md"); err != nil || !reflect.DeepEqual(fs, []string{"a.md"}) {
+		t.Errorf("files at ./a.md: %v %v", fs, err)
+	}
+	if _, err := r.Show("HEAD", "../a.md"); err == nil || !strings.Contains(err.Error(), "fatal: ") {
+		t.Errorf("../a.md: %v; want what git says when its process ends", err)
+	}
+}
+
+// Where a shallow clone is cut changes with each fetch that brings older commits; nothing cuts a whole repository.
+func TestCutFollowsAFetch(t *testing.T) {
+	r := keptRepo(t)
+	for range 3 {
+		run(t, r.Dir, "commit", "-q", "--allow-empty", "-m", "more")
+	}
+	top := t.TempDir()
+	run(t, top, "clone", "-q", "--depth", "1", "file://"+filepath.ToSlash(r.Dir), "clone")
+	clone := real(t, &Real{Dir: filepath.Join(top, "clone"), Env: author})
+	cut := func() string {
+		t.Helper()
+		s, err := clone.Cut()
+		if on, serr := clone.Shallow(); err != nil || serr != nil || on != (s != "") {
+			t.Fatalf("cut %q %v, shallow %v %v", s, err, on, serr)
+		}
+		return s
+	}
+	first := cut()
+	run(t, clone.Dir, "fetch", "-q", "--deepen=1")
+	second := cut()
+	run(t, clone.Dir, "fetch", "-q", "--unshallow")
+	if last := cut(); first == "" || second == "" || first == second || last != "" {
+		t.Errorf("cut %q, then %q, then %q; want two marks and none", first, second, last)
+	}
+}
+
+// A file that a commit removed and that is back: git tells its mode and a link from the file, as after a commit of it.
+func TestAFileThatIsBackWithAnotherMode(t *testing.T) {
+	r := keptRepo(t)
+	base := strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "HEAD"))
+	run(t, r.Dir, "rm", "-q", "a.md")
+	run(t, r.Dir, "commit", "-q", "-m", "gone")
+	want := func(what string, want ...string) {
+		t.Helper()
+		if ch, err := r.Changed(base); err != nil || !slices.Equal(ch, want) {
+			t.Errorf("%s: changed %v %v; want %v", what, ch, err, want)
+		}
+	}
+	put(t, r.Dir, "a.md", "a\n")
+	want("as before")
+	p := filepath.Join(r.Dir, "a.md")
+	if err := os.Chmod(p, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(p); err != nil || fi.Mode()&0o100 == 0 {
+		t.Skip("no such mode here") // Windows
+	}
+	want("a file that runs", "a.md")
+	put(t, r.Dir, "b.md", "a\n")
+	if err := errors.Join(os.Remove(p), os.Symlink("b.md", p)); err != nil {
+		t.Fatal(err)
+	}
+	want("a link", "a.md", "b.md")
+	if st := gitOut(t, r.Dir, "status", "--porcelain"); st != "?? a.md\n?? b.md\n" {
+		t.Errorf("the index of the person: %q; want it as it was", st)
 	}
 }
