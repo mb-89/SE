@@ -18,6 +18,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/learn"
+	"se/internal/private"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -193,7 +194,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			return cli.Fail("cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
 		}
 	}
+	message := "release " + version + "\n\n" + notes(since) + strings.Join(items, "\n") + "\n"
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
+		if no := kept(x, remote, id, "se release", private.Text{At: "the message of the tag " + name, Body: message}); no != nil {
+			return *no
+		}
 		if cause, moved := publish(x.VCS, remote, branch, id, far); moved {
 			return cli.Refuse("no tag: "+branch+" not pushed: "+cause, "se release")
 		} else if cause != "" {
@@ -203,7 +208,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := x.VCS.FastForward(branch, id); err != nil {
 		return stuck(branch, err, "se release")
 	}
-	if err := x.VCS.Tag(name, "release "+version+"\n\n"+notes(since)+strings.Join(items, "\n")+"\n"); err != nil {
+	if err := x.VCS.Tag(name, message); err != nil {
 		return cli.Fail("cannot tag "+name+" ("+vcs.Line(err)+")", "se release again")
 	}
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)

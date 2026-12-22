@@ -8,16 +8,19 @@
 package private
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -57,26 +60,29 @@ type pattern struct {
 	before string                     // a match is dropped where the rune before it is one of these (the old lookbehinds)
 	group  int                        // the group of the match that goes; 0: the whole match
 	accept func(groups []string) bool // nil: every match
+	real   judge                      // whether a match stops a send; nil: every match
+	user   int                        // the group with the name of a person's folder; 0: none
 }
 
-// List is the public list, with the private list's terms and the public labels it switches off.
+// List is the public list, with the private list's terms, the hosts that it calls not public, and the public labels it
+// switches off.
 type List struct {
 	patterns []pattern
-	terms    int
+	hosts    []*regexp.Regexp
+	user     string // the name of the home folder of the person; "": not known
 }
 
 // Public gives the public list alone.
 func Public() *List { return &List{patterns: publicPatterns()} }
 
-// Terms gives the number of terms of the private list.
-func (l *List) Terms() int { return l.terms }
-
 // ParseList reads the text of a private list: one regular expression (RE2, matched without case) per line, `#` for a
-// comment line, and `off:<label>` to switch a public label off. A bad line is refused, by its number only.
+// comment line, `off:<label>` to switch a public label off, and `host:<expression>` for a host that is not public (Public).
+// A bad line is refused, by its number only.
 func ParseList(text string) (*List, error) {
 	pub := publicPatterns()
 	off := map[string]bool{}
 	var terms []pattern
+	var hosts []*regexp.Regexp
 	for i, raw := range strings.Split(text, "\n") {
 		line := strings.TrimSpace(raw)
 		switch {
@@ -90,6 +96,10 @@ func ParseList(text string) (*List, error) {
 			off[label[0]] = true
 			continue
 		}
+		host, isHost := strings.CutPrefix(line, "host:")
+		if isHost {
+			line = "^(?:" + strings.TrimSpace(host) + ")$" // the whole host: a part of it is another one
+		}
 		re, err := regexp.Compile("(?i)" + line)
 		if err != nil {
 			return nil, listRefusal(i+1, "is no regular expression (RE2)")
@@ -97,9 +107,13 @@ func ParseList(text string) (*List, error) {
 		if re.MatchString("") {
 			return nil, listRefusal(i+1, "matches the empty text")
 		}
+		if isHost {
+			hosts = append(hosts, re)
+			continue
+		}
 		terms = append(terms, pattern{label: LabelPrivate, re: re})
 	}
-	l := &List{terms: len(terms)}
+	l := &List{hosts: hosts}
 	for _, p := range pub {
 		if !off[p.label] {
 			l.patterns = append(l.patterns, p)
@@ -112,7 +126,7 @@ func ParseList(text string) (*List, error) {
 // listRefusal refuses a line of the private list. It names the line, never its text.
 func listRefusal(line int, what string) error {
 	return &msg.Refusal{Cause: fmt.Sprintf("the private list, line %d, %s", line, what),
-		Expectation: "one regular expression (RE2) per line, # for a comment, off:<label> for a public label",
+		Expectation: "one regular expression (RE2) per line, # for a comment, off:<label> for a public label, host:<expression> for a host that is not public",
 		Remedy:      fmt.Sprintf("fix line %d of the private list (setting %s)", line, KeyList)}
 }
 
@@ -124,6 +138,11 @@ type span struct {
 
 // Scrub replaces every accepted match of the list by <label> and gives the clean text and the hits.
 func (l *List) Scrub(text string) (string, []Hit) {
+	return l.scrub(text, func(pattern, []string) bool { return true })
+}
+
+// scrub is Scrub of the matches that count.
+func (l *List) scrub(text string, counts func(pattern, []string) bool) (string, []Hit) {
 	var spans []span
 	for _, p := range l.patterns {
 		for _, m := range p.re.FindAllStringSubmatchIndex(text, -1) {
@@ -131,7 +150,7 @@ func (l *List) Scrub(text string) (string, []Hit) {
 			if m[1] == m[0] || p.before != "" && m[0] > 0 && strings.ContainsRune(p.before, before) {
 				continue
 			}
-			if p.accept != nil && !p.accept(groups(text, m)) {
+			if g := groups(text, m); p.accept != nil && !p.accept(g) || !counts(p, g) {
 				continue
 			}
 			spans = append(spans, span{m[2*p.group], m[2*p.group+1], p.label})
@@ -209,14 +228,7 @@ type Config struct {
 // Load reads the private list at the path of c through read. `~/` becomes home. A missing list gives the public list
 // alone: the patterns still hold.
 func Load(c Config, home string, read func(string) ([]byte, error)) (*List, error) {
-	p := c.List
-	if p == "" {
-		p = DefaultList
-	}
-	if strings.HasPrefix(p, "~/") {
-		p = path.Join(home, p[2:])
-	}
-	b, err := read(p)
+	b, err := read(c.Where(home))
 	if errors.Is(err, fs.ErrNotExist) {
 		return Public(), nil
 	}
@@ -224,4 +236,21 @@ func Load(c Config, home string, read func(string) ([]byte, error)) (*List, erro
 		return nil, fmt.Errorf("the private list: %w", err)
 	}
 	return ParseList(string(b))
+}
+
+// LoadFrom is Load with the I/O parts x. The daemon knows the home folder of the person by the environment only.
+func LoadFrom(x sio.IO, c Config) (*List, error) {
+	home := cmp.Or(x.Home, sio.Home(x.Env))
+	l, err := Load(c, home, func(p string) ([]byte, error) {
+		b, err := x.Files.Read(p)
+		if errors.Is(err, sio.ErrNotFound) {
+			return nil, fs.ErrNotExist
+		}
+		return b, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	l.user = path.Base(filepath.ToSlash(home))
+	return l, nil
 }

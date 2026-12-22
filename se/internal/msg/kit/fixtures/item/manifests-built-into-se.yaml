@@ -1367,7 +1367,7 @@
         text: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         topic: retro
       - kind: parameter
-        text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+        text: the path of your private list - one term per line, matched before anything leaves for a public host; a line off:<label> allows a kind of finding, and a line host:<expression> names a host that is not public; keep it outside every repository
         topic: private.list
       - kind: term
         see:
@@ -1398,7 +1398,7 @@
       - items: true
         path: docs/retro/
     parameters:
-      - help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+      - help: the path of your private list - one term per line, matched before anything leaves for a public host; a line off:<label> allows a kind of finding, and a line host:<expression> names a host that is not public; keep it outside every repository
         key: private.list
         schema: string | *"~/.se/private.local"
     part: true
@@ -1473,7 +1473,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 53f439992ef5
+  hash: 0af2474c10cc
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1772,6 +1772,9 @@
       - kind: guard
         text: 'A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1).'
         topic: guard.card.direct-write
+      - kind: guard
+        text: 'Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment.'
+        topic: guard.private.send
       - kind: guard
         text: The guard cannot see what the line runs.
         topic: guard.shell.unparsed
@@ -2132,6 +2135,12 @@
         match: []
         name: card.direct-write
         remedy: 'write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from https://mb-89.github.io/se-flow/dev/'
+      - expectation: nothing private leaves this computer for a host that everybody can read (F54.d)
+        help: 'Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment.'
+        level: block
+        match: []
+        name: private.send
+        remedy: take it out, or write a neutral example such as user or example.org, then send it again
       - expectation: a command line the guard can read (DEC-U28 rule 5)
         help: The guard cannot see what the line runs.
         level: block
@@ -2139,7 +2148,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 6c3a735f2f74
+  hash: d40e1b0126cb
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

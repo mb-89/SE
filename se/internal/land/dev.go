@@ -139,6 +139,9 @@ type target struct{ main, remote, far, base, from string }
 
 // publish pushes the commit id to the remote's dev branch, or answers why it is not there.
 func (to target) publish(x sio.IO, id string) *cli.Answer {
+	if no := kept(x, to.remote, id, "se push"); no != nil {
+		return no
+	}
 	cause, moved := publish(x.VCS, to.remote, to.main, id, to.far)
 	if cause == "" {
 		return nil
