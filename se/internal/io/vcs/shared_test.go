@@ -305,6 +305,8 @@ func TestAGitThatHangsHoldsOnePart(t *testing.T) {
 	part := func() *Real {
 		return real(t, &Real{Dir: r.Dir, Env: r.Env, Memory: mem, limit: patience + 3*time.Second})
 	}
+	quick := part()
+	quick.Hurry = true
 	hung := make(chan error, 1)
 	go func() { _, err := part().where(); hung <- err }()
 	for { // until the first one started its git
@@ -313,6 +315,19 @@ func TestAGitThatHangsHoldsOnePart(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	waited := make(chan struct{})
+	go func() { time.Sleep(patience / 2); close(waited) }()
+	if h, err := quick.where(); err != nil || h.dir == "" {
+		t.Errorf("the part in a hurry: %+v %v; want an answer", h, err)
+	}
+	select {
+	case <-waited:
+		t.Error("the part in a hurry waited for the git of another one")
+	default:
+	}
+	quick.facts().mu.Lock()
+	quick.facts().home = home{} // the next one finds no answer
+	quick.facts().mu.Unlock()
 	if h, err := part().where(); err != nil || h.dir == "" {
 		t.Errorf("the second part: %+v %v; want an answer", h, err)
 	}

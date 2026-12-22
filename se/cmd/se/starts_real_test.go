@@ -172,7 +172,7 @@ func TestRealProgramStarts(t *testing.T) {
 	event := func(name, tool string, fields string) func() int {
 		return func() (commands int) {
 			in := `{"session_id":"s-1","cwd":` + real.JSON(proj) + `,"hook_event_name":"` + name + `"` + fields + `}`
-			for _, row := range append(resolve.BuiltinTable().Hooks, resolve.Hook{Event: "PreToolUse", Door: true}) {
+			for _, row := range resolve.BuiltinTable().Hooks {
 				if row.Event != name || row.Matcher != "" && !slices.Contains(strings.Split(row.Matcher, "|"), tool) {
 					continue
 				}
@@ -234,6 +234,9 @@ func TestRealProgramStarts(t *testing.T) {
 		{"a minute with no work", func() int { time.Sleep(notesEvery + 10*time.Second); return 0 }, 0},
 		{"a prompt", event("UserPromptSubmit", "", `,"prompt":"go on"`), 0},
 		{"a tool call", bash("git status"), 0},
+		// The guard has 1.8 s for each: a git that it waits for can let the call through as not checked.
+		{"the guard of a push", bash("git push origin main"), 0},
+		{"the guard of a commit and a push", bash("git commit -am x && git push"), 1}, // which files the commit takes
 		{"the first edit of a text", edit("notes.md", "# Notes\n\n"+long), 0},
 		{"an edit of a text", edit("notes.md", "# Notes\n\nFine.\n"), 0},
 		{"the first edit of a Go file", edit("a/a.go", "// traces: a\npackage a\n\n// A gives one.\nfunc A() int { return 1 }\n"), 1}, // go lists the packages

@@ -68,11 +68,15 @@ func (r *Real) place() string {
 }
 
 // shared gives the answer of fn to the question what. While another part asks the same, it takes that answer. An error is
-// not shared: each asks git by itself then, and so does one that waited for longer than patience.
-func shared[T any](f *facts, what string, fn func() (T, error)) (T, error) {
+// not shared: each asks git by itself then, and so does one that waited for longer than patience, or that is in a hurry.
+func shared[T any](r *Real, what string, fn func() (T, error)) (T, error) {
+	f := r.facts()
 	f.mu.Lock()
 	if other := f.asks[what]; other != nil {
 		f.mu.Unlock()
+		if r.Hurry {
+			return fn()
+		}
 		late := time.NewTimer(patience)
 		defer late.Stop()
 		select {
@@ -98,9 +102,10 @@ func shared[T any](f *facts, what string, fn func() (T, error)) (T, error) {
 	return said, err
 }
 
-// In is At with the memory of the process: it asks git nothing where a part of the process knows the folder.
+// In is At with the memory of the process: it asks git nothing where a part of the process knows the folder. It waits for
+// no other part: a hook asks it first.
 func In(mem *files.Memory, dir string) *Real {
-	r := &Real{Dir: dir}
+	r := &Real{Dir: dir, Hurry: true}
 	if mem != nil && mem.Beside(r.place(), nil) != nil {
 		r.Memory = mem
 	}
@@ -165,6 +170,9 @@ func (r *Real) look(index string) (tree, error) {
 		git, _, done := r.ownIndex(index)
 		defer done()
 		return r.now(git)
+	}
+	if r.Hurry {
+		return alone()
 	}
 	f, what := r.facts(), strings.Join(append([]string{index}, r.Local...), "\x00")
 	f.mu.Lock()

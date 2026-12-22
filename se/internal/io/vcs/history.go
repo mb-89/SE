@@ -38,7 +38,7 @@ func (r *Real) said(ref string, args, more []string) (string, error) {
 	if said, ok := k.answered(asked); ok {
 		return said, nil
 	}
-	return shared(k, asked, func() (string, error) {
+	return shared(r, asked, func() (string, error) {
 		said, err := r.git("", slices.Concat(args, []string{ids}, more)...)
 		if err == nil && len(said) <= toldSize {
 			k.mu.Lock()

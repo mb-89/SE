@@ -44,7 +44,7 @@ func (r *Real) where() (home, error) {
 	if holds(h) {
 		return h, nil
 	}
-	h, err := shared(k, "home", r.whereNow)
+	h, err := shared(r, "home", r.whereNow)
 	if err == nil && !holds(h) { // the answer to another part, from before the folder was another one
 		h, err = r.whereNow()
 	}
@@ -178,7 +178,7 @@ func (r *Real) config() (config, error) {
 	if holds(c) {
 		return c, nil
 	}
-	c, err := shared(k, "config", r.configNow)
+	c, err := shared(r, "config", r.configNow)
 	if err == nil && !holds(c) { // the answer to another part, from before the change
 		c, err = r.configNow()
 	}

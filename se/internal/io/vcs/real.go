@@ -35,7 +35,10 @@ type Real struct {
 	Local []string
 	// Memory is the memory of the process, when it has one: each Real of the same folder shares what git said (shared.go).
 	Memory *files.Memory
-	alone  bool          // a variable that binds git to another repository does not count (Bound)
+	// Hurry says that the caller has little time, as a hook of a tool call: r takes what another part knows, and never waits
+	// for the git of another part.
+	Hurry bool
+	alone bool          // a variable that binds git to another repository does not count (Bound)
 	kept   kept          // the kept process of the object reads (kept.go)
 	once   sync.Once     // makes own
 	own    *facts        // what git said of the repository, by facts()
@@ -487,7 +490,7 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 		if last.ID == id {
 			return last, nil
 		}
-		return shared(k, "head "+id, func() (sio.Commit, error) {
+		return shared(r, "head "+id, func() (sio.Commit, error) {
 			c, ok := k.headOf(id)
 			if !ok {
 				return r.head(ref, id)
