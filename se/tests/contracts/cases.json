@@ -11304,6 +11304,102 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.process.guard/check.6",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process guard/check: Takes the answer of example \"a force push by the agent\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.guard/check.6"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.guard/check.7",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process guard/check: Takes the answer of example \"a bless by the agent\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.guard/check.7"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.guard/check.8",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process guard/check: Passes on the refusal of error case \"an unknown actor or a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.guard/check.8"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.guard/check.9",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process guard/check: Passes on the refusal of error case \"a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.guard/check.9"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.process.install/record.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "process install/record: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
