@@ -21,7 +21,8 @@ import (
 func Config(x sio.IO, schema Schema, args []string) cli.Answer {
 	c := x.Harness.Caller(x.Env)
 	if len(args) > 0 && Changes(args[0]) && c.By == "agent" {
-		return cli.Refuse(PersonOnly(args))
+		cause, remedy := PersonOnly(args)
+		return cli.Refuse(cause, remedy)
 	}
 	return config(x, schema, c.Chat, "cli", "se config "+cli.Join(args), args)
 }
