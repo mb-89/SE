@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -131,41 +130,5 @@ func TestAfterSkipsTreeRules(t *testing.T) {
 	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "src/b.go"}`}, nil)
 	if strings.Contains(a.Result, "trc-001") {
 		t.Fatal(a.Result)
-	}
-}
-
-// C29 use 1, CR-13 #815: an allowed shell call of the agent comes back with the chat ID after each se in it (`se
-// --chat <id>`, C39 door), every other command as it was; a line with no se call is not rewritten, so the person's
-// permission rules (Bash(git:*)) see it as typed. A harness that cannot rewrite gets no shell; a foreign project
-// gets no rewrite.
-func TestGuardAddsChat(t *testing.T) {
-	x := ruleWorld(t, nil)
-	for line, want := range map[string]string{
-		"se config show":                           "se --chat c1 config show",
-		"git status":                               "",
-		"cd sub && se check a.md | cat":            "cd sub && se --chat c1 check a.md | cat",
-		"FOO=1 se state; git log -1":               "FOO=1 se --chat c1 state; git log -1",
-		"/usr/local/bin/se state && se  explain x": "/usr/local/bin/se --chat c1 state && se --chat c1  explain x",
-		"(se state)":                               "(se --chat c1 state)",
-		"echo se state":                            "",
-	} {
-		args, _ := json.Marshal(map[string]string{"command": line})
-		ev := sio.Event{Kind: "pre-tool", Dialect: "claude", Chat: "c1", Name: "Bash", Args: string(args)}
-		a := Guard(x, ev)
-		var in struct{ Command string }
-		_ = json.Unmarshal([]byte(a.Input), &in)
-		if in.Command != want {
-			t.Errorf("%q: %+v", line, a)
-		}
-	}
-	ev := sio.Event{Kind: "pre-tool", Dialect: "claude", Chat: "c1", Name: "Bash", Args: `{"command": "se config show"}`}
-	ev.Dialect = "copilot"
-	if a := Guard(x, ev); a.Kind != cli.Refusal || a.Note.Remedy != "run SE's commands through the tools of se mcp" {
-		t.Fatalf("copilot: %+v", a)
-	}
-	x.Files.(*files.Fake).Delete("se.yaml")
-	ev.Dialect = "claude"
-	if a := Guard(x, ev); a.Input != "" {
-		t.Fatalf("foreign: %+v", a)
 	}
 }

@@ -255,7 +255,7 @@
    "stderr_contains": [
     "--no-verify"
    ],
-   "remedy": "se push dev",
+   "remedy": "se push",
    "unchanged": [
     ".se"
    ]
@@ -757,7 +757,7 @@
    ]
   },
   "status": "ready",
-  "note": "The files module's shell block list (C36 notes): a write outside the repository, the harness's folders and the temp folder. /etc is outside all of them in both modes, as in C29.u1f (lookback-1 #3).",
+  "note": "The sentinel rule files.outside: a write outside the repository, the harness's folders and the temp folder. /etc is outside all of them in both modes, as in C29.u1f (lookback-1 #3).",
   "wave": 3
  },
  {

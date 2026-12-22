@@ -42,9 +42,13 @@ type Place struct {
 	Hub   sio.Hub
 	Files start.Reader
 	Notes typed.Notes
-	Feed  *statusbar.Writer
+	// Foreign says that the folder is in no Git repository: no SE project, with se.yaml or not (C13).
+	Foreign bool
+	Feed    *statusbar.Writer
 
 	Prompt func(chat, prompt string) (string, bool)
+	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
+	Missed *Missed
 }
 
 // Bridge is the hook route of the local door (H1): the daemon's environment, and the workspace of a folder.
@@ -55,6 +59,8 @@ type Bridge struct {
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
 	// listens.
 	Session func(id string, open bool)
+	// Missed counts the calls that passed with no verdict; nil: nobody counts.
+	Missed *Missed
 }
 
 // pass gives the default answer: the call goes on.
@@ -71,6 +77,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		Cwd     string `json:"cwd"`
 		Session string `json:"session_id"`
 		Prompt  string `json:"prompt"`
+		Record  string `json:"transcript_path"`
 	}
 	if json.Unmarshal(body, &m) != nil {
 		return pass()
@@ -83,8 +90,13 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	}
 	p, ok := b.At(m.Cwd)
 	if !ok {
+		if m.Hook == "PreToolUse" && m.Cwd != "" { // the workspace did not open: no guard judges the call
+			b.Missed.add(1)
+		}
 		return pass()
 	}
+	b.Missed.scan(m.Record, m.Hook)
+	p.Missed = b.Missed
 	env := map[string]string{}
 	for k, v := range b.Env {
 		env[k] = v
@@ -95,7 +107,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 			env[v] = s
 		}
 	}
-	code, out, errs := RunWith(body, env, p.Hub, p.Files, p.Notes, p.Feed)
+	code, out, errs := RunAt(body, env, p)
 	if m.Hook == "UserPromptSubmit" && p.Prompt != nil {
 		if text, ok := p.Prompt(m.Session, m.Prompt); ok { // the prompt goes on: the transcript keeps it for C04 error 4
 			out = strings.TrimSpace(out + "\n" + text)

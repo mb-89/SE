@@ -266,6 +266,9 @@
       - kind: guard
         text: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
         topic: guard.files.outside
+      - kind: guard
+        text: A link in the repository to a file outside it lets a later write leave the repository.
+        topic: guard.files.link-outside
       - kind: term
         see:
           - cfg get
@@ -573,8 +576,14 @@
         match: []
         name: files.outside
         remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
+      - expectation: a link in the repository leads to a file of the repository
+        help: A link in the repository to a file outside it lets a later write leave the repository.
+        level: block
+        match: []
+        name: files.link-outside
+        remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 33fb604944fc
+  hash: a18dc6f90928
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -878,17 +887,6 @@
   v: 1
 - body: ""
   fields:
-    blocklist:
-      entry:
-        - cause: only se config changes the settings (C04)
-          do: refuse
-          match: se.yaml
-          remedy: tell the person to type /se-config set <key> <value>
-        - cause: only se config changes the settings (C04)
-          do: refuse
-          match: .se/sessions/
-          remedy: tell the person to type /se-config set <key> <value>
-      module: files
     commands: []
     door:
       leads:
@@ -899,7 +897,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: 3bd1acf6ce24
+  hash: 798f0e8e2a52
   path: se/internal/io/files/module.yaml
   template: manifest/1
   type: item
@@ -921,21 +919,6 @@
   v: 1
 - body: ""
   fields:
-    blocklist:
-      entry:
-        - cause: 'se hook in a tool call: only the harness calls a hook, so the agent''s call cannot pass as the person''s typed command'
-          do: refuse
-          match: se hook
-          remedy: run the se command itself (se --list)
-        - cause: 'only the person changes settings: type /se-config set {args}'
-          do: refuse
-          match: se config set
-          remedy: /se-config set {args}
-        - cause: 'only the person changes settings: type /se-config reset {args}'
-          do: refuse
-          match: se config reset
-          remedy: /se-config reset {args}
-      module: harness
     commands: []
     door:
       leads:
@@ -944,7 +927,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: b15d91052a6a
+  hash: 5cbdd4aca24c
   path: se/internal/io/harness/module.yaml
   template: manifest/1
   type: item
@@ -999,21 +982,6 @@
   v: 1
 - body: ""
   fields:
-    blocklist:
-      entry:
-        - cause: 'go test by hand: a test run outside SE''s test tool, which runs only the affected tests'
-          do: step.test.manual
-          match: go test
-          remedy: se test
-        - cause: 'pytest by hand: a test run outside SE''s test tool, which runs only the affected tests'
-          do: step.test.manual
-          match: pytest
-          remedy: se test
-        - cause: 'npx jest by hand: a test run outside SE''s test tool, which runs only the affected tests'
-          do: step.test.manual
-          match: npx jest
-          remedy: se test
-      module: programs
     code:
       - internal/io/programs
     commands: []
@@ -1054,7 +1022,7 @@
         port: answer request answer
     sentinel: []
     title: Programs
-  hash: 3665e24a0690
+  hash: 63a68ca985a9
   path: se/internal/io/programs/module.yaml
   template: manifest/1
   type: item
@@ -1091,81 +1059,6 @@
   v: 1
 - body: ""
   fields:
-    blocklist:
-      entry:
-        - cause: --no-verify skips the push checks (A8)
-          do: refuse
-          match: git push --no-verify
-          remedy: se push dev
-        - cause: core.hooksPath set for one command skips the push checks (A8)
-          do: refuse
-          match: git -c core.hooksPath
-          remedy: se push dev
-        - cause: git config core.hooksPath skips the push checks (A8)
-          do: refuse
-          match: git config core.hooksPath *
-          remedy: se push dev
-        - cause: push to release by hand
-          do: step.push-release.manual
-          match: git push {release}
-          remedy: se push release
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git push {dev}
-          remedy: se push dev
-        - cause: commit on dev by hand
-          do: step.push-dev.manual
-          match: git commit {dev}
-          remedy: commit on a work branch (se <step> commits the output of a step); then se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git merge {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git pull {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git rebase {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git cherry-pick {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git revert {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git am {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git reset {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git branch {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git update-ref {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git checkout {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git switch {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git fetch {dev}
-          remedy: se push dev
-      module: git
     commands: []
     door:
       leads:
@@ -1174,7 +1067,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: cf87c98412ec
+  hash: 5ad70b716a23
   path: se/internal/io/vcs/module.yaml
   template: manifest/1
   type: item
@@ -1647,6 +1540,18 @@
         text: Another hooks folder skips the tracked hooks and the pre-push checks.
         topic: guard.git.hooks-path
       - kind: guard
+        text: The release branch moves only through se push release, which checks everything first and asks the person.
+        topic: guard.git.push-release
+      - kind: guard
+        text: A command that writes the default branch by hand skips the checks of se push dev. At block the project refuses it.
+        topic: guard.git.dev-branch
+      - kind: guard
+        text: A handover is private. In version control it is a leak (HND1).
+        topic: guard.git.handover
+      - kind: guard
+        text: A tool of SE does this step. The step by hand passes with a warning that names the tool (C28).
+        topic: guard.tools.replaced
+      - kind: guard
         text: The outer shell changes the quotes and the $ variables of a script run inside another shell.
         topic: guard.shell.nested
       - kind: guard
@@ -1691,10 +1596,12 @@
       - kind: term
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
         topic: DSM
+      - kind: rule
+        see:
+          - status
+        text: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions. Read what the calls changed; se status starts SE when it is down.
+        topic: guard.unanswered
     hooks:
-      - command: '{install}/bin/se-hook --se hook PreToolUse'
-        event: PreToolUse
-        matcher: Bash|Write|Edit|MultiEdit|NotebookEdit
       - door: true
         event: PreToolUse
     io:
@@ -1816,6 +1723,61 @@
             pattern: git config set core.hooksPath *
         name: git.hooks-path
         remedy: leave core.hooksPath as the setup sets it, and call se push
+      - expectation: the release branch moves only through se push release
+        help: The release branch moves only through se push release, which checks everything first and asks the person.
+        level: block
+        match:
+          - cause: push to release by hand
+            pattern: git push {release}
+        name: git.push-release
+        remedy: se push release
+      - expectation: the default branch moves only through se push dev
+        help: A command that writes the default branch by hand skips the checks of se push dev. At block the project refuses it.
+        level: warn
+        match:
+          - cause: push to dev by hand
+            pattern: git push {dev}
+          - cause: commit on dev by hand
+            pattern: git commit {dev}
+            remedy: commit on a work branch (se <step> commits the output of a step); then se push dev
+          - cause: push to dev by hand
+            pattern: git merge {dev}
+          - cause: push to dev by hand
+            pattern: git pull {dev}
+          - cause: push to dev by hand
+            pattern: git rebase {dev}
+          - cause: push to dev by hand
+            pattern: git cherry-pick {dev}
+          - cause: push to dev by hand
+            pattern: git revert {dev}
+          - cause: push to dev by hand
+            pattern: git am {dev}
+          - cause: push to dev by hand
+            pattern: git reset {dev}
+          - cause: push to dev by hand
+            pattern: git branch {dev}
+          - cause: push to dev by hand
+            pattern: git update-ref {dev}
+          - cause: push to dev by hand
+            pattern: git checkout {dev}
+          - cause: push to dev by hand
+            pattern: git switch {dev}
+          - cause: push to dev by hand
+            pattern: git fetch {dev}
+        name: git.dev-branch
+        remedy: se push dev
+      - expectation: a commit adds no handover file
+        help: A handover is private. In version control it is a leak (HND1).
+        level: block
+        match: []
+        name: git.handover
+        remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
+      - expectation: a step that a tool replaces runs through the tool
+        help: A tool of SE does this step. The step by hand passes with a warning that names the tool (C28).
+        level: warn
+        match: []
+        name: tools.replaced
+        remedy: use the tool that the cause names
       - expectation: one shell, never a shell inside another shell (DEC-U28 rule 2)
         help: The outer shell changes the quotes and the $ variables of a script run inside another shell.
         level: block
@@ -1871,7 +1833,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 40073a25cd90
+  hash: f94fa0fa68e8
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2087,6 +2049,12 @@
       - kind: parameter
         text: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
         topic: component.release-notes
+      - kind: guard
+        text: Only se config changes the settings files, so that each change is the person's and is logged (C04).
+        topic: guard.settings.files
+      - kind: guard
+        text: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
+        topic: guard.settings.agent-change
       - kind: term
         see:
           - cfg get
@@ -2148,9 +2116,35 @@
         name:
           - cfg/set
         port: answer request settings
-    sentinel: []
+    sentinel:
+      - expectation: a settings file changes only through se config
+        help: Only se config changes the settings files, so that each change is the person's and is logged (C04).
+        level: block
+        match: []
+        name: settings.files
+        remedy: tell the person to type /se-config set <key> <value>
+        writes:
+          - cause: only se config changes the settings (C04)
+            pattern: se.yaml
+          - cause: only se config changes the settings (C04)
+            pattern: .se/sessions/
+      - expectation: the person changes settings
+        help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
+        level: block
+        match:
+          - cause: 'se hook in a tool call: only the harness calls a hook, so the agent''s call cannot pass as the person''s typed command'
+            pattern: se hook
+            remedy: run the se command itself (se --list)
+          - cause: 'only the person changes settings: type /se-config set {args}'
+            pattern: se config set
+            remedy: /se-config set {args}
+          - cause: 'only the person changes settings: type /se-config reset {args}'
+            pattern: se config reset
+            remedy: /se-config reset {args}
+        name: settings.agent-change
+        remedy: tell the person to type /se-config
     title: Settings
-  hash: 7d8843bb7bb7
+  hash: ede445897f6e
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item

@@ -96,6 +96,10 @@ sentinel:
     help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
     expectation: an agent writes only where the session works, or into the temp folder
     remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
+  - name: files.link-outside
+    help: A link in the repository to a file outside it lets a later write leave the repository.
+    expectation: a link in the repository leads to a file of the repository
+    remedy: copy the file into the repository, or leave it where it is
 help:
   - topic: finding
     kind: term

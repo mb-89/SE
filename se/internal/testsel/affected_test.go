@@ -1,14 +1,12 @@
 package testsel
 
 import (
-	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -70,17 +68,9 @@ func TestOneFileChangeRunsSmallSubset(t *testing.T) {
 	}
 }
 
-// S-2 (the card, F29.a): a direct test command of the agent is refused and names se test; the PS3.1 entry of the
-// guard loads and matches the same commands.
-func TestDirectTestCommandRefused(t *testing.T) {
-	x, _, _, _ := goWorld(t)
-	for _, line := range []string{"go test ./...", "pytest -q", "npx jest"} {
-		args, _ := json.Marshal(map[string]string{"command": line})
-		a := checks.Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Chat: "c1", Args: string(args)})
-		if a.Kind != cli.Refusal || a.Note.Remedy != "se test" || !strings.Contains(a.Note.Cause, "outside SE's test tool") {
-			t.Errorf("%s: %+v", line, a)
-		}
-	}
+// S-2 (the card, F29.a): the sentinel rule of a direct test command loads, names se test and matches the runners; the
+// sentinel's own tests refuse the commands.
+func TestDirectTestCommandRule(t *testing.T) {
 	fsys, root := resolve.Builtin() // the sentinel rule tests.direct of the Checks manifest (PS3.1)
 	ms, err := resolve.Load(fsys, root)
 	if err != nil {

@@ -51,6 +51,11 @@ type Action struct {
 
 	Paths []string `json:"paths"`
 
+	// cwd is the folder the tool runs in, and session the harness session (its chat) of the call.
+	Cwd string `json:"cwd,omitzero"`
+
+	Session string `json:"session,omitzero"`
+
 	Act string `json:"act,omitzero"`
 
 	Proof string `json:"proof,omitzero"`

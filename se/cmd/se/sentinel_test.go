@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -30,17 +32,24 @@ func live(t *testing.T) (bridgehead.Bridge, *hub.Bus) {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
-	stop := startSentinel("/work/proj", busHub{b})
+	top := t.TempDir()
+	if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte("name: proj\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"HOME": "/home/of-no-one"} // outside the temp folder
+	stop := startSentinel(env, top, busHub{b})
 	t.Cleanup(stop)
-	return bridgehead.Bridge{At: func(cwd string) (bridgehead.Place, bool) {
-		return bridgehead.Place{Hub: busHub{b}}, cwd == "/work/proj"
+	return bridgehead.Bridge{Env: env, At: func(cwd string) (bridgehead.Place, bool) {
+		return bridgehead.Place{Hub: busHub{b}, Files: disk(env, top)}, true
 	}}, b
 }
 
 // bash gives a PreToolUse hook event of the Bash tool with the command line.
-func bash(line string) []byte {
-	b, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": "/work/proj", "hook_event_name": "PreToolUse",
-		"tool_name": "Bash", "tool_input": map[string]any{"command": line}})
+func bash(line string) []byte { return toolCall("Bash", map[string]any{"command": line}) }
+
+// toolCall gives a PreToolUse hook event of the tool with its input.
+func toolCall(tool string, in map[string]any) []byte {
+	b, _ := json.Marshal(map[string]any{"session_id": "s-1", "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": in})
 	return b
 }
 
@@ -94,5 +103,40 @@ func TestHookNoVerifyRefused(t *testing.T) {
 	d, _, ctx := decision(t, br.Route("claude", bash("git push --no-verify origin main"), noHeader))
 	if d == "deny" || !strings.Contains(ctx, "git.no-verify warns") {
 		t.Errorf("--no-verify at warn: decision %q, context %q; want a pass with the reason", d, ctx)
+	}
+}
+
+// PS3.8: the daemon gives the sentinel the files, the harness and the environment of the workspace: a write of the
+// settings and a write outside the repository are refused, and se gets the chat ID.
+func TestHookJudgesWrites(t *testing.T) {
+	br, _ := live(t)
+	for _, c := range []struct {
+		ev   []byte
+		rule string
+	}{
+		{toolCall("Write", map[string]any{"file_path": "se.yaml", "content": "x"}), "settings.files"},
+		{toolCall("Edit", map[string]any{"file_path": "/etc/hosts"}), "files.outside"},
+		{bash("echo x > ~/x"), "files.outside"},
+		{bash("se config set a b"), "settings.agent-change"},
+	} {
+		if d, reason, _ := decision(t, br.Route("claude", c.ev, noHeader)); d != "deny" || !strings.HasPrefix(reason, c.rule+": ") {
+			t.Errorf("%s: decision %q, reason %q; want a deny by %s", c.ev, d, reason, c.rule)
+		}
+	}
+	for _, ev := range [][]byte{toolCall("Read", map[string]any{"file_path": "/etc/hosts"}), toolCall("Write", map[string]any{"file_path": "a.md"})} {
+		if got := string(br.Route("claude", ev, noHeader)); got != "{}" {
+			t.Errorf("%s: %s; want {}", ev, got)
+		}
+	}
+	if got := string(br.Route("claude", bash("se state"), noHeader)); !strings.Contains(got, `"command":"se --chat s-1 state"`) {
+		t.Errorf("se state: %s; want the chat ID", got)
+	}
+}
+
+// DEC-U84: the calls with no verdict are a machine finding, so se status shows their number.
+func TestUnansweredFinding(t *testing.T) {
+	f := unanswered(3)
+	if f.Rule != "guard.unanswered" || f.ID == "" || f.Severity != "warning" || !strings.HasSuffix(f.Cause, ": 3") || !strings.Contains(f.Remedy, "(3 calls ") || f.Link == "" {
+		t.Errorf("%+v", f)
 	}
 }

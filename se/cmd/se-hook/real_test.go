@@ -181,6 +181,14 @@ func newRealRig(t *testing.T) *realRig {
 			t.Fatal(err)
 		}
 	}
+	if git, err := exec.LookPath("git"); err == nil { // a sealed run has no git: there se.yaml alone makes the project
+		if out, err := exec.Command(git, "init", "-q", "-b", "main", proj).CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v\n%s", err, out)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(proj, "se.yaml"), []byte("name: proj\n"), 0o600); err != nil { // an SE project
+		t.Fatal(err)
+	}
 	exe := ""
 	if strings.HasSuffix(os.Args[0], ".exe") {
 		exe = ".exe"

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"sync"
 
@@ -12,12 +13,14 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/state"
 )
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
@@ -28,7 +31,8 @@ func localDoor(env map[string]string) hub.Part {
 		notes := bandNotes(env, clock.Real{})   // the band's notes, also when a hook writes the feed (AB5.7)
 		places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 		tops := map[string]string{}             // by cwd, also for a folder of no workspace
-		b := bridgehead.Bridge{Env: env, Session: h.Session, At: func(cwd string) (bridgehead.Place, bool) {
+		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
+		b := bridgehead.Bridge{Env: env, Session: h.Session, Missed: missed, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -50,7 +54,7 @@ func localDoor(env map[string]string) hub.Part {
 				return bridgehead.Place{}, false
 			}
 			fs := disk(env, top)
-			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
+			p = bridgehead.Place{Hub: hb, Files: fs, Foreign: !inRepo(top), Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
 				Prompt: func(chat, prompt string) (string, bool) {
 					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
 					defer func() {
@@ -83,6 +87,23 @@ func machineFinding(r *msg.Refusal) msg.Finding {
 	}
 	return msg.Finding{ID: r.ID, Rule: r.ID, Severity: "critical", Cause: r.Cause, Expectation: r.Expectation,
 		Remedy: r.Remedy, Link: link}
+}
+
+// unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the
+// count too, for se status lists a finding with its remedy only.
+func unanswered(n int) msg.Finding {
+	const id = "guard.unanswered"
+	return msg.Finding{ID: id, Rule: id, Severity: "warning",
+		Cause:       fmt.Sprintf("tool calls that ran with no verdict of the sentinel, for SE gave no answer in time: %d", n),
+		Expectation: "the sentinel judges each tool call of an SE project",
+		Remedy:      fmt.Sprintf("read what these calls changed (%d calls with no verdict); se status starts SE when it is down", n), Link: "se help " + id}
+}
+
+// inRepo says whether the folder top is in a Git repository.
+func inRepo(top string) bool {
+	g := &vcs.Real{Dir: top} // it keeps a git process for its reads
+	defer func() { _ = g.Close() }()
+	return state.InRepo(g)
 }
 
 // disk is the files port of the repository at top, with the home folder and the installed SE (~/.se); the route

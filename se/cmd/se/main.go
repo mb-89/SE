@@ -163,7 +163,7 @@ func serveHub(env map[string]string) int {
 	doors := hubDoors()
 	doors.Env = env
 	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(), band(env), stepsPart(env), vcPart(env), localDoor(env))
+	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), localDoor(env))
 	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over, with the lock now free (HUB1.10)
 		if err := (programs.Process{}).Detached(self(), []string{"hub"}, os.Environ()); err != nil {
 			fmt.Fprintln(os.Stderr, "se hub: the new build did not start:", err)

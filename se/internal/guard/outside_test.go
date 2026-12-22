@@ -1,18 +1,21 @@
-package checks
+package guard_test
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"se/internal/cli"
+	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/testkit/toolcall"
 )
 
 // outsideWorld gives an SE project at /w/proj with the settings file project (se.yaml), a second repository
@@ -34,12 +37,12 @@ func outsideWorld(t *testing.T, project string) (sio.IO, *files.Fake) {
 }
 
 // guardWrite gives the guard's answer to a write of p by the tool (Write, or Bash with a redirect).
-func guardWrite(x sio.IO, tool, p string) cli.Answer {
+func guardWrite(t *testing.T, x sio.IO, tool, p string) cli.Answer {
 	args, _ := json.Marshal(map[string]string{"file_path": p, "content": "x"})
 	if tool == "Bash" {
 		args, _ = json.Marshal(map[string]string{"command": "echo x > " + p})
 	}
-	return Guard(x, sio.Event{Kind: "pre-tool", Name: tool, Cwd: "/w/proj", Args: string(args)})
+	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: tool, Cwd: "/w/proj", Args: string(args)})
 }
 
 // #2943: a write into another repository is judged by that repository: any repository lets it through, an SE project
@@ -60,16 +63,16 @@ func TestGuardOutsideJudgedByItsRepository(t *testing.T) {
 		{"/w/proj/se.yaml", "refuse C04"},
 	} {
 		for _, tool := range []string{"Write", "Bash"} {
-			if got := kind(guardWrite(x, tool, c.p)); got != c.want {
+			if got := kind(guardWrite(t, x, tool, c.p)); got != c.want {
 				t.Errorf("%s %s: %s, want %s", tool, c.p, got, c.want)
 			}
 		}
 	}
-	a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "cd /w/flow && echo x > src/b.go"}`})
+	a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "cd /w/flow && echo x > src/b.go"}`})
 	if a.Kind != cli.Done {
 		t.Errorf("a cd into the second repository: %+v", a)
 	}
-	a = guardWrite(x, "Write", "/etc/hosts")
+	a = guardWrite(t, x, "Write", "/etc/hosts")
 	if !strings.Contains(a.Note.Remedy, "guard.files.outside") {
 		t.Errorf("the remedy names no switch: %+v", a.Note)
 	}
@@ -79,40 +82,39 @@ func TestGuardOutsideJudgedByItsRepository(t *testing.T) {
 // every write through (logged), warn lets it through with a warning. A level that is no level is block. A refusal of
 // the lists (the project's settings) stays whatever the level.
 func TestGuardOutsideLevel(t *testing.T) {
-	setting := func(v string) string {
-		return "components:\n  se:\n    config:\n      checks:\n        guard.files.outside: {value: " + v + ", why: a test}\n"
-	}
-	x, tree := outsideWorld(t, setting(`"off"`))
+	setting := func(v string) string { return level("checks", "files.outside", v) }
+	x, _ := outsideWorld(t, setting("off"))
 	for _, p := range []string{"/etc/hosts", "/w/a.md"} {
-		if a := guardWrite(x, "Bash", p); a.Kind != cli.Done || len(a.Warnings) > 0 {
+		if a := guardWrite(t, x, "Bash", p); a.Kind != cli.Done || len(a.Warnings) > 0 {
 			t.Errorf("off: %s: %+v", p, a)
 		}
 	}
-	if a := guardWrite(x, "Write", "/w/proj/se.yaml"); kind(a) != "refuse C04" {
+	if a := guardWrite(t, x, "Write", "/w/proj/se.yaml"); kind(a) != "refuse C04" {
 		t.Errorf("off: the project's settings: %+v", a)
 	}
-	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "allowed\tguard.files.outside off: /etc/hosts is outside the repository") {
-		t.Errorf("off: the op log has no line of the let-through:\n%s", b)
+	etc := sio.Event{Kind: "pre-tool", Name: "Write", Args: `{"file_path": "/etc/hosts", "content": "x"}`}
+	if _, log := toolcall.Answer(t, x, etc); !slices.Equal(log, []string{"override files.outside Write"}) {
+		t.Errorf("off: the log has no line of the let-through: %q", log)
 	}
 
-	x, tree = outsideWorld(t, setting("warn"))
-	a := guardWrite(x, "Write", "/etc/hosts")
-	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "guard.files.outside warns") ||
+	x, _ = outsideWorld(t, setting("warn"))
+	a := guardWrite(t, x, "Write", "/etc/hosts")
+	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "sentinel rule files.outside warns") ||
 		!strings.Contains(a.Warnings[0].Cause, "/etc/hosts is outside the repository") {
 		t.Errorf("warn: %+v", a)
 	}
-	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "warned\tmodule=files\tentry=outside the repository") {
-		t.Errorf("warn: the op log has no warning:\n%s", b)
+	if _, log := toolcall.Answer(t, x, etc); !slices.Equal(log, []string{"finding files.outside (warn) Write"}) {
+		t.Errorf("warn: the log has no warning: %q", log)
 	}
 
 	for _, v := range []string{"block", "loud"} {
 		x, _ = outsideWorld(t, setting(v))
-		if a := guardWrite(x, "Write", "/etc/hosts"); kind(a) != "refuse Q16" {
+		if a := guardWrite(t, x, "Write", "/etc/hosts"); kind(a) != "refuse Q16" {
 			t.Errorf("%s: %+v", v, a)
 		}
 	}
 	x, _ = outsideWorld(t, "guard.files.outside: \"off\"\n") // a module's key at the top of se.yaml does not apply
-	if a := guardWrite(x, "Write", "/etc/hosts"); kind(a) != "refuse Q16" {
+	if a := guardWrite(t, x, "Write", "/etc/hosts"); kind(a) != "refuse Q16" {
 		t.Errorf("a key at the top: %+v", a)
 	}
 }
@@ -124,10 +126,10 @@ func TestGuardOutsideLevelOfTheChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	args := `{"file_path": "/etc/hosts", "content": "x"}`
-	if a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Write", Chat: "c1", Args: args}); a.Kind != cli.Done {
+	if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Write", Chat: "c1", Args: args}); a.Kind != cli.Done {
 		t.Errorf("chat c1: %+v", a)
 	}
-	if a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Write", Chat: "c2", Args: args}); kind(a) != "refuse Q16" {
+	if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Write", Chat: "c2", Args: args}); kind(a) != "refuse Q16" {
 		t.Errorf("chat c2: %+v", a)
 	}
 }
@@ -142,7 +144,7 @@ func TestOutsideIsASentinelRule(t *testing.T) {
 	}
 	for _, m := range ms {
 		for _, r := range m.Sentinel {
-			if r.Name == outside {
+			if r.Name == guard.Outside {
 				if m.Element != "checks" || r.Level != "block" || len(r.Match) > 0 {
 					t.Errorf("rule %+v of %s", r, m.Element)
 				}
@@ -150,5 +152,5 @@ func TestOutsideIsASentinelRule(t *testing.T) {
 			}
 		}
 	}
-	t.Errorf("no manifest declares the sentinel rule %s", outside)
+	t.Errorf("no manifest declares the sentinel rule %s", guard.Outside)
 }

@@ -11,6 +11,7 @@ import (
 
 	"se/internal/agent/bridgehead"
 	"se/internal/checks"
+	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -172,6 +173,19 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 		_, out, errs := run(x, string(ev), "hook", args)
 		return m.read, m.wrote || out+errs != ""
 	}
+	p, err := x.Hub.Port(guard.Instance) // the daemon runs the sentinel on the bus of the workspace
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := Sentinel(p, func(string) (sio.IO, func()) { return x, func() {} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, err := e.Serve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
 	b := bridgehead.Bridge{At: func(string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: x.Hub, Files: x.Files, Prompt: func(chat, prompt string) (string, bool) {
 			return Prompt(func() sio.IO { return x }, chat, prompt)

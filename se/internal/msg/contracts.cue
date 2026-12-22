@@ -39,6 +39,9 @@ package msg
 	tool:   #Text @go(,type=string)
 	args:   [...string]
 	paths:  [...string]
+	// cwd is the folder the tool runs in, and session the harness session (its chat) of the call.
+	cwd?:     #Text @go(,type=string)
+	session?: #Text @go(,type=string)
 	act?:   #Text @go(,type=string)
 	proof?: "page button" | "shell prompt" | "typed command"
 }

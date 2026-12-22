@@ -3,7 +3,11 @@ package guard
 import (
 	"testing"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/harness"
+	"se/internal/io/vcs"
+	"se/internal/msg"
 	"se/internal/testkit/fakehub"
 )
 
@@ -19,7 +23,9 @@ func TestCardDirectWriteRefused(t *testing.T) {
 	if err := f.Write("card.md", []byte("---\ntemplate: work-item\n---\n# XY1\n"), "test"); err != nil {
 		t.Fatal(err)
 	}
-	stop, err := e.WithFiles(f).Serve()
+	stop, err := e.In(func(*msg.Action) (Place, func()) {
+		return Place{IO: sio.IO{Files: f, VCS: vcs.NewFake(f), Harness: harness.NewFake(nil)}}, func() {}
+	}).Serve()
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
 	}

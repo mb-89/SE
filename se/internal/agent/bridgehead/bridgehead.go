@@ -15,12 +15,12 @@ import (
 	"se/internal/agent"
 	"se/internal/agent/doors"
 	"se/internal/agent/start"
-	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/msg"
+	"se/internal/process/guards/line"
 	"se/internal/resolve"
 	"se/internal/settings"
 )
@@ -40,21 +40,21 @@ const (
 // Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3): the exit
 // code, standard output and standard error for the harness.
 func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
-	return RunWith(stdin, env, h, fs, nil, nil)
+	return RunAt(stdin, env, Place{Hub: h, Files: fs})
 }
 
-// RunWith is Run with notes, the state folder door of the agent's note (AB6 T5), and feed, the files port of the
-// status band's feed (AB5). nil: the agent is not told, and no feed is written.
-func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, notes typed.Notes, feed *statusbar.Writer) (int, string, string) {
+// RunAt is Run at the place p of the event's workspace.
+func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
+	h, fs := p.Hub, p.Files
 	ad := harness.Real{}
 	ev, err := ad.Event(stdin)
 	if err != nil { // no event SE reads: it passes (C29)
 		return 0, "", ""
 	}
-	if feed != nil && (ev.Kind == "session-start" || ev.Kind == "prompt") && project(fs) {
-		_ = feed.Refresh(h) // the band shows what it can; a failure never stalls the agent (C25)
+	if p.Feed != nil && (ev.Kind == "session-start" || ev.Kind == "prompt") && project(fs) {
+		_ = p.Feed.Refresh(h) // the band shows what it can; a failure never stalls the agent (C25)
 	}
-	if a, ok := typedAnswer(ev, h, notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
+	if a, ok := typedAnswer(ev, h, p.Notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
 		return ad.Answer(a)
 	}
 	if s, ok := session(ev, env); ok {
@@ -71,19 +71,30 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 		return ad.Answer(a)
 	}
 	a, ok := Action(ev)
-	if !ok {
+	if !ok || p.Foreign || !project(fs) { // SE judges no call of a foreign project (C13)
 		return 0, "", ""
 	}
+	out := sio.Answer{Event: ev.Kind}
 	v, err := check(h, a)
-	if err != nil { // no verdict: the call passes (DEC-U84)
+	switch {
+	case err != nil: // no verdict: the call passes (DEC-U84), and SE counts it
+		p.Missed.add(1)
+	case !v.Allow:
+		return ad.Answer(refusal(ev, v))
+	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
+		out.Context = v.Reason
+	}
+	if a.Tool == "bash" { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
+		out.Input, _ = ad.Door(ev, line.WithChat(a.Args[0], env, ev.Chat)) // Claude Code takes a rewrite
+	}
+	if out.Context == "" && out.Input == "" {
 		return 0, "", ""
 	}
-	if v.Allow {
-		if v.Guard != "" && v.Cause != "" { // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
-			return ad.Answer(sio.Answer{Event: ev.Kind, Context: v.Reason})
-		}
-		return 0, "", ""
-	}
+	return ad.Answer(out)
+}
+
+// refusal gives the answer of a verdict that refuses the call.
+func refusal(ev sio.Event, v *msg.Verdict) sio.Answer {
 	reason := v.Cause
 	if v.Guard != "" {
 		reason = v.Guard + ": " + reason
@@ -91,7 +102,7 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 	if v.Expectation != "" {
 		reason += "; expected: " + v.Expectation
 	}
-	return ad.Answer(sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy})
+	return sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy}
 }
 
 // typedAnswer answers the events of AB6: a typed /se: command that does not need the agent, the agent's note on
@@ -112,8 +123,9 @@ func typedAnswer(ev sio.Event, h sio.Hub, notes typed.Notes) (sio.Answer, bool) 
 	return sio.Answer{}, false
 }
 
-// project says whether the client runs in an SE project: se.yaml in the repository's root (DEC-U13). The band's
-// feed is written only there; SE keeps no file in a foreign project, so the band shows ?? there.
+// project says whether the client runs in an SE project: se.yaml in the repository's root (DEC-U13). Only there the
+// sentinel judges a call, and the band's feed is written; SE keeps no file in a foreign project, so the band shows ??
+// there.
 func project(fs start.Reader) bool {
 	if fs == nil {
 		return false
@@ -234,7 +246,7 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 	}
 	_ = json.Unmarshal([]byte(ev.Args), &in)
 	a := &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: ev.Name,
-		Args: []string{}, Paths: []string{}}
+		Args: []string{}, Paths: []string{}, Cwd: ev.Cwd, Session: ev.Chat}
 	if sh, ok := shells()[ev.Name]; ok {
 		a.Tool, a.Args = sh, []string{in.Command}
 	}

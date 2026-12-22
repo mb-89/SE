@@ -1,0 +1,82 @@
+package bridgehead
+
+import (
+	"errors"
+	"slices"
+	"testing"
+
+	"se/internal/testkit/fakehub"
+)
+
+// PS3.8 T6 (C13, G5): in a foreign project the client asks no guard: each tool call passes with no output, and no
+// call counts as missed.
+func TestForeignProjectPasses(t *testing.T) {
+	h := fakehub.New(t, Instance) // it has no script: an ask fails the test
+	foreign := barWorld()
+	foreign.Delete("se.yaml")
+	m := &Missed{Tell: func(n int) { t.Errorf("%d missed calls in a foreign project", n) }}
+	for _, ev := range [][]byte{
+		pre("Bash", map[string]any{"command": "git push -f; se state"}),
+		pre("Write", map[string]any{"file_path": "/etc/hosts", "content": "x"}),
+	} {
+		if code, out, errs := RunAt(ev, withBar(nil), Place{Hub: h.Hub(), Files: foreign, Missed: m}); code != 0 || out != "" || errs != "" {
+			t.Errorf("%s: %d %q %q; want a silent pass", ev, code, out, errs)
+		}
+	}
+	h.Done()
+}
+
+// DEC-U84: a call with no verdict passes, and SE counts it. A call made while no daemon ran is counted from the
+// transcript of its session, once: at the first event of the session, then at each event that is no tool call.
+func TestCallsWithNoVerdictAreCounted(t *testing.T) {
+	var told []int
+	var reads []int64
+	size, found, broken := int64(100), 3, false
+	m := &Missed{Tell: func(n int) { told = append(told, n) }, Read: func(p string, from int64) (int, int64, error) {
+		if p != "/t/s-1.jsonl" {
+			t.Errorf("the transcript %q; want the event's", p)
+		}
+		reads = append(reads, from)
+		if broken {
+			return 0, from, errors.New("no file")
+		}
+		n := found
+		found = 0
+		return n, size, nil
+	}}
+	b := Bridge{Env: idEnv(""), Missed: m, At: func(string) (Place, bool) { return Place{Hub: failing{}, Files: barWorld()}, true }}
+	route := func(event, more string) {
+		if got := b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","transcript_path":"/t/s-1.jsonl","hook_event_name":"`+event+`"`+more+`}`),
+			barHeaders().Get); string(got) != `{}` {
+			t.Errorf("%s: %s; want {}", event, got)
+		}
+	}
+	bash := `,"tool_name":"Bash","tool_input":{"command":"git push -f"}`
+	route("PreToolUse", bash) // 3 of the transcript, then this one
+	route("PreToolUse", bash) // this one; the transcript is not read again
+	size, found = 180, 2
+	route("UserPromptSubmit", `,"prompt":"go on"`)
+	broken = true
+	route("UserPromptSubmit", `,"prompt":"go on"`)
+	if want := []int{3, 4, 5, 7}; !slices.Equal(told, want) {
+		t.Errorf("told %v; want %v", told, want)
+	}
+	if want := []int64{0, 100, 180}; !slices.Equal(reads, want) {
+		t.Errorf("read from %v; want %v", reads, want)
+	}
+}
+
+// A tool call whose workspace the daemon cannot open has no guard: it passes and counts.
+func TestACallWithNoWorkspaceIsCounted(t *testing.T) {
+	var told []int
+	b := Bridge{Env: idEnv(""), Missed: &Missed{Tell: func(n int) { told = append(told, n) }}, At: func(string) (Place, bool) { return Place{}, false }}
+	for _, event := range []string{"PreToolUse", "SessionStart"} {
+		if got := b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"`+event+`","tool_name":"Bash","tool_input":{"command":"ls"}}`),
+			barHeaders().Get); string(got) != `{}` {
+			t.Errorf("%s: %s; want {}", event, got)
+		}
+	}
+	if !slices.Equal(told, []int{1}) {
+		t.Errorf("told %v; want the tool call only", told)
+	}
+}
