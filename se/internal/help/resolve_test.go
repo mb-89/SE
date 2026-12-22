@@ -99,6 +99,10 @@ func TestUnknownKeyGivesClosest(t *testing.T) {
 	if !ok || !reflect.DeepEqual(a.Lines, []string{"guard.git.force-push"}) {
 		t.Errorf("the answer: %+v %v; want the closest guard.git.force-push", a, ok)
 	}
+	a, ok = Resolve(effective(), sample(t), set(t), "where does guard.something.else come from?")
+	if !ok || a.Text != "no setting guard.something.else, and no name is close to it" || len(a.Lines) != 0 {
+		t.Errorf("the answer: %+v %v; want no guess", a, ok)
+	}
 }
 
 // R-6 (DEC-U46): Help keeps nothing between asks. The same question with Help restarted gives an equal answer; an

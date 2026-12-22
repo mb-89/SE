@@ -310,8 +310,8 @@ func unknown(keys []string, key, where string) *msg.Refusal {
 		Remedy:      remedy}
 }
 
-// Closest gives the keys nearest to name: those with name as their dotted start or end, else the nearest by edit
-// distance. Ported from old SE (state/setting.go, Schema.closest).
+// Closest gives the keys near to name: those with name as their dotted start or end, else those that a slip of the hand
+// makes of it (cli.Near); none when no key is near. Ported from old SE (state/setting.go, Schema.closest).
 func Closest(keys []string, name string) []string {
 	var near []string
 	for _, k := range keys {
@@ -322,7 +322,7 @@ func Closest(keys []string, name string) []string {
 	if len(near) > 0 {
 		return near
 	}
-	return cli.Closest(name, keys)
+	return cli.Near(name, keys)
 }
 
 // take checks a value of a layer against the parameter and gives it in its type, or a refusal. A guard away from
