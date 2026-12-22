@@ -1,11 +1,24 @@
 package osdoor
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
+
+// gitEnv makes the test binary the git of TestRealPackages, on each system.
+const gitEnv = "SE_OS1_GIT"
+
+func TestMain(m *testing.M) {
+	if os.Getenv(gitEnv) == "1" {
+		fmt.Println("git version 2.43.0")
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
 
 func TestVersionOf(t *testing.T) {
 	for out, want := range map[string]string{
@@ -22,9 +35,14 @@ func TestVersionOf(t *testing.T) {
 // Git is the one package SE probes (CR-13 #828, #829).
 func TestRealPackages(t *testing.T) {
 	dir := t.TempDir()
-	script := "#!/bin/sh\necho 'git version 2.43.0'\n"
+	self, err := os.Executable() // it answers as git: TestMain
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(gitEnv, "1")
+	end := map[bool]string{true: ".exe"}[strings.HasSuffix(self, ".exe")]
 	for _, p := range []string{"git", "vale", "lefthook"} { // vale and lefthook are no packages of SE (CR-13 #828, #829)
-		if err := os.WriteFile(filepath.Join(dir, p), []byte(script), 0o755); err != nil {
+		if err := os.Symlink(self, filepath.Join(dir, p+end)); err != nil {
 			t.Fatal(err)
 		}
 	}

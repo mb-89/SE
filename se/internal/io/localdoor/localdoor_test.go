@@ -270,6 +270,26 @@ func TestTheSocketPassesOn(t *testing.T) {
 	_ = second.File.Close()
 }
 
+// The door of a real socket ends, also when no caller came: a daemon that waits for it forever never stops.
+func TestADoorOnASocketEnds(t *testing.T) {
+	s := &Socket{}
+	stop, err := Open(Setup{Env: map[string]string{HubDirEnv: "/run/x"}, Listen: s.listen,
+		Write: func(string, []byte) error { return nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan struct{})
+	go func() { defer close(ended); stop() }()
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the door does not end")
+	}
+	if s.File != nil {
+		_ = s.File.Close()
+	}
+}
+
 // A door that ends tells each caller to close its connection with the answer: else it closes a kept connection at the
 // moment when a hook comes on it, and that hook gets no answer.
 func TestADoorThatEndsLetsItsConnectionsGo(t *testing.T) {

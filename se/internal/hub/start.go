@@ -26,8 +26,9 @@ const (
 	registerSubject = "hub.register"
 	// claimStale is the age after which a start claim counts as left behind.
 	claimStale = 5 * time.Second
-	// startWait is how long a start waits for a hub that answers.
-	startWait = 2 * time.Second
+	// startWait is how long a start waits for a hub that answers. The first start of a new program can take over 2 s on
+	// Windows, which reads the whole file first. It stays below claimStale: else a slow start counts as left behind.
+	startWait = 4 * time.Second
 	// poll is the pause between two looks for the hub.
 	poll = time.Millisecond
 	// IdleStop is how long the daemon runs without a client before it stops (HUB1 D1).
@@ -202,7 +203,7 @@ func ensure(m Machine, c sio.Clock) (Standing, Conn, error) {
 		}
 		if !c.Now().Before(end) {
 			return st, nil, refused("no hub answered within "+startWait.String(),
-				"the first se call of the machine starts the hub daemon, which answers in a few milliseconds",
+				"the first se call of the machine starts the hub daemon, which answers in a moment",
 				"run the command again; if it fails again, remove the runtime folder of se and run it once more")
 		}
 		c.Sleep(poll)

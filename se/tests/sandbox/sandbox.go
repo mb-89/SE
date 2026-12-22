@@ -59,6 +59,13 @@ func Real(dir, url string, env ...string) Options {
 	return Options{URL: url, VCS: &vcs.Real{Dir: dir, Env: env}, Tree: files.Real{Root: dir}}
 }
 
+// Close ends the kept git of the real modules: it holds the clone's folder.
+func (o Options) Close() {
+	if g, ok := o.VCS.(*vcs.Real); ok {
+		_ = g.Close()
+	}
+}
+
 func refuse(cause, expectation, remedy string) *msg.Refusal {
 	return &msg.Refusal{Cause: cause, Expectation: expectation, Remedy: remedy}
 }

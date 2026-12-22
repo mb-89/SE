@@ -1,10 +1,12 @@
 package programs
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -213,7 +215,7 @@ func TestRealGoJSON(t *testing.T) {
 	if err != nil || res.Exit != 0 {
 		t.Fatalf("go list: %+v %v", res, err)
 	}
-	for _, want := range []string{`"ImportPath": "m/a"`, `"GoFiles": [`, `"TestGoFiles": [`, `"ImportPath": "m/a.test"`, `"m/b"`, `"Dir": "` + dir} {
+	for _, want := range []string{`"ImportPath": "m/a"`, `"GoFiles": [`, `"TestGoFiles": [`, `"ImportPath": "m/a.test"`, `"m/b"`, `"Dir": ` + strings.TrimSuffix(quoted(dir), `"`)} {
 		if !strings.Contains(res.Stdout, want) {
 			t.Errorf("go list: no %s in %s", want, res.Stdout)
 		}
@@ -257,8 +259,10 @@ func TestRealGoAdapter(t *testing.T) {
 			t.Fatalf("git %v: %v %s", args, err, out)
 		}
 	}
+	g := &vcs.Real{Dir: dir}
+	t.Cleanup(func() { _ = g.Close() })
 	x := sio.IO{Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: t.TempDir()}, Clock: clock.Real{}},
-		VCS: &vcs.Real{Dir: dir}, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
+		VCS: g, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
 	a := testsel.Test(x, []string{"--all"}, nil)
 	for _, want := range []string{"a/a_test.go::TestPass: pass", "a/a_test.go::TestFail: fail\n        a_test.go:7: no\n", "1 suite-only test left",
 		"b/b_test.go::TestB: fail\n", "\n    b/b_test.go:5:28: undefined: gone\n", "1 passed, 4 failed, 1 not run",
@@ -324,13 +328,26 @@ func TestRealOnPath(t *testing.T) {
 		t.Skip("real module: set SE_REAL=1")
 	}
 	dir := t.TempDir()
-	if err := os.WriteFile(dir+"/se", []byte("#!/bin/sh\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, Real{}.File("se")), []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if !(Real{}).OnPath("se", map[string]string{"PATH": "/nonexistent:" + dir}) {
+	if err := os.WriteFile(filepath.Join(dir, "notes"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := map[string]string{"PATH": "/nonexistent" + string(os.PathListSeparator) + dir}
+	if !(Real{}).OnPath("se", path) {
 		t.Fatal("se is in a folder of the PATH")
+	}
+	if (Real{}).OnPath("notes", path) {
+		t.Fatal("a file that does not run is no program")
 	}
 	if (Real{}).OnPath("se", map[string]string{"PATH": "/nonexistent"}) {
 		t.Fatal("se is in no folder of the PATH")
 	}
+}
+
+// quoted gives s as a JSON string.
+func quoted(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }

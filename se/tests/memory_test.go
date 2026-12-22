@@ -648,7 +648,7 @@ func checkSandbox(t *testing.T, st *state) {
 		}
 	}
 	if len(st.Files) != len(seed) {
-		t.Errorf("the work tree holds %d files; want the %d of the seed", len(st.Files), len(seed))
+		t.Errorf("the work tree holds %q; want the %d files of the seed", st.Files, len(seed))
 	}
 	if st.Head != "main" {
 		t.Errorf("head %q; want main", st.Head)

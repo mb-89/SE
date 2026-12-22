@@ -60,15 +60,18 @@ func (r *faultRig) values() map[string]bool {
 }
 
 // Every value that a running hub holds comes back after the hub was killed, with no command and no new chat: a value
-// is derived from files, Git, GitHub or the harness, and its writer derives it again.
+// is derived from files, Git, GitHub or the harness, and its writer derives it again. On Windows a command starts the hub.
 func TestRealTheValuesComeBackByThemselves(t *testing.T) {
-	passesOn(t)
 	r := newFaultRig(t)
 	r.commit()
 	r.run("check", "--all")
 	had := r.values()
+	if !had["work/state"] || !had["findings/checks"] {
+		t.Fatalf("the hub holds no work/state or no findings/checks before the kill, so nothing can come back: %v", had)
+	}
 	old := r.pid()
 	kill(t, old)
+	r.wake()
 	back := map[string]int{} // the round of 100 ms in which it was back
 	for round := 0; round < 700 && len(back) < count(had); round++ {
 		for n, ok := range r.values() {

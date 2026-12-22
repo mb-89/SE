@@ -47,7 +47,9 @@ func realWorld(t *testing.T, texts map[string]string) (sio.IO, func(name string,
 	do("git", "init", "-q", "-b", "main")
 	do("git", "add", ".")
 	do("git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "start")
-	return sio.IO{Clock: clock.Real{}, Programs: programs.Real{Dir: dir}, VCS: &vcs.Real{Dir: dir},
+	g := &vcs.Real{Dir: dir}
+	t.Cleanup(func() { _ = g.Close() })
+	return sio.IO{Clock: clock.Real{}, Programs: programs.Real{Dir: dir}, VCS: g,
 		Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}}}, do
 }
 

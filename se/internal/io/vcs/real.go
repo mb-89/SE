@@ -5,6 +5,7 @@ package vcs
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -67,6 +68,18 @@ func (r *Real) git(stdin string, args ...string) (string, error) {
 	return r.gitWith(nil, stdin, args...)
 }
 
+// causeFirst gives git's error text without its warnings of line ends, where it says more: with core.autocrlf, as Git
+// for Windows sets it, one stands for each file before the cause.
+func causeFirst(text string) string {
+	ls := slices.DeleteFunc(strings.Split(text, "\n"), func(l string) bool {
+		return strings.HasPrefix(l, "warning: ") && strings.Contains(l, " will be replaced by ")
+	})
+	if rest := strings.TrimSpace(strings.Join(ls, "\n")); rest != "" {
+		return rest
+	}
+	return text
+}
+
 // gitWith is git with more variables of the environment for this one call.
 func (r *Real) gitWith(env []string, stdin string, args ...string) (string, error) {
 	c := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
@@ -77,7 +90,7 @@ func (r *Real) gitWith(env []string, stdin string, args ...string) (string, erro
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
 	if err := c.Run(); err != nil {
-		msg := strings.TrimSpace(e.String())
+		msg := causeFirst(strings.TrimSpace(e.String()))
 		if strings.Contains(msg, "not a git repository") {
 			return "", ErrNoRepo
 		}
@@ -507,13 +520,18 @@ func (r *Real) AddRemote(name, url string) error {
 }
 
 // RealIdentity is the identity door (sio.Identity) on the git program. Env is added to the process environment.
-type RealIdentity struct{ Env []string }
+//
+// Dir is the folder whose Git settings count; "" is the working folder of this program.
+type RealIdentity struct {
+	Dir string
+	Env []string
+}
 
 // Identity: see sio.Identity. `git var GIT_AUTHOR_IDENT` gives the identity a commit takes, from the settings or the
 // variables: "Name <email> <time> <zone>". A Git with none fails with "Author identity unknown" or cannot
 // auto-detect an email.
 func (r RealIdentity) Identity() (string, string, error) {
-	out, err := (&Real{Dir: ".", Env: r.Env}).git("", "var", "GIT_AUTHOR_IDENT")
+	out, err := (&Real{Dir: cmp.Or(r.Dir, "."), Env: r.Env}).git("", "var", "GIT_AUTHOR_IDENT")
 	if err != nil {
 		if m := err.Error(); strings.Contains(m, "identity unknown") || strings.Contains(m, "auto-detect") ||
 			strings.Contains(m, "empty ident") {

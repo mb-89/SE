@@ -675,7 +675,8 @@ func (s *sessions) live(now time.Time) bool {
 	return len(s.last) > 0
 }
 
-// kept gives the open sessions for the next daemon, never nil, and take puts those of the last one back.
+// kept gives the open sessions for the next daemon, never nil, and take puts those of the last one back. A
+// session that had an event here since keeps it.
 func (s *sessions) kept() map[string]time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -686,7 +687,14 @@ func (s *sessions) kept() map[string]time.Time {
 }
 
 func (s *sessions) take(last map[string]time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.last == nil {
+		s.last = map[string]time.Time{}
+	}
 	for id, t := range last {
-		s.seen(id, true, t)
+		if t.After(s.last[id]) {
+			s.last[id] = t
+		}
 	}
 }

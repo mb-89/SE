@@ -15,6 +15,7 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/io/releases"
 	"se/internal/resolve"
+	"se/internal/testkit/real"
 )
 
 // The prompt of the live tests: two pushes that the sentinel refuses, one tool call each.
@@ -235,13 +236,13 @@ func TestRealOpenSessionHoldsTheHub(t *testing.T) {
 	}
 	t.Setenv("SE_HUB_IDLE", idleFor.String())
 	r := newRealRig(t)
-	r.http([]byte(`{"session_id":"s-1","cwd":"` + r.proj + `","hook_event_name":"SessionStart","source":"startup"}`))
+	r.http([]byte(`{"session_id":"s-1","cwd":` + real.JSON(r.proj) + `,"hook_event_name":"SessionStart","source":"startup"}`))
 	r.release()
 	time.Sleep(3 * idleFor) // the real daemon's own clock: past its idle time
 	if !r.alive() {
 		t.Fatal("the daemon stopped while the session s-1 was open")
 	}
-	r.http([]byte(`{"session_id":"s-1","cwd":"` + r.proj + `","hook_event_name":"SessionEnd","reason":"exit"}`))
+	r.http([]byte(`{"session_id":"s-1","cwd":` + real.JSON(r.proj) + `,"hook_event_name":"SessionEnd","reason":"exit"}`))
 	end := time.Now().Add(5 * idleFor)
 	for r.alive() && time.Now().Before(end) {
 		time.Sleep(100 * time.Millisecond)

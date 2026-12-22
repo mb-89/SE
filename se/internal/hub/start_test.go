@@ -71,8 +71,8 @@ func TestStartGivesUp(t *testing.T) {
 	start := c.Now()
 	_, _, err := Start(f, c, "ws-one")
 	var r *msg.Refusal
-	if !errors.As(err, &r) || !strings.Contains(r.Cause, "2s") || r.Remedy == "" {
-		t.Fatalf("want a refusal that names the 2 s wait, got %v", err)
+	if !errors.As(err, &r) || !strings.Contains(r.Cause, startWait.String()) || r.Remedy == "" {
+		t.Fatalf("want a refusal that names the wait, got %v", err)
 	}
 	if waited := c.Now().Sub(start); waited < startWait || waited > startWait+10*time.Millisecond {
 		t.Errorf("waited %v, want %v", waited, startWait)

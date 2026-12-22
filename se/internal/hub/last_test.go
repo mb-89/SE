@@ -247,6 +247,52 @@ func TestAnOwnAnswerOutlastsTheHub(t *testing.T) {
 	}
 }
 
+// A hub is there before the parts of its module host are, also when that host starts again. A command that asks in this
+// moment waits for the responder: nobody had the ask. With no responder at all it gets its refusal soon.
+func TestAnAskWaitsForAResponderThatStarts(t *testing.T) {
+	f, c := fakeMachine()
+	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	other, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(other.Close)
+	began := c.Now()
+	if _, err := portOf(t, b, "agent").Call("ids/take", takeID()); !strings.Contains(errText(err), "no responder answers ids/take") {
+		t.Errorf("an ask that nobody answers: %v", err)
+	}
+	if took := c.Now().Sub(began); took < startsWait || took > 2*startsWait {
+		t.Errorf("the refusal came after %v; want about %v", took, startsWait)
+	}
+	tries := 0
+	l := b.conn.(*lasting)
+	l.conn = lateConn{Conn: l.conn, tried: func() {
+		if tries++; tries == 3 {
+			if _, err := portOf(t, other, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { return line("REQ-7K3MQ") }); err != nil {
+				t.Error(err)
+			}
+		}
+	}}
+	if ms, err := portOf(t, b, "agent").Call("ids/take", takeID()); err != nil || len(ms) != 1 {
+		t.Errorf("an ask whose responder starts: %v %v", ms, err)
+	}
+}
+
+// lateConn calls tried before each request.
+type lateConn struct {
+	Conn
+	tried func()
+}
+
+func (c lateConn) Request(s string, d []byte, w time.Duration) ([]byte, error) {
+	c.tried()
+	return c.Conn.Request(s, d, w)
+}
+
 // The stored buckets and streams go on with the next hub too, beside the values, and the values keep their defaults.
 func TestStoredRecordsOutlastTheHub(t *testing.T) {
 	f, c := fakeMachine()

@@ -46,11 +46,12 @@ func startWorld(t *testing.T) daemonWorld {
 	}
 	d.se = d.build(t, "se")
 	for _, kv := range os.Environ() {
-		if k, _, _ := strings.Cut(kv, "="); k != hub.DirEnv && !strings.HasPrefix(k, "XDG_") && k != "HOME" {
+		if k, _, _ := strings.Cut(kv, "="); k != hub.DirEnv && !strings.HasPrefix(k, "XDG_") && k != "HOME" && k != "APPDATA" && k != "USERPROFILE" && k != "LOCALAPPDATA" {
 			d.env = append(d.env, kv)
 		}
 	}
-	d.env = append(d.env, "XDG_RUNTIME_DIR="+xdg, "XDG_CONFIG_HOME="+d.cfg, "HOME="+d.home, shipped.Env(t))
+	d.env = append(d.env, "XDG_RUNTIME_DIR="+xdg, "XDG_CONFIG_HOME="+d.cfg, "HOME="+d.home, shipped.Env(t),
+		"APPDATA="+d.cfg, "USERPROFILE="+d.home, "LOCALAPPDATA="+filepath.Join(d.home, ".local", "state")) // as on Linux
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: filepath.Join(xdg, "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{},
 			Clock: clock.Real{}}}
@@ -68,11 +69,7 @@ func startWorld(t *testing.T) daemonWorld {
 // build builds the program of se/cmd/<name> and gives its path.
 func (d daemonWorld) build(t *testing.T, name string) string {
 	t.Helper()
-	p := filepath.Join(d.bin, name)
-	if out, err := exec.Command("go", "build", "-o", p, "se/cmd/"+name).CombinedOutput(); err != nil {
-		t.Fatalf("go build %s: %v\n%s", name, err, out)
-	}
-	return p
+	return real.Build(t, d.bin, name, "se/cmd/"+name)
 }
 
 // listen opens a free port of the machine.
@@ -97,7 +94,7 @@ func (d daemonWorld) door(t *testing.T, port int) {
 // commit commits the project as it is.
 func (d daemonWorld) commit(t *testing.T) {
 	t.Helper()
-	for _, a := range [][]string{{"config", "user.name", "a"}, {"config", "user.email", "a@example.com"}, {"add", "-A"}, {"commit", "-q", "-m", "init"}} {
+	for _, a := range [][]string{{"config", "core.autocrlf", "false"}, {"config", "user.name", "a"}, {"config", "user.email", "a@example.com"}, {"add", "-A"}, {"commit", "-q", "-m", "init"}} {
 		if out := d.run("", "git", a...); out != "" {
 			t.Fatalf("git %v: %s", a, out)
 		}

@@ -30,14 +30,11 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 	}
 	tmp := t.TempDir()
 	home, proj, run := filepath.Join(tmp, "home"), filepath.Join(tmp, "work", "proj"), filepath.Join(tmp, "run")
-	se := filepath.Join(tmp, "bin", programs.Real{}.File("se"))
+	se := real.Build(t, filepath.Join(tmp, "bin"), "se", "se/cmd/se")
 	for _, d := range []string{home, proj, run, filepath.Join(tmp, "temp")} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if out, err := exec.Command("go", "build", "-o", se, "se/cmd/se").CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
 	}
 	env := slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
