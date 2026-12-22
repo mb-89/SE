@@ -209,7 +209,7 @@ func TestPushLineCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := Push(x, schema())
-	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning (des-004 in ch6/contracts.json:1), 0 of 0 selected tests pass, no error finding") {
+	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning (des-004 in ch6/contracts.json:1), no test ran, no error finding") {
 		t.Fatalf("got %+v", a)
 	}
 }

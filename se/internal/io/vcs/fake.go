@@ -539,6 +539,21 @@ func (f *Fake) Untracked() ([]string, error) {
 	return out, nil
 }
 
+// Tip: see sio.VersionControl.
+func (f *Fake) Tip(ref string) (string, error) {
+	c, err := f.Head(ref)
+	return c.ID, err
+}
+
+// Uncommitted: see sio.VersionControl.
+func (f *Fake) Uncommitted() (untracked, changed []string, err error) {
+	if untracked, err = f.Untracked(); err != nil {
+		return nil, nil, err
+	}
+	changed, err = f.Changed("HEAD")
+	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
+}
+
 // Tracked: see sio.VersionControl. The fake has no index: a file of HEAD's commit is tracked.
 func (f *Fake) Tracked(p string) (bool, error) {
 	if !f.repo {

@@ -323,7 +323,10 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
-	exit, err := exitOf(c.Run())
+	if err := c.Start(); err != nil { // no right to run it, or its interpreter is not there
+		return sio.Result{}, noStart{fmt.Errorf("%s does not start: %w", name, err)}
+	}
+	exit, err := exitOf(c.Wait())
 	return sio.Result{Exit: exit, Stdout: o.String(), Stderr: e.String()}, err
 }
 

@@ -108,6 +108,12 @@ func TestTheSectionStartsSE(t *testing.T) {
 		out, _ := x.CombinedOutput()
 		return string(out), x.ProcessState.ExitCode()
 	}
+	const first = "takes some minutes the first time" // a person who sees nothing for minutes stops it
+	for i, want := range []int{1, 0} {
+		if out, exit := run("--help"); exit != 0 || strings.Count(out, first) != want {
+			t.Errorf("start %d: exit %d, %q; want the line that SE is built %d times", i+1, exit, out, want)
+		}
+	}
 	for _, c := range []struct {
 		args, want string
 		exit       int
