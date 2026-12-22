@@ -5,9 +5,12 @@ runner_budget_usd: 50
 trace: ch6/i2/trace65.json
 agent_setup: tools/cloud-setup.sh
 
+# The job of check.yml that decides a merge. A red Windows part holds up nothing, and the comment of the merge names it.
+runner_check_jobs: check
+
 # What the person sees: an output with green checks and a blessed design that changes none of it needs no yes. The last path
-# that fits counts, so the tests and the records of the work stand at the end.
-visible: "README.md **/*.md **/*.html **/*.css **/*.cue se/cmd/ se/process/ se/std/ se/internal/agent/ se/internal/checks/ se/internal/cli/ se/internal/guard/ se/internal/guidance/ se/internal/help/ se/internal/pages/ se/internal/process/ se/internal/settings/ se/internal/templates/ se/internal/work/ stories/ use-cases/ ch4/ ch5/ ch6/ se.yaml flow.yaml .github/ .claude/ .flow/ !board-export/ !ch7/ !ch8/ ch7/**/*.html ch8/**/*.html !se/go.sum !se/internal/msg/kit/fixtures/ !se/tests/ !**/testdata/ !**/*_test.*"
+# that fits counts, so the records of the work stand at the end. The tool never counts a test.
+visible: "README.md **/*.md **/*.html **/*.css **/*.cue se/cmd/ se/process/ se/std/ se/internal/agent/ se/internal/checks/ se/internal/cli/ se/internal/guard/ se/internal/guidance/ se/internal/help/ se/internal/pages/ se/internal/process/ se/internal/settings/ se/internal/templates/ se/internal/work/ stories/ use-cases/ ch4/ ch5/ ch6/ se.yaml flow.yaml .github/ .claude/ .flow/ !board-export/ !ch7/ !ch8/ ch7/**/*.html ch8/**/*.html !se/go.sum !se/internal/msg/kit/fixtures/"
 
 # A merge by the tool is a push that starts no workflow, so the tool starts this one.
 after_merge: windows-install.yml
