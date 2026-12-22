@@ -33,6 +33,7 @@ type Real struct {
 	Env []string
 	// Local are the machine-local paths of the modules' owns: (MOD1.5): Git never takes them (C41).
 	Local []string
+	alone bool     // a variable that binds git to another repository does not count (Bound)
 	kept  kept     // the kept process of the object reads (kept.go)
 	paths sync.Map // the paths that git gave (gitPath): they do not change
 	heads sync.Map // the commit that Head gave last for a ref (string -> sio.Commit)
@@ -113,7 +114,14 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 		at = append(at, "-c", s)
 	}
 	c := exec.Command("git", append(at, args...)...)
-	c.Env = slices.Concat(c.Environ(), []string{"LANGUAGE=C"}, r.Env, env) // SE knows a refusal by its words
+	here := c.Environ()
+	if r.alone {
+		here = slices.DeleteFunc(here, func(kv string) bool {
+			name, _, _ := strings.Cut(kv, "=")
+			return slices.Contains(Bound(), name)
+		})
+	}
+	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env) // SE knows a refusal by its words
 	return c
 }
 
@@ -779,8 +787,9 @@ func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
 	return tagList(ids, []sio.Tag{}), nil
 }
 
-// ShowRemote: see sio.VersionControl. It fetches the one commit into a bare repository in the temp folder, reads
-// the file there, and removes it: this repository gets no object, no ref and no shallow mark.
+// ShowRemote: see sio.VersionControl. It fetches the one commit into a repository in the temp folder, reads the file
+// there, and removes it: this repository gets no object, no ref and no shallow mark, also when a hook of git calls. It is
+// not bare: git may be told to take no bare one (safe.bareRepository).
 func (r *Real) ShowRemote(url, tag, p string) ([]byte, error) {
 	if !filepath.IsAbs(url) && !strings.Contains(url, ":") { // a relative path is a path from this repository
 		url = filepath.Join(r.Dir, url)
@@ -790,9 +799,9 @@ func (r *Real) ShowRemote(url, tag, p string) ([]byte, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(tmp)
-	t := &Real{Dir: tmp, Env: r.Env}
+	top, t := &Real{Dir: tmp, Env: r.Env, alone: true}, &Real{Env: r.Env, alone: true}
 	for _, format := range []string{"sha1", "sha256"} { // git fetches only between two repositories of one format
-		if _, err := (&Real{Dir: tmp, Env: r.Env}).git("", "init", "-q", "--bare", "--object-format="+format, format); err != nil {
+		if _, err := top.git("", "init", "-q", "--object-format="+format, format); err != nil {
 			return nil, err
 		}
 		t.Dir = filepath.Join(tmp, format)

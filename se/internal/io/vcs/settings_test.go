@@ -291,3 +291,27 @@ func TestATouchedFileAndARefusedPushUnderSettings(t *testing.T) {
 		t.Errorf("a refused push: %v; want its line first", err)
 	}
 }
+
+// A file of a remote is read in the temp folder only: not under GIT_DIR, which git gives to its hooks, and also where the
+// person lets git take no bare repository by itself.
+func TestAFileOfARemoteLeavesTheRepositoryAlone(t *testing.T) {
+	r, far := keptRepo(t), keptRepo(t)
+	run(t, far.Dir, "tag", "v1")
+	shown := func(what string) {
+		t.Helper()
+		if b, err := r.ShowRemote(far.Dir, "v1", "a.md"); err != nil || string(b) != "a\n" {
+			t.Errorf("%s: %q %v", what, b, err)
+		}
+	}
+	r.Env = append(slices.Clone(author), "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=safe.bareRepository", "GIT_CONFIG_VALUE_0=explicit")
+	shown("safe.bareRepository")
+	r.Env = author
+	git := filepath.Join(r.Dir, ".git")
+	t.Setenv("GIT_DIR", git)
+	shown("GIT_DIR")
+	for _, name := range []string{"FETCH_HEAD", "shallow"} {
+		if _, err := os.Stat(filepath.Join(git, name)); err == nil {
+			t.Errorf("the repository of the hook got the file %s", name)
+		}
+	}
+}
