@@ -93,23 +93,19 @@ func change(x sio.IO, name string, ps []string, whole bool, f func(set []msg.Fin
 	if p == nil || err != nil {
 		return err
 	}
+	if whole {
+		ps = nil // no path stands for the whole set
+	} else if len(ps) == 0 {
+		return nil
+	}
 	return x.Files.Update(lockOf(name), owner, func([]byte) ([]byte, error) {
-		if len(ps) > 0 { // no path stands for the whole set
-			err := p.Change(name, ps, func(now []msg.Message) ([]msg.Message, error) {
-				set, err := f(findingsIn(now))
-				if err != nil {
-					return nil, err
-				}
-				return messages(name, set)
-			})
+		return nil, p.Change(name, ps, func(now []msg.Message) ([]msg.Message, error) { // nil: the lock's file is never written
+			set, err := f(findingsIn(now))
 			if err != nil {
 				return nil, err
 			}
-		}
-		if v, err := p.Count(name); err != nil || !whole || v.Provided {
-			return nil, err // nil: the lock's file is never written
-		}
-		return nil, p.Write(name)
+			return messages(name, set)
+		})
 	})
 }
 
@@ -312,7 +308,7 @@ func checked(x sio.IO) (bool, error) {
 	return known(v), err
 }
 
-// known says whether a writer gave the set v.
+// known says whether the set v is known: a run over the whole tree wrote it. One checked file does not make it known.
 func known(v sio.Value) bool { return v.Provided || !v.Unknown }
 
 // openAt is Open for a reader that needs less: with a rule, it reads the set of that rule only; with paths, the

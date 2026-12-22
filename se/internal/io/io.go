@@ -504,8 +504,9 @@ type HubPort interface {
 	// the value now is not published.
 	Write(name string, ms ...msg.Message) error
 	// Change gives fn the members of the groups of the set name and makes the members that fn gives theirs. It reads,
-	// checks and writes these groups only, and nothing when nothing changed. A writer that runs in several processes
-	// holds a lock around it.
+	// checks and writes these groups only, and nothing when nothing changed. No groups stand for the whole set, as in
+	// Read: only that change, or a Write, makes a set known whose default is unknown. The counts hold for any number of
+	// writers, and fn may run again for them; two that change the same group hold a lock around it.
 	Change(name string, groups []string, fn func(now []msg.Message) ([]msg.Message, error)) error
 	// Read gives the value of name: the last write, or the default, not provided, while no writer answers. With
 	// groups, it gives only the members of these groups of a set.
@@ -531,7 +532,8 @@ type Value struct {
 	Messages []msg.Message
 	// Counts are the numbers of members of a set in groups (Count, Watch), by the field its contract counts.
 	Counts map[string]int
-	// Provided is false while no writer answers: Messages then hold the default of contracts.cue.
+	// Provided is false while no writer answers: Messages then hold the default of contracts.cue. It is false too for
+	// a set that a writer gave some groups of and never the whole: Messages and Counts then hold these groups.
 	Provided bool
 	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none".
 	Unknown bool

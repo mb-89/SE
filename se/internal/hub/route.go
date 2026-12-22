@@ -141,6 +141,7 @@ type Bus struct {
 	o         Options
 
 	values   Bucket     // the workspace's values (HUB1.5)
+	seed     string     // the seed of a bucket that only this build opened
 	changing sync.Mutex // held while a set in groups changes: its head and its groups change together
 
 	mu        sync.Mutex
@@ -219,6 +220,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 func (b *Bus) connect(conn Conn) (*Bus, error) {
 	bk, err := conn.Bucket(BucketName(b.workspace))
 	if err == nil {
+		b.seed = seedOf(b.defaults, b.checker.Hash())
 		err = seed(bk, b.checker.Hash(), b.defaults)
 	}
 	if err != nil {
@@ -371,7 +373,7 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 		return err
 	}
 	if n.Group != "" {
-		return p.change(name, n, nil, func([]msg.Message) ([]msg.Message, error) { return ms, nil }, true)
+		return p.change(name, n, nil, func([]msg.Message) ([]msg.Message, error) { return ms, nil })
 	}
 	data, err := p.entry(name, n, p.records(name, n.Type), ms)
 	if data == nil || err != nil {
@@ -426,7 +428,7 @@ func (p *port) records(name, typ string) []msg.Message {
 	if err != nil || !written(data) {
 		return nil
 	}
-	ms, err := decodeValue(data, typ)
+	ms, err := decode(data, typ, p.b.again())
 	if err != nil {
 		return nil // nothing is known as checked: the writer checks every record
 	}
@@ -499,12 +501,14 @@ func (p *port) value(name string, n msg.Name, groups ...string) (sio.Value, erro
 	if err != nil {
 		return sio.Value{}, p.lost(err)
 	}
-	if n.Group != "" && headIn(data).Counts != nil {
+	if h := headIn(data); n.Group != "" && h.Counts != nil {
 		ms, err := p.members(name, n, groups)
 		if err != nil {
 			return sio.Value{}, err
 		}
-		return sio.Value{Name: name, Messages: flat(ms), Provided: true}, nil
+		v := p.setValue(name, h)
+		v.Messages = flat(ms)
+		return v, nil
 	}
 	if !written(data) {
 		var e struct {
@@ -516,7 +520,7 @@ func (p *port) value(name string, n msg.Name, groups ...string) (sio.Value, erro
 		}
 		return p.b.defaultValue(name, n.Type, e.Default)
 	}
-	ms, err := decodeValue(data, n.Type)
+	ms, err := decode(data, n.Type, p.b.again())
 	if err != nil {
 		return sio.Value{}, causedBy("the value "+name+": ", err)
 	}
@@ -535,7 +539,7 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 		if !written(data) {
 			return // a reset to the default is no write (V7)
 		}
-		if ms, err := decodeValue(data, n.Type); err == nil { // a write this build cannot read is not delivered
+		if ms, err := decode(data, n.Type, p.b.again()); err == nil { // a write this build cannot read is not delivered
 			fn(sio.Value{Name: name, Messages: ms, Provided: true})
 		}
 	})
@@ -683,8 +687,7 @@ func (b *Bus) defaultValue(name, typ string, raw json.RawMessage) (sio.Value, er
 	if err := json.Unmarshal(raw, &shape); err != nil || len(shape) == 0 {
 		return v, nil // #Empty, or no default
 	}
-	if u, ok := shape["unknown"]; ok && len(shape) == 1 {
-		v.Unknown = string(u) == "true"
+	if v.Unknown = unknown(raw); v.Unknown {
 		return v, nil
 	}
 	if f, ok := shape["fixture"]; ok && len(shape) == 1 {
@@ -704,6 +707,12 @@ func (b *Bus) defaultValue(name, typ string, raw json.RawMessage) (sio.Value, er
 	}
 	v.Messages = []msg.Message{m}
 	return v, nil
+}
+
+// unknown says whether the default raw of a value is #Unknown.
+func unknown(raw json.RawMessage) bool {
+	var u map[string]bool
+	return json.Unmarshal(raw, &u) == nil && len(u) == 1 && u["unknown"]
 }
 
 // reply reads a reply (#Reply) on name whose answer has type typ: one message or a list.
@@ -743,9 +752,13 @@ func (b *Bus) decodeList(data []byte, typ string) ([]msg.Message, error) {
 	return decode(data, typ, b.checker.Check)
 }
 
-// decodeValue reads a written value of the bucket, strictly. Its writer checked it with the same contracts (seedHash).
-func decodeValue(data []byte, typ string) ([]msg.Message, error) {
-	return decode(data, typ, func([]byte) error { return nil })
+// again gives the check of a value that was read from the bucket. Its writer checked it, so it is checked again only
+// when a bus with other contracts opened the bucket too. Call it after the read: a writer opens the bucket first.
+func (b *Bus) again() func([]byte) error {
+	if seed, _, err := b.values.Get(seedKey); err == nil && string(seed) != b.seed {
+		return b.checker.Check
+	}
+	return func([]byte) error { return nil }
 }
 
 // decode reads one message or a JSON list of messages of type typ, strictly, and gives each to check.

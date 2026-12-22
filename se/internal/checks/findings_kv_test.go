@@ -99,6 +99,19 @@ func TestUnknownFindingsReadAsQuestionMark(t *testing.T) {
 	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") {
 		t.Fatalf("se findings: %q; want ? open", a.Result)
 	}
+	one := Finding{Rule: "doc-001", Path: "docs/a.md", Severity: "warning", Cause: "c", Remedy: "r"}
+	if err := Apply(x, []Finding{one}); err != nil { // one file was checked: it says nothing about the others
+		t.Fatal(err)
+	}
+	if o, err := Open(x); err != nil || o.Known || len(o.Findings) != 1 {
+		t.Fatalf("after a check of one file: %+v %v; want its finding, and the rest unknown", o, err)
+	}
+	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: findings/checks is missing" {
+		t.Fatalf("a push after a check of one file: %v; want a refusal, for no check of the tree ran", err)
+	}
+	if err := Resolve(x, one.Rule, one.Path); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := Whole(x, "", nil); err != nil { // a tree with no finding: only now 0 is known
 		t.Fatal(err)
 	}
