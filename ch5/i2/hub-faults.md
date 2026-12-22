@@ -1,26 +1,26 @@
 # A part that is gone or stuck
 
 Bottom line: today's hub no longer fails in silence. After a crash the parts answer again within about 0.4 s. A stuck
-guard is replaced after 3 s, with no loss for other sessions. A new version loses no hook and no value. A tool call that
+guard is replaced after 3 s; the other session lost at most one hook. A new version loses no hook and no value. A tool call that
 the guard could not check still passes, as decided (PS3.7 S11), and now says so to the agent and the person.
 
 One point is open for the person: whether a dangerous act may pass when the guard gives no answer.
 
 ## Before and after
 
-One run per fault, five runs of the new version, on one Linux container with 4 cores. The tool is the bench of
+One run per fault, five of the new version, of the final build, on one Linux container with 4 cores. The tool is the bench of
 `spikes/one-process` on the branch `claude/overhaul-one-process`. "Before" is `cfbb386`. Three sessions ask all the time.
 
 | Fault | Before | After |
 |---|---|---|
-| a. Documents panics in an ask | its host ends; 39 of 41 asks of session b lost, no recovery in 5 s | that ask is refused with the place of the panic; 0 of 63 lost |
-| a. Documents panics in a goroutine | 49 of 52 lost, no recovery | host starts again; 1 of 60 lost, longest wait 156 ms |
+| a. Documents panics in an ask | its host ends; 39 of 41 asks of session b lost, no recovery in 5 s | that ask is refused with the place of the panic; 0 of 61 lost |
+| a. Documents panics in a goroutine | 49 of 52 lost, no recovery | host starts again; 1 of 61 lost, longest wait 167 ms |
 | a. Documents hangs or spins | stays stuck for good, not told | host ended after 30 s and started again; critical finding |
-| b. Guard hangs or spins, 36 s | 24 hooks of the session pass in silence, no recovery | 2 hooks pass and say "not checked"; checked again after 3.2 to 3.3 s; other session 0 lost |
+| b. Guard hangs or spins, 36 s | 24 hooks of the session pass in silence, no recovery | 2 hooks pass and say "not checked"; checked again after 3.2 to 3.3 s; the other session lost 0, and 1 in a shorter run |
 | c. Guard panics in an ask | both processes end; 13 hooks per session lost; values gone | that hook says "not checked"; 0 lost; values stay |
-| c. Guard panics in a goroutine | 6 or 7 hooks per session lost; values gone | 5 per session lost; values gone |
+| c. Guard panics in a goroutine | 6 or 7 hooks per session lost; values gone | 4 or 5 per session lost; values gone |
 | c. Hub killed, only hooks open | never checked again (150 hooks) | checked again after 222 and 281 ms |
-| d. New version, 5 times | 4 to 7 hooks per session lost each time; values gone | 0 lost in 5 of 5; values stay; longest wait 278 ms |
+| d. New version, 5 times | 4 to 7 hooks per session lost each time; values gone | 0 lost in 5 of 5; values stay; longest wait 327 ms |
 
 ## What changed
 
@@ -37,7 +37,7 @@ One run per fault, five runs of the new version, on one Linux container with 4 c
 - **Crash of the hub.** The module host outlives it for a moment and starts it again, at most three times a minute.
 - **The hook.** Each tool call gets an answer within 1.8 s, whatever in the daemon hangs or breaks.
 - **Told.** The findings are `hub.part.panic`, `hub.part.stuck`, `hub.module.down` and `hub.again`. A critical one means
-  that something does not serve now.
+  that something does not serve now; it becomes a warning when the module host serves again.
 - **The queue.** A request to GitHub now ends after 30 s. A hanging one kept `work/packages` old for good.
 
 ## Open for the person
