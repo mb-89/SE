@@ -138,7 +138,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
 		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"),
-			Proof: proof, Session: caller.Chat})
+			Proof: proof, Session: caller.Chat, Within: caller.Within})
 		return err
 	})
 	if err != nil {

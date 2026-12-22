@@ -65,6 +65,7 @@ package msg
 	actor:    "person" | "agent" | "worker"
 	proof?:   "page button" | "shell prompt" | "typed command"
 	session?: #Text @go(,type=string)
+	within?:  bool // a session started the command and named no chat: SE cannot tell the person from the agent
 }
 
 #Answer: {

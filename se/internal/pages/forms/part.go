@@ -229,14 +229,31 @@ func (w *Workspace) show(r *msg.Request) (*msg.Answer, error) {
 	if item == form.New {
 		item = ""
 	}
+	person := r.Actor == "person" && r.Session == "" && !r.Within
+	if p.Decisions != nil && !person && w.Browse == nil {
+		return nil, ownTerminal(name)
+	}
 	link, err := w.serve.Address(name, item)
 	if err != nil {
 		return nil, refuse("serve", "the page cannot be served: "+err.Error(), "a free port of this machine", "make a file with se snapshot "+name)
 	}
-	if w.Browse != nil && w.Browse(link) {
+	shown := w.Browse != nil && w.Browse(link)
+	if p.Decisions != nil && !person { // the address has the key of the buttons, and an agent reads this answer (F64)
+		if !shown {
+			return nil, ownTerminal(name)
+		}
+		return &msg.Answer{Text: "opened " + name + " in the browser of the person, who decides there"}, nil
+	}
+	if shown {
 		return &msg.Answer{Text: "opened " + name, Link: link}, nil
 	}
 	return &msg.Answer{Text: name + " is at " + link + ". SE cannot open a browser here; on another machine, take a file: se snapshot " + name, Link: link}, nil
+}
+
+// ownTerminal refuses the address of a page of decisions to anybody but a person outside a session.
+func ownTerminal(name string) *msg.Refusal {
+	return refuse("own-terminal", "SE cannot open a browser here, and gives the address of the page "+name+" to a person only",
+		"a person decides on the page (F64)", "the person types se open "+name+" in a terminal of their own")
 }
 
 // snapshot answers pages/snapshot.

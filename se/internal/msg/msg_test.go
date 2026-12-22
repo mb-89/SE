@@ -21,7 +21,7 @@ func samples() map[string]Message {
 		"verdict": &Verdict{At: at, Source: src, Allow: false, Cause: "a shell pipe", Expectation: "a plain command",
 			Remedy: "write a file and run it", Reason: "shell rule 3", Guard: "shell", Override: "o1"},
 		"request": &Request{At: at, Source: src, Kind: "cfg/set", Args: map[string]any{"key": "a", "n": 2.0}, Actor: "person",
-			Proof: "page button", Session: "s1"},
+			Proof: "page button", Session: "s1", Within: true},
 		"answer": &Answer{At: at, Source: src, Text: "done", NeedsPerson: true, Link: "se help x", Choices: []string{"yes", "no"},
 			Lines: []string{"one", "two"}},
 		"finding": &Finding{At: at, Source: src, ID: "f1", Rule: "links.missing", Severity: "error", Path: "docs/plan.md", Line: 14,

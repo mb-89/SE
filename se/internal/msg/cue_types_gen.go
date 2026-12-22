@@ -102,6 +102,8 @@ type Request struct {
 	Proof string `json:"proof,omitzero"`
 
 	Session string `json:"session,omitzero"`
+
+	Within bool `json:"within,omitzero"`
 }
 
 type Answer struct {

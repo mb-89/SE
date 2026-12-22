@@ -170,3 +170,29 @@ func TestRealDecisionsKit(t *testing.T) {
 		t.Error(r)
 	}
 }
+
+// PG4 (F64): the address of a page of decisions has the key of its buttons, so an agent, and anybody inside a session, never
+// gets it. Where a browser opens, the person sees the page.
+func TestAnAgentGetsNoAddressOfDecisions(t *testing.T) {
+	w := newWorld(t, nil, newRetro().page())
+	defer func() { w.pages.serve.Close() }()
+	for _, browser := range []bool{false, true} {
+		w.pages.Browse = func(string) bool { return browser }
+		for _, r := range []msg.Request{{Actor: "agent"}, {Actor: "person", Session: "c1"}, {Actor: "person", Within: true}} {
+			r.Args = map[string]any{"page": "retro"}
+			a, err := w.pages.show(&r)
+			if (err == nil) != browser || a != nil && strings.Contains(a.Text+a.Link, "127.0.0.1") {
+				t.Errorf("%s, a browser %v: %+v, %v", r.Actor, browser, a, err)
+			}
+			if r, ok := err.(*msg.Refusal); err != nil && (!ok || strings.Contains(r.Error(), "127.0.0.1") || !strings.Contains(r.Remedy, "terminal of their own")) {
+				t.Error(err)
+			}
+		}
+	}
+	if a, err := w.pages.show(&msg.Request{Actor: "person", Args: map[string]any{"page": "retro"}}); err != nil || !strings.Contains(a.Link, "/page/retro") {
+		t.Errorf("a person: %+v, %v", a, err)
+	}
+	if a, err := w.pages.show(&msg.Request{Actor: "agent", Args: map[string]any{"page": "form-requirement"}}); err != nil || a.Link == "" {
+		t.Errorf("a form: %+v, %v", a, err)
+	}
+}
