@@ -106,7 +106,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `release/status` | value | state | checks | agent, benchmark, checks, pages, shell | 1 | 0 |
 | `results/tests` | value | result | checks | pages, work | 1 | 0 |
 | `retro/accept` | request | request → answer | learn | agent, pages | 1 | 0 |
-| `retro/run` | request | request → answer | learn | agent | 1 | 0 |
+| `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
 | `session/start` | request | request → session | agent | benchmark, work | 1 | 0 |
 | `settings/effective` | value | settings | settings | agent, checks, help, learn, pages, process, work | 1 | 0 |
@@ -468,7 +468,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### shell (Command line): 84 tests
+### shell (Command line): 86 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -596,6 +596,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a failing release" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `retro/run`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
 - `work/state`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "se status" (MSG1 `Expects`)

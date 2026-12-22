@@ -4,7 +4,7 @@ benchmark|benchmark|ask the agent whether to run the benchmark|session=the agent
 checks|release|start a release - run every check at full strictness, then ask to release|session=runs the release and lists what passes and what fails;shell=runs the release; exit 1 while anything fails, then asks y/N;tool=starts the release for the agent
 help|help|answer a question about SE from the help entries|session=the agent shows the matching entry, or answers from the project and says that no entry exists;shell=searches the entries and prints the match or the list; starts no agent;tool=gives the agent the entries that match the question
 learn|note|record a note with its source, and go on|session=records the note from this chat and says "noted";shell=records the note from the shell;tool=records a note for the agent
-learn|retro|run the retro, and the overhaul first when one is due|session=runs the retro and gives the link to the report;tool=runs the retro for the agent
+learn|retro|run the retro, and the overhaul first when one is due|session=runs the retro and gives the link to the report;shell=writes the report and prints its bottom line and its place;tool=runs the retro for the agent
 pages|cockpit|open the cockpit|session=gives the link of the cockpit in the chat;shell=prints the link of the cockpit;tool=gives the agent the link of the cockpit
 pages|snapshot|make a static snapshot of a page, to keep or send|session=writes the snapshot and gives its path in the chat;shell=writes the snapshot and prints its path;tool=writes the snapshot for the agent
 process|new|make a new SE project|shell=makes the project in a new folder;tool=makes the project for the agent when you ask for a new one in plain words

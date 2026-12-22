@@ -49,7 +49,7 @@ func TestCentralFileReported(t *testing.T) {
 	if len(got) != 1 || got[0].File != "se/msg/contracts.cue" || got[0].Reach != 0.9 || got[0].Cards != 6 || got[0].Commits != 6 {
 		t.Fatalf("%+v", got)
 	}
-	if want := "split by owner: se/p0: Log; se/p1: Item. 1 parts are shared, 1 are used by no other package"; got[0].Finding != want {
+	if want := "split by owner: p0: Log; p1: Item. Shared parts: 1; parts that no other package uses: 1"; got[0].Finding != want {
 		t.Errorf("the finding: %q; want %q", got[0].Finding, want)
 	}
 }

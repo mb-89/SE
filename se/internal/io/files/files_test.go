@@ -24,7 +24,7 @@ func TestDefaultOwnsNoCodeFolders(t *testing.T) {
 		"se.yaml": "work", ".gitignore": "work", "process/steps.cue": "work",
 		"AGENTS.md": "process", "registry/a.yaml": "shell", ".se/findings": "checks",
 		"modules.yaml": "checks", ".se/results/a.json": "checks", "cliff.toml": "checks",
-		".se/op.log": "learn", "docs/retros/r1.md": "learn",
+		".se/op.log": "learn", ".se/retros/retro-1/retro.yaml": "learn",
 	} {
 		if got := o.Owner(p); got != want {
 			t.Errorf("%s: owner %q, want %q", p, got, want)

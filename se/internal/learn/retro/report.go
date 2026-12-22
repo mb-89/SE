@@ -126,7 +126,12 @@ func BottomLine(r Report) string {
 		}
 	}
 	if refusals, _, _ := Guards(r.Chats, r.Ops); len(refusals) > 0 {
-		out = append(out, fmt.Sprintf("Guards refused %s; %s refused most.", count(total(refusals), "call", "calls"), code(refusals[0].Name)))
+		calls := count(total(refusals), "call", "calls")
+		if len(refusals) == 1 {
+			out = append(out, fmt.Sprintf("The guard %s refused %s.", code(refusals[0].Name), calls))
+		} else {
+			out = append(out, fmt.Sprintf("%d guards refused %s, first of all %s.", len(refusals), calls, code(refusals[0].Name)))
+		}
 	}
 	switch {
 	case len(r.Chats) == 0:
@@ -231,23 +236,46 @@ func marker(principle string) string {
 		"pure functions": "impure"}[strings.ToLower(principle)]
 }
 
+// broken says in words how n places do not keep the principle.
+func broken(principle string, n int) string {
+	switch strings.ToLower(principle) {
+	case "many by default":
+		return count(n, "place fixes a count of one", "places fix a count of one")
+	case "batch by default":
+		return count(n, "loop calls an outside service once per item", "loops call an outside service once per item")
+	case "read once, share the answer":
+		return count(n, "read is made again or apart", "reads are made again or apart")
+	case "pure functions":
+		return count(n, "function outside a door computes and does I/O", "functions outside a door compute and do I/O")
+	case "locality":
+		return count(n, "file reaches too far or is a copy", "files reach too far or are copies")
+	}
+	return count(n, "place does not keep it", "places do not keep it")
+}
+
 func (b *book) principle(t principles.Table) note {
 	var s strings.Builder
-	switch n := t.Open(); {
-	case len(t.Rows) == 0:
-		s.WriteString(bluf("No place was found."))
-	default:
-		s.WriteString(bluf(count(n, "place has", "places have") + " no written reason."))
+	line := "No place was found."
+	if n := len(t.Rows); n > 0 {
+		line = broken(t.Name, n) + "."
+		if with := n - t.Open(); with > 0 {
+			line += " " + sentenceStart(count(with, "of them states its reason", "of them state their reason")) + "."
+		}
 	}
+	s.WriteString(bluf(line))
 	if t.Share != "" {
 		s.WriteString(t.Share + "\n\n")
 	}
 	if len(t.Rows) > 0 {
+		head := []string{"Place", "Finding", "Reason"}
+		if t.Open() == len(t.Rows) { // no place has a reason: no column for it
+			head = head[:2]
+		}
 		var rows [][]string
 		for _, r := range t.Rows {
-			rows = append(rows, []string{code(r.Place), strings.ReplaceAll(r.Finding, "|", "\\|"), strings.ReplaceAll(r.Reason, "|", "\\|")})
+			rows = append(rows, []string{code(r.Place), strings.ReplaceAll(r.Finding, "|", "\\|"), strings.ReplaceAll(r.Reason, "|", "\\|")}[:len(head)])
 		}
-		s.WriteString(b.table(slug(t.Name), []string{"Place", "Finding", "Reason"}, rows))
+		s.WriteString(b.table(slug(t.Name), head, rows))
 	}
 	if m := marker(t.Name); m != "" && t.Open() > 0 {
 		s.WriteString("\nTo keep a place as it is, write the reason there: " + code("// "+m+": <reason>") + ".\n")
@@ -362,18 +390,22 @@ func (b *book) guards(r Report) note {
 			s.WriteString(none + "\n\n")
 			return
 		}
+		head := []string{what, "Calls", "What it said of one"}
+		if what == "Program" { // its name says it all
+			head = head[:2]
+		}
 		var rows [][]string
 		for _, g := range gs {
-			rows = append(rows, []string{code(g.Name), fmt.Sprint(g.Count), code(short(g.Sample, 90))})
+			rows = append(rows, []string{code(g.Name), fmt.Sprint(g.Count), code(short(g.Sample, 120))}[:len(head)])
 		}
-		s.WriteString(b.table(file, []string{what, "Calls", "One of them"}, rows) + "\n")
+		s.WriteString(b.table(file, head, rows) + "\n")
 	}
 	list("Refusals", "refusals", "Guard", "No guard refused a call.", refusals)
 	if len(refusals) > 0 {
-		s.WriteString("Read each sample: a wrong refusal becomes a test.\n\n")
+		s.WriteString("A refusal that is wrong becomes a test.\n\n")
 	}
 	list("Overrides", "overrides", "Guard", "The operation log holds no override.", overrides)
-	list("Calls that the guard could not read", "unread", "Why", "The guard read every call.", unseen)
+	list("Calls that the guard could not read", "unread", "Program", "The guard read every call.", unseen)
 	n.body = s.String()
 	return n
 }
@@ -433,7 +465,7 @@ func anything(r Report) note {
 	for _, m := range r.Missing {
 		s.WriteString(" Missing: " + m.What + ".")
 	}
-	s.WriteString("\n\n- [x] Nothing else\n\nTo add a point, write a comment on this chapter.\n")
+	s.WriteString("\n\nThe answer is **Nothing else**, unless you write a comment on this chapter.\n")
 	return note{slug: "anything-else", title: "Anything else?", body: s.String()}
 }
 

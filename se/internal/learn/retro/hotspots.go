@@ -314,16 +314,25 @@ func owners(p string, b []byte, parsed map[string]*ast.File, ps []Package) strin
 		if len(ns) > 3 {
 			ns, more = ns[:3], fmt.Sprintf(" and %d more", len(ns)-3)
 		}
-		out = append(out, d+": "+strings.Join(ns, ", ")+more)
+		out = append(out, near(d, p)+": "+strings.Join(ns, ", ")+more)
 	}
 	if n := len(dirs) - 4; n > 0 {
 		out = append(out, fmt.Sprintf("%d more owners", n))
 	}
-	rest := fmt.Sprintf("%d parts are shared, %d are used by no other package", shared, unused)
+	rest := fmt.Sprintf("shared parts: %d; parts that no other package uses: %d", shared, unused)
 	if len(out) == 0 {
 		return "no part has one owner: " + rest
 	}
 	return "split by owner: " + strings.Join(out, "; ") + ". " + strings.ToUpper(rest[:1]) + rest[1:]
+}
+
+// near gives the folder d without the part that it shares with the folder of p's package.
+func near(d, p string) string {
+	up := path.Dir(path.Dir(p))
+	if up == "." {
+		return d
+	}
+	return strings.TrimPrefix(d, up+"/")
 }
 
 // The sizes from which a file can be judged as a copy, and the files from which a line is too common to count.

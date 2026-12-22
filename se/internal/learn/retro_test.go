@@ -271,7 +271,7 @@ func TestRetroBuildsThePage(t *testing.T) {
 	for _, name := range []string{"obs-document", "obs-html"} {
 		p.TeachProgram(name, func(args []string, _ string) sio.Result {
 			ran = append(ran, name+" "+strings.Join(args, " "))
-			return sio.Result{Exit: exit, Stderr: "broken vault"}
+			return sio.Result{Exit: exit, Stderr: "usage: x\nbroken vault\n"}
 		})
 	}
 	x.Programs = p

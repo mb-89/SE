@@ -460,7 +460,11 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	src := principleSource(t.Files)
 	for _, h := range o.Hotspots {
 		if h.Kind != retro.Old {
-			src.Locality = append(src.Locality, principles.Row{Place: h.File, Finding: h.Kind + ": " + h.Finding, Weight: h.Cards})
+			f := h.Finding
+			if h.Kind == retro.Central {
+				f = fmt.Sprintf("central: %.0f %% of the packages rebuild, %s changed it", h.Reach*100, count(h.Cards, "card", "cards"))
+			}
+			src.Locality = append(src.Locality, principles.Row{Place: h.File, Finding: f, Weight: h.Cards})
 		}
 	}
 	tables, broken := principles.Check(src)
@@ -565,6 +569,12 @@ func packages(x sio.IO, t retro.Tree) ([]retro.Package, error) {
 func firstLine(s string) string {
 	l, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
 	return l
+}
+
+// lastLine gives the last line of s: a program names its error there, after its usage.
+func lastLine(s string) string {
+	s = strings.TrimSpace(s)
+	return s[strings.LastIndex(s, "\n")+1:]
 }
 
 // listed reads the output of go list in the folder of a module: the packages of the repository, with the paths that rel gives.
@@ -711,7 +721,7 @@ func buildPage(x sio.IO, dir string) (page, how string) {
 	for _, s := range steps { // unbatched: the second program reads what the first one wrote
 		res, err := x.Programs.Sealed(s[0], s[1:], "")
 		if err == nil && res.Exit != 0 {
-			err = errors.New(cmp.Or(firstLine(res.Stderr), firstLine(res.Stdout), fmt.Sprintf("exit %d", res.Exit)))
+			err = errors.New(cmp.Or(lastLine(res.Stderr), lastLine(res.Stdout), fmt.Sprintf("exit %d", res.Exit)))
 		}
 		if err != nil {
 			return "", byHand + "\n" + s[0] + " failed: " + err.Error()

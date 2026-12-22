@@ -84,15 +84,19 @@ func TestRefusedBy(t *testing.T) {
 		"PreToolUse:Bash hook error: shell.long-text: a quoted argument holds a line break": "shell.long-text",
 		"PreToolUse:Bash hook error: [se-hook]: guard.force-push: no force":                 "guard.force-push",
 		"PreToolUse:Edit hook error: the file is owned":                                     "hook: the file is owned",
-		"Permission to use Bash with command rm has been denied.":                           Permission,
+		"PreToolUse:Bash hook error: [command hook]: se: refused: /x is outside the repository; remedy: write inside; guard.files.outside switches the rule to warn or off": "guard.files.outside",
+		"Permission to use Bash with command rm has been denied.": Permission,
 		"Exit code 1": "",
 	} {
-		if got := refusedBy(true, text); got != want {
+		if got, _ := refusedBy(true, text); got != want {
 			t.Errorf("%q: %q; want %q", text, got, want)
 		}
 	}
-	if refusedBy(false, "Permission to use Bash") != "" {
+	if g, _ := refusedBy(false, "Permission to use Bash"); g != "" {
 		t.Error("a result that is no error is a refusal")
+	}
+	if _, why := refusedBy(true, "PreToolUse:Bash hook error: shell.long-text: a line break; remedy: a file\nmore"); why != "a line break; remedy: a file" {
+		t.Errorf("the cause: %q", why)
 	}
 }
 

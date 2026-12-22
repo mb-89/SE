@@ -158,7 +158,7 @@ func OpLines(lines []string, since time.Time) []OpLine {
 	return out
 }
 
-// Guard is what one guard did: how often, and one call of it.
+// Guard is what one guard did: how often, and what it said of one call, or the call.
 type Guard struct {
 	Name, Sample string
 	Count        int
@@ -172,7 +172,7 @@ func Guards(chats []Chat, op []OpLine) (refusals, overrides, unseen []Guard) {
 	for _, c := range chats {
 		for _, k := range c.Calls {
 			if k.Refused != "" {
-				r.add(k.Refused, k.Text)
+				r.add(k.Refused, k.Cause)
 			}
 		}
 	}

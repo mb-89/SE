@@ -25,6 +25,7 @@ type Call struct {
 	Took, Share time.Duration
 	Failed      bool
 	Refused     string // the guard that refused it, or ""
+	Cause       string // what that guard said
 }
 
 // Work is the session's time without the wait for messages.
@@ -111,7 +112,7 @@ func ReadChat(id string, lines []string) Chat {
 					continue
 				}
 				done[k] = e.Timestamp
-				c.Calls[k].Refused = refusedBy(b.Error, resultText(b.Content))
+				c.Calls[k].Refused, c.Calls[k].Cause = refusedBy(b.Error, resultText(b.Content))
 				c.Calls[k].Failed = b.Error && c.Calls[k].Refused == ""
 				ms = append(ms, moment{e.Timestamp, atEnd, k})
 			}
@@ -183,27 +184,34 @@ var hookError = regexp.MustCompile(`^PreToolUse:\S+ hook error: (?:\[[^\]]*\]: )
 
 var ruleName = regexp.MustCompile(`^([a-z][a-z0-9]*(?:[.-][a-z0-9]+)+): `)
 
+// switchName is the setting that a refusal of SE names at its end: "guard.files.outside switches the rule to warn".
+var switchName = regexp.MustCompile(`(guard\.[a-z0-9.-]+) switches the rule`)
+
 // Permission is the guard name of a call that the harness's own permission check, or the person at its prompt,
 // refused.
 const Permission = "permission check of the harness"
 
-// refusedBy gives the guard that refused a call with this result, or "" when the call ran.
-func refusedBy(isError bool, text string) string {
+// refusedBy gives the guard that refused a call with this result and what it said, or "" when the call ran.
+func refusedBy(isError bool, text string) (guard, cause string) {
 	if !isError {
-		return ""
+		return "", ""
 	}
 	if m := hookError.FindStringSubmatch(text); m != nil {
-		if r := ruleName.FindStringSubmatch(m[1]); r != nil {
-			return r[1]
+		said := strings.TrimPrefix(m[1], "se: refused: ")
+		if r := ruleName.FindStringSubmatch(said); r != nil {
+			return r[1], strings.TrimPrefix(said, r[0])
 		}
-		return "hook: " + short(m[1], 60)
+		if r := switchName.FindStringSubmatch(said); r != nil {
+			return r[1], said
+		}
+		return "hook: " + short(said, 60), said
 	}
 	for _, p := range []string{"Permission to use ", "Permission for this action", "The user doesn't want to proceed", "Claude requested permissions"} {
 		if strings.HasPrefix(text, p) {
-			return Permission
+			return Permission, text
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // short cuts s to n runes on one line.
