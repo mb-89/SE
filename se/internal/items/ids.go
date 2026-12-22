@@ -25,7 +25,7 @@ const (
 	FieldKnown = "known" // the IDs that the project holds, sorted
 	FieldTwice = "twice" // an ID in its normal form -> the paths of the items that name it, when they are two or more
 	FieldUsed  = "used"  // with a prefix: those of the IDs, in their normal form, that the working tree uses or used
-	FieldItems = "items" // how many items the project holds
+	FieldAll   = "all"   // how many items the project holds
 	FieldCount = "count" // with a prefix: how many IDs of the prefix the working tree uses or used
 )
 
@@ -166,7 +166,7 @@ func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 			"give ids or prefix")
 	}
 	known, twice := s.x.Known(asked)
-	fields := map[string]any{FieldKnown: orNone(known), FieldTwice: twice, FieldItems: s.x.Items()}
+	fields := map[string]any{FieldKnown: orNone(known), FieldTwice: twice, FieldAll: s.x.Items()}
 	if prefix != "" {
 		used, count := s.x.Used(prefix, asked)
 		fields[FieldUsed], fields[FieldCount] = orNone(used), count
@@ -204,7 +204,7 @@ type idsAnswer struct {
 	Known []string            `json:"known"`
 	Twice map[string][]string `json:"twice"`
 	Used  []string            `json:"used"`
-	Items int                 `json:"items"`
+	Items int                 `json:"all"`
 	Count int                 `json:"count"`
 }
 

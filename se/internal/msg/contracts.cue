@@ -818,7 +818,7 @@ package msg
 	answers: "item"
 	does:    "says which of the IDs asked for the project holds, which of them two items name, and how many items there are; with a prefix, also which are in use and how many IDs the prefix has"
 	assume: args: close({ids?: [...string], prefix?: #Text})
-	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], items?: int, used?: [...string], count?: int}}
+	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], all?: int, used?: [...string], count?: int}}
 }
 
 #requests: "files/since": {
