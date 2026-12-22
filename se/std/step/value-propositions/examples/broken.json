@@ -1,0 +1,23 @@
+[
+  {"fault": "an ID of another form",
+   "patch": [{"op": "replace", "path": "/propositions/0/id", "value": "P1"}, {"op": "replace", "path": "/support/0/proposition", "value": "VP2"}],
+   "errors": [{"path": "/propositions/0/id", "rule": "doc.value", "says": ""}]},
+  {"fault": "an empty benefit",
+   "patch": [{"op": "replace", "path": "/propositions/0/benefit", "value": ""}],
+   "errors": [{"path": "/propositions/0/benefit", "rule": "doc.value", "says": ""}]},
+  {"fault": "a basis of its own",
+   "patch": [{"op": "replace", "path": "/support/0/basis", "value": "hope"}],
+   "errors": [{"path": "/support/0/basis", "rule": "doc.value", "says": "\"evidence\", \"assumption\""}]},
+  {"fault": "an unknown proposition",
+   "patch": [{"op": "replace", "path": "/support/1/proposition", "value": "VP7"}],
+   "errors": [{"path": "/support/1/proposition", "rule": "doc.value", "says": "\"VP1\", \"VP2\""}]},
+  {"fault": "a proposition with no support",
+   "patch": [{"op": "remove", "path": "/support/1"}],
+   "errors": [{"path": "/support", "rule": "doc.rule", "says": "supports it"}]},
+  {"fault": "one ID twice",
+   "patch": [{"op": "replace", "path": "/propositions/1/id", "value": "VP1"}, {"op": "remove", "path": "/support/1"}],
+   "errors": [{"path": "/propositions", "rule": "doc.rule", "says": "ID of its own"}]},
+  {"fault": "no proposition",
+   "patch": [{"op": "remove", "path": "/propositions"}],
+   "errors": [{"path": "/propositions", "rule": "doc.missing", "says": ""}]}
+]
