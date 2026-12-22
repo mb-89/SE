@@ -1,0 +1,34 @@
+{
+  "id": "PA-1",
+  "title": "Record of brake tests",
+  "bottom_line": "An open format fits, with one field more.",
+  "overview": "Before a record of its own, the search looked for formats of test records.",
+  "serves": [
+    "F12"
+  ],
+  "searched_on": "2026-03-02",
+  "need": "One record for each brake test, that a program can read.",
+  "searches": [
+    {
+      "place": "the web",
+      "terms": [
+        "test record format",
+        "brake test data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "A1",
+      "source": "https://example.org/test-record",
+      "what": "An open format for test records.",
+      "fit": "It has the run, the time and the result.",
+      "gap": "It has no road surface."
+    }
+  ],
+  "decision": "adapt",
+  "why": "One field is less work than a format.",
+  "based_on": [
+    "A1"
+  ]
+}

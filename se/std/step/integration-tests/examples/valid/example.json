@@ -1,0 +1,38 @@
+{
+  "id": "IT-REC",
+  "title": "The record",
+  "bottom_line": "One interface, two tests.",
+  "overview": "The reader and the page are joined, because both changed.",
+  "serves": [
+    "F12"
+  ],
+  "element": "record",
+  "interfaces": [
+    {
+      "id": "I1",
+      "name": "the record",
+      "part_a": "reader",
+      "part_b": "page",
+      "contract": "The reader sends whole records, and the page shows each value."
+    }
+  ],
+  "test_cases": [
+    {
+      "id": "T1",
+      "interface": "I1",
+      "setup": "one stored test",
+      "stimulus": "open the page",
+      "expected": "the page shows 38.5 m",
+      "serves": "F12"
+    },
+    {
+      "id": "T2",
+      "interface": "I1",
+      "setup": "a test with no speed",
+      "stimulus": "open the page",
+      "expected": "the page names the missing speed",
+      "serves": "F12"
+    }
+  ],
+  "environment": "Both parts of today, and a stand-in for the car."
+}

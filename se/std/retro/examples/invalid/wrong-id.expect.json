@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/decisions/0/id",
+    "rule": "doc.value",
+    "observed": "\"decision-1\"",
+    "allowed": "=~\"^decision-[0-9]{2,}$\", \"anything-else\""
+  }
+]

@@ -1,0 +1,43 @@
+{
+  "id": "SCOPE",
+  "title": "The brake test record",
+  "bottom_line": "The record of a test is in, its plan is out.",
+  "overview": "The work covers what is written down after a test.",
+  "sources": [
+    "VP-SET",
+    "RISKS"
+  ],
+  "scope": [
+    {
+      "id": "S1",
+      "what": "The record of a brake test",
+      "why": "Tests must compare.",
+      "evidence": "VP2"
+    }
+  ],
+  "non_goals": [
+    {
+      "id": "N1",
+      "what": "The plan of the tests",
+      "why_not": "Another team has a tool for it.",
+      "revisit_when": "the tool goes away"
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "B1",
+      "edge": "The store of the test data",
+      "owned_by": "the data team",
+      "evidence": "their interface"
+    }
+  ],
+  "open_points": [
+    {
+      "point": "Who may change a record?",
+      "options": [
+        "the driver",
+        "nobody"
+      ]
+    }
+  ]
+}

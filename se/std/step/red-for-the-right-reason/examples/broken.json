@@ -1,0 +1,23 @@
+[
+  {"fault": "a green test",
+   "patch": [{"op": "replace", "path": "/exit_code", "value": 0}],
+   "errors": [{"path": "/exit_code", "rule": "doc.value", "says": ""}]},
+  {"fault": "no output",
+   "patch": [{"op": "remove", "path": "/run"}],
+   "errors": [{"path": "/run", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a wrong reason is not ruled out",
+   "patch": [{"op": "replace", "path": "/questions/R2/met", "value": "no"}],
+   "errors": [{"path": "/questions/R2/met", "rule": "doc.value", "says": "\"yes\""}]},
+  {"fault": "no evidence",
+   "patch": [{"op": "remove", "path": "/questions/R3/evidence"}],
+   "errors": [{"path": "/questions/R3/evidence", "rule": "doc.missing", "says": ""}]},
+  {"fault": "an assertion that is not there",
+   "patch": [{"op": "replace", "path": "/assertion", "value": "cannot find package"}],
+   "errors": [{"path": "/assertion", "rule": "doc.rule", "says": "holds the assertion"}]},
+  {"fault": "41 lines",
+   "patch": [{"op": "replace", "path": "/run", "value": "the speed is \"88\"; want \"88 km/h\"\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n."}],
+   "errors": [{"path": "/run", "rule": "doc.rule", "says": "40 lines"}]},
+  {"fault": "it serves nothing",
+   "patch": [{"op": "remove", "path": "/serves"}],
+   "errors": [{"path": "/serves", "rule": "doc.missing", "says": ""}]}
+]

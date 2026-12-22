@@ -1,0 +1,59 @@
+{
+  "id": "AL1",
+  "title": "The record in the car",
+  "bottom_line": "The reader fits, the page needs a decision.",
+  "overview": "Two requirements go to the reader and the page.",
+  "serves": [
+    "F12"
+  ],
+  "element": "record",
+  "scope": [
+    "F12",
+    "QR1"
+  ],
+  "allocation": [
+    {
+      "item": "F12",
+      "part": "reader",
+      "share": 100,
+      "evidence": "SPIKE-1"
+    },
+    {
+      "item": "QR1",
+      "part": "reader",
+      "share": 40,
+      "evidence": "2 s of the trial"
+    },
+    {
+      "item": "QR1",
+      "part": "page",
+      "share": 60,
+      "evidence": "an estimate"
+    }
+  ],
+  "fit": [
+    {
+      "part": "reader",
+      "budget": "time",
+      "unit": "s",
+      "limit": 20,
+      "used": 2,
+      "evidence": "SPIKE-1"
+    },
+    {
+      "part": "page",
+      "budget": "time",
+      "unit": "s",
+      "limit": 40,
+      "used": 45,
+      "evidence": "a mockup",
+      "open_point": {
+        "point": "The page takes 5 s too long.",
+        "options": [
+          "draw less",
+          "give it more time"
+        ]
+      }
+    }
+  ]
+}

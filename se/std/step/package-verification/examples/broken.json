@@ -1,0 +1,23 @@
+[
+  {"fault": "no commit",
+   "patch": [{"op": "remove", "path": "/commit"}],
+   "errors": [{"path": "/commit", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a check with no evidence",
+   "patch": [{"op": "remove", "path": "/checks/0/evidence"}],
+   "errors": [{"path": "/checks/0/evidence", "rule": "doc.missing", "says": ""}]},
+  {"fault": "pass over a failed check",
+   "patch": [{"op": "replace", "path": "/result", "value": "pass"}],
+   "errors": [{"path": "/result", "rule": "doc.rule", "says": "only when"}]},
+  {"fault": "a failed check with no finding",
+   "patch": [{"op": "remove", "path": "/findings"}],
+   "errors": [{"path": "/findings", "rule": "doc.rule", "says": "has a finding"}]},
+  {"fault": "a finding of no check",
+   "patch": [{"op": "replace", "path": "/findings/0/check", "value": "C9"}],
+   "errors": [{"path": "/findings/0/check", "rule": "doc.value", "says": "\"C1\", \"C2\""}]},
+  {"fault": "two checks C1",
+   "patch": [{"op": "add", "path": "/checks/-", "value": {"id": "C1", "check": "a", "source": "O2", "result": "pass", "evidence": "b"}}],
+   "errors": [{"path": "/checks", "rule": "doc.rule", "says": "ID of its own"}]},
+  {"fault": "two findings V1",
+   "patch": [{"op": "add", "path": "/findings/-", "value": {"id": "V1", "check": "C2", "description": "a", "remedy": "b"}}],
+   "errors": [{"path": "/findings", "rule": "doc.rule", "says": "ID of its own"}]}
+]

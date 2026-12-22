@@ -1,0 +1,23 @@
+[
+  {"fault": "no criteria",
+   "patch": [{"op": "remove", "path": "/acceptance_criteria"}],
+   "errors": [{"path": "/acceptance_criteria", "rule": "doc.missing", "says": ""}]},
+  {"fault": "no benefit",
+   "patch": [{"op": "replace", "path": "/stories/0/so_that", "value": ""}],
+   "errors": [{"path": "/stories/0/so_that", "rule": "doc.value", "says": ""}]},
+  {"fault": "a story with no criterion",
+   "patch": [{"op": "remove", "path": "/acceptance_criteria/1"}],
+   "errors": [{"path": "/acceptance_criteria", "rule": "doc.rule", "says": "has a criterion"}]},
+  {"fault": "a criterion of no story",
+   "patch": [{"op": "replace", "path": "/acceptance_criteria/1/story", "value": "US3"}],
+   "errors": [{"path": "/acceptance_criteria/1/story", "rule": "doc.value", "says": "\"US1\", \"US2\""}]},
+  {"fault": "an ID of another story",
+   "patch": [{"op": "replace", "path": "/acceptance_criteria/1/id", "value": "US1.2"}],
+   "errors": [{"path": "/acceptance_criteria", "rule": "doc.rule", "says": "starts with"}]},
+  {"fault": "two criteria US1.1",
+   "patch": [{"op": "add", "path": "/acceptance_criteria/-", "value": {"id": "US1.1", "story": "US1", "criterion": "x"}}],
+   "errors": [{"path": "/acceptance_criteria", "rule": "doc.rule", "says": "ID of its own"}]},
+  {"fault": "two stories US1",
+   "patch": [{"op": "add", "path": "/stories/-", "value": {"id": "US1", "as_a": "a", "i_want": "b", "so_that": "c", "source": "d"}}],
+   "errors": [{"path": "/stories", "rule": "doc.rule", "says": "ID of its own"}]}
+]

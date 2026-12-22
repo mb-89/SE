@@ -1,0 +1,50 @@
+{
+  "id": "PM-1",
+  "title": "The store of the records",
+  "bottom_line": "The database wins on speed.",
+  "overview": "Two stores against the file of today.",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "finds a record fast",
+      "requirement": "Q3"
+    },
+    {
+      "id": "C2",
+      "criterion": "needs little care",
+      "requirement": "Q4"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "K1",
+      "concept": "a file for each test",
+      "marks": {
+        "C1": "S",
+        "C2": "S"
+      }
+    },
+    {
+      "id": "K2",
+      "concept": "a database",
+      "marks": {
+        "C1": "+",
+        "C2": "S"
+      }
+    },
+    {
+      "id": "K3",
+      "concept": "a card index",
+      "marks": {
+        "C1": "-",
+        "C2": "-"
+      }
+    }
+  ],
+  "datum": "K1",
+  "chosen": "K2",
+  "rationale": "C1 decides: engineers search each day.",
+  "decided_by": [
+    "C1"
+  ]
+}

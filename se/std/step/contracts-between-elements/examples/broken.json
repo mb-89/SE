@@ -1,0 +1,20 @@
+[
+  {"fault": "no system",
+   "patch": [{"op": "remove", "path": "/system"}],
+   "errors": [{"path": "/system", "rule": "doc.missing", "says": ""}]},
+  {"fault": "an unknown element",
+   "patch": [{"op": "replace", "path": "/contracts/0/to", "value": "printer"}],
+   "errors": [{"path": "/contracts/0/to", "rule": "doc.value", "says": ""}]},
+  {"fault": "no word on failure",
+   "patch": [{"op": "remove", "path": "/contracts/0/on_failure"}],
+   "errors": [{"path": "/contracts/0/on_failure", "rule": "doc.missing", "says": ""}]},
+  {"fault": "an answer of its own",
+   "patch": [{"op": "replace", "path": "/questions/K1/met", "value": "maybe"}],
+   "errors": [{"path": "/questions/K1/met", "rule": "doc.value", "says": "\"yes\", \"partly\", \"no\""}]},
+  {"fault": "an element nobody meets",
+   "patch": [{"op": "remove", "path": "/alone"}],
+   "errors": [{"path": "/contracts", "rule": "doc.rule", "says": "stands alone"}]},
+  {"fault": "two contracts C1",
+   "patch": [{"op": "add", "path": "/contracts/-", "value": {"id": "C1", "from": "page", "to": "reader", "passes": "a", "form": "b", "promise": "c", "on_failure": "d", "check": "e"}}],
+   "errors": [{"path": "/contracts", "rule": "doc.rule", "says": "ID of its own"}]}
+]

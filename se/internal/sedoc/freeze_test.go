@@ -30,12 +30,12 @@ func copyStd(t *testing.T) fstest.MapFS {
 	return out
 }
 
-// newer is se-std with version 1.1.0 of pugh, whose weights are words and no numbers.
+// newer is se-std with version 1.2.0 of pugh, whose weights are words and no numbers.
 func newer(t *testing.T) fs.FS {
 	t.Helper()
 	out := copyStd(t)
 	c := out["pugh/content.cue"]
-	for old, now := range map[string]string{`version: "1.0.0"`: `version: "1.1.0"`, `weight!: int & >=1 & <=5`: `weight!: "low" | "high"`} {
+	for old, now := range map[string]string{`version: "1.1.0"`: `version: "1.2.0"`, `weight!: int & >=1 & <=5`: `weight!: "low" | "high"`} {
 		if !strings.Contains(string(c.Data), old) {
 			t.Fatalf("pugh/content.cue has no %s", old)
 		}
@@ -96,10 +96,10 @@ func TestFrozenUntilMoved(t *testing.T) {
 		t.Fatal(err)
 	}
 	home, _ := f.Read(matrix)
-	if !strings.Contains(string(home), "template: se-std/pugh@1.0.0\n") {
+	if !strings.Contains(string(home), "template: se-std/pugh@1.1.0\n") {
 		t.Fatalf("the patch moved the document:\n%s", home)
 	}
-	if v := s2.Standing("se-std/pugh@1.0.0"); v.State != VersionOld || v.Now != "se-std/pugh@1.1.0" {
+	if v := s2.Standing("se-std/pugh@1.1.0"); v.State != VersionOld || v.Now != "se-std/pugh@1.2.0" {
 		t.Fatalf("standing %+v", v)
 	}
 	// A new document starts on the version of now.
@@ -107,7 +107,7 @@ func TestFrozenUntilMoved(t *testing.T) {
 		t.Fatal("a new document took the old version")
 	}
 	// The move: a person writes the new version into the document.
-	_ = f.Seed(matrix, []byte(strings.Replace(string(home), "pugh@1.0.0", "pugh@1.1.0", 1)))
+	_ = f.Seed(matrix, []byte(strings.Replace(string(home), "pugh@1.1.0", "pugh@1.2.0", 1)))
 	_, err := s2.Get(req(GetName, map[string]any{"path": matrix}))
 	if r := refusal(t, err, "doc.refused"); !strings.Contains(r.Cause, "/criteria/0/weight is 4") {
 		t.Fatalf("the moved document is not judged by 1.1.0: %+v", r)
@@ -149,13 +149,13 @@ func mustTemplate(t *testing.T, s *Service, ref string) *Template {
 func TestVersionMissing(t *testing.T) {
 	s, _ := service(t)
 	_, err := s.template("se-std/pugh@0.9.0")
-	if r := refusal(t, err, "doc.template"); !strings.Contains(r.Cause, "the document needs se-std/pugh@0.9.0; SE has se-std/pugh@1.0.0") {
+	if r := refusal(t, err, "doc.template"); !strings.Contains(r.Cause, "the document needs se-std/pugh@0.9.0; SE has se-std/pugh@1.1.0") {
 		t.Fatalf("%+v", r)
 	}
-	if v := s.Standing("se-std/pugh@0.9.0"); v.State != VersionMissing || v.Now != "se-std/pugh@1.0.0" {
+	if v := s.Standing("se-std/pugh@0.9.0"); v.State != VersionMissing || v.Now != "se-std/pugh@1.1.0" {
 		t.Fatalf("standing %+v", v)
 	}
-	for _, ref := range []string{"se-std/pugh@1.0.0", "se-std/pugh", "requirement@708ee71f", "acme/risk@1.0.0", "manifest/1"} {
+	for _, ref := range []string{"se-std/pugh@1.1.0", "se-std/pugh", "requirement@708ee71f", "acme/risk@1.0.0", "manifest/1"} {
 		if v := s.Standing(ref); v.State != VersionCurrent {
 			t.Errorf("%s: standing %+v; want nothing to say", ref, v)
 		}
@@ -174,7 +174,7 @@ func TestFrozenByANewerSE(t *testing.T) {
 	if err := reweigh(s1, matrix, "low"); err != nil {
 		t.Fatal(err)
 	}
-	if v := s1.Standing("se-std/pugh@1.1.0"); v.State != VersionCurrent {
+	if v := s1.Standing("se-std/pugh@1.2.0"); v.State != VersionCurrent {
 		t.Fatalf("standing %+v; want no move back", v)
 	}
 }
@@ -201,7 +201,7 @@ func TestFrozenEdited(t *testing.T) {
 	}
 	_ = f.Seed(p, []byte(strings.Replace(string(b), "<=5", "<=9", 1)))
 	refusal(t, reweigh(s2, matrix, 5), "doc.template")
-	v := s2.Standing("se-std/pugh@1.0.0")
+	v := s2.Standing("se-std/pugh@1.1.0")
 	if v.State != VersionMissing || !slices.Equal(v.Edited, []string{strings.TrimSuffix(p, "/se-std/pugh/content.cue")}) {
 		t.Fatalf("standing %+v", v)
 	}

@@ -1,0 +1,34 @@
+{
+  "id": "APPLY",
+  "title": "The brake test record",
+  "bottom_line": "The standard binds the record and not the page.",
+  "overview": "Two elements against one standard; the store is left out.",
+  "sources": [
+    "STD-1"
+  ],
+  "elements": [
+    "record",
+    "page"
+  ],
+  "matrix": [
+    {
+      "id": "R1",
+      "source": "STD-1",
+      "item": "Each record has a time.",
+      "applies": {
+        "record": "A",
+        "page": "N"
+      },
+      "rationale": "The page stores nothing."
+    },
+    {
+      "id": "R2",
+      "source": "STD-1",
+      "item": "Each value has a unit.",
+      "applies": {
+        "record": "A",
+        "page": "A"
+      }
+    }
+  ]
+}

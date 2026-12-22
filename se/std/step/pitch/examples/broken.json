@@ -1,0 +1,17 @@
+[
+  {"fault": "no need",
+   "patch": [{"op": "replace", "path": "/serves", "value": []}],
+   "errors": [{"path": "/serves", "rule": "doc.value", "says": ""}]},
+  {"fault": "half a day",
+   "patch": [{"op": "replace", "path": "/appetite_days", "value": 0.5}],
+   "errors": [{"path": "/appetite_days", "rule": "doc.value", "says": ""}]},
+  {"fault": "no no-go",
+   "patch": [{"op": "remove", "path": "/no_gos"}],
+   "errors": [{"path": "/no_gos", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a risk with no answer",
+   "patch": [{"op": "remove", "path": "/risks/0/answer"}],
+   "errors": [{"path": "/risks/0/answer", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a section of its own",
+   "patch": [{"op": "add", "path": "/plan", "value": "x"}],
+   "errors": [{"path": "/plan", "rule": "doc.unknown", "says": ""}]}
+]

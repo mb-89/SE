@@ -1,0 +1,23 @@
+[
+  {"fault": "no card",
+   "patch": [{"op": "remove", "path": "/card"}],
+   "errors": [{"path": "/card", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a source of its own",
+   "patch": [{"op": "replace", "path": "/source", "value": "chat"}],
+   "errors": [{"path": "/source", "rule": "doc.value", "says": "\"step\", \"item\""}]},
+  {"fault": "one option",
+   "patch": [{"op": "remove", "path": "/options/1"}, {"op": "replace", "path": "/chosen", "value": "A1"}],
+   "errors": [{"path": "/options", "rule": "doc.value", "says": ""}]},
+  {"fault": "an unknown choice",
+   "patch": [{"op": "replace", "path": "/chosen", "value": "A7"}],
+   "errors": [{"path": "/chosen", "rule": "doc.value", "says": "\"A1\", \"A2\""}]},
+  {"fault": "superseded by nobody",
+   "patch": [{"op": "replace", "path": "/status", "value": "superseded"}],
+   "errors": [{"path": "/superseded_by", "rule": "doc.rule", "says": "replaces it"}]},
+  {"fault": "decided and replaced",
+   "patch": [{"op": "add", "path": "/superseded_by", "value": "DR-2"}],
+   "errors": [{"path": "/superseded_by", "rule": "doc.rule", "says": "replaces it"}]},
+  {"fault": "two options A1",
+   "patch": [{"op": "add", "path": "/options/-", "value": {"id": "A1", "option": "x", "for": "y", "against": "z"}}],
+   "errors": [{"path": "/options", "rule": "doc.rule", "says": "ID of its own"}]}
+]

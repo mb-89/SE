@@ -6,11 +6,12 @@
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 426
+most: 486
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
   - {card: "RG1.8 #2864", parts: [internal/app.Call]}
+  - {card: "PG12 #2572", parts: [internal/learn.Decide, internal/learn.Decisions]}
   - card: "RD1.1 #2800"
     parts:
       - internal/hub.Bus.Workspace
@@ -128,6 +129,7 @@ waiting:
       - internal/pages/data.ReadBack
       - internal/pages/frame.Frame.Build
   - {card: "PG2.1 #2558", parts: [internal/pages/view]}
+  - {card: "PG2.3 #2560", parts: [internal/pages/forms/widgets]}
   - {card: "PG2.2 #2559", parts: [internal/pages/save]}
   - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
   - card: "VC3.2, the forge door for pull requests and releases"
@@ -175,6 +177,7 @@ names:
   - {card: "CK5.4 #2539", names: [release/confirm]}
   - {card: "LN1.5 #2610", names: [notes/collect, notes/list]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
+  - {card: "PG12 #2572", names: [retro/decide]}
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
   - {card: "MSG1.10 #2790", names: [host/issues]}
   - {card: "PG1.6 #2661", names: [pages/snapshot]}

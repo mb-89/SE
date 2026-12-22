@@ -1,0 +1,38 @@
+{
+  "id": "US1.U",
+  "title": "Usage in the story of the driver",
+  "bottom_line": "The driver uses the reader once and the page once.",
+  "overview": "The driver ends a test and reads its record.",
+  "serves": [
+    "F12"
+  ],
+  "story": "US1",
+  "usages": [
+    {
+      "id": "U1",
+      "story_step": 1,
+      "actor": "test driver",
+      "element": "reader",
+      "does": "ends the test",
+      "gets": "a stored record"
+    },
+    {
+      "id": "U2",
+      "story_step": 2,
+      "actor": "test driver",
+      "element": "page",
+      "does": "opens the record",
+      "gets": "its values"
+    }
+  ],
+  "questions": {
+    "C1": {
+      "met": "yes",
+      "evidence": "Steps 1 and 2."
+    },
+    "C2": {
+      "met": "yes",
+      "evidence": "ES-1 has both."
+    }
+  }
+}

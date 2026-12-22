@@ -1,0 +1,30 @@
+{
+  "id": "PITCH-1",
+  "title": "The brake test record",
+  "bottom_line": "Ten days for a record that fills itself.",
+  "overview": "A record of each brake test, filled by the sensors.",
+  "serves": [
+    "F12"
+  ],
+  "owner": "test lead",
+  "whose_problem": "The test drivers'.",
+  "today": "They write for an hour after each test.",
+  "appetite_days": 10,
+  "why_this_appetite": "It saves that time in a month.",
+  "cut_first": "the print",
+  "elements": [
+    "a record",
+    "a page to read it"
+  ],
+  "how_it_is_used": "The driver ends the test and reads the record.",
+  "why_it_fits": "The sensors give the values already.",
+  "risks": [
+    {
+      "risk": "A sensor fails.",
+      "answer": "The page shows what is missing."
+    }
+  ],
+  "no_gos": [
+    "the plan of the tests"
+  ]
+}

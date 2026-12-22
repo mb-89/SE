@@ -1,0 +1,35 @@
+{
+  "id": "REC-1.STUCK",
+  "title": "The bus of the new car",
+  "bottom_line": "The new car gives no speed. Read it from the wheel, or wait for the maker?",
+  "overview": "The build of the reader stopped at the second car.",
+  "card": "REC-1",
+  "phase": "build",
+  "where": "the test TestSecondCar",
+  "tried": [
+    {
+      "attempt": "the name of the first car",
+      "result": "no value"
+    },
+    {
+      "attempt": "every name of the list",
+      "result": "no value"
+    }
+  ],
+  "cause": "unknown",
+  "evidence": [
+    "the list of the names",
+    "the output of the bus"
+  ],
+  "options": [
+    {
+      "option": "Read the wheel.",
+      "consequence": "The speed is less exact."
+    },
+    {
+      "option": "Wait for the maker.",
+      "consequence": "A week with no reader."
+    }
+  ],
+  "ask": "Which of the two?"
+}

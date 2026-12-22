@@ -3,10 +3,13 @@
 // stored.
 
 // ancestry: the templates this one specializes, nearest first (SET1.2, A3); the Pugh matrix has none.
-template: {name: "pugh", version: "1.0.0", ancestry: []}
+template: {name: "pugh", version: "1.1.0", ancestry: []}
 
 // A stable ID of an item: lowercase, digits and hyphens.
 #Key: =~"^[a-z][a-z0-9-]*$"
+
+// At most 5 words.
+#Short: =~"^\\S+( \\S+){0,4}$"
 
 // A mark against the datum, from -2 (much worse) to +2 (much better), with its reason.
 #Mark: close({
@@ -28,7 +31,7 @@ template: {name: "pugh", version: "1.0.0", ancestry: []}
 	candidates!: [...close({
 		key!:   #Key
 		label!: string & !=""
-		short?: string & =~"^\\S+( \\S+){0,4}$" // at most 5 words
+		short?: #Short
 		what?:  string & !=""
 		marks!: close({for k in _keys {(k)!: #Mark}})
 		if datum != _|_ if key == datum {marks: [string]: mark: 0}

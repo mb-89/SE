@@ -1,0 +1,19 @@
+{
+  "id": "QR1",
+  "title": "The record is there at once",
+  "bottom_line": "A record shows within a minute.",
+  "overview": "The driver waits for the record in the car.",
+  "attribute": "performance",
+  "serves": [
+    "F12"
+  ],
+  "priority": "must",
+  "source": "the test driver",
+  "stimulus": "ends the test",
+  "environment": "the car stands, the network is slow",
+  "artifact": "the record",
+  "response": "shows its values",
+  "response_measure": "9 of 10 records within 60 s",
+  "rationale": "A driver who waits writes on paper.",
+  "verification": "Time ten tests on the track."
+}

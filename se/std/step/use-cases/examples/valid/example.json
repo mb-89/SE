@@ -1,0 +1,62 @@
+{
+  "id": "UC-SET",
+  "title": "The brake test record",
+  "bottom_line": "One use case makes the record, one compares two.",
+  "overview": "What the driver and the engineer do with the record.",
+  "serves": [
+    "F12",
+    "F13"
+  ],
+  "actors": [
+    {
+      "id": "A1",
+      "actor": "test driver",
+      "role": "drives the test"
+    },
+    {
+      "id": "A2",
+      "actor": "engineer",
+      "role": "judges it"
+    }
+  ],
+  "use_cases": [
+    {
+      "id": "UC1",
+      "name": "Make a record",
+      "actors": [
+        "A1"
+      ],
+      "goal": "a record of the test",
+      "precondition": "The test ran.",
+      "main_flow": [
+        "The driver ends the test.",
+        "The record shows its values."
+      ],
+      "alternate_flows": [
+        "2a. A value is missing: the record names it."
+      ],
+      "outcome": "The record is stored.",
+      "serves": [
+        "F12"
+      ]
+    },
+    {
+      "id": "UC2",
+      "name": "Compare two records",
+      "actors": [
+        "A2",
+        "A1"
+      ],
+      "goal": "see what changed",
+      "precondition": "Two records are stored.",
+      "main_flow": [
+        "The engineer picks two records.",
+        "The page marks what differs."
+      ],
+      "outcome": "Nothing is changed.",
+      "serves": [
+        "F13"
+      ]
+    }
+  ]
+}
