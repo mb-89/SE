@@ -413,8 +413,8 @@ func (m *Module) answer() (Answer, error) {
 			Remedy: "start the Process element, which writes steps/resolved, then ask again"}}}, nil
 	}
 	if len(steps) == 0 {
-		return Answer{Broken: []Fault{{Cause: stepsNone,
-			Remedy: "se status E names the file and the fault: correct it, then ask again"}}}, nil
+		return Answer{Broken: Recovery(HubGit{m.Port}, m.Files, state.States{}, nil, []Fault{{Cause: stepsNone,
+			Remedy: "se status E names the file and the fault: correct it, then ask again"}})}, nil
 	}
 	m.mu.Lock()
 	last, fault := m.last, m.fault
@@ -423,7 +423,11 @@ func (m *Module) answer() (Answer, error) {
 	case fault != nil:
 		return Answer{Broken: []Fault{*fault}}, nil
 	case last != nil:
-		return Next(*last, steps), nil
+		a := Next(*last, steps)
+		if faults := Recovery(HubGit{m.Port}, m.Files, *last, steps, a.Broken); len(faults) > 0 {
+			return Answer{Broken: faults}, nil
+		}
+		return a, nil
 	}
 	v, err := m.Port.Read(state.Name)
 	if err != nil {

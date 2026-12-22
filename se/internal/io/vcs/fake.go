@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -193,10 +194,22 @@ func (f *Fake) headRef() string {
 func (f *Fake) tip() string { return f.refs[f.headRef()] }
 
 // resolve gives the commit a name stands for, as git takes it: HEAD, a full ref name, a branch, <remote>/<branch>,
-// a tag or a commit id.
+// a tag or a commit id. "<ref>~<n>" is the n-th first parent of ref.
 func (f *Fake) resolve(ref string) (string, error) {
 	if !f.repo {
 		return "", ErrNoRepo
+	}
+	if of, up, ok := strings.Cut(ref, "~"); ok {
+		id, err := f.resolve(of)
+		n, _ := strconv.Atoi(up)
+		for ; err == nil && n > 0; n-- {
+			ps := f.parents(id)
+			if len(ps) == 0 {
+				return "", fmt.Errorf("fatal: bad revision '%s'", ref)
+			}
+			id = ps[0]
+		}
+		return id, err
 	}
 	if (ref == "" || ref == "HEAD") && f.head != "HEAD" {
 		ref = f.head
