@@ -261,12 +261,14 @@ help:
   - topic: se-009
     kind: rule
     text: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects. Read the failure that the finding names.
-  - topic: trace.orphan
+  - topic: trace.test-not-requirement
     kind: rule
-    text: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing. Add the link.
-  - topic: trace.unknown
+    text: A test names the requirement it verifies, so that you see for each requirement whether it holds. The finding names the test file and its tests without one. Write the comment line serves, a colon and the ID of the requirement above each test. A file with no such line at all is told by trc-001.
+    see: [cfg get]
+  - topic: trace.unserved
     kind: rule
-    text: Every ID in a trace names an item that exists. Correct the ID, or add the item.
+    text: Each requirement is served by a design, by code or by a test, so that nothing you ask for is forgotten. The finding names the page and the requirements that nothing serves. It waits until the first requirement of the project is served. Add the link to what serves it, or drop the requirement, or put it into the backlog.
+    see: [cfg get]
   - topic: trace.clipped
     kind: rule
     text: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on. Take the requirement out of the backlog, or remove the link.

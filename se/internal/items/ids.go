@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -25,6 +26,7 @@ const (
 	FieldKnown = "known" // the IDs that the project holds, sorted
 	FieldTwice = "twice" // an ID in its normal form -> the paths of the items that name it, when they are two or more
 	FieldUsed  = "used"  // with a prefix: those of the IDs, in their normal form, that the working tree uses or used
+	FieldKinds = "kinds" // the letters of the IDs asked for (Letters) that an ID of the project has too, sorted
 	FieldAll   = "all"   // how many items the project holds
 	FieldCount = "count" // with a prefix: how many IDs of the prefix the working tree uses or used
 )
@@ -135,6 +137,28 @@ func (x *Index) Known(ids []string) (known []string, twice map[string][]string) 
 	return slices.Compact(known), twice
 }
 
+// Letters gives the letters that an ID starts with, which it shares with the IDs of its kind: F of F31.a, DEC of DEC-U81.
+func Letters(id string) string {
+	if i := strings.IndexAny(id, "-0123456789"); i >= 0 {
+		id = id[:i]
+	}
+	return strings.TrimSpace(id)
+}
+
+// Kinds gives the letters of ids that an ID of the project has too: nobody can tell a wrong ID of a kind that the project
+// does not hold.
+func (x *Index) Kinds(ids []string) []string {
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	held := map[string]bool{}
+	for _, id := range ids {
+		if k := Letters(id); len(x.kinds[k]) > 0 {
+			held[k] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(held))
+}
+
 // Items gives how many IDs name an item of the project.
 func (x *Index) Items() int {
 	x.mu.RLock()
@@ -178,7 +202,7 @@ func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 			"give ids or prefix")
 	}
 	known, twice := s.x.Known(asked)
-	fields := map[string]any{FieldKnown: orNone(known), FieldTwice: twice, FieldAll: s.x.Items()}
+	fields := map[string]any{FieldKnown: orNone(known), FieldTwice: twice, FieldKinds: orNone(s.x.Kinds(asked)), FieldAll: s.x.Items()}
 	if prefix != "" {
 		used, count := s.x.Used(prefix, asked)
 		fields[FieldUsed], fields[FieldCount] = orNone(used), count
@@ -194,27 +218,27 @@ func orNone(l []string) []string {
 }
 
 // AskIDs asks items/ids on the hub h, as the element by, which of ids the project holds and which two items name.
-func AskIDs(h sio.Hub, by string, ids []string) (known []string, twice map[string][]string, err error) {
-	f, err := AskRecord[idsAnswer](h, by, "se", IDsName, map[string]any{"ids": ids})
-	return f.Known, f.Twice, err
+func AskIDs(h sio.Hub, by string, ids []string) (IDs, error) {
+	return AskRecord[IDs](h, by, "se", IDsName, map[string]any{"ids": ids})
 }
 
 // AskItems asks items/ids on the hub h, as the element by, how many items the project holds.
 func AskItems(h sio.Hub, by string) (int, error) {
-	f, err := AskRecord[idsAnswer](h, by, "se", IDsName, map[string]any{"ids": []string{}})
+	f, err := AskRecord[IDs](h, by, "se", IDsName, map[string]any{"ids": []string{}})
 	return f.Items, err
 }
 
 // AskUsed asks items/ids on the hub h, as the element by, which of ids are in use, and how many IDs of the prefix are.
 func AskUsed(h sio.Hub, by, prefix string, ids []string) (used []string, count int, err error) {
-	f, err := AskRecord[idsAnswer](h, by, "se", IDsName, map[string]any{"prefix": prefix, "ids": ids})
+	f, err := AskRecord[IDs](h, by, "se", IDsName, map[string]any{"prefix": prefix, "ids": ids})
 	return f.Used, f.Count, err
 }
 
-// idsAnswer is the answer of items/ids.
-type idsAnswer struct {
+// IDs is the answer of items/ids.
+type IDs struct {
 	Known []string            `json:"known"`
 	Twice map[string][]string `json:"twice"`
+	Kinds []string            `json:"kinds"`
 	Used  []string            `json:"used"`
 	Items int                 `json:"all"`
 	Count int                 `json:"count"`

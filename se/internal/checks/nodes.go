@@ -98,13 +98,16 @@ func plain(text string) string {
 // Link names what a node rests on, and why.
 type Link struct {
 	ID  string `json:"id"`
-	Why string `json:"why"` // "serves": it says so; "stands under": the section it is in
+	Why string `json:"why"` // whyServes: it says so; "stands under": the section it is in
 }
 
 const (
 	kindCode = "code"
 	kindTest = "test"
 )
+
+// whyServes is the Why of a link that the node itself names.
+const whyServes = "serves"
 
 // stage is the place of a kind in the order of work: what a person wants first, then what says how, then what does it.
 func stage(kind string) int {
@@ -144,7 +147,7 @@ func nodesOf(p string, b []byte) []Node {
 		for _, r := range items.Definitions(p, b) {
 			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own}
 			for _, id := range r.On {
-				n.rests(id, "serves")
+				n.rests(id, whyServes)
 			}
 			n.rests(r.Under, "stands under")
 			n.Hash = hashOf(plain(r.Text) + "\n" + strings.Join(r.On, ","))
@@ -164,9 +167,9 @@ func nodesOf(p string, b []byte) []Node {
 		for _, s := range testsIn(p, b) {
 			n := Node{ID: s.ID, Kind: kindTest, Path: p, Line: s.Line, Hash: s.Hash, Name: s.Name}
 			for _, id := range s.Serves {
-				n.rests(id, "serves")
+				n.rests(id, whyServes)
 			}
-			if len(n.On) > 0 {
+			if len(n.On) > 0 || n.Name != "" || testAt(p) == nil { // a file with no test in it, such as a helper, is none
 				out = append(out, n)
 			}
 		}
@@ -175,7 +178,7 @@ func nodesOf(p string, b []byte) []Node {
 	for _, l := range named {
 		for _, id := range ids(l) {
 			if !slices.ContainsFunc(out, func(t Node) bool { return slices.ContainsFunc(t.On, func(l Link) bool { return l.ID == id }) }) {
-				n.rests(id, "serves")
+				n.rests(id, whyServes)
 			}
 		}
 	}
