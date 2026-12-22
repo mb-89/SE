@@ -1,6 +1,8 @@
 package testsel
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -40,6 +42,27 @@ func TestWhyTheProjectsTestsDoNotRun(t *testing.T) {
 		}
 		if i == len(a.Warnings) || !strings.Contains(a.Warnings[i].Remedy, command) {
 			t.Errorf("%+v; want a warning on jest with the test command as its remedy", a)
+		}
+	})
+	t.Run("jest is there and does not start", func(t *testing.T) {
+		x, write, _ := feeWorld(t)
+		dir := t.TempDir()
+		for name, text := range map[string]string{"jest": "#!/no/such/node\n", "jest.cmd": "@node jest.js %*\r\n"} { // Windows takes the batch file
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		x.Programs = programs.Real{Dir: dir, Env: []string{"PATH=" + dir}}
+		write("web/a.test.js", "test('a', () => {});\n")
+		o, err := Select(x, "HEAD", []string{"web/a.test.js"}, "HEAD")
+		if err != nil || len(o.Stopped) > 0 || len(o.Notes) != 1 {
+			t.Fatalf("%+v, %v; want one warning, and nothing that stops a push", o, err)
+		}
+		if n := o.Notes[0]; !strings.HasPrefix(n.Cause, "javascript tests not run: jest ") || !strings.Contains(n.Remedy, command) {
+			t.Errorf("%+v; want a warning that names jest, with the test command as its remedy", n)
+		}
+		if why := o.Unproven([]string{"web/a.test.js"}); !strings.Contains(why, "jest ") {
+			t.Errorf("a push says %q; want the name of the tool", why)
 		}
 	})
 	t.Run("a language with no runner", func(t *testing.T) {

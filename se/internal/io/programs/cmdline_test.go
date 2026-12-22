@@ -1,10 +1,15 @@
 package programs
 
 import (
+	"errors"
 	"math/rand"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	sio "se/internal/io"
 )
 
 // argv splits a Windows command line as CommandLineToArgvW and the C runtime (since 2008) do. The first word is
@@ -194,5 +199,25 @@ func TestATestGetsNothingOfTheHub(t *testing.T) {
 				t.Errorf("%s gets %q; want the variables of the hub: %v", name, c.Env, want)
 			}
 		}
+	}
+}
+
+// A program that this machine cannot start counts as not installed, and its error says which one and why.
+func TestAProgramThatDoesNotStart(t *testing.T) {
+	batch := batchRefused("jest", `C:\npm\jest.cmd`)
+	var ref *sio.Refused
+	if !errors.Is(batch, sio.ErrNotInstalled) || !errors.As(batch, &ref) {
+		t.Errorf("a batch file: %v", batch)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, (Real{}).File("jest")), []byte("#!/no/such/node\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := Real{Dir: dir, Env: []string{"PATH=" + dir}}
+	if _, err := r.Run("jest", nil, ""); !errors.Is(err, sio.ErrNotInstalled) || !strings.HasPrefix(err.Error(), "jest does not start: ") {
+		t.Errorf("a file that does not run: %v", err)
+	}
+	if _, err := r.Run("jest", []string{"a\x00"}, ""); err == nil || errors.Is(err, sio.ErrNotInstalled) {
+		t.Errorf("an argument that no program can get: %v", err)
 	}
 }

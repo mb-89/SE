@@ -238,7 +238,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		case err != nil:
 			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
 			switch {
-			case tools()[l] != "" && cause == tools()[l]+" is not installed": // a tool of the project, which SE does not bring
+			case tools()[l] != "" && errors.Is(err, sio.ErrNotInstalled) && strings.HasPrefix(cause, tools()[l]+" "): // a tool of the project, which SE does not bring
 				remedy = "install " + tools()[l] + ", or name the command that runs the project's tests: " + SetCommand
 			case !ok:
 				remedy = "RUNME setup repair"
