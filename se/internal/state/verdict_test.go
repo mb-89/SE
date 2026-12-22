@@ -90,7 +90,7 @@ func TestNoVerdictBeforeThePreparation(t *testing.T) {
 	} {
 		x, tree, _ := chapter(t, "Verdict: passed, by the reviewer")
 		spoil(x, tree)
-		if a := Verdict(x, "gate-1", "passed", nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "1.2 is not done") {
+		if a := Verdict(x, "gate-1", "passed", nil, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "1.2 is not done") {
 			t.Errorf("%s: %+v", name, a)
 		}
 		if st, err := ReadStatus(x); err != nil || len(st.Judge) != 0 || st.Waits["gate-1"] != "1.2 is not done" {
