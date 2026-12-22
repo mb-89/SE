@@ -51,6 +51,7 @@
       "path": "README.md",
       "line": 1,
       "severity": "critical",
+      "cause": "the shell door is not in force",
       "remedy": "RUNME setup repair"
      }
     },

@@ -260,11 +260,18 @@ func shellExamples(t *testing.T) []example {
 		t.Fatal(err)
 	}
 	_ = names
+	offered := map[string]bool{}
+	for _, tool := range tools(t).Tools() {
+		offered[tool.Request] = true
+	}
 	w := c.Wiring
 	var out []example
 	for req, r := range doc.Requests {
 		if !slices.ContainsFunc(w.Followers(req), func(p msg.PortRef) bool { return p.Instance == "shell" }) {
-			continue // the shell does not call it: the line is another place's (se push is the agent's)
+			continue // the shell does not call it: the line is another place's
+		}
+		if !offered[req] {
+			continue // a port of a part that is not started yet: SE offers no command for it
 		}
 		for name, ex := range r.Examples {
 			w := words(ex.From.Line)
