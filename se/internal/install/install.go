@@ -561,7 +561,7 @@ func (s *setup) list() cli.Answer {
 		}
 	}
 	if ups := upgrades(s.x, s.l); len(ups) > 0 {
-		lines = append(lines, "upgrades: "+strings.Join(ups, ", "))
+		lines = append(lines, "upgrades: "+strings.Join(ups, ", ")+"; RUNME setup upgrade installs them")
 	}
 	return cli.Result(strings.Join(lines, "\n"))
 }
