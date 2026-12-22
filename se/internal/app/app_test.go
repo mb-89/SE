@@ -419,17 +419,6 @@ func TestNewerFormatsRefused(t *testing.T) {
 	}
 }
 
-// Finding 10 of the wave 3 review (C40, C31 use 3): `se bench` times the reference task and every use by the clock
-// port, so with the fake clock it takes the fake's reference time and does no work for the processor (before, it
-// ran the task for real: about 2.5 s, and the fake clock said 0.00 s).
-func TestBenchByTheClock(t *testing.T) {
-	x, _ := world(t, true)
-	code, out, errs := run(x, "", "bench")
-	if code != 0 || !strings.Contains(out, "reference task 2.00 s") {
-		t.Fatalf("%d %q %q", code, out, errs)
-	}
-}
-
 // An agent writes its files with shell commands too, which no hook sees: the end of a step checks what it commits, and
 // its answer names what it found. A rule of the whole tree is for se push and se check.
 func TestTheEndOfAStepChecksItsFiles(t *testing.T) {
@@ -633,7 +622,6 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		{"house-rules"},
 		{"correct", "no tabs"},
 		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
-		{"bench"},
 		{"config", "set", "rule.all.on", "false"},
 		{"config", "reset", "rule.all.on"},
 	}

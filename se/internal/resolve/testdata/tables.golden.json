@@ -45,7 +45,6 @@
     ]
   },
   "formats": {
-    ".se/bench/": "bench/1",
     ".se/corrections.yaml": "corrections/1",
     ".se/handover.md": "handover/1",
     ".se/io-suites.yaml": "io-suites/1",
@@ -74,7 +73,6 @@
     ".se/op.log",
     ".se/results/",
     ".se/load-ledger",
-    ".se/bench/",
     ".se/retros/",
     ".se/status.json",
     "se.local.yaml"
@@ -84,7 +82,6 @@
   },
   "owners": {
     ".gitignore": "E2 Session and state",
-    ".se/bench/": "E9 Learning",
     ".se/corrections.yaml": "E3 Guidance",
     ".se/findings": "E6 Checks",
     ".se/handover.md": "E2 Session and state",

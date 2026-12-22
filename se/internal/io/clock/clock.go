@@ -18,26 +18,10 @@ func (Real) Sleep(d time.Duration) { time.Sleep(d) }
 // After gives a channel that receives the time once d has passed.
 func (Real) After(d time.Duration) <-chan time.Time { return time.After(d) }
 
-// Reference runs the reference task of the bench (C31 use 3): fixed work for the processor (a chain of FNV-1a
-// steps), about 2 s on a normal machine, and gives the time it took.
-func (Real) Reference() time.Duration {
-	start := time.Now()
-	h := uint64(14695981039346656037)
-	for i := range uint64(2_000_000_000) {
-		h = (h ^ i) * 1099511628211
-	}
-	if h == 0 { // uses the result, so the compiler cannot drop the work
-		return 0
-	}
-	return time.Since(start)
-}
-
-// Fake is a clock that stands still until Advance, Set or Sleep. Its reference task does no work: it moves the clock
-// by the reference time (2 s unless SetReference changes it).
+// Fake is a clock that stands still until Advance, Set or Sleep.
 type Fake struct {
 	mu    sync.Mutex
 	t     time.Time
-	ref   time.Duration
 	waits []wait
 }
 
@@ -48,7 +32,7 @@ type wait struct {
 }
 
 // NewFake starts the clock at t (in UTC).
-func NewFake(t time.Time) *Fake { return &Fake{t: t.UTC(), ref: 2 * time.Second} }
+func NewFake(t time.Time) *Fake { return &Fake{t: t.UTC()} }
 
 func (f *Fake) Now() time.Time {
 	f.mu.Lock()
@@ -96,20 +80,4 @@ func (f *Fake) Set(t time.Time) {
 	f.t = t.UTC()
 	f.fire()
 	f.mu.Unlock()
-}
-
-// SetReference sets the time the reference task takes.
-func (f *Fake) SetReference(d time.Duration) {
-	f.mu.Lock()
-	f.ref = d
-	f.mu.Unlock()
-}
-
-// Reference moves the clock by the reference time and gives it.
-func (f *Fake) Reference() time.Duration {
-	f.mu.Lock()
-	d := f.ref
-	f.mu.Unlock()
-	f.Advance(d)
-	return d
 }

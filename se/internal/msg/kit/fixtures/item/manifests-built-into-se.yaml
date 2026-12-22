@@ -1214,9 +1214,6 @@
       obs:
         what: obs, obs-html and obs-html-style-generic, which build the page of the retro report (DEP6)
     owns:
-      - format: bench/1
-        local: true
-        path: .se/bench/
       - format: op-log/1
         local: true
         path: .se/op.log
@@ -1266,7 +1263,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: a38396cd39e6
+  hash: ca3b58bcf8ab
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item

@@ -361,9 +361,6 @@ type Clock interface {
 	Sleep(d time.Duration)
 	// After gives a channel that receives the time once d has passed (the fake: once its time has moved by d).
 	After(d time.Duration) <-chan time.Time
-	// Reference runs the reference task of the bench (C31 use 3, CR-4: fixed work for the processor, about 2 s on a
-	// normal machine) and gives the time it took (the fake: does no work, moves its time by a set time).
-	Reference() time.Duration
 }
 
 // Watcher (IT1.2) is the file watcher door: it reports the paths that change under a root while SE runs.

@@ -2905,7 +2905,7 @@
    }
   },
   "status": "ready",
-  "todo": "LN2: the overhaul does not run the benchmark, because a measurement of time costs tokens; its report names se bench under Not checked. The package that joins the two (BM) ports this case.",
+  "todo": "LN2: the overhaul runs no benchmark, because a measurement of time costs tokens. No part of SE compares the agent with a plain one.",
   "note": "The fixture of S7.r4: the third retro is an overhaul. The fake harness answers at once, so the percentage is not checked; the benchmark itself is timed for real at an overhaul (C31.u4, CR-13 part 2 #37). Two runs of the harness, one with the SE agent and one plain (lookback-1 #39).",
   "wave": 3
  },

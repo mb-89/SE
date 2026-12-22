@@ -36,9 +36,6 @@ type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 // The command line of the manifests (RG1.2) comes first. se mcp serves the agent tools of the manifests (RG1.3).
 func commands() map[string]command {
 	return map[string]command{
-		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return learn.Bench(x, args, foreign(x), benchUses())
-		},
 		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
 		"mcp":    serveMCP,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
@@ -80,26 +77,6 @@ func here(x sio.IO, source string) map[string]cli.Here {
 	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
 	add("release/start", "release", y, func(_ map[string]any, t cli.Term) cli.Answer { return land.Release(y, schema(), t) })
 	return out
-}
-
-// benchUses are the uses `se bench` times, with their limits (Q1).
-func benchUses() []learn.Use {
-	return []learn.Use{
-		{Name: "hook", Limit: 0.2, Run: func(x sio.IO) error {
-			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PostToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
-			if err == nil {
-				answer(x, ev) // the answer is timed, not used
-			}
-			return err
-		}},
-		{Name: "checkpoint", Limit: 1, Run: learn.BenchCommit},
-		{Name: "prose", Limit: 1, Run: func(x sio.IO) error { // the prose rules on a changed file (CR-13 #829)
-			b, err := x.Files.Read(learn.BenchSample)
-			checks.Prose(b)
-			return err
-		}},
-		{Name: "trace", Limit: 2}, // the bench has no run of the trace check yet
-	}
 }
 
 // foreign is "" in an SE project, else the se new that makes the place of the call one (C13, CR-9 K1).
