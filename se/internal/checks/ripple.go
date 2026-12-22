@@ -109,42 +109,53 @@ type past struct {
 
 // lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
 // the remote or, without one, here. On the dev branch itself with no remote it is the last merge of se push, else the
-// commit that made the repository an SE project. "" with no commit.
-func lastPush(g sio.VersionControl) (string, error) {
+// commit that made the repository an SE project. "" with no commit. A remote with no dev branch yet got no push: the dev
+// branch here counts then, and not the merge that se push is about to send. sure is false where Git did not answer on the way:
+// the commit can then be too new.
+func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
 	head, err := g.Head("HEAD")
 	if errors.Is(err, sio.ErrNotFound) {
-		return "", nil
+		return "", true, nil
 	}
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	branch, _ := g.Branch()
-	main, remote, err := g.DefaultBranch()
-	dev := ""
-	if err == nil && remote != "" {
-		dev = "refs/remotes/" + remote + "/" + main
-	} else if err == nil && branch != main {
-		dev = "refs/heads/" + main
+	branch, noBranch := g.Branch()
+	main, remote, noMain := g.DefaultBranch()
+	sure = noMain == nil
+	var devs []string
+	if noMain == nil && remote != "" {
+		devs = append(devs, "refs/remotes/"+remote+"/"+main)
 	}
-	if dev != "" {
-		if far, err := g.Head(dev); err == nil {
-			_, from, err := g.Trailed(far.ID+"..HEAD", FitsTrailer)
-			if err != nil {
-				return "", err
-			}
-			if len(from) == 0 {
-				return head.ID, nil // the dev branch has it all
-			}
-			return newest(g, from)
+	if noMain == nil && branch != main {
+		devs = append(devs, "refs/heads/"+main)
+	}
+	for _, dev := range devs {
+		far, err := g.Head(dev)
+		if err != nil {
+			sure = sure && errors.Is(err, sio.ErrNotFound)
+			continue
 		}
+		if noBranch != nil && far.ID == head.ID && dev == "refs/heads/"+main {
+			sure = false // no branch is checked out, as while se push checks its merge, or this is the dev branch and Git did not say so
+		}
+		_, from, err := g.Trailed(far.ID+"..HEAD", FitsTrailer)
+		if err != nil {
+			return "", false, err
+		}
+		if len(from) == 0 {
+			return head.ID, sure, nil // the dev branch has it all
+		}
+		id, err := newest(g, from)
+		return id, sure, err
 	}
 	log, err := g.Log("HEAD")
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	for i, c := range log {
 		if c.Trailers.Get("SE-Push-Dev") != "" {
-			return c.ID, nil
+			return c.ID, sure, nil
 		}
 		if !slices.Contains(c.Files, sio.ProjectFile) {
 			continue
@@ -155,10 +166,10 @@ func lastPush(g sio.VersionControl) (string, error) {
 			was, err = had(g, log[i+1].ID)
 		}
 		if err != nil || is && !was {
-			return c.ID, err
+			return c.ID, sure, err
 		}
 	}
-	return head.ID, nil // se.yaml is not committed yet
+	return head.ID, sure, nil // se.yaml is not committed yet
 }
 
 // newest gives the commit of ids that has the others behind it: where a branch began, and what it merged since.
@@ -210,7 +221,7 @@ func Line(x sio.IO) (id string, recorded bool, err error) {
 
 // settled gives the commit up to which nothing is open: the last push, or the line where that is newer. "" with no commit.
 func settled(x sio.IO) (string, error) {
-	base, err := lastPush(x.VCS)
+	base, _, err := lastPush(x.VCS)
 	if err != nil || base == "" {
 		return "", err
 	}
@@ -226,10 +237,10 @@ func settled(x sio.IO) (string, error) {
 }
 
 // settledFor gives the commit from which one rule asks more than of the code before it: the last push, or the line of that
-// rule where it is newer, the oldest one (state.HereFor). "" with no commit.
+// rule where it is newer, the oldest one (state.HereFor). "" with no commit, and where Git does not tell the last push.
 func settledFor(g sio.VersionControl, rule string) (string, error) {
-	base, err := lastPush(g)
-	if err != nil || base == "" {
+	base, sure, err := lastPush(g)
+	if err != nil || base == "" || !sure {
 		return "", err
 	}
 	cs, _, err := g.Trailed(base+"..HEAD", state.LookLine)

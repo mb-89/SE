@@ -32,11 +32,15 @@ func (t *checkRun) old(r rule, severity, p string, b []byte, found []Finding) []
 	if was == nil {
 		return nil
 	}
-	count := func(t *checkRun, p string, by int, n map[string]int) {
-		if b, err := t.read(p); err == nil {
-			for _, k := range r.places(t, p, b, r.find(t.x, t, p, b)) {
-				n[k] += by
-			}
+	unread := false // a file of now that does not read can hold a new place
+	count := func(run *checkRun, p string, by int, n map[string]int) {
+		b, err := run.read(p)
+		if err != nil {
+			unread = unread || run == t && !errors.Is(err, sio.ErrNotFound)
+			return
+		}
+		for _, k := range r.places(run, p, b, r.find(run.x, run, p, b)) {
+			n[k] += by
 		}
 	}
 	here := map[string]int{}
@@ -58,7 +62,7 @@ func (t *checkRun) old(r rule, severity, p string, b []byte, found []Finding) []
 				}
 			}
 		}
-		out[i] = more[k] <= 0
+		out[i] = more[k] <= 0 && !unread
 	}
 	return out
 }
@@ -157,6 +161,9 @@ func (t *checkRun) past(rule string) (*checkRun, error) {
 			return nil, err
 		}
 		t.pushed[rule] = rev
+	}
+	if rev == "" {
+		return nil, nil // nobody knows what is old, so nothing is
 	}
 	if was := t.was[rev]; was != nil {
 		return was, nil
