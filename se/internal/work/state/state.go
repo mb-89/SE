@@ -262,6 +262,16 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 		}
 	}
 	st.Gate = st.Gates(steps)
+	for _, s := range steps { // a verdict is on what the preparation handed over: with that step not done there is none
+		if i := slices.Index(st.Judge, s.ID); i >= 0 && st.Gate[s.ID] != GateOpen {
+			st.Judge = slices.Delete(st.Judge, i, i+1)
+			for _, in := range s.Inputs {
+				if !green[in] {
+					st.Waits[s.ID] = in + " is not done"
+				}
+			}
+		}
+	}
 	return nil
 }
 
