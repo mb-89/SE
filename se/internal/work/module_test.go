@@ -30,6 +30,7 @@ type bus struct {
 	vcOps   []string // the op of each vc/read ask (VC1.5)
 	vcRefs  []string // its ref
 	fails   string   // the op of vc/read that fails
+	commits bool     // the next comparison of the tree makes a checkpoint of 3.1 first
 	n       int      // the writes of changed and minute: the hub tells no value that is as before
 }
 
@@ -53,6 +54,11 @@ func newBus(t *testing.T, r *rig) *bus {
 			op, _ := r.Args["op"].(string)
 			ref, _ := r.Args["ref"].(string)
 			x.vcOps, x.vcRefs = append(x.vcOps, op), append(x.vcRefs, ref)
+			if op == "changed" && x.commits {
+				x.commits = false
+				r := x.rig
+				r.checkpoint("3.1", "# 3.1 again\n")
+			}
 			if op == x.fails {
 				return nil, errors.New("exit status 128")
 			}
@@ -377,6 +383,23 @@ func TestTheKeptHistoryTellsAsTheWhole(t *testing.T) {
 		if got == nil || !reflect.DeepEqual(*got, want) {
 			t.Errorf("%s: %+v; want %+v", c.name, got, want)
 		}
+	}
+}
+
+// What next/get reads of the history does not hide a commit that came while the states were derived.
+func TestACommitDuringTheDerivation(t *testing.T) {
+	r := newRig(t)
+	r.all()
+	x := newBus(t, r)
+	_ = r.tree.Seed(HandoverPath, []byte("---\nformat: handover/1\nhead: "+x.head()+"\n---\n"))
+	x.resolved()
+	x.start()
+	x.commits = true // a checkpoint of 3.1, after the module read the head
+	x.changed("3.1.md")
+	x.ask()
+	x.minute()
+	if want := (map[string]any{"3.1": "green", "3.2": "out of date", "3.3": "unknown"}); !reflect.DeepEqual(x.status(), want) {
+		t.Errorf("work/state %v; want %v", x.status(), want)
 	}
 }
 

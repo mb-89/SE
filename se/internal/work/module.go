@@ -43,6 +43,7 @@ type Module struct {
 	last   *state.States  // the states of the last derivation; nil: none yet
 	fault  *Fault         // why the last derivation failed; nil: it did not
 	past   readGit        // what is known of the history
+	at     tip            // the history that the last derivation read
 }
 
 // Serve answers next/get on the port until stop.
@@ -124,7 +125,7 @@ func (m *Module) moved() bool {
 	now, _ := HubGit{m.Port}.tip() // one commit, not the history (VC1.5)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.last == nil || now != m.past.tip
+	return m.last == nil || now != m.at
 }
 
 // Refresh writes work/state. With derive, it first derives the step states again from steps/resolved, the log and
@@ -297,6 +298,7 @@ func (m *Module) derive() error {
 			Remedy: "check that the Version control element runs, then ask again"}
 		return nil
 	}
+	m.at = g.tip
 	st, err := state.Read(steps, g, m.Files)
 	if err != nil {
 		m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(),
