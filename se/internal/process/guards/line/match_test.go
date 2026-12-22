@@ -35,6 +35,11 @@ func TestMatchSyntax(t *testing.T) {
 		{"git config core.hooksPath *", "git config --get core.hooksPath", false},
 		{"git config core.hooksPath *", "git config --unset core.hooksPath", false},
 		{"git push --force", "gitk push --force", false},
+		{"gh api */merge", "gh api -X PUT repos/o/r/pulls/1/merge", true},
+		{"gh api */merge", "gh api repos/o/r/merge/1", false},
+		{"curl */page/*/arm*", "curl -d x http://127.0.0.1:5/page/retro/arm?t=1", true},
+		{"curl */page/*/arm*", "curl http://127.0.0.1:5/page/retro?t=1", false},
+		{"curl */page/*/arm*", "curl http://127.0.0.1:5/arm/page/x", false},
 	} {
 		if got, _, _ := Match(c.match, strings.Fields(c.line), nil); got != c.want {
 			t.Errorf("Match(%q, %q) = %v; want %v", c.match, c.line, got, c.want)

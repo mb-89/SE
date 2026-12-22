@@ -20,6 +20,11 @@ import (
 	"se/internal/sedoc"
 )
 
+// Base is the look of a page that SE draws itself: its title, its bottom line and the bar with its button.
+//
+//go:embed base.css
+var Base string
+
 //go:embed page.css
 var css string
 
@@ -163,7 +168,7 @@ type Drawing struct {
 func Draw(d Drawing, tokens json.RawMessage) ([]byte, error) {
 	t := d.Template
 	s := sedoc.Shell{Doc: sedoc.Doc{Template: t.Ref(), ID: New, State: sedoc.Draft, Instance: map[string]any{}}, Title: "New " + t.Words,
-		Tokens: tokens, CSS: widgets.CSS + css}
+		Tokens: tokens, CSS: widgets.CSS + Base + css}
 	lead := "Fill each field of a " + t.Words + "."
 	if e := d.Existing; e != nil {
 		if e.Instance == nil {

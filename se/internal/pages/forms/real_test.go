@@ -185,10 +185,10 @@ func TestRealSend(t *testing.T) {
 		{"fill", at("title") + "textarea", "Typed"}, {"wait", "", "5500"}, {"value", at("title") + "textarea", ""},
 		{"click", "#se-act", ""}, {"says", "", "Name the file"},
 		{"fill", "#se-file", "docs/req/f31.md"}, {"fill", at("id") + "input", "31"}}, theRest()...), step{"click", "#se-act", ""}, step{"says", "", "needs a look"},
-		step{"value", at("id") + "input", ""}, step{"text", at("id") + ".err", ""}, step{"shot", "", shot(t, "send.png")},
+		step{"value", at("id") + "input", ""}, step{"text", at("id") + ".err", ""}, step{"count", ".dictate", ""}, step{"shot", "", shot(t, "send.png")},
 		step{"fill", at("id") + "input", "F31"}, step{"click", "#se-act", ""}, step{"says", "", "Saved 1 answer in docs/req/f31.md."},
 	)})[0]
-	if c := got.Count; len(c) != 3 || c[0] != "Typed" || c[1] != "31" || !strings.Contains(c[2].(string), "not allowed here") {
+	if c := got.Count; len(c) != 4 || c[3] == 0.0 || c[0] != "Typed" || c[1] != "31" || !strings.Contains(c[2].(string), "not allowed here") {
 		t.Errorf("%v", c)
 	}
 	if b, _ := w.tree.Read("docs/req/f31.md"); !strings.Contains(string(b), "id: F31") || !strings.Contains(string(b), "title: Typed") {

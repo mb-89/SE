@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -20,9 +21,10 @@ var ErrNoPage = errors.New("no such page")
 // Server serves the pages that SE draws itself to the browser of this machine (PG2.3), until #2661 gives them the local
 // door. It listens on a loopback port of its own from the first address on. Every address has a token.
 type Server struct {
-	Page  func(name, item string) ([]byte, error)        // the page, or ErrNoPage; item is what it changes, or ""
-	Send  func(name string, body []byte) ([]byte, error) // the answer to a page that was sent, both as JSON
-	Touch func()                                         // each request: SE does not stop idle under an open page; nil: nothing
+	Page  func(name, item string) ([]byte, error)              // the page, or ErrNoPage; item is what it changes, or ""
+	Post  func(name, verb string, body []byte) ([]byte, error) // the answer to what a page sent, both as JSON
+	Verbs []string                                             // what a page can send: /page/<name>/<verb>
+	Touch func()                                               // each request: SE does not stop idle under an open page; nil: nothing
 
 	mu    sync.Mutex
 	token string
@@ -68,7 +70,7 @@ func (s *Server) Close() {
 	}
 }
 
-// ServeHTTP gives a page, and takes one that was sent: GET /page/<name>, POST /page/<name>/send. Another Host than the
+// ServeHTTP gives a page, and takes one that was sent: GET /page/<name>, POST /page/<name>/<verb>. Another Host than the
 // server's is a page of somebody else that points here; without the token nobody gets anything.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
@@ -85,7 +87,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.Touch != nil {
 		s.Touch()
 	}
-	name, sent := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/page/"), "/send")
+	name, verb, sent := strings.Cut(strings.TrimPrefix(r.URL.Path, "/page/"), "/")
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer") // the address has the token
@@ -97,11 +99,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case !sent && r.Method == http.MethodGet:
 		out, err = s.Page(name, r.URL.Query().Get("item"))
-	case sent && r.Method == http.MethodPost && r.Header.Get("Content-Type") == "application/json":
+	case sent && slices.Contains(s.Verbs, verb) && r.Method == http.MethodPost && r.Header.Get("Content-Type") == "application/json":
 		var body []byte
 		if body, err = io.ReadAll(http.MaxBytesReader(w, r.Body, maxPage)); err == nil {
 			kind = "application/json"
-			out, err = s.Send(name, body)
+			out, err = s.Post(name, verb, body)
 		}
 	default:
 		http.Error(w, "a page is read, and its answers are sent as JSON", http.StatusMethodNotAllowed)

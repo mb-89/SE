@@ -98,13 +98,14 @@ func (e Entry) Meets(args []string, vars map[string]string) (Entry, bool) {
 	return e, true
 }
 
-// special says whether a word of a match is no plain word: an option, `*`, `+*` or a branch.
+// special says whether a word of a match is no plain word: an option, one with a `*`, or a branch.
 func special(w string) bool {
-	return strings.HasPrefix(w, "-") || w == "*" || w == "+*" || w == devBranch || w == relBranch
+	return strings.HasPrefix(w, "-") || strings.Contains(w, "*") || w == devBranch || w == relBranch
 }
 
 // wordIs says whether the argument a is the word w of a match: `*` is any argument that is no option, `+*` one that
-// starts with +, `*/x` one that ends in /x (the path of an API); a long option is also a start of it longer than half of it (git takes a unique start, --no-verif),
+// starts with +, and in any other word each `*` is any text: `*/x` ends in /x (the path of an API), `*/page/*/arm*`
+// names an address; a long option is also a start of it longer than half of it (git takes a unique start, --no-verif),
 // with or without =value; a word is the same word, case aside (git's keys ignore case).
 func wordIs(w, a string) bool {
 	switch {
@@ -112,13 +113,26 @@ func wordIs(w, a string) bool {
 		return !strings.HasPrefix(a, "-")
 	case w == "+*":
 		return strings.HasPrefix(a, "+")
-	case strings.HasPrefix(w, "*/"):
-		return strings.HasSuffix(a, w[1:])
+	case strings.Contains(w, "*"):
+		return texts(strings.Split(w, "*"), a)
 	case strings.HasPrefix(w, "--") && strings.HasPrefix(a, "--"):
 		a, _, _ = strings.Cut(a, "=")
 		return len(a) > len(w)/2 && strings.HasPrefix(w, a)
 	}
 	return strings.EqualFold(w, a)
+}
+
+// texts says whether a has the parts in this order with any text between them: it starts with the first and ends with the
+// last.
+func texts(parts []string, a string) bool {
+	last := len(parts) - 1
+	a, ok := strings.CutPrefix(a, parts[0])
+	for _, p := range parts[1:last] {
+		if ok {
+			_, a, ok = strings.Cut(a, p)
+		}
+	}
+	return ok && strings.HasSuffix(a, parts[last])
 }
 
 // configured says whether git gets the setting key for the command: by -c or --config-env (configs, as gitSub gives

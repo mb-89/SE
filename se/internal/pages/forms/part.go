@@ -13,12 +13,15 @@ import (
 	"se/internal/io/browser"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/pages"
+	"se/internal/pages/acts"
 	"se/internal/pages/data"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/process/pages/decide"
 	"se/process/pages/form"
 	"se/std"
 )
@@ -29,9 +32,17 @@ const (
 	ShowName = "pages/show" // serves a page
 )
 
-// Run is the part of the module pages (PG2.2, PG2.3): in each workspace that the hub opens, it serves the form pages, makes
-// their snapshots and takes the forms that come back.
-func Run(h module.Host) (func(), error) {
+// Run is the part of the module pages with the forms alone.
+func Run(h module.Host) (func(), error) { return Part()(h) }
+
+// Part gives the part of the module pages (PG2.2, PG2.3, PG4): in each workspace that the hub opens, it serves the form
+// pages and the pages of decisions, makes their snapshots and takes the forms that come back. The program hands in the
+// decisions of other modules: more gives the pages of the workspace at top, whose files it reaches by its doors.
+func Part(more ...func(top string, tree sio.Files) []data.Page) module.Part {
+	return func(h module.Host) (func(), error) { return run(h, more) }
+}
+
+func run(h module.Host, more []func(top string, tree sio.Files) []data.Page) (func(), error) {
 	owned := resolve.BuiltinTable()
 	h.Each(func(top string, hb sio.Hub) func() {
 		p, err := hb.Port(pages.ModuleName)
@@ -40,6 +51,10 @@ func Run(h module.Host) (func(), error) {
 		}
 		w := &Workspace{Port: p, Files: files.Real{Root: top, Memory: h.Memory, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local}}, Touch: h.Touch, Clock: clock.Real{},
 			Browse: func(url string) bool { return browser.Open(runtime.GOOS, h.Env, url) }}
+		w.Name = func() string { name, _, _ := vcs.RealIdentity{Dir: top}.Identity(); return name }
+		for _, f := range more {
+			w.More = append(w.More, f(top, w.Files)...)
+		}
 		stop, err := w.Serve()
 		if err != nil {
 			return func() {}
@@ -55,6 +70,8 @@ type Workspace struct {
 	Files  sio.Files
 	Touch  func()
 	Clock  sio.Clock
+	Name   func() string         // the person as Git knows them; nil: nobody asks
+	More   []data.Page           // the pages of decisions
 	Browse func(url string) bool // opens an address in the person's browser; false: there is none
 
 	mu    sync.Mutex
@@ -125,6 +142,9 @@ func (w *Workspace) load() error {
 	if err != nil {
 		return err
 	}
+	for _, p := range w.More {
+		ps = append(ps, decide.Page(p, in.Tokens))
+	}
 	list := &data.List{}
 	for _, p := range ps {
 		if err := list.Register(p); err != nil {
@@ -132,8 +152,15 @@ func (w *Workspace) load() error {
 		}
 	}
 	w.list, w.in = list, in
-	w.serve = (&served{&w.busy, list, in, w.reader(&msg.Request{Actor: "person", Proof: "page button"})}).server(w.Touch)
+	w.serve = (&served{&w.busy, list, in, w.reader(&msg.Request{Actor: "person", Proof: "page button"}),
+		&acts.Module{Page: list.Get, Name: w.Name, Clock: w.Clock, Log: w.log}}).server(w.Touch)
 	return nil
+}
+
+// log writes one line in the log for a press on a page.
+func (w *Workspace) log(text string) error {
+	_, err := w.Port.Call("log/append", &msg.Log{Session: "page", Kind: "operation", Text: text})
+	return err
 }
 
 // Shipped gives the templates that have a form: each folder of se-std with a content.cue, the items by their bare names,

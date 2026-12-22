@@ -11,8 +11,8 @@ commands:
       tool: gives the agent the link of the cockpit
     request: pages/open
   - name: open
-    purpose: open the form of a template in the browser
-    help: Opens a form page of SE, such as form-requirement. You fill it and press Send - SE checks your answers at once and marks a wrong one at its field. With --item it changes a document or item that is there. An unknown name lists the pages.
+    purpose: open a form or a page of decisions in the browser
+    help: Opens a page of SE, such as form-requirement. You fill a form and press Send - SE checks your answers at once and marks a wrong one at its field. With --item it changes a document or item that is there. On a page of decisions you choose, press Send and then Confirm. An unknown name lists the pages.
     places:
       shell: serves the page and opens it in the browser
       tool: serves the page and opens it in the browser of the person
@@ -58,11 +58,35 @@ commands:
       - name: to
         type: text
         help: the Markdown file of a new document or item, for example docs/store.md
+sentinel:
+  - name: pages.act-forge
+    help: A press on a page of SE is the act of a person. An agent that sends one from a command would act in the name of the person.
+    match:
+      - {pattern: "curl */page/*/arm*", cause: "curl sends a press on a page of SE"}
+      - {pattern: "curl */page/*/confirm*", cause: "curl sends a press on a page of SE"}
+      - {pattern: "wget */page/*/arm*", cause: "wget sends a press on a page of SE"}
+      - {pattern: "wget */page/*/confirm*", cause: "wget sends a press on a page of SE"}
+      - {pattern: "node */page/*/arm*", cause: "node sends a press on a page of SE"}
+      - {pattern: "node */page/*/confirm*", cause: "node sends a press on a page of SE"}
+      - {pattern: "python */page/*/arm*", cause: "python sends a press on a page of SE"}
+      - {pattern: "python */page/*/confirm*", cause: "python sends a press on a page of SE"}
+      - {pattern: "python3 */page/*/arm*", cause: "python3 sends a press on a page of SE"}
+      - {pattern: "python3 */page/*/confirm*", cause: "python3 sends a press on a page of SE"}
+      - {pattern: "pwsh */page/*/arm*", cause: "pwsh sends a press on a page of SE"}
+      - {pattern: "pwsh */page/*/confirm*", cause: "pwsh sends a press on a page of SE"}
+      - {pattern: "powershell */page/*/arm*", cause: "powershell sends a press on a page of SE"}
+      - {pattern: "powershell */page/*/confirm*", cause: "powershell sends a press on a page of SE"}
+    expectation: only the person presses a button on a page of SE
+    remedy: ask the person to press the button on the page
 help:
   - topic: cockpit
     kind: term
     text: The cockpit is the set of pages where you read and decide - the queue, the trace, the plan, the progress map, the reviews and the settings view.
     see: [cockpit]
+  - topic: decide on a page
+    kind: term
+    text: On some pages you decide. You choose, press Send and then Confirm. SE writes down your name as Git knows it and the time. In a file that somebody sent you the buttons are off.
+    see: [open]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

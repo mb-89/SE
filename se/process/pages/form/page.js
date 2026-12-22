@@ -57,6 +57,7 @@
           history.replaceState(null, '', at);
         }
         if (!got.page) { act.disabled = false; say(got.says, true); return; }
+        delete window.SEDictate; // the window stays, and the new page needs its microphones
         document.open();
         document.write(got.page);
         document.close();

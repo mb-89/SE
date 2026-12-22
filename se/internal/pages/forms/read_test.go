@@ -17,6 +17,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/pages"
+	"se/internal/pages/data"
 	"se/internal/pages/forms/widgets"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -33,7 +34,7 @@ type world struct {
 	tree  *files.Fake
 }
 
-func newWorld(t *testing.T, project map[string]string) *world {
+func newWorld(t *testing.T, project map[string]string, more ...data.Page) *world {
 	t.Helper()
 	table := resolve.BuiltinTable()
 	owners := files.Owners(maps.Clone(table.Owners))
@@ -72,7 +73,7 @@ func newWorld(t *testing.T, project map[string]string) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
-	w := &Workspace{Port: port(pages.ModuleName), Files: tree, Clock: now}
+	w := &Workspace{Port: port(pages.ModuleName), Files: tree, Clock: now, More: more, Name: func() string { return "Ana Example" }}
 	if stop, err = w.Serve(); err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 
 	"se/internal/io/browser"
 	"se/internal/msg"
+	"se/internal/pages/acts"
 	"se/internal/pages/data"
 	"se/process/pages/form"
 )
@@ -17,11 +18,12 @@ type served struct {
 	pages  *data.List
 	in     form.Input
 	reader *Module
+	acts   *acts.Module
 }
 
 // server gives the door for them.
 func (s *served) server(touch func()) *browser.Server {
-	return &browser.Server{Page: s.page, Send: s.answer, Touch: touch}
+	return &browser.Server{Page: s.page, Post: s.post, Verbs: []string{"send", "arm", "confirm"}, Touch: touch}
 }
 
 func (s *served) page(name, item string) ([]byte, error) {
@@ -34,9 +36,17 @@ func (s *served) page(name, item string) ([]byte, error) {
 	return p.Bytes(data.Ask{Served: true}, map[string]string{form.Item: item})
 }
 
-func (s *served) answer(name string, body []byte) ([]byte, error) {
-	if _, ok := s.pages.Get(name); !ok {
+// post takes what a page sent: the answers of a form, or the two presses of a decision (PG4).
+func (s *served) post(name, verb string, body []byte) ([]byte, error) {
+	p, ok := s.pages.Get(name)
+	if !ok || (verb == "send") != (p.Decisions == nil) {
 		return nil, browser.ErrNoPage
+	}
+	switch verb {
+	case "arm":
+		return s.arm(name, body)
+	case "confirm":
+		return s.confirm(p, body)
 	}
 	var in struct{ Page, To string }
 	if err := json.Unmarshal(body, &in); err != nil {

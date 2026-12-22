@@ -25,7 +25,7 @@ type Decision struct {
 	Suggest   string   // the ID of the option that SE recommends; "" for none
 	Acts      []string // what the person may do: ActBless, ActDecline, ActAsk and ActPick
 	Button    string   // the words of the yes, such as "Bless gate 3"; "" is "Bless"
-	Reason    string   // the label of a text that a yes or a no needs; "" for none. A question always needs its text
+	Reason    string   // the label of a text that a yes needs too; "" for none. A no and a question always need theirs
 	Direct    bool     // the button says it all: one press, and no panel
 	Off       string   // why it cannot be decided now; "" when it can
 	Version   string   // a hash of what the person sees: an answer to another version is refused
@@ -85,6 +85,8 @@ func Judge(ds []Decision, a Answer) *msg.Refusal {
 		return no("this decision does not take the answer "+a.Act, "one of "+strings.Join(d.Acts, ", "), "open the page again")
 	case a.Act == ActAsk && text == "":
 		return no("the question is empty", "a question in words", "write your question")
+	case a.Act == ActDecline && text == "":
+		return no("the reason of the no is missing", "a no says why", "write why not")
 	case a.Closes() && d.Reason != "" && text == "":
 		return no("a text is missing: "+d.Reason, "a text beside the choice", "write it")
 	case a.Act == ActPick && (!has(a.Option) || a.Option == d.Suggest):

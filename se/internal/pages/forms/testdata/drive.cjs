@@ -13,7 +13,7 @@ const speech = words => {
 const none = () => { delete window.SpeechRecognition; window.SpeechRecognition = undefined; window.webkitSpeechRecognition = undefined; };
 
 const run = async (browser, job) => {
-    const context = await browser.newContext({viewport: {width: job.width || 412, height: 900}, acceptDownloads: true});
+    const context = await browser.newContext({timezoneId: "UTC", viewport: {width: job.width || 412, height: 900}, acceptDownloads: true});
     context.setDefaultTimeout(8000);
     if (job.offline) await context.setOffline(true);
     await context.addInitScript(() => { window.showSaveFilePicker = undefined; });
@@ -29,6 +29,9 @@ const run = async (browser, job) => {
         if (s.do === "fill") await at.fill(s.text);
         if (s.do === "select") await at.selectOption({label: s.text});
         if (s.do === "check") await at.check();
+        if (s.do === "focus") await at.focus();
+        if (s.do === "press") await page.keyboard.press(s.text);
+        if (s.do === "view") await page.screenshot({path: s.text});
         if (s.do === "click") await at.click();
         if (s.do === "wait") await page.waitForTimeout(Number(s.text));
         if (s.do === "says") await page.waitForFunction(w => document.getElementById("se-says")?.textContent.includes(w), s.text, {timeout: 8000});
@@ -42,7 +45,7 @@ const run = async (browser, job) => {
         }
         if (s.do === "open") await page.goto("file://" + s.text);
     }
-    out.read = await page.evaluate(() => JSON.stringify(window.SEForm.read()));
+    out.read = await page.evaluate(() => window.SEForm ? JSON.stringify(window.SEForm.read()) : "");
     out.says = await page.evaluate(() => document.getElementById("se-says").textContent);
     out.scroll = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     out.address = page.url();

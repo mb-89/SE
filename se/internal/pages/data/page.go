@@ -42,10 +42,12 @@ type Page struct {
 	Bytes    func(ask Ask, choices map[string]string) ([]byte, error)
 	Rule     Rule // what a snapshot holds; nil: the page cannot be snapshotted (D12)
 
-	// Decisions gives what a Ready page asks the person to decide (PG4). It is read again at each press. Decide takes the
-	// answers of one press: it does the good ones, and gives an outcome for each.
-	Decisions func(Ask) ([]Decision, error)
-	Decide    func(Who, []Answer) ([]Outcome, error)
+	// Of a page of decisions (PG4): its title and the first words of its bottom line. Decisions gives what it asks the person
+	// to decide, and is read again at each press. Decide takes the answers of one press: it does the good ones, and gives an
+	// outcome for each.
+	Title, Lead string
+	Decisions   func(Ask) ([]Decision, error)
+	Decide      func(Who, []Answer) ([]Outcome, error)
 }
 
 // Question is one question a rule asks the person before a snapshot (D13).
