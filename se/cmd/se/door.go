@@ -27,7 +27,8 @@ import (
 	"se/internal/state"
 )
 
-// localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
+// localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route and the
+// route of the language server. The program
 // hands it to hub.Serve; the hub names neither (DEC-U88).
 func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 	return func(h hub.Host) (func(), error) {
@@ -108,8 +109,13 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			mu.Unlock()
 			return p, true
 		}}
-		return localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
+		editors := languageServer(h, env)
+		stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, h.Touch,
 			func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
+		return func() { // first the posts that wait for a finding: the door waits for each post in hand
+			editors.Close()
+			stop()
+		}, err
 	}
 }
 
