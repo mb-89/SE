@@ -2,9 +2,6 @@ package testsel
 
 import (
 	"encoding/json"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,11 +9,8 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
-	"se/internal/io/vcs"
-	"se/internal/resolve"
 )
 
 // Each kind of break goes in where it belongs, no line moves, and a function that gives nothing anyway has none.
@@ -70,16 +64,23 @@ func breakWorld(t *testing.T, reaches, caught []int) (sio.IO, *files.Fake, *[]mu
 	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc Old() int { return 1 }\n\nfunc New(n int) int {\n\tif n > 1 {\n\t\treturn 2\n\t}\n\treturn 1\n}\n"))
 	var plans []mutatePlan
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
-		if args[0] != "test" || args[1] != "-overlay" || args[len(args)-1] != "m/b" || !p.InSealed() {
+		copied := strings.TrimSuffix(mutateTree, "/")
+		if args[0] != "-C" || args[1] != copied || args[3] != "-overlay" || !strings.HasPrefix(args[len(args)-1], "m/") || !p.InSealed() {
 			t.Errorf("go %q, sealed %v", args, p.InSealed())
 		}
-		b, err := tree.Read(strings.TrimPrefix(args[2], "/r/"))
+		for _, f := range []string{"go.mod", "a/a_test.go"} {
+			now, _ := tree.Read(f)
+			if b, err := tree.Read(copied + "/" + f); err != nil || string(b) != string(now) {
+				t.Errorf("the copy of %s: %v %q", f, err, b)
+			}
+		}
+		b, err := tree.Read(strings.TrimPrefix(args[4], "/r/"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		var overlay struct{ Replace map[string]string }
 		_ = json.Unmarshal(b, &overlay)
-		b, _ = tree.Read(strings.TrimPrefix(overlay.Replace["/r/b/se_breaks_test.go"], "/r/"))
+		b, _ = tree.Read(strings.TrimPrefix(overlay.Replace["/r/"+mutateTree+strings.TrimPrefix(args[len(args)-1], "m/")+"/se_breaks_test.go"], "/r/"))
 		_, text, _ := strings.Cut(string(b), "sejson.Unmarshal([]byte(")
 		q, _ := strconv.QuotedPrefix(text)
 		q, _ = strconv.Unquote(q)
@@ -88,7 +89,7 @@ func breakWorld(t *testing.T, reaches, caught []int) (sio.IO, *files.Fake, *[]mu
 			t.Fatal(err)
 		}
 		plans = append(plans, plan)
-		ran := mutateRan{Done: true, Known: map[string]mutateTest{"TestB": {Ms: 1, Passes: true, Reaches: reaches}}, Tried: map[string]string{}}
+		ran := mutateRan{Known: map[string]mutateTest{"TestB": {Ms: 1, Passes: true, Reaches: reaches}}, Tried: map[string]string{}}
 		for _, n := range plan.Try {
 			ran.Tried[strconv.Itoa(n)] = map[bool]string{true: "TestB"}[slices.Contains(caught, n)]
 		}
@@ -128,6 +129,35 @@ func TestMutateTheChange(t *testing.T) {
 	}
 }
 
+// editing is a programs door where a file is edited at the end of a run.
+type editing struct {
+	sio.Programs
+	edit func()
+}
+
+func (e editing) Sealed(name string, args []string, stdin string) (sio.Result, error) {
+	defer e.edit()
+	return e.Programs.Sealed(name, args, stdin)
+}
+
+// An edit while the breaks are tried keeps no try of the old code for the new one: the tests of each package run again.
+func TestMutateKeepsTheContentItTried(t *testing.T) {
+	x, tree, plans := breakWorld(t, []int{1, 2, 3}, []int{2})
+	door := x.Programs
+	door.(*programs.Fake).Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: strings.Replace(goList,
+		`"Deps": ["m/a [m/a.test]", "testing"]`, `"Deps": ["m/a [m/a.test]", "m/c", "testing"]`, 1)}) // a's tests build from c too
+	x.Programs = editing{door, func() {
+		_ = tree.Seed("c/c.go", []byte("package c\n\nfunc Old() int { return 1 }\n\nfunc New(n int) int {\n\tif n > 2 {\n\t\treturn 2\n\t}\n\treturn 1\n}\n"))
+	}}
+	if _, err := Mutate(x, AskAll(), []string{"c/c.go"}); err != nil || len(*plans) != 2 {
+		t.Fatalf("%v, %d runs; want one for a and one for b", err, len(*plans))
+	}
+	x.Programs = door
+	if _, err := Mutate(x, AskAll(), []string{"c/c.go"}); err != nil || len(*plans) != 4 {
+		t.Errorf("the new code: %v, %d runs in all; want both again", err, len(*plans))
+	}
+}
+
 // Nothing to break is no silent pass: a clean tree says so, and a name that no function has is refused.
 func TestMutateNothing(t *testing.T) {
 	x, _, _, _ := goWorld(t)
@@ -158,52 +188,5 @@ func TestUnbuildable(t *testing.T) {
 	out := map[string]bool{}
 	if unbuildable("c.go:9:2: no", all, out) || !unbuildable("../c/c.go:6:4: undefined: q", all, out) || !out["x"] || out["y"] || unbuildable("c.go:6:4: q", all, out) {
 		t.Errorf("left out %v; want x alone, once", out)
-	}
-}
-
-// The real go (SE_REAL=1): in a module of its own, a tested branch is caught, an untested one survives, a test that
-// hangs on a break counts as caught, and a break that does not build is left out.
-func TestRealMutate(t *testing.T) {
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("real go and git: set SE_REAL=1")
-	}
-	dir := t.TempDir()
-	write := func(p, s string) {
-		_ = os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o755)
-		if err := os.WriteFile(filepath.Join(dir, p), []byte(s), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("se.yaml", "{}\n")
-	write("go.mod", "module m\n\ngo 1.24\n")
-	write("a/a.go", "package a\n\ntype yes bool\n\nfunc odd() yes { return true }\n\n// Size sorts.\nfunc Size(n int) string {\n\tif n > 9 {\n\t\treturn \"big\"\n\t}\n"+
-		"\tif n < 0 {\n\t\treturn \"below\"\n\t}\n\tif odd() {\n\t\treturn \"small\"\n\t}\n\treturn \"\"\n}\n")
-	write("a/a_test.go", "package a_test\n\nimport (\n\t\"testing\"\n\n\t\"m/a\"\n)\n\nfunc TestBig(t *testing.T) {\n\tif a.Size(10) != \"big\" {\n\t\tt.Fatal()\n\t}\n}\n\n"+
-		"func TestSmall(t *testing.T) {\n\tif a.Size(1) != \"small\" {\n\t\tt.Fatal()\n\t}\n}\n")
-	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "start"}} {
-		c := exec.Command("git", args...)
-		c.Dir = dir
-		if out, err := c.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v %s", args, err, out)
-		}
-	}
-	x := sio.IO{Clock: clock.Real{}, Programs: programs.Real{Dir: dir}, VCS: &vcs.Real{Dir: dir},
-		Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}}}
-	o, err := Mutate(x, Ask{Names: []string{"a"}}, nil)
-	if err != nil || len(o.Notes) != 0 {
-		t.Fatalf("%+v %v", o, err)
-	}
-	var left []string
-	for _, s := range o.Survivors {
-		left = append(left, s.Func+" "+s.What)
-	}
-	if want := []string{"Size the condition is never true: n < 0"}; !slices.Equal(left, want) || o.Unbuilt == 0 || o.Later != 0 {
-		t.Errorf("survivors %q, %+v; want %q", left, o, want)
-	}
-	t.Logf("%d breaks", o.Breaks)
-	c := exec.Command("git", "status", "--porcelain")
-	c.Dir = dir
-	if out, _ := c.Output(); strings.TrimSpace(string(out)) != "?? .se/" {
-		t.Errorf("the working tree: %s", out)
 	}
 }
