@@ -71,6 +71,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `findings/install` | value | finding | install | agent, pages, shell, work | 1 | 0 |
 | `findings/items` | value | finding | items | agent, pages, shell, work | 1 | 0 |
 | `findings/process` | value | finding | process | agent, pages, shell, work | 1 | 0 |
+| `findings/settings` | value | finding | settings | agent, pages, shell, work | 1 | 0 |
 | `findings/work` | value | finding | work | agent, pages, shell | 1 | 0 |
 | `gate/verdict` | request (act) | request → verdict | process | pages | 3 | 1 |
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 1 | 2 |
@@ -1076,7 +1077,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### settings (Settings): 31 tests
+### settings (Settings): 32 tests
 
 - `cfg/get`
   - Answers example "one key": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1099,6 +1100,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses an agent (F64): example "a component off for the project" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses an agent (F64): example "the deadline" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `findings/settings`
+  - Writes the default: with only the inputs of the default, the value equals the default
+  - Writes within the invariant: the kit checks every message the instance writes
 - `guard/check`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a force push by the agent": the fake responder gives it; the caller does not fail

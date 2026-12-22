@@ -62,7 +62,7 @@ func sample(t *testing.T, n int) (sio.IO, *countingFiles, *countingVCS, []string
 // CK1.6 T1 (card): a run over the whole project reads the tree once and each Markdown and code file once.
 func TestTreeReadOnce(t *testing.T) {
 	x, cf, cv, ps := sample(t, 20)
-	if _, _, err := Paths(x, "", ps); err != nil {
+	if _, err := Paths(x, "", ps); err != nil {
 		t.Fatal(err)
 	}
 	if cv.trees != 1 {
@@ -78,17 +78,17 @@ func TestTreeReadOnce(t *testing.T) {
 // CK1.6 T2 (card): the findings are the ones of the file-by-file runs, as a set.
 func TestFindingsUnchanged(t *testing.T) {
 	x, _, _, ps := sample(t, 20)
-	all, _, err := Paths(x, "", ps)
+	res, err := Paths(x, "", ps)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var one []Finding
 	for _, p := range ps {
-		fs, _, err := Paths(x, "", []string{p})
+		run, err := Paths(x, "", []string{p})
 		if err != nil {
 			t.Fatal(err)
 		}
-		one = append(one, fs...)
+		one = append(one, run.Found...)
 	}
 	key := func(fs []Finding) []string {
 		var out []string
@@ -98,8 +98,8 @@ func TestFindingsUnchanged(t *testing.T) {
 		slices.Sort(out)
 		return out
 	}
-	if !slices.Equal(key(all), key(one)) {
-		t.Errorf("one run gave %v; the file-by-file runs gave %v", key(all), key(one))
+	if !slices.Equal(key(res.Found), key(one)) {
+		t.Errorf("one run gave %v; the file-by-file runs gave %v", key(res.Found), key(one))
 	}
 }
 
@@ -107,7 +107,7 @@ func TestFindingsUnchanged(t *testing.T) {
 func TestCheckCostLinear(t *testing.T) {
 	reads := func(n int) int {
 		x, cf, _, ps := sample(t, n)
-		if _, _, err := Paths(x, "", ps); err != nil {
+		if _, err := Paths(x, "", ps); err != nil {
 			t.Fatal(err)
 		}
 		sum := 0
@@ -163,7 +163,7 @@ func TestOneFindingsWritePerRun(t *testing.T) {
 	x.Hub = kvHub(t)
 	cl := &countingLock{Files: x.Files}
 	x.Files = cl
-	found, _, err := Paths(x, "", ps)
+	res, err := Paths(x, "", ps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestOneFindingsWritePerRun(t *testing.T) {
 		t.Errorf("the findings set was written %d times; want once per run", cl.updates)
 	}
 	o, err := Open(x)
-	if err != nil || len(o.Findings) != len(found) {
-		t.Errorf("open findings %d (%v); want the %d the run found", len(o.Findings), err, len(found))
+	if err != nil || len(o.Findings) != len(res.Found) {
+		t.Errorf("open findings %d (%v); want the %d the run found", len(o.Findings), err, len(res.Found))
 	}
 }

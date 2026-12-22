@@ -54,6 +54,8 @@ type Action struct {
 	Act string `json:"act,omitzero"`
 
 	Proof string `json:"proof,omitzero"`
+
+	Session string `json:"session,omitzero"`
 }
 
 type Verdict struct {
@@ -203,6 +205,8 @@ type Settings struct {
 	Why string `json:"why,omitzero"`
 
 	Was any/* CUE top */ `json:"was,omitzero"`
+
+	Session string `json:"session,omitzero"`
 }
 
 type Step struct {

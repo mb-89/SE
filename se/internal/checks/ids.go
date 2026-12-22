@@ -28,7 +28,9 @@ func (t *treeIndex) duplicates(x sio.IO) []vc.Duplicate {
 	if !t.dupsRead {
 		t.dupsRead = true
 		t.build()
-		t.dups, _ = vc.Duplicates(indexed{x.Files, t}, headOnce{x.VCS, t}) // each file read once per run (CK1.6)
+		var err error
+		t.dups, err = vc.Duplicates(indexed{x.Files, t}, headOnce{x.VCS, t}) // each file read once per run (CK1.6)
+		t.miss("ids-001", err)
 	}
 	return t.dups
 }
@@ -64,11 +66,11 @@ func (t *treeIndex) idState(x sio.IO) (map[string]bool, map[string]bool) {
 	if !t.idRead {
 		t.idRead = true
 		t.ledger, _ = vc.Taken(x.Files)
+		ch, _, err := sinceHead(x.VCS)
+		t.miss("ids-002", err)
 		t.changed = map[string]bool{}
-		if ch, err := x.VCS.Changed("HEAD"); err == nil {
-			for _, p := range ch {
-				t.changed[p] = true
-			}
+		for _, p := range ch {
+			t.changed[p] = true
 		}
 	}
 	return t.ledger, t.changed

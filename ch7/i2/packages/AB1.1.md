@@ -76,13 +76,13 @@ Programs are `<install>/bin/se-hook` (AB1.2, reads the event name from standard 
 | SessionStart | all | `se hook SessionStart` | Old start state (`state.Start`). |
 | SessionStart | all | `se-hook` | `session/events` (AB1.2) and the start notice (AB1.3). |
 | UserPromptExpansion | all | `se-hook` | Typed commands (AB6). Replaces today's `se hook UserPromptExpansion`, so a `/se:cfg set` runs once. |
-| UserPromptSubmit | all | `se-hook` | AB6's note to the agent (AB6 finding). |
-| PreToolUse | all | `hooks/pre.sh` | Today's guards (`checks.Guard`). |
+| UserPromptSubmit | all | `se-hook` | AB6's note to the agent (AB6 finding), and a typed `/se-config` (C33). |
+| PreToolUse | `Bash\|Write\|Edit\|MultiEdit\|NotebookEdit` | `hooks/pre.sh` | Today's guards (`checks.Guard`): the tools it reads. |
 | PreToolUse | `Skill\|CronCreate\|ScheduleWakeup\|SendMessage\|RemoteTrigger\|mcp__.*` | `se-hook` | AB6's sender check. All tools once PS3 answers `guard/check`. |
-| PostToolUse | all | `se hook PostToolUse` | Today. |
+| PostToolUse | `Write\|Edit\|MultiEdit` | `se hook PostToolUse` | The checks of the changed file. |
 | PreCompact | all | `se hook PreCompact` and `se-hook` | Hand-over (today) and `session/events`. |
-| Stop | all | `se hook Stop` | Today. |
-| SessionEnd | all | `se hook SessionEnd` and `se-hook` | Today and `session/events`. |
+| SessionEnd | `clear` | `se hook SessionEnd` | Hand-over before a clear. |
+| SessionEnd | all | `se-hook` | `session/events`. |
 
 `se-hook` needs a program in the installed folder. The release source gives only `bin/se` today. P12: the installer
 gets `bin/se-hook` from the release source beside `bin/se` (AB1.2 A8: both in one folder). If the release source

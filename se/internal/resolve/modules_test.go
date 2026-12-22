@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"se/internal/resolve"
+	"se/internal/testkit/golden"
 )
 
 // T1 (MOD1.3, card): the commands from the moved files equal the golden list, taken from the old shared folder
@@ -29,12 +30,18 @@ func TestHelpListsTheSameCommands(t *testing.T) {
 		lines = append(lines, fmt.Sprintf("%s|%s|%s|%s", tl.Element, tl.Name, tl.Purpose, strings.Join(ps, ";")))
 	}
 	slices.Sort(lines)
+	got := strings.Join(lines, "\n") + "\n"
+	if golden.Renew() {
+		if err := os.WriteFile("testdata/commands.golden", []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	want, err := os.ReadFile("testdata/commands.golden")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(lines, "\n") + "\n"; got != string(want) {
-		t.Errorf("the commands differ from the golden list:\n got %s\nwant %s", got, want)
+	if got != string(want) {
+		t.Errorf("the commands differ from the golden list; remedy: %s\n got %s\nwant %s", golden.Remedy(t), got, want)
 	}
 }
 

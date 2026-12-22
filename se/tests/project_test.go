@@ -23,7 +23,11 @@ func TestThisRepositoryIsAnSEProject(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, settings.ProjectFile)); err != nil {
 		t.Fatalf("%s at the top of the repository: %v; want the project file, so SE is in SE mode here", settings.ProjectFile, err)
 	}
-	keys, probs := settings.ReadProject(os.DirFS(root))
+	b, err := os.ReadFile(filepath.Join(root, settings.ProjectFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, probs := settings.ParseProject(b)
 	fsys, top := resolve.Builtin()
 	items, err := resolve.Value(fsys, top)
 	if err != nil {

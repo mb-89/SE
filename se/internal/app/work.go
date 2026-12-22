@@ -10,7 +10,6 @@ import (
 	"se/internal/io/forge"
 	"se/internal/issues"
 	"se/internal/msg"
-	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/settings"
 	"se/internal/work"
@@ -21,7 +20,7 @@ import (
 // queue module takes them over when it runs in the hub (DEC-U46); then this file goes.
 
 // workInstance is the module of the wiring that answers plan/publish.
-const workInstance = "work"
+const workInstance = work.ModuleName
 
 // realPlanHost is the forge door of plan/publish: GitHub's REST API, with the token of GH_TOKEN.
 func realPlanHost(env map[string]string, now func() time.Time) (issues.Host, error) {
@@ -103,9 +102,6 @@ func serveNext(x sio.IO) (answered []string, stop func(), err error) {
 	}
 	fail := func(err error) ([]string, func(), error) { stop(); return nil, nil, err }
 	var s func()
-	if err := writeSettings(x); err != nil {
-		return fail(err)
-	}
 	p, err := x.Hub.Port(workInstance)
 	if err != nil {
 		return fail(err)
@@ -129,40 +125,6 @@ func serveNext(x sio.IO) (answered []string, stop func(), err error) {
 	return []string{work.NextName, work.PushName}, stop, nil
 }
 
-// writeSettings writes settings/effective from the built-in manifests and se.yaml, as the settings element will
-// (ST1.1): the Work module reads the project's name there (WQ1.6). A foreign project, with no se.yaml,
-// takes the defaults. A value se.yaml cannot set is left out, as Resolve gives it.
-func writeSettings(x sio.IO) error {
-	fsys, root := resolve.Builtin()
-	items, err := resolve.Value(fsys, root)
-	if err != nil {
-		return err
-	}
-	ms := make([]msg.Message, len(items))
-	for i, it := range items {
-		ms[i] = it
-	}
-	params, err := settings.Params(sio.Value{Name: "registry/manifests", Messages: ms, Provided: true},
-		sio.Value{Name: "install/record"})
-	if err != nil {
-		return err
-	}
-	project := map[string]settings.Entry{}
-	if b, err := x.Files.Read(settings.ProjectFile); err == nil {
-		project, _ = settings.ParseProject(b)
-	}
-	ss, _ := settings.Resolve(params, project, nil)
-	out := make([]msg.Message, len(ss))
-	for i, s := range ss {
-		out[i] = s
-	}
-	p, err := x.Hub.Port("settings")
-	if err != nil {
-		return err
-	}
-	return p.Write(settings.Name, out...)
-}
-
 // answeredBy gives the Answered function of the command line for the requests given.
 func answeredBy(requests []string) func(string) bool {
 	return func(r string) bool { return slices.Contains(requests, r) }
@@ -175,6 +137,15 @@ func documentRequests(x sio.IO) []string {
 		return nil
 	}
 	return []string{sedoc.CreateName, sedoc.PatchName, sedoc.GetName, sedoc.RenderName, sedoc.TrustName}
+}
+
+// settingRequests gives cfg/get and cfg/set (ST1.2) when there is a hub: the owner of the settings answers them, in the
+// daemon or, with the hub off, in this process.
+func settingRequests(x sio.IO) []string {
+	if x.Hub == nil {
+		return nil
+	}
+	return []string{settings.GetName, settings.SetName}
 }
 
 // idRequests gives ids/take (VC2.6) when there is a hub: the daemon's vc part answers it, and with the hub off this

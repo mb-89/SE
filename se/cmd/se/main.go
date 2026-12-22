@@ -130,7 +130,8 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		}
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
-			if err == nil { // no daemon: this process runs the daemon's steps and vc/read parts itself (PS1.5)
+			if err == nil { // no daemon: this process runs the daemon's settings, steps and vc/read parts itself (PS1.5)
+				startSettings(disk(env, top), b, clock.Real{})
 				startSteps(disk(env, top), b, clock.Real{})
 				startVCRead(env, top, b, vc.NewIDs())
 			}
@@ -152,7 +153,7 @@ const IdleEnv = "SE_HUB_IDLE"
 // when its module is installed and on the component list (MOD1.11).
 func daemonParts(env map[string]string) []hub.ModulePart {
 	return []hub.ModulePart{
-		{Module: guard.Instance, Run: sentinel()},
+		{Module: guard.Instance, Run: sentinel(env)},
 		{Module: statusbar.Instance, Run: band(env)},
 		{Module: process.ModuleName, Run: stepsPart(env)},
 		{Module: vc.ModuleName, Run: vcPart(env)},

@@ -18,6 +18,7 @@ import (
 
 	"se/internal/io/clock"
 	"se/internal/pages/frame"
+	"se/internal/testkit/real"
 )
 
 // The real suite meets obs-html and Chromium (SE_REAL=1): obs-html as in the frame's real suite, SE_OBS_STYLE
@@ -29,18 +30,7 @@ const edited = "zq-answer-7"
 // realPage builds a page with one property editor through the real frame and gives its absolute path.
 func realPage(t *testing.T) string {
 	t.Helper()
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("real module: set SE_REAL=1")
-	}
-	for _, p := range []string{"obs-document", "obs-html", "node"} {
-		if _, err := exec.LookPath(p); err != nil {
-			t.Fatalf("%s is not installed; see the frame's real suite and the container's Playwright", p)
-		}
-	}
-	style := os.Getenv("SE_OBS_STYLE")
-	if style == "" {
-		t.Fatal("SE_OBS_STYLE is not set; see the frame's real suite")
-	}
+	style := real.Obs(t, "node")
 	f := frame.Frame{ // the doors as a main builds them (AT1.5 B9)
 		Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
 		Files:    files.Real{Rules: files.Rules{Temp: os.TempDir()}},

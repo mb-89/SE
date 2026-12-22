@@ -3,6 +3,7 @@ package checks
 import (
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -50,48 +51,41 @@ func TestFindingOutlivesItsWriter(t *testing.T) {
 	h.Close()          // the writer's bus ends; the next read opens a new one
 	y, _ := kvIO(t, h) // another project tree: the hub holds the finding, no file
 	o, err := Open(y)
-	if err != nil || !o.Known || len(o.Findings) != 1 || o.Findings[0].Cause != "no op log" {
+	if err != nil || len(o.Findings) != 1 || o.Findings[0].Cause != "no op log" {
 		t.Fatalf("after the writer closed: %+v %v", o, err)
 	}
 }
 
-// F-T2 (card): a watcher sees each new, changed or closed finding once.
-func TestWatcherSeesItOnce(t *testing.T) {
-	h := kvHub(t)
-	x, _ := kvIO(t, h)
-	p, err := h.Port("pages")
+// F-T2 (card): a watcher sees each write that changes the counts once, and gets the counts, not the findings.
+func TestWatcherGetsTheCounts(t *testing.T) {
+	x, _ := kvIO(t, kvHub(t))
+	p, err := x.Hub.Port("pages")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []Change
-	stop, err := Watch(p, FaultsName, func(c Change) { got = append(got, c) })
+	var got []int
+	stop, err := p.Watch(FaultsName, func(v sio.Value) {
+		if len(v.Messages) > 0 {
+			t.Errorf("the watcher got %d findings; want the counts only", len(v.Messages))
+		}
+		got = append(got, v.Counts["critical"])
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer stop()
-	if err := Apply(x, []Finding{opLog("no op log")}); err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0].Closed || got[0].ID != "se-003@.se/op.log" || got[0].Finding.Cause != "no op log" {
-		t.Fatalf("a new finding: %+v; want one change", got)
-	}
-	if err := Apply(x, []Finding{opLog("no op log")}); err != nil { // the same finding: no write, no change
-		t.Fatal(err)
-	}
-	cp, _ := x.Hub.Port(Instance)
-	o, _ := Open(x)
-	sh, _ := ShapeAll(o.Findings)
-	if err := Publish(cp, FaultsName, sh); err != nil { // the same set written again
-		t.Fatal(err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("the same set again: %+v; want no new change", got)
-	}
-	if err := Resolve(x, "se-003", ".se/op.log"); err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 2 || !got[1].Closed || got[1].ID != "se-003@.se/op.log" {
-		t.Fatalf("a resolve: %+v; want one closed change", got)
+	for _, c := range []struct {
+		what string
+		do   func() error
+		want []int
+	}{
+		{"a new finding", func() error { return Apply(x, []Finding{opLog("no op log")}) }, []int{1}},
+		{"the same finding again", func() error { return Apply(x, []Finding{opLog("no op log")}) }, []int{1}},
+		{"the finding closed", func() error { return Resolve(x, "se-003", ".se/op.log") }, []int{1, 0}},
+	} {
+		if err := c.do(); err != nil || !slices.Equal(got, c.want) {
+			t.Fatalf("%s: the watcher got %v, %v; want %v", c.what, got, err, c.want)
+		}
 	}
 }
 
@@ -105,6 +99,12 @@ func TestUnknownFindingsReadAsQuestionMark(t *testing.T) {
 	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") {
 		t.Fatalf("se findings: %q; want ? open", a.Result)
 	}
+	if _, err := Whole(x, "", nil); err != nil { // a tree with no finding: only now 0 is known
+		t.Fatal(err)
+	}
+	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 0 {
+		t.Fatalf("after a check of the whole tree: %+v %v; want a known empty set", o, err)
+	}
 }
 
 // F-T4: Blocking reads the value: a critical finding on another file blocks a push.
@@ -112,6 +112,12 @@ func TestBlockingReadsTheValue(t *testing.T) {
 	x, tree := kvIO(t, kvHub(t))
 	_ = tree.Seed("docs/a.md", []byte("---\nformat: x/1\n---\n# A\n"))
 	if err := Apply(x, []Finding{opLog("no op log")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: findings/checks is missing" {
+		t.Fatalf("with only a fault of SE known: %v; want a refusal, for no check of the tree ran", err)
+	}
+	if _, err := Whole(x, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	r, err := Blocking(x, []string{"docs/a.md"})

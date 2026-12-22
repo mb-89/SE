@@ -37,13 +37,14 @@ func twoTasks() fstest.MapFS {
 
 // port is a fake hub port of the instance benchmark. It keeps the items it is given in memory.
 type port struct {
-	mu       sync.Mutex
-	items    map[string]*msg.Item
-	calls    []msg.Message // the asks, in order
-	names    []string      // the names of the asks, in order
-	sessions int
-	release  sio.Value
-	written  map[string][]msg.Message
+	sio.HubPort // an operation the fake does not have ends the test
+	mu          sync.Mutex
+	items       map[string]*msg.Item
+	calls       []msg.Message // the asks, in order
+	names       []string      // the names of the asks, in order
+	sessions    int
+	release     sio.Value
+	written     map[string][]msg.Message
 }
 
 func newPort() *port {
@@ -65,7 +66,7 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 	return nil
 }
 
-func (p *port) Read(name string) (sio.Value, error) {
+func (p *port) Read(name string, _ ...string) (sio.Value, error) {
 	if name == ReleaseName {
 		return p.release, nil
 	}

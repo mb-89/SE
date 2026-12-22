@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/testkit/golden"
 )
 
 // shellLineOf gives a shell line that a list entry's match names: {dev} is main, {release} is release, * is a word;
@@ -52,10 +53,10 @@ func verdicts() map[string]string {
 }
 
 // T1 of MOD1.6 (card): every entry of the four lists, run through the guard, gives the verdict of the golden file,
-// written from the installed lists before they moved into the modules (SE_WRITE_VERDICTS=1).
+// first written from the installed lists before they moved into the modules.
 func TestEachBlockedCommandStillBlocked(t *testing.T) {
 	got := verdicts()
-	if os.Getenv("SE_WRITE_VERDICTS") == "1" {
+	if golden.Renew() {
 		b, _ := json.MarshalIndent(got, "", "  ")
 		if err := os.WriteFile("testdata/blocklist-verdicts.json", append(b, '\n'), 0o644); err != nil {
 			t.Fatal(err)
@@ -74,12 +75,12 @@ func TestEachBlockedCommandStillBlocked(t *testing.T) {
 	}
 	for k, w := range want {
 		if got[k] != w {
-			t.Errorf("%s:\n got  %q\n want %q", k, got[k], w)
+			t.Errorf("%s; remedy: %s\n got  %q\n want %q", k, golden.Remedy(t), got[k], w)
 		}
 	}
 	for k := range got {
 		if _, ok := want[k]; !ok {
-			t.Errorf("%s: a new entry", k)
+			t.Errorf("%s: a new entry; remedy: %s", k, golden.Remedy(t))
 		}
 	}
 }

@@ -390,7 +390,7 @@ func TestStatusReadsWorkState(t *testing.T) {
 	h := fakehub.New(t, "shell")
 	l := cli.Line{Tools: reg, Hub: h.Hub()}
 	code, out, errs := run(l, "status")
-	if code != 0 || out != "Q ? N ? S ? I ? W ? E ? C ?\n" || !strings.Contains(errs, "no element writes work/state yet") {
+	if code != 0 || out != "Q ? N ? S ? I ? W ? E ? C ?\n" || !strings.Contains(errs, "not checked: work/state is missing") {
 		t.Errorf("the default: %d %q %q", code, out, errs)
 	}
 	h = fakehub.New(t, "shell")
@@ -460,8 +460,8 @@ func TestStatusFilter(t *testing.T) {
 	h = fakehub.New(t, "shell") // the default: every count is not known
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "C")
 	if code != 0 || out != "C??  open findings: critical; more: the findings below\n"+
-		"     no findings\n" ||
-		!strings.Contains(errs, "no element writes work/state yet") {
+		"     not known: no check of the whole tree ran; se check --all runs it\n" ||
+		!strings.Contains(errs, "not checked: work/state is missing") {
 		t.Errorf("the default: %d %q %q", code, out, errs)
 	}
 }

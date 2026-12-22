@@ -145,16 +145,23 @@ func (f *forward) do(op string, o module.Op, h sio.Hub) (module.OpReply, error) 
 		return module.OpReply{}, err
 	}
 	switch op {
-	case module.OpRead:
-		v, err := p.Read(o.Name)
+	case module.OpRead, module.OpCount:
+		read := p.Count
+		if op == module.OpRead {
+			read = func(name string) (sio.Value, error) { return p.Read(name, o.Groups...) }
+		}
+		v, err := read(o.Name)
 		if err != nil {
 			return module.OpReply{}, err
 		}
 		return module.ValueReply(v), nil
-	case module.OpWrite:
+	case module.OpWrite, module.OpChange:
 		ms, err := module.DecodeAll(o.Messages)
 		if err != nil {
 			return module.OpReply{}, err
+		}
+		if op == module.OpChange {
+			return module.OpReply{}, p.Change(o.Name, o.Groups, func([]msg.Message) ([]msg.Message, error) { return ms, nil })
 		}
 		return module.OpReply{}, p.Write(o.Name, ms...)
 	case module.OpCall:

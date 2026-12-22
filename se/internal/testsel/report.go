@@ -1,0 +1,90 @@
+package testsel
+
+import (
+	"cmp"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
+// The bounds of what se test prints of the failed tests; the full output is in the file of keepOutput.
+const (
+	shownTests = 10
+	shownLines = 15
+	shownWidth = 300
+)
+
+// testLines gives one line per test that ran, "<id>: <result>", and under a failed one the last lines it printed. A
+// skipped test is in the line of what did not run. More than `listed` passed tests are a count only.
+func testLines(o Outcome) []string {
+	var out []string
+	shown, last := 0, ""
+	for _, t := range o.Tests {
+		if t.Result == "skip" || t.Result == "pass" && o.Passed > listed {
+			continue
+		}
+		out = append(out, t.ID+": "+t.Result)
+		if t.out == "" || t.out == last || shown == shownTests { // the tests of a package that does not build share a text
+			continue
+		}
+		last = t.out
+		shown++
+		out = append(out, tail(t.out)...)
+	}
+	return out
+}
+
+// tail gives the lines of a failed test's output that say why: from its panic on, or the last ones.
+func tail(text string) []string {
+	var ls []string
+	from := -1
+	for _, l := range strings.Split(text, "\n") {
+		l = strings.TrimRight(l, " \t\r")
+		if l == "" || strings.HasPrefix(l, "=== ") || strings.HasPrefix(strings.TrimSpace(l), "--- PASS: ") {
+			continue
+		}
+		if from < 0 && (strings.HasPrefix(l, "panic: ") || strings.HasPrefix(l, "fatal error: ")) {
+			from = len(ls)
+		}
+		if len(l) > shownWidth {
+			l = strings.ToValidUTF8(l[:shownWidth], "") + "..."
+		}
+		ls = append(ls, "    "+l)
+	}
+	if from < 0 {
+		from = max(len(ls)-shownLines, 0)
+	}
+	return ls[from:min(from+shownLines, len(ls))]
+}
+
+// skipLine names the tests and cases that skipped themselves, by their reasons, the most frequent first: "43 tests
+// not run: real git: set SE_REAL=1 (40), no claude on PATH (3)"; "" for none. Reasons with the same words before their
+// first colon are one: "todo, such as todo: the page (7)".
+func skipLine(skipped map[string]string) string {
+	if len(skipped) == 0 {
+		return ""
+	}
+	kinds := map[string][]string{}
+	for _, id := range slices.Sorted(maps.Keys(skipped)) {
+		kind, _, _ := strings.Cut(skipped[id], ":")
+		kinds[kind] = append(kinds[kind], skipped[id])
+	}
+	byCount := slices.SortedFunc(maps.Keys(kinds), func(a, b string) int {
+		return cmp.Or(len(kinds[b])-len(kinds[a]), strings.Compare(a, b))
+	})
+	var parts []string
+	for _, k := range byCount[:min(len(byCount), 5)] {
+		whys := kinds[k]
+		if text := whys[0]; len(slices.Compact(slices.Sorted(slices.Values(whys)))) > 1 {
+			k += ", such as " + text
+		} else {
+			k = text
+		}
+		parts = append(parts, fmt.Sprintf("%s (%d)", k, len(whys)))
+	}
+	if n := len(byCount) - len(parts); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d more reasons", n))
+	}
+	return fmt.Sprintf("%d %s not run: %s", len(skipped), plural(len(skipped), "test"), strings.Join(parts, ", "))
+}

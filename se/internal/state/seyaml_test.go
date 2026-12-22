@@ -18,7 +18,7 @@ func TestSeYamlMarksTheProject(t *testing.T) {
 	if m := Mode(x); m != "SE" {
 		t.Fatalf("with se.yaml: %s", m)
 	}
-	_ = tree.Remove("se.yaml", owner)
+	_ = tree.Remove("se.yaml", st.ModuleName)
 	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
 	if m := Mode(x); m != "foreign" {
 		t.Fatalf("with only se.toml: %s", m)

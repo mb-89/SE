@@ -3,6 +3,7 @@ package work
 import (
 	"cmp"
 	"errors"
+	"maps"
 	"strings"
 	"sync"
 
@@ -24,11 +25,6 @@ const (
 	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
 )
 
-// counted are the values whose change changes only the counts of work/state, not the step states.
-func counted() []string {
-	return []string{"findings/*", "notes/open", "trace/current", "work/packages"}
-}
-
 // Module is the Work queue's module on the hub (N3, N4). It writes work/state with WQ1.1's writer, now and after
 // each change it sees, and answers next/get from the states it derived last. It keeps those states as its private
 // state, with the head commit they were derived at.
@@ -40,28 +36,30 @@ type Module struct {
 	// Base is the branch the push merges into the package; "" means main.
 	Base string
 
-	mu    sync.Mutex
-	last  *state.States // the states of the last derivation; nil: none yet
-	fault *Fault        // why the last derivation failed; nil: it did not
-	head  string        // the head commit of the last derivation
+	mu     sync.Mutex
+	counts map[string]any // the counts of the values as they came last; nil: none read yet
+	last   *state.States  // the states of the last derivation; nil: none yet
+	fault  *Fault         // why the last derivation failed; nil: it did not
+	head   string         // the head commit of the last derivation
 }
 
 // Serve answers next/get on the port until stop.
 func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextName, m.Ask) }
 
 // Run writes work/state now and again after each change: a write of items/changed or steps/resolved derives the
-// step states again; a write of a counted value writes the counts; each minute of clock/minute checks the head
-// commit, and a new one derives the states again. It runs until stop.
+// step states again; a write of a counted value writes its counts, from what the watch brought; each minute of
+// clock/minute checks the head commit, and a new one derives the states again. It runs until stop.
 func (m *Module) Run() (stop func(), err error) {
-	derive := func() { _ = m.Refresh(true) }
-	count := func() { _ = m.Refresh(false) }
-	watches := map[string]func(){itemsName: derive, stepsName: derive, settingsName: count, minuteName: func() {
-		if m.moved() {
-			derive()
-		}
-	}}
-	for _, name := range counted() {
-		watches[name] = count
+	derive := func(sio.Value) { _ = m.Refresh(true) }
+	watches := map[string]func(sio.Value){itemsName: derive, stepsName: derive,
+		settingsName: func(sio.Value) { _ = m.Refresh(false) },
+		minuteName: func(v sio.Value) {
+			if m.moved() {
+				derive(v)
+			}
+		}}
+	for _, name := range state.Counted() {
+		watches[name] = m.count
 	}
 	var stops []func()
 	stopAll := func() {
@@ -70,7 +68,7 @@ func (m *Module) Run() (stop func(), err error) {
 		}
 	}
 	for name, fn := range watches {
-		s, err := m.Port.Watch(name, func(sio.Value) { fn() })
+		s, err := m.Port.Watch(name, fn)
 		if err != nil {
 			stopAll()
 			return nil, err
@@ -82,6 +80,21 @@ func (m *Module) Run() (stop func(), err error) {
 		return nil, err
 	}
 	return stopAll, nil
+}
+
+// count writes work/state with the counts of v, a counted value that changed. It reads no other counted value again.
+func (m *Module) count(v sio.Value) {
+	c, err := state.Counts(v)
+	if err != nil {
+		return // a value of a newer version: the counts stay as they are
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.counts == nil {
+		return // the first refresh reads each value
+	}
+	maps.Copy(m.counts, c)
+	_ = m.refresh(false)
 }
 
 // moved says whether the head commit differs from the one of the last derivation.
@@ -101,7 +114,19 @@ func (m *Module) moved() bool {
 func (m *Module) Refresh(derive bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	w := state.Writer{Port: m.Port}
+	return m.refresh(derive)
+}
+
+// refresh is Refresh with the lock held.
+func (m *Module) refresh(derive bool) error {
+	if m.counts == nil {
+		c, err := state.ReadCounts(m.Port)
+		if err != nil {
+			return err
+		}
+		m.counts = c
+	}
+	w := state.Writer{Port: m.Port, Counts: m.counts}
 	if m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
 		m.last, m.fault, m.head = nil, nil, ""
 		w.Foreign = cmp.Or(m.Folder, "this repository")

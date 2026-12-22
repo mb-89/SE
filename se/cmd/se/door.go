@@ -8,6 +8,7 @@ import (
 	"se/internal/agent/bridgehead"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
+	"se/internal/app"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -51,7 +52,20 @@ func localDoor(env map[string]string) hub.Part {
 			}
 			fs := disk(env, top)
 			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
-				Guide: &agent.Guide{}}
+				Guide: &agent.Guide{},
+				Prompt: func(chat, prompt string) (string, bool) {
+					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
+					defer func() {
+						for _, g := range opened {
+							_ = g.Close()
+						}
+					}()
+					return app.Prompt(func() sio.IO {
+						x := modules(top, env, &opened, nil)
+						x.Hub = hb
+						return x
+					}, chat, prompt)
+				}}
 			mu.Lock()
 			places[cwd] = p
 			mu.Unlock()

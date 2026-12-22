@@ -41,6 +41,17 @@ func hosts() map[string]string {
 	}
 }
 
+// words are the constants that name a module and may, each with its reason: the word means something else, or the
+// package cannot import the module.
+func words() map[string]string {
+	return map[string]string{
+		"internal/resolve/manifest.go shell": "the place of a command that a person types in a shell",
+		"internal/state/model.go process":    "the folder of a project's own process",
+		"internal/state/setting.go work":     "the owner of the change requests; an import of work closes a cycle",
+		"internal/io/files/files.go install": "the one writer of the installation, which the door of the files lets pass",
+	}
+}
+
 // nameUse is a module name written in code: a Port literal or a constant.
 type nameUse struct{ file, name string }
 
@@ -123,6 +134,10 @@ func TestNoModuleNamesAnother(t *testing.T) {
 	for _, m := range ms {
 		for _, dir := range m.Code {
 			for _, u := range namesIn(t, "../..", dir, names) {
+				file, _, _ := strings.Cut(strings.TrimPrefix(u.file, "../../"), ":")
+				if words()[file+" "+u.name] != "" {
+					continue
+				}
 				what := "its own name; use ModuleName"
 				if u.name != m.Element {
 					what = "the module " + u.name

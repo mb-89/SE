@@ -51,7 +51,14 @@ func Check(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("name the files to check once", usage)
 	}
 	for _, p := range paths {
-		if !exists(x.Files, p) && !slices.Contains(Gone(x, nil), p) {
+		if exists(x.Files, p) {
+			continue
+		}
+		o, err := openAt(x, "", p)
+		if err != nil {
+			return cli.Fail("cannot read the open findings ("+err.Error()+")", "se check "+p+" again")
+		}
+		if len(o.Findings) == 0 {
 			return cli.Refuse("no file "+p, nearest(x, p, usage))
 		}
 	}
@@ -61,7 +68,6 @@ func Check(x sio.IO, args []string) cli.Answer {
 		paths, err = sinceCheckpoint(x.VCS)
 	case all:
 		paths, err = Tree(x.VCS)
-		paths = append(paths, Gone(x, paths)...)
 	}
 	if err != nil {
 		return cli.Fail("cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
@@ -70,20 +76,25 @@ func Check(x sio.IO, args []string) cli.Answer {
 	if release {
 		chat = ""
 	}
-	found, read, err := Paths(x, chat, paths)
+	run := Paths
+	if all {
+		run = Whole
+	}
+	res, err := run(x, chat, paths)
 	var nw state.Newer
 	switch {
-	case errors.Is(err, sio.ErrNotImplemented) || err == nil && len(args) == 1 && len(paths) == 1 && read == 0 && exists(x.Files, paths[0]):
+	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal())
 	case err != nil:
 		return cli.Fail("cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
 	}
+	a := cli.Result(summary(res.Found))
 	if changed || all {
-		return cli.Result(fmt.Sprintf("checked %d files: ", read) + summary(found))
+		a = cli.Result(fmt.Sprintf("checked %d files: ", res.Read) + summary(res.Found))
 	}
-	return cli.Result(summary(found))
+	return res.Tell(a)
 }
 
 // nearest names the files of its folder that are close to the missing path p, as the working folder reaches them,
@@ -113,29 +124,43 @@ func nearest(x sio.IO, p, usage string) string {
 // Tree gives the files of the working tree that Git tracks or would track: the files of HEAD and the files changed
 // since, the untracked ones that are not ignored included (a deleted file is in it: its check removes its findings).
 func Tree(g sio.VersionControl) ([]string, error) {
-	committed, err := g.Files("HEAD")
-	if err != nil {
-		return nil, err
+	changed, first, err := sinceHead(g)
+	if err != nil || first {
+		return changed, err
 	}
-	changed, err := g.Changed("HEAD")
+	committed, err := g.Files("HEAD")
 	if err != nil {
 		return nil, err
 	}
 	return slices.Compact(slices.Sorted(slices.Values(append(committed, changed...)))), nil
 }
 
-// Gone gives the paths of the open findings that are not in paths and whose file is gone: a check of them closes
+// sinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
+// file Git would track.
+func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
+	changed, err = g.Changed("HEAD")
+	if err == nil {
+		return changed, false, nil
+	}
+	if _, none := g.Head("HEAD"); errors.Is(none, sio.ErrNotFound) {
+		changed, err = g.Untracked()
+		return changed, true, err
+	}
+	return nil, false, err
+}
+
+// gone gives the paths of the open findings that are not in paths and whose file is gone: a check of them closes
 // the findings of its rules there (C05: a checker closes its own finding when the cause is gone). A whole-tree
 // check (--all, the release) adds them.
-func Gone(x sio.IO, paths []string) []string {
-	open, _ := Open(x) // no findings to read: none to close
+func gone(x sio.IO, paths []string) ([]string, error) {
+	open, err := Open(x)
 	var out []string
 	for _, f := range open.Findings {
 		if _, err := x.Files.Read(f.Path); errors.Is(err, sio.ErrNotFound) && !slices.Contains(paths, f.Path) && !slices.Contains(out, f.Path) {
 			out = append(out, f.Path)
 		}
 	}
-	return out
+	return out, err
 }
 
 // exists says whether the file p is there.
@@ -158,15 +183,41 @@ func sinceCheckpoint(g sio.VersionControl) ([]string, error) {
 	return g.Changed(base)
 }
 
-// Paths runs the checks of each path at the levels in force in the chat ("" for a release: the project settings
-// and the defaults only, Q9) and keeps their findings in an SE project (C05). read counts the paths a check read;
-// a deleted path has no findings.
-func Paths(x sio.IO, chat string, ps []string) (found []Finding, read int, err error) {
-	return paths(x, chat, ps, true)
+// Result is what a run of the checks found: Read counts the paths a check read, and Missed names the rules that did not
+// check because an input is missing.
+type Result struct {
+	Found  []Finding
+	Read   int
+	Missed []Missed
 }
 
-// paths is Paths; without tree, the rules that read the whole tree do not run (after a tool call, Q1).
-func paths(x sio.IO, chat string, ps []string, tree bool) (found []Finding, read int, err error) {
+// Tell adds to the answer of a command one warning per missing input: a rule that did not run found nothing.
+func (r Result) Tell(a cli.Answer) cli.Answer {
+	for _, m := range r.Missed {
+		a = a.Warn(strings.Join(m.Rules, ", ")+" "+m.Error(), m.Remedy)
+	}
+	return a
+}
+
+// Paths runs the checks of each path at the levels in force in the chat ("" for a release: the project settings
+// and the defaults only, Q9) and keeps their findings in an SE project (C05). A deleted path has no findings.
+func Paths(x sio.IO, chat string, ps []string) (Result, error) {
+	return paths(x, chat, ps, true, false)
+}
+
+// Whole is Paths of every file of the tree ps. It closes the findings of the files that are gone too, and after it the
+// open findings are known, also when there are none.
+func Whole(x sio.IO, chat string, ps []string) (Result, error) {
+	gone, err := gone(x, ps)
+	if err != nil {
+		return Result{}, err
+	}
+	return paths(x, chat, slices.Concat(ps, gone), true, true)
+}
+
+// paths is Paths; without tree, the rules that read the whole tree do not run (after a tool call, Q1). whole says that ps
+// is the whole tree.
+func paths(x sio.IO, chat string, ps []string, tree, whole bool) (res Result, err error) {
 	// One read of the tree per run (CK1.6): built before the first file when a tree rule reads one of the paths.
 	t := newTreeIndex(x, tree && slices.ContainsFunc(ps, readByTreeRule))
 	for _, p := range ps {
@@ -183,13 +234,17 @@ func paths(x sio.IO, chat string, ps []string, tree bool) (found []Finding, read
 			err = nil
 			continue
 		case err != nil:
-			return nil, read, errors.Join(err, t.flush())
+			return Result{}, errors.Join(err, t.flush(false))
 		case ok || prosed:
-			read++
+			res.Read++
 		}
-		found = append(found, append(fs, more...)...)
+		res.Found = append(res.Found, append(fs, more...)...)
 	}
-	return found, read, t.flush()
+	if t.broken != nil {
+		return Result{}, errors.Join(t.broken, t.flush(false))
+	}
+	res.Missed = t.missed
+	return res, t.flush(whole)
 }
 
 // readByTreeRule says whether a rule that reads the whole tree reads p.
@@ -204,8 +259,7 @@ func isProse(x sio.IO, p string) bool {
 
 // After answers a tool call after it ran (C29): the findings on the file that Write, Edit or MultiEdit changed go
 // to the agent, the prose rules' on a prose file included (E6, F32); a relative path is the call's folder's. No check runs
-// in a foreign project (C13), or on a file outside the repository. Nothing is logged: the guard logged the call
-// before it ran (C31 counts each unguarded call once).
+// in a foreign project (C13), or on a file outside the repository. Nothing is logged.
 //
 // more gives the findings other elements report on the changed file and a line to add (E7: the tests it affects
 // with no pass, F27, and their background run, F30).
@@ -220,8 +274,8 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 	if err != nil || state.Mode(x) != "SE" {
 		return cli.Result("")
 	}
-	found, _, err := paths(x, ev.Chat, []string{p}, false)
-	line := ""
+	res, err := paths(x, ev.Chat, []string{p}, false, false)
+	found, line := res.Found, ""
 	if more != nil && err == nil {
 		var fs []Finding
 		fs, line = more(x, ev.Chat, p)

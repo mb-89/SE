@@ -657,7 +657,7 @@
    ]
   },
   "status": "ready",
-  "note": "The 65 s test takes 65 s on the fake clock (the go step); the progress line is C43.u8 (CR-13 part 2 #45). In memory (CR-13 #836). CK3.1 (bless change 2): se test --all runs only the touched tests, so a change comes first.",
+  "note": "The 65 s test takes 65 s on the fake clock (the go step); the progress line is C43.u8 (CR-13 part 2 #45). In memory (CR-13 #836).",
   "wave": 3
  },
  {

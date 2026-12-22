@@ -17,12 +17,6 @@ func gitReads(w string) bool {
 		"diff-files diff-index whatchanged cherry var version help", w)
 }
 
-// gitKnown are the git subcommands the guard reads.
-func gitKnown(w string) bool {
-	return gitReads(w) || oneOf("branch remote config add commit checkout switch restore merge stash reset rm mv "+
-		"tag fetch pull init apply push clean", w)
-}
-
 // gitValued are git's options before the subcommand that take a value in the next word.
 func gitValued(a string) bool {
 	return oneOf("-C -c --git-dir --work-tree --namespace --super-prefix --attr-source", a)
@@ -99,9 +93,8 @@ func gitPlaces(args []string, vars map[string]string) []string {
 
 // gitTargets gives the files and folders a git command writes through its arguments, as given (relative to the
 // folder git works in): the folder of git init and its --separate-git-dir, the file git config changes
-// (--global, --system, --file), the file of --output (diff, log, show). unread says why the guard cannot see what
-// it writes ("" when it can): git apply writes the files its patch names, git grep -O runs a pager.
-func gitTargets(args []string, vars map[string]string) (targets []string, unread string) {
+// (--global, --system, --file), the file of --output (diff, log, show).
+func gitTargets(args []string, vars map[string]string) []string {
 	sub, rest, _ := gitSub(args[1:])
 	g := grammar{long: "output"}
 	switch sub {
@@ -111,7 +104,7 @@ func gitTargets(args []string, vars map[string]string) (targets []string, unread
 		g = grammar{short: "f", long: "output file blob type default comment value"}
 	}
 	c := g.read(rest)
-	targets = c.values("output")
+	targets := c.values("output")
 	if sub == "config" {
 		targets = append(targets, c.values("f", "file")...)
 	}
@@ -126,19 +119,11 @@ func gitTargets(args []string, vars map[string]string) (targets []string, unread
 	case sub == "config" && c.has("global"):
 		if f := cmp.Or(vars["GIT_CONFIG_GLOBAL"], path.Join(vars["HOME"], ".gitconfig")); path.IsAbs(f) {
 			targets = append(targets, f)
-		} else {
-			unread = "git config --global, the guard does not know HOME"
 		}
 	case sub == "config" && c.has("system"):
 		targets = append(targets, cmp.Or(vars["GIT_CONFIG_SYSTEM"], "/etc/gitconfig"))
-	case sub == "apply" && !c.has("cached") && !c.has("check", "stat", "numstat", "summary") || c.has("apply"):
-		unread = "git apply, the guard cannot see which files the patch writes"
-	case sub == "grep" && slices.ContainsFunc(rest, func(a string) bool {
-		return strings.HasPrefix(a, "-O") || strings.HasPrefix(a, "--open-files-in-pager")
-	}):
-		unread = "git grep -O, the guard cannot see what the pager does"
 	}
-	return targets, unread
+	return targets
 }
 
 // gitWritesIn says whether a git command may write in the folder it works in: any subcommand but those that only

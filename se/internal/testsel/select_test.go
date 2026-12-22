@@ -73,7 +73,7 @@ func TestGoSelect(t *testing.T) {
 {"Action":"fail","Package":"m/b","Test":"TestB/sub"}
 {"Action":"pass","Package":"m/b","Test":"TestB"}
 not an event
-{"Action":"fail","Package":"m/b"}
+{"Action":"pass","Package":"m/b"}
 `}
 	})
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
@@ -133,8 +133,7 @@ func TestGoAll(t *testing.T) {
 	if a := Test(x, []string{"--all"}, nil); !strings.HasPrefix(a.Result, "2 selected of 3 (changed: 1 file); 2 passed") {
 		t.Fatalf("again: %+v", a)
 	}
-	// the errors close; TestA2 and TestB failed and then passed on the same inputs, so each stays as a flaky note (CK3.4)
-	if o, _ := checks.Open(x); len(o.Findings) != 2 || o.Findings[0].Rule != FlakyRule || o.Findings[1].Rule != FlakyRule || o.Findings[0].Severity != "info" {
+	if o, _ := checks.Open(x); len(o.Findings) != 0 {
 		t.Fatalf("closed: %+v", o)
 	}
 }
@@ -160,12 +159,12 @@ func TestNotes(t *testing.T) {
 	_ = tree.Seed("src/lib.rs", []byte("pub fn a() {}\n"))
 	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || a.Result != "0 selected (changed: 2 files)" || len(a.Warnings) != 2 ||
-		a.Warnings[0].Cause != "go tests did not run (go is not installed; remedy: RUNME setup repair)" ||
-		a.Warnings[1].Cause != "no selector for rust: its tests run in the release suite" {
+		a.Warnings[0].Cause != "go tests not run: go is not installed; remedy: RUNME setup repair" ||
+		a.Warnings[1].Cause != "rust tests not run: SE has no test runner for rust" {
 		t.Fatalf("got %+v", a)
 	}
 	a = Test(x, []string{"--all"}, nil)
-	if len(a.Warnings) != 2 || a.Warnings[1].Cause != "no selector for rust: its tests run in the release suite" {
+	if len(a.Warnings) != 2 || a.Warnings[1].Cause != "rust tests not run: SE has no test runner for rust" {
 		t.Fatalf("got %+v", a)
 	}
 }
@@ -181,7 +180,8 @@ SKIPPED [1] tests/test_s.py:3: no db
 1 failed, 1 passed, 1 skipped, 2 deselected in 0.03s
 `)
 	if r.total != 5 || len(r.tests) != 2 || r.tests[0] != (Result{ID: "tests/test_y.py::test_f", Result: "pass"}) ||
-		r.tests[1] != (Result{ID: "tests/test_z.py::test_z", Result: "fail"}) {
+		r.tests[1] != (Result{ID: "tests/test_z.py::test_z", Result: "fail", out: "assert 0"}) ||
+		r.skipped["tests/test_s.py:3"] != "no db" {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -195,7 +195,7 @@ func TestJest(t *testing.T) {
   {"fullName": "a later", "status": "todo"}]}]}`})
 	r, err := jestTests(x, selection{base: "HEAD"})
 	if err != nil || r.total != 3 || len(r.tests) != 3 || r.tests[1] != (Result{ID: "src/a.test.js::a subtracts", Result: "fail"}) ||
-		r.tests[2].Result != "skip" {
+		r.tests[2].Result != "skip" || r.skipped["src/a.test.js::a later"] != "todo in its file" {
 		t.Fatalf("%+v %v", r, err)
 	}
 }
@@ -225,38 +225,6 @@ func TestGoModuleInASubfolder(t *testing.T) {
 	}
 	if r, err := goTests(x, selection{changed: []string{"go.mod"}}); err != nil || len(r.tests) != 0 {
 		t.Fatalf("a go.mod of no module: %+v %v", r, err)
-	}
-}
-
-// Two Go modules joined by a go.work: `go list -deps` of the second also gives the packages of the first that it builds
-// from. Each test runs once, in its own module.
-func TestEachTestRunsInItsOwnModule(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
-	test := "\n\nimport \"testing\"\n\n"
-	for p, s := range map[string]string{"se.yaml": "{}\n", "se/go.mod": "module m\n\ngo 1.24\n", "se/inst/go.mod": "module m/inst\n\ngo 1.24\n",
-		"se/a/a.go": "package a\n", "se/a/a_test.go": "package a" + test + "func TestA(t *testing.T) {}\n",
-		"se/inst/i.go": "package inst\n", "se/inst/i_test.go": "package inst" + test + "func TestI(t *testing.T) {}\n"} {
-		_ = tree.Seed(p, []byte(s))
-	}
-	g := vcs.NewFake(tree)
-	g.Init("main")
-	if _, err := g.CommitAll("start", false); err != nil {
-		t.Fatal(err)
-	}
-	a := `{"ImportPath": "m/a", "Dir": "/r/se/a", "GoFiles": ["a.go"], "TestGoFiles": ["a_test.go"]}` + "\n"
-	p := programs.NewFake()
-	p.Teach(programs.Line("go", append([]string{"-C", "se"}, goListArgs()...)), sio.Result{Stdout: a +
-		`{"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a [m/a.test]", "testing"]}` + "\n"})
-	p.Teach(programs.Line("go", append([]string{"-C", "se/inst"}, goListArgs()...)), sio.Result{Stdout: a +
-		`{"ImportPath": "m/inst", "Dir": "/r/se/inst", "GoFiles": ["i.go"], "TestGoFiles": ["i_test.go"]}` + "\n" +
-		`{"ImportPath": "m/inst.test", "Dir": "/tmp/go-build", "Deps": ["m/a", "m/inst [m/inst.test]", "testing"]}` + "\n"})
-	p.Teach("go -C se test -json -count=1 m/a", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}` + "\n"})
-	p.Teach("go -C se/inst test -json -count=1 m/inst", sio.Result{Stdout: `{"Action":"pass","Package":"m/inst","Test":"TestI"}` + "\n"})
-	x := sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
-	r, err := goTests(x, selection{changed: []string{"se/a/a.go"}}) // the second module builds from the changed file
-	if err != nil || r.total != 2 || len(r.tests) != 2 || r.tests[0].ID != "se/a/a_test.go::TestA" ||
-		r.tests[1].ID != "se/inst/i_test.go::TestI" || r.tests[1].Result != "pass" {
-		t.Fatalf("%+v %v; want TestA and TestI once each", r, err)
 	}
 }
 

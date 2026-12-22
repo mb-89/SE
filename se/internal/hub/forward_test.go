@@ -118,6 +118,18 @@ func TestForwardedPortActsAsTheInstance(t *testing.T) {
 		t.Error("the watch got no write")
 	}
 	stop()
+	if err := reader.Write(findingsSet, found("a.md", 1, "error"), found("b.md", 1, "warning")); err != nil {
+		t.Fatal(err)
+	}
+	err = reader.Change(findingsSet, []string{"a.md"}, func(now []msg.Message) ([]msg.Message, error) {
+		if len(now) != 1 {
+			t.Errorf("the change got %d members; want the 1 of a.md", len(now))
+		}
+		return nil, nil
+	})
+	if v, cerr := reader.Count(findingsSet); err != nil || cerr != nil || v.Counts["error"] != 0 || v.Counts["warning"] != 1 {
+		t.Errorf("the counts after a change of a.md: %v %v %v; want 1 warning", v.Counts, err, cerr)
+	}
 	vc, _ := hb.Port("vc")
 	stopAnswer, err := vc.Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
 		return []msg.Message{&msg.Answer{Lines: []string{"REQ-7K3MQ"}}}, nil

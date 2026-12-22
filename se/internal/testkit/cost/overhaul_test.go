@@ -2,18 +2,16 @@ package cost
 
 import (
 	"encoding/json"
-	"flag"
 	"os"
+	"se/internal/testkit/golden"
 	"slices"
 	"testing"
 	"time"
 )
 
-var update = flag.Bool("update", false, "write factor.json from this machine (the reference machine only)")
-
 // TestOverhaulFactor measures the conversion factor of this machine (overhaul tier, SE_OVERHAUL=1): each reference
 // operation's wall time natively (the median of 21 runs) and its instructions under Cachegrind. The factor is the
-// sum of the instructions over the sum of the milliseconds. It also times the reference task. With -update, on the
+// sum of the instructions over the sum of the milliseconds. It also times the reference task. With se test --update, on the
 // reference machine, it writes factor.json, still marked provisional; else it reports how far this machine is from
 // the stored factor.
 func TestOverhaulFactor(t *testing.T) {
@@ -50,7 +48,7 @@ func TestOverhaulFactor(t *testing.T) {
 	stored := ReadFactor()
 	t.Logf("factor here: %.0f instructions per ms; reference task %.1f ms (stored: %.0f, %.1f ms)",
 		got.InstructionsPerMs, got.ReferenceTaskMs, stored.InstructionsPerMs, stored.ReferenceTaskMs)
-	if !*update {
+	if !golden.Renew() {
 		return
 	}
 	b, err := json.MarshalIndent(got, "", "  ")
