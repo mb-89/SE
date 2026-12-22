@@ -227,6 +227,9 @@ help:
   - topic: mod-001
     kind: rule
     text: Only a module's own folder holds the entries of its block list, so that one place reaches an outside thing. Call the module that the finding names.
+  - topic: arc-001
+    kind: rule
+    text: The program stays the one that was designed. When an integration test passes, a push compares the code with the elements of step 5.5. A finding names a use that the elements do not allow, or code that belongs to no element. Change the code, or change the elements and run the step again.
   - topic: tst-001
     kind: rule
     text: Every test passes before the work is pushed. A test that failed before SE came counts too, once a change reaches it. Read the failure, fix the code or the test, and run se test again.

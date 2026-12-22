@@ -291,8 +291,8 @@ type ownTests struct {
 	stop []cli.Note
 }
 
-// tested runs the tests that the merged tree id affects (C19, C10) and the test command of the project, and answers why
-// they do not let the push through.
+// tested runs the tests that the merged tree id affects (C19, C10) and the test command of the project, compares the code
+// with the elements when that is a green point, and answers why they do not let the push through.
 func tested(x sio.IO, main, work, base, id string, changed []string) (res testsel.Results, own ownTests, notes []cli.Note, no *cli.Answer) {
 	stop := func(a cli.Answer) (testsel.Results, ownTests, []cli.Note, *cli.Answer) { return res, own, nil, &a }
 	command := testsel.Command(x)
@@ -326,14 +326,24 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (res testse
 		return stop(cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, testsel.Brief(ids)),
 			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push")).Log(fmt.Sprintf("tests_failed=%d", res.Failed)))
 	}
+	green, told, err := testsel.GreenPoint(x, run, changed, command != "" && len(own.stop) == 0)
+	if err != nil {
+		return stop(cli.Fail("cannot compare the code with the elements ("+err.Error()+")", "se push again"))
+	}
+	own.stop = append(own.stop, blocking(green)...)
+	for _, f := range green {
+		if f.Severity == "warning" {
+			told = append(told, cli.Note{Cause: "warning " + f.Rule + " in " + at(f) + ": " + f.Cause, Remedy: f.Remedy})
+		}
+	}
 	switch why := run.Unproven(changed); {
 	case command != "": // it ran the tests, whatever SE's own runner of the language says
-		return res, own, run.Quiet(), nil
+		return res, own, append(run.Quiet(), told...), nil
 	case len(run.Stopped) > 0: // nobody knows whether the tests pass
 		return stop(cli.Refuse(strings.Join(run.Stopped, "; ")+" (on the merged tree)",
 			"merge "+main+" into "+work+", make se test run them, or name the command that runs them: "+testsel.SetCommand+"; commit, then se push"))
 	case why != "":
-		notes, now, err := run.Quiet(), false, error(nil)
+		notes, now, err := append(run.Quiet(), told...), false, error(nil)
 		if now, err = testsel.Once(x); err != nil {
 			return stop(cli.Fail("cannot keep that SE told of the test command ("+err.Error()+")", "se push again"))
 		}
@@ -342,7 +352,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (res testse
 		}
 		return res, own, notes, nil
 	}
-	return res, own, run.Notes, nil
+	return res, own, append(run.Notes, told...), nil
 }
 
 // line is the line of a push to dev (C18): what the checks found on the merged tree, with the warnings named, the tests of

@@ -232,6 +232,23 @@ func ReportFinding(x sio.IO, f Finding) error {
 // one.
 func Apply(x sio.IO, fs []Finding) error { return apply(x, x.Harness.Caller(x.Env).Chat, fs) }
 
+// InForce gives fs at the levels in force in the chat (rule.<id>), as Apply keeps them, for a finding that is told and
+// not kept; one of a rule that is off is left out.
+func InForce(x sio.IO, fs []Finding) []Finding {
+	if len(fs) == 0 {
+		return nil
+	}
+	in := state.Read(x, Settings(), x.Harness.Caller(x.Env).Chat)
+	var out []Finding
+	for _, f := range fs {
+		if severity, on := level(in, f.Rule, f.Severity); on {
+			f.Severity = severity
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // apply is Apply at the levels in force in the chat ("" for a release: the project settings and the defaults).
 func apply(x sio.IO, chat string, fs []Finding) error {
 	if len(fs) == 0 || state.Mode(x) != "SE" {

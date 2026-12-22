@@ -251,7 +251,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		return ran{}, err
 	}
 	data, gone := testdata(x, s, dirs), goneFiles(x, s.changed, dirs)
-	out := ran{left: map[string]string{}, skipped: map[string]string{}}
+	out := ran{left: map[string]string{}, skipped: map[string]string{}, listed: []listing{{plain: plain, dirs: dirs}}}
 	var todo []goPkg
 	built := map[string][]string{} // per package with tests: the files of the repository its test binary builds from
 	known := map[string][]goTest{} // per package with tests: its tests

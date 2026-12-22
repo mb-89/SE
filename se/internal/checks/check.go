@@ -547,7 +547,7 @@ func levels() map[string]string {
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
 		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",
 		"tst-004": "error", "tst-005": "info",
-		"step.output-says": "error", ExampleRule: "warning"}
+		"arc-001": "error", "step.output-says": "error", ExampleRule: "warning"}
 }
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the

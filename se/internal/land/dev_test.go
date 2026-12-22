@@ -3,6 +3,7 @@ package land
 import (
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -388,5 +389,60 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	}
 	if b, _ := g.Branch(); b != "work" {
 		t.Errorf("on %s", b)
+	}
+}
+
+// F57.f: a push in which an integration test passes compares the code with the elements, stops at a departure and names
+// each one with its remedy. A project with no integration test pushes as before.
+func TestGreenPointStopsThePush(t *testing.T) {
+	x, tree, g := world(t)
+	x.Clock, tree.Rules.Repo = clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), "/r"
+	p := x.Programs.(*programs.Fake)
+	p.TeachProgram("sh", func([]string, string) sio.Result { return sio.Result{} })
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		return sio.Result{Stdout: `{"ImportPath": "m/src/report", "Dir": "/r/src/report", "Imports": ["m/src/billing"], "GoFiles": ["p.go"]}
+{"ImportPath": "m/src/billing", "Dir": "/r/src/billing", "GoFiles": ["b.go"]}
+`}
+	})
+	commit := func(files map[string]string) {
+		t.Helper()
+		for f, s := range files {
+			if err := tree.Seed(f, []byte(s)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := g.CommitAll("work", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit(map[string]string{
+		"se.yaml": "process.size: full\ncomponents: {se: {config: {checks: {tests.command: make test}}}}\n", "go.mod": "module m\n\ngo 1.24\n",
+		"src/report/p.go": "package report\n", "src/billing/b.go": "package billing\n", "src/util/x.rb": "x = 1\n",
+		"tests/one_test.go":          "package tests\n",
+		"ch5/element-structure/e.md": "- E2: It prints. Files: src/report. Uses: nothing.\n- E5: It bills. Files: src/billing. Uses: E2.\n",
+	})
+	green := func(kind string) []string {
+		t.Helper()
+		var out strings.Builder
+		if a := Push(x, schema()); a.Write("se push", &out, &out) != map[string]int{"done": 0, "refused": 2}[kind] {
+			t.Errorf("want the push %s; got\n%s", kind, out.String())
+		}
+		var got []string
+		for _, l := range strings.Split(out.String(), "\n") {
+			if _, cause, ok := strings.Cut(l, "error arc-001 in "); ok {
+				got = append(got, cause)
+			}
+		}
+		return got
+	}
+	if got := green("done"); got != nil {
+		t.Errorf("with no integration test: %q", got)
+	}
+	commit(map[string]string{"ch6/integration-tests/t.md": "- IT2: It bills what it prints. Test: tests/one_test.go::TestOne. Needs: W1, W2.\n", "src/util/x.rb": "x = 2\n"})
+	want := []string{
+		"src/report: forbidden dependency: src/report imports src/billing (E2 may not use E5), at green point IT2; remedy: change the code, or change E2 in ch5/element-structure/ and run se 5.5",
+		"src/util/x.rb: src/util/x.rb belongs to no element of 5.5, at green point IT2; remedy: move it, or name it in the Files of an element in ch5/element-structure/ and run se 5.5"}
+	if got := green("refused"); !slices.Equal(got, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

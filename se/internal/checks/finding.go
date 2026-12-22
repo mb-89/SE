@@ -76,6 +76,7 @@ func expectations() map[string]string {
 		"tst-003":          "the suite of an I/O module ran after its code and its contract last changed",
 		"tst-004":          "each test that a change reaches passes on its inputs now",
 		"tst-005":          "a test gives one result for its inputs",
+		"arc-001":          "the build has the structure of the step that lists the elements",
 		"step.output-says": "the output of a finished step says what the step must hold",
 		ExampleRule:        "each requirement has an example: an input and the output you expect",
 		"se-001":           "every check tool that a rule needs runs",

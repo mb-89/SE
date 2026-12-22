@@ -106,11 +106,14 @@ func (o Outcome) Unproven(changed []string) string {
 }
 
 // Once says whether SE tells of the missing command now: once per project and version of SE, on each machine.
-func Once(x sio.IO) (bool, error) {
-	if was, err := x.Files.Read(commandSaid); err == nil && string(was) == state.Version+"\n" {
+func Once(x sio.IO) (bool, error) { return once(x, commandSaid) }
+
+// once is Once for what the file said remembers.
+func once(x sio.IO, said string) (bool, error) {
+	if was, err := x.Files.Read(said); err == nil && string(was) == state.Version+"\n" {
 		return false, nil
 	}
-	return true, x.Files.Write(commandSaid, []byte(state.Version+"\n"), owner)
+	return true, x.Files.Write(said, []byte(state.Version+"\n"), owner)
 }
 
 // Quiet gives the notes of the run without those of the languages that did not run: the test command stands for them.
