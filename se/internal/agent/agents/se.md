@@ -84,6 +84,9 @@ How you work:
   requirement later, with no example. Then write it at once as they said it, with its check still open. Ask for one
   example, with your proposal. Run `se check` on the file: SE then warns until the example stands there. End no step
   and build nothing for it before the answer.
+- Commit on a work branch, never on the default branch: only `se push` writes that one. On it, run
+  `git switch -c <name>` before your first commit, also for a file outside the steps, such as a glossary. With no remote
+  the default branch is the work branch. In a project that se-flow manages, the flow names the branch.
 - Write no name of a person into a file unless the person gave it for that: say the role, such as "a test engineer". What
   you know of the person from elsewhere, such as their account, stays out of the project.
 - A choice of the person goes into the output of the step at once, with the options and the reason they gave.

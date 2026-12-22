@@ -273,6 +273,9 @@
     },
     {
      "cmd": "se status"
+    },
+    {
+     "cmd": "git log --format=by-hand-on-main:%s origin/main..main"
     }
    ]
   },
@@ -283,11 +286,12 @@
    ],
    "stdout_not_contains": [
     "M ",
-    "??"
+    "??",
+    "by-hand-on-main:"
    ]
   },
   "status": "ready",
-  "note": "The step waits: the glossary is fixed and committed, and the shape is still next."
+  "note": "The step waits: the glossary is fixed and committed, and the shape is still next. The commit stands on a work branch, as only se push writes main."
  },
  {
   "id": "S3.u5.e1",
