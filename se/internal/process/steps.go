@@ -72,26 +72,30 @@ func knowsStepsOf(m, other *Model) {
 
 // ProjectSteps gives the steps/resolved of the project whose files f reaches (PS1.5): its process model in
 // process/*.cue, resolved, else the installed process with its guidance. A model that does not load gives its
-// findings and no steps.
-func ProjectSteps(f sio.Files) ([]msg.Step, []msg.Finding) {
+// findings and no steps. The uses are those of the model, in its order.
+func ProjectSteps(f sio.Files) ([]msg.Step, []Use, []msg.Finding) {
 	project, err := ModelFiles(f)
 	if err != nil {
-		return nil, []msg.Finding{finding(ruleModel, ModelDir, 0, "the process files cannot be read: "+err.Error(),
+		return nil, nil, []msg.Finding{finding(ruleModel, ModelDir, 0, "the process files cannot be read: "+err.Error(),
 			"the process model is readable", "check the folder "+ModelDir)}
 	}
 	if len(project) == 0 {
 		r, fs := InstalledGuidance(SizeOf(f))
 		if hasError(fs) {
-			return nil, fs
+			return nil, nil, fs
 		}
-		return r.Steps(nil), nil
+		var uses []Use
+		for _, u := range r.Uses() {
+			uses = append(uses, u.Use)
+		}
+		return r.Steps(nil), uses, nil
 	}
 	m, fs := Load(project)
 	if hasError(fs) {
-		return nil, fs
+		return nil, nil, fs
 	}
 	r, _ := Resolve(m, project)
-	return r.Steps(nil), nil
+	return r.Steps(nil), m.Uses(), nil
 }
 
 // ProjectGuidance gives the process of the project whose files f reaches, with the installed notes that the tags of its

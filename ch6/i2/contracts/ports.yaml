@@ -150,6 +150,7 @@ process:
     items: in item
     install: in item
     notes: in note
+    states: in state
     guard: answer action verdict
     verdict: answer request verdict
     new: answer request answer

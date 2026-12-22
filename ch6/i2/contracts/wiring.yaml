@@ -66,6 +66,7 @@ wires:
   agent.status: work/state
   pages.status: work/state
   shell.status: work/state
+  process.states: work/state
   learn.notes: notes/open
   work.notes: notes/open
   process.notes: notes/open

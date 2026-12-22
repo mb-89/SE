@@ -1946,6 +1946,10 @@
         name:
           - settings/effective
         port: in settings
+      states:
+        name:
+          - work/state
+        port: in state
       steps:
         name:
           - steps/resolved
@@ -2141,7 +2145,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 9bbb80ca1f9e
+  hash: c52678274a95
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2150,7 +2154,6 @@
   fields:
     code:
       - internal/sedoc
-      - internal/templates
       - std
     commands:
       - help: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it. A template of the form front-matter, such as se-std/item/card, has its fields as the front matter of the file, as a work item has them.
@@ -2310,7 +2313,7 @@
         port: answer request answer
     sentinel: []
     title: Documents
-  hash: 8c8be771643f
+  hash: 270b0b896d2c
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item

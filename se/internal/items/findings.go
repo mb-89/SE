@@ -17,7 +17,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/std"
 )
 
@@ -55,9 +54,9 @@ const (
 const stateFindings = "items: findings"
 
 // Reporter is the one writer of findings/items. It holds the findings in parts and writes their union, sorted by
-// id, when the union changed (templates.Union). Its calls are safe at the same time.
+// id, when the union changed (union). Its calls are safe at the same time.
 type Reporter struct {
-	*templates.Union
+	*union
 
 	tmu     sync.Mutex             // the template check: one at a time
 	on      bool                   // the template check runs
@@ -85,7 +84,7 @@ func (r *Reporter) CheckItems() {
 // NewReporter gives the writer of findings/items on the port of the instance items. It writes nothing until the
 // first Set: the hub gives the default, unknown, until then.
 func NewReporter(p sio.HubPort) *Reporter {
-	return &Reporter{Union: templates.NewUnion(p, FindingsName), docs: &sedoc.Service{Std: std.FS}}
+	return &Reporter{union: &union{port: p, parts: map[string][]msg.Finding{}}, docs: &sedoc.Service{Std: std.FS}}
 }
 
 // Tree gives the reporter the files of the project: the kept versions of the templates are there (PS2.3).
@@ -202,7 +201,7 @@ func (r *Reporter) checkItem(e Entry, t *sedoc.Template, err error) []msg.Findin
 		if r.docs.Standing(e.Template).State == sedoc.VersionMissing {
 			return nil // versionFindings says it
 		}
-		name := templates.NameOf(e.Template)
+		name := nameOf(e.Template)
 		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
 			"the template "+name+" of "+e.Path+" is not in the project's templates",
 			"every item names a template that the project has",
@@ -220,13 +219,7 @@ func (r *Reporter) checkItem(e Entry, t *sedoc.Template, err error) []msg.Findin
 		}
 		return e.Lines[top]
 	}
-	kinds := map[string]string{sedoc.RuleValue: templates.KindValue, sedoc.RuleUnknown: templates.KindUnknown,
-		sedoc.RuleMissing: templates.KindMissing}
-	var ps []templates.Problem
-	for _, er := range r.docs.CheckItem(t, e.Fields, e.Body) {
-		ps = append(ps, templates.Problem{Field: er.Field(), Kind: kinds[er.Rule], Got: er.Observed, Allowed: er.Constraint})
-	}
-	return append(templates.Findings("items", e.Path, t.Def(), ps, line), facetFindings(e)...)
+	return append(fieldFindings(e.Path, t.Def(), r.docs.CheckItem(t, e.Fields, e.Body), line), facetFindings(e)...)
 }
 
 // Report makes the server write the findings of the index through r after each put.

@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"maps"
+	"reflect"
 	"slices"
 	"sync"
 
@@ -10,6 +11,9 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/sedoc"
+	wstate "se/internal/work/state"
+	"se/std"
 )
 
 // stepsPart is the part of the daemon that writes steps/resolved in each workspace it opens (PS1.5): the process
@@ -23,15 +27,42 @@ func stepsPart(env map[string]string) hub.Part {
 }
 
 // startSteps writes the steps of the project whose files f reaches on h at once, then after each items/changed that
-// names a file of the model, and when the item index starts. findings/process says why a model gives no steps. It gives
-// the stop.
+// names a file of the model, and when the item index starts. findings/process says why a model gives no steps, and what the
+// outputs of the finished steps lack (process.Outputs): after a change of the step states, and of a file that such a step
+// owns. It gives the stop.
 func startSteps(f sio.Files, h sio.Hub) func() {
 	p, err := h.Port(process.ModuleName)
 	if err != nil {
 		return func() {}
 	}
+	docs := &sedoc.Service{Std: std.FS, Files: f}
+	made := func(p, want string) (string, bool) {
+		b, err := f.Read(p)
+		if err != nil {
+			return "", true // it is gone: no output with a wrong template
+		}
+		return docs.MadeFrom(b, want)
+	}
 	var mu sync.Mutex
 	last := ""
+	var uses []process.Use         // of the model that the last write read
+	var states map[string]string   // each step's state (work/state); nil before the first
+	var faults, outs []msg.Finding // of the model, and of the outputs of the finished steps
+	report := func() {
+		fs := make([]msg.Message, 0, len(faults)+len(outs))
+		for _, l := range [][]msg.Finding{faults, outs} {
+			for i := range l {
+				fs = append(fs, &l[i])
+			}
+		}
+		_ = p.Write(process.Findings, fs...)
+	}
+	judge := func() { // the outputs, and the findings when they changed
+		if now := process.Outputs(uses, states, f, made); !reflect.DeepEqual(now, outs) {
+			outs = now
+			report()
+		}
+	}
 	write := func(force bool) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -39,16 +70,14 @@ func startSteps(f sio.Files, h sio.Hub) func() {
 		if !force && sum == last {
 			return
 		}
-		steps, faults := process.ProjectSteps(f) // a model that does not load has no steps: readers show it unknown
+		var steps []msg.Step
+		steps, uses, faults = process.ProjectSteps(f) // a model that does not load has no steps: readers show it unknown
 		ms := make([]msg.Message, len(steps))
 		for i := range steps {
 			ms[i] = &steps[i]
 		}
-		fs := make([]msg.Message, len(faults))
-		for i := range faults {
-			fs[i] = &faults[i]
-		}
-		_ = p.Write("findings/process", fs...)
+		outs = process.Outputs(uses, states, f, made)
+		report()
 		if p.Write("steps/resolved", ms...) == nil {
 			last = sum
 		}
@@ -64,12 +93,36 @@ func startSteps(f sio.Files, h sio.Hub) func() {
 			return ok && process.ModelFile(it.Path)
 		}) {
 			write(true)
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if slices.ContainsFunc(v.Messages, func(m msg.Message) bool { // an output of a finished step changed
+			it, ok := m.(*msg.Item)
+			return ok && slices.ContainsFunc(uses, func(u process.Use) bool {
+				return process.Done(states[u.ID]) && wstate.OwnerOf(u.Owns, it.Path) != ""
+			})
+		}) {
+			judge()
 		}
 	})
 	if err != nil {
 		return func() {}
 	}
-	return stop
+	quiet, err := p.Watch(wstate.Name, func(v sio.Value) {
+		now, gates := wstate.StepsOf(v)
+		maps.Copy(now, gates)
+		mu.Lock()
+		defer mu.Unlock()
+		if !maps.Equal(now, states) {
+			states = now
+			judge()
+		}
+	})
+	if err != nil {
+		return stop
+	}
+	return func() { quiet(); stop() }
 }
 
 // modelSum is a digest of the model's files: their names and bytes, or why they cannot be read, so that a later good read

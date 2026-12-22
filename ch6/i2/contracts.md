@@ -123,7 +123,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `work/bless` | request (act) | request → verdict | work | pages | 4 | 0 |
 | `work/packages` | value | package | work | pages, work | 2 | 0 |
 | `work/send-back` | request | request → answer | work | pages | 1 | 0 |
-| `work/state` | value | state | work | agent, pages, shell | 1 | 0 |
+| `work/state` | value | state | work | agent, pages, process, shell | 1 | 0 |
 | `work/unbacklog` | request (act) | request → answer | work | pages | 1 | 0 |
 
 ## Contract tests per instance
@@ -640,7 +640,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 54 tests
+### process (Process steps): 57 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -723,6 +723,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "no GitHub token": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
+- `work/state`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "se status" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
 ### checks (Checks): 59 tests
 
@@ -1493,7 +1497,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Learn | notes/collect |
 | Work queue | Log | log/append |
 | Work queue | Pages | findings/work, plan/bless (answer), plan/schedule, work/backlog (answer), work/bless (answer), work/packages, work/send-back (answer), work/state, work/unbacklog (answer) |
-| Work queue | Process steps | guard/check |
+| Work queue | Process steps | guard/check, work/state |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
 New against 5.5 (56), from each element to the elements listed:
