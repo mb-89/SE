@@ -65,7 +65,11 @@ func (d *drawer) widget(n *node) {
 	if n.unfit {
 		kind = gone
 	}
-	fmt.Fprintf(&d.b, "<%s class=\"%s\" data-n=\"%s\" data-k=\"%s\"%s>", tag, class, html.EscapeString(n.Name), kind, stored(n))
+	bare := ""
+	if n.bare {
+		bare = " data-empty"
+	}
+	fmt.Fprintf(&d.b, "<%s class=\"%s\" data-n=\"%s\" data-k=\"%s\"%s%s>", tag, class, html.EscapeString(n.Name), kind, stored(n), bare)
 	labelled := !n.unfit && (kind == Text || kind == Whole || kind == Number)
 	if labelled {
 		d.b.WriteString("<label>")

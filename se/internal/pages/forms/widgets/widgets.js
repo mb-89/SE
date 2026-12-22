@@ -19,8 +19,13 @@
       if (t === '') return undefined;
       return /^[-+]?\d+(\.\d+)?$/.test(t) && (t.includes('.') || Number.isSafeInteger(n)) ? n : text;
     };
+    // A list that the template requires and that may be empty is [] once somebody worked on the form: else nobody could
+    // finish the document. It brings no group to life that has nothing else.
+    let touched = 'touched' in form.dataset;
     const fields = (el) => {
-      const pairs = [...el.children].filter((w) => 'n' in w.dataset).map((w) => [w.dataset.n, value(w)]).filter((p) => p[1] !== undefined);
+      const all = [...el.children].filter((w) => 'n' in w.dataset).map((w) => [w, value(w)]);
+      const some = el === form || el.classList.contains('item') || all.some((p) => p[1] !== undefined);
+      const pairs = all.map(([w, v]) => [w.dataset.n, v ?? (touched && some && 'empty' in w.dataset ? [] : undefined)]).filter((p) => p[1] !== undefined);
       return pairs.length ? Object.fromEntries(pairs) : stored(el);
     };
     const value = (el) => {
@@ -45,7 +50,7 @@
       else if (c.tagName === 'TEXTAREA') { const v = c.value; c.value = v; c.textContent = '\n' + v; }
       else c.setAttribute('value', c.value);
     };
-    const write = () => { block.textContent = JSON.stringify(read()).replace(/</g, '\\u003c'); };
+    const write = () => { touched = true; form.dataset.touched = ''; block.textContent = JSON.stringify(read()).replace(/</g, '\\u003c'); };
 
     let last = 0;
     const add = (w) => {
