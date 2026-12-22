@@ -290,7 +290,7 @@ func TestHalfWayIsNamed(t *testing.T) {
 	if err := g.Checkout(l[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed(UnderWayPath, []byte("branch: work\nat: "+l[0].ID+"\naside: true\n"))
+	_ = tree.Seed(UnderWayPath, []byte("branch: work\nat: "+l[0].ID+"\naside: [a.md]\n"))
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the uncommitted changes of work are put aside") ||
 		!strings.Contains(a.Note.Remedy, "se push") {

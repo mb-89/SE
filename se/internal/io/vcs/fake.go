@@ -682,7 +682,12 @@ func (f *Fake) Unstash() error {
 	if len(f.stashes) == 0 {
 		return fmt.Errorf("no stash entry: %w", sio.ErrNotFound)
 	}
-	aside := f.stashes[len(f.stashes)-1]
+	aside, head, now := f.stashes[len(f.stashes)-1], f.treeOf(f.tip()), f.Tree.Snapshot()
+	for p := range aside {
+		if !bytes.Equal(now[p], head[p]) {
+			return fmt.Errorf("error: your local changes to %s would be overwritten by merge", p)
+		}
+	}
 	f.stashes = f.stashes[:len(f.stashes)-1]
 	f.put(aside, slices.Collect(maps.Keys(aside)))
 	return nil

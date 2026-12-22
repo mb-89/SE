@@ -122,7 +122,8 @@ func Top(dir string) string {
 
 // Line is the line of git's message that says what happened, as SE answers in one line (C43): for a refused push
 // the remote's reason (C37), its first "remote:" line or else its "! [rejected]" line; for anything else the first
-// line that is not blank, a hint, a warning or the "To <url>" line of a push. The module's errors keep git's text.
+// line that is not blank, a hint, a warning or the "To <url>" line of a push, with the first name of a list below it.
+// The module's errors keep git's text.
 func Line(err error) string {
 	ls := lines(err.Error())
 	for _, prefix := range []string{"remote: ", "! ["} {
@@ -132,8 +133,11 @@ func Line(err error) string {
 			}
 		}
 	}
-	for _, l := range ls {
+	for i, l := range ls {
 		if !strings.HasPrefix(l, "hint:") && !strings.HasPrefix(l, "warning:") && !strings.HasPrefix(l, "To ") {
+			if strings.HasSuffix(l, ":") && i+1 < len(ls) { // the names stand below it
+				l += " " + ls[i+1]
+			}
 			return l
 		}
 	}
@@ -677,7 +681,10 @@ func (r *Real) FastForward(branch, id string) error {
 		if changed != "" {
 			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", with changes that are not committed"}
 		}
-		return other.run("", "merge", "-q", "--ff-only", id)
+		if err := other.run("", "merge", "-q", "--ff-only", id); err != nil { // an untracked file is in the way
+			return &sio.Refused{Msg: branch + " is checked out in " + other.Dir + ", which cannot move: " + Line(err)}
+		}
+		return nil
 	}
 	old, err := r.git("", "rev-parse", "--verify", "-q", "refs/heads/"+branch)
 	if err != nil { // a missing branch starts at id

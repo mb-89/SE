@@ -88,7 +88,7 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 	if err != nil {
 		return cli.Fail("cannot list the local changes ("+vcs.Line(err)+")", "se push again")
 	}
-	if err := mark(x, state.UnderWay{Branch: work, At: base, Making: mergeMessage(work), Aside: len(dirty) > 0}); err != nil {
+	if err := mark(x, state.UnderWay{Branch: work, At: base, Making: mergeMessage(work), Aside: dirty}); err != nil {
 		return cli.Fail("cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se push again")
 	}
 	if len(dirty) > 0 { // the committed state is checked and pushed (C18 use 4)
@@ -139,7 +139,7 @@ func (to target) publish(x sio.IO, id string) *cli.Answer {
 func stuck(branch string, err error, again string) cli.Answer {
 	var held *sio.Refused
 	if errors.As(err, &held) {
-		return cli.Refuse(held.Msg, "commit or stash the changes there, then "+again)
+		return cli.Refuse(held.Msg, "commit or stash the changes there (git stash -u takes the untracked files too), then "+again)
 	}
 	return cli.Fail("cannot move "+branch+" ("+vcs.Line(err)+")", again+" again")
 }
@@ -179,7 +179,7 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio
 	}
 	if err := x.VCS.FastForward(to.main, id); err != nil { // the remote has it: this is no refusal
 		no := stuck(to.main, err, "se push")
-		a = a.Warn(to.main+" here stays behind "+to.remote+"/"+to.main+": "+no.Note.Cause, "it moves with the next se push")
+		a = a.Warn(to.main+" here stays behind "+to.remote+"/"+to.main+": "+no.Note.Cause, no.Note.Remedy)
 	}
 	return a
 }

@@ -62,6 +62,14 @@ func TestFastForwardOfACheckedOutBranch(t *testing.T) {
 		t.Fatalf("main moved to %s", now)
 	}
 	write(t, other, "a.md", "a\n")
+	write(t, other, "b.md", "an untracked file in the way\n")
+	var no *sio.Refused
+	if err := r.FastForward("main", id); !errors.As(err, &no) || !strings.Contains(err.Error(), other) || !strings.Contains(err.Error(), "b.md") {
+		t.Errorf("an untracked file in the way: %v; want a refusal that names the folder and the file", err)
+	}
+	if err := os.Remove(filepath.Join(other, "b.md")); err != nil {
+		t.Fatal(err)
+	}
 	write(t, other, "new.md", "an untracked file stays\n")
 	if err := r.FastForward("main", id); err != nil {
 		t.Fatal(err)
@@ -113,5 +121,23 @@ func TestUnstashTakesItsOwn(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(other, "a.md")); string(b) != "from main\n" {
 		t.Errorf("the other tree has %q", b)
+	}
+}
+
+// With a removal that is staged alone, git add has no path left, and git add -A with no path would take the whole tree.
+func TestCommitOfAStagedRemovalStagesNothingElse(t *testing.T) {
+	r, _, git := trees(t)
+	write(t, r.Dir, "b.md", "b\n")
+	if _, err := r.Commit("b", nil, []string{"b.md"}); err != nil {
+		t.Fatal(err)
+	}
+	git(r.Dir, "rm", "-q", "b.md")
+	write(t, r.Dir, "a.md", "changed\n")
+	write(t, r.Dir, "new.md", "new\n")
+	if _, err := r.Commit("no b", nil, []string{"b.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if st := git(r.Dir, "status", "--porcelain"); st != "M a.md\n?? new.md" { // git gives " M", and the test trims it
+		t.Errorf("the other files are %q; want them as they were, not staged", st)
 	}
 }

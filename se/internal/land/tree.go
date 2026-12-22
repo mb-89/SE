@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/testsel"
 )
 
 // A push and a release check a merged tree in the person's own working tree. Each can be ended at any moment, so the
@@ -25,19 +26,33 @@ func inTree(x sio.IO, again string, do func() cli.Answer) cli.Answer {
 		return cli.Refuse("another se push or se release works in this folder", "wait until it ends, then "+again)
 	}
 	defer free()
-	told, no := putBack(x, again)
+	told, left, no := putBack(x, again)
 	if no != nil {
-		return *no
+		return tell(*no, left)
 	}
 	a := do()
-	if _, no := putBack(x, again); no != nil { // the answer still says what was done
+	_, more, no := putBack(x, again)
+	left = append(left, more...)
+	if no != nil { // the answer still says what was done
 		no.Note.Cause = a.Result + a.Note.Cause + "; " + no.Note.Cause
-		return *no
+		return tell(*no, left)
 	}
 	if told != "" && a.Kind == cli.Done {
 		a.Result = told + "; " + a.Result
 	} else if told != "" {
 		a.Note.Cause = told + "; " + a.Note.Cause
+	}
+	return tell(a, left)
+}
+
+// tell adds the notes to the answer. A refusal prints no warning, so it takes them into its own line.
+func tell(a cli.Answer, notes []cli.Note) cli.Answer {
+	for _, n := range notes {
+		if a.Kind == cli.Done {
+			a = a.Warn(n.Cause, n.Remedy)
+		} else {
+			a.Note.Cause, a.Note.Remedy = a.Note.Cause+"; "+n.Cause, a.Note.Remedy+"; "+n.Remedy
+		}
 	}
 	return a
 }
@@ -74,13 +89,14 @@ func mark(x sio.IO, u state.UnderWay) error {
 
 // putBack checks out what the record names, gives back the uncommitted changes, and removes the record. What a person
 // did since then stays: it stops where that would be lost, and names the way out. told says what came back, "" when no
-// record was there.
-func putBack(x sio.IO, again string) (told string, no *cli.Answer) {
+// record was there. left names what is not in the tree: a file that the tests or a person changed meanwhile and that is
+// in the way goes into a commit of its own, on no branch.
+func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answer) {
 	u, ok := state.ReadUnderWay(x.Files)
 	if !ok {
-		return "", nil
+		return "", nil, nil
 	}
-	refuse := func(a cli.Answer) (string, *cli.Answer) { return "", &a }
+	refuse := func(a cli.Answer) (string, []cli.Note, *cli.Answer) { return "", left, &a }
 	on, err := x.VCS.Branch()
 	if err != nil { // no branch is checked out
 		c, err := x.VCS.Head("HEAD")
@@ -91,26 +107,53 @@ func putBack(x sio.IO, again string) (told string, no *cli.Answer) {
 			return refuse(cli.Refuse("a push was ended half way, and the commit "+c.ID[:7]+" was made since then on no branch",
 				"git branch <name> "+c.ID[:7]+", git checkout "+u.Branch+", then "+again))
 		}
-		if err := x.VCS.Checkout(u.Branch); err != nil {
+		_, dirty, err := local(x.VCS)
+		if err != nil {
+			return refuse(cli.Fail("cannot list the local changes ("+vcs.Line(err)+")", again))
+		}
+		keep := func() {
+			if id, err := x.VCS.Commit("changed while "+again+" ran", nil, dirty); err == nil {
+				left = append(left, cli.Note{Cause: testsel.Brief(dirty) + " changed while the push ran; the tree is as before it, and the commit " + id[:7] + " holds that change",
+					Remedy: "git show " + id[:7] + ", and git checkout " + id[:7] + " -- <file> to take a file from it"})
+			}
+		}
+		if slices.ContainsFunc(dirty, func(p string) bool {
+			return slices.Contains(u.Aside, p) || strings.HasPrefix(p, releases) // the record of a release that is not made
+		}) {
+			keep()
+		}
+		err = x.VCS.Checkout(u.Branch)
+		if err != nil && len(dirty) > 0 && left == nil {
+			keep()
+			err = x.VCS.Checkout(u.Branch)
+		}
+		if err != nil {
 			return refuse(cli.Fail("cannot check out "+u.Branch+" again ("+vcs.Line(err)+")",
 				"git merge --abort, if a merge is open; git checkout "+u.Branch+"; then "+again))
 		}
 		on = u.Branch
 	}
 	told = "a push was ended half way: " + on + " is checked out"
-	if u.Aside {
+	if len(u.Aside) > 0 {
 		switch err := x.VCS.Unstash(); {
 		case err == nil:
 			told += ", and the uncommitted changes of " + u.Branch + " are back"
-		case !errors.Is(err, sio.ErrNotFound): // not found: the person took them back
+		case !errors.Is(err, sio.ErrNotFound):
 			return refuse(cli.Fail("cannot give back the uncommitted changes of "+u.Branch+" ("+vcs.Line(err)+")",
-				"commit the changed files, then git stash pop --index, or git stash drop when nothing is missing; then "+again))
+				"commit the changed files, then git stash pop; after a conflict solve it, commit, then git stash drop; then "+again))
+		default: // they never left, or the person took them back, or the folder has another name now
+			_, dirty, err := local(x.VCS)
+			gone := slices.DeleteFunc(slices.Clone(u.Aside), func(p string) bool { return slices.Contains(dirty, p) })
+			if err == nil && len(gone) > 0 {
+				left = append(left, cli.Note{Cause: testsel.Brief(gone) + " had uncommitted changes that this folder does not show, nor a stash that SE made here",
+					Remedy: "git stash list, when you miss them"})
+			}
 		}
 	}
 	if err := x.Files.Remove(state.UnderWayPath, owner); err != nil {
 		return refuse(cli.Fail("cannot remove "+state.UnderWayPath+" ("+err.Error()+")", again))
 	}
-	return told, nil
+	return told, left, nil
 }
 
 // level reads the remote's branch and gives the commit that a merge into the branch starts from: the remote's when it

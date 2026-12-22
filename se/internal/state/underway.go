@@ -13,10 +13,10 @@ const UnderWayPath = ".se/results/push.yaml"
 
 // UnderWay is that record.
 type UnderWay struct {
-	Branch string `yaml:"branch"` // the branch that was checked out
-	At     string `yaml:"at"`     // the commit that SE checks out in its place
-	Making string `yaml:"making"` // the message of the commit that SE makes on it
-	Aside  bool   `yaml:"aside"`  // uncommitted changes of Branch are put aside
+	Branch string   `yaml:"branch"` // the branch that was checked out
+	At     string   `yaml:"at"`     // the commit that SE checks out in its place
+	Making string   `yaml:"making"` // the message of the commit that SE makes on it
+	Aside  []string `yaml:"aside"`  // the files whose uncommitted changes are put aside
 }
 
 // ReadUnderWay gives the record; ok is false when no command has the tree.
@@ -28,7 +28,7 @@ func ReadUnderWay(f sio.Files) (u UnderWay, ok bool) {
 // Said tells what the record means to a person, and the command that puts all back.
 func (u UnderWay) Said() (cause, fix string) {
 	cause = "a se push or se release works on " + u.Branch + ", or was ended half way"
-	if u.Aside {
+	if len(u.Aside) > 0 {
 		cause += "; the uncommitted changes of " + u.Branch + " are put aside"
 	}
 	return cause, "se push"

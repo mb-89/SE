@@ -27,6 +27,9 @@ func Settings() map[string]any { return map[string]any{"release.branch": "releas
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
 const owner = checks.ModuleName
 
+// releases is the folder of the release records.
+const releases = ".se/releases/"
+
 // Release is `se release` (C32). It reads the project settings and the defaults only, never a chat's (Q9).
 // It merges the committed dev branch into the release branch (`release.branch`) in a temporary tree (its commit,
 // no branch checked out); at the first release the release branch starts from the dev branch. E6 checks that tree
@@ -178,7 +181,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return a
 	}
 	name := "v" + version
-	p := ".se/releases/" + version + ".yaml"
+	p := releases + version + ".yaml"
 	id, rec := tip, record(version, branch, items)
 	if b, err := x.VCS.Show("HEAD", p); err != nil || !bytes.Equal(b, rec) { // else a release that was ended made it
 		way.At, way.Making = tip, "release "+version

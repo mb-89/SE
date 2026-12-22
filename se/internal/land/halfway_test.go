@@ -3,6 +3,7 @@ package land
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -188,6 +189,42 @@ func TestReleaseEndedHalfWay(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// staged is a repository whose program was killed between git add and git commit of the release record.
+type staged struct{ *vcs.Fake }
+
+func (g staged) Untracked() ([]string, error) {
+	ps, err := g.Fake.Untracked()
+	return slices.DeleteFunc(ps, func(p string) bool { return strings.HasPrefix(p, ".se/releases/") }), err
+}
+
+// The record of the release is SE's own file: the next release does not ask the person to commit it.
+func TestReleaseEndedWithItsRecordStaged(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	func() {
+		defer func() { _ = recover() }()
+		for at := 1; ; at++ {
+			e := &ended{Fake: g, at: at}
+			x.VCS = e
+			func() {
+				defer func() {
+					if r := recover(); r != nil && strings.HasPrefix(e.last, "commit") {
+						panic(r)
+					}
+				}()
+				release(x, "y\n")
+			}()
+		}
+	}()
+	x.VCS = staged{g}
+	if _, dirty, _ := local(x.VCS); len(dirty) != 1 {
+		t.Fatalf("changed: %v; want the record alone", dirty)
+	}
+	if a, _ := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0") {
+		t.Errorf("%+v", a)
+	}
 }
 
 // half is a push that was killed while it ran the tests, with an uncommitted change of a.md.
@@ -433,4 +470,88 @@ type open struct{ *vcs.Fake }
 
 func (open) Checkout(string) error {
 	return errors.New("error: you need to resolve your current index first")
+}
+
+// writer is a repository whose tests write the file p while the push runs.
+type writer struct {
+	*vcs.Fake
+	tree *files.Fake
+	p    string
+	kept string // the last commit of a file
+}
+
+func (w *writer) Commit(message string, ts sio.Trailers, paths []string) (id string, err error) {
+	w.kept, err = w.Fake.Commit(message, ts, paths)
+	return w.kept, err
+}
+
+func (w *writer) Merge(ref, message string, ts sio.Trailers) (string, []string, error) {
+	id, conflicts, err := w.Fake.Merge(ref, message, ts)
+	return id, conflicts, errors.Join(err, w.tree.Seed(w.p, []byte("by a test\n")))
+}
+
+// A test writes a tracked file: one that the person changed too, and one that differs between main and work. The person's
+// tree comes back all the same, and the answer names the commit that holds what the test wrote.
+func TestPushWhoseTestsWriteATrackedFile(t *testing.T) {
+	for _, p := range []string{"a.md", "b.md"} {
+		x, tree, g := world(t)
+		_ = g.Checkout("main")
+		_ = tree.Seed("b.md", []byte("b on main\n"))
+		if _, err := g.Commit("b on main", nil, []string{"b.md"}); err != nil {
+			t.Fatal(err)
+		}
+		_ = g.Checkout("work")
+		_ = tree.Seed("a.md", []byte("changed\n"))
+		w := &writer{Fake: g, tree: tree, p: p}
+		x.VCS = w
+		a := Push(x, schema())
+		if a.Kind != cli.Done || len(a.Warnings) == 0 {
+			t.Fatalf("%s: %+v", p, a)
+		}
+		theTreeIsBack(t, p, a.Warnings[len(a.Warnings)-1], w)
+	}
+
+	x, tree, g := half(t) // the same when the push was killed: the next one says it
+	_ = tree.Seed("a.md", []byte("by a test\n"))
+	w := &writer{Fake: g, tree: tree, p: "report.txt"} // an untracked file is in nobody's way
+	x.VCS = w
+	a := Push(x, schema())
+	if a.Kind != cli.Done || len(a.Warnings) == 0 {
+		t.Fatalf("after a kill: %+v", a)
+	}
+	theTreeIsBack(t, "a.md", a.Warnings[0], w)
+}
+
+func theTreeIsBack(t *testing.T, p string, said cli.Note, w *writer) {
+	t.Helper()
+	if b, _ := w.Branch(); b != "work" {
+		t.Errorf("%s: on %q", p, b)
+	}
+	if b, _ := w.tree.Read("a.md"); string(b) != "changed\n" {
+		t.Errorf("%s: a.md is %q", p, b)
+	}
+	if b, _ := w.tree.Read("b.md"); string(b) != "b\n" {
+		t.Errorf("%s: b.md is %q", p, b)
+	}
+	if !strings.HasPrefix(said.Cause, p+" ") || !strings.HasPrefix(said.Remedy, "git show "+w.kept[:7]+",") {
+		t.Errorf("%s: %+v", p, said)
+	}
+	if b, err := w.Show(w.kept, p); string(b) != "by a test\n" {
+		t.Errorf("%s: the commit holds %q %v", p, b, err)
+	}
+}
+
+// What was put aside is nowhere any more, as after the folder was moved: the answer names the files.
+func TestPushNamesWhatDoesNotComeBack(t *testing.T) {
+	x, _, g := half(t)
+	if err := g.Unstash(); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.Files.(*files.Fake).Seed("a.md", []byte("a\n")); err != nil {
+		t.Fatal(err)
+	}
+	a := Push(x, schema())
+	if a.Kind != cli.Done || len(a.Warnings) == 0 || !strings.HasPrefix(a.Warnings[len(a.Warnings)-1].Cause, "a.md ") {
+		t.Errorf("%+v", a)
+	}
 }
