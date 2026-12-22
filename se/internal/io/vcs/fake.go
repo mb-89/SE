@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -61,13 +60,6 @@ func (b *Bare) Refuse(reason string) { b.refused, b.reason = true, reason }
 // Accept makes the remote take pushes again, after Refuse.
 func (b *Bare) Accept() { b.refused, b.reason = false, "" }
 
-// worktree is a working tree of the fake: its branch and its own hook setting.
-type worktree struct {
-	branch string
-	hooks  string
-	set    bool
-}
-
 // Fake is git in memory. Its working tree is a files fake; a commit takes a copy of it. Init, CommitAll,
 // CheckoutNew, InitBare, AddRemote, SetConfig and SetRemoteHEAD are for the test that builds the world. A commit
 // is dated by Clock, or with no Clock at 1 Jan 2026, 00:00 UTC.
@@ -89,8 +81,8 @@ type Fake struct {
 	config    map[string]string   // git config: init.defaultBranch, branch.<name>.remote
 	heads     map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
 	stashes   []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
-	worktrees map[string]*worktree
-	occupied  map[string]bool // folders that are there (Occupy)
+	worktrees map[string]string   // the working trees: folder -> branch
+	occupied  map[string]bool     // folders that are there (Occupy)
 }
 
 // NewFake is a folder that is not yet a repository.
@@ -98,7 +90,7 @@ func NewFake(tree *files.Fake) *Fake {
 	return &Fake{Tree: tree, Global: map[string]string{}, identity: &[2]string{"SE Test", "test@example.invalid"},
 		graph: &graph{commits: map[string]*commit{}}, refs: map[string]string{}, remotes: map[string]string{},
 		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{},
-		worktrees: map[string]*worktree{}, occupied: map[string]bool{}}
+		worktrees: map[string]string{}, occupied: map[string]bool{}}
 }
 
 // machine is another repository on this machine's commit store and global settings, on tree and the branch.
@@ -970,57 +962,24 @@ func (f *Fake) AddWorktree(dir, branch, base string) error {
 		return err
 	}
 	f.refs["refs/heads/"+branch] = id
-	f.worktrees[dir] = &worktree{branch: branch}
+	f.worktrees[dir] = branch
 	return nil
-}
-
-// tree gives the working tree in dir, or git's error for none.
-func (f *Fake) tree(dir string) (*worktree, error) {
-	if w, ok := f.worktrees[filepath.Clean(dir)]; ok {
-		return w, nil
-	}
-	return nil, fmt.Errorf("fatal: '%s' is not a working tree", dir)
-}
-
-// WorktreeHooks: see sio.VersionControl.
-func (f *Fake) WorktreeHooks(dir, hooks string) error {
-	w, err := f.tree(dir)
-	if err == nil {
-		w.hooks, w.set = hooks, true
-	}
-	return err
 }
 
 // RemoveWorktree: see sio.VersionControl.
 func (f *Fake) RemoveWorktree(dir string) error {
-	_, err := f.tree(dir)
-	delete(f.worktrees, filepath.Clean(dir))
-	return err
+	dir = filepath.Clean(dir)
+	if _, ok := f.worktrees[dir]; !ok {
+		return fmt.Errorf("fatal: '%s' is not a working tree", dir)
+	}
+	delete(f.worktrees, dir)
+	return nil
 }
 
-// WorktreeHooksPath: see sio.VersionControl. The fake's repository settings (SetConfig) stand for every scope
-// below the tree's own.
-func (f *Fake) WorktreeHooksPath(dir string) (string, error) {
-	w, err := f.tree(dir)
-	switch {
-	case err != nil:
-		return "", err
-	case w.set && w.hooks == "":
-		return os.DevNull, nil
-	case w.set:
-		return w.hooks, nil
-	}
-	return f.config["core.hooksPath"], nil
-}
-
-// Worktree gives the branch and the hook setting of the working tree in dir; set is false while WorktreeHooks
-// was not called. For the test that reads the world.
-func (f *Fake) Worktree(dir string) (branch, hooks string, set, ok bool) {
-	w, err := f.tree(dir)
-	if err != nil {
-		return "", "", false, false
-	}
-	return w.branch, w.hooks, w.set, true
+// Worktree gives the branch of the working tree in dir. For the test that reads the world.
+func (f *Fake) Worktree(dir string) (branch string, ok bool) {
+	b, ok := f.worktrees[filepath.Clean(dir)]
+	return b, ok
 }
 
 // Occupy makes the folder dir one that is there already, as a folder another program made.
@@ -1028,5 +987,5 @@ func (f *Fake) Occupy(dir string) { f.occupied[filepath.Clean(dir)] = true }
 
 // inWorktree says whether a working tree is on the branch.
 func (f *Fake) inWorktree(branch string) bool {
-	return slices.ContainsFunc(slices.Collect(maps.Values(f.worktrees)), func(w *worktree) bool { return w.branch == branch })
+	return slices.Contains(slices.Collect(maps.Values(f.worktrees)), branch)
 }

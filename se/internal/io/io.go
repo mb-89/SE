@@ -194,15 +194,8 @@ type VersionControl interface {
 	// AddWorktree makes a new branch at base and a working tree for it in the folder dir, outside this one. A
 	// folder or a branch that is there already is refused, and nothing changes.
 	AddWorktree(dir, branch, base string) error
-	// WorktreeHooks sets the hook folder of the working tree in dir for that tree only: the main checkout and
-	// Git's global settings keep theirs. "" means no hooks at all.
-	WorktreeHooks(dir, hooks string) error
 	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
 	RemoveWorktree(dir string) error
-	// WorktreeHooksPath gives the core.hooksPath Git uses in the working tree in dir, from any scope (WE1.2): the
-	// tree's own setting first, then the repository's, then the global one. "" when none is set; the null device
-	// when the tree has no hooks (WorktreeHooks with ""). A folder that holds no working tree: an error.
-	WorktreeHooksPath(dir string) (string, error)
 
 	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
 	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.
