@@ -369,7 +369,7 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 	}
 	items := []string{fmt.Sprintf("%s (%s) on %s: %d push%s to dev", version, kind, branch, pushes, plural), passes}
 	if suite.Selected > 0 {
-		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same inputs)", suite.Selected-suite.Reused, suite.Reused))
+		items = append(items, fmt.Sprintf("tests: %d run, %d reused (passed on the same files)", suite.Selected-suite.Reused, suite.Reused))
 	}
 	if only := suiteOnlyFailed(suite); len(only) > 0 { // the next se retro is an overhaul (F25)
 		items = append(items, "suite-only test failed: "+strings.Join(only, ", ")+"; overhaul due: run se retro")
