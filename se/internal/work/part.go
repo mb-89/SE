@@ -3,6 +3,7 @@ package work
 import (
 	"errors"
 	"sync"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -81,7 +82,8 @@ func isProject(top string) bool {
 // repository, it refreshes work/packages at once and at each clock/minute, one refresh at a time, until its stop.
 // While open gives none, each minute asks it again: a token may come later (MS1.6). In an SE project it writes
 // its findings, findings/work, after each refresh: no token, or the waiting items that fail the item checks; an
-// empty list says there are none (WQ5.2). A failed read of the forge keeps the last values.
+// empty list says there are none (WQ5.2). A failed read of the forge keeps the last values. When the forge refuses for
+// its rate limit, the part asks nothing until the time that the forge named.
 func Queuer(open func(top string) Source) func(string, sio.Hub) func() {
 	return func(top string, h sio.Hub) func() {
 		p, err := h.Port(ModuleName)
@@ -92,6 +94,7 @@ func Queuer(open func(top string) Source) func(string, sio.Hub) func() {
 			mu   sync.Mutex
 			busy bool
 			src  Source
+			skip int // the minutes to pass without a question: the forge refused for its rate limit
 		)
 		refresh := func() {
 			mu.Lock()
@@ -100,25 +103,40 @@ func Queuer(open func(top string) Source) func(string, sio.Hub) func() {
 				return
 			}
 			busy = true
-			at := src
+			at, pass := src, 0
 			mu.Unlock()
 			if at.Host == nil {
 				at = open(top)
 			}
 			switch {
 			case at.Host != nil:
-				if left, err := Refresh(at.Host, at.Repo, p); err == nil {
+				left, err := Refresh(at.Host, at.Repo, p)
+				var limited *issues.RateLimited
+				switch {
+				case err == nil:
 					_ = p.Write(FindingsName, Findings(nil, left)...)
+				case errors.As(err, &limited):
+					pass = int(limited.Wait / time.Minute)
 				}
 			case at.Project:
 				_ = p.Write(FindingsName, Findings(at.NoToken, nil)...)
 			}
 			mu.Lock()
-			busy, src = false, at
+			busy, src, skip = false, at, pass
 			mu.Unlock()
 		}
 		go refresh() // starters run under the host's lock; the first read of a big plan takes minutes (WQ2.1)
-		stop, err := p.Watch(clock.Name, func(sio.Value) { go refresh() })
+		stop, err := p.Watch(clock.Name, func(sio.Value) {
+			mu.Lock()
+			wait := skip > 0
+			if wait {
+				skip--
+			}
+			mu.Unlock()
+			if !wait {
+				go refresh()
+			}
+		})
 		if err != nil {
 			return func() {}
 		}

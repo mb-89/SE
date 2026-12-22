@@ -108,12 +108,13 @@ type ghIssue struct {
 	RepositoryURL string          `json:"repository_url"`
 	Dependencies  struct {
 		TotalBlockedBy int `json:"total_blocked_by"`
+		BlockedBy      int `json:"blocked_by"`
 	} `json:"issue_dependencies_summary"`
 }
 
 func (g ghIssue) issue(repo string) issues.Issue {
 	i := issues.Issue{Repo: repo, Number: g.Number, ID: g.ID, Title: g.Title, State: g.State, Comments: g.Comments,
-		BlockedBy: g.Dependencies.TotalBlockedBy}
+		BlockedBy: g.Dependencies.TotalBlockedBy, OpenBlockers: g.Dependencies.BlockedBy}
 	if g.Body != nil {
 		i.Body = *g.Body
 	}
