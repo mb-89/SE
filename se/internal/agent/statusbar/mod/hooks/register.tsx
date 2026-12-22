@@ -2,8 +2,8 @@
 //   line 1  SE<major><*> Q.. N.. S.. I.. W.. E.. C..                         [+]
 //   line 2  STATE <state text>                                              [?]
 //   [+]     one separator line, then one line per item: what it is and the slash command for more.
-// It reads the feed .se/status.json, which SE's daemon writes at the session start, at each prompt and every 5 s,
-// from work/state and install/record (statusbar.Refresh), with the daemon's time as beat (AB5.4). An old beat:
+// It reads the feed .se/status.json, which SE's daemon writes when what it shows changes, from work/state and
+// install/record (statusbar.Refresh), and asks the door that the feed names whether the daemon runs (AB5.4). No answer:
 // C!! and the hub down on line 2. A folder that is no SE project has no feed: the band shows the version, ?? in each
 // count, and that no project is here yet; in a repository, that it found no marker of SE (sio.MarkOf). The sign that SE is there is this band: the agent does
 // not introduce itself. [?] puts /se:help in the prompt box, on each surface that has one. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
@@ -40,11 +40,24 @@ const two = (v: unknown) =>
   typeof v === 'number' ? (v >= 99 ? '99' : String(Math.max(0, Math.floor(v))).padStart(2, '0')) : '??'
 const live = (v: unknown) => typeof v === 'number' && v > 0
 
-// AB5.4: the daemon writes the feed with its time (beat) every 5 s. A beat older than this: the hub does not run,
-// and no sentinel checks the agent's tool calls (DEC-U84 lets them pass). A feed with no beat says nothing of it.
-const STALE_MS = 15_000
+// AB5.4: the feed does not say whether the daemon still runs, for each write costs the machine more than a question. So
+// the band asks SE's local door every ASK_MS. No answer for SILENT_MS: the hub does not run, and no sentinel checks the
+// agent's tool calls (DEC-U84 lets them pass). One question without an answer says little: a daemon hands over to the
+// next one, or the machine is busy. A feed with no door says nothing of it, and so does a question that did not reach
+// the door: a rule of the harness or a proxy refused it.
+const ASK_MS = 5_000
+const SILENT_MS = 10_000
+const NO_ANSWER = /ECONNREFUSED|ConnectionRefused|ECONNRESET|no complete answer within/
 const DOWN = 'SE hub not running: tool calls are not checked. Remedy: start a new session.'
-const down = (s: Status, now: number) => typeof s.beat === 'number' && now - s.beat > STALE_MS
+const silent = async ($: any, door: unknown): Promise<boolean> => {
+  if (!Number.isInteger(door)) return false
+  try {
+    await $.http.fetch(`http://127.0.0.1:${door}/alive`, { timeoutMs: ASK_MS - 1_000 })
+    return false
+  } catch (e: any) {
+    return NO_ANSWER.test(String(e?.message))
+  }
+}
 const hubDown = atom({ plugin: 'se', key: 'hubDown' } as const, false)
 
 const newer = (s: Status) => s.update === true
@@ -75,6 +88,21 @@ export const register: Register = on => {
     let last: string | null = null
     let old: string | null = null // the feed from before, while it can be the one of a project that left SE
     let first = true
+    let door: unknown // of the feed as read last
+    let since: number | null = null // when the door first gave no answer; null: it answers
+    let asking = false
+    // ask keeps hubDown. It never holds up the feed: a door that hangs answers late.
+    const ask = async () => {
+      if (asking) return
+      asking = true
+      try {
+        const now = await $.clock.now()
+        if (!(await silent($, door))) since = null
+        else since ??= now
+        const isDown = since !== null && now - since >= SILENT_MS
+        if (isDown !== (await read($, hubDown))) await update($, hubDown, () => isDown) // redraws only on a change
+      } finally { asking = false }
+    }
     const load = async () => {
       let raw = ''
       try { raw = await $.fs.read(FILE) } catch { raw = '' }
@@ -89,14 +117,15 @@ export const register: Register = on => {
       if (git) git = !(await marked($)) // a fresh clone of an SE project has no feed yet
       if (git !== (await read($, theirs))) await update($, theirs, () => git)
       const s = parse(raw)
-      const isDown = down(s, await $.clock.now())
-      if (isDown !== (await read($, hubDown))) await update($, hubDown, () => isDown) // redraws only on a change
+      door = s.door
       if (raw === last) return
       last = raw
       await update($, status, () => s)
     }
     await load()
     $.clock.every(2000, load) // the SessionStart hook can write the file after this hook ran
+    void ask()
+    $.clock.every(ASK_MS, ask)
     return next(e)
   })
 

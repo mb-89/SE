@@ -1,8 +1,13 @@
 package main
 
 import (
+	"sync"
+	"time"
+
 	"se/internal/app"
+	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/settings"
 )
 
@@ -19,4 +24,60 @@ func startSettings(f sio.Files, h sio.Hub, c sio.Clock) (follow func() error, st
 		return nil, func() {}
 	}
 	return s.Follow, stop
+}
+
+// lookEvery is how long a look at the settings holds for the calls that come after it. It is shorter than the time in
+// which the index tells of a changed file (items.Window), and longer than the calls of one command are apart.
+const lookEvery = 100 * time.Millisecond
+
+// fresh is a hub on which each command sees the settings as their files hold them now: before a call, and before a read
+// of settings/effective, it asks the owner of the settings for a look. The owner hears of a hand edit a moment after it,
+// and se check can come sooner.
+type fresh struct {
+	sio.Hub
+	clock sio.Clock
+	mu    sync.Mutex
+	at    time.Time // of the last look
+}
+
+// Port gives the port of the instance. Its calls and its reads look first.
+func (f *fresh) Port(instance string) (sio.HubPort, error) {
+	p, err := f.Hub.Port(instance)
+	if err != nil {
+		return nil, err
+	}
+	return freshPort{p, f}, nil
+}
+
+// look asks the owner for a look. With no answer the settings stay as they were written last.
+func (f *fresh) look() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	now := f.clock.Now()
+	if !f.at.IsZero() && now.Sub(f.at) < lookEvery {
+		return
+	}
+	if p, err := f.Hub.Port(cli.ModuleName); err == nil {
+		_, _ = p.Call(settings.GetName, &msg.Request{Kind: settings.GetName, Args: map[string]any{"query": "project.name"}, Actor: "agent"})
+	}
+	f.at = now
+}
+
+type freshPort struct {
+	sio.HubPort
+	f *fresh
+}
+
+func (p freshPort) Call(name string, ask msg.Message) ([]msg.Message, error) {
+	if name != settings.GetName && name != settings.SetName { // the owner answers these, and looks itself
+		p.f.look()
+	}
+	return p.HubPort.Call(name, ask)
+}
+
+func (p freshPort) Read(name string, groups ...string) (sio.Value, error) {
+	if name == settings.Name {
+		p.f.look()
+	}
+	return p.HubPort.Read(name, groups...)
 }

@@ -502,6 +502,10 @@ func (m *Memory) Keep(dir, name, top string, local []string, c sio.Clock) (stop 
 		l.at, l.brief, l.long = at, within(came, loadWait), within(came, loadLong)
 		go func() {
 			defer close(came)
+			at := p.stamp() // again: another process can have written since
+			m.mu.Lock()
+			l.at = at
+			m.mu.Unlock()
 			if b, err := p.box.Read(name); err == nil {
 				m.load(b, top)
 			}
