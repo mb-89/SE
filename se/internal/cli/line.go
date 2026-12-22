@@ -624,6 +624,9 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 
 // summary is the line of se status: where the work is, and the seven counts.
 func summary(s *msg.State, theirs bool) string {
+	if theirs { // SE counts nothing there, also while the state is still that of the SE project it was
+		s = &msg.State{Values: map[string]any{}}
+	}
 	var cs []string
 	for _, k := range kinds() {
 		cs = append(cs, k.letter+" "+at(s, k.letter))
@@ -635,14 +638,10 @@ func summary(s *msg.State, theirs bool) string {
 			where = append(where, strings.TrimSpace(map[string]string{"project": "", "step": "step "}[k]+fmt.Sprint(x)))
 		}
 	}
-	name, ok := s.Values["foreign"]
 	if theirs { // also while the state is still that of the SE project it was
-		if !ok {
-			name = cmp.Or(s.Values["project"], any(""))
-		}
-		return strings.TrimSpace(fmt.Sprintf("foreign project %v", name)) + ": its own rules count, and SE refuses nothing; se check --all gives advice: " + out
+		return msg.NoMarker + "; se check --all gives advice: " + out
 	}
-	if ok {
+	if _, ok := s.Values["foreign"]; ok {
 		return "no project here yet: tell the agent what you want to build, or se new <name>: " + out
 	}
 	if len(where) > 0 {

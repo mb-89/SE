@@ -42,7 +42,7 @@ help:
     see: [status]
   - topic: foreign project
     kind: term
-    text: A repository with work in it and no se.yaml. Its own rules count there. SE keeps no state in it and refuses nothing; se check --all gives advice. se new makes it an SE project.
+    text: A repository with work in it and no marker of SE, the file se.yaml. SE does not manage it, and its own rules count there. SE keeps no state in it and refuses nothing; se check --all gives advice. se new makes it an SE project.
     see: [new]
   - topic: work.item.problem
     kind: rule

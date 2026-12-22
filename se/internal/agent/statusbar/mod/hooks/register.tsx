@@ -1,11 +1,12 @@
 // SE's status band (DEC-U61): one band above the prompt, always two lines, every slot reserved.
-//   line 1  SE<major><*> Q.. N.. S.. I.. W.. E.. C..                        [+]
+//   line 1  SE<major><*> Q.. N.. S.. I.. W.. E.. C..                     [?] [+]
 //   line 2  STATE <state text>
 //   [+]     one separator line, then one line per item: what it is and the slash command for more.
 // It reads the feed .se/status.json, which SE's daemon writes at the session start, at each prompt and every 5 s,
 // from work/state and install/record (statusbar.Refresh), with the daemon's time as beat (AB5.4). An old beat:
 // C!! and the hub down on line 2. A folder that is no SE project has no feed: the band shows the version, ?? in each
-// count, and that no project is here yet; in a repository, that its own rules count. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
+// count, and that no project is here yet; in a repository, that it found no marker of SE (se.yaml). The sign that SE is there is this band: the agent does
+// not introduce itself. [?] puts /se:help in the prompt box, on each surface that has one. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
@@ -13,8 +14,9 @@ import type { Status } from '../types'
 
 const FILE = '.se/status.json'
 const VERSION = '' // the plugin's generator writes SE's version here
+const HELP = '/se:help'
 const NO_PROJECT = 'no project here yet: say what you want to build'
-const THEIRS = 'foreign project: its own rules count, and SE refuses nothing'
+const NO_MARKER = '' // the plugin's generator writes the sentence here (msg.NoMarker)
 const status = atom({ plugin: 'se', key: 'status' } as const, {} as Status)
 const theirs = atom({ plugin: 'se', key: 'theirs' } as const, false) // a repository with no feed of SE
 const isOpen = atom({ plugin: 'se', key: 'isOpen' } as const, false)
@@ -107,7 +109,7 @@ export const register: Register = on => {
       return COLOR[k] ? <Text key={`n${k}`} color={COLOR[k]}>{text}</Text> : <Text key={`n${k}`}>{text}</Text>
     }
     const countsLine = KEYS.flatMap((k, i) => (i ? [<Text key={`g${k}`}> </Text>, count(k)] : [count(k)]))
-    const step = isDown ? DOWN : noProject(s) ? (foreign ? THEIRS : NO_PROJECT) : s.step && s.step.trim() ? s.step : '??'
+    const step = isDown ? DOWN : noProject(s) ? (foreign ? NO_MARKER : NO_PROJECT) : s.step && s.step.trim() ? s.step : '??'
 
     // One dashboard line: a label in the six-cell column, what it is, and the slash command on the right.
     const row = (k: string, label: any, what: string, cmd: string) => (
@@ -121,12 +123,21 @@ export const register: Register = on => {
       ? `SE ${version(s)}${newer(s) ? ', a newer SE is out' : ''}`
       : 'SE version not known'
 
+    // The question is the person's: help only begins the line, and never writes over a draft.
+    const help = async () => {
+      const draft = (await $.prompt.read()).text
+      const done = draft.trim() === '' && (await $.prompt.fill({ text: HELP + ' ' })).isFilled
+      if (!done) $.ui.toast(`Help: type ${HELP} <question>`)
+    }
+
     return (
       <Box key="se-band" mono flexDirection="column">
         <Box flexDirection="row">
           <Box flexGrow={1}>
             <Text wrap="truncate-end"><Text weight="semibold">{head(s)}</Text> {countsLine}{s.part ? '+' : ''}</Text>
           </Box>
+          <Button key="help" plain label="[?]" onPress={help} />
+          <Text> </Text>
           <Button key="more" plain label={open ? '[-]' : '[+]'} onPress={() => update($, isOpen, v => !v)} />
         </Box>
         <Box flexDirection="row">
@@ -138,6 +149,7 @@ export const register: Register = on => {
         {open ? (
           <Box flexDirection="column">
             <Text dimColor wrap="clip">{'─'.repeat(240)}</Text>
+            {row('h', '[?]', 'ask about a word, a letter or a number of SE', HELP)}
             {row('v', head(s).trimEnd(), versionText, '/se:status')}
             {KEYS.map(k => row(`c${k}`, count(k), k === 'C' && isDown ? DOWN : MEANING[k], `/se:status ${k}`))}
           </Box>

@@ -118,10 +118,10 @@ func TestStepWordsVerbatim(t *testing.T) {
 	}
 }
 
-// T5: a foreign project: the state text names it, and no count shows, since SE keeps no state there.
+// T5: a foreign project: the state text says that there is no marker, and no count shows, since SE keeps no state there.
 func TestForeignProject(t *testing.T) {
 	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"Q": "?", "foreign": "their-app"})}, Provided: true}, sio.Value{})
-	if err != nil || f.Step != "foreign project their-app: SE keeps no state here" || len(f.Counts) != 0 {
+	if err != nil || f.Step != msg.NoMarker || len(f.Counts) != 0 {
 		t.Errorf("feed %+v, %v", f, err)
 	}
 }
@@ -213,7 +213,7 @@ func TestModEmbedded(t *testing.T) {
 		t.Errorf("mod files %v; want hooks/register.tsx types/index.d.ts", got)
 	}
 	b, _ := fs.ReadFile(m, "hooks/register.tsx")
-	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "s.update", "const VERSION = ''", "no project here yet"} {
+	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "s.update", "const VERSION = ''", "const NO_MARKER = ''", "'/se:help'", "no project here yet"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("register.tsx has no %q", want)
 		}

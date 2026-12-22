@@ -86,7 +86,7 @@ func Render(state, record sio.Value) (Feed, error) {
 		}
 	}
 	if name, ok := s.Values["foreign"].(string); ok && name != "" {
-		f.Step = "foreign project " + name + ": SE keeps no state here"
+		f.Step = msg.NoMarker
 		return f, nil
 	}
 	for _, k := range Letters() {
@@ -140,7 +140,7 @@ func (n Notes) apply(f *Feed) {
 	if n.Update {
 		f.Update = true
 	}
-	if n.RetroDue && !strings.HasPrefix(f.Step, "foreign project ") {
+	if n.RetroDue && f.Step != msg.NoMarker {
 		f.Step = strings.TrimPrefix(f.Step+"; retro due", "; ")
 	}
 }

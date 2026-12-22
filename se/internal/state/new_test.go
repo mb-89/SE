@@ -9,6 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/msg"
 	"se/internal/resolve"
 )
 
@@ -78,7 +79,7 @@ func TestNewInsideARepository(t *testing.T) {
 func TestStateInSomebodyElsesProject(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	tree.Delete("se.yaml")
-	if a := State(x, nil, nil); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "foreign project: ") || strings.Contains(a.Result, "next: ") {
+	if a := State(x, nil, nil); a.Kind != cli.Done || !strings.HasPrefix(a.Result, msg.NoMarker) || strings.Contains(a.Result, "next: ") {
 		t.Errorf("%+v", a)
 	}
 	empty := files.NewFake(files.Rules{})

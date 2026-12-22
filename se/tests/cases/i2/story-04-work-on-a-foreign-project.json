@@ -2,7 +2,7 @@
  {
   "id": "S4.u1.e1",
   "source": "stories/story-04-work-on-a-foreign-project.md",
-  "text": "shell: cd someone-elses-repo && claude --agent se # expect: the status bar shows \"foreign project\"; the project's house rules win",
+  "text": "shell: cd someone-elses-repo && claude --agent se # expect: the status bar stays, with \"?\" for each count, and says \"No SE marker found: SE does not manage this project\"; the project's house rules win",
   "serves": [
    "S4.r1"
   ],
@@ -32,7 +32,7 @@
   },
   "want": {
    "stdout_contains": [
-    "foreign project theirs",
+    "No SE marker found: SE does not manage this project",
     "3.2026: ",
     "pump:"
    ],
@@ -119,7 +119,7 @@
   },
   "want": {
    "stdout_contains": [
-    "foreign project theirs",
+    "No SE marker found: SE does not manage this project",
     "remedy: se new",
     "remedy: fix the link",
     "## main...origin/main",

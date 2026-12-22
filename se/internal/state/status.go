@@ -10,6 +10,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/process"
 	wstate "se/internal/work/state"
 )
@@ -275,7 +276,7 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 		return cli.Refuse("se state takes no arguments but --json", "se state")
 	}
 	if len(args) == 0 && Theirs(x) { // no next step: it would steer the agent away from the project's own rules (F13)
-		return cli.Result("foreign project: follow its own rules; SE keeps no steps here and refuses nothing\n" +
+		return cli.Result(msg.NoMarker + ". Follow its own rules; SE keeps no steps here and refuses nothing\n" +
 			"se check --all gives advice; se new makes it an SE project, when the person wants that")
 	}
 	st, err := ReadStatus(x)

@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"se/internal/msg"
 )
 
 // The replay of the learning path (stories/replay.md): an agent plays the person and has only what that person knows; the
@@ -383,9 +385,9 @@ func (r *replay) bar() string {
 		if _, err := os.Stat(filepath.Join(r.session.dir, "se.yaml")); err == nil {
 			state = "??" // the feed comes with the first answer
 		} else if git == nil {
-			state = "foreign project: its own rules count, and SE refuses nothing"
+			state = msg.NoMarker
 		}
-		return "[status bar] SE | " + state
+		return "[status bar] SE Q?? N?? S?? I?? W?? E?? C?? [?] | STATE " + state
 	}
 	line := "[status bar] SE " + f.Version
 	for _, k := range []string{"Q", "N", "S", "I", "W", "E", "C"} {
@@ -395,7 +397,7 @@ func (r *replay) bar() string {
 			line += " " + k + "??"
 		}
 	}
-	return line + " | STATE " + f.Step
+	return line + " [?] | STATE " + f.Step
 }
 
 func tail(s string) string {

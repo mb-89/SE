@@ -2523,7 +2523,7 @@
       - kind: term
         see:
           - new
-        text: A repository with work in it and no se.yaml. Its own rules count there. SE keeps no state in it and refuses nothing; se check --all gives advice. se new makes it an SE project.
+        text: A repository with work in it and no marker of SE, the file se.yaml. SE does not manage it, and its own rules count there. SE keeps no state in it and refuses nothing; se check --all gives advice. se new makes it an SE project.
         topic: foreign project
       - kind: rule
         text: A package waits for you, but its card has a problem, so it is not in your queue (Q). The finding names the problem. Correct the card.
@@ -2672,7 +2672,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: 3833c0badcab
+  hash: eed9662f3e7f
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

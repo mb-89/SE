@@ -16,6 +16,7 @@ import (
 
 	"se/internal/agent/statusbar"
 	"se/internal/io/localdoor"
+	"se/internal/msg"
 	"se/internal/resolve"
 )
 
@@ -87,8 +88,9 @@ func Generate(in Input) (map[string][]byte, error) {
 	_ = fs.WalkDir(statusbar.Mod(), ".", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			b, _ := fs.ReadFile(statusbar.Mod(), p)
-			// the band names SE's version also in a folder with no feed
-			out[p] = bytes.Replace(b, []byte("const VERSION = ''"), []byte("const VERSION = '"+in.Version+"'"), 1)
+			// the band names SE's version, and says that there is no marker, also in a folder with no feed
+			b = bytes.Replace(b, []byte("const VERSION = ''"), []byte("const VERSION = '"+in.Version+"'"), 1)
+			out[p] = bytes.Replace(b, []byte("const NO_MARKER = ''"), []byte("const NO_MARKER = '"+msg.NoMarker+"'"), 1)
 		}
 		return nil
 	})

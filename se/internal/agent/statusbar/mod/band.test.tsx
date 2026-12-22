@@ -42,17 +42,18 @@ test('with no words file, the band shows ?? in every slot, on every surface', as
   }
 })
 
-test('a repository with no feed is somebody else\'s: the band says that its own rules count', async ($, on) => {
+test('a repository with no marker of SE: the band stays, with ?? in each count, and says what it found', async ($, on) => {
   await start($, on, undefined, 0, true)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect(await ui.find({ type: 'Text', text: 'foreign project: its own rules count, and SE refuses nothing' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'No SE marker found: SE does not manage this project' })).toBeDefined()
+  for (const k of ['Q', 'N', 'S', 'I', 'W', 'E', 'C']) expect(await ui.find({ type: 'Text', text: k + '??' })).toBeDefined()
   await ui.unmount()
 })
 
 test('a fresh clone of an SE project has no feed yet, and is not somebody else\'s', async ($, on) => {
   await start($, on, undefined, 0, true, true)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect(await ui.find({ type: 'Text', text: /^foreign project/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^No SE marker/ })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -60,7 +61,8 @@ test('a project whose se.yaml went: the band does not show its old feed, not eve
   await start($, on, '{ "version": "7.2.0", "step": "every step is green", "counts": { "N": 1 } }', 0, true, false)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: 'every step is green' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /^foreign project/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^No SE marker/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'N??' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -120,6 +122,30 @@ test('[+] opens the dashboard with the slash command for each count', async ($, 
   expect(await ui.find({ type: 'Text', text: '/se:status' })).toBeDefined()
   const band = await ui.find({ type: 'Box', key: 'se-band' })
   expect(JSON.stringify(band).split('"STATE"').length - 1).toBe(1)
+  await ui.unmount()
+})
+
+test('[?] puts /se:help in the prompt box, on every surface, and keeps a draft', async ($, on) => {
+  let draft = ''
+  let filled: string[] = []
+  let toasts = 0
+  on('prompt.read', () => ({ value: { text: draft, cursor: 0 } }))
+  on('prompt.fill', (_: unknown, e: any) => { filled.push(e.text); return { isFilled: true } })
+  on('ui.toast', () => { toasts++; return { value: undefined } })
+  await start($, on, '{ "version": "7.2.0", "counts": {} }')
+  for (const surface of SURFACES) {
+    filled = []
+    const ui = await $.ui.mount({ ...BAND, surface })
+    await ui.press({ key: 'help' })
+    expect(filled).toEqual(['/se:help '])
+    await ui.unmount()
+  }
+  draft = 'half a sentence'
+  filled = []
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'help' })
+  expect(filled).toEqual([])
+  expect(toasts).toBe(1)
   await ui.unmount()
 })
 

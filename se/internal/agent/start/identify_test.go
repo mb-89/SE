@@ -162,31 +162,22 @@ func TestIdentifyCost(t *testing.T) {
 	})
 }
 
-// T11: the agent introduces itself in its first answer, also where the bar shows, as story 1 tells the person.
-func TestTheAgentIntroducesItselfAsStory1Says(t *testing.T) {
+// T11: story 1 makes the status bar the sign that SE is there. The agent file asks for an introduction only when the session
+// start asks for it, which is where no bar shows (I7).
+func TestTheBarIsTheSignOfSEAsStory1Says(t *testing.T) {
 	story, err := os.ReadFile("../../../../stories/story-01-first-run.md")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if s := string(story); !strings.Contains(s, "The status bar shows that SE is there") || strings.Contains(s, "identifies itself") {
+		t.Error("story 1 names another sign than the status bar: compare it with the agent file again")
 	}
 	b, err := os.ReadFile("../agents/se.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	agent := strings.Join(strings.Fields(string(b)), " ")
-	for says, does := range map[string]string{
-		"The agent identifies itself as an SE agent": "say that you are SE, a systematic engineering agent",
-		"shows where the documentation is":           "where its documentation is: `~/.se/README.md`",
-		"asks what to do next":                       "Ask the person what to do",
-	} {
-		if !strings.Contains(string(story), says) {
-			t.Errorf("story 1 does not say %q any more: compare it with the agent file again", says)
-		}
-		if !strings.Contains(agent, does) {
-			t.Errorf("story 1: %s; the agent file does not say %q", says, does)
-		}
-	}
-	if strings.Contains(agent, "Only when the session start asks") {
-		t.Error("the agent file leaves the introduction out where the bar shows")
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Only when the session start asks for it (no status bar there), introduce yourself") {
+		t.Error("the agent file has the agent introduce itself where the bar shows")
 	}
 }
 
