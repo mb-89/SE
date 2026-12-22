@@ -44,7 +44,15 @@ type Element struct {
 	writes   []line.Entry
 	rules    map[string]resolve.Rule
 	follow   func() error
+	unless   func(rule, match string) string
 	place    func(a *msg.Action) (Place, func())
+}
+
+// Unless gives the element a question it asks before a pattern of a rule refuses: why the pattern does not hold in this
+// workspace now, or "". The program answers it for the test runners (tests.direct): se test may not run the language.
+func (e *Element) Unless(f func(rule, match string) string) *Element {
+	e.unless = f
+	return e
 }
 
 // Place is the place of one call, as the rules of a write and of a push read it: the I/O parts of its project (the
@@ -243,7 +251,14 @@ func (e *Element) verdicts(a *msg.Action, at Place) []*msg.Verdict {
 	}
 	for _, r := range runs {
 		for _, c := range e.commands {
-			if x, ok := c.Meets(r.Words, r.Vars); ok {
+			x, ok := c.Meets(r.Words, r.Vars)
+			if ok && e.unless != nil {
+				if why := e.unless(c.Rule, c.Match); why != "" {
+					e.log("override", c.Rule, " ("+c.Match+": "+why+")", a)
+					ok = false
+				}
+			}
+			if ok {
 				add(x)
 			}
 		}

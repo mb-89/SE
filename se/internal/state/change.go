@@ -10,6 +10,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	wstate "se/internal/work/state"
 )
 
 const (
@@ -73,7 +74,7 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 		for _, s := range model {
 			dirs = append(dirs, s.Owns...)
 		}
-		all, err := items(x.Files, dirs)
+		all, err := items(wstate.InGit(x.VCS, x.Files), dirs)
 		if err != nil {
 			return cli.Fail("cannot read the trace data ("+err.Error()+")", "run se change "+args[0]+" "+c.ID+" again")
 		}

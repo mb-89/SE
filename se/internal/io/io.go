@@ -125,7 +125,7 @@ type VersionControl interface {
 
 	// Read.
 
-	// Log gives the commits of ref and its ancestors, newest first.
+	// Log gives the commits of ref and its ancestors, newest first. ref may be a range "a..b", the commits of b that a lacks.
 	Log(ref string) ([]Commit, error)
 	// LogSince is Log for the commits made at since or later: the read stops at the first older one, whatever the
 	// length of the history. The zero time gives them all.

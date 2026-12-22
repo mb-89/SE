@@ -28,9 +28,9 @@ func TestHelp(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"check", "-h"}, "usage: se check <path> | --changed | --all\ncheck files\n"},
+		{[]string{"check", "-h"}, "usage: se check <path> | --changed | --all | --trace [<requirement>...] (what to look at again, and what each requirement stands at)\ncheck files\n"},
 		{[]string{"config", "show", "--help"}, "usage: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>\n"},
-		{[]string{"trace", "--help"}, "usage: se trace <id>\ncheck the trace from requirements to tests\n"},
+		{[]string{"trace", "--help"}, "usage: se trace <id>\ntell what an item, a code file or a test rests on, and what a change of it touches\n"},
 		{[]string{"version", "--help"}, "usage: se version\nshow the version of SE\n"},
 		{[]string{"6.1", "--help"}, "usage: se 6.1\nstep 6.1 Interfaces: write ch6/contracts.json, then se 6.1\n"},
 	} {

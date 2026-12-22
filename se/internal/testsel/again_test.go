@@ -81,7 +81,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 			!strings.Contains(last, "^(TestA2)$ m/a") || openTests(t, x) != "" {
 			t.Errorf("%+v\n%s\nopen: %q", a, last, openTests(t, x))
 		}
-		if a := Test(x, nil, nil); !strings.HasPrefix(a.Result, "0 selected") {
+		if a := Test(x, nil, nil); !strings.Contains(a.Result, "0 selected") {
 			t.Errorf("nothing is open, and it ran again: %+v", a)
 		}
 	})

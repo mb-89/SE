@@ -394,7 +394,7 @@ func frontID(b []byte) string {
 	}
 	s, _, _ = strings.Cut(s, "\n---")
 	for _, l := range strings.Split(s, "\n") {
-		if k, v, ok := strings.Cut(l, ":"); ok && strings.TrimSpace(k) == "id" {
+		if k, v, ok := strings.Cut(l, ":"); ok && strings.TrimRight(k, " ") == "id" { // an indented one is of something in the page
 			return strings.Trim(strings.TrimSpace(v), `"'`)
 		}
 	}

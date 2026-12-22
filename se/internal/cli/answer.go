@@ -67,6 +67,7 @@ type Answer struct {
 	Result   string   // Done: stdout
 	Warnings []Note   // Done: stderr
 	Note     Note     // Refusal, Critical
+	Each     []Note   // Refusal: every cause that stops it, each with its remedy; Note says how many
 	Details  []string // what the op log keeps with the command ("rule=tst-002"), C06
 	// Logged: the command wrote its op-log line itself, with what only it knows (C06); none is added
 	Logged bool
@@ -97,6 +98,19 @@ func Result(s string) Answer { return Answer{Result: s} }
 // Refuse answers a refusal.
 func Refuse(cause, remedy string) Answer { return Answer{Kind: Refusal, Note: note(cause, remedy)} }
 
+// RefuseAll answers a refusal for all the causes at once: a single one as Refuse does, and more as a line for each one under
+// what they stop, so that nobody meets them one after the other.
+func RefuseAll(stop, remedy string, each []Note) Answer {
+	if len(each) == 1 {
+		return Refuse(each[0].Cause, each[0].Remedy)
+	}
+	a := Refuse(fmt.Sprintf("%d errors %s", len(each), stop), remedy)
+	for _, n := range each {
+		a.Each = append(a.Each, note(n.Cause, n.Remedy))
+	}
+	return a
+}
+
 // Fail answers SE's own failure.
 func Fail(cause, remedy string) Answer { return Answer{Kind: Critical, Note: note(cause, remedy)} }
 
@@ -124,6 +138,9 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 		}
 	case Refusal:
 		fmt.Fprintln(stderr, a.Note.line("refused"))
+		for i, n := range a.Each {
+			fmt.Fprintf(stderr, "  %d. %s; remedy: %s\n", i+1, n.Cause, n.Remedy)
+		}
 	case Critical:
 		fmt.Fprintln(stderr, a.Note.line("critical"))
 	case NotBuilt:

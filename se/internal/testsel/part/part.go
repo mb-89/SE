@@ -89,7 +89,7 @@ func WorkspaceIO(env map[string]string, top string) (sio.IO, bool) {
 	}
 	return sio.IO{Files: fs, VCS: &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local}, Clock: clock.Real{},
 		Programs: programs.Real{Dir: top}, Harness: harness.NewReal(top, env), Env: env, Dir: top,
-		Calls: sio.Calls{"E7.io_stale": testsel.IOStaleCall}}, true
+		Calls: sio.Calls{"E7.io_stale": testsel.IOStaleCall, "E7.seen": testsel.SeenCall}}, true
 }
 
 // startChecks starts the element on the checks port of the workspace bus h, and with it the owner of the findings

@@ -8,6 +8,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/testsel"
 )
 
 // sentinel is the part of the daemon that starts the owner of the settings and then the sentinel (PS3.1), the
@@ -17,7 +18,7 @@ func sentinel(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() {
 			follow, stopSettings := startSettings(disk(env, top), hb, clock.Real{})
-			stop := startSentinel(env, top, hb, follow)
+			stop := startSentinel(env, top, hb, follow, func(rule, match string) string { return byHand(env, top, rule, match) })
 			return func() { stop(); stopSettings() }
 		})
 		return func() {}, nil
@@ -25,9 +26,10 @@ func sentinel(env map[string]string) hub.Part {
 }
 
 // startSentinel starts the sentinel on the bus h of the workspace at top, as the module of the wiring, and
-// gives its stop. follow is the owner of the settings, nil for none. A sentinel that cannot start leaves guard/check
+// gives its stop. follow is the owner of the settings, nil for none; unless says why a
+// pattern does not hold now, nil for always. A sentinel that cannot start leaves guard/check
 // with no responder: each call passes, its answer says that it was not checked, and SE counts it (DEC-U84, PS3.7 S11).
-func startSentinel(env map[string]string, top string, h sio.Hub, follow func() error) func() {
+func startSentinel(env map[string]string, top string, h sio.Hub, follow func() error, unless func(rule, match string) string) func() {
 	p, err := h.Port(guard.Instance)
 	if err != nil {
 		return func() {}
@@ -42,9 +44,23 @@ func startSentinel(env map[string]string, top string, h sio.Hub, follow func() e
 	if err != nil {
 		return func() {}
 	}
-	stop, err := e.WithSettings(follow).Serve()
+	stop, err := e.WithSettings(follow).Unless(unless).Serve()
 	if err != nil {
 		return func() {}
 	}
 	return stop
+}
+
+// byHand gives why a test command by hand passes in the workspace at top now, for the rule tests.direct; "" for any other
+// rule, and where se test can run the language.
+func byHand(env map[string]string, top, rule, match string) string {
+	if rule != "tests.direct" {
+		return ""
+	}
+	var opened []*vcs.Real
+	why := testsel.ByHand(modules(top, env, &opened, nil), match)
+	for _, g := range opened {
+		_ = g.Close()
+	}
+	return why
 }

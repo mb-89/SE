@@ -258,11 +258,17 @@
       - kind: parameter
         text: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
         topic: tests.quiet
+      - kind: parameter
+        text: the command that runs the project's own tests, in any language, such as npm test. se push runs it on the merged tree and refuses while it fails or cannot run; the same code that passed does not run twice (a project setting)
+        topic: tests.command
+      - kind: parameter
+        text: whether the exit code tells the result, for a CI job. off - se test and se check --trace end with 0 and a warning. on - 1 for a failed test or a requirement that is not fine, 5 for tests that did not run
+        topic: tests.exit
       - kind: guard
         text: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
         topic: guard.no-example
       - kind: guard
-        text: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a).
+        text: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). The rule holds where se test can run the language in the project now, and always where the project sets step.test.manual to refuse.
         topic: guard.tests.direct
       - kind: guard
         text: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
@@ -345,6 +351,11 @@
           - id
         text: Each item ID comes from the ID service, so that no two items get one ID. An ID made by hand can be in use on another branch. Take an ID with se id, and give it to the item.
         topic: ids-002
+      - kind: rule
+        see:
+          - release
+        text: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it. Change what it names, and the next step opens. When it fits as it is, a person says so - se fits <id> --why "<reason>". When only the words of the changed text changed, a person names that text itself in se fits. se trace <id> names all that rests on an item, and se check --trace what is open.
+        topic: trc-002
       - kind: rule
         text: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches. Name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it, or add the comment line traces with the ID.
         topic: trc-001
@@ -550,6 +561,17 @@
         help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
         key: tests.quiet
         type: int
+      - default: ""
+        help: the command that runs the project's own tests, in any language, such as npm test. se push runs it on the merged tree and refuses while it fails or cannot run; the same code that passed does not run twice (a project setting)
+        key: tests.command
+        type: text
+      - default: "off"
+        help: whether the exit code tells the result, for a CI job. off - se test and se check --trace end with 0 and a warning. on - 1 for a failed test or a requirement that is not fine, 5 for tests that did not run
+        key: tests.exit
+        type: text
+        values:
+          - "off"
+          - "on"
     part: true
     ports:
       clock:
@@ -648,7 +670,7 @@
         name: no-example
         remedy: add the example, or switch the rule off with se cfg set guard.no-example off --project --why
       - expectation: tests run through se test, which runs only the tests the change touches
-        help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a).
+        help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). The rule holds where se test can run the language in the project now, and always where the project sets step.test.manual to refuse.
         level: block
         match:
           - cause: go test by hand, a test run outside SE's test tool
@@ -672,7 +694,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: d8a5914b7d0f
+  hash: 95fda17cf1c7
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

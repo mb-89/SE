@@ -657,9 +657,9 @@ package msg
 #requests: "checks/run": {
 	asks:     "request"
 	answers:  "item"
-	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. The session is the chat whose rule levels count"
-	assume: args: close({paths: [#Text, ...#Text]} | {all: true})
-	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _}}
+	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. With trace, nodes holds what each file gives to the trace instead. The session is the chat whose rule levels count"
+	assume: args: close({paths: [#Text, ...#Text]} | {all: true} | {trace: true})
+	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _, nodes?: _}}
 }
 
 #requests: "release/start": {

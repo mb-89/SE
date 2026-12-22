@@ -262,8 +262,12 @@ func (g readGit) Head(string) (sio.Commit, error) {
 
 func (g readGit) Trailed(string, string) ([]sio.Commit, []string, error) { return g.marks, g.from, nil }
 
-// Files says only whether ref is there: the derivation asks no more.
+// Files says of a path at a commit only whether it is there: the derivation asks no more. Of a whole commit it gives the
+// files, for what Git ignores is no input of a step (state.InGit).
 func (g readGit) Files(ref string) ([]string, error) {
+	if !strings.Contains(ref, ":") {
+		return g.HubGit.Files(ref)
+	}
 	err, known := g.held[ref]
 	if !known {
 		if _, err = g.HubGit.Files(ref); err == nil || errors.Is(err, sio.ErrNotFound) {

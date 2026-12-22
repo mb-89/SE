@@ -34,7 +34,7 @@ func inTree(x sio.IO, again string, do func() cli.Answer) cli.Answer {
 	_, more, no := putBack(x, again)
 	left = append(left, more...)
 	if no != nil { // the answer still says what was done
-		no.Note.Cause = a.Result + a.Note.Cause + "; " + no.Note.Cause
+		no.Note.Cause, no.Each = a.Result+a.Note.Cause+"; "+no.Note.Cause, a.Each
 		return tell(*no, left)
 	}
 	if told != "" && a.Kind == cli.Done {

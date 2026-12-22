@@ -36,7 +36,7 @@ import (
 const File = "index.json"
 
 // Version is the format version of the saved index. A saved index of another version is rebuilt.
-const Version = 5
+const Version = 7
 
 // Store is the door of the saved index: whole files in the state folder (statedir.Real, statedir.Fake).
 type Store interface {
@@ -412,7 +412,7 @@ func parse(p string, data []byte) Entry {
 		}
 	}
 	e.Named = vc.ItemID(data)
-	e.Parts = partsOf(e.Named, data)
+	e.Parts = partsOf(p, e.Named, data)
 	e.Links = append(bracketed(head), bracketed(body)...)
 	if len(e.Links) == 0 {
 		e.Links = nil

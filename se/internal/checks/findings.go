@@ -166,6 +166,23 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	if err != nil {
 		return r, err
 	}
+	// Every open look stops a push, also on a file that the push does not hold: it is open because of this push. The kept
+	// findings of the rule can be of the tree before the merge.
+	o.Findings = slices.DeleteFunc(o.Findings, func(f Finding) bool { return f.Rule == lookRule })
+	open, err := Looks(x)
+	if err != nil {
+		return r, err
+	}
+	if severity, on := level(state.Read(x, Settings(), chat), lookRule, ""); on {
+		for _, l := range open {
+			f := l.finding()
+			f.Severity = severity
+			if severity == "error" || severity == "critical" {
+				r.Blocking = append(r.Blocking, f)
+			}
+			r.Found = append(r.Found, f)
+		}
+	}
 	stop = slices.DeleteFunc(stop, func(f Finding) bool { return slices.Contains(changed, f.Path) })
 	for _, f := range append(o.Findings, stop...) {
 		mine := slices.Contains(changed, f.Path)

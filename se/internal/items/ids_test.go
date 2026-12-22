@@ -287,7 +287,7 @@ func TestAMentionIsNoDefinition(t *testing.T) {
 		"a table in a code block":       {"```\n| ID | Text |\n|---|---|\n| F31 | trace |\n### F32 Link\n```\n", nil},
 		"a register with Windows lines": {"| ID | Text |\r\n|---|---|\r\n| F31 | trace |\r\n### DEC-U1 Link\r\n", []string{"DEC-U1", "F31"}},
 	} {
-		if got := partsOf("", []byte(c.text)); !slices.Equal(got, c.want) {
+		if got := partsOf("docs/a.md", "", []byte(c.text)); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %v; want %v", name, got, c.want)
 		}
 	}

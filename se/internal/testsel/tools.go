@@ -25,17 +25,24 @@ func pyTests(x sio.IO, s selection) (ran, error) {
 		return ran{}, nil
 	}
 	r, err := x.Programs.Run("pytest", append(args, names...), "")
-	if err != nil {
+	if err := pytestStopped(r, err); err != nil {
 		return ran{}, err
-	}
-	if r.Exit == 4 && strings.Contains(r.Stderr, "unrecognized arguments: --testmon") {
-		return ran{}, errors.New("pytest-testmon is not installed; remedy: pip install pytest-testmon")
-	}
-	if r.Exit != 0 && r.Exit != 1 && r.Exit != 5 { // 1: tests failed, 5: no test
-		return ran{}, fmt.Errorf("pytest stopped with exit %d: %s", r.Exit, lastLine(r.Stdout+"\n"+r.Stderr))
 	}
 	out := pytestRan(r.Stdout)
 	return out, unnamed("pytest", r.Exit, r.Stdout+"\n"+r.Stderr, out)
+}
+
+// pytestStopped gives why pytest ran no test: err, a missing plugin, or a stop of its own; nil for a run.
+func pytestStopped(r sio.Result, err error) error {
+	switch {
+	case err != nil:
+		return err
+	case r.Exit == 4 && strings.Contains(r.Stderr, "unrecognized arguments: --testmon"):
+		return errors.New("pytest-testmon is not installed; remedy: se test --all runs every test without it; or pip install pytest-testmon")
+	case r.Exit != 0 && r.Exit != 1 && r.Exit != 5: // 1: tests failed, 5: no test
+		return fmt.Errorf("pytest stopped with exit %d: %s", r.Exit, lastLine(r.Stdout+"\n"+r.Stderr))
+	}
+	return nil
 }
 
 // pytestRan reads the short test summary of `pytest -rA`: one line per test ("PASSED tests/test_y.py::test_f",

@@ -47,7 +47,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if err != nil {
 		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", "remove "+name+", then se new "+name)
 	}
-	id, err := g.Commit("se new "+name, sio.Trailers{{Key: "SE-Version", Value: Version}}, paths)
+	id, err := g.Commit("se new "+name, sio.Trailers{{Key: "SE-Version", Value: Version}, {Key: LookLine, Value: Here}}, paths)
 	if err != nil {
 		return cli.Fail("cannot commit in "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", ")+" in "+name)
 	}
@@ -58,6 +58,13 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	}
 	return a
 }
+
+// LookLine is the commit trailer that records from where a project looks again at what rests on a changed text (trc-002):
+// a commit, or Here for the commit that says it. Git keeps the first one, so a later one moves nothing.
+const (
+	LookLine = "SE-Looks-From"
+	Here     = "this commit"
+)
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call.
 func here(x sio.IO, starters []Starter) cli.Answer {

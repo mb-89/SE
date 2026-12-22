@@ -59,6 +59,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 				return bridgehead.Place{}, false
 			}
 			fs := disk(env, top)
+			suspects := &app.Suspects{}
 			p = bridgehead.Place{Files: fs, InRepo: untilYes(func() bool { return inRepo(top) }),
 				Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }}
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
@@ -67,7 +68,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			p = bridgehead.Place{Hub: hb, Files: fs, InRepo: p.InRepo, Foreign: p.Foreign, Notes: stateNotes(env, top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
 				Prompt: func(chat, prompt string) (string, bool) {
 					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
-					return app.Prompt(func() (sio.IO, func()) {
+					open := func() (sio.IO, func()) {
 						x := modules(top, env, &opened, nil)
 						x.Hub = hb
 						return x, func() {
@@ -75,7 +76,14 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 								_ = g.Close()
 							}
 						}
-					}, chat, prompt)
+					}
+					if text, ok := app.Prompt(open, chat, prompt); ok {
+						return text, true
+					}
+					x, end := open()
+					defer end()
+					text := suspects.Tell(x)
+					return text, text != ""
 				}}
 			mu.Lock()
 			places[cwd] = p
