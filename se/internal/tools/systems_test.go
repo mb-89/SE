@@ -12,7 +12,7 @@ import (
 )
 
 // The error line of a side tool on a system it does not support (DEC-U81): it checks first and fails at once.
-const unsupported = "call-listener: error call-listener-unsupported-system: the call listener runs on Windows only, " +
+const unsupported = "call-listener: error call-listener.unsupported-system: the call listener runs on Windows only, " +
 	"and this system is linux; it records the Windows audio devices. Remedy: run it on a Windows computer.\n"
 
 // E-2 (card, F62.d): the tool fails early on the faked system with its error line and exit 2. se gives exactly that
@@ -31,15 +31,16 @@ func TestFakedSystemNamesWhy(t *testing.T) {
 	}
 }
 
-// E-3 (DEC-U81): each error of the launcher is a refusal with its ID, a cause and a remedy.
-func TestLauncherErrorsHaveIDs(t *testing.T) {
+// E-3 (DEC-U81), ER1.0 T8, new 6.5 sentence: the launcher's three errors carry the IDs tools.not-built, tools.no-go and
+// tools.build-failed, each with a cause and a remedy.
+func TestToolIDsRenamed(t *testing.T) {
 	cases := map[string]func(r *rig) string{
-		"tool-not-built": func(r *rig) string { return "nothing" },
-		"tool-no-go": func(r *rig) string {
+		"tools.not-built": func(r *rig) string { return "nothing" },
+		"tools.no-go": func(r *rig) string {
 			r.programs.TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stderr: "go: not found"} })
 			return "demo"
 		},
-		"tool-build-failed": func(r *rig) string { r.broken = "main.go:3: syntax error"; return "demo" },
+		"tools.build-failed": func(r *rig) string { r.broken = "main.go:3: syntax error"; return "demo" },
 	}
 	for id, set := range cases {
 		r := newRig(t)
@@ -50,7 +51,7 @@ func TestLauncherErrorsHaveIDs(t *testing.T) {
 		}
 	}
 	if !errors.Is(notBuilt("x"), sio.ErrNotImplemented) {
-		t.Error("tool-not-built is no longer not built yet")
+		t.Error("tools.not-built is no longer not built yet")
 	}
 }
 
@@ -71,7 +72,7 @@ func TestIDsAreWrittenOnce(t *testing.T) {
 		}
 		code.Write(b)
 	}
-	for _, id := range []string{"tool-not-built", "tool-no-go", "tool-build-failed"} {
+	for _, id := range []string{"tools.not-built", "tools.no-go", "tools.build-failed"} {
 		if n := strings.Count(code.String(), `"`+id+`"`); n != 1 {
 			t.Errorf("%q is written %d times in the code of package tools; want once", id, n)
 		}
