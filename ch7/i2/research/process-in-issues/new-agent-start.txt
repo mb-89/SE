@@ -1,0 +1,132 @@
+---
+template: work-item
+template_version: 2
+kind: tool
+element: Agent
+serves: ["IF1.d", "F55.b", "C1.e"]
+blocked_by: []
+where: ["mb-89/se-flow: src/commands/agent.js (new)", "mb-89/se-flow: src/commands/index.js", "mb-89/se-flow: src/node/runner/agent.js", "mb-89/se-flow: src/commands/run.js", "mb-89/se-flow: flow.json", "mb-89/se-flow: SPEC.md", "se/internal/io/harness/ (the reader of the answer)", "se/internal/msg/contracts.cue", "se/internal/agent/module.yaml", "se/internal/agent/examples.cue", "se/internal/work/module.yaml", "se/internal/delegate/ (goes)", "se/internal/app/app.go", "se/internal/learn/bench.go", "se/cmd/se/testdata/unreached.yaml"]
+refs: ["mb-89/se-flow: src/node/runner/agent.js: the runner starts its agent there", "#2906: two live tests, each with an agent run", "#2632: the fault stop of the benchmark", "#2962: C1 and IF1.d still say that SE starts sessions"]
+inherited: ["A benchmark run by an issue, OP2: nobody answers session/start"]
+guidance: [work agent, JavaScript in se-flow, Go code, interfaces]
+design_api: true
+design_trivial: false
+implementation_api: false
+implementation_trivial: false
+estimate_min: 150
+---
+# SE starts an agent session
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-22 | Design | session:session_01HPuFoKdcan9FobRjP7NfXc | The benchmark needs a start of an agent. The runner of the flow tool has one, so SE gets none of its own. |
+
+## Overview
+
+Goal: one place starts an agent by program, and everything that needs an agent run uses it.
+
+A benchmark needs agent runs: the same task once with SE and once without. SE planned a part of its own for that, the
+request `session/start`, with three ways to start an agent. Nobody built it. Meanwhile the flow tool does it every day: its
+runner starts Claude Code for an issue, with a model, a budget and a limit of turns. It reads the cost, the turns and the
+result. It can even start it without the plugins of the project, which is just the run without SE.
+
+So SE builds nothing of its own. What changes:
+
+- The flow tool gets one more command, `agent`. It starts one agent run in a folder and gives its report. The runner uses the
+  same code, as today.
+- The benchmark calls this command for each of its runs.
+- SE's plan of a start of its own goes: the request, its two unused ports and an old, unfinished part.
+- `se bench --agent`, which starts Claude by itself today, uses the command too. So will the two live tests of the overhaul
+  (#2906).
+
+What you will notice: nothing in your daily work. A benchmark can run at last. No run starts by itself: the command runs only
+when somebody calls it, and it needs a budget each time.
+
+This is not about the sessions that you see, the dispatcher, the integrator and the workers. The integrator starts those, and
+that stays.
+
+Outcome: a program starts an agent run by one command of the flow tool, and SE has no second way.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Start an agent run from one place." What goes in SE is the other place. |
+| O2 | Which checks show it is done? | yes | | In se-flow, `test/agent-command.test.js` (new), with a stand-in for Claude: the report has the result, the cost, the turns, the tokens and the session (IF1.d); with `--settings off` the run gets no plugin and no project setting, and nothing else differs (F55.b); without a budget, a prompt or a model it is refused, and nothing starts (C1.e); a run over its time ends, and the report says so (IF1.d); no token of GitHub reaches the agent (IF1.d). In SE: `TestOneWayToStartAnAgent`: no file outside the tests names the program `claude` for a run, and no contract has `session/start` (IF1.d). `TestBenchAgentUsesTheFlowTool` (C1.e). |
+| O3 | Do the run flags follow the criteria? | yes | | Design in an API session: it follows what is built. The build needs a session, for it is in two repositories. Neither is trivial: it spends money when it is called. |
+
+Bottom line: the runner's way to start an agent becomes a command, and SE's own plan for one goes.
+
+## Design
+
+**What exists.**
+
+- `work` in `src/node/runner/agent.js` of se-flow: it starts `claude -p` with the model, the effort, the budget, the turns and
+  `--setting-sources`, which is empty for `settings: 'off'`. It takes GitHub's tokens out of the environment. It reads the
+  stream and gives a report: model, plugins, cost, turns, minutes, result, errors.
+- In SE, `session/start` stands in `se/internal/msg/contracts.cue`. Work and the benchmark have a port for it, the agent
+  binding says that it answers, and no code does (`se/cmd/se/testdata/unreached.yaml`).
+- `se/internal/delegate/delegate.go` checks a depth and then says "not implemented".
+- `benchAgent` in `se/internal/learn/bench.go` runs `claude -p` by itself, twice.
+- The tests in `se/tests` start Claude for judged cases. They are tests of the real door, and stay as they are.
+
+**1. The command (se-flow).** `node .flow/flow.html agent <prompt file> --dir <folder> --model <m> --budget <usd> --json`, with
+`--effort`, `--turns`, `--minutes` and `--settings off`. It calls `work` and prints one JSON object as its last line:
+
+- `ended`, `result`, `is_error`, `errors`, `exit`, `out_of_time`;
+- `model`, `plugins`, `cost_usd`, `turns`, `minutes`;
+- `tokens`: in, out, and read from the cache. New in `reader`: Claude Code gives them in the last message of its stream;
+- `session`: the ID of the session. New in `reader`, from the first message. The transcript is found by it.
+
+The budget, the model and the prompt are needed: a call without one is refused with the missing names, and nothing starts. The
+time limit has a default of 60 minutes. The command is for programs and persons; `flow.json` lists it for no role of an
+agent, so it is no tool of the MCP server.
+
+**2. The sign-in.** Claude Code uses the sign-in that it finds: yours on your computer, the key of the job on GitHub. When it
+has none, it ends with an error at once. The report passes that on, with the remedy "sign in: claude, then /login, or
+ANTHROPIC_API_KEY". Nothing is stored.
+
+**3. SE's side.** One small function, `AgentRun(x sio.IO, ask AgentAsk) (AgentReport, error)`, in the door of the harness
+(`se/internal/io/harness/`). It writes the prompt into a file of `.se/`, calls the command through the door for programs, and
+reads the last line. Without `.flow/flow.html` or without Node it gives a refusal with the remedy. It has two callers:
+
+- the benchmark, for each task in each arm. Its port `session/start` becomes a function in its `Options`, so its tests keep
+  their stand-in. The report has the tokens already, so the benchmark needs no reader of transcripts for them;
+- `se bench --agent`. Its times come from the report's own clock on both sides.
+
+**4. What goes in SE.** `session/start` with its examples and generated cases, its ports in the agent binding, in Work and in the
+benchmark, its entry in `unreached.yaml`, and the package `se/internal/delegate` with its setting `work.max_workers`. The flow
+tool has `max_workers` for that. A project that still sets SE's key gets the finding of an unknown setting, with its remedy.
+
+**5. In a project without the flow tool** there is no such run. The benchmark is in SE's own clone only, which has the flow
+tool. `se bench --agent` says "not run: this project has no flow tool". So does the overhaul (#2906) for its live tests.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | The command `agent` with its options and its JSON; `work` and `reader` in `src/node/runner/agent.js`; `AgentRun`, `AgentAsk`, `AgentReport` in the door of the harness (new); `Options` of the benchmark. |
+| D2 | Does it change a contract? | yes | | `session/start` goes from SE's contracts. Nobody answers it. The flow tool gets one command. |
+| D3 | Which traps could sink the implementation? | yes | | 1. The runner passes over every question of the agent (`bypassPermissions`), for it works in a checkout of a job. On a person's computer that is too much: the command takes `--permission` with the default `acceptEdits`, only the runner passes `bypassPermissions`, and a run in a folder that is not below the temp folder or a checkout made for it is refused with that mode. 2. An agent calls the command and starts agents without end: it is no tool of an agent, the budget is needed each time, and SE's guard gets a rule that refuses it from a session of an agent, except on the branch of a blessed benchmark. 3. The version of Claude Code differs between two arms: both runs take the program that is there, and the report names its version. 4. The runner's own tests must not change: they show that `work` still does what it did. 5. The hook of SE may be installed for the whole machine: `--settings off` leaves the settings of the user out, so no hook runs. The test of the arm without SE looks at the list of plugins in the report. |
+| D4 | Will the implementation be trivial? | no | | A new command that spends money, and a planned way that goes. |
+| D5 | Can the implementation run in an API session? | no | | It is in two repositories, and a run may write only in its own. |
+| D7 | Does the module state only things about itself? | yes | | The flow tool states how an agent is started. The benchmark and the bench state what they ask for. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | The flow tool's runner is the one place. | `session/start` in SE with its three ways (ACP, print mode, a ticket) | The owner wants no second mechanism. This one is built, runs each day, and knows budgets. |
+| CH2 | A command on the machine of the caller. | A run of the workflow on GitHub for each session | A benchmark compares two runs on one machine, one after the other. Two jobs would be two machines. |
+| CH3 | SE calls it as a program. | The code of the runner a second time in Go | Two copies would drift. |
+| CH4 | `se/internal/delegate` goes. | Keep it for later | It does nothing, and its cap has moved to the flow tool. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP1 | Do the live tests of the overhaul use this command too? | #2906 starts Claude by itself, also in a project without the flow tool. With this command those projects have no live tests. | decision | Whether a project without GitHub loses a check of the overhaul is yours to say. | Yes: one way for all. Without the flow tool the overhaul says "not run", as it does for each test that cannot run. | |
+
+Bottom line: `work` of the runner gets a command around it, SE calls that command, and `session/start` leaves SE.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_
