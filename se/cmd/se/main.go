@@ -183,12 +183,9 @@ func serveHub(env map[string]string) int {
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
 	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), answersPart(env), localDoor(env, socket))
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
-		next := os.Environ()
+		next := left.InEnv(os.Environ())
 		if errors.Is(err, hub.ErrStuck) {
 			next, _ = hub.AgainEnv(next, err.Error(), clock.Real{}.Now())
-		}
-		if !socket.Keep {
-			next = left.InEnv(next)
 		}
 		b, _ := json.Marshal(left)
 		for try := 1; ; try++ { // a file that is still written does not start; the start claim outlasts these tries

@@ -145,7 +145,7 @@ func TestAStuckPartIsEnded(t *testing.T) {
 	}
 }
 
-// What the last hub had open comes over in a variable where a program passes no input on: all but the values. The input
+// What the last hub had open comes over in a variable too, for a hub that gets no input: all but the values. The input
 // wins where there is one, and a part of it counts as nothing.
 func TestWhatIsOpenComesOverInAVariable(t *testing.T) {
 	at := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
