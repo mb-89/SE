@@ -38,6 +38,9 @@ const (
 	startInstrumentation = dumpStats + 4
 )
 
+// noSignals keeps the runtime of Go from its signals to threads: Callgrind stops at one.
+const noSignals = "GODEBUG=asyncpreemptoff=1"
+
 // Factor is the conversion factor between time and instructions on the reference machine, with the time of the
 // reference task there. The benchmark measures both (overhaul_test.go, SE_OVERHAUL=1 se test --update).
 type Factor struct {
@@ -186,7 +189,7 @@ func count(t *testing.T, n int) []uint64 {
 		args = append(args, "-test.short")
 	}
 	cmd := exec.Command("valgrind", args...)
-	cmd.Env = append(os.Environ(), envRun+"="+t.Name(), "TMPDIR="+dir, "GODEBUG=asyncpreemptoff=1", "GOMAXPROCS=1", "GOGC=400")
+	cmd.Env = append(os.Environ(), envRun+"="+t.Name(), "TMPDIR="+dir, noSignals, "GOMAXPROCS=1", "GOGC=400")
 	b, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("the count under Callgrind failed: %v\n%s", err, tail(b))
@@ -222,7 +225,7 @@ func AtMostCommand(t *testing.T, label string, budget time.Duration, cmd *exec.C
 		}
 		out := filepath.Join(t.TempDir(), "callgrind.out")
 		c := exec.Command("valgrind", slices.Concat(callgrind(out), []string{"--log-file=" + out + ".log", cmd.Path}, cmd.Args[1:])...)
-		c.Dir, c.Env, c.Stdin = cmd.Dir, cmd.Env, cmd.Stdin
+		c.Dir, c.Env, c.Stdin = cmd.Dir, append(cmd.Environ(), noSignals), cmd.Stdin
 		var o, e strings.Builder
 		c.Stdout, c.Stderr = &o, &e
 		err := c.Run()
