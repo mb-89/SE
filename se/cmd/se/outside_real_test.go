@@ -15,8 +15,8 @@ import (
 	"se/internal/io/programs"
 )
 
-// Q3.a, the part of IT35 that needs no push (SE_REAL=1): the built se on a clean machine, in a project, through a check,
-// the state, the next step and a refused setting. Outside the project and the hub's folder no file is new or changed,
+// Q3.a, IT35 without its note, which no element answers yet (SE_REAL=1): the built se on a clean machine, in a project,
+// through a check, the state, the next step, a refused setting and a push to the remote. Outside the project and the hub's folder no file is new or changed,
 // but the empty lock files of the files door in the temp folder; in the project only .se/ is, and Git sees no change.
 func TestRealCommandsChangeNothingOutside(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
@@ -63,7 +63,10 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "-A"}, {"commit", "-qm", "start"}} {
+	far := filepath.Join(tmp, "far.git")
+	for _, args := range [][]string{{"init", "-q", "--bare", "-b", "main", far}, {"init", "-q", "-b", "main"}, {"add", "-A"}, {"commit", "-qm", "start"},
+		{"remote", "add", "origin", far}, {"push", "-q", "-u", "origin", "main"}, {"checkout", "-qb", "work"},
+		{"commit", "-q", "--allow-empty", "-m", "the work"}} {
 		if out, code := sh("git", args...); code != 0 {
 			t.Fatalf("git %v: %s", args, out)
 		}
@@ -74,7 +77,7 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 			switch {
 			case err != nil:
 				return err
-			case d.IsDir() && (p == run || d.Name() == ".git" || p == filepath.Dir(se)):
+			case d.IsDir() && (p == run || p == far || d.Name() == ".git" || p == filepath.Dir(se)):
 				return filepath.SkipDir
 			case d.IsDir():
 				return nil
@@ -100,6 +103,7 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 		{"status", 0, "E 0"},
 		{"cfg set finding.no-example warn", 2, "the shell has no chat"},
 		{"cfg get finding.no-example", 0, "finding.no-example = error (default, se)"},
+		{"push dev", 0, "to main: checks 0 error"},
 	} {
 		if out, code := sh(se, strings.Fields(c.args)...); code != c.exit || !strings.Contains(out, c.says) {
 			t.Errorf("se %s: exit %d, %q; want exit %d and %q", c.args, code, out, c.exit, c.says)
@@ -119,6 +123,12 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 	}
 	if _, kept := after["work/proj/.se/status.json"]; !kept {
 		t.Error("se kept no state in the project: the commands did not run there")
+	}
+	if out, _ := sh("git", "--git-dir", far, "log", "--format=%s", "main"); !strings.HasPrefix(out, "push work to dev\n") || !strings.Contains(out, "the work\n") {
+		t.Errorf("the remote's main holds %q; want the push of the work", out)
+	}
+	if log := after["work/proj/.se/op.log"]; !strings.Contains(log, "se check --all\tok") || !strings.Contains(log, "se push dev\tok") {
+		t.Errorf("the log of the project: %q; want the check and the push", log)
 	}
 	if out, _ := sh("git", "status", "--porcelain"); out != "" {
 		t.Errorf("git status: %s", out)
