@@ -45,6 +45,40 @@ func ended(t *testing.T, end chan error) error {
 	}
 }
 
+// Each workspace may keep 1 GB, and few machines have that free for each one they ever saw: the hub starts all the same.
+func TestRealManyWorkspaces(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	dir := filepath.Join(t.TempDir(), "run")
+	k := book{}
+	for i := range 1000 {
+		k["ws-"+strconv.Itoa(i)] = newToken()
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, bookFile), k.bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	done, end := make(chan struct{}), make(chan error, 1)
+	go func() { end <- Serve(dir, time.Minute, done, realDoors(), "") }()
+	for r := (Real{Dir: dir, Doors: realDoors()}); ; {
+		if _, err := r.Standing(); err == nil {
+			break
+		}
+		select {
+		case err := <-end:
+			t.Fatalf("the hub ended: %v", err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	close(done)
+	if err := ended(t, end); err != nil {
+		t.Error(err)
+	}
+}
+
 // The values of a project come over each time a new build takes over, also when nobody used the project in between.
 func TestRealValuesComeOverTwice(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "run")

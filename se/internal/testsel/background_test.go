@@ -83,7 +83,7 @@ func TestBackgroundOff(t *testing.T) {
 	if at := w.minutes(off, 0, 7, map[int][]string{0: {"c/c.go"}}); len(at) != 0 {
 		t.Fatalf("off: runs at minutes %v; want none", at)
 	}
-	found, line := AfterChange(w.b.x, "", "c/c.go")
+	found, line := new(Kept).AfterChange(w.b.x, "", "c/c.go")
 	if len(found) != 1 || found[0].Path != "b/b_test.go" || !strings.Contains(line, "settings/effective is missing") {
 		t.Fatalf("no writer of the settings: %+v %q; want the finding of TestB and a line that says it", found, line)
 	}
@@ -111,7 +111,7 @@ func TestNoOpenTestsNoRun(t *testing.T) {
 	w.p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		return sio.Result{Stdout: `{"Action":"pass","Package":"m/b","Test":"TestB"}` + "\n"}
 	})
-	if Test(w.b.x, nil, nil); len(Pending(w.b.x, "c/c.go")) != 0 {
+	if Test(w.b.x, nil, nil); len(pending(new(Kept), w.b.x, "c/c.go")) != 0 {
 		t.Fatal("se test kept no pass for TestB")
 	}
 	if at := w.minutes(on, 0, 7, nil); len(at) != 0 {

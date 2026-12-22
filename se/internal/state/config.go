@@ -130,10 +130,16 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if refused != nil {
 		return *refused
 	}
-	if old, ok := keysOf(l.data)[key]; ok && old == text && (l.whys[key] != "" || !settings.IsGuard(key)) {
+	if old, ok := keysOf(l.data)[key]; ok && old == text && (l.whys[key] != "" || !settings.IsGuard(key)) && (!project || committed(x.VCS, p)) {
 		return cli.Result("already set; nothing changed")
 	}
 	return store(x, p, write(l.data, key, text, reason), trailers, "settings: "+key+" = "+text, source, op, done)
+}
+
+// committed says whether HEAD holds the file as it is: a setting whose commit failed is not set for the project.
+func committed(g sio.VersionControl, p string) bool {
+	changed, err := g.Changed("HEAD")
+	return err == nil && !slices.Contains(changed, p)
 }
 
 // setArgs reads the arguments of `set`: its words, --project, and the reason after --reason.
@@ -330,10 +336,10 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	lines = append(lines, shell...)
 	var st Status
 	var err, herr, serr error
-	switch source(ev) {
+	switch Source(ev) {
 	default: // the agent has its context, or needs none: the start says only that the process cannot be read
 		_, err = Model(x.Files)
-		if source(ev) == "resume" { // the machine may have started again since the chat's last turn
+		if Source(ev) == "resume" { // the machine may have started again since the chat's last turn
 			serr = restore(x, schema, ev.Chat)
 		}
 	case "compact", "clear": // the agent lost its context (F6): the state, and the handover; else se next names it (AB5.7)
@@ -346,11 +352,11 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 			lines = append(lines, "last handover ("+handoverPath+"):", handover)
 		}
 	}
-	if u, ok := ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
+	if u, ok, _ := ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
 		cause, fix := u.Said()
 		lines = append(lines, cause+"; remedy: "+fix)
 	}
-	v := cmp.Or(x.Harness.Version(ev.Chat, ev.Transcript), harnessVersion(x, ev.Dialect), "unknown")
+	v := cmp.Or(x.Harness.Version(x.Env, ev.Chat, ev.Transcript), "unknown")
 	details := []string{"se_version=" + Version, "harness=" + ev.Dialect, "harness_version=" + v}
 	if ev.Transcript != "" {
 		details = append(details, learn.TranscriptDetail(ev.Transcript))
@@ -370,8 +376,8 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	return a
 }
 
-// source says what started the session: startup, resume, clear or compact.
-func source(ev sio.Event) string {
+// Source says what started the session: startup, resume, clear or compact.
+func Source(ev sio.Event) string {
 	var m struct {
 		Source string `json:"source"`
 	}
@@ -390,22 +396,6 @@ func agentShell(x sio.IO) []string {
 		return nil
 	}
 	return []string{"critical: se does not run in the agent's shell (not on its PATH); remedy: add " + bin + " to the PATH"}
-}
-
-// harnessVersion gives the version the harness program answers (`claude --version`: "2.1.341 (Claude Code)"), or
-// "": the first start of a chat has no transcript entry yet.
-func harnessVersion(x sio.IO, dialect string) string {
-	if x.Programs == nil || dialect == "" {
-		return ""
-	}
-	r, err := x.Programs.Run(dialect, []string{"--version"}, "")
-	if err != nil || r.Exit != 0 {
-		return ""
-	}
-	if f := strings.Fields(r.Stdout); len(f) > 0 {
-		return f[0]
-	}
-	return ""
 }
 
 // machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each

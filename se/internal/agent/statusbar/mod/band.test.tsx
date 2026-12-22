@@ -159,6 +159,43 @@ test('[+] opens the dashboard with the slash command for each count', async ($, 
   await ui.unmount()
 })
 
+// The last cell of a line holds its button. It never shrinks, so the text before it is cut, and both stand in one column.
+const lastCell = async (ui: any, line: string) => {
+  const cells = (await ui.find({ type: 'Box', key: line })).children
+  const cell = JSON.parse(JSON.stringify(cells[cells.length - 1]))
+  return { label: /"label":"(...)"/.exec(JSON.stringify(cell))?.[1], place: cell.props, before: JSON.stringify(cells.slice(0, -1)) }
+}
+
+test('[?] stands under [+] at the far right, also with the dashboard open, a long state and no marker', async ($, on) => {
+  const long = 'a long state '.repeat(40)
+  const feed = JSON.stringify({ version: '7.2.0', step: long, counts: {} })
+  const see = async (surface: (typeof SURFACES)[number], state: string) => {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    for (const more of ['[+]', '[-]']) {
+      const [one, two] = [await lastCell(ui, 'line1'), await lastCell(ui, 'line2')]
+      expect([one.label, two.label]).toEqual([more, '[?]'])
+      expect(one.place).toEqual(two.place)
+      expect(two.place.flexShrink).toBe(0)
+      expect(one.before).not.toContain('[?]')
+      expect(two.before).toContain(state)
+      expect(two.before).toContain('truncate-end')
+      await ui.press({ key: 'more' }) // opens it, then closes it again
+    }
+    await ui.unmount()
+  }
+  await start($, on, feed)
+  for (const surface of SURFACES) await see(surface, long.trim())
+})
+
+test('[?] stands there in a repository with no marker too', async ($, on) => {
+  await start($, on, undefined, 0, true)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const line = await lastCell(ui, 'line2')
+  expect(line.label).toBe('[?]')
+  expect(line.before).toContain('No SE marker found')
+  await ui.unmount()
+})
+
 test('[?] puts /se:help in the prompt box, on every surface, and keeps a draft', async ($, on) => {
   let draft = ''
   let filled: string[] = []

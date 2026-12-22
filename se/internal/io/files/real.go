@@ -11,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +27,9 @@ type Real struct {
 	Root string
 	Rules
 	Clock sio.Clock
+	// Memory is what the process remembers of the files that it read; nil: nothing.
+	Memory  *Memory
+	patient bool // Patient made it
 	// Private makes folders (privateFolder) and files that only the user reads: the hub's runtime folder, which holds
 	// tokens. Else folders get mode 0755 and files 0644.
 	Private bool
@@ -119,7 +122,7 @@ func (r Real) Holder(p string) (sio.Holder, bool) {
 		if _, err := os.Lstat(filepath.Join(filepath.FromSlash(dir), ".git")); err != nil {
 			return false, false
 		}
-		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir)})
+		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir), Memory: r.Memory})
 	})
 }
 
@@ -128,7 +131,12 @@ func (r Real) Read(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := ReadWhole(r.full(q, a))
+	var b []byte
+	if full := r.full(q, a); r.Memory == nil { // the hub's own files are no files of a project
+		b, err = ReadWhole(full)
+	} else {
+		b, err = r.Memory.read(full, r.patient)
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, sio.ErrNotFound
 	}
@@ -200,6 +208,17 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 		_ = os.Remove(f)
 	}
 	return err
+}
+
+// Gone says whether the file at full was removed. While Replace puts another one there, it is away too for a moment on
+// Windows, but its next content waits beside it. A file that cannot be read is there.
+func Gone(full string) bool {
+	names, _ := os.ReadDir(filepath.Dir(full)) // before the look at the file: a file that comes between the two is there
+	next := slices.ContainsFunc(names, func(e fs.DirEntry) bool {
+		return IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+filepath.Base(full)+tempMark)
+	})
+	_, err := os.Stat(full)
+	return errors.Is(err, os.ErrNotExist) && !next
 }
 
 // tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
@@ -393,7 +412,6 @@ func (r Real) List(dir string) ([]string, error) {
 	for _, e := range es {
 		out = append(out, e.Name())
 	}
-	sort.Strings(out)
 	return out, nil
 }
 
@@ -437,29 +455,34 @@ func (d disk) patient(do func() error) error {
 }
 
 // swap renames tmp over full. On Windows another program may hold full. A program that runs is never let go, so its
-// file moves aside at once to the first of <name>.old, <name>.old1, ... that swap can take, and keeps its image under
-// that name; a later swap replaces that file once it no longer runs (HUB1.12). Any other file, tmp too, is held for a
-// moment only: swap waits for it. When the wait does not help, the program goes back to its place.
+// file moves aside to the first of <name>.old, <name>.old1, ... that swap can take, and keeps its image under that
+// name; a later swap replaces that file once it no longer runs (HUB1.12). A scanner may hold it at first, so swap tries
+// that again too. Any other file, tmp too, is held for a moment only: swap waits for it. When the wait does not help,
+// the program goes back to its place.
 func (d disk) swap(tmp, full string) error {
-	err := d.rename(tmp, full)
-	if err == nil || !d.busy(err) {
-		return err
-	}
-	put := func() error { return d.patient(func() error { return d.rename(tmp, full) }) }
-	for i := range asideMax {
-		if !strings.EqualFold(filepath.Ext(full), ".exe") {
-			break
-		}
-		aside := full + ".old"
-		if i > 0 {
-			aside += strconv.Itoa(i)
-		}
-		if d.rename(full, aside) == nil {
-			if err = put(); err != nil {
-				err = errors.Join(err, d.patient(func() error { return d.rename(aside, full) }))
-			}
+	put := func() error { return d.rename(tmp, full) }
+	var last error // of the swap once the program moved aside
+	err := d.patient(func() error {
+		err := put()
+		if err == nil || !d.busy(err) || !strings.EqualFold(filepath.Ext(full), ".exe") {
 			return err
 		}
+		for i := range asideMax {
+			aside := full + ".old"
+			if i > 0 {
+				aside += strconv.Itoa(i)
+			}
+			if d.rename(full, aside) == nil {
+				if last = d.patient(put); last != nil {
+					last = errors.Join(last, d.patient(func() error { return d.rename(aside, full) }))
+				}
+				return nil
+			}
+		}
+		return err
+	})
+	if err != nil {
+		return err
 	}
-	return put()
+	return last
 }

@@ -120,7 +120,7 @@ func TestGoAll(t *testing.T) {
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "3 selected of 3 (changed: 1 file); 1 passed, 2 failed in 0 s\na/a_test.go::TestA: pass\n") {
 		t.Fatalf("got %+v", a)
 	}
-	if len(a.Warnings) != 1 || a.Warnings[0].Cause != "2 tests failed: a/a_test.go::TestA2, b/b_test.go::TestB" {
+	if len(a.Warnings) != 1 || a.Exit != 1 || a.Warnings[0].Cause != "2 tests failed: a/a_test.go::TestA2, b/b_test.go::TestB" {
 		t.Fatalf("warnings %+v", a.Warnings)
 	}
 	o, _ := checks.Open(x)
@@ -131,7 +131,7 @@ func TestGoAll(t *testing.T) {
 	p.Teach("go test -json -count=1 -run ^(TestA2|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA2"}
 {"Action":"pass","Package":"m/b","Test":"TestB"}
 `})
-	if a := Test(x, []string{"--all"}, nil); !strings.HasPrefix(a.Result, "2 selected of 3 (changed: 1 file); 2 passed") {
+	if a := Test(x, []string{"--all"}, nil); a.Exit != 0 || !strings.HasPrefix(a.Result, "2 selected of 3 (changed: 1 file); 2 passed") {
 		t.Fatalf("again: %+v", a)
 	}
 	if o, _ := checks.Open(x); len(o.Findings) != 0 {

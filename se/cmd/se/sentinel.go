@@ -1,11 +1,15 @@
 package main
 
 import (
+	"sync"
+	"time"
+
 	"se/internal/app"
 	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/testsel"
@@ -17,8 +21,9 @@ import (
 func sentinel(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() {
-			follow, stopSettings := startSettings(disk(env, top), hb, clock.Real{})
-			stop := startSentinel(env, top, hb, follow, func(rule, match string) string { return byHand(env, top, rule, match) })
+			follow, stopSettings := startSettings(disk(h.Memory, env, top), hb, clock.Real{})
+			x := sync.OnceValue(func() sio.IO { return modules(top, env, new([]*vcs.Real), nil, h.Memory, time.Time{}) })
+			stop := startSentinel(h.Memory, env, top, hb, follow, func(rule, match string) string { return byHand(x, rule, match) })
 			return func() { stop(); stopSettings() }
 		})
 		return func() {}, nil
@@ -29,17 +34,18 @@ func sentinel(env map[string]string) hub.Part {
 // gives its stop. follow is the owner of the settings, nil for none; unless says why a
 // pattern does not hold now, nil for always. A sentinel that cannot start leaves guard/check
 // with no responder: each call passes, its answer says that it was not checked, and SE counts it (DEC-U84, PS3.7 S11).
-func startSentinel(env map[string]string, top string, h sio.Hub, follow func() error, unless func(rule, match string) string) func() {
+func startSentinel(mem *files.Memory, env map[string]string, top string, h sio.Hub, follow func() error, unless func(rule, match string) string) func() {
 	p, err := h.Port(guard.Instance)
 	if err != nil {
 		return func() {}
 	}
-	x := sio.IO{Files: disk(env, top), Harness: harness.NewReal(top, env), Env: env}
+	x := sio.IO{Files: disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env}
+	g := &vcs.Real{Dir: top} // one for all calls: it knows the repository, and ends its process when nothing is read
+	x.VCS = g
 	e, err := app.Sentinel(p, func(cwd string) (sio.IO, func()) {
-		g := &vcs.Real{Dir: top} // it keeps a git process for its reads, so each call has its own and closes it
 		y := x
-		y.VCS, y.Dir = g, cwd
-		return y, func() { _ = g.Close() }
+		y.Dir = cwd
+		return y, func() {}
 	})
 	if err != nil {
 		return func() {}
@@ -48,19 +54,14 @@ func startSentinel(env map[string]string, top string, h sio.Hub, follow func() e
 	if err != nil {
 		return func() {}
 	}
-	return stop
+	return func() { stop(); _ = g.Close() }
 }
 
-// byHand gives why a test command by hand passes in the workspace at top now, for the rule tests.direct; "" for any other
+// byHand gives why a test command by hand passes in the workspace of x now, for the rule tests.direct; "" for any other
 // rule, and where se test can run the language.
-func byHand(env map[string]string, top, rule, match string) string {
+func byHand(x func() sio.IO, rule, match string) string {
 	if rule != "tests.direct" {
 		return ""
 	}
-	var opened []*vcs.Real
-	why := testsel.ByHand(modules(top, env, &opened, nil), match)
-	for _, g := range opened {
-		_ = g.Close()
-	}
-	return why
+	return testsel.ByHand(x(), match)
 }

@@ -3,6 +3,7 @@ package install
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io/fs"
 	"strings"
 
@@ -132,7 +133,11 @@ func register(x sio.IO, h, version string) error {
 		return err
 	}
 	dir := pluginDir(x)
-	for _, p := range below(x, dir) {
+	there, err := below(x, dir)
+	if err != nil {
+		return err
+	}
+	for _, p := range there {
 		if _, keep := want[p]; !keep {
 			if err := x.Files.Remove(dir+p, files.Installer); err != nil {
 				return err
@@ -181,8 +186,8 @@ func registered(x sio.IO, h, version string) bool {
 	if err != nil {
 		return false
 	}
-	have := below(x, pluginDir(x))
-	if len(have) != len(want) {
+	have, err := below(x, pluginDir(x))
+	if err != nil || len(have) != len(want) {
 		return false
 	}
 	for _, p := range have {
@@ -194,22 +199,30 @@ func registered(x sio.IO, h, version string) bool {
 }
 
 // below gives the files below dir, relative to it; none for no folder.
-func below(x sio.IO, dir string) []string {
+func below(x sio.IO, dir string) ([]string, error) {
 	var out []string
-	var walk func(rel string)
-	walk = func(rel string) {
+	var walk func(rel string) error
+	walk = func(rel string) error {
 		names, err := x.Files.List(dir + rel)
 		if err != nil {
-			return
+			return err
 		}
 		for _, n := range names {
-			if _, err := x.Files.Read(dir + rel + n); err == nil {
+			_, file := x.Files.Read(dir + rel + n)
+			if file == nil {
 				out = append(out, rel+n)
-			} else {
-				walk(rel + n + "/")
+			} else if folder := walk(rel + n + "/"); folder != nil { // neither can be read
+				return fmt.Errorf("%v; %v", file, folder)
 			}
 		}
+		return nil
 	}
-	walk("")
-	return out
+	_, err := x.Files.List(dir)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
+	}
+	if err == nil {
+		err = walk("")
+	}
+	return out, err
 }

@@ -217,7 +217,11 @@ func TestOldestFirst(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := Oldest(FirstCommits(f), []string{"docs/a.md", "docs/b.md", "docs/new.md"})
+	ages, err := FirstCommits(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := Oldest(ages, []string{"docs/a.md", "docs/b.md", "docs/new.md"})
 	if strings.Join(got, " ") != "docs/b.md docs/a.md docs/new.md" {
 		t.Errorf("Oldest: %v; want the first commit first and the file of no commit last", got)
 	}
@@ -239,8 +243,8 @@ func TestWritersTake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	taken, ok := Taken(w.Files)
-	if !ok || !taken[ids[0]] {
+	taken, err := Taken(w.Files)
+	if err != nil || !taken[ids[0]] {
 		t.Errorf("the ledger %v does not hold %s", taken, ids[0])
 	}
 	r, err := Decide(w, photos())
@@ -331,7 +335,7 @@ func TestItemIDOfAPage(t *testing.T) {
 		"id: intro": "", "id: 1_simple_cli\ntitle: A CLI": "", "id: getting-started\nsidebar_position: 2": "", "id: a-guide": "", "id: tab-panes": "", "id: 404": "",
 		"id: R1": "R1", "id: REQ-7K3MQ": "REQ-7K3MQ", "id: req-aaaaa": "req-aaaaa", "id: A": "A", "id: F31.a": "F31.a", `id: "UC-2"`: "UC-2",
 		"id: Budget\nkind: requirement": "Budget", "id: Story 4\ntraces: []": "Story 4",
-		"title: x\n  id: R1": "",
+		"title: x\n  id: R1": "", "se:\n  template: se-std/pugh@1.0.0\n  id: pump\n  state: draft": "pump", "se:\n  id: intro\nauthor:\n  state: Ohio": "",
 	} {
 		if got := ItemID([]byte("---\n" + front + "\n---\n# T\n")); got != want {
 			t.Errorf("%q: %q; want %q", front, got, want)

@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,6 +53,28 @@ func TestTheStartFileIsKept(t *testing.T) {
 	}
 }
 
+// The README stays as short as the owner wrote it (Q4.a): its headings, an install line that runs as it stands, and the
+// further reading, one link a point.
+func TestTheReadmeIsTheOwners(t *testing.T) {
+	const remedy = "the README is the owner's; put it into the documentation, and at most one link here"
+	text := read(t, "README.md")
+	want := []string{"# SE", "## Install", "## Run the showcase", "## Who it is for", "## Further reading"}
+	if got := regexp.MustCompile("(?m)^#+ .*$").FindAllString(text, -1); !slices.Equal(got, want) {
+		t.Errorf("the headings are %q, want %q: %s", got, want, remedy)
+	}
+	_, install, _ := strings.Cut(text, "## Install\n")
+	install, _, _ = strings.Cut(install, "\n## ")
+	if !regexp.MustCompile("^\n```sh\n[^\n<>]+\n```\n$").MatchString(install) {
+		t.Errorf("the chapter Install is %q, want one line that runs as it stands, with no < or >: %s", install, remedy)
+	}
+	_, reading, _ := strings.Cut(text, "## Further reading\n")
+	for l := range strings.Lines(strings.TrimSpace(reading)) {
+		if !regexp.MustCompile(`^- \[[^\]]+\]\([^)\s]+\)$`).MatchString(strings.TrimSpace(l)) {
+			t.Errorf("Further reading has %q, want one link and no words: %s", l, remedy)
+		}
+	}
+}
+
 // The section runme: on a copy of SE with no build (door, SE_REAL=1): RUNME builds SE and hands over the words of the
 // README and of the help. The copy holds only the start file, se.yaml and se/. No word installs anything here.
 func TestTheSectionStartsSE(t *testing.T) {
@@ -93,8 +116,7 @@ func TestTheSectionStartsSE(t *testing.T) {
 		{"setup --help", "usage: RUNME setup <command>", 0},
 		{"setup list", "no SE component installed", 0},
 		{"setup repair", "SE is not installed; remedy: RUNME setup install", 2},
-		{"setup remove", "RUNME setup remove takes one component or --all", 2},
-		{"setup remove --all", "removed every SE component", 0},
+		{"setup remove", "SE is not installed; nothing of it is left", 0},
 		{"--runme setup", "no SE component installed", 0},
 	} {
 		if out, exit := run(c.args); exit != c.exit || !strings.Contains(out, c.want) {

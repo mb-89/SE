@@ -2,6 +2,7 @@
 kind: story
 id: Story 16
 title: "use a tool with or without SE"
+traces: [Modularity]
 ---
 
 # Story 16: use a tool with or without SE

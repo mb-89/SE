@@ -71,7 +71,7 @@ func looksIn(x sio.IO) (*graph, []Look, error) {
 	if t.broken != nil {
 		return nil, nil, t.broken
 	}
-	ls, err := looks(x, g)
+	ls, _, err := looks(x, g)
 	return g, ls, err
 }
 
@@ -122,9 +122,9 @@ func lastPush(g sio.VersionControl) (string, error) {
 	main, remote, err := g.DefaultBranch()
 	dev := ""
 	if err == nil && remote != "" {
-		dev = remote + "/" + main
+		dev = "refs/remotes/" + remote + "/" + main
 	} else if err == nil && branch != main {
-		dev = main
+		dev = "refs/heads/" + main
 	}
 	if dev != "" {
 		if far, err := g.Head(dev); err == nil {
@@ -143,8 +143,19 @@ func lastPush(g sio.VersionControl) (string, error) {
 		return "", err
 	}
 	for i, c := range log {
-		if c.Trailers.Get("SE-Push-Dev") != "" || slices.Contains(c.Files, sio.ProjectFile) && had(g, c.ID) && (i+1 == len(log) || !had(g, log[i+1].ID)) {
+		if c.Trailers.Get("SE-Push-Dev") != "" {
 			return c.ID, nil
+		}
+		if !slices.Contains(c.Files, sio.ProjectFile) {
+			continue
+		}
+		is, err := had(g, c.ID)
+		was := false
+		if is && err == nil && i+1 < len(log) {
+			was, err = had(g, log[i+1].ID)
+		}
+		if err != nil || is && !was {
+			return c.ID, err
 		}
 	}
 	return head.ID, nil // se.yaml is not committed yet
@@ -214,20 +225,35 @@ func settled(x sio.IO) (string, error) {
 }
 
 // had says whether the project was an SE project at the commit.
-func had(g sio.VersionControl, rev string) bool {
+func had(g sio.VersionControl, rev string) (bool, error) {
 	b, err := g.Show(rev, sio.ProjectFile)
-	return err == nil && sio.MarkOf(b) != sio.Foreign
+	if errors.Is(err, sio.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil && sio.MarkOf(b) != sio.Foreign, err
 }
 
-// looks gives the open looks of the graph g.
-func looks(x sio.IO, g *graph) ([]Look, error) {
+// looks gives the open looks of the graph g. still says that no text of the graph is another one than before: then no
+// change of a test or of code can open a look. Where nothing has a text, it asks Git only for the line, and that once.
+func looks(x sio.IO, g *graph) (open []Look, still bool, err error) {
+	if !slices.ContainsFunc(g.nodes, Node.wants) {
+		if _, err := x.Files.Read(lineFile); err != nil {
+			if _, err := x.VCS.Head("HEAD"); err != nil { // no commit yet
+				return nil, false, nil
+			}
+			if _, _, err := Line(x); err != nil {
+				return nil, false, err
+			}
+		}
+		return nil, true, nil
+	}
 	base, err := settled(x)
 	if err != nil || base == "" {
-		return nil, err
+		return nil, false, err
 	}
 	h := &past{x: x, base: base, files: map[string][]Node{}, place: map[string]string{}}
 	if h.changed, err = x.VCS.Changed(base); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	was := map[string]string{} // the texts of the pages that changed, at the base
 	for _, p := range h.changed {
@@ -241,14 +267,25 @@ func looks(x sio.IO, g *graph) ([]Look, error) {
 		}
 	}
 	moved := map[int]bool{} // the nodes whose text changed since the base, or that came since
+	still = true
 	for i, n := range g.nodes {
-		if stage(n.Kind) < stage(kindCode) && len(g.below[i]) > 0 && slices.Contains(h.changed, n.Path) {
-			text, ok := was[n.ID]
-			moved[i] = !ok || plain(text) != plain(n.Text)
+		if !n.wants() {
+			continue
 		}
+		other := h.ran(n)
+		if slices.Contains(h.changed, n.Path) {
+			text, ok := was[n.ID]
+			other = other || !ok || plain(text) != plain(n.Text)
+		}
+		moved[i] = other && len(g.below[i]) > 0
+		still = still && !other
 	}
-	return h.open(g, moved)
+	open, err = h.open(g, moved)
+	return open, still, err
 }
+
+// wants says whether the node is a text that others can rest on, and no code or test.
+func (n Node) wants() bool { return stage(n.Kind) < stage(kindCode) }
 
 // open gives the open looks at what rests on the nodes that moved. A story and a use case say what a person wants in their own
 // words, so a use case that still fits its changed story opens what rests on the use case. A requirement and a design are
@@ -256,7 +293,7 @@ func looks(x sio.IO, g *graph) ([]Look, error) {
 func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 	var out []Look
 	for on := range g.nodes {
-		if !moved[on] && !h.ran(g.nodes[on]) {
+		if !moved[on] {
 			continue
 		}
 		if ok, err := h.said(g.nodes[on], g.nodes[on], -1); err != nil {

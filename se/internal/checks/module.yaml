@@ -65,7 +65,7 @@ parameters:
     help: the command that runs the project's own tests, in any language, such as npm test. se push runs it on the merged tree and refuses while it fails or cannot run; the same code that passed does not run twice (a project setting)
   - key: tests.exit
     schema: '*"off" | "on"'
-    help: whether the exit code tells the result, for a CI job. off - se test and se check --trace end with 0 and a warning. on - 1 for a failed test or a requirement that is not fine, 5 for tests that did not run
+    help: whether the exit code tells also that tests did not run, for a CI job. off - se test ends with 1 for a failed test only, and se check --trace with 0 and a warning. on - se test ends with 5 for tests that did not run, and se check --trace with 1 for a requirement that is not fine
 sentinel:
   - name: no-example
     help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.

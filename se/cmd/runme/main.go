@@ -56,9 +56,10 @@ func environment() map[string]string {
 // builds them. The installed SE is ~/.se (C01).
 func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
 	home := sio.Home(env)
-	install, top, own := home+"/.se", vcs.Top(dir), own(env, home)
+	vc := vcs.At(dir)
+	install, top, own := home+"/.se", vc.Dir, own(env, home)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
-	vc := &vcs.Real{Dir: top, Local: owned.Local}
+	vc.Local = owned.Local
 	*opened = append(*opened, vc)
 	return sio.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Own: own, Home: home},

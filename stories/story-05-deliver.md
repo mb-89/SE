@@ -2,6 +2,7 @@
 kind: story
 id: Story 5
 title: "deliver"
+traces: [Guardrails]
 ---
 
 # Story 5: deliver

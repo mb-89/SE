@@ -135,7 +135,7 @@ func (a *standIn) event(t testing.TB, turn int, name string, fields map[string]a
 		for _, h := range g.Hooks {
 			out, code := "", 0
 			if h.Type == "http" {
-				out = post(t, h.URL, h.Headers, body)
+				out = post(t, h.URL, h.Timeout, h.Headers, body)
 			} else {
 				words := strings.Fields(h.Command)
 				out, code = a.m.Run(t, a.dir, string(body), words...)
@@ -163,7 +163,7 @@ func (a *standIn) event(t testing.TB, turn int, name string, fields map[string]a
 }
 
 // post sends a hook event over HTTP. In Claude Code a door that does not answer passes; here it is a fault of SE.
-func post(t testing.TB, url string, headers map[string]string, body []byte) string {
+func post(t testing.TB, url string, timeout int, headers map[string]string, body []byte) string {
 	t.Helper()
 	r, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
@@ -175,7 +175,8 @@ func post(t testing.TB, url string, headers map[string]string, body []byte) stri
 			r.Header.Set(k, v)
 		}
 	}
-	c := http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{}} // no proxy: the door is on this machine
+	// Claude Code waits for the hook's timeout; the few seconds more are for a busy machine. No proxy: the door is here.
+	c := http.Client{Timeout: time.Duration(timeout+4) * time.Second, Transport: &http.Transport{}}
 	resp, err := c.Do(r)
 	if err != nil {
 		t.Errorf("the door did not answer: %v", err)

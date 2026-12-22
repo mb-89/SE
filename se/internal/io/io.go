@@ -19,6 +19,7 @@ import (
 var (
 	ErrNotFound       = errors.New("not found")
 	ErrNotImplemented = errors.New("not implemented")
+	ErrNotInstalled   = errors.New("is not installed")
 	// ErrNoRewrite: the harness dialect cannot rewrite the agent's shell call (C39 door); the agent gets no shell
 	// and runs SE's commands through the tools of `se mcp` (C29).
 	ErrNoRewrite = errors.New("this harness cannot rewrite a shell call")
@@ -118,9 +119,9 @@ type VersionControl interface {
 	// CommitEmpty makes a commit with no change: the message and the trailers only. What is staged stays staged.
 	CommitEmpty(message string, trailers Trailers) (string, error)
 	// Stash puts the tracked changes of the working tree aside, staged or not; untracked files and the local paths
-	// stay. It answers false, and puts nothing aside, when there is none. Unstash gives back what the last Stash put
+	// stay. With no change it puts nothing aside. Unstash gives back what the last Stash put
 	// aside (C18 use 4: a push to dev checks the committed state). Both stay until VC2 removes their one caller.
-	Stash() (bool, error)
+	Stash() error
 	Unstash() error
 	// New makes the folder dir of the working folder a new repository with no commit, on the branch that
 	// init.defaultBranch names, else main, and gives its port.
@@ -391,8 +392,8 @@ type Harness interface {
 	// permissions.additionalDirectories of its settings files); the guard lets the agent write there (#2943).
 	WorkFolders(env map[string]string) []string
 	// Version gives the version of the harness that runs the chat, from the chat's transcript (at: the transcript a
-	// hook event named, or ""), or "" when the harness does not say (C25, CR-7 G6).
-	Version(chat, at string) string
+	// hook event named, or ""), else from env, or "" when the harness does not say (C25, CR-7 G6). It starts no program.
+	Version(env map[string]string, chat, at string) string
 	// Path puts the folder dir first on the PATH of the agent's shell for the rest of the chat (Claude Code: an
 	// export line in the file its variable CLAUDE_ENV_FILE names, which a session-start hook gets). ErrNoEnvFile:
 	// the harness gives no such file under env.

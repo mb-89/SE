@@ -2,6 +2,7 @@
 kind: story
 id: Story 3.2
 title: "feed forward a late idea"
+traces: [Efficiency]
 ---
 
 # Story 3.2: feed forward a late idea

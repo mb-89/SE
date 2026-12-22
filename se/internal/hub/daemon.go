@@ -71,7 +71,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	s, err := server.NewServer(&server.Options{
 		Host: "127.0.0.1", Port: server.RANDOM_PORT, NoLog: true, NoSigs: true,
 		MaxPayload: 8 << 20, CustomClientAuthentication: a,
-		JetStream: true, StoreDir: store, JetStreamMaxStore: 0,
+		JetStream: true, StoreDir: store, JetStreamMaxStore: noLimit, JetStreamMaxMemory: noLimit,
 	})
 	if err != nil {
 		return err
@@ -117,14 +117,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 	a.mu.Unlock()
-	handed, known := false, false // known: something tells which sessions are open
-	var reopen []string           // what the hub before this one had open
+	known := false      // known: something tells which sessions are open
+	var reopen []string // what the hub before this one had open
 	if d.Left != nil {
 		d.Left.take(values)
 		known = d.Left.Handed || d.Left.Sessions != nil
 		ph.sessions.take(d.Left.Sessions)
 		reopen = d.Left.Open
-		handed, *d.Left = d.Left.Handed, Left{}
+		*d.Left = Left{}
 	}
 	rec := readRecordFile(d, record)
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
@@ -264,13 +264,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
 		return err
 	}
-	if handed { // the last daemon took the claim for this one
-		m.Release()
-	}
+	m.Release() // of the last daemon, or of a hook that waited no longer: a hub stands, so none is starting
 	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
-	pw := newProgramWatch(d.Runs, d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
+	pw := newProgramWatch(d.Runs, d.Program, d.Gone) // a new install replaces the program: this daemon stops (HUB1.10)
 	for {
 		select {
 		case <-done:

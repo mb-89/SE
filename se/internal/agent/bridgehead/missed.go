@@ -4,12 +4,14 @@ import "sync"
 
 // Missed counts the tool calls that passed with no verdict (DEC-U84: SE never stalls the agent), so that the person
 // sees them. The bridgehead adds a call whose ask got no answer. A call made while no daemon ran is only in the
-// transcript of its session: the count finds it there when the session's next event arrives.
+// transcript of its session: the count finds it there when the session's next event arrives. An edit made then has had no
+// check: the scan names its file.
 type Missed struct {
 	// Tell gets the count each time it grows.
 	Tell func(n int)
-	// Read counts the calls of a transcript from an offset on, and gives the next offset (harness.Unanswered).
-	Read func(path string, from int64) (n int, next int64, err error)
+	// Read counts the calls of a transcript from an offset on, and gives the files edited with no answer and the next
+	// offset (harness.Unanswered).
+	Read func(path string, from int64) (n int, edited []string, next int64, err error)
 
 	mu    sync.Mutex // one count at a time, so that Tell gets the largest last
 	n     int
@@ -34,15 +36,16 @@ const reading = -1
 
 // scan reads what is new in the transcript, for an event of its session: at the first event the daemon gets of the
 // session, and at each event that is no tool call. The event does not wait for it: the transcript of a long session
-// is large, and an answer after the timeout of the hook would let the call pass.
-func (m *Missed) scan(transcript, event string) {
+// is large, and an answer after the timeout of the hook would let the call pass. edit gets each file that was edited with
+// no answer of SE.
+func (m *Missed) scan(transcript, event string, edit func(file string)) {
 	if m == nil || m.Read == nil || transcript == "" {
 		return
 	}
 	m.reads.Lock()
 	defer m.reads.Unlock()
 	from, seen := m.read[transcript]
-	if seen && (event == "PreToolUse" || from == reading) {
+	if seen && (event == "PreToolUse" || event == "PostToolUse" || from == reading) {
 		return
 	}
 	if m.read == nil {
@@ -50,7 +53,7 @@ func (m *Missed) scan(transcript, event string) {
 	}
 	m.read[transcript] = reading
 	m.scans.Go(func() {
-		n, next, err := m.Read(transcript, from)
+		n, edited, next, err := m.Read(transcript, from)
 		if err != nil {
 			next = from
 		}
@@ -59,6 +62,9 @@ func (m *Missed) scan(transcript, event string) {
 		m.reads.Unlock()
 		if err == nil {
 			m.add(n)
+			for _, f := range edited {
+				edit(f)
+			}
 		}
 	})
 }

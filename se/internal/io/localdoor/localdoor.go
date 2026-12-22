@@ -33,8 +33,8 @@ const (
 	Last  = 27214
 )
 
-// MaxBody is the largest body the door reads (H6).
-const MaxBody = 8 << 20
+// MaxBody is the largest body the door reads (H6). The hook of an edit holds the file before and after it.
+const MaxBody = 64 << 20
 
 // HubDirEnv names the runtime folder of a test or development SE (hub.DirEnv): the door then takes a random port
 // and keeps its config in that folder (H4).

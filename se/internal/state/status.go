@@ -77,7 +77,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 		}
 	}
 	st.Local = unpushed(x.VCS)
-	if u, ok := ReadUnderWay(x.Files); ok {
+	if u, ok, _ := ReadUnderWay(x.Files); ok {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
 	}
@@ -108,8 +108,11 @@ func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err
 // held says whether HEAD holds an owned path of the step (C42).
 func held(g sio.VersionControl, s Step) (bool, error) {
 	c, err := g.Head("HEAD")
-	if err != nil { // no commit yet
+	if errors.Is(err, sio.ErrNotFound) { // no commit yet
 		return false, nil
+	}
+	if err != nil {
+		return false, err
 	}
 	return wstate.Holds(g, c.ID, workStep(s))
 }
@@ -122,7 +125,7 @@ func unpushed(g sio.VersionControl) string {
 	if err != nil || nerr != nil || remote == "" {
 		return ""
 	}
-	if far, err := g.Head(remote + "/" + branch); err == nil && far.ID == near.ID {
+	if far, err := g.Head("refs/remotes/" + remote + "/" + branch); err == nil && far.ID == near.ID {
 		return ""
 	}
 	return fmt.Sprintf("not pushed: %s does not have the branch %s as it is here", remote, branch)

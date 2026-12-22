@@ -111,10 +111,12 @@ func pin(e any) bool {
 	return m["version"] != nil
 }
 
-// IsProject says whether the files f are those of an SE project: its se.yaml says so (MarkOf).
+// IsProject says whether the files f are those of an SE project: its se.yaml says so (MarkOf). A se.yaml that cannot be read
+// now, as when another program holds it, counts as one: the rules of the project stay, and the command that needs the file
+// says why.
 func IsProject(f interface {
 	Read(path string) ([]byte, error)
 }) bool {
 	b, err := f.Read(ProjectFile)
-	return err == nil && MarkOf(b) != Foreign
+	return err == nil && MarkOf(b) != Foreign || err != nil && !errors.Is(err, ErrNotFound)
 }

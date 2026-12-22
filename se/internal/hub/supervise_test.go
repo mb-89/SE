@@ -184,7 +184,7 @@ func pid(answer string) string {
 }
 
 // T1: a second daemon on the same folder stops at the hub lock with "another hub runs", also when the start
-// claim is older than 5 s; the first hub stays the only one.
+// claim counts as left behind; the first hub stays the only one.
 func TestOneHubLock(t *testing.T) {
 	var f Fake
 	unlock, err := lockHub(f.tryLock, "/run")
@@ -207,7 +207,7 @@ func TestOneHubLock(t *testing.T) {
 	if _, _, err := Start(m, c, "ws-one"); err == nil {
 		t.Fatal("a start with a silent daemon answered")
 	}
-	m.HoldClaim(c.Now().Add(-6 * time.Second)) // a stale claim: a second caller spawns again
+	m.HoldClaim(c.Now().Add(-claimStale - time.Second)) // a stale claim: a second caller spawns again
 	_, _, _ = Start(m, c, "ws-one")
 	if m.Spawns() < 2 {
 		t.Fatalf("%d spawns; want a second", m.Spawns())

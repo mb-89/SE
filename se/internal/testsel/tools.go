@@ -2,7 +2,6 @@ package testsel
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -38,7 +37,7 @@ func pytestStopped(r sio.Result, err error) error {
 	case err != nil:
 		return err
 	case r.Exit == 4 && strings.Contains(r.Stderr, "unrecognized arguments: --testmon"):
-		return errors.New("pytest-testmon is not installed; remedy: se test --all runs every test without it; or pip install pytest-testmon")
+		return fmt.Errorf("pytest-testmon %w; remedy: se test --all runs every test without it; or pip install pytest-testmon", sio.ErrNotInstalled)
 	case r.Exit != 0 && r.Exit != 1 && r.Exit != 5: // 1: tests failed, 5: no test
 		said := lastLine(r.Stdout + "\n" + r.Stderr)
 		if m := pytestError.FindStringSubmatch(r.Stdout + "\n" + r.Stderr); m != nil { // it could not load the tests

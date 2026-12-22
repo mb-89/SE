@@ -120,7 +120,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 		x, tree, _, fail := broken(t)
 		clear(fail)
 		_ = tree.Seed("b/b.go", []byte("package b\n\n// changed\n"))
-		if err := checks.Apply(x, Pending(x, "b/b.go")); err != nil {
+		if err := checks.Apply(x, pending(new(Kept), x, "b/b.go")); err != nil {
 			t.Fatal(err)
 		}
 		if got := openTests(t, x); !strings.Contains(got, "TestB has no pass") {
@@ -145,7 +145,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 type missing struct{ sio.Programs }
 
 func (missing) Run(name string, _ []string, _ string) (sio.Result, error) {
-	return sio.Result{}, errors.New(name + " is not installed")
+	return sio.Result{}, fmt.Errorf("%s %w", name, sio.ErrNotInstalled)
 }
 
 // A package that did not build and builds again closes its finding, also after the commit, and with tests of its own.

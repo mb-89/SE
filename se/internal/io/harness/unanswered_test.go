@@ -3,6 +3,7 @@ package harness
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -14,15 +15,18 @@ const (
 )
 
 // Unanswered counts the calls SE's door did not answer, from an offset on, and leaves an incomplete line for the
-// next read. An answered call, another hook's error, another event and a text that quotes a record do not count.
+// next read; an edit whose end SE did not hear of gives its file. An answered call, another hook's error, another event and a text that quotes a record do not count.
 func TestUnanswered(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "s.jsonl")
+	edit := strings.NewReplacer("PreToolUse", "PostToolUse", "toolu_x1", "toolu_x2").Replace(refused)
 	text := strings.Join([]string{
 		`{"type":"assistant","message":{"content":[]}}`,
 		refused,
 		`{"type":"attachment","attachment":{"type":"hook_success","hookEvent":"PreToolUse","command":"http hook","exitCode":200}}`,
 		strings.Replace(refused, "connect ECONNREFUSED 127.0.0.1:27999", "npm: not found", 1),
-		strings.Replace(refused, `"hookEvent":"PreToolUse"`, `"hookEvent":"PostToolUse"`, 1),
+		strings.Replace(refused, "127.0.0.1:27999", "192.0.2.1:80", 1), // an HTTP hook of the person
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"now"},{"type":"tool_use","id":"toolu_x2","name":"Edit","input":{"file_path":"/work/proj/a.md","old_string":"a","new_string":"b"}}]}}`,
+		edit, edit, strings.Replace(edit, "toolu_x2", "toolu_x9", 1), // no line says what the last call did
 		strings.Replace(timedOut, `"timedOut":true`, `"timedOut":false`, 1),
 		strings.Replace(timedOut, "/hook/claude", "/mine", 1),
 		`{"type":"user","message":{"content":"{\"attachment\":{\"type\":\"hook_non_blocking_error\"}}"}}`,
@@ -34,15 +38,31 @@ func TestUnanswered(t *testing.T) {
 		}
 	}
 	write(text + refused[:40])
-	n, next, err := Unanswered(p, 0)
-	if n != 2 || next != int64(len(text)) || err != nil {
-		t.Fatalf("%d, next %d, %v; want 2, next %d", n, next, err, len(text))
+	n, edited, next, err := Unanswered(p, 0)
+	if n != 2 || !slices.Equal(edited, []string{"/work/proj/a.md"}) || next != int64(len(text)) || err != nil {
+		t.Fatalf("%d, edited %q, next %d, %v; want 2, a.md once, next %d", n, edited, next, err, len(text))
+	}
+	// The hub that ends while it holds the call, or refuses it: the record then names no address, or gives the status.
+	write(text)
+	if n, edited, _, err := Unanswered(p, next); n != 0 || len(edited) != 0 || err != nil {
+		t.Errorf("nothing new: %d, %q, %v; want none", n, edited, err)
+	}
+	for said, code := range map[string]string{"read ECONNRESET": "0", "write EPIPE": "0", "socket hang up": "0", "HTTP 413 from http://127.0.0.1:27999/hook/claude": "413"} {
+		// the call stands before what is read now
+		write(text + strings.NewReplacer("connect ECONNREFUSED 127.0.0.1:27999", said, `"exitCode":0`, `"exitCode":`+code).Replace(edit) + "\n")
+		if _, edited, _, err := Unanswered(p, next); !slices.Equal(edited, []string{"/work/proj/a.md"}) || err != nil {
+			t.Errorf("%s: edited %q, %v; want a.md", said, edited, err)
+		}
+	}
+	write(text + strings.NewReplacer("connect ECONNREFUSED 127.0.0.1:27999", "read ECONNRESET", `"exitCode":0`, `"exitCode":1`).Replace(edit) + "\n")
+	if _, edited, _, _ := Unanswered(p, next); len(edited) != 0 {
+		t.Errorf("a program of the person that says so: edited %q; want none", edited)
 	}
 	write(text + refused + "\n")
-	if n, _, err := Unanswered(p, next); n != 1 || err != nil {
+	if n, _, _, err := Unanswered(p, next); n != 1 || err != nil {
 		t.Errorf("the next read: %d, %v; want 1", n, err)
 	}
-	if _, next, err := Unanswered(p+"x", 7); err == nil || next != 7 {
+	if _, _, next, err := Unanswered(p+"x", 7); err == nil || next != 7 {
 		t.Errorf("no file: next %d, %v; want 7 and an error", next, err)
 	}
 }

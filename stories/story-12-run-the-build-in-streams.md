@@ -2,6 +2,7 @@
 kind: story
 id: Story 12
 title: "run the build in streams"
+traces: [Efficiency]
 ---
 
 # Story 12: run the build in streams

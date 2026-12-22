@@ -216,11 +216,7 @@ func (m *Module) refresh(derive bool) error {
 
 // foreign says whether the working tree is a foreign project: no se.yaml at its top marks an SE project (C13).
 func (m *Module) foreign() bool {
-	if m.Files == nil {
-		return false
-	}
-	b, err := m.Files.Read(sio.ProjectFile)
-	return errors.Is(err, sio.ErrNotFound) || err == nil && sio.MarkOf(b) == sio.Foreign
+	return m.Files != nil && !sio.IsProject(m.Files)
 }
 
 // project gives the project's name from settings/effective (project.name); "" when no writer provided it or it is

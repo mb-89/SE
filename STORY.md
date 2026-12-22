@@ -64,7 +64,7 @@ Claude Code does not know this home, so it asks what it asks each new user:
 
 You then see an input line. Above it is SE's status bar. Its first line has `SE7` and seven letters with `??`. Its second
 line has `STATE` and `no project here yet: say what you want to build`. The `??` are right: the letters count notes and
-findings, and there is no project to count in.
+findings, and there is no project to count in. The `[?]` at the right asks SE a question about itself.
 You do not need `[+]`, `[-]` or the hints of Claude Code itself around the bar.
 
 ## 5. Say what you want

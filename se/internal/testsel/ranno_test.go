@@ -77,8 +77,8 @@ func TestARunThatRanNothingSaysSo(t *testing.T) {
 	}
 }
 
-// The exit code (tests.exit): off, the default, gives 0 whatever the tests say (the contract of C43). on gives 1 for a
-// failed test, 5 for tests that did not run, and 0 only when the tests passed, now or before on the same inputs.
+// The exit code (tests.exit): a failed test gives 1. on gives also 5 for tests that did not run, and 0 only when
+// the tests passed, now or before on the same inputs; off, the default, gives 0 there.
 func TestExitCodes(t *testing.T) {
 	for _, on := range []bool{false, true} {
 		run := func(world func(x sio.IO, write func(p, text string), out *string), args ...string) int {
@@ -112,7 +112,7 @@ func TestExitCodes(t *testing.T) {
 				*out = "FAILED tests/test_fee.py::test_max - x\n1 failed in 0.01s\n"
 			}, "--all")},
 		} {
-			if want := map[bool]int{false: 0, true: c.want}[on]; c.got != want {
+			if want := map[bool]int{false: c.want % exitNotRun, true: c.want}[on]; c.got != want {
 				t.Errorf("tests.exit on %v, %s: exit %d; want %d", on, c.name, c.got, want)
 			}
 		}

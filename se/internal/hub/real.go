@@ -49,6 +49,9 @@ type Doors struct {
 	// Program gives the stamp of the daemon's program file (programs.StampOf): "" when the file is gone; nil:
 	// the daemon does not follow its program (HUB1.10).
 	Program func() string
+	// Gone says of a program file with no stamp whether SE was removed. false: an install puts another file in its place,
+	// which on Windows leaves none for a moment. nil: it was removed.
+	Gone func() bool
 	// Runs is the stamp of the build that this process runs (programs.Process.Stamp): the file can be a newer one from the
 	// first moment on.
 	Runs string
@@ -111,6 +114,9 @@ const (
 	// MaxStore is what a workspace may keep on disk in the hub: its log stream and one bucket of file storage. A
 	// stream and a bucket reserve their size from the account's limit, so the account holds both (LOG1.4 DV1).
 	MaxStore = StreamMax + FileBucketMax
+	// noLimit is what the whole hub may keep. Each workspace that the hub ever saw reserves its MaxStore, used or not:
+	// with the server's own limit, which is a part of the free disk, a machine with many workspaces had no hub.
+	noLimit = 1 << 62
 )
 
 func (r Real) Standing() (Standing, error) {

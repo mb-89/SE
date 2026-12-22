@@ -2,10 +2,12 @@ package bridgehead
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
 )
@@ -27,9 +29,9 @@ func TestForeignProjectPasses(t *testing.T) {
 			t.Errorf("%s: %d %q %q; want a silent pass", ev, code, out, errs)
 		}
 	}
-	m.Read = func(string, int64) (int, int64, error) {
+	m.Read = func(string, int64) (int, []string, int64, error) {
 		t.Error("the transcript of a foreign project is read")
-		return 0, 0, nil
+		return 0, nil, 0, nil
 	}
 	for name, p := range map[string]Place{"no se.yaml": {Hub: h.Hub(), Files: foreign},
 		"a se.yaml of another tool": {Hub: h.Hub(), Files: other},
@@ -66,26 +68,35 @@ func TestForeignProjectWritesToAnSEProject(t *testing.T) {
 }
 
 // DEC-U84: a call with no verdict passes, and SE counts it. A call made while no daemon ran is counted from the
-// transcript of its session, once: at the first event of the session, then at each event that is no tool call.
+// transcript of its session, once: at the first event of the session, then at each event that is no tool call. The files
+// edited then get the work that follows an edit.
 func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	var told []int
 	var reads []int64
 	size, found, broken := int64(100), 3, false
 	answered := make(chan bool, 1) // the answer of a call does not wait for the read
-	m := &Missed{Tell: func(n int) { told = append(told, n) }, Read: func(p string, from int64) (int, int64, error) {
+	m := &Missed{Tell: func(n int) { told = append(told, n) }, Read: func(p string, from int64) (int, []string, int64, error) {
 		if p != "/t/s-1.jsonl" {
 			t.Errorf("the transcript %q; want the event's", p)
 		}
 		<-answered
 		reads = append(reads, from)
 		if broken {
-			return 0, from, errors.New("no file")
+			return 0, []string{"/work/proj/no.md"}, from, errors.New("no file")
 		}
 		n := found
 		found = 0
-		return n, size, nil
+		return n, []string{fmt.Sprintf("/work/proj/%d.md", from)}, size, nil
 	}}
-	b := Bridge{Env: idEnv(""), Missed: m, At: func(string) (Place, bool) { return Place{Hub: failing{}, Files: barWorld()}, true }}
+	var worked []string
+	work := func(ev sio.Event, _ map[string]string) sio.Answer {
+		if ev.Kind != "post-tool" || ev.Name != "Edit" || ev.Chat != "s-1" || ev.Cwd != "/work/proj" {
+			t.Errorf("work on %+v; want that of an edit in the session", ev)
+		}
+		worked = append(worked, ev.Args)
+		return sio.Answer{Event: ev.Kind}
+	}
+	b := Bridge{Env: idEnv(""), Missed: m, At: func(string) (Place, bool) { return Place{Hub: failing{}, Files: barWorld(), Work: work}, true }}
 	route := func(event, more string) {
 		got := b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","transcript_path":"/t/s-1.jsonl","hook_event_name":"`+event+`"`+more+`}`),
 			barHeaders().Get)
@@ -114,9 +125,13 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	if want := []int64{0, 100, 180}; !slices.Equal(reads, want) {
 		t.Errorf("read from %v; want %v", reads, want)
 	}
+	if want := []string{`{"file_path":"/work/proj/0.md"}`, `{"file_path":"/work/proj/100.md"}`}; !slices.Equal(worked, want) {
+		t.Errorf("worked on %q; want %q", worked, want)
+	}
 }
 
-// A tool call whose workspace the daemon cannot open has no guard: it passes, says so and counts.
+// A tool call whose workspace the daemon cannot open has no guard: it passes, says so and counts. A session
+// start says so too, and does not count.
 func TestACallWithNoWorkspaceIsCounted(t *testing.T) {
 	var told []int
 	b := Bridge{Env: idEnv(""), Missed: &Missed{Tell: func(n int) { told = append(told, n) }}, At: func(string) (Place, bool) { return Place{Files: barWorld()}, true }}
@@ -125,8 +140,8 @@ func TestACallWithNoWorkspaceIsCounted(t *testing.T) {
 			barHeaders().Get)
 		if event == "PreToolUse" {
 			saysUnchecked(t, event, got, "does not open")
-		} else if string(got) != `{}` {
-			t.Errorf("%s: %s; want {}", event, got)
+		} else if !strings.Contains(string(got), "did not finish the start") {
+			t.Errorf("%s: %s; want the agent to know that SE did not finish", event, got)
 		}
 	}
 	if !slices.Equal(told, []int{1}) {

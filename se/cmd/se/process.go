@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"maps"
 	"slices"
 	"sync"
 
@@ -16,7 +17,7 @@ import (
 // program hands it to hub.Serve; the hub names neither (DEC-U88). MOD1.12 moves it into the process module program.
 func stepsPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() { return startSteps(disk(env, top), hb) })
+		h.Each(func(top string, hb sio.Hub) func() { return startSteps(disk(h.Memory, env, top), hb) })
 		return func() {}, nil
 	}
 }
@@ -71,14 +72,17 @@ func startSteps(f sio.Files, h sio.Hub) func() {
 	return stop
 }
 
-// modelSum is a digest of the model's files: their names and bytes.
+// modelSum is a digest of the model's files: their names and bytes, or why they cannot be read, so that a later good read
+// writes the steps.
 func modelSum(f sio.Files) string {
-	names, _ := f.List(process.ModelDir)
+	model, err := process.ModelFiles(f)
 	h := sha256.New()
-	for _, n := range names {
-		b, _ := f.Read(process.ModelDir + "/" + n)
-		h.Write([]byte(n + "\x00"))
-		h.Write(b)
+	if err != nil {
+		h.Write([]byte(err.Error()))
+	}
+	for _, p := range slices.Sorted(maps.Keys(model)) {
+		h.Write([]byte(p + "\x00"))
+		h.Write(model[p].Data)
 	}
 	return string(h.Sum(nil))
 }

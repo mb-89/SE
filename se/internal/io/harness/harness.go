@@ -367,8 +367,20 @@ func workFolders(b []byte, root, home string) []string {
 	return out
 }
 
-// Version reads the transcript the event named, else the chat's transcript in the project folder.
-func (r Real) Version(chat, at string) string {
+// agentVar names the program that runs the agent, with its version: "claude-code_2-1-341_harness".
+const agentVar = "AI_AGENT"
+
+// named gives the version in agentVar, or "".
+func named(env map[string]string) string {
+	if p := strings.Split(env[agentVar], "_"); len(p) > 1 && p[0] == "claude-code" {
+		return strings.ReplaceAll(p[1], "-", ".")
+	}
+	return ""
+}
+
+// Version reads the transcript the event named, else the chat's transcript in the project folder; a chat that starts
+// has no entry yet, so its environment says it.
+func (r Real) Version(env map[string]string, chat, at string) string {
 	if v, err := newest(at); err == nil {
 		return v
 	}
@@ -377,7 +389,7 @@ func (r Real) Version(chat, at string) string {
 			return v
 		}
 	}
-	return ""
+	return named(env)
 }
 
 // tail is the part of a transcript that newest reads first, in bytes.
@@ -589,7 +601,9 @@ func (f *Fake) Answer(a sio.Answer) (int, string, string) {
 	return answer(a)
 }
 
-func (f *Fake) Version(chat, _ string) string { return version(f.Chats[chat]) }
+func (f *Fake) Version(env map[string]string, chat, _ string) string {
+	return cmp.Or(version(f.Chats[chat]), named(env))
+}
 
 func (f *Fake) Transcript(chat string) ([]string, error) {
 	t, ok := f.Chats[chat]

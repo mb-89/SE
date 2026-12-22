@@ -25,11 +25,14 @@ import (
 
 // goPackage is one package as `go list -json` gives it.
 type goPackage struct {
-	ImportPath, Dir, ForTest                    string
+	ImportPath, Name, Dir, ForTest              string
 	Standard                                    bool
 	Deps, GoFiles, TestGoFiles, XTestGoFiles    []string
+	Imports, TestImports, XTestImports          []string
 	EmbedFiles, TestEmbedFiles, XTestEmbedFiles []string
-	Error                                       *struct{ Err string }
+	// What the //go:embed lines name.
+	EmbedPatterns, TestEmbedPatterns, XTestEmbedPatterns []string
+	Error                                                *struct{ Err string }
 	// The other files of its folder that a build can take: cgo, C and assembler, and the Go files that this system or
 	// its cgo leaves out (a sealed run has no cgo, go list has).
 	CgoFiles, IgnoredGoFiles, CFiles, CXXFiles, MFiles, HFiles, FFiles, SFiles, SwigFiles, SwigCXXFiles, SysoFiles []string
@@ -42,10 +45,10 @@ func (p goPackage) sources() []string {
 }
 
 // goListArgs list every package of the module with its tests and what each test binary builds from (C19: `go list
-// -deps`).
+// -deps`). Go must not ask git for the state of the repository: nothing here reads it.
 func goListArgs() []string {
-	return []string{"list", "-deps", "-test", "-json=ImportPath,Dir,Standard,ForTest,Deps,GoFiles,TestGoFiles,XTestGoFiles," +
-		"EmbedFiles,TestEmbedFiles,XTestEmbedFiles,CgoFiles,IgnoredGoFiles,CFiles,CXXFiles,MFiles,HFiles,FFiles,SFiles," +
+	return []string{"list", "-buildvcs=false", "-deps", "-test", "-json=ImportPath,Name,Dir,Standard,ForTest,Deps,Imports,TestImports,XTestImports,GoFiles,TestGoFiles,XTestGoFiles," +
+		"EmbedFiles,TestEmbedFiles,XTestEmbedFiles,EmbedPatterns,TestEmbedPatterns,XTestEmbedPatterns,CgoFiles,IgnoredGoFiles,CFiles,CXXFiles,MFiles,HFiles,FFiles,SFiles," +
 		"SwigFiles,SwigCXXFiles,SysoFiles", "./..."}
 }
 
@@ -160,12 +163,17 @@ func (g goPkg) runs(suite string) bool {
 	return slices.ContainsFunc(g.tests, func(t goTest) bool { return t.file == suite })
 }
 
+// noStart is the error of a program that did not start: another tree would not help.
+type noStart struct{ error }
+
+func (e noStart) Unwrap() error { return e.error }
+
 // goPackages reads `go list` of the module in the folder m: its packages as built for use, by import path, the test
 // binary of each package with tests, by the package's import path, and the folder of each in the repository.
 func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
 	r, err := x.Programs.Run("go", inModule(m, goListArgs()), "")
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, noStart{err}
 	}
 	if r.Exit != 0 {
 		return nil, nil, nil, fmt.Errorf("go list: %s", strings.TrimSpace(r.Stderr))
@@ -225,7 +233,13 @@ func goneFiles(x sio.IO, changed []string, dirs map[string]string) map[string]st
 // the suite's result leaves the users closed). A suite that does not run in this call holds by its kept results
 // (CK3.2, keptContracts).
 func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
-	plain, mains, dirs, err := goPackages(x, m)
+	list := goPackages
+	if s.kept != nil {
+		list = func(x sio.IO, m string) (_, _ map[string]goPackage, _ map[string]string, _ error) {
+			return s.kept.packages(x, m, s.changed)
+		}
+	}
+	plain, mains, dirs, err := list(x, m)
 	if err != nil {
 		return ran{}, err
 	}

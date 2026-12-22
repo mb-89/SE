@@ -12,6 +12,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"se/internal/api"
@@ -23,6 +24,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/land"
 	"se/internal/learn"
+	"se/internal/module"
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -85,7 +87,7 @@ func benchUses() []learn.Use {
 		{Name: "hook", Limit: 0.2, Run: func(x sio.IO) error {
 			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PostToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
 			if err == nil {
-				answer(x, ev) // the answer is timed, not used
+				answer(x, ev, new(testsel.Kept)) // the answer is timed, not used
 			}
 			return err
 		}},
@@ -203,10 +205,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
-		if len(a.Details) > 0 {
-			a = logged(y, a, "hook", cmd) // a hook logs a line when it has details to log
-		}
-		return report(y, failed(a, "se "+strings.Join(args[:min(2, len(args))], " "))).Hook(y.Harness, kind, cmd, stdout, stderr)
+		return hooked(y, a, strings.Join(args[:min(2, len(args))], " ")).Hook(y.Harness, kind, cmd, stdout, stderr)
 	}
 	line, err := commandLine(x)
 	if err != nil {
@@ -396,11 +395,11 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	if ev.Cwd != "" {
 		x.Dir = ev.Cwd // a relative path of the event is the event's folder's (C29)
 	}
-	return answer(x, ev), ev.Kind, x
+	return answer(x, ev, new(testsel.Kept)), ev.Kind, x
 }
 
-// answer sends a hook event to the element that answers it.
-func answer(x sio.IO, ev sio.Event) cli.Answer {
+// answer sends a hook event to the element that answers it; kept is what the edits before it left for the tests.
+func answer(x sio.IO, ev sio.Event, kept *testsel.Kept) cli.Answer {
 	switch ev.Kind {
 	case "typed-command":
 		return state.Typed(x, schema(), ev)
@@ -411,25 +410,79 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 	case "pre-compact":
 		return state.Handover(x) // before a compaction (F5, C39)
 	case "post-tool":
-		return checks.After(x, ev, testsel.AfterChange)
+		return checks.After(x, ev, kept.AfterChange)
 	}
 	return cli.Result("") // an event with no work for SE: a session keeps the hook rows of the plugin it started with
 }
 
+// hooked logs the line of the hook cmd when its answer has details to log, and keeps its findings.
+func hooked(x sio.IO, a cli.Answer, cmd string) cli.Answer {
+	if len(a.Details) > 0 {
+		a = logged(x, a, "hook", cmd)
+	}
+	return report(x, failed(a, "se "+cmd))
+}
+
+// Desk answers the hook events of one project in the daemon, as `se hook` does in a process of its own: a session that
+// started before the project's plugin was renewed still calls that. The start after a clear reads the handover that the
+// end before it writes, so these events go one after the other. A start whose end takes too long writes its own.
+type Desk struct {
+	turn  module.Turn
+	noted atomic.Bool // this daemon wrote the handover for the next start
+	kept  testsel.Kept
+}
+
+// deskTurn is how long an event waits for the one before it: longer than the hook of that one, so that a program that
+// never ends costs one hook.
+const deskTurn = 12 * time.Second
+
+// Answer answers ev on the modules x of its project. The harness takes a text for the agent only at the start of a
+// session and after a tool call; at the other events the warnings go to the person.
+func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
+	x = withCalls(x)
+	if ev.Kind == "post-tool" {
+		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
+	}
+	defer d.turn.Take(x.Clock, deskTurn)()
+	if ev.Kind == "session-start" {
+		if src := state.Source(ev); !d.noted.Swap(false) && (src == "compact" || src == "clear") {
+			// No daemon ran when the context went: the project is as it was then, so the handover is too.
+			hooked(x, state.Handover(x), "hook pre-compact")
+		}
+		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
+	}
+	if ev.Kind == "session-end" && ev.Args != "clear" {
+		return sio.Answer{Event: ev.Kind} // the agent's context goes with the session
+	}
+	a := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind)
+	d.noted.Store(a.Kind == cli.Done)
+	a.Result = ""
+	out := a.Event(ev.Kind)
+	out.Notice, out.Context = strings.Trim(out.Notice+"\n"+out.Context, "\n"), ""
+	return out
+}
+
+// Suspects tells the agent the open looks with the person's prompt (trc-002): the person changed a text by hand, and asks
+// for something else. "" for none.
+func Suspects(x sio.IO) string {
+	if state.Mode(x) != "SE" {
+		return ""
+	}
+	return checks.LookText(withCalls(x))
+}
+
 // Prompt applies the prompt that the person typed in the chat when it is a /se-config command (C33), and gives the
 // answer's text; false: any other prompt. The harness knows no command of that name, so the line comes as a prompt.
-// open gives the modules of the chat's repository, and their end; most prompts need none. A commit runs the hooks of the
+// open gives the modules of the chat's repository; most prompts need none. A commit runs the hooks of the
 // project, which take as long as they take: after PromptWait the text says that the command still runs.
-func Prompt(open func() (x sio.IO, end func()), chat, prompt string) (string, bool) {
+func Prompt(open func() sio.IO, chat, prompt string) (string, bool) {
 	args, ok := state.TypedLine(prompt)
 	if !ok {
 		return "", false
 	}
-	x, end := open()
-	x = withCalls(x)
+	x := withCalls(open())
 	done := make(chan string, 1)
 	go func() {
-		defer end()
 		a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))
 		var out strings.Builder
 		a.Write("/se-config "+args, &out, &out)

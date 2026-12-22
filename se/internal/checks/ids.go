@@ -36,7 +36,11 @@ func notTaken(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	}
 	t.rests.git = true // a commit ends it
 	id := vc.ItemID(b)
-	if id == "" || ledger[vc.NormalID(id)] || !vc.TakenPrefix(x.Files, id) {
+	if id == "" || ledger[vc.NormalID(id)] {
+		return nil
+	}
+	if ours, err := vc.TakenPrefix(x.Files, id); !ours {
+		t.miss("ids-002", err)
 		return nil
 	}
 	pre, _, _ := strings.Cut(id, "-")
@@ -49,7 +53,9 @@ func notTaken(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 func (t *checkRun) idState(x sio.IO) (map[string]bool, map[string]bool) {
 	if !t.idRead {
 		t.idRead = true
-		if t.ledger, _ = vc.Taken(x.Files); t.ledger == nil {
+		var err error
+		if t.ledger, err = vc.Taken(x.Files); t.ledger == nil {
+			t.miss("ids-002", err)
 			return nil, nil // nothing to check against, so Git is not asked what changed
 		}
 		ch, _, err := sinceHead(x.VCS)

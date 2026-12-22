@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -65,6 +66,33 @@ func TestABrokenModelHasNoSteps(t *testing.T) {
 				t.Errorf("the finding names %q; want the path in the project", f.Path)
 			}
 		}
+	}
+}
+
+// noRead is a file door on which each read of a file fails.
+type noRead struct{ *files.Fake }
+
+func (noRead) Read(string) ([]byte, error) { return nil, errors.New("planted") }
+
+// T3 of PS1.6: the digest that starts a new write of the steps follows the files of the model, not each file of
+// process/. A model that cannot be read has a digest of its own, so a later good read writes the steps.
+func TestModelSumFollowsCUEOnly(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	sum := func(p, text string) string {
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+		return modelSum(tree)
+	}
+	first := sum("process/a.cue", "a")
+	if sum("process/README.md", "one") != first || sum("process/README.md", "two") != first {
+		t.Error("a changed process/README.md changes the digest")
+	}
+	if modelSum(noRead{tree}) == first {
+		t.Error("a model that cannot be read has the digest of the good one")
+	}
+	if sum("process/a.cue", "b") == first {
+		t.Error("a changed process/a.cue keeps the digest")
 	}
 }
 

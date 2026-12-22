@@ -9,7 +9,8 @@ src = {}
 for l in open('../../board-export/work.md').read().splitlines():
     cells = [c.strip() for c in l.split('|')[1:-1]]
     if len(cells) >= 6 and re.fullmatch(r'(?:F|IF|C|Q)\d+', cells[0]) and cells[0] not in src:
-        src[cells[0]] = [x.strip() for x in cells[5].split(',') if x.strip()]
+        src[cells[0]] = [x.strip() for line in cells[5].split('<br>') for x in re.sub(r'^[a-z](, [a-z])*: ', '', line).split(',')
+                         if x.strip() not in ('', 'every')]
 only = collections.defaultdict(list)
 total = collections.Counter()
 for req, path, fns, els in rows:

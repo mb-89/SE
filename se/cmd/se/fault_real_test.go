@@ -208,6 +208,30 @@ func TestRealACrashedHubComesBack(t *testing.T) {
 	}
 }
 
+// The hub and its module host end at once, as when the system ends all of them: no hook starts a hub, and neither can start
+// the other. The MCP server of an open session does, on each system.
+func TestRealASessionBringsItsHubBack(t *testing.T) {
+	r := newFaultRig(t)
+	c := exec.Command(r.se, "mcp")
+	c.Dir, c.Env = r.proj, r.env
+	in, err := c.StdinPipe()
+	if err == nil {
+		err = c.Start()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = in.Close(); _ = c.Wait() }) // before the hub of the test ends, for it would come back
+	time.Sleep(3 * time.Second)                        // the server knows the hub
+	old := r.pid()
+	kill(t, real.Child(old, "se"))
+	kill(t, old)
+	r.until("a hook is checked again", 30*time.Second, func() bool { return r.hook() == "deny" })
+	if r.pid() == old {
+		t.Error("the same daemon still stands")
+	}
+}
+
 // A new build takes over while sessions work: each hook gets the guard's answer, also in the gap, and the values stay,
 // also over a second handover with nobody at work.
 func TestRealANewBuildLosesNothing(t *testing.T) {
@@ -219,20 +243,24 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 		want, _, _ = strings.Cut(r.run("status"), "\n")
 		return strings.Contains(want, "proj, step") && strings.Contains(want, " E 0")
 	})
-	old := r.pid()
-	r.install()
-	n := 0
-	for end := time.Now().Add(10 * time.Second); r.pid() == old || n%50 != 0; n++ {
+	old, n := r.pid(), 0
+	stands := func() bool { p := r.pid(); return p != old && p != 0 }
+	checked := func() {
+		t.Helper()
 		if got := r.hook(); got != "deny" {
 			t.Fatalf("hook %d in the handover: %q; want the guard's answer", n, got)
 		}
-		if time.Now().After(end) {
-			t.Fatal("no new daemon")
-		}
+		n++
+	}
+	r.install()
+	r.until("a new daemon stands", 10*time.Second, func() bool { checked(); return stands() })
+	// With no limit in time: a hook of a push asks git nine times, which takes 0.1 s on Windows and more on a busy machine.
+	for range 50 {
+		checked()
 	}
 	old = r.pid()
 	r.install()
-	r.until("the second new daemon stands", 10*time.Second, func() bool { return r.pid() != old && r.pid() != 0 })
+	r.until("the second new daemon stands", 10*time.Second, stands)
 	if s, _, _ := strings.Cut(r.run("status"), "\n"); s != want {
 		t.Errorf("se status after two handovers: %s; want the values of before: %s", s, want)
 	}
@@ -263,6 +291,46 @@ func TestRealAFileThatIsNotWholeEndsNoHub(t *testing.T) {
 		r.part(n)()
 		r.until("a hook is checked again", 10*time.Second, func() bool { return r.hook() == "deny" })
 	}
+}
+
+// An install can take much longer than a few seconds, as a virus scanner holds each new file. However long the program
+// file is not whole, the hub comes back with it, and with only hooks open nothing else would start it.
+func TestRealASlowInstallEndsNoHub(t *testing.T) {
+	r := newFaultRig(t)
+	whole := r.part(20)
+	time.Sleep(8 * time.Second) // past the starts in which the hub holds others off
+	whole()
+	r.until("a hook is checked again", 10*time.Second, func() bool { return r.hook() == "deny" })
+}
+
+// While an install puts the program file there, Windows has none at its path for as long as a scanner holds the new one:
+// that is no removal of SE, so the hub stays until the file is there. With no file on its way, SE was removed.
+func TestRealAProgramThatIsAwayForItsInstallIsNotRemoved(t *testing.T) {
+	r := newFaultRig(t)
+	old := r.pid()
+	next, away := filepath.Join(filepath.Dir(r.se), "."+filepath.Base(r.se)+".tmp-1"), r.se+".old"
+	b, err := os.ReadFile(r.se)
+	if err == nil {
+		err = os.WriteFile(next, b, 0o700)
+	}
+	if err == nil {
+		err = os.Rename(r.se, away)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(4 * time.Second) // past the two looks after which a removed program ends its hub
+	if r.hook() != "deny" || r.pid() != old {
+		t.Error("the hub took the install for a removal")
+	}
+	if err := os.Rename(next, r.se); err != nil {
+		t.Fatal(err)
+	}
+	r.until("the new build stands", 10*time.Second, func() bool { p := r.pid(); return p != old && p != 0 && r.hook() == "deny" })
+	if err := os.Rename(r.se, away+"2"); err != nil {
+		t.Fatal(err)
+	}
+	r.until("the hub of a removed SE ends", 10*time.Second, func() bool { return r.pid() == 0 })
 }
 
 // A person who ends a hub that waits for its program file to be whole gets no hub back.

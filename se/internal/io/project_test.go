@@ -47,8 +47,11 @@ func TestMarkOf(t *testing.T) {
 			t.Errorf("%q: IsProject %v", c.text, got)
 		}
 	}
-	if IsProject(oneFile{err: errors.New("gone")}) {
+	if IsProject(oneFile{err: ErrNotFound}) {
 		t.Error("a repository with no se.yaml is a project")
+	}
+	if !IsProject(oneFile{err: errors.New("another program holds it")}) {
+		t.Error("a se.yaml that cannot be read now ends the project")
 	}
 }
 

@@ -276,7 +276,11 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 	if Mode(x) != "SE" {
 		return refuse(Foreign(x, "SE does not commit here", "commit with git"))
 	}
-	if u, ok := ReadUnderWay(x.Files); ok {
+	u, ok, err := ReadUnderWay(x.Files)
+	if err != nil {
+		return refuse(cli.Fail(err.Error(), again))
+	}
+	if ok {
 		cause, fix := u.Said()
 		return refuse(cli.Refuse(cause, fix+", then "+again))
 	}

@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -39,15 +40,19 @@ type kept struct {
 }
 
 // place is what tells a repository from another one made later at the same path: its folder, and its config file as it is
-// written; in a linked worktree, its .git file. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
+// written; in a linked worktree, its .git file; and the user it belongs to. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
 type place struct {
 	dir    os.FileInfo
+	owner  uint64
 	config string
 }
 
 func placeOf(dir string) place {
 	p := place{}
 	p.dir, _ = os.Stat(dir)
+	if p.dir != nil {
+		p.owner = owner(p.dir)
+	}
 	fi, err := os.Stat(filepath.Join(dir, ".git", "config"))
 	if err != nil { // a linked worktree: .git is a file that names its repository
 		fi, err = os.Stat(filepath.Join(dir, ".git"))
@@ -59,7 +64,7 @@ func placeOf(dir string) place {
 }
 
 func (p place) same(q place) bool {
-	return p.config == q.config && (p.dir == nil) == (q.dir == nil) && (p.dir == nil || os.SameFile(p.dir, q.dir))
+	return p.config == q.config && p.owner == q.owner && (p.dir == nil) == (q.dir == nil) && (p.dir == nil || os.SameFile(p.dir, q.dir))
 }
 
 // keptIdle is how long the kept process stands with no ask. It may hold a pack of the repository, and Windows then
@@ -87,6 +92,9 @@ func (k *kept) used() {
 	k.rest = time.AfterFunc(idle, end)
 }
 
+// stopWait is how long the kept process may take to end once its input is closed.
+const stopWait = 5 * time.Second
+
 // errMissing: the kept process does not have the object asked for.
 var errMissing = errors.New("missing")
 
@@ -94,11 +102,11 @@ var errMissing = errors.New("missing")
 // settings may name programs, and a process that gets its repository by --git-dir does not ask. The process works at the
 // root of the volume, which is always there: Windows removes no folder in which a program works.
 func (k *kept) start(r *Real) error {
-	dir, err := r.git("", "rev-parse", "--absolute-git-dir")
+	h, err := r.where()
 	if err != nil {
 		return err
 	}
-	c := r.command(nil, []string{"--git-dir=" + strings.TrimRight(dir, "\r\n")}, "cat-file", "--batch-command")
+	c := r.command(nil, []string{"--git-dir=" + h.dir}, "cat-file", "--batch-command")
 	c.Dir = filepath.VolumeName(os.TempDir()) + string(filepath.Separator)
 	in, err := c.StdinPipe()
 	if err != nil {
@@ -109,7 +117,7 @@ func (k *kept) start(r *Real) error {
 		return err
 	}
 	k.errs = &bytes.Buffer{}
-	c.Stderr = k.errs
+	c.Stderr, c.WaitDelay = k.errs, time.Second
 	if err := c.Start(); err != nil {
 		return err
 	}
@@ -117,11 +125,12 @@ func (k *kept) start(r *Real) error {
 	return nil
 }
 
-// stop closes the process's input and waits for it to end. A crash leaves no lock: cat-file takes none (SP10).
+// stop closes the process's input and waits for it to end, or ends it. A crash leaves no lock: cat-file takes none (SP10).
 func (k *kept) stop() error {
 	if k.cmd == nil {
 		return nil
 	}
+	defer within(stopWait, k.cmd)()
 	_ = k.in.Close()
 	err := k.cmd.Wait()
 	k.cmd, k.in, k.out = nil, nil, nil
@@ -133,7 +142,8 @@ func (k *kept) stop() error {
 }
 
 // ask sends one command and reads its answer: the header, and with "contents" the object. A broken pipe restarts
-// the process once and asks again. Where git names no repository, the error is git's.
+// the process once and asks again. Where git names no repository, the error is git's. A process that does not answer in
+// time is ended, so that the next ask gets a new one.
 func (k *kept) ask(r *Real, verb, obj string) (id, typ string, body []byte, err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -148,7 +158,12 @@ func (k *kept) ask(r *Real, verb, obj string) (id, typ string, body []byte, err 
 				return
 			}
 		}
+		late := within(r.limitOf("cat-file"), k.cmd)
 		id, typ, body, err = k.once(verb, obj)
+		if late() {
+			_ = k.stop()
+			return "", "", nil, fmt.Errorf("git cat-file: %w", ErrLate)
+		}
 		if err == nil || errors.Is(err, errMissing) || errors.Is(err, errAnswer) {
 			return
 		}
@@ -219,9 +234,12 @@ func (r *Real) keptPid() int {
 	return r.kept.cmd.Process.Pid
 }
 
-// id gives the commit id that ref names, through the kept process.
+// id gives the commit id that ref names, from Git's own files or else through the kept process.
 func (r *Real) id(ref string) (string, error) {
-	id, _, _, err := r.ask("info", ref+"^{commit}")
+	id, err := r.tip(ref)
+	if errors.Is(err, errAsk) {
+		id, _, _, err = r.ask("info", ref+"^{commit}")
+	}
 	return id, err
 }
 
@@ -240,9 +258,16 @@ func (r *Real) Show(ref, p string) ([]byte, error) {
 }
 
 // Files: see sio.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
-// path, as `git ls-tree -r` lists it.
+// path, as `git ls-tree -r` lists it. The list of the last commit is kept: no process starts for it again.
 func (r *Real) Files(ref string) ([]string, error) {
 	var out []string
+	id, err := r.tip(ref)
+	if err == nil {
+		if l := r.list.Load(); l != nil && l.id == id {
+			return slices.Clone(l.files), nil
+		}
+		ref = id
+	}
 	var walk func(tree, prefix string) error
 	walk = func(tree, prefix string) error {
 		oid, typ, b, err := r.ask("contents", tree)
@@ -291,7 +316,10 @@ func (r *Real) Files(ref string) ([]string, error) {
 			return []string{p}, nil
 		}
 	}
-	err := walk(tree, prefix)
+	walked := walk(tree, prefix)
 	sort.Strings(out)
-	return out, err
+	if err == nil && walked == nil {
+		r.list.Store(&listed{id, slices.Clone(out)})
+	}
+	return out, walked
 }

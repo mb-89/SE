@@ -5,6 +5,7 @@ import (
 	"os"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"se/internal/agent"
 	"se/internal/agent/bridgehead"
@@ -18,6 +19,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
+	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -30,15 +32,24 @@ import (
 func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		var mu sync.Mutex
-		notes := bandNotes(env, clock.Real{})   // the band's notes, also when a hook writes the feed (AB5.7)
-		places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
-		tops := map[string]string{}             // by cwd, also for a folder of no workspace
+		notes := bandNotes(h.Memory, env, clock.Real{}) // the band's notes, also when a hook writes the feed (AB5.7)
+		places := map[string]bridgehead.Place{}         // by cwd: git and the state folder are read once per folder
+		tops := map[string]string{}                     // by cwd, also for a folder of no workspace
+		desks := map[string]*app.Desk{}                 // by top folder: the sessions of a project share it
+		deskOf := func(top string) *app.Desk {
+			mu.Lock()
+			defer mu.Unlock()
+			if desks[top] == nil {
+				desks[top] = new(app.Desk)
+			}
+			return desks[top]
+		}
 		// The manifests load once, at the first call from a folder of no SE project.
 		foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
-			return app.Foreign(sio.IO{Files: disk(env, ""), Env: env})
+			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -50,43 +61,48 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 				return p, true
 			}
 			if !seen {
-				top = vcs.Top(cwd)
-				mu.Lock()
-				tops[cwd] = top
-				mu.Unlock()
+				at := vcs.At(cwd)
+				if top, seen = at.Dir, at.Known(); seen {
+					mu.Lock()
+					tops[cwd] = top
+					mu.Unlock()
+				}
 			}
-			hb, ok := h.Workspace(top)
+			var hb sio.Hub
+			if seen { // else git did not say in time which workspace it is, and the next event asks again
+				hb, ok = h.Workspace(top)
+			}
 			if !ok && top == "" {
 				return bridgehead.Place{}, false
 			}
-			fs := disk(env, top)
-			suspects := &app.Suspects{}
-			p = bridgehead.Place{Files: fs, InRepo: untilYes(func() bool { return inRepo(top) }),
-				Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }}
+			fs := disk(h.Memory, env, top)
+			x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
+				x := modules(top, env, new([]*vcs.Real), nil, h.Memory, time.Time{})
+				x.Hub = hb
+				return x
+			})
+			p = bridgehead.Place{Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
+				Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) },
+				Work: func(ev sio.Event, env map[string]string) sio.Answer {
+					y := x()
+					y.Env, y.Dir = env, ev.Cwd
+					if path := env["PATH"]; path != "" { // the session's: the daemon may be older than a program it needs
+						y.Programs = y.Programs.(programs.Real).On(path)
+					}
+					return deskOf(top).Answer(y, ev)
+				}}
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 				return p, true
 			}
-			p = bridgehead.Place{Hub: hb, Files: fs, InRepo: p.InRepo, Foreign: p.Foreign, Notes: stateNotes(env, top), Clock: clock.Real{}, Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
-				Guide: &agent.Guide{},
-				Prompt: func(chat, prompt string) (string, bool) {
-					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
-					open := func() (sio.IO, func()) {
-						x := modules(top, env, &opened, nil)
-						x.Hub = hb
-						return x, func() {
-							for _, g := range opened {
-								_ = g.Close()
-							}
-						}
-					}
-					if text, ok := app.Prompt(open, chat, prompt); ok {
-						return text, true
-					}
-					x, end := open()
-					defer end()
-					text := suspects.Tell(x)
-					return text, text != ""
-				}}
+			p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)}
+			p.Guide = &agent.Guide{}
+			p.Prompt = func(chat, prompt string) (string, bool) {
+				if text, ok := app.Prompt(x, chat, prompt); ok {
+					return text, true
+				}
+				text := app.Suspects(x())
+				return text, text != ""
+			}
 			mu.Lock()
 			places[cwd] = p
 			mu.Unlock()
@@ -118,13 +134,6 @@ func unanswered(n int) msg.Finding {
 		Remedy:      fmt.Sprintf("read what these calls changed (%d calls with no verdict); se status starts SE when it is down", n), Link: "se help " + id}
 }
 
-// inRepo says whether the folder top is in a Git repository.
-func inRepo(top string) bool {
-	g := &vcs.Real{Dir: top} // it keeps a git process for its reads
-	defer func() { _ = g.Close() }()
-	return state.InRepo(g)
-}
-
 // untilYes gives a question that asks again until the answer is yes: se new may make the repository while the daemon
 // runs, and the sentinel then judges its calls.
 func untilYes(ask func() bool) func() bool {
@@ -139,11 +148,11 @@ func untilYes(ask func() bool) func() bool {
 
 // disk is the files port of the repository at top, or of no repository when top is "", with the home folder and the installed SE (~/.se); the route
 // reads through it (AB1.3), and writes the status band's feed (AB5).
-func disk(env map[string]string, top string) sio.Files {
+func disk(mem *files.Memory, env map[string]string, top string) sio.Files {
 	h := sio.Home(env)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	return files.Real{Root: top, Rules: files.Rules{NoRepo: top == "", Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: h + "/.se", Home: h},
-		Clock: clock.Real{}}
+		Clock: clock.Real{}, Memory: mem}
 }
 
 // envOS is the operating system with the environment env, the one SE was given.

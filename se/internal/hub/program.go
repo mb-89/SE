@@ -11,25 +11,32 @@ var ErrReplaced = errors.New("the program of the hub was replaced: a new build s
 type programWatch struct {
 	runs  string
 	stamp func() string
-	last  string // the stamp at the last look
+	gone  func() bool // Doors.Gone
+	last  string      // the stamp at the last look
 }
 
-func newProgramWatch(runs string, stamp func() string) *programWatch {
-	return &programWatch{runs: runs, stamp: stamp, last: runs}
+// putting is the look at a program file that an install puts there at this moment: no stamp, and not removed.
+const putting = "putting"
+
+func newProgramWatch(runs string, stamp func() string, gone func() bool) *programWatch {
+	return &programWatch{runs: runs, stamp: stamp, gone: gone, last: runs}
 }
 
 // check says whether the daemon stops for its program: ErrReplaced when another file is there now (a new install),
-// no error when the file is gone (SE was removed). It waits for a second look that finds the same: until then the file
-// may still be written, or be away for the moment of an install on Windows.
+// no error when SE was removed (Doors.Gone). It waits for a second look that finds the same: until then the file may
+// still be written.
 func (w *programWatch) check() (stop bool, err error) {
 	if w.stamp == nil || w.runs == "" {
 		return false, nil
 	}
 	now := w.stamp()
+	if now == "" && w.gone != nil && !w.gone() {
+		now = putting
+	}
 	same := now == w.last
 	w.last = now
 	switch {
-	case now == w.runs || !same:
+	case now == w.runs || now == putting || !same:
 		return false, nil
 	case now == "":
 		return true, nil

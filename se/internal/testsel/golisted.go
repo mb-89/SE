@@ -1,0 +1,173 @@
+package testsel
+
+import (
+	"bytes"
+	"go/parser"
+	"go/token"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"se/internal/checks"
+	sio "se/internal/io"
+	"se/internal/items"
+	"se/internal/module"
+)
+
+// This file keeps the last answer of go list for the hook after an edit. An edit inside a function changes nothing that
+// go list says, and a start of go is slow on some machines. The index says which files changed since the answer; an
+// answer holds as long as none of them has another package, import, build line or embedded file. A run of the tests asks
+// go each time.
+
+// Kept keeps the listing of each module of one project between two edits.
+type Kept struct {
+	turn module.Turn        // go starts for one edit at a time
+	mu   sync.Mutex         // held for a moment only
+	by   map[string]listing // by the folder of the module
+}
+
+// ListTurn is how long an edit waits for the go list of the one before: as long as the hook of that one does. A start of
+// go that never ends then costs one hook.
+const ListTurn = 12 * time.Second
+
+// listing is an answer of go list, and the mark of the index before it.
+type listing struct {
+	mark         string
+	plain, mains map[string]goPackage
+	dirs         map[string]string
+}
+
+// packages is goPackages for the hook after the edit of the files edited: it starts go only when the listing that k
+// keeps does not hold.
+func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
+	defer k.turn.Take(x.Clock, ListTurn)()
+	k.mu.Lock()
+	l, ok := k.by[m]
+	k.mu.Unlock()
+	c, err := since(x, l.mark)
+	if err != nil { // no index tells what changed
+		return goPackages(x, m)
+	}
+	if !ok || c.New || c.All || !l.holds(x, slices.Concat(c.Paths, edited)) {
+		if l.plain, l.mains, l.dirs, err = goPackages(x, m); err != nil {
+			k.mu.Lock()
+			delete(k.by, m)
+			k.mu.Unlock()
+			return nil, nil, nil, err
+		}
+	}
+	l.mark = c.Mark
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.by == nil {
+		k.by = map[string]listing{}
+	}
+	k.by[m] = l
+	return l.plain, l.mains, l.dirs, nil
+}
+
+// since asks the index of the workspace what changed after mark.
+func since(x sio.IO, mark string) (items.Changes, error) {
+	if x.Hub == nil {
+		return items.Changes{}, sio.ErrNotFound
+	}
+	return items.AskRecord[items.Changes](x.Hub, checks.ModuleName, "", items.SinceName, map[string]any{items.FieldMark: mark})
+}
+
+// holds says whether go list would say the same now, after a change of the files changed. When it is not sure, it says no.
+func (l listing) holds(x sio.IO, changed []string) bool {
+	of := map[string]string{} // by file: its package
+	for ip, p := range l.plain {
+		for _, f := range slices.Concat(p.sources(), p.TestGoFiles, p.XTestGoFiles, p.TestEmbedFiles, p.XTestEmbedFiles) {
+			of[path.Join(l.dirs[ip], f)] = ip
+		}
+	}
+	slices.Sort(changed)
+	for _, c := range slices.Compact(changed) {
+		if slices.Contains([]string{"go.mod", "go.sum", "go.work", "go.work.sum", "modules.txt"}, path.Base(c)) {
+			return false
+		}
+		_, err := x.Files.Read(c)
+		ip, known := of[c]
+		switch {
+		case (err == nil) != known:
+			if l.near(c, of) {
+				return false
+			}
+		case known && path.Ext(c) == ".go" && !l.plain[ip].same(x, l.dirs[ip], c):
+			return false
+		}
+	}
+	return true
+}
+
+// near says whether go list can take the file c, which came, or went: a Go file, a file in the folder of a package or
+// below one that embeds files, or a folder with such files.
+func (l listing) near(c string, of map[string]string) bool {
+	if slices.Contains(strings.Split(c, "/"), "testdata") {
+		return false
+	}
+	if _, known := of[c]; known || path.Ext(c) == ".go" {
+		return true
+	}
+	for f := range of {
+		if strings.HasPrefix(f, c+"/") {
+			return true
+		}
+	}
+	for ip, dir := range l.dirs {
+		if p := l.plain[ip]; path.Dir(c) == dir || (dir == "." || strings.HasPrefix(c, dir+"/")) && p.embeds() {
+			return true
+		}
+	}
+	return false
+}
+
+// embeds says whether the package or its tests embed files.
+func (p goPackage) embeds() bool {
+	return len(p.EmbedFiles)+len(p.TestEmbedFiles)+len(p.XTestEmbedFiles) > 0
+}
+
+// same says whether the Go file c of the package in the folder dir gives go list what it gave before: the package's name,
+// no build line, and with the files beside it the same imports and the same lines of embedded files.
+func (p goPackage) same(x sio.IO, dir, c string) bool {
+	name, files, imports, patterns := p.Name, p.GoFiles, p.Imports, p.EmbedPatterns
+	switch f := path.Base(c); {
+	case slices.Contains(p.TestGoFiles, f):
+		files, imports, patterns = p.TestGoFiles, p.TestImports, p.TestEmbedPatterns
+	case slices.Contains(p.XTestGoFiles, f):
+		name, files, imports, patterns = p.Name+"_test", p.XTestGoFiles, p.XTestImports, p.XTestEmbedPatterns
+	case !slices.Contains(files, f):
+		return false // cgo's, or left out by a build line
+	}
+	var now, embeds []string
+	for _, f := range files {
+		b, err := x.Files.Read(path.Join(dir, f))
+		if err != nil {
+			return false
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), f, b, parser.ImportsOnly)
+		if err != nil || file.Name.Name != name {
+			return false
+		}
+		if head := b[:file.Name.Pos()-1]; f == path.Base(c) && (bytes.Contains(head, []byte("//go:build")) ||
+			bytes.Contains(head, []byte("+build"))) {
+			return false
+		}
+		for l := range strings.Lines(string(b)) {
+			if names, ok := strings.CutPrefix(l, "//go:embed"); ok { // a quoted name is another one here: then go is asked
+				embeds = append(embeds, strings.Fields(names)...)
+			}
+		}
+		for _, i := range file.Imports {
+			ip, _ := strconv.Unquote(i.Path.Value)
+			now = append(now, ip)
+		}
+	}
+	slices.Sort(now)
+	slices.Sort(embeds)
+	return slices.Equal(slices.Compact(now), imports) && slices.Equal(slices.Compact(embeds), patterns)
+}

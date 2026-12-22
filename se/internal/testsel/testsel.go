@@ -56,6 +56,7 @@ type selection struct {
 	passed                       map[Result]bool
 	loose, whole                 string    // the hashes of the tree (treeHashes); "" in a dry run
 	progress                     io.Writer // the progress lines of a long run (C43 use 8); nil: none
+	kept                         *Kept     // the answers of go list to use again; nil: go is asked
 }
 
 // ran is what one language's adapter gives: the number of tests it knows, the result of each it ran or reused, the
@@ -100,7 +101,9 @@ type Outcome struct {
 	Notes  []cli.Note
 	Took   time.Duration
 	NotRun []string
-	Found  []api.Finding
+	// Stopped gives each language whose tool is here and stopped, so that its tests did not run, with the cause.
+	Stopped []string
+	Found   []api.Finding
 	// Reused counts the tests of Tests that did not run: they passed before on the same inputs (F15).
 	Reused int
 	// SuiteOnly names the tests that run only in the release suite (C6, Q2).
@@ -241,6 +244,9 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
 			o.failed = append(o.failed, skip{l, cause, remedy})
+			if !errors.Is(err, sio.ErrNotInstalled) {
+				o.Stopped = append(o.Stopped, l+" tests not run: "+cause)
+			}
 			all.add(r) // what it ran before it stopped
 			continue
 		}
@@ -290,8 +296,8 @@ const listed = 50
 // suite passes (DEC-8g). A name asks for a test id ("<file>::<Test>"), a test file or a folder: its tests run, changed
 // or not. With no name, a test with an open finding runs too, changed or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests first. The
 // results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when there are any.
-// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. A long
-// run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
+// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. The exit
+// code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
 // in place of that: which of them no test sees (mutaterun.go).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	ask, update, mutate := AskAll(), false, false
@@ -395,10 +401,11 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if red != nil {
 		a = a.Warn(red.Cause, red.Remedy+", then se test --all")
 	}
-	if checks.ExitsRed(x) {
-		if a.Exit = o.exit(x, ask, changed); red != nil {
-			a.Exit = 1
-		}
+	switch {
+	case o.Failed > 0 || red != nil: // a script and a chain with && stop here
+		a.Exit = exitFailed
+	case checks.ExitsRed(x):
+		a.Exit = o.exit(x, ask, changed)
 	}
 	if len(missing) > 0 {
 		a = a.Warn("not run: no test matches "+strings.Join(missing, " "), "name it by its path from the top of the repository")
@@ -489,8 +496,12 @@ func findings(tests []Result) []api.Finding {
 // AfterChange is what E7 says after a tool call changed the file p: the tests it affects with no pass kept, as
 // findings (F27), and, when the project allows background runs, the line that they run once their inputs are quiet
 // (CK3.3). Nothing starts here: the Background element starts the runs at a turn of the minute.
-func AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
-	found := Pending(x, p)
+func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
+	found, err := k.pending(x, p)
+	if no := (noStart{}); errors.As(err, &no) { // the daemon knows the PATH of a session from its start only
+		return nil, "warning: SE cannot say which tests the change of " + p + " affects (" + no.Error() +
+			"; when go is there: start a new session, which gives SE its PATH)"
+	}
 	return found, effectiveMode(x).Line(len(found))
 }
 
@@ -507,17 +518,17 @@ func effectiveMode(x sio.IO) Mode {
 	return ReadMode(v)
 }
 
-// Pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
-// inputs (F27): the PostToolUse hook reports them. None outside an SE project or when go does not run.
-func Pending(x sio.IO, p string) []api.Finding {
+// pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
+// inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run.
+func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	if language(p) != "go" || state.Mode(x) != "SE" {
-		return nil
+		return nil, nil
 	}
-	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files)})
+	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k})
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	return slices.DeleteFunc(findings(r.tests), func(f api.Finding) bool { return f.Severity == "" })
+	return slices.DeleteFunc(findings(r.tests), func(f api.Finding) bool { return f.Severity == "" }), nil
 }
 
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.
@@ -576,15 +587,6 @@ func (o Outcome) FailedIDs() []string {
 		}
 	}
 	return ids
-}
-
-// TreeNow names the state of the files now: treeOf with what changed since HEAD.
-func TreeNow(x sio.IO) (string, error) {
-	changed, err := x.VCS.Changed("HEAD")
-	if err != nil {
-		return "", err
-	}
-	return treeOf(x, changed)
 }
 
 // treeOf names the tree the tests run on: HEAD's commit, and with changes the hash of the changed paths and their

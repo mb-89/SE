@@ -74,7 +74,7 @@ type Answer struct {
 	// Findings are the findings the command met, to keep or to close (C05): E4 reports them after the command
 	Findings []api.Finding
 	// Exit is, for Done, the exit code of a program that had the terminal (an agent session, C21, C38 use 6); the
-	// command's exit code is that program's. 0 for every other answer.
+	// command's exit code is that program's; 1 when se test ran and a test failed. 0 for every other answer.
 	Exit int
 	// Input is the tool input a hook answer gives the harness to run in place of the call's (the door's rewrite, C29)
 	Input string
@@ -152,10 +152,9 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 	return a.Kind.exit()
 }
 
-// Hook prints the answer to a hook event of the kind event: a result with its warnings (to the agent, C43; the
-// warnings also on stderr, as on the command line), or a refusal, in the harness dialect's form (C39), with the same lines as on the command line; anything else as
-// Write does.
-func (a Answer) Hook(h sio.Harness, event, cmd string, stdout, stderr io.Writer) int {
+// Event gives the answer to a hook event of the kind event, with the lines of the command line: a result with its
+// warnings goes to the agent (C43), SE's own failure to the person.
+func (a Answer) Event(event string) sio.Answer {
 	ans := sio.Answer{Event: event, Input: a.Input}
 	switch a.Kind {
 	case Done:
@@ -169,10 +168,19 @@ func (a Answer) Hook(h sio.Harness, event, cmd string, stdout, stderr io.Writer)
 		ans.Context = strings.Join(lines, "\n")
 	case Refusal:
 		ans.Refuse, ans.Reason, ans.Remedy = true, "se: refused: "+a.Note.Cause, a.Note.Remedy
-	default:
+	case Critical:
+		ans.Notice = a.Note.line("critical")
+	}
+	return ans
+}
+
+// Hook prints the answer to a hook event of the kind event: a result, with its warnings on stderr too, or a refusal, in
+// the harness dialect's form (C39); anything else as Write does.
+func (a Answer) Hook(h sio.Harness, event, cmd string, stdout, stderr io.Writer) int {
+	if a.Kind != Done && a.Kind != Refusal {
 		return a.Write(cmd, stdout, stderr)
 	}
-	code, o, e := h.Answer(ans)
+	code, o, e := h.Answer(a.Event(event))
 	io.WriteString(stdout, o)
 	io.WriteString(stderr, e)
 	if a.Kind == Done {
