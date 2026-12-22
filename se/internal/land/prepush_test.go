@@ -164,8 +164,8 @@ func TestTheScriptOfThisRepository(t *testing.T) {
 	}
 }
 
-// F26.d: Git itself runs the script. A refusal of se (exit code 2) stops the push; a fault of se, a missing se and SE's own
-// push do not. The lines of Git reach se.
+// F26.d: Git itself runs the script. A refusal of se (exit code 2) stops the push; a fault of se, a missing se, a se that is
+// older than the script and SE's own push do not. The lines of Git reach se.
 func TestHookOfARealPush(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real git: SE_REAL=1")
@@ -205,8 +205,9 @@ func TestHookOfARealPush(t *testing.T) {
 	if out, _ := run(nil, "git", "ls-files", "-s", ".githooks"); !strings.HasPrefix(out, "100755 ") {
 		t.Errorf("Git does not know that the script can run: %s", out)
 	}
-	answers := func(code string) {
-		text := "#!/bin/sh\necho \"$@\" > " + dir + "/said\ncat >> " + dir + "/said\necho 'se: refused' >&2\nexit " + code + "\n"
+	answers := func(help, code string) { // the exit codes of se pre-push -h, and of the question
+		text := "#!/bin/sh\nif [ \"$*\" = 'pre-push -h' ]; then exit " + help + "; fi\n" +
+			"echo \"$@\" > " + dir + "/said\ncat >> " + dir + "/said\necho 'se: refused' >&2\nexit " + code + "\n"
 		if err := os.WriteFile(filepath.Join(bin, "se"), []byte(text), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -220,7 +221,7 @@ func TestHookOfARealPush(t *testing.T) {
 		}
 	}
 	path := []string{"PATH=" + strings.Join(dirs, string(filepath.ListSeparator))}
-	answers("2")
+	answers("0", "2")
 	if out, err := run(path, "git", "push", "-q", "origin", "main"); err == nil || !strings.Contains(out, "se: refused") {
 		t.Errorf("a refusal: %v %s", err, out)
 	}
@@ -234,14 +235,18 @@ func TestHookOfARealPush(t *testing.T) {
 	if err := r.Push("origin", "main:refs/heads/own2"); err != nil {
 		t.Errorf("a push through the port of SE: %v", err)
 	}
-	answers("1")
-	if out, err := run(path, "git", "push", "-q", "origin", "main:broken"); err != nil {
-		t.Errorf("a fault of se: %s", out)
+	answers("0", "1")
+	if out, err := run(path, "git", "push", "-q", "origin", "main:broken"); err != nil || !strings.Contains(out, "goes unchecked") {
+		t.Errorf("a fault of se: %v %s", err, out)
+	}
+	answers("2", "2") // an older SE refuses each command that it does not know with 2
+	if out, err := run(path, "git", "push", "-q", "origin", "main:older"); err != nil || !strings.Contains(out, "older") || !strings.Contains(out, "goes unchecked") {
+		t.Errorf("a se that is older than the script: %v %s", err, out)
 	}
 	if err := os.Remove(filepath.Join(bin, "se")); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := run(path, "git", "push", "-q", "origin", "main:without"); err != nil || !strings.Contains(out, "goes unchecked") {
+	if out, err := run(path, "git", "push", "-q", "origin", "main:without"); err != nil || !strings.Contains(out, "goes unchecked") || !strings.Contains(out, "https://github.com/mb-89/SE") {
 		t.Errorf("without se: %v %s", err, out)
 	}
 }

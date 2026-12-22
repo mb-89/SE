@@ -2120,7 +2120,10 @@
       - expectation: only a person does a reserved act (F64)
         help: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
         level: block
-        match: []
+        match:
+          - cause: only the person switches the check of a push by hand on
+            pattern: se pre-push --on
+            remedy: 'the person does it: se pre-push --on in a terminal, in the folder of the project'
         name: acts.reserved
         remedy: the person does it
       - expectation: a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)
@@ -2136,7 +2139,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: f44750d5cc60
+  hash: 6c3a735f2f74
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

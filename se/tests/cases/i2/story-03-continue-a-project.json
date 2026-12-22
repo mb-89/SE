@@ -413,21 +413,28 @@
    "S3.r7"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u7.e1"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "ran": 10
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "the push to main stops: 1 error",
+    "ids-001",
+    "it stopped"
+   ],
+   "stdout_not_contains": [
+    "it went"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "With the check of a push by hand switched on in the clone (se pre-push --on)."
  },
  {
   "id": "S3.u7.e2",

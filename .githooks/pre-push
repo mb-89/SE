@@ -3,10 +3,15 @@
 # is open. It holds no rule itself. Switched on in this clone by: se pre-push --on
 # Off again: git config --unset core.hooksPath
 if [ -n "$SE_PUSH" ]; then exit 0; fi # SE pushes, and has checked
-if ! command -v se >/dev/null 2>&1; then
-  echo "se: pre-push: SE is not installed; the push goes unchecked" >&2
+unchecked() {
+  echo "se: pre-push: $1; the push goes unchecked" >&2
   exit 0
-fi
+}
+command -v se >/dev/null 2>&1 || unchecked "SE is not installed (https://github.com/mb-89/SE)"
+se pre-push -h </dev/null >/dev/null 2>&1 || unchecked "the installed SE is older than this hook (RUNME setup install)"
 se pre-push "$1" --refs -
-if [ $? -eq 2 ]; then exit 2; fi # a refusal; anything else is a fault of SE, which stops no push
-exit 0
+case $? in
+0) exit 0 ;;
+2) exit 2 ;; # a refusal, the only answer that stops a push
+*) unchecked "SE failed" ;;
+esac
