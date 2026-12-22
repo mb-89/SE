@@ -6,9 +6,8 @@ tools:
   # The 22 manifests of the old registry.
   - name: bench
     from: se1 registry
-    fate: ported
-    as: [benchmark run, benchmark history]
-    reason: The benchmark element runs the timed uses and shows their history.
+    fate: dropped
+    reason: The benchmark element replaces it. It has no command yet, because nothing answers session/start.
   - name: change
     from: se1 registry
     fate: dropped

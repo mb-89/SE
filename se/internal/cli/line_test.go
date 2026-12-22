@@ -101,11 +101,10 @@ func words(line string) []string {
 // L1 (card): every story command runs, and prints its help with -h.
 func TestStoryCommandsRunWithHelp(t *testing.T) {
 	reg := tools(t)
-	// removed names a story command that a record removed; the story is not this package's to change. Remove the
-	// entry once the story follows (UN1 Open).
-	removed := map[string]string{"tool undo": "DEC-U83"}
+	// The stories name commands that SE does not offer (the map removed of internal/resolve/stories_test.go).
+	removed := func(w []string) bool { return w[0] == "benchmark" || w[0] == "tool" }
 	for _, w := range shellLines(t) {
-		if _, ok := removed[strings.Join(w, " ")]; ok {
+		if removed(w) {
 			continue
 		}
 		h := fakehub.New(t, "shell")
@@ -177,7 +176,7 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 func TestNotBuiltPrintsHelpAndRefuses(t *testing.T) {
 	reg := tools(t)
 	l := cli.Line{Tools: reg}
-	for _, name := range []string{"next", "cockpit", "tool call-listener stop"} {
+	for _, name := range []string{"next", "cockpit"} {
 		code, out, errs := run(l, strings.Fields(name)...)
 		_, help, _ := run(l, append(strings.Fields(name), "-h")...)
 		if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: "+name+": ") ||
@@ -215,8 +214,8 @@ func TestParserIsGenerated(t *testing.T) {
 	for _, c := range []struct{ line, cause string }{
 		{"cfg set finding.no-example", "value"},
 		{"cfg set a b --color red", "--color"},
-		{"benchmark history --head three", "--head"},
-		{"benchmark history --head", "--head"},
+		{"id RSK three", "<n> takes"},
+		{"id RSK --for", "--for"},
 		{"note", "text"},
 		{"cfg set a b --why", "--why"},
 	} {
@@ -275,6 +274,9 @@ func shellExamples(t *testing.T) []example {
 			var ask msg.Request
 			if err := json.Unmarshal(ex.Ask, &ask); err != nil {
 				t.Fatalf("%s %s: %v", req, name, err)
+			}
+			if ask.Actor != "person" {
+				continue // an agent's ask, which its tool sends
 			}
 			out = append(out, example{req, name, ex.From.Line, w[1:], ask, r.Answers})
 		}
@@ -509,10 +511,6 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 	if code != 0 || errs != "" || !strings.Contains(out, "\n  cfg get  ") || !strings.Contains(out, "\n  cfg set  ") {
 		t.Errorf("se cfg -h: %d %q %q", code, out, errs)
 	}
-	code, out, errs = run(l, "tool", "call-listener", "--help")
-	if code != 0 || !strings.Contains(out, "tool call-listener start") || strings.Contains(out, "tool undo") {
-		t.Errorf("se tool call-listener --help: %d %q %q", code, out, errs)
-	}
 	if code, _, errs := run(l, "cfg"); code != 2 || !strings.Contains(errs, "se cfg get") {
 		t.Errorf("se cfg: %d %q", code, errs)
 	}
@@ -522,7 +520,7 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 			t.Errorf("se %v: taken by the line: %q %q", w, o.String(), e.String())
 		}
 	}
-	if names := l.Names(); !slices.Contains(names, "cfg") || !slices.Contains(names, "status") || slices.Contains(names, "push") {
+	if names := l.Names(); !slices.Contains(names, "cfg") || !slices.Contains(names, "push") || slices.Contains(names, "plan") {
 		t.Errorf("the first words of the shell commands: %v", names)
 	}
 }

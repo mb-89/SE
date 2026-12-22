@@ -4,17 +4,16 @@ element: process
 commands:
   - name: new
     purpose: make a new SE project
-    help: Makes a Git repository with se.yaml and the first items of the process.
+    help: Makes a Git repository with se.yaml. With no name it adds to this repository what an SE project needs, and commits nothing.
     places:
-      shell: makes the project in a new folder
+      shell: makes the project in a new folder, or makes this repository an SE project
       tool: makes the project for the agent when you ask for a new one in plain words
     request: project/new
     inputs:
       - name: name
         type: text
-        help: the project's name, in lower case with -
+        help: the project's name, in lower case with -; without it, this repository
         positional: true
-        required: true
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.

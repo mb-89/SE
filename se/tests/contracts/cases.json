@@ -72,150 +72,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.agent.benchmark/history.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent benchmark/history: Takes the answer of example \"the history\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.benchmark/history.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.agent.benchmark/history.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent benchmark/history: Takes the answer of example \"the last three runs\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.benchmark/history.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.agent.benchmark/history.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent benchmark/history: Takes the answer of example \"a filter\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.benchmark/history.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.agent.benchmark/run.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent benchmark/run: Takes the answer of example \"se benchmark run\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.benchmark/run.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.agent.benchmark/run.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent benchmark/run: Takes the answer of example \"se benchmark run --no-ask\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.benchmark/run.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.agent.benchmark/run.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent benchmark/run: Takes the answer of example \"/se:benchmark\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.benchmark/run.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.agent.cfg/get.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "agent cfg/get: Takes the answer of example \"one key\": the fake responder gives it; the caller does not fail",
@@ -1548,54 +1404,6 @@
   "run": {
    "args": {
     "case": "CT.agent.pages/open.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.agent.pages/snapshot.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent pages/snapshot: Takes the answer of example \"se snapshot status\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.pages/snapshot.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.agent.pages/snapshot.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "agent pages/snapshot: Passes on the refusal of error case \"a page with no rule\": its cause, expectation and remedy reach the output unchanged (Q5)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.agent.pages/snapshot.2"
    },
    "call": "pending"
   },
@@ -3552,150 +3360,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.shell.benchmark/history.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "shell benchmark/history: Takes the answer of example \"the history\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.benchmark/history.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.benchmark/history.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "shell benchmark/history: Takes the answer of example \"the last three runs\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.benchmark/history.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.benchmark/history.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "shell benchmark/history: Takes the answer of example \"a filter\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.benchmark/history.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.benchmark/run.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "shell benchmark/run: Takes the answer of example \"se benchmark run\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.benchmark/run.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.benchmark/run.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "shell benchmark/run: Takes the answer of example \"se benchmark run --no-ask\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.benchmark/run.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.benchmark/run.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "shell benchmark/run: Takes the answer of example \"/se:benchmark\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.benchmark/run.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.shell.cfg/get.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "shell cfg/get: Takes the answer of example \"one key\": the fake responder gives it; the caller does not fail",
@@ -4800,54 +4464,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.shell.pages/snapshot.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "shell pages/snapshot: Takes the answer of example \"se snapshot status\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.pages/snapshot.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.pages/snapshot.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "shell pages/snapshot: Passes on the refusal of error case \"a page with no rule\": its cause, expectation and remedy reach the output unchanged (Q5)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.pages/snapshot.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.shell.project/new.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "shell project/new: Takes the answer of example \"brake-test-rig\": the fake responder gives it; the caller does not fail",
@@ -4884,6 +4500,78 @@
   "run": {
    "args": {
     "case": "CT.shell.project/new.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.push/package.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell push/package: Takes the answer of example \"the agent pushes WP-12\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.push/package.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.push/package.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell push/package: Takes the answer of error case \"main moved\"",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.push/package.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.push/package.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell push/package: Takes the answer of error case \"an open error finding\"",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.push/package.3"
    },
    "call": "pending"
   },
@@ -5172,6 +4860,30 @@
   "run": {
    "args": {
     "case": "CT.shell.release/status.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.retro/run.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell retro/run: Takes the answer of example \"/se:retro\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.retro/run.1"
    },
    "call": "pending"
   },

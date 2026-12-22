@@ -33,8 +33,8 @@ How you use SE:
   `se <step>` commits the output of a step once it is written. A step commits and never pushes. Each
   answer of SE that names a remedy tells you the next command.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
-- Only the person changes a setting. When the person asks for a change, give them the typed command to enter:
-  `/se-config set <key> <value>`. A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
+- Only the person changes a setting. When the person asks for a change, give them the command to run in a
+  terminal: `se config set <key> <value> --project --reason "<why>"`. A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
   `se config show` lists the keys, and the settings that differ from their defaults.
 
 How you work:

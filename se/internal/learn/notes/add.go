@@ -24,6 +24,9 @@ const (
 	LogName      = "log/append"
 )
 
+// ShellSession is the session of a note that the person writes in a terminal, outside any chat.
+const ShellSession = "terminal"
+
 // Store is a private note store. Keep keeps the note (id, session, text) and says where it is (LN1.2).
 type Store interface {
 	Keep(note *msg.Note) (Kept, error)
@@ -131,11 +134,15 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 		return nil, &msg.Refusal{Cause: "the note has no text", Expectation: "a note with a text",
 			Remedy: "write the note after the command: /se:note <text>"}
 	}
-	if r.Session == "" {
-		return nil, &msg.Refusal{Cause: "the note comes from no session", Expectation: "a note with its session",
-			Remedy: "send the note from a session: /se:note in the agent, or se note in a session's shell"}
+	session := r.Session
+	if session == "" && r.Actor == "person" {
+		session = ShellSession
 	}
-	note := &msg.Note{ID: ID(r.Session, text), Session: r.Session}
+	if session == "" {
+		return nil, &msg.Refusal{Cause: "the note comes from no session", Expectation: "a note with its session",
+			Remedy: "send the note with the session of the chat"}
+	}
+	note := &msg.Note{ID: ID(session, text), Session: session}
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -167,6 +174,29 @@ func (l *Learn) write() error {
 		ms = append(ms, l.open[id])
 	}
 	return l.port.Write(OpenName, ms...)
+}
+
+// Held gives the open notes with their text, as the retro reads them on the port of the instance learn. The text of a
+// note that its store no longer gives stays empty.
+func Held(p sio.HubPort) ([]*msg.Note, error) {
+	v, err := p.Read(OpenName)
+	if err != nil {
+		return nil, err
+	}
+	var out []*msg.Note
+	for _, m := range v.Messages {
+		n, ok := m.(*msg.Note)
+		if !ok {
+			continue
+		}
+		if a, err := p.Call(LocalName, &msg.Note{Op: "return", ID: n.ID, Session: n.Session}); err == nil {
+			if t, ok := answerOf(a).(*msg.Note); ok {
+				n = t
+			}
+		}
+		out = append(out, n)
+	}
+	return out, nil
 }
 
 // answerOf gives the one message of an answer, or nil.

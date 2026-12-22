@@ -143,8 +143,8 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	var skipped []skip
 	for _, l := range none {
 		o.Notes = append(o.Notes, cli.Note{Cause: "no test runner for " + l + ": its tests did not run", Remedy: "run them by hand"})
-		off := "/se-config set rule." + NotRunRule + ".on false --project --reason <why>"
-		skipped = append(skipped, skip{l, "SE has no test runner for " + l, "run the " + l + " tests by hand, then type " + off})
+		off := "se config set rule." + NotRunRule + ".on false --project --reason <why>"
+		skipped = append(skipped, skip{l, "SE has no test runner for " + l, "run the " + l + " tests by hand, then run " + off})
 	}
 	for _, s := range append(skipped, o.failed...) {
 		i := slices.IndexFunc(files, func(p string) bool { return language(p) == s.lang })

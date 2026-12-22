@@ -128,7 +128,7 @@ func TestRetroReadsTheHarnessVersions(t *testing.T) {
 }
 
 // C32 use 5, F15: a release stopped by a failed suite-only test (the op-log detail suite-only=<ids> of
-// se push release) makes the next retro an overhaul, whatever its number.
+// se release) makes the next retro an overhaul, whatever its number.
 func TestRetroOverhaulAfterSuiteOnlyFailure(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
@@ -140,7 +140,7 @@ func TestRetroOverhaulAfterSuiteOnlyFailure(t *testing.T) {
 	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); strings.Contains(a.Result, "overhaul") {
 		t.Fatalf("retro 1: %+v", a)
 	}
-	if _, err := Log(x, "cli", "se push release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
+	if _, err := Log(x, "cli", "se release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
 		t.Fatal(err)
 	}
 	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); !strings.Contains(a.Result, "\noverhaul: switch off") {

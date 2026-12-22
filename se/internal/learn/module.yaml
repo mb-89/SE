@@ -4,7 +4,7 @@ element: learn
 commands:
   - name: note
     purpose: record a note with its source, and go on
-    help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro reads them.
+    help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
     places:
       shell: records the note from the shell
       session: records the note from this chat and says "noted"
@@ -18,8 +18,9 @@ commands:
         required: true
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
-    help: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
+    help: Writes the retro report - where the time went, what repeated, the refusals since the last retro, and tool proposals. It lists the open notes in its answer; the report never holds their text. When an overhaul is due, it is part of the run.
     places:
+      shell: runs the retro, asks y/N for each proposal and prints the report
       session: runs the retro and gives the link to the report
       tool: runs the retro for the agent
     request: retro/run

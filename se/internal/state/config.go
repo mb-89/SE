@@ -43,9 +43,9 @@ func Typed(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 func Changes(verb string) bool { return verb == "set" || verb == "reset" }
 
 // PersonOnly is the refusal of `se config set` or `reset` from a tool call (C04 error 2): the remedy is the command
-// for the person to type. args start with the verb.
+// for the person to run. args start with the verb.
 func PersonOnly(args []string) (cause, remedy string) {
-	return "only the person changes settings: type /se-config " + cli.Join(args), "/se-config " + cli.Join(args)
+	return "only the person changes settings", "ask the person to run se config " + cli.Join(args) + " in a terminal"
 }
 
 // config runs `set`, `reset` or `show` for the chat; source and op name it in the op log (C06).
@@ -89,7 +89,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 			words = append(words, args[i])
 		}
 	}
-	usage := "/se-config set <key> <value> [--project --reason \"why\"]"
+	usage := "se config set <key> <value> [--project --reason \"why\"]"
 	if len(words) != 2 {
 		return cli.Refuse("set takes a key and a value", usage)
 	}
@@ -98,7 +98,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if err == nil {
 		text = fmt.Sprint(v)
 	}
-	toProject := "/se-config set " + key + " " + text + " --project --reason \"why\""
+	toProject := "se config set " + key + " " + text + " --project --reason \"why\""
 	switch {
 	case err != nil && schema[key] == nil:
 		return cli.Refuse(err.Error(), schema.nearest(key, text))
@@ -136,14 +136,14 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 		return Foreign(x, "SE keeps no settings here", "")
 	}
 	if len(args) != 1 {
-		return cli.Refuse("reset takes a key", "/se-config reset <key>")
+		return cli.Refuse("reset takes a key", "se config reset <key>")
 	}
 	key, p := args[0], settings.ChatFile(chat)
 	switch {
 	case schema[key] == nil:
 		return cli.Refuse(schema.unknown(key).Error(), "use "+strings.Join(schema.closest(key), " or "))
 	case p == "":
-		return cli.Refuse("no chat to reset it for", "/se-config set "+key+" <value> --project --reason \"why\"")
+		return cli.Refuse("no chat to reset it for", "se config set "+key+" <value> --project --reason \"why\"")
 	}
 	l, refused := layerFor(x, schema, "chat", chat)
 	if refused != nil {
@@ -258,7 +258,7 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 		a = cli.Result(strings.Join(lines, "\n"))
 	}
 	for _, e := range in.errs {
-		remedy := "/se-config set <key> <value> sets the layer again"
+		remedy := "se config set <key> <value> sets the layer again"
 		if nt, ok := e.(notYAML); ok {
 			_, remedy = nt.Refusal()
 		}

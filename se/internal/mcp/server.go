@@ -35,6 +35,8 @@ type Server struct {
 	// Answered says whether an element of this build answers the request. nil: none does, so every call gives
 	// "not built yet".
 	Answered func(request string) bool
+	// Here gives the requests that this process answers itself, by name: they need the session's folder or chat.
+	Here map[string]cli.Here
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
@@ -150,6 +152,13 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	var lines []string
 	for _, f := range fixes { // the corrections come first in the text (C43 use 9, F33)
 		lines = append(lines, f.Line())
+	}
+	if here := s.Here[t.Request]; here != nil {
+		var out strings.Builder
+		var a cli.Answer
+		_ = resolve.Progress(s.Clock, report, func() error { a = here(args, cli.Term{Out: &out}); return nil })
+		a.Write(t.AgentName(), &out, &out)
+		return result(strings.Join(append(lines, strings.TrimSuffix(out.String(), "\n")), "\n"), a.Kind != cli.Done)
 	}
 	if t.Request == "" || s.Answered == nil || !s.Answered(t.Request) {
 		return result(cli.NotBuiltLine(t), true)

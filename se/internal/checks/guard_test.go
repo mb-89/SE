@@ -753,7 +753,7 @@ func TestGuardForeignNew(t *testing.T) {
 
 // guardPushDev runs the guard on the shell line in an SE project with a remote whose default branch is main, on the
 // branch on (made from main when it is new); with refuse, the project sets step.push-dev.manual = "refuse". It names
-// the answer: "refuse", "warn" (a warning naming se push dev) or "allow"; and gives the answer.
+// the answer: "refuse", "warn" (a warning naming se push) or "allow"; and gives the answer.
 func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answer) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
@@ -779,9 +779,9 @@ func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 	args, _ := json.Marshal(map[string]string{"command": line})
 	a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 	switch {
-	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push dev"):
+	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push"):
 		return "refuse", a
-	case a.Kind == cli.Done && slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Remedy, "se push dev") }):
+	case a.Kind == cli.Done && slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Remedy, "se push") }):
 		return "warn", a
 	case a.Kind == cli.Done:
 		return "allow", a
@@ -790,8 +790,8 @@ func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 }
 
 // CR-10 L1 (C29 use 10, C02, F28): a hand push to dev, a git command that writes the default branch, is
-// allowed with a warning naming se push dev, or refused naming it, as step.push-dev.manual sets (default allow). The
-// default branch is found as se push dev finds it.
+// allowed with a warning naming se push, or refused naming it, as step.push-dev.manual sets (default allow). The
+// default branch is found as se push finds it.
 func TestGuardPushDev(t *testing.T) {
 	for _, c := range []struct {
 		line, on string
@@ -890,7 +890,7 @@ func TestGuardPushDev(t *testing.T) {
 	}
 }
 
-// The default branch is the one se push dev finds: origin/HEAD first, then init.defaultBranch, then main or master.
+// The default branch is the one se push finds: origin/HEAD first, then init.defaultBranch, then main or master.
 func TestGuardPushDevDefault(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -1013,7 +1013,7 @@ func TestGuardProjectTool(t *testing.T) {
 }
 
 // F28, C29 use 1 (C04 step.push-release.manual, default refuse): a hand push of the release branch (release.branch)
-// is refused naming se push release; set to allow, it is a warning. Another branch is not the release branch.
+// is refused naming se release; set to allow, it is a warning. Another branch is not the release branch.
 func TestGuardPushRelease(t *testing.T) {
 	for _, c := range []struct{ line, toml, want string }{
 		{"git push origin release", "", "refuse"},
@@ -1036,9 +1036,9 @@ func TestGuardPushRelease(t *testing.T) {
 		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 		got := "allow"
 		switch {
-		case a.Kind == cli.Refusal && a.Note.Remedy == "se push release" && strings.HasPrefix(a.Note.Cause, "push to release by hand"):
+		case a.Kind == cli.Refusal && a.Note.Remedy == "se release" && strings.HasPrefix(a.Note.Cause, "push to release by hand"):
 			got = "refuse"
-		case slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Remedy == "se push release" }):
+		case slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Remedy == "se release" }):
 			got = "warn"
 		case a.Kind != cli.Done:
 			got = "other"

@@ -12,5 +12,5 @@ door:
 blocklist:
   module: "files"
   entry:
-    - {match: "se.yaml", do: "refuse", cause: "only se config changes the settings (C04)", remedy: "tell the person to type /se-config set <key> <value>"}
-    - {match: ".se/sessions/", do: "refuse", cause: "only se config changes the settings (C04)", remedy: "tell the person to type /se-config set <key> <value>"}
+    - {match: "se.yaml", do: "refuse", cause: "only se config changes the settings (C04)", remedy: "ask the person to run se config set <key> <value> in a terminal"}
+    - {match: ".se/sessions/", do: "refuse", cause: "only se config changes the settings (C04)", remedy: "ask the person to run se config set <key> <value> in a terminal"}

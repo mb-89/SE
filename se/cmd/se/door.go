@@ -49,7 +49,7 @@ func localDoor(env map[string]string) hub.Part {
 				return bridgehead.Place{}, false
 			}
 			fs := disk(env, top)
-			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)}}
+			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(env, top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)}}
 			mu.Lock()
 			places[cwd] = p
 			mu.Unlock()
@@ -80,9 +80,21 @@ func disk(env map[string]string, top string) sio.Files {
 		Clock: clock.Real{}}
 }
 
+// envOS is the operating system with the environment env, the one SE was given.
+type envOS struct {
+	osdoor.Real
+	env map[string]string
+}
+
+// Env gives the variable of env.
+func (o envOS) Env(name string) (string, bool, error) {
+	v, ok := o.env[name]
+	return v, ok, nil
+}
+
 // stateNotes opens the state folder of the project at top for the agent's note (AB6 T5); nil when it cannot.
-func stateNotes(top string) typed.Notes {
-	root, err := statedir.Root(osdoor.Real{}, hub.Workspace(top))
+func stateNotes(env map[string]string, top string) typed.Notes {
+	root, err := statedir.Root(envOS{env: env}, hub.Workspace(top))
 	if err != nil {
 		return nil
 	}

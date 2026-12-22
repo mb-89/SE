@@ -18,126 +18,126 @@
     "Match": "git push --no-verify",
     "Do": "refuse",
     "Cause": "--no-verify skips the push checks (A8)",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git -c core.hooksPath",
     "Do": "refuse",
     "Cause": "core.hooksPath set for one command skips the push checks (A8)",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git config core.hooksPath *",
     "Do": "refuse",
     "Cause": "git config core.hooksPath skips the push checks (A8)",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git push {release}",
     "Do": "step.push-release.manual",
     "Cause": "push to release by hand",
-    "Remedy": "se push release"
+    "Remedy": "se release"
   },
   {
     "Module": "git",
     "Match": "git push {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git commit {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "commit on dev by hand",
-    "Remedy": "commit on a work branch (se \u003cstep\u003e commits the output of a step); then se push dev"
+    "Remedy": "commit on a work branch (se \u003cstep\u003e commits the output of a step); then se push"
   },
   {
     "Module": "git",
     "Match": "git merge {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git pull {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git rebase {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git cherry-pick {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git revert {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git am {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git reset {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git branch {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git update-ref {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git checkout {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git switch {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "git",
     "Match": "git fetch {dev}",
     "Do": "step.push-dev.manual",
     "Cause": "push to dev by hand",
-    "Remedy": "se push dev"
+    "Remedy": "se push"
   },
   {
     "Module": "programs",

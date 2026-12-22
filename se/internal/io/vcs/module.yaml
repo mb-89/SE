@@ -16,21 +16,21 @@ door:
 blocklist:
   module: "git"
   entry:
-    - {match: "git push --no-verify", do: "refuse", cause: "--no-verify skips the push checks (A8)", remedy: "se push dev"}
-    - {match: "git -c core.hooksPath", do: "refuse", cause: "core.hooksPath set for one command skips the push checks (A8)", remedy: "se push dev"}
-    - {match: "git config core.hooksPath *", do: "refuse", cause: "git config core.hooksPath skips the push checks (A8)", remedy: "se push dev"}
-    - {match: "git push {release}", do: "step.push-release.manual", cause: "push to release by hand", remedy: "se push release"}
-    - {match: "git push {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git commit {dev}", do: "step.push-dev.manual", cause: "commit on dev by hand", remedy: "commit on a work branch (se <step> commits the output of a step); then se push dev"}
-    - {match: "git merge {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git pull {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git rebase {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git cherry-pick {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git revert {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git am {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git reset {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git branch {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git update-ref {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git checkout {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git switch {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
-    - {match: "git fetch {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push dev"}
+    - {match: "git push --no-verify", do: "refuse", cause: "--no-verify skips the push checks (A8)", remedy: "se push"}
+    - {match: "git -c core.hooksPath", do: "refuse", cause: "core.hooksPath set for one command skips the push checks (A8)", remedy: "se push"}
+    - {match: "git config core.hooksPath *", do: "refuse", cause: "git config core.hooksPath skips the push checks (A8)", remedy: "se push"}
+    - {match: "git push {release}", do: "step.push-release.manual", cause: "push to release by hand", remedy: "se release"}
+    - {match: "git push {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git commit {dev}", do: "step.push-dev.manual", cause: "commit on dev by hand", remedy: "commit on a work branch (se <step> commits the output of a step); then se push"}
+    - {match: "git merge {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git pull {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git rebase {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git cherry-pick {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git revert {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git am {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git reset {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git branch {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git update-ref {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git checkout {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git switch {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}
+    - {match: "git fetch {dev}", do: "step.push-dev.manual", cause: "push to dev by hand", remedy: "se push"}

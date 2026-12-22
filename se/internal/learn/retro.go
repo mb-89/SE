@@ -17,6 +17,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/learn/notes"
 	"se/internal/learn/retro"
 )
 
@@ -206,6 +207,7 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 		return cli.Fail("cannot write "+report+" ("+err.Error()+")", "check "+retrosDir+", then se retro again")
 	}
 	lines = append(lines, "report: "+report)
+	lines = append(lines, openNotes(x, t.In != nil)...) // never in the report: the report is committed, a note is private
 	a.Result = strings.Join(lines, "\n")
 	for _, w := range warn {
 		a = a.Warn(w.Cause, w.Remedy)
@@ -222,7 +224,7 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 }
 
 // suiteOnlyFailed says whether a release stopped on a failed suite-only test since the time: the op log of
-// se push release names it in the detail suite-only=<ids> (C32 use 5); the next retro is an overhaul (F15).
+// se release names it in the detail suite-only=<ids> (C32 use 5); the next retro is an overhaul (F15).
 func suiteOnlyFailed(x sio.IO, since time.Time) bool {
 	ls, _ := logLines(x)
 	return slices.ContainsFunc(ls, func(l string) bool {
@@ -249,6 +251,29 @@ func measures(x sio.IO, since time.Time) []retro.StepMeasure {
 		return nil
 	}
 	return ms
+}
+
+// openNotes gives a line per open note, with its text only when a person reads: the text of a note is private.
+func openNotes(x sio.IO, person bool) []string {
+	if x.Hub == nil {
+		return nil
+	}
+	p, err := x.Hub.Port(ModuleName)
+	if err != nil {
+		return nil
+	}
+	ns, err := notes.Held(p)
+	if err != nil || len(ns) == 0 {
+		return nil
+	}
+	if !person {
+		return []string{fmt.Sprintf("open notes: %d; a person reads them with se retro in a terminal", len(ns))}
+	}
+	out := []string{fmt.Sprintf("open notes: %d", len(ns))}
+	for _, n := range ns {
+		out = append(out, "  "+n.ID+" ("+n.Session+"): "+strings.Join(strings.Fields(n.Text), " "))
+	}
+	return out
 }
 
 // cleanup removes each leftover branch: one whose every commit the default branch holds (its work was pushed to

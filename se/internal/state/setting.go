@@ -159,7 +159,7 @@ func (s Schema) nearest(key, text string) string {
 	near := s.closest(key)
 	if len(near) == 1 {
 		if _, err := s.parse(near[0], text); err == nil {
-			return "/se-config set " + near[0] + " " + text
+			return "se config set " + near[0] + " " + text
 		}
 	}
 	return "use " + strings.Join(near, " or ")

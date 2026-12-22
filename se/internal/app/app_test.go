@@ -14,7 +14,6 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
-	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -147,15 +146,6 @@ func daemon(t *testing.T, x sio.IO) {
 func run(x sio.IO, stdin string, args ...string) (int, string, string) {
 	var out, errs strings.Builder
 	code := Run(args, strings.NewReader(stdin), &out, &errs, x)
-	return code, out.String(), errs.String()
-}
-
-// runOld runs an old command of iteration 1 past the command line of the manifests (RG1.2 L9). The tests of old
-// commands whose names the manifests now own (new, push, retro) call it: the element code they test stays until
-// the package that rebuilds the element removes it.
-func runOld(x sio.IO, stdin string, args ...string) (int, string, string) {
-	var out, errs strings.Builder
-	code := old(withCalls(x), args, strings.NewReader(stdin), &out, &errs, cli.Line{})
 	return code, out.String(), errs.String()
 }
 
@@ -501,13 +491,13 @@ func TestNewWritesProjectFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
-	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.yaml, .gitignore, first commit") {
+	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.yaml, .gitignore, first commit") {
 		t.Fatalf("se new demo: %d %q %q", code, out, errs)
 	}
 	if _, err := tree.Read("demo/.vale.ini"); err == nil {
 		t.Fatal("se new wrote demo/.vale.ini")
 	}
-	if code, _, errs := runOld(x, "", "new"); code != 2 || !strings.Contains(errs, "not in a Git repository") {
+	if code, _, errs := run(x, "", "new"); code != 2 || !strings.Contains(errs, "not in a Git repository") {
 		t.Fatalf("se new with no name and no repository: %d %q", code, errs)
 	}
 	for _, se := range []bool{true, false} {
@@ -518,7 +508,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		}
 		_ = tree.Seed(".gitignore", []byte(ignore))
 		head, _ := x.VCS.Log("HEAD")
-		code, out, errs := runOld(x, "", "new")
+		code, out, errs := run(x, "", "new")
 		want := "nothing is missing"
 		if !se {
 			want = "wrote se.yaml, .gitignore; commit them"
@@ -532,7 +522,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		if l, _ := x.VCS.Log("HEAD"); len(l) != len(head) {
 			t.Fatalf("SE %v: se new committed", se)
 		}
-		if code, out, _ := runOld(x, "", "new"); code != 0 || !strings.Contains(out, "nothing is missing") {
+		if code, out, _ := run(x, "", "new"); code != 0 || !strings.Contains(out, "nothing is missing") {
 			t.Fatalf("SE %v, again: %d %q", se, code, out)
 		}
 	}
@@ -544,7 +534,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 func TestAgentNewInAForeignProject(t *testing.T) {
 	x, tree := world(t, false)
 	x.Env = map[string]string{"SE_CHAT": "c1"}
-	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "new SE project demo") {
+	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "new SE project demo") {
 		t.Fatalf("new demo: %d %q %q", code, out, errs)
 	}
 	for _, p := range []string{"demo/se.yaml"} {
@@ -629,8 +619,9 @@ func TestNoRepositoryIsForeign(t *testing.T) {
 func TestForeignWritersNameSeNew(t *testing.T) {
 	calls := [][]string{
 		{"step", "done", "kickoff", "--reason", "squashed"},
-		{"push", "dev"},
-		{"push", "release"},
+		{"push"},
+		{"release"},
+		{"retro"},
 		{"house-rules"},
 		{"correct", "no tabs"},
 		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
@@ -653,7 +644,7 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 			}
 		}
 		for _, args := range calls {
-			code, _, errs := runOld(x, "", args...)
+			code, _, errs := run(x, "", args...)
 			check("se "+strings.Join(args, " "), code, errs)
 		}
 		for _, args := range typed {

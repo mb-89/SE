@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// C28 use 3, RG1.3: `se mcp` serves the agent tools of the manifests over MCP, not the old commands. A call whose
-// element is not built gives the not-built refusal as a tool error. The protocol is tested in internal/mcp.
+// C28 use 3, RG1.3: `se mcp` serves the agent tools of the manifests over MCP, not the old commands. A tool
+// runs what its shell command runs, and a refusal is a tool error. The protocol is tested in internal/mcp.
 func TestMCP(t *testing.T) {
 	x, _ := world(t, true)
 	in := strings.Join([]string{
@@ -54,8 +54,8 @@ func TestMCP(t *testing.T) {
 		slices.Contains(names, "checkpoint") || slices.Contains(names, "se_mcp") || slices.Contains(names, "se_status") {
 		t.Errorf("tools: %v", names)
 	}
-	if c := got[3].Result; !c.IsError || !strings.HasPrefix(c.Content[0].Text, "se: not implemented: push: not built yet") {
-		t.Errorf("se_push (not built yet): %+v", c)
+	if c := got[3].Result; !c.IsError || !strings.HasPrefix(c.Content[0].Text, "se: refused: ") || !strings.Contains(c.Content[0].Text, "then se push") {
+		t.Errorf("se_push: %+v", c)
 	}
 	if got[4].Error == nil || got[4].Error.Code != -32602 {
 		t.Errorf("an old command is no tool: %+v", got[4])
