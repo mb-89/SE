@@ -124,7 +124,7 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		return in
 	}
 	if code && to == nil {
-		if inModule() {
+		if inModule() || len(t.modules("")) == 0 && len(t.elements()) == 0 && !t.anItem() { // a project with no item has nothing to trace to
 			return nil
 		}
 		return []Finding{{Cause: p + " has no serves line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"}}
