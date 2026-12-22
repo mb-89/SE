@@ -484,3 +484,22 @@ func TestToolRequestsAreTheAgents(t *testing.T) {
 		}
 	}
 }
+
+// T2 (PS3.6, card): an answer with a warn verdict gives a text with the warning line, and the call is no error.
+func TestMCPShowsAWarning(t *testing.T) {
+	reg := tools(t)
+	tl, _ := reg.Get("push") // its request, push/package, answers a verdict
+	h := fakehub.New(t, mcp.Instance)
+	b, _ := json.Marshal(map[string]any{"answer": &msg.Verdict{Type: "verdict", V: 1, Allow: true, Guard: "git.no-verify",
+		Cause:       "--no-verify skips the pre-push checks",
+		Expectation: "every push runs the pre-push checks", Remedy: "call se push", Reason: "sentinel rule git.no-verify warns"}})
+	h.Script(fakehub.Call{Name: tl.Request, Reply: b})
+	give, _ := sampleArgs(tl)
+	s := mcp.Server{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true }, Session: "s-41"}
+	got, out := serve(t, s, call(1, tl.AgentName(), give))
+	h.Done()
+	if len(got) != 1 || got[0].Error != nil || got[0].Result.IsError ||
+		!strings.Contains(text(got[0]), "warning: git.no-verify: --no-verify skips the pre-push checks") {
+		t.Errorf("call: %s; want the warning line and isError false", out)
+	}
+}

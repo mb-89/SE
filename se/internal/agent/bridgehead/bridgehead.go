@@ -16,6 +16,7 @@ import (
 	"se/internal/agent/doors"
 	"se/internal/agent/start"
 	"se/internal/agent/typed"
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
@@ -89,7 +90,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case !v.Allow:
 		return ad.Answer(refusal(ev, v))
-	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
+	case cli.Warning(v) != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
 		out.Context = v.Reason
 	}
 	if a.Tool == "bash" { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
