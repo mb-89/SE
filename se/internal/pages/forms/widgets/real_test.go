@@ -40,6 +40,7 @@ type did struct {
 	Block  string
 	Scroll int
 	Errors []string
+	Seen   []string // what the page says in place of a list with no entry
 }
 
 func needNode(t *testing.T) {
@@ -273,11 +274,21 @@ func TestRealEmptyRequiredList(t *testing.T) {
 	got := drive(t, job{Page: page(t, form(t, schema, map[string]any{})), Save: save, Steps: []step{
 		{"fill", w("title") + " textarea", "A"},
 		{"fill", w("note") + " textarea", "n"},
+		{"seen", w("in") + " .list", ""},
+		{"click", w("in") + " > .btn", ""},
+		{"seen", w("in") + " .list", ""},
+		{"fill", w("in") + " .entry input", "WP1"},
+		{"click", w("in") + " .entry .btn", ""},
 	}})[0]
+	if !reflect.DeepEqual(got.Seen, []string{`"No entry"`, "none"}) {
+		t.Errorf("an empty list and one with an entry say %q", got.Seen)
+	}
 	want := map[string]any{"title": "A", "in": []any{}, "parts": []any{}}
 	same(t, "untouched", got.Read[0], map[string]any{})
 	same(t, "a title", got.Read[1], want)
 	want["more"] = map[string]any{"list": []any{}, "note": "n"}
 	same(t, "a note in the group", got.Read[2], want)
-	same(t, "the saved copy", got.Read[3], want)
+	same(t, "one entry", got.Read[6], map[string]any{"title": "A", "in": []any{"WP1"}, "parts": []any{}, "more": want["more"]})
+	same(t, "its entry is removed", got.Read[7], want)
+	same(t, "the saved copy", got.Read[8], want)
 }
