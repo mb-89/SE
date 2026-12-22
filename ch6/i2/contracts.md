@@ -640,7 +640,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 54 tests
+### process (Process steps): 58 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -665,6 +665,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "an unknown actor or a missing proof": a refusal with Q5 that meets the case. Nothing is written
   - Refuses error case "a missing proof": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "a force push by the agent": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "a bless by the agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "an unknown actor or a missing proof": its cause, expectation and remedy reach the output unchanged (Q5)
+  - Passes on the refusal of error case "a missing proof": its cause, expectation and remedy reach the output unchanged (Q5)
 - `install/record`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "an update is out" (MSG1 `Expects`)

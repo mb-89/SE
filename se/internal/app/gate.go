@@ -64,8 +64,8 @@ func give(x sio.IO, s state.Step, word string, fixes []string, backlog []wstate.
 	return state.Verdict(x, s.ID, word, fixes, backlog)
 }
 
-// serveVerdict answers gate/verdict in the daemon, for a page of SE. The rung of the one who asks comes before all else: an
-// agent proposes a verdict and never gives one.
+// serveVerdict answers gate/verdict in the daemon, for a page of SE. The sentinel judges the one who asks before all else, at
+// the level of its rule acts.reserved: an agent proposes a verdict and gives none.
 func serveVerdict(p sio.HubPort, x sio.IO) (stop func(), err error) {
 	if x.Files == nil || x.VCS == nil {
 		return func() {}, nil
@@ -75,7 +75,7 @@ func serveVerdict(p sio.HubPort, x sio.IO) (stop func(), err error) {
 		if !ok {
 			return nil, &msg.Refusal{Cause: "the ask is no request", Expectation: "a request of " + verdictName, Remedy: "send one"}
 		}
-		if no := guard.Permit(r.Actor, r.Proof, verdictName); no != nil {
+		if no := permitted(p, r); no != nil {
 			return nil, no
 		}
 		gate, _ := r.Args["gate"].(string)
@@ -95,6 +95,24 @@ func serveVerdict(p sio.HubPort, x sio.IO) (stop func(), err error) {
 		derived(x)
 		return []msg.Message{&msg.Verdict{Type: "verdict", V: msg.Version("verdict"), Allow: true, Reason: a.Result}}, nil
 	})
+}
+
+// permitted asks the sentinel about the reserved request r: nil, or its refusal. Where no sentinel answers, only the rung and
+// the proof count.
+func permitted(p sio.HubPort, r *msg.Request) error {
+	ms, err := p.Call(guard.Name, &msg.Action{Actor: r.Actor, Via: "page", Tool: r.Kind, Args: []string{}, Paths: []string{}, Act: r.Kind, Proof: r.Proof, Session: r.Session})
+	if err == nil && len(ms) == 1 {
+		if v, ok := ms[0].(*msg.Verdict); ok {
+			if v.Allow {
+				return nil
+			}
+			return &msg.Refusal{Cause: v.Cause, Expectation: v.Expectation, Remedy: v.Remedy}
+		}
+	}
+	if no := guard.Permit(r.Actor, r.Proof, r.Kind); no != nil {
+		return no
+	}
+	return nil
 }
 
 // texts gives the texts of a list from JSON, or as its writer made it.
