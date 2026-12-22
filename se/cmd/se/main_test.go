@@ -42,7 +42,7 @@ func TestSubfolder(t *testing.T) {
 	}
 	for dir, want := range map[string]string{top: "SE", sub: "SE", other: "foreign", marked: "foreign"} {
 		var opened []*vcs.Real
-		x := modules(other, nil, &opened, hub.NewStatic(clock.Real{})).At(dir)
+		x := modules(other, nil, &opened, hub.NewStatic(clock.Real{}), nil).At(dir)
 		defer closeAll(opened)
 		if m := state.Mode(x); m != want {
 			t.Errorf("%s: %s", dir, m)
@@ -136,7 +136,7 @@ func closeAll(gs []*vcs.Real) {
 func TestHubOffStartsNoHub(t *testing.T) {
 	dir, run := t.TempDir(), t.TempDir()
 	var opened []*vcs.Real
-	x := modules(dir, map[string]string{hub.OffEnv: "1", hub.DirEnv: run}, &opened, hub.NewStatic(clock.Real{}))
+	x := modules(dir, map[string]string{hub.OffEnv: "1", hub.DirEnv: run}, &opened, hub.NewStatic(clock.Real{}), nil)
 	defer closeAll(opened)
 	defer x.Hub.Close()
 	y := x.At(dir)

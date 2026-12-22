@@ -22,7 +22,7 @@ import (
 func Run(h module.Host) (func(), error) {
 	env := h.Env
 	h.Each(Minutes(clock.Real{}))
-	h.Each(Checker(func(top string) (sio.IO, bool) { return WorkspaceIO(env, top) }, startChecks))
+	h.Each(Checker(func(top string) (sio.IO, bool) { return WorkspaceIO(h.Memory, env, top) }, startChecks))
 	return func() {}, nil
 }
 
@@ -55,11 +55,11 @@ func Checker(io func(top string) (sio.IO, bool), start func(top string, x sio.IO
 }
 
 // Disk gives the files of the workspace at top, with the owned and local paths of the modules (MOD1.5).
-func Disk(env map[string]string, top string) sio.Files {
+func Disk(mem *files.Memory, env map[string]string, top string) sio.Files {
 	h := home(env)
 	owned := resolve.BuiltinTable()
 	return files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
-		Temp: TempDir(env), Install: h + "/.se", Home: h}, Clock: clock.Real{}}
+		Temp: TempDir(env), Install: h + "/.se", Home: h}, Clock: clock.Real{}, Memory: mem}
 }
 
 // home gives the person's home folder from env.
@@ -82,8 +82,8 @@ func TempDir(env map[string]string) string {
 
 // WorkspaceIO gives the I/O modules of the workspace at top that the element needs, and whether it is an SE
 // project.
-func WorkspaceIO(env map[string]string, top string) (sio.IO, bool) {
-	fs := Disk(env, top)
+func WorkspaceIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
+	fs := Disk(mem, env, top)
 	if _, err := fs.Read(settings.ProjectFile); err != nil {
 		return sio.IO{}, false
 	}

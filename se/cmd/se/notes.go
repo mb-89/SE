@@ -8,6 +8,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/settings"
@@ -21,7 +22,7 @@ const notesEvery = time.Minute
 // bandNotes gives, for the workspace at top, the band's notes (AB5.7): an upgrade on offer and a due retro. They are
 // read at most once per notesEvery and kept between; one workspace does not wait for the disk of another. A foreign
 // project has none.
-func bandNotes(env map[string]string, c sio.Clock) func(top string) func() statusbar.Notes {
+func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock) func(top string) func() statusbar.Notes {
 	return func(top string) func() statusbar.Notes {
 		var mu sync.Mutex
 		var at time.Time
@@ -31,7 +32,7 @@ func bandNotes(env map[string]string, c sio.Clock) func(top string) func() statu
 			mu.Lock()
 			defer mu.Unlock()
 			if at.IsZero() || c.Now().Sub(at) >= notesEvery {
-				n, at = readNotes(env, top, &pushes), c.Now()
+				n, at = readNotes(mem, env, top, &pushes), c.Now()
 			}
 			return n
 		}
@@ -39,8 +40,8 @@ func bandNotes(env map[string]string, c sio.Clock) func(top string) func() statu
 }
 
 // readNotes reads the notes of the workspace at top; pushes is what its last call kept.
-func readNotes(env map[string]string, top string, pushes *learn.Pushes) statusbar.Notes {
-	x, ok := part.WorkspaceIO(env, top)
+func readNotes(mem *files.Memory, env map[string]string, top string, pushes *learn.Pushes) statusbar.Notes {
+	x, ok := part.WorkspaceIO(mem, env, top)
 	if !ok {
 		return statusbar.Notes{}
 	}

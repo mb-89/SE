@@ -24,8 +24,10 @@ import (
 func Run(h module.Host) (func(), error) {
 	env := h.Env
 	ds := &doors{}
-	h.Each(Queuer(func(top string) Source { return sourceOf(env, top, ds) }))
-	h.Each(func(top string, hb sio.Hub) func() { return Start(top, files.Real{Root: top, Clock: clock.Real{}}, hb) })
+	h.Each(Queuer(func(top string) Source { return sourceOf(h.Memory, env, top, ds) }))
+	h.Each(func(top string, hb sio.Hub) func() {
+		return Start(top, files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, hb)
+	})
 	return func() {}, nil
 }
 
@@ -85,8 +87,8 @@ func (d *doors) of(f *forge.Real, repo string) *forge.Real {
 }
 
 // sourceOf gives the source of the queue of the workspace at top.
-func sourceOf(env map[string]string, top string, ds *doors) Source {
-	if !isProject(top) {
+func sourceOf(mem *files.Memory, env map[string]string, top string, ds *doors) Source {
+	if !isProject(mem, top) {
 		return Source{}
 	}
 	f, repo, err := forgeOf(env, top, ds)
@@ -123,8 +125,8 @@ func forgeOf(env map[string]string, top string, ds *doors) (issues.Host, string,
 }
 
 // isProject says whether top holds an SE project: se.yaml at its top (C13).
-func isProject(top string) bool {
-	_, err := files.Real{Root: top, Clock: clock.Real{}}.Read("se.yaml")
+func isProject(mem *files.Memory, top string) bool {
+	_, err := files.Real{Root: top, Clock: clock.Real{}, Memory: mem}.Read("se.yaml")
 	return err == nil
 }
 

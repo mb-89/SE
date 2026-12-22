@@ -10,9 +10,11 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
+	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/io/watch"
 	"se/internal/items"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -23,27 +25,70 @@ import (
 // the requests of items and follows the changes of the files. MOD1.12 moves it into the items module program.
 func itemsPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() { return startItems(env, top, hb, true) })
+		h.Each(func(top string, hb sio.Hub) func() { return startItems(h.Memory, env, top, hb, true) })
 		return func() {}, nil
+	}
+}
+
+// indexFolder gives the folder in which SE keeps what it knows of the files of the workspace at top.
+func indexFolder(env map[string]string, top string) (string, error) {
+	if env[hub.DirEnv] != "" { // a hub of its own folder, of a test or of development, never touches the person's index
+		return filepath.Join(hubDir(env), "items", hub.Workspace(top)), nil
+	}
+	return items.Folder(osdoor.Real{}, hub.Workspace(top))
+}
+
+// memoryFile is the name of the kept memory of the files in that folder (files.Keep).
+const memoryFile = "files.gob"
+
+// remembers gives each part of a process the memory mem, and keeps that over a restart: the parts open a project file
+// only when the file changed (files.Keep).
+func remembers(mem *files.Memory) func(module.Part) module.Part {
+	var mu sync.Mutex
+	stops := map[string]func(){} // by the top folder
+	return func(p module.Part) module.Part {
+		return func(h module.Host) (func(), error) {
+			h.Memory = mem
+			h.Each(func(top string, _ sio.Hub) func() {
+				mu.Lock()
+				defer mu.Unlock()
+				if stops[top] != nil || programs.StampOf(filepath.Join(top, settings.ProjectFile)) == "" {
+					return nil // SE keeps nothing of a folder that is no SE project
+				}
+				if folder, err := indexFolder(h.Env, top); err == nil {
+					if _, err := statedir.Open(folder, top); err == nil {
+						stops[top] = mem.Keep(folder, memoryFile, top, resolve.BuiltinTable().Local, clock.Real{})
+					}
+				}
+				return nil
+			})
+			end, err := p(h)
+			return func() {
+				end()
+				mu.Lock()
+				defer mu.Unlock()
+				for top, stop := range stops {
+					stop()
+					delete(stops, top)
+				}
+			}, err
+		}
 	}
 }
 
 // startItems answers the requests of items on h for the workspace at top, and gives the stop. In a daemon the index
 // of an SE project starts at once, so that the first ask finds it warm; a folder that is no SE project gets its index
 // at the first ask, as no command of SE may come. A process with no daemon watches no files: it ends soon.
-func startItems(env map[string]string, top string, h sio.Hub, daemon bool) func() {
+func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub, daemon bool) func() {
 	p, err := h.Port(items.ModuleName)
 	if err != nil {
 		return func() {}
 	}
-	folder, err := items.Folder(osdoor.Real{}, hub.Workspace(top))
+	folder, err := indexFolder(env, top)
 	if err != nil {
 		return func() {}
 	}
-	if env[hub.DirEnv] != "" { // a hub of its own folder, of a test or of development, never touches the person's index
-		folder = filepath.Join(hubDir(env), "items", hub.Workspace(top))
-	}
-	fs, local := disk(env, top), resolve.BuiltinTable().Local
+	fs, local := disk(mem, env, top), resolve.BuiltinTable().Local
 	owned, stopSteps := followSteps(p)
 	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
 		Also:  func(p string) bool { return process.ModelFile(p) || owned(p) },

@@ -824,9 +824,9 @@ package msg
 #requests: "files/since": {
 	asks:    "request"
 	answers: "item"
-	does:    "says which files of the project changed after the mark of an earlier answer, and which IDs came or went with them; all stands for more files than it names, and new for a mark that this start of the index did not give"
+	does:    "says which files of the project changed after the mark of an earlier answer, and which IDs came or went with them; all stands for more files than it names, and new for a mark that this start of the index did not give; files holds the bytes of these files, as the files door shares them, so that the asker opens none of them again"
 	assume: args: close({mark?: string})
-	guarantee: #Item & {fields: {mark: #Text, all: bool, new: bool, paths: _, ids: _, twice: _}}
+	guarantee: #Item & {fields: {mark: #Text, all: bool, new: bool, paths: _, ids: _, twice: _, files?: string}}
 }
 
 #requests: "items/put": {

@@ -107,7 +107,7 @@ func viaAgent(t *testing.T, o offer) {
 func TestOffersAnswer(t *testing.T) {
 	dir := t.TempDir()
 	var opened []*vcs.Real
-	x := modules(dir, map[string]string{hub.OffEnv: "1", "HOME": t.TempDir()}, &opened, hub.NewStatic(clock.Real{}))
+	x := modules(dir, map[string]string{hub.OffEnv: "1", "HOME": t.TempDir()}, &opened, hub.NewStatic(clock.Real{}), nil)
 	defer closeAll(opened)
 	defer x.Hub.Close()
 	owned := resolve.BuiltinTable()
@@ -166,7 +166,7 @@ func TestNoteWithNoFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	var opened []*vcs.Real
-	x := modules(t.TempDir(), map[string]string{hub.OffEnv: "1", "HOME": home, "LOCALAPPDATA": home}, &opened, hub.NewStatic(clock.Real{}))
+	x := modules(t.TempDir(), map[string]string{hub.OffEnv: "1", "HOME": home, "LOCALAPPDATA": home}, &opened, hub.NewStatic(clock.Real{}), nil)
 	defer closeAll(opened)
 	defer x.Hub.Close()
 	var out, errs strings.Builder

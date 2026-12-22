@@ -17,6 +17,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/settings"
@@ -208,6 +209,7 @@ func (o *Owner) pull() error {
 	if err != nil {
 		return err
 	}
+	files.Learn(o.x.Files, ch.Files)
 	var tree map[string]bool // the files of the tree, asked at the first need
 	inTree := func() (map[string]bool, error) {
 		if tree != nil {
