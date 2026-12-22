@@ -294,3 +294,26 @@ func TestWhatIsNoRequirement(t *testing.T) {
 		t.Errorf("a link into the backlog: %s", got)
 	}
 }
+
+// F57.a: a requirement that every package meets stands in the list cross_cutting of the plan, a packages.yaml in any folder.
+// The background follows the list, and se trace says where it stands.
+func TestWhatEveryPackageMeets(t *testing.T) {
+	const plan = "groups: {}\ncross_cutting: [C5, C12]\n"
+	w := newOwned(t, map[string]string{"docs/requirements.md": "- R1: one\n- C5: two\n- C12: three\n", "a.py": "# serves: R1\n", "plan/packages.yaml": plan,
+		"modules.yaml": "format: modules/1\nmodule: []\n"})
+	for _, c := range []struct{ text, want string }{{"", ""}, {"cross_cutting: [C5]\n", servedRule + " docs/requirements.md"},
+		{"cross_cutting: [\n", servedRule + " docs/requirements.md"}, {plan, ""}} {
+		if c.text != "" {
+			w.edit("plan/packages.yaml", c.text)
+		}
+		if got := strings.Join(w.open(), ", "); got != c.want {
+			t.Errorf("%q: open %q; want %q", c.text, got, c.want)
+		}
+		if got := strings.Join(w.tree(), ", "); got != c.want {
+			t.Errorf("%q: a check of the tree gives %q; want %q", c.text, got, c.want)
+		}
+	}
+	if a := Trace(w.x, []string{"C12"}).Result; !strings.Contains(a, "plan        plan/packages.yaml: serves C12") {
+		t.Errorf("se trace C12:\n%s", a)
+	}
+}
