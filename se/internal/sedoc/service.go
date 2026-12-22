@@ -50,6 +50,7 @@ type Service struct {
 
 	mu        sync.Mutex
 	templates map[string]*Template
+	own       *ownSet   // the project's own templates; nil: not read yet (SET1.5)
 	reg       *Registry // the registry of the se.yaml read last
 	regSrc    string
 }
@@ -91,6 +92,9 @@ func (s *Service) template(ref string) (*Template, error) {
 	mod, name, version := splitRef(ref)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if mod == ProjectSet {
+		s.readOwn()
+	}
 	if version != "" && version != s.now(mod, name) { // a document stays on the version it started with (PS2.3)
 		if t, _ := (archive{s.Files}).load(ref0(mod, name)+"@"+version, s.Std); t != nil {
 			return t, nil
@@ -101,6 +105,13 @@ func (s *Service) template(ref string) (*Template, error) {
 		if err != nil {
 			return nil, refuse("doc.template", "no template "+ref+": "+err.Error(),
 				"a template of "+Module+", such as pugh", "name the template pugh")
+		}
+		return t, check(t, ref)
+	}
+	if mod == ProjectSet {
+		t, err := s.ownTemplate(name)
+		if err != nil {
+			return nil, err
 		}
 		return t, check(t, ref)
 	}
@@ -156,7 +167,10 @@ func splitRef(ref string) (mod, name, version string) {
 // registry gives the registry of the components in se.yaml; a changed se.yaml makes a new one, and the company
 // templates are read again.
 func (s *Service) registry() (*Registry, error) {
-	b, _ := s.Files.Read("se.yaml")
+	var b []byte
+	if s.Files != nil {
+		b, _ = s.Files.Read("se.yaml")
+	}
 	if s.reg != nil && s.regSrc == string(b) {
 		return s.reg, nil
 	}
@@ -165,7 +179,7 @@ func (s *Service) registry() (*Registry, error) {
 		return nil, refuse("doc.template", err.Error(), "a se.yaml whose components are modules", "repair se.yaml")
 	}
 	for k := range s.templates {
-		if !strings.HasPrefix(k, Module+"/") {
+		if !strings.HasPrefix(k, Module+"/") && !strings.HasPrefix(k, ProjectSet+"/") {
 			delete(s.templates, k)
 		}
 	}

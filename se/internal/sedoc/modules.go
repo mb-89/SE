@@ -250,7 +250,9 @@ func (r *Registry) Template(mod, name, version string) (*Template, error) {
 		return nil, refuse("doc.template", "no template "+mod+"/"+name+": "+err.Error(), "a template of the module "+mod,
 			"repair the module's "+name+" folder")
 	}
-	t.Version = tag
+	if mod != ProjectSet { // the project's own template has the version of its header
+		t.Version = tag
+	}
 	return t, nil
 }
 

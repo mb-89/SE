@@ -101,6 +101,11 @@ commands:
     reserved: # M7: only the person trusts code (PS3.5)
       - module: "*"
 
+help:
+  - topic: templates of the project
+    kind: topic
+    text: 'A project can have its own templates for items, in the folder templates/. Its module.yaml lists them (templates, with data and the names), and each has a folder with a content.cue. A template with extends "se-std/item/requirement" starts from the requirement of SE. "#Requirement: open & {owner!: string}" adds a field, and a field that SE has can only become stricter. An item names it as before (template requirement), and the version is the one in the header.'
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"

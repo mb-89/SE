@@ -3,6 +3,7 @@ package learn
 import (
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/sedoc"
 )
 
 func project() (sio.IO, *files.Fake) {
@@ -212,5 +214,128 @@ func TestRaidChecks(t *testing.T) {
 	got, err := cameTrue(x)
 	if err != nil || !slices.Equal(got, []string{"R1 a"}) {
 		t.Fatalf("%v %v", got, err)
+	}
+}
+
+// register gives a register with the rows and the lines of the closed entries.
+func register(rows, closed string) []byte {
+	return []byte("---\nformat: raid/1\n---\n\n# RAID register\n\n" + columns().row() + "\n" + strings.Repeat("|---", len(entry{})) + "|\n" +
+		rows + "\n## Closed\n\n" + closed)
+}
+
+// PS2.8 (F44.d): each wrong thing that somebody typed into the register gives one problem, with the entry, the line and what
+// to do. The first row is on line 9.
+func TestRaidRowsEditedByHand(t *testing.T) {
+	const right = "| R1 | risk | Right | 2 | 5 | a sign |  | person |  |\n"
+	for what, c := range map[string]struct {
+		rows, closed string
+		line         int
+		cause        string
+	}{
+		"a type outside the four":     {right + "| X1 | rsk | Text |  |  |  |  | person |  |\n", "", 10, `the type "rsk"`},
+		"a decision":                  {"| D1 | decision | Text |  |  |  |  | person |  |\n", "", 9, `the type "decision"`},
+		"an extra column":             {right + "| I1 | issue | Text |  |  |  |  | person |  | me |\n", "", 10, "10 cells"},
+		"no | at the end":             {right + "| I1 | issue | Text |  |  |  |  | person\n", "", 10, "cells"},
+		"a risk with no impact":       {"| R1 | risk | Text | 2 |  |  |  | person |  |\n", "", 9, "no impact"},
+		"a risk with no numbers":      {"| R1 | risk | Text | 2 | 5 |  |  | person |  |\n", "", 9, "no tripwire"},
+		"a number out of the scale":   {"| R1 | risk | Text | 9 | 2 |  |  | person |  |\n", "", 9, "probability is 9"},
+		"a word for a number":         {"| R1 | risk | Text | 2 | high |  |  | person |  |\n", "", 9, `impact is "high"`},
+		"no text":                     {"| I1 | issue |  |  |  |  |  | person |  |\n", "", 9, "I1 has no text"},
+		"an ID with another letter":   {"| A1 | issue | Text |  |  |  |  | person |  |\n", "", 9, "A1 is no I and a number"},
+		"no ID":                       {"|  | issue | Text |  |  |  |  | person |  |\n", "", 9, "is no I and a number"},
+		"one ID on two rows":          {right + "| R1 | risk | Other | 1 | 1 |  |  | person |  |\n", "", 10, "stands on line 9 too"},
+		"a bad date":                  {right, "- R1 closed 2026-02-30 by person: gone\n", 13, "with a real day"},
+		"a closed entry, no reason":   {right, "- R1 closed 2026-12-09 by person:\n", 13, "R1 is closed with no reason"},
+		"a closed entry with no row":  {right, "- R9 closed 2026-12-09 by chat c1: gone\n", 13, "no row R9"},
+		"a closed line of other form": {right, "- R1 is gone\n", 13, "is not \"- <id> closed"},
+	} {
+		ps, err := RaidProblems(register(c.rows, c.closed))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(ps) != 1 || ps[0].Line != c.line || !strings.Contains(ps[0].Cause, c.cause) || ps[0].Remedy == "" {
+			t.Errorf("%s: %+v; want one problem on line %d that says %q", what, ps, c.line, c.cause)
+		}
+	}
+	// A register from before the column check, a closed high risk with no tripwire, and a | in a cell are right.
+	old := strings.ReplaceAll(string(register("| R1 | risk | a \\| b | 2 | 5 |  |  | person |\n", "- R1 closed 2026-12-09 by chat c1: it is gone\n")), "\n", "\r\n")
+	if ps, err := RaidProblems([]byte(old)); err != nil || len(ps) > 0 {
+		t.Errorf("an older register: %+v %v; want no problem", ps, err)
+	}
+	for what, b := range map[string]string{"another format": "---\nformat: raid/2\n---\n| x |\n", "no format": "| x |\n"} {
+		if ps, err := RaidProblems([]byte(b)); err != nil || len(ps) > 0 {
+			t.Errorf("%s: %+v %v; want none, for se-002 names it", what, ps, err)
+		}
+	}
+}
+
+// PS2.8 (F44.d): a register that only se raid wrote has nothing wrong.
+func TestRaidRegisterOfTheCommandIsClean(t *testing.T) {
+	x, tree := project()
+	for _, args := range [][]string{
+		{"add", "risk", "apm | npm", "--p", "3", "--i=4", "--tripwire", "a | b", "--fallback", "x", "--check", "true"},
+		{"add", "risk", "small", "--p", "1", "--i", "1"}, {"add", "assumption", "a"}, {"add", "issue", "## i", "--p", "5"},
+		{"add", "dependency", "d", "--source", "UC1"}, {"close", "R1", "--reason", "gone: for good"}, {"add", "issue", "one more"},
+		{"close", "I2", "--reason", "done"},
+	} {
+		if a := Raid(x, args, ""); a.Kind != cli.Done {
+			t.Fatalf("%v: %+v", args, a)
+		}
+	}
+	b, _ := tree.Read(raidPath)
+	if ps, err := RaidProblems(b); err != nil || len(ps) > 0 {
+		t.Errorf("%+v %v\n%s", ps, err, b)
+	}
+}
+
+// PS2.8: the rules come from the template, and the person reads the words of before.
+func TestRaidSentencesStay(t *testing.T) {
+	const usage = `se raid add <risk|assumption|issue|dependency> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"] [--check "<command>"]`
+	for _, c := range []struct {
+		args          []string
+		cause, remedy string
+	}{
+		{[]string{"risk", "x"}, "a risk needs its probability and impact (--p, --i)", usage},
+		{[]string{"risk", "x", "--p", "2"}, "a risk needs its probability and impact (--p, --i)", usage},
+		{[]string{"risk", "x", "--p", "6", "--i", "1"}, "probability 6 is not 1 to 5", usage},
+		{[]string{"risk", "x", "--p", "6", "--i", "9"}, "probability 6 is not 1 to 5", usage},
+		{[]string{"risk", "x", "--p", "6"}, "probability 6 is not 1 to 5", usage},
+		{[]string{"issue", "x", "--i", "high"}, "impact high is not 1 to 5", usage},
+		{[]string{"issue", "x", "--i", "0"}, "impact 0 is not 1 to 5", usage},
+		{[]string{"risk", "x", "--p", "2", "--i", "4"}, "a risk with impact 4 or more needs a tripwire", `add --tripwire "<the sign that it comes true>"`},
+		{[]string{"issue"}, "the entry has no text", usage},
+		{nil, "se raid add needs a type and an entry", usage},
+	} {
+		x, _ := project()
+		if a := Raid(x, append([]string{"add"}, c.args...), ""); a.Kind != cli.Refusal || a.Note.Cause != c.cause || a.Note.Remedy != c.remedy {
+			t.Errorf("%q: %+v; want %q, %q", c.args, a, c.cause, c.remedy)
+		}
+	}
+}
+
+// PS2.8: the template and the release report agree from which impact on a risk is high.
+func TestHighImpactAgrees(t *testing.T) {
+	tp, err := raidTemplate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for impact := 1; impact <= 5; impact++ {
+		errs := tp.Check(entry{"R1", "risk", "x", "1", strconv.Itoa(impact)}.instance(""), sedoc.Complete)
+		if high := impact >= highImpact; (len(errs) > 0) != high {
+			t.Errorf("impact %d: %+v; want a tripwire asked for: %v", impact, errs, high)
+		}
+	}
+}
+
+// PS2.8 (F22.c): a wrong row takes no right entry that came true out of the retro.
+func TestCameTrueBesideAWrongRow(t *testing.T) {
+	x, tree := project()
+	progs := programs.NewFake()
+	x.Programs = progs
+	progs.Teach("sh -c true", sio.Result{})
+	_ = tree.Seed(raidPath, register("| R1 | risk | First | 2 | 2 |  |  | person | true |\n| R2 | risk | Wrong | 2 | 2 |  |  | person | true | me |\n"+
+		"| I1 | issue | Last |  |  |  |  | person | true |\n", ""))
+	if got, err := cameTrue(x); err != nil || !slices.Equal(got, []string{"R1 First", "I1 Last"}) {
+		t.Errorf("%v %v; want both right entries", got, err)
 	}
 }

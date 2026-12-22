@@ -4,7 +4,6 @@ package forms
 
 import (
 	"encoding/json"
-	"io/fs"
 	"regexp"
 	"slices"
 	"strconv"
@@ -13,7 +12,7 @@ import (
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/internal/templates"
+	"se/process/pages/form"
 )
 
 // Rule is the rule of a bad answer. Its finding stands in the answer of pages/form only: a bad answer never gets into the
@@ -22,9 +21,8 @@ const Rule = "pages.form-answer"
 
 // Module reads returned forms in one workspace.
 type Module struct {
-	Call  func(name string, args map[string]any) (msg.Message, error) // an ask of the hub, for the person of the form
-	Std   fs.FS                                                       // se-std, with the document templates
-	Items *templates.Set                                              // the item templates of the process
+	Call      func(name string, args map[string]any) (msg.Message, error) // an ask of the hub, for the person of the form
+	Templates []form.Template                                             // the templates that have a form
 }
 
 // Result is what became of a returned form.
@@ -81,16 +79,17 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 		return Result{}, err
 	}
 	home := sedoc.Meta(page, sedoc.HomeMeta)
-	k, err := m.kind(d.Template)
+	t, err := m.kind(d.Template)
 	if err != nil {
 		return Result{}, err
 	}
+	s := m.store(t)
 	switch {
 	case home == "" && to == "":
-		return Result{}, refuse("no-file", "the form is for a new "+k.name+", and no file is named for it", "a new document or item gets a file in the project",
-			"name the file with --to, such as --to docs/"+k.name+".md")
+		return Result{}, refuse("no-file", "the form is for a new "+t.Words+", and no file is named for it", "a new document or item gets a file in the project",
+			"name the file with --to, such as --to docs/"+strings.ReplaceAll(t.Words, " ", "-")+".md")
 	case home != "":
-		if err := k.same(m, home, d); err != nil {
+		if err := s.same(home, d); err != nil {
 			return Result{}, err
 		}
 	default:
@@ -98,7 +97,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 	}
 	isNew := sedoc.Meta(page, sedoc.HomeMeta) == ""
 
-	found := k.check(answers)
+	found := problems(t, answers)
 	keep, wrong := answers, false
 	for _, p := range slices.Backward(slices.SortedFunc(slices.Values(found), func(a, b bad) int { return byPlace(a.Pointer, b.Pointer) })) {
 		if p.wrong { // the last place first: a removed entry of a list moves those behind it
@@ -106,12 +105,12 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 		}
 	}
 	open := false
-	for _, p := range k.check(keep) {
+	for _, p := range problems(t, keep) {
 		wrong, open = wrong || p.wrong, open || !p.wrong
 	}
 	res := Result{Template: d.Template, Home: sedoc.Meta(page, sedoc.HomeMeta), Answers: answers}
 	order := func(ps string) []int { return nil }
-	if fields, err := widgets.Fields(k.schema, answers); err == nil {
+	if fields, err := widgets.Fields(t.Value(), answers, t.Top()...); err == nil {
 		order = func(p string) []int { return rank(fields, strings.Split(strings.TrimPrefix(p, "/"), "/")) }
 	}
 	slices.SortStableFunc(found, func(a, b bad) int { return slices.Compare(order(a.Pointer), order(b.Pointer)) })
@@ -121,7 +120,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 	if !wrong {
 		saved := changed(was, keep)
 		if saved > 0 || isNew {
-			if err := k.write(m, home, d, was, keep, isNew, open); err != nil {
+			if err := s.write(home, d, was, keep, isNew, open); err != nil {
 				return Result{}, err
 			}
 		}

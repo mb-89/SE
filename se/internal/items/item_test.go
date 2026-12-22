@@ -4,13 +4,11 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
-	"se/internal/templates"
 	"se/internal/testkit/fakehub"
 )
 
@@ -24,13 +22,13 @@ type server struct {
 	s    *Server
 }
 
-// newServer gives the element over the project files (path to text) and a template set; nil for no template check.
-func newServer(t *testing.T, project map[string]string, set *templates.Set) *server {
+// newServer gives the element over the project files (path to text) and says whether it checks items against the review template.
+func newServer(t *testing.T, project map[string]string, review bool) *server {
 	t.Helper()
-	return newServerOn(t, files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Items), Local: resolve.BuiltinTable().Local, Repo: "/r"}), project, set)
+	return newServerOn(t, files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Items), Local: resolve.BuiltinTable().Local, Repo: "/r"}), project, review)
 }
 
-func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, set *templates.Set) *server {
+func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, review bool) *server {
 	t.Helper()
 	var es []Entry
 	for p, text := range project {
@@ -42,9 +40,9 @@ func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, set 
 	x := fromEntries(es)
 	h := fakehub.New(t, "items")
 	s := NewServer(x, tree)
-	if set != nil {
+	if review {
 		rep := NewReporter(h.Port())
-		rep.Templates(set)
+		withTemplate(t, rep, "review", reviewSrc)
 		s.Report(rep)
 	}
 	stop, err := s.Serve(h.Port())
@@ -131,7 +129,7 @@ func TestContractItemsGetAnswersExamples(t *testing.T) {
 			s := newServer(t, map[string]string{
 				p:                 "---\nid: " + name + "\ntemplate: package\n---\nThe text of " + name + ".\n",
 				"docs/other/X.md": "---\nid: X\n---\nother\n",
-			}, nil)
+			}, false)
 			it := answered(t)(s.hub.AskAs("pages", "items/get", ask))
 			if it.Path != p || it.Template != "package" || it.Fields["id"] != name ||
 				it.Body != "The text of "+name+".\n" {
@@ -147,7 +145,7 @@ func TestContractItemsGetAnswersExamples(t *testing.T) {
 
 // G5 and P4: an ask with v: 2 is refused with Q5; nothing is written.
 func TestContractItemsRefuseNewer(t *testing.T) {
-	s := newServer(t, map[string]string{"docs/packages/WP-12.md": "---\nid: WP-12\n---\n"}, nil)
+	s := newServer(t, map[string]string{"docs/packages/WP-12.md": "---\nid: WP-12\n---\n"}, false)
 	for _, c := range []struct{ name, part, ex string }{
 		{"items/get", "examples", "open WP-12"},
 		{"items/put", "examples", "a field report without an issue"},
@@ -174,7 +172,7 @@ func TestContractItemsRefuseNewer(t *testing.T) {
 
 // G6: a path that is no item is refused.
 func TestItemsGetMissing(t *testing.T) {
-	s := newServer(t, nil, nil)
+	s := newServer(t, nil, false)
 	ask := &msg.Request{Kind: "items/get", Args: map[string]any{"path": "docs/packages/WP-99.md"}, Actor: "person",
 		Proof: "page button"}
 	_, err := s.hub.AskAs("pages", "items/get", ask)
@@ -189,7 +187,7 @@ func TestItemsGetMissing(t *testing.T) {
 
 // P1: example "a field report without an issue".
 func TestContractItemsPutFieldReport(t *testing.T) {
-	s := newServer(t, nil, nil)
+	s := newServer(t, nil, false)
 	ask := contract(t, "items/put", "examples", "a field report without an issue")
 	it := answered(t)(s.hub.AskAs("learn", "items/put", ask))
 	p := "docs/findings/field-report-WP-12.md"
@@ -209,7 +207,7 @@ func TestContractItemsPutFieldReport(t *testing.T) {
 
 // P2, the card: a write by a non-owner is refused with the contract's text, and nothing is written.
 func TestContractItemsPutRefusesNonOwner(t *testing.T) {
-	s := newServer(t, map[string]string{"docs/requirements/F12.md": "---\nid: F12\n---\nCold start.\n"}, nil)
+	s := newServer(t, map[string]string{"docs/requirements/F12.md": "---\nid: F12\n---\nCold start.\n"}, false)
 	before := s.file("docs/requirements/F12.md")
 	ask := contract(t, "items/put", "errors", "a path the caller does not own")
 	_, err := s.hub.AskAs("learn", "items/put", ask)
@@ -270,7 +268,7 @@ func TestContractItemsPutRefusesNonOwner(t *testing.T) {
 }
 
 // reviewSrc is a review template: each answer is yes or no.
-const reviewSrc = `package templates
+const reviewSrc = `template: {name: "item/review", version: "1.0.0", ancestry: [], home: "front-matter"}
 
 // A review of a gate.
 #Review: {
@@ -281,21 +279,11 @@ const reviewSrc = `package templates
 }
 `
 
-// reviewTemplates gives the set with the review template.
-func reviewTemplates(t *testing.T) *templates.Set {
-	t.Helper()
-	set, found := templates.Load(fstest.MapFS{"review.cue": {Data: []byte(reviewSrc)}})
-	if len(found) > 0 {
-		t.Fatalf("the review template gives findings: %v", found)
-	}
-	return set
-}
-
 // P3: error case "an answer the template does not allow": an answer, and a finding in findings/items.
 func TestContractItemsPutTemplateFinding(t *testing.T) {
 	p := "docs/review/gate-6.md"
 	s := newServer(t, map[string]string{p: "---\nid: gate-6\ntemplate: review\n---\nThe review of gate 6.\n"},
-		reviewTemplates(t))
+		true)
 	ask := contract(t, "items/put", "errors", "an answer the template does not allow")
 	it := answered(t)(s.hub.AskAs("pages", "items/put", ask))
 	if it.Path != p || it.Fields["F12"] != "maybe" {
@@ -325,7 +313,7 @@ func TestContractItemsPutTemplateFinding(t *testing.T) {
 func TestItemsPutMerges(t *testing.T) {
 	p := "docs/review/gate-6.md"
 	s := newServer(t, map[string]string{p: "---\nid: gate-6\n# the answers\nF12: \"\"\ntemplate: review\n---\nBody.\n"},
-		nil)
+		false)
 	before, _ := s.x.Hash(p)
 	ask := &msg.Request{Kind: "items/put", Args: map[string]any{"path": p, "template": "review",
 		"fields": map[string]any{"F12": "yes", "F13": "no"}}, Actor: "person", Proof: "page button"}
@@ -344,7 +332,7 @@ func TestItemsPutMerges(t *testing.T) {
 // P6: the files port refuses a writer that its table does not name, and the refusal comes back with Q5.
 func TestItemsPutFilesPortRefuses(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{"docs/": "process"}, Repo: "/r"})
-	s := newServerOn(t, tree, nil, nil)
+	s := newServerOn(t, tree, nil, false)
 	ask := contract(t, "items/put", "examples", "a field report without an issue")
 	_, err := s.hub.AskAs("learn", "items/put", ask)
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "owned by process") {
@@ -357,7 +345,7 @@ func TestItemsPutFilesPortRefuses(t *testing.T) {
 
 // P7: the hub stamps the caller; a source named in the ask does not count.
 func TestItemsPutSourceIsTheStamp(t *testing.T) {
-	s := newServer(t, nil, nil)
+	s := newServer(t, nil, false)
 	ask := &msg.Request{Source: "process", Kind: "items/put",
 		Args:  map[string]any{"path": "docs/requirements/F12.md", "template": "requirement", "fields": map[string]any{}},
 		Actor: "worker", Session: "w-12"}
@@ -369,7 +357,7 @@ func TestItemsPutSourceIsTheStamp(t *testing.T) {
 
 // PG2.2: a returned form may make a new item in a path that an element owns, and in no other.
 func TestAPageMakesANewItem(t *testing.T) {
-	s := newServer(t, nil, nil)
+	s := newServer(t, nil, false)
 	ask := func(p string) *msg.Request {
 		return &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": p, "template": "requirement", "fields": map[string]any{"id": "F9"}}}
 	}
@@ -383,7 +371,7 @@ func TestAPageMakesANewItem(t *testing.T) {
 
 // PG2.2: an answer that the person cleared goes out of the item; the null of another caller stays a value.
 func TestAClearedAnswerGoesOut(t *testing.T) {
-	s := newServer(t, map[string]string{"docs/req/f9.md": "---\nid: F9\nrationale: why\ntitle: T\n---\nBody.\n"}, nil)
+	s := newServer(t, map[string]string{"docs/req/f9.md": "---\nid: F9\nrationale: why\ntitle: T\n---\nBody.\n"}, false)
 	ask := &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": "docs/req/f9.md", "template": "requirement", "fields": map[string]any{"rationale": nil}}}
 	it := answered(t)(s.hub.AskAs("pages", PutName, ask))
 	if _, there := it.Fields["rationale"]; there || it.Fields["title"] != "T" || it.Body != "Body.\n" {

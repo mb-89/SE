@@ -6,6 +6,7 @@ package widgets
 import (
 	"encoding/json"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/errors"
+	cuejson "cuelang.org/go/encoding/json"
 )
 
 // gone is the kind of a value at a place that the template does not have.
@@ -30,6 +32,7 @@ type node struct {
 	shape []*node // the fields, as Field.Fields says: also those of an entry that is not there yet
 	bare  bool    // of a list that the template requires: it may be empty
 	one   string  // of items: what one item is called
+	form  bool    // of a text: it has a form of its own, such as an ID
 }
 
 // reader reads the shape of one document.
@@ -42,8 +45,12 @@ type reader struct {
 }
 
 func (r *reader) unify(v any) cue.Value {
-	b, _ := json.Marshal(v) // it came from JSON
-	return r.schema.Unify(r.schema.Context().CompileBytes(b))
+	b, _ := json.Marshal(v)          // it came from JSON
+	x, err := cuejson.Extract("", b) // not CompileBytes: a context keeps every source compiled in it
+	if err != nil {
+		return r.schema.Context().CompileString("_|_")
+	}
+	return r.schema.Unify(r.schema.Context().BuildExpr(x))
 }
 
 // rounds bounds the search for wrong values: each round can show some that the last one hid.
@@ -145,7 +152,7 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 	}
 	n.Kind, n.Options = kindOf(v)
 	n.kind = n.Kind
-	n.Hint = hint(v, n.Kind)
+	n.Hint, n.form = hint(v, n.Kind)
 	if d, ok := v.Default(); ok && n.Kind != Group && n.Kind != List && n.Kind != Items {
 		if x, ok := plain(d); ok {
 			n.Default = x
@@ -436,44 +443,51 @@ func plain(v cue.Value) (any, bool) {
 	return x, err == nil && json.Unmarshal(b, &x) == nil && x != nil
 }
 
-// help gives the comment of the field v as one line.
+// refs finds a note to the makers of a template that stands in brackets: the numbers of decisions, requirements and
+// chapters, such as (DEC-U50, F44.d). A person who fills a form has no use for it.
+var refs = regexp.MustCompile(`\s*\((?:chapter )?` + ref + `(?:[,;] ` + ref + `)*\)`)
+
+const ref = `(?:DEC-\w+|SE?#\d+|[A-Z]+\d+(?:\.\w+)?|\d+\.\d+)`
+
+// Plain gives the text s of a template without its notes to the makers.
+func Plain(s string) string { return refs.ReplaceAllString(s, "") }
+
+// help gives the comment of the field v as one line: that of the template itself, before one of a template that it
+// builds on.
 func help(v cue.Value) string {
-	var out []string
 	for _, d := range v.Doc() {
-		if s := strings.Join(strings.Fields(d.Text()), " "); s != "" && !slices.Contains(out, s) {
-			out = append(out, s)
+		if s := Plain(strings.Join(strings.Fields(d.Text()), " ")); s != "" {
+			return s
 		}
 	}
-	return strings.Join(out, " ")
+	return ""
 }
 
 // hint gives the bounds of a number in words; of a text with a pattern, the comment of the definition that it refers
-// to, else the pattern (W11).
-func hint(v cue.Value, k Kind) string {
+// to (W11). form says that a text has such a pattern; a person never reads the pattern itself.
+func hint(v cue.Value, k Kind) (words string, form bool) {
 	switch k {
 	case Text:
-		var pats []string
 		conjuncts(v.Eval(), func(op cue.Op, x cue.Value) {
-			if s, err := x.String(); err == nil && op == cue.RegexMatchOp && !slices.Contains(pats, s) {
-				pats = append(pats, s)
-			}
+			s, err := x.String()
+			form = form || err == nil && op == cue.RegexMatchOp && s != `\S` // any text but blanks
 		})
-		if len(pats) == 0 {
-			return ""
+		if !form {
+			return "", false
 		}
 		_, parts := v.Expr()
 		for _, x := range append([]cue.Value{v}, parts...) {
 			if root, p := x.ReferencePath(); len(p.Selectors()) > 0 {
 				if h := help(root.LookupPath(p)); h != "" {
-					return h
+					return h, true
 				}
 			}
 		}
-		return strings.Join(pats, " and ")
+		return "", true
 	case Whole, Number:
-		return bounds(v, k)
+		return bounds(v, k), false
 	}
-	return ""
+	return "", false
 }
 
 // bounds gives the bounds of the number v in words: "a whole number from 1 to 5".

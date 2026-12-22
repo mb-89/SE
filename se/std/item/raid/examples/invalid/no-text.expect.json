@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/body/lead",
+    "rule": "doc.value",
+    "observed": "\"\"",
+    "allowed": "=~\"\\\\S\""
+  }
+]

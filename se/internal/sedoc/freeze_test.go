@@ -262,9 +262,9 @@ func TestFrozenOnce(t *testing.T) {
 // PS2.3: a write that names the bare template keeps the version; one that names a version or another template moves.
 func TestPin(t *testing.T) {
 	for _, c := range [][3]string{
-		{"se-std/item/card@1.0.0", "se-std/item/card", "se-std/item/card@1.0.0"},
+		{"se-std/item/card@2.0.0", "se-std/item/card", "se-std/item/card@2.0.0"},
 		{"note@1a2b3c4d", "note", "note@1a2b3c4d"},
-		{"se-std/item/card@1.0.0", "se-std/item/card@1.1.0", "se-std/item/card@1.1.0"},
+		{"se-std/item/card@2.0.0", "se-std/item/card@2.1.0", "se-std/item/card@2.1.0"},
 		{"note@1a2b3c4d", "finding", "finding"},
 		{"note", "note", "note"},
 		{"", "note", "note"},

@@ -26,7 +26,8 @@ template: {name: "step", version: "1.0.0", ancestry: []}
 	options!: [_, _, ...] & [...#Text]
 })
 
-// Step is the open shape that a child embeds; #Step is the closed template.
+// Step is the open shape that a child embeds; #Step is the closed template. A child writes the field step
+// first, so that its own fields come after these.
 Step: {
 	// A short name of its own in the project.
 	id!: #Code
@@ -36,7 +37,7 @@ Step: {
 	bottom_line!: #Text
 	// What it covers, in a few sentences.
 	overview!: #Text
-	// The step of the process that makes it. A child writes it first, so that its own fields come after these.
+	// The step of the process that makes it.
 	step?: =~"^[0-9]+\\.[0-9]+$"
 	// The needs, goals or requirements it serves.
 	serves?: [_, ...] & [...#Code]

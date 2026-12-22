@@ -14,6 +14,7 @@ const none = () => { delete window.SpeechRecognition; window.SpeechRecognition =
 
 const run = async (browser, job) => {
     const context = await browser.newContext({viewport: {width: job.width || 412, height: 900}, acceptDownloads: true});
+    context.setDefaultTimeout(8000);
     if (job.offline) await context.setOffline(true);
     await context.addInitScript(() => { window.showSaveFilePicker = undefined; });
     if (job.speech === "none") await context.addInitScript(none);
@@ -26,6 +27,7 @@ const run = async (browser, job) => {
     for (const s of job.steps || []) {
         const at = s.at && page.locator(s.at).first();
         if (s.do === "fill") await at.fill(s.text);
+        if (s.do === "select") await at.selectOption({label: s.text});
         if (s.do === "check") await at.check();
         if (s.do === "click") await at.click();
         if (s.do === "wait") await page.waitForTimeout(Number(s.text));

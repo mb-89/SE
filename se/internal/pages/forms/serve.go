@@ -3,6 +3,7 @@ package forms
 import (
 	"encoding/json"
 	"strings"
+	"sync"
 
 	"se/internal/io/browser"
 	"se/internal/msg"
@@ -12,6 +13,7 @@ import (
 
 // served answers the browser for the pages of the workspace.
 type served struct {
+	busy   *sync.Mutex
 	pages  *data.List
 	in     form.Input
 	reader *Module
@@ -27,6 +29,8 @@ func (s *served) page(name, item string) ([]byte, error) {
 	if !ok || p.Kind != data.Ready {
 		return nil, browser.ErrNoPage
 	}
+	s.busy.Lock()
+	defer s.busy.Unlock()
 	return p.Bytes(data.Ask{Served: true}, map[string]string{form.Item: item})
 }
 
@@ -38,6 +42,8 @@ func (s *served) answer(name string, body []byte) ([]byte, error) {
 	if err := json.Unmarshal(body, &in); err != nil {
 		return nil, err
 	}
+	s.busy.Lock()
+	defer s.busy.Unlock()
 	return json.Marshal(s.send(in.Page, in.To))
 }
 
@@ -64,13 +70,9 @@ func (s *served) send(page, to string) sent {
 	if err != nil {
 		return no(err)
 	}
-	ts, err := form.Templates(s.in)
-	if err != nil {
-		return no(err)
-	}
 	d := form.Drawing{Served: true, Answers: res.Answers, Problems: res.Problems, Says: res.Says(), Failed: len(res.Problems) > 0, To: to}
-	for _, t := range ts {
-		if t.Ref == res.Template {
+	for _, t := range s.reader.Templates {
+		if t.Ref() == res.Template {
 			d.Template = t
 		}
 	}

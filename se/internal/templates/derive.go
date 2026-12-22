@@ -27,7 +27,6 @@ import (
 	"cuelang.org/go/cue/token"
 
 	"se/internal/msg"
-	tfiles "se/process/templates"
 )
 
 // Package is the CUE package name every template file declares.
@@ -97,9 +96,6 @@ func (s *Set) Names() []string {
 }
 
 func key(name string) string { return strings.ToLower(strings.TrimPrefix(name, "#")) }
-
-// Default gives the template files embedded in SE (se/process/templates).
-func Default() fs.FS { return tfiles.FS() }
 
 // def is one template definition as written in a file.
 type def struct {

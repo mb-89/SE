@@ -117,3 +117,32 @@ func TestCheckRelativePaths(t *testing.T) {
 		t.Errorf("open: %+v", open)
 	}
 }
+
+// PS2.8 (F44.d): se-010 names a wrong entry of the RAID register with its line, stands beside se-002, and closes when the file
+// is right.
+func TestStoredFileAgainstItsTemplate(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	const head = "---\nformat: raid/1\n---\n\n| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n"
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}
+	for _, c := range []struct {
+		text string
+		want string // "" for no finding
+	}{
+		{head + "| R1 | risk | Big | 2 | 5 |  |  | person |  |\n", "docs/raid.md:7: se-010 error"},
+		{head + "| R1 | risk | Big | 2 | 5 | a sign |  | person |  |\n", ""},
+		{strings.Replace(head, "format: raid/1", "x: y", 1) + "| R1 | risk |\n", "docs/raid.md:1: se-002 error"},
+	} {
+		_ = tree.Seed("docs/raid.md", []byte(c.text))
+		a := Check(x, []string{"docs/raid.md"})
+		if a.Kind != cli.Done || c.want != "" && !strings.HasPrefix(a.Result, "1 finding\n"+c.want) || c.want == "" && strings.Contains(a.Result, "se-0") {
+			t.Errorf("%+v; want %q", a, c.want)
+		}
+		o, _ := Open(x)
+		if (len(o.Findings) > 0) != (c.want != "") {
+			t.Errorf("open: %+v; want them to follow the file", o.Findings)
+		}
+	}
+}

@@ -13,11 +13,9 @@ import (
 	"testing"
 
 	"cuelang.org/go/cue"
-	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
-	"cuelang.org/go/cue/parser"
 
-	"se/internal/templates"
+	"se/internal/sedoc"
 	"se/std"
 )
 
@@ -27,60 +25,23 @@ type example struct {
 	docs   map[string]any
 }
 
-// shipped gives each template that SE ships: those of se-std, with the files of their ancestors, and the item templates.
+// shipped gives each template that SE ships.
 func shipped(t *testing.T) map[string]example {
 	t.Helper()
 	out := map[string]example{}
-	err := fs.WalkDir(std.FS, ".", func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(std.FS, ".", func(p string, _ fs.DirEntry, err error) error {
 		if err != nil || path.Base(p) != "content.cue" {
 			return err
 		}
-		name := path.Dir(p)
-		var decls []ast.Decl
-		for dir := name; dir != "."; dir = path.Dir(dir) { // an ancestor is a folder above
-			b, err := fs.ReadFile(std.FS, dir+"/content.cue")
-			if err != nil {
-				return err
-			}
-			f, err := parser.ParseFile(dir, b, parser.ParseComments)
-			if err != nil {
-				return err
-			}
-			for _, x := range f.Decls {
-				if fd, ok := x.(*ast.Field); ok {
-					if n, _, _ := ast.LabelName(fd.Label); n == "template" {
-						continue
-					}
-				}
-				decls = append(decls, x)
-			}
+		tp, err := sedoc.Load(std.FS, path.Dir(p))
+		if err != nil {
+			return err
 		}
-		def := ""
-		for _, w := range strings.Split(path.Base(name), "-") {
-			def += strings.ToUpper(w[:1]) + w[1:]
-		}
-		v := cuecontext.New().BuildFile(&ast.File{Decls: decls}).LookupPath(cue.ParsePath("#" + def))
-		e := example{schema: v, docs: map[string]any{}}
-		files, _ := fs.Glob(std.FS, name+"/examples/valid/*.json")
-		for _, f := range files {
-			b, err := fs.ReadFile(std.FS, f)
-			if err != nil {
-				return err
-			}
-			e.docs[path.Base(f)] = decoded(t, b)
-		}
-		out["se-std/"+name] = e
+		out["se-std/"+path.Dir(p)] = example{tp.Value(), tp.Valid}
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	set, found := templates.Load(templates.Default())
-	if len(found) > 0 {
-		t.Fatal(found)
-	}
-	for _, n := range set.Names() {
-		out[n] = example{schema: set.Get(n).Value}
 	}
 	return out
 }
@@ -163,7 +124,7 @@ func holds(t *testing.T, what, html string, want ...string) {
 
 // W-1 (IF4.c): each field of each template that SE ships has a widget. The open structs here have none.
 func TestEveryTemplateHasWidgets(t *testing.T) {
-	open := regexp.MustCompile(`^(Part/sections|DesignInput/body(/sections/[^/]+)*/sections|DesignOutput(/sections/[^/]+)*/sections)$`)
+	open := regexp.MustCompile(`^se-std/item/(part|designinput/body|designoutput|raid/body)(/sections/[^/]+)*/sections$`)
 	all := shipped(t)
 	if len(all) < 8 {
 		t.Fatalf("only %d templates", len(all))
@@ -185,7 +146,9 @@ func TestEveryTemplateHasWidgets(t *testing.T) {
 		walk(fs)
 		for ex, doc := range e.docs {
 			walk(fields(t, e.schema, doc))
-			if d := form(t, e.schema, doc); len(d.ReadOnly) > 0 || strings.Contains(d.HTML, `data-k="gone"`) {
+			d := form(t, e.schema, doc)
+			d.ReadOnly = slices.DeleteFunc(d.ReadOnly, func(p string) bool { return open.MatchString(name + p) })
+			if len(d.ReadOnly) > 0 || strings.Contains(d.HTML, `data-k="gone"`) {
 				t.Errorf("%s: %s: a value has no control: %v", name, ex, d.ReadOnly)
 			}
 		}
@@ -204,7 +167,7 @@ func TestKinds(t *testing.T) {
 		{Pointer: "/distance", Kind: Number, Label: "Distance", Help: "The mean braking distance in metres.", Hint: "a number, at least 0 and less than 100"},
 		{Pointer: "/repeat", Kind: YesNo, Label: "Repeat", Help: "Whether the test must run again.", Options: []any{true, false}},
 		{Pointer: "/town", Kind: Text, Label: "Town", Hint: "The name of a place: a capital first."},
-		{Pointer: "/plate", Kind: Text, Label: "Plate", Hint: "^[A-Z]{2}$"},
+		{Pointer: "/plate", Kind: Text, Label: "Plate"},
 		{Pointer: "/weather/temperature", Kind: Number, Label: "Temperature", Hint: "a number"},
 		{Pointer: "/marks/-/note_text", Kind: Text, Label: "Note text"},
 		{Pointer: "/readings", Kind: Nothing, Label: "Readings", Help: "Any reading, by the name of its sensor."},

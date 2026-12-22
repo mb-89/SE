@@ -181,7 +181,7 @@ func (d *drawer) single(n *node, id string) {
 		}
 		fmt.Fprintf(&d.b, "<input type=\"text\" autocomplete=\"off\" data-dictate=\"off\" class=\"num\" inputmode=\"%s\" value=\"%s\"%s>", mode, html.EscapeString(text), attrs)
 	case Text:
-		if (n.Hint != "" || n.Name == "") && !strings.ContainsAny(text, "\r\n") { // one line, unless it holds more
+		if (n.form || n.Name == "") && !strings.ContainsAny(text, "\r\n") { // one line, unless it holds more
 			fmt.Fprintf(&d.b, "<input type=\"text\" autocomplete=\"off\" value=\"%s\"%s>", html.EscapeString(text), attrs)
 			return
 		}
@@ -360,8 +360,8 @@ func asJSON(v any) string {
 
 // label gives the name of a field in words: estimate_min is "Estimate min".
 func label(name string) string {
-	if name == "id" {
-		return "ID"
+	if name == "id" || name == "sipoc" {
+		return strings.ToUpper(name)
 	}
 	s := strings.Join(strings.FieldsFunc(name, func(r rune) bool { return r == '_' || r == '-' }), " ")
 	r, n := utf8.DecodeRuneInString(s)

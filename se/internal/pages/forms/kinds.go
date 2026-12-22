@@ -6,48 +6,23 @@ import (
 	"slices"
 	"strings"
 
-	"cuelang.org/go/cue"
-
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/internal/templates"
+	"se/process/pages/form"
 )
 
-// kind is the template of a form with its check and its store: a document of se-std, which the write gate keeps, or an item
-// of the process, which the items keep.
-type kind struct {
-	name   string
-	schema cue.Value
-	// check gives each problem of the answers.
-	check func(answers map[string]any) []bad
-	// same refuses a form whose file changed since it went out.
-	same func(m *Module, home string, d sedoc.Doc) error
-	// write keeps the answers now, which were was. open says that an answer is still missing.
-	write func(m *Module, home string, d sedoc.Doc, was, now map[string]any, isNew, open bool) error
-}
-
-// kind gives the kind of the template ref, or a refusal for one that SE does not have.
-func (m *Module) kind(ref string) (kind, error) {
-	name := sedoc.TemplateName(ref)
-	if strings.HasPrefix(ref, sedoc.Module+"/") {
-		if t, err := sedoc.Load(m.Std, name); err == nil {
+// kind gives the template that the form was made from, or a refusal for one that SE does not have.
+func (m *Module) kind(ref string) (form.Template, error) {
+	for _, t := range m.Templates {
+		if t.Is(ref) {
 			if t.Ref() != ref {
-				return kind{}, older(ref, t.Ref())
+				return t, refuse("template", "the form was made from "+ref+"; SE has "+t.Ref(), "a form of the template that SE has now", "send a new form")
 			}
-			return document(t), nil
+			return t, nil
 		}
-	} else if t := m.Items.Get(templates.NameOf(ref)); t != nil {
-		if t.Version != ref {
-			return kind{}, older(ref, t.Version)
-		}
-		return item(t), nil
 	}
-	return kind{}, refuse("template", "SE has no template "+ref, "a form of a template that SE has", "send a form of a template of SE")
-}
-
-func older(form, now string) error {
-	return refuse("template", "the form was made from "+form+"; SE has "+now, "a form of the template that SE has now", "send a new form")
+	return form.Template{}, refuse("template", "SE has no template "+ref, "a form of a template that SE has", "send a form of a template of SE")
 }
 
 func stale(home string) error {
@@ -55,48 +30,90 @@ func stale(home string) error {
 		"send a new form of "+home+", and copy the answers over")
 }
 
-func document(t *sedoc.Template) kind {
-	return kind{name: t.Name[strings.LastIndex(t.Name, "/")+1:], schema: t.Schema(),
-		check: func(answers map[string]any) (out []bad) {
-			for _, e := range t.Check(answers, sedoc.Complete) {
-				out = append(out, problem(e.Path, e.Rule, e.Observed, e.Allowed))
-			}
-			return out
-		},
-		same: func(m *Module, home string, d sedoc.Doc) error {
-			a, err := m.Call(sedoc.GetName, map[string]any{"path": home})
-			if err != nil {
-				return err
-			}
-			var now struct{ Template, Hash string }
-			if x, ok := a.(*msg.Answer); !ok || len(x.Lines) == 0 || json.Unmarshal([]byte(x.Lines[0]), &now) != nil {
-				return refuse("no-item", "no document "+home, "the file of the form", "send a new form")
-			}
-			if now.Hash != sedoc.Hash(d.Instance) || now.Template != d.Template {
-				return stale(home)
-			}
-			return nil
-		},
-		write: func(m *Module, home string, d sedoc.Doc, was, now map[string]any, isNew, open bool) error {
-			state := sedoc.Complete
-			if open {
-				state = sedoc.Draft
-			}
-			if isNew {
-				_, err := m.Call(sedoc.CreateName, map[string]any{"template": d.Template, "path": home, "state": state, "instance": now})
-				return err
-			}
-			if d.State == sedoc.Draft {
-				state = sedoc.Draft // the person says when a draft is done
-			}
-			ops := []any{map[string]any{"op": "test", "path": sedoc.HashPath, "value": sedoc.Hash(d.Instance)}}
-			for _, o := range diff(was, now) {
-				ops = append(ops, o)
-			}
-			_, err := m.Call(sedoc.PatchName, map[string]any{"path": home, "patch": ops, "state": state})
-			return err
-		},
+// store keeps the answers of a form: in a document, which the write gate has, or in an item, which the items have.
+type store interface {
+	// same refuses a form whose file changed since it went out.
+	same(home string, d sedoc.Doc) error
+	// write keeps the answers now, which were was. open says that an answer is still missing.
+	write(home string, d sedoc.Doc, was, now map[string]any, isNew, open bool) error
+}
+
+func (m *Module) store(t form.Template) store {
+	if t.Bare != "" {
+		return items{m, t}
 	}
+	return documents{m}
+}
+
+type documents struct{ m *Module }
+
+func (s documents) same(home string, d sedoc.Doc) error {
+	a, err := s.m.Call(sedoc.GetName, map[string]any{"path": home})
+	if err != nil {
+		return err
+	}
+	var now struct{ Template, Hash string }
+	if x, ok := a.(*msg.Answer); !ok || len(x.Lines) == 0 || json.Unmarshal([]byte(x.Lines[0]), &now) != nil {
+		return refuse("no-item", "no document "+home, "the file of the form", "send a new form")
+	}
+	if now.Hash != sedoc.Hash(d.Instance) || now.Template != d.Template {
+		return stale(home)
+	}
+	return nil
+}
+
+func (s documents) write(home string, d sedoc.Doc, was, now map[string]any, isNew, open bool) error {
+	state := sedoc.Complete
+	if open {
+		state = sedoc.Draft
+	}
+	if isNew {
+		_, err := s.m.Call(sedoc.CreateName, map[string]any{"template": d.Template, "path": home, "state": state, "instance": now})
+		return err
+	}
+	if d.State == sedoc.Draft {
+		state = sedoc.Draft // the person says when a draft is done
+	}
+	ops := []any{map[string]any{"op": "test", "path": sedoc.HashPath, "value": sedoc.Hash(d.Instance)}}
+	for _, o := range diff(was, now) {
+		ops = append(ops, o)
+	}
+	_, err := s.m.Call(sedoc.PatchName, map[string]any{"path": home, "patch": ops, "state": state})
+	return err
+}
+
+type items struct {
+	m *Module
+	t form.Template
+}
+
+func (s items) same(home string, d sedoc.Doc) error {
+	it, err := s.m.item(home)
+	if err != nil {
+		return err
+	}
+	if !s.t.Is(it.Template) || sedoc.Hash(Answers(it)) != sedoc.Hash(d.Instance) {
+		return stale(home)
+	}
+	return nil
+}
+
+func (s items) write(home string, _ sedoc.Doc, was, now map[string]any, isNew, _ bool) error {
+	name := s.t.Bare
+	if !isNew { // the item goes on naming its template as it does
+		it, err := s.m.item(home)
+		if err != nil {
+			return err
+		}
+		name, _, _ = strings.Cut(it.Template, "@")
+	}
+	fields := map[string]any{}
+	for _, o := range diff(was, now) {
+		k := strings.NewReplacer("~1", "/", "~0", "~").Replace(strings.TrimPrefix(o["path"].(string), "/"))
+		fields[k] = o["value"] // none for a cleared answer: null takes the field out
+	}
+	_, err := s.m.Call("items/put", map[string]any{"path": home, "template": name, "fields": fields})
+	return err
 }
 
 // diff gives the operations that make the top fields of was those of now.
@@ -114,40 +131,6 @@ func diff(was, now map[string]any) []map[string]any {
 		}
 	}
 	return ops
-}
-
-func item(t *templates.Template) kind {
-	return kind{name: strings.ToLower(t.Name), schema: t.Value,
-		check: func(answers map[string]any) (out []bad) {
-			for _, p := range templates.Check(t, answers) {
-				rule := map[string]string{templates.KindMissing: sedoc.RuleMissing, templates.KindUnknown: sedoc.RuleUnknown}[p.Kind]
-				if rule == "" {
-					rule = sedoc.RuleValue
-				}
-				out = append(out, problem("/"+strings.ReplaceAll(p.Field, ".", "/"), rule, p.Got, p.Allowed))
-			}
-			return out
-		},
-		same: func(m *Module, home string, d sedoc.Doc) error {
-			it, err := m.item(home)
-			if err != nil {
-				return err
-			}
-			if templates.NameOf(it.Template) != templates.NameOf(d.Template) || sedoc.Hash(Answers(it)) != sedoc.Hash(d.Instance) {
-				return stale(home)
-			}
-			return nil
-		},
-		write: func(m *Module, home string, d sedoc.Doc, was, now map[string]any, _, _ bool) error {
-			fields := map[string]any{}
-			for _, o := range diff(was, now) {
-				k := strings.NewReplacer("~1", "/", "~0", "~").Replace(strings.TrimPrefix(o["path"].(string), "/"))
-				fields[k] = o["value"] // none for a cleared answer: null takes the field out
-			}
-			_, err := m.Call("items/put", map[string]any{"path": home, "template": templates.NameOf(d.Template), "fields": fields})
-			return err
-		},
-	}
 }
 
 // item asks for the item of the file home.
@@ -174,16 +157,45 @@ func Answers(it *msg.Item) map[string]any {
 	return out
 }
 
-// problem says in words what is wrong at the pointer p.
-func problem(p, rule, observed, allowed string) bad {
-	text := observed + " is not allowed here. Allowed: " + allowed + "."
-	switch rule {
-	case sedoc.RuleMissing:
-		text = "This answer is missing. Allowed: " + allowed + "."
-	case sedoc.RuleUnknown:
-		text = "The template has no such field. It has: " + allowed + "."
-	case sedoc.RuleBroken:
-		text = "This does not hold yet: " + allowed + "."
+// problems gives what is wrong with the answers under the template t, each in words.
+func problems(t form.Template, answers map[string]any) []bad {
+	found := t.Check(answers, sedoc.Complete)
+	if len(found) == 0 {
+		return nil
 	}
-	return bad{widgets.Problem{Pointer: p, Text: text}, rule != sedoc.RuleMissing && rule != sedoc.RuleBroken}
+	var at []string
+	for _, e := range found {
+		at = append(at, e.Path)
+	}
+	allowed, _ := widgets.Allowed(t.Value(), answers, at) // it refuses only a template that gives no form
+	var out []bad
+	for _, e := range found {
+		out = append(out, problem(e, allowed[e.Path]))
+	}
+	return out
+}
+
+// problem says in words what is wrong at the place of e. A person reads no CUE: allowed comes from the template's text.
+func problem(e sedoc.Error, allowed string) bad {
+	text := ""
+	switch {
+	case e.Path == "":
+		text = "These answers do not go together."
+	case e.Rule == sedoc.RuleMissing:
+		text = "This answer is missing: " + allowed + "."
+	case e.Rule == sedoc.RuleUnknown || allowed == "":
+		text = "There is no such field here."
+		if e.Rule == sedoc.RuleUnknown && e.Allowed != "" {
+			text += " There is: " + strings.ReplaceAll(e.Allowed, "_", " ") + "."
+		}
+	case e.Rule == sedoc.RuleBroken:
+		text = "This does not hold yet: " + widgets.Plain(e.Allowed) + "."
+	default:
+		what := e.Observed
+		if strings.HasPrefix(what, "{") || strings.HasPrefix(what, "[") {
+			what = "This"
+		}
+		text = what + " is not allowed here. Allowed: " + allowed + "."
+	}
+	return bad{widgets.Problem{Pointer: e.Path, Text: text}, e.Rule != sedoc.RuleMissing && e.Rule != sedoc.RuleBroken}
 }

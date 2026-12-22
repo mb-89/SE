@@ -37,15 +37,18 @@ func (e *ConflictError) Error() string {
 		RuleConflict, Module, e.Template, e.Field, e.Ancestor, e.Detail)
 }
 
-// defName gives the name of the definition of the template name: item/card gives Card, step/prior-art gives PriorArt.
-func defName(name string) string {
-	var b strings.Builder
-	for _, w := range strings.Split(path.Base(name), "-") {
-		if w != "" {
-			b.WriteString(strings.ToUpper(w[:1]) + w[1:])
+// defName gives the name of the definition of the template name in the declarations of its file: item/card gives Card,
+// item/stepitem gives StepItem and step/prior-art gives PriorArt, for the file writes the name with its large letters.
+func defName(decls []ast.Decl, name string) string {
+	b := strings.ReplaceAll(path.Base(name), "-", "")
+	for _, d := range decls {
+		if f, ok := d.(*ast.Field); ok {
+			if n, _, err := ast.LabelName(f.Label); err == nil && strings.EqualFold(n, "#"+b) {
+				return n[1:]
+			}
 		}
 	}
-	return b.String()
+	return strings.ToUpper(b[:1]) + b[1:]
 }
 
 // parsed reads the CUE file p of the module.
@@ -90,6 +93,7 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 		Version  *string   `json:"version"`
 		Ancestry *[]string `json:"ancestry"`
 		Home     string    `json:"home"`
+		Uses     []string  `json:"uses"`
 	}
 	head.Name, head.Version, head.Ancestry = &t.Name, &t.Version, &t.Ancestry
 	if err := hdr.Decode(&head); err != nil || t.Version == "" {
@@ -102,25 +106,44 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 	if t.HomeForm != HomeFenced && t.HomeForm != HomeFrontMatter {
 		return cue.Value{}, fmt.Errorf("%s/%s: the home form %q is neither %s nor %s", Module, name, t.HomeForm, HomeFenced, HomeFrontMatter)
 	}
-	var anc []ast.Decl
-	var ancNames []string
-	for _, id := range t.Ancestry {
+	t.def = defName(own, name)
+	t.sources = map[string]string{}
+	t.fields = fieldsBy(t.sources, own, t.def)
+	other := func(id, what string) (string, []ast.Decl, error) {
 		dir, ok := strings.CutPrefix(id, Module+"/")
 		if !ok {
-			return cue.Value{}, fmt.Errorf("%s/%s: the ancestor %s is no template of %s", Module, name, id, Module)
+			return "", nil, fmt.Errorf("%s/%s: the %s %s is no template of %s", Module, name, what, id, Module)
 		}
-		af, err := parsed(std, dir+"/content.cue")
+		f, err := parsed(std, dir+"/content.cue")
 		if err != nil {
-			return cue.Value{}, fmt.Errorf("%s/%s: the ancestor %s: %w", Module, name, id, err)
+			return "", nil, fmt.Errorf("%s/%s: the %s %s: %w", Module, name, what, id, err)
 		}
-		_, decls := metaOf(af)
-		anc = append(anc, decls...)
-		ancNames = append(ancNames, dir)
+		_, decls := metaOf(f)
+		return dir, decls, nil
 	}
-	if len(anc) > 0 {
-		if err := narrows(ctx, name, ancNames, anc, own); err != nil {
+	var anc []ast.Decl
+	var ancNames []ancestor
+	for _, id := range t.Ancestry {
+		dir, decls, err := other(id, "ancestor")
+		if err != nil {
 			return cue.Value{}, err
 		}
+		a := ancestor{dir, defName(decls, dir)}
+		anc, ancNames = append(anc, decls...), append(ancNames, a)
+		t.Parents = append(t.Parents, a.def)
+		t.fields = append(fieldsBy(t.sources, decls, a.def), t.fields...) // those of the farthest ancestor first
+	}
+	if len(anc) > 0 {
+		if err := narrows(ctx, name, t.def, ancNames, anc, own); err != nil {
+			return cue.Value{}, err
+		}
+	}
+	for _, id := range head.Uses { // a template that stands inside this one: no parent, only a name that this one uses
+		_, decls, err := other(id, "used template")
+		if err != nil {
+			return cue.Value{}, err
+		}
+		anc = append(anc, decls...)
 	}
 	all := &ast.File{Decls: importsFirst(append(append(anc, meta), own...))}
 	c := ctx.BuildFile(all)
@@ -128,7 +151,7 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 		return cue.Value{}, fmt.Errorf("%s/%s: %w", Module, name, c.Err())
 	}
 	if err := c.Validate(); err != nil && len(anc) > 0 {
-		return cue.Value{}, &ConflictError{Template: name, Ancestor: strings.Join(ancNames, ", "), Field: "?", Detail: firstLine(err)}
+		return cue.Value{}, &ConflictError{Template: name, Ancestor: strings.Join(t.Parents, ", "), Field: "?", Detail: firstLine(err)}
 	}
 	if len(anc) > 0 { // a company template that extends this one needs the ancestors too (SET1.3)
 		if t.content, err = format.Node(all); err != nil {
@@ -152,46 +175,94 @@ func importsFirst(ds []ast.Decl) []ast.Decl {
 	return append(imports, rest...)
 }
 
-// narrows checks each field that the definition of the child sets again: the ancestor's field must subsume the
+// fieldsOfDef notes def as the source of each field that the definition #def of a company's template writes: in the struct
+// that it unifies with its base, as in base & {...}.
+func fieldsOfDef(sources map[string]string, decls []ast.Decl, def string) (names []string) {
+	var in func(x ast.Expr)
+	in = func(x ast.Expr) {
+		switch v := x.(type) {
+		case *ast.BinaryExpr:
+			in(v.X)
+			in(v.Y)
+		case *ast.ParenExpr:
+			in(v.X)
+		case *ast.StructLit:
+			names = append(names, fieldsBy(sources, []ast.Decl{&ast.Field{Label: ast.NewIdent(def), Value: v}}, def)...)
+		}
+	}
+	for _, d := range decls {
+		if f, ok := d.(*ast.Field); ok {
+			if n, _, err := ast.LabelName(f.Label); err == nil && n == "#"+def {
+				in(f.Value)
+			}
+		}
+	}
+	return names
+}
+
+// ancestor is a template that another one builds on: its name in se-std, and the name of its definition.
+type ancestor struct{ name, def string }
+
+// openShape gives the declarations of the open shape of the definition def, such as Card: {Item, ...}; none when the
+// template has none.
+func openShape(decls []ast.Decl, def string) []ast.Decl {
+	for _, d := range decls {
+		if f, ok := d.(*ast.Field); ok {
+			if n, _, err := ast.LabelName(f.Label); err == nil && n == def {
+				if lit, ok := f.Value.(*ast.StructLit); ok {
+					return lit.Elts
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// fieldsBy notes def as the source of each field that its open shape writes and no template before it wrote. It gives the
+// fields of the shape in their order.
+func fieldsBy(sources map[string]string, decls []ast.Decl, def string) (names []string) {
+	for _, d := range openShape(decls, def) {
+		if f, ok := d.(*ast.Field); ok {
+			n, _, err := ast.LabelName(f.Label)
+			if err != nil {
+				continue
+			}
+			names = append(names, n)
+			if sources[n] == "" {
+				sources[n] = def
+			}
+		}
+	}
+	return names
+}
+
+// narrows checks each field that the open shape def of the child sets again: the ancestor's field must subsume the
 // child's value on its own.
-func narrows(ctx *cue.Context, name string, ancNames []string, anc, own []ast.Decl) error {
+func narrows(ctx *cue.Context, name, def string, ancNames []ancestor, anc, own []ast.Decl) error {
 	parent := ctx.BuildFile(&ast.File{Decls: anc})
 	if parent.Err() != nil {
 		return nil // reported when the whole is built
 	}
-	for _, d := range own {
-		fl, ok := d.(*ast.Field)
+	for _, e := range openShape(own, def) {
+		f, ok := e.(*ast.Field)
 		if !ok {
 			continue
 		}
-		if n, _, err := ast.LabelName(fl.Label); err != nil || n != defName(name) {
+		fname, _, err := ast.LabelName(f.Label)
+		if err != nil {
 			continue
 		}
-		lit, ok := fl.Value.(*ast.StructLit) // the open shape: Card: {Item, ...}
-		if !ok {
-			continue
+		mine := ctx.BuildExpr(f.Value)
+		if mine.Err() != nil {
+			continue // it refers to a name of its own; unification judges it
 		}
-		for _, e := range lit.Elts {
-			f, ok := e.(*ast.Field)
-			if !ok {
+		for _, a := range ancNames {
+			pv := constraint(parent.LookupPath(cue.MakePath(cue.Def(a.def))), cue.MakePath(cue.Str(fname)))
+			if !pv.Exists() {
 				continue
 			}
-			fname, _, err := ast.LabelName(f.Label)
-			if err != nil {
-				continue
-			}
-			mine := ctx.BuildExpr(f.Value)
-			if mine.Err() != nil {
-				continue // it refers to a name of its own; unification judges it
-			}
-			for _, a := range ancNames {
-				pv := constraint(parent.LookupPath(cue.MakePath(cue.Def(defName(a)))), cue.MakePath(cue.Str(fname)))
-				if !pv.Exists() {
-					continue
-				}
-				if err := pv.Subsume(mine); err != nil {
-					return &ConflictError{Template: name, Ancestor: Module + "/" + a, Field: fname, Detail: firstLine(err)}
-				}
+			if err := pv.Subsume(mine); err != nil {
+				return &ConflictError{Template: name, Ancestor: Module + "/" + a.name, Field: fname, Detail: firstLine(err)}
 			}
 		}
 	}

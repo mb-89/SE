@@ -10,11 +10,14 @@ import (
 	"io/fs"
 	"maps"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
+	"cuelang.org/go/cue/parser"
 )
 
 // Module is the name of the data module that holds the templates (SET1.1, D2; the name is a proposal, SE#2744).
@@ -26,19 +29,56 @@ type Template struct {
 	Mod           string    // the module that holds it: se-std, or a company module (SET1.3); "" is se-std
 	schema        cue.Value // the content definition, #<Name>
 	ctx           *cue.Context
-	Layout        Node              // the layout tree
-	Tokens        json.RawMessage   // the style tokens (DTCG)
-	Valid         map[string]any    // the valid examples by file name, decoded as JSON
-	Ancestry      []string          // the templates this one specializes, nearest first (SET1.2, A3)
-	HomeForm      string            // the form of its home: HomeFenced or HomeFrontMatter (SET1.4, W2)
-	std           fs.FS             // the data module, for the ancestry of a widget's template
-	content       []byte            // the source of content.cue with its ancestors, for a template that extends this one
-	file          string            // its name in errors
-	files         map[string][]byte // the files that make it, as <module>/<path>, for the archive (PS2.3)
+	Layout        Node                // the layout tree
+	Tokens        json.RawMessage     // the style tokens (DTCG)
+	Valid         map[string]any      // the valid examples by file name, decoded as JSON
+	Ancestry      []string            // the templates this one specializes, nearest first (SET1.2, A3)
+	HomeForm      string              // the form of its home: HomeFenced or HomeFrontMatter (SET1.4, W2)
+	std           fs.FS               // the data module, for the ancestry of a widget's template
+	content       []byte              // the source of content.cue with its ancestors, for a template that extends this one
+	file          string              // its name in errors
+	Parents       []string            // the names of the definitions of its ancestors, nearest first
+	fields        []string            // the names of the fields at its top as the files write them, those of a base first
+	def           string              // the name of its definition: StepItem
+	doc           []*ast.CommentGroup // the comment of its open shape, or of its definition
+	sources       map[string]string   // each field at the top, and the definition that wrote it
+	files         map[string][]byte   // the files that make it, as <module>/<path>, for the archive (PS2.3)
 }
 
 // Ref gives the template reference of a home: se-std/<name>@<version>.
 func (t *Template) Ref() string { return t.module() + "/" + t.Name + "@" + t.Version }
+
+// Def gives the name of the definition of t, such as StepItem.
+func (t *Template) Def() string { return t.def }
+
+// Source gives the definition that wrote the field at the top of t: its own, or that of the nearest ancestor; "" for a
+// field that it does not have.
+func (t *Template) Source(field string) string { return t.sources[field] }
+
+// Fields gives the names of the fields at the top of t: those of its farthest ancestor first, each in the order in which
+// its file writes them.
+func (t *Template) Fields() []string {
+	has := fieldNames(t.schema)
+	var out []string
+	for _, n := range append(slices.Clone(t.fields), has...) {
+		if slices.Contains(has, n) && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// Value gives the closed definition of t.
+func (t *Template) Value() cue.Value { return t.schema }
+
+// Doc gives what the comment of t says about it.
+func (t *Template) Doc() string {
+	var out []string
+	for _, d := range t.doc {
+		out = append(out, strings.TrimSpace(d.Text()))
+	}
+	return strings.Join(out, " ")
+}
 
 // module gives the module of t.
 func (t *Template) module() string {
@@ -91,7 +131,6 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 	}
 	ctx := cuecontext.New()
 	file := mod + "/" + name + "/content.cue"
-	def := defName(name)
 	t := &Template{Name: name, Mod: mod, ctx: ctx, std: whole, content: content, file: file, files: got}
 	var c cue.Value
 	if mod == Module { // a template of se-std: its ancestry is in se-std too (SET1.4)
@@ -102,9 +141,12 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 	if err != nil {
 		return nil, err
 	}
-	t.schema = c.LookupPath(cue.MakePath(cue.Def(def)))
+	t.schema = c.LookupPath(cue.MakePath(cue.Def(t.def)))
 	if !t.schema.Exists() {
-		return nil, fmt.Errorf("%s/%s: content.cue has no definition #%s", mod, name, def)
+		return nil, fmt.Errorf("%s/%s: content.cue has no definition #%s", mod, name, t.def)
+	}
+	if t.doc = c.LookupPath(cue.MakePath(cue.Str(t.def))).Doc(); len(t.doc) == 0 {
+		t.doc = t.schema.Doc()
 	}
 	if base != nil {
 		t.Ancestry = append([]string{base.Ref()}, base.Ancestry...)
@@ -160,18 +202,40 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 }
 
 // compileCompany builds the content of a template of a company module and fills in its header. With a base, the
-// definition of the base is in the scope of the content as `base` (SET1.3, M5), and the home has the form of the base
-// unless the template names another.
+// definition of the base is in the scope of the content as `base` (SET1.3, M5), and its open shape as `open`, for a
+// template that adds fields (SET1.5). The home has the form of the base unless the template names another.
 func compileCompany(t *Template, base *Template) (cue.Value, error) {
 	opts := []cue.BuildOption{cue.Filename(t.file)}
 	t.HomeForm = HomeFenced
 	if base != nil {
-		bv := t.ctx.CompileBytes(base.content, cue.Filename(base.file)).LookupPath(cue.MakePath(cue.Def(defName(base.Name))))
-		opts = append(opts, cue.Scope(t.ctx.CompileString("base: _").FillPath(cue.ParsePath("base"), bv)))
+		all := t.ctx.CompileBytes(base.content, cue.Filename(base.file))
+		scope := t.ctx.CompileString("base: _, open: _").FillPath(cue.ParsePath("base"), all.LookupPath(cue.MakePath(cue.Def(base.def))))
+		if o := all.LookupPath(cue.MakePath(cue.Str(base.def))); o.Exists() {
+			scope = scope.FillPath(cue.ParsePath("open"), o)
+		}
+		opts = append(opts, cue.Scope(scope))
 		t.HomeForm = base.HomeForm
 	}
-	c := t.ctx.CompileBytes(t.content, opts...)
 	where := t.Mod + "/" + t.Name
+	f, err := parser.ParseFile(t.file, t.content, parser.ParseComments)
+	if err != nil {
+		return cue.Value{}, fmt.Errorf("%s: %w", where, err)
+	}
+	t.def, t.sources = defName(f.Decls, t.Name), map[string]string{}
+	t.fields = fieldsOfDef(t.sources, f.Decls, t.def)
+	if base != nil {
+		t.fields = append(slices.Clone(base.fields), t.fields...)
+		t.Parents = append([]string{base.def}, base.Parents...)
+		for k, v := range base.sources {
+			if t.sources[k] == "" {
+				t.sources[k] = v
+			}
+		}
+	}
+	c := t.ctx.CompileBytes(t.content, opts...)
+	if err := c.Err(); err != nil && base != nil && strings.Contains(err.Error(), "conflicting values") {
+		return cue.Value{}, &ContradictionError{Base: base.file, Company: t.file, Err: err}
+	}
 	if c.Err() != nil {
 		return cue.Value{}, fmt.Errorf("%s: %w", where, c.Err())
 	}
@@ -246,6 +310,3 @@ func incomplete(err error) bool {
 	m := err.Error()
 	return strings.Contains(m, "required field missing") || strings.Contains(m, "incomplete")
 }
-
-// Schema gives the content definition of the template, for the pages that draw it as a form (PG2.2).
-func (t *Template) Schema() cue.Value { return t.schema }

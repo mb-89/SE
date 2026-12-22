@@ -19,7 +19,6 @@ import (
 	"se/internal/pages/data"
 	"se/internal/resolve"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/process/pages/form"
 	"se/std"
 )
@@ -62,6 +61,9 @@ type Workspace struct {
 	list  *data.List
 	in    form.Input
 	serve *browser.Server
+
+	templates []form.Template
+	busy      sync.Mutex // one form at a time: a template of CUE is not for several goroutines at once
 }
 
 // Serve answers pages/show, pages/snapshot and pages/form until stop. The templates load at the first of them, so a
@@ -87,6 +89,8 @@ func (w *Workspace) Serve() (stop func(), err error) {
 			if err := w.load(); err != nil {
 				return nil, err
 			}
+			w.busy.Lock()
+			defer w.busy.Unlock()
 			a, err := answer(r)
 			if err != nil {
 				return nil, err
@@ -109,11 +113,14 @@ func (w *Workspace) load() error {
 	if w.list != nil {
 		return nil
 	}
-	in, err := Shipped()
+	in, err := Shipped(w.Files)
 	if err != nil {
 		return err
 	}
 	in.Find = w.find
+	if w.templates, err = form.Templates(in); err != nil {
+		return err
+	}
 	ps, err := form.Pages(in)
 	if err != nil {
 		return err
@@ -125,17 +132,16 @@ func (w *Workspace) load() error {
 		}
 	}
 	w.list, w.in = list, in
-	w.serve = (&served{list, in, w.reader(&msg.Request{Actor: "person", Proof: "page button"})}).server(w.Touch)
+	w.serve = (&served{&w.busy, list, in, w.reader(&msg.Request{Actor: "person", Proof: "page button"})}).server(w.Touch)
 	return nil
 }
 
-// Shipped gives the templates that SE ships: each folder of se-std with a content.cue, and the items of the process.
-func Shipped() (form.Input, error) {
-	in := form.Input{}
-	set, _ := templates.Load(templates.Default()) // its own test reports a finding; what loads is there
-	in.Items = set
+// Shipped gives the templates that have a form: each folder of se-std with a content.cue, the items by their bare names,
+// and those of the project whose files these are.
+func Shipped(project sio.Files) (form.Input, error) {
+	in := form.Input{Items: (&sedoc.Service{Std: std.FS, Files: project}).ItemTemplates()}
 	err := fs.WalkDir(std.FS, ".", func(p string, _ fs.DirEntry, err error) error {
-		if err != nil || path.Base(p) != "content.cue" {
+		if err != nil || path.Base(p) != "content.cue" || strings.HasPrefix(p, "item/") {
 			return err
 		}
 		t, err := sedoc.Load(std.FS, path.Dir(p))
@@ -150,7 +156,7 @@ func Shipped() (form.Input, error) {
 
 // reader gives the reader of forms that asks the hub for whoever sent by.
 func (w *Workspace) reader(by *msg.Request) *Module {
-	return &Module{Std: std.FS, Items: w.in.Items, Call: func(name string, args map[string]any) (msg.Message, error) {
+	return &Module{Templates: w.templates, Call: func(name string, args map[string]any) (msg.Message, error) {
 		ms, err := w.Port.Call(name, &msg.Request{Kind: name, Args: args, Actor: by.Actor, Proof: by.Proof, Session: by.Session})
 		if err != nil {
 			return nil, err

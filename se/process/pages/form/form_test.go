@@ -17,7 +17,7 @@ import (
 
 func shipped(t *testing.T) form.Input {
 	t.Helper()
-	in, err := forms.Shipped()
+	in, err := forms.Shipped(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func shipped(t *testing.T) form.Input {
 		switch home {
 		case "docs/f1.md":
 			return form.Existing{Home: home, Template: "requirement", ID: "F1", State: sedoc.Draft,
-				Instance: map[string]any{"id": "F1", "title": "A </script> title", "verification": "test", "status": "review", "legacy": "x"}}, nil
+				Instance: map[string]any{"id": "F1", "title": "A </script> title", "why": "it is so", "status": "review", "legacy": "x"}}, nil
 		case "docs/other.md":
 			return form.Existing{Home: home, Template: "stepitem", ID: "S1"}, nil
 		}
@@ -56,16 +56,16 @@ func bytesOf(t *testing.T, p data.Page, served bool, item string) string {
 	return string(b)
 }
 
-// F-1 (IF4.c): every template of both sets has one form page, with a widget for each of its fields.
+// F-1 (IF4.c): every template of a document or an item has one form page, with a widget for each of its fields.
 func TestEveryTemplateHasAFormPage(t *testing.T) {
 	ps, in := pagesOf(t), shipped(t)
-	for _, name := range []string{"form-requirement", "form-stepitem", "form-item", "form-se-std-item", "form-se-std-pugh", "form-se-std-step-delta", "form-se-std-release"} {
+	for _, name := range []string{"form-requirement", "form-stepitem", "form-item", "form-card", "form-se-std-pugh", "form-se-std-step-delta", "form-se-std-release"} {
 		if ps[name].Bytes == nil {
 			t.Errorf("no page %s", name)
 		}
 	}
-	if len(ps) != len(in.Docs)+3 {
-		t.Errorf("%d pages for %d documents and 3 items", len(ps), len(in.Docs))
+	if len(ps) != len(in.Docs)+4 {
+		t.Errorf("%d pages for %d documents and 4 items", len(ps), len(in.Docs))
 	}
 	ts, err := form.Templates(in)
 	if err != nil {
@@ -73,13 +73,13 @@ func TestEveryTemplateHasAFormPage(t *testing.T) {
 	}
 	for _, tp := range ts {
 		page := bytesOf(t, ps["form-"+tp.Slug], true, form.New)
-		fields, err := widgets.Fields(tp.Schema, map[string]any{})
+		fields, err := widgets.Fields(tp.Value(), map[string]any{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, f := range fields {
-			if !strings.Contains(page, `data-n="`+f.Name+`"`) {
-				t.Errorf("%s has no field %s", tp.Slug, f.Name)
+			if has, set := strings.Contains(page, `data-n="`+f.Name+`"`), tp.Bare != "" && f.Name == "template"; has == set {
+				t.Errorf("%s: the field %s; an item gets its template from SE", tp.Slug, f.Name)
 			}
 		}
 	}
@@ -101,7 +101,7 @@ func TestBlankFormHasDefaults(t *testing.T) {
 func TestItemFormHasValuesAndHash(t *testing.T) {
 	page := bytesOf(t, pagesOf(t)["form-requirement"], false, "docs/f1.md")
 	d, err := sedoc.Pull([]byte(page))
-	if err != nil || d.ID != "F1" || d.Instance.(map[string]any)["verification"] != "test" || sedoc.Meta([]byte(page), sedoc.HomeMeta) != "docs/f1.md" {
+	if err != nil || d.ID != "F1" || d.Instance.(map[string]any)["why"] != "it is so" || sedoc.Meta([]byte(page), sedoc.HomeMeta) != "docs/f1.md" {
 		t.Errorf("%+v %v", d, err)
 	}
 	if !strings.Contains(page, `data-n="legacy" data-k="gone"`) {

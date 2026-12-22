@@ -2,16 +2,18 @@ package items
 
 import (
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
-	"se/internal/templates"
+	"se/internal/sedoc"
+	"se/std"
 )
 
 // requirementSrc is the requirement template of the Items tests (PS2.2). item() writes items of it.
-const requirementSrc = `package templates
+const requirementSrc = `template: {name: "item/requirement", version: "%s", ancestry: [], home: "front-matter"}
 
 #Requirement: {
 	id!: string & =~"^[A-Z]+[0-9]+$"
@@ -22,13 +24,30 @@ const requirementSrc = `package templates
 }
 `
 
-func requirementTemplates(t *testing.T, mark string) *templates.Set {
+// withTemplate gives the reporter an se-std that has the one item template name, with the text content, and switches the
+// check on.
+func withTemplate(t *testing.T, rep *Reporter, name, content string) {
 	t.Helper()
-	set, found := templates.Load(fstest.MapFS{"req.cue": {Data: []byte(fmt.Sprintf(requirementSrc, mark))}})
-	if len(found) > 0 {
-		t.Fatalf("the requirement template gives findings: %v", found)
+	layout := "layout: #Document & {node: \"document\", title: \"/id\", children: []}\n"
+	data := fstest.MapFS{"item/" + name + "/content.cue": {Data: []byte(content)}, "item/" + name + "/layout.cue": {Data: []byte(layout)}}
+	for _, p := range []string{"structure/structure.cue", "style/tokens.json"} {
+		b, err := fs.ReadFile(std.FS, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data[p] = &fstest.MapFile{Data: b}
 	}
-	return set
+	rep.docs = &sedoc.Service{Std: data}
+	rep.CheckItems()
+	if _, err := rep.docs.ItemTemplate(name); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// withRequirement gives the reporter the requirement template of the tests; mark says whether verification must be there.
+func withRequirement(t *testing.T, rep *Reporter, mark string) {
+	t.Helper()
+	withTemplate(t, rep, "requirement", fmt.Sprintf(requirementSrc, map[string]string{"?": "1.0.0", "!": "1.1.0"}[mark], mark))
 }
 
 // templateRig gives a watcher whose reporter checks items against the requirement template.
@@ -36,7 +55,7 @@ func templateRig(t *testing.T, w *world) (*rig, *Reporter) {
 	t.Helper()
 	x, _ := w.start()
 	rep := NewReporter(w.port)
-	rep.Templates(requirementTemplates(t, "?"))
+	withRequirement(t, rep, "?")
 	return watchWith(t, w, x, rep), rep
 }
 
@@ -47,7 +66,7 @@ func TestItemFindingsPerField(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	rep := NewReporter(w.port)
-	rep.Templates(requirementTemplates(t, "!"))
+	withRequirement(t, rep, "!")
 	r := watchWith(t, w, x, rep)
 	fs, _ := r.findings()
 	want := []string{"items.field-missing@docs/F1.md#verification", "items.field-unknown@docs/F1.md#color",
@@ -139,7 +158,7 @@ func TestOnlyChangedChecked(t *testing.T) {
 		t.Errorf("a report with no change: %d checks; want 1001", n)
 	}
 	// A new version of the template checks every item of it again.
-	rep.Templates(requirementTemplates(t, "!"))
+	withRequirement(t, rep, "!")
 	if err := rep.Index(r.x); err != nil {
 		t.Fatal(err)
 	}
@@ -155,12 +174,15 @@ func TestOnlyChangedChecked(t *testing.T) {
 // edited by hand gets the gate's errors as findings of the same rules, with the lines of its fields.
 func TestCardItemChecksThroughTheGate(t *testing.T) {
 	w := newWorld(t)
-	w.seed("docs/PS2.6.md", "---\nid: PS2.6\ntitle: Work item template\ntemplate: se-std/item/card@1.0.0\nkind: story\nserves: [F56.b]\n"+
+	w.seed("docs/PS2.6.md", "---\nid: PS2.6\ntitle: Work item template\ntemplate: se-std/item/card@2.0.0\nkind: story\nserves: [F56.b]\n"+
 		"in: []\ndo: Write the shapes.\nout: templates\nwhere: [se/x/]\ntest: it checks\ncolor: red\n---\n")
-	w.seed("docs/PS2.7.md", "---\nid: PS2.7\ntitle: Right card\ntemplate: se-std/item/card@1.0.0\nkind: tool\nserves: [F56.b]\n"+
+	w.seed("docs/PS2.7.md", "---\nid: PS2.7\ntitle: Right card\ntemplate: se-std/item/card@2.0.0\nkind: tool\nserves: [F56.b]\n"+
 		"in: []\ndo: Write the shapes.\nout: templates\nwhere: [se/x/]\ntest: it checks\nestimate_min: 30\n---\n")
 	w.commit()
-	r, _ := templateRig(t, w)
+	x, _ := w.start()
+	rep := NewReporter(w.port)
+	rep.CheckItems()
+	r := watchWith(t, w, x, rep)
 	fs, _ := r.findings()
 	want := []string{"items.field-missing@docs/PS2.6.md#estimate_min", "items.field-unknown@docs/PS2.6.md#color",
 		"items.field-value@docs/PS2.6.md#kind"}
@@ -177,5 +199,52 @@ func TestCardItemChecksThroughTheGate(t *testing.T) {
 	}
 	for _, f := range fs {
 		q5(t, f)
+	}
+}
+
+// OP1 of PS2.7: the rules between the facets of a requirement, with the template that SE carries.
+func TestFacetsOfARequirement(t *testing.T) {
+	facet := func(letter, name, text string) string {
+		s := "  - verification: {methods: [test], pass: p}\n"
+		for k, v := range map[string]string{"letter": letter, "name": name, "text": text} {
+			if v != "" {
+				s += "    " + k + ": " + v + "\n"
+			}
+		}
+		return s
+	}
+	const one = "facets.1"
+	for what, c := range map[string]struct {
+		facets string
+		at     string // the facet that the finding names; "" for none
+	}{
+		"right":                 {facet("a", "A", "x") + facet("c", "C", "y"), ""},
+		"one sentence":          {facet("", "", ""), ""},
+		"a letter twice":        {facet("a", "A", "x") + facet("a", "B", "y"), one},
+		"letters out of order":  {facet("b", "A", "x") + facet("a", "B", "y"), one},
+		"no text":               {facet("a", "A", "x") + facet("b", "B", ""), one},
+		"no letter beside some": {facet("a", "A", "x") + facet("", "", ""), one},
+	} {
+		w := newWorld(t)
+		w.seed("docs/F1.md", "---\nid: F1\ntitle: One\ntemplate: requirement\nstatus: review\nstatement: s\nkind: functional\nphases: [\"5a\"]\nfacets:\n"+
+			c.facets+"why: w\ntraces: [UC1]\n---\n")
+		w.commit()
+		x, _ := w.start()
+		rep := NewReporter(w.port)
+		rep.CheckItems()
+		fs, _ := watchWith(t, w, x, rep).findings()
+		var want []string
+		if c.at != "" {
+			want = []string{RuleFacet + "@docs/F1.md#" + c.at}
+		}
+		if !slices.Equal(ids(fs), want) {
+			t.Errorf("%s: %v; want %v", what, ids(fs), want)
+		}
+		for _, f := range fs {
+			q5(t, f)
+			if f.Line != 9 {
+				t.Errorf("%s: line %d; want that of the facets", what, f.Line)
+			}
+		}
 	}
 }
