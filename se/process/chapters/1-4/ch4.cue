@@ -53,7 +53,7 @@ uses: {
 				"Requirements say what a person gets, not what passes inside SE. Only the typed flows give the interfaces (5.5) and the clusters (4.4). The step also finds functions no requirement names, and gaps in the requirements.",
 			]
 			skip: [
-				"Skip 4.1 when most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements.",
+				"Skip 4.1 when all of these hold. Most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements.",
 			]
 		}
 	}
@@ -124,7 +124,7 @@ uses: {
 			]
 			process: [
 				"1. Per cluster, run the finders. Each searches a different way:",
-				"prior art: written down or shipped, our old systems included. Search online, never from memory: memory only gives search words. Start from what changed (vendor changelogs, GitHub search of repositories and code, package registries, standards bodies), one query per function in its own verbs. Each option has a link and the date it was seen.",
+				"prior art: written down or shipped, our old systems included. Search online, never from memory: memory only gives search words. Start from what changed (vendor changelogs, GitHub search of repositories and code, package registries, standards bodies). Use one query per function in its own verbs. Each option has a link and the date it was seen.",
 				"TRIZ: a contradiction that looked impossible",
 				"analogy: the problem solved in another field",
 				"trimming: do not do it at all",
@@ -132,8 +132,8 @@ uses: {
 				"SCAMPER: change what exists",
 				"probe: the cheapest runnable try, to see if it is an option at all",
 				"2. A finder may be skipped, with a named reason.",
-				"3. Miss check: a second searcher with a fresh context, no example list and the first list in hand, searches for what is new (this year's releases and standards) and what the first search missed.",
-				"4. Record each option: what it does, its source, its flow types in and out, and its evidence: shipped, shown, described, or only an idea.",
+				"3. Miss check: a second searcher with a fresh context, no example list and the first list in hand, is used. This searcher searches for what is new (this year's releases and standards). It also searches for what the first search missed.",
+				"4. Record each option: what it does, its source, its flow types in and out. Record its evidence too: shipped, shown, described, or only an idea.",
 				"5. Merge duplicates. Prune what breaks a requirement, with the reason.",
 				"The search gives no scores: an agent that knows the score writes options that earn it.",
 			]
@@ -186,7 +186,7 @@ uses: {
 				"1. Rows: the clusters of 4.1. Cells: the options of 4.3. A cluster with one option is a fixed block, not a row.",
 				"2. Fit check, by tool first. Two rows need a check only where they exchange a flow. There, the producer's output type must match the consumer's input type. The person judges what the types cannot decide (Ritchey: cross-consistency). Each excluded pair gets a reason.",
 				"3. Lines, by judgment: the agent draws the lines that make sense together, never a strange line only to use an option. What exists today is one line. Lines are not checked against every requirement: 5.6 checks the winner. Options no line uses are listed: likely useless or worse, open again at 5.3. The person may draw more lines, for example to use the box for ideas.",
-				"4. Write each candidate: how it works, the seams between its options, what it leans on, and its feasibility: in doubt where an option is only described or an idea, or a seam was never built. New assumptions go to RAID.",
+				"4. Write each candidate: how it works, the seams between its options, what it leans on, and its feasibility. Its feasibility is in doubt where an option is only described or an idea, or a seam was never built. New assumptions go to RAID.",
 				"No scores here: 5.1 judges.",
 			]
 			outputs: [
