@@ -69,8 +69,8 @@ func AgainEnv(env []string, why string, now time.Time) ([]string, bool) {
 	return append(out, WhyEnv+"="+why, againEnv+"="+strings.Join(past, ",")), true
 }
 
-// LeftEnv gives a hub what the last one had open when it gets no input: it was so slow to start that it was started again
-// (programs.Process.Successor). The values do not fit in a variable: their writers make them again.
+// LeftEnv gives a hub what the last one had open when it gets no input: when it was so slow to start that it was started
+// again (programs.Process.Successor). The values do not fit in a variable: their writers make them again.
 const LeftEnv = "SE_HUB_LEFT"
 
 // maxVar is the longest variable that each system starts a program with.

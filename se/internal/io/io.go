@@ -509,6 +509,13 @@ func WingetID(pkg string) string {
 	return pkg
 }
 
+// The variables that tie a program to a person's hub.
+const (
+	HubTokenEnv     = "SE_WORKSPACE_TOKEN" // the token of the workspace
+	HubWorkspaceEnv = "SE_WORKSPACE"       // its name
+	HubDirEnv       = "SE_HUB_DIR"         // the runtime folder of the hub
+)
+
 // Hub is the machine's hub door (HUB1 D4). It opens the port of an element instance, by the instance's name in
 // the wiring.
 type Hub interface {

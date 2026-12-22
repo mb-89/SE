@@ -19,7 +19,7 @@ import (
 // The hub's fixed names and times.
 const (
 	// DirEnv sets the runtime folder (tests, and a person who wants it elsewhere).
-	DirEnv = "SE_HUB_DIR"
+	DirEnv = sio.HubDirEnv
 	// adminAccount is the account of the hub's admin token, where hub.register is answered.
 	adminAccount = "SE_HUB_ADMIN"
 	// registerSubject is the request that gives a workspace its token.
@@ -36,7 +36,11 @@ const (
 )
 
 // TokenEnv is the variable that carries the workspace token to the programs se starts (HUB1 D3).
-const TokenEnv = "SE_WORKSPACE_TOKEN"
+const TokenEnv = sio.HubTokenEnv
+
+// ClientEnv are the variables of the one client that starts the daemon. The daemon serves every workspace, so it drops
+// them: a program that it starts would act in that client's workspace.
+func ClientEnv() []string { return []string{TokenEnv, WorkspaceEnv} }
 
 // Standing is the standing file hub.json: where the hub listens, its process and its admin token.
 type Standing struct {

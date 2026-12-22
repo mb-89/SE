@@ -49,6 +49,9 @@ func cutEnv(kv string) (string, string, bool) {
 // run serves the hub with no module part and gives the exit code.
 func run(env map[string]string) int {
 	runs := programs.Process{}.Stamp() // first: a new install can take the file at any time
+	for _, k := range hub.ClientEnv() {
+		osdoor.Real{}.Forget(k)
+	}
 	done := make(chan struct{})
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
