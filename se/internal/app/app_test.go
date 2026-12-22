@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"regexp"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 	"se/internal/testkit/fivesteps"
@@ -181,10 +182,14 @@ func daemon(t *testing.T, x sio.IO) {
 	t.Cleanup(answering(t, x))
 }
 
+// slow is a line of a command that waits: it says that the machine is busy, and nothing of the answer.
+var slow = regexp.MustCompile(`(?m)^se: progress: .*\n`)
+
+// run runs a command of se, and gives its exit code, its answer and its errors without the lines of the wait.
 func run(x sio.IO, stdin string, args ...string) (int, string, string) {
 	var out, errs strings.Builder
 	code := Run(args, strings.NewReader(stdin), &out, &errs, x)
-	return code, out.String(), errs.String()
+	return code, out.String(), slow.ReplaceAllString(errs.String(), "")
 }
 
 // Finding 8 of the wave 1 review (C29 error 1, C39 error 1): an unknown hook payload is allowed and logged in an
