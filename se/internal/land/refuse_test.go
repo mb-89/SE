@@ -85,6 +85,9 @@ func pyWorld(t *testing.T, x sio.IO, commit func(p, s string), result *string) s
 	t.Helper()
 	p := programs.NewFake()
 	p.TeachProgram("pytest", func([]string, string) sio.Result {
+		if *result == "STOPPED" {
+			return sio.Result{Exit: 4, Stderr: "ImportError while loading conftest\n"}
+		}
 		exit := map[bool]int{true: 1}[*result == "FAILED"]
 		return sio.Result{Exit: exit, Stdout: *result + " test_a.py::test_a - assert 1 == 2\n1 test in 0.03s\n"}
 	})
@@ -105,9 +108,20 @@ func TestPushDevStopsAtAFailedTest(t *testing.T) {
 		}
 	}, &result)
 	refusedDev(t, x, "1 of 1 selected tests fail on the merged tree (test_a.py::test_a)", "make the tests pass")
+	result = "STOPPED" // no test ran: nobody knows whether they pass
+	refusedDev(t, x, "python tests not run: pytest stopped with exit 4: ImportError while loading conftest (on the merged tree)",
+		"merge main into work, make se test run them, commit, then se push")
 	result = "PASSED"
 	if a := Push(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "1 of 1 selected tests pass") {
 		t.Errorf("with the test repaired: %+v", a)
+	}
+	_ = tree.Seed("test_a.py", []byte("# traces: app\ndef test_a(): assert True\n"))
+	if _, err := g.Commit("more", nil, []string{"test_a.py"}); err != nil {
+		t.Fatal(err)
+	}
+	x.Programs.(*programs.Fake).Missing("pytest") // a machine without the tool pushes, and says it
+	if a := Push(x, schema()); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "python tests not run: pytest is not installed") {
+		t.Errorf("with no pytest: %+v", a)
 	}
 }
 

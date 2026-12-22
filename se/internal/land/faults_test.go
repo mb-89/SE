@@ -80,9 +80,6 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 			x = stop(x, g)
 			was := b.Refs["main"]
 			a := Push(d.Wrap(x), schema())
-			if len(a.Warnings) > 0 && strings.Contains(a.Warnings[0].Cause, "python tests not run: pytest stopped") {
-				return // SE's rule se-007: tests that cannot run are a warning, which stops the release and not the push
-			}
 			if a.Kind == cli.Done || b.Refs["main"] != was {
 				t.Errorf("%s: %s fails, and the push goes through: %+v", name, d.Last, a)
 			}

@@ -100,7 +100,9 @@ type Outcome struct {
 	Notes  []cli.Note
 	Took   time.Duration
 	NotRun []string
-	Found  []api.Finding
+	// Stopped gives each language whose tool is here and stopped, so that its tests did not run, with the cause.
+	Stopped []string
+	Found   []api.Finding
 	// Reused counts the tests of Tests that did not run: they passed before on the same inputs (F15).
 	Reused int
 	// SuiteOnly names the tests that run only in the release suite (C6, Q2).
@@ -238,6 +240,9 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
 			o.failed = append(o.failed, skip{l, cause, remedy})
+			if !errors.Is(err, sio.ErrNotInstalled) {
+				o.Stopped = append(o.Stopped, l+" tests not run: "+cause)
+			}
 			all.add(r) // what it ran before it stopped
 			continue
 		}
