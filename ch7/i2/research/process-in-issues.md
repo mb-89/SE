@@ -7,7 +7,8 @@ Settings, the retro, notes and quick questions stay as they are.
 First hold the designs that build a second way: the buttons for gate, release, benchmark and backlog.
 
 SE still asks GitHub nothing: the flow tool merges the blessed branch, and SE reads the result from Git.
-One thing is missing: the merge message says "blessed by the person", but not who.
+One thing is missing: the merge message says "blessed by the person", but not who. It gets two lines that SE can read:
+`SE-Issue: <owner/name>#<number>` and `SE-Blessed: <login> <time>`.
 
 ## 1. Steps and acts
 
@@ -38,8 +39,8 @@ One thing is missing: the merge message says "blessed by the person", but not wh
 
 1. **Hold the second way.** Change the designs in section 4 before anyone builds or merges them.
 2. **One small issue form.** The flow tool knows two kinds today: work item and milestone. The gates need a smaller
-   one: one hand-in, one bless. Make it for any step, not for gates alone. Its merge message names the issue, who
-   blessed it and when, in a form that SE can read. You can then bless a gate from your phone.
+   one: one hand-in, one bless. It is called `step`, and it fits any step, not gates alone. A yes with changes is no merge:
+   the agent makes them, and you bless the new hand-in. You can then bless a gate from your phone.
 3. **Late ideas, removals and the backlog of items.** They only change files, so the merge does the whole act.
 4. **One chapter as a trial.** `/se:next` gives the text of the next step's issue. The agent tells you, then files it.
    If the trial is good, the other chapters follow. Open point 1 of #2516 comes first: whether SE's process takes over

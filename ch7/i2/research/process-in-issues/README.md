@@ -11,8 +11,8 @@ owner says yes to its three recommended answers. Nothing here is on an issue yet
 | Issue | What the new text changes | Code on a branch must follow |
 |---|---|---|
 | #2512 Reserved acts | A note only: which acts go later, and by which issue | no |
-| #2526 Backlog clip | The bless of an issue moves the mark; both backlog requests go | yes, `work/CK2.4` |
-| #2527 Suspects and pruning | A removal is part of the issue that made it unneeded | yes, `work/CK2.5`: one text and the agent's rules |
+| #2526 Backlog clip | The bless of an issue moves the mark; both backlog requests go | done as a spike, `work/CK2.4-issue` |
+| #2527 Suspects and pruning | A removal is part of the issue that made it unneeded | done as a spike, `work/CK2.5-issue` |
 | #2528 Late ideas | A late idea is an issue, and the next gate waits for it | no |
 | #2563 Confirm on a page | Only the settings and the retro; the text now says what is built | yes, `work/PG4`: parts go |
 | #2564 Cockpit frame | No menu entry for a release or a benchmark | no |
@@ -23,6 +23,10 @@ owner says yes to its three recommended answers. Nothing here is on an issue yet
 | #2617 Scripts at the retro | The decisions of the retro carry the answers | no |
 | #2714 Change request template | The decision leaves the template | yes, `work/TPL1-spike` |
 | #2962 Requirements of the flow | Nine more requirements and record DEC-U82 | no |
+
+**Agreed with the session of the gates.** The small form of an issue is called `step`: one hand-in, one bless, and `step:` in
+the front matter names the step. The merge message gets `SE-Issue: <owner/name>#<number>` and
+`SE-Blessed: <login> <time>`, only for the yes of a person. The flow tool has neither yet.
 
 **Questions that stay in the texts.** The three answers do not settle them:
 

@@ -78,7 +78,7 @@ commit of the bless is the one that gets the tag. It pushes the prepared commit 
 release branch. Its answer is the text for the issue, with a heading for each part of point 3 of the Overview, and the line
 "Commit: <40 digits>".
 
-The agent files the issue with this text. It has one hand-in and one bless. The hand-in is the branch and the text.
+The agent files the issue with this text, in the form `step`: one hand-in and one bless. The hand-in is the branch and the text.
 
 **3. The ending (se-flow).** Today flow-merge has one ending: the branch goes into the base. A release issue gets a second one,
 `release`, in `flow.json`. The front matter says `ends: release`. After the bless, the job:
@@ -92,8 +92,9 @@ The agent files the issue with this text. It has one hand-in and one bless. The 
 **4. `se release --blessed <commit>`.** It asks nobody, so it proves the bless first. It reads Git only:
 
 - the commit is the tip of `work/release-<version>` on the remote, and its record names the same version;
-- the caller gives the line of the bless as the environment value `SE_BLESSED`: who, when, the issue. The job sets it. SE
-  writes it into the message of the tag.
+- the caller gives the bless as the environment value `SE_BLESSED`: the issue, the login and the time. The job sets it. SE
+  writes it into the message of the tag as the trailers that the merge message of an issue has too: `SE-Issue:
+  <owner/name>#<number>` and `SE-Blessed: <login> <time in RFC 3339>`.
 - a call from a session of an agent is refused, with or without that value: `Caller` of the harness says so.
 
 Then it looks at the open findings of that commit again (F15.d), which takes the results of the tests that ran at the

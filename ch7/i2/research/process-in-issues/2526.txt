@@ -59,7 +59,7 @@ An item is in the backlog when its file says `state: backlogged`, with your reas
 a whole file, as today: a single row of a table needs a file of its own first.
 
 **How you do it.** You say it in plain words: "put F12 into the backlog, not needed for the first customer". The agent
-makes an issue of it. On the branch of that issue it writes the two lines, and hands in the item, your reason and
+makes an issue of it, in the small form `step`: one hand-in, one bless. On the branch of that issue it writes the two lines, and hands in the item, your reason and
 everything that leaves with it. You bless exactly that, and the merge does it. You send it back, and F12 stays in the
 work. To take F12 out again is an issue of the same kind. There is no button on a page of SE and no command.
 
@@ -82,7 +82,7 @@ Bottom line: a branch that you put into the backlog leaves the trace and the rev
 ## Design
 
 **What is built.** Parts 1 to 6 are on the branch `work/CK2.4` and stay as they are. Parts 7 and 8 are there in an older
-form, with two requests for a button; this design changes them.
+form, with two requests for a button. The branch `work/CK2.4-issue`, on top of it, has them as this design says.
 
 **What exists in `main`.** `items.Definitions` in `se/internal/items/requirements.go` gives nothing for a file with
 `state: backlogged`, so the item and all rows of its page are no nodes. `tracesOf` in `se/internal/checks/rules.go` skips
@@ -119,7 +119,7 @@ topic `trace.clipped` stands in `se/internal/checks/module.yaml` already.
 today.
 
 **5. The words of the trace.** `se trace F12` for a clipped ID says "F12 is in the backlog, and out of the trace" and
-not "nothing has the ID F12". For a marked item it goes on: "with it: D4, fee.py". The agent takes this list into the
+not "nothing has the ID F12". For a marked item it goes on: "; with it: D4, fee.py". The agent takes this list into the
 hand-in, so you bless what leaves. `nameless` in `suspect.go` does not call it undefined. `untraced` stays silent for a file
 whose only links go into the branch, as today, because the index of the items still knows the ID.
 
@@ -152,9 +152,10 @@ F53.e needs no code of its own: the clip starts anew from the marks each time, s
 
 **8. The agent (F53.a).** `Mark(f sio.Files, ev sio.Event) string` in `se/internal/agent/doors/mark.go` reads a tool
 call before it runs. It gives `item/backlog` or "". The hook route in `bridgehead.go` puts this into the field `act` of the
-action, and the guard refuses an agent's reserved act. The route asks `Mark` in each case but one: the project has the
-flow tool (`state.Flow`) and the checkout is on the branch of an issue (`state.CardBranch`). There the mark is work
-that waits for your bless, like any other change. The cases:
+action, and the guard refuses an agent's reserved act. `reserved` in `rung.go` lets this act pass in one place: the project
+has the flow tool (`state.Flow`) and the checkout is on the branch of an issue (`state.CardBranch`). The place of a call
+(`guard.Place`) says so in its new field `Card`. There the mark is work that waits for your bless, like any other change.
+The cases:
 
 - Write, Edit and MultiEdit: apply the change to the file's text in memory, and compare the mark before and after. A
   changed `reason:` of a marked item counts too.
@@ -163,7 +164,8 @@ that waits for your bless, like any other change. The cases:
 - A write that keeps the mark as it was passes.
 
 `pushCard` in `se/internal/land/card.go` compares the marks of the branch with those of the default branch. Its answer gets
-one line: "the backlog changes: F12 goes in (D4, fee.py with it)". So a mark that some other work brings along is seen
+one line: "the backlog changes: F12 goes in, with D4, fee.py". `BacklogMoves` in `se/internal/checks/backlog.go` (new) reads
+it. So a mark that some other work brings along is seen
 before the hand-in.
 
 One rule in `se/internal/agent/agents/se.md`: "Put an item into the backlog, or take it out, only when the person says so,
@@ -174,7 +176,7 @@ and asks you (#2517).
 
 | ID | Question | Met | ! | Evidence |
 |---|---|---|---|---|
-| D1 | Are all interfaces named? | yes | | `items.Definitions`, `items.Without` (new), `Node`, `newGraph`, `publishTrace`, `trace/current` with its field `clipped`. The finding goes the way of `trc-002`: `keepAll`, then `se check` and the push. For the mark: the field `act` of `guard/check`, `guard.Permit` and `guard.Acts` (#2512), `doors.Mark` (new), `state.Flow` and `state.CardBranch`. |
+| D1 | Are all interfaces named? | yes | | `items.Definitions`, `items.Without` (new), `Node`, `newGraph`, `publishTrace`, `trace/current` with its field `clipped`. The finding goes the way of `trc-002`: `keepAll`, then `se check` and the push. For the mark: the field `act` of `guard/check`, `guard.Permit` and `guard.Acts` (#2512), `guard.MoveMark` and `Place.Card` (new), `doors.Mark` (new), `checks.BacklogMoves` (new). |
 | D2 | Does it change a contract? | yes | | The requests `work/backlog` and `work/unbacklog` go; nobody in `main` answers them. `trace/current` has `clipped` already. The nodes in the owner's answer get one optional field. |
 | D3 | Which traps could sink the implementation? | yes | | 1. A cycle of links: the set only grows, so the loop ends. 2. Two places define one ID: `newGraph` first picks the one that wins, then clips. A backlogged copy that loses marks nothing. 3. Items that leave and come back must open no look: the looks compare with the last push, so a test takes an item into the backlog and out again and wants none. 4. A design item with a link to F12 and one to F13 stays and gets the error; that is meant. 5. A section under a clipped section, with a live link of its own, is outside the set and gets the error, because it stands under it. 6. The order of the graph decides the texts of many tests: clip, then sort as today. 7. `Definitions` has more callers than the graph: only `Requirements` and `nodesOf` read it today, and both are named here. 8. Before #2512 the guard answers a reserved act without proof with an error, and the hook lets a call pass on an error. So this issue waits for #2512, whose refusal is a verdict. 9. An issue about something else moves a mark on the way: the answer of `se push` names it, and the hand-in says it. 10. A hand-in may go in without a yes when nothing visible changed (`by_rule` of the flow tool): the hand-in of a mark has an open point that asks you, "F12 goes into the backlog: yes?", so it always waits. 11. The test `TestActsAreTheReservedRequests` compares `Acts()` with the reserved requests: `item/backlog` is named there as an exception, beside `issue/close`. |
 | D4 | Will the implementation be trivial? | no | | Most is built. Left: two requests go, one act and one exception come, and two answers say more. |

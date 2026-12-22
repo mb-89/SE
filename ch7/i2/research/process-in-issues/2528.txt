@@ -104,14 +104,15 @@ issue, with a heading for each part:
 - the next gate: the first one, from the step in work on, that has not passed (`States.Gates` in
   `se/internal/work/state/state.go`).
 
-The agent puts this text into the form of the issue and files it with `node .flow/flow.html new`. The issue is the
+The agent puts this text into an issue of the form `step`, with one hand-in and one bless. In its front matter stands the
+step that the idea enters, `step: 3.1`. It files it with `node .flow/flow.html new step <file>`. The issue is the
 change request. So no file is written in `docs/changes/`, and the idea has one home. Before the hand-in the worker runs the
 same command again and hands in the lists as they are then.
 
 **The link to the gate (se-flow).** The front matter gets the optional key `before`, with the ID of the step whose issue
-must wait, here `before: gate-6`. `new` in `src/commands/new.js` makes the link on GitHub, in both orders:
+must wait, here `before: gate-6`. The issue of a gate names its step in the same way, `step: gate-6`. `new` in `src/commands/new.js` makes the link on GitHub, in both orders:
 
-- the issue with the ID `gate-6` is there and open: it gets the new issue as a blocker;
+- the issue with `step: gate-6` is there and open: it gets the new issue as a blocker;
 - it is not there yet: the key stands in the issue. When `gate-6` is made, `new` links each open issue with this key.
 
 "Now" puts no second link. The agent tells the integrator that the person wants it now, and the integrator starts it in its

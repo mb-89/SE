@@ -66,14 +66,15 @@ Outcome: a change yields exactly the items that hang on it, the items that nothi
 | ID | Question | Met | ! | Evidence |
 |---|---|---|---|---|
 | O1 | Is it one thing? | yes | | "Show what a change leaves to rework, remove or decide." |
-| O2 | Which checks show it is done? | yes | | F37.c: `TestSuspectsAreExactlyTheItemsThatTraceToTheChange`. F37.d: `TestOrphansAreListed`, and the agent case `S3.2.r3b` in `se/tests/cases/S3.2.json`, without the flow tool: on "no" each file stays, on "yes" the listed ones are gone and no other. The agent case `S3.2.r3c` (new), with the flow tool on the branch of an issue: the listed ones are gone, the text for the hand-in names each with its reason, and no question comes in the chat. F37.f: `TestUnreachedChapters`, one case per line of Design 3, and the case `UC11.f1`. |
+| O2 | Which checks show it is done? | yes | | F37.c: `TestSuspectsAreExactlyTheItemsThatTraceToTheChange`. F37.d: `TestOrphansAreListed`, and the agent case `S3.2.r3b` in `se/tests/cases/S3.2.json`, without the flow tool: on "no" each file stays, on "yes" the listed ones are gone and no other. `TestNextNamesTheIssueForWhatNothingNeeds` (new): both texts of `/se:next`. The agent case `S3.2.r3d` (new), with the flow tool on the branch of an issue: the listed ones are gone, and the text for the hand-in names each. F37.f: `TestUnreachedChapters`, one case per line of Design 3, and the case `UC11.f1`. |
 | O3 | Do the run flags follow the criteria? | yes | | Design and Implementation run in an API session: you agreed to the usage in story 3.2. You are asked when a project uses it, not while it is built. Neither is trivial: a wrong list would offer live work for removal. |
 
 Bottom line: SE lists what nothing needs any more and which chapters a change misses, and you decide by the bless of the issue.
 
 ## Design
 
-**What is built.** Parts 1, 2, 3 and 5 are on the branch `work/CK2.5` and stay. New is the last point of part 2, and part 4.
+**What is built.** Parts 1, 2, 3 and 5 are on the branch `work/CK2.5` and stay. New is the last point of part 2, and part 4:
+they are on the branch `work/CK2.5-issue`, on top of it.
 
 **1. What a change touches (F37.c).** Met for a changed text: `looks` in `se/internal/checks/ripple.go`, rule `trc-002`,
 goes step by step (`TestTheRippleGoesStepByStep`), and `se trace <id>` gives the whole reach (`TestTraceOfItems`). No
@@ -109,8 +110,8 @@ Where it goes:
   of the pen at once: "names R44, which is gone". A file is named whole only when each node of it is in the list; else
   the line names the test and says that the file stays.
 - `next/get` (`se/internal/work/module.go`, text in `next.go`) reads `trace/current`. When `orphans` is not empty and
-  `suspects` is empty, the answer of `/se:next` gets a line. In a project with the flow tool (`state.Flow`): "no requirement
-  needs any more: D4, fee.py; remove them on the branch of the issue that made them unneeded, and name each in its
+  `suspects` is empty, the answer of `/se:next` gets a line. In a project with the flow tool (`sio.HasFlow`, by its file in the checkout): "no
+  requirement needs any more: D4, fee.py; remove them on the branch of the issue that made them so, and name each in its
   hand-in; se check --trace says why". Else, as built: "...; ask the person, and remove them only on their yes; se check
   --trace says why".
 
