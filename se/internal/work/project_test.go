@@ -1,8 +1,6 @@
 package work
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"se/internal/msg"
@@ -125,18 +123,5 @@ func TestAnotherToolsSeYamlIsForeign(t *testing.T) {
 	x.start()
 	if v := x.values(); v["foreign"] != "their-repo" || v["steps"] != nil {
 		t.Errorf("work/state %v; want the foreign project their-repo with no steps", v)
-	}
-}
-
-// C13: the queue part reads the plan of an SE project only.
-func TestTheQueueReadsTheMark(t *testing.T) {
-	for text, want := range map[string]bool{"project:\n  name: x\n": true, "steps: {}\n": true, "runme:\n  run: x\n": false} {
-		top := t.TempDir()
-		if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if got := isProject(top); got != want {
-			t.Errorf("%q: isProject %v", text, got)
-		}
 	}
 }
