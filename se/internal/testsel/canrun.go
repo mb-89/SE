@@ -53,7 +53,8 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 	case "python": // with --version twice pytest reads every option, starts no test and tells its plugins
 		err = pytestStopped(ranWith(x, "pytest", "--testmon", "--version", "--version"))
 	case "javascript":
-		err = ran0(x, "jest", []string{"--version"}, "jest")
+		r, no := runJest(x, "--version")
+		err = ended(r, no, "jest")
 	}
 	if err == nil {
 		return nil
@@ -77,9 +78,14 @@ func ranWith(x sio.IO, name string, args ...string) (sio.Result, error) {
 	return x.Programs.Run(name, args, "")
 }
 
-// ran0 is nil when the program ran and ended with 0, else the first line it printed as an error of what.
+// ran0 runs the program and tells how it ended.
 func ran0(x sio.IO, name string, args []string, what string) error {
 	r, err := ranWith(x, name, args...)
+	return ended(r, err, what)
+}
+
+// ended is nil for a run that ended with 0, else its error or the first line it printed as an error of what.
+func ended(r sio.Result, err error, what string) error {
 	if err != nil || r.Exit == 0 {
 		return err
 	}

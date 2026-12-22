@@ -153,11 +153,14 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree st
 	return o, err
 }
 
+// noRunnerFor is why the tests of a language with no runner did not run, before the name of the language.
+const noRunnerFor = "SE has no test runner for "
+
 // noRunner gives the note of each language SE cannot test (C19 error 1, R4).
 func noRunner(langs []string) []cli.Note {
 	var out []cli.Note
 	for _, l := range langs {
-		out = append(out, cli.Note{Cause: l + " tests not run: SE has no test runner for " + l, Remedy: "run them by hand, or name the command that runs them: " + SetCommand})
+		out = append(out, cli.Note{Cause: l + " tests not run: " + noRunnerFor + l, Remedy: "run them by hand, or name the command that runs them: " + SetCommand})
 	}
 	return out
 }
@@ -172,7 +175,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	var skipped []skip
 	for _, l := range none {
 		off := "se config set rule." + NotRunRule + ".on false --project --reason <why>"
-		skipped = append(skipped, skip{l, "SE has no test runner for " + l, "run the " + l + " tests by hand, then run " + off})
+		skipped = append(skipped, skip{l, noRunnerFor + l, "run the " + l + " tests by hand, then run " + off})
 	}
 	for _, s := range append(skipped, o.failed...) {
 		i := slices.IndexFunc(files, func(p string) bool { return language(p) == s.lang })
@@ -238,7 +241,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		case err != nil:
 			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
 			switch {
-			case tools()[l] != "" && cause == tools()[l]+" is not installed": // a tool of the project, which SE does not bring
+			case tools()[l] != "" && errors.Is(err, sio.ErrNotInstalled) && strings.HasPrefix(cause, tools()[l]+" "): // a tool of the project, which SE does not bring
 				remedy = "install " + tools()[l] + ", or name the command that runs the project's tests: " + SetCommand
 			case !ok:
 				remedy = "RUNME setup repair"
@@ -364,7 +367,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	case err != nil:
 		return cli.Fail("cannot keep the test results ("+err.Error()+")", "se test")
 	}
-	if err := keepFindings(x, o); err != nil { // the report of a long run comes out all the same
+	if err := KeepFindings(x, o); err != nil { // the report of a long run comes out all the same
 		o.Notes = append(o.Notes, cli.Note{Cause: "the findings of these tests are not kept (" + err.Error() + ")",
 			Remedy: "se test, when se status answers"})
 	} else if err := publish(x, o.Tests); err != nil {
@@ -386,8 +389,8 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	lines = append(lines, o.ranNothing(x, ask, changed)+head+" ("+scope+")"+Line(o)+o.stillPassed())
 	lines = append(lines, testLines(o)...)
 	lines = append(lines, leftLines(o.Left)...)
-	if n := len(o.SuiteOnly); n > 0 {
-		lines = append(lines, fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test")))
+	if left := o.suiteLeft(); left != "" {
+		lines = append(lines, left)
 	}
 	traced, err := traceLines(x)
 	if err != nil {
