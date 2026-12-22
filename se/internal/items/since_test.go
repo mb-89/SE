@@ -1,11 +1,15 @@
 package items
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	sio "se/internal/io"
+	"se/internal/io/watch"
 	"se/internal/msg"
 )
 
@@ -143,4 +147,58 @@ func TestSinceAMarkThatIsGone(t *testing.T) {
 	if ch := r.since(ch.Mark); ch.All || !slices.Equal(ch.Paths, []string{"docs/a.md"}) {
 		t.Errorf("after the next change: %+v; want the one file", ch)
 	}
+}
+
+// IT1.6: when the watcher door ends, the index tries another one each minute. What changed in between counts at that time,
+// also when no door opens, and an ask does not wait for it.
+func TestTheWatcherStartsAgain(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", item("REQ-AAAAA", "A", ""))
+	w.commit()
+	x, _ := w.start()
+	full := errors.New("no more watches")
+	next := watch.NewFake()
+	opens := make(chan error, 2)
+	r := watchAgain(t, w, x, nil, func() (sio.Watcher, error) {
+		err := <-opens
+		if err != nil {
+			return nil, err
+		}
+		return next, nil
+	})
+	minute := func() Burst {
+		t.Helper()
+		for range 1000 {
+			r.clock.Advance(openWait)
+			select {
+			case b := <-r.bursts:
+				return b
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+		t.Fatal("the index does not look again after a minute")
+		return Burst{}
+	}
+	opens <- full
+	_ = r.src.Close()
+	w.seed("docs/b.md", item("REQ-BBBBB", "B", ""))
+	if b := minute(); !slices.Equal(b.Changed, []string{"docs/b.md"}) {
+		t.Errorf("with no door: %+v; want the file that changed since", b)
+	}
+	w.seed("docs/c.md", item("REQ-CCCCC", "C", ""))
+	if err := r.w.Fresh(); err != nil || !has(x, "docs/c.md") {
+		t.Errorf("an ask with no door: %v; want docs/c.md in the index", err)
+	}
+	opens <- nil
+	minute()
+	w.seed("docs/a.md", item("REQ-DDDDD", "A", ""))
+	next.Write("docs/a.md")
+	if b := r.burst(); !slices.Equal(b.Changed, []string{"docs/a.md"}) {
+		t.Errorf("with the next door: %+v; want its change", b)
+	}
+}
+
+func has(x *Index, p string) bool {
+	_, ok := x.Get(p)
+	return ok
 }

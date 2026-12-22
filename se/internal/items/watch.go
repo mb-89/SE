@@ -33,8 +33,10 @@ type WatchOptions struct {
 	Tree    sio.Files   // the working tree, read only
 	Session string      // the session of the asks; "" gives "se"
 	Source  sio.Watcher // the file watcher door; nil: no watcher, and each Fresh reads what Git says changed
-	Clock   sio.Clock   // the clock port: the timer of a burst
-	Window  time.Duration
+	// Open, when set, gives another watcher door a minute after one ended or did not open. What changed in between counts.
+	Open   func() (sio.Watcher, error)
+	Clock  sio.Clock // the clock port: the timer of a burst
+	Window time.Duration
 	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5).
 	Reporter *Reporter
 	// Also, when set, says of a file that is no Markdown whether items/changed names it too: a reader follows it.
@@ -70,12 +72,16 @@ type Watcher struct {
 
 	flushing sync.Mutex // one flush at a time: the watcher's, or a rescan of Fresh
 	marks    sync.Mutex
+	src      sio.Watcher           // the watcher door in use; nil while there is none
 	last     uint64                // the last mark that Fresh asked for
 	waits    map[uint64]chan error // a mark to the Fresh that waits for it
 }
 
 // markWait is how long Fresh waits for its mark before it reads what Git says changed.
 const markWait = 2 * time.Second
+
+// openWait is how long the index follows no file before it opens the watcher door again.
+const openWait = time.Minute
 
 // Watch writes the empty items/changed (no change yet) and starts the watcher on x.
 func Watch(x *Index, o WatchOptions) (*Watcher, error) {
@@ -89,7 +95,7 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 		o.Window = Window
 	}
 	w := &Watcher{x: x, o: o, c: &client{o: Options{Port: o.Port, Tree: o.Tree, Session: o.Session}},
-		seen: map[string]string{}, waits: map[uint64]chan error{}, stop: make(chan struct{}), done: make(chan struct{})}
+		src: o.Source, seen: map[string]string{}, waits: map[uint64]chan error{}, stop: make(chan struct{}), done: make(chan struct{})}
 	x.mu.RLock()
 	for p, e := range x.entries {
 		w.seen[p] = e.Hash
@@ -105,7 +111,7 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 	if err := w.tell(); err != nil {
 		return nil, err
 	}
-	if o.Source == nil {
+	if o.Source == nil && o.Open == nil {
 		close(w.done)
 		return w, nil
 	}
@@ -116,18 +122,19 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 // Fresh returns once the index holds every change of the working tree that was made before the call: an answer from
 // the index is then the answer that a read of the files gives.
 func (w *Watcher) Fresh() error {
-	if w.o.Source != nil {
-		w.marks.Lock()
-		w.last++
-		n, got := w.last, make(chan error, 1)
-		w.waits[n] = got
-		w.marks.Unlock()
+	w.marks.Lock()
+	src := w.src
+	w.last++
+	n, got := w.last, make(chan error, 1)
+	w.waits[n] = got
+	w.marks.Unlock()
+	if src != nil {
 		defer func() {
 			w.marks.Lock()
 			delete(w.waits, n)
 			w.marks.Unlock()
 		}()
-		if w.o.Source.Mark(n) == nil {
+		if src.Mark(n) == nil {
 			select {
 			case err := <-got:
 				return err
@@ -148,14 +155,57 @@ func (w *Watcher) reached(n uint64, err error) {
 	}
 }
 
-// Close stops the watcher and waits for its goroutine. It does not close the watcher door.
+// Close stops the watcher and waits for its goroutine. It closes the watcher door only with Open set.
 func (w *Watcher) Close() {
 	w.once.Do(func() { close(w.stop) })
 	<-w.done
 }
 
+// run follows the files until Close. When the watcher door ends, it opens another one, and reads what Git says changed.
 func (w *Watcher) run() {
 	defer close(w.done)
+	src := w.o.Source
+	for {
+		if src != nil {
+			w.follow(src)
+		}
+		if w.o.Open == nil {
+			return
+		}
+		w.use(nil)
+		if src != nil {
+			_ = src.Close()
+		}
+		select {
+		case <-w.stop:
+			return
+		case <-w.o.Clock.After(openWait):
+		}
+		src = opened(w.o.Open)
+		w.use(src)
+		if b := w.flush(nil, true); w.o.OnBurst != nil {
+			w.o.OnBurst(b)
+		}
+	}
+}
+
+// opened gives the watcher door that open opens; nil when it does not open.
+func opened(open func() (sio.Watcher, error)) sio.Watcher {
+	if src, err := open(); err == nil {
+		return src
+	}
+	return nil
+}
+
+// use makes src the watcher door in use.
+func (w *Watcher) use(src sio.Watcher) {
+	w.marks.Lock()
+	defer w.marks.Unlock()
+	w.src = src
+}
+
+// follow takes the changes of src in until Close, or until src ends.
+func (w *Watcher) follow(source sio.Watcher) {
 	pending, lost := map[string]bool{}, false
 	var timer <-chan time.Time
 	flush := func() error {
@@ -179,7 +229,7 @@ func (w *Watcher) run() {
 			pending[c.Path] = true
 		}
 	}
-	src := w.o.Source.Changes()
+	src := source.Changes()
 	for {
 		select {
 		case <-w.stop:

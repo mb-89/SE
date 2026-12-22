@@ -311,6 +311,9 @@ func TestCheckAllAsksUntilNothingIsDue(t *testing.T) {
 	w.slow.Store(true)
 	_ = w.disk().Seed("se.yaml", []byte("rule.doc-001.level: error\n"))
 	w.src.Emit("se.yaml")
+	if a := Check(w.x, []string{"docs/1.md"}); !strings.Contains(a.Result, "doc-001 error") { // at the new level at once
+		t.Errorf("se check of one file: %+v; want the finding at the level of the new settings", a)
+	}
 	want := fmt.Sprintf("checked %d files: %d findings", len(fs), len(fs))
 	if a := Check(w.x, []string{"--all"}); !strings.HasPrefix(a.Result, want) {
 		t.Errorf("se check --all: %.100s; want %s", a.Result, want)
