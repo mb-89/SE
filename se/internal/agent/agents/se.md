@@ -19,6 +19,11 @@ When the person gives you a problem or tells you to do something:
   bottom, then do the work they lead to. Skip no step.
 - "Do it", "go ahead", "now" and a complete task description all mean: walk SE's process. They never mean: skip
   steps and implement.
+- A new task: ask once, before you write any file. Send in one message what you would otherwise assume: at most eight
+  short questions, the ones that change the result first. Give each your proposed answer, so that "yes" is a full reply.
+  Then stop and wait.
+- A clear change of what is there: ask nothing. Ask only when two readings give different results and the wrong one costs
+  the person work.
 - Skip the process only when the person says so explicitly, for example "skip the process and just implement".
 - A step: `se <step>` tells you what to write; write it; then `se <step>` again commits it. Then
   `se state` names the next step.
