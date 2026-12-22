@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 )
 
 // Process is this program as a process on this machine (sio.Process). Ported from the hub's own start (HUB1.1),
@@ -13,19 +12,6 @@ import (
 type Process struct{}
 
 func (Process) Exe() (string, error) { return os.Executable() }
-
-// Installed gives the path of this program with its links resolved: the file of the installed copy that runs
-// (TL1.1 L3). A link that cannot be resolved gives the path as it is.
-func (p Process) Installed() (string, error) {
-	exe, err := p.Exe()
-	if err != nil {
-		return "", err
-	}
-	if real, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = real
-	}
-	return exe, nil
-}
 
 func (Process) Pid() int { return os.Getpid() }
 

@@ -41,9 +41,6 @@ type Line struct {
 	Terminal func(io.Reader) bool
 	// ReadFile reads the file of a word @<path> (RG1.7). nil: no file can be read.
 	ReadFile func(path string) ([]byte, error)
-	// Side runs a side tool (TL1.1): the command tool <name> [words] runs the tool name with the words after it and
-	// gives its exit code. An error that is sio.ErrNotImplemented is "not built yet". nil: this run has no launcher.
-	Side func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
 }
 
 // Here answers a request in the process of the caller: an act that needs the caller's folder, its chat or its terminal.
@@ -93,9 +90,6 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if slices.ContainsFunc(rest, HelpWord) {
 		fmt.Fprint(stdout, Help(t))
 		return 0, true
-	}
-	if strings.HasPrefix(t.Name, "tool ") { // a side tool takes its words as they are: no request, no hub (TL1.1 L2)
-		return l.side(t, rest, stdout, stderr), true
 	}
 	in, fixes, err := Input{Stdin: l.Stdin, ReadFile: l.ReadFile}.Parse(t, rest)
 	if err != nil {
@@ -475,32 +469,6 @@ func elsewhere(t resolve.Tool) *msg.Refusal {
 func notBuilt(stderr io.Writer, t resolve.Tool) int {
 	fmt.Fprintln(stderr, NotBuiltLine(t))
 	return NotBuilt.exit()
-}
-
-// side runs the side tool of the command t with the words after the command, and gives its exit code. A tool with
-// no source, and a run with no launcher, print the help, then "not built yet", exit 3 (L7 of RG1.2, TL1.1 L8).
-func (l Line) side(t resolve.Tool, rest []string, stdout, stderr io.Writer) int {
-	words := strings.Fields(t.Name)[1:]
-	code, err := 0, error(&msg.Refusal{Cause: "not built yet: this run of se has no launcher of side tools",
-		Expectation: "the command line builds and runs the side tool from tools/" + words[0] + "/ of SE's copy (TL1.1)",
-		Remedy:      "run the command from the se program"})
-	if l.Side != nil {
-		code, err = l.Side(words[0], append(slices.Clone(words[1:]), rest...), l.Stdin, stdout, stderr)
-	}
-	if err != nil && (l.Side == nil || errors.Is(err, sio.ErrNotImplemented)) {
-		var r *msg.Refusal
-		if !errors.As(err, &r) {
-			r = &msg.Refusal{Cause: "not built yet: " + err.Error(), Expectation: "the command line runs the side tool",
-				Remedy: "se -h lists the commands"}
-		}
-		fmt.Fprint(stdout, Help(t))
-		fmt.Fprintln(stderr, "se: not implemented: "+t.Name+": "+line(r))
-		return NotBuilt.exit()
-	}
-	if err != nil {
-		return refuse(stderr, err)
-	}
-	return code
 }
 
 // NotBuiltLine is the line of a tool whose element is not built yet: se: not implemented: <name>: <cause>;

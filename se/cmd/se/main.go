@@ -28,7 +28,6 @@ import (
 	"se/internal/module"
 	"se/internal/resolve"
 	"se/internal/settings"
-	"se/internal/tools"
 	"se/internal/vc"
 	"se/internal/work"
 )
@@ -68,7 +67,6 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		home = env["USERPROFILE"]
 	}
 	install := home + "/.se"
-	copyDir := seCopy()
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	vc := &vcs.Real{Dir: top, Local: owned.Local}
 	*opened = append(*opened, vc)
@@ -78,7 +76,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 			Clock: clock.Real{}},
 		VCS:      vc,
 		Identity: vcs.RealIdentity{},
-		Programs: programs.Real{Dir: top, Hub: h.ChildEnv, Tools: filepath.Join(copyDir, filepath.FromSlash(tools.Cache))},
+		Programs: programs.Real{Dir: top, Hub: h.ChildEnv},
 		Harness:  harness.NewReal(top, env),
 		Clock:    clock.Real{},
 		OS:       osdoor.Real{},
@@ -89,22 +87,9 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Dir:      dir,
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env, opened, static) },
-		Copy:     copyDir,
-		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
-			Temp: os.TempDir()}, Clock: clock.Real{}},
-		Hub:     h,
-		Answers: localdoor.Answers,
+		Hub:      h,
+		Answers:  localdoor.Answers,
 	}
-}
-
-// seCopy gives the folder of the copy of SE that runs: the folder above the folder of this program (TL1.1 L3). Its
-// tools/ holds the side tools, whatever the current folder is.
-func seCopy() string {
-	exe, err := programs.Process{}.Installed()
-	if err != nil {
-		return ""
-	}
-	return tools.CopyOf(exe)
 }
 
 // seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so

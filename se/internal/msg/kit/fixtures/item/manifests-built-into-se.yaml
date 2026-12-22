@@ -616,7 +616,6 @@
       - internal/cli
       - cmd/se
       - internal/app
-      - internal/tools
     commands: []
     element: shell
     help: []
@@ -722,7 +721,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: 712f3ef90b47
+  hash: "672900493311"
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item

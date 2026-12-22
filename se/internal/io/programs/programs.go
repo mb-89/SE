@@ -13,7 +13,6 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"sync"
 
 	sio "se/internal/io"
 )
@@ -45,8 +44,6 @@ type Real struct {
 	List []string // nil: the default List
 	Dir  string
 	Env  []string
-	// Tools is the cache of built side tools (absolute): Tool runs only a program inside it (TL1.1 L7). "": none.
-	Tools string
 	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program started gets them in
 	// place of inherited ones (HUB1.2 finding, PR1 P6).
 	Hub func() map[string]string
@@ -82,35 +79,6 @@ func exitOf(err error) (int, error) {
 		return x.ExitCode(), nil
 	}
 	return 0, err
-}
-
-// Tool: see sio.Programs. The program's own name is its file name; the build is SE's, so no list holds it.
-func (r Real) Tool(path string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
-	if err := inCache(r.Tools, path); err != nil {
-		return 0, err
-	}
-	c, err := r.command(filepath.Base(path), path, args, nil)
-	if err != nil {
-		return 0, err
-	}
-	c.Dir = "" // the caller's own folder: a side tool runs where the person called it (F62.a)
-	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
-	return exitOf(c.Run())
-}
-
-// inCache refuses a path that is not a file below the tool cache: a relative path, a path that climbs out with ..,
-// the cache itself, and any path where the door has no cache (TL1.1 L7).
-func inCache(cache, p string) error {
-	refused := &sio.Refused{Msg: p + " is not a program in the tool cache of SE (" + cache + "); se tool runs only the " +
-		"side tools it built"}
-	if cache == "" || !filepath.IsAbs(cache) || !filepath.IsAbs(p) {
-		return refused
-	}
-	rel, err := filepath.Rel(filepath.Clean(cache), filepath.Clean(p))
-	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return refused
-	}
-	return nil
 }
 
 // Terminal: see sio.Programs. stdin is a terminal when it is a file with terminal settings, such as os.Stdin in a
@@ -258,22 +226,15 @@ type Fake struct {
 	Interactives []string // the command lines run with the terminal handed over
 	sealing      bool     // a Sealed call is running: a taught program reads it with InSealed
 	Detached     [][]string
-	// Tools is the cache of built side tools: Tool runs only a program inside it. ToolLines are the command lines
-	// Tool ran (the path, then the arguments).
-	Tools     string
-	ToolLines []string
-	tools     map[string]Program
-	mu        *sync.Mutex // ToolLines
-	lines     map[string]sio.Result
-	programs  map[string]Program
-	missing   map[string]bool
+	lines        map[string]sio.Result
+	programs     map[string]Program
+	missing      map[string]bool
 	// GOOS is the system the fake stands for, for File: "" is a system with no suffix.
 	GOOS string
 }
 
 func NewFake() *Fake {
-	return &Fake{lines: map[string]sio.Result{}, programs: map[string]Program{}, missing: map[string]bool{},
-		tools: map[string]Program{}, mu: &sync.Mutex{}}
+	return &Fake{lines: map[string]sio.Result{}, programs: map[string]Program{}, missing: map[string]bool{}}
 }
 
 // Line is the command line as the fake keys it: the name and the arguments, joined by spaces.
@@ -324,27 +285,6 @@ func write(r sio.Result, stdout, stderr io.Writer) {
 	if stderr != nil {
 		_, _ = io.WriteString(stderr, r.Stderr)
 	}
-}
-
-// TeachTool gives the program that answers Tool for every built program of that file name (a path ends in /name).
-func (f *Fake) TeachTool(name string, p Program) { f.tools[name] = p }
-
-// Tool answers as the taught tool does, with the stdin Terminal, and keeps the command line in ToolLines. It
-// refuses a path outside Tools as Real does. Calls at the same time are safe.
-func (f *Fake) Tool(path string, args []string, _ io.Reader, stdout, stderr io.Writer) (int, error) {
-	if err := inCache(f.Tools, path); err != nil {
-		return 0, err
-	}
-	p, ok := f.tools[filepath.Base(path)]
-	if !ok {
-		return 0, notTaught(Line(path, args))
-	}
-	r := p(args, Terminal)
-	f.mu.Lock()
-	f.ToolLines = append(f.ToolLines, Line(path, args))
-	f.mu.Unlock()
-	write(r, stdout, stderr)
-	return r.Exit, nil
 }
 
 // Terminal answers true but for a headless fake.

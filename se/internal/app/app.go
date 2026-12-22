@@ -26,7 +26,6 @@ import (
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
-	side "se/internal/tools"
 	"se/internal/vc"
 )
 
@@ -213,9 +212,6 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Answered: answeredBy(daemonRequests()), Here: here(x, "cli")}
 	if x.Harness != nil { // an agent's shell call is the agent's
 		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
-	}
-	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)
-		l.Side = side.Launcher{Copy: x.Copy, Files: x.CopyFiles, Programs: x.Programs}.Launch
 	}
 	return l, nil
 }

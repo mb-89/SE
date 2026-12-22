@@ -658,7 +658,7 @@ package msg
 
 not_commands: {
 	check: "the start report and se check stay only if spike SP6 fails (DEC-U4); no request until then"
-	tool:  "side tools run standalone, without a session and outside the hub (F62.b); se tool builds and runs them and sends no request"
+	tool:  "side tools run standalone, without a session and outside the hub (F62.b); SE has none yet"
 }
 
 // ---------------------------------------------------------------------------------------------------------------
