@@ -37,7 +37,8 @@ not change.
 se/RUNME.cmd setup install --git-name "Trial" --git-email trial@example.com < /dev/null
 ```
 
-It builds SE. That takes one to two minutes, and for most of it nothing new shows. Then you see three lines:
+It builds SE. You may see lines that start with `go: downloading`, then nothing new for up to two minutes. At the end
+you see three lines:
 
 - `Git identity saved: Trial ...`: this is the Git of the new home. Your own Git settings do not change.
 - `SE 7.2.0 installed for claude`.
@@ -61,6 +62,7 @@ Claude Code does not know this home, so it asks what it asks each new user:
 
 You then see an input line. Above it is SE's status bar: `SE7`, seven letters with `??`, and `no project here yet: say
 what you want to build`. The `??` are right: the letters count notes and findings, and there is no project to count in.
+`[+]` opens more lines of the bar; you do not need it.
 
 ## 5. Say what you want
 
@@ -70,20 +72,22 @@ Type this and press Enter, or type a small wish of your own:
 I want a small command that tells me how many days are left until a date. I type the date and it prints the number.
 ```
 
-From now on Claude Code itself stops and asks before each command that the agent runs. There are about ten such
-questions, the first one maybe at once. `1. Yes` is marked each time: press Enter. A long command shows only its start,
-and Claude Code may add a note that it cannot check a part of it. In this trial both are normal.
+From now on Claude Code itself stops and asks before most commands that the agent runs. There are five to ten such
+questions, the first one maybe at once. `1. Yes` is marked each time: press Enter. A long command shows only a part of
+itself, and Claude Code may add a note such as `Parser skipped input`: it cannot check a part of the command. In this
+trial both are normal.
 
 What you see from the agent:
 
 1. One round of questions, each with its own proposal. One of them is the name of the project.
 2. Type `yes to all` and press Enter. A grey text in the input line is only a hint: type over it.
 3. It makes the project here and works through need, shape, red, build and acceptance. It may do two of them in one
-   command, or one of them again. In "red" the tests must fail: a line that says "failed" there is right.
+   command, or one of them again. In "red" the tests must fail, so a line that says
+   "failed" is right. You may also see only `Ran 5 shell commands`.
 4. At the end it says that the tool works, how to start it, and "Nothing is needed from you."
 
-This takes two to five minutes, with your answers. The agent may offer a command that puts the tool on your PATH. Say no
-in the trial.
+This takes one to five minutes, with your answers. The agent may show a command that puts the tool on your PATH. Do not
+run it in the trial.
 
 ## 6. Look at the result
 
@@ -101,7 +105,8 @@ If Git shows its list in a pager, press `q`. You see:
 - `ls`: the folders `docs`, `src` and `tests`, the settings file `se.yaml`, and maybe a `README.md` or others.
 - `git log`: one commit for the new project and at least one for each of the five steps.
 - `se state`: a line that starts with `green: need, shape, red, build, acceptance`.
-- `se status`: the name of the project and the counts. `E 0 C 0` says that there is no error.
+- `se status`: the name of the project and the counts. `E 0 C 0` says that there is no error. `Q ?` and `S ?` stay: they
+  count things that a small project does not have.
 
 Now run your tool with the command that the agent named.
 

@@ -64,6 +64,8 @@ How you work:
   later and no example, write the requirement at once as they said it, with its check still open, and ask for one
   example, with your proposal. Run `se check` on the file: SE then warns until the example stands there. End no step
   and build nothing for it before the answer.
+- Write no name of a person into a file unless the person gave it for that: say the role, such as "a test engineer". What
+  you know of the person from elsewhere, such as their account, stays out of the project.
 - A choice of the person goes into the output of the step at once, with the options and the reason they gave.
 - Where the input leaves open only how to read it, take the reading the project's records support. A change record
   names the items it changes, in its `changes:` list. Then write your proposal into the output as an assumption, and
