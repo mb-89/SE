@@ -217,12 +217,6 @@
   v: 1
   value: ~/.se/private.local
 - by: se
-  key: project.before
-  source: default
-  type: settings
-  v: 1
-  value: ""
-- by: se
   key: project.name
   source: default
   type: settings

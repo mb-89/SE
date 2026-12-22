@@ -2247,9 +2247,6 @@
         text: the project's name, as the status bar and se status show it; empty shows no name
         topic: project.name
       - kind: parameter
-        text: the last commit before SE came into a project that was there already. The files of that commit keep their own form - SE's rules on prose, form lines and serves lines find nothing in them. se new sets it; empty is a project that began with SE
-        topic: project.before
-      - kind: parameter
         text: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
         topic: component.release-notes
       - kind: guard
@@ -2295,11 +2292,6 @@
         default: ""
         help: the project's name, as the status bar and se status show it; empty shows no name
         key: project.name
-        type: text
-      - core: true
-        default: ""
-        help: the last commit before SE came into a project that was there already. The files of that commit keep their own form - SE's rules on prose, form lines and serves lines find nothing in them. se new sets it; empty is a project that began with SE
-        key: project.before
         type: text
       - default: "on"
         help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
@@ -2372,7 +2364,7 @@
         name: settings.agent-change
         remedy: tell the person to type /se-config
     title: Settings
-  hash: ecc9e400864a
+  hash: bdd6a4e885ad
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item

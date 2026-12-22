@@ -520,12 +520,6 @@
    },
    {
     "file": {
-     "path": "docs/reqs/R1.md",
-     "text": "---\nid: R1\nkind: story\n---\n"
-    }
-   },
-   {
-    "file": {
      "path": "src/extra.go",
      "text": "package extra\n\nfunc Extra() {}\n"
     }

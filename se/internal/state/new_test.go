@@ -54,32 +54,6 @@ func TestNewInsideARepository(t *testing.T) {
 	}
 }
 
-// se new in a repository with commits notes the last one: the files that it holds are older than SE. A new project, and a
-// repository with no commit, has none.
-func TestNewNotesTheCommitBeforeSE(t *testing.T) {
-	x, tree, g := project(t, "work")
-	_ = tree.Seed("se.yaml", []byte("runme:\n  x: 1\n"))
-	head, err := g.Head("HEAD")
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := New(x, nil)
-	b, _ := tree.Read("se.yaml")
-	if a.Kind != cli.Done || !strings.Contains(a.Result, BeforeKey) || !strings.Contains(string(b), "before: "+head.ID+"\n") {
-		t.Errorf("%+v, se.yaml:\n%s\nwant the commit %s", a, b, head.ID)
-	}
-	if a := New(x, nil); strings.Contains(a.Result, BeforeKey) {
-		t.Errorf("a second se new: %+v; want nothing about the commit", a)
-	}
-	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	n := vcs.NewFake(fs)
-	n.Init("main")
-	a = New(sio.IO{Files: fs, VCS: n}, nil)
-	if b, _ := fs.Read("se.yaml"); a.Kind != cli.Done || strings.Contains(string(b), "before") {
-		t.Errorf("no commit yet: %+v, se.yaml:\n%s", a, b)
-	}
-}
-
 // A .gitignore with Windows line ends has the lines of SE too: a second se new adds nothing.
 func TestNewReadsWindowsLineEnds(t *testing.T) {
 	x, tree, _ := project(t, "work")

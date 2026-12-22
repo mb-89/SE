@@ -23,15 +23,16 @@ import (
 // checkpoint) or `se check --all` (every file of the tree: committed, and untracked but not ignored). With
 // `--release` it reads the project settings and the defaults only, never a chat's (Q9: E8 at release). A relative
 // path is the working folder's. A path outside the repository, or one that is not there, is refused (a file that is
-// gone with open findings is checked: they close). `se check --trace` tells what each requirement stands at
-// (traceCheck). One path that no check reads is not built yet.
+// gone with open findings is checked: they close). A folder stands for the files below it, and the ID of a rule
+// narrows the answer to its findings: of every file, or of the paths named with it. Many findings come as a count per rule
+// (grouped). `se check --trace` tells what each requirement stands at (traceCheck). One path that no check reads is not built yet.
 func Check(x sio.IO, args []string) cli.Answer {
-	const usage = "se check <path>, se check --changed, se check --all [--release] or se check --trace"
+	const usage = "se check <path>, se check <rule> [<path>], se check --changed, se check --all [--release] or se check --trace"
 	if len(args) > 0 && args[0] == "--trace" {
 		return traceCheck(x, args[1:])
 	}
-	var paths []string
-	var changed, all, release bool
+	var paths, rules []string
+	var changed, all, release, folder bool
 	for _, a := range args {
 		switch a {
 		case "--changed":
@@ -44,6 +45,10 @@ func Check(x sio.IO, args []string) cli.Answer {
 			if strings.HasPrefix(a, "-") {
 				return cli.Refuse("unknown option "+a, usage)
 			}
+			if levels()[a] != "" { // the ID of a rule: only its findings
+				rules = append(rules, a)
+				continue
+			}
 			p, err := x.Files.Rel(x.Path(a))
 			if err != nil {
 				return cli.Refuse(err.Error(), "check a file of the repository: "+usage)
@@ -51,10 +56,25 @@ func Check(x sio.IO, args []string) cli.Answer {
 			paths = append(paths, p)
 		}
 	}
+	all = all || len(rules) > 0 && !changed && len(paths) == 0
 	if n := len(slices.DeleteFunc([]bool{changed, all, len(paths) > 0}, func(b bool) bool { return !b })); n != 1 {
 		return cli.Refuse("name the files to check once", usage)
 	}
-	for _, p := range paths {
+	for _, p := range slices.Clone(paths) {
+		if isDir(x.Files, p) {
+			tree, err := Tree(x.VCS)
+			if err != nil {
+				return cli.Fail("cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+			}
+			folder = true
+			paths = slices.DeleteFunc(paths, func(q string) bool { return q == p })
+			for _, q := range tree {
+				if p == "." || strings.HasPrefix(q, p+"/") {
+					paths = append(paths, q)
+				}
+			}
+			continue
+		}
 		if exists(x.Files, p) {
 			continue
 		}
@@ -84,7 +104,10 @@ func Check(x sio.IO, args []string) cli.Answer {
 	if all {
 		run = Whole
 	}
-	res, err := run(x, chat, paths)
+	var res Result
+	if len(paths) > 0 || all { // no path stands for every path
+		res, err = run(x, chat, paths)
+	}
 	var nw state.Newer
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
@@ -94,11 +117,25 @@ func Check(x sio.IO, args []string) cli.Answer {
 	case err != nil:
 		return cli.Fail("cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
 	}
+	if len(rules) > 0 {
+		res = res.of(rules)
+	}
 	a := cli.Result(res.summary())
-	if changed || all {
+	if changed || all || folder {
 		a = cli.Result(fmt.Sprintf("checked %d files: ", res.Read) + res.summary())
 	}
 	return res.Tell(a)
+}
+
+// of gives the part of r that the rules made.
+func (r Result) of(rules []string) Result {
+	r.Found = slices.DeleteFunc(slices.Clone(r.Found), func(f Finding) bool { return !slices.Contains(rules, f.Rule) })
+	r.Missed = slices.Clone(r.Missed)
+	for i := range r.Missed {
+		r.Missed[i].Rules = slices.DeleteFunc(slices.Clone(r.Missed[i].Rules), func(id string) bool { return !slices.Contains(rules, id) })
+	}
+	r.Missed = slices.DeleteFunc(r.Missed, func(m Missed) bool { return len(m.Rules) == 0 })
+	return r
 }
 
 // nearest names the files of its folder that are close to the missing path p, as the working folder reaches them,
@@ -273,6 +310,13 @@ func Whole(x sio.IO, chat string, ps []string) (Result, error) {
 // paths runs the checks of ps in this process; without tree, the rules that read the whole tree do not run (after a tool
 // call, Q1). whole says that ps is the whole tree.
 func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error) {
+	res, err := unfolded(x, chat, ps, tree, whole)
+	res.fold()
+	return res, err
+}
+
+// unfolded is paths with a finding for each code file of a project with no item: the caller folds them (fold).
+func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error) {
 	t := newRun(x)
 	res, err := t.checkAll(chat, ps, tree)
 	if err != nil {
@@ -283,8 +327,11 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 		if err != nil {
 			return Result{}, errors.Join(err, t.flush(false))
 		}
-		t.kept = append(t.kept, fs...)
-		t.kept = append(t.kept, res.left())
+		code, err := res.folded()
+		if err != nil {
+			return Result{}, errors.Join(err, t.flush(false))
+		}
+		t.kept = append(append(t.kept, fs...), code, res.left())
 	}
 	return res, t.flush(whole)
 }
@@ -433,9 +480,6 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 			f.Rule, f.Path, f.Severity = proseRule, p, severity
 			found = append(found, f)
 		}
-		if len(found) > 0 && t.older(proseRule, p) {
-			found = []Finding{}
-		}
 	}
 	if t.se() {
 		if err := t.keep(p, []string{toolRule, proseRule}, found); err != nil {
@@ -452,7 +496,6 @@ type rule struct {
 	reads func(p string) bool
 	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
 	tree  bool                                                      // it asks the item index, or reads the tree
-	form  bool                                                      // it asks for a form of SE, which a file from before SE does not have (older)
 	whole bool                                                      // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
 }
 
@@ -461,15 +504,15 @@ func fileRules(formats map[string]string) []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
 	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
-		{id: "des-004", reads: contracts, find: noUsers, form: true},
-		{id: "se-002", form: true, reads: func(p string) bool { return formatOf(formats, p) != "" },
+		{id: "des-004", reads: contracts, find: noUsers},
+		{id: "se-002", reads: func(p string) bool { return formatOf(formats, p) != "" },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
 		{id: "doc-001", reads: md, find: brokenLinks},
 		{id: "tpl-001", reads: md, find: templateGap},
 		{id: "mod-001", reads: isCode, find: blockUse},
 		{id: "tst-003", reads: isCode, find: staleSuite},
 		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
-		{id: "tst-002", reads: contracts, find: untested, tree: true, form: true},
+		{id: "tst-002", reads: contracts, find: untested, tree: true},
 		{id: "ids-001", reads: md, find: duplicateID, tree: true},
 		{id: "ids-002", reads: md, find: notTaken, tree: true},
 	}
@@ -546,17 +589,13 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 		if !on {
 			continue
 		}
-		fs := r.find(t.x, t, p, b)
-		if len(fs) > 0 && r.form && t.older(r.id, p) {
-			continue
-		}
-		for _, f := range fs {
+		for _, f := range r.find(t.x, t, p, b) {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
 			found = append(found, f)
 		}
 	}
 	if t.se() {
-		err = t.keep(p, ids, found)
+		err = t.keep(p, ids, alone(found))
 	}
 	return found, true, err
 }
@@ -598,6 +637,9 @@ func (r Result) summary() string {
 		n += len(m.Rules)
 	}
 	head, rest, more := strings.Cut(summary(r.Found), "\n")
+	if short := grouped(r.Found); short != "" {
+		rest = short
+	}
 	head += leftOut(n)
 	if more {
 		head += "\n" + rest

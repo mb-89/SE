@@ -54,7 +54,7 @@ type Owner struct {
 	suites  map[string]bool              // the I/O modules, by name: whether the suite of each is stale
 	head    string                       // the commit at which findings that rest on the history were made
 	due     map[string]bool              // the files to check: true also when their bytes are the same
-	left    *keptFile                    // the rules that the tree leaves out, as kept last; nil: a check of the whole tree goes
+	left    []keptFile                   // the rules that the tree leaves out, as kept last; nil: a check of the whole tree goes
 	bad     map[string]error             // the files whose last check failed
 	said    string                       // the cause in the owner's finding, "" for none
 	trace   *graph                       // the trace of the files; nil: a file with a node changed
@@ -183,15 +183,19 @@ func (o *Owner) leave() error {
 	}
 	var res Result
 	for _, p := range slices.Sorted(maps.Keys(o.files)) {
-		res.add(Result{Missed: o.files[p].res.Missed})
+		one := o.files[p].res
+		res.add(Result{Missed: one.Missed, Found: slices.DeleteFunc(slices.Clone(one.Found), func(f Finding) bool { return f.Remedy != noItem })})
 	}
-	now := res.left()
-	if o.left != nil && reflect.DeepEqual(*o.left, now) {
+	code, err := res.folded()
+	if err != nil {
+		return err
+	}
+	now := []keptFile{res.left(), code}
+	if o.left != nil && reflect.DeepEqual(o.left, now) {
 		return nil
 	}
-	err := keepAll(o.x, []keptFile{now}, o.left == nil)
-	if err == nil {
-		o.left = &now
+	if err = keepAll(o.x, now, o.left == nil); err == nil {
+		o.left = now
 	}
 	return err
 }
@@ -619,7 +623,9 @@ func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
 	t := newRun(o.x)
 	t.project = o.project
 	if !maps.Equal(levelsIn(t.layers(chat)), levelsIn(t.layers(""))) { // in this order: the project keeps its own levels
-		return t.checkAll(chat, ps, true) // for this answer: the findings that SE keeps are at the levels of the project
+		res, err = t.checkAll(chat, ps, true) // for this answer: the findings that SE keeps are at the levels of the project
+		res.fold()
+		return res, err
 	}
 	var due, other []string
 	for _, p := range ps {
@@ -636,7 +642,7 @@ func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
 		o.tell(o.failure())
 	}
 	if len(other) > 0 {
-		if res, err = paths(o.x, chat, other, true, false); err != nil {
+		if res, err = unfolded(o.x, chat, other, true, false); err != nil {
 			return res, err
 		}
 	}
@@ -645,6 +651,7 @@ func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
 			res.add(f.res)
 		}
 	}
+	res.fold()
 	return res, nil
 }
 

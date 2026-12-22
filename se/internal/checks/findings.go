@@ -183,6 +183,11 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 			r.Found = append(r.Found, f)
 		}
 	}
+	for _, f := range r.Found { // the code of a project with no item, when a person made that an error: it is kept for the whole tree
+		if f.Path == codePath && (f.Severity == "error" || f.Severity == "critical") {
+			r.Blocking = append(r.Blocking, f)
+		}
+	}
 	stop = slices.DeleteFunc(stop, func(f Finding) bool { return slices.Contains(changed, f.Path) })
 	for _, f := range append(o.Findings, stop...) {
 		mine := slices.Contains(changed, f.Path)

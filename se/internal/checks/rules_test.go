@@ -90,10 +90,11 @@ func TestTraces(t *testing.T) {
 	}
 }
 
-// trc-001: in a project that holds no item and no module, such as one that was there before SE, code has nothing to trace to.
+// trc-001: the code of a project that holds no item and no module is one finding with a count, for all has one cause.
 func TestNoItemNoTrace(t *testing.T) {
+	const bare = "the project has no item, so nothing says what its code is for: 1 code file with no serves line, such as app.py"
 	x := ruleWorld(t, map[string]string{"app.py": "x = 1\n", "b.py": "# serves: R9\nx = 1\n", "README.md": "# App\n"})
-	for p, want := range map[string]string{"app.py": "", "b.py": "trc-001:b.py serves nothing (no item R9)"} {
+	for p, want := range map[string]string{"app.py": "trc-001:" + bare, "b.py": "trc-001:b.py serves nothing (no item R9)"} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q, want %q", p, got, want)
 		}

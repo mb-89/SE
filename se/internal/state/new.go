@@ -15,10 +15,6 @@ import (
 	"se/internal/settings"
 )
 
-// BeforeKey is the setting with the last commit before SE came into a project that was there already. Its files keep their
-// own form: SE's rules of form find nothing in them. se new sets it.
-const BeforeKey = "project.before"
-
 // Starter writes the files of another element that an SE project lacks, in the project's folder, and gives the
 // paths it wrote (CR-8 H2; none since Vale went, CR-13 #829).
 type Starter func(f sio.Files) ([]string, error)
@@ -50,7 +46,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	fs, err := x.Files.In(name)
 	var paths []string
 	if err == nil {
-		paths, err = missing(fs, name, "", starters)
+		paths, err = missing(fs, name, starters)
 	}
 	if err != nil {
 		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", "remove "+name+", then se new "+name)
@@ -79,11 +75,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	if !InRepo(x.VCS) {
 		return cli.Refuse("not in a Git repository", "se new <name> makes a new project in a new folder")
 	}
-	before := ""
-	if c, err := x.VCS.Head("HEAD"); err == nil {
-		before = c.ID
-	}
-	paths, err := missing(x.Files, folder(x), before, starters)
+	paths, err := missing(x.Files, folder(x), starters)
 	switch {
 	case err != nil:
 		return cli.Fail("cannot write the files of the project ("+err.Error()+")", "se new again")
@@ -94,11 +86,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	if len(paths) == 1 {
 		them = "it"
 	}
-	old := ""
-	if before != "" && slices.Contains(paths, projectFile) {
-		old = "; the files of " + before[:min(7, len(before))] + " keep their own form (" + BeforeKey + ")"
-	}
-	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + old)
+	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them)
 }
 
 // folder gives the name of the repository's top folder, from the folder of the call and its path in the repository.
@@ -110,9 +98,9 @@ func folder(x sio.IO) string {
 	return path.Base(top)
 }
 
-// marked gives se.yaml with the key project:, which marks an SE project (sio.MarkOf), the project's name and the commit
-// before SE came (BeforeKey), "" for none. What the file holds stays as it is: it can hold sections of other tools.
-func marked(old []byte, name, before string) ([]byte, error) {
+// marked gives se.yaml with the key project:, which marks an SE project (sio.MarkOf), and the project's name. What the
+// file holds stays as it is: it can hold sections of other tools.
+func marked(old []byte, name string) ([]byte, error) {
 	text := string(old)
 	if strings.TrimSpace(text) == "{}" {
 		text = ""
@@ -121,21 +109,15 @@ func marked(old []byte, name, before string) ([]byte, error) {
 		text += "\n"
 	}
 	v, err := yaml.Marshal(name)
-	text += "project:\n  name: " + string(v)
-	if before != "" && err == nil {
-		v, err = yaml.Marshal(before) // an id of digits alone needs its quotes
-		text += "  # SE came after this commit: the files that it holds keep their own form\n  before: " + string(v)
-	}
-	return []byte(text), err
+	return []byte(text + "project:\n  name: " + string(v)), err
 }
 
 // missing writes what the project name in f lacks: the key project: of se.yaml, the .gitignore with the machine-local
-// files of C41 (a .gitignore there gets the lines it lacks), and the files of the starters. before is the commit before SE
-// came, "" for a new project. It gives the paths it wrote.
-func missing(f sio.Files, name, before string, starters []Starter) ([]string, error) {
+// files of C41 (a .gitignore there gets the lines it lacks), and the files of the starters. It gives the paths it wrote.
+func missing(f sio.Files, name string, starters []Starter) ([]string, error) {
 	var paths []string
 	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
-		b, err := marked(b, name, before)
+		b, err := marked(b, name)
 		if err == nil {
 			err = f.Write(projectFile, b, settings.ModuleName)
 		}

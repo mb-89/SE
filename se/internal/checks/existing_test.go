@@ -7,74 +7,79 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/files"
-	"se/internal/io/vcs"
-	"se/internal/state"
 )
 
-// oldFiles are the files of a project that lived without SE: its own forms at the places that SE uses too, a comment that
-// is no trace, and a contracts.json of another tool.
+// oldFiles are the files of a project that lived without SE: its own forms at the places that SE uses too, and long
+// sentences.
 func oldFiles() map[string]string {
-	return map[string]string{
-		"docs/decisions/0001-use-go.md": "# Use Go\n\nWe use Go.\n",
-		"docs/raid.md":                  "# Raid\n\n" + strings.Repeat("word ", 60) + "end.\n",
-		"docs/guide.md":                 "# Guide\n\n" + strings.Repeat("word ", 60) + "end.\n",
-		"api/contracts.json":            `{"contracts": {"C1": {"uses": ["a"]}}}`,
-		"a/a.go":                        "package a\n",
-		"a/b.go":                        "// serves: static files\npackage a\n",
+	fs := map[string]string{"docs/decisions/0001-use-go.md": "# Use Go\n\nWe use Go.\n", "README.md": "[gone](gone.md)\n"}
+	for i := range 30 {
+		fs[fmt.Sprintf("docs/%s/p%02d.md", []string{"guide", "guide", "api"}[i%3], i)] = strings.Repeat(strings.Repeat("word ", 30)+"end.\n\n", 2)
+		fs[fmt.Sprintf("src/f%02d.go", i)] = "package src\n"
 	}
+	return fs
 }
 
-// A project that was there before SE keeps the form of its old files: its first check finds nothing, also with an item
-// in the project. A file that comes later has the form of SE.
-func TestFilesFromBeforeSEKeepTheirForm(t *testing.T) {
+// Every rule holds for every file from the first check on, also in a project that was there before SE. The answer can be
+// read: the rules with the most findings first, some examples, the folders, and what to run next.
+func TestTheFirstCheckOfAnOldProject(t *testing.T) {
 	x := ruleWorld(t, oldFiles())
-	tree, g := x.Files.(*files.Fake), x.VCS.(*vcs.Fake)
-	before, err := g.Head("HEAD")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = tree.Seed("reqs/R1.md", []byte("---\nid: R1\nkind: story\n---\n"))
-	if a := Check(x, []string{"--all"}); !strings.Contains(a.Result, "se-002") || !strings.Contains(a.Result, "trc-001") {
-		t.Fatalf("a project that began with SE: %s; want its findings", a.Result)
-	}
-	_ = tree.Seed("se.yaml", []byte("project:\n  name: old\n  before: "+before.ID+"\n"))
-	if a := Check(x, []string{"--all"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "checked 7 files: 0 findings") {
-		t.Errorf("the first check: %+v; want no finding", a)
-	}
-	for p, want := range map[string]string{"docs/decisions/0002-new.md": "se-002", "a/new.go": "trc-001", "b/contracts.json": "tst-002"} {
-		text := "text\n"
-		if p == "b/contracts.json" {
-			text = oldFiles()["api/contracts.json"]
-		}
-		_ = tree.Seed(p, []byte(text))
-		if got := rulesOf(t, x, p); !strings.Contains(got, want) {
-			t.Errorf("%s, a new file: %q; want %s", p, got, want)
-		}
-	}
-	_ = tree.Seed("a/a.go", []byte("// serves: REQ-7K3MQ\npackage a\n"))
-	if got := rulesOf(t, x, "a/a.go"); !strings.Contains(got, "no item REQ-7K3MQ") {
-		t.Errorf("an old file with a trace of SE to no item: %q; want trc-001", got)
-	}
-}
-
-// A clone that lacks the commit before SE says so once: it cannot tell the old files, and it is no reason to stop.
-func TestNoCommitFromBeforeSE(t *testing.T) {
-	x := ruleWorld(t, oldFiles())
-	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("project:\n  name: old\n  before: "+strings.Repeat("5", 40)+"\n"))
 	a := Check(x, []string{"--all"})
-	if a.Kind != cli.Done || len(a.Warnings) != 2 || !strings.Contains(a.Warnings[0].Cause+a.Warnings[1].Cause, state.BeforeKey+" is missing") {
-		t.Errorf("%+v; want a warning that names %s", a, state.BeforeKey)
+	ls := strings.Split(a.Result, "\n")
+	if a.Kind != cli.Done || len(ls) > 25 || ls[0] != "checked 62 files: 63 findings, 2 rules not checked" || !strings.HasPrefix(ls[1], "60 doc-003 warning in 30 files; ") {
+		t.Fatalf("%d lines:\n%s", len(ls), a.Result)
+	}
+	for _, want := range []string{"  where: docs/guide 40, docs/api 20", "1 doc-001 warning; se help", "1 se-002 error; se help",
+		"1 trc-001 warning; se help", "30 code files with no serves line, such as src/f00.go", "for example: se check doc-003 docs/api"} {
+		if !strings.Contains(a.Result, want) {
+			t.Errorf("no %q in:\n%s", want, a.Result)
+		}
+	}
+	for _, c := range []struct{ args, first, has string }{
+		{"doc-003 docs/api", "checked 10 files: 20 findings", "docs/api/p02.md:1: doc-003 warning"},
+		{"docs/decisions", "checked 1 files: 1 finding", "docs/decisions/0001-use-go.md:1: se-002 error"},
+		{"se-002", "checked 62 files: 1 finding", "se-002 error"},
+		{"mod-001 src", "checked 30 files: 0 findings, 1 rule not checked", ""},
+	} {
+		a := Check(x, strings.Fields(c.args))
+		if first, _, _ := strings.Cut(a.Result, "\n"); a.Kind != cli.Done || first != c.first || !strings.Contains(a.Result, c.has) {
+			t.Errorf("se check %s: %+v; want %q with %q", c.args, a, c.first, c.has)
+		}
+	}
+	if o, err := Open(x); err != nil || len(o.Findings) != 63 {
+		t.Errorf("%d open findings, %v; want all 63", len(o.Findings), err)
 	}
 }
 
-// A modules.yaml of another tool is no list of SE's: the check goes on, and says that the two rules did not run.
+// A comment that names nothing with the form of an ID is no trace, whatever the age of its file: the file has no serves line.
+func TestACommentThatIsNoTrace(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/S1.md": "---\nid: S1\nkind: story\n---\n", "a/a.go": "// serves: static files\npackage a\n",
+		"a/b.go": "// serves: R9\npackage a\n"})
+	for p, want := range map[string]string{"a/a.go": "trc-001:a/a.go has no serves line", "a/b.go": "trc-001:a/b.go serves nothing (no item R9)"} {
+		if got := rulesOf(t, x, p); got != want {
+			t.Errorf("%s: %q; want %q", p, got, want)
+		}
+	}
+}
+
+// A modules.yaml of another tool is not SE's list, which is missing then: no rule reads it, and the check of the tree goes on.
 func TestModulesYamlOfAnotherTool(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"modules.yaml": "modules:\n  - src: a.wasm\n", "a.go": "package a\n"})
 	a := Check(x, []string{"--all"})
 	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "mod-001, tst-003 not checked") ||
-		!strings.Contains(a.Warnings[0].Cause, "of another tool") {
-		t.Errorf("%+v; want an answer with one warning", a)
+		!strings.Contains(a.Warnings[0].Cause, "of another tool") || strings.Contains(a.Result, "modules.yaml") {
+		t.Errorf("%+v; want an answer with one warning, and no finding on the file", a)
+	}
+}
+
+// A picture beside the decisions is no text, so it lacks no format line; a page beside them does.
+func TestAPictureHasNoFormatLine(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/decisions/a.png": "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", "docs/decisions/a.md": "# A\n"})
+	if got := rulesOf(t, x, "docs/decisions/a.png"); got != "" {
+		t.Errorf("the picture: %q; want nothing", got)
+	}
+	if got := rulesOf(t, x, "docs/decisions/a.md"); !strings.HasPrefix(got, "se-002:") {
+		t.Errorf("the page: %q; want se-002", got)
 	}
 }
 

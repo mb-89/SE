@@ -258,18 +258,19 @@ func TestOwnerReadsTheTreeAgain(t *testing.T) {
 	}
 }
 
-// trc-001: code with no serves line is a finding from the first item of the project on, and no more after the last one.
+// trc-001: all code with no serves line is one finding while the project has no item, and one for each file from the first
+// item on.
 func TestOwnerFollowsTheFirstItem(t *testing.T) {
-	w := newOwned(t, map[string]string{"app.py": "x = 1\n", "docs/a.md": "A.\n"})
-	if got := w.open(); len(got) != 0 {
-		t.Fatalf("a project with no item: %v", got)
+	w := newOwned(t, map[string]string{"app.py": "x = 1\n", "docs/a.md": "A.\n", "modules.yaml": "format: modules/1\nmodule: []\n"})
+	if got := w.open(); !slices.Equal(got, []string{"trc-001 the code"}) || !slices.Equal(got, w.tree()) {
+		t.Fatalf("a project with no item: %v, and a check of the tree gives %v", got, w.tree())
 	}
 	w.edit("docs/a.md", "---\nid: S1\nkind: story\n---\n")
 	if got := w.open(); !slices.Equal(got, []string{"trc-001 app.py"}) {
 		t.Errorf("with the first item: %v", got)
 	}
 	w.edit("docs/a.md", "A.\n")
-	if got := w.open(); len(got) != 0 {
+	if got := w.open(); !slices.Equal(got, []string{"trc-001 the code"}) {
 		t.Errorf("without it again: %v", got)
 	}
 }
