@@ -45,7 +45,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	defer unlock()
 	b, _ := files.Read(bookFile)
-	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), imported: map[string]bool{}}
+	a := &auth{accounts: newAccounts(loadBook(b))}
 	// JetStream keeps the values in memory only (HUB1.5, DEC-U73); no account may store a file. The server still
 	// wants a store folder: it gets jsFolder, emptied at each start, so a killed hub leaves nothing for the next.
 	store := filepath.Join(dir, jsFolder)
@@ -71,11 +71,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer nc.Close()
-	stopClaims, err := serveClaims(s, nc, a.sys)
-	if err != nil {
-		return err
-	}
-	defer stopClaims()
 	into := func(account string) (Conn, error) { // the hub's own connection: it counts as no client (S14)
 		c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
 			nats.InProcessServer(s))
@@ -373,20 +368,14 @@ func ready(s *server.Server, c sio.Clock) bool {
 // auth binds a connection to the account of its token; an unknown token is refused. A module token goes to its
 // module account (S7); the hub's own connections name their account and give the admin token as password.
 type auth struct {
-	*accounts // its mu also guards imported
-	srv       *server.Server
-	sys       string          // the token of the daemon's own connection to the system account (HUB1.7)
-	imported  map[string]bool // the workspace accounts that import the claims
+	*accounts
+	srv *server.Server
 }
 
 func (a *auth) Check(c server.ClientAuthentication) bool {
 	o := c.GetOpts()
 	t := o.Token
 	acc, ok := a.of(t)
-	if t == a.sys && a.sys != "" {
-		c.RegisterUser(&server.User{Username: "se-hub-sys", Account: a.srv.SystemAccount()})
-		return true
-	}
 	if own, found := strings.CutPrefix(o.Username, hubUser); found && o.Password == a.admin && own != "" {
 		acc, ok = own, true
 	}
@@ -402,12 +391,6 @@ func (a *auth) Check(c server.ClientAuthentication) bool {
 // The caller holds a.mu.
 func (a *auth) values(ws string) error {
 	acc, _ := a.srv.LookupOrRegisterAccount(accountOf(ws))
-	if !a.imported[acc.Name] {
-		if err := importClaims(a.srv, acc); err != nil {
-			return err
-		}
-		a.imported[acc.Name] = true
-	}
 	if acc.JetStreamEnabled() {
 		return nil
 	}

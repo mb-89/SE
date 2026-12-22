@@ -98,3 +98,47 @@ func TestRealClaimIsExclusive(t *testing.T) {
 		t.Errorf("the claim stays after its release: %v", err)
 	}
 }
+
+// restartReal kills the real hub and waits until a new one could start: the standing file names a dead process.
+func restartReal(t *testing.T, x machine) {
+	t.Helper()
+	x.kill()
+	if err := waitFor(func() bool {
+		st, err := x.m.Standing()
+		if err != nil {
+			return true
+		}
+		c, derr := x.m.Dial(st.URL, st.Admin)
+		if derr == nil {
+			c.Close()
+		}
+		return derr != nil
+	}); err != nil {
+		t.Fatal("the killed hub still answers")
+	}
+}
+
+// C-T5 (card): a client with Follow follows a restarted hub to its new port (C10).
+func TestRealClientFollowsARestartedHub(t *testing.T) {
+	x := realMachine(t)
+	r := x.m.(Real)
+	r.Follow = true
+	conn, _, err := Start(r, x.c, "ws-one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	first, _ := r.Standing()
+	restartReal(t, x)
+	other, _, err := Start(Real{Dir: r.Dir, Exe: r.Exe, Env: r.Env, Doors: r.Doors}, x.c, "ws-two") // a new hub on a new port
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if second, _ := r.Standing(); second.URL == first.URL {
+		t.Fatalf("the new hub has the old address %s", first.URL)
+	}
+	if err := waitFor(func() bool { return conn.Flush() == nil }); err != nil {
+		t.Fatalf("the following client: %v", conn.Flush())
+	}
+}

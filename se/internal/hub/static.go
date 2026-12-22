@@ -66,12 +66,11 @@ type router struct {
 	wild    []*sub            // subscriptions with a wildcard
 	conns   []*memConn        // the open connections
 	buckets memBuckets        // the value buckets (HUB1.5)
-	claims  *tally            // the claims of every account (HUB1.7)
 	clock   sio.Clock         // set: a request runs its responder in a goroutine and waits by it (S4)
 }
 
 func newRouter(name string, closed error) *router {
-	return &router{name: name, closed: closed, subs: map[string][]*sub{}, claims: newTally()}
+	return &router{name: name, closed: closed, subs: map[string][]*sub{}}
 }
 
 // sub is one subscription: its connection and its handler; a wildcard subscription has its pattern and a handler
@@ -107,21 +106,6 @@ func (r *router) alive() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return !r.down
-}
-
-// everyAccount gives data to the subscribers of subject in every account, as the hub's exported count stream does.
-func (r *router) everyAccount(c counted) {
-	r.mu.Lock()
-	var subs []*sub
-	for key, l := range r.subs {
-		if strings.HasSuffix(key, " "+c.subject) {
-			subs = append(subs, l...)
-		}
-	}
-	r.mu.Unlock()
-	for _, s := range subs {
-		s.fn(slices.Clone(c.data))
-	}
 }
 
 // matches says whether the subject matches the pattern, with * for one part and > for the rest.
@@ -216,13 +200,6 @@ func (c *memConn) Request(subject string, data []byte, timeout time.Duration) ([
 	if err != nil {
 		return nil, err
 	}
-	if isClaim(subject) && c.account != adminAccount { // the hub answers the claims, with the connection as holder
-		reply, changed := c.r.claims.answer(subject, data, c.holder())
-		if changed != nil {
-			c.r.everyAccount(*changed)
-		}
-		return reply, nil
-	}
 	ask := func() (first []byte) { // every subscriber gets the request, as on the real hub, and one responder
 		answered := false
 		for _, s := range subs {
@@ -259,17 +236,8 @@ func (c *memConn) Flush() error {
 	return err
 }
 
-// holder names the connection as a holder of claims: its account and its identity.
-func (c *memConn) holder() string { return fmt.Sprintf("%s.%p", c.account, c) }
-
-// Close ends the connection and removes its subscriptions, the wildcard ones too, as the real hub does. The hub
-// drops its claims, as on the server's disconnect event.
+// Close ends the connection and removes its subscriptions, the wildcard ones too, as the real hub does.
 func (c *memConn) Close() {
-	defer func() {
-		for _, x := range c.r.claims.drop(c.holder()) {
-			c.r.everyAccount(x)
-		}
-	}()
 	c.r.mu.Lock()
 	defer c.r.mu.Unlock()
 	if c.closed {

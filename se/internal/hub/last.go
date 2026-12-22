@@ -98,7 +98,6 @@ type lasting struct {
 	bucket Bucket // of conn, by the one name a client uses
 	name   string
 	fill   func(Bucket) error // fills a bucket with the defaults (seed)
-	after  []func()           // what onReconnect gave
 }
 
 // lastSub is a subscription, a responder or a watch: how it starts on a connection, and its stop there.
@@ -188,11 +187,7 @@ func (l *lasting) follow(epoch int) error {
 		return err
 	}
 	l.epoch++
-	after := append([]func(){}, l.after...)
 	l.mu.Unlock()
-	for _, fn := range after {
-		fn()
-	}
 	return nil
 }
 
@@ -302,13 +297,6 @@ func (l *lasting) Close() {
 	defer l.mu.Unlock()
 	l.closed = true
 	l.conn.Close()
-}
-
-// onReconnect runs fn after each change to a next hub (claims.go).
-func (l *lasting) onReconnect(fn func()) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.after = append(l.after, fn)
 }
 
 func (l *lasting) Bucket(name string) (Bucket, error) {

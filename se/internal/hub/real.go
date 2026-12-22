@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -138,12 +137,10 @@ func (r Real) Spawn() error { return r.Process.Detached(r.Exe, r.Args, r.Env) }
 // Dial connects with the token and no reconnect (quackitect's Dial): a new hub has a new port, so a client reads
 // the standing file again (H9).
 func (r Real) Dial(url, token string) (Conn, error) {
-	hooks := &reconnects{}
 	opts := []nats.Option{nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second)}
 	if r.Follow {
 		opts = []nats.Option{nats.Token(token), nats.Timeout(time.Second), nats.SetCustomDialer(r.follower()),
-			nats.MaxReconnects(-1), nats.ReconnectWait(20 * time.Millisecond), nats.ReconnectJitter(0, 0),
-			nats.ReconnectHandler(func(*nats.Conn) { hooks.run() })}
+			nats.MaxReconnects(-1), nats.ReconnectWait(20 * time.Millisecond), nats.ReconnectJitter(0, 0)}
 	}
 	nc, err := nats.Connect(url, opts...)
 	if err != nil {
@@ -152,7 +149,7 @@ func (r Real) Dial(url, token string) (Conn, error) {
 		}
 		return nil, fmt.Errorf("dial %s: %w", url, err)
 	}
-	return natsConn{nc, hooks}, nil
+	return natsConn{nc: nc}, nil
 }
 
 // follower gives the dialer of a client that follows a restarted hub: each dial goes to the address that the
@@ -165,39 +162,8 @@ func (r Real) follower() nats.CustomDialer {
 	})
 }
 
-// reconnects are the functions a Conn runs after each reconnect.
-type reconnects struct {
-	mu  sync.Mutex
-	fns []func()
-}
-
-func (h *reconnects) add(fn func()) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.fns = append(h.fns, fn)
-}
-
-func (h *reconnects) run() {
-	h.mu.Lock()
-	fns := append([]func(){}, h.fns...)
-	h.mu.Unlock()
-	for _, fn := range fns {
-		go fn() // not in the client's own callback goroutine: fn sends requests
-	}
-}
-
 // natsConn is a Conn over a NATS connection.
-type natsConn struct {
-	nc    *nats.Conn
-	hooks *reconnects
-}
-
-// onReconnect runs fn after each reconnect of a following connection.
-func (c natsConn) onReconnect(fn func()) {
-	if c.hooks != nil {
-		c.hooks.add(fn)
-	}
-}
+type natsConn struct{ nc *nats.Conn }
 
 func (c natsConn) Publish(subject string, data []byte) error {
 	return closed(c.nc.Publish(subject, data))
