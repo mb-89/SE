@@ -33,7 +33,7 @@ func unlinked() map[string]string {
 func testOnly(p string) bool {
 	return p == "se/tests" || p == "se/internal/msg/kit" || slices.ContainsFunc([]string{"se/tests/", "se/internal/testkit/"},
 		func(dir string) bool { return strings.HasPrefix(p, dir) }) ||
-		slices.Contains([]string{"se/internal/checks/boundary", "se/internal/checks/designinput", "se/internal/checks/trace"}, p) // the rules on SE's own code and records
+		slices.Contains([]string{"se/internal/checks/boundary", "se/internal/checks/trace"}, p) // the rules on SE's own code and records
 }
 
 // A part that no program reaches is not done: its own tests pass, and SE cannot use it.
