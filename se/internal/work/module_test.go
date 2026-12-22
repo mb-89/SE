@@ -2,6 +2,7 @@ package work
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"se/internal/msg/kit"
 	"slices"
@@ -308,6 +309,53 @@ func TestAnAskReadsTheTree(t *testing.T) {
 	_ = r.tree.Seed("3.2.md", []byte("# 3.2 changed\n"))
 	if got := x.ask(); !strings.HasPrefix(got, "next: 3.2: out of date (changed: 3.2.md)") {
 		t.Errorf("after an edit with no news: %q; want 3.2", got)
+	}
+}
+
+// The counts of the findings say when they are not whole: after a check of some files, and after a check of the whole tree
+// that left rules out.
+func TestTheStatusSaysWhatItsFindingsLack(t *testing.T) {
+	r := newRig(t)
+	x := newBus(t, r)
+	x.resolved()
+	p, err := x.b.Port("checks")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.start()
+	part := func() any {
+		v, err := x.shell.Read(state.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.Messages[0].(*msg.State).Values["part"]
+	}
+	finding := func(rule, path string) *msg.Finding {
+		return &msg.Finding{ID: rule + "@" + path, Rule: rule, Severity: "warning", Path: path, Cause: "c", Expectation: "e", Remedy: "r", Link: "se help " + rule}
+	}
+	if got := part(); got != nil {
+		t.Errorf("nothing is known: %v; want no words beside the ?", got)
+	}
+	if err := p.Change("findings/checks", []string{"a.md"}, func([]msg.Message) ([]msg.Message, error) {
+		return []msg.Message{finding("doc-001", "a.md")}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(part()); !strings.HasPrefix(got, "findings of a part of the files only") {
+		t.Errorf("one file checked: %q", got)
+	}
+	for _, c := range []struct {
+		want string
+		left []msg.Message
+	}{{"1 rule not checked", []msg.Message{finding("mod-001", "the whole tree")}},
+		{"2 rules not checked", []msg.Message{finding("mod-001", "the whole tree"), finding("tst-003", "the whole tree")}},
+		{"<nil>", nil}} {
+		if err := p.Write("findings/checks", append(c.left, finding("doc-001", "a.md"))...); err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprint(part()); got != c.want {
+			t.Errorf("%d rules left out: %q; want %q", len(c.left), got, c.want)
+		}
 	}
 }
 
