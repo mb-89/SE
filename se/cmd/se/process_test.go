@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/process"
@@ -22,7 +21,7 @@ func TestProcessPartWritesSteps(t *testing.T) {
 	}
 	seed(sampleModel("a"))
 	h := fakehub.New(t, process.ModuleName)
-	stop := startSteps(tree, h.Hub(), clock.NewFake(time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)))
+	stop := startSteps(tree, h.Hub())
 	defer stop()
 	ids := func() []string {
 		var out []string

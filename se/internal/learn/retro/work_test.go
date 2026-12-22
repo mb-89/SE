@@ -43,7 +43,7 @@ func TestReadChatDividesTheTime(t *testing.T) {
 	c.run(40, 40, "git status", "")        // no time
 	c.asks(100)                            // 60 s of waiting
 	c.run(100, 120, "go vet ./...", "!no") // 20 s
-	got := ReadChat("c1", append(c.lines, "not JSON"))
+	got := readChat("c1", append(c.lines, "not JSON"), asIs)
 	if got.Think != 10*time.Second || got.Wait != 60*time.Second || got.Work() != 60*time.Second {
 		t.Errorf("think %s, wait %s, work %s; want 10 s, 60 s, 60 s", got.Think, got.Wait, got.Work())
 	}
@@ -69,7 +69,7 @@ func TestReadChatCallsSideBySide(t *testing.T) {
 	c.line("assistant", 0, []any{use("a", "make one"), use("b", "make two"), use("lost", "make three")})
 	c.line("user", 10, []any{res("a")})
 	c.line("user", 30, []any{res("b")})
-	got := ReadChat("c1", c.lines)
+	got := readChat("c1", c.lines, asIs)
 	if got.Calls[0].Share != 10*time.Second || got.Calls[1].Share != 20*time.Second || got.Calls[1].Took != 30*time.Second {
 		t.Errorf("%+v", got.Calls)
 	}
@@ -109,7 +109,7 @@ func TestRepeats(t *testing.T) {
 	a.run(40, 41, "git status", "")
 	b.run(0, 1, "git status", "")
 	b.run(2, 3, "git status", "")
-	same, _ := Repeats([]Chat{ReadChat("a", a.lines), ReadChat("b", b.lines)}, 3)
+	same, _ := Repeats([]Chat{readChat("a", a.lines, asIs), readChat("b", b.lines, asIs)}, 3)
 	if len(same) != 1 || same[0].Text != "go vet ./..." || same[0].Runs != 3 || same[0].Failed != 3 {
 		t.Errorf("%+v", same)
 	}
@@ -128,7 +128,7 @@ func TestGuards(t *testing.T) {
 	}, at)
 	var c chatLines
 	c.run(0, 1, "rm x", "!PreToolUse:Bash hook error: git.rm: no")
-	refusals, overrides, unseen := Guards([]Chat{ReadChat("c", c.lines)}, op)
+	refusals, overrides, unseen := Guards([]Chat{readChat("c", c.lines, asIs)}, op)
 	if len(refusals) != 2 || total(refusals) != 2 || refusals[0].Name != "git.rm" || refusals[1].Name != "se push dev" {
 		t.Errorf("refusals %+v", refusals)
 	}
@@ -152,3 +152,6 @@ func TestPercentAndTook(t *testing.T) {
 		}
 	}
 }
+
+// asIs cleans nothing.
+func asIs(text string) string { return text }

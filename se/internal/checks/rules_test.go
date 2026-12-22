@@ -2,6 +2,7 @@ package checks
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -29,9 +30,9 @@ func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
+	return withIndex(t, sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Clock: clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)),
-		Calls: sio.Calls{"E7.io_stale": func(sio.IO, json.RawMessage) (any, error) { return false, nil }}}
+		Calls: sio.Calls{"E7.io_stale": func(sio.IO, json.RawMessage) (any, error) { return false, nil }}})
 }
 
 // rulesOf runs the checks of p and gives its findings as "rule:line" words, se-001 left out.
@@ -66,7 +67,7 @@ func TestTraces(t *testing.T) {
 		"design/D5.md": "---\nid: D5\nkind: audit\nserves: [DEC-U81]\n---\n", // a record in a page of records
 		"design/D6.md": "---\nid: D6\nkind: element\nstate: backlogged\n---\n",
 		"records.md":   "# Records\n\n### DEC-U81 Every error has an ID\n",
-		"reqs/all.md":  "| ID | Text |\n|---|---|\n| F31 | SE shall trace each requirement. |\n",
+		"reqs/all.md":  "| ID | Text |\n|---|---|\n| F31 | SE shall trace each requirement:<br>a. Design. |\n",
 		"src/a.go":     "// traces: D1\npackage src\n", "src/b.go": "package src\n", "src/c.go": "// traces: D9\npackage src\n",
 		"m/m.go":                        "package m\n",
 		"app/internal/pump/module.yaml": "template: manifest/1\nelement: pump\ntitle: \"Pump\"\ncode: [internal/pump, internal/valve]\n",
@@ -86,6 +87,34 @@ func TestTraces(t *testing.T) {
 		"design/D2.md":           "trc-001:D2 traces to nothing (no item R9)"} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q", p, got)
+		}
+	}
+}
+
+// trc-001: a text that only mentions an ID defines no item: a row of a list of removed items or of bugs, a heading that
+// starts like an ID, an example in a code fence. A facet is known when the text of its item names it.
+func TestMentionIsNoItem(t *testing.T) {
+	seed := map[string]string{
+		"reqs/all.md": "| ID | Text |\n|---|---|\n| US-1 | The tool runs:<br>a. Fast. |\n\n### DEC-8g 8g Contracts\n\na. Once.\n",
+		"reqs/R1.md":  "---\nid: R1\nkind: story\n---\n# R1\n\n- b. Slow.\n",
+		"changes.md":  "| Item | What |\n|---|---|\n| US-98 | removed |\n\n| Bug | Place |\n|---|---|\n| US-97 | |\n",
+		"report.md":   "## Q4 2025 results\n\n## R2 bucket setup\n\n## V1.2 notes\n",
+		"example.md":  "```\n| ID | Text |\n| US-93 | x |\n## DEC-92\n```\n",
+	}
+	known, unknown := []string{"US-1", "US-1.a", "US-1a", "DEC-8g", "DEC-8g.a", "R1.b"},
+		[]string{"US-98", "US-97", "Q4", "R2", "V1.2", "US-93", "DEC-92", "US-1z", "US-1.b", "R1.z", "F99"}
+	for _, id := range append(slices.Clone(known), unknown...) {
+		seed["d/"+id+".md"] = "---\nid: D " + id + "\nkind: element\ntraces: [" + id + "]\n---\n"
+	}
+	x := ruleWorld(t, seed)
+	for _, id := range known {
+		if got := rulesOf(t, x, "d/"+id+".md"); got != "" {
+			t.Errorf("%s is an item: %s", id, got)
+		}
+	}
+	for _, id := range unknown {
+		if got := rulesOf(t, x, "d/"+id+".md"); got != "trc-001:D "+id+" traces to nothing (no item "+id+")" {
+			t.Errorf("%s is no item: %q", id, got)
 		}
 	}
 }

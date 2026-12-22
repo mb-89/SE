@@ -119,14 +119,17 @@ func writeTools() map[string]string {
 // the temp folder or the harness's own folders (Q16, CR-7 G3), and not in the settings area (C04). A shell target
 // is taken in its real folder: `~`, `$HOME`, cd, `env -C`, `sudo -D` and `git -C` lead it there. It allows a command
 // it cannot read, and any other tool, with no line in the log. In a foreign project, and with no repository, the guard
-// does not fire: it allows every call and writes nothing (C13; UC6, Q3).
+// writes nothing and allows every call (C13; UC6, Q3) but a write to the settings of an SE project (foreign).
 func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	var in map[string]any
 	_ = json.Unmarshal([]byte(ev.Args), &in) // an input the guard cannot read names no command and no file
 	text := func(k string) string { s, _ := in[k].(string); return s }
 	command, file := text("command"), text(writeTools()[ev.Name])
-	if ev.Name != "Bash" && file == "" || state.Mode(x) != "SE" {
+	if ev.Name != "Bash" && file == "" {
 		return cli.Result("")
+	}
+	if state.Mode(x) != "SE" {
+		return foreign(x, command, file)
 	}
 	op := strings.TrimSuffix(ev.Name+": "+command+file, ": ")
 	var settings state.Layers
@@ -268,6 +271,32 @@ func noRunner(x sio.IO, match string) *NoRunner {
 	return nil
 }
 
+// foreign answers a call from a folder of no SE project: the repository that holds a target judges it (#2943), so a
+// write that the files list of an SE project names is refused there too. The folder's own rules are none.
+func foreign(x sio.IO, command, file string) cli.Answer {
+	none := func(string) (string, bool) { return "", false }
+	for _, t := range append(readIn(command, x.Env, none, nil, nil).targets, file) {
+		if h, ok := x.Files.Holder(x.Path(t)); ok && h.SE {
+			paths, _, _ := lists(x)
+			if r := held(paths, h); r != nil {
+				return cli.Refuse(r.cause, r.remedy)
+			}
+		}
+	}
+	return cli.Result("")
+}
+
+// held refuses a write to the place h in another SE project that the files list paths names.
+func held(paths []entry, h sio.Holder) *refusal {
+	e := named(paths, path.Clean(h.Path))
+	if !h.SE || e == nil {
+		return nil
+	}
+	r := pathRefusal(*e, path.Join(h.Top, h.Path))
+	r.cause += " (in the SE project " + h.Top + ")"
+	return r
+}
+
 // onBranch gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git
 // command writes that branch: the default branch, found as se push dev finds it (C29 use 10), or the release branch
 // rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
@@ -331,12 +360,7 @@ func write(x sio.IO, paths []entry, t string) *refusal {
 		return nil
 	}
 	if h, ok := x.Files.Holder(abs); ok {
-		if e := named(paths, path.Clean(h.Path)); h.SE && e != nil {
-			r := pathRefusal(*e, path.Join(h.Top, h.Path))
-			r.cause += " (in the SE project " + h.Top + ")"
-			return r
-		}
-		return nil
+		return held(paths, h)
 	}
 	if x.Files.Within(abs, x.Harness.WorkFolders(x.Env)) {
 		return nil

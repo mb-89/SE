@@ -1,5 +1,5 @@
 // Package plan reads the plan from the forge's issues (WQ2.1, DEC18): the package issues with their
-// state, blockers and taker, read with the cockpit's own state table, so the Work queue and the cockpit agree.
+// state and taker, read with the cockpit's own state table, so the Work queue and the cockpit agree.
 package plan
 
 import (
@@ -11,10 +11,9 @@ import (
 	"se/internal/msg"
 )
 
-// Plan is the plan: the packages in issue order, and each package's blockers by ID.
+// Plan is the plan: the packages in issue order.
 type Plan struct {
 	Packages []msg.Package
-	Blockers map[string][]string
 	// Problems are the cockpit's item problems of each open package that has some (WQ5.1): its two checks that need
 	// no comments, two state labels and no estimate_min.
 	Problems map[string][]string
@@ -39,13 +38,14 @@ func packageState(label string) string {
 // ReadAll reads the plan in repo: the issues with the label se:package (WQ5.1). Each gives a package: its ID from the
 // title, its state from the labels, its taker from the first assignee. A closed issue counts as merged when it was
 // completed, and is left out when it was not planned. A package with no state label is planned while one of its
-// blockers is open, else ready. Blockers are read only for issues that have some.
+// blockers is open, else ready. The list says how many are open, so a read of the plan costs only the list: one request
+// per 100 issues. It asked once per blocked issue before, about 266 requests at each start of a hub.
 func ReadAll(h issues.Host, repo string) (Plan, error) {
 	list, err := h.List(repo, []string{"se:package"})
 	if err != nil {
 		return Plan{}, err
 	}
-	p := Plan{Blockers: map[string][]string{}, Problems: map[string][]string{}}
+	p := Plan{Problems: map[string][]string{}}
 	for _, i := range list {
 		if i.State == "closed" && i.StateReason != "completed" {
 			continue // not planned, a duplicate: no package of the plan
@@ -54,18 +54,6 @@ func ReadAll(h issues.Host, repo string) (Plan, error) {
 		k := msg.Package{Type: "package", V: msg.Version("package"), ID: id, Issue: fmt.Sprintf("%s#%d", i.Repo, i.Number)}
 		if len(i.Assignees) > 0 {
 			k.Taker = i.Assignees[0]
-		}
-		open := false
-		if i.BlockedBy > 0 {
-			bs, err := h.Blockers(repo, i.Number)
-			if err != nil {
-				return Plan{}, err
-			}
-			for _, b := range bs {
-				bid, _, _ := strings.Cut(b.Title, " ")
-				p.Blockers[id] = append(p.Blockers[id], bid)
-				open = open || b.State == "open"
-			}
 		}
 		if ps := problems(i); len(ps) > 0 {
 			p.Problems[id] = ps
@@ -76,7 +64,7 @@ func ReadAll(h issues.Host, repo string) (Plan, error) {
 			k.State = "merged"
 		case label != "":
 			k.State = packageState(label)
-		case open:
+		case i.OpenBlockers > 0:
 			k.State = "planned"
 		default:
 			k.State = "ready"

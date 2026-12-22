@@ -293,6 +293,16 @@ func (b jsBucket) Put(key string, data []byte) (uint64, error) {
 	return b.kv.Put(c, key, data)
 }
 
+func (b jsBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
+	c, cancel := ctx()
+	defer cancel()
+	got, err := b.kv.Update(c, key, data, rev)
+	if errors.Is(err, jetstream.ErrKeyExists) { // the server's answer to a wrong revision
+		return 0, ErrMoved
+	}
+	return got, err
+}
+
 func (b jsBucket) Delete(key string) error {
 	c, cancel := ctx()
 	defer cancel()

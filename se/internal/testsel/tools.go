@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -27,7 +28,8 @@ func pyTests(x sio.IO, s selection) (ran, error) {
 	if err := pytestStopped(r, err); err != nil {
 		return ran{}, err
 	}
-	return pytestRan(r.Stdout), nil
+	out := pytestRan(r.Stdout)
+	return out, unnamed("pytest", r.Exit, r.Stdout+"\n"+r.Stderr, out)
 }
 
 // pytestStopped gives why pytest ran no test: err, a missing plugin, or a stop of its own; nil for a run.
@@ -36,7 +38,7 @@ func pytestStopped(r sio.Result, err error) error {
 	case err != nil:
 		return err
 	case r.Exit == 4 && strings.Contains(r.Stderr, "unrecognized arguments: --testmon"):
-		return notRun{"pytest-testmon is not installed", "se test --all runs every test without it; or pip install pytest-testmon"}
+		return errors.New("pytest-testmon is not installed; remedy: se test --all runs every test without it; or pip install pytest-testmon")
 	case r.Exit != 0 && r.Exit != 1 && r.Exit != 5: // 1: tests failed, 5: no test
 		return fmt.Errorf("pytest stopped with exit %d: %s", r.Exit, lastLine(r.Stdout+"\n"+r.Stderr))
 	}
@@ -71,6 +73,14 @@ func pytestRan(stdout string) ran {
 	return out
 }
 
+// unnamed is the error of a tool that says by its exit code that a test failed, and names none that SE can read.
+func unnamed(tool string, exit int, printed string, out ran) error {
+	if exit == 1 && !slices.ContainsFunc(out.tests, func(t Result) bool { return t.Result == "fail" }) {
+		return fmt.Errorf("%s says that it failed (exit 1) and names no failed test: %s", tool, lastLine(printed))
+	}
+	return nil
+}
+
 // jestTests is the JavaScript adapter (C19 standard: Jest `--changedSince`): Jest finds the tests related to the
 // files changed since the base commit. The ids are "<test file>::<full name>".
 func jestTests(x sio.IO, s selection) (ran, error) {
@@ -93,8 +103,8 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 	var rep struct {
 		NumTotalTests int
 		TestResults   []struct {
-			Name             string
-			AssertionResults []struct {
+			Name, Status, Message string
+			AssertionResults      []struct {
 				FullName, Status string
 				FailureMessages  []string
 			}
@@ -110,7 +120,9 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 		if p, err := x.Files.Rel(f.Name); err == nil {
 			name = p
 		}
+		named := f.Status != "failed" // or the file failed outside its tests: it does not compile, or an import is missing
 		for _, a := range f.AssertionResults {
+			named = named || a.Status == "failed"
 			res := results[a.Status]
 			id := name + "::" + a.FullName
 			if res == "" { // pending, skipped, todo
@@ -118,8 +130,12 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 			}
 			out.tests = append(out.tests, Result{ID: id, Result: res, out: strings.Join(a.FailureMessages, "\n")})
 		}
+		if !named {
+			out.total++
+			out.tests = append(out.tests, Result{ID: name + "::" + buildName, Result: "fail", out: f.Message})
+		}
 	}
-	return out, nil
+	return out, unnamed("jest", r.Exit, r.Stderr, out)
 }
 
 // hasTests says whether the tree holds a test of the language that the ask names. A tool that does not run where it
@@ -137,10 +153,13 @@ func hasTests(x sio.IO, s selection, lang string) bool {
 		n, _, _ = strings.Cut(n, "::")
 		ask.Names = append(ask.Names, n)
 	}
-	committed, _ := x.VCS.Files("HEAD")
-	return slices.ContainsFunc(slices.Concat(committed, s.changed), func(p string) bool {
-		_, err := x.Files.Read(p)
-		return pattern.MatchString(p) && err == nil && ask.Wants(p)
+	committed, err := x.VCS.Files("HEAD")
+	return err != nil || slices.ContainsFunc(slices.Concat(committed, s.changed), func(p string) bool {
+		if !pattern.MatchString(p) || !ask.Wants(p) {
+			return false
+		}
+		_, err := x.Files.Read(p) // a file of HEAD can be gone
+		return err == nil
 	})
 }
 

@@ -137,6 +137,11 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 			paths = v.Changed
 		}
 		fs, err := paths(ref)
+		if err != nil && op == "changed" && ref == "HEAD" {
+			if _, none := v.Head(ref); errors.Is(none, sio.ErrNotFound) {
+				fs, err = v.Untracked() // no commit yet: every file is a change
+			}
+		}
 		if err != nil {
 			return nil, failed(op, err)
 		}

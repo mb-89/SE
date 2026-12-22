@@ -183,7 +183,7 @@ R1 suspect (docs/requirements.md:3): its text changed after tests/test_fee.py::t
 	if a.Kind != cli.Done || a.Result != want {
 		t.Errorf("got\n%s\nwant\n%s", a.Result, want)
 	}
-	res, err := Paths(x, "", []string{"docs/requirements.md"})
+	res, err := Whole(x, "", []string{"docs/requirements.md"}) // the check of one page reads that page only
 	if err != nil {
 		t.Fatal(err)
 	}

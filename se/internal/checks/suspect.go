@@ -12,6 +12,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/items"
 	"se/internal/state"
 )
 
@@ -66,22 +67,21 @@ type reqVerdicts struct {
 	err    error
 }
 
-// serving gives the requirements of the tree with their tests: each listed one, and each one that a test names. An ID
+// served gives the requirements all with their tests: each listed one, and each one that a test names. An ID
 // that stands at two places is the listed one, then the first. A test of a facet (R1.a) that is no requirement of its own
 // serves the whole.
-func (t *treeIndex) serving() ([]Requirement, [][]ServingTest) {
-	t.build()
+func (t *checkRun) served(all []Requirement) ([]Requirement, [][]ServingTest) {
 	at := map[string]int{}
 	var reqs []Requirement
-	for _, r := range t.reqs {
+	for _, r := range all {
 		if i, ok := at[r.ID]; !ok {
 			at[r.ID], reqs = len(reqs), append(reqs, r)
-		} else if r.listed && !reqs[i].listed {
+		} else if r.Listed && !reqs[i].Listed {
 			reqs[i] = r
 		}
 	}
 	tests := make([][]ServingTest, len(reqs))
-	for _, s := range t.tests {
+	for _, s := range t.serving() {
 		for _, id := range slices.Compact(slices.Sorted(slices.Values(s.Serves))) {
 			i, ok := at[id]
 			if m := facetOf.FindStringSubmatch(id); !ok && m != nil {
@@ -95,7 +95,7 @@ func (t *treeIndex) serving() ([]Requirement, [][]ServingTest) {
 	var keep []Requirement
 	var keepTests [][]ServingTest
 	for i, r := range reqs {
-		if r.listed || len(tests[i]) > 0 {
+		if r.Listed || len(tests[i]) > 0 {
 			keep, keepTests = append(keep, r), append(keepTests, tests[i])
 		}
 	}
@@ -105,11 +105,11 @@ func (t *treeIndex) serving() ([]Requirement, [][]ServingTest) {
 // Served gives what a run of the tests sees, for its kept results: the text of each requirement that a test serves,
 // and the hash of each of these tests. Nil maps: no test names a requirement.
 func Served(x sio.IO) (texts, tests map[string]string, err error) {
-	t := newTreeIndex(x, true)
+	t := newRun(x)
+	reqs, by := t.served(t.pages())
 	if t.broken != nil {
 		return nil, nil, t.broken
 	}
-	reqs, by := t.serving()
 	for i, r := range reqs {
 		for _, s := range by[i] {
 			if texts == nil {
@@ -121,20 +121,16 @@ func Served(x sio.IO) (texts, tests map[string]string, err error) {
 	return texts, tests, nil
 }
 
-// judged gives the verdicts of the run, derived once: no test, suspect or, for the rest, "" (the results tell).
-func (t *treeIndex) judged() *reqVerdicts {
-	if t.verdicts != nil {
-		return t.verdicts
-	}
+// judged gives the verdicts of the requirements all: no test, suspect or, for the rest, "" (the results tell).
+func (t *checkRun) judged(all []Requirement) *reqVerdicts {
 	v := &reqVerdicts{}
-	t.verdicts = v
-	reqs, tests := t.serving()
+	reqs, tests := t.served(all)
 	v.tests = tests
 	for i := range reqs {
 		v.traced = v.traced || len(tests[i]) > 0
 	}
-	h := &history{x: t.x, pages: map[string]map[string]Requirement{}, files: map[string][]ServingTest{}}
-	if v.traced {
+	if v.traced && t.hist == nil {
+		h := &history{x: t.x, pages: map[string]map[string]Requirement{}, files: map[string][]ServingTest{}}
 		h.log, _ = t.x.VCS.Log("HEAD") // no commit: the kept runs alone
 		got, err := api.Call(t.x, "E7.seen", nil)
 		if err != nil && !errors.Is(err, api.ErrNotImplemented) {
@@ -142,7 +138,9 @@ func (t *treeIndex) judged() *reqVerdicts {
 			return v
 		}
 		h.seen, _ = got.([]Seen)
+		t.hist = h
 	}
+	h := t.hist
 	for i, r := range reqs {
 		o := ReqVerdict{Req: r}
 		for _, s := range tests[i] {
@@ -282,8 +280,8 @@ func (h *history) text(i int, r Requirement) (string, bool) {
 			if err != nil {
 				continue
 			}
-			for _, q := range requirementsIn(p, b) {
-				if o, ok := m[q.ID]; !ok || q.listed && !o.listed {
+			for _, q := range items.Requirements(p, b) {
+				if o, ok := m[q.ID]; !ok || q.Listed && !o.Listed {
 					m[q.ID] = q
 				}
 			}
@@ -296,15 +294,19 @@ func (h *history) text(i int, r Requirement) (string, bool) {
 	}
 	if _, ok := h.pages[rev]; !ok {
 		all, _ := h.x.VCS.Files(rev)
-		read(rev, slices.DeleteFunc(all, func(p string) bool { return path.Ext(p) != ".md" || planted(p) }))
+		read(rev, slices.DeleteFunc(all, func(p string) bool { return path.Ext(p) != ".md" || items.Planted(p) }))
 	}
 	q, ok := h.pages[rev][r.ID]
 	return q.Text, ok
 }
 
 // suspects is trc-002: a requirement on the page p whose text changed after its test.
-func suspects(_ sio.IO, t *treeIndex, p string, _ []byte) []Finding {
-	v := t.judged()
+func suspects(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+	reqs := items.Requirements(p, b)
+	if len(reqs) == 0 { // the tests are read only for a page with requirements
+		return nil
+	}
+	v := t.judged(reqs)
 	if v.err != nil {
 		t.broken = v.err
 	}
@@ -326,8 +328,8 @@ func (r ReqVerdict) finding() Finding {
 // Requirements gives what each requirement of the project stands at, and the ids that a test names and no requirement
 // has. The results are the ones that hold for the files as they are now (E7.holds).
 func Requirements(x sio.IO) ([]ReqVerdict, []string, error) {
-	t := newTreeIndex(x, true)
-	v := t.judged()
+	t := newRun(x)
+	v := t.judged(t.pages())
 	if err := errors.Join(t.broken, v.err); err != nil {
 		return nil, nil, err
 	}
@@ -389,17 +391,33 @@ func (r *ReqVerdict) judge(tests []ServingTest, results map[string]string) {
 }
 
 // nameless gives the ids that a test names and that nothing of the project has: a slip, or a requirement that is gone.
-func (t *treeIndex) nameless() []string {
-	var out []string
+func (t *checkRun) nameless() []string {
+	names := map[string]string{} // "<test> names <id>" -> the id
+	var all []string
 	for _, s := range t.tests {
 		for _, id := range s.Serves {
-			m := facetOf.FindStringSubmatch(id)
-			if !t.ids[id] && (m == nil || !t.ids[m[1]]) && reqID.MatchString(id) && !contractUse.MatchString(id) {
-				out = append(out, s.ID+" names "+id+", which no requirement has")
+			if reqID.MatchString(id) && !contractUse.MatchString(id) {
+				names[s.ID+" names "+id] = id
+				all = append(all, traceIDs([]string{id})...)
+				if m := facetOf.FindStringSubmatch(id); m != nil {
+					all = append(all, m[1])
+				}
 			}
 		}
 	}
-	return slices.Compact(slices.Sorted(slices.Values(out)))
+	t.look(all)
+	if t.index != nil {
+		return nil // no program keeps an index here, or it did not answer: nothing is known of an ID
+	}
+	var out []string
+	for text, id := range names {
+		m := facetOf.FindStringSubmatch(id)
+		if one, _ := t.holds("", traceIDs([]string{id})); !one && (m == nil || !t.known[m[1]]) {
+			out = append(out, text+", which nothing in the project defines")
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // lines gives what a person reads of the requirement: one line, and for a suspect the two texts and the ways out.
@@ -605,8 +623,8 @@ func AfterTests(x sio.IO) (lines []string, fs []Finding, err error) {
 
 // SuspectText is what SE tells the agent of the suspects with the person's prompt; "" for none. It needs no test result.
 func SuspectText(x sio.IO) (string, error) {
-	t := newTreeIndex(x, true)
-	v := t.judged()
+	t := newRun(x)
+	v := t.judged(t.pages())
 	if err := errors.Join(t.broken, v.err); err != nil {
 		return "", err
 	}

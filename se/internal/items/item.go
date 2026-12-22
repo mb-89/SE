@@ -56,7 +56,10 @@ type Server struct {
 
 	mu   sync.Mutex  // one put at a time: the index and the findings change together
 	port sio.HubPort // the port of Serve; nil before Serve
-	rep  *Reporter   // the one writer of findings/items (IT1.5); nil before Serve or Report
+
+	// Fresh, when set, brings the index up to the working tree before a read (Watcher.Fresh).
+	Fresh func() error
+	rep   *Reporter // the one writer of findings/items (IT1.5); nil before Serve or Report
 }
 
 // NewServer gives the responder over the index x and the working tree. The template check of a put is the
@@ -66,22 +69,32 @@ func NewServer(x *Index, tree sio.Files) *Server {
 	return &Server{x: x, tree: tree, items: files.Owners(t.Items), remedies: t.Remedy}
 }
 
-// Serve answers items/get, items/put and items/query on the port of the instance items until stop.
+// Serve answers items/get, items/put, items/query and items/ids on the port of the instance items until stop.
 func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
+	s.on(p)
+	return answerAll(p, s.Ask)
+}
+
+// on makes p the port of the server and of its reporter.
+func (s *Server) on(p sio.HubPort) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.port = p
 	if s.rep == nil {
 		s.rep = NewReporter(p)
 	}
-	s.mu.Unlock()
+}
+
+// answerAll answers each request of the element on p with ask.
+func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (stop func(), err error) {
 	var stops []func()
 	stopAll := func() {
 		for _, stop := range stops {
 			stop()
 		}
 	}
-	for _, name := range []string{GetName, PutName, QueryName} {
-		stop, err := p.Answer(name, s.Ask)
+	for _, name := range []string{GetName, PutName, QueryName, IDsName} {
+		stop, err := p.Answer(name, ask)
 		if err != nil {
 			stopAll()
 			return nil, err
@@ -102,7 +115,7 @@ func (s *Server) Raw(data []byte) ([]msg.Message, error) {
 	return s.Ask(&r)
 }
 
-// Ask answers one request of items/get, items/put or items/query.
+// Ask answers one request of items/get, items/put, items/query or items/ids.
 func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
@@ -115,6 +128,12 @@ func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
 			Link:        msg.Contracts}
 	}
+	if s.Fresh != nil && r.Kind != PutName {
+		if err := s.Fresh(); err != nil {
+			return nil, refuse("the item index cannot follow the working tree: "+err.Error(),
+				"an answer from the index is the answer of the files", "check the files and Git as the cause says, then ask again")
+		}
+	}
 	switch r.Kind {
 	case GetName:
 		return s.get(r)
@@ -122,8 +141,10 @@ func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 		return s.put(r)
 	case QueryName:
 		return s.query(r)
+	case IDsName:
+		return s.ids(r)
 	}
-	return nil, refuse("items does not answer "+r.Kind, "items answers items/get, items/put and items/query here",
+	return nil, refuse("items does not answer "+r.Kind, "items answers items/get, items/put, items/query and items/ids",
 		"ask the element that answers "+r.Kind)
 }
 

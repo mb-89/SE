@@ -54,20 +54,21 @@ func localDoor(env map[string]string) hub.Part {
 			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
 				Prompt: func(chat, prompt string) (string, bool) {
 					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
-					defer func() {
-						for _, g := range opened {
-							_ = g.Close()
-						}
-					}()
-					open := func() sio.IO {
+					open := func() (sio.IO, func()) {
 						x := modules(top, env, &opened, nil)
 						x.Hub = hb
-						return x
+						return x, func() {
+							for _, g := range opened {
+								_ = g.Close()
+							}
+						}
 					}
 					if text, ok := app.Prompt(open, chat, prompt); ok {
 						return text, true
 					}
-					text := suspects.Tell(open())
+					x, end := open()
+					defer end()
+					text := suspects.Tell(x)
 					return text, text != ""
 				}}
 			mu.Lock()

@@ -71,6 +71,10 @@ help:
     kind: term
     text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.
     see: [cfg set]
+  - topic: settings.not-in-force
+    kind: rule
+    text: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why. Correct the value, or take it out.
+    see: [cfg get]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

@@ -46,7 +46,7 @@ func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
 		return "NOT RUN: " + strings.Join(langs, ", ") + "; "
 	case o.Passed+o.Failed > 0 || o.stillPassed() != "" || !o.any(x, changed):
 		return ""
-	case o.skips != "":
+	case o.Skips != "":
 		return "NO TEST RAN: each test skipped itself; "
 	case len(changed) == 0 && ask.All && !ask.Every:
 		return "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test --all runs every test; "

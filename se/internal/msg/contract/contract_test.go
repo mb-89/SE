@@ -206,8 +206,8 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 60 {
-		t.Errorf("%d names, want 17 values (one the family findings/*) and 43 requests", len(names))
+	if len(names) != 61 {
+		t.Errorf("%d names, want 17 values (one the family findings/*) and 44 requests", len(names))
 	}
 	plan, errs := resolve.BuiltinPlan(names) // MOD1.2: the wiring of the built-in modules
 	if len(errs) > 0 {
@@ -258,4 +258,5 @@ func TestCheckerKeepsNoMessage(t *testing.T) {
 	if got := heap(); got > 200<<20 { // without the renewal: over 300 MB
 		t.Errorf("the heap after %d checks: %d MB", checks, got>>20)
 	}
+	runtime.KeepAlive(c) // else Go frees the checker before the heap is read, and the test passes without the renewal
 }

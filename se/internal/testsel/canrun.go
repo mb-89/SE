@@ -2,7 +2,6 @@ package testsel
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -53,9 +52,6 @@ func CanRun(x sio.IO, lang string) *checks.NoRunner {
 		return nil
 	}
 	why, remedy, _ := strings.Cut(err.Error(), "; remedy: ")
-	if e := (notRun{}); errors.As(err, &e) {
-		remedy = e.remedy
-	}
 	return &checks.NoRunner{Why: why, Remedy: remedy}
 }
 

@@ -23,6 +23,8 @@ type Issue struct {
 	Comments    int
 	// BlockedBy is the count of all blockers of the issue, open and closed (total_blocked_by).
 	BlockedBy int
+	// OpenBlockers is the count of its open blockers (blocked_by): the list has it, so nobody asks per issue.
+	OpenBlockers int
 	// Assignees are the logins of the people the issue is assigned to: the package's taker (WQ2.1, DEC18).
 	Assignees []string
 }

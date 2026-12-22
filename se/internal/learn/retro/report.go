@@ -311,7 +311,12 @@ func (b *book) time(r Report) note {
 		line = "Most of the working time: " + mark(shares[0].What) + ", " + percent(shares[0].Part) + "."
 	}
 	s.WriteString(bluf(line))
-	fmt.Fprintf(&s, "These shares are of the working time of %s. ", count(len(r.Chats), "session", "sessions"))
+	subs := subagents(r.Chats)
+	of := count(len(r.Chats)-subs, "session", "sessions")
+	if subs > 0 {
+		of += " and " + count(subs, "subagent", "subagents")
+	}
+	fmt.Fprintf(&s, "These shares are of the working time of %s. ", of)
 	fmt.Fprintf(&s, "The sessions also waited for a message in %s of their whole time. When calls run side by side, the one that started first gets the time.\n\n", percent(wait))
 	var rows [][]string
 	for _, x := range shares {
@@ -489,7 +494,9 @@ func sources(r Report) string {
 			out = append(out, count(n, one, more))
 		}
 	}
-	add(len(r.Chats), "session log", "session logs")
+	subs := subagents(r.Chats)
+	add(len(r.Chats)-subs, "session log", "session logs")
+	add(subs, "log of a subagent", "logs of subagents")
 	add(len(r.Ops), "line of the operation log", "lines of the operation log")
 	add(r.Commits, "commit", "commits")
 	add(r.Notes, "open note", "open notes")
@@ -500,6 +507,17 @@ func sources(r Report) string {
 		return out[0]
 	}
 	return strings.Join(out[:len(out)-1], ", ") + " and " + out[len(out)-1]
+}
+
+// subagents counts the chats of subagents.
+func subagents(chats []Chat) int {
+	n := 0
+	for _, c := range chats {
+		if c.Sub() {
+			n++
+		}
+	}
+	return n
 }
 
 // table gives a Markdown table of at most mostRows rows. A longer one is cut, says so, and goes whole into

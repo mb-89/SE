@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/module"
@@ -67,7 +68,7 @@ func (f *forward) list() []module.Opened {
 	defer f.mu.Unlock()
 	out := make([]module.Opened, 0, len(f.wss))
 	for ws, o := range f.wss {
-		out = append(out, module.Opened{Top: o.top, Workspace: ws})
+		out = append(out, module.Opened{Top: o.top, Workspace: ws, Waits: waitsOf(o.h)})
 	}
 	return out
 }
@@ -78,10 +79,26 @@ func (f *forward) openTop(b []byte) []byte {
 	if json.Unmarshal(b, &o) != nil || o.Top == "" {
 		return mustJSON(module.Opened{})
 	}
-	if _, ok := f.host.Workspace(o.Top); !ok {
+	h, ok := f.host.Workspace(o.Top)
+	if !ok {
 		return mustJSON(module.Opened{})
 	}
-	return mustJSON(module.Opened{Top: o.Top, Workspace: Workspace(o.Top)})
+	return mustJSON(module.Opened{Top: o.Top, Workspace: Workspace(o.Top), Waits: waitsOf(h)})
+}
+
+// waitsOf gives the waits that the contracts of the hub h declare, by request.
+func waitsOf(h sio.Hub) map[string]time.Duration {
+	k, ok := h.(keptBus)
+	if !ok {
+		return nil
+	}
+	out := map[string]time.Duration{}
+	for name, n := range k.b.names {
+		if n.Wait > 0 {
+			out[name] = n.Wait
+		}
+	}
+	return out
 }
 
 // starter serves the operations of the workspace of top on its bus h, then names the workspace to the module host
@@ -90,7 +107,11 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	ws := Workspace(top)
 	var stops []func()
 	for _, op := range module.Ops() {
-		stop, err := f.conn.Subscribe(module.OpSubject(op, ws), f.handler(op, h))
+		serve := f.conn.Subscribe
+		if op == module.OpCall { // a call can take minutes: it does not hold the calls behind it
+			serve = func(subject string, fn func([]byte) []byte) (func(), error) { return answerEach(f.conn, subject, fn) }
+		}
+		stop, err := serve(module.OpSubject(op, ws), f.handler(op, h))
 		if err == nil {
 			stops = append(stops, stop)
 		}
@@ -100,7 +121,7 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	f.wss[ws] = opened{top: top, h: h}
 	f.subs[ws] = stops
 	f.mu.Unlock()
-	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(module.Opened{Top: top, Workspace: ws}), module.HostWait)
+	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(module.Opened{Top: top, Workspace: ws, Waits: waitsOf(h)}), module.HostWait)
 	return func() {
 		f.mu.Lock()
 		subs := f.subs[ws]
@@ -195,7 +216,7 @@ func (f *forward) do(op string, o module.Op, h sio.Hub) (module.OpReply, error) 
 			if err != nil {
 				return nil, err
 			}
-			rb, err := f.conn.Request(module.AskSubject(id), b, PartWait)
+			rb, err := f.conn.Request(module.AskSubject(id), b, max(waitsOf(h)[o.Name], PartWait))
 			if err != nil {
 				return nil, err
 			}

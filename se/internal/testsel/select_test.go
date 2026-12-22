@@ -53,6 +53,7 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	}
 	p := programs.NewFake()
 	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: goList})
+	p.Teach(programs.Line("go", goBuildArgs([]string{"m/c"})), sio.Result{Stdout: `{"ImportPath": "m/c"}`}) // no test compiles c
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	m := hub.NewFake(c) // the open findings live in the hub (CK1.5)
 	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
@@ -159,7 +160,7 @@ func TestNotes(t *testing.T) {
 	_ = tree.Seed("src/lib.rs", []byte("pub fn a() {}\n"))
 	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || a.Result != "NOT RUN: go tests (go is not installed); 0 selected (changed: 2 files)" || len(a.Warnings) != 2 ||
-		a.Warnings[0].Cause != "go tests not run: go is not installed; remedy: RUNME setup repair" ||
+		a.Warnings[0].Cause != "go tests not run: go is not installed" ||
 		a.Warnings[1].Cause != "rust tests not run: SE has no test runner for rust" {
 		t.Fatalf("got %+v", a)
 	}

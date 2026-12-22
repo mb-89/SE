@@ -1,11 +1,11 @@
 package testsel
 
 import (
-	"errors"
 	"slices"
 	"strings"
 	"testing"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -155,9 +155,9 @@ func TestRealRunsUnsealed(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
 	Test(x, []string{"--all"}, nil)
-	sealed := len(p.SealedLines)
+	sealed := slices.Clone(p.SealedLines)
 	x.Env = map[string]string{RealVar: "1"}
-	if a := Test(x, []string{"--all"}, nil); len(runs) != 2 || sealed != 1 || len(p.SealedLines) != 1 {
+	if a := Test(x, []string{"--all"}, nil); len(runs) != 2 || !slices.Contains(sealed, "go "+runs[0]) || slices.Contains(p.SealedLines[len(sealed):], "go "+runs[1]) {
 		t.Errorf("%q, sealed %q, %+v", runs, p.SealedLines, a)
 	}
 }
@@ -185,6 +185,69 @@ func TestUpdateRenewsGolden(t *testing.T) {
 	}
 	if a := Test(x, []string{"--update"}, nil); a.Kind != cli.Refusal {
 		t.Errorf("no name: %+v", a)
+	}
+}
+
+// A golden file that --update puts back as it is in HEAD is renewed too.
+func TestUpdateBackToHead(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	head, _ := tree.Read("a/a.go")
+	_ = tree.Seed("a/a.go", []byte("by hand\n"))
+	var runs []string
+	pass := goPasses(&runs, nil)
+	p.TeachProgram("go", func(args []string, stdin string) sio.Result {
+		if slices.Contains(args, "-update") {
+			_ = tree.Seed("a/a.go", head)
+		}
+		return pass(args, stdin)
+	})
+	if a := Test(x, []string{"--update", "a"}, nil); !strings.HasPrefix(a.Result, "renewed: a/a.go\n2 selected of 3 ") {
+		t.Errorf("%+v", a)
+	}
+}
+
+// An --update that renews nothing because the test does not build says so.
+func TestUpdateShowsItsFailure(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	p.TeachProgram("go", func([]string, string) sio.Result {
+		return sio.Result{Exit: 1, Stdout: `{"ImportPath":"m/b [m/b.test]","Action":"build-output","Output":"b/b_test.go:9:2: undefined: Gone\n"}
+{"Action":"fail","Package":"m/b","FailedBuild":"m/b [m/b.test]"}
+`}
+	})
+	a := Test(x, []string{"--update", "b"}, nil)
+	out, _, _ := strings.Cut(strings.TrimPrefix(a.Note.Remedy, "read "), ",")
+	full, err := tree.Read(out)
+	if a.Kind != cli.Refusal || !strings.HasSuffix(a.Note.Cause, "1 test failed: b/b_test.go::TestB") || err != nil || !strings.Contains(string(full), "undefined: Gone") {
+		t.Errorf("%+v, %v %s", a, err, full)
+	}
+}
+
+// The finding of a failed test stays open when another test of its file runs alone; its own pass closes it.
+func TestFindingOfATestThatDidNotRunStays(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	var runs []string
+	fail := map[string]bool{"m/a.TestA": true}
+	p.TeachProgram("go", goPasses(&runs, fail))
+	causes := func(args ...string) (out []string) {
+		Test(x, args, nil)
+		o, err := checks.Open(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range o.Findings {
+			out = append(out, f.Cause)
+		}
+		return out
+	}
+	if got := causes("a"); !slices.Equal(got, []string{"TestA failed"}) {
+		t.Fatalf("a fail: %q", got)
+	}
+	if got := causes("a/a_test.go::TestA2"); !slices.Equal(got, []string{"TestA failed"}) {
+		t.Errorf("another test: %q", got)
+	}
+	delete(fail, "m/a.TestA")
+	if got := causes(`a\a_test.go::TestA`); len(got) != 0 { // as a Windows shell writes it
+		t.Errorf("a pass: %q", got)
 	}
 }
 
@@ -219,9 +282,6 @@ func TestMissingToolWithNoTest(t *testing.T) {
 	r, err := pyTests(x, selection{all: true}) // every test needs no testmon
 	if err != nil || len(r.tests) != 1 {
 		t.Errorf("%+v %v", r, err)
-	}
-	if _, err := pyTests(x, selection{}); !errors.As(err, &notRun{}) {
-		t.Errorf("%v", err)
 	}
 }
 

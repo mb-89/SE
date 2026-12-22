@@ -1,39 +1,9 @@
 package checks
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 )
-
-// texts gives "<id>@<line>=<text>" of each requirement of the page.
-func textsOf(md string) string {
-	var out []string
-	for _, r := range requirementsIn("docs/requirements.md", []byte(md)) {
-		out = append(out, fmt.Sprintf("%s@%d=%s", r.ID, r.Line, r.Text))
-	}
-	return strings.Join(out, "; ")
-}
-
-// A requirement is a line, a table row or a section with an ID. A new wrap, a move to another line and a change of a
-// status column leave its text as it is; an ID in a code block or in the middle of a paragraph is no requirement.
-func TestRequirementsOfAPage(t *testing.T) {
-	for md, want := range map[string]string{
-		"- R1: a day costs at most 15 euros\n":                                                     "R1@1=a day costs at most 15 euros",
-		"# Fees\n\n* **R1:** a day costs\n  at most   15 euros\n\n* R2 - no fee\n":                 "R1@3=a day costs at most 15 euros; R2@6=no fee",
-		"R1. A day costs\nat most 15 euros.\n\nR1 is hard.\n":                                      "R1@1=A day costs at most 15 euros.",
-		"| ID | Requirement | Status |\n|---|---|---|\n| REQ-FEE-01 | At most 15 euros | open |\n": "REQ-FEE-01@3=At most 15 euros",
-		"### F31.a Trace\n\nEach one\ntraces.\n\n### F31.b Gap\n\nx\n":                             "F31.a@1=Trace Each one traces.; F31.b@6=Gap x",
-		"```\n- R1: an example\n```\ntext that names\nR2: in the middle\n":                         "",
-		"- UTF-8 is the encoding\n":                                                                "",
-		"---\nid: F12\nkind: requirement\n---\n\nSE shall do.\n":                                   "F12@6=SE shall do.",
-		"---\nid: D1\nkind: element\n---\n\nA design.\n":                                           "",
-	} {
-		if got := textsOf(md); got != want {
-			t.Errorf("%q\n got  %s\n want %s", md, got, want)
-		}
-	}
-}
 
 // servedBy gives "<test>=<ids>" of each test of the file.
 func servedBy(p, code string) string {

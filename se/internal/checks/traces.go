@@ -13,7 +13,7 @@ import (
 func Items(f sio.Files, dirs []string) ([]state.Item, error) {
 	var out []state.Item
 	for _, d := range dirs {
-		got, err := items(f, strings.TrimSuffix(d, "/"))
+		got, err := itemsIn(f, strings.TrimSuffix(d, "/"))
 		if err != nil {
 			return nil, err
 		}
@@ -22,7 +22,7 @@ func Items(f sio.Files, dirs []string) ([]state.Item, error) {
 	return out, nil
 }
 
-func items(f sio.Files, p string) ([]state.Item, error) {
+func itemsIn(f sio.Files, p string) ([]state.Item, error) {
 	if b, err := f.Read(p); err == nil {
 		keys, _ := state.FrontMatter(b)
 		if !strings.HasSuffix(p, ".md") || keys["id"] == "" {
@@ -39,7 +39,7 @@ func items(f sio.Files, p string) ([]state.Item, error) {
 	}
 	var out []state.Item
 	for _, n := range names {
-		got, err := items(f, p+"/"+n)
+		got, err := itemsIn(f, p+"/"+n)
 		if err != nil {
 			return nil, err
 		}

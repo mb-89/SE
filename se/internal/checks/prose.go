@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -40,7 +41,9 @@ var (
 	linkTarget  = regexp.MustCompile(`\]\([^)]*\)`)
 	lineBreak   = regexp.MustCompile(`(?i)<br\s*/?>`)
 	idList      = regexp.MustCompile(`(?:[A-Z]+-?)?\d[\w.]*(?:\s*,\s*(?:[A-Z]+-?)?\d[\w.]*)+`) // F7.a, F7.b, Q5
-	quotedText  = regexp.MustCompile(`"[^"\n]+(?:\n[ \t]*[^\s"|*+#>-][^"\n]*)*"|“[^”\n]+”`)    // over the lines of a paragraph
+	// quotedText is a quote, also over the lines of a paragraph: its first mark stands before a word and its last one
+	// after a word, so an inch mark (5" wide) and a mark that stands alone quote nothing. A cell or a list item ends it.
+	quotedText = regexp.MustCompile(`(?m)(^|[\s(\[*_/-])("[^\s"|](?:[^"\n|]*(?:\n[ \t]*(?:[^\s"|*+#>\d-]|\d+[^\s"|\d.)])[^"\n|]*)*[^\s"|])?"|“[^”\n|]+”)`)
 )
 
 type listWord struct {
@@ -138,17 +141,35 @@ func Prose(b []byte) []Finding {
 // heading, the start of a list item, a table row, a table cell, or a <br>.
 func sentences(lines []string, ok []bool) []at {
 	var out []at
-	n, line, col := 0, 0, 0
+	n, line, col, quote := 0, 0, 0, ""
 	end := func() {
+		if n == 1 && quote != "" { // the quote is the whole sentence, so the page itself says it: its own words count
+			in := strings.Split(quote, "\n")
+			for _, f := range sentences(in, slices.Repeat([]bool{true}, len(in))) {
+				f.Line += line - 1
+				out = append(out, f)
+			}
+		}
 		if n > maxWords {
 			out = append(out, at{Finding{Line: line, Cause: "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).",
 				Remedy: "split this sentence into shorter ones"}, col})
 		}
-		n = 0
+		n, quote = 0, ""
 	}
 	// quoted words are another's, so nobody can split them, and a list of ids is no sentence: one word each
-	text := quotedText.ReplaceAllStringFunc(strings.Join(lines, "\n"), oneWord)
-	for i, l := range strings.Split(idList.ReplaceAllStringFunc(text, oneWord), "\n") {
+	text, quotes := []byte(strings.Join(lines, "\n")), map[int]string{}
+	for _, m := range quotedText.FindAllSubmatchIndex(text, -1) {
+		q := string(text[m[4]:m[5]])
+		copy(text[m[4]:], oneWord(q))
+		q = strings.Trim(q, `"“”`)
+		if r, _ := utf8.DecodeRuneInString(q); unicode.IsUpper(r) { // with a small letter it goes on with another's words
+			quotes[m[4]] = q
+		}
+	}
+	next := 0
+	for i, l := range strings.Split(idList.ReplaceAllStringFunc(string(text), oneWord), "\n") {
+		from := next
+		next += len(l) + 1
 		head := headingLine.MatchString(l) || tableRow.MatchString(l) // a block of its own
 		if !ok[i] || strings.TrimSpace(l) == "" || head || listItem.MatchString(l) {
 			end()
@@ -169,7 +190,10 @@ func sentences(lines []string, ok []bool) []at {
 				continue
 			}
 			if n == 0 {
-				line, col = i+1, m[0]
+				line, col, quote = i+1, m[0], quotes[from+m[0]]
+				if quoteMark.MatchString(lines[i]) {
+					quote = "" // a block of another's words
+				}
 			}
 			n++
 		}
