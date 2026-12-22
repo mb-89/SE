@@ -169,6 +169,13 @@
   },
   {
     "Module": "harness",
+    "Match": "se-hook",
+    "Do": "refuse",
+    "Cause": "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command",
+    "Remedy": "run the se command itself (se --list)"
+  },
+  {
+    "Module": "harness",
     "Match": "se config set",
     "Do": "refuse",
     "Cause": "only the person changes settings: type /se-config set {args}",

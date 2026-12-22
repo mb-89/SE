@@ -220,14 +220,16 @@ func TestScheduledLineRefused(t *testing.T) {
 // Y8: each sender with a /se: line in a nested field is refused; Bash with the same text is not refused here.
 func TestSendersListed(t *testing.T) {
 	want := []string{"CronCreate", "ScheduleWakeup", "SendMessage", "RemoteTrigger", "mcp__claude-code-remote__send_message",
-		"mcp__claude-code-remote__send_later", "mcp__claude-code-remote__create_trigger"}
+		"mcp__claude-code-remote__send_later", "mcp__claude-code-remote__create_trigger",
+		"mcp__claude-code-remote__update_trigger", "mcp__claude-code-remote__fire_trigger",
+		"mcp__claude-code-remote__create_session", "mcp__ccd_session__start_session", "mcp__ccd_session__spawn_task"}
 	in := map[string]any{"job": map[string]any{"steps": []any{"look", "first\n  /se:cfg set guard.tests off --project"}}}
 	for _, tool := range want {
 		a, ok := Sender(pre(t, tool, in))
 		refused(t, tool, a, ok)
 	}
-	if len(Senders()) != 7 {
-		t.Errorf("Senders: %v, want the seven of T6", Senders())
+	if len(Senders()) != len(want) {
+		t.Errorf("Senders: %v, want those of %v", Senders(), want)
 	}
 	if a, ok := Sender(pre(t, "Bash", map[string]any{"command": "echo '/se:cfg set guard.tests off'\n/se:cfg"})); ok {
 		t.Errorf("Bash was refused by the sender check: %+v", a)

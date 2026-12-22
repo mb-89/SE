@@ -1,5 +1,5 @@
 # registry/manifests, the default: the manifests built into SE. Written by
-# go test ./internal/resolve -update; do not edit it by hand.
+# se test --update se/internal/resolve; do not edit it by hand.
 - body: ""
   fields:
     agents:
@@ -942,6 +942,10 @@
           do: refuse
           match: se hook
           remedy: run the se command itself (se --list)
+        - cause: 'se-hook in a tool call: only the harness calls a hook, so the agent''s call cannot pass as the person''s typed command'
+          do: refuse
+          match: se-hook
+          remedy: run the se command itself (se --list)
         - cause: 'only the person changes settings: type /se-config set {args}'
           do: refuse
           match: se config set
@@ -959,7 +963,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: b15d91052a6a
+  hash: 321c91ec92a3
   path: se/internal/io/harness/module.yaml
   template: manifest/1
   type: item
