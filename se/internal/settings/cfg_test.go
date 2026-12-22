@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -348,4 +350,45 @@ func TestValueNotInForceIsAFinding(t *testing.T) {
 	if v := x.h.Read(FindingsName); !v.Provided || len(v.Messages) != 0 {
 		t.Errorf("after the fix: %+v; want a known empty list", v)
 	}
+}
+
+// A chat's value that is not in force names the chat's file, not only "the session".
+func TestAChatValueNotInForceNamesItsFile(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "guard.git.force-push: \"off\"\n"})
+	fs := x.h.Read(FindingsName).Messages
+	if len(fs) != 1 || !strings.Contains(fs[0].(*msg.Finding).Cause, ChatFile("s-1")) {
+		t.Errorf("%+v; want one finding that names %s", fs, ChatFile("s-1"))
+	}
+}
+
+// A set with no reason does not keep the reason of the value before it.
+func TestASetReplacesTheReason(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "finding.level: {value: \"off\", why: old, by: person}\n"})
+	ss, err := x.ask("s-1", SetName, session("finding.level", "warn"))
+	if err != nil || ss[0].Value != "warn" || ss[0].Why != "" || ss[0].Was != "off" {
+		t.Errorf("%+v %v; want warn with no reason", ss, err)
+	}
+}
+
+// down is a port that takes no write until it is up.
+type down struct {
+	sio.HubPort
+	up atomic.Bool
+}
+
+func (d *down) Write(name string, ms ...msg.Message) error {
+	if !d.up.Load() {
+		return errors.New("the hub does not answer")
+	}
+	return d.HubPort.Write(name, ms...)
+}
+
+// An owner whose first write fails goes on: it writes at a later look.
+func TestOwnerTriesAFailedWriteAgain(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: ""})
+	d := &down{HubPort: x.h.Port()}
+	x.s.Port = d
+	c := x.serve(t)
+	d.up.Store(true)
+	eventually(t, c, "the hub answers again, and settings/effective never comes", func() bool { return x.h.Read(Name).Provided })
 }
