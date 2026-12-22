@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -61,17 +62,21 @@ func retroDecisions(read func() (int, []retro.Decision, error), decide func(lear
 
 // decisionOf gives the decision d of the retro n as a page asks it.
 func decisionOf(n int, d retro.Decision, off string) data.Decision {
-	out := data.Decision{ID: d.ID, Title: d.Title, Says: d.Says, Suggest: d.Suggest, Version: d.Version(n), Off: off,
+	out := data.Decision{ID: d.ID, Title: d.Title, Says: strings.ReplaceAll(d.Says, "**", ""), Suggest: d.Suggest, Version: d.Version(n), Off: off,
 		Acts: []string{data.ActBless, data.ActPick, data.ActDecline, data.ActAsk}}
 	if d.ID == retro.AnythingElse {
-		out.Acts, out.Button = out.Acts[:1], "Nothing more"
+		out.Acts, out.Button = out.Acts[:1], "Nothing else"
 	} else if len(d.Options) > 0 && d.Suggest == "" { // nothing is recommended: a yes names its option
 		out.Acts = out.Acts[1:]
 	} else if len(d.Options) < 2 {
 		out.Acts = slices.Delete(out.Acts, 1, 2)
 	}
 	for _, f := range d.Findings {
-		out.Facts = append(out.Facts, f.What+": "+f.Evidence)
+		fact := f.What + ": " + f.Evidence
+		if f.What == d.Title {
+			fact = f.Evidence
+		}
+		out.Facts = append(out.Facts, fact)
 	}
 	if d.Today != "" {
 		out.Facts = append(out.Facts, "Today: "+d.Today)

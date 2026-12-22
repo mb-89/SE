@@ -22,7 +22,7 @@ func Requests(list func(data.Ask) ([]Request, error), ask func(name string, r *m
 	decisions := func(a data.Ask) (out []data.Decision, err error) {
 		rs, err := list(a)
 		for _, r := range rs {
-			r.Acts = []string{data.ActBless}
+			r.Acts, r.Press = []string{data.ActBless}, true
 			out = append(out, r.Decision)
 		}
 		return out, err

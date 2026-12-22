@@ -61,7 +61,7 @@ func release() (data.Page, *int) {
 	n := new(int)
 	return data.Page{Name: "release", Title: "Release 0.4.0", Lead: "Every check is green.",
 		Decisions: func(data.Ask) ([]data.Decision, error) {
-			return []data.Decision{{ID: "release", Title: "Version 0.4.0", Says: "SE pushes the release branch and tags it.", Button: "Release 0.4.0", Acts: []string{data.ActBless}, Direct: true, Version: "0.4.0"}}, nil
+			return []data.Decision{{ID: "release", Title: "Version 0.4.0", Says: "SE pushes the release branch and tags it.", Button: "Release 0.4.0", Acts: []string{data.ActBless}, Press: true, Direct: true, Version: "0.4.0"}}, nil
 		},
 		Decide: func(data.Who, []data.Answer) ([]data.Outcome, error) {
 			if *n++; *n == 1 {
@@ -130,8 +130,8 @@ func TestRealConfirmPanel(t *testing.T) {
 	choose := []step{{"check", row("decision-01") + `[data-option="b"]`, ""}, {"check", row("decision-02") + `[data-act="ask"]`, ""}, {"fill", row("decision-02") + "textarea", "Which two files?"}}
 	got := drive(t,
 		job{URL: link("retro"), Steps: append(slices.Clone(choose), step{"text", row("decision-02") + ".text > span", ""}, step{"says", "", "2 answers to send"}, step{"shot", "", shot(t, "retro.png")},
-			step{"click", "#se-act", ""}, step{"text", "#se-panel ul", ""}, step{"view", "", shot(t, "panel.png")}, step{"press", "", "Escape"}, step{"says", "", "Nothing sent."},
-			step{"focus", "#se-act", ""}, step{"press", "", "Enter"}, step{"wait", "", "300"}, step{"press", "", "Enter"}, step{"says", "", "2 answers taken."},
+			step{"click", "#se-act", ""}, step{"text", "#se-panel[open] ul", ""}, step{"view", "", shot(t, "panel.png")}, step{"press", "", "Escape"}, step{"says", "", "Nothing sent."},
+			step{"focus", "#se-act", ""}, step{"press", "", "Enter"}, step{"focus", "#se-panel[open] #se-yes", ""}, step{"press", "", "Enter"}, step{"says", "", "2 answers taken."},
 			step{"text", row("decision-01") + ".said", ""}, step{"count", row("decision-01") + "input", ""}, step{"count", row("decision-02") + "input", ""}, step{"count", ".dictate", ""}, step{"shot", "", shot(t, "done.png")})},
 		job{URL: link("release"), Steps: []step{{"click", ".one", ""}, {"says", "", "1 answer is refused"}, {"text", ".refused", ""}, {"shot", "", shot(t, "refused.png")}, {"click", ".one", ""}, {"says", "", "released 0.4.0."}}},
 	)
