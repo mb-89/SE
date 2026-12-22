@@ -84,9 +84,12 @@ type States struct {
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint
 	Missing   map[string][]string // what the output of a step with a checkpoint does not say
 	Early     []Early
-	Gate      map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
-	Next      string            // the earliest out-of-date step; "": the work is done
-	Strange   []string          // SE-Step trailers that name no step of the model, in the order of the log
+	Waits     map[string]string  // what a step with a checkpoint waits for: a verdict, its fixes, or a repair (PS5.2)
+	Verdicts  map[string]Verdict // the verdict that counts for each gate
+	Judge     []string           // the gates that wait for the verdict of the person
+	Gate      map[string]string  // the state of each gate: GateNotReady, GateOpen, GatePassed or GateFailed
+	Next      string             // the earliest out-of-date step; "": the work is done
+	Strange   []string           // SE-Step trailers that name no step of the model, in the order of the log
 }
 
 // Read derives the states from the checkpoints on HEAD's history and the files now (C42). g nil reads no
@@ -95,7 +98,7 @@ type States struct {
 // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
 func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
-		Missing: map[string][]string{}}
+		Missing: map[string][]string{}, Waits: map[string]string{}, Verdicts: map[string]Verdict{}}
 	if g == nil {
 		return st, st.derive(steps, f, map[string]bool{})
 	}
@@ -188,6 +191,9 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			}
 		}
 	}
+	if err := st.judge(steps, marks, ids, f, done); err != nil {
+		return st, err
+	}
 	return st, st.derive(steps, f, done)
 }
 
@@ -212,7 +218,7 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
 }
 
 // derive sets the state of each step and the next step (C42, F7). A step is out of date when it is not done, its
-// output does not say what the step must hold, its
+// output does not say what the step must hold, it waits for a verdict, a fix or a repair, its
 // output changed after its checkpoint, or the hash of its inputs differs from its checkpoint's SE-Inputs (a step
 // with neither inputs nor a definition hash has nothing to compare); else unknown when a step it reads from is not
 // green; else green. A repeatable step never blocks the order: it counts as green for its readers and is never
@@ -236,7 +242,7 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 		// A step with no inputs and a checkpoint with no SE-Inputs (a checkpoint made by hand) has nothing to compare.
 		compare := len(s.Inputs) > 0 || s.DefHash != "" && st.Inputs[s.ID] != ""
 		switch {
-		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || len(st.Missing[s.ID]) > 0 || compare && st.Inputs[s.ID] != hash:
+		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || len(st.Missing[s.ID]) > 0 || st.Waits[s.ID] != "" || compare && st.Inputs[s.ID] != hash:
 			if !s.Repeatable {
 				st.OutOfDate = append(st.OutOfDate, s.ID)
 				st.Of[s.ID] = OutOfDate
@@ -264,16 +270,19 @@ const (
 	GateNotReady = "not ready"
 	GateOpen     = "open"
 	GatePassed   = "passed"
+	GateFailed   = "failed"
 )
 
-// Gates gives the state of each gate, by its id: passed while the gate is green (its report has the verdict), open
-// while every step it reads from is green, else not ready. The Work queue owns the gate states (PS5.1, DEC W8).
+// Gates gives the state of each gate, by its id: failed, or passed with fixes to make, by the verdict; passed while the
+// gate is green, open while every step it reads from is green, else not ready. The Work queue owns the gate states (PS5.1, DEC W8).
 func (st States) Gates(steps []Step) map[string]string {
 	out := map[string]string{}
 	for _, s := range steps {
 		switch {
 		case !s.Gate:
-		case st.Of[s.ID] == Green:
+		case st.Verdicts[s.ID].Word == Failed:
+			out[s.ID] = GateFailed
+		case st.Of[s.ID] == Green, st.Verdicts[s.ID].Word == WithFixes && st.Verdicts[s.ID].Of == "":
 			out[s.ID] = GatePassed
 		case slices.ContainsFunc(s.Inputs, func(in string) bool { return st.Of[in] != Green }):
 			out[s.ID] = GateNotReady

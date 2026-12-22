@@ -21,6 +21,7 @@ const (
 // Item is one item of the trace data (C30): its id, kind, gate (a decision only), file and the ids it traces to.
 type Item struct {
 	ID, Kind, Gate, Path string
+	Title, State, Reason string // State is "backlogged" for an item in the backlog, with its Reason
 	Traces               []string
 }
 

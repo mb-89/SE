@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -8,6 +9,9 @@ import (
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
+	"se/internal/msg"
+	"se/internal/process"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
@@ -398,7 +402,8 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := programs.NewFake()
-	x.Programs = p
+	x.Programs, x.Identity = p, x.VCS.(*vcs.Fake)
+	localNotes(t, x, nil)
 	model, err := state.Model(x.Files)
 	if err != nil || len(model) < 50 {
 		t.Fatalf("%d steps, %v", len(model), err)
@@ -407,6 +412,20 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		st, err := state.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
+		}
+		if s.Gate { // the reviewer gets the chapter and the method, and nothing else (F61.b)
+			code, out, _ := run(x, "", s.ID)
+			_, brief, ok := strings.Cut(out, "start a reviewer with a fresh context, and give it only this:")
+			n := strings.TrimPrefix(s.ID, "gate-")
+			for _, w := range []string{"Review " + s.ID, "ch" + n + "/gate-prep/", "round 1 understand", "round 8 verdict", "Write the report into ch" + n + "/gate/"} {
+				ok = ok && strings.Contains(brief, w)
+			}
+			for m := '1'; m <= '7'; m++ {
+				ok = ok && (string(m) == n || !strings.Contains(brief, "ch"+string(m)+"/"))
+			}
+			if code != 0 || !ok {
+				t.Errorf("se %s before its review: %d %q", s.ID, code, out)
+			}
 		}
 		exit := 0
 		for _, h := range s.Holds {
@@ -425,38 +444,101 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
 		}
+		if s.Gate { // no answer is no verdict; y is one
+			if st, err := state.ReadStatus(x); err != nil || st.Next == nil || st.Next.ID != s.ID {
+				t.Fatalf("%s passed with no verdict of the person: next is %+v, %v", s.ID, st.Next, err)
+			}
+			if code, out, errs := run(x, "y\n", s.ID); code != 0 || !strings.Contains(out, s.ID+": passed, by SE Test") {
+				t.Fatalf("the verdict on %s: %d %q %q", s.ID, code, out, errs)
+			}
+		}
 	}
 	if code, out, _ := run(x, "", "state"); code != 0 || !strings.Contains(out, "the work is done") {
 		t.Errorf("at the end: %d %q", code, out)
 	}
-	// a gate whose review failed is not passed
-	if err := tree.Seed("ch1/gate/out.md", []byte("Verdict: failed, by Kim\n")); err != nil {
-		t.Fatal(err)
-	}
-	if code, _, errs := run(x, "", "gate-1"); code != 2 || !strings.Contains(errs, "verdict \"failed\"") {
-		t.Errorf("a failed gate: %d %q", code, errs)
-	}
 }
 
-// The verdict of a gate is the person's (F61.d): the checkpoint of an agent says that its verdict is a proposal.
-func TestAgentsVerdictIsAProposal(t *testing.T) {
-	for _, by := range []string{"agent", "person"} {
+// The verdict of a gate is the person's (F61.d): the end of the gate commits the report of the reviewer, and an agent, also
+// one with no chat named, is told that the gate waits. Its answer to the question counts for nothing. The person's does.
+func TestAgentCannotPassAGate(t *testing.T) {
+	for by, env := range map[string]string{"an agent": "SE_CHAT", "a command inside a session": "CLAUDECODE", "the person": ""} {
 		x, tree := worldWith(t, true, false)
+		x.Identity = x.VCS.(*vcs.Fake)
 		_ = tree.Seed(fivesteps.Path, []byte(`package model
 uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]}
 `))
 		if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
 			t.Fatal(err)
 		}
-		if by == "agent" {
-			x.Env["SE_CHAT"] = "c1"
+		if env != "" {
+			x.Env[env] = "c1"
 		}
 		_ = tree.Seed("g/gate.md", []byte("Verdict: passed, by the reviewer\n"))
-		code, _, errs := run(x, "", "g")
-		if code != 0 || strings.Contains(errs, "a proposal until the person") != (by == "agent") {
-			t.Errorf("%s: %d %q", by, code, errs)
+		for _, again := range []bool{false, true} {
+			code, out, errs := run(x, "y\n", "g")
+			st, err := state.ReadStatus(x)
+			passed := st.Gate["g"] == "passed"
+			if code != 0 || err != nil || passed != (env == "") {
+				t.Errorf("%s, again %v: %d %q %q; passed %v", by, again, code, out, errs, passed)
+			}
+			if env != "" && (!strings.Contains(out, "waits for the verdict of the person; the reviewer proposes: passed") || !strings.Contains(errs, "terminal of their own")) {
+				t.Errorf("%s, again %v: %q %q; want it to say that the gate waits", by, again, out, errs)
+			}
 		}
 	}
+}
+
+// gate/verdict in the daemon: an agent is refused, with a proof too, and told where the person does it; the person's page
+// gives the verdict.
+func TestVerdictThroughTheHub(t *testing.T) {
+	x, tree := worldWith(t, true, false)
+	x.Identity = x.VCS.(*vcs.Fake)
+	_ = tree.Seed(fivesteps.Path, []byte(`package model
+uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]}
+`))
+	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	x.Env["SE_CHAT"] = "c1"
+	_ = tree.Seed("g/gate.md", []byte("Verdict: passed, by the reviewer\n"))
+	if code, _, errs := run(x, "", "g"); code != 0 {
+		t.Fatal(errs)
+	}
+	stop, err := serveVerdictOn(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	ask := func(actor, proof string) error {
+		p, err := x.Hub.Port("pages")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = p.Call(verdictName, &msg.Request{Kind: verdictName, Actor: actor, Proof: proof, Args: map[string]any{"gate": "g", "verdict": "passed"}})
+		return err
+	}
+	var r *msg.Refusal
+	if err := ask("agent", "page button"); !errors.As(err, &r) || !strings.Contains(r.Remedy, "terminal of their own") {
+		t.Errorf("an agent: %v; want refused, with the place", err)
+	}
+	if st, _ := state.ReadStatus(x); st.Gate["g"] != "open" {
+		t.Errorf("the gate is %s after the ask of an agent", st.Gate["g"])
+	}
+	if err := ask("person", "page button"); err != nil {
+		t.Errorf("the person: %v", err)
+	}
+	if st, _ := state.ReadStatus(x); st.Gate["g"] != "passed" {
+		t.Errorf("the gate is %s after the verdict of the person", st.Gate["g"])
+	}
+}
+
+// serveVerdictOn answers gate/verdict on the hub of x, as the daemon does.
+func serveVerdictOn(x sio.IO) (func(), error) {
+	p, err := x.Hub.Port(process.ModuleName)
+	if err != nil {
+		return nil, err
+	}
+	return serveVerdict(p, x)
 }
 
 // A project that takes the full process keeps its history: no step of the small one is unknown, and it goes on at the

@@ -5,7 +5,8 @@ import "testing"
 // A line closes an issue by hand with gh issue close, or with a write of the state closed to the issue's path through
 // gh api or curl. A read, a comment and a text that only speaks of it close nothing.
 func TestCloses(t *testing.T) {
-	r := Rules{Read: files(map[string]string{"done.json": `{"state" : "closed"}`, "note.json": `{"body":"{\"state\": \"closed\"}"}`})}
+	r := Rules{Read: files(map[string]string{"close.graphql": "mutation { closeIssue(input: {issueId: 7}) { issue { id } } }",
+		"close.json": `{"query": "mutation { closeIssue(input: {issueId: 7}) { issue { id } } }"}`, "done.json": `{"state" : "closed"}`, "note.json": `{"body":"{\"state\": \"closed\"}"}`})}
 	for _, c := range []struct {
 		line string
 		hit  bool
@@ -28,6 +29,17 @@ func TestCloses(t *testing.T) {
 		{`curl -X PATCH https://api.github.com/repos/o/r/issues/7 -d '{"state":"closed"}'`, true},
 		{`curl -X PATCH -d@done.json https://api.github.com/repos/o/r/issues/7`, true},
 		{`curl -X PATCH --data=@done.json https://api.github.com/repos/o/r/issues/7`, true},
+
+		{`gh api graphql -f query='mutation { closeIssue(input: {issueId: "I_7"}) { issue { id } } }'`, true},
+		{`gh api graphql -f query='mutation($i: ID!) { updateIssue(input: {id: $i, state: CLOSED}) { issue { id } } }' -f i=I_7`, true},
+		{`gh api graphql -f query='mutation($s: IssueState) { updateIssue(input: {id: "I_7", state: $s}) { issue { id } } }' -f s=CLOSED`, true},
+		{"gh api graphql -F query=@close.graphql", true},
+		{"gh api graphql --input close.json", true},
+		{"gh api graphql --input - <<'EOF'\n{\"query\": \"mutation { closeIssue(input: {issueId: 7}) { issue { id } } }\"}\nEOF", true},
+		{`curl https://api.github.com/graphql -d '{"query": "mutation { closeIssue(input: {issueId: 7}) { issue { id } } }"}'`, true},
+		{`gh api graphql -f query='{ repository(owner: "o", name: "r") { issues(states: CLOSED, first: 9) { nodes { id } } } }'`, false},
+		{`gh api graphql -f query='mutation { updateIssue(input: {id: "I_7", state: OPEN}) { issue { id } } }'`, false},
+		{"grep -rn 'closeIssue(' graphql", false},
 
 		{"gh issue view 7", false},
 		{"gh issue comment 7 --body close", false},

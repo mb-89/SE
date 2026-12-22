@@ -447,6 +447,19 @@ func (f *Fake) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	return slices.DeleteFunc(l, func(c sio.Commit) bool { return c.Date.Before(since) }), err
 }
 
+// Newest gives the newest n commits of Log, with no files.
+func (f *Fake) Newest(ref string, n int) ([]sio.Commit, error) {
+	l, err := f.Log(ref)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	l = l[:min(n, len(l))]
+	for i := range l {
+		l[i].Files = nil
+	}
+	return l, nil
+}
+
 // sorted gives the commits of the set, oldest first.
 func (f *Fake) sorted(ids map[string]bool) []string {
 	out := slices.Collect(maps.Keys(ids))

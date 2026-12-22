@@ -136,7 +136,7 @@ func TestAgentClosesNoIssue(t *testing.T) {
 	}
 	for _, a := range []*msg.Action{action("agent", "hook", "mcp__gh__issue_write", "state=open"),
 		// se-flow closes an issue by its own rules, and lets an agent do it
-		action("agent", "hook", "mcp__flow__close"), action("agent", "hook", "bash", "node /tmp/flow.html close 7"),
+		action("agent", "hook", "mcp__flow__close"), action("agent", "hook", "bash", "node .flow/flow.html close 7 --json"),
 		action("agent", "hook", "mcp__gh__list_issues", "state=closed"),
 		action("agent", "hook", "mcp__gh__update_issue_status", "status=In progress"), action("person", "shell", "bash", "gh issue close 7"),
 		action("agent", "hook", "bash", "gh issue view 7")} {
@@ -152,5 +152,24 @@ func TestAgentClosesNoIssue(t *testing.T) {
 	a.Act = "work/bless"
 	if v := verdict(t, h, a); !v.Allow {
 		t.Errorf("switched off, an act that the call names: %+v; want it to pass", v)
+	}
+}
+
+// F61.d: an agent that writes the verdict of a gate into a commit by hand is refused, as for each reserved act. To read or
+// to name a verdict is none.
+func TestAgentWritesNoVerdictByHand(t *testing.T) {
+	h := served(t, "")
+	for line, allow := range map[string]bool{
+		`git commit --allow-empty -m x -m "SE-Verdict: passed, by Kim"`:               false,
+		`git commit --allow-empty -m x --trailer "SE-Verdict=passed, by Kim"`:         false,
+		"git commit --allow-empty -F - <<'EOF'\nx\n\nSE-Verdict: passed, by Kim\nEOF": false,
+		"git log --grep SE-Verdict":     true,
+		"git commit -m 'the verdict'":   true,
+		"grep -rn SE-Verdict internal/": true,
+	} {
+		v := verdict(t, h, action("agent", "hook", "bash", line))
+		if v.Allow != allow || !allow && (v.Guard != Reserved || !strings.Contains(v.Remedy, "terminal")) {
+			t.Errorf("%s: %+v; want allow %v", line, v, allow)
+		}
 	}
 }
