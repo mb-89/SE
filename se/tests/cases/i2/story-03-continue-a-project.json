@@ -55,21 +55,27 @@
    "S3.r2"
   ],
   "level": "system",
-  "kind": "api",
-  "setup": [],
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   }
+  ],
   "run": {
-   "args": {
-    "case": "S3.u2.e2"
-   },
-   "call": "pending"
+   "cmd": "se -h"
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "exit": 0,
+   "stdout_starts": "usage: se <command>",
+   "stdout_contains": [
+    "  next ",
+    "  status ",
+    "  cfg set ",
+    "  help "
+   ],
+   "stderr_empty": true
   },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "status": "ready"
  },
  {
   "id": "S3.u2.e3",
