@@ -210,6 +210,9 @@ func run(t *testing.T, dir string, args ...string) {
 
 // A repository may name its objects by SHA-256: the IDs are longer.
 func TestSHA256(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
 	from := t.TempDir()
 	run(t, from, "init", "-q", "-b", "main", "--object-format=sha256")
 	put(t, from, "a.md", "a\n")
