@@ -366,3 +366,32 @@ func TestItemsPutSourceIsTheStamp(t *testing.T) {
 		t.Errorf("the cause %q", r.Cause)
 	}
 }
+
+// PG2.2: a returned form may make a new item in a path that an element owns, and in no other.
+func TestAPageMakesANewItem(t *testing.T) {
+	s := newServer(t, nil, nil)
+	ask := func(p string) *msg.Request {
+		return &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": p, "template": "requirement", "fields": map[string]any{"id": "F9"}}}
+	}
+	if it := answered(t)(s.hub.AskAs("pages", PutName, ask("docs/req/f9.md"))); it.Fields["id"] != "F9" {
+		t.Errorf("the new item: %+v", it)
+	}
+	if _, err := s.hub.AskAs("pages", PutName, ask("src/f9.md")); err == nil || !strings.Contains(err.Error(), "does not own") {
+		t.Errorf("a path that no element owns: %v", err)
+	}
+}
+
+// PG2.2: an answer that the person cleared goes out of the item; the null of another caller stays a value.
+func TestAClearedAnswerGoesOut(t *testing.T) {
+	s := newServer(t, map[string]string{"docs/req/f9.md": "---\nid: F9\nrationale: why\ntitle: T\n---\nBody.\n"}, nil)
+	ask := &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": "docs/req/f9.md", "template": "requirement", "fields": map[string]any{"rationale": nil}}}
+	it := answered(t)(s.hub.AskAs("pages", PutName, ask))
+	if _, there := it.Fields["rationale"]; there || it.Fields["title"] != "T" || it.Body != "Body.\n" {
+		t.Errorf("%+v", it)
+	}
+	ask.Source = ""
+	it = answered(t)(s.hub.AskAs("process", PutName, ask))
+	if _, there := it.Fields["rationale"]; !there {
+		t.Errorf("a null of process: %+v", it)
+	}
+}

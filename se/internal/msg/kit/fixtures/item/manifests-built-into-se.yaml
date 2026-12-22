@@ -88,6 +88,10 @@
         name:
           - findings/*
         port: in finding
+      form:
+        name:
+          - pages/form
+        port: call request answer
       guard:
         name:
           - guard/check
@@ -188,7 +192,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ad724b65f8aa
+  hash: ed7ddd5bbc25
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -774,6 +778,10 @@
         name:
           - findings/*
         port: in finding
+      form:
+        name:
+          - pages/form
+        port: call request answer
       guard:
         name:
           - guard/check
@@ -841,7 +849,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: ba73d16bdb44
+  hash: f7f4d00a24fe
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1519,11 +1527,30 @@
           tool: gives the agent the link of the cockpit
         purpose: open the cockpit
         request: pages/open
+      - help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
+        inputs:
+          - help: the form page that came back
+            name: file
+            positional: true
+            required: true
+            type: text
+          - help: the Markdown file of a new document or item, for example docs/store.md
+            name: to
+            type: text
+        name: form
+        places:
+          shell: saves the good answers and prints a line for each bad one
+          tool: saves the good answers and names each bad one
+        purpose: take the answers of a form that came back
+        request: pages/form
     element: pages
     help:
       - kind: command
         text: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         topic: cockpit
+      - kind: command
+        text: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
+        topic: form
       - kind: term
         see:
           - cockpit
@@ -1538,6 +1565,7 @@
       obs:
         what: obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)
     parameters: []
+    part: true
     ports:
       accept:
         name:
@@ -1567,6 +1595,18 @@
         name:
           - release/confirm
         port: call request verdict
+      doc-create:
+        name:
+          - doc/create
+        port: call request answer
+      doc-get:
+        name:
+          - doc/get
+        port: call request answer
+      doc-patch:
+        name:
+          - doc/patch
+        port: call request answer
       findings:
         name:
           - findings/*
@@ -1578,6 +1618,10 @@
           - expectation
           - remedy
           - link
+      form:
+        name:
+          - pages/form
+        port: answer request answer
       gates:
         name:
           - steps/gates
@@ -1678,7 +1722,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 5e79e0144303
+  hash: 021d1c444cf5
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

@@ -10,6 +10,22 @@ commands:
       session: gives the link of the cockpit in the chat
       tool: gives the agent the link of the cockpit
     request: pages/open
+  - name: form
+    purpose: take the answers of a form that came back
+    help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
+    places:
+      shell: saves the good answers and prints a line for each bad one
+      tool: saves the good answers and names each bad one
+    request: pages/form
+    inputs:
+      - name: file
+        type: text
+        help: the form page that came back
+        positional: true
+        required: true
+      - name: to
+        type: text
+        help: the Markdown file of a new document or item, for example docs/store.md
 help:
   - topic: cockpit
     kind: term
@@ -19,6 +35,7 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Pages"
+part: true
 io: ["obs", "browser"]
 proof: ["page button"]
 outside:
@@ -40,6 +57,10 @@ ports:
   advice: {port: in answer, name: benchmark/advice}
   open: {port: answer request answer, name: pages/open}
   snapshot: {port: answer request answer, name: pages/snapshot}
+  form: {port: answer request answer, name: pages/form}
+  doc-get: {port: call request answer, name: doc/get}
+  doc-create: {port: call request answer, name: doc/create}
+  doc-patch: {port: call request answer, name: doc/patch}
   review-import: {port: answer request answer, name: pages/import}
   note: {port: call request answer, name: notes/add}
   query: {port: call request item, name: items/query}
