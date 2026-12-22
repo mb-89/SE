@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -289,8 +290,8 @@ func TestTheLevelOfARule(t *testing.T) {
 	}
 	for text, want := range map[string]string{
 		"rule.pmp-001.level: \"off\"\n": "", "rule.pmp-001.level: loud\n": "one of off, info, warning, error, critical",
-		"rule.dry.level: info\n":     "write rule.pmp-001.level in place of rule.dry.level",
-		"finding.pump.dry: info\n":   "write rule.pmp-001.level in place of finding.pump.dry",
+		"rule.dry.level: info\n":     "rule.dry.level, which is rule.pmp-001.level now",
+		"finding.pump.dry: info\n":   "finding.pump.dry, which is rule.pmp-001.level now",
 		"rule.pmp-002.level: info\n": "which is fixed: there is no pump",
 	} {
 		ss, probs := Resolve(ps, es, project(t, text), nil)
@@ -298,7 +299,7 @@ func TestTheLevelOfARule(t *testing.T) {
 			if s := find(t, ss, "rule.pmp-001.level"); len(probs) != 0 || s.Value != "off" {
 				t.Errorf("%q: %+v %v", text, s, probs)
 			}
-			if fs := Leveled([]msg.Finding{{Rule: "pmp-001", Severity: "warning"}, {Rule: "pmp-009", Severity: "error"}}, messagesOf(ss)); len(fs) != 1 || fs[0].Rule != "pmp-009" {
+			if fs := api.Leveled([]msg.Finding{{Rule: "pmp-001", Severity: "warning"}, {Rule: "pmp-009", Severity: "error"}}, messagesOf(ss)); len(fs) != 1 || fs[0].Rule != "pmp-009" {
 				t.Errorf("off drops the finding: %+v", fs)
 			}
 			continue

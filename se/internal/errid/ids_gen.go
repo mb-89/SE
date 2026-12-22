@@ -99,6 +99,10 @@ const (
 	CliUsage known = "cli-005"
 	// ContractUnused: Every contract of the project is used by an element; a contract with no user is work for nothing.
 	ContractUnused known = "chk-029"
+	// DatalangOther: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file, so that there is one language to know (C10). A finding names the file and its language.
+	DatalangOther known = "chk-098"
+	// DatalangStale: Each row of the list of files in another data language covers a file, so that the list only shrinks.
+	DatalangStale known = "chk-099"
 	// DepDuplicate: SE requires one direct module for each job (YAML, JSON schema, HTTP routing, CLI flags), so that it keeps one way to do it. A finding names the job and the modules. Only direct requirements count; a library that another module brings is not a finding.
 	DepDuplicate known = "chk-008"
 	// DepTidy: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do.
@@ -109,6 +113,8 @@ const (
 	DocArgs known = "doc-110"
 	// DocCodeUntrusted: A module of the project brings code of its own, and nobody said yet that you trust it.
 	DocCodeUntrusted known = "doc-108"
+	// DocDerived: The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes.
+	DocDerived known = "doc-119"
 	// DocExists: There is a document at this path already, and SE does not write over it.
 	DocExists known = "doc-112"
 	// DocMissing: The document says that it is complete, and a value that its form requires is not there.
@@ -889,6 +895,8 @@ func Rules() []Entry {
 		{ID: TraceOrphan, Name: "trace.orphan", Level: "warning"},
 		{ID: TraceUnknown, Name: "trace.unknown", Level: "error"},
 		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
+		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
+		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
@@ -1076,6 +1084,7 @@ func Errors() []Entry {
 		{ID: DocPullPushonly, Name: "doc.pull.pushonly", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: DocAdapter, Name: "doc.adapter", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: DocWrite, Name: "doc.write", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
+		{ID: DocDerived, Name: "doc.derived", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: HelpQuestion, Name: "help.question", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: HelpTemplates, Name: "help.templates", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: HubNone, Name: "hub.none", Level: "error", Fixed: "what the command needs is not there"},

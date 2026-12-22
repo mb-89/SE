@@ -71,7 +71,7 @@ func run(env map[string]string) int {
 	dir := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	start := self()
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{}, Redial: programs.Redial,
+		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
 		Runs: runs, Program: func() string { return programs.StampOf(start) },
 		Gone: func() bool { return files.Gone(start) }, Env: env,
 		ModuleHost: append([]string{hostProgram(start), "modules"}, resolve.BuiltinTable().Parts...)}
@@ -96,7 +96,7 @@ func run(env map[string]string) int {
 // notStarted gives the line of a hub that leaves and cannot start the next one.
 func notStarted(err error) string {
 	return resolve.RefusedLine(msg.Refuse(errid.HubStartFailed, "the next hub did not start: "+err.Error(),
-		"a hub that leaves starts the hub of the new build", "check that the se program can run, then run se status: it starts a hub"))
+		"a hub that leaves starts the hub of the new build", "check that the se program can run, then run se status, which starts a hub"))
 }
 
 // hostProgram gives the module host's program: the se binary beside se-hub.

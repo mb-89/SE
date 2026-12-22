@@ -202,6 +202,27 @@ func TestJest(t *testing.T) {
 	}
 }
 
+// Jest of the project runs through node: npm puts it on no PATH, and what it puts there on Windows is a batch file. With
+// no node, the jest of the PATH runs.
+func TestJestOfTheProject(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	_ = tree.Seed("node_modules/jest/bin/jest.js", []byte("#!/usr/bin/env node\n"))
+	const report = `{"numTotalTests": 1, "testResults": [{"name": "/r/a.test.js", "assertionResults": [{"fullName": "a", "status": "passed"}]}]}`
+	const args = " --ci --json --passWithNoTests --changedSince=HEAD"
+	p.Missing("jest")
+	p.Teach("node node_modules/jest/bin/jest.js"+args, sio.Result{Stdout: report})
+	if r, err := jestTests(x, selection{base: "HEAD"}); err != nil || len(r.tests) != 1 {
+		t.Errorf("through node: %+v %v", r, err)
+	}
+	p = programs.NewFake()
+	p.Missing("node")
+	p.Teach("jest"+args, sio.Result{Stdout: report})
+	x.Programs = p
+	if r, err := jestTests(x, selection{base: "HEAD"}); err != nil || len(r.tests) != 1 {
+		t.Errorf("with no node: %+v %v", r, err)
+	}
+}
+
 // Finding 23 of the wave 3 review (C19): a Go module in a subfolder (se/ in SE's own repository) is listed and
 // tested in its folder; its go.mod affects its own packages.
 func TestGoModuleInASubfolder(t *testing.T) {

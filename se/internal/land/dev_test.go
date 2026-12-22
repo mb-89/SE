@@ -18,6 +18,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/templates"
 )
 
 // schema is the key schema of a push: E6.s settings and E8.s.
@@ -209,7 +210,7 @@ func TestPushLineCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := Push(x, schema())
-	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning (chk-029 in ch6/contracts.json:1), 0 of 0 selected tests pass, no error finding") {
+	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning (chk-029 in ch6/contracts.json:1), no test ran, no error finding") {
 		t.Fatalf("got %+v", a)
 	}
 }
@@ -341,6 +342,26 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 	}
 }
 
+// PS2.4 (F44.c): a push refuses a derived page that a commit took with no guard, and one that Git lost passes.
+func TestPushDevRefusesADerivedPage(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("docs/a.html", templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html></html>")))
+	if _, err := g.CommitAll("work: a page", false); err != nil {
+		t.Fatal(err)
+	}
+	a := Push(x, schema())
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "1 derived file in the commit: docs/a.html (from docs/a.md)") {
+		t.Fatalf("got %+v", a)
+	}
+	_ = tree.Remove("docs/a.html", "")
+	if _, err := g.CommitAll("work: no page", false); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Fatalf("without the page: %+v", a)
+	}
+}
+
 // A push to dev with a hub that knows no findings, such as one that stood idle, checks the whole tree itself.
 func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 	x, _, _ := world(t)
@@ -388,5 +409,38 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	}
 	if b, _ := g.Branch(); b != "work" {
 		t.Errorf("on %s", b)
+	}
+}
+
+// A fault that stood on the dev branch before the work is a warning in a push that changes its file, and a new one beside it
+// stops the push: with a remote, with none, and in the first push to a remote that holds nothing.
+func TestPushSparesOldPlaces(t *testing.T) {
+	for name, remote := range map[string]func(g *vcs.Fake){
+		"a remote":        func(g *vcs.Fake) { far(t, g) },
+		"no remote":       func(*vcs.Fake) {},
+		"an empty remote": func(g *vcs.Fake) { g.InitBare("/far.git"); _ = g.AddRemote("origin", "/far.git") },
+	} {
+		x, tree, g := world(t)
+		put := func(contracts string) {
+			_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {`+contracts+"}}\n"))
+			if _, err := g.Commit("contracts", nil, []string{"ch6/contracts.json"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		const old, good, bad = `"C1": {"users": []}`, `, "C2": {"users": ["A"]}`, `, "C3": {"users": []}`
+		_ = g.Checkout("main")
+		put(old)
+		remote(g)
+		if err := g.CheckoutNew("more"); err != nil {
+			t.Fatal(err)
+		}
+		put(old + good + bad)
+		if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "C3 has no users") {
+			t.Errorf("%s, a new fault: %+v", name, a)
+		}
+		put(old + good)
+		if a := Push(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "1 warning (chk-029") {
+			t.Errorf("%s, the old fault: %+v", name, a)
+		}
 	}
 }

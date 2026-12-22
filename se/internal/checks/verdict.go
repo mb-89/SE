@@ -14,10 +14,10 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/settings"
 )
 
 // The names the verdict answers and reads (the wiring: checks.verdict, checks.items, checks.settings).
@@ -155,7 +155,7 @@ func (v *Verdicts) judge(tree, target string, items []msg.Message, set sio.Value
 		return k
 	}
 	v.mu.Unlock()
-	fs := settings.Leveled(LinkFindings(items), set)
+	fs := api.Leveled(LinkFindings(items), set)
 	out := Judge(tree, target, fs)
 	v.mu.Lock()
 	defer v.mu.Unlock()

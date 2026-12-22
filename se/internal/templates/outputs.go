@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -141,7 +142,7 @@ func (r *Union) write() error {
 	levels, _ := r.port.Read(settings.Name) // not to be read: the levels as they were found
 	byID := map[string]msg.Finding{}
 	for _, p := range slices.Sorted(maps.Keys(r.parts)) {
-		for _, f := range settings.Leveled(r.parts[p], levels) {
+		for _, f := range api.Leveled(r.parts[p], levels) {
 			if _, ok := byID[f.ID]; !ok {
 				byID[f.ID] = f
 			}

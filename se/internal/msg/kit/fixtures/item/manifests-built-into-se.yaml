@@ -959,6 +959,16 @@
         level: error
         name: tests.sandbox.clone
         remedy: delete the copy and clone the sandbox again
+      - description: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file, so that there is one language to know (C10). A finding names the file and its language.
+        id: chk-098
+        level: error
+        name: datalang.other
+        remedy: write it as YAML; a file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml
+      - description: Each row of the list of files in another data language covers a file, so that the list only shrinks.
+        id: chk-099
+        level: error
+        name: datalang.stale
+        remedy: take the row off
     help:
       - kind: command
         text: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
@@ -1506,6 +1516,16 @@
         topic: chk-097
         was:
           - tests.sandbox.clone
+      - kind: rule
+        text: 'Data that people or agents edit is YAML, alone or as the front matter of a Markdown file, so that there is one language to know (C10). A finding names the file and its language. Remedy: write it as YAML; a file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml.'
+        topic: chk-098
+        was:
+          - datalang.other
+      - kind: rule
+        text: 'Each row of the list of files in another data language covers a file, so that the list only shrinks. Remedy: take the row off.'
+        topic: chk-099
+        was:
+          - datalang.stale
       - kind: term
         see:
           - cfg get
@@ -1682,7 +1702,7 @@
         remedy: copy the file into the repository, or leave it where it is
     short: chk
     title: Checks
-  hash: 4c17274c0dfd
+  hash: 908f45a1cdc0
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1897,6 +1917,10 @@
         name:
           - cfg/get
         port: call request settings
+      cfg-renew:
+        name:
+          - cfg/renew
+        port: call request answer
       cfg-set:
         name:
           - cfg/set
@@ -2005,7 +2029,7 @@
     sentinel: []
     short: cli
     title: Command line
-  hash: 623cc863f4b6
+  hash: e476a2f98b36
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -2974,10 +2998,14 @@
         name:
           - findings/hub
         port: out finding
+      settings:
+        name:
+          - settings/effective
+        port: in settings
     sentinel: []
     short: hub
     title: Hub
-  hash: f000b08ed63c
+  hash: 5767202c6819
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item
@@ -5314,6 +5342,12 @@
         level: error
         name: doc.write
         remedy: check that the disk has room and that you may write in the folder
+      - description: The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes.
+        fixed: the command stopped here, and nothing after it ran
+        id: doc-119
+        level: error
+        name: doc.derived
+        remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed
     from: 101
     help:
       - kind: command
@@ -5331,6 +5365,9 @@
       - kind: command
         text: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
         topic: trust
+      - kind: guard
+        text: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+        topic: guard.templates.home
       - kind: rule
         text: 'A field of the document has a value that its form does not allow. Remedy: write a value that the finding names.'
         topic: doc-101
@@ -5421,6 +5458,11 @@
         topic: doc-118
         was:
           - doc.write
+      - kind: error
+        text: 'The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes. Remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed.'
+        topic: doc-119
+        was:
+          - doc.derived
     io:
       - se-documents
     note: the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)
@@ -5452,10 +5494,20 @@
         name:
           - doc/trust
         port: answer request answer
-    sentinel: []
+      vc-read:
+        name:
+          - vc/read
+        port: call request item
+    sentinel:
+      - expectation: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)
+        help: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+        level: block
+        match: []
+        name: templates.home
+        remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
     short: doc
     title: Documents
-  hash: 350cd9f46791
+  hash: 252cdbc010e0
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
@@ -5517,6 +5569,23 @@
         reserved:
           - scope: project
           - key: guard.*
+      - help: An older SE wrote some settings under another name or at another place. This writes each of them as SE names it now, with its value and its reason. A key that SE does not know stays, and the answer names it.
+        inputs:
+          - default: project
+            help: the settings of the project, in se.yaml
+            name: scope
+            type: text
+            values:
+              - project
+        name: cfg renew
+        places:
+          shell: renews the keys and prints each one
+        purpose: write the old keys of se.yaml as SE names them now
+        replaces:
+          - edit se.yaml by hand
+        request: cfg/renew
+        reserved:
+          - scope: project
     element: settings
     errors:
       - description: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why.
@@ -5585,12 +5654,12 @@
         id: cfg-012
         level: warning
         name: settings.key.moved
-        remedy: move it to the place that the line names
+        remedy: run se cfg renew; it moves the key to its place
       - description: The key stands in se.yaml under a module that it does not belong to, so it has no effect.
         id: cfg-013
         level: warning
         name: settings.module.unknown
-        remedy: move it to the place that the line names
+        remedy: run se cfg renew; it moves the key to its place
       - description: The setting does not take this value, so it has no effect.
         id: cfg-014
         level: warning
@@ -5826,6 +5895,9 @@
       - kind: command
         text: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
         topic: cfg set
+      - kind: command
+        text: An older SE wrote some settings under another name or at another place. This writes each of them as SE names it now, with its value and its reason. A key that SE does not know stays, and the answer names it.
+        topic: cfg renew
       - kind: parameter
         text: the project's name, as the status bar and se status show it; empty shows no name
         topic: project.name
@@ -5894,12 +5966,12 @@
         was:
           - settings.key.twice
       - kind: rule
-        text: 'The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect. Remedy: move it to the place that the line names.'
+        text: 'The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect. Remedy: run se cfg renew; it moves the key to its place.'
         topic: cfg-012
         was:
           - settings.key.moved
       - kind: rule
-        text: 'The key stands in se.yaml under a module that it does not belong to, so it has no effect. Remedy: move it to the place that the line names.'
+        text: 'The key stands in se.yaml under a module that it does not belong to, so it has no effect. Remedy: run se cfg renew; it moves the key to its place.'
         topic: cfg-013
         was:
           - settings.module.unknown
@@ -6133,6 +6205,10 @@
         name:
           - settings/effective
         port: out settings
+      files:
+        name:
+          - files/changed
+        port: in state
       findings:
         name:
           - findings/settings
@@ -6157,6 +6233,10 @@
         name:
           - registry/manifests
         port: in item
+      renew:
+        name:
+          - cfg/renew
+        port: answer request answer
       set:
         name:
           - cfg/set
@@ -6193,7 +6273,7 @@
         remedy: tell the person to type /se-config
     short: cfg
     title: Settings
-  hash: bfe5370dbaf9
+  hash: 0db3f66465b5
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -6662,13 +6742,13 @@
       - internal/delegate
       - internal/issues
     commands:
-      - help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
+      - help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead. In a project that se-flow manages, the flow has the next step, and the answer says how to ask for it.
         name: next
         needs_agent: true
         places:
-          session: proposes the step; a yes starts it
+          session: gives the answer - a yes starts the step it proposes; where the flow has the next step, make the call that the answer names
           shell: prints the proposed step and its reason
-          tool: gives the agent the next step for its role
+          tool: gives the agent the next step for its role; in a project that se-flow manages, the call that gives it
         purpose: propose the next step toward the goal, with its reason
         request: next/get
       - help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
@@ -6702,7 +6782,7 @@
         remedy: run RUNME setup install, so that all parts of SE have one version
     help:
       - kind: command
-        text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
+        text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead. In a project that se-flow manages, the flow has the next step, and the answer says how to ask for it.
         topic: next
       - kind: command
         text: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
@@ -6736,6 +6816,8 @@
       - format: handover/1
         local: true
         path: .se/handover.md
+      - local: true
+        path: .se/size.said.txt
       - path: process/
     parameters:
       - help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
@@ -6866,7 +6948,7 @@
     sentinel: []
     short: wrk
     title: Work queue
-  hash: 5956f238e9b8
+  hash: 36367cb7d3d5
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

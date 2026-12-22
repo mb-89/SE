@@ -644,6 +644,16 @@ errors:
     remedy: delete the copy and clone the sandbox again
     level: error
     fixed: the part that answers cannot go on
+  - id: chk-098
+    name: datalang.other
+    description: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file, so that there is one language to know (C10). A finding names the file and its language.
+    remedy: write it as YAML; a file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml
+    level: error
+  - id: chk-099
+    name: datalang.stale
+    description: Each row of the list of files in another data language covers a file, so that the list only shrinks.
+    remedy: take the row off
+    level: error
 help:
   - topic: finding
     kind: term

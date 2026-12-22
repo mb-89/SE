@@ -79,16 +79,8 @@ func passed(x sio.IO, s state.Step, a cli.Answer) cli.Answer {
 	if a.Kind != cli.Done || !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" }) {
 		return a
 	}
-	o, err := checks.Open(x)
-	if err != nil {
-		return a.Warn("cannot read the findings of the tests ("+err.Error()+")", "se test")
-	}
-	for _, f := range o.Findings {
-		if testsel.Waits(f.Rule) {
-			if err := checks.Resolve(x, f.Rule, f.Path); err != nil {
-				return a.Warn("cannot close the findings of the tests ("+err.Error()+")", "se test")
-			}
-		}
+	if err := testsel.AllPass(x); err != nil {
+		return a.Warn("cannot close the findings of the tests ("+err.Error()+")", "se test")
 	}
 	return a
 }

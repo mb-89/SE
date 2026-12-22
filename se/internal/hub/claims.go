@@ -134,7 +134,7 @@ type Claims struct {
 	held map[string]bool
 }
 
-// reconnecting is a Conn that reports each reconnect to a new hub (Real with Follow).
+// reconnecting is a Conn that reports each change to a next hub (lasting).
 type reconnecting interface {
 	onReconnect(fn func())
 }

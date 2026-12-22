@@ -10,6 +10,7 @@ import (
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -31,6 +32,9 @@ const PartWait = 1500 * time.Millisecond
 // MachineFindings is the value of the daemon's machine findings in each workspace (HUB1.9): a member of the
 // family findings/*, so every reader of findings counts it. The hub writes it through its own port, hubPort.
 const MachineFindings = "findings/hub"
+
+// settingsName is the value with the levels that the person set for the findings.
+const settingsName = "settings/effective"
 
 // hubPort is the instance of ports.yaml that the daemon writes MachineFindings as.
 const hubPort = ModuleName
@@ -347,10 +351,21 @@ type findings struct {
 
 // starter writes the findings into each workspace bus that opens: the daemon gives it to starts first.
 func (m *findings) starter(_ string, h sio.Hub) func() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.write(h)
-	return nil
+	again := func(sio.Value) {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.write(h)
+	}
+	again(sio.Value{})
+	p, err := h.Port(hubPort)
+	if err != nil {
+		return nil
+	}
+	stop, err := p.Watch(settingsName, again) // the person sets a level: the findings follow
+	if err != nil {
+		return nil
+	}
+	return stop
 }
 
 // set keeps f, replacing the finding of its ID, and writes the list into each of hubs.
@@ -375,7 +390,7 @@ func (m *findings) change(fn func(map[string]msg.Finding), hubs []sio.Hub) {
 	}
 }
 
-// write makes the list, sorted by ID, the value MachineFindings of h; an empty list says the machine has none. A
+// write makes the list, sorted by ID and at the levels that the person set, the value MachineFindings of h; an empty list says the machine has none. A
 // failed write leaves the old value: the next change writes again.
 func (m *findings) write(h sio.Hub) {
 	port, err := h.Port(hubPort)
@@ -387,10 +402,15 @@ func (m *findings) write(h sio.Hub) {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	ms := make([]msg.Message, 0, len(ids))
+	fs := make([]msg.Finding, 0, len(ids))
 	for _, id := range ids {
 		f := m.list[id]
 		f.Type, f.V = "finding", msg.Version("finding")
+		fs = append(fs, f)
+	}
+	levels, _ := port.Read(settingsName) // not to be read: the levels as they are
+	ms := make([]msg.Message, 0, len(fs))
+	for _, f := range api.Leveled(fs, levels) {
 		ms = append(ms, &f)
 	}
 	_ = port.Write(MachineFindings, ms...)

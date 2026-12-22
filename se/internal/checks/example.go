@@ -3,9 +3,9 @@ package checks
 import (
 	"strings"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/settings"
 	wstate "se/internal/work/state"
 )
 
@@ -47,5 +47,5 @@ func LevelOf(x sio.IO, rule, given string) (string, bool) {
 	if err != nil {
 		return given, true
 	}
-	return settings.LevelOf(v, rule, given)
+	return api.LevelOf(v, rule, given)
 }

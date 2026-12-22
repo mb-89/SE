@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"maps"
+	"se/internal/api"
 	"slices"
 	"sync"
 
@@ -11,6 +12,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/settings"
+	wstate "se/internal/work/state"
 )
 
 // stepsPart is the part of the daemon that writes steps/resolved in each workspace it opens (PS1.5): the process
@@ -18,21 +20,34 @@ import (
 // program hands it to hub.Serve; the hub names neither (DEC-U88). MOD1.12 moves it into the process module program.
 func stepsPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() { return startSteps(disk(h.Memory, env, top), hb) })
+		h.Each(func(top string, hb sio.Hub) func() {
+			g := gitOf(h.Memory, top)
+			stop := startSteps(disk(h.Memory, env, top), g, hb)
+			return func() { stop(); _ = g.Close() }
+		})
 		return func() {}, nil
 	}
 }
 
-// startSteps writes the steps of the project whose files f reaches on h at once, then after each items/changed that
+// startSteps writes the steps of the project whose files and history f and g reach on h at once, then after each items/changed that
 // names a file of the model, and when the item index starts. findings/process says why a model gives no steps. It gives
 // the stop.
-func startSteps(f sio.Files, h sio.Hub) func() {
+func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	p, err := h.Port(process.ModuleName)
 	if err != nil {
 		return func() {}
 	}
 	var mu sync.Mutex
 	last := ""
+	var faults []msg.Finding
+	tell := func() {
+		levels, _ := p.Read(settings.Name) // not to be read: the levels as they are
+		var fs []msg.Message
+		for _, x := range api.Leveled(faults, levels) {
+			fs = append(fs, &x)
+		}
+		_ = p.Write("findings/process", fs...)
+	}
 	write := func(force bool) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -40,17 +55,13 @@ func startSteps(f sio.Files, h sio.Hub) func() {
 		if !force && sum == last {
 			return
 		}
-		steps, faults := process.ProjectSteps(f) // a model that does not load has no steps: readers show it unknown
+		steps, found := process.ProjectSteps(f, g) // a model that does not load has no steps: readers show it unknown
 		ms := make([]msg.Message, len(steps))
 		for i := range steps {
 			ms[i] = &steps[i]
 		}
-		levels, _ := p.Read(settings.Name) // not to be read: the levels as they are
-		var fs []msg.Message
-		for _, x := range settings.Leveled(faults, levels) {
-			fs = append(fs, &x)
-		}
-		_ = p.Write("findings/process", fs...)
+		faults = found
+		tell()
 		if p.Write("steps/resolved", ms...) == nil {
 			last = sum
 		}
@@ -71,7 +82,15 @@ func startSteps(f sio.Files, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
-	return stop
+	quiet, err := p.Watch(settings.Name, func(sio.Value) { // the person sets a level: the findings follow
+		mu.Lock()
+		defer mu.Unlock()
+		tell()
+	})
+	if err != nil {
+		return stop
+	}
+	return func() { quiet(); stop() }
 }
 
 // modelSum is a digest of the model's files: their names and bytes, or why they cannot be read, so that a later good read

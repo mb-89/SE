@@ -18,6 +18,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
+	"se/internal/templates"
 )
 
 // The names of the requests.
@@ -48,6 +49,8 @@ type Service struct {
 	Clock sio.Clock
 	Std   fs.FS   // the data module se-std
 	Fetch Fetcher // fetches a module of se.yaml's components; GitFetch when nil (SET1.3)
+	// Changed gives the files that differ from the last commit, new ones too, as Git sees them; nil: there is no Git.
+	Changed func() ([]string, error)
 
 	mu        sync.Mutex
 	templates map[string]*Template
@@ -266,7 +269,7 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 	}
 	d := Doc{Template: t.Ref(), ID: idOf(p), State: a.State, Instance: inst}
 	t.seal(&d)
-	h, err := s.write(t, p, d, "", r.Actor, "create")
+	h, err := s.write(t, p, &d, "", r.Actor, "create")
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +312,7 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 	}
 	d.Instance, d.State = inst, state
 	t.seal(&d)
-	h, err := s.write(t, p, d, base, r.Actor, "patch")
+	h, err := s.write(t, p, &d, base, r.Actor, "patch")
 	if err != nil {
 		return nil, err
 	}
@@ -379,11 +382,12 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
+	page = templates.Stamp(out, p, d.Template, page) // the document is its home, and no commit takes the page (PS2.4)
 	if err := s.Files.Write(out, page, Owner); err != nil {
 		return nil, refuse(errid.DocWrite, "the page "+out+" cannot be written: "+err.Error(), "SE writes the page",
 			"give another path with out")
 	}
-	text := "rendered " + p + " to " + out
+	text := "rendered " + p + " to " + out + d.note
 	lines := make([]string, 0, len(cov))
 	for _, c := range cov {
 		lines = append(lines, c.String())
@@ -442,7 +446,7 @@ func (s *Service) read(given, actor string) (string, Doc, *Template, error) {
 		if last != nil {
 			parent = last.Hash
 		}
-		if err := (archive{s.Files}).keep(t); err != nil {
+		if err := s.keep(t, &d); err != nil {
 			return "", Doc{}, nil, err
 		}
 		if err := s.snapshot(p, d, h, parent, orPerson(actor), "edit"); err != nil {
@@ -460,12 +464,12 @@ func orPerson(actor string) string {
 }
 
 // write writes the home of d and its snapshot, and gives the hash.
-func (s *Service) write(t *Template, p string, d Doc, parent, actor, cause string) (string, error) {
-	b, err := t.Home(d)
+func (s *Service) write(t *Template, p string, d *Doc, parent, actor, cause string) (string, error) {
+	b, err := t.Home(*d)
 	if err != nil {
 		return "", err
 	}
-	if err := (archive{s.Files}).keep(t); err != nil {
+	if err := s.keep(t, d); err != nil {
 		return "", err
 	}
 	if err := s.Files.Write(p, b, Owner); err != nil {
@@ -473,7 +477,7 @@ func (s *Service) write(t *Template, p string, d Doc, parent, actor, cause strin
 			"give a path that SE may write")
 	}
 	h := Hash(d.Instance)
-	return h, s.snapshot(p, d, h, parent, actor, cause)
+	return h, s.snapshot(p, *d, h, parent, actor, cause)
 }
 
 // snapshot appends one line to the history of the home at p.
@@ -518,7 +522,7 @@ func answer(text string, d Doc, h string) *msg.Answer {
 		Doc
 		Hash string `json:"hash"`
 	}{d, h})
-	return &msg.Answer{Text: text, Lines: []string{string(b)}}
+	return &msg.Answer{Text: text + d.note, Lines: []string{string(b)}}
 }
 
 func refuse(id errid.ID, cause, expectation, remedy string) *msg.Refusal {

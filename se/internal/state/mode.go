@@ -10,6 +10,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	wstate "se/internal/work/state"
 )
 
 // Mode is the project mode (C13): "SE" in a Git repository whose se.yaml marks an SE project (sio.MarkOf), else
@@ -32,7 +33,7 @@ func InRepo(g sio.VersionControl) bool {
 func Theirs(x sio.IO) bool { return Mode(x) != "SE" && InRepo(x.VCS) && !empty(x.Files) }
 
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the jobs on GitHub run it.
-const FlowTool = ".flow/flow.html"
+const FlowTool = wstate.FlowTool
 
 // Flow says whether se-flow manages the project. Then the work of a card is on the branch work/<id>, and it goes into the
 // default branch only by the merge of the flow, after the person's yes. The commit that is checked out has the tool, or the

@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -102,7 +103,7 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 		n, _, _ = strings.Cut(n, "::")
 		args = append(args, n)
 	}
-	r, err := x.Programs.Run("jest", args, "")
+	r, err := runJest(x, args...)
 	if err != nil {
 		return ran{}, err
 	}
@@ -142,6 +143,20 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 		}
 	}
 	return out, unnamed("jest", r.Exit, r.Stderr, out)
+}
+
+// ownJest is the jest of the project, as npm installs it.
+const ownJest = "node_modules/jest/bin/jest.js"
+
+// runJest runs the jest of the project through node: npm puts it on no PATH, and what it puts there on Windows is a batch
+// file, which SE does not run. A project with none, or a machine with no node, takes the jest of the PATH.
+func runJest(x sio.IO, args ...string) (sio.Result, error) {
+	if _, err := x.Files.Read(ownJest); err == nil {
+		if r, err := x.Programs.Run("node", append([]string{ownJest}, args...), ""); !errors.Is(err, sio.ErrNotInstalled) {
+			return r, err
+		}
+	}
+	return x.Programs.Run("jest", args, "")
 }
 
 // hasTests says whether the tree holds a test of the language that the ask names. A tool that does not run where it

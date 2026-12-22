@@ -202,7 +202,7 @@ func (m *Module) refresh(derive bool) error {
 			return err
 		}
 	}
-	w.Project = m.project()
+	w.Project, w.Flow = m.project(), m.flow()
 	var err error
 	if w.Part, err = state.Part(m.Port, m.counts); err != nil {
 		return err
@@ -219,6 +219,9 @@ func (m *Module) refresh(derive bool) error {
 func (m *Module) foreign() bool {
 	return m.Files != nil && !sio.IsProject(m.Files)
 }
+
+// flow says whether se-flow manages the project: then it has the next step, and SE proposes none.
+func (m *Module) flow() bool { return m.Files != nil && state.HasFlow(m.Files) }
 
 // project gives the project's name from settings/effective (project.name); "" when no writer provided it or it is
 // not set. SE names no iteration (WQ1.8).
@@ -394,7 +397,8 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a.Foreign == "" {
+	a.Flow = a.Foreign == "" && m.flow()
+	if a.Foreign == "" && !a.Flow {
 		a.Handover = m.handover()
 	}
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text()}}, nil
@@ -410,7 +414,7 @@ func (m *Module) answer() (Answer, error) {
 		return Answer{}, err
 	}
 	if !known {
-		return Answer{Broken: []Fault{{Cause: stepsUnknown,
+		return Answer{Broken: []Fault{{wait: true, Cause: stepsUnknown,
 			Remedy: "start the Process element, which writes steps/resolved, then ask again"}}}, nil
 	}
 	if len(steps) == 0 {
@@ -436,7 +440,7 @@ func (m *Module) answer() (Answer, error) {
 	}
 	st, ok := fromValue(v, steps)
 	if !ok {
-		return Answer{Broken: []Fault{{Cause: notDerived, Remedy: waitDerived}}}, nil
+		return Answer{Broken: []Fault{{wait: true, Cause: notDerived, Remedy: waitDerived}}}, nil
 	}
 	return Next(st, steps), nil
 }

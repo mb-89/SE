@@ -145,6 +145,12 @@
   v: 1
   value: block
 - by: se
+  key: guard.templates.home
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.tests.direct
   source: default
   type: settings
@@ -536,6 +542,18 @@
   value: error
 - by: se
   key: rule.chk-047.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-098.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-099.level
   source: default
   type: settings
   v: 1

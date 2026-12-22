@@ -12,6 +12,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/templates"
 )
 
 // Finding 4 of the wave 1 review: the local files of C41 are not in the step's owned-path check and never
@@ -149,6 +150,20 @@ func TestCheckpointLeavesOtherFiles(t *testing.T) {
 	_ = tree.Seed("ch6/contracts.json", []byte("{}\n"))
 	if a := CommitStep(x, "6.1"); a.Kind != cli.Done || !strings.Contains(a.Result, " more; se 6.2") {
 		t.Errorf("many files of others: %+v", a)
+	}
+}
+
+// PS2.4 (F44.c): the checkpoint of a step takes no page that SE derived; nothing is committed until the page is gone.
+func TestCheckpointTakesNoDerivedPage(t *testing.T) {
+	x, tree, g := project(t, "work")
+	_ = tree.Seed("ch6/goals.md", templates.Stamp("a.md", "docs/a.md", "note@1", []byte("# Goals\n")))
+	before, _ := g.Head("HEAD")
+	a := CommitStep(x, "kickoff")
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "ch6/goals.md (from docs/a.md)") || !strings.Contains(a.Note.Remedy, "se kickoff") {
+		t.Fatalf("%+v", a)
+	}
+	if after, _ := g.Head("HEAD"); after.ID != before.ID {
+		t.Fatal("it committed")
 	}
 }
 

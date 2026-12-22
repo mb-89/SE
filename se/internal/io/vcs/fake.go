@@ -87,6 +87,7 @@ type Fake struct {
 	stashes   []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
 	worktrees map[string]string   // the working trees: folder -> branch
 	occupied  map[string]bool     // folders that are there (Occupy)
+	index     []string            // the paths Stage named
 }
 
 // NewFake is a folder that is not yet a repository.
@@ -447,6 +448,19 @@ func (f *Fake) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	return slices.DeleteFunc(l, func(c sio.Commit) bool { return c.Date.Before(since) }), err
 }
 
+// Newest gives the newest n commits of Log, with no files.
+func (f *Fake) Newest(ref string, n int) ([]sio.Commit, error) {
+	l, err := f.Log(ref)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	l = l[:min(n, len(l))]
+	for i := range l {
+		l[i].Files = nil
+	}
+	return l, nil
+}
+
 // sorted gives the commits of the set, oldest first.
 func (f *Fake) sorted(ids map[string]bool) []string {
 	out := slices.Collect(maps.Keys(ids))
@@ -529,12 +543,25 @@ func (f *Fake) Untracked() ([]string, error) {
 	head := f.treeOf(f.tip())
 	var out []string
 	for p := range f.Tree.Snapshot() {
-		if _, ok := head[p]; !ok && !f.Tree.IsLocal(p) {
+		if _, ok := head[p]; !ok && !f.Tree.IsLocal(p) && !slices.Contains(f.index, p) {
 			out = append(out, p)
 		}
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// Stage is a git add of the path p by another program. The fake keeps no index: only Staged knows of it.
+func (f *Fake) Stage(p string) { f.index = append(f.index, p) }
+
+// Staged gives the paths of Stage that the working tree has otherwise than HEAD.
+func (f *Fake) Staged() ([]string, error) {
+	if !f.repo {
+		return nil, ErrNoRepo
+	}
+	return slices.DeleteFunc(diff(f.treeOf(f.tip()), f.Tree.Snapshot()), func(p string) bool {
+		return !slices.Contains(f.index, p) || f.Tree.IsLocal(p)
+	}), nil
 }
 
 // Tip: see sio.VersionControl.

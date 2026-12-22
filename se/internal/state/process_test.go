@@ -28,7 +28,7 @@ uses: {
 func TestProjectProcessCUE(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("process/steps.cue", []byte(projectSteps))
-	got, err := Model(tree)
+	got, err := Model(tree, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,21 +53,21 @@ func TestProjectProcessCUE(t *testing.T) {
 	}
 
 	_ = tree.Seed("process/steps.cue", []byte(strings.Replace(projectSteps, `repeatable: true`, `repeatable: true, colour: "red"`, 1)))
-	_, err = Model(tree)
+	_, err = Model(tree, nil)
 	if _, cause, _, ok := api.AsRefusal(err); !ok || !strings.HasPrefix(cause, "process/steps.cue cannot be read (line ") ||
 		!strings.Contains(cause, "colour") {
 		t.Errorf("unknown field: %#v", err)
 	}
 	// PS1.6: the remedy names the file as before the one reader.
 	_ = tree.Seed("process/steps.cue", []byte("broken {"))
-	_, err = Model(tree)
+	_, err = Model(tree, nil)
 	if _, _, remedy, ok := api.AsRefusal(err); !ok || remedy != "fix steps.cue; then run the command again" {
 		t.Errorf("a syntax error: remedy %q", remedy)
 	}
 
 	old := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = old.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"x\"\n"))
-	got, err = Model(old)
+	got, err = Model(old, nil)
 	inst, _ := installedModel(process.Small)
 	if err != nil || !reflect.DeepEqual(got, inst) {
 		t.Errorf("model.toml alone: %+v %v", got, err)

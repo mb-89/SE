@@ -107,6 +107,12 @@ func (r *Reporter) Index(x *Index) error {
 	return r.Set(partTemplate, r.templateFindings(x))
 }
 
+// versionsRestOn says whether the version findings rest on the file p: it holds the versions of the project's modules, or
+// it is a kept version of a template.
+func versionsRestOn(p string) bool {
+	return p == sio.ProjectFile || strings.HasPrefix(p, sedoc.FrozenDir+"/")
+}
+
 // versionFindings gives the items whose template has another version now, and the kept versions that somebody edited
 // (PS2.3).
 func (r *Reporter) versionFindings(x *Index) []msg.Finding {

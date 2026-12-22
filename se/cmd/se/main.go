@@ -121,7 +121,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Copy:     copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
-		Hub:     h,
+		Hub:     &fresh{Hub: h, clock: clock.Real{}},
 		Answers: localdoor.Answers,
 	}
 }
@@ -156,7 +156,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})
-				startSteps(disk(mem, env, top), b)
+				startSteps(disk(mem, env, top), gitOf(mem, top), b)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range app.Answerers() {
 					startAnswers(mem, env, top, b, a)
@@ -180,11 +180,11 @@ const IdleEnv = "SE_HUB_IDLE"
 
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
 func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
-	parts := []hub.Part{sentinel(env), band(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
+	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
 	for _, a := range app.Answerers() {
 		parts = append(parts, answers(env, a))
 	}
-	parts = append(parts, localDoor(env, socket))
+	parts = append(parts, localDoor(env, socket), band(env, socket.Port)) // the band names the door that opened
 	for i, p := range parts {
 		parts[i] = keeps(p)
 	}
@@ -355,7 +355,7 @@ func hubStore(env map[string]string) string {
 func hubDoors() hub.Doors {
 	start := self()
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{}, Redial: programs.Redial,
+		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
 		Program: func() string { return programs.StampOf(start) }, Gone: func() bool { return files.Gone(start) }}
 }
 

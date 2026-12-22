@@ -81,7 +81,9 @@ func handoverBody(st Status) string {
 		done = st.ranges(st.Done)
 	}
 	next := "none, the work is done"
-	if st.Next != nil {
+	if st.Flow {
+		next = "the flow has it"
+	} else if st.Next != nil {
 		next = st.Next.Label()
 	}
 	return "Open step: " + open + ".\nDone: " + done + ".\nNext: " + next + "."

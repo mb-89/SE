@@ -64,25 +64,6 @@ func TestCorrectFormats(t *testing.T) {
 	}
 }
 
-// C14, C25 error 1: the SE line is added to the house rules there after the person confirms, and only once.
-func TestHouseRules(t *testing.T) {
-	x, tree := seProject(t, map[string]string{agentsPath: "# Rules\n\n- Tabs."})
-	var out strings.Builder
-	if a := HouseRules(x, cli.Term{In: strings.NewReader("\n"), Out: &out}); a.Kind != cli.Refusal {
-		t.Fatalf("%+v", a)
-	}
-	if a := HouseRules(x, cli.Term{In: strings.NewReader("Yes\n"), Out: &out}); a.Kind != cli.Done {
-		t.Fatalf("%+v", a)
-	}
-	b, _ := tree.Read(agentsPath)
-	if string(b) != "# Rules\n\n- Tabs.\n\n- "+seLine+".\n" {
-		t.Fatalf("%q", b)
-	}
-	if a := HouseRules(x, cli.Term{Out: &out}); a.Result != agentsPath+" holds the SE line; nothing to change" {
-		t.Fatalf("%+v", a)
-	}
-}
-
 // C15 with a project model: a step with no guidance has empty lists; an unknown step names the closest steps.
 func TestStepContext(t *testing.T) {
 	x, _ := seProject(t, map[string]string{"process/steps.cue": "package model\n\nuses: {\n\t\"6.1\": #Step\n\t\"7.1\": #Step\n\t\"7.2\": #Step\n}\n"})

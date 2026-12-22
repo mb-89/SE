@@ -106,7 +106,7 @@ func Explain(x sio.IO) cli.Answer {
 			next = steps[0]
 		}
 		for _, step := range steps {
-			ns, _, err := notes(x.Files, step)
+			ns, _, err := notes(x, step)
 			if err != nil {
 				return cli.Fail(errid.GuidanceBroken, "cannot read the installed guidance ("+err.Error()+")", "RUNME setup repair")
 			}

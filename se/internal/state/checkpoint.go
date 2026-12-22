@@ -13,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/templates"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -43,6 +44,9 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		}
 	}
 	changed = mine
+	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4
+		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
+	}
 	if !slices.ContainsFunc(changed, step.owned) {
 		held, err := held(x.VCS, step)
 		switch {
@@ -211,6 +215,9 @@ func after(x sio.IO) []string {
 	if err != nil {
 		return nil
 	}
+	if st.Flow {
+		return []string{wstate.FlowNext, wstate.FlowRole}
+	}
 	var out []string
 	if g := Grown(x.Files, st); g != "" {
 		out = append(out, g)
@@ -289,7 +296,7 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 	if cause, fix, ok := OnDefault(x.VCS); ok {
 		return refuse(cli.Refuse(errid.VcBranchDefault, cause, fix+", then "+again))
 	}
-	model, err := Model(x.Files)
+	model, err := Model(x.Files, x.VCS)
 	if err != nil {
 		return refuse(unreadable(err, "check "+ModelPath))
 	}

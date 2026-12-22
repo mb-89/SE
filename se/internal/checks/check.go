@@ -498,13 +498,19 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 }
 
 // rule is a check of one kind of file. Its level in force comes from C04. A tree rule asks about the project too:
-// it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s).
+// it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s). checkFile sets the rule, the path and the severity
+// of what find gives.
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
-	tree  bool                                                      // it asks the item index, or reads the tree
-	whole bool                                                      // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
+	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding
+	tree  bool // it asks the item index, or reads the tree
+	whole bool // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
+	// places says what each finding of find is about, in the same order: the place without its line. What stood in the project
+	// at the last push is a warning then, and what is new or changed has the level of the rule (olds.go). A rule that comes
+	// into a project with work in it has it: else its first push stops for what nobody touched. nil: each finding has the
+	// level of the rule.
+	places func(t *checkRun, p string, b []byte, found []Finding) []string
 }
 
 // fileRules are the rules that read one file: the checks built so far.
@@ -512,16 +518,16 @@ func fileRules(formats map[string]string) []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
 	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
-		{id: string(errid.ContractUnused), reads: contracts, find: noUsers},
+		{id: string(errid.ContractUnused), reads: contracts, find: noUsers, places: byCause},
 		{id: string(errid.FormatMissing), reads: func(p string) bool { return formatOf(formats, p) != "" },
-			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
+			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
-		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse},
-		{id: string(errid.TestRealOld), reads: isCode, find: staleSuite},
+		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
+		{id: string(errid.TestRealOld), reads: isCode, find: staleSuite, places: byFile},
 		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
-		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true},
-		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true},
+		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, places: byCause},
+		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
@@ -604,8 +610,13 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 		if !on {
 			continue
 		}
-		for _, f := range r.find(t.x, t, p, b) {
+		fs := r.find(t.x, t, p, b)
+		old := t.old(r, severity, p, b, fs)
+		for i, f := range fs {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
+			if old != nil && old[i] {
+				f.Severity, _ = level(in, r.id, "warning") // a level that the person set stands
+			}
 			found = append(found, f)
 		}
 	}

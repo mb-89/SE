@@ -37,8 +37,11 @@ type checkRun struct {
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
-	missed  []Missed // the rules that could not do their work on the file in work
-	broken  error    // an input that is there and cannot be read: the run gives no answer
+	missed  []Missed             // the rules that could not do their work on the file in work
+	broken  error                // an input that is there and cannot be read: the run gives no answer
+	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
+	headID  string               // the head commit, once past asked for it
+	listed  []string             // the files of the project (tree)
 }
 
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
@@ -53,6 +56,9 @@ type project struct {
 	errs      map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
 	built     bool                                           // mods and errs are read
 	doors     map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
+	// pushed is the commit up to which the project is settled, as seen from the commit pushedAt; "" where nobody knows it
+	pushed   string
+	pushedAt string
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
 	mods0    []Module
 	modsErr  error
@@ -84,7 +90,7 @@ type Missed struct {
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
 	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{},
-		twice: map[string][]string{}, stale: map[string]bool{}, project: newProject()}
+		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, project: newProject()}
 }
 
 func newProject() *project {
@@ -113,7 +119,7 @@ func (t *checkRun) layers(chat string) state.Layers {
 func (t *checkRun) steps() []state.Step {
 	if !t.project.read {
 		t.project.read = true
-		t.model, _ = state.Model(t.x.Files)
+		t.model, _ = state.Model(t.x.Files, t.x.VCS)
 	}
 	return t.model
 }
@@ -245,6 +251,12 @@ func (t *checkRun) same(rule, id string) []string {
 	t.look([]string{id})
 	t.miss(rule, t.index)
 	ps := t.twice[vc.NormalID(id)]
+	if f, ok := t.x.Files.(before); ok { // the index is that of today
+		ps = slices.DeleteFunc(slices.Clone(ps), func(p string) bool {
+			b, err := f.Read(p)
+			return err != nil || vc.NormalID(vc.ItemID(b)) != vc.NormalID(id)
+		})
+	}
 	if len(ps) > 1 {
 		t.rests.git = true
 		if t.ages == nil {
@@ -271,9 +283,12 @@ func (t *checkRun) modules(rule string) []Module {
 
 // tree gives the paths of the project's files, read once per run.
 func (t *checkRun) tree() []string {
-	ps, err := Tree(t.x.VCS)
-	t.miss("", err)
-	return slices.DeleteFunc(ps, items.Planted)
+	if t.listed == nil {
+		ps, err := Tree(t.x.VCS)
+		t.miss("", err)
+		t.listed = ps
+	}
+	return slices.DeleteFunc(slices.Clone(t.listed), items.Planted)
 }
 
 // serves gives the contract uses that the tree's code names in `serves:` lines. It reads every code file: only a

@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"se/internal/errid"
@@ -170,6 +171,10 @@ func (d *Door) Handle(name string, r Route) {
 // Touch sets fn, which the door calls on each post that passes its checks: the hub's idle timer (H11).
 func (d *Door) Touch(fn func()) { d.mu.Lock(); d.touch = fn; d.mu.Unlock() }
 
+// Alive is the path on which the door says that SE runs: a GET with no token gets 204. Its answer holds nothing, and
+// nobody's session is at work because of it, so it does not touch the idle timer.
+const Alive = "/alive"
+
 // ServeHTTP checks a post and hands it to its route (H6): 405 for no POST, 421 for a Host other than the
 // door's, 401 for a wrong token (in constant time), 415 for a body that is not JSON, 413 for a body over MaxBody,
 // 404 for no route.
@@ -178,6 +183,9 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	cfg, touch := d.cfg, d.touch
 	d.mu.RUnlock()
 	switch {
+	case r.Method == http.MethodGet && r.URL.Path == Alive && r.Host == addr(cfg.Port):
+		w.WriteHeader(http.StatusNoContent)
+		return
 	case r.Method != http.MethodPost:
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
@@ -348,7 +356,11 @@ const letGo = 50 * time.Millisecond
 // one. A hook that comes between the two waits in the socket's queue, and is not lost.
 type Socket struct {
 	File *os.File // from the last daemon until the door opens, and this door's own once it has ended; nil: none
+	port atomic.Int32
 }
+
+// Port gives the port that the door listens on, also when it has ended; 0 when none opened.
+func (s *Socket) Port() int { return int(s.port.Load()) }
 
 // listen listens on the address a: on the socket of the last daemon when it is the one of a, else on a new one.
 func (s *Socket) listen(a string) (net.Listener, error) {
@@ -368,6 +380,7 @@ func (s *Socket) listen(a string) (net.Listener, error) {
 			return nil, err
 		}
 	}
+	s.port.Store(int32(ln.Addr().(*net.TCPAddr).Port))
 	return &kept{TCPListener: ln.(*net.TCPListener), socket: s}, nil
 }
 

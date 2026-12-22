@@ -52,6 +52,21 @@ commands:
     reserved: # F64.a: a project setting and a guard override; the act of cfg/set in contracts.cue
       - scope: project
       - key: guard.*
+  - name: cfg renew
+    purpose: write the old keys of se.yaml as SE names them now
+    help: An older SE wrote some settings under another name or at another place. This writes each of them as SE names it now, with its value and its reason. A key that SE does not know stays, and the answer names it.
+    places:
+      shell: renews the keys and prints each one
+    request: cfg/renew
+    inputs:
+      - name: scope
+        type: text
+        help: the settings of the project, in se.yaml
+        values: [project]
+        default: project
+    replaces: [edit se.yaml by hand]
+    reserved: # F64.a: it changes the settings of the project
+      - scope: project
 parameters:
   - key: project.name
     core: true
@@ -145,12 +160,12 @@ errors:
   - id: cfg-012
     name: settings.key.moved
     description: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
-    remedy: move it to the place that the line names
+    remedy: run se cfg renew; it moves the key to its place
     level: warning
   - id: cfg-013
     name: settings.module.unknown
     description: The key stands in se.yaml under a module that it does not belong to, so it has no effect.
-    remedy: move it to the place that the line names
+    remedy: run se cfg renew; it moves the key to its place
     level: warning
   - id: cfg-014
     name: settings.value
@@ -401,8 +416,10 @@ ports:
   findings: {port: out finding, name: findings/settings}
   manifests: {port: in item, name: registry/manifests}
   install: {port: in item, name: install/record}
+  files: {port: in state, name: files/changed}
   get: {port: answer request settings, name: cfg/get}
   set: {port: answer request settings, name: cfg/set}
+  renew: {port: answer request answer, name: cfg/renew}
   guard: {port: call action verdict, name: guard/check}
   log: {port: call log answer, name: log/append}
 

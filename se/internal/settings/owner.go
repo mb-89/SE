@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -38,8 +39,16 @@ const (
 	installName   = "install/record"
 )
 
-// Pace is how often the owner looks at the settings files. The sentinel does not wait for it: it calls Follow.
-const Pace = time.Second
+// filesName tells of each change of a project file. A hand edit reaches the owner with it.
+const filesName = "files/changed"
+
+// Pace is how often the owner looks at the settings files with no word of a change: where nothing follows the files, and
+// for the files of the chats, which are no project files. Who needs the settings as they are now does not wait for it:
+// the sentinel calls Follow, and a request asks cfg/get, which looks too.
+const Pace = time.Minute
+
+// again is how soon the owner tries a failed look again.
+const again = time.Second
 
 // chats is the folder of the chat layers: <chat>.yaml.
 const chats = ".se/sessions/"
@@ -76,7 +85,8 @@ type layers struct {
 	probs   []*msg.Refusal
 }
 
-// Serve writes the value, answers cfg/get and cfg/set, and follows the files on the clock c until stop.
+// Serve writes the value, answers cfg/get and cfg/set, and follows the files until stop: a look after each word of a
+// change, and one each Pace on the clock c.
 func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 	var stops []func()
 	done := make(chan struct{})
@@ -86,8 +96,12 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 			s()
 		}
 	}
-	_ = o.Follow() // a failed write is tried again at the next look
-	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set} {
+	next := pace(o.Follow())
+	renew := func(r *msg.Request) ([]msg.Message, error) {
+		a, err := o.renew(r)
+		return []msg.Message{a}, err
+	}
+	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, RenewName: renew} {
 		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
@@ -114,17 +128,31 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 		}
 		stops = append(stops, s)
 	}
+	s, err := o.Port.Watch(filesName, func(sio.Value) { _ = o.Follow() })
+	if err != nil {
+		stop()
+		return func() {}, err
+	}
+	stops = append(stops, s)
 	go func() {
 		for {
 			select {
 			case <-done:
 				return
-			case <-c.After(Pace):
-				_ = o.Follow()
+			case <-c.After(next):
+				next = pace(o.Follow())
 			}
 		}
 	}()
 	return stop, nil
+}
+
+// pace gives how long after a look that gave err the next one comes.
+func pace(err error) time.Duration {
+	if err != nil {
+		return again
+	}
+	return Pace
 }
 
 // Follow writes settings/effective again when a settings file changed since the last write. A reader that calls it
@@ -162,7 +190,7 @@ func (o *Service) Follow() error {
 	}
 	found = slices.DeleteFunc(found, func(m msg.Message) bool {
 		f := m.(*msg.Finding)
-		level, on := LevelOf(sio.Value{Messages: ms}, f.Rule, f.Severity)
+		level, on := api.LevelOf(sio.Value{Messages: ms}, f.Rule, f.Severity)
 		f.Severity = level
 		return !on
 	})

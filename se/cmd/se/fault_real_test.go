@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -72,8 +73,9 @@ func newFaultRig(t *testing.T) *faultRig {
 		t.Fatal(err)
 	}
 	for _, kv := range os.Environ() {
-		switch k, _, _ := strings.Cut(kv, "="); strings.ToUpper(k) {
-		case hub.DirEnv, "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "HOME", "LOCALAPPDATA", "APPDATA", "USERPROFILE":
+		switch k, _, _ := strings.Cut(strings.ToUpper(kv), "="); {
+		case strings.HasPrefix(k, "XDG_"): // each folder that SE keeps something in is below tmp
+		case slices.Contains([]string{hub.DirEnv, "HOME", "LOCALAPPDATA", "APPDATA", "USERPROFILE"}, k):
 		default:
 			r.env = append(r.env, kv)
 		}
@@ -96,10 +98,10 @@ func (r *faultRig) run(args ...string) string {
 	return string(out)
 }
 
-// commit commits the project, so that its tree is quiet.
+// commit commits the project without .se/, where the hub writes at any time, so that its tree is quiet.
 func (r *faultRig) commit() {
 	r.t.Helper()
-	for _, a := range [][]string{{"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "a"}} {
+	for _, a := range [][]string{{"add", "-A", "--", ".", ":!.se"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "a"}} {
 		c := exec.Command("git", a...)
 		c.Dir = r.proj
 		if out, err := c.CombinedOutput(); err != nil {

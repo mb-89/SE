@@ -14,6 +14,8 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/learn"
+	"se/internal/process"
+	"se/internal/process/foreign"
 	"se/internal/settings"
 )
 
@@ -326,7 +328,7 @@ func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 // when the agent lost them (F6). The other notes have new owners (AB5.7): upgrades and a due retro show on the band,
 // the handover is in se next, and se cfg lists the changed settings (C33).
 // In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
-// does there (C25 use 3; UC6, Q3): no state and no next step steer the agent away from the project's own rules
+// does there (C25 use 3; UC6, Q3), and states the house rules (F13.a): no state and no next step steer the agent away from the project's own rules
 // (F13, F14).
 func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	shell := agentShell(x)
@@ -338,6 +340,14 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		} else {
 			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here",
 				"next: se new (makes it an SE project)")
+			if Source(ev) != "resume" && !empty(x.Files) { // a chat that goes on has them; an empty folder has none
+				rules, err := foreign.Read(x.Files, x.VCS)
+				a := cli.Result(strings.Join(append(lines, rules.Text()), "\n"))
+				if err != nil {
+					a = a.Warn("cannot read all house rules ("+err.Error()+")", "look for them yourself")
+				}
+				return a
+			}
 		}
 		return cli.Result(strings.Join(lines, "\n"))
 	}
@@ -347,7 +357,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	var err, herr, serr error
 	switch Source(ev) {
 	default: // the agent has its context, or needs none: the start says only that the process cannot be read
-		_, err = Model(x.Files)
+		_, err = Model(x.Files, x.VCS)
 		if Source(ev) == "resume" { // the machine may have started again since the chat's last turn
 			serr = restore(x, schema, ev.Chat)
 		}
@@ -383,6 +393,26 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
 	}
 	return a
+}
+
+// sizeSaid is there once SE said on this machine that the project goes on with the full process.
+const sizeSaid = ".se/size.said.txt"
+
+// SizeNote says once on each machine, at the first start, that the project goes on with the full process though it sets
+// no size; "" else. A project with a process of its own has no size.
+func SizeNote(x sio.IO) string {
+	if Mode(x) != "SE" {
+		return ""
+	}
+	if _, err := x.Files.Read(sizeSaid); err == nil {
+		return ""
+	}
+	if own, err := process.ModelFiles(x.Files); err != nil || len(own) > 0 || !process.GoesOn(x.Files, x.VCS) {
+		return ""
+	}
+	_ = x.Files.Write(sizeSaid, []byte("said\n"), owner) // else the next start says it again
+	return "SE: the commits of this project hold steps of the full process, so it goes on with that one; the setting " +
+		process.SizeKey + " in " + settings.ProjectFile + ", small or full, decides it"
 }
 
 // Source says what started the session: startup, resume, clear or compact.

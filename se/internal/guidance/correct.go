@@ -1,3 +1,4 @@
+// Package guidance is E3 Guidance.
 package guidance
 
 import (
@@ -12,8 +13,12 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/process"
 	"se/internal/state"
 )
+
+// owner writes the files of this package.
+const owner = process.ModuleName
 
 const (
 	correctionsPath   = ".se/corrections.yaml"

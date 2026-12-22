@@ -63,10 +63,10 @@ func folderName(set fstest.MapFS) (string, error) {
 	return h[:16], nil
 }
 
-// keep writes the files of t to the archive, unless a folder of it holds this version.
-func (a archive) keep(t *Template) error {
+// keep writes the files of t to the archive, unless a folder of it holds this version. wrote are the files.
+func (a archive) keep(t *Template) (wrote []string, err error) {
 	if t.Version == "" || len(a.folders(t.Ref())) > 0 { // a module in development can have no version
-		return nil
+		return nil, nil
 	}
 	set := fstest.MapFS{}
 	for p, b := range t.files {
@@ -75,19 +75,74 @@ func (a archive) keep(t *Template) error {
 	v := versions{Template: t.Ref(), Files: slices.Sorted(maps.Keys(set))}
 	list, err := yaml.Marshal(v)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	set[versionsFile] = &fstest.MapFile{Data: list}
 	dir, err := folderName(set)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, p := range append(v.Files, versionsFile) {
-		if err := a.files.Write(path.Join(FrozenDir, dir, p), set[p].Data, ModuleName); err != nil {
-			return refuse(errid.DocWrite, "the version "+t.Ref()+" cannot be kept: "+err.Error(),
+		q := path.Join(FrozenDir, dir, p)
+		if err := a.files.Write(q, set[p].Data, ModuleName); err != nil {
+			return nil, refuse(errid.DocWrite, "the version "+t.Ref()+" cannot be kept: "+err.Error(),
 				"SE keeps the template that a document started with", "check the folder "+FrozenDir)
 		}
+		wrote = append(wrote, q)
 	}
+	return wrote, nil
+}
+
+// ignoreFile is the file of the project that says what Git leaves out.
+const ignoreFile = ".gitignore"
+
+// exceptions gives the lines that bring the archive into Git, the fewest first. Git does not look into a folder that
+// a line leaves out whole, so the second set opens .se/ first and leaves out what is in it.
+func exceptions() [][]string {
+	open := []string{"!/" + FrozenDir + "/", "!/" + FrozenDir + "/**"}
+	return [][]string{open, append([]string{"!/.se/", "/.se/*"}, open...)}
+}
+
+// keep keeps the version of t for the document d, and sees to it that Git takes the files: on another computer a
+// document needs them. It asks Git only when it wrote a version. What it cannot repair, the answer of d says.
+func (s *Service) keep(t *Template, d *Doc) error {
+	wrote, err := archive{s.Files}.keep(t)
+	if err != nil || len(wrote) == 0 || s.Changed == nil {
+		return err
+	}
+	ignored := func() bool {
+		seen, err := s.Changed()
+		return err == nil && slices.ContainsFunc(wrote, func(p string) bool { return !slices.Contains(seen, p) })
+	}
+	if !ignored() {
+		return nil
+	}
+	by := s.Files.Owner(ignoreFile)
+	var was []byte
+	for _, ls := range exceptions() {
+		err := s.Files.Update(ignoreFile, by, func(old []byte) ([]byte, error) {
+			if was == nil {
+				was = append([]byte{}, old...)
+			}
+			text := string(was)
+			if text != "" && !strings.HasSuffix(text, "\n") {
+				text += "\n"
+			}
+			return []byte(text + "# the template versions of the documents belong into Git\n" + strings.Join(ls, "\n") + "\n"), nil
+		})
+		if err != nil {
+			break
+		}
+		if !ignored() {
+			return nil
+		}
+	}
+	if len(was) > 0 { // the lines did not help
+		_ = s.Files.Write(ignoreFile, was, by)
+	} else if was != nil {
+		_ = s.Files.Remove(ignoreFile, by)
+	}
+	d.note = "; Git ignores " + FrozenDir + "/, which other computers need: add the line " + exceptions()[0][1] + " where Git ignores it"
 	return nil
 }
 

@@ -103,6 +103,13 @@ commands:
     reserved: # M7: only the person trusts code (PS3.5)
       - module: "*"
 
+# The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
+sentinel:
+  - name: templates.home
+    help: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+    expectation: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)
+    remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
+
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -210,6 +217,12 @@ errors:
     remedy: check that the disk has room and that you may write in the folder
     level: error
     fixed: nothing was written, so there is nothing to go on with
+  - id: doc-119
+    name: doc.derived
+    description: The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes.
+    remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"
@@ -225,6 +238,7 @@ ports:
   get: {port: answer request answer, name: doc/get}
   render: {port: answer request answer, name: doc/render}
   trust: {port: answer request answer, name: doc/trust}
+  vc-read: {port: call request item, name: vc/read}
 
 # The paths the module owns (MOD1.5): the kept versions of the templates of the project's documents (PS2.3). Git holds them.
 owns:

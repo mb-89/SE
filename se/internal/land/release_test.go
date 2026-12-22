@@ -130,7 +130,7 @@ func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	if _, err := g.Commit("contracts", nil, []string{"ch6/contracts.json"}); err != nil {
 		t.Fatal(err)
 	}
-	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-029 error in ch6/contracts.json:1 (C1 has no users)") {
+	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-029 warning in ch6/contracts.json:1 (C1 has no users)") {
 		t.Fatalf("got %+v", a)
 	}
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {}}`+"\n"))

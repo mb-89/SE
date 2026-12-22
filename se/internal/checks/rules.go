@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -284,15 +285,28 @@ func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	return out
 }
 
-// blockUse is chk-033 (C17, F38): an entry of another module's block list in a code file.
+// blockUse is chk-033 (C17, F38): each line of a code file with an entry of another module's block list.
 func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	ms := t.modules(string(errid.ModuleBlock))
 	own, _ := ModuleOf(ms, p)
 	var out []Finding
 	for _, m := range ms {
 		for _, e := range m.Blocks {
-			if m.Name != own.Name && strings.Contains(string(b), e) {
-				out = append(out, Finding{Line: lineOf(b, e), Cause: "holds " + e + " of " + m.Name + "'s block list",
+			if m.Name == own.Name || e == "" {
+				continue
+			}
+			for line, at := 0, 0; ; {
+				i := bytes.Index(b[at:], []byte(e))
+				if i < 0 {
+					break
+				}
+				at += i + len(e)
+				if n := bytes.Count(b[:at-len(e)], []byte("\n")) + 1; n > line {
+					line = n
+				} else {
+					continue // the same line holds it twice
+				}
+				out = append(out, Finding{Line: line, Cause: "holds " + e + " of " + m.Name + "'s block list",
 					Remedy: "call the module " + m.Name + " instead"})
 			}
 		}

@@ -168,6 +168,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.templates.home",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.tests.direct",
   "Value": "block",
   "Source": "default",
@@ -624,6 +631,20 @@
  },
  {
   "Key": "rule.chk-047.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-098.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-099.level",
   "Value": "error",
   "Source": "default",
   "By": "se",

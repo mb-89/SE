@@ -484,6 +484,7 @@ outside:
   local-door: {what: "the loopback port of SE's local door, from hook.json, that the hub daemon listens on (AB1.5)"}
 ports:
   findings: {port: out finding, name: findings/hub}
+  settings: {port: in settings, name: settings/effective}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/hub, cmd/se-hub, internal/api, internal/errid, internal/io, internal/module, internal/msg, internal/resolve]

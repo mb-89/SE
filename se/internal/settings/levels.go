@@ -1,10 +1,10 @@
 package settings
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -15,9 +15,6 @@ import (
 
 // Levels are the values of rule.<id>.level. off drops the finding.
 func Levels() []string { return []string{"off", "info", "warning", "error", "critical"} }
-
-// levelKey is the key of the level of the entry id.
-func levelKey(id string) string { return "rule." + id + ".level" }
 
 // register gives the entries of the errors: of the manifests.
 func register(manifests sio.Value) ([]errid.Entry, error) {
@@ -51,7 +48,7 @@ func levelParams(es []errid.Entry) []Param {
 				alts[i] = "*" + alts[i]
 			}
 		}
-		out = append(out, Param{Key: levelKey(e.ID.String()), Schema: strings.Join(alts, " | "), Core: true})
+		out = append(out, Param{Key: api.LevelKey(e.ID.String()), Schema: strings.Join(alts, " | "), Core: true})
 	}
 	return out
 }
@@ -59,55 +56,20 @@ func levelParams(es []errid.Entry) []Param {
 // NoLevel gives the refusal of a key that sets the level of an entry in a way that is gone or cannot be: by its old ID, which
 // names the new key, or of an entry that is fixed, which says why. nil is any other key. where is the place of the key.
 func NoLevel(es []errid.Entry, key, where string) *msg.Refusal {
-	old, finding := strings.CutPrefix(key, "finding.")
-	part := "level"
-	if !finding {
-		rest, ok := strings.CutPrefix(key, "rule.")
-		i := strings.LastIndex(rest, ".")
-		if !ok || i < 0 {
-			return nil
-		}
-		old, part = rest[:i], rest[i+1:]
-	}
-	i := slices.IndexFunc(es, func(e errid.Entry) bool {
-		return old != "" && (old == e.Was || old == e.Name) || !finding && old == e.ID.String() && e.Fixed != ""
-	})
+	e, now, ok := renamed(es, key)
 	switch {
-	case i < 0:
+	case !ok:
 		return nil
-	case es[i].Fixed != "":
-		return msg.Refuse(errid.SettingsLevelFixed, where+" sets the level of "+es[i].ID.String()+", which is fixed: "+es[i].Fixed,
+	case e.Fixed != "":
+		return msg.Refuse(errid.SettingsLevelFixed, where+" sets the level of "+e.ID.String()+", which is fixed: "+e.Fixed,
 			"the level of a rule; an error that stops what you asked has nothing to turn down", "remove "+key+" from "+where)
+	case now == "":
+		return nil
 	}
-	now := "rule." + es[i].ID.String() + "." + part
-	return msg.Refuse(errid.SettingsKeyUnknown, where+" sets "+key+", and "+old+" is "+es[i].ID.String()+" now",
-		"the ID of the rule, as its finding shows it", "write "+now+" in place of "+key)
-}
-
-// Leveled gives fs at the levels that the person set in settings (LevelOf): a finding set off is dropped.
-func Leveled(fs []msg.Finding, settings sio.Value) []msg.Finding {
-	out := make([]msg.Finding, 0, len(fs))
-	for _, f := range fs {
-		level, ok := LevelOf(settings, f.Rule, f.Severity)
-		if !ok {
-			continue
-		}
-		f.Severity = level
-		out = append(out, f)
+	remedy := "write " + now + " in place of " + key
+	if where == ProjectFile {
+		remedy = useRenew
 	}
-	return out
-}
-
-// LevelOf gives the level of a finding of rule from settings/effective: off drops the finding (false). With no value of the
-// person, the level that the check reported. The level of the project counts, never one of a chat: a push is for everyone.
-func LevelOf(settings sio.Value, rule, reported string) (string, bool) {
-	for _, m := range settings.Messages {
-		s, ok := m.(*msg.Settings)
-		if !ok || s.Session != "" || s.Key != levelKey(rule) || s.Source == FromDefault {
-			continue
-		}
-		l, _ := s.Value.(string)
-		return l, l != "off"
-	}
-	return reported, true
+	return msg.Refuse(errid.SettingsKeyUnknown, where+" sets "+key+", which is "+now+" now",
+		"the ID of the rule, as its finding shows it", remedy)
 }
