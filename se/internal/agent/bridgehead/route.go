@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/agent"
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
@@ -48,6 +49,7 @@ type Place struct {
 	Files start.Reader
 	Notes typed.Notes
 	Feed  *statusbar.Writer
+	Guide *agent.Guide // the step context of the workspace's chats (AB1.4); nil: given at each session start only
 	// InRepo says whether the folder is in a Git repository; nil: it is. Without one there is no SE project, with
 	// se.yaml or not (C13).
 	InRepo func() bool
@@ -167,7 +169,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	code, out, errs := RunAt(body, env, p)
 	if m.Hook == "UserPromptSubmit" && p.Prompt != nil {
 		if text, ok := p.Prompt(m.Session, m.Prompt); ok { // the prompt goes on: the transcript keeps it for C04 error 4
-			out = strings.TrimSpace(out + "\n" + text)
+			out = addContext(out, text)
 		}
 	}
 	return httpForm(m.Hook, code, out, errs)
@@ -192,6 +194,20 @@ func httpForm(event string, code int, out, errs string) []byte {
 		v = map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": event, "additionalContext": out}}
 	}
 	return []byte(strings.TrimSpace(encode(v)))
+}
+
+// addContext adds text to the output of a prompt hook: into its additionalContext when the output is JSON, else after it.
+func addContext(out, text string) string {
+	var v map[string]any
+	if json.Unmarshal([]byte(out), &v) == nil {
+		if h, ok := v["hookSpecificOutput"].(map[string]any); ok {
+			if c, ok := h["additionalContext"].(string); ok {
+				h["additionalContext"] = c + "\n" + text
+				return strings.TrimSpace(encode(v))
+			}
+		}
+	}
+	return strings.TrimSpace(out + "\n" + text)
 }
 
 // encode gives v as JSON with no HTML escapes.

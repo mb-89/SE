@@ -63,6 +63,24 @@ type StepModel struct {
 	Skip      []string `json:"skip,omitempty"`
 }
 
+// Rows gives the step model by row name, the rows with no lines left out; nil for no step model.
+func (m *StepModel) Rows() map[string][]string {
+	if m == nil {
+		return nil
+	}
+	out := map[string][]string{}
+	for k, v := range map[string][]string{"suppliers": m.Suppliers, "inputs": m.Inputs, "process": m.Process,
+		"outputs": m.Outputs, "customers": m.Customers, "enablers": m.Enablers, "why": m.Why, "skip": m.Skip} {
+		if len(v) > 0 {
+			out[k] = v
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // Model is a loaded process model. It does not change after Load, so a Cache shares it.
 type Model struct{ uses []Use }
 
