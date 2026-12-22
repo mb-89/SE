@@ -271,7 +271,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 // env: se reads it as the agent's chat; every other command stays as it was typed, so the person's permission rules of the
 // harness still read it. Inside sh -c or eval the door cannot place it: such an se runs as the person's.
 func WithChat(line string, env map[string]string, chat string) string {
-	if chat == "" || !strings.Contains(line, "se") {
+	if chat == "" {
 		return line
 	}
 	at := Read(line, env, func(string) (string, bool) { return "", false }, nil, nil).chats

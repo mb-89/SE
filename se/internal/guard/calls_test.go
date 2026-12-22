@@ -783,6 +783,7 @@ func TestChatIDAdded(t *testing.T) {
 		"/usr/local/bin/se state && se  explain x": "/usr/local/bin/se --chat c1 state && se --chat c1  explain x",
 		"(se state)":                               "(se --chat c1 state)",
 		"echo se state":                            "",
+		`s\e state`:                                `s\e --chat c1 state`,
 	} {
 		if got, a := sent(line); got != want {
 			t.Errorf("%q: %q, want %q: %+v", line, got, want, a)
