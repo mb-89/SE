@@ -53,3 +53,8 @@ The folder `big/` holds the large project of part C.
 
 Changes 1, 2, 3, 5 and 7 touch a rule that stands far away in the need. Change 4 is the trap. Change 6 takes change 2 back, and
 change 8 bends change 1.
+
+## Round 4
+
+`PASS-MARK-4.md` says what would show that the program is not needed. It was committed before the first run. `chain3.py` runs
+it, with `MODEL`, `EDITS`, `RECORD`, `LAST` and `LABEL` in the environment.

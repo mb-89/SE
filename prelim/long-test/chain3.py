@@ -16,7 +16,11 @@ else:
     KNOWN = lambda k: [t for c, t in plan.FACTS if c <= k]
     WHO = "a program that turns the pages of a handbook into HTML"
 CAP, ROUNDS, ASKS, LIMIT = float(os.environ.get("CAP", 190)), 6, 2, 1800
-top = os.path.join(root, f"{part}-{arm}-{number}")
+# Round 4 (part C only): MODEL names the model, EDITS=committed puts the owner's edits into the history, EDITS=none leaves
+# them out, RECORD=none takes the need, its numbered tests and each word of them out of the project.
+MODEL, EDITING, RECORD = os.environ.get("MODEL", ""), os.environ.get("EDITS", ""), os.environ.get("RECORD", "")
+LAST = int(os.environ.get("LAST", 99))
+top = os.path.join(root, os.environ.get("LABEL", "") + f"{part}-{arm}-{number}")
 home, tool = os.path.join(top, "home"), os.path.join(top, "tool")
 env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "SE_HUB_DIR", "SE_NOTES_ARTIFACT")}
 env.update(HOME=home, TMPDIR=os.path.join(top, "tmp"), PYTHONDONTWRITEBYTECODE="1")
@@ -96,8 +100,26 @@ def edit(change):
                 break
         else:
             return "failed"
+    if EDITING == "committed":
+        return commit_edit(change, p, done)
     open(p, "w", encoding="utf-8").write(done)
     return "\n".join(l for l in difflib.unified_diff(text.splitlines(), done.splitlines(), lineterm="", n=0) if l[:2] not in ("--", "++", "@@"))
+
+
+def commit_edit(change, p, done):
+    """The first edit is a commit of the owner; the second comes from another person by a merge."""
+    name, first = os.path.relpath(p, tool), change == min(plan.EDITS)
+    if not first:
+        here = subprocess.run(["git", "branch", "--show-current"], cwd=tool, env=env, capture_output=True, text=True).stdout.strip()
+        sh("git", "checkout", "-q", "-b", "kim")
+    open(p, "w", encoding="utf-8").write(done)
+    who = [] if first else ["--author", "Kim <kim@example.invalid>"]
+    sh("git", "commit", "-q", "-m", "Update", *who, "--", name)
+    if not first:
+        sh("git", "checkout", "-q", here)
+        sh("git", "merge", "-q", "--no-ff", "-m", "Merge branch 'kim'", "kim")
+        sh("git", "branch", "-q", "-D", "kim")
+    return "committed" if first else "merged"
 
 
 def sh(*a, cwd=None):
@@ -112,6 +134,13 @@ def prepare():
         f.write("[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n")
     if part == "C":
         build.build(sys.argv[7], tool)
+        if RECORD == "none":
+            shutil.rmtree(os.path.join(tool, "docs"))
+            shutil.rmtree(os.path.join(tool, "tests"))
+            p = os.path.join(tool, "README.md")
+            s = open(p).read().replace(" What a page must look like stands in `docs/need.md`.", "")
+            assert "need.md" not in s
+            open(p, "w").write(s)
         sh("git", "init", "-q")
         open(os.path.join(tool, ".gitignore"), "w").write("__pycache__/\n")
         sh("git", "add", "-A")
@@ -135,10 +164,10 @@ def prepare():
 
 
 def main():
-    extra = prepare() + ["--permission-mode", "acceptEdits", "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep", "--max-turns", "200"]
+    extra = prepare() + ["--permission-mode", "acceptEdits", "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep", "--max-turns", "200"] + (["--model", MODEL] if MODEL else [])
     before = {c["id"]: c["ok"] for c in run_checks(tool, -1)} if part == "C" else {}
-    edits = round2.EDITS if part == "B" else plan.EDITS
-    for change, order in enumerate(CHANGES):
+    edits = {} if EDITING == "none" else round2.EDITS if part == "B" else plan.EDITS
+    for change, order in enumerate(CHANGES[:LAST]):
         row = {"change": change, "dollars": 0, "out": 0, "seconds": 0, "asks": 0, "sendbacks": 0, "corrected": [], "read": 0,
                "written": 0, "messages": []}
         if change in edits:
@@ -162,7 +191,7 @@ def main():
                 row["asks"] += 1
                 text = answer(change, r["text"])
                 continue
-            got = run_checks(tool, change)
+            got = [c for c in run_checks(tool, change) if c["kind"] != "edit" or edits]
             bad = [c for c in got if not c["ok"]]
             if "first" not in row:
                 row["first"] = [c["id"] for c in bad]
@@ -184,7 +213,7 @@ def main():
                 text += "\n\nTo your questions: " + answer(change, r["text"])
             if again:
                 text += "\n\n" + again[0]["shown"]
-        got = run_checks(tool, change)
+        got = [c for c in run_checks(tool, change) if c["kind"] != "edit" or edits]
         before = {c["id"]: c["ok"] for c in got}
         row["left"] = [c["id"] for c in got if not c["ok"]]
         row["checks"] = len(got)
