@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -28,6 +30,7 @@ type faultRig struct {
 	t             *testing.T
 	se, proj, url string
 	token         string
+	diag          string
 	env           []string
 	hub           hub.Real
 }
@@ -79,7 +82,8 @@ func newFaultRig(t *testing.T) *faultRig {
 		}
 	}
 	run, cfg, home := filepath.Join(tmp, "xdg"), filepath.Join(tmp, "cfg"), filepath.Join(tmp, "home")
-	r.env = append(r.env, "XDG_RUNTIME_DIR="+run, "XDG_CONFIG_HOME="+cfg, "HOME="+home,
+	r.diag = filepath.Join(tmp, "diag")
+	r.env = append(r.env, "SE_DIAG="+r.diag, "XDG_RUNTIME_DIR="+run, "XDG_CONFIG_HOME="+cfg, "HOME="+home,
 		"LOCALAPPDATA="+run, "APPDATA="+cfg, "USERPROFILE="+home) // the last three on Windows
 	r.hub = hub.Real{Dir: filepath.Join(tmp, "xdg", "se"), Doors: hub.Doors{Files: files.Private, Clock: clock.Real{}}}
 	t.Cleanup(func() { real.StopHub(r.pid()) })
@@ -242,6 +246,14 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 	}
 }
 
+func (r *faultRig) note(s string) {
+	f, err := os.OpenFile(r.diag+"-stages", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err == nil {
+		_, _ = fmt.Fprintln(f, s, time.Now().UnixNano())
+		_ = f.Close()
+	}
+}
+
 // part puts the first n bytes of se in its place, as a copy that pauses does, and waits until the hub has left for it
 // and failed to start it. It gives the way back to the whole file.
 func (r *faultRig) part(n int) (whole func()) {
@@ -250,19 +262,64 @@ func (r *faultRig) part(n int) (whole func()) {
 	if err != nil {
 		r.t.Fatal(err)
 	}
+	r.note("test-puts-part")
 	r.put(b[:min(n, len(b)/2)])
+	r.note("test-has-part")
 	r.until("the hub leaves for the file", 10*time.Second, func() bool { return r.pid() == 0 })
+	r.note("test-saw-it-leave")
 	time.Sleep(time.Second) // the first start of the file has failed
 	if r.pid() != 0 {
 		r.t.Error("a hub runs, and the file does not: it is not the file that an install wrote")
 	}
-	return func() { r.put(b) }
+	return func() { r.note("test-puts-whole"); r.put(b); r.note("test-has-whole") }
 }
 
 // A program file that is not whole yet ends no hub for good: the hub starts the file once it is whole, and with only
 // hooks open nothing else would. The system refuses a small part; it starts a big one, which ends at once.
 func TestRealAFileThatIsNotWholeEndsNoHub(t *testing.T) {
 	r := newFaultRig(t)
+	if os.Getenv("SE_BUSY") != "" {
+		stop := make(chan struct{})
+		b, _ := os.ReadFile(r.se)
+		tmp := t.TempDir()
+		n, _ := strconv.Atoi(os.Getenv("SE_BUSY"))
+		var all sync.WaitGroup
+		defer all.Wait()
+		defer close(stop)
+		for w := range n {
+			all.Add(1)
+			go func() {
+				defer all.Done()
+				for i := 0; ; i++ {
+					select {
+					case <-stop:
+						return
+					default:
+					}
+					p := filepath.Join(tmp, strconv.Itoa(w*10+i%4))
+					_ = os.WriteFile(p, b, 0o600)
+					_ = exec.Command("go", "build", "-a", "-o", p+".exe", "se/internal/msg").Run()
+				}
+			}()
+		}
+	}
+	defer func() {
+		x, _ := os.ReadFile(r.diag + "-stages")
+		first, line := int64(0), ""
+		for _, l := range strings.Split(strings.TrimSpace(string(x)), "\n") {
+			var name string
+			var at int64
+			_, _ = fmt.Sscan(l, &name, &at)
+			if name == "test-puts-part" {
+				first = at
+				line += "\n   "
+			}
+			if first != 0 {
+				line += fmt.Sprintf(" %s@%d", name, (at-first)/1e6)
+			}
+		}
+		t.Log("DIAG", line)
+	}()
 	for _, n := range []int{20, 1 << 30} {
 		r.part(n)()
 		r.until("a hook is checked again", 10*time.Second, func() bool { return r.hook() == "deny" })

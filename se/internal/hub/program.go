@@ -1,6 +1,9 @@
 package hub
 
-import "errors"
+import (
+	"errors"
+	"strings"
+)
 
 // ErrReplaced is the end of a daemon whose program file was replaced, as a new install does (HUB1.10). The program
 // that runs the daemon then starts the new build in its place.
@@ -26,6 +29,9 @@ func (w *programWatch) check() (stop bool, err error) {
 		return false, nil
 	}
 	now := w.stamp()
+	if now != w.runs {
+		ZZ("look:" + strings.ReplaceAll(now, " ", "/"))
+	}
 	same := now == w.last
 	w.last = now
 	switch {

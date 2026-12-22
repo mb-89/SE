@@ -184,6 +184,7 @@ func serveHub(env map[string]string) int {
 	doors.Folder = folderStamp
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
 	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), answersPart(env), localDoor(env, socket))
+	hub.ZZ(strings.ReplaceAll(fmt.Sprintf("ended:%v", err), " ", "_"))
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
 		if errors.Is(err, hub.ErrStuck) {
@@ -191,7 +192,9 @@ func serveHub(env map[string]string) int {
 		}
 		b, _ := json.Marshal(left)
 		for try := 1; ; try++ { // a file that is still written does not start; the start claim outlasts these tries
+			hub.ZZ(fmt.Sprint("try", try))
 			err := programs.Process{}.Successor(start, []string{"hub"}, next, b, socket.File, done)
+			hub.ZZ(strings.ReplaceAll(fmt.Sprintf("tried%d:%v", try, err), " ", "_"))
 			if err == nil {
 				return 0
 			}
@@ -203,6 +206,7 @@ func serveHub(env map[string]string) int {
 				}
 				fmt.Fprintln(os.Stderr, "se hub: the next hub did not start:", err)
 			}
+			hub.ZZ("givesup")
 			hub.Real{Dir: hubDir(env), Doors: doors}.Release() // the next command starts one, and does not wait
 			return 1
 		}
