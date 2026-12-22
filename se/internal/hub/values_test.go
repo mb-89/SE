@@ -330,7 +330,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Helper()
 			v, err := w.Read(findingsSet)
 			c, cerr := w.Count(findingsSet)
-			if err != nil || cerr != nil || !v.Provided || v.Unknown != part || len(v.Messages) != n || !c.Provided || c.Unknown != part {
+			if err != nil || cerr != nil || v.Provided == part || v.Unknown != part || len(v.Messages) != n || c.Provided == part || c.Unknown != part {
 				t.Errorf("%s: %+v %v, counts %+v %v; want %d members, the rest unknown: %v", when, v, err, c, cerr, n, part)
 			}
 			f, err := portOf(t, b, "pages").Count("findings/*")

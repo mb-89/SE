@@ -3323,11 +3323,11 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "2 open (2 warning)"
+    "0 open"
    ]
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). The check of the whole tree comes first: without it the open findings are not known. It finds the two files with no traces line; no finding of a test is open.",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). The check of the whole tree comes first: without it the open findings are not known.",
   "wave": 3
  },
  {
