@@ -434,7 +434,7 @@ func TestAPartOfATreeIsReadOnce(t *testing.T) {
 	if _, err := part("d/in/").Files("HEAD"); err != nil {
 		t.Fatal(err)
 	}
-	same(a, "refs/heads/main:d", "d/in/x", "d/y") // the list of before leaves out d/in/
+	same(a, "refs/heads/main:d", "d/in/x", "d/y")                     // the list of before leaves out d/in/
 	quiet(part(".se/results/"), "refs/heads/main:d", "d/in/x", "d/y") // what it leaves out is elsewhere
 	quiet(part(), "refs/heads/main:d/y", "d/y")
 	quiet(part(), "refs/heads/main:else")

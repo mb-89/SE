@@ -238,7 +238,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		case err != nil:
 			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
 			switch {
-			case tools()[l] != "" && cause == tools()[l]+" is not installed": // a tool of the project, which SE does not bring
+			case tools()[l] != "" && errors.Is(err, sio.ErrNotInstalled) && strings.HasPrefix(cause, tools()[l]+" "): // a tool of the project, which SE does not bring
 				remedy = "install " + tools()[l] + ", or name the command that runs the project's tests: " + SetCommand
 			case !ok:
 				remedy = "RUNME setup repair"
@@ -364,7 +364,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	case err != nil:
 		return cli.Fail("cannot keep the test results ("+err.Error()+")", "se test")
 	}
-	if err := keepFindings(x, o); err != nil { // the report of a long run comes out all the same
+	if err := KeepFindings(x, o); err != nil { // the report of a long run comes out all the same
 		o.Notes = append(o.Notes, cli.Note{Cause: "the findings of these tests are not kept (" + err.Error() + ")",
 			Remedy: "se test, when se status answers"})
 	} else if err := publish(x, o.Tests); err != nil {

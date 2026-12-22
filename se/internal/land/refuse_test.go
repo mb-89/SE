@@ -12,7 +12,9 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/internal/testsel"
 )
 
@@ -101,17 +103,17 @@ func pyWorld(t *testing.T, x sio.IO, commit func(p, s string), result *string) s
 // A test that fails on the merged tree stops the push to dev and is named; once it passes, the same push goes through.
 func TestPushDevStopsAtAFailedTest(t *testing.T) {
 	x, tree, g := world(t)
-	result := "FAILED"
+	result := "STOPPED" // no test ran: nobody knows whether they pass
 	x = pyWorld(t, x, func(p, s string) {
 		_ = tree.Seed(p, []byte(s))
 		if _, err := g.Commit(p, nil, []string{p}); err != nil {
 			t.Fatal(err)
 		}
 	}, &result)
-	refusedDev(t, x, "1 of 1 selected tests fail on the merged tree (test_a.py::test_a)", "make the tests pass")
-	result = "STOPPED" // no test ran: nobody knows whether they pass
 	refusedDev(t, x, "python tests not run: pytest stopped with exit 4: ImportError while loading conftest (on the merged tree)",
 		"make se test run them, or name the command that runs them")
+	result = "FAILED"
+	refusedDev(t, x, "1 of 1 selected tests fail on the merged tree (test_a.py::test_a)", "make the tests pass")
 	result = "PASSED"
 	if a := Push(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "1 of 1 selected tests pass") {
 		t.Errorf("with the test repaired: %+v", a)
@@ -146,6 +148,63 @@ func TestPushDevStopsAtATestWithNoPass(t *testing.T) {
 	if a := Push(x, schema()); a.Kind != cli.Done {
 		t.Errorf("with the note alone: %+v", a)
 	}
+}
+
+// The push runs the tests itself, so a test that passes in this very push does not stop it, whatever was open of it
+// before: an agent edits a test, commits and pushes, with no se test between. The findings are closed after the push.
+func TestATestThatPassesInThePushDoesNotStopIt(t *testing.T) {
+	waits := []api.Finding{
+		{Rule: testsel.AffectedRule, Path: "test_a.py", Line: 2, Severity: "error", Cause: "test_a has no pass since a change it builds from", Remedy: "se test"},
+		{Rule: testsel.TestRule, Path: "test_a.py", Line: 2, Severity: "error", Cause: "test_a failed", Remedy: "fix it, then se test"},
+		{Rule: testsel.FlakyRule, Path: "test_a.py", Line: 2, Severity: "info", Cause: "test_a gave a pass and a fail on the same inputs", Remedy: "find why"},
+	}
+	start := func(t *testing.T, result string) (sio.IO, *vcs.Fake) {
+		x, tree, g := world(t)
+		x = pyWorld(t, x, func(p, s string) {
+			_ = tree.Seed(p, []byte(s))
+			if _, err := g.Commit(p, nil, []string{p}); err != nil {
+				t.Fatal(err)
+			}
+		}, &result)
+		given(t, x, waits...)
+		return x, g
+	}
+	open := func(t *testing.T, x sio.IO) int {
+		o, err := checks.Open(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(slices.DeleteFunc(o.Findings, func(f api.Finding) bool { return f.Path != "test_a.py" }))
+	}
+	t.Run("it passes", func(t *testing.T) {
+		x, _ := start(t, "PASSED")
+		if a := Push(x, schema()); a.Kind != cli.Done || open(t, x) != 0 {
+			t.Errorf("%+v, %d open; want the push done and nothing open", a, open(t, x))
+		}
+	})
+	t.Run("it fails", func(t *testing.T) {
+		x, _ := start(t, "FAILED")
+		if a := Push(x, schema()); a.Kind != cli.Refusal || open(t, x) == 0 {
+			t.Errorf("%+v, %d open; want a refusal, and the failure open", a, open(t, x))
+		}
+	})
+	t.Run("it does not run", func(t *testing.T) {
+		x, _ := start(t, "STOPPED")
+		if a := Push(x, schema()); a.Kind != cli.Refusal || open(t, x) != len(waits) {
+			t.Errorf("%+v, %d open; want a refusal, and all of it open", a, open(t, x))
+		}
+	})
+	t.Run("the test command of the project passes", func(t *testing.T) {
+		x, g := start(t, "STOPPED")
+		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("components: {se: {config: {checks: {tests.command: make check}}}}\n"))
+		if _, err := g.Commit("command", nil, []string{"se.yaml"}); err != nil {
+			t.Fatal(err)
+		}
+		x.Programs.(*programs.Fake).TeachProgram("sh", func([]string, string) sio.Result { return sio.Result{Stdout: "1 test\n"} })
+		if a := Push(x, schema()); a.Kind != cli.Done || open(t, x) != 1 {
+			t.Errorf("%+v, %d open; want the push done, and only the note open", a, open(t, x))
+		}
+	})
 }
 
 // A release stops before it checks anything when tracked files are not committed: the release would lack them.

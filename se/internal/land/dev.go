@@ -251,7 +251,12 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 		return cli.Refuse(not.Error(), not.Remedy+", then se push"), ""
 	case err != nil:
 		return cli.Fail("cannot check the merged tree ("+err.Error()+")", "se push again"), ""
-	case len(r.Blocking) > 0:
+	}
+	res, own, notes, no := tested(x, main, work, base, id, changed)
+	if r.Blocking, err = still(x, r.Blocking); err != nil {
+		return cli.Fail("cannot read the findings of the tests ("+err.Error()+")", "se push again"), ""
+	}
+	if len(r.Blocking) > 0 {
 		stop = append(stop, blocking(r.Blocking)...)
 		details = append(details, fmt.Sprintf("findings=%d", len(r.Blocking)))
 		for _, f := range r.Blocking {
@@ -260,7 +265,6 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 			}
 		}
 	}
-	res, own, notes, no := tested(x, main, work, base, id, changed)
 	stop = append(stop, own.stop...)
 	switch {
 	case no != nil && no.Kind == cli.Refusal:
@@ -283,6 +287,20 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return r.Tell(a), id
+}
+
+// still gives the findings without those of a test that the run of this push closed: a test that passes in this very push
+// does not stop it. The checks ran before the tests, so the finding was open then.
+func still(x sio.IO, fs []checks.Finding) ([]checks.Finding, error) {
+	if !slices.ContainsFunc(fs, func(f checks.Finding) bool { return testsel.Judged(f.Rule) }) {
+		return fs, nil
+	}
+	open, err := checks.Open(x)
+	return slices.DeleteFunc(fs, func(f checks.Finding) bool {
+		return testsel.Judged(f.Rule) && !slices.ContainsFunc(open.Findings, func(o checks.Finding) bool {
+			return o.Rule == f.Rule && o.Path == f.Path && o.Cause == f.Cause
+		})
+	}), err
 }
 
 // ownTests is what the test command of the project gave: a line for the answer, or what stops the push.
@@ -317,6 +335,9 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (res testse
 		return stop(cli.Fail("cannot run the tests of the merged tree ("+err.Error()+")", "se push again"))
 	}
 	res = run.Results
+	if err := testsel.KeepFindings(x, run); err != nil {
+		return stop(cli.Fail("cannot keep the findings of the tests ("+err.Error()+")", "se push again"))
+	}
 	if res.Selected > 0 {
 		if res, err = testsel.ResultsFor(x.Files, id); err != nil {
 			return stop(cli.Refuse(err.Error(), "se test, then se push"))
@@ -328,6 +349,11 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (res testse
 	}
 	switch why := run.Unproven(changed); {
 	case command != "": // it ran the tests, whatever SE's own runner of the language says
+		if len(own.stop) == 0 {
+			if err := testsel.AllPass(x); err != nil {
+				return stop(cli.Fail("cannot close the findings of the tests ("+err.Error()+")", "se push again"))
+			}
+		}
 		return res, own, run.Quiet(), nil
 	case len(run.Stopped) > 0: // nobody knows whether the tests pass
 		return stop(cli.Refuse(strings.Join(run.Stopped, "; ")+" (on the merged tree)",

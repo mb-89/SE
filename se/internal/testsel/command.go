@@ -102,7 +102,11 @@ func (o Outcome) Unproven(changed []string) string {
 	if !slices.ContainsFunc(changed, func(p string) bool { return language(p) != "" }) || o.Total > 0 && o.silent() == "" {
 		return ""
 	}
-	return "the project's own tests did not run: it declares no test command" + o.silent()
+	why := "the project's own tests did not run: it declares no test command" + o.silent()
+	for _, f := range o.failed {
+		why += "; " + f.cause
+	}
+	return why
 }
 
 // Once says whether SE tells of the missing command now: once per project and version of SE, on each machine.
