@@ -1,165 +1,21 @@
 package line
 
 import (
-	"errors"
 	"slices"
 	"strings"
 
 	"se/internal/process/guards/shell"
 )
 
-// simple is one simple command of a shell line: its raw words (quotes kept) and the raw targets of its redirects;
-// ends gives where each word ends in the line (in runes). A mark of a subshell has no words: sub is 1 where a subshell
-// starts, -1 where it ends.
-type simple struct {
-	words, redirects []string
-	ends             []int
-	sub              int
-}
-
-// split parses a shell line into simple commands at `;`, `&`, `&&`, `|`, `||`, line breaks and the parentheses of
-// a subshell, which it marks. Quotes, escapes, `$( )` and the process substitutions `<( )` and `>( )` stay inside a word; expand
-// reads them. A redirect that reads (`<`, `<&`, `<<<`) names no target; the body of a here-document is skipped.
-func split(line string) ([]simple, error) {
-	var (
-		out         []simple
-		cur         simple
-		word        strings.Builder
-		inWord      bool
-		quote       rune
-		escape      bool
-		redirecting bool
-		dup         bool // `>&`: the target is a file descriptor or a file
-		reading     bool // the word after `<`, `<&` or `<<<`: what the command reads
-		heredoc     bool // the word after `<<`: the delimiter of a here-document
-		tabs        bool // `<<-`: the body's lines may start with tabs
-		pending     []shell.Delimiter
-		at          int // the rune the parser is at
-	)
-	end := func() {
-		if !inWord {
-			return
-		}
-		w := word.String()
-		switch {
-		case heredoc:
-			pending = append(pending, shell.Delimiter{Word: strings.NewReplacer(`'`, "", `"`, "", `\`, "").Replace(w), Tabs: tabs})
-			heredoc = false
-		case reading:
-			reading = false
-		case redirecting:
-			if !dup || strings.Trim(w, "0123456789-") != "" {
-				cur.redirects = append(cur.redirects, w)
-			}
-			redirecting = false
-		default:
-			cur.words = append(cur.words, w)
-			cur.ends = append(cur.ends, at)
-		}
-		word.Reset()
-		inWord = false
-	}
-	rs := []rune(line)
-	for i := 0; i < len(rs); i++ {
-		r := rs[i]
-		at = i
-		switch {
-		case escape:
-			escape = false
-		case r == '\\' && quote != '\'':
-			escape = true
-		case quote != '\'' && substituted(rs, i, quote != 0):
-			if quote == 0 && r != '$' && r != '`' {
-				end() // a process substitution: a word of its own
-			}
-			j, _, ok := substitution(rs, i)
-			if !ok {
-				return nil, errUnparsed
-			}
-			word.WriteString(string(rs[i : j+1]))
-			inWord, i = true, j
-			continue
-		case quote != 0:
-			if r == quote {
-				quote = 0
-			}
-		case r == '\'' || r == '"':
-			quote = r
-		case r == ' ' || r == '\t':
-			end()
-			continue
-		case r == '>' || r == '<' || r == '&' && i+1 < len(rs) && rs[i+1] == '>':
-			if inWord && strings.Trim(word.String(), "0123456789") == "" {
-				word.Reset() // the file descriptor of `2>`
-				inWord = false
-			}
-			end()
-			op := string(r)
-			for i+1 < len(rs) && strings.ContainsRune("<>&|", rs[i+1]) { // `>>`, `>|`, `&>`, `>&`, `<<`, `<>`
-				i++
-				op += string(rs[i])
-			}
-			switch {
-			case op == "<<":
-				heredoc, tabs = true, i+1 < len(rs) && rs[i+1] == '-'
-				if tabs {
-					i++
-				}
-			case op[0] == '<' && op != "<>":
-				reading = true
-			default:
-				redirecting, dup = true, len(op) > 1 && strings.HasSuffix(op, "&")
-			}
-			continue
-		case r == ';' || r == '&' || r == '|' || r == '\n' || r == ')' || r == '(' && !inWord:
-			end()
-			redirecting = false
-			if len(cur.words)+len(cur.redirects) > 0 {
-				out = append(out, cur)
-			}
-			cur = simple{}
-			switch r {
-			case '\n':
-				i = shell.SkipBodies(rs, i, pending)
-				pending = nil
-			case '(':
-				out = append(out, simple{sub: 1})
-			case ')':
-				out = append(out, simple{sub: -1})
-			}
-			continue
-		}
-		word.WriteRune(r)
-		inWord = true
-	}
-	if quote != 0 || escape {
-		return nil, errUnparsed
-	}
-	at = len(rs)
-	end()
-	if len(cur.words)+len(cur.redirects) > 0 {
-		out = append(out, cur)
-	}
-	return out, nil
-}
-
-var errUnparsed = errors.New("the command cannot be parsed")
-
-// substituted says whether a command substitution starts at i, or a process substitution outside double quotes.
-func substituted(rs []rune, i int, double bool) bool {
-	return rs[i] == '`' || i+1 < len(rs) && rs[i+1] == '(' && (rs[i] == '$' || !double && (rs[i] == '<' || rs[i] == '>'))
-}
-
 // substitution gives the index of the end of the substitution at i, and the line that the shell runs for it: "" for an
 // arithmetic one.
 func substitution(rs []rune, i int) (end int, line string, ok bool) {
-	if rs[i] == '`' {
-		if end, ok = shell.Backtick(rs, i); ok {
-			line = strings.NewReplacer("\\`", "`", `\\`, `\`, `\$`, "$").Replace(string(rs[i+1 : end]))
-		}
-		return end, line, ok
-	}
-	if end, ok = shell.Closing(rs, i+1, false); ok && rs[i+2] != '(' {
+	end, ok = shell.End(rs, i, false)
+	switch {
+	case !ok:
+	case rs[i] == '`':
+		line = strings.NewReplacer("\\`", "`", `\\`, `\`, `\$`, "$").Replace(string(rs[i+1 : end]))
+	case rs[i+2] != '(':
 		line = string(rs[i+2 : end])
 	}
 	return end, line, ok
@@ -178,7 +34,7 @@ func inner(w string) []string {
 			}
 		case r == '\\':
 			i++
-		case substituted(rs, i, quote != 0):
+		case shell.Substituted(rs, i, quote != 0):
 			end, line, ok := substitution(rs, i)
 			if !ok {
 				return out
@@ -249,7 +105,7 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 		case r == '\\' && i+1 < len(rs) && (quote == 0 || strings.ContainsRune("\"\\$`", rs[i+1])):
 			i++
 			r = rs[i]
-		case substituted(rs, i, quote != 0):
+		case shell.Substituted(rs, i, quote != 0):
 			end, _, ok := substitution(rs, i)
 			if !ok {
 				return unknown, false

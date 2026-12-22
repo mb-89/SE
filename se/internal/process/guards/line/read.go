@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/process/guards/shell"
 )
 
 // reserved are the words of the shell's grammar before a command (if, then, a group's braces); the guard reads the
@@ -120,7 +121,7 @@ func Read(line string, env map[string]string, rel func(string) (string, bool), p
 // line reads a shell line into rd. dir is the folder the line runs in, relative to the call's folder ("" for that
 // folder, unknownDir after a cd the guard cannot follow); depth counts the shells (-c), evals and substitutions around it.
 func (rd *Reading) line(line string, vars map[string]string, dir string, depth int) {
-	cmds, err := split(line)
+	cmds, err := shell.Split(line)
 	if err != nil {
 		return
 	}
@@ -134,23 +135,23 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 	}
 	var subshells []frame // the folder and the variables before each open subshell: they come back at its end
 	for _, c := range cmds {
-		if n := len(subshells); c.sub > 0 {
+		if n := len(subshells); c.Sub > 0 {
 			subshells = append(subshells, frame{dir, maps.Clone(vars)})
 			continue
-		} else if c.sub < 0 {
+		} else if c.Sub < 0 {
 			if n > 0 {
 				dir, vars, subshells = subshells[n-1].dir, subshells[n-1].vars, subshells[:n-1]
 			}
 			continue
 		}
-		for _, w := range slices.Concat(c.words, c.redirects) { // the shell runs their substitutions first
+		for _, w := range slices.Concat(c.Words, c.Redirects) { // the shell runs their substitutions first
 			for _, in := range inner(w) {
 				if depth < maxDepth {
 					rd.line(in, maps.Clone(vars), dir, depth+1)
 				}
 			}
 		}
-		words := c.words
+		words := c.Words
 		for len(words) > 0 {
 			n, _, ok := assignment(words[0])
 			if !ok {
@@ -169,7 +170,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			args = append(args, v)
 		}
 		var targets []string
-		for _, t := range c.redirects {
+		for _, t := range c.Redirects {
 			if v, ok := expand(t, lookup); ok && !quiet(v) {
 				targets = append(targets, v)
 			}
@@ -244,9 +245,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		rd.guarded(written, astray, trees)
-		if k := len(c.words) - len(args); depth == 0 && len(args) > 0 && path.Base(args[0]) == "se" && k >= 0 {
-			if v, ok := expand(c.words[k], lookup); ok && v == args[0] {
-				rd.chats = append(rd.chats, c.ends[k])
+		if k := len(c.Words) - len(args); depth == 0 && len(args) > 0 && path.Base(args[0]) == "se" && k >= 0 {
+			if v, ok := expand(c.Words[k], lookup); ok && v == args[0] {
+				rd.chats = append(rd.chats, c.Ends[k])
 			}
 		}
 		if len(args) == 0 {
