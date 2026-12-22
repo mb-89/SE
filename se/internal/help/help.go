@@ -152,16 +152,21 @@ func Answer(es []Entry, question string) *msg.Answer {
 		return general(es)
 	}
 	low := strings.ToLower(strings.TrimRight(q, "?!. "))
-	for _, topic := range []string{low, guard + low} { // a refusal of a guard names it without the word guard (ER1.2)
-		if hit := matching(es, func(e Entry) bool { return strings.ToLower(e.Topic) == topic }); len(hit) > 0 {
-			return one(hit)
-		}
+	named := func(topic string) []Entry {
+		return matching(es, func(e Entry) bool { return strings.ToLower(e.Topic) == topic })
+	}
+	if hit := named(low); len(hit) > 0 {
+		return one(hit)
 	}
 	if hit := matching(es, func(e Entry) bool { return slices.Contains(e.Was, low) }); len(hit) > 0 { // an ID of before (ER1.7)
 		a := one(hit[:1])
 		a.Text = "This is " + hit[0].Topic + " now. " + a.Text
 		return a
 	}
+	if hit := named(guard + low); len(hit) > 0 { // a refusal of a guard names it without the word guard (ER1.2)
+		return one(hit)
+	}
+
 	qw := words(q)
 	best, size := "", 0
 	tie := false
