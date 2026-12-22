@@ -3,8 +3,8 @@ package state
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"se/internal/cli"
@@ -17,9 +17,9 @@ import (
 // Version is the SE version that the `SE-Version:` trailer records (F18).
 const Version = releases.This
 
-// CommitStep is the end of a step, run by its step target `se <id>` (C02): it commits the changed files, which must all be in the step's
-// owned paths or be the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
-// docs/decisions/), and only them, with the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
+// CommitStep is the end of a step, run by its step target `se <id>` (C02): it commits the changed files that are in the step's
+// owned paths or are the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
+// docs/decisions/), and only them: any other changed file stays, and the answer names it. It adds the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
 // step's inputs, C42). Only E2 commits, on the work branch. A step commits and never pushes, a gate step neither:
 // the gate's bless pushes (DEC-U82, VC2.3).
 func CommitStep(x sio.IO, stepID string) cli.Answer {
@@ -31,21 +31,15 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if err != nil {
 		return cli.Refuse(err.Error(), "run se "+stepID+" in a Git repository")
 	}
+	var mine, left []string // a file of another step or of the person stays as it is, and the answer names it
 	for _, p := range changed {
 		if step.owned(p) || elementOnly(model, p) {
-			continue
+			mine = append(mine, p)
+		} else {
+			left = append(left, p)
 		}
-		owner, fix := ownerOf(x.Files, p), "commit it with git (git add "+word(p)+", then git commit)"
-		if gone(x.Files, p) {
-			fix = "commit its removal with git (git commit -- " + word(p) + ")"
-		}
-		fix += ", then se " + step.ID
-		if other := theOther(model, p); other != nil { // its step would refuse this one's files
-			owner = "step " + other.ID
-			fix = "git stash push -u -- " + strings.Join(ofOthers(x.Files, model, step, changed), " ") + ", se " + step.ID + ", git stash pop, then se " + other.ID
-		}
-		return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, owner), fix)
 	}
+	changed = mine
 	if len(changed) == 0 {
 		held, err := held(x.VCS, step)
 		switch {
@@ -69,49 +63,35 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
+	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left))
 }
 
-// theOther gives the step that owns p, nil for none.
-func theOther(model []Step, p string) *Step {
-	if i := slices.IndexFunc(model, func(s Step) bool { return s.owned(p) }); i >= 0 {
-		return &model[i]
+// notMine names the changed files that a checkpoint left, with what commits them: their own step, or git.
+func notMine(model []Step, left []string) string {
+	if len(left) == 0 {
+		return ""
 	}
-	return nil
-}
-
-// ofOthers gives the changed files of the other steps as the words of a command. git stash takes no name of a file that is
-// gone from the index too, so such a file goes with the owned folder that held it.
-func ofOthers(f sio.Files, model []Step, step Step, changed []string) []string {
+	by := map[string][]string{}
+	for _, p := range left {
+		how := "git"
+		if s, ok := Owner(model, p); ok {
+			how = "se " + s.ID
+		}
+		by[how] = append(by[how], p)
+	}
 	var out []string
-	for _, p := range changed {
-		other := theOther(model, p)
-		if other == nil || step.owned(p) {
-			continue
+	for _, how := range slices.Sorted(maps.Keys(by)) {
+		ps := by[how]
+		if len(ps) > shownLeft {
+			ps = append(slices.Clone(ps[:shownLeft]), fmt.Sprintf("%d more", len(ps)-shownLeft))
 		}
-		if gone(f, p) {
-			p = other.ownerOf(p)
-		}
-		out = append(out, word(p))
+		out = append(out, how+" commits "+strings.Join(ps, ", "))
 	}
-	folders := slices.DeleteFunc(slices.Clone(out), func(p string) bool { return !strings.HasSuffix(p, "/") })
-	return slices.Compact(slices.DeleteFunc(out, func(p string) bool { // the folder takes it already
-		return slices.ContainsFunc(folders, func(d string) bool { return p != d && strings.HasPrefix(p, d) })
-	}))
+	return "; left as they are: " + strings.Join(out, "; ")
 }
 
-func gone(f sio.Files, p string) bool {
-	_, err := f.Read(p)
-	return errors.Is(err, sio.ErrNotFound)
-}
-
-// word gives a path as one word of a command that a person types.
-func word(p string) string {
-	if strings.ContainsAny(p, " '&;()$`") {
-		return strconv.Quote(p)
-	}
-	return p
-}
+// shownLeft is how many files of one owner the answer of a checkpoint names.
+const shownLeft = 5
 
 // changes gives the changed files since HEAD, every file before the first commit. Git names a repository inside this one, or
 // a linked working tree, by its folder: it is no file of this project.
@@ -198,7 +178,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 
 // elementOnly says whether p is one of the element-owned files outside every step that the checkpoint of the step
 // in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml and docs/decisions/. Any other
-// file outside the step's owned paths is refused, also one in a path an element owns (process/, .gitignore): it
+// file outside the step's owned paths stays uncommitted, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
 	if p != "AGENTS.md" && p != ".se/corrections.yaml" && !strings.HasPrefix(p, "docs/decisions/") &&
@@ -206,14 +186,6 @@ func elementOnly(model []Step, p string) bool {
 		return false
 	}
 	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })
-}
-
-// ownerOf names the element that owns p, a file of no step.
-func ownerOf(f sio.Files, p string) string {
-	if o := f.Owner(p); o != "" { // the module that owns it (MOD1.5)
-		return o
-	}
-	return "no step"
 }
 
 // Step is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
