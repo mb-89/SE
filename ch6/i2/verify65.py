@@ -140,6 +140,8 @@ def main():
 
 
     def before(i):
+        if i not in P:  # a card that came after the plan was cut, such as MSG1.7
+            return set()
         if i not in up:
             up[i] = set()
             for j in P[i].get('in') or []:
