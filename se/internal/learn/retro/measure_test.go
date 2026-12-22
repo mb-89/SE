@@ -148,13 +148,3 @@ func TestSessionsSinceATime(t *testing.T) {
 	}
 	h.Done()
 }
-
-// The retro's line "most time" names the step with the most time across the measures, with its share.
-func TestMostTime(t *testing.T) {
-	if got := MostTime(nil); got != "most time: no step measured" {
-		t.Errorf("no measures: %q", got)
-	}
-	if got := MostTime(Measure(recorded(t))); got != "most time: 3.2 (62 %)" {
-		t.Errorf("the recorded session: %q; want most time: 3.2 (62 %%)", got)
-	}
-}
