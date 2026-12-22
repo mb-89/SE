@@ -41,6 +41,25 @@ func onList(list []string, name string) error {
 	return &sio.Refused{Msg: name + " is not on the program list of SE; a new program needs a new adapter in SE"}
 }
 
+// lookPath gives the path of the program. On Windows, Git brings sh and leaves it off the PATH: it stands beside Git then.
+func lookPath(name string) (string, error) {
+	p, err := exec.LookPath(name)
+	if err == nil || name != "sh" || runtime.GOOS != "windows" {
+		return p, err
+	}
+	git, gitErr := exec.LookPath("git")
+	if gitErr != nil {
+		return "", err
+	}
+	top := filepath.Dir(filepath.Dir(git)) // Git\cmd\git.exe, or Git\mingw64\bin\git.exe
+	for _, d := range []string{top, filepath.Dir(top)} {
+		if p, shErr := exec.LookPath(filepath.Join(d, "bin", "sh.exe")); shErr == nil {
+			return p, nil
+		}
+	}
+	return "", err
+}
+
 func missing(name string) error {
 	return fmt.Errorf("%s is not installed; remedy: RUNME setup repair", name)
 }
@@ -67,7 +86,7 @@ func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, s
 	if err := onList(r.list(), name); err != nil {
 		return 0, err
 	}
-	p, err := exec.LookPath(name)
+	p, err := lookPath(name)
 	if err != nil {
 		return 0, missing(name)
 	}
@@ -165,7 +184,7 @@ const noRoute = "http://127.0.0.1:9"
 // Sealed runs the program with a PATH that holds only the program itself (no git), every proxy variable set to
 // noRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the guard.
 func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, error) {
-	p, err := exec.LookPath(name)
+	p, err := lookPath(name)
 	if err != nil || onList(r.list(), name) != nil {
 		return r.Run(name, args, stdin) // the same refusal or missing program as Run
 	}
@@ -251,7 +270,7 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	if err := onList(r.list(), name); err != nil {
 		return sio.Result{}, err
 	}
-	p, err := exec.LookPath(name)
+	p, err := lookPath(name)
 	if err != nil {
 		return sio.Result{}, missing(name)
 	}

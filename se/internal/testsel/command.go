@@ -18,6 +18,7 @@ const commandKey = "tests.command"
 
 const (
 	commandGreen  = resultsDir + "command.green.txt"  // the command and the code that it passed on last
+	commandSaid   = resultsDir + "command.said.txt"   // the version of SE that told that the project declares none
 	commandOutput = resultsDir + "command.output.txt" // what it printed when it failed last
 )
 
@@ -102,6 +103,14 @@ func (o Outcome) Unproven(changed []string) string {
 		return ""
 	}
 	return "the project's own tests did not run: it declares no test command" + o.silent()
+}
+
+// Once says whether SE tells of the missing command now: once per project and version of SE, on each machine.
+func Once(x sio.IO) (bool, error) {
+	if was, err := x.Files.Read(commandSaid); err == nil && string(was) == state.Version+"\n" {
+		return false, nil
+	}
+	return true, x.Files.Write(commandSaid, []byte(state.Version+"\n"), owner)
 }
 
 // Quiet gives the notes of the run without those of the languages that did not run: the test command stands for them.

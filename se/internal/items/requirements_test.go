@@ -29,6 +29,7 @@ func TestRequirementsOfAPage(t *testing.T) {
 		"| Req | Text |\n|---|---|\n| R1 | a |\n\n## Removed\n\n- R2: gone\n\n| ID | Text |\n|---|---|\n| R3 | gone |\n": "R1@3=a",
 		"- UTF-8 is the encoding\n":                                                                                      "",
 		"---\nid: F12\nkind: requirement\n---\n\nSE shall do.\n":                                                         "F12@6=SE shall do.",
+		"---\nkind: note\ncapability:\n  id: bless\n---\n\n- R1: Send\n  clears.\n":                                      "R1@7=Send clears.",
 		"---\nid: D1\nkind: element\n---\n\nA design.\n":                                                                 "",
 	} {
 		if got := textsOf(md); got != want {

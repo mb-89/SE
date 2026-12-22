@@ -291,16 +291,14 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 
 // step gives the open looks at what rests on the node from, for the change of on, and the stories and use cases that a
 // person said still fit it. A requirement can have tests of a part that did not change, so one test that follows is
-// enough; and its tests stand for the code that serves it.
+// enough, and it stands for the code. When the tests only still fit, none checks what changed: then the code is open.
 func (h *past) step(g *graph, on, from int, done map[int]bool) (open []Look, fit []int, err error) {
-	var tests []Look
-	tested, followed := false, false
-	for _, e := range g.below[from] {
-		tested = tested || g.nodes[e.to].Kind == kindTest
-	}
+	var tests, code []Look
+	tested, followed, kept := false, false, false
 	for _, e := range g.below[from] {
 		at := g.nodes[e.to]
-		if done[e.to] || tested && at.Kind == kindCode {
+		tested = tested || at.Kind == kindTest
+		if done[e.to] {
 			continue
 		}
 		done[e.to] = true
@@ -318,16 +316,21 @@ func (h *past) step(g *graph, on, from int, done map[int]bool) (open []Look, fit
 		}
 		switch {
 		case at.Kind == kindTest && was == "":
-			followed = true
+			followed, kept = followed || !said, kept || said
 		case at.Kind == kindTest:
 			tests = append(tests, l)
+		case at.Kind == kindCode && was != "":
+			code = append(code, l)
 		case was != "":
 			open = append(open, l)
 		case said && stage(at.Kind) < stage(items.KindRequirement):
 			fit = append(fit, e.to)
 		}
 	}
-	if !followed {
+	switch {
+	case !tested || kept && !followed:
+		open = append(open, code...)
+	case !followed:
 		open = append(open, tests...)
 	}
 	return open, fit, nil

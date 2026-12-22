@@ -304,7 +304,14 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (res testse
 	case command != "":
 		return res, own, run.Quiet(), nil
 	case why != "":
-		return res, own, append(run.Quiet(), cli.Note{Cause: why, Remedy: testsel.SetCommand}), nil
+		notes, now, err := run.Quiet(), false, error(nil)
+		if now, err = testsel.Once(x); err != nil {
+			return stop(cli.Fail("cannot keep that SE told of the test command ("+err.Error()+")", "se push again"))
+		}
+		if now {
+			notes = append(notes, cli.Note{Cause: why, Remedy: testsel.SetCommand})
+		}
+		return res, own, notes, nil
 	}
 	return res, own, run.Notes, nil
 }

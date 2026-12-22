@@ -638,3 +638,36 @@ func TestALongTrace(t *testing.T) {
 		t.Errorf("%s", a)
 	}
 }
+
+// A decorator over several lines belongs to its test, with the comment above it: the ID is of that test alone.
+func TestADecoratorOverSeveralLines(t *testing.T) {
+	page := "import pytest\n\n\ndef test_a():\n    pass\n\n\n# serves: R1\n@pytest.mark.slow\n@pytest.mark.parametrize(\"n\", [1, 2], ids=[\n" +
+		"    \"one\", \"two\",\n])\ndef test_b(n):\n    pass\n\n\nLIST = [\n    1,\n]\ndef test_c():\n    pass\n"
+	var got []string
+	for _, s := range testsIn("test/test_x.py", []byte(page)) {
+		got = append(got, s.Name+"="+strings.Join(s.Serves, ","))
+	}
+	if g := strings.Join(got, " "); g != "test_a= test_b=R1 test_c=" {
+		t.Errorf("%s", g)
+	}
+}
+
+// The tests stand for the code only when one of them changed. When all of them still fit, none checks what changed, so the
+// code is the next one to look at.
+func TestTestsThatStillFitOpenTheCode(t *testing.T) {
+	x, write, commit := chain(t)
+	write("lost.py", "# serves: R3\ndef lost(): return 30\n")
+	commit("the code")
+	pushed(t, x)
+	write("docs/requirements.md", strings.Replace(chainReq, "30 euros", "30 euros, paid in cash", 1))
+	wantOpen(t, x, "changed", "test_lost<R3")
+	if a := Fits(x, []string{"test_lost", "--why", "it checks the price"}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	wantOpen(t, x, "the test fits", "lost.py<R3")
+	write("lost.py", "# serves: R3\ndef lost(): return cash(30)\n")
+	wantOpen(t, x, "the code follows", "")
+	write("lost.py", "# serves: R3\ndef lost(): return 30\n")
+	write("tests/test_fee.py", strings.Replace(chainTst, "lost() == 30", "lost() == cash(30)", 1))
+	wantOpen(t, x, "a test follows", "")
+}

@@ -129,6 +129,23 @@ func testsIn(p string, b []byte) []ServingTest {
 	return out
 }
 
+// decorator gives the first line of a decorator over several lines that ends above the line below; -1 for none.
+func decorator(lines []string, below, indent int, depth func(string) int) int {
+	for i := below - 1; i >= 0; i-- {
+		l := strings.TrimSpace(lines[i])
+		switch {
+		case l == "":
+			return -1
+		case depth(lines[i]) > indent || strings.ContainsAny(l[:1], ")]}"):
+		case strings.HasPrefix(l, "@"):
+			return i
+		default:
+			return -1
+		}
+	}
+	return -1
+}
+
 // testSpan gives the test whose first line is at, with the comments and decorators above it.
 func testSpan(p string, lines []string, at, indent int, name string) span {
 	s := span{from: at, end: at + 1, name: name}
@@ -136,6 +153,10 @@ func testSpan(p string, lines []string, at, indent int, name string) span {
 	for s.from > 0 {
 		l := strings.TrimSpace(lines[s.from-1])
 		if depth(lines[s.from-1]) != indent || l == "" || !slices.ContainsFunc([]string{"//", "#", "@", "*", "/*"}, func(m string) bool { return strings.HasPrefix(l, m) }) {
+			if d := decorator(lines, s.from, indent, depth); d >= 0 {
+				s.from = d
+				continue
+			}
 			break
 		}
 		s.from--

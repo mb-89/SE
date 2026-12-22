@@ -268,6 +268,13 @@ func TestPushRunsTheTestCommandOfTheProject(t *testing.T) {
 	if err := g.CheckoutNew("work2"); err != nil {
 		t.Fatal(err)
 	}
+	work(map[string]string{"src/a.rs": "// traces: app\nfn a() { c() }\n"})
+	if a = Push(x, schema()); a.Kind != cli.Done || slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "test command") }) {
+		t.Errorf("SE says it once: %+v", a)
+	}
+	if err := g.CheckoutNew("work3"); err != nil {
+		t.Fatal(err)
+	}
 	work(map[string]string{"src/a.rs": "// traces: app\nfn a() { b() }\n", "docs/handover.md": "Next.\n",
 		"se.yaml": "components: {se: {config: {checks: {tests.command: make check}}}}\n"})
 	a = Push(x, schema())
