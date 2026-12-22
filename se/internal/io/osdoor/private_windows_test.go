@@ -1,4 +1,4 @@
-package files
+package osdoor_test
 
 import (
 	"path/filepath"
@@ -6,11 +6,14 @@ import (
 	"testing"
 
 	"golang.org/x/sys/windows"
+
+	"se/internal/io/files"
 )
 
 // The hub's folder is the user's own also below a folder that everybody opens: each file in it has an access list for the
 // user, the system and the administrators, and for nobody else. A file of a module that is not private has everybody.
-func TestAPrivateFolderIsClosedToOtherUsers(t *testing.T) {
+// The test of the files door is here, as only this package has tests of one system.
+func TestFilesDoorClosesAPrivateFolder(t *testing.T) {
 	open := t.TempDir()
 	everybody, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;WD)")
 	if err != nil {
@@ -42,14 +45,14 @@ func TestAPrivateFolderIsClosedToOtherUsers(t *testing.T) {
 		return out
 	}
 	owners := map[string]string{"run/hub.json": "hub", "run/sub/a": "hub", "run/lock": "hub"}
-	shared := Real{Root: open, Rules: Rules{Owners: map[string]string{"shared.json": "hub"}}}
+	shared := files.Real{Root: open, Rules: files.Rules{Owners: map[string]string{"shared.json": "hub"}}}
 	if err := shared.Write("shared.json", []byte("{}"), "hub"); err != nil {
 		t.Fatal(err)
 	}
 	if got := who(filepath.Join(open, "shared.json")); !got["WD"] {
 		t.Fatalf("the folder is open to everybody, and a file in it only to %v: this test proves nothing", got)
 	}
-	f := Private(open, owners)
+	f := files.Private(open, owners)
 	if err := f.Write("run/hub.json", []byte("{}"), "hub"); err != nil {
 		t.Fatal(err)
 	}
