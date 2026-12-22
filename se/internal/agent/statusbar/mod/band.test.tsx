@@ -16,11 +16,12 @@ const BAND = {
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
 // start raises session.start with the words file given (undefined: no file), as the engine does. git: the folder is a
-// repository.
-const start = async ($: any, on: any, file?: string, now = 0, git = false) => {
+// repository; se: it is an SE project.
+const start = async ($: any, on: any, file?: string, now = 0, git = false, se = false) => {
   on('clock.now', () => ({ value: now }))
   on('fs.read', (_: unknown, e: any) => {
     if (String(e?.path ?? e).includes('.git')) return { value: git ? 'ref: refs/heads/main' : '' }
+    if (String(e?.path ?? e).includes('se.yaml')) return { value: se ? 'project:' : '' }
     if (file === undefined) throw new Error('ENOENT: no such file or directory')
     return { value: file }
   })
@@ -45,6 +46,13 @@ test('a repository with no feed is somebody else\'s: the band says that its own 
   await start($, on, undefined, 0, true)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: 'foreign project: its own rules count, and SE refuses nothing' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a fresh clone of an SE project has no feed yet, and is not somebody else\'s', async ($, on) => {
+  await start($, on, undefined, 0, true, true)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /^foreign project/ })).toBeUndefined()
   await ui.unmount()
 })
 

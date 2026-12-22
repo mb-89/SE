@@ -42,7 +42,7 @@ type replay struct {
 	limit   float64
 	cwd     string
 	screens []string
-	chat    string // of the person
+	chat    string // of the person: one talk over the whole path, so the person learns
 }
 
 const (
@@ -125,7 +125,7 @@ func (r *replay) walk(l leg) string {
 		r.t.Fatal(err)
 	}
 	want, rows := told(string(text))
-	r.screens, r.chat, r.session, r.cwd = nil, "", nil, r.m.Home
+	r.screens, r.session, r.cwd = nil, nil, r.m.Home // the person stays the same one, and remembers
 	who, err := os.ReadFile(filepath.Join(top, "stories", "stakeholders", "developer.md"))
 	if err != nil {
 		r.t.Fatal(err)
@@ -137,7 +137,12 @@ func (r *replay) walk(l leg) string {
 	}
 	first := "What you want now:\n" + want + "\n\nWhat you do:\n" + strings.Join(does, "\n") + "\n\nWhat you have in hand:\n" +
 		strings.NewReplacer("{src}", top, "{team}", at, "{theirs}", at).Replace(l.Has) +
-		"\n\nThe front page of SE's repository:\n" + string(front) + "\n\nYour first act?"
+		"\n\nYour first act?"
+	if r.chat == "" {
+		first = "The front page of SE's repository:\n" + string(front) + "\n\n" + first
+	} else {
+		first = "Another day. You sit in a new shell in your home folder, and what you did before is still there.\n\n" + first
+	}
 	system := "You play a person at a computer. Stay in the role.\n\n" + string(who) + `
 
 You see only what the screen shows. Give exactly one act as a JSON object and nothing else:
@@ -338,7 +343,10 @@ func (r *replay) bar() string {
 	b, err := os.ReadFile(filepath.Join(r.session.dir, ".se", "status.json"))
 	if err != nil || json.Unmarshal(b, &f) != nil {
 		state := "no project here yet: say what you want to build"
-		if _, err := os.Stat(filepath.Join(r.session.dir, ".git")); err == nil {
+		_, git := os.Stat(filepath.Join(r.session.dir, ".git"))
+		if _, err := os.Stat(filepath.Join(r.session.dir, "se.yaml")); err == nil {
+			state = "??" // the feed comes with the first answer
+		} else if git == nil {
 			state = "foreign project: its own rules count, and SE refuses nothing"
 		}
 		return "[status bar] SE | " + state

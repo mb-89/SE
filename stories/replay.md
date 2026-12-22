@@ -26,7 +26,7 @@ stories. A stakeholder never gets the column "SE does" or the section "Usage": t
 ## 3. The replay
 
 - **The person** is an agent with no tools. It sees the screen and gives one act: a line for the shell, a sentence for the
-  session, "done", or "stuck" with the reason. Its goal is the story's "Want" and its column "You do".
+  session, "done", or "stuck" with the reason. It is one person over the whole path, and remembers. Its goal is the story's "Want" and its column "You do".
 - **SE** is the installed program in a clean home. The session is the real agent, headless.
 - **The judge** is another agent. It never sees the talk: it gets the screens, the state of the projects, and the
   story's column "SE does". For each row it says met, not met or not reached, and quotes its evidence. A quote that
@@ -46,6 +46,11 @@ runs, so only SE's side changes. The result is a table: story, passed, rows met,
 It runs at releases and at overhauls, as every agent run does. It has a ceiling in dollars: the run stops there and says
 so. In between, the recorded walks of the same stories run for free. They prove SE's side: the hooks, the tools, the files
 and the answers. They do not prove what an agent makes of SE's guidance: only a replay shows that.
+
+## Where it may run
+
+The person's agent types any line into a real shell. So it runs only in a container or another machine that may break,
+never on a person's own.
 
 ## What it does not show
 

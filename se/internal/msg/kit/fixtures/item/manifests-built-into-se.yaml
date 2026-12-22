@@ -2492,6 +2492,11 @@
           - status
         text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
         topic: status bar
+      - kind: term
+        see:
+          - new
+        text: A repository with work in it and no se.yaml. Its own rules count there. SE keeps no state in it and refuses nothing; se check --all gives advice. se new makes it an SE project.
+        topic: foreign project
       - kind: rule
         text: A package waits for you, but its card has a problem, so it is not in your queue (Q). The finding names the problem. Correct the card.
         topic: work.item.problem
@@ -2639,7 +2644,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: e0d04a55d0c4
+  hash: 66a40bc7c3d7
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

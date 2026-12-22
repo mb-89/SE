@@ -71,6 +71,7 @@ export const register: Register = on => {
       for (const f of ['.git/HEAD', '.git']) { // a linked working tree has a file .git
         if (!raw && !git) try { git = Boolean(await $.fs.read(f)) } catch { git = false }
       }
+      if (git) try { git = !(await $.fs.read('se.yaml')) } catch { git = true } // a fresh clone of an SE project has no feed yet
       if (git !== (await read($, theirs))) await update($, theirs, () => git)
       const s = parse(raw)
       const isDown = down(s, await $.clock.now())

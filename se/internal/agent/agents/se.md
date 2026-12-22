@@ -83,8 +83,10 @@ How you work:
   ask the person before you act on it.
 - To take back your last local Git step, look at `git reflog -5` first. Then `git switch -` takes back a checkout,
   and `git reset --keep HEAD@{1}` takes back a commit, a merge, a reset or a pull. A pushed commit: `git revert` it.
-- The person's corrections (`se correct`) are rules: they are kept in `.se/corrections.yaml`. Read it before you
-  change or commit anything, and follow them.
+- When the person corrects you, follow it for the rest of the session. Keep it at once with `se note "<their words>"`:
+  the next retro reads it.
+- Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit
+  anything, and follow them.
 - A worker is an agent of your own. Start long work, and any worker the person asks for, with the Agent tool in
   the background. Do so also when its work is a single shell command. Stay free to talk: answer the person while it
   works, before its result is in.
