@@ -1,39 +1,39 @@
 # A part that is gone or stuck
 
 Bottom line: today's hub no longer fails in silence. After a crash the parts answer again within about 0.4 s. A stuck
-guard is replaced after 3 s; the other session lost at most one hook. A new version loses no hook and no value. A tool call that
+guard is replaced after 3 s, with no loss for the other session. A new version loses no hook and no value. A tool call that
 the guard could not check still passes, as decided (PS3.7 S11), and now says so to the agent and the person.
 
 One point is open for the person: whether a dangerous act may pass when the guard gives no answer.
 
 ## Before and after
 
-One run per fault, five of the new version, of the final build, on one Linux container with 4 cores. The tool is the bench of
+One run per fault, ten of the new version, with the integration branch at `4d01e90` merged in. One Linux container, 4 cores. The tool is the bench of
 `spikes/one-process` on the branch `claude/overhaul-one-process`. "Before" is `cfbb386`. Three sessions ask all the time.
 
 | Fault | Before | After |
 |---|---|---|
-| a. Documents panics in an ask | its host ends; 39 of 41 asks of session b lost, no recovery in 5 s | that ask is refused with the place of the panic; 0 of 61 lost |
-| a. Documents panics in a goroutine | 49 of 52 lost, no recovery | host starts again; 1 of 61 lost, longest wait 167 ms |
+| a. Documents panics in an ask | its host ends; 39 of 41 asks of session b lost, no recovery in 5 s | that ask is refused with the place of the panic; 0 of 55 lost |
+| a. Documents panics in a goroutine | 49 of 52 lost, no recovery | host starts again; 1 of 58 lost, longest wait 189 ms |
 | a. Documents hangs or spins | stays stuck for good, not told | host ended after 30 s and started again; critical finding |
-| b. Guard hangs or spins, 36 s | 24 hooks of the session pass in silence, no recovery | 2 hooks pass and say "not checked"; checked again after 3.2 to 3.3 s; the other session lost 0, and 1 in a shorter run |
+| b. Guard hangs or spins, 36 s | 24 hooks of the session pass in silence, no recovery | 2 hooks pass and say "not checked"; checked again after 3.3 to 3.4 s; the other session lost 0 |
 | c. Guard panics in an ask | both processes end; 13 hooks per session lost; values gone | that hook says "not checked"; 0 lost; values stay |
 | c. Guard panics in a goroutine | 6 or 7 hooks per session lost; values gone | 4 or 5 per session lost; values gone |
 | c. Hub killed, only hooks open | never checked again (150 hooks) | checked again after 222 and 281 ms |
-| d. New version, 5 times | 4 to 7 hooks per session lost each time; values gone | 0 lost in 5 of 5; values stay; longest wait 327 ms |
+| d. New version, 5 times before, 10 after | 4 to 7 hooks per session lost each time; values gone | 0 lost in 10 of 10; values stay |
 
 ## What changed
 
 - **Module host.** What a dead process served now ends with it. Before, the new process was refused as a second
   responder of each name. That was the whole cause of fault a.
 - **Responders and watchers.** The hub's bus catches a panic of a responder and refuses that one ask. It measures how
-  long each takes. The limit is `stuck` in `contracts.cue`: 3 s for `guard/check`. Any other name has 30 s more than its
-  callers wait.
+  long each takes. A part is stuck only after the `wait` that its contract declares, and then 30 s more. The field
+  `stuck` in `contracts.cue` replaces the 30 s: `guard/check` has 3 s. So a retro of 10 minutes is never stuck.
 - **Stuck.** Go cannot end a goroutine, so the process ends. A part of the module host ends that host. A part of the
   daemon ends the daemon, which hands over to a new one.
 - **Handover.** The old daemon leaves its values, its open sessions and its listening socket to the new one. A hook in
-  the gap waits in the socket. The values go through a pipe and are never stored, so DEC-U73 holds. Changed contracts
-  still reset them (HUB1.5 V6).
+  the gap waits in the socket. The values go through a pipe and are never stored, so DEC-U73 holds. With the same
+  defaults the values win, also when the contracts changed. When the defaults changed, the new defaults win.
 - **Crash of the hub.** The module host outlives it for a moment and starts it again, at most three times a minute.
 - **The hook.** Each tool call gets an answer within 1.8 s, whatever in the daemon hangs or breaks.
 - **Told.** The findings are `hub.part.panic`, `hub.part.stuck`, `hub.module.down` and `hub.again`. A critical one means

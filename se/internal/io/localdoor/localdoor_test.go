@@ -266,3 +266,23 @@ func TestTheSocketPassesOn(t *testing.T) {
 	}
 	_ = second.File.Close()
 }
+
+// A door that ends tells each caller to close its connection with the answer: else it closes a kept connection at the
+// moment when a hook comes on it, and that hook gets no answer.
+func TestADoorThatEndsLetsItsConnectionsGo(t *testing.T) {
+	d := door(t)
+	ask := func() string {
+		w := postTo(d, "/hook/claude", "127.0.0.1:27190", strings.Repeat("ab", 32), "application/json", "{}")
+		if w.Code != 200 {
+			t.Fatalf("the post is refused: %d", w.Code)
+		}
+		return w.Header().Get("Connection")
+	}
+	if got := ask(); got != "" {
+		t.Errorf("a door at work answers with Connection %q; want the connection kept", got)
+	}
+	d.end()
+	if got := ask(); got != "close" {
+		t.Errorf("a door that ends answers with Connection %q; want close", got)
+	}
+}

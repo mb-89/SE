@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/io/clock"
 	"se/internal/msg"
 )
 
@@ -157,7 +158,11 @@ type Door struct {
 	cfg    Config
 	routes map[string]Route
 	touch  func()
+	ending bool // each answer closes its connection
 }
+
+// end makes each answer from now on close its connection.
+func (d *Door) end() { d.mu.Lock(); d.ending = true; d.mu.Unlock() }
 
 // New gives a door with the config c and no routes.
 func New(c Config) *Door { return &Door{cfg: c, routes: map[string]Route{}} }
@@ -214,8 +219,15 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if touch != nil {
 		touch()
 	}
+	answer := route(rest, body, r.Header.Get)
+	d.mu.RLock()
+	ending := d.ending
+	d.mu.RUnlock()
+	if ending {
+		w.Header().Set("Connection", "close")
+	}
 	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(route(rest, body, r.Header.Get))
+	_, _ = w.Write(answer)
 }
 
 // tokenOK compares the bearer token in constant time.
@@ -296,12 +308,17 @@ func Open(s Setup) (stop func(), err error) {
 	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
 	return func() { // the posts in hand get their answer first; a hook waits at most 2 s for it
+		d.end()
+		clock.Real{}.Sleep(letGo)
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(ctx)
 		_ = srv.Close()
 	}, nil
 }
+
+// letGo is how long a door that ends still serves, so that callers at work leave their kept connections.
+const letGo = 50 * time.Millisecond
 
 // Socket is the socket the door listens on, past the end of the door: a daemon that hands over gives it to the next
 // one. A hook that comes between the two waits in the socket's queue, and is not lost. Where a program passes no
