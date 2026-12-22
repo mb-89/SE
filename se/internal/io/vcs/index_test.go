@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -264,37 +263,29 @@ func oldTime(t *testing.T, dir string) {
 	}
 }
 
-// Git for Windows knows no time of a change. An edit that sets the old time back shows there with the copy of SE when git
-// itself shows it, once a git status wrote the index.
-func TestTheCopyHidesNoMoreThanGitOnWindows(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("Git for Windows: TestChangedSeesAnEditWithTheOldTime looks at the others")
-	}
-	ours, dir := many(t)
-	if got, err := ours.Changed("HEAD"); err != nil || len(got) > 0 {
-		t.Fatalf("Changed: %v, %v; want none", got, err)
+// changeTime says whether git knows the time of a change here, by an edit that sets the old time back: Git for Windows has
+// the time of the creation in its place, and shows such an edit to nobody once it wrote its index.
+func changeTime(t *testing.T) bool {
+	t.Helper()
+	r, dir := many(t)
+	if err := r.run("", "update-index", "-q", "--refresh", "--force-write-index"); err != nil {
+		t.Fatal(err)
 	}
 	oldTime(t, dir)
-	got, err := ours.Changed("HEAD")
+	got, err := r.git("", "diff", "--name-only", "HEAD")
 	if err != nil {
 		t.Fatal(err)
 	}
-	theirs, dir := many(t)
-	if err := theirs.run("", "status"); err != nil {
-		t.Fatal(err)
-	}
-	oldTime(t, dir)
-	want, err := theirs.git("", "diff", "--name-only", "HEAD")
-	if err != nil || strings.Join(got, "\n") != strings.TrimSpace(want) {
-		t.Errorf("Changed: %v; git itself shows %q, %v", got, want, err)
-	}
+	return strings.TrimSpace(got) == "f3"
 }
 
 // An edit that keeps the size and sets the old time back shows in the time of the change, also in the second in which
-// SE made its copy, and where the person told git not to look at that time: git opens the file in the person's index.
+// SE made its copy, and where the person told git not to look at that time: git opens the file in the person's index. Where
+// git has no such time, the copy hides what git itself hides.
 func TestChangedSeesAnEditWithTheOldTime(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows has no time of a change: TestTheCopyHidesNoMoreThanGitOnWindows")
+	known, want := changeTime(t), []string{"f3"}
+	if !known {
+		want = nil
 	}
 	for _, set := range []string{"core.checkStat=default", "core.trustctime=false"} {
 		r, dir := many(t)
@@ -314,13 +305,13 @@ func TestChangedSeesAnEditWithTheOldTime(t *testing.T) {
 			t.Fatalf("%s: Changed: %v, %v; want none", set, got, err)
 		}
 		for _, p := range matches(t, filepath.Join(dir, ".git", "index"+settledMark+"*")) {
-			if fi, err := os.Stat(p); err != nil || fi.Size() > 0 {
+			if fi, err := os.Stat(p); known && (err != nil || fi.Size() > 0) {
 				t.Errorf("%s: SE kept a copy in the second of a change (%v)", set, err)
 			}
 		}
 		oldTime(t, dir)
-		if got, err := r.Changed("HEAD"); err != nil || !slices.Equal(got, []string{"f3"}) {
-			t.Errorf("%s: Changed: %v, %v; want f3", set, got, err)
+		if got, err := r.Changed("HEAD"); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: Changed: %v, %v; want %v, as git shows it", set, got, err, want)
 		}
 	}
 }
