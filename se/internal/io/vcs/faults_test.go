@@ -75,6 +75,10 @@ func TestAFailingGitIsAnError(t *testing.T) {
 			_, conflicts, err := r.Merge("work", "land", nil)
 			return fmt.Sprint(conflicts, subject(r)), err
 		},
+		"Merge of a conflict": func(r *Real) (any, error) {
+			_, conflicts, err := r.Merge("work", "land", nil)
+			return fmt.Sprint(conflicts, subject(r)), err
+		},
 		"FastForward":                 func(r *Real) (any, error) { err := r.FastForward("same", "main"); return tip(r, "same"), err },
 		"FastForward of another tree": func(r *Real) (any, error) { err := r.FastForward("side", "main"); return tip(r, "side"), err },
 		"Remotes":                     func(r *Real) (any, error) { rs, err := r.Remotes(); return len(rs), err },
@@ -91,6 +95,7 @@ func TestAFailingGitIsAnError(t *testing.T) {
 		"Tag":  func(r *Real) (any, error) { err := r.Tag("v2", "two"); ts, _ := clean(r).Tags(); return len(ts), err },
 	} {
 		t.Run(n, func(t *testing.T) {
+			onClean := strings.HasPrefix(n, "Merge") || n == "Checkout" // these are for a clean tree
 			run := func(fail int) (answer any, err error, calls int) {
 				dir, count := filepath.Join(base, strings.ReplaceAll(n, " ", "-")+strconv.Itoa(fail)), filepath.Join(t.TempDir(), "count")
 				sh(base, "init", "-q", "-b", "main", dir)
@@ -104,6 +109,9 @@ func TestAFailingGitIsAnError(t *testing.T) {
 				sh(dir, "worktree", "add", "-q", "-b", "side", dir+"-side")
 				sh(dir, "checkout", "-q", "-b", "work")
 				put(t, dir, "w.md", "w\n")
+				if n == "Merge of a conflict" {
+					put(t, dir, "m.md", "of work\n")
+				}
 				sh(dir, "add", ".")
 				sh(dir, "commit", "-qm", "on work")
 				sh(dir, "checkout", "-q", "main")
@@ -115,14 +123,14 @@ func TestAFailingGitIsAnError(t *testing.T) {
 					if err := (&Real{Dir: dir, Env: author}).Stash(); err != nil {
 						t.Fatal(err)
 					}
-				} else if n != "Merge" && n != "Checkout" { // these two are for a clean tree
+				} else if !onClean {
 					put(t, dir, "a.md", "mine\n")
 				}
 				r := real(t, &Real{Dir: dir, Env: append([]string{"SE_COUNT=" + count, "SE_FAIL=" + strconv.Itoa(fail)}, author...)})
 				answer, err = op(r)
 				b, _ := os.ReadFile(count)
 				calls, _ = strconv.Atoi(strings.TrimSpace(string(b)))
-				if n != "Merge" && n != "Checkout" {
+				if !onClean {
 					now, _ := os.ReadFile(filepath.Join(dir, "a.md"))
 					kept, _ := exec.Command(git, "-C", dir, "show", "stash@{0}:a.md").Output()
 					if string(now) != "mine\n" && string(kept) != "mine\n" {
