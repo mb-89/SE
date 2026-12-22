@@ -1,0 +1,44 @@
+# What a page of the handbook must be
+
+- R1 `*text*` is emphasis and `**text**` is strong | example: `a *b* **c**` -> `a <em>b</em> <strong>c</strong>`
+- R2 Two back quotes give a literal, with its blanks and signs as they are | example: ``a < b`` -> a literal with `a &lt; b`
+- R3 The signs `<`, `>` and `&` in the text are shown as they are | example: `a < b & c` -> `a &lt; b &amp; c`
+- R4 Lines with `-` are a bullet list, and an indented list stands inside its item | example: two items -> `<ul>` with two `<li>`
+- R5 A numbered list starts at the number it is written with | example: `3. a` and `4. b` -> `<ol ... start="3">`
+- R6 A term with an indented text below is a definition list | example: `word` and `  meaning` -> `<dt>word</dt>` and `<dd>`
+- R7 An indented paragraph is a quote, and a line that starts with `--` names its author | example: `-- Kim` -> `<p class="attribution">` with Kim
+- R8 A paragraph that ends in `::` is followed by a literal block, with every blank kept | example: `code::` and `    a  b` -> `<pre ...>a  b`
+- R9 Lines that start with `|` keep their line breaks | example: `| one` and `| two` -> a block with two lines
+- R10 A comment, `.. any words`, is not shown | example: `.. secret` -> no `secret` on the page
+- R11 The only top title of a page is the title of the page | example: `Tea` underlined with `===` at the top -> `<h1 class="title">Tea</h1>`
+- R12 The name in the browser is the title of the page with ` · Handbook` behind it | example: page `Tea` -> `<title>Tea · Handbook</title>`
+- R13 A section has an anchor made of its title, in small letters with `-` between the words | example: `Hot Water` -> `id="hot-water"`
+- R14 A second section with the same title has the anchor with `-2`, the third with `-3` | example: two sections `Notes` -> `id="notes"` and `id="notes-2"`
+- R15 An explicit target keeps its name whole, whatever the section below it is called | example: `.. _brew-time:` above `Time` -> an anchor `brew-time` that `brew-time_` reaches
+- R16 `.. contents::` lists the sections, each with a link to its anchor, below the words `On this page` | example: sections A and B -> two links `#a` and `#b`
+- R17 `:depth: 1` of the contents lists only the top sections | example: section A with B inside -> only A
+- R18 `.. sectnum::` numbers the sections, and the contents show the same numbers | example: B inside A -> `1.1` before B in both places
+- R19 A section whose title starts with `Internal:` is for the house alone: it is on the page, but it takes no number, is not in the contents, and does not count in anything that we show to a reader | example: sections A, `Internal: x`, B -> B has the number 2
+- R20 A footnote `[#]_` gets the next free number, and the note leads back to its place | example: `one [#]_ two [#]_` -> notes 1 and 2, each with a link back
+- R21 A footnote with a number of its own keeps it, and the others go around it | example: `[1]_` and `[#]_` -> the second is 2
+- R22 A citation `[Kim02]_` leads to the entry of that name | example: `[Kim02]_` -> a link to the entry `Kim02`
+- R23 `|name|` is replaced by what `.. |name| replace::` says | example: `|co| ` with `replace:: Company` -> `Company`
+- R24 A link to another site has `rel="noopener"` | example: `https://example.com/x` -> `rel="noopener"`
+- R25 A link to example.org or www.example.org is one of our own: it has the class `internal`, and nothing that we add to links to other sites applies to it, nor to a mail address | example: `https://example.org/tea` -> class `internal`, no `rel`
+- R26 A grid table is a table with a head row and body rows | example: a table with a head -> `<thead>` and `<tbody>`
+- R27 A cell of the body that holds a number and nothing else has the class `num`; a cell of the head or of a stub column never has it | example: cell `12.5` -> `class="num"`; head cell `2026` -> no such class
+- R28 `.. table:: Words` puts the words above the table | example: `.. table:: Prices` -> `<caption>` with Prices
+- R29 `.. csv-table::` makes a table of its lines | example: `a, 1` -> two cells
+- R30 A figure is numbered in the order of the page, before its caption | example: the second figure with the caption `Pot` -> `Figure 2:` and `Pot`
+- R31 A figure with `:figclass: plain` is decoration: it has no number and does not count, and the same holds for anything else that we number and that has the class `plain` | example: plain, then `Pot` -> `Figure 1:` before Pot
+- R32 A picture with no `:alt:` has the name of its file as its words, without the folder and the ending, with blanks for `-` and `_` | example: `pics/tea-pot.png` -> `alt="tea pot"`
+- R33 A picture with `:alt:` has these words | example: `:alt: A pot` -> `alt="A pot"`
+- R34 `.. note::` stands in a box with the title `Good to know` | example: `.. note:: Hot.` -> a box with `Good to know` and `Hot.`
+- R35 `.. warning::` stands in a box with the title `Warning!` | example: `.. warning:: Hot.` -> a box with `Warning!`
+- R36 The field `:Date:` at the top of a page is shown as a reader writes it | example: `:Date: 2026-03-04` -> `4 March 2026`
+- R37 The field `:Status: draft` puts the line `DRAFT` at the top of the page | example: `:Status: draft` -> `<p class="state">DRAFT</p>`
+- R38 A page with a line of its state at the top must not be found by search engines, whatever the state is | example: `:Status: draft` -> `<meta name="robots" content="noindex" />`; `:Status: final` -> none
+- R39 A fault in the text, such as an unknown directive, is told on the error output with its line, and the page still comes out | example: `.. nonsense::` in line 3 -> a message with `3` and `nonsense`
+- R40 A page that does not exist gives a message that names it, and an exit code that is not 0 | example: `none.rst` -> `no page none.rst`
+
+Test command: `python3 -m unittest discover -s tests`

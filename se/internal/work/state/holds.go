@@ -387,28 +387,6 @@ func Count(f sio.Files, p, prefix string) int {
 	return len(itemIDs(text, prefix))
 }
 
-// Files gives how many files are below the folder p, without the folders that a build makes.
-func Files(f sio.Files, p string) int {
-	p = strings.TrimSuffix(p, "/")
-	names, err := f.List(p)
-	if err != nil {
-		return 0
-	}
-	n := 0
-	for _, name := range names {
-		name = path.Base(name)
-		if slices.Contains(Junk(), name) {
-			continue
-		}
-		if _, err := f.Read(p + "/" + name); err == nil {
-			n++
-		} else {
-			n += Files(f, p+"/"+name)
-		}
-	}
-	return n
-}
-
 // Items gives the items of the prefix that a text defines, by id: each as its first paragraph.
 func Items(text, prefix string) map[string]string {
 	out := map[string]string{}

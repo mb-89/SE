@@ -35,3 +35,21 @@ These files were committed before the first run.
 - After a send-back the owner answers the agent's question. In round 1 the owner only repeated the complaint.
 
 `tryref.py` shows that the reference passes every check and that an empty program passes none.
+
+## Round 3
+
+`round3.py` repairs the owner of the ledger: the owner says what stands in the files and that it stays so, and shows the
+files and the output when a fault comes back. `chain3.py` runs one chain. `PASS-MARK-3.md` was committed before the first run.
+
+The folder `big/` holds the large project of part C.
+
+| File | Holds |
+|---|---|
+| `big/build.py` | makes the project from the source package of Docutils 0.21.2 (public domain) and adds the rules of a house |
+| `big/project/` | its need file of 40 lines, its tests by number and its README |
+| `big/plan.py` | the eight changes, the silent edits, the facts of the owner and the hidden checks |
+| `big/gentests.py` | the cases of the 40 rules: one set for the project's tests, one hidden set with other words |
+| `big/reference.py` | a solution of each change, so the checks can be met |
+
+Changes 1, 2, 3, 5 and 7 touch a rule that stands far away in the need. Change 4 is the trap. Change 6 takes change 2 back, and
+change 8 bends change 1.

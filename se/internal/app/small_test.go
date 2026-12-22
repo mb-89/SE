@@ -189,7 +189,7 @@ func TestEmptiedOutputIsAFinding(t *testing.T) {
 func TestGrownProjectGetsTheFullProcessProposed(t *testing.T) {
 	x, write, _ := small(t)
 	many := goodNeed
-	for i := 3; i < 16; i++ {
+	for i := 3; i < 64; i++ {
 		many += "- R" + string(rune('0'+i/10)) + string(rune('0'+i%10)) + " It does one more thing | example: one photo -> that thing\n"
 	}
 	write("docs/need.md", many)

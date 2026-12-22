@@ -152,27 +152,20 @@ func outputFindings(st Status) []api.Finding {
 	return out
 }
 
-// The sizes at which the small process stops to be enough: SE then proposes the full one, and the person decides.
-const (
-	grownItems = 12
-	grownFiles = 40
-)
+// grownItems is the size at which the small process stops to be enough: SE then proposes the full one, and the person
+// decides. The lines of the need count, not the files of the code.
+const grownItems = 60
 
 // Grown gives the one sentence that proposes the full process to a project that grew past the small one, or "".
 func Grown(f sio.Files, st Status) string {
 	if st.Size != process.Small || !slices.ContainsFunc(st.Model, func(s Step) bool { return s.ID == "need" }) {
 		return ""
 	}
-	why := ""
-	if n := wstate.Count(f, "docs/need.md", "R"); n > grownItems {
-		why = fmt.Sprintf("%d requirements", n)
-	} else if n := wstate.Files(f, "src/"); n > grownFiles {
-		why = fmt.Sprintf("%d files of code", n)
-	}
-	if why == "" {
+	n := wstate.Count(f, "docs/need.md", "R")
+	if n <= grownItems {
 		return ""
 	}
-	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides with /se-config set " +
+	return fmt.Sprintf("this project has grown to %d requirements: the full process, with chapters and gates, may serve it better; the person decides with /se-config set ", n) +
 		process.SizeKey + " " + process.Full + ` --project --reason "it grew"`
 }
 
