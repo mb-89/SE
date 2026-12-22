@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,10 +27,10 @@ func TestDiagStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, busy := range []bool{false, true} {
+	for _, busy := range []bool{true} {
 		stop := make(chan struct{})
 		if busy { // the disk writes, and compilers work
-			for w := range 3 {
+			for w := range 6 {
 				go func() {
 					for i := 0; ; i++ {
 						select {
@@ -45,14 +46,14 @@ func TestDiagStart(t *testing.T) {
 			}
 		}
 		var made, inside, direct, ended []time.Duration
-		for i := range 220 {
+		for i := range 140 {
 			d := filepath.Join(tmp, fmt.Sprint(busy, i))
 			_ = os.MkdirAll(d, 0o700)
 			se := filepath.Join(d, "se.exe")
 			if err := os.WriteFile(se, fmt.Append(slices.Clone(b), time.Now().UnixNano()), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if i%2 == 1 { // as Successor starts one
+			if false { // as Successor starts one
 				c := exec.Command(se, "id", "--help")
 				t0 := time.Now()
 				err := c.Start()
@@ -86,7 +87,18 @@ func TestDiagStart(t *testing.T) {
 			_, _ = fmt.Sscan(string(x), &a, &f)
 			at, in, over := time.Unix(0, a).Sub(t0), stands-time.Unix(0, a).Sub(t0), <-gone
 			made, inside, ended = append(made, at), append(inside, in), append(ended, over)
-			if stands > time.Second || err != nil {
+			if stands > 700*time.Millisecond || err != nil {
+				line := ""
+				y, _ := os.ReadFile(diag + "-stages")
+				last := a
+				for _, l := range strings.Split(strings.TrimSpace(string(y)), "\n") {
+					var name string
+					var at int64
+					_, _ = fmt.Sscan(l, &name, &at)
+					line += fmt.Sprintf(" %s+%dms", name, (at-last)/1e6)
+					last = at
+				}
+				t.Log("DIAG stages", line)
 				t.Logf("DIAG slow busy=%v %d: process at %s, starter ended at %s, init %s, stands at %s %v", busy, i, at, over, time.Unix(0, f).Sub(t0), stands, err)
 			}
 			real.StopHub(st.Pid)
@@ -95,7 +107,7 @@ func TestDiagStart(t *testing.T) {
 		for _, x := range []struct {
 			name string
 			d    []time.Duration
-		}{{"process made", made}, {"starter ended", ended}, {"process to standing", inside}, {"direct start", direct}} {
+		}{{"process made", made}, {"starter ended", ended}, {"process to standing", inside}} {
 			slices.Sort(x.d)
 			n := len(x.d)
 			t.Logf("DIAG busy=%v %s: min %s median %s p90 %s max %s", busy, x.name, x.d[0], x.d[n/2], x.d[n*9/10], x.d[n-1])
