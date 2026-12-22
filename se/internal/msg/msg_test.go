@@ -3,6 +3,7 @@ package msg
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -276,4 +277,12 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// The ID says which refusal it is, also behind another error, and the words do not.
+func TestIsAsksTheID(t *testing.T) {
+	if !Is(fmt.Errorf("read: %w", Refuse(errid.HubRuns, "other words", "e", "r")), errid.HubRuns) || Is(Refuse(errid.HubLock, "another hub runs", "e", "r"), errid.HubRuns) ||
+		Is(errors.New("another hub runs"), errid.HubRuns) || Is(nil, errid.HubRuns) {
+		t.Error("the refusal is not known by its ID")
+	}
 }

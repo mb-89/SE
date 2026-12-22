@@ -196,6 +196,7 @@ A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"
 | `stdout_starts` | The output starts with this text (after blank lines): what a run says first |
 | `stdout_ends` | The output ends with this text (before trailing blank lines): what a run says last |
 | `stdout_contains`, `stderr_contains` | Each text is in the output |
+| `stdout_says` | Each text is in the output in one of its wordings, split by ` \| `, in lower case: for the words of an agent |
 | `stdout_not_contains`, `stderr_not_contains` | No text is in the output |
 | `remedy` | The text follows `remedy:` in the refusal (stderr, or stdout for a dialect's deny answer) |
 | `files` | `{"path": "text"}`: the file exists and holds the text (a list: each text); `{"path": null}`: no such file, and no file in a folder of that name. A path `{home}/<path>` is in the scratch home (what an installer writes there), `{install}/<path>` in the installed SE (C01); `unchanged` reads neither |

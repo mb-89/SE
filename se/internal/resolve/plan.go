@@ -133,9 +133,9 @@ func fault(f msg.Fault) *msg.Refusal {
 	r := f.Refusal
 	r.Cause = f.At + ": " + r.Cause
 	switch {
-	case f.Kind == msg.NotOneLead && strings.HasPrefix(f.Refusal.Cause, "two "):
+	case f.Kind == msg.TwoLeads:
 		r.ID = errid.ResolveWriterTwo
-	case f.Kind == msg.NotOneLead:
+	case f.Kind == msg.NoLead:
 		r.ID = errid.ResolveNameMissing
 	case f.Kind == msg.Mismatch:
 		r.ID = errid.ResolveTypeMismatch

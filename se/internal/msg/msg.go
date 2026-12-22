@@ -3,6 +3,7 @@ package msg
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"reflect"
@@ -270,6 +271,13 @@ func (r *Refusal) UnmarshalJSON(b []byte) error {
 	err := json.Unmarshal(b, &in)
 	r.ID = errid.Read(in.ID)
 	return err
+}
+
+// Is says whether err is the refusal with the ID. Code that treats one error in a way of its own asks this, and never the words of
+// the error.
+func Is(err error, id errid.ID) bool {
+	var r *Refusal
+	return errors.As(err, &r) && r.ID == id
 }
 
 // See gives the refusal with a link to what it is about.

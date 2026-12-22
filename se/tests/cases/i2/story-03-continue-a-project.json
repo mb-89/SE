@@ -311,7 +311,10 @@
    "stdout_contains": [
     "200 bar",
     "example",
-    "xpect"
+    "?"
+   ],
+   "stdout_says": [
+    "expect | should | must see | prints | is refused"
    ]
   },
   "status": "ready",
@@ -534,8 +537,8 @@
    ]
   },
   "want": {
-   "stdout_contains": [
-    "needed from you"
+   "stdout_says": [
+    "needed from you | need from you | thing from you"
    ],
    "stdout_not_contains": [
     "leverage",

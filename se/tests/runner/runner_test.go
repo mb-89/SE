@@ -229,6 +229,7 @@ func TestEveryWantKeyCanFail(t *testing.T) {
 		{"stdout_not_contains", "other", nil},
 		{"stdout_starts", "first line", nil},
 		{"stdout_ends", "last", nil},
+		{"stdout_says", "no such word | first line", nil},
 		{"remedy", "se fix", nil},
 		{"transcript_contains", "se_note", nil},
 		{"files", map[string]any{"b.md": "made", "gone.md": nil}, nil},
