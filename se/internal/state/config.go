@@ -13,6 +13,7 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/learn"
+	"se/internal/process/foreign"
 	"se/internal/settings"
 )
 
@@ -317,7 +318,7 @@ func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 // when the agent lost them (F6). The other notes have new owners (AB5.7): upgrades and a due retro show on the band,
 // the handover is in se next, and se cfg lists the changed settings (C33).
 // In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
-// does there (C25 use 3; UC6, Q3): no state and no next step steer the agent away from the project's own rules
+// does there (C25 use 3; UC6, Q3), and states the house rules (F13.a): no state and no next step steer the agent away from the project's own rules
 // (F13, F14).
 func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	shell := agentShell(x)
@@ -329,6 +330,14 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		} else {
 			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here",
 				"next: se new (makes it an SE project)")
+			if Source(ev) != "resume" && !empty(x.Files) { // a chat that goes on has them; an empty folder has none
+				rules, err := foreign.Read(x.Files, x.VCS)
+				a := cli.Result(strings.Join(append(lines, rules.Text()), "\n"))
+				if err != nil {
+					a = a.Warn("cannot read all house rules ("+err.Error()+")", "look for them yourself")
+				}
+				return a
+			}
 		}
 		return cli.Result(strings.Join(lines, "\n"))
 	}
