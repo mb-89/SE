@@ -398,7 +398,9 @@ func writesTag(g sio.VersionControl, name string, made []string) bool {
 		return ok
 	case name == "HEAD" || name == "@" || !isKnown(name) || hasBranch(g, name):
 		return false
-	case slices.Contains(made, name):
+	}
+	name = strings.TrimPrefix(name, "tags/") // git reads tags/v1 as refs/tags/v1
+	if slices.Contains(made, name) {
 		return true
 	}
 	_, err := g.Head(tagRefs + name)
@@ -410,7 +412,7 @@ func tagText(name string) string {
 	if strings.ContainsAny(name, "*?[") {
 		return "tags"
 	}
-	return "the tag " + strings.TrimPrefix(name, tagRefs)
+	return "the tag " + strings.TrimPrefix(strings.TrimPrefix(name, tagRefs), "tags/")
 }
 
 // writesBranch says whether the name a git command writes (as landed gives it) is the branch def, with cur the

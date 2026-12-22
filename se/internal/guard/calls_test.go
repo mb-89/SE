@@ -768,6 +768,7 @@ func TestGuardPushTag(t *testing.T) {
 		{"git push origin v0.1.0", tag},
 		{"git push origin tag v0.1.0", tag},
 		{"git push origin refs/tags/v0.1.0", tag},
+		{"git push origin tags/v0.1.0", tag}, // git reads the short ref as the tag
 		{"git push origin HEAD:refs/tags/v0.1.0", tag},
 		{"git push origin HEAD:v0.1.0", tag},
 		{"git push origin work v0.1.0", tag},
