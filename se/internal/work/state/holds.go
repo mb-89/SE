@@ -123,6 +123,30 @@ func Asks(h msg.Hold) string {
 	return strings.Join(parts, "; ")
 }
 
+// Item is an item that an output defines: its id, and what stands after each of its labels.
+type Item struct {
+	ID     string
+	Labels map[string]string
+}
+
+// Items gives the items that the output of a hold defines, in their order; none for an output that is not there or says
+// that it was skipped.
+func Items(h msg.Hold, f sio.Files) ([]Item, error) {
+	text, err := textOf(f, h.In)
+	if err != nil || h.Items == nil || h.Skip && says(line(text, "Skipped")) {
+		return nil, err
+	}
+	var out []Item
+	for _, id := range itemIDs(text, h.Items.Prefix) {
+		i, body := Item{id, map[string]string{}}, item(text, h.Items.Prefix, id)
+		for _, l := range h.Items.Labels {
+			i.Labels[l.Name] = strings.TrimSpace(label(body, l.Name, h.Items.Labels))
+		}
+		out = append(out, i)
+	}
+	return out, nil
+}
+
 // itemFaults gives the faults of the items a hold defines.
 func itemFaults(h msg.Hold, text string) []string {
 	i := h.Items
