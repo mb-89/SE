@@ -99,7 +99,7 @@ func TestRealTheLanguageServer(t *testing.T) {
 	marks := map[string]string{} // the end of a URI -> the codes that the editor shows on it
 	until := func(what, file, want string) {
 		t.Helper()
-		began, end := time.Now(), time.After(60*time.Second)
+		end := time.After(60 * time.Second) // a hang guard
 		for marks[file] != want {
 			select {
 			case m := <-heard:
@@ -116,7 +116,6 @@ func TestRealTheLanguageServer(t *testing.T) {
 				t.Fatalf("%s: %s shows %q; want %q; all: %v", what, file, marks[file], want, marks)
 			}
 		}
-		t.Logf("%s after %d ms", what, time.Since(began).Milliseconds())
 	}
 	top := "file://" + (&url.URL{Path: "/" + strings.TrimPrefix(filepath.ToSlash(r.proj), "/")}).EscapedPath()
 	doc := func(method string, version int, text string) {
