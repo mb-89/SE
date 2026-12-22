@@ -127,7 +127,7 @@ func (r *Real) Read(n string) ([]byte, error) {
 	if err := name(n); err != nil {
 		return nil, err
 	}
-	b, err := os.ReadFile(filepath.Join(r.dir, n))
+	b, err := files.ReadWhole(filepath.Join(r.dir, n))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, sio.ErrNotFound
 	}

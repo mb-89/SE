@@ -5,6 +5,7 @@ package vcs
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -405,13 +406,18 @@ func (r *Real) New(dir string) (sio.VersionControl, error) {
 }
 
 // RealIdentity is the identity door (sio.Identity) on the git program. Env is added to the process environment.
-type RealIdentity struct{ Env []string }
+//
+// Dir is the folder whose Git settings count; "" is the working folder of this program.
+type RealIdentity struct {
+	Dir string
+	Env []string
+}
 
 // Identity: see sio.Identity. `git var GIT_AUTHOR_IDENT` gives the identity a commit takes, from the settings or the
 // variables: "Name <email> <time> <zone>". A Git with none fails with "Author identity unknown" or cannot
 // auto-detect an email.
 func (r RealIdentity) Identity() (string, string, error) {
-	out, err := (&Real{Dir: ".", Env: r.Env}).git("", "var", "GIT_AUTHOR_IDENT")
+	out, err := (&Real{Dir: cmp.Or(r.Dir, "."), Env: r.Env}).git("", "var", "GIT_AUTHOR_IDENT")
 	if err != nil {
 		if m := err.Error(); strings.Contains(m, "identity unknown") || strings.Contains(m, "auto-detect") ||
 			strings.Contains(m, "empty ident") {

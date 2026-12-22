@@ -3,6 +3,7 @@ package vcs
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -27,6 +29,34 @@ type kept struct {
 	in   io.WriteCloser
 	out  *bufio.Reader
 	errs *bytes.Buffer // the process's stderr: "not a git repository" ends it at once
+	last time.Time     // the last ask
+	idle time.Duration // how long the process stands with no ask; 0: keptIdle
+	rest *time.Timer   // ends a process that is idle; nil before the first ask
+}
+
+// keptIdle is how long the kept process stands with no ask. It works in the repository, and Windows moves or removes
+// no folder in which a program works: a person could not rename the project while SE's daemon runs.
+const keptIdle = 5 * time.Second
+
+// used notes an ask, and lets the process end once no other came for the idle time. The caller holds k.mu.
+func (k *kept) used() {
+	idle := cmp.Or(k.idle, keptIdle)
+	k.last = time.Now()
+	if k.rest != nil {
+		return // the timer looks at last
+	}
+	var end func()
+	end = func() {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		if left := idle - time.Since(k.last); left > 0 && k.cmd != nil {
+			k.rest = time.AfterFunc(left, end)
+			return
+		}
+		k.rest = nil
+		_ = k.stop()
+	}
+	k.rest = time.AfterFunc(idle, end)
 }
 
 // errMissing: the kept process does not have the object asked for.
@@ -75,6 +105,7 @@ func (k *kept) stop() error {
 func (k *kept) ask(dir string, env []string, verb, obj string) (id, typ string, body []byte, err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	defer k.used()
 	for try := 0; try < 2; try++ {
 		if k.cmd == nil {
 			if err = k.start(dir, env); err != nil {

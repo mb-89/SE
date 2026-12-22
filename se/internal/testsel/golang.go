@@ -302,7 +302,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			if res == "skip" && report.result[t.key()] == "" {
 				out.skipped[t.id()] = "go gave no result for it"
 			}
-			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: text})
+			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text)})
 			for id, why := range report.skipped {
 				if rest, ok := strings.CutPrefix(id, t.key()); ok && (rest == "" || rest[0] == '/') {
 					out.skipped[t.id()+rest] = why
@@ -346,7 +346,7 @@ func goBuild(x sio.IO, s selection, m string, pkgs []string, plain map[string]go
 			}
 		}
 		for _, ip := range part {
-			text, dir := broken[ip], dirs[ip]
+			text, dir := slashed(broken[ip]), dirs[ip]
 			switch {
 			case text == "":
 				out.built = append(out.built, dir)
@@ -365,6 +365,14 @@ func goBuild(x sio.IO, s selection, m string, pkgs []string, plain map[string]go
 		}
 	}
 	return nil
+}
+
+// windowsPlace is a place that the compiler names on Windows: "a\\a.go:4:11: ".
+var windowsPlace = regexp.MustCompile(`(?m)^(\s*)((?:[\w.+-]+\\)+[\w.+-]+\.go):(\d+)`)
+
+// slashed gives the text of the compiler with its places as every other path of SE: with slashes.
+func slashed(text string) string {
+	return windowsPlace.ReplaceAllStringFunc(text, func(m string) string { return strings.ReplaceAll(m, `\`, "/") })
 }
 
 // buildName is the name of the result of a package that does not build, in the place of a test's name.
