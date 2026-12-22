@@ -121,6 +121,15 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			}
 		}
 	})
+	t.Run("starter: the session that started a program, as Claude Code names it to the MCP server", func(t *testing.T) {
+		h := make(t).h
+		for want, env := range map[string]map[string]string{"": nil, "s-1": {"CLAUDE_CODE_SESSION_ID": "s-1"},
+			"c-1": {"SE_CHAT": "c-1", "CLAUDE_CODE_SESSION_ID": "s-1"}} {
+			if got := h.Starter(env); got != want {
+				t.Errorf("%v: %q, want %q", env, got, want)
+			}
+		}
+	})
 	t.Run("door: the agent's shell call gets the command the door gives; the answer carries it, with no decision", func(t *testing.T) {
 		h := make(t).h
 		e, err := h.Event(ev["PreToolUse.Bash"])

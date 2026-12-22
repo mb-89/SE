@@ -344,6 +344,9 @@ type Harness interface {
 	Export(env map[string]string) (string, error)
 	// Caller gives the chat and who made the CLI call that has the environment env.
 	Caller(env map[string]string) Caller
+	// Starter gives the session that started the program with the environment env, such as the agent's MCP server; ""
+	// when none did, or the harness does not say.
+	Starter(env map[string]string) string
 	// Door gives the tool input of an agent's shell call (a pre-tool Bash event of a chat) with the command cmd in
 	// place of its own (the door puts `--chat <id>` after each se, CR-13 #815), for Answer.Input; "" when cmd is the
 	// call's own command. ErrNoRewrite: the dialect cannot rewrite a call.
