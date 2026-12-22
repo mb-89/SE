@@ -364,7 +364,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	case err != nil:
 		return cli.Fail("cannot keep the test results ("+err.Error()+")", "se test")
 	}
-	if err := keepFindings(x, o); err != nil { // the report of a long run comes out all the same
+	if err := KeepFindings(x, o); err != nil { // the report of a long run comes out all the same
 		o.Notes = append(o.Notes, cli.Note{Cause: "the findings of these tests are not kept (" + err.Error() + ")",
 			Remedy: "se test, when se status answers"})
 	} else if err := publish(x, o.Tests); err != nil {

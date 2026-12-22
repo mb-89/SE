@@ -32,6 +32,27 @@ const (
 // the finding.
 func Waits(rule string) bool { return rule == TestRule || rule == AffectedRule }
 
+// Judged says whether a run of the tests judges the findings of the rule.
+func Judged(rule string) bool { return Waits(rule) || rule == FlakyRule }
+
+// AllPass closes the findings that wait for a pass: the test command of the project ran, and the tests passed.
+func AllPass(x sio.IO) error {
+	open, err := checks.Open(x)
+	if err != nil {
+		return err
+	}
+	var closed []api.Finding
+	for _, f := range open.Findings {
+		if Waits(f.Rule) {
+			closed = append(closed, api.Closed(f.Rule, f.Path))
+		}
+	}
+	if len(closed) == 0 {
+		return nil
+	}
+	return checks.Apply(x, closed)
+}
+
 // findings gives the findings of the tests that ran: the three rules closed on each test file, then the findings of each
 // test.
 func findings(tests []Result) []api.Finding {
