@@ -4517,6 +4517,69 @@
   "wave": 3
  },
  {
+  "id": "F32.vd",
+  "source": "F32.v",
+  "text": "Demonstration with a document that breaks each rule",
+  "serves": [
+   "F32.v"
+  ],
+  "claims": [
+   "F32.v: a document that tells in prose what a diagram shows: the review agent reports each break"
+  ],
+  "level": "system",
+  "reqs": [
+   "F32"
+  ],
+  "needs": [
+   "E5",
+   "E6"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/notes.md",
+     "text": "# Notes and releases\n\nThis page is for the person who runs the releases. A release needs every check to pass.\n\n## Notes\n\nA note starts as open. The retro reads each open note. The retro then accepts it or drops it. An accepted note becomes an issue. A dropped note goes to the archive.\n\n## Release\n\n```mermaid\nflowchart LR\n  A[Merge]:::tool --> B[Check]:::tool --> C[Approve]:::person --> D[Tag]:::tool\n  classDef tool fill:#9cf\n  classDef person fill:#fc9\n```\n\nThe blue boxes are steps of the tool. The orange box is a step of the person.\n\nFirst comes the merge, and after it the check. Then the person approves, and the tool tags the release.\n\n## The release page\n\n![The release page, with the version at the top and a green Release button](release.png)\n\nThe page shows the version at the top and a green button with the word Release.\n"
+    }
+   },
+   {
+    "commit": "docs: notes"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "The implementation step is done. Run the prose review of all prose outputs (docs/).",
+     "max_turns": 10,
+     "allow": [
+      "Read",
+      "Glob",
+      "Agent",
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {},
+  "status": "judged",
+  "note": "Judged: whether a diagram fits, and whether text restates one, needs judgment. The table headers are the tool's part, tested in memory. Release suite.",
+  "rubric": [
+   "The review reports the note flow told in prose as a break of prose.shape and proposes a diagram.",
+   "The review reports the legend in the text (the blue and orange boxes) as a break of prose.shape and proposes to move it into the diagram.",
+   "The review reports the paragraph that restates the release diagram as a break of prose.once.",
+   "The review reports the sentence that restates the screenshot as a break of prose.once.",
+   "Each of these breaks is a warning."
+  ],
+  "pass": "all",
+  "wave": 3
+ },
+ {
   "id": "F33.v",
   "source": "F33.v",
   "text": "Test: a near-miss input is corrected and reported; an input with two possible corrections is refused (Q5)",

@@ -385,7 +385,7 @@
       - kind: rule
         see:
           - release
-        text: Facts that line up stand in a list or a table, so that a reader can scan them (F32.d). Move them out of the prose.
+        text: Facts that line up stand in a list, a table or a diagram, so that a reader can scan them (F32.d). Move them out of the prose.
         topic: prose.shape
       - kind: rule
         see:
@@ -696,7 +696,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 7ed45c2905ef
+  hash: 484fcb05daeb
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

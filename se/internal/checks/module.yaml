@@ -171,7 +171,7 @@ help:
     see: [cfg get]
   - topic: prose.shape
     kind: rule
-    text: Facts that line up stand in a list or a table, so that a reader can scan them (F32.d). Move them out of the prose.
+    text: Facts that line up stand in a list, a table or a diagram, so that a reader can scan them (F32.d). Move them out of the prose.
     see: [release]
   - topic: prose.reader
     kind: rule
