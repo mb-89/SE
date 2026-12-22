@@ -700,7 +700,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 484fcb05daeb
+  hash: e383938a2120
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

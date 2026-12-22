@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/testkit/golden"
 )
 
 // graphOf gives the graph of the files.
@@ -226,10 +227,10 @@ func TestASampleProjectShowsBothBranches(t *testing.T) {
 	sameAsFile(t, "testdata/trace-of-the-sample.txt", got.String())
 }
 
-// sameAsFile compares got with the file; SE_UPDATE=1 writes it.
+// sameAsFile compares got with the file; se test --update writes it.
 func sameAsFile(t *testing.T, p, got string) {
 	t.Helper()
-	if os.Getenv("SE_UPDATE") == "1" {
+	if golden.Renew() {
 		if err := os.WriteFile(p, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -239,7 +240,7 @@ func sameAsFile(t *testing.T, p, got string) {
 		t.Fatal(err)
 	}
 	if want := strings.ReplaceAll(string(b), "\r\n", "\n"); got != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
+		t.Errorf("got\n%s\nwant\n%s\nremedy: %s", got, want, golden.Remedy(t))
 	}
 }
 
