@@ -3,9 +3,10 @@ package frame
 import (
 	"os"
 	"path/filepath"
-	"se/internal/testkit/golden"
 	"strings"
 	"testing"
+
+	"se/internal/testkit/golden"
 )
 
 // PG16 T1: Dictate puts the dictation script once, before </body>; a page that has it stays as it is (IF4.g).

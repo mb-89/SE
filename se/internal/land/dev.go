@@ -184,7 +184,7 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	}
 	if ids := run.FailedIDs(); len(ids) > 0 {
 		return cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, testsel.Brief(ids)),
-			"merge "+main+" into "+work+", make the tests pass, commit, then se push dev").Log(fmt.Sprintf("tests_failed=%d", res.Failed)), ""
+			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push dev")).Log(fmt.Sprintf("tests_failed=%d", res.Failed)), ""
 	}
 	a := cli.Result(line(id, main, r, res))
 	for _, n := range run.Notes {

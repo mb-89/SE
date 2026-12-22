@@ -131,10 +131,13 @@ func hasTests(x sio.IO, s selection, lang string) bool {
 		n, _, _ = strings.Cut(n, "::")
 		ask.Names = append(ask.Names, n)
 	}
-	committed, _ := x.VCS.Files("HEAD")
-	return slices.ContainsFunc(slices.Concat(committed, s.changed), func(p string) bool {
-		_, err := x.Files.Read(p)
-		return pattern.MatchString(p) && err == nil && ask.Wants(p)
+	committed, err := x.VCS.Files("HEAD")
+	return err != nil || slices.ContainsFunc(slices.Concat(committed, s.changed), func(p string) bool {
+		if !pattern.MatchString(p) || !ask.Wants(p) {
+			return false
+		}
+		_, err := x.Files.Read(p) // a file of HEAD can be gone
+		return err == nil
 	})
 }
 
