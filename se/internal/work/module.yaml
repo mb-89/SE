@@ -33,8 +33,7 @@ commands:
         positional: true
 parameters:
   - key: plan.deadline
-    type: text
-    default: ""
+    schema: 'string | *""'
     help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
 help:
   - topic: status bar

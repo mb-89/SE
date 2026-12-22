@@ -12,6 +12,7 @@ import (
 
 	"se/internal/items/filter"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // The requests the owner answers.
@@ -244,12 +245,17 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	return messages(out), nil
 }
 
-// typed gives the value of the command, a text, in the type of the parameter: 3 is a number for an int, and on stays a
-// text for a text.
+// typed gives the value of the command, a text, in the type of the parameter: 3 is a number for a whole number, and a text
+// that the schema takes stays a text, such as on.
 func typed(p Param, v any) any {
 	s, ok := v.(string)
-	if !ok || p.Type == "text" {
+	if !ok {
 		return v
+	}
+	if q, r := p.compile(resolve.NewCompiler()); r == nil {
+		if _, err := q.compiled.Check(s); err == nil {
+			return v
+		}
 	}
 	var out any
 	if yaml.Unmarshal([]byte(s), &out) != nil || out == nil {

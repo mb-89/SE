@@ -13,82 +13,52 @@ commands:
     needs-agent: true # the run is longer than a hook waits, so the typed /se:release goes to the agent
 parameters:
   - key: finding.no-example
-    type: text
-    default: error
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | "warn" | *"error" | "critical"'
     help: the level of the finding that a requirement has no example (an input and the output you expect)
   - key: finding.links.missing
-    type: text
-    default: error
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | "warn" | *"error" | "critical"'
     help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
   - key: finding.tst-004
-    type: text
-    default: error
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | "warn" | *"error" | "critical"'
     help: the level of the finding that a test the change reaches has no pass since the change
   - key: finding.tst-005
-    type: text
-    default: info
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | *"info" | "warn" | "error" | "critical"'
     help: the level of the note that a test is flaky - a pass and a fail on the same inputs
   - key: release.branch
-    type: text
-    default: release
+    schema: 'string | *"release"'
     help: the branch se release merges the default branch into; only the project's value counts, never a chat's
   - key: finding.prose.sentence
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
   - key: finding.prose.paragraph
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that a paragraph has more than 6 sentences
   - key: finding.prose.words
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that prose uses a word of SE's word list in place of the common word
   - key: finding.prose.guess
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that prose marks a guess, such as probably or TBD
   - key: finding.prose.foreshadow
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that prose points to later text, such as see below
   - key: finding.prose.enumeration
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that one sentence joins four or more items
   - key: finding.prose.once
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that two items hold the same sentence of 12 or more words
   - key: finding.prose.vale
-    type: text
-    default: critical
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | "warn" | "error" | *"critical"'
     help: the level of the finding that Vale, the prose checker, does not run
   - key: checks.background
-    type: text
-    default: "on"
-    values: ["off", "on"]
+    schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
   - key: tests.background
-    type: text
-    default: "off"
-    values: ["off", "on"]
+    schema: '*"off" | "on"'
     help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
   - key: tests.quiet
-    type: int
-    default: 5
+    schema: int & >=1 & <=120 | *5
     help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
 sentinel:
   - name: no-example

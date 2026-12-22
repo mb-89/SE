@@ -473,148 +473,54 @@
       - format: modules/1
         path: modules.yaml
     parameters:
-      - default: error
-        help: the level of the finding that a requirement has no example (an input and the output you expect)
+      - help: the level of the finding that a requirement has no example (an input and the output you expect)
         key: finding.no-example
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: error
-        help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
+        schema: '"off" | "info" | "warn" | *"error" | "critical"'
+      - help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
         key: finding.links.missing
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: error
-        help: the level of the finding that a test the change reaches has no pass since the change
+        schema: '"off" | "info" | "warn" | *"error" | "critical"'
+      - help: the level of the finding that a test the change reaches has no pass since the change
         key: finding.tst-004
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: info
-        help: the level of the note that a test is flaky - a pass and a fail on the same inputs
+        schema: '"off" | "info" | "warn" | *"error" | "critical"'
+      - help: the level of the note that a test is flaky - a pass and a fail on the same inputs
         key: finding.tst-005
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: release
-        help: the branch se release merges the default branch into; only the project's value counts, never a chat's
+        schema: '"off" | *"info" | "warn" | "error" | "critical"'
+      - help: the branch se release merges the default branch into; only the project's value counts, never a chat's
         key: release.branch
-        type: text
-      - default: warn
-        help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
+        schema: string | *"release"
+      - help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
         key: finding.prose.sentence
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that a paragraph has more than 6 sentences
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that a paragraph has more than 6 sentences
         key: finding.prose.paragraph
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that prose uses a word of SE's word list in place of the common word
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that prose uses a word of SE's word list in place of the common word
         key: finding.prose.words
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that prose marks a guess, such as probably or TBD
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that prose marks a guess, such as probably or TBD
         key: finding.prose.guess
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that prose points to later text, such as see below
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that prose points to later text, such as see below
         key: finding.prose.foreshadow
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that one sentence joins four or more items
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that one sentence joins four or more items
         key: finding.prose.enumeration
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that two items hold the same sentence of 12 or more words
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that two items hold the same sentence of 12 or more words
         key: finding.prose.once
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: critical
-        help: the level of the finding that Vale, the prose checker, does not run
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that Vale, the prose checker, does not run
         key: finding.prose.vale
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: "on"
-        help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
+        schema: '"off" | "info" | "warn" | "error" | *"critical"'
+      - help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
         key: checks.background
-        type: text
-        values:
-          - "off"
-          - "on"
-      - default: "off"
-        help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
+        schema: '"off" | *"on"'
+      - help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
         key: tests.background
-        type: text
-        values:
-          - "off"
-          - "on"
-      - default: 5
-        help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
+        schema: '*"off" | "on"'
+      - help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
         key: tests.quiet
-        type: int
+        schema: int & >=1 & <=120 | *5
     part: true
     ports:
       clock:
@@ -737,7 +643,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 2e0295df71aa
+  hash: 61b51997f047
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1445,10 +1351,9 @@
       - items: true
         path: docs/retro/
     parameters:
-      - default: ~/.se/private.local
-        help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+      - help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         key: private.list
-        type: text
+        schema: string | *"~/.se/private.local"
     ports:
       accept:
         name:
@@ -1516,7 +1421,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 4168d2f746c8
+  hash: 9668fc9ed694
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -2335,17 +2240,12 @@
         path: se.local.yaml
     parameters:
       - core: true
-        default: ""
         help: the project's name, as the status bar and se status show it; empty shows no name
         key: project.name
-        type: text
-      - default: "on"
-        help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
+        schema: string | *""
+      - help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
         key: component.release-notes
-        type: text
-        values:
-          - "on"
-          - "off"
+        schema: '*"on" | "off"'
     ports:
       effective:
         name:
@@ -2410,7 +2310,7 @@
         name: settings.agent-change
         remedy: tell the person to type /se-config
     title: Settings
-  hash: dd6e8c4ca192
+  hash: 4d340085139c
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -2579,10 +2479,9 @@
         path: .se/handover.md
       - path: process/
     parameters:
-      - default: ""
-        help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
+      - help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         key: plan.deadline
-        type: text
+        schema: string | *""
     part: true
     ports:
       backlog:
@@ -2711,7 +2610,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: 6d943001f6cc
+  hash: 5ba4c68bf431
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

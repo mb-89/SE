@@ -251,8 +251,8 @@ func TestManifestRegistersLevels(t *testing.T) {
 		i := slices.IndexFunc(m.Parameters, func(p resolve.Parameter) bool { return p.Key == "finding."+n })
 		if i < 0 {
 			t.Errorf("no parameter finding.%s in checks.yaml", n)
-		} else if want := map[bool]string{true: "critical", false: "warn"}[n == ToolRule]; m.Parameters[i].Default != want {
-			t.Errorf("finding.%s defaults to %v; want %s", n, m.Parameters[i].Default, want)
+		} else if want := map[bool]string{true: "critical", false: "warn"}[n == ToolRule]; m.Parameters[i].Default() != want {
+			t.Errorf("finding.%s defaults to %v; want %s", n, m.Parameters[i].Default(), want)
 		}
 		if !slices.ContainsFunc(m.Help, func(e resolve.Entry) bool { return e.Topic == n && e.Kind == "rule" }) {
 			t.Errorf("no help entry of kind rule for %s in checks.yaml", n)

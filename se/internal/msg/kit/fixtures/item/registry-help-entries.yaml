@@ -46,7 +46,7 @@
           session: proposes the step; a yes starts it
         request: next/get
     parameters:
-      - {key: plan.deadline, type: text, default: "", help: "the date the plan must meet, as YYYY-MM-DD; empty means no deadline"}
+      - {key: plan.deadline, schema: 'string | *""', help: "the date the plan must meet, as YYYY-MM-DD; empty means no deadline"}
     guards: []
     help:
       - {topic: next, kind: command, text: "Proposes one step with its reason. It changes no file, commit or setting."}

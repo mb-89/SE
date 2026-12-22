@@ -6,10 +6,11 @@ package settings
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
-	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // Name is the value this package writes.
@@ -37,16 +39,31 @@ const (
 // template mark, and the components list (components.go).
 func skipped() []string { return []string{"steps", "template", "components"} }
 
-// Param is one registered parameter: its key, type, default and allowed values.
+// Param is one registered parameter: its key and its schema, one CUE expression that holds the type, the allowed
+// values, the range and (with the * mark) the default (ST1.8). Go keeps only which layer wins and where a value
+// came from.
 type Param struct {
-	Key     string
-	Type    string // text, bool, int, number, list or any (MF1.1 F7)
-	Default any
-	Values  []string
-	Guard   bool // a sentinel rule's key guard.<name>: a value above the default needs a reason
+	Key    string
+	Schema string
+	Guard  bool // a sentinel rule's key guard.<name>: a value above the default needs a reason
 	// Module is the module that declares the key; Core marks a key of the core, at the top of se.yaml (MOD1.13).
 	Module string
 	Core   bool
+
+	compiled *resolve.Schema // the schema, compiled by Params or by Resolve
+}
+
+// compile gives p with its schema compiled by c, or the refusal of a schema that is not usable.
+func (p Param) compile(c *resolve.Compiler) (Param, *msg.Refusal) {
+	if p.compiled != nil {
+		return p, nil
+	}
+	s, err := c.Compile(p.Schema)
+	if err != nil {
+		return p, schemaRefusal(p.Key, err)
+	}
+	p.compiled = s
+	return p, nil
 }
 
 // Override is one session (chat) setting.
@@ -78,8 +95,11 @@ const (
 func Params(manifests, install sio.Value) ([]Param, error) {
 	var out []Param
 	seen := map[string]bool{}
+	schemas := resolve.NewCompiler()
 	add := func(p Param) {
 		if !seen[p.Key] {
+			p, _ = p.compile(schemas) // the schemas of the manifests compiled already; the others are fixed text
+
 			seen[p.Key] = true
 			out = append(out, p)
 		}
@@ -95,13 +115,12 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 			if key == "" {
 				continue
 			}
-			typ := text(p["type"])
-			if typ == "" {
-				typ = "text"
-			}
 			core, _ := p["core"].(bool)
-			add(Param{Key: key, Type: typ, Default: p["default"], Values: texts(p["values"]),
-				Guard: IsGuard(key), Module: text(it.Fields["element"]), Core: core})
+			if _, err := schemas.Compile(text(p["schema"])); err != nil {
+				return nil, schemaRefusal(key, err)
+			}
+			add(Param{Key: key, Schema: text(p["schema"]), Guard: IsGuard(key),
+				Module: text(it.Fields["element"]), Core: core})
 		}
 		for _, raw := range list(it.Fields["sentinel"]) { // the sentinel rules (PS3.1): guard.<name> is the level
 			r, _ := raw.(map[string]any)
@@ -113,8 +132,7 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 			if def == "" {
 				def = "block"
 			}
-			add(Param{Key: "guard." + name, Type: "text", Default: def, Values: []string{"off", "warn", "block"}, Guard: true,
-				Module: text(it.Fields["element"])})
+			add(Param{Key: "guard." + name, Schema: levelSchema(def), Guard: true, Module: text(it.Fields["element"])})
 		}
 	}
 	for _, m := range install.Messages {
@@ -124,10 +142,36 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 		}
 		cs, _ := it.Fields["components"].(map[string]any)
 		for _, name := range slices.Sorted(maps.Keys(cs)) {
-			add(Param{Key: "component." + name, Type: "text", Default: "on", Values: []string{"on", "off"}})
+			add(Param{Key: "component." + name, Schema: `*"on" | "off"`})
 		}
 	}
 	return out, nil
+}
+
+// levelSchema is the schema of a guard.<name> key: the levels of a sentinel rule, with the rule's level as default (T5).
+func levelSchema(def string) string {
+	var alts []string
+	for _, l := range resolve.Levels() {
+		if l == def {
+			l = "*" + strconv.Quote(l)
+		} else {
+			l = strconv.Quote(l)
+		}
+		alts = append(alts, l)
+	}
+	return strings.Join(alts, " | ")
+}
+
+// schemaRefusal is the refusal of a parameter whose schema is not usable: it names the key and CUE's message.
+func schemaRefusal(key string, err error) *msg.Refusal {
+	id := resolve.IDParamSchema
+	var se *resolve.SchemaError
+	if errors.As(err, &se) {
+		id = se.ID
+	}
+	return &msg.Refusal{ID: id, Cause: "the parameter " + key + ": " + err.Error(),
+		Expectation: "a parameter's schema is one CUE expression that compiles and marks its default with *",
+		Remedy:      "fix the schema of " + key + " in its module.yaml, like int & >=1 & <=120 | *5"}
 }
 
 // item gives m as an item, or a refusal that names the value.
@@ -220,7 +264,13 @@ func put(name string, out map[string]Entry, key string, e Entry, probs *[]*msg.R
 func Resolve(params []Param, project map[string]Entry, session []Override) ([]*msg.Settings, []*msg.Refusal) {
 	var probs []*msg.Refusal
 	byKey := map[string]Param{}
+	schemas := resolve.NewCompiler()
 	for _, p := range params {
+		p, r := p.compile(schemas)
+		if r != nil {
+			probs = append(probs, r) // a schema that is no schema: the key is not registered
+			continue
+		}
 		byKey[p.Key] = p
 	}
 	keys := slices.Sorted(maps.Keys(byKey))
@@ -250,7 +300,7 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 	var out []*msg.Settings
 	for _, k := range keys {
 		p := byKey[k]
-		s := &msg.Settings{Key: k, Value: p.Default, Source: FromDefault, By: "se"}
+		s := &msg.Settings{Key: k, Value: p.compiled.Default(), Source: FromDefault, By: "se"}
 		// apply takes a layer's value over the one below; a value the parameter does not take leaves that one
 		apply := func(v any, by, why, where, source string) {
 			v, r := p.take(v, why, where)
@@ -323,60 +373,28 @@ func Closest(keys []string, name string) []string {
 	return cli.Closest(name, keys)
 }
 
-// take checks a value of a layer against the parameter and gives it in its type, or a refusal. A guard away from
-// its default needs a reason.
+// take checks a value of a layer against the parameter's schema and gives it in its type, or a refusal that names
+// what the schema allows. A guard away from its default needs a reason.
 func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
-	bad := func(want string) *msg.Refusal {
-		return &msg.Refusal{
+	p, r := p.compile(resolve.NewCompiler())
+	if r != nil {
+		return nil, r
+	}
+	sc := p.compiled
+	got, err := sc.Check(v)
+	if err != nil {
+		want := sc.Allowed()
+		return nil, &msg.Refusal{
 			Cause:       fmt.Sprintf("%s sets %s to %v", where, p.Key, v),
 			Expectation: p.Key + " takes " + want,
-			Remedy:      "set " + p.Key + " to " + want + " in " + where + "; until then the layer below applies"}
+			Remedy:      "set " + p.Key + " to a value it takes (" + want + ") in " + where + "; until then the layer below applies"}
 	}
-	var got any
-	switch p.Type {
-	case "bool":
-		b, ok := v.(bool)
-		if !ok {
-			return nil, bad("true or false")
-		}
-		got = b
-	case "int":
-		n, ok := whole(v)
-		if !ok {
-			return nil, bad("a whole number")
-		}
-		got = n
-	case "number":
-		switch x := v.(type) {
-		case int, float64:
-			got = x
-		default:
-			return nil, bad("a number")
-		}
-	case "list":
-		l, ok := v.([]any)
-		if !ok {
-			return nil, bad("a list")
-		}
-		got = l
-	case "any":
-		got = v
-	default: // text
-		s, ok := scalar(v)
-		if !ok {
-			return nil, bad("a text")
-		}
-		got = s
-	}
-	if len(p.Values) > 0 && !slices.Contains(p.Values, fmt.Sprint(got)) {
-		return nil, bad("one of " + strings.Join(p.Values, ", "))
-	}
-	if NeedsReason(p.Key, got, p.Default, why) {
+	if NeedsReason(p.Key, got, sc.Default(), why) {
 		return nil, &msg.Refusal{
 			Cause:       where + " sets the guard " + p.Key + " to " + fmt.Sprint(got) + " with no reason",
 			Expectation: "a guard away from its default comes with a reason (why)",
 			Remedy: "write it as " + p.Key + ": {value: " + fmt.Sprint(got) + ", why: <the reason>} in " + ProjectFile +
-				", or give --why to se cfg set; until then the guard stays " + fmt.Sprint(p.Default)}
+				", or give --why to se cfg set; until then the guard stays " + fmt.Sprint(sc.Default())}
 	}
 	return got, nil
 }
@@ -388,19 +406,6 @@ func IsGuard(key string) bool { return strings.HasPrefix(key, "guard.") }
 // default def comes with one.
 func NeedsReason(key string, v, def any, why string) bool {
 	return IsGuard(key) && fmt.Sprint(v) != fmt.Sprint(def) && strings.TrimSpace(why) == ""
-}
-
-// whole gives a YAML or JSON number as an int when it is whole.
-func whole(v any) (int, bool) {
-	switch x := v.(type) {
-	case int:
-		return x, true
-	case float64:
-		if x == math.Trunc(x) {
-			return int(x), true
-		}
-	}
-	return 0, false
 }
 
 // scalar gives a YAML scalar as text: a date as YYYY-MM-DD, a number or a bool as written.
@@ -427,12 +432,4 @@ func text(v any) string {
 func list(v any) []any {
 	l, _ := v.([]any)
 	return l
-}
-
-func texts(v any) []string {
-	var out []string
-	for _, x := range list(v) {
-		out = append(out, text(x))
-	}
-	return out
 }
