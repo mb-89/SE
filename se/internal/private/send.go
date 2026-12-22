@@ -20,10 +20,11 @@ import (
 const RuleSend = "private.send"
 
 // Text is one text of a send. At says where it stands, such as "commit 1a2b3c4 a.md", and Line is the line of its first line
-// there; 0: At says it all. Names is a text with the names of people, such as the author of a commit: Git shows them to
+// there; 0: At says it all. Path tells a test from another file. Names is a text with the names of people, such as the author of a commit: Git shows them to
 // everybody, so only the terms of the private list count in it.
 type Text struct {
 	At    string
+	Path  string // the file that the text goes into; "": none
 	Line  int
 	Body  string
 	Names bool
@@ -87,21 +88,10 @@ func (l *List) Send(address string, texts []Text) error {
 	if !l.Public(host) {
 		return nil
 	}
-	names := &List{}
-	for _, p := range l.patterns {
-		if p.label == LabelPrivate {
-			names.patterns = append(names.patterns, p)
-		}
-	}
 	var hits []string
 	n := 0
 	for _, t := range texts {
-		by := l
-		if t.Names {
-			by = names
-		}
-		_, found := by.Scrub(t.Body)
-		for _, h := range found {
+		for _, h := range l.Hits(t) {
 			if n++; n > maxShown {
 				continue
 			}
@@ -154,7 +144,7 @@ func Outgoing(g sio.VersionControl, l *List, remote, ref string, most int, more 
 	}
 	texts := slices.Clone(more)
 	for _, c := range sent {
-		texts = append(texts, textsOf(c)...)
+		texts = append(texts, TextsOf(c)...)
 	}
 	for _, a := range addresses {
 		if err := l.Send(a, texts); err != nil {
@@ -164,9 +154,9 @@ func Outgoing(g sio.VersionControl, l *List, remote, ref string, most int, more 
 	return nil
 }
 
-// textsOf gives what a commit sends: its author and the lines of its message that name a person, the rest of its message, and
+// TextsOf gives what a commit sends: its author and the lines of its message that name a person, the rest of its message, and
 // the lines that it adds.
-func textsOf(c sio.Sent) []Text {
+func TextsOf(c sio.Sent) []Text {
 	id := "the message of " + c.ID
 	if !strings.HasPrefix(c.ID, "tag ") {
 		id = fmt.Sprintf("the message of commit %.7s", c.ID)
@@ -185,7 +175,22 @@ func textsOf(c sio.Sent) []Text {
 			last = a.Path
 			out = append(out, Text{At: fmt.Sprintf("commit %.7s, the name of a file", c.ID), Body: a.Path})
 		}
-		out = append(out, Text{At: fmt.Sprintf("commit %.7s, %s", c.ID, a.Path), Line: a.Line, Body: a.Text})
+		out = append(out, Text{At: fmt.Sprintf("commit %.7s, %s", c.ID, a.Path), Path: a.Path, Line: a.Line, Body: a.Text})
 	}
 	return out
+}
+
+// Hits gives what the list finds in the text of a send and what can be real (invented.go).
+func (l *List) Hits(t Text) []Hit {
+	soft := t.Path != "" && Mild(t.Path)
+	_, found := l.scrub(t.Body, func(p pattern, g []string) bool {
+		if p.label == LabelPrivate {
+			return true
+		}
+		if p.user > 0 {
+			return !t.Names && realUser(p.user, l.user)(g, soft)
+		}
+		return !t.Names && (p.real == nil || p.real(g, soft))
+	})
+	return found
 }

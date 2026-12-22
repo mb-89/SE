@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -58,6 +60,8 @@ type pattern struct {
 	before string                     // a match is dropped where the rune before it is one of these (the old lookbehinds)
 	group  int                        // the group of the match that goes; 0: the whole match
 	accept func(groups []string) bool // nil: every match
+	real   judge                      // whether a match stops a send; nil: every match
+	user   int                        // the group with the name of a person's folder; 0: none
 }
 
 // List is the public list, with the private list's terms, the hosts that it calls not public, and the public labels it
@@ -65,6 +69,7 @@ type pattern struct {
 type List struct {
 	patterns []pattern
 	hosts    []*regexp.Regexp
+	user     string // the name of the home folder of the person; "": not known
 }
 
 // Public gives the public list alone.
@@ -133,6 +138,11 @@ type span struct {
 
 // Scrub replaces every accepted match of the list by <label> and gives the clean text and the hits.
 func (l *List) Scrub(text string) (string, []Hit) {
+	return l.scrub(text, func(pattern, []string) bool { return true })
+}
+
+// scrub is Scrub of the matches that count.
+func (l *List) scrub(text string, counts func(pattern, []string) bool) (string, []Hit) {
 	var spans []span
 	for _, p := range l.patterns {
 		for _, m := range p.re.FindAllStringSubmatchIndex(text, -1) {
@@ -140,7 +150,7 @@ func (l *List) Scrub(text string) (string, []Hit) {
 			if m[1] == m[0] || p.before != "" && m[0] > 0 && strings.ContainsRune(p.before, before) {
 				continue
 			}
-			if p.accept != nil && !p.accept(groups(text, m)) {
+			if g := groups(text, m); p.accept != nil && !p.accept(g) || !counts(p, g) {
 				continue
 			}
 			spans = append(spans, span{m[2*p.group], m[2*p.group+1], p.label})
@@ -230,11 +240,17 @@ func Load(c Config, home string, read func(string) ([]byte, error)) (*List, erro
 
 // LoadFrom is Load with the I/O parts x. The daemon knows the home folder of the person by the environment only.
 func LoadFrom(x sio.IO, c Config) (*List, error) {
-	return Load(c, cmp.Or(x.Home, sio.Home(x.Env)), func(p string) ([]byte, error) {
+	home := cmp.Or(x.Home, sio.Home(x.Env))
+	l, err := Load(c, home, func(p string) ([]byte, error) {
 		b, err := x.Files.Read(p)
 		if errors.Is(err, sio.ErrNotFound) {
 			return nil, fs.ErrNotExist
 		}
 		return b, err
 	})
+	if err != nil {
+		return nil, err
+	}
+	l.user = path.Base(filepath.ToSlash(home))
+	return l, nil
 }

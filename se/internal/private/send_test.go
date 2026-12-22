@@ -84,14 +84,14 @@ func TestSendToPrivateHost(t *testing.T) {
 func TestAuthorEmailPasses(t *testing.T) {
 	c := sio.Sent{Commit: sio.Commit{ID: "1a2b3c4d", Author: "J <j@corp.net>", Message: "Fix\n\nBy hand.\n\nCo-Authored-By: K <k@corp.net>"}}
 	l := listOf(t, "Jane Roe\n")
-	if err := l.Send("https://github.com/o/r", textsOf(c)); err != nil {
+	if err := l.Send("https://github.com/o/r", TextsOf(c)); err != nil {
 		t.Errorf("the authors stop the push: %v", err)
 	}
 	for _, change := range []func(c *sio.Sent){func(c *sio.Sent) { c.Author = "Jane Roe <j@corp.net>" }, func(c *sio.Sent) { c.Message += "\nSigned-off-by: Jane Roe <j@corp.net>" },
-		func(c *sio.Sent) { c.Message = "Ask k@corp.net" }, func(c *sio.Sent) { c.Adds = []sio.Added{{Path: "Jane Roe.md", Line: 1, Text: "x"}} }} {
+		func(c *sio.Sent) { c.Message = "Ask kim@corp.net" }, func(c *sio.Sent) { c.Adds = []sio.Added{{Path: "Jane Roe.md", Line: 1, Text: "x"}} }} {
 		d := c
 		change(&d)
-		if l.Send("https://github.com/o/r", textsOf(d)) == nil {
+		if l.Send("https://github.com/o/r", TextsOf(d)) == nil {
 			t.Errorf("%+v goes out", d)
 		}
 	}

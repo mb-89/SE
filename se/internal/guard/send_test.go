@@ -203,3 +203,23 @@ func TestCommitAndPushInOneLine(t *testing.T) {
 		t.Errorf("to a folder: %+v", a)
 	}
 }
+
+// F54.d: the made-up names of a test stop no push of an agent; the folder of the person of this computer does, and so does a
+// real form of a key, also in a test.
+func TestMadeUpNamesOfATestPass(t *testing.T) {
+	for text, passes := range map[string]bool{
+		"cd /home/anna/x; mail jane@corp.net; PASSWORD=hunter22": true,
+		"cd /home/jroe/x": false,
+		"key ghp_" + "q7Zt2LmXv9KcR4sWb1Ny" + "E8uHd3PfJ6Ga5TkQ": false,
+	} {
+		x, tree, g := sending(t, public, false)
+		x.Env = map[string]string{"HOME": "/home/jroe"}
+		commit(t, tree, g, "a_test.go", text+"\n", "a test")
+		if a := call(t, x, "git push origin work"); passes != (a.Kind == cli.Done) {
+			t.Errorf("%q: %+v", text, a)
+		}
+	}
+	x, tree, g := sending(t, public, false)
+	commit(t, tree, g, "a.go", "// mail jane@corp.net\n", "code")
+	refusedSend(t, "an address in code", call(t, x, "git push origin work"), "a.go line 1 column 9: email-address")
+}
