@@ -235,6 +235,25 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("since the zero time: %d commits %v; want all %d", len(l), err, len(all))
 		}
 	})
+	t.Run("the newest commits: so many and no more, with their trailers and no files", func(t *testing.T) {
+		r := make(t)
+		for _, n := range []string{"two", "three"} {
+			r.write(n+".md", n+"\n")
+			if _, err := r.g.Commit(n, sio.Trailers{{Key: "Key", Value: n}}, []string{n + ".md"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		l, err := r.g.Newest("HEAD", 2)
+		if err != nil || len(l) != 2 || l[0].Trailers.Get("Key") != "three" || !strings.HasPrefix(l[1].Message, "two") || len(l[0].Files) > 0 {
+			t.Fatalf("the newest two: %+v %v", l, err)
+		}
+		if l, err = r.g.Newest("HEAD", 9); err != nil || len(l) != 3 {
+			t.Fatalf("more than there are: %d commits %v; want 3", len(l), err)
+		}
+		if _, err = r.g.Newest("no-such-branch", 2); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("no such branch: %v", err)
+		}
+	})
 	t.Run("the commits with a trailer, of a ref and of a range, and where they begin", func(t *testing.T) {
 		r := make(t)
 		commit := func(name string, ts sio.Trailers) string {
