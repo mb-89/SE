@@ -12,8 +12,7 @@ import (
 
 // vcPart is the part of the daemon that answers vc/read in each workspace it opens, over the workspace's Git
 // (PS1.5): the Work module reads the history through it, with no command line in between. It also answers ids/take
-// (VC2.6), with one set of given IDs for the daemon, so two takers never get one ID. MOD1.12 moves it into the vc
-// module program.
+// (VC2.6), with one set of given IDs for the daemon, so two takers never get one ID.
 func vcPart(env map[string]string) module.Part {
 	return func(h module.Host) (func(), error) {
 		ids := vc.NewIDs()

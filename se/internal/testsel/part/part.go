@@ -21,7 +21,7 @@ import (
 
 // Run is the part of the Checks module (MOD1.9.2 H2): its background work in each workspace (CK3.3 L1, L2). The
 // clock part writes clock/minute, and in an SE project the checks part starts the element, which checks and tests
-// the files once they are quiet. It runs in the module host, or in the daemon until MOD1.12.
+// the files once they are quiet. It runs in the resident.
 func Run(h module.Host) (func(), error) {
 	env := h.Env
 	h.Each(Minutes(clock.Real{}))

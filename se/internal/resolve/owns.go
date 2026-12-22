@@ -31,7 +31,7 @@ type Table struct {
 	// of the file below se/ (MOD1.7).
 	Hooks  []Hook
 	Agents map[string]string
-	// Parts are the modules with a part, in the order of the modules: the module host runs them (MOD1.9.2).
+	// Parts are the modules with a part, in the order of the modules: the resident runs them (MOD1.9.2).
 	Parts []string
 }
 

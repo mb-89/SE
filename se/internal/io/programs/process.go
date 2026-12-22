@@ -1,7 +1,6 @@
 package programs
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -61,9 +60,6 @@ func (Process) Detached(exe string, args, env []string) error {
 	go func() { _ = cmd.Wait() }() // reaps the program (Unix) or its starter (Windows) if it ends first
 	return nil
 }
-
-// ErrSessionsUnknown is LeadsSession's error where the system has no process sessions (Windows).
-var ErrSessionsUnknown = errors.New("no process sessions on this system")
 
 // Sibling runs the program exe, which SE installed beside this one (se beside se-hook), with args and the streams,
 // and waits: the shell guard's hook (CI1.3). A program that ends with a code gives that code; one that cannot

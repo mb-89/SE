@@ -93,8 +93,10 @@ func (n *Next) want(line string) error {
 // warm and reads the state; Serving says that it serves.
 type Inherited struct{ Listener net.Listener }
 
-// Inherit takes the socket with the handle.
+// Inherit takes the socket with the handle, and takes TakeEnv out of the environment: a program that this one starts
+// takes over nothing.
 func (Process) Inherit(handle string) (Inherited, error) {
+	_ = os.Unsetenv(TakeEnv)
 	h, err := strconv.ParseUint(handle, 10, 64)
 	if err != nil {
 		return Inherited{}, err

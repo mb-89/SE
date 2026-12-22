@@ -14,7 +14,7 @@ import (
 
 // stepsPart is the part of the daemon that writes steps/resolved in each workspace it opens (PS1.5): the process
 // model of the project, resolved by the process module, at once and again when a file of the model changes. The
-// program hands it to hub.Serve; the hub names neither (DEC-U88). MOD1.12 moves it into the process module program.
+// hub names neither (DEC-U88).
 func stepsPart(env map[string]string) module.Part {
 	return func(h module.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() { return startSteps(disk(env, top), hb, clock.Real{}) })

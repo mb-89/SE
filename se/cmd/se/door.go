@@ -1,7 +1,6 @@
 package main
 
 import (
-	"net"
 	"os"
 	"sync"
 
@@ -14,6 +13,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
+	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/module"
@@ -22,12 +22,12 @@ import (
 )
 
 // door opens SE's local door (AB1.5), the only way into the resident: the clients' route, which the hub serves, and
-// the agent's hook route. socket is the listener of the resident before, or nil. The hub names neither (DEC-U88).
-func door(env map[string]string, socket net.Listener) func(module.Host, func(string, []byte) []byte, *hub.State) (hub.Door, error) {
+// the agent's hook route. socket holds the listener of the resident before. The hub names neither (DEC-U88).
+func door(env map[string]string, socket programs.Inherited) func(module.Host, func(string, []byte) []byte, *hub.State) (hub.Door, error) {
 	return func(h module.Host, bus func(op string, body []byte) []byte, from *hub.State) (hub.Door, error) {
 		var take *localdoor.Taken
 		if from != nil {
-			take = &localdoor.Taken{Config: localdoor.Config{Port: from.Port, Token: from.Token}, Listener: socket}
+			take = &localdoor.Taken{Config: localdoor.Config{Port: from.Port, Token: from.Token}, Listener: socket.Listener}
 		}
 		routes := map[string]localdoor.Route{"hook": hookRoute(env, h).Route,
 			hub.Route: func(op string, body []byte, _ func(string) string) []byte { return bus(op, body) }}

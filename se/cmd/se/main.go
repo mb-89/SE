@@ -5,7 +5,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -160,19 +159,18 @@ func serveHub(env map[string]string) int {
 	}
 	doors := hubDoors()
 	var take *hub.Take
-	var socket net.Listener
+	var from programs.Inherited
 	if h := env[programs.TakeEnv]; h != "" {
-		from, err := programs.Process{}.Inherit(h)
-		if err != nil {
+		var err error
+		if from, err = (programs.Process{}).Inherit(h); err != nil {
 			fmt.Fprintln(os.Stderr, "se hub: the socket of the resident before:", err)
 			return 1
 		}
-		socket, take = from.Listener, &hub.Take{State: from.State, Serving: from.Serving}
+		take = &hub.Take{State: from.State, Serving: from.Serving}
 		delete(env, programs.TakeEnv)
-		_ = os.Unsetenv(programs.TakeEnv)
 	}
 	doors.Env = env
-	doors.Door = door(env, socket)
+	doors.Door = door(env, from)
 	doors.Succeed = succeed
 	doors.Memory = memory
 	err := hub.Serve(hubDir(env), idle, done, doors, parts(env), take)
