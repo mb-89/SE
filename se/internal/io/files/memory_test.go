@@ -2,6 +2,7 @@ package files
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -113,6 +114,40 @@ func started(t *testing.T, dir, top string) (*Memory, func()) {
 			t.Error(err)
 		}
 		stop()
+	}
+}
+
+// The daemon and its module host read the same files, each at its time. What one kept, the other takes in once it opened a
+// few of them, and not each time.
+func TestRealMemoryTakesInWhatTheOtherProcessKept(t *testing.T) {
+	top, _ := project(t)
+	var made []string
+	for i := range 3 * few {
+		made = append(made, filepath.Join(top, fmt.Sprintf("p%02d.go", i)))
+		put(t, made[i], "package p")
+	}
+	time.Sleep(2 * tick)
+	dir := t.TempDir()
+	daemon, stop := started(t, dir, top)
+	defer stop()
+	host, keep := started(t, dir, top)
+	for _, f := range made {
+		want(t, host, f, "package p", true)
+	}
+	keep()
+	for i, f := range made {
+		if i < few-1 || i >= 2*few { // a slow machine opens some between, while the kept memory comes in
+			want(t, daemon, f, "package p", i < few)
+		} else if _, err := daemon.read(f, true); err != nil {
+			t.Error(err)
+		}
+	}
+	was := daemon.loads[top].at
+	put(t, made[0], "package q")
+	time.Sleep(2 * tick)
+	want(t, daemon, made[0], "package q", true)
+	if daemon.loads[top].at != was || was == (Stamp{}) {
+		t.Error("the daemon took the same kept memory in twice")
 	}
 }
 

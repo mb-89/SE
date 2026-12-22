@@ -42,7 +42,7 @@ const (
 	loadLong = 10 * time.Second       // the same for a patient reader (Patient)
 	version  = 1                      // of the kept memory
 	many     = 100                    // so many opened files are worth a write of the kept memory before that time
-	few      = 10                     // the files that a command opens before it takes in the kept memory (Recall)
+	few      = 10                     // the files that a process opens before it takes in the kept memory (Recall, again)
 )
 
 // Stamp is what tells one state of a file from another without an open.
@@ -80,16 +80,22 @@ type Memory struct {
 	place *place           // where it is kept (Keep, Recall)
 	left  int              // how many files a command opens before it takes in what is kept there; 0: it did
 	took  bool             // a command found something there
-	loads map[string]load  // by the top folder: the kept memory that comes in (Keep)
+	loads map[string]*load // by the top folder: the kept memory that comes in (Keep)
 	born  int64            // when the process started, in nanoseconds
 }
 
 // load is a kept memory that comes in. Each channel closes when it is there, or when a read waited long enough.
-type load struct{ brief, long <-chan struct{} }
+type load struct {
+	brief, long <-chan struct{}
+	at          Stamp // of the kept memory that came in last, or that this process wrote
+	opened      int   // the files that the process opened since it looked at that stamp
+	place       place
+	take        func(at Stamp) (came <-chan struct{}) // takes the kept memory in; the caller holds the lock
+}
 
 // NewMemory gives an empty memory: main makes the one of its process, and gives it to each Real.
 func NewMemory() *Memory {
-	return &Memory{files: map[string]Known{}, loads: map[string]load{}, born: time.Now().UnixNano()}
+	return &Memory{files: map[string]Known{}, loads: map[string]*load{}, born: time.Now().UnixNano()}
 }
 
 // Patient gives the files f for a reader that has time: it rather waits a moment than opens a file for nothing. It waits
@@ -149,6 +155,9 @@ func (m *Memory) read(full string, patient bool) ([]byte, error) {
 	if !was && (m.await(full, patient) || m.recall()) {
 		k, was = m.get(full)
 	}
+	if !was && m.again(full) && m.await(full, patient) {
+		k, was = m.get(full)
+	}
 	if was && k.Stamp == s && k.holds() {
 		return slices.Clone(k.Data), nil // the caller may write into its bytes
 	}
@@ -172,7 +181,7 @@ func (m *Memory) await(full string, patient bool) bool {
 	var in []load
 	for top, l := range m.loads {
 		if strings.HasPrefix(full, top+string(filepath.Separator)) {
-			in = append(in, l)
+			in = append(in, *l)
 		}
 	}
 	m.mu.Unlock()
@@ -184,6 +193,38 @@ func (m *Memory) await(full string, patient bool) bool {
 		}
 	}
 	return len(in) > 0
+}
+
+// again counts an open of a file that this daemon does not know. After a few it looks whether another process wrote the
+// kept memory, and then takes that in: the daemon and its module host read the same files, each at its time.
+func (m *Memory) again(full string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for top, l := range m.loads {
+		if !strings.HasPrefix(full, top+string(filepath.Separator)) {
+			continue
+		}
+		if l.opened++; l.opened < few {
+			return false
+		}
+		l.opened = 0
+		at := l.place.stamp()
+		if at == l.at || at == (Stamp{}) {
+			return false
+		}
+		l.take(at)
+		return true
+	}
+	return false
+}
+
+// stamp gives the stamp of the kept memory; the zero one when there is none.
+func (p place) stamp() Stamp {
+	fi, err := os.Stat(filepath.Join(p.dir, p.name))
+	if err != nil {
+		return Stamp{}
+	}
+	return Stamp{Size: fi.Size(), Time: fi.ModTime().UnixNano()}
 }
 
 // shareMost is the most bytes of one share: it goes in a message of the hub, which holds 8 MB, as text.
@@ -407,8 +448,8 @@ func worth(opened int, ago time.Duration) bool {
 // paths that SE keeps on this machine only; they are not kept.
 func (m *Memory) Keep(dir, name, top string, local []string, c sio.Clock) (stop func()) {
 	p := placeOf(dir, name, top, local)
-	in, end := make(chan struct{}), make(chan struct{})
-	within := func(d time.Duration) <-chan struct{} {
+	end := make(chan struct{})
+	within := func(in <-chan struct{}, d time.Duration) <-chan struct{} {
 		over, late := make(chan struct{}), c.After(d)
 		go func() {
 			defer close(over)
@@ -420,20 +461,25 @@ func (m *Memory) Keep(dir, name, top string, local []string, c sio.Clock) (stop 
 		}()
 		return over
 	}
+	l := &load{place: p}
+	l.take = func(at Stamp) <-chan struct{} {
+		came := make(chan struct{})
+		l.at, l.brief, l.long = at, within(came, loadWait), within(came, loadLong)
+		go func() {
+			defer close(came)
+			if b, err := p.box.Read(name); err == nil {
+				m.load(b, top)
+			}
+		}()
+		return came
+	}
 	m.mu.Lock()
-	m.place = &p
-	m.loads[top] = load{brief: within(loadWait), long: within(loadLong)}
-	saved := m.grew
+	m.place, m.loads[top] = &p, l
+	first, saved := l.take(p.stamp()), m.grew
 	m.mu.Unlock()
 	go func() {
-		defer close(in)
-		if b, err := p.box.Read(name); err == nil {
-			m.load(b, top)
-		}
-	}()
-	go func() {
 		select {
-		case <-in:
+		case <-first:
 		case <-end:
 			return
 		}
@@ -450,6 +496,9 @@ func (m *Memory) Keep(dir, name, top string, local []string, c sio.Clock) (stop 
 			if now == was && worth(now-saved, c.Now().Sub(last)) {
 				if m.save(p, end) == nil { // a failed write costs the next start its reads
 					saved = now
+					m.mu.Lock()
+					l.at = p.stamp()
+					m.mu.Unlock()
 				}
 				last = c.Now()
 			}
