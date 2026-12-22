@@ -284,7 +284,17 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	if len(counts) > 0 && o.Known {
 		head += " (" + strings.Join(counts, ", ") + ")"
 	}
-	return cli.Result(strings.Join(append([]string{head}, lines(o.Findings)...), "\n"))
+	head += leftOut(len(o.Left))
+	return cli.Result(strings.Join(append(append([]string{head}, leftLines(o.Left)...), lines(o.Findings)...), "\n"))
+}
+
+// leftLines gives one line per rule that the check of the whole tree left out.
+func leftLines(fs []Finding) []string {
+	var out []string
+	for _, f := range fs {
+		out = append(out, f.Rule+" "+f.Cause+"; remedy: "+f.Remedy)
+	}
+	return out
 }
 
 // unknown is the answer of a reader of the open findings while no check of the whole tree ran since the hub started.
@@ -351,6 +361,10 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 		}
 		out.Known = out.Known || known(v) && (name == FindingsName || rule != "")
 		for _, f := range findingsIn(v.Messages) {
+			if f.Path == TreePath {
+				out.Left = append(out.Left, old(f))
+				continue
+			}
 			out.Findings = append(out.Findings, old(f))
 		}
 	}
@@ -360,6 +374,7 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 // OpenFindings are the open findings; Known is false while no check of the whole tree ran since the hub started.
 type OpenFindings struct {
 	Findings []Finding
+	Left     []Finding // the rules that the last check of the whole tree left out, each with its reason
 	Known    bool
 }
 

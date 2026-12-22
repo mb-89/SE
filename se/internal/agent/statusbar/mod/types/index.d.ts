@@ -4,6 +4,7 @@ export type Status = {
   update?: boolean // a newer SE is out (install/record): the band shows *
   counts?: Record<string, number | string>
   step?: string // the state text of line 2
+  part?: boolean // the findings are not of the whole tree with every rule: + after the counts
   beat?: number // the daemon's time of the write, Unix ms (AB5.4)
 }
 

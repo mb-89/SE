@@ -17,6 +17,9 @@ const NotesName = "notes/local"
 // noteKey is the key of the note id in the bucket: the id itself (LOG1.4 L4).
 func noteKey(id string) string { return id }
 
+// NoNote stands for the id and the session of an ask that names no note: a list.
+const NoNote = "*"
+
 // Notes is the Log element's local notes (LOG1.3), in a bucket of the hub: Learn's fallback where the harness has
 // no artifact tools.
 type Notes struct {
@@ -30,16 +33,17 @@ func NewNotes(bucket hub.Bucket) *Notes { return &Notes{bucket: bucket} }
 // Serve answers notes/local on the port of the instance log until stop.
 func (n *Notes) Serve(p sio.HubPort) (stop func(), err error) { return p.Answer(NotesName, n.Local) }
 
-// Local answers one ask of notes/local. list answers the id and session of every kept note, never its text (LN1.6).
-// keep stores the note and answers it without its text; the same note again is answered again, another note under its
-// id is refused (N4, N5). return gives the whole note. delete removes it and answers its id and session, also when it
-// is gone already (N6).
+// Local answers one ask of notes/local. keep stores the note and answers it without its text; the same note again
+// is answered again, another note under its id is refused (N4, N5). return gives the whole note. delete removes it
+// and answers its id and session, also when it is gone already (N6). list gives each kept note without its text (LN1.6).
 func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 	if err := checkAsk(NotesName, "note", "a note message", ask); err != nil {
 		return nil, err
 	}
 	a := ask.(*msg.Note)
 	if a.Op == "list" {
+		n.mu.Lock()
+		defer n.mu.Unlock()
 		return n.list()
 	}
 	if err := noteID(a.ID); err != nil {
@@ -64,28 +68,6 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 	}
 	return nil, &msg.Refusal{Cause: fmt.Sprintf("notes/local got the op %q", a.Op),
 		Expectation: "op keep, return, delete or list", Remedy: "send the note with its op"}
-}
-
-// list answers the kept notes in id order, each with its id and session only. An entry that is no note is left out:
-// one bad entry does not hide the other notes.
-func (n *Notes) list() ([]msg.Message, error) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	ids, err := n.bucket.Keys()
-	if err != nil {
-		return nil, storeRefusal("list", err)
-	}
-	slices.Sort(ids)
-	out := []msg.Message{}
-	for _, id := range ids {
-		if noteID(id) != nil {
-			continue
-		}
-		if kept, err := n.load(id); err == nil && kept != nil {
-			out = append(out, &msg.Note{ID: id, Session: kept.Session})
-		}
-	}
-	return out, nil
 }
 
 // keep stores the note a (N4).
@@ -114,6 +96,28 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 	}
 	return []msg.Message{&msg.Note{ID: note.ID, Session: note.Session, Step: note.Step, Path: note.Path,
 		Disposition: note.Disposition}}, nil
+}
+
+// list gives each kept note without its text, by id. An entry that does not read counts too, with no session known: the
+// person's note is there, and return says what is wrong with it.
+func (n *Notes) list() ([]msg.Message, error) {
+	ids, err := n.bucket.Keys()
+	if err != nil {
+		return nil, storeRefusal(NoNote, err)
+	}
+	slices.Sort(ids)
+	var out []msg.Message
+	for _, id := range ids {
+		if noteID(id) != nil {
+			continue
+		}
+		kept, err := n.load(id)
+		if err != nil || kept == nil {
+			kept = &msg.Note{Session: NoNote}
+		}
+		out = append(out, &msg.Note{ID: id, Session: kept.Session, Step: kept.Step, Path: kept.Path})
+	}
+	return out, nil
 }
 
 // get reads the kept note id. A missing note is refused with Q5.

@@ -390,8 +390,6 @@ func (l *Learn) Close(ids ...string) error {
 	defer l.mu.Unlock()
 	for _, id := range ids {
 		delete(l.open, id)
-		delete(l.mirror, id)
-		l.closed[id] = true
 	}
 	return l.write()
 }

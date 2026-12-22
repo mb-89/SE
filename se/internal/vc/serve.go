@@ -17,7 +17,9 @@ import (
 )
 
 // The ops of each name and the args they take (contracts.cue, `assume`).
-func readOps() []string { return []string{"log", "head", "show", "files", "changed", "remotes"} }
+func readOps() []string {
+	return []string{"log", "head", "trailed", "show", "files", "changed", "remotes"}
+}
 func writeOps() []string {
 	return []string{"init", "commit", "branch", "merge", "fetch", "push", "tag"}
 }
@@ -122,13 +124,23 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 			return nil, failed(op, err)
 		}
 		fields["head"], where = commitFields(c), where+" "+ref
+	case "trailed": // the commits with a checkpoint's trailer, and where the ref begins: no file list
+		cs, from, err := v.Trailed(ref, TrailerStep)
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		log := []any{}
+		for _, c := range cs {
+			log = append(log, map[string]any{"id": c.ID, "trailers": trailerFields(c.Trailers)})
+		}
+		fields["trailed"], fields["from"], where = log, orEmpty(from), where+" "+ref
 	case "show":
 		if p == "" {
 			return nil, refuse("show names no path", "show reads one file at a ref", "give the path")
 		}
 		b, err := v.Show(ref, p)
 		if errors.Is(err, sio.ErrNotFound) {
-			return nil, refuse(p+" is not at "+ref, "show reads a file the ref holds", "ask vc/read files for the paths at "+ref)
+			return nil, unheld(ref + ":" + p)
 		}
 		if err != nil {
 			return nil, failed(op, err)
@@ -144,6 +156,9 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 			if _, none := v.Head(ref); errors.Is(none, sio.ErrNotFound) {
 				fs, err = v.Untracked() // no commit yet: every file is a change
 			}
+		}
+		if op == "files" && errors.Is(err, sio.ErrNotFound) {
+			return nil, unheld(ref)
 		}
 		if err != nil {
 			return nil, failed(op, err)
@@ -168,13 +183,17 @@ func commitFields(c sio.Commit) map[string]any {
 	e := map[string]any{"id": c.ID, "date": c.Date.UTC().Format("2006-01-02T15:04:05Z"), "author": c.Author,
 		"message": c.Message}
 	if len(c.Trailers) > 0 {
-		ts := []any{}
-		for _, t := range c.Trailers {
-			ts = append(ts, map[string]any{"key": t.Key, "value": t.Value})
-		}
-		e["trailers"] = ts
+		e["trailers"] = trailerFields(c.Trailers)
 	}
 	return e
+}
+
+func trailerFields(ts sio.Trailers) []any {
+	out := []any{}
+	for _, t := range ts {
+		out = append(out, map[string]any{"key": t.Key, "value": t.Value})
+	}
+	return out
 }
 
 func orEmpty(s []string) []string {
@@ -289,4 +308,12 @@ func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, err
 		}
 	}
 	return &msg.Answer{Text: id}, nil
+}
+
+// unheld is the refusal of "<ref>:<path>" for a path that the ref does not hold.
+func unheld(at string) *msg.Refusal {
+	ref, p, _ := strings.Cut(at, ":")
+	r := refuse(p+" is not at "+ref, "the ref holds the path", "ask vc/read files for the paths at "+ref)
+	r.ID = "vc.path.unknown"
+	return r
 }

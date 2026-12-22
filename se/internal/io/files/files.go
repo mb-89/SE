@@ -27,6 +27,16 @@ func IsLocal(local []string, p string) bool {
 	return false
 }
 
+// tempMark is in the name of each temp file that a write of this door makes: .<file>.tmp-<number>.
+const tempMark = ".tmp-"
+
+// IsTemp says whether p is the name of a temp file of a write of this door. It lives for the write only.
+func IsTemp(p string) bool {
+	name := path.Base(p)
+	i := strings.LastIndex(name, tempMark)
+	return i > 0 && name[0] == '.' && strings.Trim(name[i+len(tempMark):], "0123456789") == ""
+}
+
 // Installer is the one module that writes the installation (C01).
 const Installer = "install"
 

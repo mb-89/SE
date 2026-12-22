@@ -225,14 +225,14 @@ package msg
 	tokens?: int & >=0 @go(,type=*int)
 }
 
-// A question to a note store that names no note: list asks for the kept notes, refresh for a new read of the notes
-// artifact (LN1.6). Go writes the id and the session of such an ask empty.
+// A question to the notes artifact that names no note: refresh asks for a new read of it (LN1.6). Go writes the id and
+// the session of such an ask empty.
 #NoteQuery: {
 	#Stamp...
 	type:     "note"
 	id?:      ""
 	session?: string
-	op:       "list" | "refresh"
+	op:       "refresh"
 }
 
 #Note: {
@@ -244,7 +244,7 @@ package msg
 	path?:        #Text                        @go(,type=string)
 	text?:        string
 	disposition?: #Text                        @go(,type=string) // a name of the Learn element's dispositions table (LN1.4)
-	op?:          "keep" | "return" | "delete"                   // an ask to a note store
+	op?:          "keep" | "return" | "delete" | "list"          // an ask to a note store
 }
 
 // The rules of a type that its Go type cannot hold live here, not in the type: cue exp gengotypes makes a Go
@@ -499,6 +499,7 @@ package msg
 		C:                                         _
 		project?:                                  #Text                                           // no iteration: SE names versions (WQ1.8)
 		step?:                                     #Text
+		part?:                                     #Text                                           // why I W E C are not those of the whole tree with every rule
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
@@ -924,9 +925,9 @@ package msg
 #requests: "vc/read": {
 	asks:    "request"
 	answers: "item"
-	does:    "log, show, files, changed, remotes (DEC-U11)"
+	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, remotes (DEC-U11)"
 	wait:    10 // git reads each file of a big or cold tree
-	assume: args: close({op: "log" | "head" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
+	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }
 
@@ -988,8 +989,8 @@ package msg
 #requests: "notes/local": {
 	asks:      "note"
 	answers:   "note"
-	does:      "keeps, returns, deletes and lists private notes in the local log, outside the repository; Learn's fallback adapter. list answers each kept note's id and session, never its text"
-	assume:    #NoteAsk | #NoteQuery & {op: "list"}
+	does:      "keeps, returns, deletes and lists private notes in the store of the hub on this machine, outside the repository; a list gives one note per kept note, never its text (LN1.6)"
+	assume:    #Note & {op: "keep" | "return" | "delete" | "list", if op == "keep" {text!: #Text}} // a list names no note: its id and session are "*"
 	guarantee: #Note
 }
 
@@ -1017,7 +1018,7 @@ choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
 	"settings: `was` gives the value before a change (story 3.1, \"was error\").",
 	"action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.",
-	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store; list and refresh carry no id; notes/open and notes/mirror never carry `text`.",
+	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store; list has the id and the session \"*\", refresh has none; notes/open and notes/mirror never carry `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
 	"step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",

@@ -25,9 +25,9 @@ func HandsOver(err error) bool { return errors.Is(err, ErrReplaced) || errors.Is
 
 // Left is what a daemon leaves to the next one.
 type Left struct {
-	Handed   bool                         `json:"handed"` // a daemon left this and holds the start claim
-	Values   map[string]map[string][]byte `json:"values"` // workspace -> the entries of its bucket
-	Sessions map[string]time.Time         `json:"sessions"`
+	Handed   bool                         `json:"handed"`   // a daemon left this and holds the start claim
+	Values   map[string]map[string][]byte `json:"values"`   // workspace -> the entries of its bucket
+	Sessions map[string]time.Time         `json:"sessions"` // the open ones; nil: nobody knows them
 	// Open are the top folders of the open workspaces. The next daemon opens them, so that their writers write their
 	// values again: with no hook and no command nobody else would.
 	Open []string `json:"open"`

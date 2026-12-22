@@ -19,30 +19,27 @@ import (
 const notesEvery = time.Minute
 
 // bandNotes gives, for the workspace at top, the band's notes (AB5.7): an upgrade on offer and a due retro. They are
-// read at most once per notesEvery and kept between. A foreign project has none.
+// read at most once per notesEvery and kept between; one workspace does not wait for the disk of another. A foreign
+// project has none.
 func bandNotes(env map[string]string, c sio.Clock) func(top string) func() statusbar.Notes {
-	var mu sync.Mutex
-	type kept struct {
-		at time.Time
-		n  statusbar.Notes
-	}
-	cache := map[string]kept{}
 	return func(top string) func() statusbar.Notes {
+		var mu sync.Mutex
+		var at time.Time
+		var n statusbar.Notes
+		var pushes learn.Pushes
 		return func() statusbar.Notes {
 			mu.Lock()
 			defer mu.Unlock()
-			if k, ok := cache[top]; ok && c.Now().Sub(k.at) < notesEvery {
-				return k.n
+			if at.IsZero() || c.Now().Sub(at) >= notesEvery {
+				n, at = readNotes(env, top, &pushes), c.Now()
 			}
-			n := readNotes(env, top)
-			cache[top] = kept{c.Now(), n}
 			return n
 		}
 	}
 }
 
-// readNotes reads the notes of the workspace at top.
-func readNotes(env map[string]string, top string) statusbar.Notes {
+// readNotes reads the notes of the workspace at top; pushes is what its last call kept.
+func readNotes(env map[string]string, top string, pushes *learn.Pushes) statusbar.Notes {
 	x, ok := part.WorkspaceIO(env, top)
 	if !ok {
 		return statusbar.Notes{}
@@ -63,6 +60,6 @@ func readNotes(env map[string]string, top string) statusbar.Notes {
 			}
 		}
 	}
-	due, _ := learn.RetroDue(x, every)
+	due, _ := pushes.RetroDue(x, every)
 	return statusbar.Notes{Update: len(installed.Upgrades(x)) > 0, RetroDue: due}
 }

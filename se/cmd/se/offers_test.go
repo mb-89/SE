@@ -201,10 +201,16 @@ func TestRealOffersAnswer(t *testing.T) {
 		}
 		check(o, d.run(string(ev), hook, "--harness", "claude"))
 	}
-	if notes, _ := filepath.Glob(filepath.Join(d.home, ".local", "state", "se", "*", "notes", "n-*.json")); len(notes) == 0 {
-		t.Error("se note answers and no note is on the disk")
+	// The retro took the note of the shell; the note that the person typed after it is open.
+	if got := d.run("", d.se, "status"); !strings.Contains(got, " N 1 ") {
+		t.Errorf("se note answers and se status does not count it: %q", got)
 	}
-	if _, err := os.Stat(filepath.Join(d.proj, "demo", "se.yaml")); err != nil {
-		t.Errorf("se new demo made no project: %v", err)
+	d.proj = t.TempDir() // se new makes a project of an empty folder, and refuses a project
+	if err := os.WriteFile(filepath.Join(d.home, ".gitconfig"), []byte("[user]\n\tname = t\n\temail = t@example.com\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := d.run("", d.se, "new", "demo")
+	if _, err := os.Stat(filepath.Join(d.proj, "se.yaml")); err != nil {
+		t.Errorf("se new demo made no project: %v: %q", err, got)
 	}
 }

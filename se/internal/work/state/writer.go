@@ -18,6 +18,37 @@ const Findings = "findings/*"
 // checksName is the member of Findings that the checks of the tree write.
 const checksName = "findings/checks"
 
+// treePath is the path of the notes that a check of the whole tree leaves in checksName, one per rule that it left out
+// (checks.TreePath).
+const treePath = "the whole tree"
+
+// Part says why the counts of the findings are not those of the whole tree with every rule; "" when they are, and when
+// none is known: each ? says it by itself.
+func Part(p sio.HubPort, counts map[string]any) (string, error) {
+	known := false
+	for _, l := range []string{"I", "W", "E", "C"} {
+		known = known || counts[l] != nil && counts[l] != "?"
+	}
+	if !known {
+		return "", nil
+	}
+	v, err := p.Read(checksName, treePath)
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("read %s: %w", checksName, err)
+	case !v.Provided:
+		return "findings of a part of the files only: se check --all checks them all", nil
+	}
+	switch n := len(v.Messages); n {
+	case 0:
+		return "", nil
+	case 1:
+		return "1 rule not checked", nil
+	default:
+		return fmt.Sprintf("%d rules not checked", n), nil
+	}
+}
+
 // Counted are the values whose change changes only the counts of work/state, not the step states.
 func Counted() []string { return []string{"work/packages", "notes/open", "trace/current", Findings} }
 
@@ -90,6 +121,7 @@ type Writer struct {
 	Counts  map[string]any         // the seven counts (ReadCounts, Counts)
 	States  func() (States, error) // the derived states; nil: not known
 	Project string                 // the project's name; "" leaves it out
+	Part    string                 // why the counts of the findings are not whole (Part); "" leaves it out
 	Foreign string                 // a foreign project: its name; SE keeps no state there
 }
 
@@ -98,6 +130,9 @@ func (w Writer) Write() (*msg.State, error) {
 	v := maps.Clone(w.Counts)
 	if w.Project != "" {
 		v["project"] = w.Project
+	}
+	if w.Part != "" && w.Foreign == "" {
+		v["part"] = w.Part
 	}
 	if w.Foreign != "" {
 		v["foreign"] = w.Foreign

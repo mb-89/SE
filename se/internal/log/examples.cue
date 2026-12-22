@@ -19,7 +19,7 @@ package msg
 #requests: "notes/local": {
 	examples: "a list of the kept notes": {
 		outside: "state-folder": {notes: []}
-		ask: {op: "list"}
+		ask: {op: "list", id: "*", session: "*"}
 		answer: {id: "n-1", session: "s-41"}
 	}
 	examples: "a session without artifact tools": {

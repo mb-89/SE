@@ -25,6 +25,9 @@ const prefix = "se:"
 // Proof is the proof of a person that a typed command carries (DEC-U22).
 const Proof = "typed command"
 
+// addNote is the request of /se:note.
+const addNote = "notes/add"
+
 // Notes is the state folder door (statedir) that keeps the agent's note between two hook calls (T5).
 type Notes interface {
 	Read(name string) ([]byte, error)
@@ -78,6 +81,9 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 	}
 	lines = append(lines, text)
 	lines = append(lines, warnings...)
+	if t.Request == addNote { // private: the agent learns that the person took a note, not its words (F54.b)
+		ev.Args = ""
+	}
 	if err := h.note(ev, text, warnings); err != nil {
 		lines = append(lines, "se: warning: the agent is not told of this command: "+err.Error())
 	}

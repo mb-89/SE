@@ -38,7 +38,7 @@ func TestLogPartStarts(t *testing.T) {
 		})
 		stop := start("/work/proj", partHub{b})
 		learn, _ := b.Port("learn")
-		_, err = learn.Call("notes/local", &msg.Note{Op: "list"})
+		_, err = learn.Call("notes/local", &msg.Note{Op: "list", ID: NoNote, Session: NoNote})
 		stop()
 		b.Close()
 		if w.project && (err != nil || opened != 1) {

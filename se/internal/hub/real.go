@@ -302,20 +302,38 @@ func (c natsConn) Bucket(name string, st Storage) (Bucket, error) {
 	defer cancel()
 	kv, err := js.KeyValue(ctx, name)
 	if errors.Is(err, jetstream.ErrBucketNotFound) {
-		cfg := jetstream.KeyValueConfig{Bucket: name, History: 1, Storage: jetstream.MemoryStorage}
 		if st == File {
-			cfg.Storage, cfg.MaxBytes = jetstream.FileStorage, FileBucketMax
+			if _, err = js.CreateStream(ctx, recordsOf(name)); err == nil {
+				kv, err = js.KeyValue(ctx, name)
+			}
+		} else {
+			kv, err = js.CreateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: name, History: 1,
+				Storage: jetstream.MemoryStorage})
 		}
-		kv, err = js.CreateKeyValue(ctx, cfg)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("the bucket %s: %w", name, closed(err))
 	}
-	return jsBucket{kv}, nil
+	if st == File {
+		return jsBucket{kv: kv, js: js, records: recordsOf(name).Name}, nil
+	}
+	return jsBucket{kv: kv}, nil
 }
 
-// jsBucket is a Bucket in JetStream.
-type jsBucket struct{ kv jetstream.KeyValue }
+// recordsOf is the stream of the bucket name on disk: what CreateKeyValue makes, but a record can be erased. The streams
+// of CreateKeyValue refuse that.
+func recordsOf(name string) jetstream.StreamConfig {
+	return jetstream.StreamConfig{Name: "KV_" + name, Subjects: []string{"$KV." + name + ".>"}, MaxMsgsPerSubject: 1,
+		MaxBytes: FileBucketMax, MaxMsgs: -1, MaxMsgSize: -1, MaxConsumers: -1, Storage: jetstream.FileStorage,
+		Replicas: 1, Duplicates: 2 * time.Minute, Discard: jetstream.DiscardNew, AllowRollup: true, AllowDirect: true}
+}
+
+// jsBucket is a Bucket in JetStream. records is the stream of a bucket on disk, "" for one in memory.
+type jsBucket struct {
+	kv      jetstream.KeyValue
+	js      jetstream.JetStream
+	records string
+}
 
 // ctx gives the context of one bucket call: it waits as long as a read (wait).
 func ctx() (context.Context, context.CancelFunc) {
@@ -355,7 +373,32 @@ func (b jsBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
 func (b jsBucket) Delete(key string) error {
 	c, cancel := ctx()
 	defer cancel()
+	if b.records != "" {
+		if err := b.erase(c, key); err != nil {
+			return closed(err)
+		}
+	}
 	return closed(b.kv.Purge(c, key))
+}
+
+// erase overwrites the record under key on the disk: a purge alone leaves its text in the file of the stream until the
+// server packs that file.
+func (b jsBucket) erase(c context.Context, key string) error {
+	e, err := b.kv.Get(c, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	st, err := b.js.Stream(c, b.records)
+	if err != nil {
+		return err
+	}
+	if st.CachedInfo().Config.DenyDelete { // an earlier SE made it: then the purge is all that can be done
+		return nil
+	}
+	return st.SecureDeleteMsg(c, e.Revision())
 }
 
 func (b jsBucket) Keys() ([]string, error) {

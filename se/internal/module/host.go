@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -192,7 +193,7 @@ func (r OpReply) Err() error {
 func Remote(l Link, env map[string]string) Host {
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)
-	r := &remote{l: l, opens: map[string]Opened{}, stops: map[string][]func(){}, prefix: hex.EncodeToString(b)}
+	r := &remote{l: l, opens: map[string]*openPlace{}, prefix: hex.EncodeToString(b)}
 	return Host{
 		Workspace: r.workspace,
 		Touch:     func() { _ = l.Publish(TouchSubject, nil) },
@@ -210,10 +211,9 @@ func Remote(l Link, env map[string]string) Host {
 // remote is the module host's side of Host.
 type remote struct {
 	l      Link
-	mu     sync.Mutex
+	mu     sync.Mutex // held for a moment only: no starter runs under it
 	starts []func(top string, h sio.Hub) func()
-	opens  map[string]Opened   // the workspaces open now, by name
-	stops  map[string][]func() // workspace -> the stops of its starters
+	opens  map[string]*openPlace // the workspaces open now, by name
 	once   sync.Once
 	prefix string       // makes the ids of this process unique on the machine
 	ids    atomic.Int64 // numbers the watches and responders
@@ -240,10 +240,11 @@ func (r *remote) workspace(top string) (sio.Hub, bool) {
 func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	r.mu.Lock()
 	r.starts = append(r.starts, start)
-	for _, o := range r.opens {
-		r.start(start, o)
-	}
+	opens := slices.Collect(maps.Values(r.opens))
 	r.mu.Unlock()
+	for _, w := range opens {
+		r.start(w)
+	}
 	r.once.Do(func() {
 		_, _ = r.l.Subscribe(WorkspacesSubject, func(b []byte) []byte {
 			var o Opened
@@ -262,29 +263,53 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	})
 }
 
+// openPlace is a workspace in the module host.
+type openPlace struct {
+	now   Opened     // the last word of the hub (remote.mu held)
+	mu    sync.Mutex // held while its starters or its stops run
+	run   int        // the run of the starters that ran
+	ran   int        // how many of remote.starts ran in it
+	stops []func()
+}
+
 // opened runs every starter for the workspace o, once for each run of it.
 func (r *remote) opened(o Opened) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	last, ok := r.opens[o.Workspace]
-	if o.Workspace == "" || ok && o.Run <= last.Run {
+	w := r.opens[o.Workspace]
+	if o.Workspace == "" || w != nil && o.Run <= w.now.Run {
+		r.mu.Unlock()
 		return
 	}
-	for _, stop := range slices.Backward(r.stops[o.Workspace]) {
-		stop()
+	if w == nil {
+		w = &openPlace{}
+		r.opens[o.Workspace] = w
 	}
-	r.stops[o.Workspace] = nil
-	r.opens[o.Workspace] = o
-	for _, start := range r.starts {
-		r.start(start, o)
-	}
+	w.now = o
+	r.mu.Unlock()
+	r.start(w)
 }
 
-// start runs one starter for the workspace o and keeps its stop, with r.mu held.
-func (r *remote) start(start func(top string, h sio.Hub) func(), o Opened) {
-	if stop := start(o.Top, remoteHub{r: r, ws: o}); stop != nil {
-		r.stops[o.Workspace] = append(r.stops[o.Workspace], stop)
-	}
+// start runs the starters that did not run in the last run of the workspace w; those of an older run stop first. It
+// waits for them as long as the hub does: a project on a disk that does not answer holds no other project.
+func (r *remote) start(w *openPlace) {
+	AtMost(HostWait, func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		r.mu.Lock()
+		o, starts := w.now, slices.Clone(r.starts)
+		r.mu.Unlock()
+		if o.Run != w.run {
+			for _, stop := range slices.Backward(w.stops) {
+				stop()
+			}
+			w.stops, w.ran, w.run = nil, 0, o.Run
+		}
+		for ; w.ran < len(starts); w.ran++ {
+			if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {
+				w.stops = append(w.stops, stop)
+			}
+		}
+	})
 }
 
 // remoteHub is a workspace's hub through the forwarded subjects.

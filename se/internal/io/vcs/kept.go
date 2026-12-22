@@ -33,7 +33,7 @@ type kept struct {
 }
 
 // place is what tells a repository from another one made later at the same path: its folder, and its config file as it is
-// written. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
+// written; in a linked worktree, its .git file. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
 type place struct {
 	dir    os.FileInfo
 	config string
@@ -42,7 +42,11 @@ type place struct {
 func placeOf(dir string) place {
 	p := place{}
 	p.dir, _ = os.Stat(dir)
-	if fi, err := os.Stat(filepath.Join(dir, ".git", "config")); err == nil {
+	fi, err := os.Stat(filepath.Join(dir, ".git", "config"))
+	if err != nil { // a linked worktree: .git is a file that names its repository
+		fi, err = os.Stat(filepath.Join(dir, ".git"))
+	}
+	if err == nil {
 		p.config = fmt.Sprint(fi.Size(), " ", fi.ModTime().UnixNano())
 	}
 	return p
@@ -199,7 +203,7 @@ func (r *Real) Show(ref, p string) ([]byte, error) {
 	return b, nil
 }
 
-// Files: see sio.VersionControl. It walks the trees of ref through the kept process; a submodule is listed as a
+// Files: see sio.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
 // path, as `git ls-tree -r` lists it.
 func (r *Real) Files(ref string) ([]string, error) {
 	var out []string
@@ -240,7 +244,20 @@ func (r *Real) Files(ref string) ([]string, error) {
 		}
 		return nil
 	}
-	err := walk(ref+"^{tree}", "")
+	tree, prefix := ref+"^{tree}", ""
+	if _, p, ok := strings.Cut(ref, ":"); ok {
+		_, typ, _, err := r.ask("info", ref)
+		switch {
+		case errors.Is(err, errMissing):
+			return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		case err != nil:
+			return nil, err
+		case typ == "blob":
+			return []string{p}, nil
+		}
+		tree, prefix = ref, p+"/"
+	}
+	err := walk(tree, prefix)
 	sort.Strings(out)
 	return out, err
 }

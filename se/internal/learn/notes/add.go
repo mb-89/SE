@@ -1,11 +1,15 @@
-// Package notes is the Learn element's note capture (LN1.1) and its store choice (LN1.2). It answers notes/add: it
-// keeps the note in a private note store (Shared: the local store first, then the notes artifact), adds it to
-// notes/open without its text, and answers "noted" at once.
+// Package notes is the Learn element's note capture (LN1.1). It answers notes/add: it keeps the note in the private
+// store on this machine (Listed, notes/local), writes notes/open from what the store holds, without a text, and answers
+// "noted" at once. se retro reads the open notes (Read) and closes them (Taken).
+//
+// Not connected, on purpose: the notes artifact (Shared, LN1.2, with se/internal/agent/notes) and the collectors with
+// their reports (Collector, Reporter, LN1.3, LN1.4).
 package notes
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -20,7 +24,6 @@ const (
 	AddName      = "notes/add"
 	LocalName    = "notes/local"
 	OpenName     = "notes/open"
-	MirrorName   = "notes/mirror" // the notes the artifact's binding saw: ids and sessions (LN1.6)
 	SessionsName = "session/events"
 	LogName      = "log/append"
 )
@@ -45,6 +48,11 @@ type Mover interface {
 	Move(session string)
 }
 
+// Lister is a store that tells which notes it holds: notes/open is then its list, and nothing is remembered beside it.
+type Lister interface {
+	List() ([]*msg.Note, error)
+}
+
 // Local is the store on notes/local, the Log element's local notes store (LOG1.3).
 type Local struct{ Port sio.HubPort }
 
@@ -58,17 +66,92 @@ func (s Local) Keep(n *msg.Note) (Kept, error) {
 	return Kept{Note: k, Where: "locally"}, err
 }
 
+// noNote stands for the id and the session of an ask that names no note (notes/local, list).
+const noNote = "*"
+
+// Listed is Local for the one that owns the count: what the store holds is what is open.
+type Listed struct{ Local }
+
+// List calls notes/local with op list: the kept notes, by id, without their text.
+func (s Listed) List() ([]*msg.Note, error) {
+	a, err := s.Port.Call(LocalName, &msg.Note{Op: "list", ID: noNote, Session: noNote})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*msg.Note, 0, len(a))
+	for _, m := range a {
+		if n, ok := m.(*msg.Note); ok && n.ID != "" {
+			out = append(out, &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path})
+		}
+	}
+	return out, nil
+}
+
+// Open is an open note with its text, for the person's own report on this machine.
+type Open struct{ ID, Session, Text string }
+
+// Read gives the open notes with their text from notes/local, by id. unread names each note that does not read, with
+// why.
+func Read(port sio.HubPort) (open []Open, unread map[string]error, err error) {
+	list, err := Listed{Local{Port: port}}.List()
+	if err != nil {
+		return nil, nil, err
+	}
+	unread = map[string]error{}
+	for _, n := range list { // unbatched: the store gives one text per ask, and a retro reads few
+		a, err := port.Call(LocalName, &msg.Note{Op: "return", ID: n.ID, Session: n.Session})
+		if t, ok := answerOf(a).(*msg.Note); err == nil && ok {
+			open = append(open, Open{ID: n.ID, Session: n.Session, Text: t.Text})
+		} else {
+			unread[n.ID] = err
+		}
+	}
+	return open, unread, nil
+}
+
+// Taken closes the notes that a retro took into its report: it deletes each from notes/local and writes notes/open.
+func Taken(port sio.HubPort, taken []Open) error {
+	var errs []error
+	for _, n := range taken { // unbatched: the store deletes one note per ask
+		if _, err := port.Call(LocalName, &msg.Note{Op: "delete", ID: n.ID, Session: n.Session}); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	_, err := tell(port, Listed{Local{Port: port}})
+	return errors.Join(append(errs, err)...)
+}
+
+// tell writes notes/open from the list of the store and gives that list. Two processes may do it at once (an add, a
+// retro): each lists again after its write, so the last one to write has written what the store holds.
+func tell(port sio.HubPort, s Lister) ([]*msg.Note, error) {
+	list, err := s.List()
+	for range 10 {
+		if err != nil {
+			return nil, err
+		}
+		ms := make([]msg.Message, len(list))
+		for i, n := range list {
+			ms[i] = n
+		}
+		if err := port.Write(OpenName, ms...); err != nil {
+			return nil, err
+		}
+		var now []*msg.Note
+		if now, err = s.List(); err == nil && slices.EqualFunc(list, now, func(a, b *msg.Note) bool { return a.ID == b.ID }) {
+			return list, nil
+		}
+		list = now
+	}
+	return list, err
+}
+
 // Learn is the note capture of the Learn element. It holds notes/open, a set of {id, session} keyed by id.
 type Learn struct {
 	port  sio.HubPort
 	store Store
-	mu    sync.Mutex           // one add at a time, so two adds cannot lose each other's entry in notes/open
-	open  map[string]*msg.Note // the notes kept here, saved, or found in the local store
-	// mirror holds the notes the artifact's binding reports; closed the notes a collect closed, which a late
-	// mirror does not bring back (LN1.6).
-	mirror map[string]*msg.Note
-	closed map[string]bool
-	moved  func(session string) // tests: called after a session event moved the notes
+	mu    sync.Mutex // one add at a time, so two adds cannot lose each other's entry in notes/open
+	open  map[string]*msg.Note
+	moved func(session string) // tests: called after a session event moved the notes
 }
 
 // New gives the note capture on port, the port of the instance learn, with the shared store (LN1.2). saved is the value of
@@ -79,8 +162,7 @@ func New(port sio.HubPort, saved []msg.Message) *Learn {
 
 // NewWith gives the note capture on port with the store store.
 func NewWith(port sio.HubPort, store Store, saved []msg.Message) *Learn {
-	l := &Learn{port: port, store: store, open: map[string]*msg.Note{}, mirror: map[string]*msg.Note{},
-		closed: map[string]bool{}}
+	l := &Learn{port: port, store: store, open: map[string]*msg.Note{}}
 	for _, m := range saved {
 		if n, ok := m.(*msg.Note); ok && n.ID != "" {
 			l.open[n.ID] = &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path}
@@ -157,14 +239,14 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	_, had := l.open[note.ID]
-	wasClosed := l.closed[note.ID]
 	l.open[note.ID] = note
-	delete(l.closed, note.ID)
 	if err := l.write(); err != nil {
+		if _, ok := l.store.(Lister); ok { // the note is kept, and the next note or retro counts it: no reason to send it again
+			return []msg.Message{&msg.Answer{Text: "noted " + note.ID + " (kept; SE cannot count the open notes now)"}}, nil
+		}
 		if !had {
 			delete(l.open, note.ID)
 		}
-		l.closed[note.ID] = wasClosed
 		return nil, err
 	}
 	// The log line is a trace only: a failed append does not undo a kept note (N7).
@@ -176,50 +258,25 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 	return []msg.Message{&msg.Answer{Text: text}}, nil
 }
 
-// view gives the open notes: the union by id of the notes kept here and the mirror's, less the closed ones (O4).
-// A note in both counts once, with the entry kept here.
-func (l *Learn) view() map[string]*msg.Note {
-	all := make(map[string]*msg.Note, len(l.open)+len(l.mirror))
-	for id, n := range l.mirror {
-		if !l.closed[id] {
-			all[id] = n
-		}
-	}
-	maps.Copy(all, l.open)
-	return all
-}
-
-// write writes notes/open: the open notes, sorted by id, never with their text.
+// write writes notes/open: the open notes, sorted by id, never with their text. A store that lists its notes says
+// which are open.
 func (l *Learn) write() error {
-	all := l.view()
-	ms := make([]msg.Message, 0, len(all))
-	for _, id := range slices.Sorted(maps.Keys(all)) {
-		ms = append(ms, all[id])
+	if s, ok := l.store.(Lister); ok {
+		list, err := tell(l.port, s)
+		if err != nil {
+			return err
+		}
+		clear(l.open)
+		for _, n := range list {
+			l.open[n.ID] = n
+		}
+		return nil
+	}
+	ms := make([]msg.Message, 0, len(l.open))
+	for _, id := range slices.Sorted(maps.Keys(l.open)) {
+		ms = append(ms, l.open[id])
 	}
 	return l.port.Write(OpenName, ms...)
-}
-
-// Held gives the open notes with their text, as the retro reads them on the port of the instance learn. The text of a
-// note that its store no longer gives stays empty.
-func Held(p sio.HubPort) ([]*msg.Note, error) {
-	v, err := p.Read(OpenName)
-	if err != nil {
-		return nil, err
-	}
-	var out []*msg.Note
-	for _, m := range v.Messages {
-		n, ok := m.(*msg.Note)
-		if !ok {
-			continue
-		}
-		if a, err := p.Call(LocalName, &msg.Note{Op: "return", ID: n.ID, Session: n.Session}); err == nil {
-			if t, ok := answerOf(a).(*msg.Note); ok {
-				n = t
-			}
-		}
-		out = append(out, n)
-	}
-	return out, nil
 }
 
 // answerOf gives the one message of an answer, or nil.

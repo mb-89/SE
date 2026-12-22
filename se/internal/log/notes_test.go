@@ -1,6 +1,7 @@
 package log
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -166,48 +167,37 @@ func TestBadNoteAsks(t *testing.T) {
 	}
 }
 
-// T2 TestListGivesNoText (LN1.6): list answers each kept note's id and session, never its text, in id order; an
-// empty store gives an empty list.
+// N-7 (LN1.6): list gives each kept note by its id and session, never its text. An entry that does not read is in the list
+// too: the person's note must not get lost in silence.
 func TestListGivesNoText(t *testing.T) {
-	h := notesOn(t, newBucket(t))
-	if a, err := h.Ask(NotesName, &msg.Note{Op: "list"}); err != nil || len(a) != 0 {
-		t.Fatalf("list of an empty store: %v %v; want an empty answer", a, err)
+	store := newBucket(t)
+	h := notesOn(t, store)
+	list := func() (out []string) {
+		t.Helper()
+		ms, err := h.Ask(NotesName, &msg.Note{Op: "list", ID: NoNote, Session: NoNote})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range ms {
+			n := m.(*msg.Note)
+			out = append(out, n.ID+" "+n.Session+n.Text)
+		}
+		return out
+	}
+	if got := list(); len(got) != 0 {
+		t.Errorf("an empty store lists %q", got)
 	}
 	for _, id := range []string{"n-2", "n-1"} {
-		ask := keepAskOf(t)
-		ask.ID = id
-		if _, err := h.Ask(NotesName, ask); err != nil {
-			t.Fatalf("keep %s: %v", id, err)
+		if _, err := h.Ask(NotesName, &msg.Note{Op: "keep", ID: id, Session: "s-1", Text: "secret"}); err != nil {
+			t.Fatal(err)
 		}
 	}
-	a, err := h.Ask(NotesName, &msg.Note{Op: "list"})
-	if err != nil || len(a) != 2 {
-		t.Fatalf("list: %v %v; want two notes", a, err)
-	}
-	for i, id := range []string{"n-1", "n-2"} {
-		n := a[i].(*msg.Note)
-		if n.ID != id || n.Session != "s-41" || n.Text != "" || n.Op != "" {
-			t.Errorf("list entry %d: %+v; want %s, session s-41, no text, no op", i, n, id)
-		}
-	}
-	h.Done()
-}
-
-// An entry that is no note is skipped: one bad entry does not hide the other notes.
-func TestListSkipsWhatIsNoNote(t *testing.T) {
-	store := newBucket(t)
-	if _, err := store.Put("n-9", []byte("not json")); err != nil {
+	if _, err := store.Put("n-3", []byte("{broken")); err != nil {
 		t.Fatal(err)
 	}
-	h := notesOn(t, store)
-	if _, err := h.Ask(NotesName, keepAskOf(t)); err != nil {
-		t.Fatalf("keep: %v", err)
+	if got, want := list(), []string{"n-1 s-1", "n-2 s-1", "n-3 *"}; !slices.Equal(got, want) {
+		t.Errorf("list %q; want %q", got, want)
 	}
-	a, err := h.Ask(NotesName, &msg.Note{Op: "list"})
-	if err != nil || len(a) != 1 || a[0].(*msg.Note).ID != "n-1" {
-		t.Errorf("list: %v %v; want the one note n-1", a, err)
-	}
-	h.Done()
 }
 
 // newBucket gives the notes bucket of a static router.

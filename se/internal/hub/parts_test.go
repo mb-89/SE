@@ -72,6 +72,23 @@ func TestOpenSessionHoldsTheHub(t *testing.T) {
 	}
 }
 
+// The module host hears of the open sessions when they change, and once in each hour that has events: the hub after a
+// crash counts SessionLimit from there.
+func TestASessionIsToldAgainEachHour(t *testing.T) {
+	at := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+	var p partHost
+	var told []time.Time
+	p.setTell(func(l Left) { told = append(told, l.Sessions["s-1"]) })
+	for _, after := range []time.Duration{0, time.Minute, time.Hour, time.Hour + time.Minute} {
+		p.session("s-1", true, at.Add(after))
+	}
+	p.session("s-1", false, at.Add(2*time.Hour))
+	p.session("s-1", false, at.Add(2*time.Hour))
+	if want := []time.Time{{}, at, at.Add(time.Hour), {}}; !slices.Equal(told, want) {
+		t.Errorf("told %v; want %v", told, want)
+	}
+}
+
 // machineRig is a part host on the fake machine (HUB1.9): each workspace bus it opens is a bus of the fake hub,
 // and each register goes into its book as the daemon's does.
 type machineRig struct {

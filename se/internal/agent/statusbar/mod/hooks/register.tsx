@@ -111,7 +111,7 @@ export const register: Register = on => {
       <Box key="se-band" mono flexDirection="column">
         <Box flexDirection="row">
           <Box flexGrow={1}>
-            <Text wrap="truncate-end"><Text weight="semibold">{head(s)}</Text> {countsLine}</Text>
+            <Text wrap="truncate-end"><Text weight="semibold">{head(s)}</Text> {countsLine}{s.part ? '+' : ''}</Text>
           </Box>
           <Button key="more" plain label={open ? '[-]' : '[+]'} onPress={() => update($, isOpen, v => !v)} />
         </Box>

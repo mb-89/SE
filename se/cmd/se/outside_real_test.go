@@ -13,6 +13,8 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
+	"se/internal/testkit/real"
+	"se/internal/testkit/shipped"
 )
 
 // Q3.a, IT35 (SE_REAL=1): the built se on a clean machine, in a project,
@@ -42,13 +44,11 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 		return strings.HasPrefix(k, "XDG_") || strings.HasPrefix(k, "GIT_") || strings.HasPrefix(k, "SE_")
 	})
 	env = append(env, "HOME="+home, "USERPROFILE="+home, "LOCALAPPDATA="+filepath.Join(home, "local"), "TMPDIR="+filepath.Join(tmp, "temp"),
-		"TMP="+filepath.Join(tmp, "temp"), "TEMP="+filepath.Join(tmp, "temp"), hub.DirEnv+"="+run)
+		"TMP="+filepath.Join(tmp, "temp"), "TEMP="+filepath.Join(tmp, "temp"), hub.DirEnv+"="+run, shipped.Env(t))
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {
-			if p, err := os.FindProcess(st.Pid); err == nil {
-				_ = p.Kill()
-			}
+			real.StopHub(st.Pid)
 		}
 	})
 	sh := func(name string, args ...string) (string, int) {
@@ -104,7 +104,7 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 		{"status", 0, "E 0"},
 		{"note the build is slow", 0, "note"},
 		{"cfg set finding.no-example warn", 2, "the shell has no chat"},
-		{"cfg get finding.no-example", 0, "finding.no-example = error (default, se)"},
+		{"cfg get finding.no-example", 0, "finding.no-example = warn (default, se)"},
 		{"push", 0, "to main: checks 0 error"},
 	} {
 		if out, code := sh(se, strings.Fields(c.args)...); code != c.exit || !strings.Contains(out, c.says) {

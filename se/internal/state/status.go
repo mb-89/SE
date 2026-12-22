@@ -91,9 +91,9 @@ func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err
 	return wstate.InputHash(workSteps(model), workStep(s), f)
 }
 
-// holds says whether the commit log[0] holds an owned path of the step (C42).
-func holds(g sio.VersionControl, log []sio.Commit, s Step) (bool, error) {
-	return wstate.Holds(g, log, workStep(s))
+// holds says whether the commit holds an owned path of the step (C42).
+func holds(g sio.VersionControl, commit string, s Step) (bool, error) {
+	return wstate.Holds(g, commit, workStep(s))
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
