@@ -384,6 +384,11 @@
       - kind: rule
         see:
           - release
+        text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. Declare the ID under errors in the module.yaml of the module, and give the line the ID and a remedy. Where no remedy exists, write none and why.
+        topic: err.shape
+      - kind: rule
+        see:
+          - release
         text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
         topic: prose.vale
       - kind: rule
@@ -660,7 +665,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 4ffe3972b67c
+  hash: f6711be6949b
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -674,7 +679,32 @@
       - internal/tools
     commands: []
     element: shell
-    help: []
+    errors:
+      - description: SE met an error that no part of it names.
+        id: se.unexpected
+        remedy: report it with the line that se printed
+      - description: This copy of SE does not hold the side tool.
+        id: tools.not-built
+        remedy: update SE; se -h lists the commands
+      - description: SE builds a side tool with Go on its first call, and Go cannot run.
+        id: tools.no-go
+        remedy: run RUNME setup install, then call the tool again
+      - description: Go could not build the source of the side tool.
+        id: tools.build-failed
+        remedy: repair the source of the tool; the next call builds it again
+    help:
+      - kind: error
+        text: 'SE met an error that no part of it names. Remedy: report it with the line that se printed.'
+        topic: se.unexpected
+      - kind: error
+        text: 'This copy of SE does not hold the side tool. Remedy: update SE; se -h lists the commands.'
+        topic: tools.not-built
+      - kind: error
+        text: 'SE builds a side tool with Go on its first call, and Go cannot run. Remedy: run RUNME setup install, then call the tool again.'
+        topic: tools.no-go
+      - kind: error
+        text: 'Go could not build the source of the side tool. Remedy: repair the source of the tool; the next call builds it again.'
+        topic: tools.build-failed
     io:
       - terminal
     note: the se command line, generated from the manifests (RG1); its y/N prompt is one proof of a person (F64)
@@ -805,7 +835,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: ba73d16bdb44
+  hash: e36df4471db8
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item

@@ -47,7 +47,10 @@ type project struct {
 	in      *state.Layers
 	formats map[string]string // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
 	mods    []Module          // the elements with a manifest: a module for each folder of their code
-	built   bool              // mods is read
+	errs    map[string]bool   // the IDs of the errors that the manifests declare, read with mods
+	built   bool              // mods and errs are read
+	// consts are the string constants of the folders that err.shape asked for: folder -> file -> name -> value
+	consts map[string]map[string]map[string]string
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
 	mods0    []Module
 	modsErr  error
@@ -66,6 +69,8 @@ type rests struct {
 	none  bool     // whether the project holds any item
 	uses  bool     // the contract uses that the code serves
 	git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
+	// consts are the folders of the packages whose constants it names as the ID of an error
+	consts []string
 }
 
 // Missed is an input that is missing, and the rules that did not check because of it.
@@ -80,7 +85,10 @@ func newRun(x sio.IO) *checkRun {
 		twice: map[string][]string{}, stale: map[string]bool{}, project: newProject()}
 }
 
-func newProject() *project { return &project{formats: resolve.BuiltinTable().Formats} }
+func newProject() *project {
+	return &project{formats: resolve.BuiltinTable().Formats, errs: map[string]bool{},
+		consts: map[string]map[string]map[string]string{}}
+}
 
 // se says whether the tree is an SE project: only there findings are kept (C13).
 func (t *checkRun) se() bool {
@@ -302,7 +310,8 @@ func servedBy(b []byte) []string {
 const manifestName = "module.yaml"
 
 // element gives the modules of the manifest at p: one for its own folder, and one for each folder of its code:, which
-// counts from the folder that holds the module's own code folder. A file that is no manifest gives none.
+// counts from the folder that holds the module's own code folder. It notes the errors that the manifest declares. A file that is no
+// manifest gives none.
 func (t *checkRun) element(p string) []Module {
 	b, err := t.x.Files.Read(p)
 	if err != nil {
@@ -311,6 +320,9 @@ func (t *checkRun) element(p string) []Module {
 	m, err := resolve.Parse(p, b)
 	if err != nil {
 		return nil
+	}
+	for _, e := range m.Errors {
+		t.errs[e.ID] = true
 	}
 	dir := path.Dir(p)
 	out := []Module{{Name: m.Element, Folder: dir}}

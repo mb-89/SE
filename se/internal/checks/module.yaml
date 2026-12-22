@@ -167,6 +167,10 @@ help:
     kind: rule
     text: A sentence, list item or table cell has at least three words beside its issue references, so that it says something with no issue. Write what the issue says in words, and keep the reference only as a pointer.
     see: [release]
+  - topic: err.shape
+    kind: rule
+    text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. Declare the ID under errors in the module.yaml of the module, and give the line the ID and a remedy. Where no remedy exists, write none and why.
+    see: [release]
   - topic: prose.vale
     kind: rule
     text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.

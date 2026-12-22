@@ -97,8 +97,8 @@ func fixtureOf(f msg.Finding) string {
 
 // T2: each old rule has an expectation; an unknown rule and a closed finding are refused.
 func TestEveryOldRuleHasAnExpectation(t *testing.T) {
-	if len(levels()) != 26 {
-		t.Errorf("%d rules; the design input counts 17, VC2.5 adds ids-001, VC2.6 ids-002, VC3.3 issuerefs.defers and issuerefs.bare, CK3.4 tst-004 and tst-005, the verdict trc-002, PS5.1 step.output-says, story 3 no-example", len(levels()))
+	if len(levels()) != 27 {
+		t.Errorf("%d rules; the design input counts 17, VC2.5 adds ids-001, VC2.6 ids-002, VC3.3 issuerefs.defers and issuerefs.bare, CK3.4 tst-004 and tst-005, the verdict trc-002, PS5.1 step.output-says, story 3 no-example, ER1.0 err.shape", len(levels()))
 	}
 	for rule := range levels() {
 		if e, ok := Expectation(rule); !ok || strings.TrimSpace(e) == "" {
