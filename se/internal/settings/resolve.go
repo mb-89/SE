@@ -15,6 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -151,7 +152,7 @@ func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 	var top map[string]any
 	if err := yaml.Unmarshal(data, &top); err != nil {
 		return out, []*msg.Refusal{{
-			Cause:       name + " is no YAML map: " + err.Error(),
+			Cause:       name + " is no YAML map: " + api.YAMLCause(err),
 			Expectation: name + " holds settings as key-value pairs in YAML (DEC-U13)",
 			Remedy:      "fix the line the cause names in " + name + "; until then the defaults apply"}}
 	}
