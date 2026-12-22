@@ -1,22 +1,5 @@
-# The manifest of the element Programs (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
+# The door programs (MOD1.5): the outside things it leads to. It has no ports: it is no module of the wiring.
 template: manifest/1
 element: programs
-# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
-# changes it with components.se.connect.<element>.<port>.
-title: "Programs"
-io: ["go", "vale", "git-cliff", "jj"]
-outside:
-  go: {what: "the Go tool: tests, builds"}
-  vale: {what: "Vale, the prose checker", nodoor: "SE runs no Vale yet; it needs an adapter in the programs door first"}
-  git-cliff: {what: "git-cliff, the release notes"}
-  jj: {what: "jj, for Undo (a side tool outside the hub, DEC-U32)", nodoor: "Undo is a side tool outside SE's program (DEC-U32)"}
-ports:
-  run: {port: answer request answer, name: programs/run}
-  log: {port: call log answer, name: log/append}
-
 door:
   leads: [go, git-cliff, obs, terminal, installation]
-
-# The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/io/programs]
-

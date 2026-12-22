@@ -14,9 +14,6 @@ package msg
 	examples: "a failing release": {
 		given: "items/changed": #Fixture & {fixture: "item/project-with-an-open-warning.yaml"}
 		when: [{name: "release/start", ask: {args: {}, actor: "person", proof: "typed command"}}]
-		calls: [
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "FAIL", needs_person: false}},
-		]
 		then: values: fails: [_, ...]
 	}
 }
@@ -39,27 +36,18 @@ package msg
 	examples: "/se:release": {
 		from: {story: "story-05-deliver", line: "/se:release"}
 		given: "items/changed": #Fixture & {fixture: "item/project-with-an-open-warning.yaml"}
-		calls: [
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "FAIL", needs_person: false}},
-		]
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
 		writes: "release/status": values: fails: [_, ...]
 	}
 	examples: "se release": {
 		from: {story: "story-05-deliver", line: "se release"}
 		given: "items/changed": #Fixture & {fixture: "item/clean-tree.yaml"}
-		calls: [
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "ok", needs_person: false}},
-		]
 		ask: {args: {}, actor: "person", proof: "typed command"}
 		writes: "release/status": values: {phase: "waiting for the person", fails: []}
 	}
 	examples: "se release of SE 0.4.0": {
 		from: {story: "story-09-develop-and-release-se", line: "se release"}
 		given: "items/changed": #Fixture & {fixture: "item/se-0.4.0-clean.yaml"}
-		calls: [
-			{name: "programs/run", ask: {args: program: "go"}, reply: answer: {text: "ok", needs_person: false}},
-		]
 		ask: {args: {}, actor: "person", proof: "typed command"}
 		writes: "release/status": values: phase: "waiting for the person"
 	}

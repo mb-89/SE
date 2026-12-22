@@ -500,7 +500,6 @@ func (f *Fake) Untracked() ([]string, error) {
 	return out, nil
 }
 
-
 // New: see sio.VersionControl. The new repository's working tree is the folder dir of this one's tree.
 func (f *Fake) New(dir string) (sio.VersionControl, error) {
 	if err := folder(dir); err != nil {
@@ -957,8 +956,6 @@ func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
 	}
 	return c, nil
 }
-
-
 
 // tagList gives the tags of names (tag -> commit), sorted by name, after out.
 func tagList(names map[string]string, out []sio.Tag) []sio.Tag {

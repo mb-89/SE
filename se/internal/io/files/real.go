@@ -383,7 +383,6 @@ func (r Real) List(dir string) ([]string, error) {
 	return out, nil
 }
 
-
 // asideMax is how many old files swap tries for a file in use: <name>.old, then .old1 to .old9.
 const asideMax = 10
 

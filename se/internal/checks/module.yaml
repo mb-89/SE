@@ -228,8 +228,10 @@ help:
 # changes it with components.se.connect.<element>.<port>.
 title: "Checks"
 note: "the language server is the one I/O module of Checks; the rest of Checks is pure"
-io: ["editor"]
+io: ["editor", "go", "git-cliff"]
 outside:
+  go: {what: "the Go tool: tests, builds"}
+  git-cliff: {what: "git-cliff, the version of a release"}
   editor: {what: "the editor, through SE's language server (8b)", nodoor: "the editor talks to SE's language server, which is not built"}
 ports:
   findings: {port: out finding, name: findings/checks}
@@ -248,7 +250,6 @@ ports:
   query: {port: call request item, name: items/query}
   ids: {port: call request item, name: items/ids}
   vc-read: {port: call request item, name: vc/read}
-  run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

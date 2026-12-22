@@ -657,6 +657,3 @@ func (r *Real) Unpushed(base, branch string) ([]string, error) {
 	}
 	return ids, err
 }
-
-
-

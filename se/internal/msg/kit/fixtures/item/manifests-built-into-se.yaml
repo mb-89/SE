@@ -373,11 +373,17 @@
         topic: trace.clipped
     io:
       - editor
+      - go
+      - git-cliff
     note: the language server is the one I/O module of Checks; the rest of Checks is pure
     outside:
       editor:
         nodoor: the editor talks to SE's language server, which is not built
         what: the editor, through SE's language server (8b)
+      git-cliff:
+        what: git-cliff, the version of a release
+      go:
+        what: 'the Go tool: tests, builds'
     owns:
       - path: .se/faults
       - path: .se/findings
@@ -564,10 +570,6 @@
         name:
           - release/status
         port: out state
-      run:
-        name:
-          - programs/run
-        port: call request answer
       run-files:
         name:
           - checks/run
@@ -620,7 +622,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: b02ad12e6033
+  hash: 826480d298d0
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1015,8 +1017,6 @@
   v: 1
 - body: ""
   fields:
-    code:
-      - internal/io/programs
     commands: []
     door:
       leads:
@@ -1027,35 +1027,9 @@
         - installation
     element: programs
     help: []
-    io:
-      - go
-      - vale
-      - git-cliff
-      - jj
-    outside:
-      git-cliff:
-        what: git-cliff, the release notes
-      go:
-        what: 'the Go tool: tests, builds'
-      jj:
-        nodoor: Undo is a side tool outside SE's program (DEC-U32)
-        what: jj, for Undo (a side tool outside the hub, DEC-U32)
-      vale:
-        nodoor: SE runs no Vale yet; it needs an adapter in the programs door first
-        what: Vale, the prose checker
     parameters: []
-    ports:
-      log:
-        name:
-          - log/append
-        port: call log answer
-      run:
-        name:
-          - programs/run
-        port: answer request answer
     sentinel: []
-    title: Programs
-  hash: 63a68ca985a9
+  hash: c56188a0c824
   path: se/internal/io/programs/module.yaml
   template: manifest/1
   type: item
@@ -1327,10 +1301,6 @@
         name:
           - retro/run
         port: answer request answer
-      run:
-        name:
-          - programs/run
-        port: call request answer
       sessions:
         name:
           - session/events
@@ -1345,7 +1315,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 926759211d2a
+  hash: c958e9437508
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item

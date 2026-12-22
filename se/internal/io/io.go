@@ -210,7 +210,6 @@ type VersionControl interface {
 	AddWorktree(dir, branch, base string) error
 	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
 	RemoveWorktree(dir string) error
-
 }
 
 // Remote is a remote of the repository and its URL (DEC-U11: Installation finds components on them).

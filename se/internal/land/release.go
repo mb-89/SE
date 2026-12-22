@@ -3,11 +3,12 @@ package land
 import (
 	"errors"
 	"fmt"
-	"gopkg.in/yaml.v3"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 
 	"se/internal/api"
 	"se/internal/checks"

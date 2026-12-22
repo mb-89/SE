@@ -87,7 +87,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `notes/local` | request | note → note | log | learn | 1 | 0 |
 | `notes/open` | value | note | learn | agent, pages, process, work | 1 | 0 |
 | `pages/open` | request | request → answer | pages | agent, shell | 2 | 0 |
-| `programs/run` | request | request → answer | programs | checks, learn | 1 | 0 |
 | `project/new` | request | request → answer | process | agent, shell | 1 | 1 |
 | `push/package` | request | request → verdict | work | agent, shell | 1 | 2 |
 | `registry/manifests` | value | item | process | agent, help, settings, shell | 1 | 0 |
@@ -528,7 +527,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 
-### checks (Checks): 44 tests
+### checks (Checks): 43 tests
 
 - `checks/run`
   - Answers example "a link to a file that is not there": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -571,9 +570,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
-- `programs/run`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "vale on the changed prose": the fake responder gives it; the caller does not fail
 - `release/confirm`
   - Answers example "press Release 1.2.0": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
   - Answers example "y at the shell prompt": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
@@ -602,7 +598,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 20 tests
+### learn (Learn): 19 tests
 
 - `items/put`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -626,9 +622,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes example "two open notes": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
-- `programs/run`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "vale on the changed prose": the fake responder gives it; the caller does not fail
 - `retro/run`
   - Answers example "/se:retro": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
@@ -865,15 +858,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes example "09:12": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
-
-### programs (Programs): 3 tests
-
-- `log/append`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
-- `programs/run`
-  - Answers example "vale on the changed prose": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
 ### install (Installation): 7 tests
 

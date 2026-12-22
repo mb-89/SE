@@ -457,7 +457,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (28)
+// Requests (27)
 
 #requests: "guard/check": {
 	asks:      "action"
@@ -700,14 +700,6 @@ package msg
 	does:      "keeps, returns, deletes and lists private notes in the state folder, outside the repository; a list gives one note per kept note, never its text (LN1.6)"
 	assume:    #Note & {op: "keep" | "return" | "delete" | "list", if op == "keep" {text!: #Text}} // a list names no note: its id and session are "*"
 	guarantee: #Note
-}
-
-#requests: "programs/run": {
-	asks:    "request"
-	answers: "answer"
-	does:    "runs an outside program that no other I/O module owns (go, vale, git-cliff, jj) and returns its output"
-	assume: args: close({program: "go" | "vale" | "git-cliff" | "jj", args: [...string]})
-	guarantee: #Answer
 }
 
 // ---------------------------------------------------------------------------------------------------------------

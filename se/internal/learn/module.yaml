@@ -59,7 +59,6 @@ ports:
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}
   put: {port: call request item, name: items/put}
-  run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests]
 
 # The number of functions that no program and no test tool reaches.
-most: 110
+most: 98
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -23,7 +23,6 @@ waiting:
     parts:
       - internal/io/harness.Load
       - internal/io/programs.Process.Stamp
-      - internal/io/programs.Runner.RunRaw
       - internal/io/vcs.Real.BranchDelete
       - internal/io/vcs.Real.CheckoutNew
       - internal/io/vcs.Real.keptPid
@@ -99,14 +98,9 @@ waiting:
     parts:
       - internal/io/vcs.Real.AddWorktree
       - internal/io/vcs.Real.RemoveWorktree
-      - internal/io/programs.NewRunner
-      - internal/io/programs.Runner.Serve
       - internal/release.Starter.Serve
-      - internal/testsel.SelectAsk
-      - internal/testsel.ViaHub
 
 # A request or a value of the hub that a manifest declares and no part of a program gives.
 names:
-  - {card: "CK5.2 #2537", names: [programs/run]}
   - {card: "CK5.4 #2539", names: [release/confirm]}
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
