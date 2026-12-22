@@ -188,7 +188,8 @@ func TestRealACommandOutlastsTheHandover(t *testing.T) {
 		r.install()
 		// The hub looks at its file once a second, so a time bounds the wait: a fast machine does many checks before that.
 		r.until("a new daemon stands", 10*time.Second, func() bool {
-			if out := r.run("check", "--all"); strings.Contains(out, "the hub") || strings.Contains(out, "connection") {
+			out := r.run("check", "--all")
+			if !strings.Contains(out, "checked ") || strings.Contains(out, "the hub") || strings.Contains(out, "connection") {
 				t.Fatalf("a check in the handover: %s", out[:min(len(out), 400)])
 			}
 			p := r.pid()
