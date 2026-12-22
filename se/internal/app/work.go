@@ -19,6 +19,6 @@ func answeredBy(requests []string) func(string) bool {
 // daemonRequests gives the requests that the daemon's parts answer in each workspace; with the hub off this process
 // runs the same parts itself.
 func daemonRequests() []string {
-	return []string{sedoc.CreateName, sedoc.PatchName, sedoc.GetName, sedoc.RenderName, settings.GetName, settings.SetName,
+	return []string{sedoc.CreateName, sedoc.PatchName, sedoc.GetName, sedoc.RenderName, sedoc.TrustName, settings.GetName, settings.SetName,
 		"ids/take", help.Name, notes.AddName, data.OpenName, work.NextName}
 }

@@ -86,6 +86,20 @@ commands:
         help: the adapter that writes it
         values: [html, markdown]
         default: html
+  - name: trust
+    purpose: trust the code of a template module, by its version and content hash
+    help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
+    places:
+      shell: prints the version and the hash to record
+    request: doc/trust
+    inputs:
+      - name: module
+        type: text
+        help: the module and its version, such as acme@v1.0.0
+        positional: true
+        required: true
+    reserved: # M7: only the person trusts code (PS3.5)
+      - module: "*"
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -101,3 +115,4 @@ ports:
   patch: {port: answer request answer, name: doc/patch}
   get: {port: answer request answer, name: doc/get}
   render: {port: answer request answer, name: doc/render}
+  trust: {port: answer request answer, name: doc/trust}

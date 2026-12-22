@@ -4560,6 +4560,54 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.shell.doc/trust.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell doc/trust: Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.doc/trust.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.doc/trust.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell doc/trust: Takes the answer of example \"the person asks for the hash of a company module\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.doc/trust.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.shell.findings/*.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "shell findings/*: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
@@ -11988,6 +12036,78 @@
   "run": {
    "args": {
     "case": "CT.sedoc.doc/render.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.sedoc.doc/trust.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "sedoc doc/trust: Answers example \"the person asks for the hash of a company module\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.sedoc.doc/trust.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.sedoc.doc/trust.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "sedoc doc/trust: Refuses an agent (F64): example \"the person asks for the hash of a company module\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se trust`. Nothing is written",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.sedoc.doc/trust.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.sedoc.doc/trust.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "sedoc doc/trust: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.sedoc.doc/trust.3"
    },
    "call": "pending"
   },

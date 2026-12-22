@@ -61,6 +61,11 @@
     "Type": "request",
     "Answers": "answer"
   },
+  "doc/trust": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "files/changed": {
     "Kind": "value",
     "Type": "state",
