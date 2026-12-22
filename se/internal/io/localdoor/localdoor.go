@@ -23,6 +23,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
@@ -41,13 +42,6 @@ const MaxBody = 64 << 20
 // and keeps its config in that folder (H4).
 const HubDirEnv = sio.HubDirEnv
 
-// The IDs of the door's errors (DEC-U81).
-const (
-	IDNone   = "hub.port.none"   // no free port in the range
-	IDTaken  = "hub.port.taken"  // the port of hook.json is taken at the daemon's start
-	IDConfig = "hub.port.config" // hook.json cannot be read
-)
-
 // Remedy is what the person does when the port is taken or none is free.
 const Remedy = "run RUNME setup install --new-port; it takes another free port and writes the hooks again"
 
@@ -63,7 +57,7 @@ func (c Config) Bytes() []byte {
 	return append(b, '\n')
 }
 
-// Decode reads hook.json; a broken file, no port or no token is the error IDConfig.
+// Decode reads hook.json; a broken file, no port or no token is the error errid.HubPortConfig.
 func Decode(b []byte) (Config, error) {
 	var c Config
 	if err := json.Unmarshal(b, &c); err != nil || c.Port <= 0 || c.Port > 65535 || c.Token == "" {
@@ -71,7 +65,7 @@ func Decode(b []byte) (Config, error) {
 		if err != nil {
 			cause = "hook.json is broken: " + err.Error()
 		}
-		return Config{}, refusal(IDConfig, cause, `hook.json is {"port": <1..65535>, "token": "<hex>"}`,
+		return Config{}, refusal(errid.HubPortConfig, cause, `hook.json is {"port": <1..65535>, "token": "<hex>"}`,
 			"run RUNME setup install --new-port; it writes hook.json again")
 	}
 	return c, nil
@@ -109,7 +103,7 @@ func StartAt(user string) int {
 }
 
 // Choose gives the first port of the range, from the user's start and round the range, where nothing answers;
-// none: the error IDNone.
+// none: the error errid.HubPortNone.
 func Choose(user string, answers func(port int) bool) (int, error) {
 	n := Last - First + 1
 	s := StartAt(user) - First
@@ -118,7 +112,7 @@ func Choose(user string, answers func(port int) bool) (int, error) {
 			return p, nil
 		}
 	}
-	return 0, refusal(IDNone, "every port of "+strconv.Itoa(First)+" to "+strconv.Itoa(Last)+" answers",
+	return 0, refusal(errid.HubPortNone, "every port of "+strconv.Itoa(First)+" to "+strconv.Itoa(Last)+" answers",
 		"a free loopback port for SE's local door", "stop a program that holds these ports, then "+Remedy)
 }
 
@@ -144,8 +138,8 @@ func NewToken(r io.Reader) (string, error) {
 func addr(port int) string { return "127.0.0.1:" + strconv.Itoa(port) }
 
 // refusal gives the error with its ID (DEC-U81).
-func refusal(id, cause, expectation, remedy string) *msg.Refusal {
-	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy}
+func refusal(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
+	return msg.Refuse(id, cause, expectation, remedy)
 }
 
 // Route answers one post on the route: name is the rest of the path (the harness of a hook), body the JSON body,
@@ -296,7 +290,7 @@ func Open(s Setup) (stop func(), err error) {
 	}
 	ln, err := s.Listen(addr(cfg.Port))
 	if err != nil {
-		refuse(refusal(IDTaken, "the port "+strconv.Itoa(cfg.Port)+" of SE's local door is taken: "+err.Error(),
+		refuse(refusal(errid.HubPortTaken, "the port "+strconv.Itoa(cfg.Port)+" of SE's local door is taken: "+err.Error(),
 			"SE's daemon listens on the port of hook.json; while it does not, every hook passes", Remedy))
 		return nothing, nil
 	}

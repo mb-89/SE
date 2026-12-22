@@ -8,6 +8,33 @@ help:
     kind: term
     text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
 
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: benchmark.bad-ask
+    description: A part of SE asked for a benchmark in a form that does not work.
+    remedy: correct what the line names, then ask again
+  - id: benchmark.suite-unreadable
+    description: SE cannot read the tasks of the benchmark.
+    remedy: correct the file that the line names
+  - id: benchmark.empty-suite
+    description: The benchmark has no tasks.
+    remedy: add a task to the suite
+  - id: benchmark.task-changed
+    description: A task changed while the benchmark ran, so its numbers mean nothing.
+    remedy: run the benchmark again, and leave the tasks alone while it runs
+  - id: benchmark.no-outcomes
+    description: This copy of SE cannot tell whether a task was solved.
+    remedy: update SE
+  - id: benchmark.no-session
+    description: The benchmark could not start a session of the agent.
+    remedy: check that the agent runs by itself, then run the benchmark again
+  - id: benchmark.recording
+    description: The recording of a session is not complete, so SE cannot play it again.
+    remedy: record the session again, or copy its log into the folder of the recording
+  - id: benchmark.replay
+    description: SE could not play the recording of a session.
+    remedy: do what the line says; the replay needs no network
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Benchmark"

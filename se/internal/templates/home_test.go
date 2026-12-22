@@ -75,19 +75,19 @@ func TestDerivedOnlyByItsMark(t *testing.T) {
 func TestHomeRefusesDerivedView(t *testing.T) {
 	page := string(Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>")))
 	f := tree(t, map[string]string{"docs/a.md": "---\nid: A1\n---\n", "docs/a.html": page, "b.html": page, "c.html": page, "d.html": page})
-	if r := Home(f, []string{"docs/a.md", "gone.html"}); r != nil {
-		t.Fatalf("an item and a deleted view: %v", r)
+	if cause, _ := Home(f, []string{"docs/a.md", "gone.html"}); cause != "" {
+		t.Fatalf("an item and a deleted view: %s", cause)
 	}
-	r := Home(f, []string{"docs/a.md", "docs/a.html"})
-	if r == nil || r.ID != RuleHome || r.Cause != "1 derived file in the commit: docs/a.html (from docs/a.md)" || r.Expectation == "" || !strings.Contains(r.Remedy, "docs/a.html") {
-		t.Fatalf("%+v", r)
+	cause, remedy := Home(f, []string{"docs/a.md", "docs/a.html"})
+	if cause != "1 derived file in the commit: docs/a.html (from docs/a.md)" || !strings.Contains(remedy, "docs/a.html") {
+		t.Fatalf("%s; %s", cause, remedy)
 	}
 	_ = f.Seed("docs/a b.html", []byte(page))
-	if r := Home(f, []string{"docs/a b.html"}); r == nil || !strings.Contains(r.Remedy, `git rm --cached "docs/a b.html")`) {
-		t.Fatalf("a path with a space: %+v", r)
+	if _, remedy := Home(f, []string{"docs/a b.html"}); !strings.Contains(remedy, `git rm --cached "docs/a b.html")`) {
+		t.Fatalf("a path with a space: %s", remedy)
 	}
-	r = Home(f, []string{"docs/a.html", "b.html", "c.html", "d.html"})
-	if r == nil || !strings.HasPrefix(r.Cause, "4 derived files in the commit: ") || !strings.HasSuffix(r.Cause, "and 1 more") {
-		t.Fatalf("%+v", r)
+	cause, _ = Home(f, []string{"docs/a.html", "b.html", "c.html", "d.html"})
+	if !strings.HasPrefix(cause, "4 derived files in the commit: ") || !strings.HasSuffix(cause, "and 1 more") {
+		t.Fatal(cause)
 	}
 }

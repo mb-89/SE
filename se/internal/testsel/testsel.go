@@ -17,6 +17,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -316,20 +317,20 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		case a == "--mutate":
 			mutate = true
 		case strings.HasPrefix(a, "-"):
-			return cli.Refuse("unknown option "+a, Usage)
+			return cli.Refuse(errid.CliUsage, "unknown option "+a, Usage)
 		default:
 			ask = Ask{Names: append(ask.Names, strings.ReplaceAll(a, `\`, "/"))} // a Windows shell completes a path with backslashes
 		}
 	}
 	if update && len(ask.Names) == 0 {
-		return cli.Refuse("--update with no test named", "se test --update <golden test>...")
+		return cli.Refuse(errid.CliUsage, "--update with no test named", "se test --update <golden test>...")
 	}
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		if _, none := x.VCS.Tip("HEAD"); errors.Is(none, sio.ErrNotFound) && state.InRepo(x.VCS) {
-			return cli.Refuse("the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
+			return cli.Refuse(errid.TestselNoCommit, "the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
 		}
-		return cli.Refuse(err.Error(), "run se test in a Git repository with a commit")
+		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se test in a Git repository with a commit")
 	}
 	if mutate {
 		return mutateAnswer(x, ask, update, changed, progress)
@@ -339,21 +340,21 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		var renewed []string
 		var r Outcome
 		if renewed, r, changed, err = renew(x, ask, changed); err != nil {
-			return cli.Fail("cannot renew the golden files ("+err.Error()+")", Usage)
+			return cli.Fail(errid.TestselFailed, "cannot renew the golden files ("+err.Error()+")", Usage)
 		}
 		if ids := r.FailedIDs(); len(renewed) == 0 && len(ids) > 0 {
-			return cli.Refuse(fmt.Sprintf("no golden file renewed: %d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)),
+			return cli.Refuse(errid.TestselRed, fmt.Sprintf("no golden file renewed: %d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)),
 				r.Read("fix them, then se test --update again"))
 		}
 		if len(renewed) == 0 {
-			return cli.Refuse("no golden file renewed: "+ask.String()+" wrote no file, or its content is the same",
+			return cli.Refuse(errid.TestselGoldenNone, "no golden file renewed: "+ask.String()+" wrote no file, or its content is the same",
 				"name a golden test: its failure names the command")
 		}
 		lines = append(lines, "renewed: "+strings.Join(renewed, ", "))
 	}
 	tree, err := treeOf(x, changed)
 	if err != nil {
-		return cli.Fail("cannot read the changed files ("+err.Error()+")", "se test")
+		return cli.Fail(errid.VcGit, "cannot read the changed files ("+err.Error()+")", "se test")
 	}
 	var again []string
 	if ask.All { // no hub, no findings: the end says so
@@ -365,7 +366,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
 	case err != nil:
-		return cli.Fail("cannot keep the test results ("+err.Error()+")", "se test")
+		return cli.Fail(errid.TestselResultsUnkept, "cannot keep the test results ("+err.Error()+")", "se test")
 	}
 	if err := KeepFindings(x, o); err != nil { // the report of a long run comes out all the same
 		o.Notes = append(o.Notes, cli.Note{Cause: "the findings of these tests are not kept (" + err.Error() + ")",
@@ -380,7 +381,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	missing := slices.DeleteFunc(slices.Clone(ask.Names), func(n string) bool { return len(o.failed) > 0 || o.knows(n) })
 	if len(missing) > 0 && o.Selected == 0 {
-		return cli.Refuse("no test matches "+strings.Join(missing, " "), "name a test, a test file or a folder by its path from the top of the repository")
+		return cli.Refuse(errid.TestselUnknown, "no test matches "+strings.Join(missing, " "), "name a test, a test file or a folder by its path from the top of the repository")
 	}
 	head := fmt.Sprintf("%d selected", o.Selected)
 	if o.Total > 0 {
@@ -394,13 +395,13 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	traced, err := traceLines(x)
 	if err != nil {
-		return cli.Fail("cannot check the requirements ("+err.Error()+")", "se check --trace")
+		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
 	var own string // the test command of the project
 	var red *cli.Note
 	if ask.Every {
 		if own, red, err = everyTest(x, o); err != nil {
-			return cli.Fail("cannot keep the result of the project's test command ("+err.Error()+")", "se test --all")
+			return cli.Fail(errid.TestselResultsUnkept, "cannot keep the result of the project's test command ("+err.Error()+")", "se test --all")
 		}
 		if own != "" {
 			lines = append(lines, own)

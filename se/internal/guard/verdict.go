@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
@@ -63,8 +64,8 @@ type Place struct {
 	Release func() string
 	// Handover gives the cause why a commit now adds a handover file (HND1); "" when it adds none.
 	Handover func() string
-	// Home gives the refusal of the commit of the shell line rd that takes a file which SE derived (PS2.4), or nil.
-	Home func(rd line.Reading) *msg.Refusal
+	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "".
+	Home func(rd line.Reading) (cause, remedy string)
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
 }
@@ -89,6 +90,7 @@ const (
 	Outside  = "files.outside"
 	link     = "files.link-outside"
 	handover = "git.handover"
+	home     = "templates.home"
 	replaced = "tools.replaced"
 )
 
@@ -149,8 +151,8 @@ func (e *Element) Serve() (stop func(), err error) {
 func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	a, ok := ask.(*msg.Action)
 	if !ok {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("guard/check got a %s message", msg.NameOf(ask)),
-			Expectation: "an action message", Remedy: "send an action on guard/check"}
+		return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("guard/check got a %s message", msg.NameOf(ask)),
+			"an action message", "send an action on guard/check")
 	}
 	// The hub checks the ask against contracts.cue before this (MSG1.4): an unknown actor never gets here.
 	var at Place

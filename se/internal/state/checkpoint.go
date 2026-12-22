@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
@@ -32,7 +33,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	}
 	changed, err := changes(x.VCS)
 	if err != nil {
-		return cli.Refuse(err.Error(), "run se "+stepID+" in a Git repository")
+		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+stepID+" in a Git repository")
 	}
 	var mine, left []string // a file of another step or of the person stays as it is, and the answer names it
 	for _, p := range changed {
@@ -43,19 +44,19 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		}
 	}
 	changed = mine
-	if r := templates.Home(x.Files, changed); r != nil { // PS2.4
-		return cli.Refuse(r.Cause, r.Remedy+"; then run se "+stepID)
+	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4
+		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
 	}
 	if !slices.ContainsFunc(changed, step.owned) {
 		held, err := held(x.VCS, step)
 		switch {
 		case err != nil:
-			return cli.Fail("cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+			return cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 		case held:
-			return cli.Refuse("nothing to commit: the output of step "+step.ID+" is committed already",
+			return cli.Refuse(errid.StateStepHeld, "nothing to commit: the output of step "+step.ID+" is committed already",
 				`if it holds: se step done `+step.ID+` --reason "<why>"`)
 		}
-		return cli.Refuse("step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
+		return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
 	}
 	if a := says(x, step); a != nil {
 		return *a
@@ -69,18 +70,18 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	}
 	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
 	if err != nil {
-		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	page, err := list(x, model, step, left)
 	if err != nil {
-		return cli.Fail("cannot write "+manifestPath+" ("+err.Error()+")", "run se "+step.ID+" again")
+		return cli.Fail(errid.StateWrite, "cannot write "+manifestPath+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	if page != "" && !slices.Contains(changed, page) {
 		changed, left = append(changed, page), slices.DeleteFunc(left, func(p string) bool { return p == page })
 	}
 	id, err := x.VCS.Commit("step "+step.ID, append(trailers(step.ID, hash), ran...), changed)
 	if err != nil {
-		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
+		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	n := fmt.Sprintf("%d files", len(changed))
 	if len(changed) == 1 {
@@ -127,14 +128,15 @@ func notMine(model []Step, left []string) string {
 func says(x sio.IO, step Step) *cli.Answer {
 	missing, err := wstate.Missing(step.Holds, x.Files)
 	if err != nil {
-		a := cli.Fail("cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		a := cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 		return &a
 	}
 	if len(missing) == 0 {
 		return nil
 	}
-	a := cli.Refuse("step "+step.ID+" is not done; nothing committed: "+strings.Join(missing, "; "),
+	a := cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+strings.Join(missing, "; "),
 		"write what is missing, then se "+step.ID)
+
 	return &a
 }
 
@@ -145,7 +147,7 @@ const testLines = 12
 // build must pass. It gives the trailer that records the run, or the refusal.
 func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
 	refuse := func(cause, remedy string) (sio.Trailers, *cli.Answer) {
-		a := cli.Refuse("step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
+		a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
 		return nil, &a
 	}
 	want, command, err := wstate.TestCommand(step.Holds, x.Files)
@@ -285,14 +287,14 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 	}
 	u, ok, err := ReadUnderWay(x.Files)
 	if err != nil {
-		return refuse(cli.Fail(err.Error(), again))
+		return refuse(cli.Fail(errid.StateRead, err.Error(), again))
 	}
 	if ok {
 		cause, fix := u.Said()
-		return refuse(cli.Refuse(cause, fix+", then "+again))
+		return refuse(cli.Refuse(errid.LandHalfWay, cause, fix+", then "+again))
 	}
 	if cause, fix, ok := OnDefault(x.VCS); ok {
-		return refuse(cli.Refuse(cause, fix+", then "+again))
+		return refuse(cli.Refuse(errid.VcBranchDefault, cause, fix+", then "+again))
 	}
 	model, err := Model(x.Files, x.VCS)
 	if err != nil {
@@ -316,7 +318,7 @@ func findStep(model []Step, id string) (Step, bool) {
 
 // noStep is the refusal of a step id the process model does not have, with the closest ids.
 func noStep(model []Step, id string) cli.Answer {
-	return cli.Refuse("no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, ids(model)), " or "))
+	return cli.Refuse(errid.StateStepUnknown, "no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, ids(model)), " or "))
 }
 
 // NameDefault is the first half of the remedy where no default branch is known. Git's setting counts for a branch that is
@@ -370,7 +372,7 @@ func elementOnly(model []Step, p string) bool {
 // removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there.
 func StepCmd(x sio.IO, args []string) cli.Answer {
 	if len(args) != 4 || args[0] != "done" || args[2] != "--reason" || strings.TrimSpace(args[3]) == "" {
-		return cli.Refuse("se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
+		return cli.Refuse(errid.CliUsage, "se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
 	}
 	id := args[1]
 	model, step, refused := stepFor(x, id, "se step done "+id+" --reason <why>")
@@ -382,19 +384,19 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	}
 	held, err := held(x.VCS, step)
 	if err != nil {
-		return cli.Fail("cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+		return cli.Fail(errid.StateRead, "cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
 	if !held {
-		return cli.Refuse("step "+id+" has no committed output; nothing committed",
+		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}
 	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
 	if err != nil {
-		return cli.Fail("cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
 	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(trailers(id, hash), sio.Trailer{Key: "SE-Reason", Value: args[3]}))
 	if err != nil {
-		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
+		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}
 	return cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id))
 }

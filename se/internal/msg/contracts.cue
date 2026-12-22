@@ -277,7 +277,7 @@ package msg
 // The hub reply (open point 1): every request can refuse. The refusal sits on the reply, outside each type (Q5).
 
 #Refusal: {
-	id?:         #Text @go(ID,type=string) // DEC-U81: a fixed text that a search of the code finds
+	id?:         #Text @go(ID,type="se/internal/errid".ID) // the constant of an error that a module registers (ER1.6)
 	cause:       #Text @go(,type=string)
 	expectation: #Text @go(,type=string)
 	remedy:      #Text @go(,type=string)

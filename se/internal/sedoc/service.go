@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
@@ -70,8 +71,8 @@ func (s *Service) Serve(p sio.HubPort) (func(), error) {
 		st, err := p.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
-				return nil, &msg.Refusal{Cause: name + " got no request", Expectation: "a request message",
-					Remedy: "send a request"}
+				return nil, msg.Refuse(errid.MsgType, name+" got no request", "a request message",
+					"send a request")
 			}
 			a, err := fn(r)
 			if err != nil {
@@ -102,7 +103,7 @@ func (s *Service) template(ref string) (*Template, error) {
 	if mod == Module {
 		t, err := s.standard(name)
 		if err != nil {
-			return nil, refuse("doc.template", "no template "+ref+": "+err.Error(),
+			return nil, refuse(errid.DocTemplate, "no template "+ref+": "+err.Error(),
 				"a template of "+Module+", such as pugh", "name the template pugh")
 		}
 		return t, check(t, ref)
@@ -165,7 +166,7 @@ func (s *Service) registry() (*Registry, error) {
 	}
 	cs, err := ReadComponents(b)
 	if err != nil {
-		return nil, refuse("doc.template", err.Error(), "a se.yaml whose components are modules", "repair se.yaml")
+		return nil, refuse(errid.SettingsComponentList, err.Error(), "a se.yaml whose components are modules", "repair se.yaml")
 	}
 	for k := range s.templates {
 		if !strings.HasPrefix(k, Module+"/") {
@@ -179,7 +180,7 @@ func (s *Service) registry() (*Registry, error) {
 // check refuses a reference to another version of t.
 func check(t *Template, ref string) error {
 	if _, v, ok := strings.Cut(ref, "@"); ok && v != t.Version {
-		return refuse("doc.template", "the document needs "+ref+"; SE has "+t.Ref(),
+		return refuse(errid.DocTemplate, "the document needs "+ref+"; SE has "+t.Ref(),
 			"a document names a version of its template that SE has", "update SE, or create the document again")
 	}
 	return nil
@@ -204,7 +205,7 @@ func args(r *msg.Request) (docArgs, error) {
 	var a docArgs
 	b, _ := json.Marshal(r.Args)
 	if err := json.Unmarshal(b, &a); err != nil {
-		return a, refuse("doc.args", r.Kind+": the arguments cannot be read: "+err.Error(),
+		return a, refuse(errid.DocArgs, r.Kind+": the arguments cannot be read: "+err.Error(),
 			"the arguments of "+r.Kind+" as the contract names them", "se doc -h shows them")
 	}
 	return a, nil
@@ -218,7 +219,7 @@ func fromText(v *any, what, expectation, remedy string) error {
 	}
 	x, err := decode([]byte(txt))
 	if err != nil {
-		return refuse("doc.args", what+" is no JSON: "+err.Error(), expectation, remedy)
+		return refuse(errid.DocArgs, what+" is no JSON: "+err.Error(), expectation, remedy)
 	}
 	*v = x
 	return nil
@@ -227,12 +228,12 @@ func fromText(v *any, what, expectation, remedy string) error {
 // home checks the path of a home: a Markdown file of the project.
 func (s *Service) home(p string) (string, error) {
 	if !strings.HasSuffix(p, ".md") {
-		return "", refuse("doc.path", "the home "+p+" is no Markdown file", "a document's home ends with .md",
+		return "", refuse(errid.DocPath, "the home "+p+" is no Markdown file", "a document's home ends with .md",
 			"give a path such as docs/decisions/transport.md")
 	}
 	rel, err := s.Files.Rel(p)
 	if err != nil {
-		return "", refuse("doc.path", err.Error(), "a document lives in the project", "give a path in the project")
+		return "", refuse(errid.DocPath, err.Error(), "a document lives in the project", "give a path in the project")
 	}
 	return rel, nil
 }
@@ -259,7 +260,7 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 		return nil, err
 	}
 	if _, err := s.Files.Read(p); err == nil {
-		return nil, refuse("doc.exists", p+" exists", "doc/create makes a new document",
+		return nil, refuse(errid.DocExists, p+" exists", "doc/create makes a new document",
 			"change it with doc/patch, or give another path")
 	}
 	inst := clone(a.Instance)
@@ -289,7 +290,7 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 	var ops []Op
 	b, _ := json.Marshal(a.Patch)
 	if err := json.Unmarshal(b, &ops); err != nil || len(ops) == 0 {
-		return nil, refuse("doc.args", "the patch is no list of operations", "a JSON Patch (RFC 6902)",
+		return nil, refuse(errid.DocArgs, "the patch is no list of operations", "a JSON Patch (RFC 6902)",
 			`give [{"op": "replace", "path": "/title", "value": "..."}]`)
 	}
 	p, d, t, err := s.read(a.Path, r.Actor)
@@ -299,7 +300,7 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 	base := Hash(d.Instance)
 	inst, err := Apply(d.Instance, ops, base)
 	if err != nil {
-		return nil, refuse("doc.patch", "the patch of "+p+" is refused: "+err.Error()+"; nothing changed",
+		return nil, refuse(errid.DocPatch, "the patch of "+p+" is refused: "+err.Error()+"; nothing changed",
 			"a patch applies all or nothing", "fix the operation and send the whole patch again")
 	}
 	state := d.State
@@ -327,17 +328,17 @@ func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
 	}
 	if a.From != "" {
 		if ad := s.adapterOf(a.From); ad != nil && ad.Direction == "push" {
-			return nil, refuse("doc.pull.pushonly", a.From+" is written by the adapter "+ad.Name+", which only pushes",
+			return nil, refuse(errid.DocPullPushonly, a.From+" is written by the adapter "+ad.Name+", which only pushes",
 				"a pull reads a file of an adapter that pulls, such as an HTML page", "edit the home file")
 		}
 		b, err := s.Files.Read(a.From)
 		if err != nil {
-			return nil, refuse("doc.path", "no page "+a.From+": "+err.Error(), "a page that doc/render wrote",
+			return nil, refuse(errid.DocPage, "no page "+a.From+": "+err.Error(), "a page that doc/render wrote",
 				"render the document first")
 		}
 		d, err := Pull(b)
 		if err != nil {
-			return nil, refuse("doc.page", a.From+": "+err.Error(), "a page that doc/render wrote", "render it again")
+			return nil, refuse(errid.DocPage, a.From+": "+err.Error(), "a page that doc/render wrote", "render it again")
 		}
 		return answer("read "+a.From, d, Hash(d.Instance)), nil
 	}
@@ -367,14 +368,14 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	}
 	ad := as[a.Adapter]
 	if ad == nil {
-		return nil, refuse("doc.adapter", "no adapter "+a.Adapter, "an adapter of SE: html or markdown", "give html or markdown")
+		return nil, refuse(errid.DocAdapter, "no adapter "+a.Adapter, "an adapter of SE: html or markdown", "give html or markdown")
 	}
 	out := a.Out
 	if out == "" {
 		out = strings.TrimSuffix(p, ".md") + extension(ad.Output)
 	}
 	if out == p {
-		return nil, refuse("doc.path", "the page "+out+" is the home", "a render writes another file than the home",
+		return nil, refuse(errid.DocPath, "the page "+out+" is the home", "a render writes another file than the home",
 			"give out")
 	}
 	page, cov, err := t.RenderWith(d, ad)
@@ -383,7 +384,7 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	}
 	page = templates.Stamp(out, p, d.Template, page) // the document is its home, and no commit takes the page (PS2.4)
 	if err := s.Files.Write(out, page, Owner); err != nil {
-		return nil, refuse("doc.write", "the page "+out+" cannot be written: "+err.Error(), "SE writes the page",
+		return nil, refuse(errid.DocWrite, "the page "+out+" cannot be written: "+err.Error(), "SE writes the page",
 			"give another path with out")
 	}
 	text := "rendered " + p + " to " + out + d.note
@@ -425,7 +426,7 @@ func (s *Service) read(given, actor string) (string, Doc, *Template, error) {
 	}
 	b, err := s.Files.Read(p)
 	if err != nil {
-		return "", Doc{}, nil, refuse("doc.missing-home", "no document "+p+": "+err.Error(), "a document that doc/create made",
+		return "", Doc{}, nil, refuse(errid.DocMissingHome, "no document "+p+": "+err.Error(), "a document that doc/create made",
 			"create it with doc/create")
 	}
 	last, _ := s.last(p)
@@ -472,7 +473,7 @@ func (s *Service) write(t *Template, p string, d *Doc, parent, actor, cause stri
 		return "", err
 	}
 	if err := s.Files.Write(p, b, Owner); err != nil {
-		return "", refuse("doc.write", p+" cannot be written: "+err.Error(), "SE writes the document's home",
+		return "", refuse(errid.DocWrite, p+" cannot be written: "+err.Error(), "SE writes the document's home",
 			"give a path that SE may write")
 	}
 	h := Hash(d.Instance)
@@ -491,7 +492,7 @@ func (s *Service) snapshot(p string, d Doc, h, parent, actor, cause string) erro
 		return err
 	}
 	if err := s.Files.Append(HistoryPath(p), string(line), Owner); err != nil {
-		return refuse("doc.write", "the history of "+p+" cannot be written: "+err.Error(),
+		return refuse(errid.DocWrite, "the history of "+p+" cannot be written: "+err.Error(),
 			"SE keeps a snapshot of each write", "check the folder of "+p)
 	}
 	return nil
@@ -524,8 +525,8 @@ func answer(text string, d Doc, h string) *msg.Answer {
 	return &msg.Answer{Text: text + d.note, Lines: []string{string(b)}}
 }
 
-func refuse(id, cause, expectation, remedy string) *msg.Refusal {
-	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy}
+func refuse(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
+	return msg.Refuse(id, cause, expectation, remedy)
 }
 
 // refused gives the refusal of a write or a read with the errors errs: each names its place, the observed value,
@@ -543,16 +544,16 @@ func refused(p string, t *Template, errs []Error, last *Snapshot) *msg.Refusal {
 		}
 		remedy = append(remedy, e.Remedy)
 	}
-	r := &msg.Refusal{ID: "doc.refused",
-		Cause:       fmt.Sprintf("%s: %d wrong field(s): %s", p, len(errs), strings.Join(cause, "; ")),
-		Expectation: "every field of a document has a value its template " + t.Ref() + " allows",
-		Remedy:      strings.Join(remedy, "; "), Detail: map[string]any{"errors": errs}}
+	r := msg.Refuse(errid.DocRefused,
+		fmt.Sprintf("%s: %d wrong field(s): %s", p, len(errs), strings.Join(cause, "; ")),
+		"every field of a document has a value its template "+t.Ref()+" allows",
+		strings.Join(remedy, "; ")).With(map[string]any{"errors": errs})
 	return withLast(r, p, last, "; or")
 }
 
 // refusedHome refuses a home that cannot be read, with the last good snapshot.
 func refusedHome(p, cause string, last *Snapshot) *msg.Refusal {
-	r := refuse("doc.refused", p+": "+cause, "a home with the front matter se: and one block ```se:<template>```",
+	r := refuse(errid.DocRefused, p+": "+cause, "a home with the front matter se: and one block ```se:<template>```",
 		"repair "+p)
 	return withLast(r, p, last, ", or")
 }
@@ -606,7 +607,7 @@ func (s *Service) Trust(r *msg.Request) (*msg.Answer, error) {
 		return nil, err
 	}
 	if a.Version == "" || a.Version != m.Component.Version {
-		return nil, refuse("doc.trust", "se.yaml names "+a.Module+" at "+m.Component.Version+", not at "+a.Version,
+		return nil, refuse(errid.DocTrust, "se.yaml names "+a.Module+" at "+m.Component.Version+", not at "+a.Version,
 			"a trust for the version of the module's entry", "se trust "+a.Module+"@"+m.Component.Version)
 	}
 	text := "trust " + a.Module + "@" + a.Version + " " + m.Hash

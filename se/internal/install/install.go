@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/releases"
@@ -259,7 +260,7 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 	}
 	l, err := readLock(x)
 	if err != nil {
-		return cli.Fail("cannot read "+x.Install+"/"+lockName+" ("+err.Error()+")", repair)
+		return cli.Fail(errid.InstallRecord, "cannot read "+x.Install+"/"+lockName+" ("+err.Error()+")", repair)
 	}
 	osName, _, _ := x.OS.Name()
 	s := &setup{x: x, t: t, progress: progress, l: l, source: map[string]string{"windows": "winget"}[osName]}
@@ -274,7 +275,7 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 	case "install", "upgrade":
 		version, only, err := s.installArgs(rest)
 		if err != nil {
-			return cli.Refuse(err.Error(), "RUNME setup install [--version <release>] [--git-name <name> --git-email <email>] [--new-port] [<component>]")
+			return cli.Refuse(errid.CliUsage, err.Error(), "RUNME setup install [--version <release>] [--git-name <name> --git-email <email>] [--new-port] [<component>]")
 		}
 		return s.install(version, only, verb == "install")
 	case "list":
@@ -283,14 +284,14 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 		return s.repair()
 	case "remove":
 		if len(rest) > 1 {
-			return cli.Refuse("RUNME setup remove takes one component at most", "RUNME setup remove")
+			return cli.Refuse(errid.CliUsage, "RUNME setup remove takes one component at most", "RUNME setup remove")
 		}
 		if len(rest) == 0 || rest[0] == "--yes" || rest[0] == "--all" {
 			return s.removeAll(len(rest) > 0)
 		}
 		return s.remove(rest[0])
 	}
-	return cli.Refuse("unknown setup command: "+strings.Join(args, " "), "RUNME setup install, upgrade, list, repair or remove")
+	return cli.Refuse(errid.CliUsage, "unknown setup command: "+strings.Join(args, " "), "RUNME setup install, upgrade, list, repair or remove")
 }
 
 func (s *setup) installArgs(args []string) (version, only string, err error) {
@@ -323,14 +324,14 @@ func (s *setup) installPackage(name, version string) cli.Answer {
 	err := s.slow("install "+name, func() error { return s.x.OS.Install(name + "=" + version) })
 	if r := (*sio.Refused)(nil); errors.As(err, &r) {
 		cause, remedy, _ := strings.Cut(r.Msg, "; remedy: ")
-		return cli.Refuse(cause, remedy)
+		return cli.Refuse(errid.InstallPackageRefused, cause, remedy)
 	}
 	if err != nil {
-		return cli.Fail("could not install "+name+": "+err.Error(), again)
+		return cli.Fail(errid.InstallPackageFailed, "could not install "+name+": "+err.Error(), again)
 	}
 	s.l.Components[name] = component{Version: version, Source: s.source, Before: s.l.Components[name].Before}
 	if err := s.save(); err != nil {
-		return cli.Fail(err.Error(), again)
+		return cli.Fail(errid.InstallWrite, err.Error(), again)
 	}
 	return cli.Result("installed " + name + " " + version + " (" + s.source + ")")
 }
@@ -351,12 +352,12 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	found := Found(s.x.Programs) // none: SE is installed all the same, in no agent (CR-13 #831)
 	offered, err := s.x.Releases.SE()
 	if err != nil || len(offered) == 0 {
-		return cli.Fail(fmt.Sprintf("cannot read SE's releases (%v)", err), again)
+		return cli.Fail(errid.InstallSource, fmt.Sprintf("cannot read SE's releases (%v)", err), again)
 	}
 	target := offered[len(offered)-1]
 	if version != "" {
 		if !slices.Contains(offered, version) {
-			return cli.Refuse(version+" is not a release of SE", "one of: "+strings.Join(offered, ", "))
+			return cli.Refuse(errid.InstallReleaseUnknown, version+" is not a release of SE", "one of: "+strings.Join(offered, ", "))
 		}
 		target = version
 	}
@@ -373,13 +374,13 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	}
 	machine, err := s.x.OS.Packages()
 	if err != nil {
-		return cli.Fail("cannot list the packages of this machine ("+err.Error()+")", again)
+		return cli.Fail(errid.InstallPackages, "cannot list the packages of this machine ("+err.Error()+")", again)
 	}
 	var missing, older []string
 	for _, p := range packages() {
 		want, err := s.x.Releases.Package(p)
 		if err != nil {
-			return cli.Fail("cannot find "+p+" in the release source ("+err.Error()+")", again)
+			return cli.Fail(errid.InstallSource, "cannot find "+p+" in the release source ("+err.Error()+")", again)
 		}
 		have, ok := machine[p]
 		switch {
@@ -412,13 +413,13 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		}
 		lines = append(lines, a.Result)
 		if err := put(s.x, &s.l, p); err != nil {
-			return cli.Fail("cannot write the files of "+p+" ("+err.Error()+")", again)
+			return cli.Fail(errid.InstallWrite, "cannot write the files of "+p+" ("+err.Error()+")", again)
 		}
 	}
 	if !moveSE && target == s.l.SE {
 		changed, err := rebuilt(s.x, s.l)
 		if err != nil {
-			return cli.Fail("cannot read SE's programs ("+err.Error()+")", again)
+			return cli.Fail(errid.InstallSource, "cannot read SE's programs ("+err.Error()+")", again)
 		}
 		if len(changed) > 0 { // another build of the installed release, such as another branch (MS1.4 R1)
 			moveSE = true
@@ -427,7 +428,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	}
 	if moveSE {
 		if err := put(s.x, &s.l, "se"); err != nil {
-			return cli.Fail("cannot write the installation ("+err.Error()+")", again)
+			return cli.Fail(errid.InstallWrite, "cannot write the installation ("+err.Error()+")", again)
 		}
 		s.l.SE, s.l.TestedOn = target, TestedOn()
 	}
@@ -439,17 +440,17 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		found = nil
 	} else if slices.Contains(found, "claude") {
 		if err := ensureDoor(s.x, s.newPort); err != nil {
-			return cli.Fail("cannot write the local door's hook.json ("+err.Error()+")", "RUNME setup install --new-port")
+			return cli.Fail(errid.InstallDoor, "cannot write the local door's hook.json ("+err.Error()+")", "RUNME setup install --new-port")
 		}
 	}
 	for _, h := range found {
 		if err := register(s.x, h, s.l.SE); err != nil {
-			return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
+			return cli.Fail(errid.InstallRegister, "cannot register SE in "+h+" ("+err.Error()+")", repair)
 		}
 	}
 	s.l.Harnesses = found
 	if err := s.save(); err != nil {
-		return cli.Fail(err.Error(), again)
+		return cli.Fail(errid.InstallWrite, err.Error(), again)
 	}
 	withWarn := func(a cli.Answer) cli.Answer {
 		if warn != nil {
@@ -513,18 +514,18 @@ func (s *setup) identity() (string, *cli.Note) {
 // machine at the version SE requires is taken as it is, with no line, as the install line does.
 func (s *setup) installOne(name string) cli.Answer {
 	if !slices.Contains(packages(), name) {
-		return cli.Refuse("unknown component: "+name, "one of: "+strings.Join(packages(), ", "))
+		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", "))
 	}
 	if _, ok := s.l.Components[name]; ok {
 		return cli.Result("")
 	}
 	want, err := s.x.Releases.Package(name)
 	if err != nil {
-		return cli.Fail("cannot find "+name+" in the release source ("+err.Error()+")", again)
+		return cli.Fail(errid.InstallSource, "cannot find "+name+" in the release source ("+err.Error()+")", again)
 	}
 	machine, err := s.x.OS.Packages()
 	if err != nil {
-		return cli.Fail("cannot list the packages of this machine ("+err.Error()+")", again)
+		return cli.Fail(errid.InstallPackages, "cannot list the packages of this machine ("+err.Error()+")", again)
 	}
 	if have, ok := machine[name]; ok { // on the machine: taken as it is, as the install line does
 		s.l.Components[name] = component{Version: have, Source: s.source, Before: true}
@@ -544,10 +545,10 @@ func (s *setup) installOne(name string) cli.Answer {
 // done writes the files of the component name and the lockfile.
 func (s *setup) done(name string) cli.Answer {
 	if err := put(s.x, &s.l, name); err != nil {
-		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", again)
+		return cli.Fail(errid.InstallWrite, "cannot write the files of "+name+" ("+err.Error()+")", again)
 	}
 	if err := s.save(); err != nil {
-		return cli.Fail(err.Error(), again)
+		return cli.Fail(errid.InstallWrite, err.Error(), again)
 	}
 	return cli.Result("")
 }
@@ -585,13 +586,13 @@ func (s *setup) list() cli.Answer {
 // repair writes again each installed file that differs from the lockfile, and the harness registration (C21).
 func (s *setup) repair() cli.Answer {
 	if s.l.SE == "" {
-		return cli.Refuse("SE is not installed", "RUNME setup install")
+		return cli.Refuse(errid.InstallNone, "SE is not installed", "RUNME setup install")
 	}
 	fixed := differs(s.x, s.l)
 	for _, p := range fixed {
 		b, err := write(s.x, p)
 		if err != nil {
-			return cli.Fail("cannot write "+p+" ("+err.Error()+")", repair)
+			return cli.Fail(errid.InstallWrite, "cannot write "+p+" ("+err.Error()+")", repair)
 		}
 		s.l.Files[p] = sum(b)
 	}
@@ -599,17 +600,17 @@ func (s *setup) repair() cli.Answer {
 		if !registered(s.x, h, s.l.SE) {
 			if h == "claude" {
 				if err := ensureDoor(s.x, false); err != nil {
-					return cli.Fail("cannot write the local door's hook.json ("+err.Error()+")", repair)
+					return cli.Fail(errid.InstallDoor, "cannot write the local door's hook.json ("+err.Error()+")", repair)
 				}
 			}
 			if err := register(s.x, h, s.l.SE); err != nil {
-				return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
+				return cli.Fail(errid.InstallRegister, "cannot register SE in "+h+" ("+err.Error()+")", repair)
 			}
 			fixed = append(fixed, "the registration in "+h)
 		}
 	}
 	if err := s.save(); err != nil {
-		return cli.Fail(err.Error(), repair)
+		return cli.Fail(errid.InstallWrite, err.Error(), repair)
 	}
 	if len(fixed) == 0 {
 		return cli.Result("nothing to repair")
@@ -634,13 +635,13 @@ func (s *setup) removePackage(name string) error {
 // remove is `RUNME setup remove <component>`: it names what used the component (C21).
 func (s *setup) remove(name string) cli.Answer {
 	if !slices.Contains(packages(), name) {
-		return cli.Refuse("unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup remove removes all of SE")
+		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup remove removes all of SE")
 	}
 	if _, ok := s.l.Components[name]; !ok {
-		return cli.Refuse(name+" is not installed", "RUNME setup list")
+		return cli.Refuse(errid.InstallComponentNone, name+" is not installed", "RUNME setup list")
 	}
 	if err := s.removePackage(name); err != nil {
-		return cli.Fail("could not remove "+name+": "+err.Error(), s.byHand(name))
+		return cli.Fail(errid.InstallRemove, "could not remove "+name+": "+err.Error(), s.byHand(name))
 	}
 	return cli.Result("removed " + name + "; used by: " + usedBy()[name])
 }
@@ -662,7 +663,7 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 	if !yes && !none {
 		what := s.goes()
 		if !s.x.Programs.Terminal(s.t.In) {
-			return cli.Refuse("nothing is removed: "+what+", and nobody is at a terminal to say yes", "RUNME setup remove --yes")
+			return cli.Refuse(errid.CliTerminal, "nothing is removed: "+what+", and nobody is at a terminal to say yes", "RUNME setup remove --yes")
 		}
 		if !s.t.Confirm("This " + what + ". Your projects keep every file. Remove SE?") {
 			return cli.Result("nothing is removed")
@@ -683,12 +684,12 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 	}
 	for _, h := range s.l.Harnesses {
 		if err := unregister(s.x, h); err != nil {
-			return cli.Fail("cannot remove SE from "+h+" ("+err.Error()+")", "RUNME setup remove")
+			return cli.Fail(errid.InstallRemove, "cannot remove SE from "+h+" ("+err.Error()+")", "RUNME setup remove")
 		}
 	}
 	// The program goes first: the hub that runs it ends then, and writes nothing more into SE's folders.
 	if err := drop(s.x, &s.l, "se"); err != nil {
-		return cli.Fail("cannot remove the installation ("+err.Error()+")", "RUNME setup remove")
+		return cli.Fail(errid.InstallRemove, "cannot remove the installation ("+err.Error()+")", "RUNME setup remove")
 	}
 	ended(s.x)
 	folders := slices.Clone(s.x.Own)
@@ -697,7 +698,7 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 	} else { // the list still names what could not be removed
 		s.l.SE, s.l.Harnesses, s.l.TestedOn = "", nil, nil
 		if err := s.save(); err != nil {
-			return cli.Fail(err.Error(), "RUNME setup remove")
+			return cli.Fail(errid.InstallWrite, err.Error(), "RUNME setup remove")
 		}
 	}
 	for _, dir := range folders {

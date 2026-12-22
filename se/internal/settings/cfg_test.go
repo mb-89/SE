@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
@@ -505,7 +506,7 @@ func TestAProjectWithNoMarkIsAFinding(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: "guard.git.force-push: {value: warn, why: x}\n"})
 	var got []string
 	for _, m := range x.h.Read(FindingsName).Messages {
-		if f := m.(*msg.Finding); f.Rule == RuleNoMark {
+		if f := m.(*msg.Finding); f.Rule == errid.SettingsNoMark.String() {
 			got = append(got, f.Cause+"; "+f.Remedy)
 			if err := kit.Check(t, m); err != nil {
 				t.Error(err)

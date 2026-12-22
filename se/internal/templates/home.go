@@ -15,11 +15,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
-	"se/internal/msg"
 )
-
-// RuleHome is the rule that keeps a derived file out of a commit, and the ID of its refusal.
-const RuleHome = "templates.home"
 
 // The marks: a meta element of a page, a key of the front matter of a text, a top-level key of a JSON object.
 const (
@@ -149,9 +145,9 @@ func sourceOf(v string) string {
 	return v
 }
 
-// Home gives the refusal of a commit that takes the files paths, or nil: a file with the mark is a second home of its
-// source. A file that is gone passes.
-func Home(files sio.Files, paths []string) *msg.Refusal {
+// Home gives the cause and the remedy of a commit that takes the files paths, "" when it takes no view: a file with the mark
+// is a second home of its source. A file that is gone passes.
+func Home(files sio.Files, paths []string) (cause, remedy string) {
 	var found, named []string
 	for _, p := range paths {
 		if !Viewable(p) {
@@ -171,7 +167,7 @@ func Home(files sio.Files, paths []string) *msg.Refusal {
 		}
 	}
 	if len(found) == 0 {
-		return nil
+		return "", ""
 	}
 	n, more := "1 derived file", ""
 	if len(found) > 1 {
@@ -180,8 +176,6 @@ func Home(files sio.Files, paths []string) *msg.Refusal {
 	if len(found) > 3 {
 		more, named, found = fmt.Sprintf(", and %d more", len(found)-3), named[:3], found[:3]
 	}
-	return &msg.Refusal{ID: RuleHome, Cause: n + " in the commit: " + strings.Join(named, ", ") + more,
-		Expectation: "each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)",
-		Remedy: "remove the derived file from the commit (delete it, or git rm --cached " + strings.Join(found, " ") +
-			"); SE derives it again when needed"}
+	return n + " in the commit: " + strings.Join(named, ", ") + more,
+		"remove the derived file from the commit (delete it, or git rm --cached " + strings.Join(found, " ") + "); SE derives it again when needed"
 }

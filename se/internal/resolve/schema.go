@@ -10,6 +10,8 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
+
+	"se/internal/errid"
 )
 
 // A parameter declares its type, allowed values, range and default as one CUE expression (ST1.8, DEC-U57), such
@@ -64,19 +66,19 @@ func (c *Compiler) Compile(expr string) (*Schema, error) {
 
 func (c *Compiler) compile(expr string) (*Schema, error) {
 	if strings.TrimSpace(expr) == "" {
-		return nil, &SchemaError{ID: IDParamNoDefault, Msg: "the schema is empty"}
+		return nil, &SchemaError{ID: errid.SettingsParamNoDefault, Msg: "the schema is empty"}
 	}
 	v := c.ctx.CompileString(expr)
 	if err := v.Err(); err != nil {
-		return nil, &SchemaError{ID: IDParamSchema, Msg: fmt.Sprintf("the schema %q does not compile: %s", expr, firstLine(err))}
+		return nil, &SchemaError{ID: errid.SettingsParamSchema, Msg: fmt.Sprintf("the schema %q does not compile: %s", expr, firstLine(err))}
 	}
 	d, ok := v.Default()
 	if !ok || d.Validate(cue.Concrete(true)) != nil {
-		return nil, &SchemaError{ID: IDParamNoDefault, Msg: fmt.Sprintf("the schema %q has no default", expr)}
+		return nil, &SchemaError{ID: errid.SettingsParamNoDefault, Msg: fmt.Sprintf("the schema %q has no default", expr)}
 	}
 	var def any
 	if err := d.Decode(&def); err != nil {
-		return nil, &SchemaError{ID: IDParamSchema, Msg: fmt.Sprintf("the default of the schema %q cannot be read: %s", expr, firstLine(err))}
+		return nil, &SchemaError{ID: errid.SettingsParamSchema, Msg: fmt.Sprintf("the default of the schema %q cannot be read: %s", expr, firstLine(err))}
 	}
 	return &Schema{c: c, src: expr, v: v, def: def}, nil
 }
@@ -86,15 +88,9 @@ func firstLine(err error) string {
 	return s
 }
 
-// The IDs of the refusals of a parameter schema.
-const (
-	IDParamNoDefault = "settings.param.no-default" // a schema with no * default
-	IDParamSchema    = "settings.param.schema"     // a schema that does not compile
-)
-
-// SchemaError is the refusal of a schema that is not usable. ID is one of the IDs above.
+// SchemaError is the refusal of a schema that is not usable.
 type SchemaError struct {
-	ID  string
+	ID  errid.ID
 	Msg string
 }
 

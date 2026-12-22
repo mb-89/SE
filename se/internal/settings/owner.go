@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -25,13 +26,10 @@ const FindingsName = "findings/settings"
 // RuleNotInForce is the rule of a value in a settings file that SE does not apply.
 const RuleNotInForce = "settings.not-in-force"
 
-// RuleNoMark is the rule of a project whose se.yaml has no key project: (sio.Unmarked).
-const RuleNoMark = "settings.no-mark"
-
 // NoMark says what a project with no mark adds: the finding of the owner, and the line at the start of a session.
 func NoMark() *msg.Refusal {
-	return &msg.Refusal{ID: RuleNoMark, Cause: ProjectFile + " has no key project:, the mark of an SE project; SE still checks here",
-		Expectation: "an SE project has the key project: in " + ProjectFile, Remedy: "run se new here: it adds the key"}
+	return msg.Refuse(errid.SettingsNoMark, ProjectFile+" has no key project:, the mark of an SE project; SE still checks here",
+		"an SE project has the key project: in "+ProjectFile, "run se new here: it adds the key")
 }
 
 // The values the parameters come from.
@@ -101,7 +99,7 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
-				return nil, &msg.Refusal{Cause: name + " got no request", Expectation: "a request message", Remedy: "send a request"}
+				return nil, msg.Refuse(errid.MsgType, name+" got no request", "a request message", "send a request")
 			}
 			return fn(r)
 		})
@@ -182,7 +180,7 @@ func (o *Service) Follow() error {
 	}
 	found := notInForce(probs)
 	if len(files) > 0 && files[0].err == nil && sio.MarkOf(files[0].data) == sio.Unmarked {
-		found = append(found, finding(RuleNoMark, NoMark()))
+		found = append(found, finding(errid.SettingsNoMark.String(), NoMark()))
 	}
 	if err := o.Port.Write(FindingsName, found...); err != nil {
 		return err
@@ -257,8 +255,8 @@ func (o *Service) layers(files []file) (layers, error) {
 	}
 	for _, f := range files {
 		if f.err != nil {
-			l.probs = append(l.probs, &msg.Refusal{Cause: f.path + " cannot be read: " + f.err.Error(),
-				Expectation: f.path + " is readable", Remedy: "check the file's rights; until then the layer below applies"})
+			l.probs = append(l.probs, msg.Refuse(errid.SettingsFileUnreadable, f.path+" cannot be read: "+f.err.Error(),
+				f.path+" is readable", "check the file's rights; until then the layer below applies"))
 			continue
 		}
 		es, probs := parse(f.path, f.data)
@@ -310,8 +308,8 @@ func InForce(v sio.Value, chat string) (map[string]*msg.Settings, error) {
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Settings)
 		if !ok {
-			return nil, &msg.Refusal{Cause: Name + " holds a " + msg.NameOf(m) + ", not a settings message",
-				Expectation: Name + " holds settings", Remedy: "fix the writer of " + Name}
+			return nil, msg.Refuse(errid.MsgType, Name+" holds a "+msg.NameOf(m)+", not a settings message",
+				Name+" holds settings", "fix the writer of "+Name)
 		}
 		if s.Session == "" || s.Session == chat { // a chat's own values come after the project's
 			out[s.Key] = s

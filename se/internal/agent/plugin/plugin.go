@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"se/internal/agent/statusbar"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/localdoor"
 	"se/internal/msg"
@@ -48,9 +49,6 @@ type Hook struct {
 	Event, Matcher, Command string
 	HTTP                    bool
 }
-
-// IDInvalid is the ID of the error of a hook entry that fails the check (H13, DEC-U81).
-const IDInvalid = "plugin.hook.invalid"
 
 // Hooks gives the hook table H (AB1.1, AB1.5) from the rows of the modules' hooks: (MOD1.7), with {install} the
 // installation folder. An installed program {install}/bin/<name> gets the suffix exe (CI1.2). A row with door posts
@@ -137,15 +135,16 @@ type entry struct {
 
 // HooksFile gives hooks.json of the table: per event, one entry per row, in the table's order. Each entry is built
 // from a Go struct and checked before it is given (H13): a known event; for HTTP, an event that takes it, the
-// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout (localdoor.Wait); for a command, a command. A failed check gives the error IDInvalid and no file. The band's mod is the hooks module (AB5).
+// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout (localdoor.Wait); for a command, a command. A failed check gives the error errid.AgentHookInvalid and no file. The band's mod is the hooks module (AB5).
 func HooksFile(table []Hook, d Door) ([]byte, error) {
 	type group struct {
 		Matcher string  `json:"matcher,omitempty"`
 		Hooks   []entry `json:"hooks"`
 	}
 	bad := func(h Hook, why string) error {
-		return fmt.Errorf("%s: the hook entry %s %q is refused: %s; remedy: fix the hook table of the plugin "+
-			"(se/internal/agent/plugin) or run RUNME setup install --new-port", IDInvalid, h.Event, h.Matcher, why)
+		return msg.Refuse(errid.AgentHookInvalid, fmt.Sprintf("the hook entry %s %q is refused: %s", h.Event, h.Matcher, why),
+			"each hook entry of the plugin is one that the harness takes",
+			"fix the hook table of the plugin (se/internal/agent/plugin) or run RUNME setup install --new-port")
 	}
 	out := map[string][]group{}
 	for _, h := range table {

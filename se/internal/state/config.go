@@ -10,6 +10,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/learn"
@@ -23,7 +24,8 @@ import (
 func Config(x sio.IO, schema Schema, args []string) cli.Answer {
 	c := x.Harness.Caller(x.Env)
 	if len(args) > 0 && Changes(args[0]) && c.By == "agent" {
-		return cli.Refuse(PersonOnly(args))
+		cause, remedy := PersonOnly(args)
+		return cli.Refuse(errid.SettingsPersonOnly, cause, remedy)
 	}
 	return config(x, schema, c.Chat, "cli", "se config "+cli.Join(args), args)
 }
@@ -63,25 +65,25 @@ func commandIn(source string) string {
 func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
 	verbs := "show, set <key> <value> or reset <key>"
 	if err := restore(x, schema, chat); err != nil {
-		return cli.Fail("cannot restore the chat settings ("+err.Error()+")", "type the command again")
+		return cli.Fail(errid.StateWrite, "cannot restore the chat settings ("+err.Error()+")", "type the command again")
 	}
 	switch {
 	case len(args) == 0:
-		return cli.Refuse("no verb", verbs)
+		return cli.Refuse(errid.CliUsage, "no verb", verbs)
 	case args[0] == "set":
 		return set(x, schema, chat, source, op, args[1:])
 	case args[0] == "reset":
 		return reset(x, schema, chat, source, op, args[1:])
 	case args[0] != "show":
-		return cli.Refuse("unknown verb "+args[0], verbs)
+		return cli.Refuse(errid.CliUsage, "unknown verb "+args[0], verbs)
 	case len(args) == 1:
 		return show(x, schema, chat, source)
 	case len(args) == 2 && !strings.HasPrefix(args[1], "-"):
 		return showKey(x, schema, chat, args[1])
 	case strings.HasPrefix(args[1], "-"):
-		return cli.Refuse("unknown option "+args[1]+" for show", "show, with nothing after it")
+		return cli.Refuse(errid.CliUsage, "unknown option "+args[1]+" for show", "show, with nothing after it")
 	}
-	return cli.Refuse("unknown word "+args[1]+" after show", "show, with nothing after it")
+	return cli.Refuse(errid.CliUsage, "unknown word "+args[1]+" after show", "show, with nothing after it")
 }
 
 // set is `set <key> <value> [--project --reason <why>]` (C33): in an SE project only (C13), it writes the chat
@@ -94,7 +96,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	me := commandIn(source)
 	usage := me + " set <key> <value> [--project --reason \"why\"]"
 	if len(words) != 2 {
-		return cli.Refuse("set takes a key and a value", usage)
+		return cli.Refuse(errid.CliUsage, "set takes a key and a value", usage)
 	}
 	key, text := words[0], words[1]
 	v, err := schema.parse(key, text)
@@ -104,25 +106,25 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	toProject := me + " set " + key + " " + text + " --project --reason \"why\""
 	switch {
 	case err != nil && schema[key] == nil:
-		return cli.Refuse(err.Error(), schema.nearest(me, key, text))
+		return cli.Refuse(errid.SettingsKeyUnknown, err.Error(), schema.nearest(me, key, text))
 	case err != nil:
-		return cli.Refuse(err.Error(), usage)
+		return cli.Refuse(errid.SettingsValue, err.Error(), usage)
 	case project && strings.TrimSpace(reason) == "":
-		return cli.Refuse("a project setting needs a reason", toProject)
+		return cli.Refuse(errid.SettingsNoReason, "a project setting needs a reason", toProject)
 	case settings.IsGuard(key) && strings.TrimSpace(reason) == "": // also for the default, as se cfg set has it
 		remedy := toProject // a terminal has no chat
 		if settings.ChatFile(chat) != "" {
 			remedy = me + " set " + key + " " + text + " --reason \"why\""
 		}
-		return cli.Refuse("the guard "+key+" needs a reason", remedy)
+		return cli.Refuse(errid.SettingsNoReason, "the guard "+key+" needs a reason", remedy)
 	case !project && settings.ChatFile(chat) == "":
-		return cli.Refuse("no chat to set it for", toProject)
+		return cli.Refuse(errid.SettingsNoChat, "no chat to set it for", toProject)
 	}
 	scope, p, done := "chat", settings.ChatFile(chat), "set for this chat"
 	write, trailers := schema.set, sio.Trailers(nil)
 	if project {
 		if cause, fix, ok := OnDefault(x.VCS); ok {
-			return cli.Refuse(cause, fix+", then type the command again")
+			return cli.Refuse(errid.VcBranchDefault, cause, fix+", then type the command again")
 		}
 		scope, p, done = "project", projectFile, "set for the project; committed"
 		write = schema.setProject
@@ -167,14 +169,14 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 		return Foreign(x, "SE keeps no settings here", "")
 	}
 	if len(args) != 1 {
-		return cli.Refuse("reset takes a key", commandIn(source)+" reset <key>")
+		return cli.Refuse(errid.CliUsage, "reset takes a key", commandIn(source)+" reset <key>")
 	}
 	key, p := args[0], settings.ChatFile(chat)
 	switch {
 	case schema[key] == nil:
-		return cli.Refuse(schema.unknown(key).Error(), "use "+strings.Join(schema.closest(key), " or "))
+		return cli.Refuse(errid.SettingsKeyUnknown, schema.unknown(key).Error(), "use "+strings.Join(schema.closest(key), " or "))
 	case p == "":
-		return cli.Refuse("no chat to reset it for", "se config set "+key+" <value> --project --reason \"why\"")
+		return cli.Refuse(errid.SettingsNoChat, "no chat to reset it for", "se config set "+key+" <value> --project --reason \"why\"")
 	}
 	l, refused := layerFor(x, "chat", chat)
 	if refused != nil {
@@ -211,14 +213,14 @@ func layerFor(x sio.IO, scope, chat string) (layer, *cli.Answer) {
 // store writes the layer p with data and logs the write with the file's hash (C04, C06). With trailers it commits p alone (a project setting); done names what changed.
 func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, source, op, done string) cli.Answer {
 	if err := x.Files.Write(p, data, settings.ModuleName); err != nil {
-		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "type the command again")
+		return cli.Fail(errid.StateWrite, "cannot write "+p+" ("+err.Error()+")", "type the command again")
 	}
 	details := []string{learn.Hash(p, data)}
 	if trailers != nil {
 		id, err := x.VCS.Commit(message, trailers, []string{p})
 		if err != nil {
 			found, _ := learn.Log(x, source, op, "not committed", details...)
-			a := cli.Fail("cannot commit "+p+" ("+err.Error()+")", "commit "+p+" yourself").Report(found...)
+			a := cli.Fail(errid.VcGit, "cannot commit "+p+" ("+err.Error()+")", "commit "+p+" yourself").Report(found...)
 			a.Logged = true
 			return a
 		}
@@ -265,7 +267,8 @@ func show(x sio.IO, schema Schema, chat, source string) cli.Answer {
 	in := Read(x, schema, chat)
 	var nw Newer
 	if errors.As(errors.Join(in.errs...), &nw) {
-		return cli.Refuse(nw.Refusal())
+		id, cause, remedy := nw.Refusal()
+		return cli.Refuse(id, cause, remedy)
 	}
 	var lines []string
 	for _, e := range schema.entries(in.ls) {
@@ -292,7 +295,7 @@ func show(x sio.IO, schema Schema, chat, source string) cli.Answer {
 	for _, e := range in.errs {
 		remedy := commandIn(source) + " set <key> <value> sets the layer again"
 		if nt, ok := e.(notYAML); ok {
-			_, remedy = nt.Refusal()
+			_, _, remedy = nt.Refusal()
 		}
 		a = a.Warn(e.Error(), remedy)
 	}
@@ -304,9 +307,9 @@ func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 	if _, ok := schema[key]; !ok {
 		near := schema.closest(key)
 		if len(near) > 3 { // nothing close: show lists the keys
-			return cli.Refuse("no setting "+key, "se config show, which lists the keys")
+			return cli.Refuse(errid.SettingsKeyUnknown, "no setting "+key, "se config show, which lists the keys")
 		}
-		return cli.Refuse(schema.unknown(key).Error(), "se config show "+strings.Join(near, " or se config show "))
+		return cli.Refuse(errid.SettingsKeyUnknown, schema.unknown(key).Error(), "se config show "+strings.Join(near, " or se config show "))
 	}
 	in := Read(x, schema, chat)
 	v, _ := in.Get(key)

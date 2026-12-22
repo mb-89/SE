@@ -17,6 +17,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 )
 
@@ -84,7 +85,7 @@ func (a archive) keep(t *Template) (wrote []string, err error) {
 	for _, p := range append(v.Files, versionsFile) {
 		q := path.Join(FrozenDir, dir, p)
 		if err := a.files.Write(q, set[p].Data, ModuleName); err != nil {
-			return nil, refuse("doc.write", "the version "+t.Ref()+" cannot be kept: "+err.Error(),
+			return nil, refuse(errid.DocWrite, "the version "+t.Ref()+" cannot be kept: "+err.Error(),
 				"SE keeps the template that a document started with", "check the folder "+FrozenDir)
 		}
 		wrote = append(wrote, q)

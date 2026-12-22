@@ -45,6 +45,12 @@ help:
     text: A repository with work in it and no marker of SE, the key project in its file se.yaml. SE does not manage it, and its own rules count there. SE keeps no state in it and refuses nothing; se check --all gives advice. se new makes it an SE project.
     see: [new]
 
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: work.ask
+    description: A part of SE asked for the next step in a form that does not work.
+    remedy: run RUNME setup install, so that all parts of SE have one version
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Work queue"

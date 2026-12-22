@@ -2,6 +2,7 @@ package state
 
 import (
 	"errors"
+	"se/internal/errid"
 	"se/internal/testkit/fivesteps"
 	"slices"
 	"strconv"
@@ -446,14 +447,15 @@ func TestConfigNamesTheWrongWord(t *testing.T) {
 	x, _, _ := project(t, "work")
 	for _, c := range []struct {
 		args          []string
+		id            errid.ID
 		cause, remedy string
 	}{
-		{[]string{"show", "--help"}, "unknown option --help for show", "show, with nothing after it"},
-		{[]string{"show", "all"}, "no setting all; closest: rule.doc-003.on or rule.tst-002.level", "se config show rule.doc-003.on or se config show rule.tst-002.level"},
-		{[]string{"list"}, "unknown verb list", "show, set <key> <value> or reset <key>"},
-		{nil, "no verb", "show, set <key> <value> or reset <key>"},
+		{[]string{"show", "--help"}, errid.CliUsage, "unknown option --help for show", "show, with nothing after it"},
+		{[]string{"show", "all"}, errid.SettingsKeyUnknown, "no setting all; closest: rule.doc-003.on or rule.tst-002.level", "se config show rule.doc-003.on or se config show rule.tst-002.level"},
+		{[]string{"list"}, errid.CliUsage, "unknown verb list", "show, set <key> <value> or reset <key>"},
+		{nil, errid.CliUsage, "no verb", "show, set <key> <value> or reset <key>"},
 	} {
-		if a := Config(x, schema, c.args); a.Kind != cli.Refusal || a.Note != (cli.Note{Cause: c.cause, Remedy: c.remedy}) {
+		if a := Config(x, schema, c.args); a.Kind != cli.Refusal || a.Note != (cli.Note{ID: c.id, Cause: c.cause, Remedy: c.remedy}) {
 			t.Errorf("%v: %+v", c.args, a)
 		}
 	}

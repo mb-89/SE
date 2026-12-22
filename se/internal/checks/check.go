@@ -14,6 +14,7 @@ import (
 
 	"se/internal/checks/issuerefs"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -44,7 +45,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 			release = true
 		default:
 			if strings.HasPrefix(a, "-") {
-				return cli.Refuse("unknown option "+a, usage)
+				return cli.Refuse(errid.CliUsage, "unknown option "+a, usage)
 			}
 			if levels()[a] != "" { // the ID of a rule: only its findings
 				rules = append(rules, a)
@@ -52,14 +53,14 @@ func Check(x sio.IO, args []string) cli.Answer {
 			}
 			p, err := x.Files.Rel(x.Path(a))
 			if err != nil {
-				return cli.Refuse(err.Error(), "check a file of the repository: "+usage)
+				return cli.Refuse(errid.ChecksOutside, err.Error(), "check a file of the repository: "+usage)
 			}
 			paths = append(paths, p)
 		}
 	}
 	all = all || len(rules) > 0 && !changed && len(paths) == 0
 	if n := len(slices.DeleteFunc([]bool{changed, all, len(paths) > 0}, func(b bool) bool { return !b })); n != 1 {
-		return cli.Refuse("name the files to check once", usage)
+		return cli.Refuse(errid.CliUsage, "name the files to check once", usage)
 	}
 	for _, p := range slices.Clone(paths) {
 		_, unread := x.Files.Read(p)
@@ -69,7 +70,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		if isDir(x.Files, p) {
 			tree, err := Tree(x.VCS)
 			if err != nil {
-				return cli.Fail("cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+				return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
 			}
 			folder = true
 			paths = slices.DeleteFunc(paths, func(q string) bool { return q == p })
@@ -85,10 +86,10 @@ func Check(x sio.IO, args []string) cli.Answer {
 		}
 		o, err := openAt(x, "", p)
 		if err != nil {
-			return cli.Fail("cannot read the open findings ("+err.Error()+")", "se check "+p+" again")
+			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check "+p+" again")
 		}
 		if len(o.Findings) == 0 {
-			return cli.Refuse("no file "+p, nearest(x, p, usage))
+			return cli.Refuse(errid.ChecksFileUnknown, "no file "+p, nearest(x, p, usage))
 		}
 	}
 	var err error
@@ -99,7 +100,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		paths, err = Tree(x.VCS)
 	}
 	if err != nil {
-		return cli.Fail("cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
+		return cli.Fail(errid.VcGit, "cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	if release {
@@ -118,9 +119,10 @@ func Check(x sio.IO, args []string) cli.Answer {
 	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()
 	case errors.As(err, &nw):
-		return cli.Refuse(nw.Refusal())
+		id, cause, remedy := nw.Refusal()
+		return cli.Refuse(id, cause, remedy)
 	case err != nil:
-		return cli.Fail("cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
+		return cli.Fail(errid.ChecksFailed, "cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
 	}
 	if len(rules) > 0 {
 		res = res.of(rules)
@@ -524,6 +526,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
+		{id: ErrRule, reads: isGo, find: errShape, tree: true},
 	}
 }
 
@@ -547,7 +550,7 @@ func levels() map[string]string {
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
 		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",
 		"tst-004": "error", "tst-005": "info",
-		"step.output-says": "error", ExampleRule: "warning"}
+		"step.output-says": "error", ErrRule: "error", ExampleRule: "warning"}
 }
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/errshape"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/msg"
@@ -45,10 +47,12 @@ type project struct {
 	mode      string // state.Mode; "" while nobody asked
 	chat      string // the chat of in
 	in        *state.Layers
-	formats   map[string]string // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	manifests *resolve.Checker  // checks the module.yaml files that the project brings
-	mods      []Module          // the elements with a manifest: a module for each folder of their code
-	built     bool              // mods is read
+	formats   map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	manifests *resolve.Checker                               // checks the module.yaml files that the project brings
+	mods      []Module                                       // the elements with a manifest: a module for each folder of their code
+	errs      map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
+	built     bool                                           // mods and errs are read
+	doors     map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
 	mods0    []Module
 	modsErr  error
@@ -67,6 +71,8 @@ type rests struct {
 	none  bool     // whether the project holds any item
 	uses  bool     // the contract uses that the code serves
 	git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
+	// doors is the folder of the package whose doors its errors use; "" for none
+	doors string
 }
 
 // Missed is an input that is missing, and the rules that did not check because of it.
@@ -82,7 +88,8 @@ func newRun(x sio.IO) *checkRun {
 }
 
 func newProject() *project {
-	return &project{formats: resolve.BuiltinTable().Formats, manifests: resolve.NewChecker()}
+	return &project{formats: resolve.BuiltinTable().Formats, manifests: resolve.NewChecker(),
+		errs: map[string]bool{}, doors: map[string]map[string]map[string]errshape.Door{}}
 }
 
 // se says whether the tree is an SE project: only there findings are kept (C13).
@@ -305,7 +312,8 @@ func servedBy(b []byte) []string {
 const manifestName = "module.yaml"
 
 // element gives the modules of the manifest at p: one for its own folder, and one for each folder of its code:, which
-// counts from the folder that holds the module's own code folder. A file that is no manifest gives none.
+// counts from the folder that holds the module's own code folder. It notes the errors that the manifest declares. A file that is no
+// manifest gives none.
 func (t *checkRun) element(p string) []Module {
 	b, err := t.x.Files.Read(p)
 	if err != nil {
@@ -314,6 +322,9 @@ func (t *checkRun) element(p string) []Module {
 	m, err := t.manifests.Parse(p, b)
 	if err != nil {
 		return nil
+	}
+	for _, e := range m.Errors {
+		t.errs[errid.Name(e.ID)] = true
 	}
 	dir := path.Dir(p)
 	out := []Module{{Name: m.Element, Folder: dir}}

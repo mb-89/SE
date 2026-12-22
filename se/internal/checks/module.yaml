@@ -201,6 +201,10 @@ help:
     kind: rule
     text: A sentence, list item or table cell has at least three words beside its issue references, so that it says something with no issue. Write what the issue says in words, and keep the reference only as a pointer.
     see: [release]
+  - topic: err.shape
+    kind: rule
+    text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module; se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
+    see: [release]
   - topic: prose.vale
     kind: rule
     text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
@@ -278,6 +282,159 @@ help:
   - topic: trace.clipped
     kind: rule
     text: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on. Take the requirement out of the backlog, or remove the link.
+
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: land.push.blocked
+    description: More than one error stops the push. Nothing was pushed.
+    remedy: repair each error that stands below the line, commit, then run se push again
+  - id: land.nothing
+    description: Your branch has nothing new to push.
+    remedy: commit your work first; se <step> commits the output of a step
+  - id: land.apart
+    description: Your branch and the one on the remote both have commits that the other lacks.
+    remedy: join them with the git merge that the line gives, then run the command again
+  - id: land.checkout
+    description: A file that Git does not know stands where the other branch has a file of the same name.
+    remedy: move your file out of the way, then run the command again
+  - id: land.uncommitted
+    description: You changed files and did not commit them. A release takes only what is committed and pushed.
+    remedy: commit and push them, or put them aside with git stash; then run se release again
+  - id: land.busy
+    description: Another se push or se release works in this folder.
+    remedy: wait until it ends, then run the command again
+  - id: land.half-way
+    description: An earlier se push or se release stopped half way. Your changes are safe.
+    remedy: do what the line says; to put everything back, run se push
+  - id: land.put-back
+    description: SE could not give you back the files as they were before the push. They are safe in Git.
+    remedy: follow the commands in the line one by one
+  - id: land.branch.card
+    description: This project works with cards, and the work of a card is pushed from its own branch.
+    remedy: change to the branch of your card, as the line says
+  - id: land.branch.held
+    description: The branch cannot move, because another folder of yours has it open with changes.
+    remedy: commit or stash the changes in that folder, then run the command again
+  - id: land.remote.none
+    description: The project has no remote, so your work is on this machine only.
+    remedy: add a remote as the line shows, if you want a copy elsewhere
+  - id: land.remote.silent
+    description: SE cannot read the project on its remote.
+    remedy: check your network and your login, then run the command again
+  - id: land.remote.refused
+    description: The remote did not take the push. Nothing changed there.
+    remedy: do what the remote says in the line, then run the command again
+  - id: land.remote.moved
+    description: Somebody else pushed in the meantime, so the release was not pushed.
+    remedy: run se release again
+  - id: land.release.nothing
+    description: Nothing changed since the last release.
+    remedy: push new work first
+  - id: land.release.failed
+    description: A step of the release failed, so nothing was released.
+    remedy: do what the line says, then run se release again
+  - id: land.release.findings
+    description: A release needs a clean project, and some findings are still open. Warnings count too.
+    remedy: repair the findings that the line names, then run se release again
+  - id: checks.input
+    description: A check lacks something that it needs, so it could not check.
+    remedy: do what the line says, then run the command again
+  - id: checks.failed
+    description: The checks could not run to their end.
+    remedy: do what the line says, then run the command again
+  - id: checks.findings
+    description: SE cannot read or keep the list of its findings.
+    remedy: run the command again; SE then starts its background program
+  - id: checks.outside
+    description: The file is not in this project, so SE does not check it.
+    remedy: name a file of the project
+  - id: checks.file.unknown
+    description: The project has no file of this name.
+    remedy: check the name; the line shows one that is close
+  - id: checks.ask
+    description: A part of SE asked for a check in a form that does not work.
+    remedy: run RUNME setup install, so that all parts of SE have one version
+  - id: checks.trace.unread
+    description: SE cannot read which work rests on which requirement.
+    remedy: do what the line says, then run the command again
+  - id: checks.trace.unknown
+    description: Nothing in the project has this ID.
+    remedy: check the ID; the line shows one that is close, or how to give an item its ID
+  - id: checks.fits.no-reason
+    description: You say that something still fits, and others need to know why.
+    remedy: add --why and the reason
+  - id: checks.fits.nothing-open
+    description: Nobody asked for a look at this item, so there is nothing to close.
+    remedy: se check --trace lists the items that wait for a look
+  - id: checks.finding.rule
+    description: A check of SE made a finding without saying what it expects. This is a fault of SE.
+    remedy: report the line; if you build SE yourself, add the expectation of the rule
+  - id: checks.finding.closed
+    description: A check of SE made a finding without a cause. This is a fault of SE.
+    remedy: report the line
+  - id: checks.finding.twice
+    description: A check of SE made two findings with one name. This is a fault of SE.
+    remedy: report the line
+  - id: testsel.red
+    description: Tests fail, so SE does not go on.
+    remedy: make the tests that the line names pass, then run the command again
+  - id: testsel.stopped
+    description: The tests could not run, so nobody knows whether they pass.
+    remedy: make them run as the line says, or name your own test command with se config set tests.command
+  - id: testsel.failed
+    description: SE could not run the tests to their end.
+    remedy: do what the line says, then run se test again
+  - id: testsel.unknown
+    description: No test or function fits this name.
+    remedy: give the path of a test, a file or a folder from the top of the project
+  - id: testsel.no-commit
+    description: The project has no commit yet, and SE tests what changed since the last one.
+    remedy: make the first commit, then run se test again
+  - id: testsel.golden.none
+    description: No stored result changed. The test stores none, or it is the same as before.
+    remedy: name a test that stores its result; when such a test fails, it names the command
+  - id: testsel.results.none
+    description: SE has no result of the tests for this state of the project.
+    remedy: run se test, then run the command again
+  - id: testsel.results.unkept
+    description: SE could not store the results of the tests.
+    remedy: check that the disk has room and that you may write in the folder .se, then run the command again
+  - id: release.bad-ask
+    description: A part of SE asked for a release in a form that does not work.
+    remedy: run RUNME setup install, so that all parts of SE have one version
+  - id: release.running
+    description: A release runs already.
+    remedy: wait until it ends; se status shows it
+  - id: release.no-start
+    description: The release could not start.
+    remedy: do what the line says, then run se release again
+  - id: release.bad-status
+    description: SE cannot tell how far the release is.
+    remedy: run se release again
+  - id: release.newer-status
+    description: A newer SE than yours started the release.
+    remedy: update SE, then run se release again
+  - id: release.merge-failed
+    description: Git could not join the main branch and the release branch.
+    remedy: do what the line says, then run se release again
+  - id: testkit.script
+    description: An element made a call that its test does not expect. Only the tests of SE show this.
+    remedy: add the call to the test, or correct the element
+  - id: testkit.hub
+    description: A test names a caller that the wiring does not have, or scripts a reply that does not read. Only the tests of SE show this.
+    remedy: correct the test
+  - id: testkit.port
+    description: An element used the connection of another element. Only the tests of SE show this.
+    remedy: let the element open its own port
+  - id: testkit.refused
+    description: SE refused the call that a test made. Only the tests of SE show this.
+    remedy: read the cause in the line; it is the one that a person would get
+  - id: tests.sandbox.url
+    description: The tests of SE that change a repository run only in the one that is made for them.
+    remedy: give the address of the sandbox repository
+  - id: tests.sandbox.clone
+    description: The copy of the sandbox repository cannot be put back to its start.
+    remedy: delete the copy and clone the sandbox again
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

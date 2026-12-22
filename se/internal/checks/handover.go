@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/state"
 	"se/internal/templates"
@@ -41,10 +40,10 @@ func HandoverRefusal(ps []string) (cause, remedy string) {
 // fewReads is how many changed files Views reads before it asks Git which of them are staged.
 const fewReads = 20
 
-// Views gives the refusal of the git commit of the shell line rd that takes a file which SE derived (PS2.4), or nil.
+// Views gives the cause and the remedy of the git commit of the shell line rd that takes a file which SE derived (PS2.4), or "".
 // untracked and changed are the files that are not committed, as VersionControl.Uncommitted gives them. A commit takes
 // what is staged and what the line names; any other file, also a derived one that Git holds, does not stop it.
-func Views(x sio.IO, untracked, changed []string, rd line.Reading) (*msg.Refusal, error) {
+func Views(x sio.IO, untracked, changed []string, rd line.Reading) (cause, remedy string, err error) {
 	var takes, rest []string
 	for _, p := range untracked {
 		if templates.Viewable(p) && line.Takes(rd.Adds, p) {
@@ -60,12 +59,14 @@ func Views(x sio.IO, untracked, changed []string, rd line.Reading) (*msg.Refusal
 			rest = append(rest, p)
 		}
 	}
-	if len(rest) > fewReads || templates.Home(x.Files, rest) != nil { // else no start of Git: none of them is a view
+	among, _ := templates.Home(x.Files, rest)
+	if len(rest) > fewReads || among != "" { // else no start of Git: none of them is a view
 		staged, err := x.VCS.Staged()
 		if err != nil {
-			return nil, err
+			return "", "", err
 		}
 		takes = append(takes, slices.DeleteFunc(rest, func(p string) bool { return !slices.Contains(staged, p) })...)
 	}
-	return templates.Home(x.Files, takes), nil
+	cause, remedy = templates.Home(x.Files, takes)
+	return cause, remedy, nil
 }

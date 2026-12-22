@@ -547,9 +547,6 @@ func WingetID(pkg string) string {
 	return pkg
 }
 
-// Unanswered is the ID of the refusal of a call that got no answer: nobody answers the request, or not in time.
-const Unanswered = "hub.unanswered"
-
 // The variables that tie a program to a person's hub.
 const (
 	HubTokenEnv     = "SE_WORKSPACE_TOKEN" // the token of the workspace

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -88,6 +89,7 @@ func expectations() map[string]string {
 		"se-009":           "the suite of the OS door passes on this machine",
 		"ids-001":          "each ID names one item of the project",
 		"ids-002":          "each item ID was taken from the ID service (se id)",
+		ErrRule:            "each error of SE has an ID that a manifest declares, and a remedy",
 		"issuerefs.defers": "the repository reads without the issues: no sentence sends the reader to an issue",
 		"issuerefs.bare":   "the repository reads without the issues: no sentence, list item or cell is only an issue reference",
 	}
@@ -104,16 +106,16 @@ func Expectation(rule string) (string, bool) {
 func Shape(f Finding) (msg.Finding, error) {
 	e, ok := Expectation(f.Rule)
 	if !ok {
-		return msg.Finding{}, &msg.Refusal{
-			Cause:       "the rule " + f.Rule + " has no expectation",
-			Expectation: "each rule of checks/check.go levels() has one line in expectations() (CK1.1)",
-			Remedy:      "add the line of " + f.Rule + " to expectations() in se/internal/checks/finding.go"}
+		return msg.Finding{}, msg.Refuse(errid.ChecksFindingRule,
+			"the rule "+f.Rule+" has no expectation",
+			"each rule of checks/check.go levels() has one line in expectations() (CK1.1)",
+			"add the line of "+f.Rule+" to expectations() in se/internal/checks/finding.go")
 	}
 	if strings.TrimSpace(f.Cause) == "" {
-		return msg.Finding{}, &msg.Refusal{
-			Cause:       "the finding of " + f.Rule + " on " + f.Path + " has no cause: it closes the rule's findings",
-			Expectation: "an open finding with a cause",
-			Remedy:      "drop the open findings of the rule on the path instead of shaping it"}
+		return msg.Finding{}, msg.Refuse(errid.ChecksFindingClosed,
+			"the finding of "+f.Rule+" on "+f.Path+" has no cause: it closes the rule's findings",
+			"an open finding with a cause",
+			"drop the open findings of the rule on the path instead of shaping it")
 	}
 	remedy := f.Remedy
 	if strings.TrimSpace(remedy) == "" {
@@ -153,10 +155,10 @@ func messages(name string, fs []msg.Finding) ([]msg.Message, error) {
 	for i := range fs {
 		f := fs[i]
 		if seen[f.ID] {
-			return nil, &msg.Refusal{
-				Cause:       "two findings have the id " + f.ID,
-				Expectation: name + " is a set keyed by id",
-				Remedy:      "give each finding its own id: a line or a part (checks.ID)"}
+			return nil, msg.Refuse(errid.ChecksFindingTwice,
+				"two findings have the id "+f.ID,
+				name+" is a set keyed by id",
+				"give each finding its own id: a line or a part (checks.ID)")
 		}
 		seen[f.ID] = true
 		ms = append(ms, &f)

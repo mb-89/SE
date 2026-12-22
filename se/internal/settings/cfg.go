@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	"se/internal/items/filter"
 	"se/internal/msg"
 )
@@ -79,8 +80,8 @@ func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 		err = filter.Check(n)
 	}
 	if err != nil {
-		return nil, &msg.Refusal{Cause: "the query " + query + " cannot be read: " + err.Error(),
-			Expectation: "a key, a key pattern with *, or a filter", Remedy: "give a key; se cfg get '*' lists them"}
+		return nil, msg.Refuse(errid.SettingsQuery, "the query "+query+" cannot be read: "+err.Error(),
+			"a key, a key pattern with *, or a filter", "give a key; se cfg get '*' lists them")
 	}
 	run := filter.NewRunner(n)
 	return pick(func(s *msg.Settings) bool { ok, err := run.Match(row{s}); return ok && err == nil }), nil
@@ -91,8 +92,8 @@ func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 func (o *Service) noKey(ss []*msg.Settings, query string, near []*msg.Settings) error {
 	const want = "a key that a manifest declares"
 	if o.Elsewhere != nil && o.Elsewhere(query) {
-		return &msg.Refusal{Cause: "se cfg does not have the key " + query + ": an older part of SE reads it", Expectation: want,
-			Remedy: "run se config show " + query + ", or se config set " + query + ` <value> --project --reason "<why>" in the shell`}
+		return msg.Refuse(errid.SettingsKeyOld, "se cfg does not have the key "+query+": an older part of SE reads it", want,
+			"run se config show "+query+", or se config set "+query+` <value> --project --reason "<why>" in the shell`)
 	}
 	var keys, names []string
 	for _, s := range ss {
@@ -111,7 +112,7 @@ func (o *Service) noKey(ss []*msg.Settings, query string, near []*msg.Settings) 
 	if len(names) > 0 {
 		remedy = "give one of these keys: " + strings.Join(names, ", ")
 	}
-	return &msg.Refusal{Cause: "no setting has the key " + query, Expectation: want, Remedy: remedy}
+	return msg.Refuse(errid.SettingsKeyUnknown, "no setting has the key "+query, want, remedy)
 }
 
 // messages gives ss as messages.
@@ -156,28 +157,28 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	project, file := r.Args["scope"] == FromProject, ChatFile(r.Session)
 	switch {
 	case project && (r.Actor != "person" || r.Proof == ""):
-		return nil, &msg.Refusal{Cause: "a project setting is set in the shell",
-			Expectation: "the person sets a project setting",
-			Remedy:      "type se cfg set ... --project in the shell"}
+		return nil, msg.Refuse(errid.SettingsPersonOnly, "a project setting is set in the shell",
+			"the person sets a project setting",
+			"type se cfg set ... --project in the shell")
 	case r.Actor != "person":
-		return nil, &msg.Refusal{Cause: "only the person changes settings (C39)", Expectation: "a set that the person typed",
-			Remedy: fmt.Sprintf(`ask the person to type /se:cfg set %s %v --why "<why>" in this chat, or se cfg set with --project in the shell`, key, r.Args["value"])}
+		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person changes settings (C39)", "a set that the person typed",
+			fmt.Sprintf(`ask the person to type /se:cfg set %s %v --why "<why>" in this chat, or se cfg set with --project in the shell`, key, r.Args["value"]))
 	case !project && file == "":
-		return nil, &msg.Refusal{Cause: "the shell has no chat; give --project", Expectation: "a chat setting comes from a chat",
-			Remedy: "give --project, or type the command in the chat"}
+		return nil, msg.Refuse(errid.SettingsNoChat, "the shell has no chat; give --project", "a chat setting comes from a chat",
+			"give --project, or type the command in the chat")
 	case project && why == "":
-		return nil, &msg.Refusal{Cause: "a project setting needs its reason", Expectation: "a set with --why",
-			Remedy: `type it again with --why "<why>"`}
+		return nil, msg.Refuse(errid.SettingsNoReason, "a project setting needs its reason", "a set with --why",
+			`type it again with --why "<why>"`)
 	}
 	now := o.files()
 	if len(now) == 0 {
-		return nil, &msg.Refusal{Cause: "this folder is no SE project: SE keeps no settings here",
-			Expectation: ProjectFile + " at the top of the project, with the key project:", Remedy: "se new makes it an SE project"}
+		return nil, msg.Refuse(errid.SettingsNoProject, "this folder is no SE project: SE keeps no settings here",
+			ProjectFile+" at the top of the project, with the key project:", "se new makes it an SE project")
 	}
 	for _, f := range now { // an edit of a file that does not read would drop what the person wrote
 		if _, probs := parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {
-			return nil, &msg.Refusal{Cause: f.path + " does not read as settings", Expectation: "a settings file in YAML",
-				Remedy: "fix " + f.path + " first; se status W names the line"}
+			return nil, msg.Refuse(errid.SettingsFileForm, f.path+" does not read as settings", "a settings file in YAML",
+				"fix "+f.path+" first; se status W names the line")
 		}
 	}
 	l, err := o.layers(now)
@@ -192,9 +193,9 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	case len(matched) == 0, matched[0].Key != key && keyChars(key) && !strings.Contains(key, "*"):
 		return nil, o.noKey(ss, key, matched) // a bare word is a filter too, and it names no setting the person means
 	case len(matched) > 1 && !batch:
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("the key matches %d settings and a batch write needs --batch", len(matched)),
-			Expectation: "a key that matches more than one setting comes with --batch",
-			Remedy:      "give --batch, or a key that matches one setting"}
+		return nil, msg.Refuse(errid.SettingsKeyMany, fmt.Sprintf("the key matches %d settings and a batch write needs --batch", len(matched)),
+			"a key that matches more than one setting comes with --batch",
+			"give --batch, or a key that matches one setting")
 	}
 	values := make([]*yaml.Node, len(matched))
 	params := map[string]Param{}
@@ -206,8 +207,8 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		p := params[s.Key]
 		guards = guards || p.Guard
 		if p.Guard && why == "" { // also for the default: the contract gives every guard set its reason
-			return nil, &msg.Refusal{Cause: "the guard " + s.Key + " needs a reason", Expectation: "a set of a guard with --why",
-				Remedy: `type it again with --why "<why>"`}
+			return nil, msg.Refuse(errid.SettingsNoReason, "the guard "+s.Key+" needs a reason", "a set of a guard with --why",
+				`type it again with --why "<why>"`)
 		}
 		v, refused := p.take(typed(p, r.Args["value"]), why, "se cfg set")
 		if refused != nil {

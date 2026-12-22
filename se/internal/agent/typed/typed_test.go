@@ -158,7 +158,7 @@ func TestRefusalIsShown(t *testing.T) {
 type failing struct{}
 
 func (failing) Port(string) (sio.HubPort, error) {
-	return nil, &msg.Refusal{Cause: "the hub does not start", Expectation: "a running hub", Remedy: "run se once"}
+	return nil, msg.Refuse(nil, "the hub does not start", "a running hub", "run se once")
 }
 func (failing) Close() {}
 

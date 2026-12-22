@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
@@ -104,9 +105,9 @@ type ProcessFault struct{ Path, Cause, Remedy string }
 
 func (e ProcessFault) Error() string { return e.Path + ": " + e.Cause }
 
-// Refusal gives the cause and the remedy of the refusal (C43).
-func (e ProcessFault) Refusal() (cause, remedy string) {
-	return e.Path + " cannot be read (" + e.Cause + ")", e.Remedy + "; then run the command again"
+// Refusal gives the ID, the cause and the remedy of the refusal (C43).
+func (e ProcessFault) Refusal() (id errid.ID, cause, remedy string) {
+	return errid.StateProcess, e.Path + " cannot be read (" + e.Cause + ")", e.Remedy + "; then run the command again"
 }
 
 // findingCause is the cause of a finding of the load, with its line.
