@@ -75,6 +75,42 @@ func TestGuardOutsideJudgedByItsRepository(t *testing.T) {
 	}
 }
 
+// The repository of the target judges a write, also when the call's own folder is no SE project (a foreign repository,
+// or none): the settings of an SE project stay the person's. All other calls there pass, and SE writes nothing (C13).
+func TestGuardFromAForeignFolder(t *testing.T) {
+	for _, repo := range []bool{true, false} {
+		x, tree := outsideWorld(t, "{}\n")
+		tree.Delete("se.yaml")
+		if !repo {
+			x.VCS = vcs.NewFake(tree)
+		}
+		for _, c := range []struct{ p, want string }{
+			{"/w/other/se.yaml", "refuse C04"},
+			{"/w/other/.se/sessions/c1.yaml", "refuse C04"},
+			{"/w/other/notes/a.md", "allow"},
+			{"/w/flow/se.yaml", "allow"},
+			{"/w/proj/se.yaml", "allow"}, // the folder's own: it is no SE project
+			{"/etc/hosts", "allow"},
+		} {
+			for _, tool := range []string{"Write", "Bash"} {
+				if got := kind(guardWrite(x, tool, c.p)); got != c.want {
+					t.Errorf("repo %v: %s %s: %s, want %s", repo, tool, c.p, got, c.want)
+				}
+			}
+		}
+		for line, want := range map[string]string{"cp x ../other/se.yaml": "refuse C04", "cd /w/other && cp /tmp/x se.yaml": "refuse C04",
+			"git push -f": "allow", "se hook prompt": "allow"} {
+			args, _ := json.Marshal(map[string]string{"command": line})
+			if got := kind(Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})); got != want {
+				t.Errorf("repo %v: %s: %s, want %s", repo, line, got, want)
+			}
+		}
+		if _, err := tree.Read(".se/op.log"); err == nil {
+			t.Error("the guard wrote the op log in a foreign project")
+		}
+	}
+}
+
 // #2943: the rule is the sentinel rule files.outside; its level guard.files.outside in se.yaml switches it: off lets
 // every write through (logged), warn lets it through with a warning. A level that is no level is block. A refusal of
 // the lists (the project's settings) stays whatever the level.
