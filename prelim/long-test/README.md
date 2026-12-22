@@ -56,5 +56,5 @@ change 8 bends change 1.
 
 ## Round 4
 
-`PASS-MARK-4.md` says what would show that the program is not needed. It was committed before the first run. `chain3.py` runs
+`RESULTS-4.md` holds round 4. `PASS-MARK-4.md` says what would show that the program is not needed. It was committed before the first run. `chain3.py` runs
 it, with `MODEL`, `EDITS`, `RECORD`, `LAST` and `LABEL` in the environment.
