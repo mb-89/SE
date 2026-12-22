@@ -9,4 +9,7 @@ tags: [gate-prep]
 2. Run the review rounds on your own work, and repair each finding.
 3. Remove what no reader needs, and each fact that stands twice. No draft stays.
 4. Check that a fresh agent can go on from the written outputs alone.
-5. List each item with a link to the output that shows it. Then the gate starts a reviewer with a fresh context.
+5. End the preparation with `se`: SE names each open note. Give each one its answer, with the person, in the file that SE
+   names. An open question goes to the reviewer: name its note in the section Handover.
+6. List each point of an earlier gate for this chapter in a section "Points from earlier chapters": done, dropped or open.
+7. List each item with a link to the output that shows it. Then the gate starts a reviewer with a fresh context.

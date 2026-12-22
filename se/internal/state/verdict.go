@@ -11,9 +11,9 @@ import (
 )
 
 // Verdict records the verdict of the person on a gate (F61.d, Q9.b): a commit with the verdict, the name of the person
-// from Git's identity and the fixes. Then it pushes the branch (F4.b): a push that fails is a warning, and the verdict
+// from Git's identity, the fixes and the answers for the backlogged items. Then it pushes the branch (F4.b): a push that fails is a warning, and the verdict
 // stands. It is the one writer. The caller has asked who acts: only a person gives a verdict (F64).
-func Verdict(x sio.IO, gate, word string, fixes []string) cli.Answer {
+func Verdict(x sio.IO, gate, word string, fixes []string, backlog []wstate.Answer) cli.Answer {
 	model, step, refused := stepFor(x, gate, "se "+gate)
 	if refused != nil {
 		return *refused
@@ -44,7 +44,7 @@ func Verdict(x sio.IO, gate, word string, fixes []string) cli.Answer {
 	if name == "" {
 		return cli.Refuse("Git has no name for you, so the verdict would name nobody", cli.IdentityRemedy)
 	}
-	v := wstate.Verdict{Word: word, By: name, Fixes: fixes}
+	v := wstate.Verdict{Word: word, By: name, Fixes: fixes, Backlog: backlog}
 	if err := record(x, model, step, v); err != nil {
 		return cli.Fail("the verdict could not be committed ("+err.Error()+")", "se "+gate+" again")
 	}
@@ -77,6 +77,9 @@ func record(x sio.IO, model []Step, gate Step, v wstate.Verdict) error {
 	ts := append(trailers(gate.ID, hash), sio.Trailer{Key: wstate.TrailerVerdict, Value: v.Line()})
 	for _, f := range v.Fixes {
 		ts = append(ts, sio.Trailer{Key: wstate.TrailerFix, Value: strings.Join(strings.Fields(f), " ")})
+	}
+	for _, a := range v.Backlog {
+		ts = append(ts, sio.Trailer{Key: wstate.TrailerBacklog, Value: a.Text()})
 	}
 	if v.Of != "" {
 		ts = append(ts, sio.Trailer{Key: wstate.TrailerOf, Value: v.Of})

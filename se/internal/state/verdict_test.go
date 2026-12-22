@@ -82,7 +82,7 @@ func TestALineInTheReportPassesNoGate(t *testing.T) {
 // F61.d: each of the three verdicts to its end, with the second gate after a failed one.
 func TestThreeVerdicts(t *testing.T) {
 	x, tree, _ := chapter(t, "Verdict: passed, by the reviewer")
-	if a := Verdict(x, "gate-1", "passed", nil); a.Kind != cli.Done || !strings.Contains(a.Result, "gate-1: passed, by Kim") {
+	if a := Verdict(x, "gate-1", "passed", nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "gate-1: passed, by Kim") {
 		t.Fatalf("%+v", a)
 	}
 	stands(t, x, "passed", wstate.GatePassed, "2.1", "")
@@ -92,7 +92,7 @@ func TestThreeVerdicts(t *testing.T) {
 	stands(t, x, "handed over again", wstate.GateOpen, "gate-1", "older than the gate preparation")
 
 	x, tree, _ = chapter(t, "Verdict: failed, by the reviewer")
-	if a := Verdict(x, "gate-1", "failed", nil); a.Kind != cli.Done {
+	if a := Verdict(x, "gate-1", "failed", nil, nil); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	stands(t, x, "failed", wstate.GateFailed, "1.2", "repair the chapter")
@@ -101,13 +101,13 @@ func TestThreeVerdicts(t *testing.T) {
 	stands(t, x, "repaired", wstate.GateOpen, "gate-1", "older than the gate preparation")
 	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second review.\n\nVerdict: passed, by the reviewer\n")
 	stands(t, x, "the second report", wstate.GateOpen, "gate-1", "proposes: passed")
-	if a := Verdict(x, "gate-1", "passed", nil); a.Kind != cli.Done {
+	if a := Verdict(x, "gate-1", "passed", nil, nil); a.Kind != cli.Done {
 		t.Fatalf("the second verdict: %+v", a)
 	}
 	stands(t, x, "the second verdict", wstate.GatePassed, "2.1", "")
 
 	x, tree, g := chapter(t, "Verdict: passed with fixes, by the reviewer\nFix: name the unit in ch1/a/a.md\n- Fix: spell the title right")
-	if a := Verdict(x, "gate-1", "passed with fixes", []string{"name the unit in ch1/a/a.md", "spell the title right"}); a.Kind != cli.Done {
+	if a := Verdict(x, "gate-1", "passed with fixes", []string{"name the unit in ch1/a/a.md", "spell the title right"}, nil); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	stands(t, x, "passed with fixes", wstate.GatePassed, "1.2", "name the unit in ch1/a/a.md; spell the title right")
@@ -127,7 +127,7 @@ func TestThreeVerdicts(t *testing.T) {
 // Q9.b: the record holds who and when, from Git and its clock, and each fix.
 func TestVerdictHoldsWhoAndWhen(t *testing.T) {
 	x, _, g := chapter(t, "Verdict: passed with fixes, by Robin\nFix: one\nFix: two words")
-	if a := Verdict(x, "gate-1", "passed with fixes", []string{"one", "two words"}); a.Kind != cli.Done {
+	if a := Verdict(x, "gate-1", "passed with fixes", []string{"one", "two words"}, nil); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	st, err := ReadStatus(x)
@@ -144,7 +144,7 @@ func TestVerdictIsRefused(t *testing.T) {
 	refused := func(what string, x sio.IO, g *vcs.Fake, cause, gate, word string, fixes ...string) {
 		t.Helper()
 		was, _ := g.Head("HEAD")
-		a := Verdict(x, gate, word, fixes)
+		a := Verdict(x, gate, word, fixes, nil)
 		if now, _ := g.Head("HEAD"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, cause) || a.Note.Remedy == "" || now.ID != was.ID {
 			t.Errorf("%s: %+v; want refused with %q and no commit", what, a, cause)
 		}
@@ -158,7 +158,7 @@ func TestVerdictIsRefused(t *testing.T) {
 	}
 	refused("no name", x, g, "Git has no name", "gate-1", "passed")
 	_ = g.SetIdentity("Kim", "kim@example.com")
-	if a := Verdict(x, "gate-1", "passed", nil); a.Kind != cli.Done {
+	if a := Verdict(x, "gate-1", "passed", nil, nil); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	refused("a second one", x, g, "has its verdict: passed, by Kim", "gate-1", "failed")
@@ -169,7 +169,7 @@ func TestVerdictIsRefused(t *testing.T) {
 // F4.b: the verdict goes to the remote; with no remote it stands, and SE warns.
 func TestVerdictPushes(t *testing.T) {
 	x, _, _ := chapter(t, "Verdict: passed, by the reviewer")
-	if a := Verdict(x, "gate-1", "passed", nil); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "remote") {
+	if a := Verdict(x, "gate-1", "passed", nil, nil); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "remote") {
 		t.Errorf("no remote: %+v", a)
 	}
 	x, _, g := chapter(t, "Verdict: passed, by the reviewer")
@@ -180,7 +180,7 @@ func TestVerdictPushes(t *testing.T) {
 	if err := g.Push("origin", "main"); err != nil {
 		t.Fatal(err)
 	}
-	a := Verdict(x, "gate-1", "passed", nil)
+	a := Verdict(x, "gate-1", "passed", nil, nil)
 	head, _ := g.Head("HEAD")
 	if far, err := g.Head("refs/remotes/origin/work"); a.Kind != cli.Done || len(a.Warnings) > 0 || err != nil || far.ID != head.ID {
 		t.Errorf("%+v; the remote has %s %v, want %s", a, far.ID, err, head.ID)

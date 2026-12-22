@@ -28,7 +28,8 @@ func itemsIn(f sio.Files, p string) ([]state.Item, error) {
 		if !strings.HasSuffix(p, ".md") || keys["id"] == "" {
 			return nil, nil
 		}
-		return []state.Item{{ID: keys["id"], Kind: keys["kind"], Gate: keys["gate"], Path: p, Traces: state.List(keys["traces"])}}, nil
+		return []state.Item{{ID: keys["id"], Kind: keys["kind"], Gate: keys["gate"], Path: p,
+			Title: keys["title"], State: keys["state"], Reason: keys["reason"], Traces: state.List(keys["traces"])}}, nil
 	}
 	names, err := f.List(p)
 	if errors.Is(err, sio.ErrNotFound) {

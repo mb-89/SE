@@ -27,16 +27,72 @@ const (
 	TrailerVerdict = "SE-Verdict"
 	TrailerFix     = "SE-Fix"
 	TrailerOf      = "SE-Verdict-Of"
+	TrailerBacklog = "SE-Backlog" // the answer of the person for a backlogged item: "keep F12 <file>" or "work F12 <file>"
 )
 
 // Verdict is the verdict of the person on a gate: the word, the name, the fixes, and its commit with its time.
 type Verdict struct {
 	Word, By string
 	Fixes    []string
+	Backlog  []Answer // the answer for each backlogged item
 	Commit   string
 	At       time.Time
 	Of       string // the commit of the person's own verdict that this one carries on; "": it is that one
 }
+
+// Answer is what the person said of a backlogged item at a gate (F53.d): keep it backlogged, or work on it.
+type Answer struct {
+	Item, Path string
+	Work       bool
+}
+
+// Text gives the answer as the value of its trailer.
+func (a Answer) Text() string {
+	word := "keep"
+	if a.Work {
+		word = "work"
+	}
+	return word + " " + a.Item + " " + a.Path
+}
+
+// answerOf reads the value of the trailer of an answer.
+func answerOf(value string) (Answer, bool) {
+	word, rest, _ := strings.Cut(value, " ")
+	id, p, ok := strings.Cut(rest, " ")
+	return Answer{Item: id, Path: p, Work: word == "work"}, ok && (word == "work" || word == "keep")
+}
+
+// Backlogged says whether the text of an item's file says that it is in the backlog.
+func Backlogged(text string) bool {
+	head, _, ok := strings.Cut(strings.TrimPrefix(strings.ReplaceAll(text, "\r\n", "\n"), "---\n"), "\n---")
+	return ok && backlogState.MatchString(head)
+}
+
+var backlogState = regexp.MustCompile(`(?m)^state:\s*backlogged\s*$`)
+
+// Point is an open point of a report: an item OP1 with its text, and the place it goes to ("To: chapter 6").
+type Point struct{ ID, Text, To string }
+
+// Points gives the open points of a report, its items "- OP1: ... To: ...".
+func Points(text string) []Point {
+	to := []msg.Named{{Name: "To"}}
+	var out []Point
+	for _, id := range itemIDs(text, "OP") {
+		body := item(text, "OP", id)
+		out = append(out, Point{ID: id, Text: strings.TrimSpace(body), To: strings.TrimSpace(label(body, "To", to))})
+	}
+	return out
+}
+
+// Chapter gives the chapter that the point goes to, or "".
+func (p Point) Chapter() string {
+	if m := toChapter.FindStringSubmatch(p.To); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+var toChapter = regexp.MustCompile(`(?i)^\W*chapter\s+([0-9]+)\b`)
 
 // Line gives the verdict as a line of text: "passed, by Kim".
 func (v Verdict) Line() string { return v.Word + ", by " + v.By }
@@ -123,6 +179,9 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 				for _, t := range c.Trailers {
 					if t.Key == TrailerFix {
 						v.Fixes = append(v.Fixes, t.Value)
+					}
+					if a, ok := answerOf(t.Value); ok && t.Key == TrailerBacklog {
+						v.Backlog = append(v.Backlog, a)
 					}
 				}
 			}

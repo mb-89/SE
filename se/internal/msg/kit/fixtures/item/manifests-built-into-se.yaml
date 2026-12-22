@@ -1876,6 +1876,7 @@
       - path: skills/.gitkeep
       - format: madr/4
         path: docs/decisions/
+      - path: docs/gates/
       - items: true
         path: docs/
         remedy: write under docs/, outside docs/findings/ and docs/retro/
@@ -2135,7 +2136,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 9bbb80ca1f9e
+  hash: 8c470c5fb408
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
