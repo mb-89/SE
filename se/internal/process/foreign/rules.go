@@ -33,9 +33,6 @@ func AgentFiles() []string {
 // GuideDirs are the folders in which a Git forge looks for a guide of contribution, a file CONTRIBUTING*.
 func GuideDirs() []string { return []string{".", ".github", "docs"} }
 
-// InIF9 says whether IF9 allows the read of p: an agent file, a guide, or a folder of guides.
-func InIF9(p string) bool { return slices.Contains(GuideDirs(), p) || written(p) }
-
 // written says whether the file p holds written rules.
 func written(p string) bool {
 	return slices.Contains(AgentFiles(), p) ||

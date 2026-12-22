@@ -68,20 +68,12 @@ func TestReadsStayWithinIF9(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range r.reads {
-		if !foreign.InIF9(p) {
-			t.Errorf("read %s: outside IF9", p)
-		}
+	if want := []string{".", ".github", "docs"}; !slices.Equal(r.reads, want) {
+		t.Errorf("read %v, want the folders of IF9 %v", r.reads, want)
 	}
 	want := []string{"AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", ".github/copilot-instructions.md", "docs/contributing-code.md"}
 	if !slices.Equal(rules.Written, want) {
 		t.Errorf("Written %v, want %v", rules.Written, want)
-	}
-	for p, in := range map[string]bool{"AGENTS.md": true, "docs/CONTRIBUTING.md": true, "docs": true, ".": true,
-		"main.go": false, ".env": false, "docs/AGENTS.md": false, "src": false, "src/CONTRIBUTING.md": false} {
-		if foreign.InIF9(p) != in {
-			t.Errorf("InIF9(%s) is %v", p, !in)
-		}
 	}
 }
 
