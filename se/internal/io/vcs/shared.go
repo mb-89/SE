@@ -2,6 +2,7 @@ package vcs
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -23,14 +24,15 @@ type facts struct {
 	heads  map[string]sio.Commit // the commit that Head gave last for a ref
 	told   []answer              // the last answers of history, the newest last
 	asks   map[string]*ask       // what a part asks git now
-	files  map[string]listed     // the files of the commit that Files read last, by the local paths that it leaves out
+	files  map[string]listed     // what Files gave last, by the part of a tree that it read and the local paths that it leaves out
 	looks  map[string]*looking   // the looks at the working tree, by the paths that they leave out
 }
 
-// listed are the files of one commit, as Files gave them last.
+// listed are the files of the commit id, or of a part of it, as Files gave them last. err says that it has no such part.
 type listed struct {
 	id    string
 	files []string
+	err   error
 }
 
 // ask is a question that git answers now. said and err hold once done is closed.
@@ -134,18 +136,44 @@ func (f *facts) headOf(id string) (sio.Commit, bool) {
 	return sio.Commit{}, false
 }
 
-// filesOf gives the files of the commit id when they were the last ones that Files read.
-func (f *facts) filesOf(id string, local []string) ([]string, bool) {
+// filesOf gives what Files gave last for asked, "" for a whole commit, when that was the commit id. A list of the whole
+// commit tells of the path below, too, when it leaves out nothing there.
+func (f *facts) filesOf(id, asked, below string, local []string) (listed, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	l, ok := f.files[strings.Join(local, "\x00")]
-	return slices.Clone(l.files), ok && l.id == id
+	if l := f.files[listKey(asked, local)]; l.id == id {
+		return listed{id, slices.Clone(l.files), l.err}, true
+	}
+	for key, l := range f.files {
+		whole, ok := strings.CutPrefix(key, listKey("", nil))
+		if !ok || asked == "" || l.id != id || len(local) > 0 || len(about(strings.Split(whole, "\x00"), below)) > 0 {
+			continue
+		}
+		fs := slices.DeleteFunc(slices.Clone(l.files), func(p string) bool { return p != below && !strings.HasPrefix(p, below+"/") })
+		if len(fs) == 0 {
+			return listed{id, nil, fmt.Errorf("%s: %w", asked, sio.ErrNotFound)}, true
+		}
+		return listed{id, fs, nil}, true
+	}
+	return listed{}, false
 }
 
-func (f *facts) keepFiles(id string, local, fs []string) {
+func (f *facts) keepFiles(asked string, local []string, l listed) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.files[strings.Join(local, "\x00")] = listed{id, slices.Clone(fs)}
+	l.files = slices.Clone(l.files)
+	f.files[listKey(asked, local)] = l
+}
+
+func listKey(asked string, local []string) string {
+	return asked + "\x00" + strings.Join(local, "\x00")
+}
+
+// about gives those of the local paths that hold the path below or are in it.
+func about(local []string, below string) []string {
+	return slices.DeleteFunc(slices.Clone(local), func(p string) bool {
+		return !files.IsLocal([]string{p}, below) && !strings.HasPrefix(p, below+"/")
+	})
 }
 
 // tree is how the working tree is: the paths that Git tracks and that differ from the commit HEAD, and those that it does

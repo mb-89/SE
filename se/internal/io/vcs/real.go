@@ -699,6 +699,9 @@ func (r *Real) Untracked() ([]string, error) {
 }
 
 func (r *Real) Unmerged() ([]string, error) {
+	if _, err := r.where(); err != nil {
+		return nil, err // git diff itself would compare two files, with no repository
+	}
 	u, err := r.git("", "diff", "--name-only", "-z", "--diff-filter=U")
 	return names(u), err
 }
