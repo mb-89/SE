@@ -316,6 +316,24 @@ func TestNewNamesTheProcess(t *testing.T) {
 	}
 }
 
+// PS6.1: se new --module makes the repository of a module in the shell. A wrong name makes no folder and no repository.
+func TestNewMakesAModule(t *testing.T) {
+	x, tree := world(t, false)
+	for _, words := range [][]string{{"new", "--module", "Demo"}, {"new", "--module"}} {
+		before := tree.Snapshot()
+		if code, _, errs := run(x, "", words...); code != 2 || !strings.Contains(errs, "not a module name") {
+			t.Errorf("se %v: %d %q", words, code, errs)
+		}
+		if _, err := tree.Read("Demo/se.yaml"); err == nil || len(tree.Snapshot()) != len(before) {
+			t.Errorf("se %v wrote files", words)
+		}
+	}
+	code, out, errs := run(x, "", "new", "--module", "demo")
+	if _, err := tree.Read("demo/module.yaml"); err != nil || code != 0 || !strings.Contains(out, "module.yaml, skills/.gitkeep, first commit") {
+		t.Errorf("se new --module demo: %d %q %q, %v", code, out, errs, err)
+	}
+}
+
 // A tool of one evening may be one program at the top: the build takes it, and a change of it is a change of the build. A
 // data file at the top may be the person's own, so the build refuses it.
 func TestAProgramAtTheTopIsTheBuilds(t *testing.T) {

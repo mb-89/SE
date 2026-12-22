@@ -1802,7 +1802,7 @@
  {
   "id": "CT.agent.project/new.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent project/new: Passes on the refusal of error case \"the folder is already a Git repository\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "agent project/new: Takes the answer of example \"a module\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -1812,6 +1812,30 @@
   "run": {
    "args": {
     "case": "CT.agent.project/new.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.project/new.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent project/new: Passes on the refusal of error case \"the folder is already a Git repository\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.project/new.3"
    },
    "call": "pending"
   },
@@ -5426,7 +5450,7 @@
  {
   "id": "CT.shell.project/new.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell project/new: Passes on the refusal of error case \"the folder is already a Git repository\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "shell project/new: Takes the answer of example \"a module\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -5436,6 +5460,30 @@
   "run": {
    "args": {
     "case": "CT.shell.project/new.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.project/new.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell project/new: Passes on the refusal of error case \"the folder is already a Git repository\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.project/new.3"
    },
    "call": "pending"
   },
@@ -11522,7 +11570,7 @@
  {
   "id": "CT.process.project/new.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process project/new: Refuses error case \"the folder is already a Git repository\": a refusal with Q5 that meets the case. Nothing is written",
+  "text": "process project/new: Answers example \"a module\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -11546,7 +11594,7 @@
  {
   "id": "CT.process.project/new.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process project/new: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "process project/new: Refuses error case \"the folder is already a Git repository\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11556,6 +11604,30 @@
   "run": {
    "args": {
     "case": "CT.process.project/new.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.project/new.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process project/new: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.project/new.4"
    },
    "call": "pending"
   },
