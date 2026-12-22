@@ -4,6 +4,8 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+
+	sio "se/internal/io"
 )
 
 func TestRun(t *testing.T) {
@@ -13,7 +15,7 @@ func TestRun(t *testing.T) {
 		env        map[string]string
 		want       string
 	}{
-		{"set by SE_HUB_DIR", "linux", map[string]string{HubDirEnv: "/tmp/h", "XDG_RUNTIME_DIR": "/run/user/1"}, "/tmp/h"},
+		{"set by SE_HUB_DIR", "linux", map[string]string{sio.HubDirEnv: "/tmp/h", "XDG_RUNTIME_DIR": "/run/user/1"}, "/tmp/h"},
 		{"Linux runtime folder", "linux", map[string]string{"XDG_RUNTIME_DIR": "/run/user/1"}, filepath.Join("/run/user/1", "se")},
 		{"Linux without one", "linux", map[string]string{}, filepath.Join("/home/u/.cache", "se", "run")},
 		{"Windows", "windows", map[string]string{"LOCALAPPDATA": `C:\Users\u\AppData\Local`}, filepath.Join(`C:\Users\u\AppData\Local`, "se")},

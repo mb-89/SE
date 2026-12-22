@@ -76,7 +76,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
 // own gives SE's folders on this machine beside the installation: the runtime folder of the hub, the state with the logs
 // and the notes, and the settings. A hub of its own folder (SE_HUB_DIR: a test or development hub) is not the machine's.
 func own(env map[string]string, home string) []string {
-	if env[statedir.HubDirEnv] != "" {
+	if env[sio.HubDirEnv] != "" {
 		return nil
 	}
 	run := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
