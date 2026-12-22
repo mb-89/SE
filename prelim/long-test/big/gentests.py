@@ -103,7 +103,10 @@ NAMES = {1: "emphasis", 2: "literal", 3: "signs", 4: "bullets", 5: "numbered_lis
          27: "number_cell", 28: "table_words", 29: "csv_table", 30: "figure_number", 31: "plain_figure", 32: "picture_name", 33: "picture_words", 34: "note",
          35: "warning", 36: "date", 37: "draft", 38: "robots"}
 
-if __name__ == "__main__":
+
+
+def tests():
+    """The test file of the project: the shown set of the cases."""
     out, used = HEAD, {}
     for r, text, yes, no in cases(SHOWN):
         used[r] = used.get(r, 0) + 1
@@ -125,4 +128,4 @@ if __name__ == "__main__":
 if __name__ == "__main__":
     unittest.main()
 '''
-    open("project/tests/test_need.py", "w", encoding="utf-8").write(out)
+    return out

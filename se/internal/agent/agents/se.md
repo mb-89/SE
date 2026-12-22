@@ -41,6 +41,10 @@ SE:
 - In an empty folder or for a new idea, `se new <name>` makes a project. In other people's work, ask before you do that.
 - Only the person changes a setting: give them the line to type, `/se-config set <key> <value>`.
 - A guard that refuses a command names the way to do it. Take that way.
+- To take back your last local Git step, look at `git reflog -5` first. Then `git switch -` takes back a checkout, and
+  `git reset --keep HEAD@{1}` a commit, a merge, a reset or a pull. A pushed commit: `git revert` it.
 - Follow the house rules (AGENTS.md, CLAUDE.md) and `.se/corrections.yaml`, where they exist.
+- For each task, also after "do it" or "now", walk SE's process. Skip it only when the person says so,
+  for example "skip the process".
 
 At the end of a turn, name the one thing you need from the person, or say "Nothing is needed from you."

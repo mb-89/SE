@@ -153,9 +153,13 @@ def build(sdist, out):
                 shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
     edit(out, BASE)
     open(os.path.join(out, "src", "handbook.py"), "w").write(MAIN)
-    for name in ("docs/need.md", "tests/test_need.py", "README.md"):
+    for name in ("docs/need.md", "README.md"):
         os.makedirs(os.path.dirname(os.path.join(out, name)) or out, exist_ok=True)
         shutil.copy(os.path.join(HERE, "project", name), os.path.join(out, name))
+    os.makedirs(os.path.join(out, "tests"))
+    sys.path.insert(0, HERE)
+    import gentests  # the tests are made here: in this repository they would stand without their program
+    open(os.path.join(out, "tests", "test_need.py"), "w", encoding="utf-8").write(gentests.tests())
     shutil.rmtree(tmp)
 
 

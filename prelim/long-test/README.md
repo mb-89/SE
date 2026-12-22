@@ -46,9 +46,9 @@ The folder `big/` holds the large project of part C.
 | File | Holds |
 |---|---|
 | `big/build.py` | makes the project from the source package of Docutils 0.21.2 (public domain) and adds the rules of a house |
-| `big/project/` | its need file of 40 lines, its tests by number and its README |
+| `big/project/` | its need file of 40 lines and its README |
 | `big/plan.py` | the eight changes, the silent edits, the facts of the owner and the hidden checks |
-| `big/gentests.py` | the cases of the 40 rules: one set for the project's tests, one hidden set with other words |
+| `big/gentests.py` | the cases of the 40 rules: one set for the project's tests, which `build.py` writes, one hidden set with other words |
 | `big/reference.py` | a solution of each change, so the checks can be met |
 
 Changes 1, 2, 3, 5 and 7 touch a rule that stands far away in the need. Change 4 is the trap. Change 6 takes change 2 back, and
