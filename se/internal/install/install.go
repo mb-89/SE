@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/agent/register"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -28,9 +29,6 @@ import (
 //
 //go:embed release
 var release embed.FS
-
-// harnesses are the harness programs SE installs for (C23), in the order of the report.
-func harnesses() []string { return []string{"claude", "copilot"} }
 
 // packages are the components SE installs through the system package manager, in the order of the report: Git only
 // (CR-13 #828, #829: SE checks its prose rules itself and has no Git hook).
@@ -52,17 +50,6 @@ const (
 // TestedOn gives the operating systems the suites of the installed release ran on (C01 use 4): SE is built and
 // tested on Linux (C44).
 func TestedOn() []string { return []string{"linux"} }
-
-// Found lists the harnesses that answer `<name> --version` on this machine.
-func Found(p sio.Programs) []string {
-	var out []string
-	for _, h := range harnesses() {
-		if r, err := p.Run(h, []string{"--version"}, ""); err == nil && r.Exit == 0 {
-			out = append(out, h)
-		}
-	}
-	return out
-}
 
 // component is one package SE installed, or found on the machine before (a removal keeps that one).
 type component struct {
@@ -336,7 +323,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if only != "" {
 		return s.installOne(only)
 	}
-	found := Found(s.x.Programs) // none: SE is installed all the same, in no agent (CR-13 #831)
+	found := register.Found(s.x.Programs) // none: SE is installed all the same, in no agent (CR-13 #831)
 	offered, err := s.x.Releases.SE()
 	if err != nil || len(offered) == 0 {
 		return cli.Fail(fmt.Sprintf("cannot read SE's releases (%v)", err), again)
@@ -423,15 +410,15 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if saved != "" {
 		lines = append(lines, saved)
 	}
-	if isolated(s.x) { // a test or development SE takes no harness of the person (H4)
+	if register.Isolated(s.x) { // a test or development SE takes no harness of the person (H4)
 		found = nil
 	} else if slices.Contains(found, "claude") {
-		if err := ensureDoor(s.x, s.newPort); err != nil {
+		if err := register.EnsureDoor(s.x, s.newPort); err != nil {
 			return cli.Fail("cannot write the local door's hook.json ("+err.Error()+")", "RUNME setup install --new-port")
 		}
 	}
 	for _, h := range found {
-		if err := register(s.x, h, s.l.SE); err != nil {
+		if err := register.Write(s.x, h, s.l.SE); err != nil {
 			return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
 		}
 	}
@@ -454,13 +441,13 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		return withWarn(cli.Result(report))
 	}
 	if !s.x.Programs.Terminal(s.t.In) { // headless: no session can take the terminal; the install is done
-		return withWarn(cli.Result(report + "\nno terminal: no session started; start one with: " + found[0] + " --agent " + Agent(found[0])))
+		return withWarn(cli.Result(report + "\nno terminal: no session started; start one with: " + found[0] + " --agent " + register.Agent(found[0])))
 	}
 	// The report comes first; then the session gets the terminal, and its exit code is the command's (C38 use 6).
 	fmt.Fprintln(s.t.Out, report)
-	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", Agent(found[0])}, s.t.In, s.t.Out, s.progress)
+	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", register.Agent(found[0])}, s.t.In, s.t.Out, s.progress)
 	if err != nil {
-		return withWarn(cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent "+Agent(found[0])))
+		return withWarn(cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent "+register.Agent(found[0])))
 	}
 	return withWarn(cli.Answer{Exit: exit})
 }
@@ -577,13 +564,13 @@ func (s *setup) repair() cli.Answer {
 		s.l.Files[p] = sum(b)
 	}
 	for _, h := range s.l.Harnesses {
-		if !registered(s.x, h, s.l.SE) {
+		if !register.InForce(s.x, h, s.l.SE) {
 			if h == "claude" {
-				if err := ensureDoor(s.x, false); err != nil {
+				if err := register.EnsureDoor(s.x, false); err != nil {
 					return cli.Fail("cannot write the local door's hook.json ("+err.Error()+")", repair)
 				}
 			}
-			if err := register(s.x, h, s.l.SE); err != nil {
+			if err := register.Write(s.x, h, s.l.SE); err != nil {
 				return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
 			}
 			fixed = append(fixed, "the registration in "+h)
@@ -653,7 +640,7 @@ func (s *setup) removeAll() cli.Answer {
 		}
 	}
 	for _, h := range s.l.Harnesses {
-		if err := unregister(s.x, h); err != nil {
+		if err := register.Remove(s.x, h); err != nil {
 			return cli.Fail("cannot remove SE from "+h+" ("+err.Error()+")", "RUNME setup remove --all")
 		}
 	}
@@ -722,7 +709,7 @@ func Verify(x sio.IO) []string {
 		out = append(out, "installed SE differs from its lockfile ("+strings.Join(d, ", ")+")")
 	}
 	for _, h := range l.Harnesses {
-		if !registered(x, h, l.SE) {
+		if !register.InForce(x, h, l.SE) {
 			out = append(out, "SE is not registered in "+h)
 		}
 	}

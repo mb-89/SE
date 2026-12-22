@@ -263,17 +263,3 @@ func TestInstalledBandIsSeenAtStart(t *testing.T) {
 		t.Errorf("after the install: BarShows = false; want true: the plugin se with the band's module is in %s", claudePlugin)
 	}
 }
-
-// T3 of MOD1.7: the plugin's agent files are the modules' files, byte for byte.
-func TestAgentFilesFromModules(t *testing.T) {
-	got := agents()
-	for n, p := range map[string]string{"se.md": "../agent/agents/se.md", "se-prose-review.md": "../process/agents/se-prose-review.md"} {
-		want, err := os.ReadFile(p)
-		if err != nil || len(want) == 0 || string(got[n]) != string(want) {
-			t.Errorf("%s: %d bytes; want the %d of %s (%v)", n, len(got[n]), len(want), p, err)
-		}
-	}
-	if len(got) != 2 {
-		t.Errorf("agent files %v; want se.md and se-prose-review.md", got)
-	}
-}

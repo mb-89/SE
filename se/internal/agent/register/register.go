@@ -1,4 +1,7 @@
-package install
+// Package register writes SE into the harnesses of the machine, takes it out again, and says whether it is in force
+// (C23): for Claude Code the plugin with SE's agents, hooks and tools and the local door's hook.json, for Copilot the
+// agent files. It knows no installer: what installs SE calls it, and the session start asks InForce.
+package register
 
 import (
 	"cmp"
@@ -17,6 +20,20 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/resolve"
 )
+
+// Harnesses are the harness programs SE registers in (C23), in the order of a report.
+func Harnesses() []string { return []string{"claude", "copilot"} }
+
+// Found lists the harnesses that answer `<name> --version` on this machine.
+func Found(p sio.Programs) []string {
+	var out []string
+	for _, h := range Harnesses() {
+		if r, err := p.Run(h, []string{"--version"}, ""); err == nil && r.Exit == 0 {
+			out = append(out, h)
+		}
+	}
+	return out
+}
 
 // Agent gives the name of SE's agent in the harness h: Claude Code names an agent of a plugin <plugin>:<agent>.
 func Agent(h string) string {
@@ -62,8 +79,16 @@ func generated(x sio.IO, version string) (map[string][]byte, error) {
 		return nil, err
 	}
 	return plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Agents: agents(),
-		Hooks: resolve.BuiltinTable().Hooks, Exe: strings.TrimPrefix(Program(x, "se"), "bin/se"),
+		Hooks: resolve.BuiltinTable().Hooks, Exe: exe(x),
 		Door: plugin.Door{Port: c.Port, Token: c.Token}})
+}
+
+// exe gives the ending of a program's file on the machine of x: .exe on Windows.
+func exe(x sio.IO) string {
+	if x.Programs == nil {
+		return ""
+	}
+	return strings.TrimPrefix(x.Programs.File("se"), "se")
 }
 
 // doorPath gives the path of hook.json on the machine of x.
@@ -84,10 +109,10 @@ func readDoor(x sio.IO) (localdoor.Config, error) {
 	return localdoor.Decode(b)
 }
 
-// ensureDoor writes hook.json unless a good one is there (H2, H3): the first free port of the range from the
+// EnsureDoor writes hook.json unless a good one is there (H2, H3): the first free port of the range from the
 // user's start, and a new token, in a file only the user can read. renew takes another port and a new token
 // (--new-port).
-func ensureDoor(x sio.IO, renew bool) error {
+func EnsureDoor(x sio.IO, renew bool) error {
 	old, err := readDoor(x)
 	if err == nil && !renew {
 		return nil
@@ -117,12 +142,12 @@ func ensureDoor(x sio.IO, renew bool) error {
 	return nil
 }
 
-// isolated says whether this is a test or development SE (SE_HUB_DIR set): it writes no harness file (H4).
-func isolated(x sio.IO) bool { return x.Env[localdoor.HubDirEnv] != "" }
+// Isolated says whether this is a test or development SE (SE_HUB_DIR set): it writes no harness file (H4).
+func Isolated(x sio.IO) bool { return x.Env[localdoor.HubDirEnv] != "" }
 
-// register writes the files of SE at version for the harness h: for Claude Code the plugin, whole, and no file of an older plugin;
+// Write writes the files of SE at version for the harness h: for Claude Code the plugin, whole, and no file of an older plugin;
 // for Copilot the agent files.
-func register(x sio.IO, h, version string) error {
+func Write(x sio.IO, h, version string) error {
 	if h != "claude" {
 		for name, b := range agents() {
 			if err := x.Files.Write(x.Home+agentDir(h)+name, b, files.Installer); err != nil {
@@ -154,8 +179,8 @@ func register(x sio.IO, h, version string) error {
 	return nil
 }
 
-// unregister removes SE's files for the harness h; the person's own files stay.
-func unregister(x sio.IO, h string) error {
+// Remove removes SE's files for the harness h; the person's own files stay.
+func Remove(x sio.IO, h string) error {
 	if h != "claude" {
 		for name := range agents() {
 			if err := x.Files.Remove(x.Home+agentDir(h)+name, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -190,9 +215,9 @@ func unregister(x sio.IO, h string) error {
 	return nil
 }
 
-// registered says whether SE's files for the harness h are in force: for Claude Code each file of the plugin as it
+// InForce says whether SE's files for the harness h are in force: for Claude Code each file of the plugin as it
 // is generated, and no other file.
-func registered(x sio.IO, h, version string) bool {
+func InForce(x sio.IO, h, version string) bool {
 	if h != "claude" {
 		for name := range agents() {
 			if _, err := x.Files.Read(x.Home + agentDir(h) + name); err != nil {

@@ -3,8 +3,8 @@ package app
 import (
 	"fmt"
 
+	"se/internal/agent/register"
 	"se/internal/cli"
-	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -19,7 +19,7 @@ const showcasePrompt = "The project: a tool that renames photos by the date they
 // (C21 error 4). Where the caller hands no temp folder or no modules of another folder (x.Temp, x.At), the project
 // is made in the working folder.
 func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
-	found := install.Found(x.Programs)
+	found := register.Found(x.Programs)
 	if len(found) == 0 {
 		return cli.Refuse("the showcase needs an agent", "install Claude Code or Copilot, then RUNME setup install")
 	}
@@ -39,7 +39,7 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 	if x.At != nil && folder != name {
 		here = at(x, folder)
 	}
-	agent := install.Agent(found[0])
+	agent := register.Agent(found[0])
 	args := []string{"--agent", agent, showcasePrompt}
 	if found[0] == "copilot" {
 		args = []string{"--agent", agent, "-i", showcasePrompt} // copilot takes a first prompt of a session with -i
