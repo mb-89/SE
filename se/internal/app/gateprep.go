@@ -99,6 +99,13 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	if err != nil {
 		return refuse("its output cannot be read ("+err.Error()+")", "check "+state.Places(s))
 	}
+	unseen, a := followed(x, s, g, model, text)
+	if a != nil {
+		return nil, a
+	}
+	if unseen != nil {
+		same = func(a cli.Answer) cli.Answer { return a.Warn(unseen.Cause, unseen.Remedy) }
+	}
 	if lack, err := earlier(x, model, chapterOf(g), text); err != nil {
 		return refuse("the reports of the earlier gates cannot be read ("+err.Error()+")", "check their folders")
 	} else if len(lack) > 0 {
@@ -156,7 +163,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		return same, nil
 	}
 	return func(a cli.Answer) cli.Answer {
-		if a.Kind != cli.Done {
+		if a = same(a); a.Kind != cli.Done {
 			return a
 		}
 		if err := settle(); err != nil {

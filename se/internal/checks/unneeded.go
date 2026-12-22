@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -222,4 +223,29 @@ func once(ids []string) []string {
 		}
 	}
 	return out
+}
+
+// Orphan is what no requirement needs any more: its name, its file, and why.
+type Orphan struct{ Name, Path, Why string }
+
+// Orphans gives what no requirement needs any more, for the preparation of a gate (F61.h). It gives none while a look at a
+// changed text is open: the rework can give one of them its link back.
+func Orphans(x sio.IO) ([]Orphan, error) {
+	open, err := Looks(x)
+	if err != nil || len(open) > 0 {
+		return nil, err
+	}
+	t := newRun(x)
+	g := t.graph()
+	if t.broken != nil {
+		return nil, t.broken
+	}
+	if t.index != nil { // then nobody knows what is gone
+		return nil, t.index
+	}
+	var out []Orphan
+	for _, u := range unneeded(g) {
+		out = append(out, Orphan{u.Node.ID, u.Node.Path, u.why()})
+	}
+	return out, nil
 }
