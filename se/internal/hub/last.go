@@ -51,7 +51,7 @@ func leaves(raw []byte) bool {
 const leaveWait = time.Second
 
 // leave makes b refuse each new ask from outside, and waits for the answers to those it took. The daemon's own parts
-// ask on the subject of the bus alone and still get their answers.
+// ask b with no way over the hub and still get their answers.
 func (b *Bus) leave(c sio.Clock) {
 	b.mu.Lock()
 	b.leaving = true
