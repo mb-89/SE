@@ -182,6 +182,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if b, ok := p.buses[ws]; ok {
+		p.starts.renew(top) // under p.mu, as the first start: no ask reaches the parts of the folder that was there
 		return keptBus{b}, true
 	}
 	open := p.open
@@ -327,16 +328,20 @@ func (keptBus) Close()                                      {}
 
 // starts are the starters that parts gave Host.Each (PS3.7): each runs once for every workspace bus the daemon
 // opens, before the bus is given out, and its stop runs when the daemon ends. They run again when another build resets
-// the values of the workspace: a writer writes only what changed since its last write.
+// the values of the workspace: a writer writes only what changed since its last write. They run again too when the top
+// folder is another one, or becomes or stops being an SE project: a part looks at the folder when it starts. While the
+// folder is gone, no part of the workspace runs.
 type starts struct {
-	mu    sync.Mutex
-	fns   []func(top string, h sio.Hub) func()
-	opens []*opened
+	mu     sync.Mutex
+	fns    []func(top string, h sio.Hub) func()
+	opens  []*opened
+	folder func(top string) string // Doors.Folder; nil: the folder is not followed
 }
 
 // opened is a workspace bus the daemon opened: its top folder, its hub and the stops of its starters.
 type opened struct {
 	top   string
+	stamp string // the stamp of the top folder that the starters saw
 	h     sio.Hub
 	stops []func()
 }
@@ -382,8 +387,32 @@ func (s *starts) again(top string) {
 	}
 }
 
+// renew stops the starters of the workspace of top, "" for each workspace, whose folder is another one now, and runs
+// them anew when there is a folder.
+func (s *starts) renew(top string) {
+	if s.folder == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, o := range s.opens {
+		if top != "" && o.top != top {
+			continue
+		}
+		if now := s.folder(o.top); now != o.stamp {
+			o.stop()
+			if o.stamp = now; now != "" {
+				s.start(o)
+			}
+		}
+	}
+}
+
 // start runs every starter for o, with s.mu held.
 func (s *starts) start(o *opened) {
+	if s.folder != nil {
+		o.stamp = s.folder(o.top)
+	}
 	for _, fn := range s.fns {
 		o.stops = append(o.stops, fn(o.top, o.h))
 	}

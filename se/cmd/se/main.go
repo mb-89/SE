@@ -160,6 +160,11 @@ func serveHub(env map[string]string) int {
 		left = &hub.Left{}
 	}
 	programs.Process{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
+	for _, k := range vcs.Bound() {       // the call that started this daemon may be a hook of git
+		programs.Process{}.Forget(k)
+		delete(env, k)
+	}
+	vcs.Sweep(clock.Real{}.Now())
 	done := make(chan struct{})
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
@@ -179,6 +184,7 @@ func serveHub(env map[string]string) int {
 	doors := hubDoors()
 	doors.Env = env
 	doors.Left = left
+	doors.Folder = folderStamp
 	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
 	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), localDoor(env, socket))
 	if hub.HandsOver(err) { // a new build (HUB1.10) or a stuck part: another daemon takes over, with the lock now free
@@ -224,6 +230,21 @@ func hubDoors() hub.Doors {
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
 		Program: func() string { return programs.StampOf(start) }}
+}
+
+// folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, and the time at which git made the
+// repository. That is the time of a file that git writes at its init or clone only: the description, or the file .git
+// of a linked worktree and of a submodule.
+func folderStamp(top string) string {
+	if programs.StampOf(top) == "" {
+		return ""
+	}
+	git := filepath.Join(top, ".git")
+	made := programs.StampOf(filepath.Join(git, "description"))
+	if programs.StampOf(filepath.Join(git, "HEAD")) == "" { // .git is a file
+		made = programs.StampOf(git)
+	}
+	return fmt.Sprint(programs.StampOf(filepath.Join(top, settings.ProjectFile)) != "", " ", made)
 }
 
 // self gives the path of this program's file, which a new install has replaced with the new build.
