@@ -1,0 +1,20 @@
+[
+  {"fault": "no phase",
+   "patch": [{"op": "remove", "path": "/phase"}],
+   "errors": [{"path": "/phase", "rule": "doc.missing", "says": ""}]},
+  {"fault": "nothing tried",
+   "patch": [{"op": "replace", "path": "/tried", "value": []}],
+   "errors": [{"path": "/tried", "rule": "doc.value", "says": ""}]},
+  {"fault": "a cause with no evidence",
+   "patch": [{"op": "remove", "path": "/evidence"}],
+   "errors": [{"path": "/evidence", "rule": "doc.missing", "says": ""}]},
+  {"fault": "one option",
+   "patch": [{"op": "remove", "path": "/options/1"}],
+   "errors": [{"path": "/options", "rule": "doc.value", "says": ""}]},
+  {"fault": "an option with no consequence",
+   "patch": [{"op": "remove", "path": "/options/0/consequence"}],
+   "errors": [{"path": "/options/0/consequence", "rule": "doc.missing", "says": ""}]},
+  {"fault": "no ask",
+   "patch": [{"op": "replace", "path": "/ask", "value": ""}],
+   "errors": [{"path": "/ask", "rule": "doc.value", "says": ""}]}
+]
