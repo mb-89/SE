@@ -4,9 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/state"
 )
 
 // plantErr are two errors with the IDs of constants, in a module that declares one of them.
@@ -176,6 +178,67 @@ func TestErrShapeStopsOnlyTheNew(t *testing.T) {
 		if n != want {
 			t.Errorf("%q: %d findings of err.shape stop the push; want %d", add, n, want)
 		}
+	}
+}
+
+// A rule that came after the code has its own line in the history (SE-Looks-From): what stood there is old, though no push
+// saw it. The first such line holds, and it moves no look at a changed text.
+func TestErrShapeLooksFromItsLine(t *testing.T) {
+	const bare = "se/internal/plant/bare.go"
+	x := ruleWorld(t, plantErr())
+	if err := x.VCS.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	all, _, _ := Line(x)
+	add := func(name string) {
+		t.Helper()
+		b, _ := x.Files.Read(bare)
+		_ = x.Files.(*files.Fake).Seed(bare, []byte(string(b)+"var "+name+" = cli.Refuse(\"\", \""+name+"\", \"r\")\n"))
+		if _, err := x.VCS.(*vcs.Fake).CommitAll(name, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	line := func() {
+		t.Helper()
+		if _, err := x.VCS.CommitEmpty("the rule came", sio.Trailers{{Key: state.LookLine, Value: state.HereFor + ErrRule}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(when, want string) {
+		t.Helper()
+		res, err := Paths(x, "", []string{bare})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, f := range res.of([]string{ErrRule}).Found {
+			got += f.Severity + " "
+		}
+		if got != want {
+			t.Errorf("%s: %q; want %q", when, got, want)
+		}
+	}
+	add("before")
+	want("no line", "warning error ")
+	line()
+	want("the line", "warning warning ")
+	add("after")
+	line()
+	want("a second line", "warning warning error ")
+	if now, _, err := Line(x); err != nil || now != all {
+		t.Errorf("the line of the changed texts is %s %v; want %s", now, err, all)
+	}
+}
+
+// Many findings of one rule are told by severity: an error does not hide behind the warnings of the old places.
+func TestGroupedTellsTheErrors(t *testing.T) {
+	var fs []Finding
+	for i := range maxListed + 1 {
+		fs = append(fs, Finding{Rule: ErrRule, Severity: "warning", Path: "a" + itoa(i) + ".go"})
+	}
+	got := grouped(append(fs, Finding{Rule: ErrRule, Severity: "error", Path: "b.go"}))
+	if !strings.Contains(got, itoa(maxListed+1)+" err.shape warning") || !strings.Contains(got, "1 err.shape error") {
+		t.Errorf("%s", got)
 	}
 }
 

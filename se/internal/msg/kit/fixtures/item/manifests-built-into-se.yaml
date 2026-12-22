@@ -415,7 +415,7 @@
       - kind: rule
         see:
           - release
-        text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. Declare the ID under errors in the module.yaml of the module, and give the line the ID and a remedy. Where no remedy exists, write none and why.
+        text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. Declare the ID under errors in the module.yaml of the module, and give the line the ID and a remedy. Where no remedy exists, write none and why. A line that was so at the last push is a warning; a new or changed one is an error and stops the push.
         topic: err.shape
       - kind: rule
         see:
@@ -701,7 +701,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: d764ca3c308f
+  hash: 5aeb3997d73f
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
