@@ -46,7 +46,7 @@ func (t *checkRun) errPlaces(p string, b []byte) []errshape.Place {
 		return t.errs[id]
 	}
 	of := errshape.Project{Declared: declared, Constant: func(pkg, name string) (string, bool) { return t.constant(p, pkg, name) }}
-	if t.elements(); len(t.errs) > 0 { // only SE's own code has errors that a manifest declares: nobody else pays for the look
+	if strings.HasPrefix(p, "se/") { // SE's own code: no other project pays for a look at the files beside p
 		of.Doors = map[string]errshape.Door{}
 		t.rests.consts = append(t.rests.consts, path.Dir(p))
 		for _, f := range t.factsIn(path.Dir(p)) {
