@@ -1,6 +1,7 @@
 package state
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -25,22 +26,31 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if refused != nil {
 		return *refused
 	}
-	changed, err := x.VCS.Changed("HEAD")
+	changed, err := changes(x.VCS)
 	if err != nil {
-		return cli.Refuse(err.Error(), "run se "+stepID+" in a Git repository with a commit")
+		return cli.Refuse(err.Error(), "run se "+stepID+" in a Git repository")
 	}
 	for _, p := range changed {
-		if !step.owned(p) && !elementOnly(model, p) {
-			return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, ownerOf(x.Files, model, p)),
-				"checkpoint it with its own step, or move it into "+strings.Join(step.Owns, ", "))
+		if step.owned(p) || elementOnly(model, p) {
+			continue
 		}
+		owner, fix := ownerOf(x.Files, p), "commit it with git (git add "+p+", then git commit), then se "+step.ID
+		if i := slices.IndexFunc(model, func(s Step) bool { return s.owned(p) }); i >= 0 { // its step would refuse this one's files
+			owner = "step " + model[i].ID
+			fix = "git stash push -u -- " + p + ", se " + step.ID + ", git stash pop, then se " + model[i].ID
+		}
+		return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, owner), fix)
 	}
 	if len(changed) == 0 {
-		fix := "write the step's output in " + strings.Join(step.Owns, ", ")
-		if st, err := ReadStatus(x); err == nil && slices.Contains(st.Done, step.ID) { // done before: its output may still hold
-			fix += `; if the output still holds after its input changed: se step done ` + step.ID + ` --reason "<why>"`
+		held, err := held(x.VCS, step)
+		switch {
+		case err != nil:
+			return cli.Fail("cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		case held:
+			return cli.Refuse("nothing to commit: the output of step "+step.ID+" is committed already",
+				`if it holds: se step done `+step.ID+` --reason "<why>"`)
 		}
-		return cli.Refuse("step "+step.ID+" has no output; nothing committed", fix)
+		return cli.Refuse("step "+step.ID+" has no output; nothing committed", "write the step's output in "+strings.Join(step.Owns, ", "))
 	}
 	_, hash, err := Inputs(x.Files, model, step)
 	if err != nil {
@@ -57,6 +67,17 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
 }
 
+// changes gives the changed files since HEAD, every file before the first commit. Git names a repository inside this one, or
+// a linked working tree, by its folder: it is no file of this project.
+func changes(g sio.VersionControl) ([]string, error) {
+	read := func() ([]string, error) { return g.Changed("HEAD") }
+	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
+		read = g.Untracked
+	}
+	ps, err := read()
+	return slices.DeleteFunc(ps, func(p string) bool { return strings.HasSuffix(p, "/") }), err
+}
+
 // trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
 func trailers(id, hash string) sio.Trailers {
 	return sio.Trailers{{Key: "SE-Step", Value: id}, {Key: "SE-Version", Value: Version}, {Key: vc.TrailerInputs, Value: hash}}
@@ -68,6 +89,10 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 	refuse := func(a cli.Answer) ([]Step, Step, *cli.Answer) { return nil, Step{}, &a }
 	if Mode(x) != "SE" {
 		return refuse(Foreign(x, "SE does not commit here", "commit with git"))
+	}
+	if u, ok := ReadUnderWay(x.Files); ok {
+		cause, fix := u.Said()
+		return refuse(cli.Refuse(cause, fix+", then "+again))
 	}
 	if cause, fix, ok := OnDefault(x.VCS); ok {
 		return refuse(cli.Refuse(cause, fix+", then "+again))
@@ -133,13 +158,8 @@ func elementOnly(model []Step, p string) bool {
 	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })
 }
 
-// ownerOf names the step or the element that owns p.
-func ownerOf(f sio.Files, model []Step, p string) string {
-	for _, s := range model {
-		if s.owned(p) {
-			return "step " + s.ID
-		}
-	}
+// ownerOf names the element that owns p, a file of no step.
+func ownerOf(f sio.Files, p string) string {
 	if o := f.Owner(p); o != "" { // the module that owns it (MOD1.5)
 		return o
 	}
@@ -157,11 +177,9 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if refused != nil {
 		return *refused
 	}
-	held := false
-	if c, err := x.VCS.Head("HEAD"); err == nil {
-		if held, err = holds(x.VCS, c.ID, step); err != nil {
-			return cli.Fail("cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
-		}
+	held, err := held(x.VCS, step)
+	if err != nil {
+		return cli.Fail("cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
 	if !held {
 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
