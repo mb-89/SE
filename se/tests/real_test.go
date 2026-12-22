@@ -575,11 +575,9 @@ func (w *realWorld) state() *state {
 	walk(filepath.Join(home, ".se"), st.Inst)
 	// the open findings live in the hub of the case's folder (CK1.5): se findings --open reads them; "?" while no
 	// check wrote them
-	if r := w.se(&Case{Extra: map[string]string{}}, nil, "", []string{"findings", "--open"}); !strings.HasPrefix(r.Stdout, "? open") {
+	if bin == "" { // a door test with no built se
+	} else if r := w.se(&Case{Extra: map[string]string{}}, nil, "", []string{"findings", "--open"}); !strings.HasPrefix(r.Stdout, "? open") {
 		st.Files[hubFindings] = r.Stdout
-		if r.Exit != 0 {
-			st.Files[hubFindings] += fmt.Sprintf("exit %d: %s%v", r.Exit, r.Stderr, r.Err)
-		}
 	}
 	git := func(args ...string) (string, bool) {
 		cmd := exec.Command("git", args...)

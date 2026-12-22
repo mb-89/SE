@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -30,11 +29,6 @@ const hostVersion = "1.0.0"
 //
 // A daemon that hands over (HandsOver) leaves its values in d.Left, holds the start claim, so that no client starts a
 // hub in between, and takes nothing with it that the next one needs.
-func diag(dir, f string, a ...any) {
-	b, _ := os.ReadFile(filepath.Join(dir, "diag.txt"))
-	_ = os.WriteFile(filepath.Join(dir, "diag.txt"), append(b, []byte(time.Now().Format("05.000 ")+fmt.Sprintf(f, a...)+"\n")...), 0o600)
-}
-
 func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) (end error) {
 	files, c := d.files(dir), d.Clock
 	// The files door makes the private runtime folder and its store folder with the first file written there.
@@ -175,7 +169,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	defer func() { // remove the standing file only while it is still this hub's
 		if st, err := (Real{Dir: dir, Doors: d}).Standing(); err == nil && st == me {
-			diag(dir, "remove %v", files.Remove(standingFile, owner))
+			_ = files.Remove(standingFile, owner)
 		}
 	}()
 	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
@@ -208,9 +202,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if err != nil {
 			return err
 		}
-		defer func() { diag(dir, "stop part"); stop(); diag(dir, "stopped part") }()
+		defer stop()
 	}
-	diag(dir, "loop")
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
 	pw := newProgramWatch(d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
@@ -220,9 +213,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return nil
 		case broke = <-ph.again:
 		case <-c.After(tick):
-			t0 := time.Now()
 			sup.Tick()
-			diag(dir, "tick %v users %v live %v touched %v last %v", time.Since(t0), users(s), ph.sessions.last, time.Unix(0, touched.Load()).Format("05.000"), w.last.Format("05.000"))
 			if t := time.Unix(0, touched.Load()); t.After(w.last) {
 				w.last = t
 			}

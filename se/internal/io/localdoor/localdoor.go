@@ -370,8 +370,10 @@ func (s *Socket) listen(a string) (net.Listener, error) {
 			return nil, err
 		}
 	}
-	if t, ok := ln.(*net.TCPListener); ok {
-		s.File, _ = t.File() // none on Windows
+	// None on Windows: no program passes it on there, and a listener that gave its file no longer ends the wait for a
+	// caller when it closes, so the daemon would never stop.
+	if t, ok := ln.(*net.TCPListener); ok && runtime.GOOS != "windows" {
+		s.File, _ = t.File()
 	}
 	return ln, nil
 }
