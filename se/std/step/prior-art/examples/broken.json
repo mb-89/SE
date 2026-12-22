@@ -1,0 +1,23 @@
+[
+  {"fault": "no day of the search",
+   "patch": [{"op": "remove", "path": "/searched_on"}],
+   "errors": [{"path": "/searched_on", "rule": "doc.missing", "says": ""}]},
+  {"fault": "no search",
+   "patch": [{"op": "replace", "path": "/searches", "value": []}],
+   "errors": [{"path": "/searches", "rule": "doc.value", "says": ""}]},
+  {"fault": "a finding with no link",
+   "patch": [{"op": "replace", "path": "/findings/0/source", "value": "a book"}],
+   "errors": [{"path": "/findings/0/source", "rule": "doc.value", "says": ""}]},
+  {"fault": "a decision of its own",
+   "patch": [{"op": "replace", "path": "/decision", "value": "buy"}],
+   "errors": [{"path": "/decision", "rule": "doc.value", "says": "\"reuse\", \"adapt\", \"build\""}]},
+  {"fault": "an unknown finding",
+   "patch": [{"op": "replace", "path": "/based_on/0", "value": "A2"}],
+   "errors": [{"path": "/based_on/0", "rule": "doc.value", "says": "A1"}]},
+  {"fault": "adapt, but what",
+   "patch": [{"op": "remove", "path": "/based_on"}],
+   "errors": [{"path": "/based_on", "rule": "doc.rule", "says": "names the finding"}]},
+  {"fault": "one ID twice",
+   "patch": [{"op": "add", "path": "/findings/1", "value": {"id": "A1", "source": "https://example.org/b", "what": "x", "fit": "y", "gap": "z"}}],
+   "errors": [{"path": "/findings", "rule": "doc.rule", "says": "ID of its own"}]}
+]
