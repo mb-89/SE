@@ -58,6 +58,12 @@ help:
     kind: term
     text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
     see: [status]
+  - topic: work.item.problem
+    kind: rule
+    text: A package waits for you, but its card has a problem, so it is not in your queue (Q). The finding names the problem. Correct the card.
+  - topic: work.forge.no-token
+    kind: rule
+    text: SE reads the plan from GitHub with a token. Without one, your queue is not shown. Set GH_TOKEN as the finding says.
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

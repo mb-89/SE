@@ -215,6 +215,14 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		defer stop()
 		line.Answered = answeredBy(answered)
 	}
+	if args[0] == "help" { // EX1.1: this process answers help/ask
+		answered, stop, err := serveHelp(x)
+		if err != nil {
+			return cli.Fail(err.Error(), "run se help again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
+		}
+		defer stop()
+		line.Answered = answeredBy(answered)
+	}
 	if len(args) > 0 && args[0] == "id" { // VC2.6: the vc part answers ids/take, in the daemon or, hub off, here
 		line.Answered = answeredBy(idRequests(x))
 	}
@@ -286,7 +294,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 			run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
 		}
 	}
-	if slices.ContainsFunc(args[1:], func(a string) bool { return help(a, true) }) {
+	if slices.ContainsFunc(args[1:], asksHelp) {
 		run = func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return usage(x, args[0]) }
 	}
 	if run == nil { // an old command that was never built
@@ -357,10 +365,8 @@ func tools() []string {
 	return names
 }
 
-// help says whether the word asks for help: "--help" or "-h", and "help" as the command.
-func help(word string, option bool) bool {
-	return word == "--help" || word == "-h" || !option && word == "help"
-}
+// asksHelp says whether a word after a command asks for its usage.
+func asksHelp(word string) bool { return word == "--help" || word == "-h" }
 
 // usage is `se <name> --help` of an old command or a step: the usage line of name, then what it is for.
 func usage(x sio.IO, name string) cli.Answer {

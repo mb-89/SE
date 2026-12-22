@@ -7,7 +7,7 @@ import (
 
 // Findings 46, 47 and 59 of the prose review, ported by RG1.2: se -h and se --help answer the list of the commands
 // of the manifests with exit 0, and no old command is in it; --help after an old command or a step gives its usage
-// line; se help is the help command of the manifests, not built yet; an unknown word is refused.
+// line; an unknown word is refused.
 func TestHelp(t *testing.T) {
 	x, _ := world(t, true)
 	line, err := commandLine(x)
@@ -38,9 +38,8 @@ func TestHelp(t *testing.T) {
 			t.Errorf("se %s: %d %q %q", strings.Join(c.args, " "), code, out, errs)
 		}
 	}
-	if code, out, errs := run(x, "", "help"); code != 3 || !strings.HasPrefix(out, "usage: se help [<question>]\n") ||
-		!strings.Contains(errs, "not built yet") {
-		t.Errorf("se help: %d %q %q", code, out, errs)
+	if code, out, errs := run(x, "", "help", "-h"); code != 0 || !strings.HasPrefix(out, "usage: se help [<question>]\n") || errs != "" {
+		t.Errorf("se help -h: %d %q %q", code, out, errs)
 	}
 	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: unknown command nosuch; remedy: ") {
 		t.Errorf("se nosuch: %d %q", code, errs)
@@ -48,5 +47,30 @@ func TestHelp(t *testing.T) {
 	x.Hub = nil // status reads the hub; this world has none
 	if code, _, errs := run(x, "", "STATUS"); code != 2 || !strings.HasPrefix(errs, "se: corrected: STATUS -> status\n") {
 		t.Errorf("se STATUS: %d %q", code, errs) // status reads the hub; the world in memory has none
+	}
+}
+
+// EX1.1 at the command line: se help answers a question from the help entries, and with no question lists the commands.
+func TestHelpAnswersInTheShell(t *testing.T) {
+	x, _ := world(t, true)
+	for q, want := range map[string]string{
+		"":                     "cockpit: open the cockpit",
+		"links.missing":        "Every link names an existing item",
+		"what is a guardrail?": "A guardrail is a check that SE runs on your work",
+		"guard.files.outside":  "A write outside the repository is refused",
+		"zebra":                "no help entry for",
+	} {
+		if code, out, errs := run(x, "", append([]string{"help"}, strings.Fields(q)...)...); code != 0 || !strings.Contains(out, want) || errs != "" {
+			t.Errorf("se help %s: %d %q %q; want %q", q, code, out, errs, want)
+		}
+	}
+}
+
+// The agent's tool se_help, which /se:help uses, gives the same answer as the shell.
+func TestHelpAnswersTheAgent(t *testing.T) {
+	x, _ := publishWorld(t, "")
+	text, isErr := callTool(t, x, nil, "se_help", `{"question": "links.missing"}`)
+	if isErr || !strings.Contains(text, "Every link names an existing item") || !strings.Contains(text, "se help links.missing") {
+		t.Errorf("se_help: %v %q", isErr, text)
 	}
 }

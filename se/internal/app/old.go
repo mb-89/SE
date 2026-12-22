@@ -23,7 +23,7 @@ type oldTool struct {
 // oldHelp gives the help line of each old command, as its TOML manifest had it: what it is for, then its usage.
 func oldHelp() map[string]string {
 	return map[string]string{
-		"bench":       "time SE's overhead per use against its limits",
+		"bench":       "time SE's overhead per use against its limits: se bench [--agent]",
 		"change":      `record a change of the requirements: se change add "<idea>" --enters <step> | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"`,
 		"check":       "check files: se check <path> | --changed | --all",
 		"config":      "show or set settings: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>",
