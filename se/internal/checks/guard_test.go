@@ -911,6 +911,9 @@ func TestGuardSeHook(t *testing.T) {
 		{"exec se hook prompt", "refuse C04"},
 		{"command se hook prompt", "refuse C04"},
 		{"eval se hook prompt", "refuse C04"},
+		{"se-hook --harness claude < x.json", "refuse C04"}, // the forwarder posts the event to the daemon
+		{"echo '{}' | ~/.se/bin/se-hook", "refuse C04"},
+		{"se-hook --se hook UserPromptExpansion < x.json", "refuse C04"},
 		{"se state", "allow"},
 		{"se check ch6/goals.md", "allow"},
 	})

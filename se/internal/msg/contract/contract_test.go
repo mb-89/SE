@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -233,4 +234,29 @@ func TestRealWiringLoads(t *testing.T) {
 	if lead, _ := w.Lead("settings/effective"); lead != (msg.PortRef{Instance: "settings", Port: "effective"}) {
 		t.Errorf("settings/effective is written by %v, want settings.effective", lead)
 	}
+}
+
+// A checker that lives long keeps no message: after many checks its heap is near the one after its first renewal.
+func TestCheckerKeepsNoMessage(t *testing.T) {
+	const checks = 4000
+	c, err := contract.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := []byte(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"git","args":["push"],"paths":[]}`)
+	heap := func() uint64 {
+		var m runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	for i := range checks {
+		if err := c.Check(ask); err != nil {
+			t.Fatalf("check %d: %v", i, err)
+		}
+	}
+	if got := heap(); got > 200<<20 { // without the renewal: over 300 MB
+		t.Errorf("the heap after %d checks: %d MB", checks, got>>20)
+	}
+	runtime.KeepAlive(c) // else Go frees the checker before the heap is read, and the test passes without the renewal
 }

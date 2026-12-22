@@ -1,6 +1,6 @@
 package trace
 
-// The adapter of the parity test (D7): it reads the inputs that tools/trace.py reads, as the script reads them, and
+// The adapter of the parity test (D7): it reads the inputs that the old script tools/trace.py read, as the script read them, and
 // gives the nodes of the trace. It also reads the script's printed lines as marks. The rules themselves are SE's.
 
 import (

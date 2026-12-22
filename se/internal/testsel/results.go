@@ -27,8 +27,11 @@ type Result struct {
 	ID     string `json:"id"`
 	Result string `json:"result"`
 	Inputs string `json:"inputs,omitempty"`
-	line   int    // the line of the test in its file, for its finding
-	out    string // what a failed test printed
+	// Rest is the hash of the files of the tree that a Go test can read beside its inputs (treeHashes): a run of every
+	// test needs a pass with the same rest.
+	Rest string `json:"rest,omitempty"`
+	line int    // the line of the test in its file, for its finding
+	out  string // what a failed test printed
 }
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.
@@ -115,9 +118,11 @@ func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
 	return ResultsFor(x.Files, a.Tree)
 }
 
-// passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them).
+// passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them),
+// each with its rest and without. A result that failed on the same files counts no pass: they do not decide it.
 func passed(f sio.Files) map[Result]bool {
 	out := map[Result]bool{}
+	var failed []Result
 	names, _ := f.List(resultsDir)
 	for _, n := range names {
 		if path.Ext(n) != ".json" {
@@ -128,10 +133,20 @@ func passed(f sio.Files) map[Result]bool {
 			continue
 		}
 		for _, t := range r.Tests {
-			if t.Result == "pass" && t.Inputs != "" {
-				out[t] = true
+			alone := t
+			alone.Rest = ""
+			switch {
+			case t.Inputs == "":
+			case t.Result == "pass":
+				out[t], out[alone] = true, true
+			case t.Result == "fail":
+				failed = append(failed, t, alone)
 			}
 		}
+	}
+	for _, t := range failed {
+		t.Result = "pass"
+		delete(out, t)
 	}
 	return out
 }

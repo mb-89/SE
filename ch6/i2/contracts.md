@@ -14,7 +14,6 @@ Counts: 106 examples, 21 error cases, 668 generated tests (159 responder, 231 ca
 - warning: command 'doc render' (doc/render) is in no story
 - warning: command 'id' (ids/take) is in no story
 - warning: command 'snapshot' (pages/snapshot) is in no story
-- warning: command 'plan publish' (plan/publish) is in no story
 
 ## The rules
 
@@ -81,6 +80,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `install/record` | value | item | install | agent, process, settings | 1 | 0 |
 | `items/changed` | value | item | items | checks, pages, process, work | 1 | 0 |
 | `items/get` | request | request → item | items | pages | 4 | 0 |
+| `items/ids` | request | request → item | items | checks, vc | 2 | 0 |
 | `items/put` | request | request → item | items | benchmark, learn, pages, process | 1 | 2 |
 | `items/query` | request | request → item | items | benchmark, checks, help, pages, process, work | 1 | 0 |
 | `log/append` | request | log → answer | log | agent, benchmark, checks, items, learn, pages, process, programs, settings, vc, work | 1 | 0 |
@@ -96,7 +96,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `pages/snapshot` | request | request → answer | pages | agent, shell | 1 | 1 |
 | `person/ask` | request | request → answer | agent | learn | 1 | 0 |
 | `plan/bless` | request (act) | request → verdict | work | pages | 1 | 0 |
-| `plan/publish` | request | request → answer | work | agent | 1 | 0 |
 | `plan/schedule` | value | package | work | pages | 2 | 0 |
 | `programs/run` | request | request → answer | programs | checks, learn | 1 | 0 |
 | `project/new` | request | request → answer | process | agent, shell | 1 | 1 |
@@ -107,7 +106,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `release/status` | value | state | checks | agent, benchmark, checks, pages, shell | 1 | 0 |
 | `results/tests` | value | result | checks | pages, work | 1 | 0 |
 | `retro/accept` | request | request → answer | learn | agent, pages | 1 | 0 |
-| `retro/run` | request | request → answer | learn | agent | 1 | 0 |
+| `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
 | `session/start` | request | request → session | agent | benchmark, work | 1 | 0 |
 | `settings/effective` | value | settings | settings | agent, checks, help, learn, pages, process, work | 1 | 0 |
@@ -251,9 +250,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `person/ask`
   - Answers example "the retro asks before it builds a tool": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `plan/publish`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a dry run": the fake responder gives it; the caller does not fail
 - `project/new`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "brake-test-rig": the fake responder gives it; the caller does not fail
@@ -469,7 +465,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### shell (Command line): 84 tests
+### shell (Command line): 86 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -597,6 +593,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a failing release" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `retro/run`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
 - `work/state`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "se status" (MSG1 `Expects`)
@@ -680,7 +679,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "merge WP-12 onto main": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### checks (Checks): 45 tests
+### checks (Checks): 47 tests
 
 - `checks/verdict`
   - Answers example "the merged tree of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -706,6 +705,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a hand edit of F12" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `items/ids`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "two items with one ID": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "new IDs of a prefix": the fake responder gives it; the caller does not fail
 - `items/query`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "the interface requirements": the fake responder gives it; the caller does not fail
@@ -888,9 +891,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "bless the plan": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses an agent (F64): example "bless the plan" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on the plan, press "Bless"". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `plan/publish`
-  - Answers example "a dry run": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `plan/schedule`
   - Writes example "the progress map": the value holds a message that meets then and the invariant
   - Writes example "the progress map of the streams": the value holds a message that meets then and the invariant
@@ -975,7 +975,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "work on F12": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### vc (Version control): 16 tests
+### vc (Version control): 18 tests
 
 - `host/issues`
   - Answers example "the field report on the package issue": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -987,6 +987,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "two requirement IDs": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "an unknown prefix with no description": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `items/ids`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "two items with one ID": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "new IDs of a prefix": the fake responder gives it; the caller does not fail
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
@@ -1000,7 +1004,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### items (Items): 19 tests
+### items (Items): 22 tests
 
 - `findings/items`
   - Writes example "bad YAML in F12": the value holds a message that meets then and the invariant
@@ -1015,6 +1019,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "the design input of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "open WP-14": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "the review of gate 6": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `items/ids`
+  - Answers example "two items with one ID": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "new IDs of a prefix": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `items/put`
   - Answers example "a field report without an issue": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1267,7 +1275,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Process steps | guard/check, project/new |
 | Agent binding | Settings | cfg/get, cfg/set |
 | Agent binding | Version control | ids/take |
-| Agent binding | Work queue | next/get, plan/publish, push/package, session/events, session/start (answer) |
+| Agent binding | Work queue | next/get, push/package, session/events, session/start (answer) |
 | Benchmark | Agent binding | benchmark/advice, benchmark/history (answer), benchmark/run (answer), session/start |
 | Benchmark | Command line | benchmark/advice, benchmark/history (answer), benchmark/run (answer) |
 | Benchmark | Items | items/put, items/query |
@@ -1276,7 +1284,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Checks | Agent binding | findings/checks, release/start (answer), release/status |
 | Checks | Benchmark | release/status |
 | Checks | Command line | findings/checks, release/confirm (answer), release/start (answer), release/status |
-| Checks | Items | items/query |
+| Checks | Items | items/ids, items/query |
 | Checks | Log | log/append |
 | Checks | Pages | findings/checks, release/confirm (answer), release/status, results/tests, trace/current |
 | Checks | Process steps | checks/verdict (answer), guard/check |
@@ -1313,14 +1321,14 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Installation | Work queue | findings/install |
 | Items | Agent binding | findings/items |
 | Items | Benchmark | items/put (answer), items/query (answer) |
-| Items | Checks | items/changed, items/query (answer) |
+| Items | Checks | items/changed, items/ids (answer), items/query (answer) |
 | Items | Command line | findings/items |
 | Items | Help | items/query (answer) |
 | Items | Learn | items/put (answer) |
 | Items | Log | log/append |
 | Items | Pages | findings/items, items/changed, items/get (answer), items/put (answer), items/query (answer) |
 | Items | Process steps | items/changed, items/put (answer), items/query (answer) |
-| Items | Version control | vc/read |
+| Items | Version control | items/ids (answer), vc/read |
 | Items | Work queue | findings/items, items/changed, items/query (answer) |
 | Learn | Agent binding | notes/add (answer), notes/artifact, notes/list (answer), notes/open, person/ask, retro/accept (answer), retro/run (answer) |
 | Learn | Command line | notes/add (answer) |
@@ -1378,12 +1386,12 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Version control | Checks | vc/read (answer), vc/write (answer) |
 | Version control | Command line | ids/take (answer) |
 | Version control | Installation | vc/read (answer) |
-| Version control | Items | vc/read (answer) |
+| Version control | Items | items/ids, vc/read (answer) |
 | Version control | Learn | host/issues (answer) |
 | Version control | Log | log/append |
 | Version control | Process steps | vc/write (answer) |
 | Version control | Work queue | host/issues (answer), vc/read (answer), vc/write (answer) |
-| Work queue | Agent binding | findings/work, next/get (answer), plan/publish (answer), push/package (answer), session/start, work/state |
+| Work queue | Agent binding | findings/work, next/get (answer), push/package (answer), session/start, work/state |
 | Work queue | Checks | checks/verdict |
 | Work queue | Command line | findings/work, next/get (answer), work/state |
 | Work queue | Items | items/query |

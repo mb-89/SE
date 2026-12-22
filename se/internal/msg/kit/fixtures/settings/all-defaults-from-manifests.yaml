@@ -169,12 +169,6 @@
   v: 1
   value: ""
 - by: se
-  key: plan.repos
-  source: default
-  type: settings
-  v: 1
-  value: []
-- by: se
   key: private.list
   source: default
   type: settings

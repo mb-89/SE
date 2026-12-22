@@ -126,6 +126,9 @@ type VersionControl interface {
 
 	// Log gives the commits of ref and its ancestors, newest first.
 	Log(ref string) ([]Commit, error)
+	// LogSince is Log for the commits made at since or later: the read stops at the first older one, whatever the
+	// length of the history. The zero time gives them all.
+	LogSince(ref string, since time.Time) ([]Commit, error)
 	// Head gives the newest commit of ref, with no files: one commit, whatever the length of the history (VC1.5). A
 	// ref with no commit gives ErrNotFound.
 	Head(ref string) (Commit, error)
@@ -146,6 +149,8 @@ type VersionControl interface {
 	Branch() (string, error)
 	// Branches gives the local branches, sorted.
 	Branches() ([]string, error)
+	// Tips gives the local branches, each with the id of its newest commit: one read, whatever their number.
+	Tips() (map[string]string, error)
 	// DefaultBranch gives the default branch and its remote: the branch of origin/HEAD when set, else the branch
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
@@ -332,7 +337,7 @@ type Harness interface {
 	Transcript(chat string) ([]string, error)
 	// Transcripts gives the entries of every chat of the project since the time, by chat: the entries with a time
 	// before it are left out, and a chat with none after it. at is the transcript a hook event named, or "": the
-	// chats next to it are the project's too. None: the error of Transcript.
+	// chats next to it are the project's too. A subagent's chat is "<session>/<agent>". None: the error of Transcript.
 	Transcripts(since time.Time, at string) (map[string][]string, error)
 	// Export gives the file of Copilot CLI's OpenTelemetry file export under env, or ErrNoExport, which names the
 	// setting, when the setting is unset or names no file (C31, C39).
@@ -380,6 +385,9 @@ type Watcher interface {
 	// Changes gives each change: a path relative to the root (with /), or Lost when events were lost. The channel
 	// closes at Close.
 	Changes() <-chan Change
+	// Mark sends a Change with Mark n, 1 or more, after each change that was made before the call: a reader that got it
+	// knows them all.
+	Mark(n uint64) error
 	// Close stops the watcher.
 	Close() error
 }
@@ -388,7 +396,8 @@ type Watcher interface {
 type Change struct {
 	Path string
 	Lost bool
-	Err  error // why events were lost, with Lost
+	Err  error  // why events were lost, with Lost
+	Mark uint64 // not a change: the mark of a call of Mark
 }
 
 // OS (C44): the OS door. Everything that depends on the operating system: paths and separators, starting a process
@@ -501,8 +510,9 @@ type HubPort interface {
 	// the value now is not published.
 	Write(name string, ms ...msg.Message) error
 	// Change gives fn the members of the groups of the set name and makes the members that fn gives theirs. It reads,
-	// checks and writes these groups only, and nothing when nothing changed. A writer that runs in several processes
-	// holds a lock around it.
+	// checks and writes these groups only, and nothing when nothing changed. No groups stand for the whole set, as in
+	// Read: only that change, or a Write, makes a set known whose default is unknown. The counts hold for any number of
+	// writers, and fn may run again for them; two that change the same group hold a lock around it.
 	Change(name string, groups []string, fn func(now []msg.Message) ([]msg.Message, error)) error
 	// Read gives the value of name: the last write, or the default, not provided, while no writer answers. With
 	// groups, it gives only the members of these groups of a set.
@@ -528,11 +538,13 @@ type Value struct {
 	Messages []msg.Message
 	// Counts are the numbers of members of a set in groups (Count, Watch), by the field its contract counts.
 	Counts map[string]int
-	// Provided is false while no writer answers: Messages then hold the default of contracts.cue.
+	// Provided is false while no writer answers: Messages then hold the default of contracts.cue. It is false too for
+	// a set that a writer gave some groups of and never the whole: Messages and Counts then hold these groups.
 	Provided bool
-	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none".
+	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none". It is true too for
+	// a set of which a writer gave some groups only: the rest is unknown.
 	Unknown bool
-	// Missing names the members of a family that have a writer and no value yet.
+	// Missing names the members of a family that have a writer and no whole value yet.
 	Missing []string
 	// Fixture names the recorded fixture of a default (contracts.cue `default.fixture`). Messages hold it when the
 	// hub could load it.

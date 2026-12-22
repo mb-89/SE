@@ -3,7 +3,6 @@ package plan
 import (
 	"fmt"
 	"os"
-	"slices"
 	"testing"
 	"time"
 
@@ -46,7 +45,7 @@ func byID(t *testing.T, p Plan) map[string]string {
 	return out
 }
 
-// WQ2.1 T1 (card): a plan of ten packages with links reads back with the same ten IDs and blocker links.
+// WQ2.1 T1 (card): a plan of ten packages in a chain reads back with the same ten IDs; only the first is ready.
 func TestPlanOfTenRoundTrips(t *testing.T) {
 	var is []issues.Issue
 	for k := 1; k <= 10; k++ {
@@ -56,7 +55,7 @@ func TestPlanOfTenRoundTrips(t *testing.T) {
 	for k := 2; k <= 10; k++ { // Zk is blocked by Z(k-1), as the cut's `in`
 		link(h, k, k-1)
 	}
-	p, err := Read(h, repo, 2)
+	p, err := ReadAll(h, repo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,13 +66,13 @@ func TestPlanOfTenRoundTrips(t *testing.T) {
 	if len(ids) != 10 || ids[0] != "Z1" || ids[9] != "Z10" {
 		t.Fatalf("packages %v; want Z1 to Z10", ids)
 	}
-	for k := 2; k <= 10; k++ {
-		if b := p.Blockers[fmt.Sprintf("Z%d", k)]; !slices.Equal(b, []string{fmt.Sprintf("Z%d", k-1)}) {
-			t.Errorf("blockers of Z%d: %v; want [Z%d]", k, b, k-1)
+	for k, w := range p.Packages {
+		if want := map[bool]string{true: "ready", false: "planned"}[k == 0]; w.State != want {
+			t.Errorf("%s: state %q; want %q", w.ID, w.State, want)
 		}
 	}
-	if len(p.Blockers["Z1"]) != 0 || p.Packages[0].Issue != repo+"#1" {
-		t.Errorf("Z1: blockers %v, issue %q; want none and %s#1", p.Blockers["Z1"], p.Packages[0].Issue, repo)
+	if p.Packages[0].Issue != repo+"#1" {
+		t.Errorf("Z1: issue %q; want %s#1", p.Packages[0].Issue, repo)
 	}
 }
 
@@ -111,7 +110,7 @@ func TestStatesFromLabels(t *testing.T) {
 		i.State, i.StateReason = c.state, c.reason
 		is = append(is, i)
 	}
-	p, err := Read(host(t, is...), repo, 2)
+	p, err := ReadAll(host(t, is...), repo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +129,7 @@ func TestReadyNeedsNoOpenBlocker(t *testing.T) {
 	h := host(t, done, pkg("B"), pkg("C", "se:build"), pkg("D"))
 	link(h, 2, 1) // B after the done A
 	link(h, 4, 3) // D after the open C
-	p, err := Read(h, repo, 2)
+	p, err := ReadAll(h, repo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,36 +142,37 @@ func TestReadyNeedsNoOpenBlocker(t *testing.T) {
 func TestTakerFromAssignee(t *testing.T) {
 	i := pkg("A", "se:build")
 	i.Assignees = []string{"worker-1"}
-	p, err := Read(host(t, i), repo, 2)
+	p, err := ReadAll(host(t, i), repo)
 	if err != nil || len(p.Packages) != 1 || p.Packages[0].Taker != "worker-1" {
 		t.Errorf("packages %+v, %v; want A taken by worker-1", p.Packages, err)
 	}
 }
 
-// WQ2.1 T6: a read lists the issues once and asks for blockers only where an issue has some.
-func TestReadAsksBlockersOnlyWhereThereAreSome(t *testing.T) {
+// WQ2.1 T6: a read asks for the list only, and never once per issue: a hub reads the plan at each start, and a
+// question per blocked issue used up GitHub's hourly quota.
+func TestReadAsksForTheListOnly(t *testing.T) {
 	h := host(t, pkg("A"), pkg("B"), pkg("C"))
 	link(h, 3, 2)
 	before := h.Reads
-	if _, err := Read(h, repo, 2); err != nil {
+	if _, err := ReadAll(h, repo); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.Reads - before; got != 2 {
-		t.Errorf("a read made %d reads; want 2: the list and the blockers of C", got)
+	if got := h.Reads - before; got != 1 {
+		t.Errorf("a read made %d reads; want 1: the list", got)
 	}
 }
 
-// WQ2.1 live (SE_REAL=1, a GitHub token): the plan of this repository's iteration 2 reads through the real forge
+// WQ2.1 live (SE_REAL=1, a GitHub token): the plan of this repository reads through the real forge
 // door; every package has a state of #Package.
 func TestRealPlanOfThisRepository(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the real forge: SE_REAL=1")
 	}
-	h, err := forge.New(map[string]string{forge.TokenEnv: os.Getenv(forge.TokenEnv)}, time.Now)
+	h, err := forge.NewFrom(map[string]string{forge.TokenEnv: os.Getenv(forge.TokenEnv)}, nil, time.Now)
 	if err != nil {
 		t.Skip("no GitHub token: " + err.Error())
 	}
-	p, err := Read(h, "mb-89/SE", 2)
+	p, err := ReadAll(h, "mb-89/SE")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestRealPlanOfThisRepository(t *testing.T) {
 			t.Errorf("%s: state %q is no #Package state", k.ID, k.State)
 		}
 	}
-	t.Logf("%d packages: %v; %d with blockers", len(p.Packages), count, len(p.Blockers))
+	t.Logf("%d packages: %v", len(p.Packages), count)
 	if len(p.Packages) == 0 {
 		t.Error("no package read")
 	}

@@ -90,7 +90,7 @@ func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) 
 // error 4). A repository with no commit yet takes the first commit of a new project.
 func onDefault(g sio.VersionControl) *msg.Refusal {
 	const remedy = "switch to a work branch (git checkout -b <name>), then checkpoint again"
-	if _, err := g.Log("HEAD"); err != nil {
+	if _, err := g.Head("HEAD"); err != nil {
 		return nil
 	}
 	cur, err := g.Branch()

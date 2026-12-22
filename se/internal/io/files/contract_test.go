@@ -465,3 +465,22 @@ func TestRealLockByTheClock(t *testing.T) {
 	}
 	unlockB()
 }
+
+// The lock of a file is one lock for every process, also for a shell whose environment names a temp folder of its own.
+func TestRealLockIsOneForEachTempFolder(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	root := t.TempDir()
+	r := Real{Root: root, Rules: Rules{Owners: owned()}, Clock: clock.NewFake(time.Now())}
+	t.Setenv("TMPDIR", t.TempDir())
+	unlock, err := r.lock(filepath.Join(root, "f"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	t.Setenv("TMPDIR", t.TempDir())
+	if _, err := r.lock(filepath.Join(root, "f")); err == nil || !strings.Contains(err.Error(), "locked for 30s") {
+		t.Fatalf("a shell with another temp folder: %v; want the lock held", err)
+	}
+}

@@ -179,11 +179,18 @@ func commitOf(f []string) (sio.Commit, error) {
 		Trailers: trailers(f[4])}, nil
 }
 
-func (r *Real) Log(ref string) ([]sio.Commit, error) {
+func (r *Real) Log(ref string) ([]sio.Commit, error) { return r.LogSince(ref, time.Time{}) }
+
+// LogSince gives the commits of ref made at since or later (git log --since).
+func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
-	out, err := r.git("", "log", "--format=%x1e"+format, "--name-only", "--no-renames", "-z", ref, "--")
+	args := []string{"log", "--format=%x1e" + format, "--name-only", "--no-renames", "-z"}
+	if !since.IsZero() {
+		args = append(args, "--since="+since.UTC().Format(time.RFC3339))
+	}
+	out, err := r.git("", append(args, ref, "--")...)
 	if err != nil {
 		return nil, err
 	}
@@ -494,6 +501,18 @@ func (r *Real) BranchDelete(name string) error {
 func (r *Real) Branches() ([]string, error) {
 	out, err := r.git("", "for-each-ref", "--format=%(refname:short)", "--sort=refname", "refs/heads/")
 	return lines(out), err
+}
+
+// Tips: see sio.VersionControl.
+func (r *Real) Tips() (map[string]string, error) {
+	out, err := r.git("", "for-each-ref", "--format=%(objectname) %(refname:short)", "refs/heads/")
+	tips := map[string]string{}
+	for _, l := range lines(out) {
+		if id, b, ok := strings.Cut(l, " "); ok {
+			tips[b] = id
+		}
+	}
+	return tips, err
 }
 
 func (r *Real) Unpushed(base, branch string) ([]string, error) {

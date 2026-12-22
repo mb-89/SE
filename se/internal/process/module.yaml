@@ -88,6 +88,10 @@ help:
     kind: term
     text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
     see: [next]
+  - topic: step.output-says
+    kind: term
+    text: "An output of a step does not say what the step must hold: a heading, an item such as R1 with its check, or the name of an item it must answer. The finding names each thing that is missing. Write it, then end the step again with se and the step's name."
+    see: [next]
   - topic: how a step works
     kind: topic
     text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
@@ -99,6 +103,25 @@ help:
   - topic: DSM
     kind: term
     text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
+  - topic: process.model
+    kind: rule
+    text: The files of the process model load, so that SE knows the steps. The finding names the file, the line and what is wrong.
+  - topic: process.param
+    kind: rule
+    text: A step gets only the parameters that it declares. Correct the name of the parameter, or declare it in the step.
+  - topic: process.guidance
+    kind: rule
+    text: Each note of guidance is readable, and a step of the process uses it. Correct the note that the finding names, or name it in a step.
+  - topic: process.pin
+    kind: rule
+    text: The guidance of a step is the version that the project agreed to. The finding shows a note that changed since. Read the change, then write the pins again.
+  - topic: step.output-missing
+    kind: rule
+    text: A finished step has an output at each path that it owns, so that the next step finds its input. Write the output, or start the step again.
+    see: [next]
+  - topic: step.output-template
+    kind: rule
+    text: Each output of a step has the step's template, so that SE can check it. Set the template in the front matter, or move the file out of the folder of the step.
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

@@ -1,0 +1,176 @@
+package retro
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// Finding is one thing the retro found, with its evidence and the one planned action (F22.d, LN2.11).
+type Finding struct{ What, Evidence, Action string }
+
+// Class groups the findings with one cause. One work item per class finds and fixes every instance.
+type Class struct {
+	Name     string
+	Findings []Finding
+}
+
+// The limits of the proposals (LN2.3).
+const (
+	TopSteps  = 3    // the costliest kinds of work that get a proposal
+	CostlyAt  = 0.05 // a kind of work below this share is not costly
+	RepeatMin = 3    // the runs from which a step is repeated
+	mostTold  = 5    // the most findings of a class that the retro tells one by one
+)
+
+// Classes gives the findings of the report by class, those of an overhaul first and the missing logs last. Empty classes are left out.
+func Classes(r Report) []Class {
+	shares, _ := Shares(r.Chats)
+	same, seqs := Repeats(r.Chats, RepeatMin)
+	refusals, overrides, _ := Guards(r.Chats, r.Ops)
+	var out []Class
+	add := func(name string, fs []Finding) {
+		if len(fs) > 0 {
+			out = append(out, Class{name, fs})
+		}
+	}
+	if r.Overhaul != nil { // the overhaul comes first (LN2.6)
+		out = append(out, overhaulClasses(*r.Overhaul)...)
+	}
+	var fs []Finding
+	for _, t := range r.CameTrue {
+		fs = append(fs, Finding{t, "its check says so", "do its fallback"})
+	}
+	add("Risks that came true", fs)
+
+	fs = nil
+	for _, t := range r.MissedTests {
+		fs = append(fs, Finding{t, "it failed at a release only", "add the missing input to the test's impact"})
+	}
+	add("Tests that the impact check missed", fs)
+
+	fs = nil
+	for _, s := range shares {
+		if len(fs) == TopSteps || s.Part < CostlyAt {
+			break
+		}
+		if s.What == Thinking {
+			continue
+		}
+		fs = append(fs, Finding{code(s.What), fmt.Sprintf("%s of the working time in %s", percent(s.Part), count(s.Runs, "run", "runs")),
+			"make it faster, or run it less often"})
+	}
+	add("Costly steps", fs)
+
+	fs = nil
+	for _, a := range same {
+		if len(fs) == mostTold {
+			break
+		}
+		if a.Failed*2 >= a.Runs {
+			fs = append(fs, Finding{code(short(a.Text, 90)), fmt.Sprintf("%d runs in the same words, %d failed", a.Runs, a.Failed),
+				"find why it fails, and say it in the refusal or the guidance"})
+		}
+	}
+	add("Commands that failed again and again", fs)
+
+	fs = nil
+	for _, s := range seqs {
+		if len(fs) == mostTold {
+			break
+		}
+		if s.Count >= RepeatMin && toolable(s) {
+			fs = append(fs, Finding{sequence(s), count(s.Count, "time", "times"), "build one tool for it"})
+		}
+	}
+	add("Steps that repeat", fs)
+
+	fs = nil
+	for _, g := range refusals {
+		if g.Count >= RepeatMin {
+			fs = append(fs, Finding{code(g.Name), count(g.Count, "refusal", "refusals"),
+				"tell the agent the rule before the call; when the refusal is wrong, make it a test"})
+		}
+	}
+	add("Guards that refuse again and again", fs)
+
+	fs = nil
+	for _, g := range overrides {
+		fs = append(fs, Finding{code(g.Name), count(g.Count, "override", "overrides"), "fix the guard, or switch it on again"})
+	}
+	add("Guards that were overridden", fs)
+
+	fs = nil
+	for _, s := range r.SwitchedOff {
+		fs = append(fs, Finding{code(s), "switched off in this project", "fix the rule, or remove it"})
+	}
+	add("Rules that are switched off", fs)
+
+	fs = nil
+	for _, b := range r.Leftover {
+		fs = append(fs, Finding{code(b), "every commit of it is on the default branch", code("git branch -d " + b)})
+	}
+	add("Leftover branches", fs)
+
+	fs = nil
+	for _, m := range r.Missing {
+		fs = append(fs, Finding{m.What, m.Why, m.Remedy})
+	}
+	add("Missing logs", fs)
+	return out
+}
+
+func overhaulClasses(o Overhaul) []Class {
+	var out []Class
+	kinds := map[string]int{}
+	var central []Finding
+	for _, h := range o.Hotspots {
+		kinds[h.Kind]++
+		if h.Kind == Central && len(central) < mostTold {
+			central = append(central, Finding{code(h.File), fmt.Sprintf("%.0f %% of the packages rebuild; %s changed it", h.Reach*100, count(h.Cards, "card", "cards")),
+				"split it by owner"})
+		}
+	}
+	if len(central) > 0 {
+		out = append(out, Class{"Central files", central})
+	}
+	if n := kinds[Copy]; n > 0 {
+		out = append(out, Class{"Copies", []Finding{{count(n, "group of files that are copies", "groups of files that are copies"), "see the table of the overhaul", "keep one file of each group, or write down why more stay"}}})
+	}
+	if n := kinds[Old]; n > 0 {
+		out = append(out, Class{"Old names", []Finding{{count(n, "file has an old name", "files have old names"), "see the table of the overhaul", "rename each, or remove what is old"}}})
+	}
+	var fs []Finding
+	for _, t := range o.Principles {
+		if n := t.Open(); n > 0 && !strings.EqualFold(t.Name, "locality") {
+			fs = append(fs, Finding{t.Name, count(n, "place without a written reason", "places without a written reason"), "fix the first rows of its table; write the reason where one holds"})
+		}
+	}
+	if len(fs) > 0 {
+		out = append(out, Class{"Design principles", fs})
+	}
+	if len(o.NeverFired) > 0 {
+		var ids []string
+		for _, r := range o.NeverFired {
+			ids = append(ids, code(r))
+		}
+		out = append(out, Class{"Rules that never fired", []Finding{{strings.Join(ids, ", "), "no refusal and no open finding", "switch off each one that guards nothing"}}})
+	}
+	return out
+}
+
+// toolable says whether one tool could do the sequence: at least two of its steps run a program. The agent's own
+// file tools alone are its normal work.
+func toolable(s Sequence) bool {
+	return len(slices.DeleteFunc(slices.Clone(s.Verbs), func(v string) bool {
+		return !strings.Contains(v, " ") // a tool of the harness, or a quick program
+	})) >= 2
+}
+
+func sequence(s Sequence) string {
+	var out []string
+	for _, v := range s.Verbs {
+		out = append(out, code(v))
+	}
+	return strings.Join(out, " → ")
+}

@@ -72,9 +72,9 @@ No chain had a fault left after the last change.
 - In change 5 each arm kept the old rule and gave the right reason. SE and the method found it in the need; plain and one
   sentence found it without a requirements file. So the record was not needed there.
 - A silent edit of the need was seen in 2 of 4 cases by SE and in 3 of 4 by the method.
-- `acceptance.md` is written again at each change and is as long as half the need. No case was seen where a later session
-  needed it.
-- `shape.md` repeats what the code shows. No case was seen where a later session needed it.
+- `acceptance.md` is written again at each change and is about two thirds as long as the need. The
+  sessions were not all read turn by turn; none was found that needed it.
+- `shape.md` repeats what the code shows. None was found that needed it either.
 
 ## What to change in the small process
 

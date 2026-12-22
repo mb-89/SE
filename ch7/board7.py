@@ -35,7 +35,7 @@ M = {
  ('Process', "1. Matrix (tool): each requirement with its method from chapter 3, the elements and contracts that cover it (6.2), a level (element, contract or system) and its cases. Only a ready or judged case counts; a requirement verified by test with neither is a gap.\n2. Method (agent): a demonstration is a system case through the real program, run headless. An inspection is a tool check, or a judged test where only judgment can read it. Where a field names more than one method, say which part each checks.\n3. Assumptions (agent): each assumption or dependency a design rests on gets a test against the real thing (wave 0).\n4. Check (tool): each requirement has a method and a level; each one verified by test has a ready or judged case."),
  ('Outputs', "- The verification matrix: requirement, method, level, element or contract, cases\n- The gap list (empty at the gate)\n- The wave 0 list: the assumptions to test first"),
  ('Customers', "- 7.2: what to write\n- 7.3: wave 0\n- Chapter 8: its definition of done\n- Gate 7"),
- ('Enablers', "- Requirements verification matrix (NASA SE Handbook, appendix D)\n- Verification planned with the requirements (NASA SWE-028)\n- Tools: `ch7/matrix.py`, `tools/trace.py`"),
+ ('Enablers', "- Requirements verification matrix (NASA SE Handbook, appendix D)\n- Verification planned with the requirements (NASA SWE-028)\n- Tools: `ch7/matrix.py`, the trace check (`se/internal/checks/trace`)"),
  ('Why the step pays', "A requirement with no planned verification is found at the end, when it costs most. The matrix shows it now, and counts only what runs."),
  ('Skip', "Never. A change request runs it for its changed requirements only."),
 ],

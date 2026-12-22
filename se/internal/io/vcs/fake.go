@@ -378,6 +378,12 @@ func (f *Fake) Log(ref string) ([]sio.Commit, error) {
 	return out, nil
 }
 
+// LogSince gives the commits of Log made at since or later.
+func (f *Fake) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
+	l, err := f.Log(ref)
+	return slices.DeleteFunc(l, func(c sio.Commit) bool { return c.Date.Before(since) }), err
+}
+
 // sorted gives the commits of the set, oldest first.
 func (f *Fake) sorted(ids map[string]bool) []string {
 	out := slices.Collect(maps.Keys(ids))
@@ -493,6 +499,14 @@ func (f *Fake) Branches() ([]string, error) {
 		return nil, ErrNoRepo
 	}
 	return slices.Sorted(maps.Keys(f.under("refs/heads/"))), nil
+}
+
+// Tips gives the branches with their newest commits.
+func (f *Fake) Tips() (map[string]string, error) {
+	if !f.repo {
+		return nil, ErrNoRepo
+	}
+	return f.under("refs/heads/"), nil
 }
 
 // Checkout moves to a branch, or to a commit with no branch. The files of the old commit leave the working tree, the

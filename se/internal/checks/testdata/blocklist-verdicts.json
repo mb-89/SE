@@ -22,6 +22,7 @@
   "harness: se config reset": "refuse harness se config reset | only the person changes settings: type /se-config reset  | /se-config reset ",
   "harness: se config set": "refuse harness se config set | only the person changes settings: type /se-config set  | /se-config set ",
   "harness: se hook": "refuse harness se hook | se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command | run the se command itself (se --list)",
+  "harness: se-hook": "refuse harness se-hook | se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command | run the se command itself (se --list)",
   "programs: go test": "hit programs go test step.test.manual | go test by hand: a test run outside SE's test tool, which runs only the affected tests | se test",
   "programs: npx jest": "hit programs npx jest step.test.manual | npx jest by hand: a test run outside SE's test tool, which runs only the affected tests | se test",
   "programs: pytest": "hit programs pytest step.test.manual | pytest by hand: a test run outside SE's test tool, which runs only the affected tests | se test"

@@ -6,6 +6,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	"se/internal/io/forge"
 )
 
 // seen records the status and X-RateLimit-Used of each answer of the real door.
@@ -44,4 +47,15 @@ func TestUnchangedIssueCostsNoRateReal(t *testing.T) {
 		t.Fatalf("status and X-RateLimit-Used per read: %v", s.rows)
 	}
 	t.Logf("status and X-RateLimit-Used per read: %v", s.rows)
+}
+
+func realDoor(t *testing.T) *forge.Real {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real suite runs with SE_REAL=1")
+	}
+	d, err := forge.NewFrom(map[string]string{forge.TokenEnv: os.Getenv(forge.TokenEnv), "GITHUB_TOKEN": os.Getenv("GITHUB_TOKEN")}, nil, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
 }

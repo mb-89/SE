@@ -79,19 +79,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if Mode(x) != "SE" {
 		return Foreign(x, "SE keeps no settings here", "")
 	}
-	var words []string
-	project, reason := false, ""
-	for i := 0; i < len(args); i++ {
-		switch {
-		case args[i] == "--project":
-			project = true
-		case args[i] == "--reason" && i+1 < len(args):
-			i++
-			reason = args[i]
-		default:
-			words = append(words, args[i])
-		}
-	}
+	words, project, reason := setArgs(args)
 	usage := "/se-config set <key> <value> [--project --reason \"why\"]"
 	if len(words) != 2 {
 		return cli.Refuse("set takes a key and a value", usage)
@@ -107,8 +95,10 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 		return cli.Refuse(err.Error(), schema.nearest(key, text))
 	case err != nil:
 		return cli.Refuse(err.Error(), usage)
-	case project && reason == "":
+	case project && strings.TrimSpace(reason) == "":
 		return cli.Refuse("a project setting needs a reason", toProject)
+	case settings.IsGuard(key) && strings.TrimSpace(reason) == "": // also for the default, as se cfg set has it
+		return cli.Refuse("the guard "+key+" needs a reason", "/se-config set "+key+" "+text+" --reason \"why\"")
 	case !project && settings.ChatFile(chat) == "":
 		return cli.Refuse("no chat to set it for", toProject)
 	}
@@ -126,10 +116,26 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if refused != nil {
 		return *refused
 	}
-	if old, ok := keysOf(l.data)[key]; ok && old == text {
+	if old, ok := keysOf(l.data)[key]; ok && old == text && (l.whys[key] != "" || !settings.IsGuard(key)) {
 		return cli.Result("already set; nothing changed")
 	}
-	return store(x, p, write(l.data, key, text), trailers, "settings: "+key+" = "+text, source, op, done)
+	return store(x, p, write(l.data, key, text, reason), trailers, "settings: "+key+" = "+text, source, op, done)
+}
+
+// setArgs reads the arguments of `set`: its words, --project, and the reason after --reason.
+func setArgs(args []string) (words []string, project bool, reason string) {
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--project":
+			project = true
+		case args[i] == "--reason" && i+1 < len(args):
+			i++
+			reason = args[i]
+		default:
+			words = append(words, args[i])
+		}
+	}
+	return words, project, reason
 }
 
 // reset is `reset <key>` (C33): in an SE project only (C13), it removes the key from the chat layer, so the
@@ -219,7 +225,7 @@ func (s Schema) entries(ls []layer) []entry {
 				continue
 			}
 			seen[k] = true
-			v, err := s.parse(k, text)
+			v, err := s.value(k, text, l.whys[k])
 			switch {
 			case err != nil:
 				out = append(out, entry{k, text, l.scope, err.Error()})

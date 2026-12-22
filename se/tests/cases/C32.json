@@ -69,7 +69,6 @@
    }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The agent of c1 asks; des-004 is an error at its project level. The other parts of the report: S5.r1 (on release, passes, project settings off default, the question), F40.vd (tested on), C32.u1b.",
   "wave": 3
  }
