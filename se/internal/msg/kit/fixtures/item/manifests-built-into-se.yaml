@@ -952,21 +952,6 @@
   fields:
     commands: []
     door:
-      leads:
-        - state-folder
-    element: logfile
-    help: []
-    parameters: []
-    sentinel: []
-  hash: 53a71f71310b
-  path: se/internal/io/logfile/module.yaml
-  template: manifest/1
-  type: item
-  v: 1
-- body: ""
-  fields:
-    commands: []
-    door:
       git:
         real.go: 'the OS door probes the installed Git version with git --version for the install element (C44, CR-13 #828); open: move the probe into the version control port'
       leads:
@@ -1186,9 +1171,12 @@
     help: []
     io:
       - project-files
+      - state-folder
     outside:
       project-files:
         what: the files of the project's working tree, except se.yaml
+      state-folder:
+        what: 'the user''s state folder: machine state, outside the repository'
     parameters: []
     ports:
       changed:
@@ -1221,7 +1209,7 @@
         port: call request item
     sentinel: []
     title: Items
-  hash: c46225983ce9
+  hash: eed0387ed3eb
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
@@ -1379,13 +1367,7 @@
     commands: []
     element: log
     help: []
-    io:
-      - state-folder
-    outside:
-      state-folder:
-        what: 'the user''s state folder: logs and local notes, outside the repository'
     parameters: []
-    part: true
     ports:
       append:
         name:
@@ -1401,7 +1383,7 @@
         port: answer request log
     sentinel: []
     title: Log
-  hash: 6c5c2d708352
+  hash: 2b81510718f2
   path: se/internal/log/module.yaml
   template: manifest/1
   type: item

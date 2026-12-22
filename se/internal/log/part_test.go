@@ -7,7 +7,6 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/statedir"
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
 )
@@ -30,12 +29,12 @@ func TestLogPartStarts(t *testing.T) {
 			t.Fatal(err)
 		}
 		opened := 0
-		start := Starter(func(top string) (NoteStore, bool) {
+		start := Starter(func(string, sio.Hub) (hub.Bucket, bool) {
 			if !w.project {
 				return nil, false
 			}
 			opened++
-			return statedir.NewFake(), true
+			return newBucket(t), true
 		})
 		stop := start("/work/proj", partHub{b})
 		learn, _ := b.Port("learn")

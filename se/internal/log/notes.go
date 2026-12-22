@@ -3,9 +3,10 @@ package log
 import (
 	"errors"
 	"fmt"
-	"strings"
+	"slices"
 	"sync"
 
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -13,35 +14,26 @@ import (
 // NotesName is the request notes.go answers.
 const NotesName = "notes/local"
 
-// NoteStore is the door of the local notes: whole private files in one folder of the user's state folder, outside
-// the repository (se/internal/io/statedir on logfile.NotesDir). Read and Delete of a missing file give
-// sio.ErrNotFound.
-type NoteStore interface {
-	Read(name string) ([]byte, error)
-	Write(name string, data []byte) error
-	Delete(name string) error
-	List() ([]string, error) // the names of the files in the folder, sorted
-}
+// noteKey is the key of the note id in the bucket: the id itself (LOG1.4 L4).
+func noteKey(id string) string { return id }
 
-// noteFile is the file of the note id: <id>.json.
-func noteFile(id string) string { return id + ".json" }
-
-// Notes is the Log element's local notes store (LOG1.3): Learn's fallback where the harness has no artifact tools.
+// Notes is the Log element's local notes (LOG1.3), in a bucket of the hub: Learn's fallback where the harness has
+// no artifact tools.
 type Notes struct {
-	store NoteStore
-	mu    sync.Mutex // one ask at a time, so a keep cannot race another keep of the same id
+	bucket hub.Bucket
+	mu     sync.Mutex // one ask at a time, so a keep cannot race another keep of the same id
 }
 
-// NewNotes gives the notes store on the door store.
-func NewNotes(store NoteStore) *Notes { return &Notes{store: store} }
+// NewNotes gives the notes on the notes bucket of the workspace (OpenNotes).
+func NewNotes(bucket hub.Bucket) *Notes { return &Notes{bucket: bucket} }
 
 // Serve answers notes/local on the port of the instance log until stop.
 func (n *Notes) Serve(p sio.HubPort) (stop func(), err error) { return p.Answer(NotesName, n.Local) }
 
 // Local answers one ask of notes/local. list answers the id and session of every kept note, never its text (LN1.6).
-// keep stores the note and answers it without its text; the same note again
-// is answered again, another note under its id is refused (N4, N5). return gives the whole note. delete removes it
-// and answers its id and session, also when it is gone already (N6).
+// keep stores the note and answers it without its text; the same note again is answered again, another note under its
+// id is refused (N4, N5). return gives the whole note. delete removes it and answers its id and session, also when it
+// is gone already (N6).
 func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 	if err := checkAsk(NotesName, "note", "a note message", ask); err != nil {
 		return nil, err
@@ -65,7 +57,7 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		}
 		return []msg.Message{kept}, nil
 	case "delete":
-		if err := n.store.Delete(noteFile(a.ID)); err != nil && !errors.Is(err, sio.ErrNotFound) {
+		if err := n.bucket.Delete(noteKey(a.ID)); err != nil {
 			return nil, storeRefusal(a.ID, err)
 		}
 		return []msg.Message{&msg.Note{ID: a.ID, Session: a.Session}}, nil
@@ -74,19 +66,19 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		Expectation: "op keep, return, delete or list", Remedy: "send the note with its op"}
 }
 
-// list answers the kept notes in id order, each with its id and session only. A file that is no note file, or a note
-// that cannot be read, is left out: one bad file does not hide the other notes.
+// list answers the kept notes in id order, each with its id and session only. An entry that is no note is left out:
+// one bad entry does not hide the other notes.
 func (n *Notes) list() ([]msg.Message, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	names, err := n.store.List()
+	ids, err := n.bucket.Keys()
 	if err != nil {
 		return nil, storeRefusal("list", err)
 	}
+	slices.Sort(ids)
 	out := []msg.Message{}
-	for _, name := range names {
-		id, ok := strings.CutSuffix(name, ".json")
-		if !ok || noteID(id) != nil {
+	for _, id := range ids {
+		if noteID(id) != nil {
 			continue
 		}
 		if kept, err := n.load(id); err == nil && kept != nil {
@@ -113,7 +105,7 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 	case err != nil:
 		return nil, err
 	case old == nil:
-		if err := n.store.Write(noteFile(a.ID), data); err != nil {
+		if _, err := n.bucket.Put(noteKey(a.ID), data); err != nil {
 			return nil, storeRefusal(a.ID, err)
 		}
 	case *old != *note:
@@ -136,8 +128,8 @@ func (n *Notes) get(id string) (*msg.Note, error) {
 
 // load reads the kept note id, without its op; nil when there is none.
 func (n *Notes) load(id string) (*msg.Note, error) {
-	data, err := n.store.Read(noteFile(id))
-	if errors.Is(err, sio.ErrNotFound) {
+	data, _, err := n.bucket.Get(noteKey(id))
+	if errors.Is(err, hub.ErrNoKey) {
 		return nil, nil
 	}
 	if err != nil {
@@ -146,8 +138,8 @@ func (n *Notes) load(id string) (*msg.Note, error) {
 	var kept msg.Note
 	if err := msg.DecodeInto(data, &kept); err != nil {
 		return nil, &msg.Refusal{Cause: fmt.Sprintf("the local note %s cannot be read: %v", id, err),
-			Expectation: "a note file written by notes/local",
-			Remedy:      "remove or repair the note's file in the state folder"}
+			Expectation: "a note entry written by notes/local",
+			Remedy:      "delete the note with notes/local and keep it again"}
 	}
 	kept.Op = ""
 	return &kept, nil
@@ -156,14 +148,14 @@ func (n *Notes) load(id string) (*msg.Note, error) {
 // storeRefusal is the refusal of a store fault on the note id.
 func storeRefusal(id string, err error) error {
 	return &msg.Refusal{Cause: fmt.Sprintf("the local note %s: %v", id, err),
-		Expectation: "the notes folder in the state folder is readable and writable",
+		Expectation: "the hub's notes bucket is readable and writable",
 		Remedy:      stateRemedy}
 }
 
-// noteID refuses an id that is no file name, as session does for a session.
+// noteID refuses an id that is no key of the bucket, as session does for a session.
 func noteID(id string) error {
 	if err := session(id); err != nil {
-		return &msg.Refusal{Cause: fmt.Sprintf("the note id %q is no file name", id),
+		return &msg.Refusal{Cause: fmt.Sprintf("the note id %q is no key of the notes", id),
 			Expectation: "a note id of letters, digits, \".\", \"_\" and \"-\"",
 			Remedy:      "send the id that Learn gave the note"}
 	}

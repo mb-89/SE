@@ -1,12 +1,10 @@
 # The manifest of the element Log (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: log
-# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
-# changes it with components.se.connect.<element>.<port>.
+# The ports and the proofs (MOD1.2). Each port names its standard name; se.yaml changes it with
+# components.se.connect.<element>.<port>. The log and the notes are kept by the hub's JetStream (LOG1.4): the module
+# touches no outside thing of its own.
 title: "Log"
-io: ["state-folder"]
-outside:
-  state-folder: {what: "the user's state folder: logs and local notes, outside the repository"}
 ports:
   append: {port: answer log answer, name: log/append}
   read: {port: answer request log, name: log/read}
@@ -14,4 +12,3 @@ ports:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/log]
-part: true

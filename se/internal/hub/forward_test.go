@@ -175,7 +175,7 @@ func TestHostReachesNoWorkspace(t *testing.T) {
 	if _, err := conn.Request(subject, []byte(`{}`), time.Second); !errors.Is(err, ErrNoResponders) {
 		t.Errorf("the module host reached %s: %v", subject, err)
 	}
-	bk, err := conn.Bucket(BucketName(ws))
+	bk, err := conn.Bucket(BucketName(ws), Memory)
 	if err != nil {
 		t.Fatal(err)
 	}
