@@ -19,7 +19,7 @@ import (
 // (its owned files changed), it ends the step with its checkpoint: a step runs from start to end without an agent
 // (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
 // same target to run once they are written. A step never pushes (DEC-U82).
-func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answer {
+func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
 	if len(args) > 0 {
 		return cli.Refuse("se "+s.ID+" takes no arguments", "se "+s.ID)
 	}
@@ -28,12 +28,23 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 		return cli.Fail("cannot read the state ("+err.Error()+")", "se state, then se "+s.ID)
 	}
 	switch {
+	case slices.Contains(st.Judge, s.ID): // before all else: a step with no change is refused below
+		return verdict(x, s, t)
 	case st.Is(s.ID, "green"):
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse("step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
-		return checked(x, passed(x, s, state.CommitStep(x, s.ID)))
+		a := checked(x, passed(x, s, state.CommitStep(x, s.ID)))
+		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.Judge, s.ID) {
+			v := verdict(x, s, t)
+			v.Warnings = append(a.Warnings, v.Warnings...)
+			v.Result = strings.Trim(a.Result+"\n"+v.Result, "\n")
+			return v
+		}
+		return a
+	case st.Waits[s.ID] != "" && st.Gate[s.ID] != "open": // an open gate with an old report gets its brief below
+		return cli.Refuse("step "+s.ID+" is not done: "+st.Waits[s.ID], "se state names what comes next")
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {

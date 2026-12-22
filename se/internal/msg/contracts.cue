@@ -156,7 +156,7 @@ package msg
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
 	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output
-	verdict?:  bool                                 // a line "Verdict: passed"; "Verdict: failed" stops the step
+	verdict?:  bool                                 // a line "Verdict: passed", "passed with fixes" or "failed": the proposal of the reviewer (PS5.2)
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
 	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
 }
@@ -504,7 +504,7 @@ package msg
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
-		gates?:                                    {[string]: "not ready" | "open" | "passed"}     // each gate's state (PS5.1)
+		gates?:                                    {[string]: "not ready" | "open" | "passed" | "failed"} // each gate's state (PS5.1, PS5.2)
 	}}
 	default: {type: "state", v: 1, kind: "status", values: {Q: "?", N: "?", S: "?", I: "?", W: "?", E: "?", C: "?"}}
 }

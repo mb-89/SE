@@ -59,6 +59,10 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if a := lead(x, step); a != nil {
 		return *a
 	}
+	fixed, a := fixesMade(x, model, step)
+	if a != nil {
+		return *a
+	}
 	ran, a := runTests(x, step)
 	if a != nil {
 		return *a
@@ -78,6 +82,11 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
+	for _, g := range fixed { // passed with fixes: they are made, so the verdict stands for the new text
+		if err := g.stands(x, model); err != nil {
+			return cli.Fail("the verdict of "+g.gate.ID+" could not be written again ("+err.Error()+")", "se "+g.gate.ID+", and the person gives it again")
+		}
+	}
 	n := fmt.Sprintf("%d files", len(changed))
 	if len(changed) == 1 {
 		n = "1 file"
@@ -86,10 +95,6 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
-	}
-	if step.Gate && x.Harness.Caller(x.Env).By == "agent" { // the verdict is the person's (F61.d)
-		return done.Warn("an agent wrote the verdict of "+step.ID+": it is a proposal until the person has read it",
-			"tell the person that "+strings.Join(step.Owns, ", ")+" waits for them")
 	}
 	return done
 }
@@ -215,6 +220,9 @@ func after(x sio.IO) []string {
 	}
 	if st.Next == nil {
 		return append(out, "every step is green: the work is done"+changeLine(st))
+	}
+	if w := st.Waits[st.Next.ID]; w != "" {
+		return append(out, "next: "+st.Next.Label()+": "+w)
 	}
 	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID), HoldLines(*st.Next)...)
 }
