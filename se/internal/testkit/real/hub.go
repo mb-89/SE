@@ -15,6 +15,7 @@ func StopHub(pid int) {
 	}
 	if p.Signal(syscall.SIGTERM) != nil {
 		_ = p.Kill()
+		_, _ = p.Wait() // its program file is free only then
 		return
 	}
 	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {

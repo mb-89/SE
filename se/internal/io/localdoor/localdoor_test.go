@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/io/programs"
 	"se/internal/msg"
 )
 
@@ -233,8 +234,8 @@ func TestTheSocketPassesOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.File == nil {
-		t.Skip("no handle on a socket on this system: a hook in the gap passes with no check")
+	if !(programs.Process{}).PassesHandles() {
+		t.Skip("this system passes no handle on: a hook in the gap passes with no check")
 	}
 	a := ln.Addr().String()
 	_ = ln.Close() // the first daemon's door ends

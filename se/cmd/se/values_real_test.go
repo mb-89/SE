@@ -61,6 +61,7 @@ func (r *faultRig) values() map[string]bool {
 // Every value that a running hub holds comes back after the hub was killed, with no command and no new chat: a value
 // is derived from files, Git, GitHub or the harness, and its writer derives it again.
 func TestRealTheValuesComeBackByThemselves(t *testing.T) {
+	passesOn(t)
 	r := newFaultRig(t)
 	r.commit()
 	r.run("check", "--all")
