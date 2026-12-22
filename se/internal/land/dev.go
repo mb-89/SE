@@ -220,7 +220,8 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	var not sio.NotChecked
 	switch {
 	case errors.As(err, &nw):
-		return cli.Refuse(nw.Refusal()), ""
+		cause, remedy := nw.Refusal()
+		return cli.Refuse(cause, remedy), ""
 	case errors.As(err, &not):
 		return cli.Refuse(not.Error(), not.Remedy+", then se push"), ""
 	case err != nil:

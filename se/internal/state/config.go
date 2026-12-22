@@ -263,7 +263,8 @@ func show(x sio.IO, schema Schema, chat, source string) cli.Answer {
 	in := Read(x, schema, chat)
 	var nw Newer
 	if errors.As(errors.Join(in.errs...), &nw) {
-		return cli.Refuse(nw.Refusal())
+		cause, remedy := nw.Refusal()
+		return cli.Refuse(cause, remedy)
 	}
 	var lines []string
 	for _, e := range schema.entries(in.ls) {

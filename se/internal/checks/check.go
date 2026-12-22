@@ -118,7 +118,8 @@ func Check(x sio.IO, args []string) cli.Answer {
 	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()
 	case errors.As(err, &nw):
-		return cli.Refuse(nw.Refusal())
+		cause, remedy := nw.Refusal()
+		return cli.Refuse(cause, remedy)
 	case err != nil:
 		return cli.Fail("cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
 	}
