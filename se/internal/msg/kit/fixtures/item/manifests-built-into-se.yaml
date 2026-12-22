@@ -491,6 +491,9 @@
         text: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects. Read the failure that the finding names.
         topic: se-009
       - kind: rule
+        text: Every file that SE stores holds what its template allows, also when somebody edited it by hand. SE reads only the right entries, so a wrong one would be lost without a word. The finding names the entry, the line and what to write. se raid writes only right entries.
+        topic: se-010
+      - kind: rule
         text: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing. Add the link.
         topic: trace.orphan
       - kind: rule
@@ -701,7 +704,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 5aeb3997d73f
+  hash: ccc5cafda949
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1389,6 +1392,22 @@
         purpose: run the retro, and the overhaul first when one is due
         request: retro/run
     element: learn
+    errors:
+      - description: The probability or the impact of an entry is not on the scale.
+        id: learn.raid-scale
+        remedy: write a whole number from 1 to 5
+      - description: A risk has no probability or no impact.
+        id: learn.raid-no-numbers
+        remedy: add --p and --i, each from 1 to 5
+      - description: A risk with a high impact has no sign that it comes true.
+        id: learn.raid-no-tripwire
+        remedy: add --tripwire with the sign
+      - description: A field of an entry holds what its template does not allow.
+        id: learn.raid-field
+        remedy: write the field as the error says
+      - description: SE cannot read its own template of an entry.
+        id: learn.raid-template
+        remedy: RUNME setup repair
     help:
       - kind: command
         text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
@@ -1399,6 +1418,21 @@
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         topic: private.list
+      - kind: error
+        text: 'The probability or the impact of an entry is not on the scale. Remedy: write a whole number from 1 to 5.'
+        topic: learn.raid-scale
+      - kind: error
+        text: 'A risk has no probability or no impact. Remedy: add --p and --i, each from 1 to 5.'
+        topic: learn.raid-no-numbers
+      - kind: error
+        text: 'A risk with a high impact has no sign that it comes true. Remedy: add --tripwire with the sign.'
+        topic: learn.raid-no-tripwire
+      - kind: error
+        text: 'A field of an entry holds what its template does not allow. Remedy: write the field as the error says.'
+        topic: learn.raid-field
+      - kind: error
+        text: 'SE cannot read its own template of an entry. Remedy: RUNME setup repair.'
+        topic: learn.raid-template
       - kind: term
         see:
           - note
@@ -1503,7 +1537,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 53f439992ef5
+  hash: e239add1c1c1
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item

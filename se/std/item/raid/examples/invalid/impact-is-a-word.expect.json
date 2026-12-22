@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/impact",
+    "rule": "doc.value",
+    "observed": "\"high\"",
+    "allowed": "uint & >=1 & <=5"
+  }
+]

@@ -265,6 +265,9 @@ help:
   - topic: se-009
     kind: rule
     text: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects. Read the failure that the finding names.
+  - topic: se-010
+    kind: rule
+    text: Every file that SE stores holds what its template allows, also when somebody edited it by hand. SE reads only the right entries, so a wrong one would be lost without a word. The finding names the entry, the line and what to write. se raid writes only right entries.
   - topic: trace.orphan
     kind: rule
     text: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing. Add the link.

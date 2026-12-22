@@ -35,11 +35,10 @@ type checkRun struct {
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
-	missed  []Missed // the rules that could not do their work on the file in work
-	broken  error    // an input that is there and cannot be read: the run gives no answer
-	// was is the project at the last push, for err.shape, once pastRead says so
-	was      *checkRun
-	pastRead bool
+	missed  []Missed             // the rules that could not do their work on the file in work
+	broken  error                // an input that is there and cannot be read: the run gives no answer
+	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
+	headID  string               // the head commit, once past asked for it
 }
 
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
@@ -54,8 +53,9 @@ type project struct {
 	built   bool              // mods and errs are read
 	// consts are the string constants of the folders that err.shape asked for: folder -> file -> name -> value
 	consts map[string]map[string]map[string]string
-	// pushed is the commit up to which the project is settled, as seen from the commit pushedAt
-	pushed, pushedAt string
+	// pushed is the commit up to which the project is settled for a rule, as seen from the commit pushedAt
+	pushed   map[string]string
+	pushedAt string
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
 	mods0    []Module
 	modsErr  error
@@ -87,7 +87,7 @@ type Missed struct {
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
 	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{},
-		twice: map[string][]string{}, stale: map[string]bool{}, project: newProject()}
+		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, project: newProject()}
 }
 
 func newProject() *project {

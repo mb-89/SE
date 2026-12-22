@@ -33,6 +33,22 @@ parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'
     help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+errors:
+  - id: learn.raid-scale
+    description: The probability or the impact of an entry is not on the scale.
+    remedy: write a whole number from 1 to 5
+  - id: learn.raid-no-numbers
+    description: A risk has no probability or no impact.
+    remedy: add --p and --i, each from 1 to 5
+  - id: learn.raid-no-tripwire
+    description: A risk with a high impact has no sign that it comes true.
+    remedy: add --tripwire with the sign
+  - id: learn.raid-field
+    description: A field of an entry holds what its template does not allow.
+    remedy: write the field as the error says
+  - id: learn.raid-template
+    description: SE cannot read its own template of an entry.
+    remedy: RUNME setup repair
 help:
   - topic: note
     kind: term

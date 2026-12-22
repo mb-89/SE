@@ -1,0 +1,156 @@
+package checks
+
+import (
+	"errors"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+
+	sio "se/internal/io"
+	"se/internal/io/vcs"
+	"se/internal/items"
+)
+
+// This file tells what stood in the project at the last push. A new rule finds faults in work that nobody touched: an old
+// place is a warning, a new or changed one is an error. Git tells it, so nobody keeps a list, and the number of the old places
+// can only fall. A rule takes part by its field places.
+
+// old says of each finding of the rule r in the file p whether the project had its place at the last push. nil: the rule asks
+// no such thing, or its level in force stops no push. A place that moved to another file is old while the changed files hold no
+// more of its kind than they did.
+func (t *checkRun) old(r rule, severity, p string, b []byte, found []Finding) []bool {
+	if r.places == nil || len(found) == 0 || severity != "error" && severity != "critical" {
+		return nil
+	}
+	t.rests.git = true
+	was, err := t.past(r.id)
+	if err != nil {
+		t.miss(r.id, err)
+	}
+	if was == nil {
+		return nil
+	}
+	count := func(t *checkRun, p string, by int, n map[string]int) {
+		if b, err := t.read(p); err == nil {
+			for _, k := range r.places(t, p, b, r.find(t.x, t, p, b)) {
+				n[k] += by
+			}
+		}
+	}
+	here := map[string]int{}
+	count(was, p, 1, here)
+	var more map[string]int // what the changed files hold now and did not hold then
+	out := make([]bool, len(found))
+	for i, k := range r.places(t, p, b, found) {
+		if here[k] > 0 {
+			here[k]--
+			out[i] = true
+			continue
+		}
+		if more == nil {
+			more = map[string]int{}
+			for _, q := range slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(was.x.Files.(before).changed), p)))) {
+				if r.reads(q) && !items.Planted(q) {
+					count(t, q, 1, more)
+					count(was, q, -1, more)
+				}
+			}
+		}
+		out[i] = more[k] <= 0
+	}
+	return out
+}
+
+var number = regexp.MustCompile(`\d+`)
+
+// byText are the places of a rule whose finding is about one line: the text of the line, and the cause without its numbers, for
+// a cause can name another line.
+func byText(_ *checkRun, _ string, b []byte, found []Finding) []string {
+	lines := strings.Split(string(b), "\n")
+	out := make([]string, len(found))
+	for i, f := range found {
+		if f.Line > 0 && f.Line <= len(lines) {
+			out[i] = strings.Join(strings.Fields(lines[f.Line-1]), " ")
+		}
+		out[i] += "\x00" + number.ReplaceAllString(f.Cause, "#")
+	}
+	return out
+}
+
+// before gives the files of the project as they were at the commit rev.
+type before struct {
+	sio.Files
+	git     sio.VersionControl
+	rev     string
+	changed []string // the files that differ from rev now
+}
+
+func (f before) Read(p string) ([]byte, error) {
+	if slices.Contains(f.changed, p) {
+		return f.git.Show(f.rev, p)
+	}
+	return f.Files.Read(p)
+}
+
+func (f before) List(dir string) ([]string, error) {
+	names, _ := f.Files.List(dir) // a folder that is gone now can have been there
+	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(f.changed, path.Join(dir, n)) })
+	for _, p := range f.changed {
+		if path.Dir(p) == path.Clean(dir) {
+			if _, err := f.Read(p); err == nil {
+				names = append(names, path.Base(p))
+			}
+		}
+	}
+	return names, nil
+}
+
+// past gives a run on the project as it was at the last push, or at the line of the rule (settledFor), read once per run; nil
+// with no commit.
+func (t *checkRun) past(rule string) (*checkRun, error) {
+	if t.headID == "" {
+		c, err := t.x.VCS.Head("HEAD")
+		if errors.Is(err, sio.ErrNotFound) || errors.Is(err, vcs.ErrNoRepo) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		t.headID = c.ID
+	}
+	if t.pushedAt != t.headID {
+		t.pushed, t.pushedAt = map[string]string{}, t.headID
+	}
+	var err error
+	rev, known := t.pushed[rule]
+	if !known {
+		if rev, err = settledFor(t.x.VCS, rule); err != nil {
+			return nil, err
+		}
+		t.pushed[rule] = rev
+	}
+	if was := t.was[rev]; was != nil {
+		return was, nil
+	}
+	f := before{Files: t.x.Files, git: t.x.VCS, rev: rev}
+	if f.changed, err = t.x.VCS.Changed(f.rev); err != nil {
+		return nil, err
+	}
+	x := t.x
+	x.Files = f
+	was := newRun(x)
+	was.built = true
+	if slices.ContainsFunc(f.changed, func(p string) bool { return path.Base(p) == manifestName }) {
+		for _, p := range append(t.tree(), f.changed...) {
+			if path.Base(p) == manifestName && !items.Planted(p) {
+				was.element(p)
+			}
+		}
+	} else {
+		t.elements()
+		was.errs = t.errs
+	}
+	t.was[rev] = was
+	return was, nil
+}
