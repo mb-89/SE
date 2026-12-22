@@ -21,12 +21,14 @@ const (
 type Decision struct {
 	ID, Title string
 	Says      string   // what a yes does, in one or two sentences
+	Facts     []string // what it rests on, one line each
 	Options   []Option // the ways to do it; none: only the one that Says tells
 	Suggest   string   // the ID of the option that SE recommends; "" for none
 	Acts      []string // what the person may do: ActBless, ActDecline, ActAsk and ActPick
 	Button    string   // the words of the yes, such as "Bless gate 3"; "" is "Bless"
 	Reason    string   // the label of a text that a yes needs too; "" for none. A no and a question always need theirs
-	Direct    bool     // the button says it all: one press, and no panel
+	Press     bool     // it takes only a yes, by a button of its own; else its answer goes with the others by Send
+	Direct    bool     // of a Press: the button says it all: one press, and no panel
 	Off       string   // why it cannot be decided now; "" when it can
 	Version   string   // a hash of what the person sees: an answer to another version is refused
 	Answer    *Answer  // what was said before; nil for nothing

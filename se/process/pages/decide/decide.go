@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"se/internal/msg"
 	"se/internal/pages/data"
@@ -52,11 +54,6 @@ func Page(p data.Page, tokens json.RawMessage) data.Page {
 
 var esc = html.EscapeString
 
-// alone says whether d has a button of its own: it takes only a yes, and it is the only one, or its button says it all.
-func alone(d data.Decision, n int) bool {
-	return len(d.Acts) == 1 && d.Acts[0] == data.ActBless && (n == 1 || d.Direct)
-}
-
 func open(d data.Decision) bool { return d.Off == "" && (d.Answer == nil || !d.Answer.Closes()) }
 
 // Draw gives the finished page.
@@ -66,7 +63,7 @@ func Draw(d Drawing, tokens json.RawMessage) ([]byte, error) {
 	for _, x := range d.Decisions {
 		if open(x) {
 			waits++
-			choices = choices || !alone(x, len(d.Decisions))
+			choices = choices || !x.Press
 		}
 	}
 	fmt.Fprintf(&b, "<main data-mode=\"%s\" data-page=\"%s\" data-item=\"%s\">\n<h1>%s</h1>\n", map[bool]string{true: "send", false: "file"}[d.Served], esc(d.Name), esc(d.Item), esc(d.Title))
@@ -113,9 +110,18 @@ func off(is bool) string { return map[bool]string{true: " disabled"}[is] }
 
 // card writes one decision: what it is about, what was said, and the choices while it is open.
 func card(b *strings.Builder, d Drawing, x data.Decision) {
-	fmt.Fprintf(b, "<section class=\"card\" data-id=\"%s\" data-version=\"%s\">\n<h2>%s</h2>\n", esc(x.ID), esc(x.Version), esc(x.Title))
-	if x.Says != "" {
-		fmt.Fprintf(b, "<p>%s</p>\n", esc(x.Says))
+	fmt.Fprintf(b, "<section class=\"card\" data-id=\"%s\" data-version=\"%s\">\n<h2>%s</h2>\n", esc(x.ID), esc(x.Version), esc(capital(x.Title)))
+	for _, s := range strings.Split(x.Says, "\n\n") {
+		if s != "" {
+			fmt.Fprintf(b, "<p>%s</p>\n", esc(s))
+		}
+	}
+	if len(x.Facts) > 0 {
+		b.WriteString("<ul>")
+		for _, f := range x.Facts {
+			b.WriteString("<li>" + esc(f) + "</li>")
+		}
+		b.WriteString("</ul>\n")
 	}
 	if a := x.Answer; a != nil {
 		said(b, x, *a)
@@ -138,7 +144,7 @@ func card(b *strings.Builder, d Drawing, x data.Decision) {
 	if i := slices.IndexFunc(d.Left, func(a data.Answer) bool { return a.ID == x.ID }); i >= 0 {
 		left = d.Left[i]
 	}
-	single, no := alone(x, len(d.Decisions)), off(!d.Served)
+	single, no := x.Press, off(!d.Served)
 	if !single {
 		b.WriteString("<div class=\"choices\" role=\"radiogroup\" aria-label=\"" + esc(x.Title) + "\">\n")
 		pick := func(act, option, text, tag string) {
@@ -230,5 +236,13 @@ func Sentence(s string) string {
 	if s == "" {
 		return ""
 	}
-	return strings.ToUpper(s[:1]) + strings.TrimSuffix(s[1:], ".") + "."
+	return strings.TrimSuffix(capital(s), ".") + "."
+}
+
+func capital(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	if n == 0 {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[n:]
 }

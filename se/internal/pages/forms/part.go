@@ -32,17 +32,14 @@ const (
 	ShowName = "pages/show" // serves a page
 )
 
-// Run is the part of the module pages with the forms alone.
-func Run(h module.Host) (func(), error) { return Part()(h) }
-
 // Part gives the part of the module pages (PG2.2, PG2.3, PG4): in each workspace that the hub opens, it serves the form
 // pages and the pages of decisions, makes their snapshots and takes the forms that come back. The program hands in the
-// decisions of other modules: more gives the pages of the workspace at top, whose files it reaches by its doors.
-func Part(more ...func(top string, tree sio.Files) []data.Page) module.Part {
+// decisions of other modules: each of more gives pages of the workspace at top.
+func Part(more ...func(h module.Host, top string) []data.Page) module.Part {
 	return func(h module.Host) (func(), error) { return run(h, more) }
 }
 
-func run(h module.Host, more []func(top string, tree sio.Files) []data.Page) (func(), error) {
+func run(h module.Host, more []func(h module.Host, top string) []data.Page) (func(), error) {
 	owned := resolve.BuiltinTable()
 	h.Each(func(top string, hb sio.Hub) func() {
 		p, err := hb.Port(pages.ModuleName)
@@ -53,7 +50,7 @@ func run(h module.Host, more []func(top string, tree sio.Files) []data.Page) (fu
 			Browse: func(url string) bool { return browser.Open(runtime.GOOS, h.Env, url) }}
 		w.Name = func() string { name, _, _ := vcs.RealIdentity{Dir: top}.Identity(); return name }
 		for _, f := range more {
-			w.More = append(w.More, f(top, w.Files)...)
+			w.More = append(w.More, f(h, top)...)
 		}
 		stop, err := w.Serve()
 		if err != nil {
