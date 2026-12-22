@@ -22,15 +22,16 @@ const (
 
 // Step is one step of the process model (C42).
 type Step struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Inputs      []string `json:"inputs"`
-	Owns        []string `json:"owns"`
-	Gate        bool     `json:"gate"`
-	Repeatable  bool     `json:"repeatable"`
-	RenamedFrom []string `json:"renamed_from"`
-	Template    string   `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
-	DefHash     string   `json:"-"`                  // the hash of its CUE definition (PS1.1)
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	Inputs      []string   `json:"inputs"`
+	Owns        []string   `json:"owns"`
+	Gate        bool       `json:"gate"`
+	Repeatable  bool       `json:"repeatable"`
+	RenamedFrom []string   `json:"renamed_from"`
+	Template    string     `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
+	Holds       []msg.Hold `json:"holds,omitempty"`    // what its output must say
+	DefHash     string     `json:"-"`                  // the hash of its CUE definition (PS1.1)
 }
 
 // Title is the step's name, or "" when the name is the id in another letter case: the user reads that word once.
@@ -86,7 +87,7 @@ func Model(f sio.Files) ([]Step, error) {
 		project[n] = &fstest.MapFile{Data: b}
 	}
 	if len(project) == 0 {
-		return installedModel()
+		return installedModel(process.SizeOf(f))
 	}
 	m, fs := process.Load(project)
 	if len(fs) > 0 {
@@ -99,10 +100,10 @@ func Model(f sio.Files) ([]Step, error) {
 	return steps(m), nil
 }
 
-// installedModel gives the process of the installation (C42, C01): SE's own process in CUE, embedded in the se
+// installedModel gives the process of the installation of the size (C42, C01): SE's own process in CUE, embedded in the se
 // program (PS1.1).
-func installedModel() ([]Step, error) {
-	m, fs := process.Installed()
+func installedModel(size string) ([]Step, error) {
+	m, fs := process.Installed(size)
 	if len(fs) > 0 {
 		return nil, api.Unreadable{Path: "the installed process", Format: "cue", Cause: fs[0].Cause}
 	}
@@ -133,7 +134,7 @@ func steps(m *process.Model) []Step {
 	var out []Step
 	for _, u := range m.Uses() {
 		out = append(out, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
-			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template, DefHash: u.DefHash})
+			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template, Holds: u.Holds, DefHash: u.DefHash})
 	}
 	return out
 }

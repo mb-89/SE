@@ -6,6 +6,7 @@ import (
 	"maps"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
 	"sync"
@@ -30,13 +31,22 @@ import (
 	"se/internal/vc"
 )
 
-// world is a repository in memory; with se it is an SE project.
+// world is a repository in memory; with se it is an SE project with a process of its own (fivesteps).
 func world(t *testing.T, se bool) (sio.IO, *files.Fake) {
+	t.Helper()
+	return worldWith(t, se, true)
+}
+
+// worldWith is world; with old false the SE project has the installed process.
+func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if se {
 		if err := tree.Seed("se.yaml", []byte("{}\n")); err != nil {
 			t.Fatal(err)
+		}
+		if old {
+			_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 		}
 	}
 	g := vcs.NewFake(tree)

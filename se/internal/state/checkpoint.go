@@ -2,6 +2,7 @@ package state
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -10,14 +11,15 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/vc"
+	wstate "se/internal/work/state"
 )
 
 // Version is the SE version that the `SE-Version:` trailer records (F18).
 const Version = releases.This
 
-// CommitStep is the end of a step, run by its step target `se <id>` (C02): it commits the changed files, which must all be in the step's
-// owned paths or be the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
-// docs/decisions/), and only them, with the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
+// CommitStep is the end of a step, run by its step target `se <id>` (C02): it commits the changed files, which are in the step's
+// owned paths or are the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
+// docs/decisions/), and only them; a changed file of another step waits for that step, and a file of no step is refused; with the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
 // step's inputs, C42). Only E2 commits, on the work branch. A step commits and never pushes, a gate step neither:
 // the gate's bless pushes (DEC-U82, VC2.3).
 func CommitStep(x sio.IO, stepID string) cli.Answer {
@@ -29,24 +31,38 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if err != nil {
 		return cli.Refuse(err.Error(), "run se "+stepID+" in a Git repository with a commit")
 	}
+	var mine, later []string // the files of this step, and those of other steps: each step commits its own
 	for _, p := range changed {
-		if !step.owned(p) && !elementOnly(model, p) {
+		switch _, other := Owner(model, p); {
+		case step.owned(p) || elementOnly(model, p):
+			mine = append(mine, p)
+		case other:
+			later = append(later, p)
+		default:
 			return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, ownerOf(x.Files, model, p)),
 				"checkpoint it with its own step, or move it into "+strings.Join(step.Owns, ", "))
 		}
 	}
-	if len(changed) == 0 {
-		fix := "write the step's output in " + strings.Join(step.Owns, ", ")
+	changed = mine
+	if !slices.ContainsFunc(changed, step.owned) {
+		fix := "write the step's output in " + Places(step)
 		if st, err := ReadStatus(x); err == nil && slices.Contains(st.Done, step.ID) { // done before: its output may still hold
 			fix += `; if the output still holds after its input changed: se step done ` + step.ID + ` --reason "<why>"`
 		}
 		return cli.Refuse("step "+step.ID+" has no output; nothing committed", fix)
 	}
+	if a := says(x, step); a != nil {
+		return *a
+	}
+	ran, a := runTests(x, step)
+	if a != nil {
+		return *a
+	}
 	_, hash, err := Inputs(x.Files, model, step)
 	if err != nil {
 		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
-	id, err := x.VCS.Commit("step "+step.ID, trailers(step.ID, hash), changed)
+	id, err := x.VCS.Commit("step "+step.ID, append(trailers(step.ID, hash), ran...), changed)
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
@@ -54,7 +70,152 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
+	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(later)}, after(x)...), "\n"))
+	if step.Gate && x.Harness.Caller(x.Env).By == "agent" { // the verdict is the person's (F61.d)
+		return done.Warn("an agent wrote the verdict of "+step.ID+": it is a proposal until the person has read it",
+			"tell the person that "+strings.Join(step.Owns, ", ")+" waits for them")
+	}
+	return done
+}
+
+// notMine names the changed files of other steps that a checkpoint left for their own.
+func notMine(later []string) string {
+	if len(later) == 0 {
+		return ""
+	}
+	return "; left for their own steps: " + strings.Join(later, ", ")
+}
+
+// says refuses the end of a step whose output does not say what the step must hold: the refusal names each thing that
+// is missing. nil: the output says it.
+func says(x sio.IO, step Step) *cli.Answer {
+	missing, err := wstate.Missing(step.Holds, x.Files)
+	if err != nil {
+		a := cli.Fail("cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		return &a
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	a := cli.Refuse("step "+step.ID+" is not done; nothing committed: "+strings.Join(missing, "; "),
+		"write what is missing, then se "+step.ID)
+	return &a
+}
+
+// testLines is how many lines of a test run's output an answer shows.
+const testLines = 12
+
+// runTests runs the project's test command when the step asks for it: red must fail, and for the right reason; the
+// build must pass. It gives the trailer that records the run, or the refusal.
+func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
+	refuse := func(cause, remedy string) (sio.Trailers, *cli.Answer) {
+		a := cli.Refuse("step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
+		return nil, &a
+	}
+	want, command, err := wstate.TestCommand(step.Holds, x.Files)
+	switch {
+	case want == "" && err == nil:
+		return nil, nil
+	case err != nil:
+		return refuse("the test command cannot be read ("+err.Error()+")", "check the file that names it")
+	case command == "":
+		return refuse("no test command is written down", `write the line "Test command: ..." in `+commandFile(step))
+	}
+	r, err := x.Programs.Run("sh", []string{"-c", command}, "")
+	if err != nil {
+		return refuse("the test command did not start ("+err.Error()+")", "repair the command "+command)
+	}
+	out := strings.TrimSpace(r.Stdout + "\n" + r.Stderr)
+	tail := " (its last lines: " + strings.ReplaceAll(lastLines(out, testLines), "\n", " | ") + ")" // a refusal is one line
+	trailer := sio.Trailers{{Key: "SE-Tests", Value: fmt.Sprintf("%s, exit %d: %s", want, r.Exit, strings.Join(strings.Fields(command), " "))}}
+	switch {
+	case r.Exit == 126 || r.Exit == 127 || brokenShell.MatchString(out):
+		return refuse("the test command itself does not run: "+command+tail, "repair the command in "+commandFile(step))
+	case noTests.MatchString(out) && !someTests.MatchString(out):
+		return refuse("the test command runs no test: "+command+tail, "make the command find the tests")
+	case want == "pass" && r.Exit != 0:
+		return refuse("the tests fail: "+command+tail, "repair the code")
+	case want == "fail" && r.Exit == 0:
+		if st, err := ReadStatus(x); err == nil && st.Inputs[step.ID] != "" { // red before: the code is there now
+			return append(trailer, sio.Trailer{Key: "SE-Reason", Value: "the tests changed after the build and pass"}), nil
+		}
+		return refuse("the tests pass before the build, so they show nothing: "+command,
+			"make each test check what the program does, with no code in place of the build")
+	case want == "fail" && brokenTest.MatchString(out):
+		return refuse("the tests fail for the wrong reason, an error in the test code itself: "+command+tail, "repair the test")
+	}
+	return trailer, nil
+}
+
+// What the output of the common test runners says when no test ran, when some did, and when the test code is broken.
+var (
+	noTests   = regexp.MustCompile(`(?i)\bran 0 tests|no tests? (ran|found|were run|to run)|collected 0 items|\[no test files\]|\b0 passing|^1\.\.0|# tests 0\b`)
+	someTests = regexp.MustCompile(`(?i)\bran [1-9][0-9]* tests?|[1-9][0-9]* (passed|failed|passing|failing)|--- (FAIL|PASS)|# tests [1-9]`)
+	// the shell could not read the command line itself: that is no red test
+	brokenShell = regexp.MustCompile(`(?m)^\S*\bsh: .*[Ss]yntax error`)
+	brokenTest  = regexp.MustCompile(`SyntaxError|IndentationError|syntax error`)
+)
+
+// commandFile gives the file that names the test command of a step.
+func commandFile(step Step) string {
+	for _, h := range step.Holds {
+		if h.Tests != "" {
+			return h.Command
+		}
+	}
+	return ""
+}
+
+func lastLines(s string, n int) string {
+	ls := strings.Split(s, "\n")
+	return strings.Join(ls[max(0, len(ls)-n):], "\n")
+}
+
+// after gives what follows a checkpoint: the next step with what its output must hold, and the growth notice.
+func after(x sio.IO) []string {
+	st, err := ReadStatus(x)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	if g := Grown(x.Files, st); g != "" {
+		out = append(out, g)
+	}
+	if st.Next == nil {
+		return append(out, "every step is green: the work is done"+changeLine(st))
+	}
+	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID), HoldLines(*st.Next)...)
+}
+
+// changeLine says where a change of finished work comes in: at the first step it touches.
+func changeLine(st Status) string {
+	if len(st.Model) == 0 || len(st.Model[0].Owns) == 0 {
+		return ""
+	}
+	return "; a change starts at the first step it touches: change " + Places(st.Model[0]) + ", then se " + st.Model[0].ID
+}
+
+// Places names the owned paths of a step for a reader: a long list, as that of the code, by its first path.
+func Places(s Step) string {
+	if len(s.Owns) <= 3 {
+		return strings.Join(s.Owns, ", ")
+	}
+	return s.Owns[0] + " (and " + s.Owns[1] + " and the project files of your language at the top)"
+}
+
+// HoldLines gives what the output of the step must hold, a line per thing.
+func HoldLines(s Step) []string {
+	var out []string
+	for _, h := range s.Holds {
+		out = append(out, "  "+h.In+" must have "+wstate.Asks(h))
+		switch h.Tests {
+		case "fail":
+			out = append(out, "  se "+s.ID+" runs the test command; the tests must fail now, as the code is not there")
+		case "pass":
+			out = append(out, "  se "+s.ID+" runs the test command; every test must pass")
+		}
+	}
+	return out
 }
 
 // trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
@@ -111,10 +272,12 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	if err != nil {
 		return "no branch is checked out (" + vcs.Line(err) + ")", work, true
 	}
-	def, _, err := g.DefaultBranch()
+	def, remote, err := g.DefaultBranch()
 	switch {
 	case err != nil:
 		return vcs.Line(err), "name it with git config init.defaultBranch <branch>", true
+	case remote == "" && cur == def:
+		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
 	case cur == def:
 		return def + " is the default branch; only se push dev writes it", work, true
 	}
@@ -126,7 +289,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 // file outside the step's owned paths is refused, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
-	if p != "AGENTS.md" && p != ".se/corrections.yaml" && !strings.HasPrefix(p, "docs/decisions/") &&
+	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
 		return false
 	}
@@ -156,6 +319,9 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	model, step, refused := stepFor(x, id, "se step done "+id+" --reason <why>")
 	if refused != nil {
 		return *refused
+	}
+	if a := says(x, step); a != nil {
+		return *a
 	}
 	if log, err := x.VCS.Log("HEAD"); err != nil || !holds(x.VCS, log, step) {
 		return cli.Refuse("step "+id+" has no committed output; nothing committed",

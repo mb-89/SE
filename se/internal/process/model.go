@@ -46,8 +46,10 @@ type Use struct {
 	Repeatable  bool           `json:"repeatable"`
 	RenamedFrom []string       `json:"renamed_from"`
 	Template    string         `json:"template"`
-	DefHash     string         `json:"def_hash"` // the expanded definition: out of date follows it (F43)
-	ResHash     string         `json:"res_hash"` // the use's concrete values: whether they changed
+	Holds       []msg.Hold     `json:"holds,omitempty"`   // what its output must say
+	Chapter     int            `json:"chapter,omitempty"` // of its tag chapter-<n>; 0 for none
+	DefHash     string         `json:"def_hash"`          // the expanded definition: out of date follows it (F43)
+	ResHash     string         `json:"res_hash"`          // the use's concrete values: whether they changed
 	Pos         Pos            `json:"pos"`
 	Model       *StepModel     `json:"model,omitempty"` // the step model of the board (PS1.3); nil for none
 }
@@ -109,9 +111,6 @@ const (
 
 // schemaFile is the embedded file with #StepDef; every load includes it.
 const schemaFile = "model/step.cue"
-
-// Installed loads the process of the installation, embedded in the binary (C42).
-func Installed() (*Model, []msg.Finding) { return Load(processfiles.Installed) }
 
 // Load loads the process model from the .cue files of fsys, with the embedded schema (#StepDef). It gives every
 // use that resolves, and one finding per fault. It keeps no state (DEC-U46); a Cache keeps loads for a caller.
@@ -240,7 +239,8 @@ func load(files []file) (*Model, []msg.Finding) {
 		}
 		m.uses = append(m.uses, u)
 	}
-	return m, out
+	inChapters(m.uses)
+	return m, append(out, gateFindings(m.uses)...)
 }
 
 // resolveAgain binds the names of the merged file anew: the parser bound each name in its own file, so a reference
@@ -329,6 +329,7 @@ func resolve(v cue.Value, s useSite) (Use, error) {
 		Repeatable  bool            `json:"repeatable"`
 		RenamedFrom []string        `json:"renamed_from"`
 		Template    string          `json:"template"`
+		Holds       []msg.Hold      `json:"holds"`
 		Model       *StepModel      `json:"model"`
 	}
 	if err := v.Decode(&r); err != nil {
@@ -339,12 +340,15 @@ func resolve(v cue.Value, s useSite) (Use, error) {
 		return Use{}, err
 	}
 	tags := slices.Sorted(maps.Keys(r.Tags))
+	if len(r.Holds) == 0 {
+		r.Holds = nil
+	}
 	if r.With == nil {
 		r.With = map[string]any{}
 	}
 	return Use{ID: s.id, Step: s.step, Kind: r.Kind, Name: r.Name, With: r.With, Tags: nonNil(tags),
 		Owns: nonNil(r.Owns), Inputs: nonNil(r.Inputs), Repeatable: r.Repeatable, RenamedFrom: nonNil(r.RenamedFrom),
-		Template: r.Template, Model: r.Model, ResHash: hash(b), Pos: s.pos}, nil
+		Template: r.Template, Holds: r.Holds, Chapter: chapterOf(tags), Model: r.Model, ResHash: hash(b), Pos: s.pos}, nil
 }
 
 func nonNil(s []string) []string {

@@ -196,7 +196,15 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		defer stop()
 		line.Answered = answeredBy(answered)
 	}
-	if len(args) > 0 && (args[0] == "doc" || args[0] == "trust") { // SET1.1, SET1.3: the daemon's part sedoc answers the doc requests and doc/trust
+	if args[0] == "new" {
+		answered, stop, err := serveNew(x)
+		if err != nil {
+			return cli.Fail(err.Error(), "run se new again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
+		}
+		defer stop()
+		line.Answered = answeredBy(answered)
+	}
+	if args[0] == "doc" || args[0] == "trust" { // SET1.1, SET1.3: the daemon's part sedoc answers the doc requests and doc/trust
 		line.Answered = answeredBy(documentRequests(x))
 	}
 	if args[0] == "cockpit" { // the cockpit is se-flow's page: this process answers pages/open with its link

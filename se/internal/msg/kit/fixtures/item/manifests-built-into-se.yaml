@@ -1628,12 +1628,11 @@
       - internal/guidance
       - process
     commands:
-      - help: Makes a Git repository with se.yaml and the first items of the process.
+      - help: Makes a Git repository with se.yaml and names the first step of the process.
         inputs:
-          - help: the project's name, in lower case with -
+          - help: the project's name, in lower case with -; no name makes this repository an SE project
             name: name
             positional: true
-            required: true
             type: text
         name: new
         places:
@@ -1644,8 +1643,11 @@
     element: process
     help:
       - kind: command
-        text: Makes a Git repository with se.yaml and the first items of the process.
+        text: Makes a Git repository with se.yaml and names the first step of the process.
         topic: new
+      - kind: parameter
+        text: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+        topic: process.size
       - kind: guard
         text: A force push is refused so that no worker loses another's work.
         topic: guard.git.force-push
@@ -1720,7 +1722,14 @@
       - items: true
         path: docs/
         remedy: write under docs/, outside docs/findings/ and docs/retro/
-    parameters: []
+    parameters:
+      - default: small
+        help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+        key: process.size
+        type: text
+        values:
+          - small
+          - full
     ports:
       checks:
         name:

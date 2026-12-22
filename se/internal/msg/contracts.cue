@@ -144,6 +144,38 @@ package msg
 	open_points?: int & >=0         @go(OpenPoints,type=*int)
 	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: the fixes to make after the gate, with no second review
+	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
+}
+
+// One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
+#Hold: {
+	in:        #Text         @go(,type=string)      // an owned file, or an owned folder: every text file in it counts
+	sections?: [...#Named]   @go(,type=[]Named)     // the headings, each with what stands below it
+	lines?:    [...#Named]   @go(,type=[]Named)     // the lines "<name>: <value>"
+	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
+	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
+	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output
+	verdict?:  bool                                 // a line "Verdict: passed"; "Verdict: failed" stops the step
+	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
+	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
+}
+
+#Named: {
+	name: #Text @go(,type=string)
+	says: #Text @go(,type=string)
+	short?: bool // an id, a name or a number is enough
+}
+
+#HoldItems: {
+	prefix:  =~"^[A-Z]+$" @go(,type=string)
+	says:    #Text        @go(,type=string)
+	labels?: [...#Named]  @go(,type=[]Named) // each item has the words "<name>: ..."
+	results?: bool                          // each item has "Result: pass"; "Result: fail" stops the step
+}
+
+#HoldRef: {
+	prefix: =~"^[A-Z]+$" @go(,type=string)
+	from:   #Text        @go(,type=string)
 }
 
 #Trace: {
@@ -459,6 +491,7 @@ package msg
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
+		gates?:                                    {[string]: "not ready" | "open" | "passed"}     // each gate's state (PS5.1)
 	}}
 	default: {type: "state", v: 1, kind: "status", values: {Q: "?", N: "?", S: "?", I: "?", W: "?", E: "?", C: "?"}}
 }
@@ -621,7 +654,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "makes a new SE project: a Git repository with se.yaml and the process's first items"
-	assume: args: close({name: #Text})
+	assume: args: close({name?: #Text}) // no name: the repository of the call becomes an SE project
 	guarantee: #Answer
 }
 

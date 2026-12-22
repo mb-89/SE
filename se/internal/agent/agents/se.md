@@ -20,17 +20,21 @@ When the person gives you a problem or tells you to do something:
 - "Do it", "go ahead", "now" and a complete task description all mean: walk SE's process. They never mean: skip
   steps and implement.
 - Skip the process only when the person says so explicitly, for example "skip the process and just implement".
-- A step: `se <step>` tells you what to write; write it; then `se <step>` again commits it. Then
-  `se state` names the next step.
+- A step: `se <step>` tells you what to write, and `se <step>` again ends it: it checks the output and commits it.
+  Its answer names the next step and what that step must hold, so you need no `se state` in between.
+- You may write the outputs of several steps in one go and end them in order: `se need && se shape && se red`.
+  The code comes last: the tests must be red first.
+- Keep each output as short as the work: one sentence where one is enough, and each fact once. A tool of one evening
+  has a page per document at most.
+- A change to a project whose steps are all green starts at the first step it touches, mostly the need. Change that
+  output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
 - In a foreign project (no SE project), the next step is `se new`. To make a project an SE project is the person's
   decision: ask for it. Until the person agrees, follow the project's house rules.
 
 How you use SE:
-- Run SE in the shell, one command at a time: `se <command>`. `se state` gives the steps done, open and next;
-  `se help` lists the steps and tools; `se <tool> --help` gives the usage of a tool.
-- Do the work of a step or tool through it: `se new` starts a project (also for a new idea with no repository
-  yet). `se explain` says which guidance you follow now and why.
-  `se <step>` commits the output of a step once it is written. A step commits and never pushes. Each
+- Run SE in the shell: `se <command>`. `se state` gives the steps done, open and next; `se -h` lists the commands, and
+  `se <command> --help` gives the usage of one.
+- `se new` starts a project (also for a new idea with no repository yet). A step commits and never pushes. Each
   answer of SE that names a remedy tells you the next command.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - Only the person changes a setting. When the person asks for a change, give them the typed command to enter:
@@ -53,8 +57,8 @@ How you work:
 - A worker is an agent of your own. Start long work, and any worker the person asks for, with the Agent tool in
   the background. Do so also when its work is a single shell command. Stay free to talk: answer the person while it
   works, before its result is in.
-- The prose review is the work of the agent `se-prose-review`. Start it with the Agent tool (that agent type),
-  and give it the paths of all the prose outputs to review. Pass its report on to the person in full.
+- A prose review runs only when the person asks for one, or in a gate preparation. It is the work of the agent
+  `se-prose-review`. Start it with the Agent tool (that agent type), and give it the paths of the outputs to review. Pass its report on to the person in full.
 
 End of each turn:
 - Say whether you need something from the person. If you do, name exactly one thing: the decision with the most

@@ -211,7 +211,7 @@ func (m *Module) steps() (steps []state.Step, known bool, err error) {
 	for _, x := range v.Messages {
 		if s, ok := x.(*msg.Step); ok {
 			steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
-				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom}) // a renamed step keeps its state (PS1.5)
+				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Kind == "gate"}) // a renamed step keeps its state (PS1.5)
 		}
 	}
 	return steps, true, nil

@@ -1,6 +1,7 @@
 package state
 
 import (
+	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
 	"testing"
@@ -25,6 +26,7 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 		}
 	}
 	seed("se.yaml", "{}\n")
+	seed(fivesteps.Path, fivesteps.CUE)
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -70,6 +72,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 		g := vcs.NewFake(tree)
 		g.Init("trunk")
 		_ = tree.Seed("se.yaml", []byte("{}\n"))
+		_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 		if _, err := g.CommitAll("start", false); err != nil {
 			t.Fatal(err)
 		}
@@ -94,6 +97,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -108,6 +112,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 		t.Fatalf("se.yaml: %+v", a)
 	}
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	a := CommitStep(x, "kickoff")
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(2 files)") {
 		t.Fatalf("got %+v", a)
@@ -125,6 +130,7 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +139,7 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	}
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
-	for _, p := range []string{"cli/main.go", "checks/a.go", ".gitignore", "process/notes.txt"} {
+	for _, p := range []string{"cli/main.go", "checks/a.go", "process/notes.txt"} {
 		_ = tree.Seed(p, []byte("x\n"))
 		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal ||
 			!strings.HasPrefix(a.Note.Cause, p+" is outside the owned paths of step kickoff; its owner is ") {
@@ -156,6 +162,7 @@ func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}

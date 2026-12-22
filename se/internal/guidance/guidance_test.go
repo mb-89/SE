@@ -1,6 +1,7 @@
 package guidance
 
 import (
+	"se/internal/testkit/fivesteps"
 	"strings"
 	"testing"
 
@@ -24,6 +25,7 @@ func seProject(t *testing.T, seed map[string]string) (sio.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	for p, s := range seed {
 		_ = tree.Seed(p, []byte(s))
 	}
