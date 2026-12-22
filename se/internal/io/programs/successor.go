@@ -7,13 +7,15 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 )
 
-// successorEnv marks a program that takes the place of another one. It names the handles that the program gets beside its
-// input, in their order: "door" is its socket, and "word" takes one byte, which says that the program knows the handover.
+// successorEnv marks a program that takes the place of another one. It gives the numbers of its handles beyond the
+// standard streams, as "word=3,door=4": "word" takes one byte, which says that the program knows the handover, and "door"
+// is its socket.
 const successorEnv = "SE_SUCCESSOR"
 
 // takeWait is how long a successor may take to say that it knows the handover, and then to read what it gets, and how
@@ -51,14 +53,18 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 	}
 	defer word.Close()
 	cmd := exec.Command(exe, args...)
-	cmd.Env = append(slices.Clone(env), successorEnv+"="+handOver(cmd, door, says))
+	mark := fmt.Sprint("word=", passOn(cmd, says))
+	if door != nil {
+		mark += fmt.Sprint(",door=", passOn(cmd, door))
+	}
+	cmd.Env = append(slices.Clone(env), successorEnv+"="+mark)
 	cmd.Stdin, cmd.Dir = in, os.TempDir() // as Detached
 	err = cmd.Start()
 	_, _ = in.Close(), says.Close()
 	if err != nil {
 		return err
 	}
-	ended, said := make(chan struct{}), make(chan error, 1)
+	ended := make(chan struct{})
 	go func() { defer close(ended); _ = cmd.Wait() }()
 	finish := func() {
 		if cmd.Process.Signal(syscall.SIGTERM) == nil { // it frees the lock and ends its own programs
@@ -67,16 +73,11 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 			case <-time.After(takeWait):
 			}
 		}
-		_ = cmd.Process.Kill()
+		_ = cmd.Process.Kill() // at once on Windows, which has no such signal
 		<-ended
 	}
-	go func() { _, err := word.Read(make([]byte, 1)); said <- err }() // a pipe of Windows takes no deadline
-	select {
-	case err = <-said:
-		if err != nil { // its end of the pipe is closed, so it has ended
-			return fmt.Errorf("%s ended at once", exe)
-		}
-	case <-time.After(takeWait):
+	err = inTime(func() error { _, err := word.Read(make([]byte, 1)); return err })
+	if errors.Is(err, os.ErrDeadlineExceeded) {
 		finish()
 		if stopped() {
 			return ErrStopped
@@ -86,21 +87,35 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 		}
 		return p.Detached(exe, args, env)
 	}
-	stuck := time.AfterFunc(takeWait, func() { _ = cmd.Process.Kill() }) // which ends the write
-	defer stuck.Stop()
-	_, err = out.Write(left)
+	if err != nil { // its end of the pipe is closed, so it has ended
+		return fmt.Errorf("%s ended at once", exe)
+	}
+	err = inTime(func() error { _, err := out.Write(left); return err })
 	if stopped() {
 		finish()
 		return ErrStopped
 	}
-	if err == nil && door != nil {
+	if err != nil {
+		finish()
+		return err
+	}
+	if door != nil {
 		_ = door.Close()
 	}
-	return err
+	return nil
 }
 
-// PassesHandles says whether a successor gets a handle on this program's socket: not on Windows.
-func (Process) PassesHandles() bool { return passesHandles }
+// inTime does do, for at most takeWait: a pipe of Windows has no deadline of its own.
+func inTime(do func() error) error {
+	done := make(chan error, 1)
+	go func() { done <- do() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(takeWait):
+		return os.ErrDeadlineExceeded
+	}
+}
 
 // Left gives what the program left whose place this one takes: its input and its socket. ok is false for a program
 // that takes nobody's place. It takes the mark out of the environment and closes the socket to its children.
@@ -110,12 +125,14 @@ func (Process) Left() (left []byte, door *os.File, ok bool) {
 		return nil, nil, false
 	}
 	_ = os.Unsetenv(successorEnv)
-	for i, name := range strings.Split(mark, ",") {
+	for _, one := range strings.Split(mark, ",") {
+		name, at, _ := strings.Cut(one, "=")
+		n, _ := strconv.Atoi(at)
 		switch name {
 		case "door":
-			door = inherited(3 + i)
+			door = inherited(n)
 		case "word":
-			says := inherited(3 + i)
+			says := inherited(n)
 			_, _ = says.Write([]byte{1})
 			_ = says.Close()
 		}

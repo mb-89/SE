@@ -31,19 +31,10 @@ func LeadsSession(pid int) (bool, error) {
 	return group == pid && int(session) == pid, nil
 }
 
-// passesHandles says whether a successor gets a handle on a socket.
-const passesHandles = true
-
-// handOver makes cmd a successor, which lives on after this program, and gives it the handles door (nil: none) and
-// says. It gives their names, in their order.
-func handOver(cmd *exec.Cmd, door, says *os.File) string {
-	detached(cmd)
-	if door == nil {
-		cmd.ExtraFiles = []*os.File{says}
-		return "word"
-	}
-	cmd.ExtraFiles = []*os.File{door, says}
-	return "door,word"
+// passOn lets run, which is detached, have the handle f too, and gives its number there.
+func passOn(run *exec.Cmd, f *os.File) int {
+	detached(run).ExtraFiles = append(run.ExtraFiles, f)
+	return 2 + len(run.ExtraFiles)
 }
 
 // inherited gives the handle fd of the starter, closed to the children of this program.

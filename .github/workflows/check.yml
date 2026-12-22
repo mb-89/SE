@@ -89,8 +89,8 @@ jobs:
           go test -count=1 -p 1 -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
       # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
       - name: No hub is left behind
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
-        run: "! pgrep -af ' hub$'"
+        if: ${{ !cancelled() }}
+        run: if [ "$RUNNER_OS" = Windows ]; then ! tasklist | grep -i '^se\.exe'; else ! pgrep -af ' hub$'; fi
       - name: What did not run, and why
         if: ${{ !cancelled() }}
         run: |

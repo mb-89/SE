@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/io/programs"
 	"se/internal/msg"
 )
 
@@ -229,22 +228,33 @@ func TestDecode(t *testing.T) {
 // A post that comes between two daemons waits in the socket and is answered by the second one, on the same port; a
 // daemon with another port gets a socket of its own.
 func TestTheSocketPassesOn(t *testing.T) {
-	first := &Socket{Keep: true}
+	first := &Socket{}
 	ln, err := first.listen("127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !(programs.Process{}).PassesHandles() {
-		t.Skip("this system passes no handle on: a hook in the gap passes with no check")
-	}
 	a := ln.Addr().String()
+	ended := make(chan error, 1)
+	go func() { _, err := ln.Accept(); ended <- err }()
+	time.Sleep(20 * time.Millisecond) // the Accept is at work
+	if first.File != nil {
+		t.Error("a door at work has a second handle: on Windows nothing would end its Accept")
+	}
 	_ = ln.Close() // the first daemon's door ends
+	select {
+	case err := <-ended:
+		if !errors.Is(err, net.ErrClosed) {
+			t.Errorf("the Accept of a door that ends: %v; want %v", err, net.ErrClosed)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the Accept of a door that ends does not end")
+	}
 	c, err := net.DialTimeout("tcp", a, time.Second)
 	if err != nil {
 		t.Fatalf("a hook between two daemons: %v; want it to wait", err)
 	}
 	defer c.Close()
-	second := &Socket{File: first.File, Keep: true}
+	second := &Socket{File: first.File}
 	next, err := second.listen(a)
 	if err != nil {
 		t.Fatal(err)
@@ -255,10 +265,10 @@ func TestTheSocketPassesOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = got.Close()
-	if second.File == nil {
-		t.Error("the second daemon has no socket for a third one")
-	}
 	_ = next.Close()
+	if second.File == nil {
+		t.Fatal("the second daemon has no socket for a third one")
+	}
 	moved, err := second.listen("127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -364,7 +374,7 @@ func TestADoorThatEndsAnswersItsLastHook(t *testing.T) {
 }
 
 // heldListener is a socket that nothing wakes: its Accept and its Close wait for ever, as on Windows once a second
-// handle on the socket was taken.
+// handle on the socket was taken (kept).
 type heldListener struct{ net.Listener }
 
 func (heldListener) Accept() (net.Conn, error) { select {} }
@@ -385,19 +395,5 @@ func TestAHeldSocketDoesNotHoldTheDoor(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Error("the door still waits for its socket")
-	}
-}
-
-// A socket keeps a second handle only for a program that can pass it on.
-func TestASocketThatIsNotPassedOnKeepsNoHandle(t *testing.T) {
-	s := &Socket{}
-	ln, err := s.listen("127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ln.Close()
-	if s.File != nil {
-		_ = s.File.Close()
-		t.Error("the socket has a second handle that nobody passes on")
 	}
 }
