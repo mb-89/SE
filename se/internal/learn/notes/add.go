@@ -20,6 +20,7 @@ const (
 	AddName      = "notes/add"
 	LocalName    = "notes/local"
 	OpenName     = "notes/open"
+	MirrorName   = "notes/mirror" // the notes the artifact's binding saw: ids and sessions (LN1.6)
 	SessionsName = "session/events"
 	LogName      = "log/append"
 )
@@ -58,9 +59,13 @@ func (s Local) Keep(n *msg.Note) (Kept, error) {
 type Learn struct {
 	port  sio.HubPort
 	store Store
-	mu    sync.Mutex // one add at a time, so two adds cannot lose each other's entry in notes/open
-	open  map[string]*msg.Note
-	moved func(session string) // tests: called after a session event moved the notes
+	mu    sync.Mutex           // one add at a time, so two adds cannot lose each other's entry in notes/open
+	open  map[string]*msg.Note // the notes kept here, saved, or found in the local store
+	// mirror holds the notes the artifact's binding reports; closed the notes a collect closed, which a late
+	// mirror does not bring back (LN1.6).
+	mirror map[string]*msg.Note
+	closed map[string]bool
+	moved  func(session string) // tests: called after a session event moved the notes
 }
 
 // New gives the note capture on port, the port of the instance learn, with the shared store (LN1.2). saved is the value of
@@ -71,7 +76,8 @@ func New(port sio.HubPort, saved []msg.Message) *Learn {
 
 // NewWith gives the note capture on port with the store store.
 func NewWith(port sio.HubPort, store Store, saved []msg.Message) *Learn {
-	l := &Learn{port: port, store: store, open: map[string]*msg.Note{}}
+	l := &Learn{port: port, store: store, open: map[string]*msg.Note{}, mirror: map[string]*msg.Note{},
+		closed: map[string]bool{}}
 	for _, m := range saved {
 		if n, ok := m.(*msg.Note); ok && n.ID != "" {
 			l.open[n.ID] = &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path}
@@ -144,11 +150,14 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	_, had := l.open[note.ID]
+	wasClosed := l.closed[note.ID]
 	l.open[note.ID] = note
+	delete(l.closed, note.ID)
 	if err := l.write(); err != nil {
 		if !had {
 			delete(l.open, note.ID)
 		}
+		l.closed[note.ID] = wasClosed
 		return nil, err
 	}
 	// The log line is a trace only: a failed append does not undo a kept note (N7).
@@ -160,11 +169,25 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 	return []msg.Message{&msg.Answer{Text: text}}, nil
 }
 
+// view gives the open notes: the union by id of the notes kept here and the mirror's, less the closed ones (O4).
+// A note in both counts once, with the entry kept here.
+func (l *Learn) view() map[string]*msg.Note {
+	all := make(map[string]*msg.Note, len(l.open)+len(l.mirror))
+	for id, n := range l.mirror {
+		if !l.closed[id] {
+			all[id] = n
+		}
+	}
+	maps.Copy(all, l.open)
+	return all
+}
+
 // write writes notes/open: the open notes, sorted by id, never with their text.
 func (l *Learn) write() error {
-	ms := make([]msg.Message, 0, len(l.open))
-	for _, id := range slices.Sorted(maps.Keys(l.open)) {
-		ms = append(ms, l.open[id])
+	all := l.view()
+	ms := make([]msg.Message, 0, len(all))
+	for _, id := range slices.Sorted(maps.Keys(all)) {
+		ms = append(ms, all[id])
 	}
 	return l.port.Write(OpenName, ms...)
 }

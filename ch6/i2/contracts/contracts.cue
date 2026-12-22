@@ -185,6 +185,16 @@ package msg
 	tokens?: int & >=0 @go(,type=*int)
 }
 
+// A question to a note store that names no note: list asks for the kept notes, refresh for a new read of the notes
+// artifact (LN1.6). Go writes the id and the session of such an ask empty.
+#NoteQuery: {
+	#Stamp...
+	type:     "note"
+	id?:      ""
+	session?: string
+	op:       "list" | "refresh"
+}
+
 #Note: {
 	#Stamp...
 	type:         "note"
@@ -220,7 +230,7 @@ package msg
 	result:  #Result
 	package: #Package
 	log:     #Log
-	note:    #Note
+	note:    #Note | #NoteQuery
 } @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -360,6 +370,7 @@ package msg
 #Results:     {[string]~(K,_): #Result & {test: K}}
 #Packages:    {[string]~(K,_): #Package & {id: K}}
 #Notes:       {[string]~(K,_): #Note & {id: K}}
+#NoteAsk:     #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Values (21)
@@ -682,6 +693,18 @@ package msg
 			{name: "notes/artifact", ask: {op: "keep", session: "s-41"}, reply: answer: {id: "n-2", session: "s-41", text: "writing the examples took longer than the requirement"}},
 		]
 		then: {"n-1": {session: "s-41"}, "n-2": {session: "s-41"}}
+	}
+}
+
+#values: "notes/mirror": {
+	type:      "note"
+	many:      "set"
+	key:       "id"
+	holds:     "the notes the agent binding saw in the project's notes artifact, with their sessions; never the text (LN1.6)"
+	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: _|_}}
+	default:   #Unknown // shown as unknown until the binding has read the artifact
+	examples: "two notes in the artifact": {
+		then: {"n-1": {session: "s-41"}, "n-2": {session: "s-42"}}
 	}
 }
 
@@ -1763,9 +1786,13 @@ package msg
 #requests: "notes/artifact": {
 	asks:      "note"
 	answers:   "note"
-	does:      "keeps, returns and deletes private notes in the project's notes artifact, one document per note, through the agent's artifact tools; refuses where the harness has none (DEC-U9). Learn's first adapter"
-	assume:    #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
+	does:      "keeps, returns and deletes private notes in the project's notes artifact, one document per note, through the agent's artifact tools; refuses where the harness has none (DEC-U9). Learn's first adapter. refresh queues a read of the project's notes in the agent's next hint and answers nothing; the binding writes what it reads to the value notes/mirror"
+	assume:    #NoteAsk | #NoteQuery & {op: "refresh"}
 	guarantee: #Note
+	examples: "Learn asks for a refresh of the mirror": {
+		outside: harness: {artifacts: true}
+		ask: {op: "refresh"}
+	}
 	examples: "Learn stores a note": {
 		outside: harness: {artifacts: true}
 		ask: {op: "keep", id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}
@@ -1782,9 +1809,14 @@ package msg
 #requests: "notes/local": {
 	asks:      "note"
 	answers:   "note"
-	does:      "keeps and returns private notes in the local log, outside the repository; Learn's fallback adapter"
-	assume:    #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
+	does:      "keeps, returns, deletes and lists private notes in the local log, outside the repository; Learn's fallback adapter. list answers each kept note's id and session, never its text"
+	assume:    #NoteAsk | #NoteQuery & {op: "list"}
 	guarantee: #Note
+	examples: "a list of the kept notes": {
+		outside: "state-folder": {notes: []}
+		ask: {op: "list"}
+		answer: {id: "n-1", session: "s-41"}
+	}
 	examples: "a session without artifact tools": {
 		outside: "state-folder": {notes: []}
 		ask: {op: "keep", id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}
@@ -1820,7 +1852,7 @@ choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
 	"settings: `was` gives the value before a change (story 3.1, \"was error\").",
 	"action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.",
-	"note: `op` (keep, return, delete) on an ask to a note store; notes/open never carries `text`.",
+	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store; list and refresh carry no id; notes/open and notes/mirror never carry `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
 	"step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
@@ -1941,5 +1973,7 @@ values: {for n, v in #values {
 #Results:         _ @go(-)
 #Packages:        _ @go(-)
 #Notes:           _ @go(-)
+#NoteAsk:         _ @go(-)
+#NoteQuery:       _ @go(-)
 #Q5Finding:       _ @go(-)
 #Findings:        _ @go(-)

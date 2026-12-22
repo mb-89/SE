@@ -44,6 +44,7 @@ title: "Learn"
 io: []
 ports:
   notes: {port: out note, name: notes/open}
+  mirror: {port: in note, name: notes/mirror}
   settings: {port: in settings, name: settings/effective}
   sessions: {port: in session, name: session/events}
   add: {port: answer request answer, name: notes/add}
@@ -71,3 +72,4 @@ owns:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/learn]
+part: true

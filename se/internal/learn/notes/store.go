@@ -42,6 +42,16 @@ func NewShared(port sio.HubPort, saved []msg.Message) *Shared {
 	return s
 }
 
+// Adopt takes a note found in the local store as moving: its local copy is the source until the artifact holds it
+// (LN1.6).
+func (s *Shared) Adopt(id, session string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.moving[id]; !ok {
+		s.moving[id] = session
+	}
+}
+
 // Keep keeps n in notes/local, then queues it for the notes artifact (S1). A refusal of notes/artifact does not
 // fail the note: it stays local and says why (S7).
 func (s *Shared) Keep(n *msg.Note) (Kept, error) {
