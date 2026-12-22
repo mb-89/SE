@@ -201,13 +201,8 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if err != nil {
 		return cli.Fail(err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)").Write(cmd, stdout, stderr)
 	}
-	if args[0] == "next" { // WQ1.2: the shell runs the Work module for its one ask
-		answered, stop, err := serveNext(x)
-		if err != nil {
-			return cli.Fail(err.Error(), "run se next again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
-		}
-		defer stop()
-		line.Answered = answeredBy(answered)
+	if args[0] == "next" {
+		line.Answered = answeredBy(nextRequests(x))
 	}
 	if len(args) > 0 && args[0] == "doc" { // SET1.1: the daemon's part sedoc answers the doc requests
 		line.Answered = answeredBy(documentRequests(x))
