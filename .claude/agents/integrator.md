@@ -25,5 +25,5 @@ Why the person starts you, and no session does: only a session the person starte
 session that another session started must ask the person before each create_session. In Auto mode the classifier
 also stops its step 2. Both were seen on 2026-12-21.
 
-Start every worker with permission_mode auto, never another mode. The person decided this on 2026-12-21: in Accept
+Start every worker with permission_mode auto, never another mode. The person decided this on 2026-12-21. In Accept
 edits mode a worker asks the person for each tool outside the allow list, such as publishing a mockup page.
