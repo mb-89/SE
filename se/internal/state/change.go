@@ -54,7 +54,7 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 	}
 	model, err := Model(x.Files)
 	if err != nil {
-		return unreadable(err, "check "+modelPath)
+		return unreadable(err, "check "+ModelPath)
 	}
 	switch {
 	case len(args) == 4 && args[0] == "add" && args[2] == "--enters" && strings.TrimSpace(args[1]) != "":

@@ -61,6 +61,49 @@ func TestAllSeesWhatATestReads(t *testing.T) {
 	}
 }
 
+// --all runs a test again when any Go code changed that its helper package, or a program that it starts, can reach.
+func TestAllSeesWhatAHelperReads(t *testing.T) {
+	for file, text := range map[string]string{
+		"c/c.go":      "package c\n\nconst Top = \"../..\"\n", // only the test of b builds from c
+		"b/b_test.go": "package b_test\n\nimport \"os/exec\"\n\nfunc TestB(t *testing.T) { exec.Command(\"go\", \"run\", \"m/cmd/x\") }\n",
+	} {
+		x, tree, p, _ := goWorld(t)
+		var runs []string
+		p.TeachProgram("go", goPasses(&runs, nil))
+		_ = tree.Seed(file, []byte(text))
+		ranNow(x, &runs, "--all")
+		_ = tree.Seed("cmd/x/main.go", []byte("package main\n"))
+		if got := ranNow(x, &runs, "--all"); !slices.Equal(got, []string{"test -json -count=1 -run ^(TestB)$ m/b"}) {
+			t.Errorf("%s: %q", file, got)
+		}
+	}
+}
+
+// A file that changes while the tests run takes their pass away: nobody knows which content they read. One that they
+// do not build from takes only what --all needs.
+func TestEditDuringTheRun(t *testing.T) {
+	for file, want := range map[string]string{"b/testdata/in.txt": "0 passed, 1 not run", "docs/x.md": "1 passed"} {
+		x, tree, p, _ := goWorld(t)
+		_ = tree.Seed(file, []byte("bad"))
+		if _, err := x.VCS.(*vcs.Fake).CommitAll("in", false); err != nil {
+			t.Fatal(err)
+		}
+		var runs []string
+		pass := goPasses(&runs, nil)
+		p.TeachProgram("go", func(args []string, in string) sio.Result {
+			_ = tree.Seed(file, []byte("good"))
+			return pass(args, in)
+		})
+		if a := Test(x, []string{"b"}, nil); !strings.Contains(a.Result, want) {
+			t.Errorf("%s: %+v", file, a)
+		}
+		_ = tree.Seed(file, []byte("bad"))
+		if got := ranNow(x, &runs, "--all"); !slices.Equal(got, []string{"test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b"}) {
+			t.Errorf("%s: the old content again: %q", file, got)
+		}
+	}
+}
+
 // A file that .gitignore names is in no list of Git; the folder testdata shows it.
 func TestIgnoredTestdataCounts(t *testing.T) {
 	x, tree, _, _ := goWorld(t)
@@ -79,7 +122,7 @@ func TestAFailEndsTheKeptPass(t *testing.T) {
 	ranNow(x, &runs, "--all")
 	fail["m/b.TestB"] = true
 	files, _ := x.VCS.Files("HEAD")
-	if o, err := selectTests(x, Ask{Names: []string{"b"}}, "HEAD", nil, "another tree", nil); err != nil || o.Failed != 1 {
+	if o, err := selectTests(x, Ask{Names: []string{"b"}}, "HEAD", nil, nil, "another tree", nil); err != nil || o.Failed != 1 {
 		t.Fatalf("%+v %v", o, err)
 	}
 	if o, err := All(x, files, "t2"); err != nil || o.Failed != 1 || o.Reused != 2 {

@@ -249,20 +249,61 @@ func TestReal(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the real watcher runs with SE_REAL=1")
 	}
-	suite(t, func(t *testing.T) disk {
-		root := t.TempDir()
-		for _, d := range []string{"docs", ".git/refs/heads"} {
-			if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
-				t.Fatal(err)
-			}
+	suite(t, func(t *testing.T) disk { return openAt(t, t.TempDir(), "docs", ".git/refs/heads") })
+}
+
+// The .git of a linked worktree and of a submodule is a file: the folders after it are watched too.
+func TestRealGitFile(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real watcher runs with SE_REAL=1")
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, ".git"), []byte("gitdir: ../main/.git/worktrees/w\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d := openAt(t, root, "docs/deep", ".se")
+	d.write(t, "docs/deep/a.md")
+	next(t, d, "docs/deep/a.md")
+	d.write(t, "docs/deep/b.md")
+	if got := until(t, d, 1); slices.ContainsFunc(got, func(c sio.Change) bool { return c.Lost }) {
+		t.Errorf("the changes before a mark: %v; want none lost, for each Lost reads the whole tree again", got)
+	}
+}
+
+// The watched folder has no .git and no .se, and it goes: a mark after that gives an error or nothing, and no panic.
+func TestRealMarkAfterTheRootWent(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real watcher runs with SE_REAL=1")
+	}
+	root := filepath.Join(t.TempDir(), "w")
+	d := openAt(t, root, ".")
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	for open, end := true, time.After(within); open; {
+		select {
+		case _, open = <-d.Changes():
+		case <-end: // this system's watcher stays open
+			open = false
 		}
-		r, err := Open(root)
-		if err != nil {
-			t.Fatalf("Open: %v", err)
+	}
+	_ = d.Mark(1)
+}
+
+// openAt watches the folder root once it has dirs.
+func openAt(t *testing.T, root string, dirs ...string) disk {
+	t.Helper()
+	for _, d := range dirs {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = r.Close() })
-		return realDisk{r, root}
-	})
+	}
+	r, err := Open(root)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	return realDisk{r, root}
 }
 
 // TestOpenMissing: a root that is not a folder is refused.

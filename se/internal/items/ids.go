@@ -174,12 +174,7 @@ func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 		used, count := s.x.Used(prefix, asked)
 		fields[FieldUsed], fields[FieldCount] = orNone(used), count
 	}
-	b, err := json.Marshal(fields)
-	if err != nil {
-		return nil, err
-	}
-	h := sha256.Sum256(b)
-	return []msg.Message{&msg.Item{Path: IDsName, Hash: hex.EncodeToString(h[:]), Fields: fields}}, nil
+	return Record(IDsName, fields)
 }
 
 func orNone(l []string) []string {
@@ -191,13 +186,13 @@ func orNone(l []string) []string {
 
 // AskIDs asks items/ids on the hub h, as the element by, which of ids the project holds and which two items name.
 func AskIDs(h sio.Hub, by string, ids []string) (known []string, twice map[string][]string, err error) {
-	f, err := askIDs(h, by, map[string]any{"ids": ids})
+	f, err := AskRecord[idsAnswer](h, by, "se", IDsName, map[string]any{"ids": ids})
 	return f.Known, f.Twice, err
 }
 
 // AskUsed asks items/ids on the hub h, as the element by, which of ids are in use, and how many IDs of the prefix are.
 func AskUsed(h sio.Hub, by, prefix string, ids []string) (used []string, count int, err error) {
-	f, err := askIDs(h, by, map[string]any{"prefix": prefix, "ids": ids})
+	f, err := AskRecord[idsAnswer](h, by, "se", IDsName, map[string]any{"prefix": prefix, "ids": ids})
 	return f.Used, f.Count, err
 }
 
@@ -209,28 +204,43 @@ type idsAnswer struct {
 	Count int                 `json:"count"`
 }
 
-func askIDs(h sio.Hub, by string, args map[string]any) (f idsAnswer, err error) {
+// Record gives v as the answer of the request name: an item whose fields are those of v.
+func Record(name string, v any) ([]msg.Message, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	fields := map[string]any{}
+	if err := json.Unmarshal(b, &fields); err != nil {
+		return nil, err
+	}
+	h := sha256.Sum256(b)
+	return []msg.Message{&msg.Item{Path: name, Hash: hex.EncodeToString(h[:]), Fields: fields}}, nil
+}
+
+// AskRecord asks the request name on the hub h, as the element by in the session, and gives the answer that a Record made.
+func AskRecord[T any](h sio.Hub, by, session, name string, args map[string]any) (v T, err error) {
 	if h == nil {
-		return f, refuse("this run has no hub", "the item index answers on the hub", "run the command with the se binary, which starts the hub")
+		return v, refuse("this run has no hub", name+" is answered on the hub", "run the command with the se binary, which starts the hub")
 	}
 	p, err := h.Port(by)
 	if err != nil {
-		return f, err
+		return v, err
 	}
-	ms, err := p.Call(IDsName, &msg.Request{Kind: IDsName, Args: args, Actor: "agent", Session: "se"})
+	ms, err := p.Call(name, &msg.Request{Kind: name, Args: args, Actor: "agent", Session: session})
 	if err != nil {
-		return f, err
+		return v, err
 	}
 	if len(ms) != 1 {
-		return f, refuse(IDsName+" gave no answer", "one item", "run the command again")
+		return v, refuse(name+" gave no answer", "one item", "run the command again")
 	}
 	it, ok := ms[0].(*msg.Item)
 	if !ok {
-		return f, refuse(IDsName+" gave a "+msg.NameOf(ms[0]), "an item", "run the command again")
+		return v, refuse(name+" gave a "+msg.NameOf(ms[0]), "an item", "run the command again")
 	}
 	b, err := json.Marshal(it.Fields)
 	if err == nil {
-		err = json.Unmarshal(b, &f)
+		err = json.Unmarshal(b, &v)
 	}
-	return f, err
+	return v, err
 }

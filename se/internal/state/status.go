@@ -2,6 +2,7 @@ package state
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -29,7 +30,7 @@ type Status struct {
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
 	Early     []string            // "5.3 done before its input 5.2"
 	Next      *Step               // the earliest out-of-date step; nil: the work is done
-	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1)
+	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
 	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
@@ -61,7 +62,19 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if g == nil {
 		return st, nil
 	}
+	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) { // before the first commit nothing is compared: what is there is written
+		ps, _ := changes(g)
+		for _, s := range model {
+			if mine := slices.DeleteFunc(slices.Clone(ps), func(p string) bool { return !s.owned(p) }); len(mine) > 0 {
+				st.Open, st.Changed[s.ID] = append(st.Open, s.ID), mine
+			}
+		}
+	}
 	st.Local = unpushed(x.VCS)
+	if u, ok := ReadUnderWay(x.Files); ok {
+		cause, fix := u.Said()
+		st.Local = cause + "; remedy: " + fix
+	}
 	st.Found = []api.Finding{unknownFinding(ws.Strange)}
 	return st, nil
 }
@@ -86,9 +99,13 @@ func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err
 	return wstate.InputHash(workSteps(model), workStep(s), f)
 }
 
-// holds says whether the commit log[0] holds an owned path of the step (C42).
-func holds(g sio.VersionControl, log []sio.Commit, s Step) bool {
-	return wstate.Holds(g, log, workStep(s))
+// held says whether HEAD holds an owned path of the step (C42).
+func held(g sio.VersionControl, s Step) (bool, error) {
+	c, err := g.Head("HEAD")
+	if err != nil { // no commit yet
+		return false, nil
+	}
+	return wstate.Holds(g, c.ID, workStep(s))
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
@@ -113,12 +130,12 @@ func (st Status) Is(id, state string) bool {
 // unknownFinding is the one warning finding that names the unknown steps, or with none the one that closes it (C05).
 func unknownFinding(unknown []string) api.Finding {
 	if len(unknown) == 0 {
-		return api.Closed(unknownRule, modelPath)
+		return api.Closed(unknownRule, ModelPath)
 	}
-	return api.Finding{Rule: unknownRule, Path: modelPath, Severity: "warning",
+	return api.Finding{Rule: unknownRule, Path: ModelPath, Severity: "warning",
 		Cause: "SE-Step trailers name steps the process model does not know: " + strings.Join(unknown, ", ") +
 			"; those commits are not counted",
-		Remedy: "add each id to renamed_from of its step in " + modelPath + ", or mark the step with se step done <id> --reason <why>"}
+		Remedy: "add each id to renamed_from of its step in " + ModelPath + ", or mark the step with se step done <id> --reason <why>"}
 }
 
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
@@ -193,7 +210,7 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	}
 	st, err := ReadStatus(x)
 	if err != nil {
-		return unreadable(err, "check "+modelPath)
+		return unreadable(err, "check "+ModelPath)
 	}
 	var a cli.Answer
 	if len(args) == 1 {

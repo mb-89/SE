@@ -151,21 +151,24 @@
    "S1.r3"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "cli",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S1.u3.e4"
-   },
-   "call": "pending"
+   "cmd": "RUNME setup -h"
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "exit": 0,
+   "stdout_starts": "usage: RUNME setup",
+   "stdout_contains": [
+    "install",
+    "upgrade",
+    "list",
+    "repair",
+    "remove"
+   ],
+   "stderr_empty": true
   },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "status": "ready"
  },
  {
   "id": "S1.u3.e5",

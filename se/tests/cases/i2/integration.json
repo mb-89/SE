@@ -683,21 +683,29 @@
    "Q11.c"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "suite",
   "setup": [],
   "run": {
-   "args": {
-    "case": "IT28"
-   },
-   "call": "pending"
+   "steps": [
+    {
+     "suite": "contracts",
+     "test": "TestUnmetRelianceFailsOneCase"
+    },
+    {
+     "suite": "contracts",
+     "test": "TestElementTestsImportNoOtherElement"
+    },
+    {
+     "suite": "contracts",
+     "test": "TestContractCases"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "exit": 0
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "no command runs the contract cases: they are rules on SE's own code. The Go tests hold the checks: the unmet field gives one case that names it, the tests of an element use stand-ins, and every reliance in the contracts is met"
  },
  {
   "id": "IT29",
@@ -708,21 +716,29 @@
    "Q11.d"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "suite",
   "setup": [],
   "run": {
-   "args": {
-    "case": "IT29"
-   },
-   "call": "pending"
+   "steps": [
+    {
+     "suite": "boundary",
+     "test": "TestPlantedOsImportIsError"
+    },
+    {
+     "suite": "boundary",
+     "test": "TestEachDoorHasAnOutsideThing"
+    },
+    {
+     "suite": "boundary",
+     "test": "TestTodaysTree"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "exit": 0
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "no command runs the import check: it is a rule on SE's own code. The Go tests hold the checks: the seeded module, the doors with their contracts, and SE's own tree"
  },
  {
   "id": "IT30",
@@ -852,7 +868,7 @@
  {
   "id": "IT35",
   "source": "ch6/i2/integration.yaml",
-  "text": "IT35 (Q3.a): given a sample session on a clean machine, with a file tree snapshot outside SE's installation and the project; when the session runs a full step with a note and a log line, a check and a push; then the note, the log line and the check result are in the project and the push is on the remote; the file tree outside SE's installation and the project's repository is unchanged",
+  "text": "IT35 (Q3.a): given a sample session on a clean machine, with a file tree snapshot outside SE's installation and the project; when the session runs a full step with a note and a log line, a check and a push; then the check result is in the project, the note and the log line are in the person's state folder of SE (LOG1 D1), and the push is on the remote; the rest of the file tree outside SE's installation and the project's repository is unchanged",
   "serves": [
    "IT35",
    "Q3.a"

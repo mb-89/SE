@@ -159,7 +159,7 @@ func TestNotes(t *testing.T) {
 	_ = tree.Seed("a/a.go", []byte("package a\n\n// A.\n"))
 	_ = tree.Seed("src/lib.rs", []byte("pub fn a() {}\n"))
 	a := Test(x, nil, nil)
-	if a.Kind != cli.Done || a.Result != "NOT RUN: go tests (go is not installed); 0 selected (changed: 2 files)" || len(a.Warnings) != 2 ||
+	if a.Kind != cli.Done || a.Result != "0 selected (changed: 2 files); go and rust tests not run" || len(a.Warnings) != 2 ||
 		a.Warnings[0].Cause != "go tests not run: go is not installed" ||
 		a.Warnings[1].Cause != "rust tests not run: SE has no test runner for rust" {
 		t.Fatalf("got %+v", a)
@@ -245,5 +245,15 @@ func TestProgress(t *testing.T) {
 	}
 	if got := progress.String(); got != "se: progress: go tests, 60 s\n" || calls != 1 {
 		t.Fatalf("progress %q, %d runs of go test (each test runs once)", got, calls)
+	}
+}
+
+// The compiler names a place with backslashes on Windows; se test names it as every path of SE, so the finding, the
+// test's ID and the text agree on each system.
+func TestPlacesHaveSlashes(t *testing.T) {
+	in := "# m/c\nc\\d\\c.go:3:13: cannot use \"a\\b\"\n    b\\b_test.go:5:28: undefined: gone\n..\\x\\x.go:1: no\nno\\place here\n"
+	want := "# m/c\nc/d/c.go:3:13: cannot use \"a\\b\"\n    b/b_test.go:5:28: undefined: gone\n../x/x.go:1: no\nno\\place here\n"
+	if got := slashed(in); got != want {
+		t.Errorf("%q; want %q", got, want)
 	}
 }

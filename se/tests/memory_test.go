@@ -351,6 +351,9 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		return m.se(c, nil, stdin, args)
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, memRoot)
+		if r.Hook == "PreToolUse" {
+			return toolCall(t, m.io(c, nil), stdin)
+		}
 		return m.se(c, nil, stdin, args)
 	case r.Suite != "":
 		return runSuite(r.Suite, r.Test, false)
@@ -614,7 +617,7 @@ func checkSandbox(t *testing.T, st *state) {
 		}
 	}
 	if len(st.Files) != len(seed) {
-		t.Errorf("the work tree holds %d files; want the %d of the seed", len(st.Files), len(seed))
+		t.Errorf("the work tree holds %q; want the %d files of the seed", st.Files, len(seed))
 	}
 	if st.Head != "main" {
 		t.Errorf("head %q; want main", st.Head)

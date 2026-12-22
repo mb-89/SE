@@ -1,29 +1,16 @@
 package testsel
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
-	"se/internal/checks"
-	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/programs"
 )
 
-// byHand gives the guard's answer to a shell line of the agent.
-func byHand(x sio.IO, line string) cli.Answer {
-	if x.Calls == nil {
-		x.Calls = sio.Calls{}
-	}
-	x.Calls["E7.can_run"] = CanRunCall
-	args, _ := json.Marshal(map[string]string{"command": line})
-	return checks.Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Chat: "c1", Args: string(args)})
-}
-
 // A test command by hand is refused only where se test can run that language in that project now. Where it cannot, the
-// command passes, and one line says why and what makes se test run. A project that sets step.test.manual to refuse
-// (SE's own) stays strict.
+// command passes, and one line says why and what makes se test run. A project that sets the rule to block itself stays
+// strict, and so does SE's own.
 func TestTheUsersRunnerPassesWhereSeTestCannotRun(t *testing.T) {
 	py := func(teach func(p *programs.Fake)) func(t *testing.T) (sio.IO, func(p, text string)) {
 		return func(t *testing.T) (sio.IO, func(p, text string)) {
@@ -71,26 +58,17 @@ func TestTheUsersRunnerPassesWhereSeTestCannotRun(t *testing.T) {
 	} {
 		x, write := c.world(t)
 		if c.strict != "" {
-			write(c.strict, "step.test.manual: refuse\n")
+			write(c.strict, "components: {se: {config: {checks: {guard.tests.direct: block}}}}\n")
 		}
-		a := byHand(x, c.line)
-		if c.why == "" {
-			if a.Kind != cli.Refusal || a.Note.Remedy != "se test" {
-				t.Errorf("%s: %+v; want a refusal", c.name, a)
-			}
-			continue
+		match := "go test"
+		if strings.HasPrefix(c.line, "pytest") {
+			match = "pytest"
+		} else if strings.HasPrefix(c.line, "npx") {
+			match = "npx jest"
 		}
-		if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "se test cannot run the ") ||
-			!strings.Contains(a.Warnings[0].Cause, c.why) {
-			t.Errorf("%s: %+v; want a pass that says %q", c.name, a, c.why)
+		got := ByHand(x, match)
+		if c.why == "" && got != "" || c.why != "" && (!strings.HasPrefix(got, "se test cannot run the ") || !strings.Contains(got, c.why)) {
+			t.Errorf("%s: %q; want %q", c.name, got, c.why)
 		}
-	}
-}
-
-// Two runners on one line: one that se test can run is refused, whatever the other.
-func TestOneRunnerOfTwo(t *testing.T) {
-	x, _, _ := feeWorld(t)
-	if a := byHand(x, "npx jest; pytest -q"); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "pytest by hand") {
-		t.Errorf("%+v", a)
 	}
 }

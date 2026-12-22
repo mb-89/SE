@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/programs"
 )
 
 func TestFake(t *testing.T) {
@@ -54,7 +55,7 @@ func TestProgram(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := filepath.Join(filepath.Dir(self), "se")
+	p := filepath.Join(filepath.Dir(self), programs.Real{}.File("se"))
 	if err := os.WriteFile(p, []byte("the se of this build"), 0o755); err != nil {
 		t.Fatal(err)
 	}

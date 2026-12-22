@@ -1,6 +1,7 @@
 package items
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/rand"
@@ -32,24 +33,28 @@ func TestIDsOfTheProject(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	s := NewServer(x, w.tree)
-	ask := func(args map[string]any) *msg.Item {
+	ask := func(args map[string]any) (got idsAnswer) {
 		t.Helper()
 		ms, err := s.Ask(&msg.Request{Kind: IDsName, Args: args, Actor: "agent", Session: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return ms[0].(*msg.Item)
+		b, _ := json.Marshal(ms[0].(*msg.Item).Fields)
+		if err := json.Unmarshal(b, &got); err != nil {
+			t.Fatal(err)
+		}
+		return got
 	}
 	got := ask(map[string]any{"ids": []any{"REQ-7K3MQ", "F31", "DEC-U81", "RSK-00001", "F77", "F99"}})
-	if want := []string{"DEC-U81", "F31", "REQ-7K3MQ", "RSK-00001"}; !reflect.DeepEqual(got.Fields[FieldKnown], want) {
-		t.Errorf("known %v; want %v", got.Fields[FieldKnown], want)
+	if want := []string{"DEC-U81", "F31", "REQ-7K3MQ", "RSK-00001"}; !reflect.DeepEqual(got.Known, want) {
+		t.Errorf("known %v; want %v", got.Known, want)
 	}
-	if want := map[string][]string{"REQ-7K3MQ": {"docs/a.md", "docs/b.md"}}; !reflect.DeepEqual(got.Fields[FieldTwice], want) {
-		t.Errorf("twice %v; want %v", got.Fields[FieldTwice], want)
+	if want := map[string][]string{"REQ-7K3MQ": {"docs/a.md", "docs/b.md"}}; !reflect.DeepEqual(got.Twice, want) {
+		t.Errorf("twice %v; want %v", got.Twice, want)
 	}
 	got = ask(map[string]any{"prefix": "REQ", "ids": []any{"REQ-7K3MQ", "REQ-0000X", "REQ-0000Y", "REQ-99999"}})
 	want := []string{"REQ-7K3MQ", "REQ-0000X", "REQ-0000Y"} // of an item, and in the names of two files
-	if used, n := got.Fields[FieldUsed], got.Fields[FieldCount]; !reflect.DeepEqual(used, want) || n != len(want) {
+	if used, n := got.Used, got.Count; !reflect.DeepEqual(used, want) || n != len(want) {
 		t.Errorf("the prefix REQ: %v in use, %v in all; want %v", used, n, want)
 	}
 	if _, err := s.Ask(&msg.Request{Kind: IDsName, Args: map[string]any{}, Actor: "agent", Session: "s"}); err == nil {

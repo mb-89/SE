@@ -120,7 +120,6 @@ func (Real) Terminal(stdin io.Reader) bool {
 	return ok && isTerminal(f.Fd())
 }
 
-// OnPath: see sio.Programs. A folder of the PATH holds the program as an executable file.
 // File: see sio.Programs.
 func (Real) File(name string) string { return name + Exe(runtime.GOOS) }
 
@@ -132,10 +131,22 @@ func Exe(goos string) string {
 	return ""
 }
 
+// OnPath: see sio.Programs. A folder of the PATH holds the program as a file that runs: on Windows its ending says so
+// (a mode there has no such bit), else its mode. Windows writes the name of the variable as Path too.
 func (Real) OnPath(name string, env map[string]string) bool {
-	for _, d := range filepath.SplitList(env["PATH"]) {
-		for _, n := range []string{name, name + ".exe"} {
-			if st, err := os.Stat(filepath.Join(d, n)); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+	windows, path := runtime.GOOS == "windows", env["PATH"]
+	names := []string{name, name + ".exe"}
+	if windows {
+		names = []string{name + ".exe", name + ".cmd", name + ".bat"}
+		for k, v := range env {
+			if path == "" && strings.EqualFold(k, "PATH") {
+				path = v
+			}
+		}
+	}
+	for _, d := range filepath.SplitList(path) {
+		for _, n := range names {
+			if st, err := os.Stat(filepath.Join(d, n)); err == nil && !st.IsDir() && (windows || st.Mode()&0o111 != 0) {
 				return true
 			}
 		}
@@ -178,35 +189,18 @@ func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, erro
 
 // Detach starts this program with the arguments in its own process group, its output discarded, and does not wait.
 func (r Real) Detach(args []string) error {
-	c, err := r.startSelf(args)
-	if err != nil {
-		return err
-	}
-	return c.Process.Release()
-}
-
-// RunSelf starts this program with the arguments at a low priority, its output discarded, and waits for its end
-// (CK3.3: a background check). A failing run is an error.
-func (r Real) RunSelf(args []string) error {
-	c, err := r.startSelf(args)
-	if err != nil {
-		return err
-	}
-	lower(c.Process.Pid)
-	return c.Wait()
-}
-
-// startSelf starts this program with the arguments.
-func (r Real) startSelf(args []string) (*exec.Cmd, error) {
 	self, err := os.Executable()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	c, err := r.command("se", self, args, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return c, c.Start()
+	if err := c.Start(); err != nil {
+		return err
+	}
+	return c.Process.Release()
 }
 
 // command is the one place that builds a process (PR1): an argument list, never a shell. It refuses an argument

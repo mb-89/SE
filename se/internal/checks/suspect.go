@@ -300,25 +300,6 @@ func (h *history) text(i int, r Requirement) (string, bool) {
 	return q.Text, ok
 }
 
-// suspects is trc-002: a requirement on the page p whose text changed after its test.
-func suspects(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
-	reqs := items.Requirements(p, b)
-	if len(reqs) == 0 { // the tests are read only for a page with requirements
-		return nil
-	}
-	v := t.judged(reqs)
-	if v.err != nil {
-		t.broken = v.err
-	}
-	var out []Finding
-	for _, r := range v.all {
-		if r.State == StateSuspect && r.Req.Path == p {
-			out = append(out, r.finding())
-		}
-	}
-	return out
-}
-
 func (r ReqVerdict) finding() Finding {
 	return Finding{Rule: suspectRule, Path: r.Req.Path, Line: r.Req.Line, Severity: levels()[suspectRule],
 		Cause:  r.Req.ID + " is suspect: " + r.Why,

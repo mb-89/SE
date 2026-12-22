@@ -3,6 +3,7 @@ package hub
 import (
 	"errors"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,21 +20,29 @@ const hostBin = "/se/se"
 // the bus of the workspace at top.
 type hostRig struct {
 	*rig
-	top string
-	bus *Bus
-	got chan sio.Hub
+	top    string
+	bus    *Bus
+	got    chan sio.Hub
+	fwd    *forward
+	orphan chan []byte // the last stand, when the hub ended and left the module host
+	// stopped gets a value at each stop of the part in a workspace.
+	stopped chan struct{}
 }
 
 // newHostRig starts the module host through the supervisor, as Serve does (H3), and opens the workspace at top.
 func newHostRig(t *testing.T) *hostRig {
 	rec := Record{Components: []Component{{Name: module.HostName, Version: hostVersion, Program: hostBin,
 		Args: []string{"modules", "probe"}, Hub: true, Enabled: true}}}
-	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4)}
+	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4),
+		orphan: make(chan []byte, 1), stopped: make(chan struct{}, 4)}
 	parts := map[string]module.Part{"probe": func(host module.Host) (func(), error) {
-		host.Each(func(_ string, hb sio.Hub) func() { h.got <- hb; return func() {} })
+		host.Each(func(_ string, hb sio.Hub) func() { h.got <- hb; return func() { h.stopped <- struct{}{} } })
 		return func() {}, nil
 	}}
-	h.procs.Program(hostBin, func(p *FakeProc) int { return module.RunHost(p.Sys(), parts, p.Args[1:]) })
+	h.procs.Program(hostBin, func(p *FakeProc) int {
+		return module.RunHost(p.Sys(), parts, p.Args[1:],
+			func(stand []byte) { h.orphan <- stand })
+	})
 	c, err := Embedded()
 	if err != nil {
 		t.Fatal(err)
@@ -52,6 +61,7 @@ func newHostRig(t *testing.T) *hostRig {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.close)
+	h.fwd = f
 	h.sup.Start()
 	t.Cleanup(f.starter(h.top, keptBus{h.bus}))
 	return h
@@ -77,6 +87,19 @@ func (h *hostRig) port(instance string) sio.HubPort {
 		h.t.Fatal(err)
 	}
 	return p
+}
+
+// The daemon starts the parts of a workspace again when its values or its folder are new: those of the module host too.
+func TestThePartsOfTheModuleHostStartAgain(t *testing.T) {
+	h := newHostRig(t)
+	h.part()
+	h.fwd.starter(h.top, keptBus{h.bus})
+	h.part()
+	select {
+	case <-h.stopped:
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Error("the parts started again and the first ones were not stopped")
+	}
 }
 
 // T1 (MOD1.9.2): through the forwarded subjects, the part in the module host writes its value, reads, watches,
@@ -151,6 +174,43 @@ func TestForwardedPortActsAsTheInstance(t *testing.T) {
 	if err := reader.Write("work/packages"); !errors.As(err, &r) {
 		t.Errorf("checks wrote work/packages: %v; want a refusal", err)
 	}
+}
+
+// A part that stops its responder, and a module host that goes, leave nothing behind on the workspace's bus: a call finds
+// no responder at once. Else it would wait for a module that is gone.
+func TestForwardedStopLeavesNoResponder(t *testing.T) {
+	h := newHostRig(t)
+	hb, end, err := Forwarded(h.top, keptBus{h.bus})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vc, _ := hb.Port("vc")
+	answer := func() func() {
+		t.Helper()
+		stop, err := vc.Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
+			return []msg.Message{&msg.Answer{Lines: []string{"REQ-1"}}}, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stop
+	}
+	call := func(when string, answered bool) {
+		t.Helper()
+		_, err := h.port("agent").Call("ids/take", &msg.Request{Kind: "ids/take", Args: map[string]any{"prefix": "REQ"}, Actor: "agent", Session: "s-1"})
+		var r *msg.Refusal
+		if answered && err != nil || !answered && (!errors.As(err, &r) || !strings.Contains(r.Cause, "no responder answers ids/take")) {
+			t.Errorf("%s: %v; want answered %v", when, err, answered)
+		}
+	}
+	stop := answer()
+	call("while it answers", true)
+	stop()
+	call("after its stop", false)
+	answer()
+	call("answered again", true)
+	end()
+	call("after the module host went", false)
 }
 
 // The integrator's test of MOD1.9.2: the module host's account reads and writes no workspace subject directly.

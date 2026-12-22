@@ -33,20 +33,20 @@ func TestARunThatRanNothingSaysSo(t *testing.T) {
 		args       []string
 		world      func(x sio.IO, write func(p, text string), out *string)
 	}{
-		{"no plugin", "NOT RUN: python tests (pytest-testmon is not installed); 0 selected (changed: 1 file)", nil,
+		{"no plugin", "0 selected (changed: 1 file); python tests not run", nil,
 			func(x sio.IO, write func(p, text string), _ *string) {
 				noTestmon(x)
 				write("fee.py", "def fee(h): return 20\n")
 			}},
-		{"no runner", "NOT RUN: python tests (pytest is not installed); 0 selected (changed: 0 files)", []string{"--all"},
+		{"no runner", "0 selected (changed: 0 files); python tests not run", []string{"--all"},
 			func(x sio.IO, _ func(p, text string), _ *string) { x.Programs.(*programs.Fake).Missing("pytest") }},
-		{"no adapter", "NOT RUN: rust tests (SE has no test runner for rust); 2 selected of 2 (changed: 1 file); 2 passed in 0 s", []string{"--all"},
+		{"no adapter", "2 selected of 2 (changed: 1 file); 2 passed in 0 s; rust tests not run", []string{"--all"},
 			func(_ sio.IO, write func(p, text string), _ *string) { write("tests/fee.rs", "#[test]\nfn a() {}\n") }},
-		{"a language with no test", "2 selected of 2 (changed: 1 file); 2 passed in 0 s", []string{"--all"},
+		{"a language with no test", "2 selected of 2 (changed: 1 file); 2 passed in 0 s; rust tests not run", []string{"--all"},
 			func(_ sio.IO, write func(p, text string), _ *string) { write("lib/fee.rs", "fn a() {}\n") }},
 		{"no file changed", "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test --all runs every test; 0 selected (changed: 0 files)", nil,
 			func(sio.IO, func(p, text string), *string) {}},
-		{"the runner finds none", "NOT RUN: python tests (pytest found no test in the project's test files); 0 selected (changed: 0 files)", []string{"--all"},
+		{"the runner finds none", "0 selected (changed: 0 files); python tests not run", []string{"--all"},
 			func(_ sio.IO, _ func(p, text string), out *string) { *out = "no tests ran in 0.00s\n" }},
 		{"all skipped", "NO TEST RAN: each test skipped itself; 0 selected of 1 (changed: 0 files)", []string{"--all"},
 			func(_ sio.IO, _ func(p, text string), out *string) {

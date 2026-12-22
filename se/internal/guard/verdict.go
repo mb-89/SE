@@ -11,14 +11,15 @@
 package guard
 
 import (
+	"cmp"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -35,23 +36,16 @@ const (
 // Instance is the module of the wiring that answers guard/check.
 const Instance = process.ModuleName
 
-// Pattern is one match pattern of the combined list: the rule it belongs to, the command it matches and the cause
-// of the verdict.
-type Pattern struct {
-	Rule  string
-	Match string
-	Cause string
-}
-
-// Element is the sentinel: the sentinel rules of all manifests, their patterns and the port it answers on.
+// Element is the sentinel: the sentinel rules of all manifests, what they match and the port it answers on.
 type Element struct {
 	port     sio.HubPort
 	session  string
-	patterns []Pattern
+	commands []line.Entry
+	writes   []line.Entry
 	rules    map[string]resolve.Rule
-	files    sio.Files
 	follow   func() error
 	unless   func(rule, match string) string
+	place    func(a *msg.Action) (Place, func())
 }
 
 // Unless gives the element a question it asks before a pattern of a rule refuses: why the pattern does not hold in this
@@ -61,10 +55,19 @@ func (e *Element) Unless(f func(rule, match string) string) *Element {
 	return e
 }
 
-// WithFiles gives the element the files of its workspace: the rule card.direct-write reads the body file a gh
-// write names (TR1). Without them, body files are not judged.
-func (e *Element) WithFiles(f sio.Files) *Element {
-	e.files = f
+// Place is the place of one call, as the rules of a write and of a push read it: the I/O parts of its project (the
+// files, git and the harness), its environment and its folder.
+type Place struct {
+	sio.IO
+	// Release gives the release branch; nil: none.
+	Release func() string
+	// Handover gives the cause why a commit now adds a handover file (HND1); "" when it adds none.
+	Handover func() string
+}
+
+// In gives the element the place of each call, with its close. Without it, the element judges the command alone.
+func (e *Element) In(place func(a *msg.Action) (Place, func())) *Element {
+	e.place = place
 	return e
 }
 
@@ -75,20 +78,41 @@ func (e *Element) WithSettings(follow func() error) *Element {
 	return e
 }
 
-// Join gives the sentinel rules of the manifests ms by name and their patterns in one list, in the order of the
-// manifests. The registry has checked each rule already (a name once, a level, a cause for each pattern).
-func Join(ms []*resolve.Manifest) (map[string]resolve.Rule, []Pattern) {
-	rules := map[string]resolve.Rule{}
-	var out []Pattern
+// The rules whose check is code of the sentinel; their manifests give the texts.
+const (
+	Outside  = "files.outside"
+	link     = "files.link-outside"
+	handover = "git.handover"
+	replaced = "tools.replaced"
+)
+
+// Join gives the sentinel rules of the manifests ms by name, the commands they match and the paths they guard, in the
+// order of the manifests. The registry has checked each rule already (a name once, a level, a cause for each
+// pattern). The hand steps that the commands of the manifests replace are commands of the rule tools.replaced.
+func Join(ms []*resolve.Manifest) (rules map[string]resolve.Rule, commands, writes []line.Entry) {
+	rules = map[string]resolve.Rule{}
+	entry := func(r resolve.Rule, p resolve.Pattern) line.Entry {
+		return line.Entry{Rule: r.Name, Match: p.Pattern, Cause: p.Cause, Remedy: cmp.Or(p.Remedy, r.Remedy)}
+	}
 	for _, m := range ms {
 		for _, r := range m.Sentinel {
 			rules[r.Name] = r
 			for _, p := range r.Match {
-				out = append(out, Pattern{Rule: r.Name, Match: p.Pattern, Cause: p.Cause})
+				commands = append(commands, entry(r, p))
+			}
+			for _, p := range r.Writes {
+				writes = append(writes, entry(r, p))
+			}
+		}
+		for _, c := range m.Commands {
+			for _, step := range c.Replaces {
+				use := resolve.Tool{Command: c}.Use()
+				commands = append(commands, line.Entry{Rule: replaced, Match: step,
+					Cause: step + " is a hand-started step that " + use + " replaces", Remedy: use})
 			}
 		}
 	}
-	return rules, out
+	return rules, commands, writes
 }
 
 // New gives the sentinel on port with the manifests built into SE. session is the element's own log session
@@ -104,8 +128,8 @@ func New(port sio.HubPort, session string) (*Element, error) {
 
 // NewFrom gives the sentinel on port with the sentinel rules of the manifests ms.
 func NewFrom(port sio.HubPort, session string, ms []*resolve.Manifest) *Element {
-	rules, patterns := Join(ms)
-	return &Element{port: port, session: session, patterns: patterns, rules: rules}
+	rules, commands, writes := Join(ms)
+	return &Element{port: port, session: session, commands: commands, writes: writes, rules: rules}
 }
 
 // Serve makes the element the responder of guard/check.
@@ -128,7 +152,13 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 			Expectation: "a reserved act carries a page button, a shell prompt or a typed command",
 			Remedy:      "press the button on the page, or answer the shell prompt"}
 	}
-	found := e.verdicts(a)
+	var at Place
+	if e.place != nil {
+		p, done := e.place(a)
+		defer done()
+		at = p
+	}
+	found := e.verdicts(a, at)
 	if len(found) == 0 { // no rule to look up
 		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}, nil
 	}
@@ -144,7 +174,9 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		case resolve.LevelOff:
 			from := "default, by se"
 			if s != nil {
-				from = s.Source + ", by " + s.By
+				if from = s.Source; s.By != s.Source { // a source as the setter: SE does not know who wrote the file
+					from += ", by " + s.By
+				}
 			}
 			offs = append(offs, &msg.Verdict{Allow: true, Guard: name, Reason: "sentinel rule " + name + " is off (" + from + ")"})
 		case resolve.LevelWarn:
@@ -168,7 +200,10 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	switch {
 	case len(blocks) > 0:
 		return []msg.Message{blocks[0]}, nil
-	case len(warns) > 0:
+	case len(warns) > 0: // one verdict tells every warning
+		for _, v := range warns[1:] {
+			warns[0].Reason += "\n" + v.Reason
+		}
 		return []msg.Message{warns[0]}, nil
 	}
 	return []msg.Message{offs[0]}, nil
@@ -179,10 +214,7 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 func (e *Element) level(name string, sw map[string]*msg.Settings) (string, *msg.Settings) {
 	s := sw["guard."+name]
 	if s == nil {
-		if l := e.rules[name].Level; l != "" {
-			return l, nil
-		}
-		return resolve.LevelBlock, nil
+		return cmp.Or(e.rules[name].Level, resolve.LevelBlock), nil
 	}
 	if v, ok := s.Value.(string); ok && slices.Contains(resolve.Levels(), v) {
 		return v, s
@@ -190,61 +222,62 @@ func (e *Element) level(name string, sw map[string]*msg.Settings) (string, *msg.
 	return resolve.LevelBlock, s
 }
 
+// refusal gives the verdict of the entry x that the action meets.
+func (e *Element) refusal(x line.Entry) *msg.Verdict {
+	r := e.rules[x.Rule]
+	return &msg.Verdict{Allow: false, Cause: x.Cause, Expectation: r.Expectation,
+		Remedy: cmp.Or(x.Remedy, r.Remedy), Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
+}
+
 // verdicts gives the refusals of the rules the action meets, in order: every shell rule that refuses the line (SH1.3),
-// then each pattern that a simple command matches, one per rule.
-func (e *Element) verdicts(a *msg.Action) []*msg.Verdict {
+// then each pattern that a simple command matches, then what the line reader finds: one per rule.
+func (e *Element) verdicts(a *msg.Action, at Place) []*msg.Verdict {
 	var out []*msg.Verdict
-	commands := [][]string{append([]string{a.Tool}, a.Args...)}
+	seen := map[string]bool{}
+	add := func(x line.Entry) {
+		if !seen[x.Rule] {
+			seen[x.Rule] = true
+			out = append(out, e.refusal(x))
+		}
+	}
+	runs := []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
-		for _, v := range e.shellRules().CheckAll(a) {
+		for _, v := range e.shellRules(at).CheckAll(a) {
 			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
 			v.Override = override(v.Guard)
 			out = append(out, v)
 		}
-		rs, err := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh")
-		if err != nil {
-			return out // the rule shell.unparsed refuses the line
-		}
-		commands = nil
-		for _, r := range rs {
-			commands = append(commands, gitConfig(r))
-		}
+		runs, _ = shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh") // the rule shell.unparsed refuses a line it cannot read
 	}
-	seen := map[string]bool{}
-	for _, c := range commands {
-		for _, p := range e.patterns {
-			if seen[p.Rule] || !Match(p.Match, c) {
-				continue
-			}
-			if e.unless != nil {
-				if why := e.unless(p.Rule, p.Match); why != "" {
-					e.log("override", p.Rule, " ("+p.Match+": "+why+")", a)
-					continue
+	for _, r := range runs {
+		for _, c := range e.commands {
+			x, ok := c.Meets(r.Words, r.Vars)
+			if ok && e.unless != nil {
+				if why := e.unless(c.Rule, c.Match); why != "" {
+					e.log("override", c.Rule, " ("+c.Match+": "+why+")", a)
+					ok = false
 				}
 			}
-			seen[p.Rule] = true
-			r := e.rules[p.Rule]
-			out = append(out, &msg.Verdict{Allow: false, Cause: p.Cause, Expectation: r.Expectation,
-				Remedy: r.Remedy, Reason: r.Help, Guard: p.Rule, Override: override(p.Rule)})
+			if ok {
+				add(x)
+			}
 		}
+	}
+	for _, x := range e.read(a, at) {
+		add(x)
 	}
 	return out
 }
 
 // shellRules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the
 // version unknown, as SH1.1 does.
-func (e *Element) shellRules() shell.Rules {
-	v, err := e.port.Read(InstallName)
-	if err != nil {
-		r := shell.Rules{}
-		if e.files != nil {
-			r.Read = e.files.Read
-		}
-		return r
+func (e *Element) shellRules(at Place) shell.Rules {
+	r := shell.Rules{}
+	if v, err := e.port.Read(InstallName); err == nil {
+		r, _ = shell.FromInstall(v)
 	}
-	r, _ := shell.FromInstall(v)
-	if e.files != nil {
-		r.Read = e.files.Read
+	if at.Files != nil {
+		r.Read = at.Files.Read
 	}
 	return r
 }
@@ -278,130 +311,4 @@ func (e *Element) log(kind, rule, mark string, a *msg.Action) {
 // override is the command that switches the sentinel rule name off (DEC-U6).
 func override(name string) string {
 	return `se cfg set guard.` + name + ` off --why "<why>"`
-}
-
-// Match says whether the simple command args is the command the match m names (blocklist/1 of
-// se/internal/checks/blocklist.go, ported): the program, then the first word as the first argument that is no
-// option (git's subcommand after git's own options), then each later word in order anywhere after it. `-c <key>`
-// after git is a setting git gets for the one command (-c or --config-env).
-func Match(m string, args []string) bool {
-	words := strings.Fields(m)
-	if len(words) == 0 || len(args) == 0 || shell.Program(args[0]) != words[0] {
-		return false
-	}
-	rest, words := args[1:], words[1:]
-	if shell.Program(args[0]) == "git" {
-		sub, after, configs := gitSub(rest)
-		for len(words) > 1 && words[0] == "-c" {
-			if !configured(words[1], configs) {
-				return false
-			}
-			words = words[2:]
-		}
-		rest = after
-		if sub != "" {
-			rest = append([]string{sub}, after...)
-		}
-	}
-	if len(words) > 0 && !special(words[0]) {
-		i := slices.IndexFunc(rest, func(a string) bool { return !strings.HasPrefix(a, "-") })
-		if i < 0 || !strings.EqualFold(rest[i], words[0]) {
-			return false
-		}
-		rest, words = rest[i+1:], words[1:]
-	}
-	for _, w := range words {
-		i := slices.IndexFunc(rest, func(a string) bool { return wordIs(w, a) })
-		if i < 0 {
-			return false
-		}
-		rest = rest[i+1:]
-	}
-	return true
-}
-
-// gitConfig gives the words of r, with git's settings from the variables in force as -c options after git: each
-// GIT_CONFIG_KEY_<n> and each key of GIT_CONFIG_PARAMETERS (ported from the old guard, PS3.7).
-func gitConfig(r shell.Run) []string {
-	if len(r.Words) == 0 || shell.Program(r.Words[0]) != "git" {
-		return r.Words
-	}
-	var keys []string
-	for n, v := range r.Vars {
-		switch {
-		case strings.HasPrefix(n, "GIT_CONFIG_KEY_"):
-			keys = append(keys, v)
-		case n == "GIT_CONFIG_PARAMETERS":
-			for _, m := range gitParams.FindAllStringSubmatch(v, -1) {
-				keys = append(keys, m[1])
-			}
-		}
-	}
-	if len(keys) == 0 {
-		return r.Words
-	}
-	slices.Sort(keys)
-	out := []string{r.Words[0]}
-	for _, k := range keys {
-		out = append(out, "-c", k+"=")
-	}
-	return append(out, r.Words[1:]...)
-}
-
-// gitParams finds the keys of GIT_CONFIG_PARAMETERS: 'key'='value' pairs.
-var gitParams = regexp.MustCompile(`'([^'=]+)'=`)
-
-// special says whether a word of a match is no plain word: an option, `*` or `+*`.
-func special(w string) bool { return strings.HasPrefix(w, "-") || w == "*" || w == "+*" }
-
-// wordIs says whether the argument a is the word w of a match: `*` is any argument that is no option, `+*` one that
-// starts with +; a long option is also a start of it longer than half of it (git takes a unique start), with or
-// without =value; any other word is the same word, case aside.
-func wordIs(w, a string) bool {
-	switch {
-	case w == "*":
-		return !strings.HasPrefix(a, "-")
-	case w == "+*":
-		return strings.HasPrefix(a, "+")
-	case strings.HasPrefix(w, "--") && strings.HasPrefix(a, "--"):
-		a, _, _ = strings.Cut(a, "=")
-		return len(a) > len(w)/2 && strings.HasPrefix(w, a)
-	}
-	return strings.EqualFold(w, a)
-}
-
-// gitValued says whether a global option of git takes the next argument as its value.
-func gitValued(a string) bool {
-	return slices.Contains([]string{"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix",
-		"--attr-source"}, a)
-}
-
-// gitSub finds the subcommand of git after its global options, the arguments after it, and the settings that -c
-// and --config-env give (se/internal/checks/git.go, ported).
-func gitSub(args []string) (sub string, rest, configs []string) {
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case gitValued(a) && i+1 < len(args):
-			if a == "-c" {
-				configs = append(configs, args[i+1])
-			}
-			i++
-		case strings.HasPrefix(a, "-c"):
-			configs = append(configs, a[2:])
-		case strings.HasPrefix(a, "--config-env="):
-			configs = append(configs, strings.TrimPrefix(a, "--config-env="))
-		case !strings.HasPrefix(a, "-"):
-			return a, args[i+1:], configs
-		}
-	}
-	return "", nil, configs
-}
-
-// configured says whether a setting of configs (key=value or key) has the key, case aside.
-func configured(key string, configs []string) bool {
-	return slices.ContainsFunc(configs, func(c string) bool {
-		k, _, _ := strings.Cut(c, "=")
-		return strings.EqualFold(k, key)
-	})
 }

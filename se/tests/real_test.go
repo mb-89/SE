@@ -149,7 +149,9 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 			}
 		}
 		if err == nil {
-			_, err = sandbox.Reset(sandbox.Real(w.dir, bare, identity...))
+			o := sandbox.Real(w.dir, bare, identity...)
+			defer o.Close()
+			_, err = sandbox.Reset(o)
 		}
 	case "env":
 		m, _ := v.(map[string]any)
@@ -353,6 +355,9 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		return w.se(c, nil, stdin, args)
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, w.dir)
+		if r.Hook == "PreToolUse" {
+			return toolCall(t, w.io(c, nil), stdin)
+		}
 		return w.se(c, nil, stdin, args)
 	case r.Suite != "":
 		return runSuite(r.Suite, r.Test, true)
@@ -572,9 +577,14 @@ func (w *realWorld) state() *state {
 	walk(home, st.Home)
 	walk(filepath.Join(home, ".se"), st.Inst)
 	// the open findings live in the hub of the case's folder (CK1.5): se findings --open reads them; "?" while no
-	// check wrote them
-	if r := w.se(&Case{Extra: map[string]string{}}, nil, "", []string{"findings", "--open"}); !strings.HasPrefix(r.Stdout, "? open") {
-		st.Files[hubFindings] = r.Stdout
+	// check wrote them. A test outside the real run built no se (bin): it must not ask one that the PATH names.
+	if bin != "" {
+		switch r := w.se(&Case{Extra: map[string]string{}}, nil, "", []string{"findings", "--open"}); {
+		case r.Err != nil:
+			st.Files[hubFindings] = "se findings --open did not run: " + r.Err.Error()
+		case !strings.HasPrefix(r.Stdout, "? open"):
+			st.Files[hubFindings] = r.Stdout
+		}
 	}
 	git := func(args ...string) (string, bool) {
 		cmd := exec.Command("git", args...)

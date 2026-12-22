@@ -20,11 +20,13 @@ const Beat = 5 * time.Second
 func band(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		notes := bandNotes(env, clock.Real{})
-		h.Each(beater(clock.Real{}, notes, func(top string) (statusbar.Files, bool) {
-			fs := disk(env, top)
-			_, err := fs.Read(settings.ProjectFile) // a foreign project gets no feed: SE keeps no file there (AB5 B2)
-			return fs, err == nil
-		}))
+		h.Each(func(top string, hb sio.Hub) func() {
+			fs := disk(env, top) // once, not at each beat: it parses the manifests of the modules
+			return beater(clock.Real{}, notes, func(string) (statusbar.Files, bool) {
+				_, err := fs.Read(settings.ProjectFile) // a foreign project gets no feed: SE keeps no file there (AB5 B2)
+				return fs, err == nil
+			})(top, hb)
+		})
 		return func() {}, nil
 	}
 }

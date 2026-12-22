@@ -133,7 +133,7 @@ func TestDetachFails(t *testing.T) {
 	b.Minute(on)
 	c.Advance(5 * time.Minute)
 	ids, fs := b.Minute(on)
-	if len(ids) != 0 || len(fs) != 1 || fs[0].Rule != BackgroundRule || fs[0].Remedy != "se test" ||
+	if len(ids) != 0 || len(fs) != 1 || fs[0].Rule != BackgroundRule || fs[0].Path != "se test" || fs[0].Remedy != "se test" ||
 		!strings.Contains(fs[0].Cause, "no se program beside the hub") {
 		t.Fatalf("%v %+v; want no run and one finding with the remedy se test", ids, fs)
 	}

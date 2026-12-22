@@ -135,18 +135,25 @@ func Count(fs []Finding, severity string) int {
 
 // Blocking runs the rules on the changed files at the levels in force (the prose rules too: a person may raise
 // them to error), and reports. Error findings on other files are not the push's; critical ones are. A deleted
-// file has no findings: its open findings are removed. While no check of the whole tree ran, the open findings are not
-// known, and no push passes on that: it is the error sio.NotChecked.
+// file has no findings: its open findings are removed. No push passes while the open findings are not known, such as
+// after a start of the hub: it then waits for the check of the whole tree.
 func Blocking(x sio.IO, changed []string) (Report, error) {
 	var r Report
-	ok, err := checked(x) // before this run writes findings of its own
+	chat := x.Harness.Caller(x.Env).Chat
+	ok, err := checked(x)
 	if err != nil {
 		return r, err
 	}
 	if !ok {
-		return r, unknown()
+		tree, err := Tree(x.VCS)
+		if err != nil {
+			return r, err
+		}
+		if _, err := Whole(x, chat, tree); err != nil {
+			return r, err
+		}
 	}
-	if r.Result, err = Paths(x, x.Harness.Caller(x.Env).Chat, changed); err != nil {
+	if r.Result, err = Paths(x, chat, changed); err != nil {
 		return r, err
 	}
 	var o OpenFindings
@@ -267,8 +274,7 @@ func Findings(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
 	}
 	o, err := Open(x)
-	switch {
-	case err != nil:
+	if err != nil {
 		return cli.Fail("cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
 	}
 	head := fmt.Sprintf("%d open", len(o.Findings))
@@ -285,16 +291,26 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	if len(counts) > 0 && o.Known {
 		head += " (" + strings.Join(counts, ", ") + ")"
 	}
-	return cli.Result(strings.Join(append([]string{head}, lines(o.Findings)...), "\n"))
+	head += leftOut(len(o.Left))
+	return cli.Result(strings.Join(append(append([]string{head}, leftLines(o.Left)...), lines(o.Findings)...), "\n"))
 }
 
-// unknown is the answer of a reader of the open findings while no check wrote them since the hub started.
+// leftLines gives one line per rule that the check of the whole tree left out.
+func leftLines(fs []Finding) []string {
+	var out []string
+	for _, f := range fs {
+		out = append(out, f.Rule+" "+f.Cause+"; remedy: "+f.Remedy)
+	}
+	return out
+}
+
+// unknown is the answer of a reader of the open findings while no check of the whole tree ran since the hub started.
 func unknown() sio.NotChecked {
-	return sio.NotChecked{Input: FindingsName, Remedy: "run se check --all: it checks the whole tree"}
+	return sio.NotChecked{Input: "a check of the whole tree", Remedy: "run se check --all"}
 }
 
 // Open gives the open findings (C05): a release reads every warning, error and critical one (F16). Known is false
-// while no check wrote findings/checks since the hub started: a reader shows "?", never "no findings" (F5). SE's own
+// while no check of the whole tree ran since the hub started: a reader shows "?", never "no findings" (F5). SE's own
 // faults, which each command writes, say nothing about the tree.
 func Open(x sio.IO) (OpenFindings, error) { return openAt(x, "") }
 
@@ -330,15 +346,20 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 		}
 		out.Known = out.Known || known(v) && (name == FindingsName || rule != "")
 		for _, f := range findingsIn(v.Messages) {
+			if f.Path == TreePath {
+				out.Left = append(out.Left, old(f))
+				continue
+			}
 			out.Findings = append(out.Findings, old(f))
 		}
 	}
 	return out, nil
 }
 
-// OpenFindings are the open findings; Known is false while no check wrote them since the hub started.
+// OpenFindings are the open findings; Known is false while no check of the whole tree ran since the hub started.
 type OpenFindings struct {
 	Findings []Finding
+	Left     []Finding // the rules that the last check of the whole tree left out, each with its reason
 	Known    bool
 }
 

@@ -1,0 +1,350 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"se/internal/hub"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/localdoor"
+	"se/internal/io/programs"
+	"se/internal/io/vcs"
+	"se/internal/testkit/real"
+)
+
+// faultRig is a built se with a machine and a project of its own, whose daemon a SessionStart-like call has started.
+type faultRig struct {
+	t             *testing.T
+	se, proj, url string
+	token         string
+	env           []string
+	hub           hub.Real
+	installs      int
+}
+
+// passesOn says whether a hub passes its socket and values to the next one, and its module host outlives it and starts
+// the next one. Not on Windows: there a new build starts with neither, so a hook in the gap passes with no check, and the
+// next command starts the hub that crashed.
+func passesOn() bool { return programs.Process{}.PassesHandles() }
+
+// wake runs the command that starts a crashed hub, where it does not start by itself.
+func (r *faultRig) wake() {
+	if !passesOn() {
+		r.run("status")
+	}
+}
+
+func newFaultRig(t *testing.T) *faultRig {
+	t.Helper()
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real daemon: SE_REAL=1")
+	}
+	if os.Getenv("SE_HUB_OFF") == "1" {
+		t.Skip("a real hub: not with the hub off (SE_HUB_OFF=1)")
+	}
+	tmp := t.TempDir()
+	exe := "" // .exe on Windows, as the test binary's own name ends (only the OS door asks the OS)
+	if strings.HasSuffix(os.Args[0], ".exe") {
+		exe = ".exe"
+	}
+	r := &faultRig{t: t, se: filepath.Join(tmp, "se"+exe), proj: filepath.Join(tmp, "proj"), token: strings.Repeat("ab", 32)}
+	for _, d := range []string{"xdg", "cfg/se", "home", "proj"} {
+		if err := os.MkdirAll(filepath.Join(tmp, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := exec.Command("go", "build", "-o", r.se, "se/cmd/se").CombinedOutput(); err != nil {
+		t.Fatalf("go build se: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "init", "-q", r.proj).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	r.proj = vcs.Top(r.proj) // the workspace is of the path that Git gives: Windows has a short form (RUNNER~1) too
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	_ = l.Close()
+	r.url = "http://" + l.Addr().String() + "/hook/claude"
+	if err := os.WriteFile(filepath.Join(tmp, "cfg/se/hook.json"), localdoor.Config{Port: port, Token: r.token}.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range os.Environ() {
+		switch k, _, _ := strings.Cut(kv, "="); strings.ToUpper(k) {
+		case hub.DirEnv, "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "HOME", "LOCALAPPDATA", "APPDATA", "USERPROFILE":
+		default:
+			r.env = append(r.env, kv)
+		}
+	}
+	run, cfg, home := filepath.Join(tmp, "xdg"), filepath.Join(tmp, "cfg"), filepath.Join(tmp, "home")
+	r.env = append(r.env, "XDG_RUNTIME_DIR="+run, "XDG_CONFIG_HOME="+cfg, "HOME="+home,
+		"LOCALAPPDATA="+run, "APPDATA="+cfg, "USERPROFILE="+home) // the last three on Windows
+	r.hub = hub.Real{Dir: filepath.Join(tmp, "xdg", "se"), Doors: hub.Doors{Files: files.Private, Clock: clock.Real{}}}
+	t.Cleanup(func() { real.StopHub(r.pid()) })
+	r.run("next")
+	r.until("the first hook is checked", 10*time.Second, func() bool { return r.hook() == "deny" })
+	return r
+}
+
+// run gives the output of se with args in the project.
+func (r *faultRig) run(args ...string) string {
+	c := exec.Command(r.se, args...)
+	c.Dir, c.Env = r.proj, r.env
+	out, _ := c.CombinedOutput()
+	return string(out)
+}
+
+// commit commits the project, so that its tree is quiet.
+func (r *faultRig) commit() {
+	r.t.Helper()
+	for _, a := range [][]string{{"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "a"}} {
+		c := exec.Command("git", a...)
+		c.Dir = r.proj
+		if out, err := c.CombinedOutput(); err != nil {
+			r.t.Fatalf("git %v: %v %s", a, err, out)
+		}
+	}
+}
+
+// pid gives the process of the daemon that runs now.
+func (r *faultRig) pid() int {
+	st, _ := r.hub.Standing()
+	return st.Pid
+}
+
+// hook posts a force push, as the harness does: "deny" is the guard's answer, "" no answer.
+func (r *faultRig) hook() string {
+	ev, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": r.proj, "hook_event_name": "PreToolUse",
+		"tool_name": "Bash", "tool_input": map[string]any{"command": "git push --force origin main"}})
+	q, _ := http.NewRequest(http.MethodPost, r.url, bytes.NewReader(ev))
+	q.Header.Set("Authorization", "Bearer "+r.token)
+	q.Header.Set("Content-Type", "application/json")
+	res, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}).Do(q)
+	if err != nil {
+		return ""
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	if bytes.Contains(b, []byte(`"deny"`)) {
+		return "deny"
+	}
+	return string(b)
+}
+
+func (r *faultRig) until(what string, limit time.Duration, ok func() bool) {
+	r.t.Helper()
+	for end := time.Now().Add(limit); !ok(); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			r.t.Fatalf("%s: not within %s", what, limit)
+		}
+	}
+}
+
+// install puts a new build in the place of se, as the setup does.
+func (r *faultRig) install() {
+	r.t.Helper()
+	b, err := os.ReadFile(r.se)
+	if err == nil {
+		err = os.WriteFile(r.se+".new", b, 0o700)
+	}
+	if err == nil && os.Rename(r.se+".new", r.se) != nil { // Windows: a running program moves aside (HUB1.12)
+		r.installs++
+		if err = os.Rename(r.se, r.se+".old"+strconv.Itoa(r.installs)); err == nil {
+			err = os.Rename(r.se+".new", r.se)
+		}
+	}
+	if err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// A command that works while a new build takes over ends as it does on any other day.
+func TestRealACommandOutlastsTheHandover(t *testing.T) {
+	r := newFaultRig(t)
+	for i := range 250 { // enough for the check to be at work when the hub leaves
+		text := "# Doc\n\nText with a [link](doc" + strconv.Itoa(i+1) + ".md).\n"
+		if err := os.WriteFile(filepath.Join(r.proj, "doc"+strconv.Itoa(i)+".md"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 3 {
+		old := r.pid()
+		r.install()
+		for n := 0; r.pid() == old || r.pid() == 0; n++ {
+			if out := r.run("check", "--all"); strings.Contains(out, "the hub") || strings.Contains(out, "connection") {
+				t.Fatalf("check %d in the handover: %s", n, out[:min(len(out), 400)])
+			}
+			if n > 20 {
+				t.Fatal("no new daemon")
+			}
+		}
+	}
+}
+
+// kill ends the process pid as a crash does.
+func kill(t *testing.T, pid int) {
+	t.Helper()
+	p, err := os.FindProcess(pid)
+	if err == nil {
+		err = p.Kill()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A hub that crashes starts again by itself, with only hooks to reach it: the next tool calls are checked again. On
+// Windows the next command starts it.
+func TestRealACrashedHubComesBack(t *testing.T) {
+	r := newFaultRig(t)
+	old := r.pid()
+	kill(t, old)
+	r.wake()
+	r.until("a hook after the crash is checked", 5*time.Second, func() bool { return r.hook() == "deny" })
+	if r.pid() == old {
+		t.Error("the same daemon still stands")
+	}
+}
+
+// A new build takes over while sessions work: each hook gets the guard's answer, also in the gap, and the values stay,
+// also over a second handover with nobody at work. On Windows a hook in the gap gets no answer, and the values come
+// back.
+func TestRealANewBuildLosesNothing(t *testing.T) {
+	r := newFaultRig(t)
+	r.commit()
+	r.run("check", "--all") // a hub that starts anew has no findings for a minute
+	want := ""
+	r.until("the findings are there", 10*time.Second, func() bool {
+		want, _, _ = strings.Cut(r.run("status"), "\n")
+		return strings.Contains(want, "proj, step") && strings.Contains(want, " E 0")
+	})
+	old := r.pid()
+	r.install()
+	n := 0
+	for end := time.Now().Add(10 * time.Second); r.pid() == old || n%50 != 0; n++ {
+		if got := r.hook(); got != "deny" && (got != "" || passesOn()) {
+			t.Fatalf("hook %d in the handover: %q; want the guard's answer", n, got)
+		}
+		if time.Now().After(end) {
+			t.Fatal("no new daemon")
+		}
+	}
+	if passesOn() {
+		old = r.pid()
+		r.install()
+		r.until("the second new daemon stands", 10*time.Second, func() bool { return r.pid() != old && r.pid() != 0 })
+	} else {
+		r.until("a hook after the handover is checked", 10*time.Second, func() bool { return r.hook() == "deny" })
+		r.until("the values are back", 10*time.Second, func() bool { return strings.Contains(r.run("status"), "proj, step") })
+		return
+	}
+	if s, _, _ := strings.Cut(r.run("status"), "\n"); s != want {
+		t.Errorf("se status after two handovers: %s; want the values of before: %s", s, want)
+	}
+}
+
+// part puts the first n bytes of se in its place, as a copy that pauses does, and waits until the hub has left for it
+// and failed to start it. It gives the way back to the whole file, which the hub that leaves still runs.
+func (r *faultRig) part(n int) (whole func()) {
+	r.t.Helper()
+	b, err := os.ReadFile(r.se)
+	if err == nil {
+		err = os.Rename(r.se, r.se+".whole")
+	}
+	if err == nil {
+		err = os.WriteFile(r.se, b[:min(n, len(b)/2)], 0o700)
+	}
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	r.until("the hub leaves for the file", 10*time.Second, func() bool { return r.pid() == 0 })
+	time.Sleep(time.Second) // the first start of the file has failed
+	if r.pid() != 0 {
+		r.t.Error("a hub runs, and the file does not: it is not the file that an install wrote")
+	}
+	return func() {
+		if err := os.Rename(r.se+".whole", r.se); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+}
+
+// A program file that is not whole yet ends no hub for good: the hub starts the file once it is whole, and with only
+// hooks open nothing else would. The system refuses a small part; it starts a big one, which ends at once.
+func TestRealAFileThatIsNotWholeEndsNoHub(t *testing.T) {
+	r := newFaultRig(t)
+	for _, n := range []int{20, 1 << 30} {
+		r.part(n)()
+		r.until("a hook is checked again", 10*time.Second, func() bool { return r.hook() == "deny" })
+	}
+}
+
+// A person who ends a hub that waits for its program file to be whole gets no hub back.
+func TestRealAHubThatWaitsForItsFileCanBeStopped(t *testing.T) {
+	r := newFaultRig(t)
+	if !passesOn() {
+		t.Skip("Windows ends a program with no signal")
+	}
+	old := r.pid()
+	whole := r.part(20)
+	p, err := os.FindProcess(old)
+	if err == nil {
+		err = p.Signal(syscall.SIGTERM)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole()
+	time.Sleep(3 * time.Second) // past every try
+	if p := r.pid(); p != 0 {
+		t.Errorf("the hub %d runs after a person ended the last one", p)
+	}
+}
+
+// The critical finding of a module host that stays down counts in se status: the writer of the counts is down with it.
+func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
+	r := newFaultRig(t)
+	r.until("the counts are there", 20*time.Second, func() bool { return strings.Contains(r.run("status"), " C 0") })
+	for last, n := 0, 0; n < 3; n++ {
+		r.until("a module host runs", 5*time.Second, func() bool {
+			p := real.Child(r.pid(), "se")
+			if p == 0 || p == last {
+				return false
+			}
+			last = p
+			return true
+		})
+		kill(t, last)
+	}
+	r.until("se status counts it", 5*time.Second, func() bool { return strings.Contains(r.run("status"), " C 1") })
+}
+
+// The parts of the module host answer again after its process ended.
+func TestRealTheModuleHostComesBack(t *testing.T) {
+	r := newFaultRig(t)
+	answered := func() bool { return strings.Contains(r.run("doc", "get", "nope.md"), "nope.md") }
+	r.until("the documents part answers", 10*time.Second, answered)
+	host := real.Child(r.pid(), "se")
+	if host == 0 {
+		t.Fatal("no module host under the daemon")
+	}
+	kill(t, host)
+	r.until("another module host runs", 5*time.Second, func() bool { p := real.Child(r.pid(), "se"); return p != 0 && p != host })
+	r.until("the documents part answers after the crash", 5*time.Second, answered)
+}

@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"slices"
 	"testing"
 
 	sio "se/internal/io"
@@ -36,5 +37,50 @@ func TestBrokenLinks(t *testing.T) {
 	}
 	if got[0].Remedy != "fix the link, or add docs/plan.md" {
 		t.Fatalf("%q", got[0].Remedy)
+	}
+}
+
+// A link is read as Markdown reads it: with percent codes, in < > with spaces, and with brackets in the name. Code holds
+// no link. The remedy names the file, and the finding goes when that file comes.
+func TestLinksAsMarkdownReadsThem(t *testing.T) {
+	w := newOwned(t, map[string]string{"docs/über uns/plan eins.md": "# P\n", "docs/50%.md": "# H\n", "docs/a%20b.md": "# N\n", "docs/f(x).md": "# F\n",
+		"docs/a.md": "[u](%C3%BCber%20uns/plan%20eins.md#top) [s](<über uns/plan eins.md>) [h](50%.md) [n](a%20b.md) [b](f(x).md)\n" +
+			"`[text](url.md)` and [`code`](50%.md)\n\n```go\nm[key](arg.md)\n```\n"})
+	if got := w.open(); len(got) != 0 {
+		t.Errorf("good links and code: %q; want no finding", got)
+	}
+	w.edit("docs/a.md", "[u](%C3%BCber%20uns/zwei.md) [s](<über uns/drei vier.md>)\n")
+	o, err := Open(w.x)
+	var remedies []string
+	for _, f := range o.Findings {
+		remedies = append(remedies, f.Remedy)
+	}
+	slices.Sort(remedies)
+	want := []string{"fix the link, or add docs/über uns/drei vier.md", "fix the link, or add docs/über uns/zwei.md"}
+	if err != nil || !slices.Equal(remedies, want) {
+		t.Errorf("broken links: %q %v; want %q", remedies, err, want)
+	}
+	w.edit("docs/über uns/zwei.md", "# Z\n")
+	if got := w.open(); len(got) != 1 {
+		t.Errorf("one file came: %q; want the other finding only", got)
+	}
+}
+
+// Code ends where Markdown ends it: a fence at its own mark, also in a list or a quote, and a span at as many marks as it
+// began with. A broken link after the code is still found.
+func TestLinksAroundCode(t *testing.T) {
+	for text, want := range map[string]int{
+		"```a``` b\n\n[e](gone.md)\n":                               3, // no fence: the marks close on the line
+		"~~~\n[x](c.md)\n```\n[x](c.md)\n~~~\n\n[e](gone.md)\n":     7,
+		"````md\n```\n[x](c.md)\n```\n````\n[e](gone.md)\n":         6,
+		"```\n[x](c.md)\n``` no end\n[x](c.md)\n```\n[e](gone.md)":  6,
+		"- ```\n  [x](c.md)\n  ```\n1. ~~~\n   ~~~\n[e](gone.md)\n": 6,
+		"> ```\n> [x](c.md)\n> ```\n[e](gone.md)\n":                 4,
+		"``[x](c.md) ` [x](c.md)`` ` `` ` [e](gone.md)":             1,
+	} {
+		x := ruleWorld(t, map[string]string{"docs/a.md": text})
+		if got := brokenLinks(x, newRun(x), "docs/a.md", []byte(text)); len(got) != 1 || got[0].Line != want || got[0].Remedy != "fix the link, or add docs/gone.md" {
+			t.Errorf("%q: %+v; want the link in line %d only", text, got, want)
+		}
 	}
 }

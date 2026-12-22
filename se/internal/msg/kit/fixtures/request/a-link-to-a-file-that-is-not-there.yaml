@@ -1,0 +1,7 @@
+# checks/run, example "a link to a file that is not there": an agent asks for the findings of one file.
+type: request
+v: 1
+kind: checks/run
+args: {paths: [docs/plan.md]}
+actor: agent
+session: s-41

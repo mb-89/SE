@@ -1,14 +1,13 @@
 package testsel
 
 import (
-	"encoding/json"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -70,18 +69,9 @@ func TestOneFileChangeRunsSmallSubset(t *testing.T) {
 	}
 }
 
-// S-2 (the card, F29.a): a direct test command of the agent is refused and names se test; the PS3.1 entry of the
-// guard loads and matches the same commands.
-func TestDirectTestCommandRefused(t *testing.T) {
-	x, tree, _, _ := goWorld(t)
-	_ = tree.Seed("se.yaml", []byte("step.test.manual: refuse\n")) // a strict project: also for a language it has no test of
-	for _, line := range []string{"go test ./...", "pytest -q", "npx jest"} {
-		args, _ := json.Marshal(map[string]string{"command": line})
-		a := checks.Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Chat: "c1", Args: string(args)})
-		if a.Kind != cli.Refusal || a.Note.Remedy != "se test" || !strings.Contains(a.Note.Cause, "outside SE's test tool") {
-			t.Errorf("%s: %+v", line, a)
-		}
-	}
+// S-2 (the card, F29.a): the sentinel rule of a direct test command loads, names se test and matches the runners; the
+// sentinel's own tests refuse the commands.
+func TestDirectTestCommandRule(t *testing.T) {
 	fsys, root := resolve.Builtin() // the sentinel rule tests.direct of the Checks manifest (PS3.1)
 	ms, err := resolve.Load(fsys, root)
 	if err != nil {
@@ -122,9 +112,10 @@ func TestUnclearReachRunsModule(t *testing.T) {
 
 // S-4 (F29.b): a change that no package builds from touches no test: nothing runs.
 func TestDocChangeRunsNone(t *testing.T) {
-	x, _, p, _ := goWorld(t)
+	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
+	_ = tree.Seed("c/notes.txt", []byte("a note\n"))
 	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"README.md", "c/notes.txt"}, "t1")
 	if err != nil || o.Selected != 0 || len(runs) != 0 {
 		t.Fatalf("%+v %v %q", o, err, runs)
@@ -330,4 +321,45 @@ func mapsEqual(a, b map[string]string) bool {
 		}
 	}
 	return true
+}
+
+// A file that is gone touches the tests of the package it was part of, and of the packages that build from it: go
+// list names only the files that are there. A test file touches the tests of its own package alone.
+func TestGoneFileTouches(t *testing.T) {
+	for gone, want := range map[string][]string{
+		"c/reg.go": {"b/b_test.go::TestB"}, "c/help_test.go": nil, "a/pages/deep/x.html": {"a/a_test.go::TestA", "a/a_test.go::TestA2"},
+		"b/help_test.go": {"b/b_test.go::TestB"},
+	} {
+		x, _, p, _ := goWorld(t)
+		var runs []string
+		p.TeachProgram("go", goPasses(&runs, nil))
+		o, err := SelectAsk(x, AskAll(), "HEAD", []string{gone}, "t1")
+		var ran []string
+		for _, r := range o.Tests {
+			ran = append(ran, r.ID)
+		}
+		if err != nil || !slices.Equal(ran, want) {
+			t.Errorf("%s is gone: ran %q, %v; want %q", gone, ran, err, want)
+		}
+	}
+}
+
+// Each kind of file that a build takes touches the tests, also one of a language that SE runs no tests of; a go.work
+// touches all.
+func TestEveryKindOfSourceTouches(t *testing.T) {
+	for _, f := range []string{"CgoFiles c/x.go", "SFiles c/x_amd64.s", "CFiles c/x.c", "HFiles c/x.h", "SysoFiles c/x.syso",
+		"IgnoredGoFiles c/x_nocgo.go", "EmbedFiles c/page.rb", "Go.Work go.work"} {
+		kind, file, _ := strings.Cut(f, " ")
+		x, tree, p, _ := goWorld(t)
+		var runs []string
+		p.TeachProgram("go", goPasses(&runs, nil))
+		p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: strings.Replace(goList, `"Dir": "/r/c", "GoFiles": ["c.go"]`,
+			`"Dir": "/r/c", "GoFiles": ["c.go"], "`+kind+`": ["`+path.Base(file)+`"]`, 1)})
+		for _, text := range []string{"one", "two"} { // the second change is one of its content alone
+			_ = tree.Seed(file, []byte(text))
+			if a := Test(x, nil, nil); !strings.Contains(a.Result, "b/b_test.go::TestB: pass") {
+				t.Errorf("%s: %s\n%s", f, text, a.Result)
+			}
+		}
+	}
 }

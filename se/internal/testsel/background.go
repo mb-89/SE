@@ -1,6 +1,7 @@
 package testsel
 
-// background.go is CK3.3: background runs of the open tests (F29.d). SE runs an open test by itself only when the
+// background.go is CK3.3: the owner of the findings, which runs while checks.background is on, and background runs of
+// the open tests (F29.d). SE runs an open test by itself only when the
 // project allows it (tests.background on) and when none of its inputs changed for tests.quiet minutes, so no run
 // competes with active work (the person's note at the send-back). The element looks at each clock/minute: it reads
 // the files that differ from HEAD, keeps a hash of each with the minute it last changed, and starts `se test` for
@@ -38,7 +39,7 @@ const (
 // Mode is what the project settings allow: on or off, the quiet time, and a note when a session value was ignored.
 type Mode struct {
 	On     bool // tests.background: open tests run when quiet
-	Checks bool // checks.background: the checks run when quiet (CK3.3 L6)
+	Checks bool // checks.background: the owner of the findings runs (CK3.3 L6)
 	Quiet  time.Duration
 	Note   string
 }
@@ -97,27 +98,17 @@ type touch struct {
 // Background is the element of background runs. It keeps in memory the changed files it has seen and, per test,
 // the state of the inputs at its last start.
 type Background struct {
-	// Check runs `se <args>` and waits for its end: the background checks (CK3.3). nil: no checks run.
-	Check   func(args []string) error
+	// Checks starts the owner of the findings (checks.Own), or stops it, as the project settings say. nil: no owner.
+	Checks  func(on bool)
 	x       sio.IO
 	mu      sync.Mutex
 	seen    map[string]touch
 	started map[string]string
-
-	// The background checks (CK3.3 L3 to L5): the changed files as the checks see them, the hash of each file at
-	// its last check, whether the first check of the whole tree is done and what it started on, and a run that goes.
-	cseen    map[string]touch
-	checked  map[string]string
-	first    bool
-	firstKey string
-	checking bool
-	runs     sync.WaitGroup
 }
 
 // NewBackground gives the element on the I/O modules x (Git, Files, Programs, Clock).
 func NewBackground(x sio.IO) *Background {
-	return &Background{x: x, seen: map[string]touch{}, started: map[string]string{}, cseen: map[string]touch{},
-		checked: map[string]string{}}
+	return &Background{x: x, seen: map[string]touch{}, started: map[string]string{}}
 }
 
 // Minute is one look, at a turn of the minute. It gives the test ids it started, and the findings of a run that did
@@ -125,21 +116,21 @@ func NewBackground(x sio.IO) *Background {
 func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	changed, err := b.x.VCS.Changed("HEAD")
-	if err != nil {
-		return nil, nil // no repository or no commit: nothing is open
-	}
-	now := b.x.Clock.Now()
-	if m.Checks && b.Check != nil {
-		b.checks(changed, now, m.Quiet)
+	if b.Checks != nil {
+		b.Checks(m.Checks)
 	}
 	if !m.On {
 		clear(b.seen)
 		return nil, nil
 	}
+	changed, err := b.x.VCS.Changed("HEAD")
+	if err != nil {
+		return nil, nil // no repository or no commit: nothing is open
+	}
+	now := b.x.Clock.Now()
 	var quiet, busy []string
 	gos := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return language(p) != "go" })
-	b.look(b.seen, changed, gos, now)
+	b.look(changed, gos, now)
 	for _, p := range gos {
 		if now.Sub(b.seen[p].at) >= m.Quiet {
 			quiet = append(quiet, p)
@@ -161,7 +152,7 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 		return nil, nil
 	}
 	if err := b.x.Programs.Detach(append([]string{"test"}, ids...)); err != nil {
-		return nil, []api.Finding{{Rule: BackgroundRule, Severity: "warning", Path: "se.yaml",
+		return nil, []api.Finding{{Rule: BackgroundRule, Severity: "warning", Path: "se test", // se test closes it, when it answers
 			Cause:  "tests did not start in the background (" + err.Error() + ")",
 			Remedy: "se test"}}
 	}
@@ -196,17 +187,17 @@ func (b *Background) open(ps []string) []string {
 	return slices.Compact(ids)
 }
 
-// look forgets the files of seen that are no longer changed, and notes for each of ps its content and when that
-// content was first seen.
-func (b *Background) look(seen map[string]touch, changed, ps []string, now time.Time) {
-	for p := range seen {
+// look forgets the files seen that are no longer changed, and notes for each of ps its content and when that content
+// was first seen.
+func (b *Background) look(changed, ps []string, now time.Time) {
+	for p := range b.seen {
 		if !slices.Contains(changed, p) {
-			delete(seen, p)
+			delete(b.seen, p)
 		}
 	}
 	for _, p := range ps {
-		if h := b.hash(p); seen[p].hash != h { // a file not seen yet has no hash
-			seen[p] = touch{hash: h, at: now}
+		if h := b.hash(p); b.seen[p].hash != h { // a file not seen yet has no hash
+			b.seen[p] = touch{hash: h, at: now}
 		}
 	}
 }
@@ -220,10 +211,10 @@ func stateOf(seen map[string]touch) string {
 	return hash([]byte(b.String()))
 }
 
-// Start runs the element on its port (instance checks): at each clock/minute it reads settings/effective and makes
-// one look. Findings of a run that did not start go to report. It gives the stop function.
+// Start runs the element on its port (instance checks): at the start and at each clock/minute it reads
+// settings/effective and makes one look. Findings of a run that did not start go to report. It gives the stop function.
 func (b *Background) Start(p sio.HubPort, report func([]api.Finding)) (func(), error) {
-	return p.Watch(MinuteName, func(sio.Value) {
+	look := func(sio.Value) {
 		settings, err := p.Read(SettingsName)
 		if err != nil {
 			return
@@ -231,74 +222,18 @@ func (b *Background) Start(p sio.HubPort, report func([]api.Finding)) (func(), e
 		if _, fs := b.Minute(ReadMode(settings)); len(fs) > 0 && report != nil {
 			report(fs)
 		}
-	})
-}
-
-// checks is the checks' part of a look (CK3.3 L3 to L5). The first check runs `se check --all` once every changed
-// file is quiet, once for one commit and one state of the changed files. After it, the quiet files changed since their
-// last check get `se check <paths>`. One run at a time: while a run goes, a look starts nothing. Nothing runs while
-// a file is busy: the person's rule.
-func (b *Background) checks(changed []string, now time.Time, quiet time.Duration) {
-	b.look(b.cseen, changed, changed, now)
-	all, due := true, map[string]string{}
-	for _, p := range changed {
-		switch t := b.cseen[p]; {
-		case now.Sub(t.at) < quiet:
-			all = false
-		case b.checked[p] != t.hash:
-			due[p] = t.hash
-		}
 	}
-	if b.checking {
-		return
-	}
-	if !b.first {
-		key := b.head() + " " + stateOf(b.cseen)
-		if !all || key == b.firstKey {
-			return
-		}
-		b.firstKey = key
-		snap := map[string]string{}
-		for p, t := range b.cseen {
-			snap[p] = t.hash
-		}
-		b.run([]string{"check", "--all"}, snap, true)
-		return
-	}
-	if len(due) == 0 {
-		return
-	}
-	ps := slices.Sorted(maps.Keys(due))
-	b.run(append([]string{"check"}, ps...), due, false)
-}
-
-// run starts one check run and notes, at its end, the hashes it checked; a failed run notes nothing, so the next
-// quiet minute tries again. It is called with b.mu held.
-func (b *Background) run(args []string, hashes map[string]string, whole bool) {
-	b.checking = true
-	b.runs.Add(1)
-	go func() {
-		defer b.runs.Done()
-		err := b.Check(args)
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		b.checking = false
-		if err != nil {
-			return
-		}
-		maps.Copy(b.checked, hashes)
-		b.first = b.first || whole
-	}()
-}
-
-// wait waits for the check runs the element started (tests).
-func (b *Background) wait() { b.runs.Wait() }
-
-// head gives the head commit, or "" with none.
-func (b *Background) head() string {
-	c, err := b.x.VCS.Head("HEAD")
+	stop, err := p.Watch(MinuteName, look)
 	if err != nil {
-		return ""
+		return nil, err
 	}
-	return c.ID
+	look(sio.Value{})
+	return func() {
+		stop()
+		if b.Checks != nil {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			b.Checks(false)
+		}
+	}, nil
 }

@@ -12,7 +12,7 @@ import (
 // absolute, relative to the project, or under ~/.
 func TestWorkFoldersOfASettingsFile(t *testing.T) {
 	b := []byte(`{"permissions": {"allow": ["Bash"], "additionalDirectories": ["/w/flow", "../doc", "~/notes", ""]}}`)
-	want := []string{"/w/flow", "/w/doc", "/home/p/notes"}
+	want := []string{filepath.FromSlash("/w/flow"), filepath.FromSlash("/w/doc"), filepath.FromSlash("/home/p/notes")}
 	if got := workFolders(b, "/w/proj", "/home/p"); !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}
@@ -47,8 +47,12 @@ func TestRealWorkFolders(t *testing.T) {
 	write(filepath.Join(root, ".claude", "settings.local.json"), `{"permissions": {"additionalDirectories": ["/b"]}}`)
 	write(filepath.Join(config, "settings.json"), `{"permissions": {"additionalDirectories": ["/c"]}}`)
 	h := NewReal(root, map[string]string{"CLAUDE_CONFIG_DIR": config})
-	if got := h.WorkFolders(nil); !slices.Equal(got, []string{"/a", "/b", "/c"}) {
+	top := filepath.VolumeName(root) + string(os.PathSeparator)
+	if got := h.WorkFolders(nil); !slices.Equal(got, []string{top + "a", top + "b", top + "c"}) {
 		t.Errorf("%q", got)
+	}
+	if h := NewReal(root, map[string]string{"USERPROFILE": config}); h.Config != filepath.Join(config, ".claude") {
+		t.Errorf("Windows sets no HOME: Claude Code's folder is %q; want .claude in USERPROFILE", h.Config)
 	}
 }
 

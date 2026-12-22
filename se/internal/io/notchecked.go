@@ -6,7 +6,7 @@ import "errors"
 // do its work. It is no empty result: a gate refuses on it, a count shows "?", and a check reports it once.
 type NotChecked struct {
 	Input  string // the file or the value that the step reads
-	Err    error  // why it cannot be read; nil, or ErrNotFound: it is missing
+	Err    error  `json:"-"` // why it cannot be read; nil, or ErrNotFound: it is missing
 	Remedy string // what makes the input
 }
 

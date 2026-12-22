@@ -120,6 +120,36 @@ func mustClaim(t *testing.T, c *Claims, res string, want int) {
 	}
 }
 
+// follower is a connection that tells its client of each new hub, as Real with Follow does.
+type follower struct {
+	Conn
+	tell *func()
+}
+
+func (f follower) onReconnect(fn func()) { *f.tell = fn }
+
+// C10: after a restart of the hub, a client claims again what it holds, and not what it released. A lost claim would let
+// a module be stopped while it is in use; a claim too many would keep an old one for ever.
+func TestClaimsAgainAfterANewHub(t *testing.T) {
+	old, next := NewStatic(clock.Real{}), NewStatic(clock.Real{})
+	var tell func()
+	at := &struct{ Conn }{old.Conn()}
+	c := NewClaims(follower{at, &tell}, "log", 0)
+	mustClaim(t, c, "module:kept", 1)
+	mustClaim(t, c, "module:left", 1)
+	if _, err := c.Release("module:left"); err != nil {
+		t.Fatal(err)
+	}
+	at.Conn = next.Conn()
+	tell()
+	w := NewClaims(next.Conn(), "hub", 0)
+	for res, want := range map[string]int{"module:kept": 1, "module:left": 0} {
+		if n, err := w.Count(res); err != nil || n != want {
+			t.Errorf("%s on the new hub: %d %v; want %d", res, n, err, want)
+		}
+	}
+}
+
 func TestClaimsFake(t *testing.T) {
 	claimsSuite(t, func(t *testing.T) claimsMachine {
 		f := NewFake(clock.NewFake(time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)))

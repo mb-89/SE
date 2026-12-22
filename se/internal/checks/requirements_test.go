@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// servedBy gives "<test>=<ids>" of each test of the file.
-func servedBy(p, code string) string {
+// servesOf gives "<test>=<ids>" of each test of the file.
+func servesOf(p, code string) string {
 	var out []string
 	for _, x := range testsIn(p, []byte(code)) {
 		out = append(out, x.ID+"="+strings.Join(x.Serves, ","))
@@ -27,7 +27,7 @@ func TestTestsOfAFile(t *testing.T) {
 		{"tests/fee.rs", "// serves: R1\n#[test]\nfn max() {}\n", "tests/fee.rs=R1"},
 		{"src/fee.py", "# serves: R1\ndef fee(h): return 1\n", ""}, // no test file
 	} {
-		if got := servedBy(c.p, c.code); got != c.want {
+		if got := servesOf(c.p, c.code); got != c.want {
 			t.Errorf("%s\n got  %s\n want %s", c.p, got, c.want)
 		}
 	}

@@ -84,7 +84,7 @@ func TestPushDevProse(t *testing.T) {
 	if _, err := g.Commit("work: leverage", nil, []string{"notes/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := PushDev(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "checks 0 error, 1 warning") {
+	if a := Push(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "checks 0 error, 1 warning") {
 		t.Fatalf("warning: %+v", a)
 	}
 	_ = g.Checkout("work")
@@ -97,7 +97,7 @@ func TestPushDevProse(t *testing.T) {
 	if _, err := g.Commit("work: note two", nil, []string{"notes/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := PushDev(x, schema()); a.Kind != cli.Refusal || a.Note.Cause != "1 error finding (doc-003 in notes/a.md:1)" ||
+	if a := Push(x, schema()); a.Kind != cli.Refusal || a.Note.Cause != "1 error finding (doc-003 in notes/a.md:1)" ||
 		a.Note.Remedy != `replace "leverage" with "use"` {
 		t.Fatalf("error: %+v", a)
 	}
@@ -114,7 +114,7 @@ func TestPushDevUncommitted(t *testing.T) {
 	}
 	_ = tree.Seed("a.md", []byte("changed\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
-	a := PushDev(x, schema())
+	a := Push(x, schema())
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "merged ") ||
 		!strings.HasSuffix(a.Result, "; no remote, so nothing is pushed; 2 files stay uncommitted: a.md, ch6/contracts.json") {
 		t.Fatalf("got %+v", a)
@@ -142,7 +142,7 @@ func TestPushDevUncommittedRefused(t *testing.T) {
 	}
 	_ = tree.Seed("a.md", []byte("changed\n"))
 	before, _ := g.Log("main")
-	if a := PushDev(x, schema()); a.Kind != cli.Refusal || strings.Contains(a.Note.Cause, "uncommitted") {
+	if a := Push(x, schema()); a.Kind != cli.Refusal || strings.Contains(a.Note.Cause, "uncommitted") {
 		t.Fatalf("got %+v", a)
 	}
 	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
@@ -157,7 +157,7 @@ func TestPushDevUncommittedRefused(t *testing.T) {
 func TestUntrackedIgnored(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("scratch/contracts.json", []byte(noUsers))
-	a := PushDev(x, schema())
+	a := Push(x, schema())
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "merged ") || !strings.HasSuffix(a.Result, "; no remote, so nothing is pushed") {
 		t.Fatalf("got %+v", a)
 	}
@@ -174,7 +174,7 @@ func TestUntrackedIgnored(t *testing.T) {
 func TestFindingsOfThePush(t *testing.T) {
 	x, tree, g := world(t)
 	given(t, x, api.Finding{Rule: "des-004", Path: "b.md", Severity: "error", Cause: "c", Remedy: "r"})
-	if a := PushDev(x, schema()); a.Kind != cli.Done {
+	if a := Push(x, schema()); a.Kind != cli.Done {
 		t.Fatalf("a finding on a file the push to dev does not change blocked: %+v", a)
 	}
 	next := func(branch string, change func()) cli.Answer {
@@ -185,7 +185,7 @@ func TestFindingsOfThePush(t *testing.T) {
 		if _, err := g.CommitAll(branch, false); err != nil {
 			t.Fatal(err)
 		}
-		return PushDev(x, schema())
+		return Push(x, schema())
 	}
 	if a := next("work2", func() { tree.Delete("b.md") }); a.Kind != cli.Done {
 		t.Fatalf("a finding on a deleted file blocked: %+v", a)
@@ -208,7 +208,7 @@ func TestPushLineCounts(t *testing.T) {
 	if _, err := g.CommitAll("a contract with no users, at warning level", false); err != nil {
 		t.Fatal(err)
 	}
-	a := PushDev(x, schema())
+	a := Push(x, schema())
 	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning (des-004 in ch6/contracts.json:1), 0 of 0 selected tests pass, no error finding") {
 		t.Fatalf("got %+v", a)
 	}
@@ -221,7 +221,7 @@ func TestCriticalFindingAnywhereBlocks(t *testing.T) {
 	given(t, x, api.Finding{Rule: "se-003", Path: ".se/op.log", Severity: "critical",
 		Cause: "op-log not written since 2026-12-01T10:00:00Z", Remedy: "r"})
 	before, _ := g.Log("main")
-	if a := PushDev(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se-003") {
+	if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se-003") {
 		t.Fatalf("got %+v", a)
 	}
 	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
@@ -239,7 +239,7 @@ func TestPushDevBehind(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = g.Checkout("work")
-	if a := PushDev(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "merged ") {
+	if a := Push(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "merged ") {
 		t.Fatalf("got %+v", a)
 	}
 	for _, p := range []string{"c.md", "notes/a.md"} {
@@ -249,24 +249,75 @@ func TestPushDevBehind(t *testing.T) {
 	}
 }
 
-// C18 error 3 (C43): the remote refuses the push: the merge stands and the answer says it was not pushed, never
-// "pushed".
+// The remote refuses the push for what is in it: the dev branch and the work are as before, and the answer names the
+// remote's reason. Work that the person takes out of the branch then never gets out.
 func TestPushDevRemoteRefuses(t *testing.T) {
+	x, tree, g := world(t)
+	b := far(t, g)
+	b.Refuse("denied by policy")
+	for range 2 {
+		refusedDev(t, x, "not pushed, main is as before: remote: denied by policy", "git reset --soft ")
+	}
+	start, _ := g.Head("main")
+	_ = g.Checkout(start.ID)
+	if err := g.CheckoutNew("again"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("b.md", []byte("b2\n"))
+	if _, err := g.Commit("work without the note", nil, []string{"b.md"}); err != nil {
+		t.Fatal(err)
+	}
+	b.Accept()
+	if a := Push(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") {
+		t.Fatalf("once the remote takes it: %+v", a)
+	}
+	if _, err := g.Show(b.Refs["main"], "notes/a.md"); err == nil {
+		t.Error("the remote has what the person took out")
+	}
+	refusedDev(t, x, "nothing to push", "commit the work on again")
+}
+
+// A project got its remote after its first pushes: the next se push sends the merges that stand in the dev branch, also
+// with no new work.
+func TestPushDevToANewRemote(t *testing.T) {
 	x, _, g := world(t)
-	g.InitBare("/far").Refuse("denied by policy")
+	if a := Push(x, schema()); a.Kind != cli.Done || !strings.HasSuffix(a.Result, "; no remote, so nothing is pushed") {
+		t.Fatalf("%+v", a)
+	}
+	b := g.InitBare("/far")
 	if err := g.AddRemote("origin", "/far"); err != nil {
 		t.Fatal(err)
 	}
-	a := PushDev(x, schema())
-	head, _ := g.Log("main")
-	id := head[0].ID[:6]
-	if a.Kind != cli.Done || strings.Contains(a.Result, "pushed") || !strings.HasPrefix(a.Result, "merged "+id+" into main: checks 0 error") ||
-		len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "merged "+id+" into main; not pushed: ") ||
-		!strings.Contains(a.Warnings[0].Cause, "denied by policy") {
-		t.Fatalf("got %+v", a)
+	b.Refuse("denied by policy")
+	refusedDev(t, x, "not pushed, main is as before: remote: denied by policy", "fix what the remote names")
+	b.Accept()
+	main, _ := g.Head("main")
+	if a := Push(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed "+main.ID[:6]+" to main") || b.Refs["main"] != main.ID {
+		t.Errorf("%+v", a)
 	}
-	if !strings.Contains(head[0].Message, "push work to dev") {
-		t.Fatalf("the merge does not stand: %+v", head[0])
+}
+
+// The remote refuses commits that stand in the dev branch from before: only a person may move that branch back, for the
+// guard refuses it to an agent. With no new work the answer names no commit of the work branch.
+func TestPushDevRefusedForCommitsFromBefore(t *testing.T) {
+	x, tree, g := world(t)
+	b := far(t, g)
+	_ = g.Checkout("main")
+	_ = tree.Seed("d.md", []byte("d\n"))
+	if _, err := g.Commit("d", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}}, []string{"d.md"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.Checkout("work")
+	b.Refuse("denied by policy")
+	const back = "goes when a person runs git branch -f main origin/main"
+	refusedDev(t, x, "not pushed, main is as before", back)
+	_ = g.Checkout("main")
+	if err := g.CheckoutNew("none"); err != nil {
+		t.Fatal(err)
+	}
+	refusedDev(t, x, "not pushed, main is as before", back)
+	if a := Push(x, schema()); strings.Contains(a.Note.Remedy, "git reset --soft") {
+		t.Errorf("no new work: %+v", a)
 	}
 }
 
@@ -278,7 +329,7 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 		t.Fatal(err)
 	}
 	before, _ := g.Log("main")
-	a := PushDev(x, schema())
+	a := Push(x, schema())
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "adds a handover (docs/handover.md)") {
 		t.Fatalf("got %+v", a)
 	}
@@ -290,23 +341,14 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 	}
 }
 
-// A push to dev with a hub that knows no findings is refused, and the dev branch stays: "no error finding" is not
-// known. After a check of the whole tree the same push goes through.
-func TestPushRefusesWhenNothingIsKnown(t *testing.T) {
-	x, _, g := world(t)
+// A push to dev with a hub that knows no findings, such as one that stood idle, checks the whole tree itself.
+func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
+	x, _, _ := world(t)
 	x.Hub = fakeHub(t) // the hub started again: it lost the findings
-	before, _ := g.Log("main")
-	a := PushDev(x, schema())
-	if a.Kind != cli.Refusal || a.Note.Cause != "not checked: findings/checks is missing" || !strings.Contains(a.Note.Remedy, "se check --all") {
-		t.Fatalf("%+v; want a refusal that says what is not known", a)
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Errorf("%+v; want the push", a)
 	}
-	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
-		t.Error("the refused push moved main")
-	}
-	if a := checks.Check(x, []string{"--all"}); a.Kind != cli.Done {
-		t.Fatalf("se check --all: %+v", a)
-	}
-	if a := PushDev(x, schema()); a.Kind != cli.Done {
-		t.Errorf("after se check --all: %+v; want the push", a)
+	if o, err := checks.Open(x); err != nil || !o.Known {
+		t.Errorf("after the push: %+v %v; want the open findings known", o, err)
 	}
 }

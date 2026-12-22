@@ -31,13 +31,14 @@ var (
 	// proseToken is a word or the end of a sentence. A hyphenated word, a name with an apostrophe and an identifier
 	// (F51.a, se/internal) are one word each, as ASD-STE100 counts them (rules 8.6 and 8.7). The end of a sentence
 	// may stand before a closing mark: "(It ran.)", "**Want.**".
-	proseToken  = regexp.MustCompile("\\w+(?:['’./_-]+\\w+)*" + `|[.!?]+[*_"'”’)\]]*(\s|$)`)
-	codeFence   = regexp.MustCompile("^\\s*(```|~~~)")
+	proseToken = regexp.MustCompile("\\w+(?:['’./_-]+\\w+)*" + `|[.!?]+[*_"'”’)\]]*(\s|$)`)
+	// codeFence begins a code block, also in a quote or a list item. Marks that close on their line are a code span.
+	codeFence   = regexp.MustCompile("^(?:[\\s>]|[-*+]\\s|\\d+[.)]\\s)*(?:(`{3,})[^`]*|(~{3,}).*)$")
 	listItem    = regexp.MustCompile(`^\s*([-*+]|\d+[.)])\s+`)
 	headingLine = regexp.MustCompile(`^\s*#{1,6}\s+`)
 	quoteMark   = regexp.MustCompile(`^\s*>\s?`)
 	tableRow    = regexp.MustCompile(`^\s*\|`)
-	codeSpan    = regexp.MustCompile("`[^`]*`")
+	codeSpan    = regexp.MustCompile("```.+?```|``.+?``|`[^`]*`")
 	linkTarget  = regexp.MustCompile(`\]\([^)]*\)`)
 	lineBreak   = regexp.MustCompile(`(?i)<br\s*/?>`)
 	idList      = regexp.MustCompile(`(?:[A-Z]+-?)?\d[\w.]*(?:\s*,\s*(?:[A-Z]+-?)?\d[\w.]*)+`) // F7.a, F7.b, Q5
@@ -64,24 +65,27 @@ func blank(re *regexp.Regexp, s string) string {
 	return re.ReplaceAllStringFunc(s, func(m string) string { return strings.Repeat(" ", len(m)) })
 }
 
-// proseLines gives the lines of a Markdown text that are prose, with code spans and link targets blanked; a line
-// that is no prose (front matter, a fenced code block) is "" and ok false.
-func proseLines(b []byte) (lines []string, ok []bool) {
+// codeless gives the lines of a Markdown text with its code spans blanked; a line of a fenced code block, and with
+// front one of the front matter, is "" and ok false.
+func codeless(b []byte, front bool) (lines []string, ok []bool) {
 	lines = strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	ok = make([]bool, len(lines))
-	inFence, inFront := false, len(lines) > 0 && strings.TrimSpace(lines[0]) == "---"
+	fence, inFront := "", front && strings.TrimSpace(lines[0]) == "---" // the marks that began the code block
 	for i, l := range lines {
 		switch {
 		case inFront:
 			inFront = i == 0 || strings.TrimSpace(l) != "---"
 			lines[i] = ""
+		case fence != "":
+			if end := strings.Trim(l, "> \t"); strings.HasPrefix(end, fence) && strings.Trim(end, fence[:1]) == "" {
+				fence = ""
+			}
+			lines[i] = ""
 		case codeFence.MatchString(l):
-			inFence = !inFence
-			lines[i] = ""
-		case inFence:
-			lines[i] = ""
+			m := codeFence.FindStringSubmatch(l)
+			fence, lines[i] = m[1]+m[2], ""
 		default:
-			lines[i], ok[i] = blank(linkTarget, blank(codeSpan, l)), true
+			lines[i], ok[i] = blank(codeSpan, l), true
 		}
 	}
 	return lines, ok
@@ -110,9 +114,11 @@ type at struct {
 // line where it starts), and each word of SE's list. Code is not prose. The findings have no rule and no severity
 // (the level in force sets it).
 func Prose(b []byte) []Finding {
-	lines, ok := proseLines(b)
+	lines, ok := codeless(b, true)
 	var found []at
 	for i, l := range lines {
+		l = blank(linkTarget, l)
+		lines[i] = l
 		for _, w := range compileWords() {
 			for _, m := range w.re.FindAllStringIndex(l, -1) {
 				match := l[m[0]:m[1]]

@@ -39,6 +39,7 @@ package msg
 	tool:   #Text @go(,type=string)
 	args:   [...string]
 	paths:  [...string]
+	cwd?:   #Text @go(,type=string) // the folder the tool runs in
 	act?:   #Text @go(,type=string)
 	proof?: "page button" | "shell prompt" | "typed command"
 	session?: #Text @go(,type=string) // the chat the action comes from
@@ -105,7 +106,7 @@ package msg
 #State: {
 	#Stamp...
 	type:   "state"
-	kind:   "status" | "release" | "clock"
+	kind:   "status" | "release" | "clock" | "files"
 	values: {...}
 }
 
@@ -197,7 +198,7 @@ package msg
 	path?:        #Text                        @go(,type=string)
 	text?:        string
 	disposition?: #Text                        @go(,type=string) // a name of the Learn element's dispositions table (LN1.4)
-	op?:          "keep" | "return" | "delete"                   // an ask to a note store
+	op?:          "keep" | "return" | "delete" | "list"          // an ask to a note store
 }
 
 // The rules of a type that its Go type cannot hold live here, not in the type: cue exp gengotypes makes a Go
@@ -262,6 +263,7 @@ package msg
 	does:     string // text for people (was responder_does)
 	reserved: *false | true
 	wait?:    int & >0 // seconds a caller waits for the answer, for a request whose work takes longer than the hub's wait
+	stuck?:   int & >0 // seconds after its wait at which a responder that has not come back is ended and started again; else 30
 	act:      _
 	if !reserved {act: null}
 	if reserved {act: {...}}
@@ -324,9 +326,16 @@ package msg
 	many:      "set"
 	key:       "path"
 	event:     true
-	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash"
+	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash; and each file of the process that changed or is gone, whatever its kind: the model and the paths that the steps own (a file that is gone has the hash of no bytes)"
 	invariant: #Items
 	default:   #Empty // no change
+}
+
+#values: "files/changed": {
+	type:      "state"
+	holds:     "the mark of the last change of the project's files that the item index saw; who needs the paths asks files/since"
+	invariant: #State & {kind: "files", values: close({mark: #Text})}
+	default:   #Empty // the index did not start yet
 }
 
 #values: "settings/effective": {
@@ -443,6 +452,7 @@ package msg
 		C:                                         _
 		project?:                                  #Text                                           // no iteration: SE names versions (WQ1.8)
 		step?:                                     #Text
+		part?:                                     #Text                                           // why I W E C are not those of the whole tree with every rule
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
@@ -494,6 +504,7 @@ package msg
 	asks:      "action"
 	answers:   "verdict"
 	does:      "the guard verdict for any actor: block list, guards as settings (a guard switched off lets its actions through), the F64 rung and its proof for reserved acts"
+	stuck:     3 // a tool call waits 2 s for it (AB1.5 H14)
 	assume:    #Action
 	guarantee: #Verdict
 }
@@ -502,6 +513,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "the next action toward the goal for this role, computed, nothing written"
+	wait:     30 // it reads the history and compares the tree with the checkpoint of each step
 	assume: args: close({})
 	guarantee: #Answer & {text: #Text}
 }
@@ -640,6 +652,14 @@ package msg
 	does:    "the verdict for a tree and a target (CK1 D3): dev refuses on any open error or critical finding; release also on a warning; a verdict for the same tree is reused"
 	assume: args: close({tree: #Text, target: "dev" | "release"})
 	guarantee: #Verdict
+}
+
+#requests: "checks/run": {
+	asks:     "request"
+	answers:  "item"
+	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. The session is the chat whose rule levels count"
+	assume: args: close({paths: [#Text, ...#Text]} | {all: true})
+	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _}}
 }
 
 #requests: "release/start": {
@@ -801,6 +821,14 @@ package msg
 	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], used?: [...string], count?: int}}
 }
 
+#requests: "files/since": {
+	asks:    "request"
+	answers: "item"
+	does:    "says which files of the project changed after the mark of an earlier answer, and which IDs came or went with them; all stands for more files than it names, and new for a mark that this start of the index did not give"
+	assume: args: close({mark?: string})
+	guarantee: #Item & {fields: {mark: #Text, all: bool, new: bool, paths: _, ids: _, twice: _}}
+}
+
 #requests: "items/put": {
 	asks:    "request"
 	answers: "item"
@@ -820,8 +848,9 @@ package msg
 #requests: "vc/read": {
 	asks:    "request"
 	answers: "item"
-	does:    "log, show, files, changed, remotes (DEC-U11)"
-	assume: args: close({op: "log" | "head" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
+	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, remotes (DEC-U11)"
+	wait:    10 // git reads each file of a big or cold tree
+	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }
 
@@ -883,8 +912,8 @@ package msg
 #requests: "notes/local": {
 	asks:      "note"
 	answers:   "note"
-	does:      "keeps and returns private notes in the local log, outside the repository; Learn's fallback adapter"
-	assume:    #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
+	does:      "keeps, returns, deletes and lists private notes in the state folder, outside the repository; a list gives one note per kept note, never its text (LN1.6)"
+	assume:    #Note & {op: "keep" | "return" | "delete" | "list", if op == "keep" {text!: #Text}} // a list names no note: its id and session are "*"
 	guarantee: #Note
 }
 
@@ -952,6 +981,7 @@ requests: {for n, r in #requests {
 		does: r.does
 		reserved: r.reserved
 		if r.wait != _|_ {wait: r.wait}
+		if r.stuck != _|_ {stuck: r.stuck}
 	}
 }}
 

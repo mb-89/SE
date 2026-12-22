@@ -3,6 +3,7 @@ package vc
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 
 	sio "se/internal/io"
@@ -205,8 +206,39 @@ func TestReadOps(t *testing.T) {
 	if err != nil || got.(*msg.Item).Body != "rig\n" {
 		t.Fatalf("show: %+v %v", got, err)
 	}
-	_, err = Serve(f, ask(t, "vc/read", map[string]any{"op": "show", "ref": "HEAD", "path": "nope.md"}, "agent", "s-41"))
-	if r := kit.Refused(t, err); r == nil {
-		t.Fatal("show of a missing file passed")
+	for _, args := range []map[string]any{{"op": "show", "ref": "HEAD", "path": "nope.md"}, {"op": "files", "ref": "HEAD:nope.md"}} {
+		_, err = Serve(f, ask(t, "vc/read", args, "agent", "s-41"))
+		if r := kit.Refused(t, err); r == nil || r.ID != "vc.path.unknown" {
+			t.Fatalf("%v of a missing file: %v; want the refusal vc.path.unknown", args["op"], err)
+		}
+	}
+}
+
+// git refuses a repository of another user and names the way in: the remedy gives it, whole.
+func TestAnotherUsersRepository(t *testing.T) {
+	r := failed("head", errors.New("fatal: detected dubious ownership in repository at '/a b'\n"+
+		"To add an exception for this directory, call:\n\n\tgit config --global --add safe.directory '/a b'"))
+	if r.Cause != "head failed: fatal: detected dubious ownership in repository at '/a b'" ||
+		r.Remedy != "if you trust its owner: git config --global --add safe.directory '/a b', then ask again" {
+		t.Errorf("the refusal: %+v", r)
+	}
+}
+
+// The op trailed gives the checkpoints only, each with its date and no message and no file, and where the ref begins.
+func TestReadCheckpoints(t *testing.T) {
+	f, _ := world(t)
+	first, _ := f.Head("HEAD")
+	id, err := f.CommitEmpty("step 1", sio.Trailers{{Key: TrailerStep, Value: "1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Serve(f, ask(t, "vc/read", map[string]any{"op": "trailed", "ref": first.ID + "..HEAD"}, "agent", "s-41"))
+	if err != nil || kit.Check(t, got) != nil {
+		t.Fatalf("trailed: %+v %v", got, err)
+	}
+	want := map[string]any{"from": []string{first.ID},
+		"trailed": []any{map[string]any{"id": id, "date": dateField(first.Date), "trailers": []any{map[string]any{"key": TrailerStep, "value": "1"}}}}}
+	if fs := got.(*msg.Item).Fields; !reflect.DeepEqual(fs, want) {
+		t.Errorf("trailed gives %v; want %v", fs, want)
 	}
 }

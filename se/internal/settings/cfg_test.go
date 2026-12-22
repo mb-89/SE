@@ -206,6 +206,22 @@ func TestRefusedSetChangesNothing(t *testing.T) {
 	refused(t, err, "finding.level")
 }
 
+// A setting that an older part of SE reads is no unknown key: the refusal names the command that has it. A key that is
+// like no other gets no guess.
+func TestRefusalOfAKeyNamesWhatHelps(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: ""})
+	x.h.GivenMessages("registry/manifests", types())
+	x.s.Elsewhere = func(key string) bool { return key == "learn.retro_every" }
+	x.serve(t)
+	for key, want := range map[string]string{"learn.retro_every": "run se config show learn.retro_every, or se config set learn.retro_every",
+		"something.else.entirely": "se cfg get '*' lists the keys"} {
+		_, err := x.ask("", GetName, map[string]any{"query": key})
+		refused(t, err, want)
+		_, err = x.ask("s-1", SetName, session(key, "5"))
+		refused(t, err, want)
+	}
+}
+
 // The query forms of cfg get: a key, a key pattern, the short form of a filter and a Bases filter.
 func TestQueryForms(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "finding.level: warn\n"})
@@ -280,6 +296,57 @@ func TestOnlyThePersonSets(t *testing.T) {
 	}
 	if got := x.file(ChatFile("s-1")); got != "" {
 		t.Errorf("a refused set wrote %q", got)
+	}
+}
+
+// A project setting needs its reason, and a set never edits a file that does not read: it would drop what the person
+// wrote there. Both leave se.yaml as it was.
+func TestProjectSetThatWouldLoseSomething(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "# mine\n"})
+	_, err := x.ask("", SetName, map[string]any{"key": "tests.quiet", "value": "3", "scope": "project"})
+	refused(t, err, "a project setting needs its reason")
+	if got := x.file(ProjectFile); got != "# mine\n" {
+		t.Errorf("with no reason: se.yaml is %q", got)
+	}
+	broken := "# mine\nproject.name: [demo\n"
+	x.put(t, ProjectFile, broken)
+	_, err = x.ask("", SetName, toProject("tests.quiet", "3"))
+	refused(t, err, "se.yaml does not read as settings")
+	if got := x.file(ProjectFile); got != broken {
+		t.Errorf("a broken se.yaml is now %q", got)
+	}
+}
+
+// The log tells an override of a guard, with its reason, from an ordinary set: the retro lists the overrides by it. A set
+// of the shell that touches no guard is in se.yaml and needs no line.
+func TestSetIsLoggedByItsKind(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: ""})
+	guard := map[string]any{"key": "guard.git.force-push", "value": "off", "scope": "session", "why": "a spike"}
+	for _, c := range []struct {
+		chat string
+		args map[string]any
+		want string // session, kind and text of the line; "" for none
+	}{
+		{"s-1", session("finding.level", "warn"), "s-1 operation cfg set finding.level warn (session)"},
+		{"s-1", guard, "s-1 override cfg set guard.git.force-push off (session): a spike"},
+		{"", toProject("tests.quiet", "3"), ""},
+		{"", toProject("guard.git.force-push", "warn"), "shell override cfg set guard.git.force-push warn (project): because"},
+	} {
+		before := len(x.h.Made())
+		if _, err := x.ask(c.chat, SetName, c.args); err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, m := range x.h.Made()[before:] {
+			var l msg.Log
+			if err := json.Unmarshal(m.Ask, &l); err != nil || m.Name != "log/append" {
+				t.Fatalf("%s: %v", m.Name, err)
+			}
+			got += l.Session + " " + l.Kind + " " + l.Text
+		}
+		if got != c.want {
+			t.Errorf("%v: the log has %q; want %q", c.args["key"], got, c.want)
+		}
 	}
 }
 

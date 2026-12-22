@@ -3,14 +3,11 @@
 package part
 
 import (
-	"errors"
-
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
-	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/module"
@@ -20,8 +17,8 @@ import (
 )
 
 // Run is the part of the Checks module (MOD1.9.2 H2): its background work in each workspace (CK3.3 L1, L2). The
-// clock part writes clock/minute, and in an SE project the checks part starts the element, which checks and tests
-// the files once they are quiet. It runs in the module host, or in the daemon until MOD1.12.
+// clock part writes clock/minute, and in an SE project the checks part starts the element, which checks each file when
+// it changes and tests the files once they are quiet. It runs in the module host, or in the daemon until MOD1.12.
 func Run(h module.Host) (func(), error) {
 	env := h.Env
 	h.Each(Minutes(clock.Real{}))
@@ -91,26 +88,28 @@ func WorkspaceIO(env map[string]string, top string) (sio.IO, bool) {
 		return sio.IO{}, false
 	}
 	return sio.IO{Files: fs, VCS: &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local}, Clock: clock.Real{},
-		Programs: programs.Real{Dir: top}, Harness: harness.NewReal(top, env), Env: env, Dir: top}, true
+		Programs: programs.Real{Dir: top}, Harness: harness.NewReal(top, env), Env: env, Dir: top,
+		Calls: sio.Calls{"E7.io_stale": testsel.IOStaleCall}}, true
 }
 
-// startChecks starts the element on the checks port of the workspace bus h: the checks run as `se check` at a low
-// priority in the folder top, and the findings of a run that did not start go to findings/checks.
-func startChecks(top string, x sio.IO, h sio.Hub) func() {
+// startChecks starts the element on the checks port of the workspace bus h, and with it the owner of the findings
+// (checks.Own).
+func startChecks(_ string, x sio.IO, h sio.Hub) func() {
 	x.Hub = h
 	p, err := h.Port(checks.ModuleName)
 	if err != nil {
 		return func() {}
 	}
 	b := testsel.NewBackground(x)
-	run := programs.Real{Dir: top, Env: osdoor.Real{}.Environ()}
-	b.Check = func(args []string) error {
-		err := run.RunSelf(args)
-		var exit interface{ ExitCode() int }
-		if errors.As(err, &exit) && exit.ExitCode() == 1 { // se check found errors: the run did its work
-			return nil
+	var stopOwner func()
+	b.Checks = func(on bool) {
+		switch {
+		case on && stopOwner == nil:
+			stopOwner, _ = checks.Own(x, p)
+		case !on && stopOwner != nil:
+			stopOwner()
+			stopOwner = nil
 		}
-		return err
 	}
 	stop, err := b.Start(p, func(fs []checks.Finding) { _ = checks.Apply(x, fs) })
 	if err != nil {

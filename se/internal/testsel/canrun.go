@@ -1,7 +1,6 @@
 package testsel
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,9 +10,17 @@ import (
 	"se/internal/state"
 )
 
-// manualTest is the setting of a test command by hand. Its default, refuse, holds where se test can run the language.
-// A project that sets it to refuse itself is strict: the refusal holds there always.
-const manualTest = "step.test.manual"
+// manualTest is the level of the rule of a test command by hand. Its default, block, holds where se test can run the
+// language. A project that sets it to block itself is strict: the rule holds there always.
+const manualTest = "guard.tests.direct"
+
+// runners gives the language of each test command by hand that se test replaces.
+func runners() map[string]string {
+	return map[string]string{"go test": "go", "pytest": "python", "npx jest": "javascript"}
+}
+
+// NoRunner says why se test cannot run the tests of a language in the project now, and what helps ("" for nothing).
+type NoRunner struct{ Why, Remedy string }
 
 // ownRepo is the file of SE's own repository that holds the rule. Who works on the rule and on se test keeps both: SE's
 // own repository is strict with no setting.
@@ -22,8 +29,8 @@ const ownRepo = "se/internal/checks/module.yaml"
 // CanRun says whether se test can run the tests of the language in this project now: nil when it can, or when the project
 // is strict or SE's own; else why not. It asks the tools, so it takes as long as they do to start; the guard asks it only for a test
 // command by hand.
-func CanRun(x sio.IO, lang string) *checks.NoRunner {
-	if v, _ := state.Read(x, state.Schema{manualTest: "refuse"}, "").Get(manualTest); v.Scope == "project" && v.Value == "refuse" {
+func CanRun(x sio.IO, lang string) *NoRunner {
+	if v, _ := state.Read(x, state.Schema{manualTest: "block"}, "").Get(manualTest); v.Scope == "project" && v.Value == "block" {
 		return nil
 	}
 	if _, err := x.Files.Read(ownRepo); err == nil {
@@ -31,10 +38,10 @@ func CanRun(x sio.IO, lang string) *checks.NoRunner {
 	}
 	tree, err := checks.Tree(x.VCS)
 	if err != nil {
-		return &checks.NoRunner{Why: err.Error()}
+		return &NoRunner{Why: err.Error()}
 	}
 	if !slices.ContainsFunc(tree, func(p string) bool { return language(p) == lang && testFile(x, p) }) {
-		return &checks.NoRunner{Why: "the project has no " + lang + " test that se test sees"}
+		return &NoRunner{Why: "the project has no " + lang + " test that se test sees"}
 	}
 	switch lang {
 	case "go":
@@ -52,14 +59,14 @@ func CanRun(x sio.IO, lang string) *checks.NoRunner {
 		return nil
 	}
 	why, remedy, _ := strings.Cut(err.Error(), "; remedy: ")
-	return &checks.NoRunner{Why: why, Remedy: remedy}
+	return &NoRunner{Why: why, Remedy: remedy}
 }
 
 // ByHand gives why the test command match passes by hand in this project now, or "": for the sentinel rule tests.direct.
 func ByHand(x sio.IO, match string) string {
-	if lang := checks.Runners()[match]; lang != "" {
+	if lang := runners()[match]; lang != "" {
 		if no := CanRun(x, lang); no != nil {
-			return no.Cause(match)
+			return "se test cannot run the " + lang + " tests here (" + no.Why + ")"
 		}
 	}
 	return ""
@@ -78,16 +85,4 @@ func ran0(x sio.IO, name string, args []string, what string) error {
 	}
 	line, _, _ := strings.Cut(strings.TrimSpace(r.Stderr), "\n")
 	return fmt.Errorf("%s: %s", what, line)
-}
-
-// CanRunCall is the call E7.can_run {lang}: nil, or why se test cannot run the tests of the language (CanRun).
-func CanRunCall(x sio.IO, args json.RawMessage) (any, error) {
-	var a struct{ Lang string }
-	if err := json.Unmarshal(args, &a); err != nil || a.Lang == "" {
-		return nil, fmt.Errorf("can_run needs a language")
-	}
-	if no := CanRun(x, a.Lang); no != nil {
-		return *no, nil
-	}
-	return nil, nil
 }

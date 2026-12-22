@@ -60,19 +60,24 @@ func TestFakeTool(t *testing.T) {
 }
 
 // T10, the real door (SE_REAL=1): a program in the cache runs with the terminal's streams and its exit code. The
-// program is a shell script: SE is built and tested on Linux (osdoor).
+// program is a link to this test binary, so it runs on each system.
 func TestRealTool(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
 	cache := filepath.Join(t.TempDir(), ".build", "tools")
-	p := filepath.Join(cache, "echo", "k1", "echo")
+	p := filepath.Join(cache, "echo", "k1", Real{}.File("echo"))
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(p, []byte("#!/bin/sh\nprintf '%s|' \"$@\"; read l; printf '%s' \"$l\" >&2; exit 4\n"), 0o755); err != nil {
+	self, err := os.Executable()
+	if err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Symlink(self, p); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(toolEnv, "1")
 	var out, errs strings.Builder
 	code, err := Real{Tools: cache}.Tool(p, []string{"a b", "c"}, strings.NewReader("in\n"), &out, &errs)
 	if err != nil || code != 4 || out.String() != "a b|c|" || errs.String() != "in" {

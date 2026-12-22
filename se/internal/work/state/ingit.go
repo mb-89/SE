@@ -1,6 +1,7 @@
 package state
 
 import (
+	"errors"
 	"path"
 	"strings"
 	"sync"
@@ -14,24 +15,34 @@ type Tree interface {
 	Changed(base string) ([]string, error)
 }
 
-// InGit gives the files f as Git has them: Read and List know no file that Git ignores, so what a test run or a build
+// InGit gives the files f as Git has them: List knows no file that Git ignores, so what a test run or a build
 // leaves behind (tests/__pycache__) is no input of a step. A new file that is not ignored is there, committed or not. A
-// folder with ignored files only is not there. g is asked once, at the first read. In a repository with no commit, and
+// folder with ignored files only is not there. g is asked once, at the first folder. In a repository with no commit, and
 // where g does not answer, every file is there.
-func InGit(g Tree, f sio.Files) sio.Files { return &inGit{Files: f, g: g} }
+func InGit(g Tree, f sio.Files) sio.Files { return inGitAt(g, f, "HEAD", nil) }
+
+// inGitAt is InGit for the commit ref, with the paths changed since when they are known already.
+func inGitAt(g Tree, f sio.Files, ref string, changed []string) *inGit {
+	return &inGit{Files: f, g: g, ref: ref, changed: changed}
+}
 
 type inGit struct {
 	sio.Files
-	g    Tree
-	once sync.Once
-	all  bool
-	file map[string]bool // the files of the tree; a submodule is one
-	dir  map[string]bool // each folder that holds one
+	g       Tree
+	ref     string
+	changed []string // nil: not asked yet
+	once    sync.Once
+	all     bool
+	file    map[string]bool // the files of the tree; a submodule is one
+	dir     map[string]bool // each folder that holds one
 }
 
 func (t *inGit) load() {
-	committed, err := t.g.Files("HEAD")
-	changed, cerr := t.g.Changed("HEAD")
+	committed, err := t.g.Files(t.ref)
+	changed, cerr := t.changed, error(nil)
+	if changed == nil {
+		changed, cerr = t.g.Changed(t.ref)
+	}
 	if err != nil || cerr != nil {
 		t.all = true
 		return
@@ -60,11 +71,14 @@ func (t *inGit) has(p string) bool {
 	return false
 }
 
+// Read reads a file by its name as it is: only what a folder holds is asked of Git, so a step that owns files alone costs
+// no question.
 func (t *inGit) Read(p string) ([]byte, error) {
-	if !t.has(p) {
+	b, err := t.Files.Read(p)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) && !t.has(p) { // a folder
 		return nil, sio.ErrNotFound
 	}
-	return t.Files.Read(p)
+	return b, err
 }
 
 func (t *inGit) List(p string) ([]string, error) {

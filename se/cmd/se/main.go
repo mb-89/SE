@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -29,6 +30,7 @@ import (
 	"se/internal/settings"
 	"se/internal/tools"
 	"se/internal/vc"
+	"se/internal/work"
 )
 
 func main() {
@@ -46,7 +48,7 @@ func main() {
 		os.Exit(serveHub(env))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
-		os.Exit(module.MainHost(hostParts(), os.Args[2:]))
+		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self())))
 	}
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{})))
@@ -75,7 +77,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}},
 		VCS:      vc,
-		Identity: vcs.RealIdentity{},
+		Identity: vcs.RealIdentity{Dir: top},
 		Programs: programs.Real{Dir: top, Hub: h.ChildEnv, Tools: filepath.Join(copyDir, filepath.FromSlash(tools.Cache))},
 		Harness:  harness.NewReal(top, env),
 		Clock:    clock.Real{},
@@ -123,11 +125,13 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		}
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
-			if err == nil { // no daemon: this process runs the daemon's settings, steps, vc/read and items parts itself (PS1.5)
+			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(env, top), b, clock.Real{})
 				startSteps(disk(env, top), b)
 				startVCRead(env, top, b, vc.NewIDs())
 				startItems(env, top, b, false)
+				work.Start(top, disk(env, top), b)
+				startAnswers(env, top, b)
 			}
 			return b, err
 		}
@@ -146,6 +150,16 @@ const IdleEnv = "SE_HUB_IDLE"
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
 // of the registry: se starts it, detached, on first use.
 func serveHub(env map[string]string) int {
+	start, runs := self(), programs.Process{}.Stamp() // first: a new install can take the file at any time
+	b, handle, _ := programs.Process{}.Left()         // what the daemon left whose place this one takes (hub.HandsOver)
+	socket := &localdoor.Socket{File: handle, Keep: programs.Process{}.PassesHandles()}
+	left := hub.LeftOf(b, env)
+	programs.Process{}.Forget(hub.WhyEnv)                // told once: no child of this daemon tells it again
+	for _, k := range append(vcs.Bound(), hub.LeftEnv) { // the call that started this daemon may be a hook of git
+		programs.Process{}.Forget(k)
+		delete(env, k)
+	}
+	vcs.Sweep(clock.Real{}.Now())
 	done := make(chan struct{})
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
@@ -163,15 +177,33 @@ func serveHub(env map[string]string) int {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
 	}
 	doors := hubDoors()
-	doors.Env = env
-	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), localDoor(env))
-	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over, with the lock now free (HUB1.10)
-		if err := (programs.Process{}).Detached(self(), []string{"hub"}, os.Environ()); err != nil {
-			fmt.Fprintln(os.Stderr, "se hub: the new build did not start:", err)
+	doors.Runs, doors.Env = runs, env
+	doors.Left = left
+	doors.Folder = folderStamp
+	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
+	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), answersPart(env), localDoor(env, socket))
+	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
+		next := left.InEnv(os.Environ())
+		if errors.Is(err, hub.ErrStuck) {
+			next, _ = hub.AgainEnv(next, err.Error(), clock.Real{}.Now())
+		}
+		b, _ := json.Marshal(left)
+		for try := 1; ; try++ { // a file that is still written does not start; the start claim outlasts these tries
+			err := programs.Process{}.Successor(start, []string{"hub"}, next, b, socket.File)
+			if err == nil {
+				return 0
+			}
+			select {
+			case <-done: // a person ends the hub
+			case <-clock.Real{}.After(time.Second):
+				if try < 4 {
+					continue
+				}
+				fmt.Fprintln(os.Stderr, "se hub: the next hub did not start:", err)
+			}
+			hub.Real{Dir: hubDir(env), Doors: doors}.Release() // the next command starts one, and does not wait
 			return 1
 		}
-		return 0
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
@@ -181,6 +213,18 @@ func serveHub(env map[string]string) int {
 		return 1
 	}
 	return 0
+}
+
+// reviveHub starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
+// no check. Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
+// their values again. A client that starts one at the same moment is no matter: one hub gets
+// the lock.
+func reviveHub(start string) func(stand []byte) {
+	return func(stand []byte) {
+		if env, ok := hub.AgainEnv(os.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
+			_ = programs.Process{}.Successor(start, []string{"hub"}, env, stand, nil)
+		}
+	}
 }
 
 // hubDir is the hub's runtime folder on this machine.
@@ -197,7 +241,23 @@ func hubDoors() hub.Doors {
 		Program: func() string { return programs.StampOf(start) }}
 }
 
-// self gives the path of this program's file, which a new install has replaced with the new build.
+// folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, and the time at which git made the
+// repository. That is the time of a file that git writes at its init or clone only: the description, or the file .git
+// of a linked worktree and of a submodule.
+func folderStamp(top string) string {
+	if programs.StampOf(top) == "" {
+		return ""
+	}
+	git := filepath.Join(top, ".git")
+	made := programs.StampOf(filepath.Join(git, "description"))
+	if programs.StampOf(filepath.Join(git, "HEAD")) == "" { // .git is a file
+		made = programs.StampOf(git)
+	}
+	return fmt.Sprint(programs.StampOf(filepath.Join(top, settings.ProjectFile)) != "", " ", made)
+}
+
+// self gives the path of this program's file. On Linux it follows a file that is moved aside, so a program that lives on
+// takes it as its first act: later, the new build is at that path, and not where the old one went.
 func self() string {
 	exe, err := programs.Process{}.Exe()
 	if err != nil {

@@ -1,7 +1,6 @@
 // Package frame is SE's page frame (PG1.1): it writes a page as a small obs vault and makes one self-contained HTML
 // file of it with obs-document and obs-html, in the style of a style folder (DEC-U40). SE holds no HTML template
-// and no look of its own; the one CSS rule it adds hides the live status in the band (F13), and the one script it
-// adds gives every field dictation (PG16).
+// and no look of its own; the one CSS rule it adds hides the live status in the band (F13).
 package frame
 
 import (

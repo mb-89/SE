@@ -206,8 +206,8 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 61 {
-		t.Errorf("%d names, want 17 values (one the family findings/*) and 44 requests", len(names))
+	if len(names) != 64 {
+		t.Errorf("%d names, want 18 values (one the family findings/*) and 46 requests", len(names))
 	}
 	plan, errs := resolve.BuiltinPlan(names) // MOD1.2: the wiring of the built-in modules
 	if len(errs) > 0 {
@@ -237,13 +237,21 @@ func TestRealWiringLoads(t *testing.T) {
 }
 
 // A checker that lives long keeps no message: after many checks its heap is near the one after its first renewal.
+// It holds for few big messages as for many small ones: each kept message costs 15 times its bytes.
 func TestCheckerKeepsNoMessage(t *testing.T) {
-	const checks = 4000
+	ask := func(args string) []byte {
+		return []byte(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"git","args":[` + args + `"push"],"paths":[]}`)
+	}
+	checkerKeepsNoMessage(t, 4000, ask(""), 200)                                                  // without the renewal: over 300 MB
+	checkerKeepsNoMessage(t, 100, ask(strings.Repeat(`"se/internal/work/module.go",`, 3000)), 60) // without it: over 120 MB
+}
+
+func checkerKeepsNoMessage(t *testing.T, checks int, ask []byte, most uint64) {
+	t.Helper()
 	c, err := contract.New()
 	if err != nil {
 		t.Fatal(err)
 	}
-	ask := []byte(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"git","args":["push"],"paths":[]}`)
 	heap := func() uint64 {
 		var m runtime.MemStats
 		runtime.GC()
@@ -255,8 +263,8 @@ func TestCheckerKeepsNoMessage(t *testing.T) {
 			t.Fatalf("check %d: %v", i, err)
 		}
 	}
-	if got := heap(); got > 200<<20 { // without the renewal: over 300 MB
-		t.Errorf("the heap after %d checks: %d MB", checks, got>>20)
+	if got := heap() >> 20; got > most {
+		t.Errorf("the heap after %d checks of %d bytes: %d MB; want at most %d", checks, len(ask), got, most)
 	}
 	runtime.KeepAlive(c) // else Go frees the checker before the heap is read, and the test passes without the renewal
 }

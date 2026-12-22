@@ -3,7 +3,6 @@ package testsel
 import (
 	"bytes"
 	"slices"
-	"strings"
 
 	"se/internal/checks"
 	sio "se/internal/io"
@@ -31,20 +30,11 @@ func testFile(x sio.IO, p string) bool {
 	return err == nil && (checks.IsTest(p) || language(p) == "rust" && bytes.Contains(b, []byte("#[test]")))
 }
 
-// ranNothing gives the start of the first line of a run that left out tests it should have run: "NOT RUN: ..." for a
-// language whose tests SE could not run, "NO TEST RAN: ..." when no test ran and the project has some. "" for every
-// other run.
+// ranNothing gives the start of the first line of a run in which no test ran although the project has some; "" for every
+// other run. The languages that SE could not run stand at the end of that line (silent).
 func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
-	var langs []string
-	for _, s := range slices.Concat(o.failed, o.alone) {
-		cause, _, _ := strings.Cut(s.cause, "; remedy: ")
-		cause, _, _ = strings.Cut(cause, "\n")
-		langs = append(langs, s.lang+" tests ("+cause+")")
-	}
 	switch {
-	case len(langs) > 0:
-		return "NOT RUN: " + strings.Join(langs, ", ") + "; "
-	case o.Passed+o.Failed > 0 || o.stillPassed() != "" || !o.any(x, changed):
+	case o.silent() != "" || o.Passed+o.Failed > 0 || o.stillPassed() != "" || !o.any(x, changed):
 		return ""
 	case o.Skips != "":
 		return "NO TEST RAN: each test skipped itself; "
@@ -76,12 +66,14 @@ func (o Outcome) stillPassed() string {
 }
 
 // any says whether the project has a test: one the run met, or a test file.
-func (o Outcome) any(x sio.IO, changed []string) bool {
-	if o.Total > 0 {
-		return true
-	}
+func (o Outcome) any(x sio.IO, changed []string) bool { return o.Total > 0 || o.files(x, changed, "") }
+
+// files says whether the project has a test file of the language; "" for any.
+func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
 	committed, _ := x.VCS.Files("HEAD")
-	return slices.ContainsFunc(slices.Concat(committed, changed), func(p string) bool { return testFile(x, p) })
+	return slices.ContainsFunc(slices.Concat(committed, changed), func(p string) bool {
+		return (lang == "" || language(p) == lang) && testFile(x, p)
+	})
 }
 
 // exit gives the exit code of the run with tests.exit on.
@@ -89,7 +81,9 @@ func (o Outcome) exit(x sio.IO, ask Ask, changed []string) int {
 	switch {
 	case o.Failed > 0:
 		return exitFailed
-	case o.ranNothing(x, ask, changed) != "":
+	case len(o.failed) > 0 || o.ranNothing(x, ask, changed) != "":
+		return exitNotRun
+	case slices.ContainsFunc(o.none, func(l string) bool { return o.files(x, changed, l) }):
 		return exitNotRun
 	}
 	return 0

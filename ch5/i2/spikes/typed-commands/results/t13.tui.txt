@@ -1,1 +1,0 @@
-UserPromptExpansion operation blocked by hook:[command hook]: se cfg ran before the model: set guard.tests off --project --why tuiThis hook comes from the se@inline plugin.Original prompt: /se:cfg set guard.tests off --project --why tui> 

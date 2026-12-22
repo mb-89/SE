@@ -58,13 +58,27 @@ func tail(text string) []string {
 	return ls[from:min(from+shownLines, len(ls))]
 }
 
-// skipLine names the tests and cases that skipped themselves, by their reasons, the most frequent first: "43 tests
-// not run: real git: set SE_REAL=1 (40), no claude on PATH (3)"; "" for none. Reasons with the same words before their
-// first colon are one: "todo, such as todo: the page (7)".
+// caseOf gives the id of the test that the id of a case, "<file>_test.go::<Test>/<case>", belongs to. Only a Go test has
+// cases: a slash in the name of any other test is part of its name.
+func caseOf(id string) (test string, ok bool) {
+	file, name, _ := strings.Cut(id, "::")
+	t, _, ok := strings.Cut(name, "/")
+	return file + "::" + t, ok && strings.HasSuffix(file, "_test.go")
+}
+
+// skipLine names what did not run by its reasons, the most frequent first: "43 tests not run, 5 cases of other tests not
+// run: real git: set SE_REAL=1 (45), no claude on PATH (3)"; "" for none. The tests are those that the first line of the
+// answer counts, so both give one number. Reasons with the same words before their first colon are one: "todo, such as
+// todo: the page (7)".
 func skipLine(skipped map[string]string) string {
 	if len(skipped) == 0 {
 		return ""
 	}
+	skipped = maps.Clone(skipped)
+	maps.DeleteFunc(skipped, func(id, _ string) bool { // a case of a test that is counted itself
+		test, sub := caseOf(id)
+		return sub && skipped[test] != ""
+	})
 	kinds := map[string][]string{}
 	for _, id := range slices.Sorted(maps.Keys(skipped)) {
 		kind, _, _ := strings.Cut(skipped[id], ":")
@@ -86,5 +100,18 @@ func skipLine(skipped map[string]string) string {
 	if n := len(byCount) - len(parts); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d more reasons", n))
 	}
-	return fmt.Sprintf("%d %s not run: %s", len(skipped), plural(len(skipped), "test"), strings.Join(parts, ", "))
+	cases := 0
+	for id := range skipped {
+		if _, sub := caseOf(id); sub {
+			cases++
+		}
+	}
+	var head []string
+	if n := len(skipped) - cases; n > 0 {
+		head = append(head, fmt.Sprintf("%d %s not run", n, plural(n, "test")))
+	}
+	if cases > 0 {
+		head = append(head, fmt.Sprintf("%d %s of other tests not run", cases, plural(cases, "case")))
+	}
+	return strings.Join(head, ", ") + ": " + strings.Join(parts, ", ")
 }

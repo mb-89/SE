@@ -32,7 +32,7 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := newRun(x)
-	if _, ok, err := checkFile(x, "", "ch6/contracts.json", true, run); !ok || !errors.Is(err, sio.ErrNotFound) {
+	if _, ok, err := run.checkFile("", "ch6/contracts.json", true); !ok || !errors.Is(err, sio.ErrNotFound) {
 		t.Fatalf("%v %v", ok, err)
 	}
 	if err := run.flush(false); err != nil {
@@ -70,7 +70,7 @@ func TestMissingFormatLine(t *testing.T) {
 		"modules.yaml":             "module: []\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
-		found, ok, _ := checkFile(x, "", p, true, newRun(x))
+		found, ok, _ := newRun(x).checkFile("", p, true)
 		if !ok || len(found) != 1 || found[0].Rule != "se-002" || found[0].Severity != "error" ||
 			!strings.Contains(found[0].Cause, formatOf(resolve.BuiltinTable().Formats, p)) {
 			t.Errorf("%s: %+v", p, found)
@@ -83,7 +83,7 @@ func TestMissingFormatLine(t *testing.T) {
 		"modules.yaml":             "format: modules/1\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
-		if found, ok, _ := checkFile(x, "", p, true, newRun(x)); !ok || len(found) != 0 {
+		if found, ok, _ := newRun(x).checkFile("", p, true); !ok || len(found) != 0 {
 			t.Errorf("%s: %+v", p, found)
 		}
 	}
@@ -101,7 +101,7 @@ func TestCheckReadsItsSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	found, _, err := checkFile(x, "", "ch6/contracts.json", true, newRun(x))
+	found, _, err := newRun(x).checkFile("", "ch6/contracts.json", true)
 	if err != nil || len(found) != 1 || found[0].Severity != "warning" {
 		t.Fatalf("%+v %v", found, err)
 	}
@@ -136,7 +136,7 @@ func TestSettingsReadOnce(t *testing.T) {
 	}
 	c := &counting{VersionControl: g}
 	x := sio.IO{Files: tree, VCS: c, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	if _, _, err := checkFile(x, "", "ch6/contracts.json", true, newRun(x)); err != nil {
+	if _, _, err := newRun(x).checkFile("", "ch6/contracts.json", true); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(strings.Join(c.calls, ","), "show") { // tst-002 lists the tree, but reads no file from Git
@@ -165,7 +165,7 @@ func TestReportFinding(t *testing.T) {
 	if n := Critical(x); len(n) != 1 || n[0].Cause != "first" {
 		t.Fatalf("%+v", n)
 	}
-	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open: not checked: findings/checks is missing; run se check --all") ||
+	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open: not checked: a check of the whole tree is missing; run se check --all") ||
 		!strings.Contains(a.Result, "se-003 critical") {
 		t.Fatalf("%q", a.Result)
 	}
@@ -238,5 +238,26 @@ func TestAfterAbsolutePath(t *testing.T) {
 	ev.Cwd, ev.Args = "/var/repo", `{"file_path": "/var/repo/docs/changes/c1.md"}`
 	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") {
 		t.Fatalf("through a link: %+v", a)
+	}
+}
+
+// se findings --open counts what is open per severity, the worst first: a person decides by it whether a push waits.
+// A severity with none is not named, and with nothing open there is no list of zeros.
+func TestOpenFindingsAreCounted(t *testing.T) {
+	x, _ := kvIO(t, kvHub(t))
+	if _, err := Whole(x, "", nil); err != nil { // a check ran: the findings are known
+		t.Fatal(err)
+	}
+	if a := Findings(x, []string{"--open"}); a.Result != "0 open" {
+		t.Errorf("none: %q", a.Result)
+	}
+	f := func(rule, path, severity string) Finding {
+		return Finding{Rule: rule, Path: path, Severity: severity, Cause: "c", Remedy: "r"}
+	}
+	if err := Apply(x, []Finding{f("doc-003", "a.md", "warning"), f("doc-003", "b.md", "warning"), f("des-004", "c.json", "error")}); err != nil {
+		t.Fatal(err)
+	}
+	if head, _, _ := strings.Cut(Findings(x, nil).Result, "\n"); head != "3 open (1 error, 2 warning)" {
+		t.Errorf("three: %q", head)
 	}
 }

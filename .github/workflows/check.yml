@@ -38,6 +38,11 @@ jobs:
       - name: Tests
         working-directory: se
         run: go test -count=1 ./...
+      - name: Each offer of the built se with its daemon has an answer
+        working-directory: se
+        env:
+          SE_REAL: "1"
+        run: go test -count=1 -run TestRealOffersAnswer ./cmd/se/
       - name: CUE for the plan check
         run: go install cuelang.org/go/cmd/cue@v0.18.1
       - name: Plan check
@@ -82,6 +87,10 @@ jobs:
         run: |
           pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/real' . | xargs -n1 dirname | sort -u)
           go test -count=1 -p 1 -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
+      # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
+      - name: No hub is left behind
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: "! pgrep -af ' hub$'"
       - name: What did not run, and why
         if: ${{ !cancelled() }}
         run: |
@@ -91,6 +100,22 @@ jobs:
           { echo "### Not run on ${{ runner.os }}: $(wc -l < "$RUNNER_TEMP/skipped.txt") tests"; sed 's/^/- /' "$RUNNER_TEMP/skipped.txt"; } | tee -a "$GITHUB_STEP_SUMMARY"
           if [ -s "$RUNNER_TEMP/skipped.txt" ]; then echo "::warning::$(wc -l < "$RUNNER_TEMP/skipped.txt") real tests not run on ${{ runner.os }}: see the summary"; fi
           ! grep "SE_REAL=1" "$RUNNER_TEMP/skipped.txt"
+      # The open findings of this repository never grow: lower MAX when they fall. A rule that could not check fails too,
+      # but for the ones that need modules.yaml: SE itself has none yet.
+      - name: No new findings
+        if: ${{ runner.os == 'Linux' }}
+        env:
+          MAX: "6"
+        run: |
+          go build -o "$RUNNER_TEMP/se" ./cmd/se
+          (cd .. && "$RUNNER_TEMP/se" check --all) > "$RUNNER_TEMP/findings.txt" 2>&1 || { cat "$RUNNER_TEMP/findings.txt"; exit 1; }
+          n=$(sed -n 's/^checked [0-9]* files: \([0-9]*\) finding.*/\1/p' "$RUNNER_TEMP/findings.txt")
+          if [ -z "$n" ] || grep "not checked:" "$RUNNER_TEMP/findings.txt" | grep -v "modules.yaml is missing" || [ "$n" -gt "$MAX" ]; then
+            tail -n 50 "$RUNNER_TEMP/findings.txt"
+            echo "::error::${n:-no count of} findings, and MAX is $MAX. Remedy: fix the new ones (se check <file> lists them)"
+            exit 1
+          fi
+          if [ "$n" -lt "$MAX" ]; then echo "::warning::$n findings: set MAX to $n in check.yml"; fi
       - name: Linux passed
         id: linux
         if: ${{ runner.os == 'Linux' }}

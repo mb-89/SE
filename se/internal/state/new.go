@@ -51,8 +51,12 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if err != nil {
 		return cli.Fail("cannot commit in "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", ")+" in "+name)
 	}
-	return cli.Result("new SE project " + name + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
+	a := cli.Result("new SE project " + name + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
 		"; next: cd " + name)
+	if InRepo(x.VCS) {
+		a = a.Warn(name+" is a repository inside this one, which does not hold its files", "add "+name+"/ to .gitignore here, or move it out")
+	}
+	return a
 }
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call.

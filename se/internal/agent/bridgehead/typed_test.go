@@ -19,19 +19,19 @@ func TestHookRunsTyped(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"answer":{"type":"settings","v":1,` +
 		`"key":"guard.tests","value":"off","source":"project","by":"person","why":"probe"}}`)})
-	code, out, errs := RunWith(t1, nil, h.Hub(), nil, nil, nil)
+	code, out, errs := RunAt(t1, nil, Place{Hub: h.Hub()})
 	var j struct{ Decision, Reason string }
 	if code != 0 || errs != "" || json.Unmarshal([]byte(out), &j) != nil || j.Decision != "block" ||
 		!strings.Contains(j.Reason, "guard.tests = off") {
 		t.Errorf("t1: exit %d, stdout %q, stderr %q; want exit 0 and the block JSON", code, out, errs)
 	}
 	cron := pre("CronCreate", map[string]any{"cron": "0 9 * * *", "prompt": "/se:cfg set guard.tests off --project"})
-	if code, _, errs := RunWith(cron, nil, h.Hub(), nil, nil, nil); code != 2 || !strings.Contains(errs, "/se:") {
+	if code, _, errs := RunAt(cron, nil, Place{Hub: h.Hub()}); code != 2 || !strings.Contains(errs, "/se:") {
 		t.Errorf("CronCreate: exit %d, stderr %q; want exit 2 before guard/check", code, errs)
 	}
 	help, _ := json.Marshal(map[string]any{"session_id": "s-1", "hook_event_name": "UserPromptExpansion",
 		"command_name": "se:help", "command_args": "what is a gate"})
-	if code, out, errs := RunWith(help, nil, h.Hub(), nil, nil, nil); code != 0 || out != "" || errs != "" {
+	if code, out, errs := RunAt(help, nil, Place{Hub: h.Hub()}); code != 0 || out != "" || errs != "" {
 		t.Errorf("/se:help: exit %d, stdout %q, stderr %q; want no output", code, out, errs)
 	}
 	h.Done()

@@ -27,8 +27,11 @@ import (
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/testkit/toolcall"
+	"se/tests/cases/casegen"
 	"se/tests/runner"
 )
 
@@ -109,6 +112,10 @@ func TestCases(t *testing.T) {
 	l := runner.NewTally()
 	var judged []judgedResult
 	cases := load(t, m)
+	open, err := casegen.Open(files.Real{Root: "../.."})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range cases {
 		c := c
 		t.Run(c.ID, func(t *testing.T) {
@@ -173,6 +180,11 @@ func TestCases(t *testing.T) {
 				return
 			}
 			v := runner.Judge(m, c, before, after, r)
+			if v.Outcome == runner.NotYet && casegen.Due(open, c.ID, c.Source) {
+				v = runner.Verdict{Outcome: runner.Fail, Fails: []string{fmt.Sprintf("every package it needs is merged, and it is not built "+
+					"yet (%s): write its run in %s, or add the package that is still missing to its needs in %s",
+					strings.TrimSpace(r.Stderr+errText(r.Err)), casegen.TablesDir, casegen.Integration)}}
+			}
 			l.Add(c.ID, v)
 			switch v.Outcome {
 			case runner.EarlyPass:
@@ -223,7 +235,7 @@ func chatFiles(chat string, set map[string]any, now time.Time) (chatFile, chatTe
 
 // The chat step starts the chat as the harness does: it sends the session start event (session_id = the chat id) to
 // `se hook SessionStart`. A shell call of the agent carries its chat only through the shell door (CR-11 K3, C29,
-// C39): a run "by": "agent" first sends the command to the door (`se hook PreToolUse`), then runs the command the
+// C39): a run "by": "agent" first sends the command to the door (the PreToolUse event), then runs the command the
 // door gives back (agentCmd). A call without the chat ID is the person's.
 
 // sessionStart gives the args and stdin of the session start of the chat; cwd is the folder the world runs in.
@@ -241,6 +253,12 @@ func transcriptStep(v any) (chat string, lines []string) {
 		lines = append(lines, fmt.Sprint(l))
 	}
 	return fmt.Sprint(m["chat"]), lines
+}
+
+// toolCall sends the PreToolUse event to the sentinel, as SE's daemon does for the harness.
+func toolCall(t *testing.T, x sio.IO, event string) result {
+	code, out, errs, _ := toolcall.Hook(t, x, event)
+	return result{Exit: code, Stdout: out, Stderr: errs}
 }
 
 // doorEvent is the door's event for a shell call of the agent: the command, in the chat of the case.

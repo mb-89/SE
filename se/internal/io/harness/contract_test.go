@@ -73,8 +73,8 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 	})
 	t.Run("a refusal is exit 2 with the reason on stderr", func(t *testing.T) {
-		code, out, errOut := make(t).h.Answer(sio.Answer{Refuse: true, Reason: "refused: --no-verify skips the checks of a push", Remedy: "se push dev"})
-		if code != 2 || out != "" || errOut != "refused: --no-verify skips the checks of a push; remedy: se push dev\n" {
+		code, out, errOut := make(t).h.Answer(sio.Answer{Refuse: true, Reason: "refused: --no-verify skips the checks of a push", Remedy: "se push"})
+		if code != 2 || out != "" || errOut != "refused: --no-verify skips the checks of a push; remedy: se push\n" {
 			t.Fatalf("%d %q %q", code, out, errOut)
 		}
 	})
@@ -118,6 +118,15 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		for _, env := range []map[string]string{nil, {"SE_CHAT": ""}, {"SE_CALLER": "agent"}} {
 			if c := h.Caller(env); c != (sio.Caller{By: "person"}) {
 				t.Fatalf("%v: %+v", env, c)
+			}
+		}
+	})
+	t.Run("starter: the session that started a program, as Claude Code names it to the MCP server", func(t *testing.T) {
+		h := make(t).h
+		for want, env := range map[string]map[string]string{"": nil, "s-1": {"CLAUDE_CODE_SESSION_ID": "s-1"},
+			"c-1": {"SE_CHAT": "c-1", "CLAUDE_CODE_SESSION_ID": "s-1"}} {
+			if got := h.Starter(env); got != want {
+				t.Errorf("%v: %q, want %q", env, got, want)
 			}
 		}
 	})
@@ -187,12 +196,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 	})
 	t.Run("folders: the harness's own folders, Claude Code's config folder and ~/.claude (CR-7 G3)", func(t *testing.T) {
-		h := make(t).h
-		if got := h.Folders(map[string]string{"HOME": "/home/p"}); len(got) != 1 || got[0] != "/home/p/.claude" {
+		h, claude := make(t).h, filepath.FromSlash("/home/p/.claude")
+		if got := h.Folders(map[string]string{"HOME": "/home/p"}); len(got) != 1 || got[0] != claude {
 			t.Fatalf("got %q", got)
 		}
 		got := h.Folders(map[string]string{"HOME": "/home/p", "CLAUDE_CONFIG_DIR": "/cfg"})
-		if len(got) != 2 || got[0] != "/cfg" || got[1] != "/home/p/.claude" {
+		if len(got) != 2 || got[0] != "/cfg" || got[1] != claude {
 			t.Fatalf("with the config folder: %q", got)
 		}
 		if got := h.Folders(nil); len(got) != 0 {

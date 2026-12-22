@@ -3,7 +3,10 @@ package work
 import (
 	"strings"
 	"testing"
+	"time"
 
+	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/work/state"
 )
 
@@ -77,6 +80,44 @@ func TestHandoverInNext(t *testing.T) {
 	r.checkpoint("3.2", "# 3.2\n")
 	if got := x.ask(); strings.Contains(got, "handover") {
 		t.Errorf("a checkpoint after the note: %q; want no handover line", got)
+	}
+	base, _ := r.g.Head("HEAD")
+	r.g.Clock = clock.NewFake(time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)) // later than the commits so far
+	if _, err := r.g.CommitEmpty("later", nil); err != nil {
+		t.Fatal(err)
+	}
+	head, _ = r.g.Head("HEAD")
+	_ = r.tree.Seed(HandoverPath, []byte("---\nformat: handover/1\nhead: "+head.ID+"\n---\n\nNext: 3.2.\n"))
+	merge := func(name string, at time.Time) { // a branch from before the note, with a checkpoint of the time at
+		t.Helper()
+		_, err := r.g.CommitEmpty("beside "+name, nil)
+		now := r.g.Clock
+		r.g.Clock = clock.NewFake(at)
+		for _, do := range []func() error{
+			func() error { return r.g.Checkout(base.ID) },
+			func() error { return r.g.CheckoutNew(name) },
+			func() error {
+				_, err := r.g.CommitEmpty("step 3.2", sio.Trailers{{Key: "SE-Step", Value: "3.2"}})
+				return err
+			},
+			func() error { return r.g.Checkout("main") },
+			func() error { r.g.Clock = now; _, _, err := r.g.Merge(name, "merge", nil); return err },
+		} {
+			if err == nil {
+				err = do()
+			}
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	merge("old", time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC))
+	if got := x.ask(); !strings.HasSuffix(got, "\nhandover: .se/handover.md") {
+		t.Errorf("a merge of a checkpoint that is older than the note: %q; want the handover line", got)
+	}
+	merge("new", time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
+	if got := x.ask(); strings.Contains(got, "handover") {
+		t.Errorf("a merge of a checkpoint that is newer than the note: %q; want no handover line", got)
 	}
 	_ = r.tree.Seed(HandoverPath, []byte("---\nformat: handover/1\n---\n\nNext: 3.3.\n"))
 	if got := x.ask(); !strings.HasSuffix(got, "\nhandover: .se/handover.md") {

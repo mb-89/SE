@@ -183,17 +183,6 @@ R1 suspect (docs/requirements.md:3): its text changed after tests/test_fee.py::t
 	if a.Kind != cli.Done || a.Result != want {
 		t.Errorf("got\n%s\nwant\n%s", a.Result, want)
 	}
-	res, err := Whole(x, "", []string{"docs/requirements.md"}) // the check of one page reads that page only
-	if err != nil {
-		t.Fatal(err)
-	}
-	var rules []string
-	for _, f := range res.Found {
-		rules = append(rules, f.Rule+" "+f.Severity)
-	}
-	if strings.Join(rules, ",") != "trc-002 error" {
-		t.Errorf("the check of the page finds %v; want trc-002 error", rules)
-	}
 	if a := Check(x, []string{"--trace", "R7"}); a.Kind != cli.Refusal {
 		t.Errorf("an unknown requirement: %+v", a)
 	}
