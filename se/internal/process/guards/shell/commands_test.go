@@ -26,6 +26,7 @@ func TestCommands(t *testing.T) {
 			{"echo", "$(cat <<-'E' # it's )\n\tit's \"a ) b\n\tE\n)", "$(echo \"`echo \")\"`\\\" )\")"}, {"ls"}}},
 		{"echo $(cat <<<\")\"; echo $((1<<2))\n) a", false, [][]string{{"echo", "$(cat <<<\")\"; echo $((1<<2))\n)", "a"}}},
 		{"echo $(ls C:\\) \"$(ls 'C:\\' `))\" b", true, [][]string{{"echo", "$(ls C:\\)", "$(ls 'C:\\' `))", "b"}}},
+		{"diff a<(git push -f; ls) b", false, [][]string{{"git", "push", "-f"}, {"ls"}, {"diff", "a", "<(git push -f; ls)", "b"}}},
 		{"cat<<X -n; ls\nbody\n\tX\nX\ngit push", false, [][]string{{"cat", "-n"}, {"ls"}, {"git", "push"}}},
 		{"git tag 'it''s' \"a \"\"b`$c\"", true, [][]string{{"git", "tag", "it's", `a "b$c`}}},
 	} {
