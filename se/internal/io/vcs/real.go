@@ -127,7 +127,12 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 
 // gitWith is git with more variables of the environment for this one call.
 func (r *Real) gitWith(env []string, stdin string, args ...string) (string, error) {
-	c := r.command(env, []string{"-C", r.Dir}, args...)
+	return r.gitAt(env, nil, stdin, args...)
+}
+
+// gitAt is gitWith with more flags before the name of the command.
+func (r *Real) gitAt(env, at []string, stdin string, args ...string) (string, error) {
+	c := r.command(env, append([]string{"-C", r.Dir}, at...), args...)
 	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
@@ -411,41 +416,49 @@ func (r *Real) gitPath(name string) (string, error) {
 	return p, nil
 }
 
-// ownIndex gives the environment in which git reads a copy of the index, and the end of the copy. git diff writes the
-// index again after an edit, also with GIT_OPTIONAL_LOCKS=0, and holds .git/index.lock for it. SE compares in the
-// background, so a git add of the person or the agent at that moment would fail. The copy keeps the time of the index:
-// git takes a file for unchanged when its entry is older than the index. With no copy
-// (copied is false), git reads the index itself. The variable GIT_OPTIONAL_LOCKS=0 is for the git status that git diff
-// starts in each submodule: that one reads the index of the submodule, and would write it again.
-func (r *Real) ownIndex(index string) (env []string, copied bool, done func()) {
+// ownIndex gives git with a copy of the index, and the end of the copy. git diff writes the index again after an edit,
+// also with GIT_OPTIONAL_LOCKS=0, and holds .git/index.lock for it. SE compares in the background, so a git add of the
+// person or the agent at that moment would fail. The copy keeps the time of the index: git takes a file for unchanged
+// when its entry is older than the index. With no copy (copied is false), git reads the index itself. The variable
+// GIT_OPTIONAL_LOCKS=0 is for the git status that git diff starts in each submodule: that one reads the index of the
+// submodule, and would write it again.
+func (r *Real) ownIndex(index string) (git gitFunc, copied bool, done func()) {
 	env, none := []string{"GIT_OPTIONAL_LOCKS=0"}, func() {}
+	git = func(stdin string, args ...string) (string, error) { return r.gitWith(env, stdin, args...) }
 	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less
 	if err != nil {
-		return env, false, none
+		return git, false, none
 	}
-	settled, from, at := settledName(index, st), index, st.ModTime()
-	if fi, err := os.Stat(settled); err == nil {
+	settled, from, at, tried := settledName(index, st), index, st.ModTime(), false
+	if fi, err := os.Stat(settled); err == nil && fi.Size() > 0 {
 		from, at = settled, fi.ModTime()
+	} else if err == nil {
+		tried = time.Since(fi.ModTime()) < time.Minute
 	}
 	b, err := os.ReadFile(from)
 	if err != nil {
-		return env, false, none
+		return git, false, none
 	}
 	dir, err := os.MkdirTemp("", indexTemp)
 	if err != nil {
-		return env, false, none
+		return git, false, none
 	}
 	done = func() { _ = os.RemoveAll(dir) }
 	own := filepath.Join(dir, "index")
 	if os.WriteFile(own, b, 0o600) != nil || os.Chtimes(own, at, at) != nil {
 		done()
-		return env, false, none
+		return git, false, none
 	}
 	env = append(env, "GIT_INDEX_FILE="+own)
-	if from == index && time.Since(at) > 2*time.Second && racy(b, at) > racyMost { // the copy must be of a later second
-		r.settle(env, own, index, settled)
+	exact := func(stdin string, args ...string) (string, error) { return r.gitAt(env, trusting(), stdin, args...) }
+	if from == settled {
+		return exact, true, done
 	}
-	return env, true, done
+	// the copy must be of a later second than the index
+	if now := time.Now(); !tried && now.Sub(at) > 2*time.Second && racy(b, at, now) > racyMost && settle(exact, own, index, settled) {
+		return exact, true, done
+	}
+	return git, true, done
 }
 
 func (r *Real) Changed(base string) ([]string, error) {
@@ -457,10 +470,10 @@ func (r *Real) Changed(base string) ([]string, error) {
 		d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
 		return names(d), err
 	}
-	env, copied, done := r.ownIndex(index)
+	git, copied, done := r.ownIndex(index)
 	defer done()
 	diff := func() ([]string, error) {
-		d, err := r.gitWith(env, "", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
+		d, err := git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
 		ps := names(d)
 		sort.Strings(ps)
 		return ps, err
@@ -477,7 +490,7 @@ func (r *Real) Changed(base string) ([]string, error) {
 	both := func(p string) bool { _, ok := slices.BinarySearch(d, p); return ok }
 	if back := slices.DeleteFunc(slices.Clone(u), func(p string) bool { return !both(p) }); copied && len(back) > 0 {
 		in := strings.Join(back, "\x00") + "\x00"
-		if _, err := r.gitWith(env, in, "update-index", "--add", "--replace", "--info-only", "-z", "--stdin"); err == nil {
+		if _, err := git(in, "update-index", "--add", "--replace", "--info-only", "-z", "--stdin"); err == nil {
 			u = slices.DeleteFunc(u, both)
 			if d, err = diff(); err != nil {
 				return nil, err

@@ -4,6 +4,10 @@ package vcs
 // index: a file of the same second can have changed after git read it, so git opens it at each comparison (racy git). After
 // a clone or a big checkout these are most of the files, until a command writes the index again. SE does not write the
 // index of the person. It keeps a copy beside it, in which git has looked at these files once.
+//
+// The copy must not hide an edit that the index of the person shows. In the copy git no longer opens the file of an edit
+// that keeps the size and sets the old time back: only the time of the change tells of it. So git reads the copy with
+// trusting, whatever the person set, and SE keeps no copy with a file that changed in the second of the copy.
 
 import (
 	"bytes"
@@ -22,30 +26,43 @@ const racyMost = 20
 // settledMark is in the name of each settled copy, after the name of the index.
 const settledMark = ".se-"
 
-// settledName gives the name of the settled copy of the index with the state st: another state has another copy.
+// clockStep is more than the clock that stamps files is behind the one that SE reads.
+const clockStep = 50 * time.Millisecond
+
+// gitFunc runs git and gives what it wrote.
+type gitFunc func(stdin string, args ...string) (string, error)
+
+// trusting are the flags with which git looks at the time of the change, to the second at least.
+func trusting() []string {
+	return []string{"-c", "core.trustctime=true", "-c", "core.checkStat=default"}
+}
+
+// settledName gives the name of the settled copy of the index with the state st: another state has another copy. An empty
+// one says that settling did not help, so that not every comparison tries it.
 func settledName(index string, st os.FileInfo) string {
 	return fmt.Sprintf("%s%s%d-%d", index, settledMark, st.ModTime().UnixNano(), st.Size())
 }
 
 // settle lets git look at each file of the copy own of the index and write it again, and keeps the result as settled, in
-// the place of the copies of older states. When that fails, git goes on opening the files.
-func (r *Real) settle(env []string, own, index, settled string) {
-	_, _ = r.gitWith(env, "", "update-index", "-q", "--refresh", "--force-write-index") // an error tells of a changed file
-	st, err := os.Stat(own)
-	if err != nil {
-		return
-	}
-	b, err := os.ReadFile(own)
-	if err != nil || racy(b, st.ModTime()) > racyMost { // the files changed just now
-		return
-	}
+// the place of the copies of older states. ok is false when git goes on opening the files.
+func settle(git gitFunc, own, index, settled string) (ok bool) {
 	dir, mine := filepath.Dir(index), filepath.Base(index)+settledMark
-	f, err := os.CreateTemp(dir, mine+"*")
+	f, err := os.CreateTemp(dir, mine+"*") // first: where SE can keep no copy, git does not look at each file for one
 	if err != nil {
-		return
+		return false
+	}
+	start := time.Now().Add(-clockStep)
+	_, _ = git("", "update-index", "-q", "--refresh", "--force-write-index") // an error tells of a changed file
+	b, at := []byte(nil), start
+	if st, err := os.Stat(own); err == nil {
+		if b, err = os.ReadFile(own); err != nil || young(b, start) {
+			b = nil
+		} else {
+			at = st.ModTime()
+		}
 	}
 	_, err = f.Write(b)
-	if err = errors.Join(err, f.Close(), os.Chtimes(f.Name(), st.ModTime(), st.ModTime())); err == nil {
+	if err = errors.Join(err, f.Close(), os.Chtimes(f.Name(), at, at)); err == nil {
 		err = os.Rename(f.Name(), settled)
 	}
 	es, _ := os.ReadDir(dir)
@@ -54,30 +71,57 @@ func (r *Real) settle(env []string, own, index, settled string) {
 			_ = os.Remove(filepath.Join(dir, e.Name()))
 		}
 	}
+	return err == nil && len(b) > 0
 }
 
-// racy counts the files of the index b, written at the time at, whose time is not older than that. It reads the
-// forms 2 and 3, which git writes unless a person sets another one, and counts none in the others. An entry has the time
-// of the file in bytes 8 to 11, flags in 60 and 61, its name from 62 or 64, and one to eight zeros to a length that eight
-// divides.
-func racy(b []byte, at time.Time) int {
-	if len(b) < 12 || binary.BigEndian.Uint32(b[4:]) > 3 {
-		return 0
+// racy counts the files of the index b, written at the time at, that git opens at each comparison and that a copy of the
+// time now settles: those whose time is not older than at, and older than now. A file of the future is none of them.
+func racy(b []byte, at, now time.Time) int {
+	es, _ := entries(b)
+	n := 0
+	for _, e := range es {
+		if e.written >= at.Unix() && e.written < now.Unix() {
+			n++
+		}
 	}
-	found, i := 0, 12
-	for n := binary.BigEndian.Uint32(b[8:]); n > 0 && i+64 < len(b); n-- {
-		if int64(binary.BigEndian.Uint32(b[i+8:])) >= at.Unix() {
-			found++
+	return n
+}
+
+// young says whether a file of the index b changed in the second of start or later, so that its next change can have the
+// same time; also when SE cannot read b.
+func young(b []byte, start time.Time) bool {
+	es, ok := entries(b)
+	for _, e := range es {
+		ok = ok && e.changed < start.Unix()
+	}
+	return !ok
+}
+
+// entry has the times of a file in the index, in seconds.
+type entry struct{ changed, written int64 }
+
+// entries reads the forms 2 and 3 of an index, which git writes unless a person sets another one; ok is false for
+// another. An entry has the time of the change in bytes 0 to 3, that of the last write in 8 to 11, flags with the length
+// of the name in 60 and 61, the name from 62 or 64, and one to eight zeros to a length that eight divides.
+func entries(b []byte) (es []entry, ok bool) {
+	if len(b) < 12 || binary.BigEndian.Uint32(b[4:]) > 3 {
+		return nil, false
+	}
+	i := 12
+	for n := binary.BigEndian.Uint32(b[8:]); n > 0; n-- {
+		if i+64 > len(b) {
+			return nil, false
 		}
 		name := 62
 		if b[i+60]&0x40 != 0 {
 			name = 64
 		}
 		end := bytes.IndexByte(b[i+name:], 0)
-		if end < 0 {
-			break
+		if long := int(binary.BigEndian.Uint16(b[i+60:]) & 0xfff); end != long && (end < long || long < 0xfff) {
+			return nil, false // the entries of a repository with SHA-256 are longer
 		}
+		es = append(es, entry{changed: int64(binary.BigEndian.Uint32(b[i:])), written: int64(binary.BigEndian.Uint32(b[i+8:]))})
 		i += (name + end + 8) &^ 7
 	}
-	return found
+	return es, true
 }
