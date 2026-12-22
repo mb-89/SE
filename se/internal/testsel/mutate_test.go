@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -89,7 +88,7 @@ func breakWorld(t *testing.T, reaches, caught []int) (sio.IO, *files.Fake, *[]mu
 			t.Fatal(err)
 		}
 		plans = append(plans, plan)
-		ran := mutateRan{Known: map[string]mutateTest{"TestB": {Ms: 1, Passes: true, Reaches: reaches}}, Tried: map[string]string{}}
+		ran := mutateRan{Done: true, Known: map[string]mutateTest{"TestB": {Ms: 1, Passes: true, Reaches: reaches}}, Tried: map[string]string{}}
 		for _, n := range plan.Try {
 			ran.Tried[strconv.Itoa(n)] = map[bool]string{true: "TestB"}[slices.Contains(caught, n)]
 		}
@@ -190,7 +189,6 @@ func TestRealMutate(t *testing.T) {
 	}
 	x := sio.IO{Clock: clock.Real{}, Programs: programs.Real{Dir: dir}, VCS: &vcs.Real{Dir: dir},
 		Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}}}
-	start := time.Now()
 	o, err := Mutate(x, Ask{Names: []string{"a"}}, nil)
 	if err != nil || len(o.Notes) != 0 {
 		t.Fatalf("%+v %v", o, err)
@@ -202,7 +200,7 @@ func TestRealMutate(t *testing.T) {
 	if want := []string{"Size the condition is never true: n < 0"}; !slices.Equal(left, want) || o.Unbuilt == 0 || o.Later != 0 {
 		t.Errorf("survivors %q, %+v; want %q", left, o, want)
 	}
-	t.Logf("%d breaks in %s", o.Breaks, time.Since(start))
+	t.Logf("%d breaks", o.Breaks)
 	c := exec.Command("git", "status", "--porcelain")
 	c.Dir = dir
 	if out, _ := c.Output(); strings.TrimSpace(string(out)) != "?? .se/" {

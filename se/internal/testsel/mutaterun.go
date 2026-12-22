@@ -49,8 +49,10 @@ type mutatePlan struct {
 	Until int64
 }
 
-// mutateRan is what the driver answers: the tests, and per tried break the test that failed ("" for none).
+// mutateRan is what the driver answers: the tests, whether each was seen alone, and per tried break the test that
+// failed ("" for none).
 type mutateRan struct {
+	Done  bool
 	Known map[string]mutateTest
 	Tried map[string]string
 }
@@ -301,7 +303,7 @@ func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Bre
 		return kept, err
 	}
 	kept.Unbuilt = unbuilt
-	if len(ran.Known) == len(plan.Tests) { // else the time ended before each test was seen alone
+	if ran.Done { // else the time ended before each test was seen alone
 		kept.Known = ran.Known
 		maps.Copy(kept.Tried, ran.Tried)
 	}

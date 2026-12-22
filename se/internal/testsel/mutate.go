@@ -17,7 +17,7 @@ import (
 )
 
 // mutateVersion is part of the key of each kept try: a change of the breaks or of the driver makes it a new one.
-const mutateVersion = "mutate/1"
+const mutateVersion = "mutate/2"
 
 // Break is one fault put into the function Func ("Name" or "Type.Name") of the file File.
 type Break struct {
@@ -351,7 +351,8 @@ func SWITCH(n int) bool {
 }
 
 // mutateDriver is the test file that a package with tests gets for one run: a test that runs the test binary itself,
-// once per known test to see which breaks it reaches, then once per break with only the tests that reach it. plan is
+// once per known test to see which breaks it reaches, then once per break with only the tests that reach it. A slow test
+// of many cases counts as its cases ("TestCases/C04.u2"): a break then runs only the cases that reach it. plan is
 // the JSON of a mutatePlan; the answer is one line with the mark mutateMark and the JSON of a mutateRan.
 func mutateDriver(pkg string, plan []byte) []byte {
 	return []byte(strings.NewReplacer("PKG", pkg, "PLAN", strconv.Quote(string(plan)), "BREAKVAR", breakVar, "REACHEDVAR", reachedVar,
@@ -400,10 +401,19 @@ func TestSEBreaks(t *setesting.T) {
 	}
 	late := func() bool { return setime.Now().UnixMilli() > plan.Until }
 	failed := seregexp.MustCompile("(?m)^ *--- FAIL: (\\S+)")
-	run := func(tests []string, limit setime.Duration, env string) (string, bool) {
+	parent := func(test string) string { p, _, _ := sestrings.Cut(test, "/"); return p }
+	run := func(tests []string, limit setime.Duration, env string) (string, bool) { // all top tests, or cases of one
 		ctx, stop := secontext.WithTimeout(secontext.Background(), limit+5*setime.Second)
 		defer stop()
-		c := seexec.CommandContext(ctx, seos.Args[0], "-test.run=^("+sestrings.Join(tests, "|")+")$", "-test.count=1",
+		pattern := "^(" + sestrings.Join(tests, "|") + ")$"
+		if top := parent(tests[0]); top != tests[0] {
+			var cases []string
+			for _, n := range tests {
+				cases = append(cases, seregexp.QuoteMeta(n[len(top)+1:]))
+			}
+			pattern = "^" + top + "$/^(" + sestrings.Join(cases, "|") + ")$"
+		}
+		c := seexec.CommandContext(ctx, seos.Args[0], "-test.run="+pattern, "-test.count=1", "-test.v",
 			"-test.failfast", "-test.timeout="+limit.String())
 		c.Env, c.WaitDelay = append(seos.Environ(), env), 2*setime.Second
 		out, err := c.CombinedOutput()
@@ -423,15 +433,22 @@ func TestSEBreaks(t *setesting.T) {
 		}
 		all.Wait()
 	}
-	if plan.Known == nil {
+	done := plan.Known != nil
+	if !done {
 		plan.Known = map[string]known{}
-		dir := t.TempDir()
-		each(len(plan.Tests), func(i int) {
+		dir, files := t.TempDir(), 0
+		var cases []string
+		firstLevel := seregexp.MustCompile("(?m)^    --- (?:PASS|SKIP): (\\S+) ")
+		alone := func(test string) {
 			if late() {
 				return
 			}
-			to, start := sefilepath.Join(dir, sestrconv.Itoa(i)), setime.Now()
-			_, ok := run(plan.Tests[i:i+1], 2*setime.Minute, "REACHEDVAR="+to)
+			mu.Lock()
+			files++
+			to := sefilepath.Join(dir, sestrconv.Itoa(files))
+			mu.Unlock()
+			start := setime.Now()
+			out, ok := run([]string{test}, 2*setime.Minute, "REACHEDVAR="+to)
 			k := known{Ms: setime.Since(start).Milliseconds(), Passes: ok}
 			b, _ := seos.ReadFile(to)
 			for _, w := range sestrings.Fields(string(b)) {
@@ -439,17 +456,30 @@ func TestSEBreaks(t *setesting.T) {
 					k.Reaches = append(k.Reaches, n)
 				}
 			}
+			var below []string
+			plain := true
+			for _, m := range firstLevel.FindAllStringSubmatch(out, -1) {
+				below = append(below, m[1])
+				plain = plain && sestrings.Count(m[1], "/") == 1
+			}
 			mu.Lock()
 			defer mu.Unlock()
-			plan.Known[plan.Tests[i]] = k
-		})
+			if ok && k.Ms > 3000 && len(k.Reaches) > 0 && len(below) > 3 && plain && parent(test) == test {
+				cases = append(cases, below...)
+				return
+			}
+			plan.Known[test] = k
+		}
+		each(len(plan.Tests), func(i int) { alone(plan.Tests[i]) })
+		each(len(cases), func(i int) { alone(cases[i]) })
+		done = !late()
 	}
 	tried := map[string]string{}
-	if len(plan.Known) == len(plan.Tests) {
+	if done {
 		by := map[int][]string{}
-		for _, n := range plan.Tests {
-			if plan.Known[n].Passes {
-				for _, b := range plan.Known[n].Reaches {
+		for n, k := range plan.Known {
+			if k.Passes {
+				for _, b := range k.Reaches {
 					by[b] = append(by[b], n)
 				}
 			}
@@ -457,13 +487,24 @@ func TestSEBreaks(t *setesting.T) {
 		each(len(plan.Try), func(i int) {
 			b := plan.Try[i]
 			tests, caught := by[b], ""
-			sesort.SliceStable(tests, func(i, j int) bool { return plan.Known[tests[i]].Ms < plan.Known[tests[j]].Ms })
+			sesort.Slice(tests, func(i, j int) bool { // the cases of one test stand together, after the tests
+				a, b := tests[i], tests[j]
+				if x, y := parent(a) != a, parent(b) != b; x != y || x && parent(a) != parent(b) {
+					return x != y && y || x == y && a < b
+				}
+				if x, y := plan.Known[a].Ms, plan.Known[b].Ms; x != y {
+					return x < y
+				}
+				return a < b
+			})
 			for len(tests) > 0 && caught == "" {
 				if late() {
 					return
 				}
 				n, ms := 0, int64(0)
-				for n < len(tests) && n < 100 && (n == 0 || plan.Known[tests[n]].Ms < 400) {
+				top := parent(tests[0])
+				for n < len(tests) && n < 100 && (n == 0 || plan.Known[tests[n]].Ms < 400 || top != tests[0]) &&
+					(top == tests[0]) == (parent(tests[n]) == tests[n]) && (top == tests[0] || parent(tests[n]) == top) {
 					ms += plan.Known[tests[n]].Ms
 					n++
 				}
@@ -481,7 +522,7 @@ func TestSEBreaks(t *setesting.T) {
 			tried[sestrconv.Itoa(b)] = caught
 		})
 	}
-	b, err := sejson.Marshal(map[string]any{"Known": plan.Known, "Tried": tried})
+	b, err := sejson.Marshal(map[string]any{"Done": done, "Known": plan.Known, "Tried": tried})
 	if err != nil {
 		t.Fatal(err)
 	}
