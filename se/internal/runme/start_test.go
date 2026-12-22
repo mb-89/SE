@@ -28,12 +28,19 @@ func read(t *testing.T, name string) string {
 	return string(b)
 }
 
-// The file is executable and keeps its LF line ends on every checkout. The README names no other start file.
-func TestTheStartFileIsKept(t *testing.T) {
+// Git keeps the file as an executable one (door, SE_REAL=1: a sealed run has no git).
+func TestGitKeepsTheStartFileExecutable(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
 	out, err := exec.Command("git", "-C", root, "ls-files", "-s", scriptName).Output()
 	if err != nil || !strings.HasPrefix(string(out), "100755 ") {
 		t.Errorf("%s in Git: %q %v; want an executable file", scriptName, out, err)
 	}
+}
+
+// The file keeps its LF line ends on every checkout. The README names no other start file.
+func TestTheStartFileIsKept(t *testing.T) {
 	if !regexp.MustCompile(`(?m)^/` + regexp.QuoteMeta(scriptName) + `\s.*\beol=lf\b`).MatchString(read(t, ".gitattributes")) {
 		t.Errorf(".gitattributes does not keep %s at LF", scriptName)
 	}
