@@ -28,15 +28,23 @@ func TestALockFileOfAnotherUserLocks(t *testing.T) {
 		t.Fatalf("the first user: held %v, %v", held, err)
 	}
 	unlock()
-	if os.Getuid() == 0 {
-		runtime.LockOSThread() // the thread ends with the test: it never gets its rights back
-		if err := syscall.Setfsuid(65534); err != nil {
+	if os.Getuid() != 0 {
+		if err := os.Chmod(p, 0o444); err != nil {
 			t.Fatal(err)
 		}
-	} else if err := os.Chmod(p, 0o444); err != nil {
-		t.Fatal(err)
 	}
-	unlock, held, err = Real{}.TryLock(p)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if os.Getuid() == 0 {
+			runtime.LockOSThread() // the thread ends with this function: no other code runs as the other user
+			if err = syscall.Setfsuid(65534); err != nil {
+				return
+			}
+		}
+		unlock, held, err = Real{}.TryLock(p)
+	}()
+	<-done
 	if held || err != nil {
 		t.Fatalf("the second user: held %v, %v", held, err)
 	}
