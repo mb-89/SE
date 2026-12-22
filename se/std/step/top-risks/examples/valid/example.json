@@ -1,0 +1,26 @@
+{
+  "id": "RISKS",
+  "title": "The brake test record",
+  "bottom_line": "The sensor that fails unseen is the highest risk.",
+  "overview": "The risks of the first version, from the sensor to the report.",
+  "risks": [
+    {
+      "id": "R2",
+      "risk": "A sensor fails and nobody sees it.",
+      "cause": "The record has no check of its values.",
+      "likelihood": "medium",
+      "impact": "high",
+      "response": "reduce",
+      "action": "Compare each value with the last test."
+    },
+    {
+      "id": "R1",
+      "risk": "The drivers keep the paper form.",
+      "cause": "They know it.",
+      "likelihood": "medium",
+      "impact": "low",
+      "response": "accept",
+      "action": "Both hold the same values, so nothing is lost."
+    }
+  ]
+}
