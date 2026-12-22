@@ -91,9 +91,9 @@ func Check(x sio.IO, args []string) cli.Answer {
 	case err != nil:
 		return cli.Fail("cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
 	}
-	a := cli.Result(summary(res.Found))
+	a := cli.Result(res.summary())
 	if changed || all {
-		a = cli.Result(fmt.Sprintf("checked %d files: ", res.Read) + summary(res.Found))
+		a = cli.Result(fmt.Sprintf("checked %d files: ", res.Read) + res.summary())
 	}
 	return res.Tell(a)
 }
@@ -491,6 +491,27 @@ func lineOf(b []byte, s string) int {
 		return 0
 	}
 	return strings.Count(string(b[:i]), "\n") + 1
+}
+
+// summary is the answer of a run: a count that lacks rules says so in the same line, for a caller may read no other.
+// CI reads the count from this line (check.yml).
+func (r Result) summary() string {
+	n := 0
+	for _, m := range r.Missed {
+		n += len(m.Rules)
+	}
+	head, rest, more := strings.Cut(summary(r.Found), "\n")
+	switch n {
+	case 0:
+	case 1:
+		head += ", 1 rule not checked"
+	default:
+		head += fmt.Sprintf(", %d rules not checked", n)
+	}
+	if more {
+		head += "\n" + rest
+	}
+	return head
 }
 
 // summary is the answer of a check (C17): the count, then one line per finding with its remedy.

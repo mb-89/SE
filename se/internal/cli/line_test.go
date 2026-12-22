@@ -462,6 +462,7 @@ func TestStatusReadsWorkState(t *testing.T) {
 	}
 	h = fakehub.New(t, "shell")
 	h.Given("work/state", "state/se-status.yaml")
+	h.GivenMessages("findings/checks") // the whole tree was checked
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status")
 	if code != 0 || errs != "" || out != "brake-test-rig, step 6.3: Q 0 N 2 S 0 I 1 W 1 E 0 C 0\n" {
 		t.Errorf("se status: %d %q %q", code, out, errs)
@@ -553,6 +554,28 @@ func TestStatusListsTheFindings(t *testing.T) {
 	if code, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "C"); code != 0 ||
 		out != "C00  open findings: critical; more: the findings below\n     no findings\n" {
 		t.Errorf("no findings: %d %q", code, out)
+	}
+}
+
+// A count of a part of the tree is not a count of the tree: while no check read the whole tree, the line of se status
+// says so beside the numbers. With no number, each ? says it.
+func TestStatusSaysThatItsCountIsNotWhole(t *testing.T) {
+	const part = " (findings of a part of the files only: se check --all checks them all)"
+	status := func(w any, whole bool) string {
+		h := fakehub.New(t, "shell")
+		h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"I": 0, "W": w, "E": 0, "C": 0}})
+		h.GivenMessages("findings/hub")
+		if whole {
+			h.GivenMessages("findings/checks")
+		}
+		_, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status")
+		return strings.TrimSuffix(out, "\n")
+	}
+	if got := status(3, false); got != "Q ? N ? S ? I 0 W 3 E 0 C 0"+part {
+		t.Errorf("a part of the tree: %q", got)
+	}
+	if got := status(3, true); got != "Q ? N ? S ? I 0 W 3 E 0 C 0" {
+		t.Errorf("the whole tree: %q", got)
 	}
 }
 
