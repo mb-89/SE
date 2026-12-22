@@ -7,7 +7,27 @@ BIG = os.path.join(HERE, "..", "big")
 sys.path[:0] = [HERE, BIG]
 DATA = os.path.join(HERE, "testdata")
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
-FOLDERS = ("usecases", "reasons", "requirements", "design")
+# where the parts of the house stand: among the modules of Docutils, each with its kind. The first pilot had them in one folder
+# of 560 lines, and the plain agent read them all at once.
+PLACES = {
+    "source": "readers/site", "pages": "writers/html5_polyglot/standalone", "overview": "writers/html5_polyglot/listing", "search": "readers/wordlist",
+    "sitemap": "writers/addresses", "feed": "writers/rss", "sheet": "writers/onepage", "card": "writers/vcard", "archive": "utils/ledger",
+    "letter": "writers/plaintext", "report": "utils/tally", "check": "parsers/rst/lint", "offline": "utils/cache", "badges": "writers/svg",
+    "confirm": "readers/readers_list", "rota": "utils/schedule", "labels": "writers/labels", "speech": "writers/voice", "poster": "writers/wall",
+    "sms": "writers/shorttext", "related": "transforms/nearness", "themes": "transforms/grouping"}
+
+
+def place(text):
+    """Puts the new place of each part into a text of the house: its imports and its paths."""
+    for name, at in PLACES.items():
+        text = text.replace(f"src/house/{name}.py", f"src/docutils/{at}.py")
+        folder, _, new = at.rpartition("/")
+        text = text.replace(f"from .{name} import", f"from docutils.{folder.replace('/', '.')}.{new} import")
+    line = lambda m: "\n".join("from docutils.{} import {} as {}".format(*((PLACES[n].rpartition("/")[0].replace("/", ".")), PLACES[n].rpartition("/")[2], n))
+                               for n in m[1].split(", "))
+    return re.sub(r"^from \. import (.*)$", line, text, flags=re.M)
+
+
 MODULES = """format: modules/1
 module:
   - {name: docutils, folder: src/docutils, io: false, suite: tests/test_text.py, blocks: []}
@@ -33,8 +53,8 @@ archive and more. A site is a folder with `pages/*.rst`; `tests/site` is a small
     python3 src/handbook.py report tests/site
     python3 src/handbook.py PAGE.rst > PAGE.html
 
-The text of a page goes through Docutils 0.21.2 (see `LICENSE`) in `src/docutils`, with changes of our own. Our own parts
-stand in `src/house`. The tests run with `python3 -m unittest discover -s tests`.
+The text of a page goes through Docutils 0.21.2 (see `LICENSE`) in `src/docutils`, with parts of our own among
+its modules. The tests run with `python3 -m unittest discover -s tests`.
 """
 RECORDS = """
 `docs/` says why the program is as it is. Each file is one item and names the items it comes from in `traces`:
@@ -72,7 +92,8 @@ def build(sdist, out, way):
     text_tests = open(os.path.join(out, "tests/test_need.py"), encoding="utf-8").read()
     os.remove(os.path.join(out, "tests/test_need.py"))
     shutil.copy(os.path.join(DATA, "house/handbook.py"), os.path.join(out, "src/handbook.py"))
-    shutil.copytree(os.path.join(DATA, "house/house"), os.path.join(out, "src/house"), ignore=shutil.ignore_patterns("__pycache__"))
+    for name, at in PLACES.items():
+        write(os.path.join(out, "src/docutils", at + ".py"), place(open(os.path.join(DATA, "house/house", name + ".py"), encoding="utf-8").read()))
     shutil.copytree(os.path.join(DATA, "site"), os.path.join(out, "tests/site"))
     open(os.path.join(out, "tests/site/pages/bed.png"), "wb").write(PNG)
     house_tests = open(os.path.join(DATA, "test_house.txt"), encoding="utf-8").read()
@@ -81,7 +102,7 @@ def build(sdist, out, way):
         text_tests = re.sub(r"def test_r\d+_", "def test_", text_tests)
         for n in range(2, 9):  # two rules can share a name now
             text_tests = text_tests.replace(f"_{n}(self)", f"_case_{n}(self)")
-        for f in ["handbook.py"] + ["house/" + f for f in os.listdir(os.path.join(out, "src/house"))]:
+        for f in ["handbook.py"] + [f"docutils/{at}.py" for at in PLACES.values()]:
             p = os.path.join(out, "src", f)
             write(p, re.sub(r"^# serves: .*\n", "", open(p, encoding="utf-8").read(), flags=re.M))
         write(os.path.join(out, "README.md"), README)
@@ -89,7 +110,7 @@ def build(sdist, out, way):
         text_tests = re.sub(r"( +)def test_r(\d+)_", r"\1# serves: T\2\n\1def test_", text_tests)
         for rid, kind, folder, to, title, text in records():
             write(os.path.join(out, "docs", folder, rid + ".md"),
-                  f"---\nid: {rid}\nkind: {kind}\ntraces: [{', '.join(to)}]\n---\n\n# {title}\n\n{text}\n")
+                  f"---\nid: {rid}\nkind: {kind}\ntraces: [{', '.join(to)}]\n---\n\n# {title}\n\n{place(text)}\n")
         write(os.path.join(out, "README.md"), README + RECORDS)
     text_tests = re.sub(r'\A""".*?"""', '"""What the text of a page becomes."""', text_tests, flags=re.S)
     write(os.path.join(out, "tests/test_text.py"), text_tests)

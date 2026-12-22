@@ -1,6 +1,8 @@
 """A right solution of each change, to show that the checks can be passed: reference.py TOOL CHANGE."""
 import os, re, sys
 
+import build
+
 H = "src/house/"
 FM, HB = "src/docutils/transforms/frontmatter.py", "src/docutils/writers/_html_base.py"
 NOT_INTERNAL = ' if not title.startswith("Internal:")'
@@ -75,6 +77,7 @@ def day(text):'''),
 
 def apply(tool, change):
     for path, old, new in EDITS.get(change, []):
+        path, new = build.place(path), build.place(new)
         p = os.path.join(tool, path)
         s = open(p, encoding="utf-8").read()
         assert old in s, (path, old)

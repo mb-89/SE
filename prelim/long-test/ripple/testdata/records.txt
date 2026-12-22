@@ -328,7 +328,7 @@ All top sections are named, the internal ones too.
 
 D1 element design R1
 Reading the site
-`src/house/source.py` reads the pages with their fields, and `src/handbook.py` hands them to each part. A part writes its own files and knows no other part.
+`src/house/source.py` reads the pages with their fields, and `src/handbook.py` hands them to each part, which it finds among the modules of Docutils. A part writes its own files and knows no other part.
 
 D2 element design R2 R3 R4 R5 R6
 The page

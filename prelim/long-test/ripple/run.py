@@ -6,8 +6,9 @@ sys.path.insert(0, HERE)
 import key
 
 way, change, number, root, sebin, owner_model, templates = sys.argv[1:8]
+MODEL, LABEL = os.environ.get("MODEL", ""), os.environ.get("LABEL", "")  # another model for the agent, and its name in the log
 CAP, ASKS, LIMIT = float(os.environ.get("CAP", 78)), 2, 2400
-top = os.path.join(root, f"{change}-{way}-{number}")
+top = os.path.join(root, f"{LABEL}{change}-{way}-{number}")
 home, tool = os.path.join(top, "home"), os.path.join(top, "handbook")
 env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "SE_HUB_DIR", "SE_NOTES_ARTIFACT")}
 env.update(HOME=home, TMPDIR=os.path.join(top, "tmp"), PYTHONDONTWRITEBYTECODE="1")
@@ -101,8 +102,8 @@ The message:
 
 
 def main():
-    extra = prepare() + ["--permission-mode", "acceptEdits", "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,Agent", "--max-turns", "200"]
-    row = {"way": way, "change": change, "run": number, "dollars": 0, "seconds": 0, "asks": 0, "read": 0, "written": 0, "messages": []}
+    extra = prepare() + ["--permission-mode", "acceptEdits", "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,Agent", "--max-turns", "200"] + (["--model", MODEL] if MODEL else [])
+    row = {"label": LABEL, "way": way, "change": change, "run": number, "dollars": 0, "seconds": 0, "asks": 0, "read": 0, "written": 0, "messages": []}
     start, text, session, dollars, turn = state(), key.CHANGES[change], None, 0.0, 0
     first = sh("git", "rev-parse", "HEAD").strip()
     while True:

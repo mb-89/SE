@@ -71,3 +71,13 @@ At most 80 dollars; a word to the parent at 40.
 A second agent attacked the key before the first run and had 26 findings. The strict checks, the loose ones, the sentences in the
 records that denied the very slip, and the marks were repaired. It also doubted that the test is hard enough: the parts of the house
 have 560 lines. So one pilot of Bare comes first. If it finds nearly all, the project is made harder before any run counts.
+
+## After the pilots, before the counted runs
+
+The first pilot of Bare found all 33 ripples of four changes. So the parts moved from one folder to where such parts would
+live, among the 140 files of Docutils. The second pilot of Bare found all 26 ripples of three changes again. It broke
+look-alikes.
+
+So I do not expect mark 1 to be reached with this model, and I do not bend the project further to get a difference. The counted
+runs use this project with two models: the strong one, for which the marks hold, and the smallest one, with the same marks. The
+pilots do not count. What is left of the money goes to a real and larger program.

@@ -8,7 +8,9 @@ python3 src/handbook.py report SITE [--today DAY]         the numbers for the of
 """
 # serves: D1
 import datetime
+import importlib
 import os
+import pkgutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -29,6 +31,16 @@ def one_page(path):
         sys.exit(str(e))
 
 
+def parts():
+    """The modules of Docutils that write something of the handbook."""
+    import docutils
+    for m in sorted(pkgutil.walk_packages(docutils.__path__, "docutils."), key=lambda m: m.name):
+        spec = m.module_finder.find_spec(m.name)
+        with open(spec.origin, encoding="utf-8") as f:
+            if "\ndef write(site, out, today):" in f.read():
+                yield importlib.import_module(m.name)
+
+
 def main(args):
     today = datetime.date.today()
     if "--today" in args:
@@ -37,23 +49,24 @@ def main(args):
         del args[at:at + 2]
     if len(args) == 1 and args[0].endswith(".rst"):
         return one_page(args[0])
-    from house import (archive, badges, card, check, confirm, feed, labels, letter, offline, overview, pages, poster, related,
-                       report, rota, search, sheet, sitemap, sms, source, speech, themes)
+    from docutils.parsers.rst import lint
+    from docutils.readers import site as sites
+    from docutils.utils import tally
+    from docutils.writers import plaintext
     if len(args) == 3 and args[0] == "build":
-        site = source.read(args[1])
-        for part in (pages, overview, search, sitemap, feed, sheet, card, archive, offline, badges, confirm, rota, labels, speech,
-                     poster, sms, related, themes):
+        site = sites.read(args[1])
+        for part in parts():
             part.write(site, args[2], today)
         return 0
     if len(args) == 2 and args[0] == "check":
-        faults = check.faults(source.read(args[1]), today)
+        faults = lint.faults(sites.read(args[1]), today)
         print("\n".join(faults) or "nothing to repair")
         return 1 if faults else 0
     if len(args) == 2 and args[0] == "mail":
-        print(letter.text(source.read(args[1]), today))
+        print(plaintext.text(sites.read(args[1]), today))
         return 0
     if len(args) == 2 and args[0] == "report":
-        print(report.text(source.read(args[1]), today))
+        print(tally.text(sites.read(args[1]), today))
         return 0
     sys.exit(__doc__)
 
