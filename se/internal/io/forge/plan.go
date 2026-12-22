@@ -319,15 +319,6 @@ func (d *Real) AddLabels(repo string, number int, labels []string) error {
 	return err
 }
 
-// RemoveLabel sends DELETE .../labels/{name} (MSG1.6 D5). A 404 is ErrNotFound: no issue, or no such label on it.
-func (d *Real) RemoveLabel(repo string, number int, label string) error {
-	_, _, status, err := d.do(http.MethodDelete, d.repoURL(repo, fmt.Sprintf("/issues/%d/labels/%s", number, url.PathEscape(label))), nil, "")
-	if status == http.StatusNotFound {
-		return fmt.Errorf("%s#%d label %s: %w", repo, number, label, issues.ErrNotFound)
-	}
-	return err
-}
-
 func (d *Real) Comment(repo string, number int, body string) error {
 	_, _, _, err := d.do(http.MethodPost, d.repoURL(repo, fmt.Sprintf("/issues/%d/comments", number)), map[string]any{"body": body}, "")
 	return err

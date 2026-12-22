@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 561
+most: 544
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -108,7 +108,6 @@ waiting:
       - internal/vc.Report.Short
       - internal/vc.Resume
   - {card: "WQ4.4 #2902", parts: [internal/private.List.Terms, internal/private.Load]}
-  - {card: "MSG1.10 #2790", parts: [internal/vc.Issues.Raw, internal/vc.Issues.Serve]}
   - card: "PG1.6 #2661"
     parts:
       - internal/pages/data.HoldsAll.Questions
