@@ -42,7 +42,8 @@ const (
 // the hub. Every command and hook asks it, and reads no file.
 type Owner struct {
 	x sio.IO
-	// told, when set, is called with the files of each batch that the owner checked, and with none when no more is due (tests).
+	// told, when set, is called with the files of each batch that the owner checked, and with none when no more is due of what
+	// it took in (tests).
 	told func(checked []string)
 
 	mu   sync.Mutex // guards what follows, and makes one run at a time
@@ -135,9 +136,11 @@ func (o *Owner) nudge() {
 func (o *Owner) work(stop <-chan struct{}) (ok bool) {
 	o.mu.Lock()
 	var err error
+	was := o.mark
 	if o.mark == "" || o.heard.Load() != any(o.mark) { // an index without a watcher gives a new mark at each ask
 		err = o.pull()
 	}
+	news := o.mark != was || len(o.due) > 0 // the start wakes the owner twice: the second wake brings nothing
 	o.mu.Unlock()
 	if err != nil {
 		return false // the index starts, and files/changed tells when it runs; or it cannot, and the ask of a command says why
@@ -149,14 +152,15 @@ func (o *Owner) work(stop <-chan struct{}) (ok bool) {
 		default:
 		}
 		o.mu.Lock() // an ask gets in between two batches
-		more, err = o.step()
+		more, err = o.step(news)
 		o.mu.Unlock()
 	}
 	return err == nil
 }
 
-// step checks a batch of the files that are due, and says whether more can be due. The caller holds o.mu.
-func (o *Owner) step() (more bool, err error) {
+// step checks a batch of the files that are due, and says whether more can be due. news says whether the work it ends
+// had something to take in. The caller holds o.mu.
+func (o *Owner) step(news bool) (more bool, err error) {
 	batch := make([]string, 0, passBatch)
 	for p := range o.due {
 		if batch = append(batch, p); len(batch) == passBatch {
@@ -169,7 +173,7 @@ func (o *Owner) step() (more bool, err error) {
 		err = cmp.Or(o.leave(), o.look())
 	}
 	o.tell(cmp.Or(err, o.failure()))
-	if len(batch) == 0 && o.told != nil {
+	if len(batch) == 0 && news && o.told != nil {
 		o.told(nil)
 	}
 	return len(batch) > 0, err
@@ -589,7 +593,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			if !o.x.Clock.Now().Before(until) {
 				return items.Record(RunName, Result{Due: len(o.due)})
 			}
-			if _, err := o.step(); err != nil {
+			if _, err := o.step(true); err != nil {
 				return nil, err
 			}
 		}

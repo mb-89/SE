@@ -30,6 +30,7 @@ type owned struct {
 	reads *countingFiles // what the owner and the commands read; the index has files of its own
 	src   *watch.Fake
 	told  chan []string
+	o     *Owner
 	slow  atomic.Bool // each batch takes as long as an ask for every file may take
 }
 
@@ -65,12 +66,13 @@ func (w *owned) start(x sio.IO) {
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	stop, err := own(&Owner{x: x, told: func(ps []string) {
+	w.o = &Owner{x: x, told: func(ps []string) {
 		if w.slow.Load() {
 			x.Clock.(*clock.Fake).Advance(allWait)
 		}
 		w.told <- ps
-	}}, p)
+	}}
+	stop, err := own(w.o, p)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -157,6 +159,17 @@ func TestOwnerFollowsAFile(t *testing.T) {
 		if got := w.reads.reads; len(got) != 1 || got["reqs/R7.md"] != 1 {
 			t.Errorf("the owner read %v; want the changed file, once", got)
 		}
+	}
+}
+
+// IT1.6: the start wakes the owner twice, by itself and by the first mark of the index. The second wake brings nothing, so
+// it does not say that the work on the next edit is done.
+func TestOwnerWokenForNothing(t *testing.T) {
+	w := newOwned(t, map[string]string{"docs/a.md": "A.\n"})
+	w.o.nudge()
+	time.Sleep(50 * time.Millisecond) // the owner takes the wake
+	if got := w.edit("docs/a.md", "B.\n"); !slices.Equal(got, []string{"docs/a.md"}) {
+		t.Errorf("the edit checked %v; want docs/a.md", got)
 	}
 }
 
