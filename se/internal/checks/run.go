@@ -222,7 +222,9 @@ func (t *checkRun) same(rule, id string) []string {
 	if len(ps) > 1 {
 		t.rests.git = true
 		if t.ages == nil {
-			t.ages = vc.FirstCommits(t.x.VCS)
+			var err error
+			t.ages, err = vc.FirstCommits(t.x.VCS)
+			t.miss(rule, err)
 		}
 	}
 	return vc.Oldest(t.ages, ps)

@@ -18,7 +18,7 @@ func TestAgentTakesAnID(t *testing.T) {
 	if isErr || !idForm.MatchString(strings.TrimSpace(text)) {
 		t.Fatalf("se_id: %q, error %v", text, isErr)
 	}
-	if taken, ok := vc.Taken(x.Files); !ok || !taken[strings.TrimSpace(text)] {
+	if taken, err := vc.Taken(x.Files); err != nil || !taken[strings.TrimSpace(text)] {
 		t.Errorf("the ledger does not hold %s", text)
 	}
 }

@@ -151,11 +151,15 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	return out, nil
 }
 
-// Taken gives the IDs of the ledger, and whether the ledger exists.
-func Taken(f sio.Files) (map[string]bool, bool) {
+// Taken gives the IDs of the ledger; nil when there is no ledger.
+func Taken(f sio.Files) (map[string]bool, error) {
 	b, err := f.Read(Ledger)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil, false
+		return nil, refuse("the ledger "+Ledger+" cannot be read: "+firstLine(err), "it holds the IDs that se id gave on this machine",
+			"check the folder .se of the project")
 	}
 	out := map[string]bool{}
 	for _, l := range strings.Split(string(b), "\n") {
@@ -163,7 +167,7 @@ func Taken(f sio.Files) (map[string]bool, bool) {
 			out[NormalID(l)] = true
 		}
 	}
-	return out, true
+	return out, nil
 }
 
 // NormalID gives id in its one written form: upper case, with I and L read as 1 and O as 0 in the body (U1).
@@ -287,7 +291,10 @@ func NewBranchIDs() *BranchIDs { return &BranchIDs{tips: map[string]bool{}, ids:
 // known gives the IDs that this machine knows outside its working tree, in their normal form: those that it gave
 // (Ledger) and those of the local branches. git is false where there is no repository, so no index and no branch.
 func known(w Workspace) (ids map[string]bool, git bool, err error) {
-	out, _ := Taken(w.Files)
+	out, err := Taken(w.Files)
+	if err != nil {
+		return nil, false, err
+	}
 	if out == nil {
 		out = map[string]bool{}
 	}
@@ -335,10 +342,13 @@ func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
 				b.ids[id] = true
 			}
 			if path.Ext(p) == ".md" && !here[p] {
-				if text, err := w.VCS.Show(tip, p); err == nil {
-					if id := frontID(text); id != "" {
-						b.ids[NormalID(id)] = true
-					}
+				text, err := w.VCS.Show(tip, p)
+				if err != nil && !errors.Is(err, sio.ErrNotFound) {
+					return refuse(p+" of the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
+						"check the branch with git log "+br)
+				}
+				if id := frontID(text); id != "" {
+					b.ids[NormalID(id)] = true
 				}
 			}
 		}
@@ -412,10 +422,16 @@ func Oldest(ages map[string]int, ps []string) []string {
 	return out
 }
 
-// FirstCommits gives each path the index of the first commit that holds it, oldest first.
-func FirstCommits(g sio.VersionControl) map[string]int {
+// FirstCommits gives each path the index of the first commit that holds it, oldest first; none before the first commit.
+func FirstCommits(g sio.VersionControl) (map[string]int, error) {
 	out := map[string]int{}
-	l, _ := g.Log("HEAD")
+	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
+		return out, nil
+	}
+	l, err := g.Log("HEAD")
+	if err != nil {
+		return nil, err
+	}
 	for i := len(l) - 1; i >= 0; i-- {
 		for _, p := range l[i].Files {
 			if _, ok := out[p]; !ok {
@@ -423,7 +439,7 @@ func FirstCommits(g sio.VersionControl) map[string]int {
 			}
 		}
 	}
-	return out
+	return out, nil
 }
 
 func rank(age map[string]int, p string) int {
@@ -460,15 +476,12 @@ func TakeAsk(w Workspace, ask msg.Message) ([]msg.Message, error) {
 func ItemID(b []byte) string { return frontID(b) }
 
 // TakenPrefix says whether id has the form of an ID that Take gives, of a prefix SE or the project knows.
-func TakenPrefix(f sio.Files, id string) bool {
+func TakenPrefix(f sio.Files, id string) (bool, error) {
 	pre, body, ok := strings.Cut(NormalID(id), "-")
 	if !ok || !prefixForm(pre) || !isBody(body) || len(body) < 5 {
-		return false
+		return false, nil
 	}
 	known, err := projectPrefixes(f)
-	if err != nil {
-		return false
-	}
 	_, ok = known[pre]
-	return ok
+	return ok, err
 }
