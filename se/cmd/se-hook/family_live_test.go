@@ -7,6 +7,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/real"
 )
 
 // R1 (MOD1.4, SE_REAL=1): the live path of the family findings/*. Two writers write their members on the real
@@ -30,7 +31,7 @@ func TestRealFamilyOnTheLivePath(t *testing.T) {
 	write("work", "work/state", kit.Load(t, "state/se-status.yaml")...)
 	write("checks", "findings/checks", kit.Load(t, "finding/a-link-that-names-no-item.yaml")...)
 	write("items", "findings/items", kit.Load(t, "finding/bad-yaml-in-f12.yaml")...)
-	out := r.http([]byte(`{"session_id":"s-1","cwd":"` + r.proj + `","hook_event_name":"SessionStart","source":"compact"}`))
+	out := r.http([]byte(`{"session_id":"s-1","cwd":` + real.JSON(r.proj) + `,"hook_event_name":"SessionStart","source":"compact"}`))
 	for _, rule := range []string{"links.missing", "items.unreadable"} {
 		if !strings.Contains(out, rule) {
 			t.Errorf("the restate after a compaction does not name %s of its member: %s", rule, out)

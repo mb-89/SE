@@ -44,7 +44,7 @@ func TestRealCallCost(t *testing.T) {
 		!strings.Contains(got, "git.force-push") || !strings.Contains(got, "se push") {
 		t.Errorf("a force push by HTTP: %s; want a deny with the remedy", got)
 	}
-	start := []byte(`{"session_id":"s-1","cwd":"` + r.proj + `","hook_event_name":"SessionStart","source":"startup"}`)
+	start := []byte(`{"session_id":"s-1","cwd":` + real.JSON(r.proj) + `,"hook_event_name":"SessionStart","source":"startup"}`)
 	if code, out, errs := r.send(start); code != 0 || errs != "" || !strings.Contains(out, `"systemMessage":"SE `+releases.This) {
 		t.Errorf("SessionStart: exit %d, stdout %q, stderr %q; want exit 0 and the notice that names SE", code, out, errs)
 	}

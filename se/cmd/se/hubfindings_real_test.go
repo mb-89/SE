@@ -37,10 +37,7 @@ func TestRealPortTakenShows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	se := filepath.Join(bin, "se")
-	if out, err := exec.Command("go", "build", "-o", se, "se/cmd/se").CombinedOutput(); err != nil {
-		t.Fatalf("go build se: %v\n%s", err, out)
-	}
+	se := real.Build(t, bin, "se", "se/cmd/se")
 	held, err := net.Listen("tcp", "127.0.0.1:0") // the other program on SE's port
 	if err != nil {
 		t.Fatal(err)
@@ -54,11 +51,12 @@ func TestRealPortTakenShows(t *testing.T) {
 	var env []string
 	for _, kv := range os.Environ() {
 		if k, _, _ := strings.Cut(kv, "="); k != hub.DirEnv && k != "XDG_RUNTIME_DIR" && k != "XDG_CONFIG_HOME" &&
-			k != "HOME" {
+			k != "HOME" && k != "APPDATA" && k != "USERPROFILE" {
 			env = append(env, kv)
 		}
 	}
-	env = append(env, "XDG_RUNTIME_DIR="+xdg, "XDG_CONFIG_HOME="+cfg, "HOME="+home)
+	env = append(env, "XDG_RUNTIME_DIR="+xdg, "XDG_CONFIG_HOME="+cfg, "HOME="+home,
+		"APPDATA="+cfg, "USERPROFILE="+home)
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: filepath.Join(xdg, "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{},
 			Clock: clock.Real{}}}

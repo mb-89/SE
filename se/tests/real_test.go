@@ -149,7 +149,9 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 			}
 		}
 		if err == nil {
-			_, err = sandbox.Reset(sandbox.Real(w.dir, bare, identity...))
+			o := sandbox.Real(w.dir, bare, identity...)
+			defer o.Close()
+			_, err = sandbox.Reset(o)
 		}
 	case "env":
 		m, _ := v.(map[string]any)

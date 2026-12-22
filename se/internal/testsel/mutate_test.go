@@ -187,7 +187,9 @@ func TestRealMutate(t *testing.T) {
 			t.Fatalf("git %v: %v %s", args, err, out)
 		}
 	}
-	x := sio.IO{Clock: clock.Real{}, Programs: programs.Real{Dir: dir}, VCS: &vcs.Real{Dir: dir},
+	g := &vcs.Real{Dir: dir}
+	t.Cleanup(func() { _ = g.Close() })
+	x := sio.IO{Clock: clock.Real{}, Programs: programs.Real{Dir: dir}, VCS: g,
 		Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}}}
 	o, err := Mutate(x, Ask{Names: []string{"a"}}, nil)
 	if err != nil || len(o.Notes) != 0 {

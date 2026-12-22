@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	sio "se/internal/io"
@@ -111,7 +112,7 @@ func proxy(t *testing.T, d string) string {
 			t.Fatal(err)
 		}
 	}
-	return "file://" + filepath.ToSlash(filepath.Join(d, "proxy"))
+	return "file:///" + strings.TrimPrefix(filepath.ToSlash(filepath.Join(d, "proxy")), "/") // C:/ has none
 }
 
 // D-4 (door, SE_REAL=1): the card's test on real Git and Go. A worktree from Setup gives no finding; each planted
