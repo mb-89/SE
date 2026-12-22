@@ -69,7 +69,7 @@ func TestProtocolFilePasses(t *testing.T) {
 // PS2.5 (C10): each other language is found by its extension, in any letter case.
 func TestEachLanguage(t *testing.T) {
 	for ext := range languages() {
-		if fs := check(t, map[string]string{"a b/x" + strings.ToUpper(ext): ""}); len(fs) != 1 {
+		if fs := check(t, map[string]string{"a b/x." + strings.ToUpper(ext): ""}); len(fs) != 1 {
 			t.Errorf("%s: %+v; want one finding", ext, fs)
 		} else {
 			valid(t, fs[0])

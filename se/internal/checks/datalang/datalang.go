@@ -48,11 +48,11 @@ type List struct {
 const format = "datalang/1"
 
 //go:embed list.yaml
-var own []byte
+var own string
 
 // SE gives the list of SE's own repository.
 func SE() List {
-	l, err := Load("se/internal/checks/datalang/list.yaml", own)
+	l, err := Load("se/internal/checks/datalang/list.yaml", []byte(own))
 	if err != nil {
 		panic(err) // the list is a part of the program
 	}
@@ -111,10 +111,10 @@ func Match(pattern, p string) bool {
 	return match(strings.Split(pattern, "/"), strings.Split(p, "/"))
 }
 
-// languages gives the other data languages by the extension of their files. CUE is SE's schema language (DEC-8a).
+// languages gives the other data languages by the extension of their files, with no dot. CUE is SE's schema language (DEC-8a).
 func languages() map[string]string {
-	return map[string]string{".toml": "TOML", ".json": "JSON", ".jsonl": "JSON", ".ndjson": "JSON", ".json5": "JSON", ".jsonc": "JSON",
-		".ini": "INI", ".cfg": "INI", ".conf": "INI", ".properties": "INI", ".xml": "XML", ".plist": "XML", ".csv": "CSV", ".tsv": "CSV", ".hcl": "HCL"}
+	return map[string]string{"toml": "TOML", "json": "JSON", "jsonl": "JSON", "ndjson": "JSON", "json5": "JSON", "jsonc": "JSON",
+		"ini": "INI", "cfg": "INI", "conf": "INI", "properties": "INI", "xml": "XML", "plist": "XML", "csv": "CSV", "tsv": "CSV", "hcl": "HCL"}
 }
 
 // Check gives a finding for each of the files paths of fsys that holds data in another language than YAML and that no
@@ -157,8 +157,8 @@ func Check(fsys fs.FS, paths []string, lists ...List) ([]msg.Finding, error) {
 
 // language gives the other data language of the file p, "" for none, and the line of its front matter.
 func language(fsys fs.FS, p string) (lang string, line int, err error) {
-	ext := strings.ToLower(path.Ext(p))
-	if ext != ".md" {
+	ext := strings.TrimPrefix(strings.ToLower(path.Ext(p)), ".")
+	if ext != "md" {
 		return languages()[ext], 0, nil
 	}
 	f, err := fsys.Open(p)
