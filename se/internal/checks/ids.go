@@ -48,7 +48,9 @@ func notTaken(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 func (t *checkRun) idState(x sio.IO) (map[string]bool, map[string]bool) {
 	if !t.idRead {
 		t.idRead = true
-		t.ledger, _ = vc.Taken(x.Files)
+		if t.ledger, _ = vc.Taken(x.Files); t.ledger == nil {
+			return nil, nil // nothing to check against, so Git is not asked what changed
+		}
 		ch, _, err := sinceHead(x.VCS)
 		t.miss("ids-002", err)
 		t.changed = map[string]bool{}
