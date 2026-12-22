@@ -57,6 +57,11 @@ parameters:
     core: true
     default: ""
     help: the project's name, as the status bar and se status show it; empty shows no name
+  - key: project.before
+    type: text
+    core: true
+    default: ""
+    help: the last commit before SE came into a project that was there already. The files of that commit keep their own form - SE's rules on prose, form lines and serves lines find nothing in them. se new sets it; empty is a project that began with SE
   - key: component.release-notes
     type: text
     default: "on"

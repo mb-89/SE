@@ -426,6 +426,9 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 			f.Rule, f.Path, f.Severity = proseRule, p, severity
 			found = append(found, f)
 		}
+		if len(found) > 0 && t.older(proseRule, p) {
+			found = []Finding{}
+		}
 	}
 	if t.se() {
 		if err := t.keep(p, []string{toolRule, proseRule}, found); err != nil {
@@ -442,6 +445,7 @@ type rule struct {
 	reads func(p string) bool
 	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
 	tree  bool                                                      // it asks the item index, or reads the tree
+	form  bool                                                      // it asks for a form of SE, which a file from before SE does not have (older)
 	whole bool                                                      // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
 }
 
@@ -450,15 +454,15 @@ func fileRules(formats map[string]string) []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
 	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
-		{id: "des-004", reads: contracts, find: noUsers},
-		{id: "se-002", reads: func(p string) bool { return formatOf(formats, p) != "" },
+		{id: "des-004", reads: contracts, find: noUsers, form: true},
+		{id: "se-002", form: true, reads: func(p string) bool { return formatOf(formats, p) != "" },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
 		{id: "doc-001", reads: md, find: brokenLinks},
 		{id: "tpl-001", reads: md, find: templateGap},
 		{id: "mod-001", reads: isCode, find: blockUse},
 		{id: "tst-003", reads: isCode, find: staleSuite},
 		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
-		{id: "tst-002", reads: contracts, find: untested, tree: true},
+		{id: "tst-002", reads: contracts, find: untested, tree: true, form: true},
 		{id: "ids-001", reads: md, find: duplicateID, tree: true},
 		{id: "ids-002", reads: md, find: notTaken, tree: true},
 	}
@@ -535,7 +539,11 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 		if !on {
 			continue
 		}
-		for _, f := range r.find(t.x, t, p, b) {
+		fs := r.find(t.x, t, p, b)
+		if len(fs) > 0 && r.form && t.older(r.id, p) {
+			continue
+		}
+		for _, f := range fs {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
 			found = append(found, f)
 		}

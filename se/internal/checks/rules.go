@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/state"
@@ -32,7 +34,8 @@ const (
 )
 
 // Modules reads `modules.yaml` (ST1.9): `format`, then `module:`, a list of modules in order. No file, or one that does
-// not read, gives sio.NotChecked: the project named no modules, and that is not the same as a project with none.
+// not read, gives sio.NotChecked: the project named no modules, and that is not the same as a project with none. Other tools
+// have a modules.yaml too: a file that reads and has neither key is theirs, and SE's own is missing.
 func Modules(f sio.Files) ([]Module, error) {
 	not := sio.NotChecked{Input: modulesPath, Remedy: "list the project's modules in " + modulesPath + " (format: " + modulesFormat + ")"}
 	b, err := f.Read(modulesPath)
@@ -45,6 +48,12 @@ func Modules(f sio.Files) ([]Module, error) {
 		Module []Module `yaml:"module"`
 	}
 	if not.Err = api.YAML(modulesPath, modulesFormat, b, &file); not.Err != nil {
+		var top any
+		err := yaml.Unmarshal(b, &top)
+		if keys, _ := top.(map[string]any); err == nil && top != nil && keys["format"] == nil && keys["module"] == nil {
+			return nil, sio.NotChecked{Input: "SE's list of the modules (" + modulesPath + " is of another tool)",
+				Remedy: "nothing to do while the project has no modules of SE; the rules can be switched off (se config set rule.<id>.on false --project --reason <why>)"}
+		}
 		return nil, not
 	}
 	return file.Module, nil
@@ -124,8 +133,11 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		_, in := ModuleOf(append(t.modules(""), t.elements()...), p)
 		return in
 	}
+	nothing := func() bool { // a project with no item has nothing to trace to
+		return len(t.modules("")) == 0 && len(t.elements()) == 0 && !t.anItem()
+	}
 	if code && to == nil {
-		if inModule() || len(t.modules("")) == 0 && len(t.elements()) == 0 && !t.anItem() { // a project with no item has nothing to trace to
+		if inModule() || nothing() || t.older("trc-001", p) {
 			return nil
 		}
 		return []Finding{{Cause: p + " has no serves line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"}}
@@ -137,6 +149,9 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		return nil
 	}
 	if code && len(comments(b, "traces")) == 0 && inModule() { // it names a use of a contract, and its module is its trace
+		return nil
+	}
+	if !slices.ContainsFunc(to, vc.ItemForm) && (code && nothing() || t.older("trc-001", p)) { // words that are no trace: serves: static files
 		return nil
 	}
 	cause, remedy := name+" traces to nothing", "name an existing item in its traces"

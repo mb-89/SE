@@ -35,8 +35,10 @@ type checkRun struct {
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
-	missed  []Missed // the rules that could not do their work on the file in work
-	broken  error    // an input that is there and cannot be read: the run gives no answer
+	// noBefore is why the commit before SE cannot be read
+	noBefore error
+	missed   []Missed // the rules that could not do their work on the file in work
+	broken   error    // an input that is there and cannot be read: the run gives no answer
 }
 
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
@@ -52,9 +54,10 @@ type project struct {
 	mods0    []Module
 	modsErr  error
 	modsRead bool
-	model    []state.Step // the process model; none when it cannot be read
-	read     bool         // model is read
-	some     *bool        // whether the project holds an item; nil while nobody asked
+	model    []state.Step    // the process model; none when it cannot be read
+	read     bool            // model is read
+	some     *bool           // whether the project holds an item; nil while nobody asked
+	before   map[string]bool // the files of the commit before SE came into the project; nil while nobody asked
 }
 
 // rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
@@ -227,6 +230,37 @@ func (t *checkRun) anItem() bool {
 		t.some = &some
 	}
 	return *t.some
+}
+
+// set gives the text of a setting of the project; "" for none.
+func (t *checkRun) set(key string) string {
+	v, _ := state.Read(t.x, state.Schema{key: ""}, "").Get(key)
+	text, _ := v.Value.(string)
+	return text
+}
+
+// older says whether the project held the file p before SE came into it (the setting project.before): such a file keeps its
+// own form, so the rule finds nothing there. A commit that is not here, as in a shallow clone, is a miss of the rule.
+func (t *checkRun) older(rule, p string) bool {
+	if t.before == nil && t.noBefore == nil {
+		t.before = map[string]bool{}
+		if id := t.set(state.BeforeKey); id != "" {
+			ps, err := t.x.VCS.Files(id)
+			if err != nil {
+				t.before, t.noBefore = nil, sio.NotChecked{Input: "the commit " + id + " of " + state.BeforeKey,
+					Remedy: "git fetch --unshallow brings an old commit; or correct " + state.BeforeKey + " in " + sio.ProjectFile}
+			}
+			for _, p := range ps {
+				t.before[p] = true
+			}
+		}
+	}
+	if t.noBefore != nil {
+		t.rests.git = true // a fetch can bring it
+		t.miss(rule, t.noBefore)
+		return true
+	}
+	return t.before[p]
 }
 
 // same gives the items that name id, the oldest first by their first commit, when they are two or more; for rule.
