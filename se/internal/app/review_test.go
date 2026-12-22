@@ -78,7 +78,7 @@ func TestSizeOfAReview(t *testing.T) {
 	} {
 		x, write := threePassed(t)
 		write(c.path, c.text)
-		model, err := state.Model(x.Files)
+		model, err := state.Model(x.Files, x.VCS)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +94,7 @@ func TestSizeOfAReview(t *testing.T) {
 	}
 	x, write := gates(t, map[string]string{}) // a gate that was never passed has no smaller review
 	write("ch5/a/a.md", "the text of the chapter")
-	model, _ := state.Model(x.Files)
+	model, _ := state.Model(x.Files, x.VCS)
 	for _, g := range model {
 		if _, ok, err := reviewOf(x, g); ok || err != nil {
 			t.Errorf("%s was never passed: %v %v", g.ID, ok, err)
@@ -149,7 +149,7 @@ func TestLateChangeIsReviewedAtEachGate(t *testing.T) {
 	}
 	write("ch3/gate/r.md", "The review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the second reviewer\n")
 	refuses(t, x, "y\n", "gate-3", `has no part "Change since `, "F1 changed since your verdict")
-	model, _ := state.Model(x.Files)
+	model, _ := state.Model(x.Files, x.VCS)
 	i := 0
 	for model[i].ID != "gate-3" {
 		i++

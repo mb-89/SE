@@ -95,7 +95,7 @@ func brief(x sio.IO, s state.Step, early bool) string {
 	if !s.Gate || early {
 		return ""
 	}
-	r, _ := process.ProjectGuidance(x.Files) // a process that does not load gives no brief, and se state says why
+	r, _ := process.ProjectGuidance(x.Files, x.VCS) // a process that does not load gives no brief, and se state says why
 	b, err := process.BriefOf(r, s.ID)
 	if err != nil {
 		return ""
@@ -124,16 +124,8 @@ func passed(x sio.IO, s state.Step, a cli.Answer) cli.Answer {
 	if a.Kind != cli.Done || !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" }) {
 		return a
 	}
-	o, err := checks.Open(x)
-	if err != nil {
-		return a.Warn("cannot read the findings of the tests ("+err.Error()+")", "se test")
-	}
-	for _, f := range o.Findings {
-		if testsel.Waits(f.Rule) {
-			if err := checks.Resolve(x, f.Rule, f.Path); err != nil {
-				return a.Warn("cannot close the findings of the tests ("+err.Error()+")", "se test")
-			}
-		}
+	if err := testsel.AllPass(x); err != nil {
+		return a.Warn("cannot close the findings of the tests ("+err.Error()+")", "se test")
 	}
 	return a
 }

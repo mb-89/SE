@@ -80,7 +80,7 @@ func serveVerdict(p sio.HubPort, x sio.IO) (stop func(), err error) {
 		}
 		gate, _ := r.Args["gate"].(string)
 		word, _ := r.Args["verdict"].(string)
-		model, err := state.Model(x.Files)
+		model, err := state.Model(x.Files, x.VCS)
 		if err != nil {
 			return nil, err
 		}

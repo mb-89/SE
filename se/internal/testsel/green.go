@@ -142,7 +142,7 @@ func lostFiles(els []Element, files []string) []string {
 // the test of an integration test passes on it. run is what the tests of the push gave, and own says that the test command of the project
 // passed. It gives nothing for a project that lists no elements, or for a push that is no green point.
 func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []checks.Finding, notes []cli.Note, err error) {
-	steps, _ := state.Model(x.Files) // none when the model cannot be read: that has a finding of its own
+	steps, _ := state.Model(x.Files, x.VCS) // none when the model cannot be read: that has a finding of its own
 	at, arch := holdWith(steps, "Files", "Uses")
 	_, tests := holdWith(steps, "Test", "Needs")
 	if arch.Items == nil || tests.Items == nil {

@@ -19,7 +19,7 @@ import (
 
 // reviewOf gives the review of the gate g after a late change; false for a gate that was never passed.
 func reviewOf(x sio.IO, g state.Step) (state.Review, bool, error) {
-	model, err := state.Model(x.Files)
+	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
 		return state.Review{}, false, err
 	}

@@ -18,7 +18,6 @@ const commandKey = "tests.command"
 
 const (
 	commandGreen  = resultsDir + "command.green.txt"  // the command and the code that it passed on last
-	commandSaid   = resultsDir + "command.said.txt"   // the version of SE that told that the project declares none
 	commandOutput = resultsDir + "command.output.txt" // what it printed when it failed last
 )
 
@@ -96,24 +95,58 @@ func greenKey(code, command string) []byte { return []byte(code + " " + command 
 // SetCommand is the command with which a person declares it.
 const SetCommand = `se config set tests.command "<command>" --project --reason "<why>"`
 
-// Unproven says that a changed code file has no test run behind it: SE has no runner for its language here, or found no
-// test, and the project declares no command. "" when the tests ran, or no code changed.
+// Unproven says why a changed code file has no test run behind it: a tool that did not run, a language that SE has no runner
+// for, or no test at all; the project declares no command that would stand for them. "" when the tests ran, or no code
+// changed. Each push says it: a check that did not run must not look like one that passed.
 func (o Outcome) Unproven(changed []string) string {
 	if !slices.ContainsFunc(changed, func(p string) bool { return language(p) != "" }) || o.Total > 0 && o.silent() == "" {
 		return ""
 	}
-	return "the project's own tests did not run: it declares no test command" + o.silent()
+	var why []string
+	for _, f := range o.failed {
+		why = append(why, f.cause)
+	}
+	for _, l := range o.none {
+		why = append(why, noRunnerFor+l)
+	}
+	if len(why) == 0 {
+		why = []string{"SE found none, and the project declares no test command"}
+	}
+	which := "the tests"
+	if o.Total > 0 {
+		which = "some tests"
+	}
+	return which + " did not run: " + strings.Join(why, "; ")
 }
 
-// Once says whether SE tells of the missing command now: once per project and version of SE, on each machine.
-func Once(x sio.IO) (bool, error) { return once(x, commandSaid) }
-
-// once is Once for what the file said remembers.
+// once says whether SE tells of something now: once per project and version of SE, on each machine. The file said remembers.
 func once(x sio.IO, said string) (bool, error) {
 	if was, err := x.Files.Read(said); err == nil && string(was) == state.Version+"\n" {
 		return false, nil
 	}
 	return true, x.Files.Write(said, []byte(state.Version+"\n"), owner)
+}
+
+// Said is what a push says of the run: what passed, or that nothing ran, with the reason when the tests passed before; and
+// what waits for the release suite.
+func (o Outcome) Said() string {
+	said := "no test ran" + o.stillPassed()
+	if o.Selected > 0 {
+		said = fmt.Sprintf("%d of %d selected tests pass", o.Passed, o.Selected)
+	}
+	if left := o.suiteLeft(); left != "" {
+		said += ", " + left
+	}
+	return said
+}
+
+// suiteLeft tells the suite-only tests that the run left out; "" for none.
+func (o Outcome) suiteLeft() string {
+	n := len(o.SuiteOnly)
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test"))
 }
 
 // Quiet gives the notes of the run without those of the languages that did not run: the test command stands for them.

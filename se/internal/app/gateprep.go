@@ -222,7 +222,7 @@ func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, erro
 
 // backlogged gives the items of the project that are in the backlog.
 func backlogged(x sio.IO) ([]state.Item, error) {
-	model, err := state.Model(x.Files)
+	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, err
 	}

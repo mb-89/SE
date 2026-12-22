@@ -46,7 +46,7 @@ type Status struct {
 // Work queue derives the states (WQ1.1, se/internal/work/state); a trailer that names a step the model does not know
 // is not counted, and Found holds the warning finding that names it. It writes nothing.
 func ReadStatus(x sio.IO) (Status, error) {
-	model, err := Model(x.Files)
+	model, err := Model(x.Files, x.VCS)
 	if err != nil {
 		return Status{}, err
 	}
@@ -65,7 +65,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 		st.Next = &st.Model[i]
 	}
 	st.Missing, st.Waits, st.Judge, st.Verdicts, st.Gate = ws.Missing, ws.Waits, ws.Judge, ws.Verdicts, ws.Gate
-	st.Size = process.SizeOf(x.Files)
+	st.Size = process.SizeOf(x.Files, x.VCS)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
 	}

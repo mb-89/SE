@@ -108,7 +108,7 @@ func (t *checkRun) layers(chat string) state.Layers {
 func (t *checkRun) steps() []state.Step {
 	if !t.project.read {
 		t.project.read = true
-		t.model, _ = state.Model(t.x.Files)
+		t.model, _ = state.Model(t.x.Files, t.x.VCS)
 	}
 	return t.model
 }
