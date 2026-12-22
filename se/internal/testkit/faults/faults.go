@@ -104,7 +104,7 @@ func (g git) CommitEmpty(message string, trailers sio.Trailers) (r0 string, err 
 	return g.VersionControl.CommitEmpty(message, trailers)
 }
 
-func (g git) Stash() (r0 bool, err error) {
+func (g git) Stash() (err error) {
 	if err = g.d.fails("Stash"); err != nil {
 		return
 	}

@@ -41,9 +41,9 @@ func (e *ended) write(name string, do func()) {
 	}
 }
 
-func (e *ended) Stash() (ok bool, err error) {
-	e.write("stash", func() { ok, err = e.Fake.Stash() })
-	return ok, err
+func (e *ended) Stash() (err error) {
+	e.write("stash", func() { err = e.Fake.Stash() })
+	return err
 }
 
 func (e *ended) Unstash() (err error) {

@@ -59,7 +59,7 @@ func pushed(x sio.IO, g *vcs.Fake, a cli.Answer, remote bool) error {
 	if _, ok, err := state.ReadUnderWay(x.Files); ok || err != nil {
 		return errors.New("the record stays")
 	}
-	if _, err := g.Stash(); err != nil {
+	if err := g.Stash(); err != nil {
 		return err
 	}
 	if err := errors.Join(g.Unstash(), g.Unstash()); !errors.Is(err, sio.ErrNotFound) {

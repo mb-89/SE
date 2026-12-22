@@ -255,6 +255,15 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if _, err := f.Head(".se/op.log", "x", "work"); err == nil {
 			t.Fatal("head by another element passed")
 		}
+		if _, err := f.Head(".se/op.log", "two\nlines", "learn"); err == nil {
+			t.Fatal("a first line of two lines passed")
+		}
+		if err := f.Write(".se/op.log", nil, "learn"); err != nil {
+			t.Fatal(err)
+		}
+		if first, err := f.Head(".se/op.log", "other", "learn"); err != nil || first != "" {
+			t.Fatalf("a file with nothing in it: %q %v", first, err)
+		}
 	})
 	t.Run("update: updates at the same time lose no change", func(t *testing.T) {
 		f, _ := make(t)
@@ -394,6 +403,13 @@ func TestRealPrivateModes(t *testing.T) {
 	}
 	if err := f.Write("c", []byte("x"), "hub"); err == nil {
 		t.Error("a file nobody owns was written")
+	}
+	open := Real{Root: filepath.Join(filepath.Dir(dir), "project"), Rules: Rules{Owners: owned()}} // a file of the project is for all
+	if err := open.Write("modules.yaml", nil, "checks"); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := os.Stat(filepath.Join(open.Root, "modules.yaml")); err != nil || st.Mode().Perm() != 0o644 {
+		t.Errorf("a file of the project: %v %v", st, err)
 	}
 }
 

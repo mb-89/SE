@@ -654,15 +654,9 @@ func folder(dir string) error {
 // aside is the name of the entry that Stash makes: the working trees of a repository share one list, so it names the tree.
 func (r *Real) aside() string { return "se: put aside in " + r.Dir }
 
-// Stash: see sio.VersionControl. It compares refs/stash before and after: git stash push makes no entry when there is no
-// change.
-func (r *Real) Stash() (bool, error) {
-	before, _ := r.git("", "rev-parse", "-q", "--verify", "refs/stash")
-	if _, err := r.git("", append([]string{"stash", "push", "-q", "-m", r.aside()}, r.all()...)...); err != nil {
-		return false, err
-	}
-	after, _ := r.git("", "rev-parse", "-q", "--verify", "refs/stash")
-	return after != before, nil
+// Stash: see sio.VersionControl. git stash push makes no entry when there is no change.
+func (r *Real) Stash() error {
+	return r.run("", append([]string{"stash", "push", "-q", "-m", r.aside()}, r.all()...)...)
 }
 
 // Unstash: see sio.VersionControl. --index gives back what was staged as staged. ErrNotFound: nothing is put aside. Any
