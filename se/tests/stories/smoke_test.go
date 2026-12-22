@@ -1,6 +1,8 @@
 package stories
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -137,6 +139,28 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 	}
 }
 
+// /se:new, typed by the person, makes the project in the open session: no turn of the agent runs. The session then keeps
+// notes there, and the MCP server knows its session: the note is found under it.
+func TestTypedNewMakesTheProject(t *testing.T) {
+	t.Parallel()
+	m := installed(t)
+	dir := folder(t, m, "typed")
+	a := newStandIn(t, m, dir, nil)
+	defer a.End(t)
+	if out, refused := a.mcp.call(t, "se_note", map[string]any{"text": "too early"}); !refused || !strings.Contains(out, "no SE project") {
+		t.Errorf("se_note in a folder with no project: refused %v %s", refused, out)
+	}
+	a.Say(t, 1, "/se:new brake-test-rig")
+	if last := a.Log()[len(a.Log())-1]; last.Kind != "answer" || !strings.Contains(last.Text, "new SE project brake-test-rig in this folder") {
+		t.Fatalf("/se:new: %+v", last)
+	}
+	out, refused := a.mcp.call(t, "se_note", map[string]any{"text": "the pump is loud"})
+	id := regexp.MustCompile(`n-[0-9a-f]{12}`).FindString(out)
+	if want := noteID(a.chat, "the pump is loud"); refused || id != want {
+		t.Errorf("se_note: refused %v %s; want the note %s of this session", refused, out, want)
+	}
+}
+
 // Two sessions and a shell in one project get one answer each from the one daemon, and see each other's work.
 func TestTwoSessionsShareOneAnswer(t *testing.T) {
 	t.Parallel()
@@ -169,4 +193,10 @@ func TestTwoSessionsShareOneAnswer(t *testing.T) {
 			t.Errorf("the hubs of the machine: %q; want one", out)
 		}
 	}
+}
+
+// noteID is the id that SE gives a note: it holds the session and the text (LN1.1 N3).
+func noteID(session, text string) string {
+	sum := sha256.Sum256([]byte(session + "\n" + text))
+	return "n-" + hex.EncodeToString(sum[:])[:12]
 }
