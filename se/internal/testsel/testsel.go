@@ -323,7 +323,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
-		if _, none := x.VCS.Head("HEAD"); errors.Is(none, sio.ErrNotFound) && state.InRepo(x.VCS) {
+		if _, none := x.VCS.Tip("HEAD"); errors.Is(none, sio.ErrNotFound) && state.InRepo(x.VCS) {
 			return cli.Refuse("the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
 		}
 		return cli.Refuse(err.Error(), "run se test in a Git repository with a commit")
@@ -565,18 +565,18 @@ func (o Outcome) FailedIDs() []string {
 // treeOf names the tree the tests run on: HEAD's commit, and with changes the hash of the changed paths and their
 // bytes.
 func treeOf(x sio.IO, changed []string) (string, error) {
-	head, err := x.VCS.Head("HEAD")
+	head, err := x.VCS.Tip("HEAD")
 	if err != nil {
 		return "", err
 	}
 	if len(changed) == 0 {
-		return head.ID, nil
+		return head, nil
 	}
 	sum, err := filesHash(x.Files, changed)
 	if err != nil {
 		return "", err
 	}
-	return head.ID + "-" + sum[:12], nil
+	return head + "-" + sum[:12], nil
 }
 
 // filesHash is the hash of the files, each by its path and bytes; a file that is gone counts as empty, and so does a

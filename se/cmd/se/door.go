@@ -61,7 +61,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 				return p, true
 			}
 			if !seen {
-				at := vcs.At(cwd)
+				at := vcs.In(h.Memory, cwd)
 				if top, seen = at.Dir, at.Known(); seen {
 					mu.Lock()
 					tops[cwd] = top
