@@ -22,7 +22,7 @@ var nine = time.Date(2026, 1, 8, 9, 0, 0, 0, time.UTC)
 // retroWorld is a project in memory with one commit, at nine o'clock.
 func retroWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *harness.Fake, *clock.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Home: "/root"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	c := clock.NewFake(nine)
@@ -284,5 +284,31 @@ func TestRetroBuildsThePage(t *testing.T) {
 	exit = 1
 	if r := mustRetro(t, x, Ask{}); r.Page != "" || !strings.Contains(r.Text, "obs-document failed: broken vault") {
 		t.Errorf("a failure: %+v", r)
+	}
+}
+
+// The report names no home folder and no private term: obs refuses a page with the first, and the page may be sent on.
+func TestRetroHidesTheHomeFolder(t *testing.T) {
+	x, tree, _, h, _ := retroWorld(t)
+	x.Home = "/root"
+	_ = tree.Seed("/root/.se/private.local", []byte("secretproject\n"))
+	call := func(id, cmd, at string) string {
+		return `{"type":"assistant","timestamp":"2026-01-08T08:0` + at + `:00Z","message":{"content":[{"type":"tool_use","id":"` + id + `","name":"Bash","input":{"command":"` + cmd + `"}}]}}`
+	}
+	h.Chats["c1"] = []string{call("a", "make /root/x secretproject", "0"),
+		`{"type":"user","timestamp":"2026-01-08T08:01:00Z","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true,"content":"PreToolUse:Bash hook error: a.b: /root/.config is outside, /rooted is not"}]}}`}
+	r := mustRetro(t, x, Ask{})
+	names, err := tree.List(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range names {
+		b, _ := tree.Read(r.Dir + "/" + n)
+		if s := strings.ReplaceAll(string(b), "/rooted", ""); strings.Contains(s, "/root") || strings.Contains(s, "secretproject") {
+			t.Errorf("%s holds the home folder or a private term:\n%s", n, b)
+		}
+	}
+	if b, _ := tree.Read(r.Dir + "/guards.md"); !strings.Contains(string(b), "~/.config is outside, /rooted is not") {
+		t.Errorf("the guard's words:\n%s", b)
 	}
 }

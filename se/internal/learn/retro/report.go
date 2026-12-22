@@ -199,7 +199,11 @@ func (b *book) overhaul(o Overhaul) []note {
 				if h.Reach >= 0 {
 					reach = fmt.Sprintf("%.0f %%", h.Reach*100)
 				}
-				rows = append(rows, []string{code(h.File), reach, fmt.Sprint(h.Commits), fmt.Sprint(h.Cards), h.Finding})
+				row := []string{code(h.File), h.Finding}
+				if k.kind == Central { // its reach and its cards make it central; a copy or an old name is one at any reach
+					row = []string{code(h.File), reach, fmt.Sprint(h.Commits), fmt.Sprint(h.Cards), h.Finding}
+				}
+				rows = append(rows, row)
 			}
 		}
 		s.WriteString("\n## " + k.title + "\n\n")
@@ -207,7 +211,11 @@ func (b *book) overhaul(o Overhaul) []note {
 			s.WriteString(k.none + "\n")
 			continue
 		}
-		s.WriteString(b.table(strings.ReplaceAll(strings.ToLower(k.title), " ", "-"), []string{"File", "Reach", "Commits", "Cards", "Finding"}, rows))
+		head := []string{"File", "Finding"}
+		if k.kind == Central {
+			head = []string{"File", "Reach", "Commits", "Cards", "Finding"}
+		}
+		s.WriteString(b.table(strings.ReplaceAll(strings.ToLower(k.title), " ", "-"), head, rows))
 	}
 	out := []note{{slug: "central-files", title: "Central files, copies and old names", body: s.String()}}
 	if len(o.Principles) == 0 {

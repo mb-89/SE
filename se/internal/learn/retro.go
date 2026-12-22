@@ -682,7 +682,7 @@ func store(x sio.IO, r retro.Report, now time.Time) (Retro, error) {
 	out := Retro{Report: r, Dir: fmt.Sprintf("%s/retro-%d", retrosDir, r.Number)}
 	files := retro.Vault(r)
 	for _, p := range slices.Sorted(maps.Keys(files)) {
-		text, _ := list.Scrub(files[p])
+		text, _ := list.Scrub(hideHome(files[p], x.Home))
 		if err := x.Files.Write(out.Dir+"/"+p, []byte(text), owner); err != nil {
 			return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, p, err)
 		}
@@ -696,9 +696,17 @@ func store(x sio.IO, r retro.Report, now time.Time) (Retro, error) {
 	if err != nil {
 		return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, recordFile, err)
 	}
-	line, _ := list.Scrub(retro.BottomLine(r))
+	line, _ := list.Scrub(hideHome(retro.BottomLine(r), x.Home))
 	out.Text = fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, line, how)
 	return out, nil
+}
+
+// hideHome writes ~ for the person's home folder: obs refuses a page that names it.
+func hideHome(text, home string) string {
+	if len(home) < 2 {
+		return text
+	}
+	return regexp.MustCompile(regexp.QuoteMeta(home)+`\b`).ReplaceAllString(text, "~")
 }
 
 // The files that obs makes of the vault.
