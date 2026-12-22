@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"se/internal/io/programs"
+	"se/internal/io/releases"
 )
 
 // RUNME.cmd is the same file in every tool, and its own repository tests it (C14). These tests hold what SE adds: the
@@ -77,6 +78,13 @@ func TestTheSectionStartsSE(t *testing.T) {
 	}
 	dirs := strings.Fields(string(cache))
 	home := t.TempDir()
+	run := func(args string) (string, int) {
+		x := exec.Command("sh", append([]string{filepath.Join(top, scriptName)}, strings.Fields(args)...)...)
+		x.Dir = t.TempDir()
+		x.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "GOCACHE="+dirs[0], "GOMODCACHE="+dirs[1], "RUNME_NO_CHECK=1")
+		out, _ := x.CombinedOutput()
+		return string(out), x.ProcessState.ExitCode()
+	}
 	for _, c := range []struct {
 		args, want string
 		exit       int
@@ -87,13 +95,31 @@ func TestTheSectionStartsSE(t *testing.T) {
 		{"setup repair", "SE is not installed; remedy: RUNME setup install", 2},
 		{"setup remove", "RUNME setup remove takes one component or --all", 2},
 		{"setup remove --all", "removed every SE component", 0},
+		{"--runme setup", "no SE component installed", 0},
 	} {
-		x := exec.Command("sh", append([]string{filepath.Join(top, scriptName)}, strings.Fields(c.args)...)...)
-		x.Dir = t.TempDir()
-		x.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "GOCACHE="+dirs[0], "GOMODCACHE="+dirs[1], "RUNME_NO_CHECK=1")
-		out, _ := x.CombinedOutput()
-		if x.ProcessState.ExitCode() != c.exit || !strings.Contains(string(out), c.want) {
-			t.Errorf("RUNME %s: exit %d, %q; want exit %d and %q", c.args, x.ProcessState.ExitCode(), out, c.exit, c.want)
+		if out, exit := run(c.args); exit != c.exit || !strings.Contains(out, c.want) {
+			t.Errorf("RUNME %s: exit %d, %q; want exit %d and %q", c.args, exit, out, c.exit, c.want)
+		}
+	}
+	// RUNME's own update ends with --runme setup. The installed SE is then the old build, and the person learns the second
+	// command. A start of SE says nothing of it, and a lockfile that does not read stops no update.
+	lock := filepath.Join(home, ".se", "apm.lock")
+	if err := os.MkdirAll(filepath.Dir(lock), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const upgrade = "RUNME setup upgrade installs them"
+	for _, c := range []struct{ lock, want string }{
+		{`{"format": "apm-lock/1", "se": "` + releases.This + `", "components": {}, "files": {}}`, "-> another build of it; " + upgrade},
+		{`{`, "RUNME setup repair"},
+	} {
+		if err := os.WriteFile(lock, []byte(c.lock), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if out, exit := run("--runme setup"); exit != 0 || !strings.Contains(out, c.want) {
+			t.Errorf("RUNME --runme setup with the lockfile %s: exit %d, %q; want exit 0 and %q", c.lock, exit, out, c.want)
+		}
+		if out, _ := run("--help"); !strings.HasPrefix(out, "usage: se ") {
+			t.Errorf("a start of SE with the lockfile %s: %q", c.lock, out)
 		}
 	}
 	for _, p := range []string{"runme", "se", "se-hook"} {

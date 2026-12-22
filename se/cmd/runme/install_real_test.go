@@ -15,6 +15,24 @@ import (
 	"se/internal/testkit/real"
 )
 
+// The agent that SE starts gets SE's environment. What RUNME.cmd sets for the way from Git's bash to SE is not in it.
+func TestTheAgentGetsNoSwitchOfRunme(t *testing.T) {
+	own := []string{"MSYS_NO_PATHCONV", "MSYS2_ARG_CONV_EXCL"}
+	for _, k := range own {
+		t.Setenv(k, "*")
+	}
+	t.Setenv("SE_TEST_MINE", "x=y")
+	env := environment()
+	if env["SE_TEST_MINE"] != "x=y" {
+		t.Errorf("a variable of the person: %q", env["SE_TEST_MINE"])
+	}
+	for _, k := range own {
+		if _, there := os.LookupEnv(k); there || env[k] != "" {
+			t.Errorf("%s is still there", k)
+		}
+	}
+}
+
 // CI1.1 (SE_REAL=1), the install on the live path, as the Windows runner runs it for HUB1.10 and HUB1.12: install a
 // build, start the hub from it, install another build of the same release while the hub runs. The install
 // succeeds; on Windows the running se.exe moved aside to se.exe.old; the daemon hands over to the new build, and

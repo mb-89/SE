@@ -51,3 +51,26 @@ func TestMarkOf(t *testing.T) {
 		t.Error("a repository with no se.yaml is a project")
 	}
 }
+
+// Lines at the end of a se.yaml count only when a reader finds their keys, and the rest of the file stays (C13).
+func TestAddKeys(t *testing.T) {
+	const add = "ids.prefixes.QA: quality\n"
+	for old, want := range map[string]string{
+		"":                         add,
+		"{}":                       add,
+		"# mine\n{}\n":             "# mine\n" + add,
+		"# mine\n{ } # none\n":     "# mine\n# none\n" + add,
+		"---\r\n{}\r\n":            "---\r\n" + add,
+		"a: {}\nb: |\n  {}":        "a: {}\nb: |\n  {}\n" + add,
+		"a: [broken\n":             "a: [broken\n" + add,
+		"{a: 1}\n":                 "",
+		"--- {}\n":                 "",
+		"a: 1\n...\n":              "",
+		"ids.prefixes.QA: other\n": "",
+	} {
+		got, err := AddKeys([]byte(old), add)
+		if string(got) != want || (err != nil) != (want == "") {
+			t.Errorf("%q: %q, %v; want %q", old, got, err, want)
+		}
+	}
+}

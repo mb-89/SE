@@ -24,12 +24,7 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	env := map[string]string{}
-	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			env[k] = v
-		}
-	}
+	env := environment()
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := runme.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened))
 	for _, g := range opened {
@@ -38,13 +33,26 @@ func main() {
 	os.Exit(code)
 }
 
+// environment gives the environment that SE was given, and takes out of it what RUNME.cmd set for its own way to this
+// program: on Windows these two stop the bash from making a path of a word such as /x. The agent that SE starts must not
+// get them: its own bash would hand /c/... to a Windows program as it is.
+func environment() map[string]string {
+	for _, k := range []string{"MSYS_NO_PATHCONV", "MSYS2_ARG_CONV_EXCL"} {
+		osdoor.Real{}.Forget(k)
+	}
+	env := map[string]string{}
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	return env
+}
+
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder, as se main
 // builds them. The installed SE is ~/.se (C01).
 func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
-	home := env["HOME"]
-	if home == "" {
-		home = env["USERPROFILE"]
-	}
+	home := sio.Home(env)
 	install, top := home+"/.se", vcs.Top(dir)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	vc := &vcs.Real{Dir: top, Local: owned.Local}

@@ -14,7 +14,8 @@ import (
 // queue that se-flow saved on this machine.
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
-		return start(&Module{Files: files.Real{Root: top, Clock: clock.Real{}}, Queue: savedQueue(h.Env, func() string { return originOf(top) })}, top, hb)
+		return start(&Module{Files: files.Real{Root: top, Clock: clock.Real{}}, Queue: savedQueue(h.Env,
+			func() string { return gitSettings(top) }, func() (string, error) { return originOf(top) })}, top, hb)
 	})
 	return func() {}, nil
 }

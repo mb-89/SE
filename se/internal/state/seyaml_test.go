@@ -93,7 +93,7 @@ func TestNewWritesSeYaml(t *testing.T) {
 // C13: se new in a repository whose se.yaml is of another tool, or older than the mark, adds the key project: and keeps
 // the rest. A second se new changes nothing.
 func TestNewMarksASeYaml(t *testing.T) {
-	for _, old := range []string{"", "{}\n", "runme:\n  run: x # mine", "# older\nlearn.retro_every: 10\n"} {
+	for _, old := range []string{"", "{}\n", "# my project\n{}\n", "# my project\n\n{ } # none yet\n# end", "---\n{}\n", "runme:\n  run: x # mine", "# older\nlearn.retro_every: 10\n"} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/Demo: x"})
 		g := vcs.NewFake(tree)
 		g.Init("main")
@@ -105,11 +105,57 @@ func TestNewMarksASeYaml(t *testing.T) {
 		b, _ := tree.Read("se.yaml")
 		got, probs := st.ParseProject(b)
 		if sio.MarkOf(b) != sio.Marked || got["project.name"].Value != "Demo: x" || len(probs) > 0 ||
-			old != "{}\n" && !strings.HasPrefix(string(b), old) {
+			!strings.Contains(old, "}") && !strings.HasPrefix(string(b), old) || strings.Count(string(b), "#") != strings.Count(old, "#") {
 			t.Errorf("%q: se.yaml %q %v", old, b, probs)
 		}
 		if a := New(x, nil); !strings.Contains(a.Result, "nothing is missing") {
 			t.Errorf("%q: the second se new: %+v", old, a)
+		}
+	}
+}
+
+// C13: where the lines of the key project: would not be read, or would break the file, se new refuses and writes nothing.
+func TestNewRefusesASeYamlItCannotMark(t *testing.T) {
+	for _, old := range []string{"learn.retro_every: 10\n...\n", "{learn.retro_every: 10}\n", "--- {}\n"} {
+		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/demo"})
+		g := vcs.NewFake(tree)
+		g.Init("main")
+		_ = tree.Seed("se.yaml", []byte(old))
+		a := New(sio.IO{Files: tree, VCS: g, Dir: "/w/demo"}, nil)
+		var out, errs strings.Builder
+		a.Write("se new", &out, &errs)
+		if a.Kind != cli.Refusal || !strings.Contains(errs.String(), "remedy: add the key project: to se.yaml by hand, and in it name: demo") {
+			t.Errorf("%q: %q", old, errs.String())
+		}
+		if b, _ := tree.Read("se.yaml"); string(b) != old {
+			t.Errorf("%q: se new wrote %q", old, b)
+		}
+		if _, err := tree.Read(".gitignore"); err == nil {
+			t.Errorf("%q: se new wrote .gitignore", old)
+		}
+	}
+}
+
+// C13: in a linked work tree the project has the name of the repository's main folder, not of the work tree.
+func TestNewInALinkedWorkTree(t *testing.T) {
+	for _, c := range []struct{ what, git, want string }{
+		{"a work tree beside the main one", "gitdir: /w/main/.git/worktrees/lane-7\n", "main"},
+		{"a bare repository", "gitdir: /w/app.git/worktrees/lane-7\n", "app"},
+		{"a bare repository in the project's folder", "gitdir: /w/app/.bare/worktrees/lane-7\n", "app"},
+		{"a submodule", "gitdir: ../.git/modules/x\n", "lane-7"},
+	} {
+		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/lane-7"})
+		g := vcs.NewFake(tree)
+		g.Init("main")
+		if err := tree.Seed(".git", []byte(c.git)); err != nil {
+			t.Fatal(err)
+		}
+		if a := New(sio.IO{Files: tree, VCS: g, Dir: "/w/lane-7/sub"}, nil); a.Kind != cli.Done {
+			t.Fatalf("%s: %+v", c.what, a)
+		}
+		b, _ := tree.Read("se.yaml")
+		if got, _ := st.ParseProject(b); got["project.name"].Value != c.want {
+			t.Errorf("%s: se.yaml %q; want the name %s", c.what, b, c.want)
 		}
 	}
 }

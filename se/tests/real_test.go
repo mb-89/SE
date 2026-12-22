@@ -238,7 +238,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 // home is the scratch home of the case, a folder outside the repository; every run of the case has it as HOME.
 func (w *realWorld) home(c *Case) string {
 	h := filepath.Join(w.harness, "home")
-	c.Extra["HOME"] = h
+	c.Extra["HOME"], c.Extra["USERPROFILE"] = h, h
 	return h
 }
 

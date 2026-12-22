@@ -11,6 +11,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/settings"
 )
@@ -75,8 +76,11 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	if !InRepo(x.VCS) {
 		return cli.Refuse("not in a Git repository", "se new <name> makes a new project in a new folder")
 	}
-	paths, err := missing(x.Files, folder(x), starters)
+	name := projectName(x)
+	paths, err := missing(x.Files, name, starters)
 	switch {
+	case errors.Is(err, sio.ErrNoPlace):
+		return cli.Refuse("se new cannot add the key project: to se.yaml: "+err.Error(), "add the key project: to se.yaml by hand, and in it name: "+name)
 	case err != nil:
 		return cli.Fail("cannot write the files of the project ("+err.Error()+")", "se new again")
 	case len(paths) == 0:
@@ -89,27 +93,32 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them)
 }
 
-// folder gives the name of the repository's top folder, from the folder of the call and its path in the repository.
-func folder(x sio.IO) string {
+// projectName gives the name of the repository's top folder, from the folder of the call and its path in the repository. A
+// linked work tree has a name of its own, such as the one of a branch: there it is the name of the repository's main folder.
+func projectName(x sio.IO) string {
 	top := path.Clean(filepath.ToSlash(x.Dir))
 	if rel, err := x.Files.Rel(x.Dir); err == nil && rel != "." {
 		top = strings.TrimSuffix(top, "/"+rel)
 	}
-	return path.Base(top)
+	common, linked := vcs.Common(top, x.Files.Read)
+	if !linked {
+		return path.Base(top)
+	}
+	name := filepath.Base(common)
+	if strings.HasPrefix(name, ".") { // .git; another name is the one of a bare repository
+		name = filepath.Base(filepath.Dir(common))
+	}
+	return strings.TrimSuffix(name, ".git")
 }
 
 // marked gives se.yaml with the key project:, which marks an SE project (sio.MarkOf), and the project's name. What the
 // file holds stays as it is: it can hold sections of other tools.
 func marked(old []byte, name string) ([]byte, error) {
-	text := string(old)
-	if strings.TrimSpace(text) == "{}" {
-		text = ""
-	}
-	if text != "" && !strings.HasSuffix(text, "\n") {
-		text += "\n"
-	}
 	v, err := yaml.Marshal(name)
-	return []byte(text + "project:\n  name: " + string(v)), err
+	if err != nil {
+		return nil, err
+	}
+	return sio.AddKeys(old, "project:\n  name: "+string(v))
 }
 
 // missing writes what the project name in f lacks: the key project: of se.yaml, the .gitignore with the machine-local

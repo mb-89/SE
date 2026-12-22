@@ -48,6 +48,8 @@ type Place struct {
 	Files start.Reader
 	Notes typed.Notes
 	Feed  *statusbar.Writer
+	// Clock says how old the state is that a session start gives back; nil: nobody says it.
+	Clock interface{ Now() time.Time }
 	// InRepo says whether the folder is in a Git repository; nil: it is. Without one there is no SE project, with
 	// se.yaml or not (C13).
 	InRepo func() bool

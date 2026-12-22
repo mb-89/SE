@@ -71,37 +71,40 @@ func (r *RateLimited) Error() string {
 	return fmt.Sprintf("the host refused the write for its rate limit; try again in %s", r.Wait)
 }
 
-var (
-	sshForm  = regexp.MustCompile(`^(?:ssh://)?[^@/]+@github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$`)
-	httpForm = regexp.MustCompile(`^https?://(?:[^@/]+@)?github\.com/([^/]+)/([^/]+?)(?:\.git)?/?$`)
-)
+// forms are the forms of a GitHub remote URL: the one of GitHub, SSH or HTTPS, and the one of the Git proxy of a cloud
+// session, http://<proxy>/git/<owner>/<name>.
+var forms = []*regexp.Regexp{
+	regexp.MustCompile(`github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?/?$`),
+	regexp.MustCompile(`/git/([\w.-]+/[\w.-]+?)(?:\.git)?/?$`),
+}
 
-// RepoOf gives owner/name of a GitHub remote URL, SSH or HTTPS.
+// RepoOf gives owner/name of a GitHub remote URL. The rule is the one of se-flow (its src/node/github-write.js: repoOf): SE
+// finds the file that se-flow writes for a repository only when both find the same name.
 func RepoOf(url string) (string, bool) {
-	for _, f := range []*regexp.Regexp{sshForm, httpForm} {
+	for _, f := range forms {
 		if m := f.FindStringSubmatch(url); m != nil {
-			return m[1] + "/" + m[2], true
+			return m[1], true
 		}
 	}
 	return "", false
 }
 
-// Origin gives owner/name of the remote origin of g on GitHub; "" for none.
-func Origin(g interface{ Remotes() ([]sio.Remote, error) }) string {
+// Origin gives owner/name of the remote origin of g on GitHub; "" for none. An error says that git did not answer.
+func Origin(g interface{ Remotes() ([]sio.Remote, error) }) (string, error) {
 	if g == nil {
-		return ""
+		return "", nil
 	}
 	rs, err := g.Remotes()
 	if err != nil {
-		return ""
+		return "", err
 	}
 	for _, r := range rs {
 		if r.Name != "origin" {
 			continue
 		}
 		if repo, ok := RepoOf(r.URL); ok {
-			return repo
+			return repo, nil
 		}
 	}
-	return ""
+	return "", nil
 }

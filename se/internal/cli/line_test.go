@@ -475,7 +475,7 @@ func TestStatusFilter(t *testing.T) {
 	h = fakehub.New(t, "shell") // the default: every count is not known
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "C")
 	_, q, _ := run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "Q")
-	if q != "Q??  items wait for you; more: /se:cockpit (the queue)\n     not known: se-flow has read no cards here; its command waiting reads them\n" {
+	if q != "Q??  items wait for you; more: /se:cockpit (the queue)\n"+unknownQ {
 		t.Errorf("Q is not known: %q", q)
 	}
 	if code != 0 || out != "C??  open findings: critical; more: the findings below\n"+
@@ -517,6 +517,18 @@ func TestStatusSaysThatItsCountIsNotWhole(t *testing.T) {
 	}
 }
 
+// unknownQ is true for each cause: no read yet, an se-flow that saves none or a newer form, no GitHub origin.
+const unknownQ = "     not known: SE found no saved queue of se-flow for the GitHub origin of this project; run se-flow's command waiting; if that does not help, update se-flow and SE\n"
+
+// In a foreign project SE counts no queue, whatever se-flow saved: no command helps, and the line names none.
+func TestStatusQInAForeignProject(t *testing.T) {
+	h := fakehub.New(t, "shell")
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"Q": "?", "foreign": "other"}})
+	if _, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "Q"); !strings.HasSuffix(out, "\n     not known: this is a foreign project: SE counts no queue there\n") {
+		t.Errorf("%q", out)
+	}
+}
+
 // SE does not read Q itself: se status says how old it is, and who reads it.
 func TestStatusSaysHowOldQIs(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 12, 0, 0, time.UTC))
@@ -526,7 +538,7 @@ func TestStatusSaysHowOldQIs(t *testing.T) {
 		{"2026-12-14T09:00:00Z", "Q 2 N ? S ? I ? W ? E ? C ? (Q is 12 min old)\n", "     Q is 12 min old: se-flow read the cards then\n"},
 		{"2026-12-14T04:10:00Z", "Q 2 N ? S ? I ? W ? E ? C ? (Q is 5 h old)\n", ""},
 		{"2026-12-10T09:00:00Z", "Q 2 N ? S ? I ? W ? E ? C ? (Q is 4 days old)\n", ""},
-		{"", "Q ? N ? S ? I ? W ? E ? C ?\n", "     not known: se-flow has read no cards here; its command waiting reads them\n"},
+		{"", "Q ? N ? S ? I ? W ? E ? C ?\n", unknownQ},
 	} {
 		vs := map[string]any{}
 		if w.queued != "" {

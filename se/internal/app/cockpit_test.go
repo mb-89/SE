@@ -33,7 +33,11 @@ func TestCockpitToolGivesTheSeFlowLink(t *testing.T) {
 // With no origin on GitHub the link is the bare page, which shows the person's stored list.
 func TestCockpitWithoutOrigin(t *testing.T) {
 	x, _ := world(t, true)
-	if got := data.CockpitLink(issues.Origin(x.VCS)); got != data.CockpitBase {
+	repo, err := issues.Origin(x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := data.CockpitLink(repo); got != data.CockpitBase {
 		t.Errorf("the link: %q; want %q", got, data.CockpitBase)
 	}
 }

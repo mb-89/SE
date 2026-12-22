@@ -1,6 +1,7 @@
 package io
 
 import (
+	"errors"
 	"regexp"
 	"strings"
 
@@ -42,6 +43,34 @@ func MarkOf(data []byte) Mark {
 		}
 	}
 	return mark
+}
+
+// ErrNoPlace says that keys do not fit at the end of a se.yaml.
+var ErrNoPlace = errors.New("a line at the end of the file is not read as one of its keys")
+
+// emptyMap is an empty map that is a whole file: a comment may stand around it.
+var emptyMap = regexp.MustCompile(`(?m)^\{[ \t]*\}[ \t]*\r?\n?`)
+
+// AddKeys gives old, the bytes of a se.yaml, with the lines of new top keys at the end. The rest of the file stays as it is,
+// since other tools keep a section in it: only an empty map goes. ErrNoPlace: nobody would read the keys there.
+func AddKeys(old []byte, lines string) ([]byte, error) {
+	text := string(old)
+	var was, keys, is map[string]any
+	reads := yaml.Unmarshal(old, &was) == nil
+	if reads && len(was) == 0 {
+		text = emptyMap.ReplaceAllString(text, "")
+	}
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	out := []byte(text + lines)
+	if !reads {
+		return out, nil // what is broken stays for the person to see
+	}
+	if err := errors.Join(yaml.Unmarshal([]byte(lines), &keys), yaml.Unmarshal(out, &is)); err != nil || len(is) != len(was)+len(keys) {
+		return nil, ErrNoPlace
+	}
+	return out, nil
 }
 
 // line says whether a line of data starts with the key.

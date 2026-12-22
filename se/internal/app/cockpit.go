@@ -24,6 +24,7 @@ func ServeCockpit(p sio.HubPort, vc sio.VersionControl) (stop func(), err error)
 			return nil, &msg.Refusal{Cause: "no page " + p + " in this build", Expectation: "the page cockpit",
 				Remedy: "se cockpit"}
 		}
-		return data.OpenCockpit(issues.Origin(vc)), nil
+		repo, _ := issues.Origin(vc) // with no answer of git the link has no repository
+		return data.OpenCockpit(repo), nil
 	})
 }

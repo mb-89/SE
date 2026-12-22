@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"se/internal/hub"
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
@@ -58,11 +59,7 @@ func run(env map[string]string) int {
 	go func() { <-sig; close(done) }()
 	record := env[hub.RecordEnv]
 	if record == "" { // the install record of the installed SE (C01, DEC-U47); MOD1.11 takes it out of the core
-		home := env["HOME"]
-		if home == "" {
-			home = env["USERPROFILE"]
-		}
-		record = filepath.Join(home, ".se", hub.RecordFile)
+		record = filepath.Join(sio.Home(env), ".se", hub.RecordFile)
 	}
 	idle := hub.IdleStop
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {

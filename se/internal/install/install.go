@@ -557,7 +557,14 @@ func (s *setup) list() cli.Answer {
 			lines = append(lines, p+" "+c.Version+" ("+c.Source+")")
 		}
 	}
-	if ups := upgrades(s.x, s.l); len(ups) > 0 {
+	ups := upgrades(s.x, s.l)
+	if s.l.SE != "" && !slices.ContainsFunc(ups, func(u string) bool { return strings.HasPrefix(u, "se ") }) {
+		// The clone of SE goes on between two releases: its build is then not the installed one, at the same version.
+		if changed, err := rebuilt(s.x, s.l); err == nil && len(changed) > 0 {
+			ups = append([]string{"se " + s.l.SE + " -> another build of it"}, ups...)
+		}
+	}
+	if len(ups) > 0 {
 		lines = append(lines, "upgrades: "+strings.Join(ups, ", ")+"; RUNME setup upgrade installs them")
 	}
 	return cli.Result(strings.Join(lines, "\n"))
@@ -677,7 +684,8 @@ func (s *setup) removeAll() cli.Answer {
 }
 
 // Upgrades gives the pending upgrades of the installation ("se 7.2.0 -> 7.3.0"), as RUNME setup list names them
-// (C21 use 9: the session start shows them). None with no installation or no release source.
+// (C21 use 9: the session start shows them). None with no installation or no release source. Another build of the same
+// release is not in it: the installed SE, which asks, knows only its own build.
 func Upgrades(x sio.IO) []string {
 	l, err := readLock(x)
 	if err != nil {

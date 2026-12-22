@@ -64,10 +64,7 @@ func main() {
 // The installed SE is ~/.se (C01).
 func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static) sio.IO {
 	top := vcs.Top(dir)
-	home := env["HOME"]
-	if home == "" {
-		home = env["USERPROFILE"]
-	}
+	home := sio.Home(env)
 	install := home + "/.se"
 	copyDir := seCopy()
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
@@ -168,11 +165,7 @@ func serveHub(env map[string]string) int {
 	go func() { <-sig; close(done) }()
 	record := env[hub.RecordEnv]
 	if record == "" { // the install record of the installed SE (C01, DEC-U47)
-		home := env["HOME"]
-		if home == "" {
-			home = env["USERPROFILE"]
-		}
-		record = filepath.Join(home, ".se", hub.RecordFile)
+		record = filepath.Join(sio.Home(env), ".se", hub.RecordFile)
 	}
 	idle := hub.IdleStop
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {

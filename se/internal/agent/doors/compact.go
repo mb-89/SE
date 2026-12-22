@@ -6,12 +6,14 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	wstate "se/internal/work/state"
 )
 
 // rule is the restate rule: what is picked, the order, the caps and the words (D3). Go holds none of them.
@@ -26,8 +28,9 @@ const stateName = "work/state"
 func findingNames() []string { return []string{"findings/*"} }
 
 // Restate gives the lines of SE's state for the session start after a compaction (source compact) or a resume
-// (source resume), for the package pkg (SE_PACKAGE, may be empty). An error is a port error only.
-func Restate(p sio.HubPort, source, pkg string) ([]string, error) {
+// (source resume), for the package pkg (SE_PACKAGE, may be empty). clock says how old Q is; nil: nobody says it. An error
+// is a port error only.
+func Restate(p sio.HubPort, source, pkg string, clock interface{ Now() time.Time }) ([]string, error) {
 	in := map[string]any{"source": source, "package": pkg, "known": false}
 	v, err := p.Read(stateName)
 	if err != nil {
@@ -36,6 +39,9 @@ func Restate(p sio.HubPort, source, pkg string) ([]string, error) {
 	if v.Provided && len(v.Messages) == 1 {
 		in["known"] = true
 		in["state"] = v.Messages[0]
+		if s, ok := v.Messages[0].(*msg.State); ok && clock != nil {
+			in["age"], _ = wstate.QueueAge(s, clock.Now())
+		}
 	}
 	picked, err := severities([]byte(rule))
 	if err != nil {

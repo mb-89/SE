@@ -40,6 +40,7 @@ type Module struct {
 	Queue func() Waiting
 
 	mu     sync.Mutex
+	saved  string         // the file that the queue comes from (Waiting.File)
 	queued time.Time      // when the queue that work/packages holds was read from GitHub; zero: none
 	counts map[string]any // the counts of the values as they came last; nil: none read yet
 	defs   []state.Step   // the step definitions of the last derivation
@@ -97,22 +98,36 @@ func (m *Module) Run() (stop func(), err error) {
 }
 
 // takeQueue writes work/packages, and work/state with its time, when se-flow read the cards again. With no saved queue it
-// writes nothing: Q stays what it was, "?" at first. A foreign project has no queue.
+// writes nothing: Q stays what it was, "?" at first. When the origin names another repository, with no saved queue yet, Q
+// is "?" again. A foreign project has no queue.
 func (m *Module) takeQueue() {
 	if m.Queue == nil {
 		return
 	}
 	w := m.Queue()
 	m.mu.Lock()
-	known := w.Read.IsZero() || w.Read.Equal(m.queued)
+	other := w.File != m.saved
+	known := w.Read.IsZero() || w.Read.Equal(m.queued) && !other
+	if other && w.Read.IsZero() && m.counts != nil && m.counts["Q"] != "?" {
+		m.setQ("?", w)
+	}
 	m.mu.Unlock()
 	if known || m.foreign() || m.Port.Write(PackagesName, w.Packages...) != nil {
 		return
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.queued = w.Read
-	_ = m.refresh(false) // the next minute writes it again
+	m.setQ(len(w.Packages), w)
+}
+
+// setQ writes work/state with Q and the time of the queue w; the next minute writes it again. The caller holds the lock.
+// The watch does not bring this Q when work/packages holds the same as before.
+func (m *Module) setQ(q any, w Waiting) {
+	m.saved, m.queued = w.File, w.Read
+	if m.counts != nil { // else refresh reads them
+		m.counts["Q"] = q
+	}
+	_ = m.refresh(false)
 }
 
 // count writes work/state with the counts of v, a counted value that changed. It reads no other counted value again.

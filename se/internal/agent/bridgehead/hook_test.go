@@ -325,3 +325,14 @@ func (d due) After(time.Duration) <-chan time.Time {
 	c <- d.Now()
 	return c
 }
+
+// The state that a resumed session gets back says how old Q is, by the clock of the place.
+func TestAResumeSaysHowOldQIs(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	h.GivenMessages("work/state", &msg.State{Type: "state", V: 1, Kind: "status", Values: map[string]any{"Q": 5, "queued": "2026-12-10T09:00:00Z"}})
+	_, out, _ := RunAt([]byte(`{"session_id":"s-41","hook_event_name":"SessionStart","source":"resume"}`), withBar(nil),
+		Place{Hub: h.Hub(), Files: barWorld(), Clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))})
+	if !strings.Contains(out, "waiting for you: 5 items (Q is 4 days old)") {
+		t.Errorf("%q", out)
+	}
+}

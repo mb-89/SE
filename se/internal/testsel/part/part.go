@@ -55,18 +55,10 @@ func Checker(io func(top string) (sio.IO, bool), start func(top string, x sio.IO
 
 // Disk gives the files of the workspace at top, with the owned and local paths of the modules (MOD1.5).
 func Disk(env map[string]string, top string) sio.Files {
-	h := home(env)
+	h := sio.Home(env)
 	owned := resolve.BuiltinTable()
 	return files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
 		Temp: TempDir(env), Install: h + "/.se", Home: h}, Clock: clock.Real{}}
-}
-
-// home gives the person's home folder from env.
-func home(env map[string]string) string {
-	if h := env["HOME"]; h != "" {
-		return h
-	}
-	return env["USERPROFILE"]
 }
 
 // TempDir gives the folder of temporary files that env names, as the OS does: TMPDIR, TEMP or TMP, else /tmp.

@@ -261,14 +261,7 @@ func addPrefix(w Workspace, prefix, description string) error {
 	}
 	line := PrefixKeys + prefix + ": " + strings.TrimSpace(string(v)) + "\n"
 	err = w.Files.Update(settingsFile, w.By, func(old []byte) ([]byte, error) {
-		s := string(old)
-		if s == "{}\n" || strings.TrimSpace(s) == "{}" {
-			s = ""
-		}
-		if s != "" && !strings.HasSuffix(s, "\n") {
-			s += "\n"
-		}
-		return []byte(s + line), nil
+		return sio.AddKeys(old, line)
 	})
 	if err != nil {
 		return refuse("the prefix "+prefix+" cannot be added to "+settingsFile+": "+firstLine(err),

@@ -733,7 +733,7 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 		}
 		switch {
 		case k.letter == "Q" && cell == "??":
-			b.WriteString("     not known: se-flow has read no cards here; its command waiting reads them\n")
+			b.WriteString("     not known: " + noQueue(s) + "\n")
 		case k.letter == "Q" && age != "":
 			b.WriteString("     " + age + ": se-flow read the cards then\n")
 		case cell == "??":
@@ -744,6 +744,14 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 		return "no count matches the filter " + f + "\n"
 	}
 	return b.String()
+}
+
+// noQueue says why Q is not known, and what helps.
+func noQueue(s *msg.State) string {
+	if _, ok := s.Values["foreign"]; ok {
+		return "this is a foreign project: SE counts no queue there"
+	}
+	return "SE found no saved queue of se-flow for the GitHub origin of this project; run se-flow's command waiting; if that does not help, update se-flow and SE"
 }
 
 // letter gives the count letter of a finding severity (DEC-U17).

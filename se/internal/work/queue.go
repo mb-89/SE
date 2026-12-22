@@ -9,8 +9,10 @@ import (
 	"sync"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/issues"
 	"se/internal/msg"
@@ -23,6 +25,7 @@ const PackagesName = "work/packages"
 type Waiting struct {
 	Read     time.Time // when se-flow read the cards from GitHub
 	Packages []msg.Message
+	File     string // the name of its file, one for each repository; "" with no GitHub origin
 }
 
 // waitingIn reads the queue from the file that se-flow writes beside its saved copy of GitHub's answers at each read of
@@ -33,14 +36,14 @@ func waitingIn(data []byte) Waiting {
 		Read    time.Time
 		Waiting []struct{ Card, State string }
 	}
-	if json.Unmarshal(data, &f) != nil || f.Read.IsZero() {
-		return Waiting{}
+	if json.Unmarshal(data, &f) != nil || f.Read.IsZero() || f.Waiting == nil {
+		return Waiting{} // also with no list: only an empty one says that no card waits
 	}
 	w := Waiting{Read: f.Read, Packages: []msg.Message{}}
 	for _, c := range f.Waiting {
 		state := map[string]string{"wait-input": "input waiting", "wait-output": "output waiting"}[c.State]
-		if state == "" {
-			return Waiting{} // a newer se-flow with states that this SE does not know: a part of the queue is no count
+		if state == "" || c.Card == "" {
+			return Waiting{} // a newer se-flow with states or fields that this SE does not know: a part of the queue is no count
 		}
 		w.Packages = append(w.Packages, &msg.Package{Type: "package", V: msg.Version("package"), ID: c.Card, Issue: c.Card, State: state})
 	}
@@ -48,26 +51,46 @@ func waitingIn(data []byte) Waiting {
 }
 
 // originOf gives owner/name of the GitHub origin of the repository at top; "" for none.
-func originOf(top string) string {
+func originOf(top string) (string, error) {
 	g := &vcs.Real{Dir: top}
 	defer func() { _ = g.Close() }()
 	return issues.Origin(g)
 }
 
+// gitSettings gives a mark of the repository's own Git settings at top, which hold its remotes: each change of them
+// changes it. It starts no git.
+func gitSettings(top string) string {
+	dir, _ := vcs.Common(top, files.ReadWhole)
+	return programs.StampOf(filepath.Join(dir, "config"))
+}
+
 // savedQueue gives the reader of the queue of the repository that origin names. A repository with no GitHub origin, and
-// a machine where se-flow keeps no copy, have no queue. It calls origin once, so a later read is one small file.
-func savedQueue(env map[string]string, origin func() string) func() Waiting {
-	name := sync.OnceValue(func() string { return queueFile(origin()) })
+// a machine where se-flow keeps no copy, have no queue. It calls origin again only when settings, the mark of what origin
+// reads, changed or origin failed: so another read is one small file and two looks at the disk.
+func savedQueue(env map[string]string, settings func() string, origin func() (string, error)) func() Waiting {
+	var mu sync.Mutex
+	var name, at string
 	return func() Waiting {
+		mu.Lock()
+		defer mu.Unlock()
+		if now := settings(); now != at {
+			repo, err := origin()
+			if err != nil {
+				return Waiting{File: name}
+			}
+			name, at = queueFile(repo), now
+		}
 		dir := copyFolder(env, runtime.GOOS)
-		if dir == "" || name() == "" {
-			return Waiting{}
+		if dir == "" || name == "" {
+			return Waiting{File: name}
 		}
-		b, err := files.Real{Root: dir, Clock: clock.Real{}}.Read(name())
+		b, err := files.Real{Root: dir, Clock: clock.Real{}}.Read(name)
 		if err != nil {
-			return Waiting{}
+			return Waiting{File: name}
 		}
-		return waitingIn(b)
+		w := waitingIn(b)
+		w.File = name
+		return w
 	}
 }
 
@@ -89,10 +112,7 @@ func copyFolder(env map[string]string, goos string) string {
 	default:
 		return c
 	}
-	home := env["HOME"]
-	if goos == "windows" {
-		home = env["USERPROFILE"]
-	}
+	home := sio.HomeOn(goos, env)
 	if home != "" {
 		home = filepath.Join(home, ".cache")
 	}
