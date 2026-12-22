@@ -131,23 +131,61 @@ func TestAStuckPartIsEnded(t *testing.T) {
 		t.Errorf("a stuck part of the module host: ended %v, a new daemon %v; want its process ended", ended, len(r.ph.again) > 0)
 	}
 	r.ph.fault(ws)(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
-	select {
-	case s := <-r.ph.again:
-		if s.workspace != ws {
-			t.Errorf("stuck in %q; want %q", s.workspace, ws)
-		}
-	default:
-		t.Error("a stuck guard asks for no new daemon")
-	}
+	r.stuck(t, ws)
 	r.ph.fault(ws)(Fault{Name: "vc/read", Cause: "panic: planted"})
 	var got []string
 	for _, f := range r.ph.machine.list {
 		got = append(got, f.ID+" "+f.Severity)
 	}
 	slices.Sort(got)
-	want := []string{"hub.part.panic@vc/read warning", "hub.part.stuck@doc/get critical", "hub.part.stuck@guard/check critical"}
+	want := []string{"hub.part.panic@vc/read@" + ws + " warning", "hub.part.stuck@doc/get@" + ws + " critical", "hub.part.stuck@guard/check@" + ws + " critical"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings %v; want %v", got, want)
+	}
+}
+
+// stuck takes the next stuck parts that the daemon hears of: one in each of wss.
+func (r *machineRig) stuck(t *testing.T, wss ...string) {
+	t.Helper()
+	var got []string
+	for range wss {
+		select {
+		case s := <-r.ph.again:
+			got = append(got, s.workspace)
+		case <-time.After(5 * time.Second): // a hang guard only
+		}
+	}
+	slices.Sort(got)
+	slices.Sort(wss)
+	if !slices.Equal(got, wss) {
+		t.Errorf("the daemon hears of parts stuck in %v; want %v", got, wss)
+	}
+}
+
+// Parts stuck in two projects at the same moment: the daemon hears of both, and each project has a finding of its own.
+// The part that comes back leaves the finding of the other one critical.
+func TestTwoProjectsStuckAtOnce(t *testing.T) {
+	r := newMachineRig(t)
+	r.ph.again = make(chan stuck, 1)
+	back := make(chan struct{})
+	a, b := Workspace("/w/a"), Workspace("/w/b")
+	r.ph.fault(a)(Fault{Name: "guard/check", Stuck: true, Cause: "late", Back: back})
+	r.ph.fault(b)(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
+	r.stuck(t, a, b)
+	close(back)
+	want := []string{"critical", "warning"}
+	var got []string
+	if err := waitFor(func() bool {
+		got = nil
+		r.ph.machine.mu.Lock()
+		defer r.ph.machine.mu.Unlock()
+		for _, f := range r.ph.machine.list {
+			got = append(got, f.Severity)
+		}
+		slices.Sort(got)
+		return slices.Equal(got, want)
+	}); err != nil {
+		t.Errorf("the findings are %v; want %v", got, want)
 	}
 }
 
