@@ -582,6 +582,14 @@ func (r *Real) Untracked() ([]string, error) {
 	return names(u), err
 }
 
+func (r *Real) Staged() ([]string, error) {
+	if _, err := r.index(); err != nil {
+		return nil, err // git diff itself would read its arguments as files, with no repository
+	}
+	d, err := r.git("", append([]string{"diff", "--cached", "--name-only", "--no-renames", "-z"}, r.all()...)...)
+	return names(d), err
+}
+
 // names are the paths of git's -z output: NUL after each, no quotes, every byte as it is (C37 porcelain).
 func names(s string) []string {
 	var out []string

@@ -84,6 +84,7 @@ type Fake struct {
 	stashes   []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
 	worktrees map[string]string   // the working trees: folder -> branch
 	occupied  map[string]bool     // folders that are there (Occupy)
+	index     []string            // the paths Stage named
 }
 
 // NewFake is a folder that is not yet a repository.
@@ -518,6 +519,19 @@ func (f *Fake) Untracked() ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// Stage is a git add of the path p by another program. The fake keeps no index: only Staged knows of it.
+func (f *Fake) Stage(p string) { f.index = append(f.index, p) }
+
+// Staged gives the paths of Stage that the working tree has otherwise than HEAD.
+func (f *Fake) Staged() ([]string, error) {
+	if !f.repo {
+		return nil, ErrNoRepo
+	}
+	return slices.DeleteFunc(diff(f.treeOf(f.tip()), f.Tree.Snapshot()), func(p string) bool {
+		return !slices.Contains(f.index, p) || f.Tree.IsLocal(p)
+	}), nil
 }
 
 // Tracked: see sio.VersionControl. The fake has no index: a file of HEAD's commit is tracked.

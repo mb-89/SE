@@ -117,7 +117,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `steps/gates` | value | step | process | pages, work | 3 | 0 |
 | `steps/resolved` | value | step | process | agent, items, pages, work | 2 | 0 |
 | `trace/current` | value | trace | checks | pages, work | 2 | 0 |
-| `vc/read` | request | request → item | vc | checks, install, items, work | 2 | 1 |
+| `vc/read` | request | request → item | vc | checks, install, items, sedoc, work | 2 | 1 |
 | `vc/write` | request | request → answer | vc | checks, process, work | 2 | 4 |
 | `work/backlog` | request (act) | request → verdict | work | pages | 1 | 0 |
 | `work/bless` | request (act) | request → verdict | work | pages | 4 | 0 |
@@ -1300,6 +1300,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "the person asks for the hash of a company module": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses an agent (F64): example "the person asks for the hash of a company module" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se trust`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `vc/read`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the remotes": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
 ## Fixtures
 

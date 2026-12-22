@@ -12,8 +12,8 @@ import (
 	"se/std"
 )
 
-// newer is se-std with version 1.1.0 of pugh, whose weights are words and no numbers.
-func newer(t *testing.T) fs.FS {
+// copyStd gives the files of se-std, to change.
+func copyStd(t *testing.T) fstest.MapFS {
 	t.Helper()
 	out := fstest.MapFS{}
 	err := fs.WalkDir(std.FS, ".", func(p string, d fs.DirEntry, err error) error {
@@ -27,6 +27,13 @@ func newer(t *testing.T) fs.FS {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return out
+}
+
+// newer is se-std with version 1.1.0 of pugh, whose weights are words and no numbers.
+func newer(t *testing.T) fs.FS {
+	t.Helper()
+	out := copyStd(t)
 	c := out["pugh/content.cue"]
 	for old, now := range map[string]string{`version: "1.0.0"`: `version: "1.1.0"`, `weight!: int & >=1 & <=5`: `weight!: "low" | "high"`} {
 		if !strings.Contains(string(c.Data), old) {

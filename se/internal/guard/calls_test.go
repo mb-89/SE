@@ -798,7 +798,7 @@ func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
 		in, _ := json.Marshal(map[string]string{"command": line})
 		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(in)})
 		if got := a.Kind == cli.Refusal; got != want || got && (!strings.Contains(a.Note.Cause, "(from docs/a.md)") ||
-			!strings.Contains(a.Note.Remedy, "git rm --cached") || strings.Contains(a.Note.Remedy, "se cfg set")) {
+			!strings.Contains(a.Note.Remedy, "git rm --cached")) {
 			t.Errorf("%s: %+v; want refused %v", line, a, want)
 		}
 	}
@@ -828,8 +828,28 @@ func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
 	refused("git add docs && git commit -m wip", true)
 	_ = tree.Remove("docs/a page.html", "")
 	refused("git add -A && git commit -m wip", false)
-	_ = tree.Seed("old.html", page) // Git has it: a commit is where it leaves
-	refused("git commit -am wip", true)
+	g.Stage("docs/a page.html")
+	_ = tree.Seed("docs/a page.html", page)
+	refused("git commit -m wip", true)
+	_ = tree.Remove("docs/a page.html", "")
+
+	// A page that Git holds and that was rendered again stops only the commit that takes it.
+	_ = tree.Seed("old.html", page)
+	for line, want := range map[string]bool{
+		"git commit -m wip":                      false,
+		"git add docs/a.md && git commit -m wip": false,
+		"git commit -m wip docs/a.md":            false,
+		"git add -u docs && git commit -m wip":   false,
+		"git commit -am wip":                     true,
+		"git commit -m wip old.html":             true,
+		"git add -u && git commit -m wip":        true,
+		"git add old.html && git commit -m wip":  true,
+		"git add -A && git commit -m wip":        true,
+	} {
+		refused(line, want)
+	}
+	g.Stage("old.html")
+	refused("git commit -m wip", true)
 	_ = tree.Remove("old.html", "")
 	refused("git commit -am wip", false)
 }

@@ -14,10 +14,10 @@ func writeTools() []string { return []string{"Write", "Edit", "MultiEdit", "Note
 
 // read gives what the rules of a write, a link, a push and a commit find in the action: a line of bash, or a tool
 // that writes a file. A shell target is taken in its real folder: ~, $HOME, cd, env -C, sudo -D and git -C lead it
-// there. Without a place, or for any other tool, it finds nothing. home is the refusal of a commit of a derived file.
-func (e *Element) read(a *msg.Action, at Place) (out []line.Entry, home *msg.Refusal) {
+// there. Without a place, or for any other tool, it finds nothing.
+func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if at.Files == nil {
-		return nil, nil
+		return nil
 	}
 	rel := func(t string) (string, bool) {
 		p, err := at.Files.Rel(at.Path(t))
@@ -30,8 +30,9 @@ func (e *Element) read(a *msg.Action, at Place) (out []line.Entry, home *msg.Ref
 	case slices.Contains(writeTools(), a.Tool) && len(a.Paths) > 0:
 		rd = line.Written(a.Paths[0], rel, e.writes)
 	default:
-		return nil, nil
+		return nil
 	}
+	var out []line.Entry
 	release := ""
 	if len(rd.Hits) > 0 && at.Release != nil {
 		release = at.Release()
@@ -45,7 +46,9 @@ func (e *Element) read(a *msg.Action, at Place) (out []line.Entry, home *msg.Ref
 		}
 	}
 	if rd.Commits && at.Home != nil {
-		home = at.Home(rd.Adds)
+		if r := at.Home(rd); r != nil {
+			out = append(out, line.Entry{Rule: r.ID, Cause: r.Cause, Remedy: r.Remedy})
+		}
 	}
 	for _, t := range slices.Concat(rd.Targets, rd.Folders) { // git's own changes in the repository stay allowed
 		if x := e.outside(at, at.Path(t)); x != nil {
@@ -58,7 +61,7 @@ func (e *Element) read(a *msg.Action, at Place) (out []line.Entry, home *msg.Ref
 			out = append(out, line.Entry{Rule: link, Cause: l[0] + " would be a link to " + at.Path(l[1]) + ", outside the repository"})
 		}
 	}
-	return out, home
+	return out
 }
 
 // outside judges a write of the file abs outside the repository; nil: it passes. The repository that holds abs judges
