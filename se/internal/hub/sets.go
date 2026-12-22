@@ -66,19 +66,40 @@ func (p *port) Change(name string, groups []string, fn func([]msg.Message) ([]ms
 func (p *port) change(name string, n msg.Name, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
 	p.b.changing.Lock()
 	defer p.b.changing.Unlock()
-	for {
-		if err := p.changeOnce(name, n, groups, fn); !errors.Is(err, ErrMoved) {
+	return p.untilWritten(name, func(h head, rev uint64) error { return p.changeOnce(name, n, groups, fn, h, rev) })
+}
+
+// sameTries is how often a write of a head may be refused while the head keeps its revision. One more can come from a hub
+// that changed in between, where a revision says something else.
+const sameTries = 3
+
+// untilWritten gives write the head of the set name as it is now, again while another writer comes first (ErrMoved). Each
+// writer that comes first gives the head another revision. A head that keeps its revision has no such writer: the hub
+// refuses the write for another reason, and a loop would go on for ever.
+func (p *port) untilWritten(name string, write func(h head, rev uint64) error) error {
+	var last uint64
+	for same := 0; ; {
+		h, rev, err := p.head(name)
+		if err != nil {
 			return err
+		}
+		if err := write(h, rev); !errors.Is(err, ErrMoved) {
+			return err
+		}
+		if same++; rev != last {
+			last, same = rev, 1
+		}
+		if same == sameTries {
+			return refused("the hub refuses each write of "+name+", which nobody else writes",
+				"the hub takes a write of a set that is as its writer read it",
+				"run the command again; if the refusal stays, report this text as a fault of SE")
 		}
 	}
 }
 
-// changeOnce is change; it gives ErrMoved, and wrote nothing, when another process wrote the head after it was read.
-func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
-	h, rev, err := p.head(name)
-	if err != nil {
-		return err
-	}
+// changeOnce is change for the head h of the revision rev; it gives ErrMoved, and wrote nothing, when another process
+// wrote the head after it was read.
+func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]msg.Message) ([]msg.Message, error), h head, rev uint64) error {
 	old, err := p.members(name, n, groups)
 	if err != nil {
 		return err
@@ -150,19 +171,14 @@ func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]ms
 // closeCounted writes the head of the set name with the counts of its members now, again until no other change ran
 // between.
 func (p *port) closeCounted(name string, n msg.Name, whole bool) error {
-	for {
-		h, rev, err := p.head(name)
-		if err != nil {
-			return err
-		}
+	return p.untilWritten(name, func(h head, rev uint64) error {
 		counts, err := p.tally(name, n)
 		if err != nil {
 			return err
 		}
-		if _, err = p.putHead(name, head{Counts: counts, Whole: whole || h.Whole}, rev); !errors.Is(err, ErrMoved) {
-			return err
-		}
-	}
+		_, err = p.putHead(name, head{Counts: counts, Whole: whole || h.Whole}, rev)
+		return err
+	})
 }
 
 // head gives the head of the set name and its revision; one with no counts for a seed entry.
