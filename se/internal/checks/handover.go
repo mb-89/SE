@@ -38,24 +38,48 @@ func HandoverRefusal(ps []string) (cause, remedy string) {
 		"take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores"
 }
 
-// fewReads is how many changed files Views reads before it asks Git which of them it tracks.
+// fewReads is how many changed files Views reads before it asks Git which of them the commit takes.
 const fewReads = 20
 
-// Views gives the refusal of a git commit now that takes a file which SE derived (PS2.4), or nil. changed are the files
-// that differ from HEAD, adds what the command adds first (line.Reading.Adds). A file that Git does not track and that
-// the command does not add is no part of the commit.
-func Views(x sio.IO, changed, adds []string) (*msg.Refusal, error) {
-	changed = slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return !templates.Viewable(p) })
-	loose := func(p string) bool { return !line.Takes(adds, p) }
-	if n := len(slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return !loose(p) })); n > 0 {
-		if n <= fewReads && templates.Home(x.Files, changed) == nil { // no start of Git for a commit with no view
-			return nil, nil
+// Views gives the refusal of the git commit of the shell line rd that takes a file which SE derived (PS2.4), or nil.
+// changed are the files that differ from HEAD. A commit takes what is staged and what the line names; any other file,
+// also a derived one that Git holds, does not stop it.
+func Views(x sio.IO, changed []string, rd line.Reading) (*msg.Refusal, error) {
+	var takes, updates, rest []string
+	for _, p := range changed {
+		switch {
+		case !templates.Viewable(p):
+		case line.Takes(rd.Adds, p):
+			takes = append(takes, p)
+		case line.Takes(rd.Updates, p):
+			updates = append(updates, p)
+		default:
+			rest = append(rest, p)
 		}
+	}
+	open := slices.Concat(updates, rest)
+	if len(open) == 0 || len(open) <= fewReads && templates.Home(x.Files, open) == nil { // no start of Git for a commit with no view
+		return templates.Home(x.Files, takes), nil
+	}
+	if len(updates) > 0 {
 		untracked, err := x.VCS.Untracked()
 		if err != nil {
 			return nil, err
 		}
-		changed = slices.DeleteFunc(changed, func(p string) bool { return loose(p) && slices.Contains(untracked, p) })
+		for _, p := range updates {
+			if slices.Contains(untracked, p) {
+				rest = append(rest, p)
+			} else {
+				takes = append(takes, p)
+			}
+		}
 	}
-	return templates.Home(x.Files, changed), nil
+	if len(rest) > 0 {
+		staged, err := x.VCS.Staged()
+		if err != nil {
+			return nil, err
+		}
+		takes = append(takes, slices.DeleteFunc(rest, func(p string) bool { return !slices.Contains(staged, p) })...)
+	}
+	return templates.Home(x.Files, takes), nil
 }

@@ -2173,6 +2173,9 @@
       - kind: command
         text: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
         topic: trust
+      - kind: guard
+        text: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+        topic: guard.templates.home
       - kind: rule
         text: Each item has one home. A page that SE derives from an item, such as one of se doc render, is out of date at the next change of the item, so no commit takes it. Delete the page, or take it out of the commit with git rm --cached. SE derives it again when needed.
         topic: templates.home
@@ -2207,9 +2210,15 @@
         name:
           - doc/trust
         port: answer request answer
-    sentinel: []
+    sentinel:
+      - expectation: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)
+        help: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+        level: block
+        match: []
+        name: templates.home
+        remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
     title: Documents
-  hash: 9701660e5677
+  hash: 4e9b76ab2cb8
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item

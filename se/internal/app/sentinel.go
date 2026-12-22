@@ -7,6 +7,7 @@ import (
 	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/process/guards/line"
 	"se/internal/release"
 	"se/internal/state"
 )
@@ -40,12 +41,12 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				cause, _ := checks.HandoverRefusal(ps)
 				return cause
 			},
-			Home: func(adds []string) *msg.Refusal {
+			Home: func(rd line.Reading) *msg.Refusal {
 				ps, err := changed()
 				if err != nil {
 					return nil
 				}
-				r, _ := checks.Views(x, ps, adds) // Git that does not answer stops the commit itself
+				r, _ := checks.Views(x, ps, rd) // Git that does not answer stops the commit itself
 				return r
 			}}, done
 	}), nil

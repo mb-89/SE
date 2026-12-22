@@ -63,9 +63,8 @@ type Place struct {
 	Release func() string
 	// Handover gives the cause why a commit now adds a handover file (HND1); "" when it adds none.
 	Handover func() string
-	// Home gives the refusal of a commit now that takes a file which SE derived (PS2.4), or nil. adds is what the line
-	// adds first (line.Reading.Adds).
-	Home func(adds []string) *msg.Refusal
+	// Home gives the refusal of the commit of the shell line rd that takes a file which SE derived (PS2.4), or nil.
+	Home func(rd line.Reading) *msg.Refusal
 }
 
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
@@ -266,12 +265,8 @@ func (e *Element) verdicts(a *msg.Action, at Place) []*msg.Verdict {
 			}
 		}
 	}
-	found, home := e.read(a, at)
-	for _, x := range found {
+	for _, x := range e.read(a, at) {
 		add(x)
-	}
-	if home != nil { // no manifest brings this rule, so no setting switches it off
-		out = append(out, &msg.Verdict{Cause: home.Cause, Expectation: home.Expectation, Remedy: home.Remedy, Guard: home.ID})
 	}
 	return out
 }

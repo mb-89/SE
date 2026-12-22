@@ -42,6 +42,7 @@ type Reading struct {
 	Hits    []Hit       // the entries the line meets
 	Commits bool        // the line runs git commit in this repository
 	Adds    []string    // what git add of the line takes, as paths or patterns of the repository; "." for all of it
+	Updates []string    // the same of git add -u, git commit -a and the paths of git commit: only files that Git tracks
 
 	paths    []Entry // the paths of the repository a rule guards
 	commands []Entry // the commands the rules match
@@ -323,28 +324,36 @@ func (rd *Reading) git(args []string, vars map[string]string) {
 	}
 }
 
-// adds keeps what a git add takes that Git does not track yet: the paths it names, from the folder at, or all with
-// --all and no path. A path that the guard cannot read is left out.
+// adds keeps what a git add or a git commit takes beside what is staged already: the paths it names, from the folder at,
+// or all with --all and no path. A path that the guard cannot read is left out.
 func (rd *Reading) adds(at string, args []string) {
 	sub, rest, _ := gitSub(args[1:])
-	if sub != "add" {
+	to, g, all := &rd.Adds, grammar{long: "chmod pathspec-from-file"}, []string{"A", "all"}
+	switch sub {
+	case "add":
+		if g.read(rest).has("u", "update") {
+			to, all = &rd.Updates, []string{"u", "update"}
+		}
+	case "commit":
+		to, g, all = &rd.Updates, landGrammar(sub), []string{"a", "all"}
+	default:
 		return
 	}
-	c := grammar{long: "chmod pathspec-from-file"}.read(rest)
-	if len(c.plain) == 0 && c.has("A", "all") {
-		rd.Adds = append(rd.Adds, ".")
+	c := g.read(rest)
+	if len(c.plain) == 0 && c.has(all...) {
+		*to = append(*to, ".")
 	}
 	for _, p := range c.plain {
-		if !isKnown(p) || c.has("u", "update") {
+		if !isKnown(p) {
 			continue
 		}
 		if q, ok := rd.rel(join(at, p)); ok {
-			rd.Adds = append(rd.Adds, q)
+			*to = append(*to, q)
 		}
 	}
 }
 
-// Takes says whether one of the adds takes the path p of the repository.
+// Takes says whether one of the paths or patterns of Adds or Updates takes the path p of the repository.
 func Takes(adds []string, p string) bool {
 	return slices.ContainsFunc(adds, func(a string) bool {
 		if a == "." {
