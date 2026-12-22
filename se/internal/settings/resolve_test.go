@@ -75,12 +75,12 @@ func TestThreeLayersResolveInOrder(t *testing.T) {
 
 // T2 (card): a hand edit of se.yaml applies at the next read.
 func TestHandEditAppliesAtNextRead(t *testing.T) {
-	h := owner(t, map[string]string{ProjectFile: "components:\n  se:\n    config:\n      checks:\n        finding:\n          no-example: info\n"})
+	h := owner(t, map[string]string{ProjectFile: "project:\ncomponents:\n  se:\n    config:\n      checks:\n        finding:\n          no-example: info\n"})
 	ss := h.write(t)
 	if s := find(t, ss, "finding.no-example"); s.Value != "info" || s.Source != "project" {
 		t.Fatalf("first read: %v (%s); want info (project)", s.Value, s.Source)
 	}
-	h.put(t, ProjectFile, "components:\n  se:\n    config:\n      checks:\n        finding:\n          no-example: critical\n")
+	h.put(t, ProjectFile, "project:\ncomponents:\n  se:\n    config:\n      checks:\n        finding:\n          no-example: critical\n")
 	ss = h.write(t)
 	if s := find(t, ss, "finding.no-example"); s.Value != "critical" {
 		t.Errorf("after the hand edit: %v; want critical", s.Value)

@@ -1,0 +1,87 @@
+package io
+
+import (
+	"regexp"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// ProjectFile is the settings file at the top of a repository (DEC-U13). Other tools keep a section in it too.
+const ProjectFile = "se.yaml"
+
+// Mark is what a se.yaml makes of its repository (C13).
+type Mark int
+
+const (
+	Foreign  Mark = iota // no SE project: the file holds only sections of other tools
+	Unmarked             // an SE project from before the key project: was the mark: SE works there and says what to add
+	Marked               // an SE project: the file has the key project:
+)
+
+// MarkOf gives the mark of the bytes of a se.yaml. A file that does not read keeps its project by its lines: a slip of
+// the hand must not end the checks.
+func MarkOf(data []byte) Mark {
+	var top map[string]any
+	if yaml.Unmarshal(data, &top) != nil {
+		if !line("project", data) && line("runme", data) {
+			return Foreign
+		}
+		return Marked
+	}
+	mark := Foreign
+	if len(top) == 0 {
+		mark = Unmarked // se new once wrote an empty file
+	}
+	for k, v := range top {
+		switch head, _, _ := strings.Cut(k, "."); {
+		case head == "project":
+			return Marked
+		case ofSE(head, v):
+			mark = Unmarked
+		}
+	}
+	return mark
+}
+
+// line says whether a line of data starts with the key.
+func line(key string, data []byte) bool {
+	return regexp.MustCompile(`(?m)^` + key + `[.:]`).Match(data)
+}
+
+// ofSE says whether the top key head, with the value v, was a key of SE before project: was the mark. The list does
+// not grow: a project with a newer key has the mark.
+func ofSE(head string, v any) bool {
+	switch head {
+	case "checks", "component", "finding", "guard", "ids", "learn", "plan", "private", "release", "rule", "steps",
+		"template", "tests", "work":
+		return true
+	case "components": // SE's own entry, or a list of pins; another tool keeps its settings below its name here
+		m, _ := v.(map[string]any)
+		for name, e := range m {
+			if name == "se" || pin(e) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// pin says whether e is an entry of the components list: a version, and no field but optional and dev.
+func pin(e any) bool {
+	m, _ := e.(map[string]any)
+	for k := range m {
+		if k != "version" && k != "optional" && k != "dev" {
+			return false
+		}
+	}
+	return m["version"] != nil
+}
+
+// IsProject says whether the files f are those of an SE project: its se.yaml says so (MarkOf).
+func IsProject(f interface {
+	Read(path string) ([]byte, error)
+}) bool {
+	b, err := f.Read(ProjectFile)
+	return err == nil && MarkOf(b) != Foreign
+}

@@ -255,7 +255,7 @@ func folderStamp(top string) string {
 	if programs.StampOf(filepath.Join(git, "HEAD")) == "" { // .git is a file
 		made = programs.StampOf(git)
 	}
-	return fmt.Sprint(programs.StampOf(filepath.Join(top, settings.ProjectFile)) != "", " ", made)
+	return fmt.Sprint(sio.IsProject(files.Real{Root: top}), " ", made)
 }
 
 // self gives the path of this program's file. On Linux it follows a file that is moved aside, so a program that lives on

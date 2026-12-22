@@ -64,7 +64,7 @@ type Files interface {
 	// Paths are compared as real paths, as Rel does.
 	Within(p string, dirs []string) bool
 	// Holder gives the Git repository that holds the absolute path p outside this repository: its top folder, p as
-	// a path in it, and whether it is an SE project (se.yaml at its top, C13). ok is false when no repository holds
+	// a path in it, and whether it is an SE project (its se.yaml marks it, C13). ok is false when no repository holds
 	// p. Paths are compared as real paths, as Rel does.
 	Holder(p string) (r Holder, ok bool)
 }
@@ -73,7 +73,7 @@ type Files interface {
 type Holder struct {
 	Top  string // the top folder, absolute
 	Path string // the path in it, relative, with "/"
-	SE   bool   // an SE project: se.yaml at its top
+	SE   bool   // an SE project: its se.yaml marks it (MarkOf)
 }
 
 // Trailer is one "Key: value" line at the end of a commit message (C37).

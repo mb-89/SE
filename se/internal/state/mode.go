@@ -9,10 +9,10 @@ import (
 	"se/internal/io/vcs"
 )
 
-// Mode is the project mode (C13): "SE" in a Git repository with the marker file se.yaml in its root (DEC-U13), else
+// Mode is the project mode (C13): "SE" in a Git repository whose se.yaml marks an SE project (sio.MarkOf), else
 // "foreign". A folder in no Git repository is foreign, se.yaml or not (C13 error 1).
 func Mode(x sio.IO) string {
-	if _, err := x.Files.Read(projectFile); err != nil || !InRepo(x.VCS) {
+	if !sio.IsProject(x.Files) || !InRepo(x.VCS) {
 		return "foreign"
 	}
 	return "SE"

@@ -133,7 +133,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
 			return err
 		}
 		if step == "se_project" {
-			if err := m.files.Seed("se.yaml", []byte("{}\n")); err != nil {
+			if err := m.files.Seed("se.yaml", []byte("project: {}\n")); err != nil {
 				return err
 			}
 			_, err := m.git.CommitAll("se project", false)

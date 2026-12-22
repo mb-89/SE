@@ -16,7 +16,6 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
-	"se/internal/settings"
 )
 
 // itemsPart is the part of the daemon that runs the item index in each workspace it opens (IT1.1, IT1.2): it answers
@@ -49,8 +48,7 @@ func startItems(env map[string]string, top string, h sio.Hub, daemon bool) func(
 		Also:  func(p string) bool { return process.ModelFile(p) || owned(p) },
 		Local: func(p string) bool { return files.IsLocal(local, p) || files.IsTemp(p) }}
 	if daemon {
-		_, err := fs.Read(settings.ProjectFile)
-		o.Now = err == nil
+		o.Now = sio.IsProject(fs)
 		o.Source = func() (sio.Watcher, error) { return watch.Open(top) }
 	}
 	stop, err := items.Keep(o)

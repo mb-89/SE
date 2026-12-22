@@ -2,8 +2,12 @@ package state
 
 import (
 	"errors"
+	"path"
+	"path/filepath"
 	"slices"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -15,7 +19,7 @@ import (
 // paths it wrote (CR-8 H2; none since Vale went, CR-13 #829).
 type Starter func(f sio.Files) ([]string, error)
 
-// New is `se new <name>` (F4): a new SE project in the folder <name>: a repository with se.yaml, a .gitignore
+// New is `se new <name>` (F4): a new SE project in the folder <name>: a repository with a se.yaml that names it, a .gitignore
 // that lists the machine-local files of C41's table, the files of the starters, and a first commit with the
 // `SE-Version:` trailer. With no name, in a repository (an SE project or a foreign one), it writes only what is
 // missing of an SE project there and commits nothing (CR-8 H2): the default branch takes no commit but the first
@@ -42,7 +46,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	fs, err := x.Files.In(name)
 	var paths []string
 	if err == nil {
-		paths, err = missing(fs, starters)
+		paths, err = missing(fs, name, starters)
 	}
 	if err != nil {
 		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", "remove "+name+", then se new "+name)
@@ -71,7 +75,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	if !InRepo(x.VCS) {
 		return cli.Refuse("not in a Git repository", "se new <name> makes a new project in a new folder")
 	}
-	paths, err := missing(x.Files, starters)
+	paths, err := missing(x.Files, folder(x), starters)
 	switch {
 	case err != nil:
 		return cli.Fail("cannot write the files of the project ("+err.Error()+")", "se new again")
@@ -85,12 +89,39 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them)
 }
 
-// missing writes what the project in f lacks: se.yaml, the .gitignore with the machine-local files of C41 (a
-// .gitignore there gets the lines it lacks), and the files of the starters. It gives the paths it wrote.
-func missing(f sio.Files, starters []Starter) ([]string, error) {
+// folder gives the name of the repository's top folder, from the folder of the call and its path in the repository.
+func folder(x sio.IO) string {
+	top := path.Clean(filepath.ToSlash(x.Dir))
+	if rel, err := x.Files.Rel(x.Dir); err == nil && rel != "." {
+		top = strings.TrimSuffix(top, "/"+rel)
+	}
+	return path.Base(top)
+}
+
+// marked gives se.yaml with the key project:, which marks an SE project (sio.MarkOf), and the project's name. What the
+// file holds stays as it is: it can hold sections of other tools.
+func marked(old []byte, name string) ([]byte, error) {
+	text := string(old)
+	if strings.TrimSpace(text) == "{}" {
+		text = ""
+	}
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	v, err := yaml.Marshal(name)
+	return []byte(text + "project:\n  name: " + string(v)), err
+}
+
+// missing writes what the project name in f lacks: the key project: of se.yaml, the .gitignore with the machine-local
+// files of C41 (a .gitignore there gets the lines it lacks), and the files of the starters. It gives the paths it wrote.
+func missing(f sio.Files, name string, starters []Starter) ([]string, error) {
 	var paths []string
-	if _, err := f.Read(projectFile); errors.Is(err, sio.ErrNotFound) {
-		if err := f.Write(projectFile, nil, settings.ModuleName); err != nil {
+	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
+		b, err := marked(b, name)
+		if err == nil {
+			err = f.Write(projectFile, b, settings.ModuleName)
+		}
+		if err != nil {
 			return nil, err
 		}
 		paths = append(paths, projectFile)

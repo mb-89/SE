@@ -113,14 +113,13 @@ func (r Real) Owner(p string) string { return r.Rules.Owners.Owner(p) }
 
 func (r Real) Within(p string, dirs []string) bool { return r.rules().within(p, dirs) }
 
-// Holder finds the repository by its .git (a folder, or a file in a worktree) and an SE project by its se.yaml.
+// Holder finds the repository by its .git (a folder, or a file in a worktree) and an SE project by the mark in its se.yaml.
 func (r Real) Holder(p string) (sio.Holder, bool) {
 	return r.rules().holder(p, func(dir string) (bool, bool) {
 		if _, err := os.Lstat(filepath.Join(filepath.FromSlash(dir), ".git")); err != nil {
 			return false, false
 		}
-		fi, err := os.Stat(filepath.Join(filepath.FromSlash(dir), "se.yaml"))
-		return true, err == nil && fi.Mode().IsRegular()
+		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir)})
 	})
 }
 

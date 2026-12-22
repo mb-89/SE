@@ -1,0 +1,53 @@
+package io
+
+import (
+	"errors"
+	"testing"
+)
+
+type oneFile struct {
+	text string
+	err  error
+}
+
+func (f oneFile) Read(string) ([]byte, error) { return []byte(f.text), f.err }
+
+// C13: the key project: marks an SE project. A se.yaml with only sections of other tools marks none; an older one, with
+// no mark but with keys of SE, stays a project, so no check ends in silence.
+func TestMarkOf(t *testing.T) {
+	for _, c := range []struct {
+		text string
+		want Mark
+	}{
+		{"project:\n  name: demo\n", Marked},
+		{"project.name: demo\n", Marked},
+		{"project:\n", Marked},
+		{"runme:\n  run: x\nproject:\n  name: demo\n", Marked},
+		{"runme:\n  need: git\n  run: x\n", Foreign},
+		{"components:\n  flow:\n    runner_budget_usd: 5\n", Foreign},
+		{"components:\n  flow: {source: x, version: 1.0.0}\nrunme:\n  run: x\n", Foreign},
+		{"other: 1\n", Foreign},
+		{"", Unmarked},
+		{"{}\n", Unmarked},
+		{"# only a comment\n", Unmarked},
+		{"steps: {}\n", Unmarked},
+		{"guard.git.force-push: {value: warn, why: x}\n", Unmarked},
+		{"runme:\n  run: x\nlearn.retro_every: 10\n", Unmarked},
+		{"components:\n  se: {config: {}}\n", Unmarked},
+		{"components:\n  notes: {version: 1.2.0, dev: true}\n", Unmarked},
+		{"project: [demo\n", Marked},
+		{"steps: [x\n", Marked},
+		{"runme:\n  run: [x\n", Foreign},
+		{"runme:\n  run: [x\nproject:\n  name: demo\n", Marked},
+	} {
+		if got := MarkOf([]byte(c.text)); got != c.want {
+			t.Errorf("%q: mark %d; want %d", c.text, got, c.want)
+		}
+		if got := IsProject(oneFile{text: c.text}); got != (c.want != Foreign) {
+			t.Errorf("%q: IsProject %v", c.text, got)
+		}
+	}
+	if IsProject(oneFile{err: errors.New("gone")}) {
+		t.Error("a repository with no se.yaml is a project")
+	}
+}

@@ -2270,6 +2270,11 @@
           - cfg get
         text: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why. Correct the value, or take it out.
         topic: settings.not-in-force
+      - kind: rule
+        see:
+          - new
+        text: 'The key project: in se.yaml marks an SE project. Without it, a se.yaml can belong to another tool. Run se new at the top of the repository: it adds the key and keeps the rest.'
+        topic: settings.no-mark
     io:
       - se-yaml
     outside:
@@ -2359,7 +2364,7 @@
         name: settings.agent-change
         remedy: tell the person to type /se-config
     title: Settings
-  hash: dd6e8c4ca192
+  hash: bdd6a4e885ad
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item

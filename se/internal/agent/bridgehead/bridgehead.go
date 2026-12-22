@@ -65,6 +65,11 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 				a.Context = strings.TrimPrefix(a.Context+"\n"+strings.Join(lines, "\n"), "\n")
 			}
 		}
+		if ev.Kind == "session-start" && unmarked(fs) {
+			r := settings.NoMark()
+			line := "SE: " + r.Cause + "; remedy: " + r.Remedy
+			a.Notice, a.Context = strings.TrimPrefix(a.Notice+"\n"+line, "\n"), strings.TrimPrefix(a.Context+"\n"+line, "\n")
+		}
 		if a.Context == "" && a.Notice == "" {
 			return 0, "", ""
 		}
@@ -145,15 +150,20 @@ func typedAnswer(ev sio.Event, h sio.Hub, notes typed.Notes) (sio.Answer, bool) 
 	return sio.Answer{}, false
 }
 
-// project says whether the client runs in an SE project: se.yaml in the repository's root (DEC-U13). Only there the
-// sentinel judges a call, and the band's feed is written; SE keeps no file in a foreign project, so the band shows ??
-// there.
-func project(fs start.Reader) bool {
+// unmarked says whether the client runs in an SE project whose se.yaml has no mark (sio.Unmarked).
+func unmarked(fs start.Reader) bool {
 	if fs == nil {
 		return false
 	}
-	_, err := fs.Read(settings.ProjectFile)
-	return err == nil
+	b, err := fs.Read(sio.ProjectFile)
+	return err == nil && sio.MarkOf(b) == sio.Unmarked
+}
+
+// project says whether the client runs in an SE project: se.yaml in the repository's root marks it. Only there the
+// sentinel judges a call, and the band's feed is written; SE keeps no file in a foreign project, so the band shows ??
+// there.
+func project(fs start.Reader) bool {
+	return fs != nil && sio.IsProject(fs)
 }
 
 // Home gives the person's home folder under env.

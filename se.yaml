@@ -2,3 +2,9 @@
 # Settings go here; `se config` lists the keys. A key not set takes its default.
 project:
   name: SE
+
+# The start file RUNME.cmd reads this section: its head says what the lines mean.
+runme:
+  need: git go
+  prepare: cd se && GOTOOLCHAIN=auto go build -buildvcs=false -o ../.build/ ./cmd/runme ./cmd/se ./cmd/se-hook
+  run: $here/.build/runme

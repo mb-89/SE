@@ -122,11 +122,8 @@ func forgeOf(env map[string]string, top string, ds *doors) (issues.Host, string,
 	return nil, "", nil
 }
 
-// isProject says whether top holds an SE project: se.yaml at its top (C13).
-func isProject(top string) bool {
-	_, err := files.Real{Root: top, Clock: clock.Real{}}.Read("se.yaml")
-	return err == nil
-}
+// isProject says whether top holds an SE project: the se.yaml at its top marks it (C13).
+func isProject(top string) bool { return sio.IsProject(files.Real{Root: top, Clock: clock.Real{}}) }
 
 // Queuer gives the starter of the queue part: in the workspace at top, where open gives the forge and the
 // repository, it refreshes work/packages at once and at each clock/minute, one refresh at a time, until its stop.
