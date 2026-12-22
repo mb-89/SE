@@ -281,6 +281,57 @@ func TestOnlyThePersonSets(t *testing.T) {
 	}
 }
 
+// A project setting needs its reason, and a set never edits a file that does not read: it would drop what the person
+// wrote there. Both leave se.yaml as it was.
+func TestProjectSetThatWouldLoseSomething(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "# mine\n"})
+	_, err := x.ask("", SetName, map[string]any{"key": "tests.quiet", "value": "3", "scope": "project"})
+	refused(t, err, "a project setting needs its reason")
+	if got := x.file(ProjectFile); got != "# mine\n" {
+		t.Errorf("with no reason: se.yaml is %q", got)
+	}
+	broken := "# mine\nproject.name: [demo\n"
+	x.put(t, ProjectFile, broken)
+	_, err = x.ask("", SetName, toProject("tests.quiet", "3"))
+	refused(t, err, "se.yaml does not read as settings")
+	if got := x.file(ProjectFile); got != broken {
+		t.Errorf("a broken se.yaml is now %q", got)
+	}
+}
+
+// The log tells an override of a guard, with its reason, from an ordinary set: the retro lists the overrides by it. A set
+// of the shell that touches no guard is in se.yaml and needs no line.
+func TestSetIsLoggedByItsKind(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: ""})
+	guard := map[string]any{"key": "guard.git.force-push", "value": "off", "scope": "session", "why": "a spike"}
+	for _, c := range []struct {
+		chat string
+		args map[string]any
+		want string // session, kind and text of the line; "" for none
+	}{
+		{"s-1", session("finding.level", "warn"), "s-1 operation cfg set finding.level warn (session)"},
+		{"s-1", guard, "s-1 override cfg set guard.git.force-push off (session): a spike"},
+		{"", toProject("tests.quiet", "3"), ""},
+		{"", toProject("guard.git.force-push", "warn"), "shell override cfg set guard.git.force-push warn (project): because"},
+	} {
+		before := len(x.h.Made())
+		if _, err := x.ask(c.chat, SetName, c.args); err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, m := range x.h.Made()[before:] {
+			var l msg.Log
+			if err := json.Unmarshal(m.Ask, &l); err != nil || m.Name != "log/append" {
+				t.Fatalf("%s: %v", m.Name, err)
+			}
+			got += l.Session + " " + l.Kind + " " + l.Text
+		}
+		if got != c.want {
+			t.Errorf("%v: the log has %q; want %q", c.args["key"], got, c.want)
+		}
+	}
+}
+
 // C13: SE keeps no settings in a folder that is no SE project.
 func TestForeignProjectTakesNoSetting(t *testing.T) {
 	x, _ := serving(t, nil)
