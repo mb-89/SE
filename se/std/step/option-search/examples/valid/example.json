@@ -1,0 +1,79 @@
+{
+  "id": "OS-1",
+  "title": "Where the record is stored",
+  "bottom_line": "Two options go on: the file and the database.",
+  "overview": "The search for a place that keeps the records.",
+  "serves": [
+    "F12"
+  ],
+  "problem": "A record must be found again after years.",
+  "limits": [
+    {
+      "id": "L1",
+      "limit": "It works with no network.",
+      "source": "QR1"
+    }
+  ],
+  "searches": [
+    {
+      "id": "S1",
+      "where": "the tools in the house",
+      "what": "stores for test data"
+    },
+    {
+      "id": "S2",
+      "where": "the web",
+      "what": "formats for records"
+    }
+  ],
+  "search_ended_because": "The last two places gave nothing new.",
+  "options": [
+    {
+      "id": "P1",
+      "option": "a file for each test",
+      "how": "A folder holds them.",
+      "weak_point": "slow to search",
+      "found_in": "S1",
+      "status": "kept"
+    },
+    {
+      "id": "P2",
+      "option": "a database in the car",
+      "how": "It finds a record by its day.",
+      "weak_point": "none known",
+      "found_in": "S1",
+      "status": "kept"
+    },
+    {
+      "id": "P3",
+      "option": "a service on the web",
+      "how": "It stores and finds.",
+      "weak_point": "the price",
+      "found_in": "S2",
+      "link": "https://example.org/store",
+      "status": "dropped",
+      "dropped_because": "The track has no network.",
+      "breaks": [
+        "L1"
+      ]
+    }
+  ],
+  "questions": {
+    "C1": {
+      "met": "yes",
+      "evidence": "It names no store."
+    },
+    "C2": {
+      "met": "yes",
+      "evidence": "S1 and S2."
+    },
+    "C3": {
+      "met": "yes",
+      "evidence": "P1 and P2."
+    },
+    "C4": {
+      "met": "yes",
+      "evidence": "P1 is what we do today."
+    }
+  }
+}
