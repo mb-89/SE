@@ -503,6 +503,26 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%v %v", ch, err)
 		}
 	})
+	t.Run("a file that a commit removed and that is back as in the base did not change", func(t *testing.T) {
+		r := make(t)
+		for _, p := range []string{"a.md", "b.md"} {
+			r.write(p, p+"\n")
+		}
+		base, err := r.g.Commit("two files", nil, []string{"."})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.remove("a.md")
+		r.remove("b.md")
+		if _, err := r.g.Commit("none", nil, []string{"."}); err != nil {
+			t.Fatal(err)
+		}
+		r.write("a.md", "a.md\n")
+		r.write("b.md", "other\n")
+		if ch, err := r.g.Changed(base); err != nil || strings.Join(ch, " ") != "b.md" {
+			t.Errorf("changed: %v %v; want b.md, for a.md is as before", ch, err)
+		}
+	})
 	t.Run("paths as they are: blanks, quotes, non-ASCII, renames (C37 porcelain; finding 7 of the wave 3 review)", func(t *testing.T) {
 		r := make(t)
 		quote := `q"uote.txt`

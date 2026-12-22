@@ -4,7 +4,7 @@
 package state
 
 import (
-	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -53,7 +53,6 @@ func (s Step) ownerOf(p string) string {
 type Git interface {
 	Trailed(ref, key string) (cs []sio.Commit, from []string, err error)
 	Head(ref string) (sio.Commit, error)
-	Show(ref, path string) ([]byte, error)
 	Files(ref string) ([]string, error)
 	Changed(base string) ([]string, error)
 }
@@ -139,13 +138,15 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	}
 	since := map[string][]string{} // commit -> the files changed since it, uncommitted ones included
 	done := map[string]bool{}
+	of := map[string][]Step{} // commit -> the steps that are compared with it
 	for _, s := range steps {
-		cp, ok := checkpoint[s.ID]
-		if !ok {
-			cp = last
-		}
+		cp := cmp.Or(checkpoint[s.ID], last)
+		of[cp] = append(of[cp], s)
+	}
+	for _, s := range steps {
+		cp, ok := cmp.Or(checkpoint[s.ID], last), checkpoint[s.ID] != ""
 		if _, ok := since[cp]; !ok && cp != "" {
-			if since[cp], err = sinceCommit(g, steps, f, cp, head.ID, tree); err != nil {
+			if since[cp], err = sinceCommit(g, of[cp], cp, head.ID, tree); err != nil {
 				return st, fmt.Errorf("the changes since the checkpoint %s could not be read: %w", cp, err)
 			}
 		}
@@ -176,8 +177,9 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 
 // sinceCommit gives the files of the steps that differ from the commit cp now: those that differ between cp and head, and
 // those of tree, which differ from head. Two commits compare fast and always the same, so the working tree is compared
-// once for all checkpoints. A file of a step that is in both may be as in cp again: its bytes say.
-func sinceCommit(g Git, steps []Step, f sio.Files, cp, head string, tree []string) ([]string, error) {
+// once for all checkpoints. A file of the steps that is in both may be as in cp again: Git compares the tree with cp then,
+// for it knows the line ends, the filters and the modes.
+func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string, error) {
 	if cp == head {
 		return tree, nil
 	}
@@ -185,20 +187,10 @@ func sinceCommit(g Git, steps []Step, f sio.Files, cp, head string, tree []strin
 	if err != nil {
 		return nil, err
 	}
-	out := slices.Concat(tree, between)
-	for _, p := range tree {
-		if !Owned(steps, p) || !slices.Contains(between, p) {
-			continue
-		}
-		was, err := g.Show(cp, p)
-		if err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return nil, err
-		}
-		now, gone := f.Read(p)
-		if errors.Is(gone, sio.ErrNotFound) && err != nil || gone == nil && err == nil && bytes.Equal(was, now) {
-			out = slices.DeleteFunc(out, func(q string) bool { return q == p })
-		}
+	if slices.ContainsFunc(tree, func(p string) bool { return Owned(steps, p) && slices.Contains(between, p) }) {
+		return g.Changed(cp)
 	}
+	out := slices.Concat(tree, between)
 	slices.Sort(out)
 	return slices.Compact(out), nil
 }

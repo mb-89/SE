@@ -2,6 +2,8 @@ package state
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -299,4 +301,64 @@ func TestAFileAsInItsCheckpointIsNotChanged(t *testing.T) {
 	want(t, r.read(), "a b c", "", "", "")
 	_ = r.tree.Seed("c.md", []byte("# more\n"))
 	want(t, r.read(), "a b", "c", "", "c")
+}
+
+// Git says whether a file is as in its checkpoint: the line ends of this machine, an old encoding and the right to run a
+// file are not the bytes that the commit holds.
+func TestAFileAsInItsCheckpointOnTheRealGit(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	for name, texts := range map[string][3]string{ // the setting core.autocrlf, the text of the checkpoint, another text
+		"CRLF":    {"true", "# goals\r\n", "# more\r\n"},
+		"Latin-1": {"false", "# go\xe4ls\n", "# go\xe4l\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			for k, v := range map[string]string{"GIT_CONFIG_GLOBAL": filepath.Join(dir, "none"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "a",
+				"GIT_AUTHOR_EMAIL": "a@example.invalid", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@example.invalid",
+				"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.autocrlf", "GIT_CONFIG_VALUE_0": texts[0]} {
+				t.Setenv(k, v)
+			}
+			g, err := (&vcs.Real{Dir: dir}).New("p")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = g.(*vcs.Real).Close() })
+			p := filepath.Join(dir, "p", "a.md")
+			steps := []Step{{ID: "a", Owns: []string{"a.md"}}}
+			write := func(text string) {
+				t.Helper()
+				if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			commit := func(ts sio.Trailers) {
+				t.Helper()
+				if _, err := g.Commit("c", ts, []string{"a.md"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			done := func(what string, want bool) {
+				t.Helper()
+				st, err := Read(steps, g, files.Real{Root: filepath.Join(dir, "p")})
+				if err != nil || (len(st.Done) == 1) != want {
+					t.Errorf("%s: done %v, changed %v, %v; want done: %v", what, st.Done, st.Changed, err, want)
+				}
+			}
+			write(texts[1])
+			commit(sio.Trailers{{Key: "SE-Step", Value: "a"}})
+			write(texts[2])
+			commit(nil)
+			done("a later commit", false)
+			write(texts[1])
+			done("the text of the checkpoint again, not committed", true)
+			if err := os.Chmod(p, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if fi, err := os.Stat(p); err == nil && fi.Mode()&0o100 != 0 { // Windows has no such mode
+				done("the same text in a file that runs now", false)
+			}
+		})
+	}
 }

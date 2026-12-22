@@ -428,7 +428,29 @@ func (r *Real) Changed(base string) ([]string, error) {
 	}
 	out := append(names(d), u...)
 	sort.Strings(out)
-	return slices.Compact(out), nil
+	var twice []string // git diff calls a file gone that the index does not hold: its content tells
+	for i := 1; i < len(out); i++ {
+		if out[i] == out[i-1] && !strings.Contains(out[i], "\n") {
+			twice = append(twice, out[i])
+		}
+	}
+	out = slices.Compact(out)
+	if len(twice) == 0 {
+		return out, nil
+	}
+	now, err := r.git(strings.Join(twice, "\n")+"\n", "hash-object", "--stdin-paths")
+	ids := lines(now)
+	if err != nil || len(ids) != len(twice) {
+		return out, nil // a file that git cannot read counts as changed
+	}
+	return slices.DeleteFunc(out, func(p string) bool {
+		i, ok := slices.BinarySearch(twice, p)
+		if !ok {
+			return false
+		}
+		was, _, _, err := r.ask("info", base+":"+p)
+		return err == nil && was == ids[i]
+	}), nil
 }
 
 // Tags: an annotated tag names the commit it points to (%(*objectname)), a lightweight one its own object.

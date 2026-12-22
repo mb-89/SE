@@ -9,8 +9,8 @@ import (
 	"se/internal/msg"
 )
 
-// HubGit reads version control through vc/read on the hub (N5): the log with its trailers, a file at a ref and
-// the changed paths. It is what state.Read needs; the Work module owns no Git door.
+// HubGit reads version control through vc/read on the hub (N5): the checkpoints, the files of a commit and the
+// changed paths. It is what state.Read needs; the Work module owns no Git door.
 type HubGit struct{ Port sio.HubPort }
 
 // call asks vc/read with args and gives the item of the answer.
@@ -55,15 +55,6 @@ func (h HubGit) Head(ref string) (sio.Commit, error) {
 		return out, sio.ErrNotFound
 	}
 	return out, err
-}
-
-// Show gives the bytes of a file at ref, or sio.ErrNotFound when the ref does not hold it.
-func (h HubGit) Show(ref, p string) ([]byte, error) {
-	it, err := h.call(map[string]any{"op": "show", "ref": ref, "path": p})
-	if err != nil {
-		return nil, unheld(err)
-	}
-	return []byte(it.Body), nil
 }
 
 // unheld gives sio.ErrNotFound for the refusal of a path that the ref does not hold, else err.
