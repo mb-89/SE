@@ -32,8 +32,7 @@ const hostVersion = "1.0.0"
 // hub in between, and takes nothing with it that the next one needs.
 func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) (end error) {
 	files, c := d.files(dir), d.Clock
-	// The files door makes the private runtime folder and its store folder with the first file written there.
-	if err := files.Write(jsMark, nil, owner); err != nil {
+	if _, err := files.Head(folderMark, "se", owner); err != nil { // the lock needs its folder
 		return err
 	}
 	unlock, err := waitLock(d.Lock, dir, c, func() bool { // before the port opens: one hub per machine (S1)
@@ -41,6 +40,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err == nil
 	})
 	if err != nil {
+		if why := d.Env[WhyEnv]; HubRuns(err) && why != "" && d.Left != nil {
+			Real{Dir: dir, Doors: d}.tellCrash(crash{Why: why, Left: *d.Left})
+		}
 		return err
 	}
 	defer unlock()
@@ -49,6 +51,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	// JetStream keeps the values in memory only (HUB1.5, DEC-U73); no account may store a file. The server still
 	// wants a store folder: it gets jsFolder, emptied at each start, so a killed hub leaves nothing for the next.
 	store := filepath.Join(dir, jsFolder)
+	if err := files.Write(jsMark, nil, owner); err != nil {
+		return err
+	}
 	if err := emptyFolder(files, jsFolder); err != nil {
 		return err
 	}
@@ -151,11 +156,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return nil
 		}, sup)
 	}
-	if why := d.Env[WhyEnv]; why != "" {
+	again := func(why string, known bool) {
 		if !known { // no module host outlived the crash to tell of the sessions, so one counts as open (HUB1.11)
 			ph.sessions.seen("open before the crash", true, c.Now())
 		}
 		ph.finding(faultFinding("hub.again", ModuleName, "warning", "SE's hub started again by itself: "+why))
+	}
+	if why := d.Env[WhyEnv]; why != "" {
+		again(why, known)
 	}
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
@@ -167,6 +175,19 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			opens(ask, reply, ph.workspace)
 		}
 		return reply
+	}); err != nil {
+		return err
+	}
+	there := func(top string) bool { _, err := d.Files(top, nil).List("."); return err == nil }
+	if _, err := (natsConn{nc: nc}).Subscribe(crashSubject, func(b []byte) []byte { // a client started this hub first
+		var k crash
+		if json.Unmarshal(b, &k) != nil {
+			return nil
+		}
+		ph.sessions.take(k.Sessions)
+		again(k.Why, k.Sessions != nil)
+		go ph.reopen(k.Open, there)
+		return []byte("{}")
 	}); err != nil {
 		return err
 	}
@@ -225,10 +246,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if handed { // the last daemon took the claim for this one
 		Real{Dir: dir, Doors: d}.Release()
 	}
-	go ph.reopen(reopen, func(top string) bool {
-		_, err := d.Files(top, nil).List(".")
-		return err == nil
-	})
+	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
 	pw := newProgramWatch(d.Program) // a new install replaces the program: this daemon stops (HUB1.10)

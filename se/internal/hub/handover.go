@@ -63,6 +63,35 @@ func AgainEnv(env []string, why string, now time.Time) ([]string, bool) {
 	return append(out, WhyEnv+"="+why, againEnv+"="+strings.Join(past, ",")), true
 }
 
+// crashSubject takes, in the admin account, what a crashed hub had open.
+const crashSubject = "hub.crashed"
+
+// crash is the word of the module host about a hub that crashed.
+type crash struct {
+	Why string `json:"why"`
+	Left
+}
+
+// tellCrash gives k to the hub that stands. A client started that hub before the module host could start one, and it
+// knows nothing. The standing file may be the one of the crashed hub for a moment more.
+func (r Real) tellCrash(k crash) {
+	for end := r.Clock.Now().Add(claimStale); r.Clock.Now().Before(end); r.Clock.Sleep(10 * poll) {
+		st, err := r.Standing()
+		if err != nil {
+			continue
+		}
+		c, err := r.Dial(st.URL, st.Admin)
+		if err != nil {
+			continue
+		}
+		_, err = c.Request(crashSubject, mustJSON(k), leaveWait)
+		c.Close()
+		if err == nil {
+			return
+		}
+	}
+}
+
 // putAll writes the entries into the bucket bk, the seed last: a bucket that got only a part of them has no seed, and
 // the first bus fills it with the defaults.
 func putAll(bk Bucket, entries map[string][]byte) error {

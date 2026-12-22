@@ -62,9 +62,9 @@ type Doors struct {
 	Left *Left
 }
 
-// files gives the files module of the runtime folder dir; the hub owns its three files.
+// files gives the files module of the runtime folder dir; the hub owns its files.
 func (d Doors) files(dir string) sio.Files {
-	return d.Files(dir, map[string]string{standingFile: owner, claimFile: owner, bookFile: owner,
+	return d.Files(dir, map[string]string{folderMark: owner, standingFile: owner, claimFile: owner, bookFile: owner,
 		jsFolder + "/": owner})
 }
 
@@ -94,8 +94,9 @@ const (
 	owner        = ModuleName
 	// jsFolder is the JetStream store folder. It stays empty: every bucket is in memory (HUB1.5, DEC-U73).
 	jsFolder = "jetstream"
-	// jsMark is a file the hub writes at its start, so the files door makes the runtime folder and the store folder,
-	// private to the user. Emptying the store folder removes it again.
+	// folderMark is a file that the first hub makes, so the files door makes the runtime folder, private to the user.
+	folderMark = "hub.folder"
+	// jsMark is the same for the store folder, by the hub that has the lock. Emptying the folder removes it again.
 	jsMark = jsFolder + "/.made"
 )
 
