@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"cuelang.org/go/cue"
@@ -94,13 +95,18 @@ func Check(t *Template, item map[string]any) []Problem {
 	return out
 }
 
-// walk calls add for each field of v that the template tmpl does not allow. It goes into a struct field by field;
-// a field that is not a struct is validated as a whole (ported from PS2.6's test helper).
+// walk calls add for each field of v that the template tmpl does not allow. It goes into a struct field by field and into
+// a list element by element, whose name is its place from 0; any other field is validated as a whole (ported from PS2.6's
+// test helper).
 func walk(v, tmpl cue.Value, at []string, add func([]string, string, cue.Value)) {
 	if v.Validate(cue.Concrete(true)) == nil {
 		return
 	}
-	if k := v.IncompleteKind(); k == cue.StructKind || k == cue.BottomKind {
+	k := v.IncompleteKind()
+	if (k == cue.ListKind || k == cue.BottomKind) && walkList(v, tmpl, at, add) {
+		return
+	}
+	if k == cue.StructKind || k == cue.BottomKind {
 		if it, err := v.Fields(cue.Optional(true)); err == nil {
 			for it.Next() {
 				sel := it.Selector()
@@ -129,6 +135,43 @@ func walk(v, tmpl cue.Value, at []string, add func([]string, string, cue.Value))
 	}
 }
 
+// elements gives the elements of the list v; none for any other value. A list with a wrong element is an error for CUE, and
+// then its elements come as fields.
+func elements(v cue.Value) []cue.Value {
+	var out []cue.Value
+	if it, err := v.List(); err == nil {
+		for it.Next() {
+			out = append(out, it.Value())
+		}
+		return out
+	}
+	it, err := v.Fields()
+	for err == nil && it.Next() {
+		if it.Selector().LabelType() != cue.IndexLabel {
+			return nil
+		}
+		out = append(out, it.Value())
+	}
+	return out
+}
+
+// walkList walks each element of the list v. false: v is no list, or its elements are right and the list is not, such as
+// one that is too short.
+func walkList(v, tmpl cue.Value, at []string, add func([]string, string, cue.Value)) bool {
+	found := false
+	for i, e := range elements(v) {
+		sub := tmpl.LookupPath(cue.MakePath(cue.Index(i)))
+		if !sub.Exists() {
+			sub = tmpl.LookupPath(cue.MakePath(cue.AnyIndex))
+		}
+		walk(e, sub, append(slices.Clone(at), strconv.Itoa(i)), func(p []string, m string, t cue.Value) {
+			found = true
+			add(p, m, t)
+		})
+	}
+	return found
+}
+
 // field gives the template's field for a selector, whether the template marks it required, optional or neither.
 func field(tmpl cue.Value, sel cue.Selector) cue.Value {
 	for _, s := range []cue.Selector{sel, sel.Required(), sel.Optional()} {
@@ -143,6 +186,14 @@ func field(tmpl cue.Value, sel cue.Selector) cue.Value {
 func lookup(item map[string]any, p []string) (string, bool) {
 	var cur any = item
 	for _, k := range p {
+		if l, ok := cur.([]any); ok {
+			i, err := strconv.Atoi(k)
+			if err != nil || i >= len(l) {
+				return "", false
+			}
+			cur = l[i]
+			continue
+		}
 		m, ok := cur.(map[string]any)
 		if !ok {
 			return "", false
