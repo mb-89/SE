@@ -64,7 +64,7 @@ Steps after verification planning (NASA verification matrix, 15288 verification)
 **Enablers**
 - Requirements verification matrix (NASA SE Handbook, appendix D)
 - Verification planned with the requirements (NASA SWE-028)
-- Tools: `ch7/matrix.py`, `tools/trace.py`
+- Tools: `ch7/matrix.py`, the trace check (`se/internal/checks/trace`)
 
 **Why the step pays**
 A requirement with no planned verification is found at the end, when it costs most. The matrix shows it now, and counts only what runs.

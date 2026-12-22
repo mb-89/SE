@@ -12,7 +12,7 @@ import (
 // The old commands of iteration 1 (RG1.2 L9). The command line comes from the manifests now (internal/cli, Line);
 // the old TOML registry is gone. The old commands stay here, hidden, until the packages that rebuild their elements
 // remove them: se -h does not list them, and they run only under a name that no manifest declares. se mcp serves
-// the agent tools of the manifests, not these (RG1.3). registry/old-tools.yaml says what becomes of each.
+// the agent tools of the manifests, not these (RG1.3).
 
 // oldTool is one old command: its name, what it is for with its usage, and whether se runs it.
 type oldTool struct {

@@ -21,9 +21,9 @@ func unlinked() map[string]string {
 		"se/internal/pages/view":   "the pages of the hub: mb-89/SE#2785, OP1",
 		"se/internal/process/vale": "no card connects it",
 		"se/internal/templates":    "no card connects it",
-		"se/internal/vc/worktree":  "no card connects it: se-flow makes the worktrees",
+		"se/internal/vc/worktree":  "no card connects it; se-flow makes no worktrees",
 		"se/process/templates":     "se/internal/templates reads them",
-		"se/internal/work/push":    "no card connects it: se-flow pushes the work",
+		"se/internal/work/push":    "push/package pushes with it: WQ4.2",
 	}
 }
 
@@ -31,7 +31,7 @@ func unlinked() map[string]string {
 func testOnly(p string) bool {
 	return p == "se/tests" || p == "se/internal/msg/kit" || slices.ContainsFunc([]string{"se/tests/", "se/internal/testkit/"},
 		func(dir string) bool { return strings.HasPrefix(p, dir) }) ||
-		slices.Contains([]string{"se/internal/checks/boundary", "se/internal/checks/designinput", "se/internal/checks/trace"}, p) // the rules on SE's own code and records
+		slices.Contains([]string{"se/internal/checks/boundary", "se/internal/checks/trace"}, p) // the rules on SE's own code and records
 }
 
 // A part that no program reaches is not done: its own tests pass, and SE cannot use it.

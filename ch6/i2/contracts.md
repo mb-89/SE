@@ -14,7 +14,6 @@ Counts: 106 examples, 21 error cases, 668 generated tests (159 responder, 231 ca
 - warning: command 'doc render' (doc/render) is in no story
 - warning: command 'id' (ids/take) is in no story
 - warning: command 'snapshot' (pages/snapshot) is in no story
-- warning: command 'plan publish' (plan/publish) is in no story
 
 ## The rules
 
@@ -96,7 +95,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `pages/snapshot` | request | request → answer | pages | agent, shell | 1 | 1 |
 | `person/ask` | request | request → answer | agent | learn | 1 | 0 |
 | `plan/bless` | request (act) | request → verdict | work | pages | 1 | 0 |
-| `plan/publish` | request | request → answer | work | agent | 1 | 0 |
 | `plan/schedule` | value | package | work | pages | 2 | 0 |
 | `programs/run` | request | request → answer | programs | checks, learn | 1 | 0 |
 | `project/new` | request | request → answer | process | agent, shell | 1 | 1 |
@@ -251,9 +249,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `person/ask`
   - Answers example "the retro asks before it builds a tool": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `plan/publish`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a dry run": the fake responder gives it; the caller does not fail
 - `project/new`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "brake-test-rig": the fake responder gives it; the caller does not fail
@@ -891,9 +886,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "bless the plan": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses an agent (F64): example "bless the plan" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on the plan, press "Bless"". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `plan/publish`
-  - Answers example "a dry run": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `plan/schedule`
   - Writes example "the progress map": the value holds a message that meets then and the invariant
   - Writes example "the progress map of the streams": the value holds a message that meets then and the invariant
@@ -1270,7 +1262,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Process steps | guard/check, project/new |
 | Agent binding | Settings | cfg/get, cfg/set |
 | Agent binding | Version control | ids/take |
-| Agent binding | Work queue | next/get, plan/publish, push/package, session/events, session/start (answer) |
+| Agent binding | Work queue | next/get, push/package, session/events, session/start (answer) |
 | Benchmark | Agent binding | benchmark/advice, benchmark/history (answer), benchmark/run (answer), session/start |
 | Benchmark | Command line | benchmark/advice, benchmark/history (answer), benchmark/run (answer) |
 | Benchmark | Items | items/put, items/query |
@@ -1386,7 +1378,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Version control | Log | log/append |
 | Version control | Process steps | vc/write (answer) |
 | Version control | Work queue | host/issues (answer), vc/read (answer), vc/write (answer) |
-| Work queue | Agent binding | findings/work, next/get (answer), plan/publish (answer), push/package (answer), session/start, work/state |
+| Work queue | Agent binding | findings/work, next/get (answer), push/package (answer), session/start, work/state |
 | Work queue | Checks | checks/verdict |
 | Work queue | Command line | findings/work, next/get (answer), work/state |
 | Work queue | Items | items/query |

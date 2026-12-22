@@ -1,4 +1,4 @@
-// Package plan reads the plan of an iteration from the forge's issues (WQ2.1, DEC18): the package issues with their
+// Package plan reads the plan from the forge's issues (WQ2.1, DEC18): the package issues with their
 // state, blockers and taker, read with the cockpit's own state table, so the Work queue and the cockpit agree.
 package plan
 
@@ -11,7 +11,7 @@ import (
 	"se/internal/msg"
 )
 
-// Plan is the plan of an iteration: the packages in issue order, and each package's blockers by ID.
+// Plan is the plan: the packages in issue order, and each package's blockers by ID.
 type Plan struct {
 	Packages []msg.Package
 	Blockers map[string][]string
@@ -36,20 +36,12 @@ func packageState(label string) string {
 		"se:output-blessed": "taken"}[label] // blessed, open: the integrator merges it; nothing waits for the person
 }
 
-// Read reads the plan of iteration iter in repo: the issues with the labels se:package and se:iter-<iter>. Each
-// gives a package: its ID from the title, its state from the labels, its taker from the first assignee. A closed
-// issue counts as merged when it was completed, and is left out when it was not planned. A package with no state
-// label is planned while one of its blockers is open, else ready. Blockers are read only for issues that have some.
-func Read(h issues.Host, repo string, iter int) (Plan, error) {
-	return read(h, repo, []string{"se:package", fmt.Sprintf("se:iter-%d", iter)})
-}
-
-// ReadAll reads the plan of every iteration in repo: the issues with the label se:package (WQ5.1).
-func ReadAll(h issues.Host, repo string) (Plan, error) { return read(h, repo, []string{"se:package"}) }
-
-// read reads the package issues with the labels.
-func read(h issues.Host, repo string, labels []string) (Plan, error) {
-	list, err := h.List(repo, labels)
+// ReadAll reads the plan in repo: the issues with the label se:package (WQ5.1). Each gives a package: its ID from the
+// title, its state from the labels, its taker from the first assignee. A closed issue counts as merged when it was
+// completed, and is left out when it was not planned. A package with no state label is planned while one of its
+// blockers is open, else ready. Blockers are read only for issues that have some.
+func ReadAll(h issues.Host, repo string) (Plan, error) {
+	list, err := h.List(repo, []string{"se:package"})
 	if err != nil {
 		return Plan{}, err
 	}

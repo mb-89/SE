@@ -6,15 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/clock"
 	"se/internal/io/forge"
 	"se/internal/io/programs"
 	"se/internal/issues"
@@ -38,7 +35,7 @@ func newServer(t *testing.T, h http.HandlerFunc) (*server, *forge.Real) {
 	}))
 	t.Cleanup(s.srv.Close)
 	now := time.Unix(1_700_000_000, 0)
-	d, err := forge.New(map[string]string{forge.TokenEnv: "t0ken"}, func() time.Time { return now })
+	d, err := forge.NewFrom(map[string]string{forge.TokenEnv: "t0ken"}, nil, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,183 +205,12 @@ func TestWriteRoutes(t *testing.T) {
 
 // R1: no token is a refusal.
 func TestNoTokenIsRefused(t *testing.T) {
-	if _, err := forge.New(map[string]string{}, time.Now); err == nil || !strings.Contains(err.Error(), forge.TokenEnv) {
+	if _, err := forge.NewFrom(map[string]string{}, nil, time.Now); err == nil || !strings.Contains(err.Error(), forge.TokenEnv) {
 		t.Fatalf("err %v", err)
 	}
 }
 
 // --- the real suite: only with SE_REAL=1 (DEC-U43: the sandbox holds tests).
-
-// osFiles reads the files of a folder.
-type osFiles string
-
-func (f osFiles) Read(p string) ([]byte, error) {
-	b, err := os.ReadFile(filepath.Join(string(f), filepath.FromSlash(p)))
-	if os.IsNotExist(err) {
-		return nil, sio.ErrNotFound
-	}
-	return b, err
-}
-
-func (f osFiles) List(dir string) ([]string, error) {
-	es, err := os.ReadDir(filepath.Join(string(f), filepath.FromSlash(dir)))
-	var out []string
-	for _, e := range es {
-		out = append(out, e.Name())
-	}
-	return out, err
-}
-
-type origin string
-
-func (o origin) Remotes() ([]sio.Remote, error) {
-	return []sio.Remote{{Name: "origin", URL: string(o)}}, nil
-}
-
-// guard is a Host that refuses every write outside the sandbox and to an issue without se:iter-test.
-type guard struct {
-	issues.Host
-	repo string
-	t    *testing.T
-}
-
-func (g guard) ok(repo string, number int) {
-	if repo != g.repo {
-		g.t.Fatalf("a write to %s, outside the sandbox %s", repo, g.repo)
-	}
-	if number == 0 {
-		return
-	}
-	is, err := g.Host.List(repo, []string{"se:iter-test"})
-	if err != nil {
-		g.t.Fatal(err)
-	}
-	for _, i := range is {
-		if i.Number == number {
-			return
-		}
-	}
-	g.t.Fatalf("a write to %s#%d, which has no se:iter-test", repo, number)
-}
-
-func (g guard) Create(repo string, in issues.NewIssue) (issues.Issue, error) {
-	g.ok(repo, 0)
-	return g.Host.Create(repo, in)
-}
-func (g guard) Update(repo string, n int, c issues.Change) (issues.Issue, error) {
-	g.ok(repo, n)
-	return g.Host.Update(repo, n, c)
-}
-func (g guard) AddLabels(repo string, n int, ls []string) error {
-	g.ok(repo, n)
-	return g.Host.AddLabels(repo, n, ls)
-}
-func (g guard) Comment(repo string, n int, b string) error {
-	g.ok(repo, n)
-	return g.Host.Comment(repo, n, b)
-}
-func (g guard) Link(repo string, n int, b int64) error { g.ok(repo, n); return g.Host.Link(repo, n, b) }
-func (g guard) Unlink(repo string, n int, b int64) error {
-	g.ok(repo, n)
-	return g.Host.Unlink(repo, n, b)
-}
-func (g guard) NewLabel(repo string, l issues.Label) error {
-	g.ok(repo, 0)
-	return g.Host.NewLabel(repo, l)
-}
-
-func realDoor(t *testing.T) *forge.Real {
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("the real suite runs with SE_REAL=1")
-	}
-	d, err := forge.New(map[string]string{forge.TokenEnv: os.Getenv(forge.TokenEnv), "GITHUB_TOKEN": os.Getenv("GITHUB_TOKEN")}, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return d
-}
-
-// R2: a cut of 5 packages round-trips through the sandbox with the iteration test; a rerun writes nothing; at the
-// end the test closes only its own issues.
-func TestRoundTripInSandbox(t *testing.T) {
-	d := realDoor(t)
-	repo := os.Getenv("SE_SANDBOX_REPO")
-	if repo == "" {
-		t.Skip("R2 needs SE_SANDBOX_REPO=owner/name")
-	}
-	dir := t.TempDir()
-	cut := "groups:\n  TT:\n    title: Test\n    packages:\n"
-	for k := 1; k <= 5; k++ {
-		in := ""
-		if k > 1 {
-			in = fmt.Sprintf("TT%d", k-1)
-		}
-		cut += fmt.Sprintf("      TT%d: {title: Test package %d, kind: tool, in: [%s], do: \"Test.\", out: o, where: [x/], test: \"t\"}\n", k, k, in)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "ch6", "itest"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "ch6", "itest", "packages.yaml"), []byte(cut), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	h := guard{Host: d, repo: repo, t: t}
-	deps := issues.Deps{Files: osFiles(dir), VC: origin("https://github.com/" + repo), Clock: clock.Real{}, Host: h}
-	o := issues.Options{Write: true, Cut: "ch6/itest/packages.yaml"}
-	r, err := issues.Write(deps, o)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		is, _ := d.List(repo, []string{"se:package", "se:iter-test"})
-		for _, i := range is {
-			if i.State == "open" {
-				_, _ = h.Update(repo, i.Number, issues.Change{State: "closed", StateReason: "not_planned"})
-			}
-		}
-	})
-	if r2, err := issues.Write(deps, o); err != nil || r2.Writes != 0 {
-		t.Fatalf("the rerun: %v, %s", err, r2.Text())
-	}
-	t.Log(r.Text())
-}
-
-// The dry run against the real project, read only: SE_REAL=1 and SE_PLAN_REPOS (owner/name, comma-separated,
-// origin first). It reads the cut of the repository this test runs in and writes nothing.
-func TestPlanDryRunReal(t *testing.T) {
-	d := realDoor(t)
-	repos := strings.Split(os.Getenv("SE_PLAN_REPOS"), ",")
-	if repos[0] == "" {
-		t.Skip("the dry run needs SE_PLAN_REPOS=owner/name,...")
-	}
-	top, err := filepath.Abs(filepath.Join("..", "..", "..", "..")) // se/internal/io/forge: the repository's top
-	if err != nil {
-		t.Fatal(err)
-	}
-	deps := issues.Deps{Files: osFiles(top), VC: origin("https://github.com/" + repos[0]),
-		Clock: clock.Real{}, Host: readOnly{d}}
-	r, err := issues.Write(deps, issues.Options{Repos: repos})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Log("\n" + r.Text())
-}
-
-// readOnly fails every write: the dry run must make none.
-type readOnly struct{ issues.Host }
-
-var errWrite = errors.New("a write in a read-only run")
-
-func (readOnly) Create(string, issues.NewIssue) (issues.Issue, error) {
-	return issues.Issue{}, errWrite
-}
-func (readOnly) Update(string, int, issues.Change) (issues.Issue, error) {
-	return issues.Issue{}, errWrite
-}
-func (readOnly) AddLabels(string, int, []string) error { return errWrite }
-func (readOnly) Comment(string, int, string) error     { return errWrite }
-func (readOnly) Link(string, int, int64) error         { return errWrite }
-func (readOnly) Unlink(string, int, int64) error       { return errWrite }
-func (readOnly) NewLabel(string, issues.Label) error   { return errWrite }
 
 // MS1.6 T1: the token comes from GH_TOKEN, else GITHUB_TOKEN, else gh auth token; with none, the refusal
 // forge.token.none names each source.
