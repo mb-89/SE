@@ -232,6 +232,17 @@ func (b *Bus) connect(conn Conn) (*Bus, error) {
 	return b, nil
 }
 
+// onReset calls fn each time a build with other defaults resets the values (seed), until the bus closes.
+func (b *Bus) onReset(fn func()) {
+	last := b.seed
+	_, _ = b.values.Watch(seedKey, func(data []byte) {
+		reset := !sameDefaults(last, string(data))
+		if last = string(data); reset {
+			fn()
+		}
+	})
+}
+
 // Wiring gives the loaded wiring.
 func (b *Bus) Wiring() *msg.Wiring { return b.wiring }
 

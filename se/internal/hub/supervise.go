@@ -356,6 +356,10 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 			}
 		}
 	}
+	if err := conn.Flush(); err != nil { // the client asks on another connection: its first ask finds the names
+		conn.Close()
+		return err
+	}
 	s.mu.Lock()
 	old := s.wss[workspace]
 	s.wss[workspace] = &wsState{modules: modules, conn: conn}
