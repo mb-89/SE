@@ -399,8 +399,8 @@ func (r *Real) gitPath(name string) (string, error) {
 // index again after an edit, also with GIT_OPTIONAL_LOCKS=0, and holds .git/index.lock for it. SE compares in the
 // background, so a git add of the person or the agent at that moment would fail. The copy keeps the time of the index:
 // git takes a file for unchanged when its entry is older than the index. With no copy
-// (copied is false), git reads the index itself. The variable GIT_OPTIONAL_LOCKS=0 is for the git status that git diff starts in each submodule: that one reads the
-// index of the submodule, and would write it again.
+// (copied is false), git reads the index itself. The variable GIT_OPTIONAL_LOCKS=0 is for the git status that git diff
+// starts in each submodule: that one reads the index of the submodule, and would write it again.
 func (r *Real) ownIndex(index string) (env []string, copied bool, done func()) {
 	env, none := []string{"GIT_OPTIONAL_LOCKS=0"}, func() {}
 	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less

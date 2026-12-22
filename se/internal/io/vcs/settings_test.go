@@ -101,6 +101,13 @@ func TestTextsUnderSettings(t *testing.T) {
 	if !slices.Equal(l[1].Files, []string{"a.md"}) {
 		t.Errorf("the first commit holds %v; want a.md", l[1].Files)
 	}
+	if b := gitOut(t, r.Dir, "log", "-1", "--format=%B"); !strings.HasPrefix(b, want) { // git with no settings
+		t.Errorf("a person with no settings reads %q; want %q", b, want)
+	}
+	run(t, r.Dir, "commit", "-q", "--allow-empty", "-m", "Maß")
+	if c, err := r.Head("HEAD"); err != nil || c.Message != "Maß" {
+		t.Errorf("the commit of such a person: %+v, %v; want Maß", c, err)
+	}
 }
 
 // With log.showSignature git writes what gpg says before each commit: SE took it for the ID.
@@ -270,14 +277,14 @@ func TestAReadStartsNoHook(t *testing.T) {
 	}
 }
 
-// Two settings of the person that the suite does not meet: git then names a file that was only touched, and colours the
+// Settings of the person that the suite does not meet: git then names a file that was only touched, and colours the
 // line of a refused push that SE gives.
 func TestATouchedFileAndARefusedPushUnderSettings(t *testing.T) {
 	r, remote := keptRepo(t), t.TempDir()
 	run(t, remote, "init", "-q", "--bare", "-b", "main")
 	run(t, r.Dir, "push", "-q", remote, "main")
 	run(t, r.Dir, "commit", "-q", "--amend", "-m", "another")
-	for _, kv := range [][2]string{{"diff.autoRefreshIndex", "false"}, {"color.transport", "always"}} {
+	for _, kv := range [][2]string{{"diff.autoRefreshIndex", "false"}, {"color.ui", "always"}, {"color.transport", "always"}} {
 		run(t, r.Dir, "config", kv[0], kv[1])
 	}
 	later := time.Now().Add(time.Hour)
@@ -287,8 +294,8 @@ func TestATouchedFileAndARefusedPushUnderSettings(t *testing.T) {
 	if ch, err := r.Changed("HEAD"); err != nil || len(ch) > 0 {
 		t.Errorf("a touched file: changed %v %v; want none", ch, err)
 	}
-	if err := r.Push(remote, "main"); err == nil || !strings.HasPrefix(Line(err), "! [rejected]") {
-		t.Errorf("a refused push: %v; want its line first", err)
+	if err := r.Push(remote, "main"); err == nil || !strings.HasPrefix(Line(err), "! [rejected]") || strings.Contains(err.Error(), "\x1b") {
+		t.Errorf("a refused push: %q; want its line first, and no colour", err)
 	}
 }
 
