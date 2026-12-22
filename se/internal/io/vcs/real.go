@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -33,6 +34,7 @@ type Real struct {
 	Local []string
 	kept  kept                   // the kept process of the object reads (kept.go)
 	index atomic.Pointer[string] // the path of the index, once git gave it: it does not change
+	heads sync.Map               // the commit that Head gave last for a ref (string -> sio.Commit)
 }
 
 // Bound are the variables that bind git to one repository, or to the call that set them (git rev-parse
@@ -246,10 +248,44 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	return cs, nil
 }
 
-// Head gives the newest commit of ref, with no file list: one git log -1 (VC1.5).
+// Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
+// range builds on, each with the mark "-".
+func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
+	out, err := r.git("", "log", "--boundary", "--format=%m%H%x1f%(trailers:only,unfold)%x1e", ref, "--")
+	if err != nil {
+		return nil, nil, err
+	}
+	oldest := ""
+	for _, part := range strings.Split(out, "\x1e") {
+		id, ts, ok := strings.Cut(strings.TrimSpace(part), "\x1f")
+		if !ok {
+			continue
+		}
+		if edge, ok := strings.CutPrefix(id, "-"); ok {
+			from = append(from, edge)
+			continue
+		}
+		oldest = id[1:]
+		if c := (sio.Commit{ID: oldest, Trailers: trailers(ts)}); c.Trailers.Get(key) != "" {
+			cs = append(cs, c)
+		}
+	}
+	if !strings.Contains(ref, "..") && oldest != "" {
+		from = []string{oldest}
+	}
+	return cs, from, nil
+}
+
+// Head gives the newest commit of ref, with no file list: one git log -1 (VC1.5). While ref names the commit of the last
+// call, the kept process says so and no process starts.
 func (r *Real) Head(ref string) (sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
+	}
+	if c, ok := r.heads.Load(ref); ok {
+		if id, err := r.id(ref); err == nil && id == c.(sio.Commit).ID {
+			return c.(sio.Commit), nil
+		}
 	}
 	out, err := r.git("", "log", "-1", "--format="+format, ref, "--")
 	if err != nil {
@@ -263,7 +299,11 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 	if len(f) < 5 {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
-	return commitOf(f)
+	c, err := commitOf(f)
+	if err == nil {
+		r.heads.Store(ref, c)
+	}
+	return c, err
 }
 
 // trailers reads "Key: value" lines, in their order.

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"syscall"
 	"testing"
 )
@@ -53,6 +54,29 @@ func TestKeptStartsOnFirstRead(t *testing.T) { // K1
 	}
 	if pid := r.keptPid(); pid != first {
 		t.Fatalf("the reads started a second process: %d, then %d", first, pid)
+	}
+}
+
+// Head asks the kept process first: a ref that did not move costs no process, and a new commit is seen at once.
+func TestHeadOfAQuietRefStartsNoProcess(t *testing.T) {
+	r := keptRepo(t)
+	first, err := r.Head("HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := os.Getenv("PATH")
+	show(t, r) // the kept process runs
+	t.Setenv("PATH", "")
+	if c, err := r.Head("HEAD"); err != nil || !reflect.DeepEqual(c, first) {
+		t.Errorf("with no git to start: %+v, %v; want %+v", c, err, first)
+	}
+	t.Setenv("PATH", path)
+	id, err := r.CommitEmpty("next", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := r.Head("HEAD"); err != nil || c.ID != id || c.Message != "next" {
+		t.Errorf("after a commit: %+v, %v; want %s", c, err, id)
 	}
 }
 

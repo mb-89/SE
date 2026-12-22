@@ -106,7 +106,18 @@ func retroNumbers(names []string) []int {
 
 // RetroDue says whether a retro is due (F22, E9 b6): `every` pushes to dev or more came after the last retro. It
 // reads the history from the last retro on.
-func RetroDue(x sio.IO, every int) (bool, error) {
+func RetroDue(x sio.IO, every int) (bool, error) { return (&Pushes{}).RetroDue(x, every) }
+
+// Pushes keeps the pushes to dev after the last retro, for who asks often whether a retro is due: the log is read only
+// after a new commit or a new retro.
+type Pushes struct {
+	head string
+	last time.Time
+	n    int
+}
+
+// RetroDue is the function RetroDue.
+func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 	if every <= 0 {
 		return false, nil
 	}
@@ -114,8 +125,21 @@ func RetroDue(x sio.IO, every int) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	log, err := x.VCS.LogSince("HEAD", last.At)
-	return pushesAfter(log, last.At) >= every, err
+	c, err := x.VCS.Head("HEAD")
+	if errors.Is(err, sio.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if c.ID != p.head || !last.At.Equal(p.last) {
+		log, err := x.VCS.LogSince(c.ID, last.At)
+		if err != nil {
+			return false, err
+		}
+		*p = Pushes{c.ID, last.At, pushesAfter(log, last.At)}
+	}
+	return p.n >= every, nil
 }
 
 // pushesAfter counts the pushes to dev after the time: the commits with an `SE-Push-Dev:` trailer (C18).

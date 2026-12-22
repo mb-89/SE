@@ -169,10 +169,31 @@ func TestRetroDue(t *testing.T) {
 	if due, _ := RetroDue(x, 1); due {
 		t.Error("due right after a retro")
 	}
-	push("3")
-	if due, _ := RetroDue(x, 1); !due {
-		t.Error("not due after a new push")
+	var kept Pushes
+	for i, want := range []bool{false, false, true} {
+		if i == 2 {
+			push("3")
+		}
+		logs := &logCount{VersionControl: g}
+		x.VCS = logs
+		if due, _ := kept.RetroDue(x, 1); due != want {
+			t.Errorf("ask %d: due %v; want %v", i, due, want)
+		}
+		if logs.n != (i+1)%2 { // the first ask and the one after a commit
+			t.Errorf("ask %d read the log %d times", i, logs.n)
+		}
 	}
+}
+
+// logCount counts the reads of a log.
+type logCount struct {
+	sio.VersionControl
+	n int
+}
+
+func (l *logCount) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
+	l.n++
+	return l.VersionControl.LogSince(ref, since)
 }
 
 // F22.h: the sessions that the commits name and this machine does not hold are missing logs.

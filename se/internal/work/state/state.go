@@ -4,6 +4,7 @@
 package state
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -47,13 +48,13 @@ func (s Step) ownerOf(p string) string {
 	return ""
 }
 
-// Git is what the derivation needs of version control: the log, a file at a ref and the changed paths. The Git
-// door gives it, and so does the Work module's reader of vc/read. Head gives sio.ErrNotFound for a ref with no commit,
-// and Show for a file that the ref does not hold.
+// Git is what the derivation needs of version control: the checkpoints, the files of a commit and the changed paths. The
+// Git door gives it (sio.VersionControl), and so does the Work module's reader of vc/read.
 type Git interface {
-	Log(ref string) ([]sio.Commit, error)
+	Trailed(ref, key string) (cs []sio.Commit, from []string, err error)
 	Head(ref string) (sio.Commit, error)
 	Show(ref, path string) ([]byte, error)
+	Files(ref string) ([]string, error)
 	Changed(base string) ([]string, error)
 }
 
@@ -94,27 +95,30 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	for _, s := range steps {
 		ids[s.ID], byID[s.ID] = s.ID, s
 	}
-	log, err := g.Log("HEAD")
+	head, err := g.Head("HEAD")
+	if errors.Is(err, sio.ErrNotFound) { // no commit yet: no step is done
+		return st, st.derive(steps, f, map[string]bool{})
+	}
 	if err != nil {
-		if _, none := g.Head("HEAD"); !errors.Is(none, sio.ErrNotFound) { // else no commit yet: no step is done
-			return st, fmt.Errorf("the log could not be read: %w", err)
-		}
+		return st, fmt.Errorf("the head commit could not be read: %w", err)
+	}
+	marks, from, err := g.Trailed(head.ID, vc.TrailerStep)
+	if err != nil {
+		return st, fmt.Errorf("the checkpoints could not be read: %w", err)
 	}
 	checkpoint := map[string]string{} // step -> its newest checkpoint commit
 	last := ""                        // the newest checkpoint commit of any step
-	for i, c := range log {
+	for _, c := range marks {
 		t := c.Trailers.Get(vc.TrailerStep)
 		id, ok := ids[t]
 		switch {
-		case t == "":
-			continue
 		case !ok:
 			if !slices.Contains(st.Strange, t) {
 				st.Strange = append(st.Strange, t)
 			}
 			continue
 		case checkpoint[id] == "":
-			holds, err := Holds(g, log[i:], byID[id])
+			holds, err := Holds(g, c.ID, byID[id])
 			if err != nil {
 				return st, fmt.Errorf("the checkpoint of step %s could not be read: %w", id, err)
 			}
@@ -126,14 +130,12 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			last = c.ID
 		}
 	}
-	if last == "" && len(log) > 0 {
-		last = log[len(log)-1].ID
+	if last == "" && len(from) > 0 {
+		last = from[0]
 	}
-	var tree []string // the files that differ from HEAD now
-	if len(log) > 0 {
-		if tree, err = g.Changed(log[0].ID); err != nil {
-			return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
-		}
+	tree, err := g.Changed(head.ID) // the files that differ from the head commit now
+	if err != nil {
+		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
 	}
 	since := map[string][]string{} // commit -> the files changed since it, uncommitted ones included
 	done := map[string]bool{}
@@ -143,7 +145,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			cp = last
 		}
 		if _, ok := since[cp]; !ok && cp != "" {
-			if since[cp], err = sinceCommit(g, steps, cp, log[0].ID, tree); err != nil {
+			if since[cp], err = sinceCommit(g, steps, f, cp, head.ID, tree); err != nil {
 				return st, fmt.Errorf("the changes since the checkpoint %s could not be read: %w", cp, err)
 			}
 		}
@@ -174,8 +176,8 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 
 // sinceCommit gives the files of the steps that differ from the commit cp now: those that differ between cp and head, and
 // those of tree, which differ from head. Two commits compare fast and always the same, so the working tree is compared
-// once for all checkpoints, and again only for a file that is in both: it may be as in cp again.
-func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string, error) {
+// once for all checkpoints. A file of a step that is in both may be as in cp again: its bytes say.
+func sinceCommit(g Git, steps []Step, f sio.Files, cp, head string, tree []string) ([]string, error) {
 	if cp == head {
 		return tree, nil
 	}
@@ -183,10 +185,22 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
 	if err != nil {
 		return nil, err
 	}
-	if slices.ContainsFunc(tree, func(p string) bool { return Owned(steps, p) && slices.Contains(between, p) }) {
-		return g.Changed(cp)
+	out := slices.Concat(tree, between)
+	for _, p := range tree {
+		if !Owned(steps, p) || !slices.Contains(between, p) {
+			continue
+		}
+		was, err := g.Show(cp, p)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return nil, err
+		}
+		now, gone := f.Read(p)
+		if errors.Is(gone, sio.ErrNotFound) && err != nil || gone == nil && err == nil && bytes.Equal(was, now) {
+			out = slices.DeleteFunc(out, func(q string) bool { return q == p })
+		}
 	}
-	return slices.Sorted(slices.Values(slices.Concat(tree, between))), nil
+	slices.Sort(out)
+	return slices.Compact(out), nil
 }
 
 // derive sets the state of each step and the next step (C42, F7). A step is out of date when it is not done, its
@@ -232,38 +246,13 @@ func repeatable(steps []Step, id string) bool {
 	return i >= 0 && steps[i].Repeatable
 }
 
-// Holds says whether the commit log[0] holds an owned path of the step (C42: a checkpoint counts when its owned
-// paths existed in that commit). log is the commit and its ancestors: an owned folder holds a file one of them
-// changed, when the commit has it.
-func Holds(g Git, log []sio.Commit, s Step) (bool, error) {
-	seen := map[string]bool{}
-	has := func(p string) (bool, error) {
-		if seen[p] {
-			return false, nil
-		}
-		seen[p] = true
-		_, err := g.Show(log[0].ID, p)
-		if errors.Is(err, sio.ErrNotFound) {
-			return false, nil
-		}
-		return err == nil, err
-	}
+// Holds says whether the commit holds an owned path of the step: a file, or a folder with a file (C42: a checkpoint counts
+// when its owned paths existed in that commit).
+func Holds(g Git, commit string, s Step) (bool, error) {
 	for _, o := range s.Owns {
-		if strings.HasSuffix(o, "/") {
-			continue
-		}
-		if ok, err := has(o); ok || err != nil {
-			return ok, err
-		}
-	}
-	for _, c := range log {
-		for _, p := range c.Files {
-			if !strings.HasSuffix(s.ownerOf(p), "/") {
-				continue
-			}
-			if ok, err := has(p); ok || err != nil {
-				return ok, err
-			}
+		_, err := g.Files(commit + ":" + strings.TrimSuffix(o, "/"))
+		if !errors.Is(err, sio.ErrNotFound) {
+			return err == nil, err
 		}
 	}
 	return false, nil

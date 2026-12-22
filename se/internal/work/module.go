@@ -10,6 +10,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/vc"
 	"se/internal/work/state"
 )
 
@@ -41,7 +42,7 @@ type Module struct {
 	defs   []state.Step   // the step definitions of the last derivation
 	last   *state.States  // the states of the last derivation; nil: none yet
 	fault  *Fault         // why the last derivation failed; nil: it did not
-	past   readGit        // the history as it was read last
+	past   readGit        // what is known of the history
 }
 
 // Serve answers next/get on the port until stop.
@@ -189,36 +190,70 @@ func (m *Module) project() string {
 	return ""
 }
 
-// history gives version control at the head commit. It reads the log only when the head commit is another one. The caller
-// holds the lock.
+// history gives version control at the head commit. Of the log it keeps the checkpoints. When the head commit goes on from
+// the last one, only the commits after that one are read. The caller holds the lock.
 func (m *Module) history() (readGit, error) {
 	g := HubGit{m.Port}
 	c, err := g.Head("HEAD")
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return readGit{}, err
 	}
-	if c.ID != m.past.head || m.past.between == nil {
-		var log []sio.Commit // none in a repository with no commit
-		if c.ID != "" {
-			if log, err = g.Log(c.ID); err != nil {
-				return readGit{}, err
-			}
-		}
-		m.past = readGit{HubGit: g, head: c.ID, log: log, between: map[string][]string{}}
+	if c.ID == m.past.head && m.past.between != nil {
+		return m.past, nil
 	}
-	return m.past, nil
+	now := readGit{HubGit: g, head: c.ID, between: map[string][]string{}, held: map[string]error{}}
+	if c.ID != "" {
+		if now.marks, now.from, now.held, err = m.past.upTo(g, c.ID); err != nil {
+			return readGit{}, err
+		}
+	}
+	m.past = now
+	return now, nil
 }
 
-// readGit is HubGit that asks once what cannot change while the head commit is head: its log, and the files that differ
-// between two commits.
+// readGit is HubGit that asks once what cannot change while the head commit is head: its checkpoints, the files that
+// differ between two commits, and whether a commit holds a path.
 type readGit struct {
 	HubGit
-	head    string
-	log     []sio.Commit
+	head    string // "": no commit
+	marks   []sio.Commit
+	from    []string
 	between map[string][]string
+	held    map[string]error // "<commit>:<path>" -> what Files said of it
 }
 
-func (g readGit) Log(string) ([]sio.Commit, error) { return g.log, nil }
+// upTo gives the checkpoints of head from h, where its history begins, and what is known of its commits.
+func (g readGit) upTo(h HubGit, head string) (marks []sio.Commit, from []string, held map[string]error, err error) {
+	if g.head != "" {
+		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log.
+		more, edge, err := h.Trailed(g.head+".."+head, vc.TrailerStep)
+		if err == nil && slices.Contains(edge, g.head) && (len(edge) == 1 || len(more) == 0) {
+			return append(more, g.marks...), g.from, g.held, nil
+		}
+	}
+	marks, from, err = h.Trailed(head, vc.TrailerStep)
+	return marks, from, map[string]error{}, err
+}
+
+func (g readGit) Head(string) (sio.Commit, error) {
+	if g.head == "" {
+		return sio.Commit{}, sio.ErrNotFound
+	}
+	return sio.Commit{ID: g.head}, nil
+}
+
+func (g readGit) Trailed(string, string) ([]sio.Commit, []string, error) { return g.marks, g.from, nil }
+
+// Files says only whether ref is there: the derivation asks no more.
+func (g readGit) Files(ref string) ([]string, error) {
+	err, known := g.held[ref]
+	if !known {
+		if _, err = g.HubGit.Files(ref); err == nil || errors.Is(err, sio.ErrNotFound) {
+			g.held[ref] = err
+		}
+	}
+	return nil, err
+}
 
 func (g readGit) Changed(base string) ([]string, error) {
 	if ps, ok := g.between[base]; ok {
@@ -401,15 +436,17 @@ func (m *Module) handover() string {
 	if err != nil {
 		return ""
 	}
-	for _, c := range g.log { // newest first: whichever comes first is the newer
-		if c.ID == head {
-			return HandoverPath
-		}
-		if c.Trailers.Get("SE-Step") != "" {
-			return ""
-		}
+	if g.head == head {
+		return HandoverPath
 	}
-	return HandoverPath // the commit is not on this branch: the note may still help
+	later, from, err := g.HubGit.Trailed(head+".."+g.head, vc.TrailerStep)
+	if err != nil || !slices.Contains(from, head) { // the commit is not on this branch: the note may still help
+		later = g.marks
+	}
+	if len(later) > 0 {
+		return ""
+	}
+	return HandoverPath
 }
 
 // noteHead gives the head: line of the note's front matter, or "".
