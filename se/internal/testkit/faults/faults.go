@@ -5,8 +5,10 @@ package faults
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,11 +23,14 @@ var Err = errors.New("the disk is full")
 // Doors counts the calls of the doors that it wraps. The call number At fails.
 type Doors struct {
 	At   int
+	mu   sync.Mutex // a command may call its doors from more than one goroutine
 	n    int
 	Last string // the call that failed
 }
 
 func (d *Doors) fails(name string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	d.n++
 	if d.n != d.At {
 		return nil
@@ -49,17 +54,26 @@ func (d *Doors) Wrap(x sio.IO) sio.IO {
 	return x
 }
 
-// Each runs the command once for each call that it makes, with that call failing, in a world of its own.
+// Each runs the command once for each call that it makes, with that call failing. Every run needs a world of its own: some
+// run at once.
 func Each(t *testing.T, run func(d *Doors)) {
 	t.Helper()
-	for at := 1; ; at++ {
-		d := &Doors{At: at}
-		run(d)
-		if d.Last == "" {
-			if at < 3 {
-				t.Fatal("the command makes one call at most: it does not use these doors")
+	width := runtime.GOMAXPROCS(0)
+	for first := 1; ; first += width {
+		ds := make([]*Doors, width)
+		var all sync.WaitGroup
+		for i := range ds {
+			ds[i] = &Doors{At: first + i}
+			all.Go(func() { run(ds[i]) })
+		}
+		all.Wait()
+		for _, d := range ds {
+			if d.Last == "" {
+				if d.At < 3 {
+					t.Fatal("the command makes one call at most: it does not use these doors")
+				}
+				return
 			}
-			return
 		}
 	}
 }

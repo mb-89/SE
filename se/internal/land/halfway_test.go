@@ -151,7 +151,7 @@ func TestReleaseEndedHalfWay(t *testing.T) {
 	}, func(x sio.IO) cli.Answer {
 		a, _ := release(x, "y\n")
 		return a
-	}, released)
+	}, released("v0.1.0"))
 }
 
 // staged is a repository whose program was killed between git add and git commit of the release record.

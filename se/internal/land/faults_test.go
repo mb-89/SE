@@ -23,6 +23,13 @@ func TestPushWithAFault(t *testing.T) {
 			if remote {
 				far(t, g)
 			}
+			_, empty := func() (string, error) {
+				_ = g.Checkout("main")
+				return g.CommitEmpty("push old to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "4"}})
+			}()
+			if err := errors.Join(empty, g.Checkout("work")); err != nil {
+				t.Fatal(err)
+			}
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, func(a cli.Answer) error { return pushed(x, g, a, remote) }
 		}, func(x sio.IO) cli.Answer { return Push(x, schema()) })
@@ -86,13 +93,45 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 func TestReleaseWithAFault(t *testing.T) {
 	faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
 		x, tree, g, _ := releaseWorld(t)
+		if err := g.Tag("v0.1.0", ""); err != nil {
+			t.Fatal(err)
+		}
 		commit(t, tree, g, "notes/a.txt", "feat: a")
 		far(t, g)
-		return x, func(a cli.Answer) error { return released(x, g, a) }
+		return x, func(a cli.Answer) error { return released("v0.2.0")(x, g, a) }
 	}, func(x sio.IO) cli.Answer {
 		a, _ := release(x, "y\n")
 		return a
 	})
+}
+
+// No fault makes a release of a tree that is not good: an open warning, a failed test, and tests that did not run stop it.
+func TestNoFaultLetsAStoppedReleaseThrough(t *testing.T) {
+	for name, stop := range map[string]func(x sio.IO, g *vcs.Fake) sio.IO{
+		"an open warning": func(x sio.IO, _ *vcs.Fake) sio.IO {
+			given(t, x, api.Finding{Rule: "doc-003", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put it first"})
+			return x
+		},
+		"a test that fails": func(x sio.IO, g *vcs.Fake) sio.IO {
+			result := "FAILED"
+			return pyWorld(t, x, func(p, s string) {
+				_ = x.Files.(*files.Fake).Seed(p, []byte(s))
+				if _, err := g.Commit("feat: "+p, nil, []string{p}); err != nil {
+					t.Fatal(err)
+				}
+			}, &result)
+		},
+	} {
+		faults.Each(t, func(d *faults.Doors) {
+			x, _, g, _ := releaseWorld(t)
+			x = stop(x, g)
+			b := far(t, g)
+			a, said := release(d.Wrap(x), "y\n")
+			if tags, _ := g.Tags(); a.Kind == cli.Done || len(tags) > 0 || b.Refs["release"] != "" || strings.Contains(said, "Push and tag?") {
+				t.Errorf("%s: %s fails, and the release goes through: %+v", name, d.Last, a)
+			}
+		})
+	}
 }
 
 // pushed says what is wrong after a push of the world of these tests.
@@ -112,6 +151,15 @@ func pushed(x sio.IO, g *vcs.Fake, a cli.Answer, remote bool) error {
 	if main, _ := g.Head("main"); remote && g.Bare("/far").Refs["main"] != main.ID {
 		return errors.New("the remote has another main")
 	}
+	log, _ := g.Log("main")
+	numbers := map[string]bool{}
+	for _, c := range log {
+		n := c.Trailers.Get("SE-Push-Dev")
+		if n != "" && numbers[n] {
+			return errors.New("two pushes have the number " + n)
+		}
+		numbers[n] = true
+	}
 	if _, ok, err := state.ReadUnderWay(x.Files); ok || err != nil {
 		return errors.New("the record stays")
 	}
@@ -124,20 +172,29 @@ func pushed(x sio.IO, g *vcs.Fake, a cli.Answer, remote bool) error {
 	return nil
 }
 
-// released says what is wrong after a release of the world of these tests.
-func released(_ sio.IO, g *vcs.Fake, a cli.Answer) error {
-	if a.Kind != cli.Done && !strings.Contains(a.Note.Remedy, "git push origin v0.1.0") {
-		return errors.New("the next release did not go through")
+// released gives the check of what is wrong after a release with this tag.
+func released(tag string) func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
+	return func(_ sio.IO, g *vcs.Fake, a cli.Answer) error {
+		if a.Kind != cli.Done && !strings.Contains(a.Note.Remedy, "git push origin "+tag) {
+			return errors.New("the next release did not go through")
+		}
+		if b, err := g.Branch(); b != "main" {
+			return fmt.Errorf("on %q %v", b, err)
+		}
+		tip, _ := g.Head("release")
+		var here []string
+		tags, _ := g.Tags()
+		for _, v := range tags {
+			if v.ID == tip.ID {
+				here = append(here, v.Name)
+			}
+		}
+		if len(here) != 1 || here[0] != tag || g.Bare("/far").Refs["release"] != tip.ID {
+			return fmt.Errorf("tags %v, release at %s, the remote's at %s", tags, tip.ID, g.Bare("/far").Refs["release"])
+		}
+		if g.Bare("/far").Tags[tag] == "" && a.Kind == cli.Done && len(a.Warnings) == 0 {
+			return errors.New("the remote has no tag, and the answer does not say it")
+		}
+		return nil
 	}
-	if b, err := g.Branch(); b != "main" {
-		return fmt.Errorf("on %q %v", b, err)
-	}
-	tip, _ := g.Head("release")
-	if tags, _ := g.Tags(); len(tags) != 1 || tags[0].ID != tip.ID || g.Bare("/far").Refs["release"] != tip.ID {
-		return fmt.Errorf("tags %v, release at %s, the remote's at %s", tags, tip.ID, g.Bare("/far").Refs["release"])
-	}
-	if g.Bare("/far").Tags["v0.1.0"] == "" && a.Kind == cli.Done && len(a.Warnings) == 0 {
-		return errors.New("the remote has no tag, and the answer does not say it")
-	}
-	return nil
 }
