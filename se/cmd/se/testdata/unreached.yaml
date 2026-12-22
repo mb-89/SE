@@ -6,11 +6,11 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 544
+most: 542
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
-  - {card: "RG1.8 #2864", parts: [internal/app.Call, internal/resolve.OldTools]}
+  - {card: "RG1.8 #2864", parts: [internal/app.Call]}
   - card: "RD1.1 #2800"
     parts:
       - internal/hub.Bus.Workspace
