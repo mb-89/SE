@@ -77,30 +77,24 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	known, err := projectPrefixes(w.Files)
+	prefixes, err := projectPrefixes(w.Files)
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := known[prefix]; !ok {
+	if _, ok := prefixes[prefix]; !ok {
 		if description == "" {
 			return nil, refuse("the prefix "+prefix+" is not known", "a new prefix comes with a description",
-				"give a description of what "+prefix+" names, or use one of "+strings.Join(slices.Sorted(maps.Keys(known)), ", "))
+				"give a description of what "+prefix+" names, or use one of "+strings.Join(slices.Sorted(maps.Keys(prefixes)), ", "))
 		}
 		if err := addPrefix(w, prefix, description); err != nil {
 			return nil, err
 		}
 	}
-	seen, err := KnownIDs(w.Files, w.VCS)
+	seen, err := known(w, prefix)
 	if err != nil {
 		return nil, err
 	}
-	count := 0
-	for id := range seen {
-		if strings.HasPrefix(id, prefix+"-") {
-			count++
-		}
-	}
-	size := bodyLength(count + n)
+	size := bodyLength(len(seen) + n)
 	src := w.Rand
 	if src == nil {
 		src = rand.Reader
@@ -251,67 +245,65 @@ func addPrefix(w Workspace, prefix, description string) error {
 	return nil
 }
 
-// KnownIDs gives every ID this machine knows, in its normal form: the front matter id of each Markdown file and
-// the name of each file, in the working tree and in the tree of each local branch (U3). Of a branch, it reads the
-// front matter only of the Markdown files the working tree lacks; a file both hold is named by the working tree.
-func KnownIDs(f sio.Files, g sio.VersionControl) (map[string]bool, error) {
+// known gives every ID of the prefix that this machine knows, in its normal form: the IDs that it gave (Ledger), and
+// the front matter id of each Markdown file and the name of each file, in the working tree and in the tree of each
+// local branch (U3). The item index says the ids of the working tree (w.Items); of its other files only the names are
+// read. Of a branch, it reads the front matter only of the Markdown files the working tree lacks.
+func known(w Workspace, prefix string) (map[string]bool, error) {
 	out := map[string]bool{}
-	add := func(p string, b []byte) {
-		if id := nameID(p); id != "" {
+	add := func(id string) {
+		if strings.HasPrefix(id, prefix+"-") {
 			out[id] = true
 		}
-		if b != nil {
-			if id := frontID(b); id != "" {
-				out[NormalID(id)] = true
-			}
+	}
+	taken, _ := Taken(w.Files)
+	for id := range taken {
+		add(id)
+	}
+	tree, _ := w.VCS.Files("HEAD") // a repository with no commit has none at HEAD
+	ch, err := w.VCS.Changed("HEAD")
+	if err != nil {
+		if ch, err = w.VCS.Untracked(); err != nil {
+			return out, nil // no Git here, so no index and no branch: this machine knows the IDs that it gave
 		}
 	}
-	tree, err := workingTree(f, g)
+	if w.Items == nil {
+		return nil, refuse("this take has no item index", "the item index says the IDs that the project's items name",
+			"take IDs with se id")
+	}
+	ids, err := w.Items(prefix)
 	if err != nil {
 		return nil, err
+	}
+	for _, id := range ids {
+		add(id)
 	}
 	here := map[string]bool{}
 	for _, p := range tree {
 		here[p] = true
-		var b []byte
-		if path.Ext(p) == ".md" {
-			b, _ = f.Read(p)
-		}
-		add(p, b)
 	}
-	branches, _ := g.Branches()
+	for _, p := range ch {
+		_, err := w.Files.Read(p)
+		here[p] = err == nil
+	}
+	for p, there := range here {
+		if there {
+			add(nameID(p))
+		}
+	}
+	branches, _ := w.VCS.Branches()
 	for _, br := range branches {
-		ps, err := g.Files(br)
+		ps, err := w.VCS.Files(br)
 		if err != nil {
 			continue
 		}
 		for _, p := range ps {
-			var b []byte
+			add(nameID(p))
 			if path.Ext(p) == ".md" && !here[p] {
-				b, _ = g.Show(br, p)
+				if b, err := w.VCS.Show(br, p); err == nil {
+					add(NormalID(frontID(b)))
+				}
 			}
-			add(p, b)
-		}
-	}
-	return out, nil
-}
-
-// workingTree gives the files at HEAD and the files changed since, untracked ones included, that exist.
-func workingTree(f sio.Files, g sio.VersionControl) ([]string, error) {
-	ps, _ := g.Files("HEAD") // a repository with no commit has none at HEAD
-	ch, err := g.Changed("HEAD")
-	if err != nil {
-		ch, _ = g.Untracked()
-	}
-	seen := map[string]bool{}
-	var out []string
-	for _, p := range append(ps, ch...) {
-		if seen[p] {
-			continue
-		}
-		seen[p] = true
-		if _, err := f.Read(p); err == nil {
-			out = append(out, p)
 		}
 	}
 	return out, nil
@@ -350,52 +342,19 @@ func frontID(b []byte) string {
 	return ""
 }
 
-// Duplicate is one ID that two or more files of the working tree hold (U5). Keep is the oldest file, by its first
-// commit; Rename are the newer ones, which get a new ID.
-type Duplicate struct {
-	ID     string
-	Keep   string
-	Rename []string
+// Oldest gives ps with the oldest file first, by its first commit in ages (FirstCommits); a file of no commit is the
+// newest. Of the files that hold one ID, the first keeps it (U5).
+func Oldest(ages map[string]int, ps []string) []string {
+	out := slices.Clone(ps)
+	sort.SliceStable(out, func(i, j int) bool {
+		ai, aj := rank(ages, out[i]), rank(ages, out[j])
+		return ai < aj || ai == aj && out[i] < out[j]
+	})
+	return out
 }
 
-// Duplicates gives the IDs that more than one Markdown file of the working tree holds in its front matter (U5).
-func Duplicates(f sio.Files, g sio.VersionControl) ([]Duplicate, error) {
-	tree, err := workingTree(f, g)
-	if err != nil {
-		return nil, err
-	}
-	by := map[string][]string{}
-	for _, p := range tree {
-		if path.Ext(p) != ".md" {
-			continue
-		}
-		if b, err := f.Read(p); err == nil {
-			if id := frontID(b); id != "" {
-				by[NormalID(id)] = append(by[NormalID(id)], p)
-			}
-		}
-	}
-	var dups []Duplicate
-	var age map[string]int
-	for id, ps := range by {
-		if len(ps) < 2 {
-			continue
-		}
-		if age == nil {
-			age = firstCommits(g)
-		}
-		sort.SliceStable(ps, func(i, j int) bool {
-			ai, aj := rank(age, ps[i]), rank(age, ps[j])
-			return ai < aj || ai == aj && ps[i] < ps[j]
-		})
-		dups = append(dups, Duplicate{ID: id, Keep: ps[0], Rename: slices.Clone(ps[1:])})
-	}
-	sort.Slice(dups, func(i, j int) bool { return dups[i].ID < dups[j].ID })
-	return dups, nil
-}
-
-// firstCommits gives each path the index of the first commit that holds it, oldest first.
-func firstCommits(g sio.VersionControl) map[string]int {
+// FirstCommits gives each path the index of the first commit that holds it, oldest first.
+func FirstCommits(g sio.VersionControl) map[string]int {
 	out := map[string]int{}
 	l, _ := g.Log("HEAD")
 	for i := len(l) - 1; i >= 0; i-- {

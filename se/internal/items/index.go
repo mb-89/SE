@@ -2,13 +2,16 @@
 // project in memory, read at start through the version control element (vc/read) and kept on disk in the state
 // folder, so that the next start reconciles instead of rebuilding.
 //
-// The index holds the working tree. The files are read at a base commit, and the paths that differ from the base
-// (vc/read changed) are read from the working tree. The saved index keeps the base and the paths read from the
-// working tree. At the next start, the paths that differ from the base now, and the saved working-tree paths, are
-// read again; nothing else is.
+// The index holds the working tree. vc/read names the files at a base commit and the paths that differ from it; the
+// index reads them from the working tree. The saved index keeps the base and the paths that differed. At the next
+// start, the paths that differ from the base now, and the saved ones, are read again; nothing else is.
+//
+// A change of one file costs that file (put, drop): the lookups change for its own keys only. What needs the whole
+// index, the links to an item and the text of a search, is made at the first query that asks for it (lazy.go).
 package items
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -26,13 +29,14 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/statedir"
 	"se/internal/msg"
+	"se/internal/vc"
 )
 
 // File is the name of the saved index in its state folder.
 const File = "index.json"
 
 // Version is the format version of the saved index. A saved index of another version is rebuilt.
-const Version = 2
+const Version = 3
 
 // Store is the door of the saved index: whole files in the state folder (statedir.Real, statedir.Fake).
 type Store interface {
@@ -60,7 +64,9 @@ type Entry struct {
 	BodyLine int            `json:"body_line,omitempty"` // the line of the file where the body starts
 	Lines    map[string]int `json:"lines,omitempty"`     // the line of the file of each top-level front matter key
 	Links    []string       `json:"links,omitempty"`     // the [[...]] targets of the front matter and the body
+	Parts    []string       `json:"parts,omitempty"`     // the IDs of the parts of the page: table rows and sections
 	Problem  string         `json:"problem,omitempty"`   // why the front matter could not be read
+	Named    string         `json:"named,omitempty"`     // the ID that the front matter names, also when it cannot be read
 }
 
 // Link is one wiki link of an item: its target as written, and the path it reaches ("" for none).
@@ -101,21 +107,21 @@ type Index struct {
 	base    string
 	working map[string]bool
 	entries map[string]*Entry
-	byID    map[string]string // id to path
-	byName  map[string]string // file name without .md to path; "" when two files share the name
-	lower   map[string]string // path to the lower-case text that Search reads
-	back    map[string][]Link // path to the links that reach it (links.go)
-	gen     uint64            // the number of derives: a kept state of another generation is old (watch.go)
-	states  map[string]kept   // the kept derived states, by key (watch.go)
-	kept    keptValues        // the computed derived values and compiled calculations (derive.go)
-
-	order    sync.Mutex // guards paths and pathsGen, which a query fills under the read lock (query.go)
-	paths    []string   // the paths in order, of generation pathsGen
-	pathsGen uint64
+	byID    lookup          // id to the paths that have it
+	byName  lookup          // file name without .md to the paths that have it
+	ids     lookup          // an ID as written, of an item or of a part of a page, to the paths that hold it
+	items   lookup          // an item's ID in its normal form to the paths that name it (ids.go)
+	valued  map[string]bool // the paths with a link to a value (values.go)
+	gen     uint64          // the number of changes: a kept state of another generation is old (watch.go)
+	states  map[string]kept // the kept derived states, by key (watch.go)
+	kept    keptValues      // the computed derived values and compiled calculations (derive.go)
+	lazy    lazy            // what a query makes on first use (lazy.go)
 }
 
 func newIndex() *Index {
-	return &Index{working: map[string]bool{}, entries: map[string]*Entry{}}
+	x := &Index{working: map[string]bool{}, entries: map[string]*Entry{}}
+	x.derive()
+	return x
 }
 
 // fromEntries gives an index of es, as a start would leave it.
@@ -240,37 +246,22 @@ func (c *client) rebase(x *Index) error {
 	return nil
 }
 
-// build reads every Markdown file: at the head commit through vc/read show, and from the working tree where it
-// differs from the head.
+// build reads every Markdown file of the working tree: those at the head commit and those that differ from it.
 func (c *client) build(s *Stats) (*Index, error) {
 	x := newIndex()
 	base, err := c.head()
-	if err != nil {
+	var all []string
+	if err != nil { // no commit yet: every file of the working tree is a change, and no index is saved
 		s.Reason = join(s.Reason, "no commit to index: "+err.Error())
-		return x, nil
-	}
-	all, err := c.list("files", base)
-	if err != nil {
+	} else if all, err = c.list("files", base); err != nil {
 		return nil, err
 	}
-	moved, err := c.list("changed", base)
+	moved, err := c.list("changed", at(base))
 	if err != nil {
 		return nil, err
 	}
 	x.base, x.working = base, markdownOf(moved)
-	for _, p := range all {
-		if !markdown(p) || x.working[p] {
-			continue
-		}
-		it, err := c.read(map[string]any{"op": "show", "ref": base, "path": p})
-		if err != nil {
-			return nil, err
-		}
-		e := parse(p, []byte(it.Body))
-		x.entries[p] = &e
-		s.Read++
-	}
-	for _, p := range slices.Sorted(maps.Keys(x.working)) {
+	for _, p := range slices.Sorted(maps.Keys(markdownOf(append(all, moved...)))) {
 		if err := c.fromTree(x, p); err != nil {
 			return nil, err
 		}
@@ -278,6 +269,9 @@ func (c *client) build(s *Stats) (*Index, error) {
 	}
 	return x, nil
 }
+
+// at gives the ref that names the base; HEAD in a repository with no commit.
+func at(base string) string { return cmp.Or(base, "HEAD") }
 
 // fromTree reads p from the working tree into x; a file that is gone leaves x.
 func (c *client) fromTree(x *Index, p string) error {
@@ -320,20 +314,16 @@ func (c *client) read(args map[string]any) (*msg.Item, error) {
 	return it, nil
 }
 
-// head gives the id of the head commit (vc/read log).
+// head gives the id of the head commit (vc/read head, whose cost does not grow with the history).
 func (c *client) head() (string, error) {
-	it, err := c.read(map[string]any{"op": "log", "ref": "HEAD"})
+	it, err := c.read(map[string]any{"op": "head", "ref": "HEAD"})
 	if err != nil {
 		return "", err
 	}
-	log, _ := it.Fields["log"].([]any)
-	if len(log) == 0 {
-		return "", errors.New("vc/read log gave no commit")
-	}
-	first, _ := log[0].(map[string]any)
-	id, _ := first["id"].(string)
+	head, _ := it.Fields["head"].(map[string]any)
+	id, _ := head["id"].(string)
 	if id == "" {
-		return "", errors.New("vc/read log gave a commit with no id")
+		return "", errors.New("vc/read head gave a commit with no id")
 	}
 	return id, nil
 }
@@ -398,6 +388,7 @@ func parse(p string, data []byte) Entry {
 			e.Template = t
 		}
 	}
+	e.Named, e.Parts = vc.ItemID(data), partsOf(data)
 	e.Links = append(bracketed(head), bracketed(body)...)
 	if len(e.Links) == 0 {
 		e.Links = nil
@@ -472,29 +463,76 @@ func bracketed(said string) []string {
 	}
 }
 
-// derive computes the lookups of the queries from the entries.
+// lookup is a key to the paths that have it, sorted.
+type lookup map[string][]string
+
+func (l lookup) add(key, p string) {
+	if key == "" {
+		return
+	}
+	if i, found := slices.BinarySearch(l[key], p); !found {
+		l[key] = slices.Insert(l[key], i, p)
+	}
+}
+
+func (l lookup) drop(key, p string) {
+	i, found := slices.BinarySearch(l[key], p)
+	switch {
+	case !found:
+	case len(l[key]) == 1:
+		delete(l, key)
+	default:
+		l[key] = slices.Delete(l[key], i, i+1)
+	}
+}
+
+// keys calls do for each key of e in each lookup.
+func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
+	do(x.byID, e.ID)
+	do(x.byName, strings.TrimSuffix(path.Base(e.Path), ".md"))
+	if Planted(e.Path) { // an ID in test data is no item of the project
+		return
+	}
+	for _, id := range append(slices.Clone(e.Parts), e.Named) {
+		do(x.ids, id)
+	}
+	if e.Named != "" {
+		do(x.items, vc.NormalID(e.Named))
+	}
+}
+
+// put makes e the entry of its path, and changes the lookups for it. The caller holds the write lock.
+func (x *Index) put(e *Entry) {
+	x.drop(e.Path)
+	x.entries[e.Path] = e
+	x.keys(e, func(l lookup, key string) { l.add(key, e.Path) })
+	if slices.ContainsFunc(e.Links, func(t string) bool { return valueName(anchor(t)) != "" }) {
+		x.valued[e.Path] = true
+	}
+}
+
+// drop takes the entry of p out of the index and its lookups. The caller holds the write lock.
+func (x *Index) drop(p string) {
+	e, ok := x.entries[p]
+	if !ok {
+		return
+	}
+	x.keys(e, func(l lookup, key string) { l.drop(key, p) })
+	delete(x.valued, p)
+	delete(x.entries, p)
+}
+
+// derive makes the lookups of every entry again.
 func (x *Index) derive() {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	x.gen++
-	x.byID = make(map[string]string, len(x.entries))
-	x.byName = make(map[string]string, len(x.entries))
-	x.lower = make(map[string]string, len(x.entries))
-	for _, p := range slices.Sorted(maps.Keys(x.entries)) {
-		e := x.entries[p]
-		if _, ok := x.byID[e.ID]; !ok {
-			x.byID[e.ID] = p
-		}
-		n := strings.TrimSuffix(path.Base(p), ".md")
-		if _, ok := x.byName[n]; ok {
-			x.byName[n] = ""
-		} else {
-			x.byName[n] = p
-		}
-		f, _ := json.Marshal(e.Fields)
-		x.lower[p] = strings.ToLower(e.ID + "\n" + string(f) + "\n" + e.Body)
+	x.byID, x.byName, x.ids, x.items, x.valued = lookup{}, lookup{}, lookup{}, lookup{}, map[string]bool{}
+	es := x.entries
+	x.entries = make(map[string]*Entry, len(es))
+	for _, p := range slices.Sorted(maps.Keys(es)) {
+		x.put(es[p])
 	}
-	x.deriveLinks()
 }
 
 // Len gives the number of items.
@@ -518,12 +556,12 @@ func (x *Index) Get(p string) (Entry, bool) {
 // ByID gives the item with the id.
 func (x *Index) ByID(id string) (Entry, bool) {
 	x.mu.RLock()
-	p, ok := x.byID[id]
+	ps := x.byID[id]
 	x.mu.RUnlock()
-	if !ok {
+	if len(ps) == 0 {
 		return Entry{}, false
 	}
-	return x.Get(p)
+	return x.Get(ps[0])
 }
 
 // All gives every item, sorted by path.
@@ -571,10 +609,13 @@ func (x *Index) resolve(target string) string {
 			return p
 		}
 	}
-	if p, ok := x.byID[name]; ok {
-		return p
+	if ps := x.byID[name]; len(ps) > 0 {
+		return ps[0]
 	}
-	return x.byName[strings.TrimSuffix(name, ".md")]
+	if ps := x.byName[strings.TrimSuffix(name, ".md")]; len(ps) == 1 {
+		return ps[0]
+	}
+	return ""
 }
 
 // Broken gives every link that reaches no item, sorted by item.
@@ -596,8 +637,8 @@ func (x *Index) Search(text string) []string {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
 	var out []string
-	for p, l := range x.lower {
-		if strings.Contains(l, want) {
+	for p, e := range x.entries {
+		if strings.Contains(x.lower(e), want) {
 			out = append(out, p)
 		}
 	}

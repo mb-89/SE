@@ -5,6 +5,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/vc"
@@ -46,7 +47,8 @@ func startVCRead(env map[string]string, top string, h sio.Hub, ids *vc.IDs) func
 		return func() {}
 	}
 	fs := disk(env, top)
-	w := vc.Workspace{Files: fs, VCS: g, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml")}
+	w := vc.Workspace{Files: fs, VCS: g, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
+		Items: func(prefix string) ([]string, error) { return items.AskPrefix(h, vc.ModuleName, prefix) }}
 	stopTake, err := p.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
 	if err != nil {
 		stop()

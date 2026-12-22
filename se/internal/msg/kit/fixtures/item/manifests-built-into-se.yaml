@@ -572,6 +572,10 @@
         name:
           - guard/check
         port: call action verdict
+      ids:
+        name:
+          - items/ids
+        port: call request item
       items:
         name:
           - items/changed
@@ -650,7 +654,7 @@
         name: files.outside
         remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
     title: Checks
-  hash: 22735a90608c
+  hash: 5948d3e1ac80
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1356,6 +1360,10 @@
         name:
           - items/get
         port: answer request item
+      ids:
+        name:
+          - items/ids
+        port: answer request item
       log:
         name:
           - log/append
@@ -1374,7 +1382,7 @@
         port: call request item
     sentinel: []
     title: Items
-  hash: 9d235aec2598
+  hash: 0fec45339b83
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
@@ -2390,6 +2398,10 @@
         path: .se/ids.local
     parameters: []
     ports:
+      ids:
+        name:
+          - items/ids
+        port: call request item
       issues:
         name:
           - host/issues
@@ -2412,7 +2424,7 @@
         port: answer request answer
     sentinel: []
     title: Version control
-  hash: 323534a5f018
+  hash: 5aa13dadbb13
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item

@@ -791,6 +791,13 @@ package msg
 	assume: args: close({template?: #Text, filter?: #Text})
 	guarantee: #Items
 }
+#requests: "items/ids": {
+	asks:    "request"
+	answers: "item"
+	does:    "says which of the IDs asked for the project holds, and which of them two items name; or every ID of a prefix"
+	assume: args: close({ids?: [...string], prefix?: #Text})
+	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string]}}
+}
 
 #requests: "items/put": {
 	asks:    "request"

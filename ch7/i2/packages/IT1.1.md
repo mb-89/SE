@@ -21,7 +21,7 @@ next start it loads that file and rereads only the files that changed since. It 
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| I1 | The index reads through `vc/read` on its hub port: `log` once for the commit id, `files` for the paths, `show` per Markdown file at that commit, `changed` for the files that differ from it. Only the paths that `changed` names are read from the working tree, through the files port. | The brief and the card: read through VC1.1, no own file walk. `files` and `changed` skip ignored and local files. The contract wires Items to `vc/read`. | A file walk (quackitect's `Sweep`): a second idea of "ignored". The git port in process: Items would not be a caller of `vc/read`, and its contract tests would test nothing. |
+| I1 | The index asks `vc/read` on its hub port which files there are: `head` for the commit id, `files` for the paths, `changed` for the files that differ from it. It reads each Markdown file from the working tree, through the files port; a `show` per file cost 1.4 ms of processor time each on a cold start. | The brief and the card: read through VC1.1, no own file walk. `files` and `changed` skip ignored and local files. The contract wires Items to `vc/read`. | A file walk (quackitect's `Sweep`): a second idea of "ignored". The git port in process: Items would not be a caller of `vc/read`, and its contract tests would test nothing. |
 | I2 | The index holds the working tree: committed bytes at the base commit, and the working tree's bytes for each changed path. | An outside edit that is not committed must show (IT1.2 builds on it). Git gives the committed bytes fast (SP10); the files port gives the rest. | The committed tree only: a person's unsaved-to-Git edit would be missing. |
 | I3 | Reconcile: the saved file holds the base commit and the paths that were read from the working tree. At start, `changed` against the base gives every path that moved since (commits, merges, checkouts and edits). The index rereads those and the saved working-tree paths, and nothing else. | "A restart reconciles, not rebuilds" with two calls, whatever moved. The base never needs the new head's id, so no `log` call on a warm start. | Compare a hash per file: it reads every file again. Compare times and sizes (quackitect): it needs a file walk. |
 | I4 | A full rebuild happens when there is no saved file or the file is broken. It also happens when the format version or the root differs, or the base is gone (`changed` refuses). A reconcile can leave more than 50 working-tree paths and more than a quarter of the index. Then the base moves to the head commit (`log`, then `changed` against it). No file is read again. | quackitect's `fresh`: version and root decide. A rebuild is always correct. The re-base keeps the working-tree list short. | A rebuild when many paths moved: when the edits are not committed, a new base does not make the list shorter. |
@@ -169,6 +169,22 @@ Under `-race` the cold index takes 1.5 s and the restart 0.23 s. These times are
   `<state>/se/<workspace>/items/`.
 - A reconcile rereads each working-tree path at each start, also when it did not change since the last start.
   The re-base bounds this at 50 paths, or a quarter of the index.
+
+## Connected
+
+The daemon runs the element in each workspace (`se/cmd/se/items.go`, `se/internal/items/keep.go`). In an SE project
+the index starts with the daemon; elsewhere, and with the hub off, it starts at the first ask.
+
+- **One reader.** `items/ids` says which IDs the project holds and which ones two items name. The rules `ids-001` and
+  `trc-001` and `se id` ask it. The tree index of a check run and `vc.Duplicates` are gone.
+- **A changed file costs that file.** The lookups change for the keys of that item only. The links to an item and the
+  text of a search are made at the first query that needs them.
+- **Fresh.** Each ask first puts a mark behind the changes made so far (the watcher door, `Mark`), so an answer holds
+  every edit made before the ask. When the watcher lost an event, cannot watch a folder, or is not there, the index
+  reads the files that Git says changed.
+- **A moved folder.** The system reports the folders in it under their old paths, so the watcher starts again.
+- **No commit yet.** Every file of the working tree is an item.
+- **Not switched on:** the reporter of `findings/items`. It would show new errors in every project.
 
 ## Open
 

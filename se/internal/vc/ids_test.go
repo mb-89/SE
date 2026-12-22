@@ -40,7 +40,20 @@ func idSpace(t *testing.T) (Workspace, *vcs.Fake, *files.Fake) {
 	if err := f.CheckoutNew("wp-3"); err != nil {
 		t.Fatal(err)
 	}
-	return Workspace{Files: tree, VCS: f, By: by, IDs: NewIDs()}, f, tree
+	return Workspace{Files: tree, VCS: f, By: by, IDs: NewIDs(), Items: itemsOf(tree)}, f, tree
+}
+
+// itemsOf stands in for the item index: the IDs that the Markdown files of the tree name.
+func itemsOf(tree *files.Fake) func(string) ([]string, error) {
+	return func(string) ([]string, error) {
+		var out []string
+		for p, b := range tree.Snapshot() {
+			if strings.HasSuffix(p, ".md") {
+				out = append(out, NormalID(ItemID([]byte(b))))
+			}
+		}
+		return out, nil
+	}
 }
 
 func idForm(t *testing.T, id, prefix string, size int) {
@@ -183,33 +196,18 @@ func TestLengthGrows(t *testing.T) {
 	}
 }
 
-// U-T7: a duplicate across branches is found after the merge; the newer file is named to rename.
-func TestDuplicateAfterMerge(t *testing.T) {
-	w, f, tree := idSpace(t)
-	seed(t, tree, "docs/a.md", "---\nid: REQ-AAAAA\n---\n")
-	if _, err := f.Commit("a", nil, []string{"docs/a.md"}); err != nil {
-		t.Fatal(err)
+// U-T7: of the files that hold one ID, the one with the oldest first commit comes first: it keeps the ID.
+func TestOldestFirst(t *testing.T) {
+	_, f, tree := idSpace(t)
+	for _, p := range []string{"docs/b.md", "docs/a.md"} {
+		seed(t, tree, p, "---\nid: REQ-AAAAA\n---\n")
+		if _, err := f.Commit(p, nil, []string{p}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := f.CheckoutNew("other"); err != nil {
-		t.Fatal(err)
-	}
-	seed(t, tree, "docs/b.md", "---\nid: req-aaaaa\n---\n")
-	if _, err := f.Commit("b", nil, []string{"docs/b.md"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Checkout("wp-3"); err != nil {
-		t.Fatal(err)
-	}
-	if d, _ := Duplicates(w.Files, w.VCS); len(d) != 0 {
-		t.Fatalf("before the merge: %+v; want none", d)
-	}
-	if _, c, err := f.Merge("other", "merge other", nil); err != nil || len(c) != 0 {
-		t.Fatalf("merge: %v, %v", c, err)
-	}
-	d, err := Duplicates(w.Files, w.VCS)
-	if err != nil || len(d) != 1 || d[0].ID != "REQ-AAAAA" || d[0].Keep != "docs/a.md" ||
-		strings.Join(d[0].Rename, " ") != "docs/b.md" {
-		t.Errorf("Duplicates: %+v, %v; want REQ-AAAAA, keep docs/a.md, rename docs/b.md", d, err)
+	got := Oldest(FirstCommits(f), []string{"docs/a.md", "docs/b.md", "docs/new.md"})
+	if strings.Join(got, " ") != "docs/b.md docs/a.md docs/new.md" {
+		t.Errorf("Oldest: %v; want the first commit first and the file of no commit last", got)
 	}
 }
 

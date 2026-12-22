@@ -12,9 +12,6 @@ import (
 func unlinked() map[string]string {
 	return map[string]string{
 		"se/internal/agent/notes":  "no card connects it",
-		"se/internal/io/watch":     "the hub watches files with it: no card connects it",
-		"se/internal/items":        "the hub runs it: mb-89/SE#2655",
-		"se/internal/items/values": "with items: mb-89/SE#2655",
 		"se/internal/learn/notes":  "the hub answers note/add with it: mb-89/SE#2785, OP1",
 		"se/internal/pages/review": "the pages of the hub: mb-89/SE#2785, OP1",
 		"se/internal/pages/save":   "the pages of the hub: mb-89/SE#2785, OP1",

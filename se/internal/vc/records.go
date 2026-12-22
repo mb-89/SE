@@ -32,6 +32,8 @@ type Workspace struct {
 	Rand  io.Reader // the random source of new IDs; nil: crypto/rand
 	IDs   *IDs      // the IDs the process gave (NewIDs); nil: each take is atomic alone
 	By    string    // the owner of the files written: docs/decisions/, docs/changes/, se.yaml for a new prefix
+	// Items gives the IDs of a prefix that the project's items name: the item index answers it (items/ids).
+	Items func(prefix string) ([]string, error)
 }
 
 // Option is one option of a decision; WhyNot says why a rejected option was not chosen.

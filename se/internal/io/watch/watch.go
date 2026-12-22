@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -28,10 +29,20 @@ func skip(rel string) bool {
 // Real is the watcher on the real file system.
 type Real struct {
 	root string
-	w    *fsnotify.Watcher
-	out  chan sio.Change
-	done chan struct{}
-	once sync.Once
+	// marks is a folder of its own in the temp folder. Mark makes a file in it, which the system reports in the one
+	// queue with the changes under the root, after those that were made before it (inotify).
+	marks string
+	// dirs are the watched folders under the root, by their path. Only run reads and changes them after Open.
+	dirs map[string]bool
+	// blind is set when a folder under the root could not be watched, such as at the system's limit of watches: each
+	// mark then comes after a Lost.
+	blind error
+	out   chan sio.Change
+	done  chan struct{}
+
+	mu     sync.Mutex // guards w and closed
+	w      *fsnotify.Watcher
+	closed bool
 }
 
 // Open starts a watcher on every folder under root, except .git. A folder made later is watched at once.
@@ -43,17 +54,42 @@ func Open(root string) (*Real, error) {
 	if fi, err := os.Stat(abs); err != nil || !fi.IsDir() {
 		return nil, fmt.Errorf("watch: %s is not a folder", root)
 	}
-	w, err := fsnotify.NewBufferedWatcher(buffer)
-	if err != nil {
+	r := &Real{root: abs, out: make(chan sio.Change, buffer), done: make(chan struct{})}
+	if r.marks, err = os.MkdirTemp("", "se-watch-"); err != nil {
 		return nil, fmt.Errorf("watch: %w", err)
 	}
-	r := &Real{root: abs, w: w, out: make(chan sio.Change, buffer), done: make(chan struct{})}
-	if err := r.add(abs, nil); err != nil {
-		_ = w.Close()
+	if err := r.watch(); err != nil {
+		_ = os.RemoveAll(r.marks)
 		return nil, err
 	}
 	go r.run()
 	return r, nil
+}
+
+// watch starts the system's watch of the marks and of every folder under the root, in place of an earlier one.
+func (r *Real) watch() error {
+	w, err := fsnotify.NewBufferedWatcher(buffer)
+	if err != nil {
+		return fmt.Errorf("watch: %w", err)
+	}
+	r.mu.Lock()
+	old := r.w
+	if r.closed {
+		r.mu.Unlock()
+		return errors.Join(os.ErrClosed, w.Close())
+	}
+	r.w, r.dirs, r.blind = w, map[string]bool{}, nil
+	r.mu.Unlock()
+	if old != nil {
+		_ = old.Close()
+	}
+	if err := w.Add(r.marks); err != nil {
+		return errors.Join(fmt.Errorf("watch: %w", err), w.Close())
+	}
+	if err := r.add(r.root, nil); err != nil {
+		return errors.Join(err, w.Close())
+	}
+	return nil
 }
 
 // rel gives the path of abs relative to the root, with /.
@@ -80,8 +116,12 @@ func (r *Real) add(dir string, found func(string)) error {
 			return filepath.SkipDir
 		}
 		if d.IsDir() {
-			if err := r.w.Add(p); err != nil && p == dir {
-				return fmt.Errorf("watch: %w", err)
+			err := r.w.Add(p)
+			switch {
+			case err == nil:
+				r.dirs[rel] = true
+			case !errors.Is(err, fs.ErrNotExist):
+				r.blind = fmt.Errorf("watch: %s: %w", p, err)
 			}
 			return nil
 		}
@@ -109,9 +149,31 @@ func (r *Real) run() {
 			if !ok {
 				return
 			}
+			if filepath.Dir(e.Name) == r.marks {
+				if e.Has(fsnotify.Create) {
+					r.marked(filepath.Base(e.Name))
+				}
+				continue
+			}
 			rel, ok := r.rel(e.Name)
 			if !ok || skip(rel) || e.Op == fsnotify.Chmod {
 				continue
+			}
+			if r.dirs[rel] && e.Has(fsnotify.Rename) {
+				// The system still reports the folders in a moved folder under their old paths: watch again.
+				if err := r.watch(); err != nil {
+					r.send(sio.Change{Lost: true, Err: err})
+					return
+				}
+				r.send(sio.Change{Lost: true, Err: errors.New("watch: the folder " + rel + " moved")})
+				ms, _ := os.ReadDir(r.marks) // the marks whose event went to the old watch
+				for _, m := range ms {
+					r.marked(m.Name())
+				}
+				continue
+			}
+			if e.Has(fsnotify.Remove) {
+				delete(r.dirs, rel)
 			}
 			if e.Has(fsnotify.Create) {
 				if fi, err := os.Stat(e.Name); err == nil && fi.IsDir() {
@@ -129,17 +191,42 @@ func (r *Real) run() {
 	}
 }
 
+// marked reports the mark of the file name, and takes the file away.
+func (r *Real) marked(name string) {
+	n, err := strconv.ParseUint(name, 10, 64)
+	if err != nil {
+		return
+	}
+	_ = os.Remove(filepath.Join(r.marks, name))
+	if r.blind != nil {
+		r.send(sio.Change{Lost: true, Err: r.blind})
+	}
+	r.send(sio.Change{Mark: n})
+}
+
+// Mark makes the file of the mark n; its event becomes the mark.
+func (r *Real) Mark(n uint64) error {
+	select {
+	case <-r.done:
+		return os.ErrClosed
+	default:
+	}
+	return os.WriteFile(filepath.Join(r.marks, strconv.FormatUint(n, 10)), nil, 0o600)
+}
+
 // Changes gives the changes; the channel closes at Close.
 func (r *Real) Changes() <-chan sio.Change { return r.out }
 
 // Close stops the watcher.
 func (r *Real) Close() error {
-	var err error
-	r.once.Do(func() {
-		close(r.done)
-		err = r.w.Close()
-	})
-	return err
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return nil
+	}
+	r.closed = true
+	close(r.done)
+	return errors.Join(r.w.Close(), os.RemoveAll(r.marks))
 }
 
 // Fake is a watcher that reports what the test does. Its Write, Remove and Rename report the paths as Real would.
@@ -172,6 +259,17 @@ func (f *Fake) send(c sio.Change) {
 	if !f.closed {
 		f.out <- c
 	}
+}
+
+// Mark reports the mark n after the changes so far.
+func (f *Fake) Mark(n uint64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.closed {
+		return os.ErrClosed
+	}
+	f.out <- sio.Change{Mark: n}
+	return nil
 }
 
 // Emit reports the paths as changed, as they are.

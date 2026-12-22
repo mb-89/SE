@@ -3,8 +3,10 @@ package checks
 import (
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,7 +28,29 @@ func kvHub(t *testing.T) sio.Hub {
 	m := hub.NewFake(c)
 	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
+	machines.Store(h, func() sio.Hub { // a bus of the daemon's own, which stays open for the test
+		b, err := hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(b.Close)
+		return b
+	})
 	return h
+}
+
+// machines gives, for each hub of kvHub, the daemon's bus on its machine.
+var machines sync.Map
+
+// withIndex gives x with a hub on which the item index of its project answers, as the daemon runs it.
+func withIndex(t *testing.T, x sio.IO) sio.IO {
+	t.Helper()
+	if x.Hub == nil {
+		x.Hub = kvHub(t)
+	}
+	own, _ := machines.Load(x.Hub)
+	itemindex.Serve(t, own.(func() sio.Hub)(), x.Files, x.VCS)
+	return x
 }
 
 // kvIO gives an SE project in memory on the hub h.

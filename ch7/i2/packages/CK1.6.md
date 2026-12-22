@@ -27,6 +27,9 @@ read it.
    ("untested contract uses"). I take `trc-001` and `tst-002`.
 3. **No point needs you.**
 
+**Replaced:** the rules `trc-001` and `ids-001` ask the item index now (`items/ids`, IT1.1 "Connected"). A run still
+keeps its findings with one write.
+
 ## Decisions
 
 | # | Decision | Reason | Rejected |
