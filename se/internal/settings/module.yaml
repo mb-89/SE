@@ -113,7 +113,6 @@ ports:
 owns:
   - {path: "se.yaml"}
   - {path: ".se/sessions/", local: true}
-  - {path: "se.lock"}
   - {path: "se.local.yaml", local: true}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.

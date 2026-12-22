@@ -1097,62 +1097,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("after unstash: %v %v", ch, err)
 		}
 	})
-	t.Run("the tags of a remote and one file of a release, with nothing fetched (ST1.6 C6)", func(t *testing.T) {
-		r := make(t)
-		url := r.remote("origin")
-		var ids []string
-		for _, v := range []string{"v1.0.0", "v1.1.0"} {
-			r.write("component.yaml", "name: obs\nhelp: "+v+"\n")
-			id, err := r.g.Commit("release "+v, nil, []string{"component.yaml"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := r.g.Tag(v, "release "+v); err != nil {
-				t.Fatal(err)
-			}
-			if err := r.g.Push("origin", v); err != nil {
-				t.Fatal(err)
-			}
-			ids = append(ids, id)
-		}
-		before := r.refs()
-		tags, err := r.g.RemoteTags(url)
-		if err != nil || len(tags) != 2 || tags[0] != (sio.Tag{Name: "v1.0.0", ID: ids[0]}) ||
-			tags[1] != (sio.Tag{Name: "v1.1.0", ID: ids[1]}) {
-			t.Fatalf("remote tags: %+v %v, want v1.0.0 at %s and v1.1.0 at %s (the commits, peeled)", tags, err, ids[0], ids[1])
-		}
-		if b, err := r.g.ShowRemote(url, "v1.0.0", "component.yaml"); err != nil || string(b) != "name: obs\nhelp: v1.0.0\n" {
-			t.Errorf("show remote v1.0.0: %q %v", b, err)
-		}
-		if b, err := r.g.ShowRemote(url, "v1.1.0", "component.yaml"); err != nil || string(b) != "name: obs\nhelp: v1.1.0\n" {
-			t.Errorf("show remote v1.1.0: %q %v", b, err)
-		}
-		if _, err := r.g.ShowRemote(url, "v1.0.0", "se.yaml"); !errors.Is(err, sio.ErrNotFound) {
-			t.Errorf("a file the release lacks: %v, want ErrNotFound", err)
-		}
-		if _, err := r.g.ShowRemote(url, "v9.0.0", "component.yaml"); err == nil || errors.Is(err, sio.ErrNotFound) {
-			t.Errorf("a tag the remote lacks: %v, want git's error", err)
-		}
-		if _, err := r.g.RemoteTags(url + "-none"); err == nil {
-			t.Error("tags of a url with no repository: no error")
-		}
-		if after := r.refs(); !maps.Equal(before, after) {
-			t.Errorf("the reads changed the refs: %v, was %v", after, before)
-		}
-	})
-	t.Run("tracked (ST1.6 C11)", func(t *testing.T) {
-		r := make(t)
-		r.write("a.md", "a\n")
-		if _, err := r.g.Commit("a", nil, []string{"a.md"}); err != nil {
-			t.Fatal(err)
-		}
-		r.write("b.md", "b\n")
-		for p, want := range map[string]bool{"a.md": true, "b.md": false, "c.md": false} {
-			if got, err := r.g.Tracked(p); err != nil || got != want {
-				t.Errorf("tracked %s: %v %v, want %v", p, got, err, want)
-			}
-		}
-	})
 	t.Run("not a repository", func(t *testing.T) {
 		g := make(t).norepo(t)
 		if _, err := g.Log("HEAD"); !errors.Is(err, ErrNoRepo) || err.Error() != "no git repository here" {

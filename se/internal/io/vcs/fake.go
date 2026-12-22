@@ -500,14 +500,6 @@ func (f *Fake) Untracked() ([]string, error) {
 	return out, nil
 }
 
-// Tracked: see sio.VersionControl. The fake has no index: a file of HEAD's commit is tracked.
-func (f *Fake) Tracked(p string) (bool, error) {
-	if !f.repo {
-		return false, ErrNoRepo
-	}
-	_, ok := f.treeOf(f.tip())[path.Clean(p)]
-	return ok, nil
-}
 
 // New: see sio.VersionControl. The new repository's working tree is the folder dir of this one's tree.
 func (f *Fake) New(dir string) (sio.VersionControl, error) {
@@ -966,31 +958,7 @@ func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
 	return c, nil
 }
 
-// RemoteTags: see sio.VersionControl. The bare repository at url answers; none there: git's error.
-func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
-	b := f.Bare(url)
-	if b == nil {
-		return nil, noRepoAt(url)
-	}
-	return tagList(b.Tags, []sio.Tag{}), nil
-}
 
-// ShowRemote: see sio.VersionControl.
-func (f *Fake) ShowRemote(url, tag, p string) ([]byte, error) {
-	b := f.Bare(url)
-	if b == nil {
-		return nil, noRepoAt(url)
-	}
-	id, ok := b.Tags[tag]
-	if !ok {
-		return nil, fmt.Errorf("fatal: couldn't find remote ref refs/tags/%s", tag)
-	}
-	data, ok := f.treeOf(id)[path.Clean(p)]
-	if !ok {
-		return nil, sio.ErrNotFound
-	}
-	return bytes.Clone(data), nil
-}
 
 // tagList gives the tags of names (tag -> commit), sorted by name, after out.
 func tagList(names map[string]string, out []sio.Tag) []sio.Tag {

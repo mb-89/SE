@@ -211,14 +211,6 @@ type VersionControl interface {
 	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
 	RemoveWorktree(dir string) error
 
-	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
-	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.
-	RemoteTags(url string) ([]Tag, error)
-	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
-	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
-	ShowRemote(url, tag, path string) ([]byte, error)
-	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
-	Tracked(path string) (bool, error)
 }
 
 // Remote is a remote of the repository and its URL (DEC-U11: Installation finds components on them).

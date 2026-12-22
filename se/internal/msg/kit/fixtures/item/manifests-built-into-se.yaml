@@ -2217,7 +2217,6 @@
       - path: se.yaml
       - local: true
         path: .se/sessions/
-      - path: se.lock
       - local: true
         path: se.local.yaml
     parameters:
@@ -2297,7 +2296,7 @@
         name: settings.agent-change
         remedy: tell the person to type /se-config
     title: Settings
-  hash: dd6e8c4ca192
+  hash: b9f5e4af2712
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item

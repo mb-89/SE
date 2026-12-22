@@ -110,7 +110,6 @@
     "modules.yaml": "E6 Checks",
     "process/": "E2 Session and state",
     "registry/": "E4 Registry and CLI",
-    "se.lock": "ST1 Settings",
     "se.yaml": "E2 Session and state"
   }
 }
