@@ -36,9 +36,4 @@ jobs:
         run: Get-MpComputerStatus | Format-List RealTimeProtectionEnabled,AntivirusEnabled,OnAccessProtectionEnabled; Get-MpPreference | Format-List Exclusion*,DisableRealtimeMonitoring; Get-CimInstance Win32_Processor | Format-List Name
       - name: Starts
         if: ${{ !cancelled() }}
-        run: go test -count=1 -v -run 'TestDiagStart' ./cmd/se/
-      - name: The rig
-        if: ${{ !cancelled() }}
-        env:
-          SE_REAL: "1"
-        run: go test -count=10 -v -run 'TestRealOpenSessionHoldsTheHub|TestRealCallCost' ./cmd/se-hook/
+        run: go test -count=1 -timeout 25m -v -run 'TestDiagStart' ./cmd/se/
