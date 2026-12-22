@@ -93,8 +93,8 @@ func (n Node) names() []string {
 }
 
 // canGo says whether a thing of the kind can be one that nothing needs: a design item, code or a test. A story, a use case
-// and a requirement are what a person wants, and an item of no kind can be one of these.
-func canGo(kind string) bool { return kind != "" && stage(kind) >= stage(items.KindDesign) }
+// and a requirement are what a person wants, a plan has more than its list, and an item of no kind can be one of these.
+func canGo(kind string) bool { return kind != "" && kind != kindPlan && stage(kind) >= stage(items.KindDesign) }
 
 // unneeded gives what nothing needs any more, in the order of the graph: it names something, and all that it names is gone
 // or is in the list itself. So the list grows down the chain from what is gone; two items that name only each other are
