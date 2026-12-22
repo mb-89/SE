@@ -116,11 +116,54 @@ class Chain(unittest.TestCase):
             'F9': ['UC1', 'UC2', 'Tools', 'R1'], 'F9.a': ['F9'], 'Q7': [], 'UC1': ['Story 1'], 'UC2': ['Story 1'],
             'Story 1': ['Tools'], 'Tools': [], 'R1': []})
         self.assertEqual(items['F9'], {'kind': 'requirement', 'title': 'Nine lives', 'text': 'SE shall live:',
-                                       'why': 'It lives', 'path': 'w.md', 'up': ['UC1', 'UC2', 'Tools', 'R1']})
-        self.assertEqual(items['F9.a'], {'title': 'Eat', 'text': 'The cat eats.', 'up': ['F9']})
+                                       'why': 'It lives', 'path': 'w.md', 'up': ['UC1', 'UC2', 'Tools', 'R1'],
+                                       'way': ['UC1', 'Story 1', 'Tools']})
+        self.assertEqual(items['F9.a'], {'title': 'Eat', 'text': 'The cat eats.', 'up': ['F9'], 'way': ['UC1', 'Story 1', 'Tools']})
         self.assertNotIn('title', items['Q7'])
         self.assertEqual((items['UC1']['text'], items['UC2']['text']), ('Open the tin.', 'Pet it.'))
         self.assertEqual(items['Story 1']['text'], 'As a user, I want a cat.\nThe goal is joy.')
+
+    def ways(self, cells):
+        """The ways of requirements with these From cells, each with the parts a to d: UC1 leads to S1 (Tools), UC2 to S1
+        and S2 (Fast, Lean), UC4 to S3, which names nothing."""
+        value = '**{0}**\nNeed: a.\nSE: b.\nMeasure: c.\n'
+        work = ''.join(value.format(v) + '\n' for v in ('Tools', 'Fast', 'Lean')) + ''.join(
+            f'| {r} | {r}. SE shall:<br>a. A: a.<br>b. B: b.<br>c. C: c.<br>d. D: d. | Functional | a. Test | w | {c} | x |\n' for r, c in cells.items())
+        up = {'UC1': '[S1]', 'UC2': '[S1, S2]', 'UC4': '[S3]', 'S1': '[Tools]', 'S2': '[Fast, Lean]', 'S3': '[]'}
+        text = '---\nkind: {}\nid: {}\ntitle: "t"\ntraces: {}\n---\nMain path: p.\n**Want**\n\nI want.\n'
+        items, errors = verify65.items_of(work, {i: text.format('story' if i[0] == 'S' else 'use-case', i, t) for i, t in up.items()})
+        return items, errors
+
+    def test_the_way_is_the_first_use_case_and_the_value_and_the_story_that_names_it(self):
+        items, errors = self.ways({'F1': 'UC2, UC1, Lean', 'F2': 'UC1', 'F3': 'UC2', 'F4': 'UC4', 'F5': '-', 'F6': 'Tools, UC2', 'F7': 'F1, UC1', 'F8': 'UC4, Fast'})
+        self.assertEqual(errors, [])
+        self.assertEqual({i: x['way'] for i, x in items.items() if x.get('kind') == 'requirement'}, {
+            'F1': ['UC2', 'S2', 'Lean'],    # its first use case, and the story that names its value
+            'F2': ['UC1', 'S1', 'Tools'],   # the only value of the only story
+            'F3': ['UC2', 'S1', None],      # two stories: nobody has said which value
+            'F4': ['UC4', 'S3', None],
+            'F5': [None, None, None],
+            'F6': ['UC2', 'S1', 'Tools'],
+            'F7': ['UC1', 'S1', 'Lean'],    # what it does not name comes from the requirement it names
+            'F8': ['UC4', 'S3', 'Fast']})   # stated, and the story does not name it
+        self.assertEqual([w.split(' (')[0] for w in verify65.lost(items)], ['F7 states Lean, and no story on its way names it', 'F8 states Fast, and no story on its way names it'])
+
+    def test_a_part_names_what_differs_and_takes_the_rest_from_its_requirement(self):
+        items, errors = self.ways({'F1': 'UC2, Lean<br>a: UC1, Tools<br>b, c: Fast<br>d: UC4'})
+        self.assertEqual(errors, [])
+        self.assertEqual([items['F1.' + x]['way'] for x in 'abcd'],
+                         [['UC1', 'S1', 'Tools'], ['UC2', 'S2', 'Fast'], ['UC2', 'S2', 'Fast'], ['UC4', 'S3', 'Lean']])
+        self.assertEqual([items['F1.' + x]['up'] for x in 'ad'], [['F1', 'UC1', 'Tools'], ['F1', 'UC4']])
+
+    def test_every_marks_what_holds_for_every_issue(self):
+        items, errors = self.ways({'F1': 'UC1, every<br>a: UC2<br>b: UC2, every', 'F2': 'UC1<br>c: every'})
+        self.assertEqual(errors, [])
+        self.assertEqual([i for i, x in items.items() if x.get('every')], ['F1', 'F1.b', 'F1.c', 'F1.d', 'F2.c'], 'a line of its own says it itself')
+        self.assertEqual((items['F1']['up'], items['F2.c']['way']), (['UC1'], ['UC1', 'S1', 'Tools']))
+
+    def test_refuses_a_from_line_of_no_part(self):
+        _items, errors = self.ways({'F1': 'UC1<br>e: UC2<br>and UC2'})
+        self.assertEqual(errors, ["F1: the From line 'and UC2' names no part, expected `c: ...`", "F1: the From line of 'e' names no part of it"])
 
     def test_refuses_a_name_that_is_no_item(self):
         _items, errors = verify65.items_of(WORK.replace('| - |', '| a bless |'), {**FILES, 's/1.md': FILES['s/1.md'].replace('[Tools]', '[Toys]')})
