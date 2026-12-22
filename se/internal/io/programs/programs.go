@@ -340,14 +340,14 @@ type Fake struct {
 	Headless     bool     // Terminal answers false: no terminal (a benchmark)
 	SealedLines  []string // the command lines run sealed
 	Interactives []string // the command lines run with the terminal handed over
-	sealing      bool     // a Sealed call is running: a taught program reads it with InSealed
+	sealing      int      // the Sealed calls that run: a taught program reads it with InSealed
 	Detached     [][]string
 	// Tools is the cache of built side tools: Tool runs only a program inside it. ToolLines are the command lines
 	// Tool ran (the path, then the arguments).
 	Tools     string
 	ToolLines []string
 	tools     map[string]Program
-	mu        *sync.Mutex // ToolLines
+	mu        *sync.Mutex // held for what a call keeps or reads, never while a taught program runs
 	lines     map[string]sio.Result
 	programs  map[string]Program
 	missing   map[string]bool
@@ -366,24 +366,52 @@ func Line(name string, args []string) string {
 }
 
 // Teach gives the answer to one command line ("go version").
-func (f *Fake) Teach(line string, r sio.Result) { f.lines[line] = r }
+func (f *Fake) Teach(line string, r sio.Result) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lines[line] = r
+}
 
 // TeachProgram gives a program that answers every command line of that name.
-func (f *Fake) TeachProgram(name string, p Program) { f.programs[name] = p }
+func (f *Fake) TeachProgram(name string, p Program) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.programs[name] = p
+}
 
 // Missing marks a program as not installed.
-func (f *Fake) Missing(name string) { f.missing[name] = true }
+func (f *Fake) Missing(name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.missing[name] = true
+}
 
 func (f *Fake) Sealed(name string, args []string, stdin string) (sio.Result, error) {
-	f.SealedLines = append(f.SealedLines, Line(name, args))
-	f.sealing = true
-	defer func() { f.sealing = false }()
+	seal := func(n int) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.sealing += n
+	}
+	f.keep(&f.SealedLines, Line(name, args))
+	seal(1)
+	defer seal(-1)
 	return f.Run(name, args, stdin)
 }
 
 // InSealed says whether the running call came through Sealed: a taught program that reaches git or the network
 // fails there, as the real one would (C9).
-func (f *Fake) InSealed() bool { return f.sealing }
+func (f *Fake) InSealed() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.sealing > 0
+}
+
+// keep adds the line to the lines that the fake keeps.
+func (f *Fake) keep(lines *[]string, line string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	*lines = append(*lines, line)
+}
 
 // Terminal is the stdin a taught program sees in an interactive run: the terminal was handed over (CR-13 #845).
 const Terminal = "<terminal>"
@@ -395,7 +423,7 @@ func (f *Fake) Interactive(name string, args []string, _ io.Reader, stdout, stde
 	if err != nil {
 		return 0, err
 	}
-	f.Interactives = append(f.Interactives, Line(name, args))
+	f.keep(&f.Interactives, Line(name, args))
 	write(r, stdout, stderr)
 	return r.Exit, nil
 }
@@ -411,7 +439,11 @@ func write(r sio.Result, stdout, stderr io.Writer) {
 }
 
 // TeachTool gives the program that answers Tool for every built program of that file name (a path ends in /name).
-func (f *Fake) TeachTool(name string, p Program) { f.tools[name] = p }
+func (f *Fake) TeachTool(name string, p Program) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.tools[name] = p
+}
 
 // Tool answers as the taught tool does, with the stdin Terminal, and keeps the command line in ToolLines. It
 // refuses a path outside Tools as Real does. Calls at the same time are safe.
@@ -419,14 +451,14 @@ func (f *Fake) Tool(path string, args []string, _ io.Reader, stdout, stderr io.W
 	if err := inCache(f.Tools, path); err != nil {
 		return 0, err
 	}
+	f.mu.Lock()
 	p, ok := f.tools[filepath.Base(path)]
+	f.mu.Unlock()
 	if !ok {
 		return 0, notTaught(Line(path, args))
 	}
 	r := p(args, Terminal)
-	f.mu.Lock()
-	f.ToolLines = append(f.ToolLines, Line(path, args))
-	f.mu.Unlock()
+	f.keep(&f.ToolLines, Line(path, args))
 	write(r, stdout, stderr)
 	return r.Exit, nil
 }
@@ -435,12 +467,18 @@ func (f *Fake) Tool(path string, args []string, _ io.Reader, stdout, stderr io.W
 func (f *Fake) Terminal(io.Reader) bool { return !f.Headless }
 
 // OnPath answers true for every program not marked missing: the fake machine has the programs a test needs.
-func (f *Fake) OnPath(name string, _ map[string]string) bool { return !f.missing[name] }
+func (f *Fake) OnPath(name string, _ map[string]string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.missing[name]
+}
 
 // File: see sio.Programs; the fake's system is GOOS.
 func (f *Fake) File(name string) string { return name + Exe(f.GOOS) }
 
 func (f *Fake) Detach(args []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.Detached = append(f.Detached, args)
 	return nil
 }
@@ -453,14 +491,18 @@ func (f *Fake) Run(name string, args []string, stdin string) (sio.Result, error)
 	if err := onList(list, name); err != nil {
 		return sio.Result{}, err
 	}
-	if f.missing[name] {
-		return sio.Result{}, missing(name)
-	}
 	line := Line(name, args)
-	if r, ok := f.lines[line]; ok {
+	f.mu.Lock()
+	gone := f.missing[name]
+	r, taught := f.lines[line]
+	p, ok := f.programs[name]
+	f.mu.Unlock()
+	switch {
+	case gone:
+		return sio.Result{}, missing(name)
+	case taught:
 		return r, nil
-	}
-	if p, ok := f.programs[name]; ok {
+	case ok:
 		return p(args, stdin), nil
 	}
 	return sio.Result{}, notTaught(line)
