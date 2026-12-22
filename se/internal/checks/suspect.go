@@ -308,8 +308,8 @@ func lookLines(ls []Look, shown int) []string {
 	if len(ls) > shown {
 		var on []string
 		for _, l := range ls {
-			if !slices.Contains(on, l.On.ID) {
-				on = append(on, l.On.ID)
+			if !slices.Contains(on, quoted(l.On.ID)) {
+				on = append(on, quoted(l.On.ID))
 			}
 		}
 		slices.Sort(on)
@@ -324,7 +324,7 @@ func lookLines(ls []Look, shown int) []string {
 		f := l.finding()
 		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", kindName(l.At.Kind), place(f), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
 	}
-	return append(out, "  only the words of a changed text changed: se fits <its id> --why \"<reason>\" closes all that rests on it")
+	return append(out, fmt.Sprintf(`  if only the wording of %s changed: se fits %s --why "<reason>" closes all that rests on it`, ls[0].On.ID, quoted(ls[0].On.ID)))
 }
 
 func place(f Finding) string {

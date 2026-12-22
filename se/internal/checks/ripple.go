@@ -54,15 +54,22 @@ func itoa(n int) string { return strconv.Itoa(n) }
 
 // Looks gives the open looks of the project now, in the order of work; none outside an SE project (C13).
 func Looks(x sio.IO) ([]Look, error) {
+	_, ls, err := looksIn(x)
+	return ls, err
+}
+
+// looksIn is Looks with the trace that they are in.
+func looksIn(x sio.IO) (*graph, []Look, error) {
 	t := newRun(x)
 	if !t.se() {
-		return nil, nil
+		return nil, nil, nil
 	}
 	g := t.graph()
 	if t.broken != nil {
-		return nil, t.broken
+		return nil, nil, t.broken
 	}
-	return looks(x, g)
+	ls, err := looks(x, g)
+	return g, ls, err
 }
 
 // graph gives the trace of the project from the owner of the findings, which has read each file. While none answers, or its
@@ -471,13 +478,17 @@ func apart(was, now string) (string, string) {
 	return cut(a), cut(b)
 }
 
+// quoted gives the ID as a person types it in a shell.
+func quoted(id string) string {
+	if !strings.ContainsAny(id, " '\"$`") {
+		return id
+	}
+	return "'" + strings.ReplaceAll(id, "'", `'\''`) + "'"
+}
+
 // finding is the open finding of the look.
 func (l Look) finding() Finding {
 	was, now := apart(l.Was, l.On.says())
-	fits := l.At.ID
-	if strings.ContainsAny(fits, " '\"$`") {
-		fits = "'" + strings.ReplaceAll(fits, "'", `'\''`) + "'"
-	}
 	name := l.At.ID
 	if l.At.Kind == kindTest {
 		name = l.At.Name
@@ -492,7 +503,7 @@ func (l Look) finding() Finding {
 	}
 	return Finding{Rule: lookRule, Path: l.At.Path, Line: l.At.Line, Severity: levels()[lookRule],
 		Cause:  fmt.Sprintf("look again at %s: it %s %s, whose text changed from %q to %q", name, why, on, was, now),
-		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"`, name, fits)}
+		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"`, name, quoted(l.At.ID))}
 }
 
 // Trace is `se trace <id>`: what the item, the code file or the test rests on, and what hangs on it, over every step of
@@ -725,7 +736,10 @@ func Fits(x sio.IO, args []string) cli.Answer {
 	if _, err := x.VCS.CommitEmpty(what+"\n\n"+why, tr); err != nil {
 		return cli.Fail("cannot commit it ("+err.Error()+")", usage)
 	}
-	left, err := Looks(x)
+	g, left, err := looksIn(x)
+	if err == nil {
+		err = publishTrace(x, g, left) // the status counts them: a commit with no file wakes nobody
+	}
 	if err != nil {
 		return cli.Fail("cannot read the open looks ("+err.Error()+")", "se check --trace")
 	}

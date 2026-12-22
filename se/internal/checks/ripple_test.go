@@ -471,6 +471,9 @@ func TestTheOwnerKeepsTheTrace(t *testing.T) {
 	if a := Fits(w.x, []string{"D1", "test_max", "test_free", "--why", "they hold"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
+	if suspects() != 0 {
+		t.Errorf("all is looked at, and the status counts %d", suspects())
+	}
 	w.edit("docs/other.md", "Other.\n")
 	if got := looks(); len(got) != 0 || suspects() != 0 {
 		t.Errorf("all is looked at: %v, %d", got, suspects())
