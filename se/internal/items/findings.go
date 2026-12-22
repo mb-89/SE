@@ -17,6 +17,7 @@ import (
 	"se/internal/msg"
 	"se/internal/sedoc"
 	"se/internal/templates"
+	"se/std"
 )
 
 // The rules of the index findings. Each has the severity error.
@@ -34,11 +35,19 @@ const (
 	RuleTemplateUnknown = "items.template-unknown"
 )
 
-// The parts of findings/items: the links and front matter of the index (IT1.5), and the template check of each item
-// (PS2.2).
+// The rules of the versions of the templates (PS2.3, F44.b).
+const (
+	RuleTemplateOld            = "items.template-old" // a warning
+	RuleTemplateVersionMissing = "items.template-version-missing"
+	RuleFrozenEdited           = "templates.frozen-edited"
+)
+
+// The parts of findings/items: the links and front matter of the index (IT1.5), the template check of each item
+// (PS2.2), and the version of its template (PS2.3).
 const (
 	partIndex    = "index"
 	partTemplate = "template"
+	partVersion  = "version"
 )
 
 // stateFindings is the key of the index findings in Index.State.
@@ -53,7 +62,7 @@ type Reporter struct {
 	set     *templates.Set         // the templates; nil: no template check
 	cache   map[string]checkedItem // the template findings by path; a restart loses it (C8)
 	checked int                    // the items checked so far, for the tests
-	gate    *sedoc.Checker         // the templates of se-std, for items that name one (SET1.4)
+	docs    *sedoc.Service         // the templates of the documents, and their kept versions (SET1.4, PS2.3)
 }
 
 // checkedItem is the template check of one item: its key (the file's hash and the template's version) and its
@@ -75,7 +84,14 @@ func (r *Reporter) Templates(set *templates.Set) {
 // NewReporter gives the writer of findings/items on the port of the instance items. It writes nothing until the
 // first Set: the hub gives the default, unknown, until then.
 func NewReporter(p sio.HubPort) *Reporter {
-	return &Reporter{Union: templates.NewUnion(p, FindingsName), gate: sedoc.NewChecker()}
+	return &Reporter{Union: templates.NewUnion(p, FindingsName), docs: &sedoc.Service{Std: std.FS}}
+}
+
+// Tree gives the reporter the files of the project: the kept versions of the templates are there (PS2.3).
+func (r *Reporter) Tree(f sio.Files) {
+	r.tmu.Lock()
+	r.docs = &sedoc.Service{Std: std.FS, Files: f}
+	r.tmu.Unlock()
 }
 
 // Index reports the findings of the index x. They are computed once per change of the index (Index.State).
@@ -84,7 +100,56 @@ func (r *Reporter) Index(x *Index) error {
 	if err := r.Set(partIndex, fs); err != nil {
 		return err
 	}
+	if err := r.Set(partVersion, r.versionFindings(x)); err != nil {
+		return err
+	}
 	return r.Set(partTemplate, r.templateFindings(x))
+}
+
+// versionFindings gives the items whose template has another version now, and the kept versions that somebody edited
+// (PS2.3).
+func (r *Reporter) versionFindings(x *Index) []msg.Finding {
+	r.tmu.Lock()
+	defer r.tmu.Unlock()
+	var out []msg.Finding
+	asked := map[string]sedoc.Version{}
+	for _, e := range x.All() {
+		ref, line := e.Template, e.Lines["template"]
+		if head, ok := e.Fields["se"].(map[string]any); ok && ref == "" { // the head of a document (sedoc.ReadHome)
+			ref, _ = head["template"].(string)
+			line = e.Lines["se"]
+		}
+		if !strings.Contains(ref, "@") {
+			continue
+		}
+		v, ok := asked[ref]
+		if !ok {
+			v = r.docs.Standing(ref)
+			asked[ref] = v
+			for _, dir := range v.Edited {
+				out = append(out, finding(RuleFrozenEdited, RuleFrozenEdited+"@"+dir, dir,
+					"a file in "+dir+" is not as SE wrote it; the folder is not used",
+					"the kept version of a template does not change", "restore "+dir+" from Git"))
+			}
+		}
+		var f msg.Finding
+		move := "set template: " + v.Now + " in " + e.Path + " to move it"
+		switch v.State {
+		case sedoc.VersionOld:
+			f = finding(RuleTemplateOld, RuleTemplateOld+"@"+e.Path, e.Path, e.Path+" is on "+ref+"; the template is now "+v.Now,
+				"a person moves an item to the new version of its template", move)
+			f.Severity = "warning"
+		case sedoc.VersionMissing:
+			f = finding(RuleTemplateVersionMissing, RuleTemplateVersionMissing+"@"+e.Path, e.Path,
+				e.Path+" is on "+ref+", which neither SE nor "+sedoc.FrozenDir+" has; the template is now "+v.Now,
+				"SE has the version of the template that an item names", move)
+		default:
+			continue
+		}
+		f.Line = line
+		out = append(out, f)
+	}
+	return out
 }
 
 // templateFindings checks each item of x that names a template against it (PS2.2): one finding per bad field, or
@@ -132,7 +197,7 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 // checkItem gives the template findings of one entry; t is nil for a template the set does not have.
 func (r *Reporter) checkItem(e Entry, name string, t *templates.Template) []msg.Finding {
 	if t == nil && strings.HasPrefix(name, sedoc.Module+"/") {
-		return gateFindings(r.gate, e)
+		return gateFindings(r.docs, e)
 	}
 	if t == nil {
 		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
@@ -224,15 +289,18 @@ func (r *Reporter) checks() int {
 }
 
 // gateFindings gives the findings of an item that names a template of se-std: the errors of the write gate's check
-// mode (sedoc.Check, SET1.4 W4), in the rules of the other template findings. A body, if the file has one, is the
+// mode (sedoc.CheckOnly, SET1.4 W4), in the rules of the other template findings. A body, if the file has one, is the
 // field "body" as parts.
-func gateFindings(g *sedoc.Checker, e Entry) []msg.Finding {
+func gateFindings(g *sedoc.Service, e Entry) []msg.Finding {
+	if g.Standing(e.Template).State == sedoc.VersionMissing {
+		return nil // versionFindings says it
+	}
 	inst := map[string]any{}
 	maps.Copy(inst, e.Fields)
 	if strings.TrimSpace(e.Body) != "" {
 		inst["body"] = sedoc.Parts(e.Body)
 	}
-	errs, err := g.Check(e.Template, inst)
+	errs, err := g.CheckOnly(e.Template, inst)
 	if err != nil {
 		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
 			"the template "+e.Template+" of "+e.Path+" cannot be used: "+err.Error(),

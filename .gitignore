@@ -1,8 +1,9 @@
 __pycache__/
 .build/
 /.se/*
-# The estimate calibration lives in Git (DEC-U72); the rest of .se/ is local state.
+# The estimate calibration (DEC-U72) and the kept versions of the templates (PS2.3) live in Git; the rest of .se/ is local state.
 !/.se/calibration.yaml
+!/.se/frozen/
 
 # Go test binaries (go test -c)
 *.test

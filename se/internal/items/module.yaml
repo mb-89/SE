@@ -23,6 +23,15 @@ help:
   - topic: items.field-missing
     kind: rule
     text: Every item has the fields that its template requires. Add the field that the finding names.
+  - topic: items.template-old
+    kind: rule
+    text: An item stays on the version of its template that it started with, also when the template changes. To move it, write the version that the finding names into the field template.
+  - topic: items.template-version-missing
+    kind: rule
+    text: SE has the version of the template that an item names, in SE or in the folder .se/frozen, so that it can check the item. Write the version that the finding names into the field template.
+  - topic: templates.frozen-edited
+    kind: rule
+    text: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed. Restore the folder from Git.
   - topic: values.missing
     kind: rule
     text: A text that shows a named value links to a value that exists. Correct the name, or define the value in the item.

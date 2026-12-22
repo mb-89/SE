@@ -162,22 +162,23 @@ func mustRead(t *testing.T, p string) []byte {
 	return b
 }
 
-// T5 (SET1.4): sedoc.Check gives the gate's errors for a template and an instance without writing; a card of the
+// T5 (SET1.4): CheckOnly gives the gate's errors for a template and an instance without writing; a card of the
 // kind a person wrote by hand is checked the same.
 func TestCheckWithoutWriting(t *testing.T) {
+	s, _ := service(t)
 	bad := okCard(t)
 	bad["kind"] = "story"
-	errs, err := Check("se-std/item/card@1.0.0", bad)
+	errs, err := s.CheckOnly("se-std/item/card@1.0.0", bad)
 	if err != nil || len(errs) != 1 || errs[0].Path != "/kind" || errs[0].Rule != RuleValue {
 		t.Fatalf("a wrong kind: %+v %v", errs, err)
 	}
-	if errs, err := Check("se-std/item/card@1.0.0", okCard(t)); err != nil || len(errs) != 0 {
+	if errs, err := s.CheckOnly("se-std/item/card@1.0.0", okCard(t)); err != nil || len(errs) != 0 {
 		t.Errorf("a right card: %+v %v", errs, err)
 	}
-	if _, err := Check("se-std/item/nothing@1.0.0", bad); err == nil {
+	if _, err := s.CheckOnly("se-std/item/nothing@1.0.0", bad); err == nil {
 		t.Error("an unknown template gave no error")
 	}
-	if _, err := Check("se-std/item/card@9.0.0", bad); err == nil {
+	if _, err := s.CheckOnly("se-std/item/card@9.0.0", bad); err == nil {
 		t.Error("another version gave no error")
 	}
 }
