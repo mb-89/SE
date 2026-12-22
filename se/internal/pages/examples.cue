@@ -26,6 +26,19 @@ package msg
 	}
 }
 
+#requests: "pages/form": {
+	commands: ["form"]
+	examples: "se form form-pugh.html --to docs/store.md": {
+		ask: {args: {file: "form-pugh.html", to: "docs/store.md"}, actor: "person", proof: "typed command"}
+		answer: text: =~"^Saved "
+	}
+	errors: "no file for a new document": {
+		ask:            {args: file: "form-pugh.html", actor: "person", proof: "typed command"}
+		outside_assume: false
+		reply: refused: {cause: "the form is for a new pugh, and no file is named for it", expectation: "a new document or item gets a file in the project", remedy: "name the file with --to, such as --to docs/pugh.md"}
+	}
+}
+
 #requests: "pages/import": {
 	examples: "se review import a.html b.html": {
 		ask: {args: {files: "a.html b.html"}, actor: "person", proof: "typed command"}
