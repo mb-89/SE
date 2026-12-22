@@ -63,6 +63,7 @@ Sweep (`cluster3.py`, picture `cluster-sweep.png`): move one type at a time onto
 counts every function that reads a bus type: each is a module that a change to that type reaches.
 
 | Type moved to the bus | Q | ties inside | modules (>1 fn) | narrow types crossing | bus types | functions' reads of bus types |
+|---|---|---|---|---|---|---|
 | (start) | 0.122 | 0.46 | 4 | 10 | 0 | 0 |
 | finding | 0.168 | 0.46 | 4 | 10 | 1 | 4 |
 | answer | 0.217 | 0.49 | 4 | 8 | 2 | 6 |
