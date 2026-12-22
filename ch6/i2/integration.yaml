@@ -256,7 +256,7 @@ tests:
     needs: [LN1.1, WQ4.2]
     given: "a sample session on a clean machine, with a file tree snapshot outside SE's installation and the project"
     when: "the session runs a full step with a note and a log line, a check and a push"
-    then: "the note, the log line and the check result are in the project and the push is on the remote; the file tree outside SE's installation and the project's repository is unchanged"
+    then: "the check result is in the project, the note and the log line are in the person's state folder of SE (LOG1 D1), and the push is on the remote; the rest of the file tree outside SE's installation and the project's repository is unchanged"
 
   IT36:
     serves: Q4.b
