@@ -498,13 +498,19 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 }
 
 // rule is a check of one kind of file. Its level in force comes from C04. A tree rule asks about the project too:
-// it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s).
+// it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s). checkFile sets the rule, the path and the severity
+// of what find gives.
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
-	tree  bool                                                      // it asks the item index, or reads the tree
-	whole bool                                                      // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
+	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding
+	tree  bool // it asks the item index, or reads the tree
+	whole bool // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
+	// places says what each finding of find is about, in the same order: the place without its line. What stood in the project
+	// at the last push is a warning then, and what is new or changed has the level of the rule (olds.go). A rule that comes
+	// into a project with work in it has it: else its first push stops for what nobody touched. nil: each finding has the
+	// level of the rule.
+	places func(t *checkRun, p string, b []byte, found []Finding) []string
 }
 
 // fileRules are the rules that read one file: the checks built so far.
@@ -512,16 +518,17 @@ func fileRules(formats map[string]string) []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
 	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
-		{id: "des-004", reads: contracts, find: noUsers},
+		{id: "des-004", reads: contracts, find: noUsers, places: byCause},
 		{id: "se-002", reads: func(p string) bool { return formatOf(formats, p) != "" },
-			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
+			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
+		{id: StoredRule, reads: func(p string) bool { return stored()[p] != nil }, find: wrongStored, places: byText},
 		{id: "doc-001", reads: md, find: brokenLinks},
 		{id: "tpl-001", reads: md, find: templateGap},
-		{id: "mod-001", reads: isCode, find: blockUse},
-		{id: "tst-003", reads: isCode, find: staleSuite},
+		{id: "mod-001", reads: isCode, find: blockUse, places: byText},
+		{id: "tst-003", reads: isCode, find: staleSuite, places: byFile},
 		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
-		{id: "tst-002", reads: contracts, find: untested, tree: true},
-		{id: "ids-001", reads: md, find: duplicateID, tree: true},
+		{id: "tst-002", reads: contracts, find: untested, tree: true, places: byCause},
+		{id: "ids-001", reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: "ids-002", reads: md, find: notTaken, tree: true},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
@@ -541,14 +548,14 @@ const FailRule = "se-006"
 // rules too (C05, CR-6 E3): se-001 a check tool did not run (no check tool runs since Vale went, CR-13 #829: a
 // finding of se-001 left on a prose file closes at its next check); se-002 a stored file without its format line (C41); se-003 the op log not written
 // (C06); se-005 a trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007 tests did not run (C32
-// error 2, E7 reports it); se-008 SE's own machinery not in force (C25); se-009 the OS door's suite (C44). No rule is
+// error 2, E7 reports it); se-008 SE's own machinery not in force (C25); se-009 the OS door's suite (C44); se-010 a stored file with a wrong entry (PS2.8). No rule is
 // locked (C04): each has rule.<id>.on and .level. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
 		"trc-001": "warning", lookRule: "error", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
 		issuerefs.Defers: "warning", issuerefs.Bare: "warning",
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
-		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",
+		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", StoredRule: "error", "tst-001": "error",
 		"tst-004": "error", "tst-005": "info",
 		"step.output-says": "error", ErrRule: "error", ExampleRule: "warning"}
 }
@@ -607,8 +614,13 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 		if !on {
 			continue
 		}
-		for _, f := range r.find(t.x, t, p, b) {
+		fs := r.find(t.x, t, p, b)
+		old := t.old(r, severity, p, b, fs)
+		for i, f := range fs {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
+			if old != nil && old[i] {
+				f.Severity, _ = level(in, r.id, "warning") // a level that the person set stands
+			}
 			found = append(found, f)
 		}
 	}

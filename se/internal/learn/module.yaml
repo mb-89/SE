@@ -81,6 +81,9 @@ errors:
   - id: learn.raid.entry
     description: The entry for the list of risks lacks something, or has a wrong value.
     remedy: add what the line names; the line shows the form
+  - id: learn.raid.template
+    description: SE cannot read its own form of an entry for the list of risks.
+    remedy: run RUNME setup repair
   - id: learn.raid.unknown
     description: The list of risks has no entry of this number.
     remedy: use the number that the line proposes; docs/raid.md has the list

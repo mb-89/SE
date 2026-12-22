@@ -307,6 +307,8 @@ const (
 	LearnRaidClosed known = "learn.raid.closed"
 	// LearnRaidEntry: The entry for the list of risks lacks something, or has a wrong value.
 	LearnRaidEntry known = "learn.raid.entry"
+	// LearnRaidTemplate: SE cannot read its own form of an entry for the list of risks.
+	LearnRaidTemplate known = "learn.raid.template"
 	// LearnRaidUnknown: The list of risks has no entry of this number.
 	LearnRaidUnknown known = "learn.raid.unknown"
 	// LearnRetroFailed: The retro could not finish.

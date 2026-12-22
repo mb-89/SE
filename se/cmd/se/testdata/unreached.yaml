@@ -92,7 +92,8 @@ waiting:
   - {card: "LN1.5 #2610", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
   - {card: "PS3.3 #2510", parts: [internal/checks.NewVerdicts, internal/checks.Verdicts.Serve]}
   - {card: "CK2.2 #2524", parts: [internal/checks/trace]}
-  - card: "MSG1.10 #2790"
+  # The Work module reads the queue that se-flow saved, so no program opens the door to GitHub.
+  - card: "none: the owner decides what happens to the door to GitHub"
     parts:
       - internal/io/forge.Real.AddLabels
       - internal/io/forge.Real.Blockers
@@ -177,14 +178,13 @@ names:
   - {card: "LN1.6 #2662", names: [notes/artifact]}
   - {card: "LN2.4 #2614", names: [retro/accept]}
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
-  - {card: "MSG1.10 #2790", names: [host/issues]}
+  - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}
   - {card: "PG1.6 #2661", names: [pages/snapshot]}
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
-  - {card: "PS3.3 #2510", names: [checks/verdict]}
+  - {card: "PS3.3 #2510", names: [checks/verdict, vc/write]}
   - {card: "PS5.1 #2515", names: [steps/gates]}
   - {card: "PS5.2 #2516", names: [gate/verdict]}
-  - {card: "WQ4.2 #2590", names: [vc/write]}
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}
   - {card: "WQ7.4 #2603", names: [work/backlog, work/unbacklog]}
