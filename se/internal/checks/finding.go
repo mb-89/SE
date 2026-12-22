@@ -66,7 +66,7 @@ func expectations() map[string]string {
 	return map[string]string{
 		"des-004":          "every contract of the project is used by an element",
 		"doc-001":          "every Markdown link resolves to a file of the repository",
-		"doc-003":          "prose has sentences of at most 25 words and no word of the blocked list",
+		"doc-003":          "prose has sentences of at most 25 words and no word of the blocked list, and each table has a header row (Key and Value on a key-value table)",
 		"tpl-001":          "each output of a step has every heading of the step's template",
 		"trc-001":          "every item, code file and test names an item it serves",
 		lookRule:           "what rests on a text was looked at after the text changed",
