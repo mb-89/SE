@@ -1,9 +1,12 @@
 package vcs
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -133,4 +136,167 @@ func TestChangedSeesAnEditAtTheCommit(t *testing.T) {
 	if got, err := r.Changed("HEAD"); err != nil || !slices.Equal(got, []string{"c"}) {
 		t.Fatalf("Changed: %v, %v; want c", got, err)
 	}
+}
+
+// After a clone the files are of the second of the index, and git opens each of them at each comparison. SE lets it look
+// once: the next comparison of any process finds the copy, a change of each kind still shows, and the index stays.
+func TestChangedSettlesANewClone(t *testing.T) {
+	r, dir := indexRepo(t)
+	for i := range racyMost {
+		put(t, dir, "f"+strconv.Itoa(i), "one")
+	}
+	second := time.Now().Add(-time.Minute).Truncate(time.Second)
+	for _, p := range matches(t, filepath.Join(dir, "*")) {
+		if err := os.Chtimes(p, second, second); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"add", "."}, {"commit", "-q", "-m", "second"}} {
+		if err := r.run("", args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	index := filepath.Join(dir, ".git", "index")
+	if err := os.Chtimes(index, second, second); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(index)
+	if err != nil || racy(before, second, time.Now()) <= racyMost {
+		t.Fatalf("%d files of the second of the index, %v", racy(before, second, time.Now()), err)
+	}
+	changed := func(want ...string) {
+		t.Helper()
+		if got, err := r.Changed("HEAD"); err != nil || !slices.Equal(got, want) {
+			t.Fatalf("Changed: %v, %v; want %v", got, err, want)
+		}
+	}
+	changed()
+	copies := matches(t, index+settledMark+"*")
+	if len(copies) != 1 {
+		t.Fatalf("the settled copies are %v; want one", copies)
+	}
+	b, err := os.ReadFile(copies[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(copies[0]); err != nil || racy(b, fi.ModTime(), time.Now()) != 0 {
+		t.Errorf("git still opens %d files at each comparison (%v)", racy(b, fi.ModTime(), time.Now()), err)
+	}
+	put(t, dir, "f3", "two") // the same size
+	changed("f3")
+	if after, err := os.ReadFile(index); err != nil || !slices.Equal(before, after) {
+		t.Errorf("Changed wrote the index (%v)", err)
+	}
+	if err := r.run("", "add", "f3"); err != nil { // the index is another one: the old copy does not count
+		t.Fatal(err)
+	}
+	changed("f3")
+	put(t, dir, "f3", "one")
+	changed()
+}
+
+// many makes a repository with files enough to settle, all of the second of the index, some time ago.
+func many(t *testing.T) (*Real, string) {
+	t.Helper()
+	r, dir := indexRepo(t)
+	for i := range racyMost + 5 {
+		put(t, dir, "f"+strconv.Itoa(i), "one")
+	}
+	for _, args := range [][]string{{"add", "."}, {"commit", "-q", "-m", "second"}} {
+		if err := r.run("", args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	index := filepath.Join(dir, ".git", "index")
+	st, err := os.Stat(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range matches(t, filepath.Join(dir, "*")) { // the write of the files can fall in the second before
+		if err := os.Chtimes(p, st.ModTime(), st.ModTime()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.run("", "update-index", "--refresh"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(index, st.ModTime(), st.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second)
+	return r, dir
+}
+
+// An edit that keeps the size and sets the old time back shows in the time of the change, also in the second in which
+// SE made its copy, and where the person told git not to look at that time: git opens the file in the person's index.
+func TestChangedSeesAnEditWithTheOldTime(t *testing.T) {
+	for _, set := range []string{"core.checkStat=default", "core.trustctime=false"} {
+		r, dir := many(t)
+		k, v, _ := strings.Cut(set, "=")
+		if err := r.run("", "config", k, v); err != nil {
+			t.Fatal(err)
+		}
+		f := filepath.Join(dir, "f3")
+		st, err := os.Stat(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(f, st.ModTime(), st.ModTime()); err != nil { // the time of its change is now
+			t.Fatal(err)
+		}
+		if got, err := r.Changed("HEAD"); err != nil || len(got) > 0 {
+			t.Fatalf("%s: Changed: %v, %v; want none", set, got, err)
+		}
+		for _, p := range matches(t, filepath.Join(dir, ".git", "index"+settledMark+"*")) {
+			if fi, err := os.Stat(p); err != nil || fi.Size() > 0 {
+				t.Errorf("%s: SE kept a copy in the second of a change (%v)", set, err)
+			}
+		}
+		put(t, dir, "f3", "two")
+		if err := os.Chtimes(f, st.ModTime(), st.ModTime()); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := r.Changed("HEAD"); err != nil || !slices.Equal(got, []string{"f3"}) {
+			t.Errorf("%s: Changed: %v, %v; want f3", set, got, err)
+		}
+	}
+}
+
+// Git cannot trust a file whose time is in the future, whatever SE does. A comparison then costs what it did before SE
+// had the copy: it does not try again and again.
+func TestChangedDoesNotSettleFilesOfTheFuture(t *testing.T) {
+	r, dir := many(t)
+	later := time.Now().Add(24 * time.Hour)
+	for _, p := range matches(t, filepath.Join(dir, "*")) {
+		if err := os.Chtimes(p, later, later); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.run("", "update-index", "--refresh"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second)
+	trace := filepath.Join(t.TempDir(), "trace")
+	r.Env = append(r.Env, "GIT_TRACE="+trace)
+	for range 3 {
+		if got, err := r.Changed("HEAD"); err != nil || len(got) > 0 {
+			t.Fatalf("Changed: %v, %v; want none", got, err)
+		}
+	}
+	b, err := os.ReadFile(trace)
+	if n := bytes.Count(b, []byte(": git diff")); err != nil || n != 3 {
+		t.Fatalf("%d comparisons in the trace, %v; want 3", n, err)
+	}
+	if n := bytes.Count(b, []byte(": git update-index")); n > 0 {
+		t.Errorf("SE settled %d times; want none", n)
+	}
+}
+
+func matches(t *testing.T, glob string) []string {
+	t.Helper()
+	ps, err := filepath.Glob(glob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ps
 }

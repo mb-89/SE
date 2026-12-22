@@ -18,6 +18,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/msg"
 )
 
@@ -43,6 +44,8 @@ type Host struct {
 	Each func(start func(top string, h sio.Hub) (stop func()))
 	// Env is the environment of the part's process (MOD1.9.2).
 	Env map[string]string
+	// Memory is what the process remembers of the files of the projects; nil: nothing.
+	Memory *files.Memory
 }
 
 // Part is a module's part: its entry point Run(h Host) (MOD1.9.2 H2). stop ends the part with its process.

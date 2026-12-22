@@ -30,10 +30,10 @@ import (
 func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		var mu sync.Mutex
-		notes := bandNotes(env, clock.Real{})   // the band's notes, also when a hook writes the feed (AB5.7)
-		places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
-		tops := map[string]string{}             // by cwd, also for a folder of no workspace
-		desks := map[string]*app.Desk{}         // by top folder: the sessions of a project share it
+		notes := bandNotes(h.Memory, env, clock.Real{}) // the band's notes, also when a hook writes the feed (AB5.7)
+		places := map[string]bridgehead.Place{}         // by cwd: git and the state folder are read once per folder
+		tops := map[string]string{}                     // by cwd, also for a folder of no workspace
+		desks := map[string]*app.Desk{}                 // by top folder: the sessions of a project share it
 		deskOf := func(top string) *app.Desk {
 			mu.Lock()
 			defer mu.Unlock()
@@ -44,7 +44,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 		}
 		// The manifests load once, at the first call from a folder of no SE project.
 		foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
-			return app.Foreign(sio.IO{Files: disk(env, ""), Env: env})
+			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
 		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), At: func(cwd string) (bridgehead.Place, bool) {
@@ -73,9 +73,9 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			if !ok && top == "" {
 				return bridgehead.Place{}, false
 			}
-			fs := disk(env, top)
+			fs := disk(h.Memory, env, top)
 			x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
-				x := modules(top, env, new([]*vcs.Real), nil)
+				x := modules(top, env, new([]*vcs.Real), nil, h.Memory)
 				x.Hub = hb
 				return x
 			})
@@ -139,11 +139,11 @@ func untilYes(ask func() bool) func() bool {
 
 // disk is the files port of the repository at top, or of no repository when top is "", with the home folder and the installed SE (~/.se); the route
 // reads through it (AB1.3), and writes the status band's feed (AB5).
-func disk(env map[string]string, top string) sio.Files {
+func disk(mem *files.Memory, env map[string]string, top string) sio.Files {
 	h := bridgehead.Home(env)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	return files.Real{Root: top, Rules: files.Rules{NoRepo: top == "", Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: h + "/.se", Home: h},
-		Clock: clock.Real{}}
+		Clock: clock.Real{}, Memory: mem}
 }
 
 // envOS is the operating system with the environment env, the one SE was given.

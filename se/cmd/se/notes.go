@@ -8,6 +8,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/settings"
@@ -21,7 +22,7 @@ const notesEvery = time.Minute
 // bandNotes gives, for the workspace at top, the band's notes (AB5.7): an upgrade on offer and a due retro. They are
 // read at most once per notesEvery and kept between; one workspace does not wait for the disk of another. A foreign
 // project has none.
-func bandNotes(env map[string]string, c sio.Clock) func(top string) func() statusbar.Notes {
+func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock) func(top string) func() statusbar.Notes {
 	return func(top string) func() statusbar.Notes {
 		var mu sync.Mutex
 		var at time.Time
@@ -34,7 +35,7 @@ func bandNotes(env map[string]string, c sio.Clock) func(top string) func() statu
 			defer mu.Unlock()
 			if at.IsZero() || c.Now().Sub(at) >= notesEvery {
 				if !known {
-					x, known = notesIO(env, top)
+					x, known = notesIO(mem, env, top)
 				}
 				n, at = readNotes(x, &pushes), c.Now()
 			}
@@ -44,8 +45,8 @@ func bandNotes(env map[string]string, c sio.Clock) func(top string) func() statu
 }
 
 // notesIO gives the I/O modules that readNotes needs of the workspace at top; false for a foreign project.
-func notesIO(env map[string]string, top string) (sio.IO, bool) {
-	x, ok := part.WorkspaceIO(env, top)
+func notesIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
+	x, ok := part.WorkspaceIO(mem, env, top)
 	home := bridgehead.Home(env)
 	x.Releases, x.Home, x.Install = releases.Real{}, home, home+"/.se"
 	return x, ok
