@@ -10,6 +10,7 @@ import (
 	"se/internal/msg"
 	"se/internal/settings"
 	"se/internal/vc"
+	wstate "se/internal/work/state"
 	processfiles "se/process"
 )
 
@@ -23,14 +24,9 @@ const (
 	Full    = "full"  // the chapters with their gates
 )
 
-// History is what the size needs of version control: the commits with a trailer (sio.VersionControl).
-type History interface {
-	Trailed(ref, key string) (cs []sio.Commit, from []string, err error)
-}
-
 // SizeOf gives the size of the installed process: the one that se.yaml sets, else full for a project that GoesOn with it.
 // Any other project starts small.
-func SizeOf(f sio.Files, g History) string {
+func SizeOf(f sio.Files, g wstate.Git) string {
 	if size, _ := sizeSet(f); size == Full || GoesOn(f, g) {
 		return Full
 	}
@@ -48,9 +44,10 @@ func sizeSet(f sio.Files) (size string, project bool) {
 	return size, true
 }
 
-// GoesOn says whether the project goes on with the full process though its se.yaml sets no size: a commit of it holds a
-// step that only the full process has, from before there were sizes. With no Git (g nil) SE knows of no such step.
-func GoesOn(f sio.Files, g History) bool {
+// GoesOn says whether the project goes on with the full process though its se.yaml sets no size: a commit of it has a
+// step that only the full process has, with the output of that step: the id alone can be of a process before the sizes.
+// With no Git (g nil) SE knows of no such step.
+func GoesOn(f sio.Files, g wstate.Git) bool {
 	if size, project := sizeSet(f); size != "" || !project || g == nil {
 		return false
 	}
@@ -58,17 +55,15 @@ func GoesOn(f sio.Files, g History) bool {
 	if err != nil || len(marks) == 0 {
 		return false
 	}
-	full, _ := Load(processfiles.Full)
-	small, _ := Load(processfiles.Small)
+	full, _ := Load(processfiles.Full) // no id of it is one of the small process
 	return slices.ContainsFunc(marks, func(c sio.Commit) bool {
-		id := c.Trailers.Get(vc.TrailerStep)
-		return full.has(id) && !small.has(id)
+		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
+		if i < 0 {
+			return false
+		}
+		holds, err := wstate.Holds(g, c.ID, wstate.Step{Owns: full.uses[i].Owns})
+		return err == nil && holds
 	})
-}
-
-// has says whether the model holds the step id.
-func (m *Model) has(id string) bool {
-	return slices.ContainsFunc(m.uses, func(u Use) bool { return u.ID == id })
 }
 
 // Installed loads the process of the installation of the size, embedded in the binary (C42).
@@ -110,7 +105,7 @@ func knowsStepsOf(m, other *Model) {
 // ProjectSteps gives the steps/resolved of the project whose files and history f and g reach (PS1.5): its process model in
 // process/*.cue, resolved, else the installed process with its guidance. A model that does not load gives its
 // findings and no steps.
-func ProjectSteps(f sio.Files, g History) ([]msg.Step, []msg.Finding) {
+func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
 	project, err := ModelFiles(f)
 	if err != nil {
 		return nil, []msg.Finding{finding(ruleModel, ModelDir, 0, "the process files cannot be read: "+err.Error(),
@@ -133,7 +128,7 @@ func ProjectSteps(f sio.Files, g History) ([]msg.Step, []msg.Finding) {
 
 // ProjectGuidance gives the process of the project whose files and history f and g reach, with the installed notes that the tags of its
 // steps pick: the project's own process, else the installed one.
-func ProjectGuidance(f sio.Files, g History) (*Resolution, []msg.Finding) {
+func ProjectGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
 	project, err := ModelFiles(f)
 	if err != nil || len(project) == 0 {
 		return InstalledGuidance(SizeOf(f, g))

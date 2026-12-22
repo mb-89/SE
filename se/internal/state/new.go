@@ -128,7 +128,7 @@ func empty(f sio.Files) bool {
 }
 
 // Choice says in one sentence which process the project has, and when the larger one comes.
-func Choice(f sio.Files, g process.History) string {
+func Choice(f sio.Files, g wstate.Git) string {
 	model, err := Model(f, g)
 	if err != nil || len(model) == 0 {
 		return ""

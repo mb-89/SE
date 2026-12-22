@@ -65,7 +65,7 @@ func (s Step) ownerOf(p string) string { return wstate.OwnerOf(s.Owns, p) }
 
 // Model is the process model (C42): the project's process, the .cue files directly in process/ (ST1.9), else the
 // process of the installation. Both are CUE, read by the process element's loader (PS1.1).
-func Model(f sio.Files, g process.History) ([]Step, error) {
+func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 	project, err := process.ModelFiles(f)
 	if err != nil {
 		return nil, err

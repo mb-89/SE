@@ -463,17 +463,18 @@ uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]
 // A project that worked in the full process before there were sizes sets none: its commits say it, so it does not start
 // again at the first step of the small one. The first start says so once, with the name of the setting.
 func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
-	for _, c := range []struct{ name, step, yaml, want string }{
-		{"a step of the full process", "6.4", "project: {}\n", process.Full},
-		{"the first step of the process before the sizes", "kickoff", "project: {}\n", process.Small},
-		{"a step of the small process", "need", "project: {}\n", process.Small},
-		{"the person took the small one", "6.4", "project: {}\nprocess:\n  size: small\n", process.Small},
+	for _, c := range []struct{ name, step, output, yaml, want string }{
+		{"a step of the full process", "6.4", "ch6/work-packages/a.md", "project: {}\n", process.Full},
+		{"a step with no output in its commit", "6.4", "notes/a.txt", "project: {}\n", process.Small},
+		{"a step of the process before the sizes, with the id of another one now", "6.1", "ch6/contracts.json", "project: {}\n", process.Small},
+		{"a step of the small process", "need", "docs/need.md", "project: {}\n", process.Small},
+		{"the person took the small one", "6.4", "ch6/work-packages/a.md", "project: {}\nprocess:\n  size: small\n", process.Small},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			x, write, _ := small(t)
 			write("se.yaml", c.yaml)
-			write("notes/a.txt", "a\n")
-			if _, err := x.VCS.Commit("a step", sio.Trailers{{Key: "SE-Step", Value: c.step}}, []string{"se.yaml", "notes/a.txt"}); err != nil {
+			write(c.output, "a\n")
+			if _, err := x.VCS.Commit("a step", sio.Trailers{{Key: "SE-Step", Value: c.step}}, []string{"se.yaml", c.output}); err != nil {
 				t.Fatal(err)
 			}
 			st, err := state.ReadStatus(x)
