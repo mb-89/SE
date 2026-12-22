@@ -22,11 +22,10 @@ import (
 // claude and copilot are the harness programs (E5 delegation, E9 retro). sh runs the check lines of the RAID
 // register, which the person writes (F22; the list guards against mistakes, not against the person). obs-document
 // and obs-html make SE's pages (PG1.1 F9). uv and npm install a worktree's dependencies from its lock files
-// (WE1.1 W6). node runs the page test kit's browser script (PG1.5 K2). gh gives the person's GitHub login to the
-// forge door when no token is in the environment (MS1.6).
+// (WE1.1 W6). node runs the page test kit's browser script (PG1.5 K2).
 func List() []string {
 	return []string{"apm", "winget", "apt", "contextgit", "pytest", "go", "jest", "git-cliff", "claude", "copilot", "sh",
-		"obs-document", "obs-html", "uv", "npm", "node", "gh"}
+		"obs-document", "obs-html", "uv", "npm", "node"}
 }
 
 // joins says whether the program name runs SE, which joins the hub: an agent, or the shell with a check that a person

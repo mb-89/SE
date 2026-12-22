@@ -424,7 +424,7 @@ package msg
 	type:      "package"
 	many:      "set"
 	key:       "id"
-	holds:     "each work package with its state (planned, ready, input waiting, input blessed, taken, output waiting, sent back, merged, backlogged), its age in its state, its taker and its issue"
+	holds:     "the work packages that wait for the person, each with its state (input waiting, output waiting) and its issue, as se-flow read them last"
 	invariant: #Packages
 	default:   #Empty // no package
 }
@@ -452,6 +452,7 @@ package msg
 		C:                                         _
 		project?:                                  #Text                                           // no iteration: SE names versions (WQ1.8)
 		step?:                                     #Text
+		queued?:                                   #Text                                           // when se-flow read the queue behind Q from GitHub
 		part?:                                     #Text                                           // why I W E C are not those of the whole tree with every rule
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
