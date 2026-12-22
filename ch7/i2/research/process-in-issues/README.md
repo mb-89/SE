@@ -31,5 +31,18 @@ owner says yes to its three recommended answers. Nothing here is on an issue yet
 - #2568: do you want the process view at all? Recommended: yes, but build it last.
 - #2714: `se change add` writes an older form until the item templates have their Markdown home (#2768). It needs no decision.
 
-**Not written yet:** a release by an issue, and a benchmark run by an issue. Each needs a design of its own, for the flow tool
-only merges into one branch today.
+**Two new issues.** They have no number yet. Write them before #2573 and #2574 are closed, for they hold the open finds of
+both:
+
+- `new-release.txt`, a release by an issue. It holds question 3 of the draft as its open point: is the bless the release?
+- `new-benchmark.txt`, a benchmark run by an issue. It has two open points. One is the owner's: which tasks are the suite? The
+  other is a missing part: nothing in SE starts an agent session today, so an issue for that must come first.
+
+**The change for #2714, with no code yet.** On `work/TPL1-spike`, in `se/std/step/change-request/`:
+
+- `content.cue`: `decision!` and `decision_reason!` go. `enters?: =~"^[0-9]+\\.[0-9]+$"` and `dropped?: #Text` come, each with a
+  comment line that is its help text. `enters` is optional in the code, for an idea that touches no item yet.
+- the version in `template:` becomes 2.0.0.
+- `examples/valid/example.json`: the two old fields go, `"enters": "3.1"` comes.
+- `examples/broken.json`: the entry "a decision of its own" becomes a patch that adds `/decision`, and it must be refused as an
+  unknown field. A new entry sets `/enters` to `later`.

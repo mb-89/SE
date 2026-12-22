@@ -1,0 +1,141 @@
+---
+template: work-item
+template_version: 2
+kind: feature
+element: Checks
+serves: ["F15.e", "F15.d", "Q9.a", "Q9.b", "F64.a"]
+blocked_by: []
+where: ["se/internal/land/release.go", "se/internal/land/release_test.go", "se/internal/app/app.go", "se/internal/checks/module.yaml", "se/internal/agent/agents/se.md", "se/internal/guard/rung.go", "stories/story-05-deliver.md", "mb-89/se-flow: src/node/runner/merge.js", "mb-89/se-flow: src/release-note.js", "mb-89/se-flow: flow.json", "mb-89/se-flow: SPEC.md"]
+refs: ["#2574: the release page that this replaces, with its finds", "#2541: what a release publishes", "#2717: the record of a release", "#2962: the new words of F15.e", "use-cases/UC07-release-the-project.md"]
+inherited: ["#2574: the version and the exact tree must be named, or a yes could release a newer merge than the one shown", "#2574: a release must be possible from a cloud session"]
+guidance: [work agent, Go code, JavaScript in se-flow]
+design_api: false
+design_trivial: false
+implementation_api: false
+implementation_trivial: false
+estimate_min: 180
+---
+# A release by an issue
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-22 | Design | session:session_01HPuFoKdcan9FobRjP7NfXc | Written for "every process step goes through the issues". It takes the place of the release page. |
+
+## Overview
+
+Goal: you release a version by the bless of an issue, from any device.
+
+Today you type `se release` in a terminal of your own. SE merges `main` into the release branch, checks everything at full
+strictness, shows a report, and asks "Push and tag?". An agent can run it too, but it stops before that question. In a
+cloud session or on a phone there is no way to say yes.
+
+What changes, in a project with the flow tool:
+
+1. You say "release it". The agent runs `se release --prepare`. It does all that a release does today up to the question.
+2. When a check fails, you get the list, and nothing else happens. When all pass, the agent makes an issue: "Release 1.2.0".
+3. The issue shows what you bless: the version and why it is this one, the notes for the reader, what was tested and on
+   which system, the settings that differ from their defaults, the high risks, and the exact commit.
+4. You bless it. The release branch moves to that commit, the tag is set, and both go to the remote. The issue closes with a
+   link to the tag.
+5. You send it back with what to fix first. Nothing was released, and the next `se release --prepare` makes a new report
+   for the same issue.
+
+What you can rely on: only the commit that you read is released. New work in `main` waits for the next release. When a check
+finds an open error or warning after your bless, nothing goes out, and the issue comes back to you with the cause.
+
+In a project without the flow tool nothing changes: `se release` asks y/N in your terminal.
+
+Outcome: a release goes out by the bless of its issue, for exactly the commit that the issue names.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Release the version that the person blessed in an issue." |
+| O2 | Which checks show it is done? | yes | | F15.e: `TestPrepareAsksNothing`, all checks pass and nothing is pushed or tagged; `TestAWarningGivesNoIssue`, an open warning gives the list and no text for an issue; `TestReleaseOfTheBlessedCommit`, one push and one tag on the fake Git, at the commit of the bless, also when `main` moved on; `TestNoReleaseWithoutTheBless`, an agent's call with no bless, with the bless of another commit, or on a branch that is not the release's, pushes nothing. F15.d: `TestAFindingAfterTheBlessStopsIt`. Q9.a: `TestThePrepareTextListsTheSettings`. Q9.b: `TestTheTagSaysWhoBlessed`, the name and the time. In se-flow, `test/release.test.js` (new): a blessed release issue ends with a tag and no merge into the base. |
+| O3 | Do the run flags follow the criteria? | yes | | The design is with the person: it decides how a release is confirmed. The build needs a session: it is in two repositories. Neither is trivial: it publishes. |
+
+Bottom line: the agent prepares, the issue shows the exact commit, and your bless releases that commit and no other.
+
+## Design
+
+**What exists.** `Release` in `se/internal/land/release.go`: it merges `main` into the release branch in a temporary tree,
+runs `checks.Whole` and `testsel.All` with the project settings only, prints the report, and moves the local release branch
+to the tree. With `t.In == nil`, an agent or a pipe, it ends there: "no push, no tag: a release needs the yes of a person".
+Else `t.Confirm("Push and tag?")`, then the record `.se/releases/<version>.yaml`, the push of the branch, the tag, the push
+of the tag. A release that ended half way goes on at the next call.
+
+**1. The function in two halves.** `toRelease` is cut at the question, and nothing in either half changes:
+
+- `prepared(x, schema, main, branch, remote) (Prepared, cli.Answer)`: up to the moved local branch. `Prepared` holds the
+  version, the commit `tip`, the report lines and the commits since the last tag.
+- `ship(x, p Prepared, by Blessed) cli.Answer`: the record, the push and the tag.
+
+`se release` calls both with the question between them, as today.
+
+**2. `se release --prepare`** calls the first half. It commits the record of the release on the prepared commit, so that the
+commit of the bless is the one that gets the tag. It pushes the prepared commit to `work/release-<version>`, never to the
+release branch. Its answer is the text for the issue, with a heading for each part of point 3 of the Overview, and the line
+"Commit: <40 digits>".
+
+The agent files the issue with this text. It has one hand-in and one bless. The hand-in is the branch and the text.
+
+**3. The ending (se-flow).** Today flow-merge has one ending: the branch goes into the base. A release issue gets a second one,
+`release`, in `flow.json`. The front matter says `ends: release`. After the bless, the job:
+
+1. takes the commit that the bless covers. The bless record holds the hash of the text, and the text names the commit. A
+   branch that moved since is sent back: "the branch is not the commit that you blessed".
+2. runs the check of the project on that commit, as before a merge.
+3. runs `se release --blessed <commit>` in the checkout. SE does the second half.
+4. closes the issue with a link to the tag. When SE refuses, the issue goes back to you with the cause and the remedy.
+
+**4. `se release --blessed <commit>`.** It asks nobody, so it proves the bless first. It reads Git only:
+
+- the commit is the tip of `work/release-<version>` on the remote, and its record names the same version;
+- the caller gives the line of the bless as the environment value `SE_BLESSED`: who, when, the issue. The job sets it. SE
+  writes it into the message of the tag.
+- a call from a session of an agent is refused, with or without that value: `Caller` of the harness says so.
+
+Then it looks at the open findings of that commit again (F15.d), which takes the results of the tests that ran at the
+preparation. An open warning, error or critical finding refuses. Else `ship`.
+
+**5. The other places.** `Acts()` in `se/internal/guard/rung.go` names as the place of `release/confirm`: "bless the issue of the
+release; with no flow tool, se release in a terminal, with the answer y". The rule for the agent in `se.md`: "To release,
+run `se release --prepare` and file the issue with its text. Never push the release branch and never set a tag." Story 5 gets
+the way by the issue and keeps the shell.
+
+What #2541 adds, files and pages of a release, goes into the two halves by itself: it builds before the question and
+publishes in `ship`.
+
+**Tests** are those of O2, in memory with the fake Git, in `release_test.go`. All tests of today's `se release` stay as they are.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | `prepared`, `ship`, `Prepared` (new); the options `--prepare` and `--blessed`; `SE_BLESSED`; the branch `work/release-<version>`; `ends: release` in the front matter and `flow.json`; the job flow-merge. |
+| D2 | Does it change a contract? | yes | | The command `release` gets two options. The flow definition gets a second ending. The request `release/confirm` stays for the shell only. |
+| D3 | Which traps could sink the implementation? | yes | | 1. `main` moves on between the report and the bless: only the named commit goes out. 2. A second release is prepared while one waits: refused, "release 1.2.0 waits for you". 3. The job runs on GitHub, and the tests ran on the person's or the agent's machine: the report names the system it was tested on, and the project's check runs again. 4. A job may not push the release branch or a tag because GitHub protects them: `setup` of se-flow looks for that right and says what to do. 5. The rule `git.push-release` refuses a push of the release branch by an agent: the job is no agent, and the rule stays. 6. C13 says that SE relies on no CI: the checks ran before the bless, on the machine of the session; the job only carries out. 7. A tag that is set and a branch that is not pushed: `ship` goes on at the next run, as today. |
+| D4 | Will the implementation be trivial? | no | | A command cut in two, a new ending in the flow tool, and it publishes. |
+| D5 | Can the implementation run in an API session? | no | | It is in two repositories, and a run may write only in its own. It needs nothing from the person. |
+| D7 | Does the module state only things about itself? | yes | | SE states how a release is prepared and shipped. The flow tool states when the bless is there. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | The bless of the issue is the release. | A bless, and then y in a terminal | One yes is enough, and it works from a phone. |
+| CH2 | SE ships, and the flow tool only calls it. | The job pushes and tags by itself | One place knows how a release is made, also without the flow tool. |
+| CH3 | The issue names a commit. | It names the version only | A yes counts for what you read. |
+| CH4 | The branch `work/release-<version>` carries the commit. | The release branch moves at once and goes back on a no | A branch that people install from must never hold what nobody blessed. |
+| CH5 | No page of SE. | The release page of #2574 | No page of SE opens in a cloud session. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP1 | Is your bless of the issue the release itself? | After it, a version is public, and a tag that people use cannot be taken back. | decision | What a yes sets free is yours to say: the release at once, or a second yes in your terminal. | Yes, for exactly the commit that the issue names. A failed check stops it. | |
+
+Bottom line: `se release` is cut at its question; the first half fills an issue, and the bless lets the flow tool call the second half for the named commit.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

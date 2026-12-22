@@ -1,0 +1,137 @@
+---
+template: work-item
+template_version: 2
+kind: feature
+element: Benchmark
+serves: ["F55.a", "F55.b", "F55.c"]
+blocked_by: ["#2632"]
+where: ["se/tools/benchmark/run/run.go", "se/tools/benchmark/run/run_test.go", "se/tools/benchmark/run/outcomes.go (new)", "se/tools/benchmark/module.yaml", "se/tools/benchmark/examples.cue", "tools/benchmark/suite/ (new)", "se/cmd/se/modules.go", "se/internal/msg/contracts.cue", "se/internal/agent/agents/se.md", "se/cmd/se/testdata/unreached.yaml"]
+refs: ["#2573: the ask page that this replaces, with its finds", "#2632: the fault stop and the run with the hub off", "#2962: the new words of F55.a", "ch7/i2/packages/BM1.2.md"]
+inherited: ["#2573 OP2: the running SE does not start the benchmark, so nobody answers benchmark/run and nobody writes the advice", "#2573 OP3: a run answers only when it ends, and the hub waits 5 s: a second ask would start and pay for a second run"]
+guidance: [work agent, Go code, interfaces]
+design_api: true
+design_trivial: false
+implementation_api: false
+implementation_trivial: false
+estimate_min: 240
+---
+# A benchmark run by an issue
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-22 | Design | session:session_01HPuFoKdcan9FobRjP7NfXc | Written for "every process step goes through the issues". It takes the place of the ask page and holds its two open finds. |
+
+## Overview
+
+Goal: no benchmark costs money before you said yes, and once you did, it really runs.
+
+A benchmark runs a fixed set of tasks twice, once with SE and once with the plain agent. It tells whether SE is worth its
+cost. The code for the runs exists. But no program of SE starts it: today nobody can run a benchmark at all.
+
+What changes:
+
+1. **When it is worth a run.** At a release or before an overhaul, SE compares the version with the last run. It says "Run"
+   or "Skip", with its reasons. For a change too small to measure it says Skip, and you hear nothing more.
+2. **You decide in an issue.** For "Run", or when you ask for one, the agent makes an issue: "Benchmark 0.4.0". It shows the
+   advice with its reasons, the tasks, the model, how many sessions will run, and what the last run cost in tokens and time.
+   With no earlier run it says that the cost is not known.
+3. **Your bless is the yes.** A worker then runs it in a session. You send it back with other tasks, or you drop it, and
+   nothing runs.
+4. **The result comes in the same issue.** The table: each task with SE and without, passed or not, tokens and time. The
+   record goes into the history in the repository, by the merge.
+
+This is in SE's own repository only. A customer's project never sees a benchmark.
+
+Outcome: a benchmark runs in a session after the bless of its issue, once, and its record is in the history.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Run a benchmark that the person blessed." The start of the part belongs to it, for without it no run exists. |
+| O2 | Which checks show it is done? | yes | | F55.a: `TestNothingRunsWithoutTheYes`, the ask gives the text for the issue and starts no session; `TestATinyChangeGetsSkip`. `TestTheRunningSEAnswers`: in SE's own clone `benchmark/run` and `benchmark/history` have an answer and `benchmark/advice` a writer; in another project they have none (F55.a). `TestARunAnswersAtOnce`: the answer "started" comes before the first session ends, and a second ask is refused while one goes (F55.a). `TestTheRecordComesAtTheEnd`: one record per run, both arms with the same tasks and settings (F55.b, F55.c). One real run with one task, as the demonstration. |
+| O3 | Do the run flags follow the criteria? | yes | | Design in an API session: story 9 and F55 set the usage. The build needs a session, for its proof is a real run that starts agents. Neither is trivial: it spends tokens. |
+
+Bottom line: the advice fills an issue, your bless starts one run, and the result stands in the same issue.
+
+## Design
+
+**What exists.** `se/tools/benchmark/run/run.go`: `Benchmark.Run` answers `benchmark/run`. Without `no_ask` it gives the question
+and starts nothing. With it, it runs each task in both arms and writes one record at the end. `History` answers
+`benchmark/history`, and `Advise` writes `benchmark/advice`. The threshold is 50 changed lines. All of it is tested with
+fakes. `se/tools/benchmark/module.yaml` says "No command yet".
+
+**1. SE starts the part (#2573 OP2).** `se/cmd/se/modules.go` gets the part `benchmark`. It starts only where the component is
+installed: a workspace that has `tools/benchmark/suite/`. It needs the ports that `Options` names:
+
+- the suite: `tools/benchmark/suite/`, one Markdown file for each task;
+- the clock: the clock door;
+- the outcomes: `outcomes.go` (new) waits for the end of a session, runs the check that the task names, and counts the tokens
+  with the reader of transcripts that the retro uses. The same reader serves both arms (F55.b);
+- the changed lines: `git diff --numstat` between the version of the last run and now, for the Go files outside tests;
+- the sessions: `session/start`. No part of SE answers it today, see OP2. Where nobody answers it, the run is refused with
+  the cause, before anything starts.
+
+**2. A run answers at once (#2573 OP3).** `Run` with the yes checks everything first: the suite, the model, an answer to
+`session/start`. Then it starts the work on its own and answers "started: 6 tasks, 12 sessions". One run at a time in a
+workspace: a second ask gets the refusal `benchmark.running`, with the task that is under way. At the end the part writes the
+record. A run that breaks off writes a record with the word "stopped" and the cause, so that its cost is not lost. #2632
+decides when it stops by itself.
+
+`benchmark/history` with `head: 1` tells whether the run is done. The worker asks it, with minutes between two asks.
+
+**3. The text for the issue.** `benchmark/run` without the yes gives the question today. The answer gets the parts of point 2 of
+the Overview, each with a heading: the advice, the tasks, the model, the number of sessions, the cost of the last run. No
+measured time of a person or a work package is in it. The benchmark's own numbers may stand in an issue: F55.c makes the
+history public.
+
+The agent asks at two moments, by one rule in `se/internal/agent/agents/se.md`: when a release is prepared, and before an
+overhaul. The advice "Skip" gives no issue. A person may ask at any time.
+
+**4. The issue.** It is a normal work item, and it needs nothing new from the flow tool:
+
+- the design is the text of part 3. Your bless of the design is the yes (F55.a);
+- the build is the run. The worker sends `benchmark/run` with `no_ask: true` and waits for the record. The record is a file
+  below `tools/benchmark/history/`, and the worker commits it on the branch of the issue;
+- the output is the table of the results and one sentence: better, worse or not clear (Q1). The merge brings the record in.
+
+The run must be in a session, never in an API run: it starts sessions of its own. So the issue says
+`implementation_api: false`.
+
+**5. What goes.** The two entries of the benchmark in `se/cmd/se/testdata/unreached.yaml` for these names. `no_ask` stays as the
+word of the contract. It carries no proof of a person: the guard of the money is the bless, and the worker names the issue in
+the new field `issue` of the ask. The record keeps it.
+
+**Tests** are those of O2, in memory with the fake hub, the fake clock and the fakes of `fake_test.go`. Only the demonstration
+starts real sessions.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | `benchmark/run`, `benchmark/history`, `benchmark/advice`, `session/start`; `Options` with `Suite`, `Clock`, `Outcomes`, `Lines`; `outcomes.go` (new); the refusal `benchmark.running` (new). |
+| D2 | Does it change a contract? | yes | | `benchmark/run` gets the optional field `issue`, and its answer comes at the start. The record gets `issue` and may say "stopped". It only adds. |
+| D3 | Which traps could sink the implementation? | yes | | 1. The daemon stops when it is idle, and the run goes with it: a run counts as work until its record is written. 2. The worker's session ends before the run does: the record is written by the daemon, and the next worker finds it; in the cloud the machine goes too, so the worker stays until the end. 3. The worker is an agent with SE, and the plain arm must run without SE: each arm is a session of its own with its own settings (F55.b), never the worker itself. 4. Both arms on one machine at the same time measure each other: one session after the other. 5. An agent sends `no_ask` without a bless: the field `issue` is needed with it, and the retro lists runs whose issue has no bless. 6. The advice compares with the last run: with a new model it starts a new baseline (F55.c). |
+| D4 | Will the implementation be trivial? | no | | A part to start, a run in the background, a reader of outcomes, and it spends tokens. |
+| D5 | Can the implementation run in an API session? | no | | Its proof is one real run that starts agent sessions. |
+| D7 | Does the module state only things about itself? | yes | | The benchmark states its ports, its records and its advice. The rule when to ask is the agent's, in `se.md`. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | The bless of the design is the yes, the build is the run. | A page with one button (#2573) | The owner: every process step goes through the issues. The normal issue fits as it is. |
+| CH2 | "Skip" makes no issue. | An issue for each release | Nobody should have to decline what is not worth a run. |
+| CH3 | A run goes on in the daemon and answers at once. | The worker's shell waits for hours | A call that takes hours is cut off, and a second one would pay twice. |
+| CH4 | The start of the part is in this issue. | An issue of its own | Neither is of use without the other. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP1 | Which tasks are the suite? | The folder of the suite does not exist. The tasks decide what "better" means. | decision | Which work SE must be good at is yours to say: small changes, a new small project, a change in a foreign project, or others. | Six small tasks to start with, two of each of these three kinds, each with a check that a program can run. The first issue "Benchmark ..." shows them to you by name before anything runs. | |
+| OP2 | Nobody answers `session/start`. | Without it no run can start an agent, in neither arm. | mechanism | It belongs to the agent binding (`se/internal/agent/`), and the choice between a headless call and a session of the app is a design of its own. | An issue of its own, "SE starts an agent session", comes first and blocks this one. Until it is there, the ask is refused with this cause. | |
+
+Bottom line: SE starts the benchmark in its own clone, a blessed issue starts one run in the background, and the record comes back by the merge.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_

@@ -54,6 +54,7 @@ From the base template: `id`, `title`, `bottom_line`, `overview`, and `serves` w
 
 - **requested_by**, text: who asks for the change, as a role. Never a name.
 - **enters**, the ID of a step, such as `3.1`: the earliest step that the change touches. New. `se change brief` (#2528) gives it.
+  It may be left out for an idea that touches no item yet.
 - **changes**, at least one: each with `item`, `now`, `after` and `effect`.
 - **reason**, text: the need, finding or event that asks for it.
 - **must_follow**, a list, may be left out: what breaks or must follow.
