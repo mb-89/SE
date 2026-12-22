@@ -47,6 +47,10 @@ It runs at releases and at overhauls, as every agent run does. It has a ceiling 
 so. In between, the recorded walks of the same stories run for free. They prove SE's side: the hooks, the tools, the files
 and the answers. They do not prove what an agent makes of SE's guidance: only a replay shows that.
 
+To start it: `SE_REAL=1 SE_REPLAY=1 SE_REPLAY_DOLLARS=<ceiling> SE_REAL_MODEL=<session> SE_REPLAY_PEOPLE=<person and judge>
+SE_TRANSCRIPTS=<folder> GOFLAGS=-timeout=90m se test se/tests/stories/replay_test.go::TestReplayTheLearningPath`. The
+folder then holds the table and the words of each story.
+
 ## Where it may run
 
 The person's agent types any line into a real shell. So it runs only in a container or another machine that may break,
@@ -56,4 +60,5 @@ never on a person's own.
 
 - The questions of Claude Code before a command: the session may run each one.
 - The drawn status bar: the screen has its text, as SE's module gives it.
+- The judge is an agent too: on the same evidence it once said "met" and once "not met". So a person reads each "not met".
 - One run is one sample. A story that fails once is looked at by a person before it counts as a fault of SE.

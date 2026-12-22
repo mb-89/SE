@@ -3,6 +3,7 @@ package stories
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The replay of the learning path (stories/replay.md): an agent plays the person and has only what that person knows; the
@@ -47,7 +49,9 @@ type replay struct {
 
 const (
 	maxActs    = 14
-	screenSize = 6000 // the last characters of an output that a person reads
+	screenSize = 6000      // the last characters of an output that a person reads
+	barLooks   = 35        // of 200 ms each: the daemon's beat of 5 s and the bar's look every 2 s
+	walkTime   = time.Hour // the table comes at the end, so a run that the test's time limit cuts off gives none
 )
 
 func TestReplayTheLearningPath(t *testing.T) {
@@ -61,6 +65,9 @@ func TestReplayTheLearningPath(t *testing.T) {
 	limit, err := strconv.ParseFloat(os.Getenv("SE_REPLAY_DOLLARS"), 64)
 	if err != nil {
 		t.Fatal("SE_REPLAY_DOLLARS names no ceiling: the replay spends nothing without one")
+	}
+	if d, err := time.ParseDuration(flag.Lookup("test.timeout").Value.String()); err != nil || d != 0 && d < walkTime {
+		t.Fatal("the test's time limit may cut the replay off, and its table with it: set GOFLAGS=-timeout=90m")
 	}
 	r := &replay{t: t, m: m, model: os.Getenv("SE_REAL_MODEL"), people: os.Getenv("SE_REPLAY_PEOPLE"), limit: limit, apart: t.TempDir()}
 	var legs []leg
@@ -340,7 +347,15 @@ func (r *replay) bar() string {
 		Version, Step string
 		Counts        map[string]int
 	}
-	b, err := os.ReadFile(filepath.Join(r.session.dir, ".se", "status.json"))
+	feed := filepath.Join(r.session.dir, ".se", "status.json")
+	for range barLooks {
+		_, own := os.Stat(filepath.Join(r.session.dir, "se.yaml"))
+		if _, err := os.Stat(feed); own == nil || err != nil {
+			break // else se.yaml just went: the bar follows with the next beat, and a person sees that one
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	b, err := os.ReadFile(feed)
 	if err != nil || json.Unmarshal(b, &f) != nil {
 		state := "no project here yet: say what you want to build"
 		_, git := os.Stat(filepath.Join(r.session.dir, ".git"))
