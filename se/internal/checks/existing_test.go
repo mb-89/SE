@@ -30,7 +30,7 @@ func TestTheFirstCheckOfAnOldProject(t *testing.T) {
 		t.Fatalf("%d lines:\n%s", len(ls), a.Result)
 	}
 	for _, want := range []string{"  where: docs/guide 40, docs/api 20", "1 doc-001 warning; se help", "1 se-002 error; se help",
-		"1 trc-001 warning; se help", "30 code files with no serves line, such as src/f00.go", "for example: se check doc-003 docs/api"} {
+		"1 trc-001 warning; se help", "30 code files with no serves line, such as src/f00.go", "for example: se check doc-003 docs/api", "a release needs every finding closed"} {
 		if !strings.Contains(a.Result, want) {
 			t.Errorf("no %q in:\n%s", want, a.Result)
 		}

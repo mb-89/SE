@@ -113,7 +113,8 @@ func grouped(found []Finding) string {
 	}
 	return strings.Join(append(out,
 		fmt.Sprintf("work them off one rule or one folder at a time: se check <rule>, se check <folder> or se check <rule> <folder> lists them all when they are at most %d; for example: se check %s", maxListed, next),
-		"a push checks only the files that it changes, each as a whole: an error in one of them stops it, a warning does not"), "\n")
+		"a push checks only the files that it changes, each as a whole: an error in one of them stops it, a warning does not",
+		"a release needs every finding closed, the warnings too"), "\n")
 }
 
 // placeCount is a file or a folder, and how many findings it holds.
