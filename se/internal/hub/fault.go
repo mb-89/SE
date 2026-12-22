@@ -11,8 +11,9 @@ import (
 
 // Fault is a part that broke while it held an ask or a value: it panicked, or it is stuck.
 type Fault struct {
-	Name  string // the standard name it served
-	Stuck bool   // it has not come back within the limit of the name; false: it panicked and the part goes on
+	Name  string          // the standard name it served
+	Stuck bool            // it has not come back within the limit of the name; false: it panicked and the part goes on
+	Back  <-chan struct{} // of a stuck part: closed when it comes back after all
 	Cause string
 }
 
@@ -39,7 +40,7 @@ func (b *Bus) tend(name string, n msg.Name, fn func()) error {
 				select {
 				case <-done: // it came back at the same moment, as after a pause of the machine
 				default:
-					b.o.Fault(Fault{Name: name, Stuck: true, Cause: "it did not come back within " + limit.String()})
+					b.o.Fault(Fault{Name: name, Stuck: true, Back: done, Cause: "it did not come back within " + limit.String()})
 				}
 			}
 		}()

@@ -198,3 +198,120 @@ func TestAFreshHubOpensWhatTheCrashedOneHad(t *testing.T) {
 		t.Error("the open session is not known: the hub would stop idle under it")
 	}
 }
+
+// A project whose start never ends, as on a disk that does not answer, holds no other project and not the end of the
+// daemon.
+func TestAHungProjectHoldsNoOther(t *testing.T) {
+	r := newMachineRig(t)
+	never := make(chan struct{})
+	defer close(never)
+	r.ph.starts.each(func(top string, _ sio.Hub) func() {
+		if top == "/w/hung" {
+			<-never
+		}
+		return nil
+	})
+	within := func(what string, fn func()) {
+		t.Helper()
+		done := make(chan struct{})
+		go func() { defer close(done); fn() }()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second): // a hang guard only
+			t.Fatalf("%s hangs", what)
+		}
+	}
+	within("the hung project", func() {
+		if _, ok := r.ph.workspace("/w/hung"); ok {
+			t.Error("the hung project is given out before its starters ran")
+		}
+	})
+	within("another project", func() {
+		if _, ok := r.ph.workspace("/w/b"); !ok {
+			t.Error("another project does not open")
+		}
+	})
+	within("a new part", func() {
+		n := 0
+		r.ph.starts.each(func(string, sio.Hub) func() { n++; return nil })
+		if n == 0 {
+			t.Error("the new part did not start in the other project")
+		}
+	})
+	within("a finding", func() { r.ph.finding(portTaken) })
+	within("the end of the daemon", r.ph.close)
+}
+
+// A project whose folder does not answer after a crash holds none of the others that were open.
+func TestAHungProjectHoldsNoOtherAfterACrash(t *testing.T) {
+	r := newMachineRig(t)
+	never := make(chan struct{})
+	defer close(never)
+	go r.ph.reopen([]string{"/w/hung", "/w/b"}, func(top string) bool {
+		if top == "/w/hung" {
+			<-never
+			return false
+		}
+		return true
+	})
+	if err := waitFor(func() bool { return slices.Equal(r.ph.starts.tops(), []string{"/w/b"}) }); err != nil {
+		t.Errorf("open are %v; want /w/b", r.ph.starts.tops())
+	}
+}
+
+// A project that does not open is a critical finding until it opens.
+func TestAProjectThatDoesNotOpenIsTold(t *testing.T) {
+	r := newMachineRig(t)
+	ready, limit := make(chan struct{}), make(chan time.Time)
+	done := make(chan struct{})
+	go func() { r.ph.late("/w/hung", ready, limit); close(done) }()
+	limit <- time.Time{}
+	if err := waitFor(func() bool { return len(r.findings(t, "/w/b")) == 1 }); err != nil {
+		t.Error("nobody told of the project that does not open")
+	}
+	close(ready)
+	<-done
+	if got := r.findings(t, "/w/b"); len(got) != 0 {
+		t.Errorf("the project opened, and the findings are %v", got)
+	}
+}
+
+// A lock that a hub holds while it ends is taken once it is free; a hub that stands is left alone.
+func TestAStartWaitsForAHubThatEnds(t *testing.T) {
+	c := &tickClock{Fake: clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC))}
+	f := NewFake(c)
+	unlock, err := lockHub(f.tryLock, "/run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stands := true
+	if _, err := waitLock(f.tryLock, "/run", c, func() bool { return stands }); !HubRuns(err) || c.slept != 0 {
+		t.Errorf("a hub that stands: %v after %d waits; want the refusal at once", err, c.slept)
+	}
+	stands = false
+	c.at = func() {
+		if c.slept == 3 {
+			unlock()
+		}
+	}
+	if _, err := waitLock(f.tryLock, "/run", c, func() bool { return stands }); err != nil {
+		t.Errorf("a hub that ends: %v; want its lock", err)
+	}
+	if _, err := waitLock(f.tryLock, "/run", c, func() bool { return stands }); !HubRuns(err) {
+		t.Errorf("a hub that does not end: %v; want the refusal", err)
+	}
+}
+
+// tickClock runs at after each sleep.
+type tickClock struct {
+	*clock.Fake
+	slept int
+	at    func()
+}
+
+func (c *tickClock) Sleep(d time.Duration) {
+	c.Fake.Sleep(d)
+	if c.slept++; c.at != nil {
+		c.at()
+	}
+}

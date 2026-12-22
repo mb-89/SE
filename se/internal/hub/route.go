@@ -22,6 +22,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/resolve"
@@ -148,10 +149,11 @@ type Bus struct {
 	changing sync.Mutex // held while a set in groups changes: its head and its groups change together
 
 	mu        sync.Mutex
-	answering map[string]bool // the requests this bus answers; false: its responder is not on the hub yet
-	leaving   bool            // the daemon leaves its place: no new ask from outside (leave)
-	working   int             // the asks that the responders have now
-	id        string          // the last part of the subjects on which only this bus answers
+	answering map[string]func([]byte) []byte // the requests this bus answers; nil: its responder is not on the hub yet
+	leaving   bool                           // the daemon leaves its place: no new ask from outside (leave)
+	working   int                            // the asks that the responders have now
+	closing   sync.Once
+	gone      chan struct{} // closed when the bus is
 }
 
 // Open loads the wiring of c and refuses to start on a fault (a *msg.WiringRefused). Then it starts or joins the
@@ -221,7 +223,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 		o.Wait = wait
 	}
 	return &Bus{clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
-		checker: c.Checker, o: o, answering: map[string]bool{}, id: newToken()[:16]}, nil
+		checker: c.Checker, o: o, answering: map[string]func([]byte) []byte{}, gone: make(chan struct{})}, nil
 }
 
 // connect opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
@@ -276,7 +278,10 @@ func (b *Bus) Raw(name string, data []byte) ([]byte, error) {
 }
 
 // Close ends the bus's connection. The values it wrote stay in the hub (HUB1.5).
-func (b *Bus) Close() { b.conn.Close() }
+func (b *Bus) Close() {
+	b.closing.Do(func() { close(b.gone) })
+	b.conn.Close()
+}
 
 // Port gives the port of instance, a module of the plan.
 func (b *Bus) Port(instance string) (sio.HubPort, error) {
@@ -621,11 +626,15 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	p.b.mu.Lock()
-	if p.b.answering[name] { // each session answers the same requests for itself, and another one may be stopped
-		subject += "." + p.b.id
-	}
+	own := p.b.answering[name]
 	p.b.mu.Unlock()
-	raw, err := p.b.conn.Request(subject, data, callWait(n, p.b.o.Wait))
+	limit := callWait(n, p.b.o.Wait)
+	var raw []byte
+	if own == nil {
+		raw, err = p.b.conn.Request(subject, data, limit)
+	} else { // each session answers for itself: the end of the hub cuts nothing
+		raw, err = p.b.askSelf(own, data, limit)
+	}
 	if err != nil {
 		lead, _ := p.b.wiring.Lead(name)
 		cause, first := "no responder answers "+name, ""
@@ -639,6 +648,20 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	return p.b.reply(name, n.Answers, raw)
 }
 
+// askSelf asks the responder own of this bus. The end of the bus ends the wait, as it does for an ask over the hub.
+func (b *Bus) askSelf(own func([]byte) []byte, data []byte, limit time.Duration) ([]byte, error) {
+	answer := make(chan []byte, 1)
+	go func() { answer <- own(data) }()
+	select {
+	case raw := <-answer:
+		return raw, nil
+	case <-b.gone:
+		return nil, errCut
+	case <-clock.Real{}.After(limit):
+		return nil, errors.New("no answer within " + limit.String())
+	}
+}
+
 func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
 	n, subject, err := p.role(name, msg.KindRequest, true)
 	if err != nil {
@@ -648,40 +671,37 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 	b.mu.Lock()
 	_, twice := b.answering[name]
 	if !twice {
-		b.answering[name] = false
+		b.answering[name] = nil
 	}
 	b.mu.Unlock()
 	if twice {
 		return nil, refused(p.instance+" answers "+name+" twice", "one responder per request",
 			"stop the first responder before a second one answers")
 	}
-	var stops []func()
-	stop := func() {
-		b.mu.Lock()
-		delete(b.answering, name)
-		b.mu.Unlock()
-		for _, s := range stops {
-			s()
-		}
-	}
-	for _, on := range []string{subject, subject + "." + b.id} { // for every caller, and for this bus alone
-		s, err := b.conn.Answer(on, func(data []byte) []byte {
-			if !b.begin(on == subject) {
+	var one sync.Mutex // the asks of this process come one after the other, as those of the hub do
+	answer := func(outside bool) func([]byte) []byte {
+		return func(data []byte) []byte {
+			if !b.begin(outside) {
 				return leavesReply()
 			}
 			defer b.end()
+			if !outside {
+				one.Lock()
+				defer one.Unlock()
+			}
 			return p.respond(name, n, fn, data)
-		})
-		if err != nil {
-			stop()
-			return nil, p.lost(err)
 		}
-		stops = append(stops, s)
+	}
+	forget := func() { b.mu.Lock(); delete(b.answering, name); b.mu.Unlock() }
+	stop, err := b.conn.Answer(subject, answer(true))
+	if err != nil {
+		forget()
+		return nil, p.lost(err)
 	}
 	b.mu.Lock()
-	b.answering[name] = true
+	b.answering[name] = answer(false)
 	b.mu.Unlock()
-	return stop, nil
+	return func() { forget(); stop() }, nil
 }
 
 // respond reads an ask strictly, runs fn and gives the reply (#Reply): the answer, or the refusal.
