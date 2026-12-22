@@ -64,6 +64,7 @@ func TestRealTheLanguageServer(t *testing.T) {
 	type note struct {
 		ID     *int
 		Method string
+		Result json.RawMessage
 		Params struct {
 			URI         string
 			Diagnostics []struct{ Code string }
@@ -148,6 +149,18 @@ func TestRealTheLanguageServer(t *testing.T) {
 	write("docs/a.md", "See [the plan](plan.md).\n")
 	until("a finding after the hub was killed", "a.md", "doc-001")
 	until("the open text after the hub was killed", "F1.md", "items.unreadable")
+
+	conf := map[string]any{"uri": top + "/se.yaml", "version": 1, "languageId": "yaml", "text": "components:\n  se:\n    connect:\n      work.status: \n"}
+	say(map[string]any{"method": "textDocument/didOpen", "params": map[string]any{"textDocument": conf}})
+	say(map[string]any{"id": 7, "method": "textDocument/completion", "params": map[string]any{"textDocument": conf, "position": map[string]int{"line": 3, "character": 19}}})
+	for m := range heard {
+		if m.ID != nil && *m.ID == 7 {
+			if !strings.Contains(string(m.Result), `"label":"work/state"`) {
+				t.Errorf("no offer of work/state for work.status: %s", m.Result)
+			}
+			break
+		}
+	}
 
 	say(map[string]any{"id": 2, "method": "shutdown"})
 	say(map[string]any{"method": "exit"})

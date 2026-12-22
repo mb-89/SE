@@ -15,6 +15,7 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/items"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/templates"
 	"se/std"
@@ -43,8 +44,10 @@ type Options struct {
 	At func(dir string) (p Place, ok, again bool)
 	// Templates gives the template set of the workspace at top; nil, or a nil set: no template check of a text.
 	Templates func(top string) *templates.Set
-	Version   string
-	Clock     sio.Clock
+	// Catalog gives the standard names and the modules of SE, for the offers in se.yaml; nil: no offer.
+	Catalog func() (msg.Names, []*resolve.Manifest, error)
+	Version string
+	Clock   sio.Clock
 	// Pause is the time between two reads of the findings: a check of the whole tree writes them many times.
 	Pause time.Duration
 }
@@ -57,11 +60,12 @@ type Server struct {
 	spaces   map[string]*space // by the top folder
 	closed   bool
 	end      chan struct{}
+	offers   offers
 }
 
 // New gives a server with no session.
 func New(o Options) *Server {
-	return &Server{o: o, sessions: map[string]*session{}, spaces: map[string]*space{}, end: make(chan struct{})}
+	return &Server{o: o, sessions: map[string]*session{}, spaces: map[string]*space{}, end: make(chan struct{}), offers: offers{catalog: o.Catalog}}
 }
 
 // message is one JSON-RPC message.
@@ -79,8 +83,11 @@ type fault struct {
 	Message string `json:"message"`
 }
 
-// noMethod is the code of JSON-RPC for a request that the server does not know.
-const noMethod = -32601
+// The error codes of JSON-RPC: a request that the server does not know, and one that it cannot read or do.
+const (
+	noMethod  = -32601
+	badParams = -32602
+)
 
 // post is the body of a post of the forwarder, and reply its answer. Only a post that waits gets messages: one connection
 // brings them, so they reach the editor in their order.
@@ -452,9 +459,6 @@ func (c *session) take(ms []message) {
 	}
 }
 
-// Capabilities are what the server tells an editor that it can do: it takes the whole text at each change.
-const Capabilities = `{"textDocumentSync":{"openClose":true,"change":1,"save":true}}`
-
 // request answers a request of the editor. The caller holds c.mu.
 func (c *session) request(m message) {
 	switch m.Method {
@@ -478,11 +482,29 @@ func (c *session) request(m message) {
 				c.folders = append(c.folders, &folder{dir: slashed(p.Path)})
 			}
 		}
-		info, _ := json.Marshal(map[string]any{"capabilities": json.RawMessage(Capabilities),
+		info, _ := json.Marshal(map[string]any{"capabilities": json.RawMessage(localdoor.LSPCapabilities),
 			"serverInfo": map[string]string{"name": "se", "version": c.s.o.Version}})
 		c.send(message{ID: m.ID, Result: info})
 	case "shutdown":
 		c.send(message{ID: m.ID, Result: json.RawMessage("null")})
+	case "textDocument/completion":
+		var p struct {
+			Doc struct {
+				URI string `json:"uri"`
+			} `json:"textDocument"`
+			Position position `json:"position"`
+		}
+		err := json.Unmarshal(m.Params, &p)
+		list := []item{}
+		if d := c.docs[p.Doc.URI]; err == nil && d != nil {
+			list, err = c.s.offers.complete(d.uri, d.text, p.Position)
+		}
+		if err != nil {
+			c.send(message{ID: m.ID, Error: &fault{Code: badParams, Message: m.Method + ": " + err.Error()}})
+			return
+		}
+		b, _ := json.Marshal(list)
+		c.send(message{ID: m.ID, Result: b})
 	default:
 		c.send(message{ID: m.ID, Error: &fault{Code: noMethod, Message: "SE's language server does not know " + m.Method}})
 	}
