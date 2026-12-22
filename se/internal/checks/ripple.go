@@ -84,13 +84,20 @@ func (t *checkRun) graph() *graph {
 		}
 	}
 	var all []Node
+	of := map[string][]Node{}
 	for _, p := range t.tree() {
-		if path.Ext(p) != ".md" && !isCode(p) {
+		if !hasNodes(p) {
 			continue
 		}
 		if b, err := t.read(p); err == nil {
-			all = append(all, nodesOf(p, b)...)
+			of[p] = nodesOf(p, b)
+			t.texts[p] = b
 		}
+	}
+	t.lookFor(of)
+	for p, ns := range of {
+		t.marks(p, t.texts[p], ns)
+		all = append(all, ns...)
 	}
 	return newGraph(all)
 }
@@ -913,7 +920,13 @@ func lookFindings(now, was []Look) []Finding {
 			out = append(out, api.Closed(lookRule, l.At.Path))
 		}
 	}
-	for _, l := range now {
+	return append(out, lookFound(now)...)
+}
+
+// lookFound gives the finding of each look.
+func lookFound(ls []Look) []Finding {
+	out := []Finding{}
+	for _, l := range ls {
 		out = append(out, l.finding())
 	}
 	return out

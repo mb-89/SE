@@ -62,8 +62,10 @@ type Owner struct {
 	bad     map[string]error             // the files whose last check failed
 	said    string                       // the cause in the owner's finding, "" for none
 	trace   *graph                       // the trace of the files; nil: a file with a node changed
+	judged  []Finding                    // what the rules of the graph find in trace, at no level
+	kept    []Finding                    // those as kept last, at the levels of the project; nil: none was kept yet
 	open    []Look                       // the open looks of trace, as kept last
-	looked  string                       // the commits and the runs that open rests on
+	looked  string                       // the commits and the runs that open rests on; "" for looks that are to be made
 	still   string                       // the commits and the texts with which no look is open, whatever else changes; "" for none
 
 	heard atomic.Value // the mark that files/changed told last
@@ -208,6 +210,39 @@ func (o *Owner) leave() error {
 	return err
 }
 
+// layers gives the settings in force in the project, as the owner read them last.
+func (o *Owner) layers() state.Layers {
+	t := newRun(o.x)
+	t.project = o.project
+	return t.layers("")
+}
+
+// judge makes the trace again when a node changed, and keeps what the rules of the graph find in it, when that is not what
+// was kept last. It reads no file, and asks Git nothing. The caller holds o.mu.
+func (o *Owner) judge() error {
+	if len(o.due) > 0 || len(o.bad) > 0 || !o.se || o.trace != nil {
+		return nil
+	}
+	g := newGraph(o.nodes())
+	found := g.judged()
+	now := atLevel(o.layers(), found)
+	if o.kept == nil || !slices.Equal(o.kept, now) {
+		fs, err := graphChanges(o.x, graphIDs(), now)
+		if err != nil {
+			return err
+		}
+		ks, err := keptGraph(graphIDs(), fs)
+		if err == nil && len(ks) > 0 {
+			err = keepAll(o.x, ks, false)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	o.trace, o.judged, o.kept, o.looked = g, found, now, ""
+	return nil
+}
+
 // look keeps the open looks as findings and writes the trace, when no file is due and what they rest on changed: a node, a
 // commit, what the dev branch has, or a run of the tests. It reads no file of the tree. The caller holds o.mu.
 func (o *Owner) look() error {
@@ -216,6 +251,9 @@ func (o *Owner) look() error {
 	}
 	if !o.se {
 		return nil
+	}
+	if err := o.judge(); err != nil {
+		return err
 	}
 	base, err := settled(o.x)
 	if err != nil {
@@ -228,12 +266,12 @@ func (o *Owner) look() error {
 	if rs := h.runs(); len(rs) > 0 {
 		at += " " + rs[0].Time.String()
 	}
-	if o.trace != nil && at == o.looked {
+	if at == o.looked {
 		return nil
 	}
-	g := newGraph(o.nodes())
-	now, _ := json.Marshal(slices.DeleteFunc(slices.Clone(g.nodes), func(n Node) bool { return !n.wants() }))
-	texts := revs + " " + hashOf(string(now))
+	g := o.trace
+	wants, _ := json.Marshal(slices.DeleteFunc(slices.Clone(g.nodes), func(n Node) bool { return !n.wants() }))
+	texts := revs + " " + hashOf(string(wants))
 	open, still := []Look(nil), true
 	if o.still != texts {
 		if open, still, err = looks(o.x, g); err != nil {
@@ -243,18 +281,17 @@ func (o *Owner) look() error {
 	if o.still = ""; still {
 		o.still = texts
 	}
-	severity := ""
+	var now []Finding
 	if len(open) > 0 {
-		on := false
-		if severity, on = level(state.Read(o.x, Settings(), ""), lookRule, ""); !on {
+		if now = atLevel(o.layers(), lookFound(open)); len(now) == 0 {
 			open = nil
 		}
 	}
-	fs, err := lookChanges(o.x, open)
+	fs, err := graphChanges(o.x, []string{lookRule}, now)
 	if err != nil {
 		return err
 	}
-	ks, err := keptLooks(fs, severity, &Result{})
+	ks, err := keptGraph([]string{lookRule}, fs)
 	if err == nil && len(ks) > 0 {
 		err = keepAll(o.x, ks, false)
 	}
@@ -262,20 +299,32 @@ func (o *Owner) look() error {
 		err = publishTrace(o.x, g, open)
 	}
 	if err == nil {
-		o.trace, o.open, o.looked = g, open, at
+		o.open, o.looked = open, at
 	}
 	return err
 }
 
-// publishTrace writes the trace on the hub: what each node rests on, and the open looks as its suspects. The status counts them.
+// publishTrace writes the trace on the hub (traceOf). The status counts its suspects.
 func publishTrace(x sio.IO, g *graph, open []Look) error {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return err
 	}
+	return p.Write(TraceName, traceOf(g, open))
+}
+
+// traceOf gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and what nothing
+// needs any more as its orphans. An open change request has the items that it changes as its links.
+func traceOf(g *graph, open []Look) *msg.Trace {
 	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{},
 		Suspects: map[string][]string{}, Clipped: []string{}}
+	for _, u := range unneeded(g) {
+		tr.Orphans = append(tr.Orphans, u.Node.ID)
+	}
 	for i, n := range g.nodes {
+		if len(n.Changes) > 0 {
+			tr.Links[n.ID] = slices.Clone(n.Changes)
+		}
 		for _, e := range g.above[i] {
 			tr.Links[n.ID] = append(tr.Links[n.ID], g.nodes[e.to].ID)
 		}
@@ -283,7 +332,7 @@ func publishTrace(x sio.IO, g *graph, open []Look) error {
 	for _, l := range open {
 		tr.Suspects[l.On.ID] = append(tr.Suspects[l.On.ID], l.At.ID)
 	}
-	return p.Write(TraceName, tr)
+	return tr
 }
 
 // nodes gives the nodes of every file. The caller holds o.mu.
@@ -303,9 +352,9 @@ func restsOn(p string) bool {
 		dir == state.ModelPath && path.Ext(p) == ".cue" || dir == templatesDir && path.Ext(p) == ".md")
 }
 
-// reads says whether a rule reads p.
+// reads says whether a rule or the trace reads p.
 func (o *Owner) reads(p string) bool {
-	return !items.Planted(p) && slices.ContainsFunc(fileRules(o.formats), func(r rule) bool { return r.reads(p) })
+	return !items.Planted(p) && (hasNodes(p) || slices.ContainsFunc(fileRules(o.formats), func(r rule) bool { return r.reads(p) }))
 }
 
 // pull asks what changed since the last time, and notes the files that are due for it. The caller holds o.mu.
@@ -389,9 +438,12 @@ func (o *Owner) pull() error {
 			o.dueWhere(func(f followed) bool { return f.rests.none })
 		}
 	}
-	ids, twice := setOfAll(ch.IDs), setOfAll(ch.Twice)
+	ids, twice, kinds := setOfAll(ch.IDs), setOfAll(ch.Twice), map[string]bool{}
+	for _, id := range ch.IDs {
+		kinds[items.Letters(id)] = true
+	}
 	o.dueWhere(func(f followed) bool {
-		return twice[f.rests.twice] || slices.ContainsFunc(f.rests.ids, func(id string) bool { return ids[id] })
+		return twice[f.rests.twice] || slices.ContainsFunc(f.rests.kinds, func(k string) bool { return kinds[k] }) || slices.ContainsFunc(f.rests.ids, func(id string) bool { return ids[id] })
 	})
 	if head := o.history(); head != o.head {
 		o.head = head
@@ -438,7 +490,7 @@ func (o *Owner) again(tree map[string]bool) error {
 	}
 	o.project, o.se = newProject(), sio.IsProject(o.x.Files)
 	o.files, o.inputs, o.outside = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}
-	o.suites, o.due, o.bad, o.left, o.trace = map[string]bool{}, map[string]bool{}, map[string]error{}, nil, nil
+	o.suites, o.due, o.bad, o.left, o.trace, o.kept = map[string]bool{}, map[string]bool{}, map[string]error{}, nil, nil, nil
 	for p := range tree {
 		if restsOn(p) {
 			o.inputs[p] = o.sum(p)
@@ -501,12 +553,18 @@ func (o *Owner) check(ps []string) error {
 		run = append(run, p)
 	}
 	t.gather(run)
+	of := map[string][]Node{}
+	for p, f := range now {
+		of[p] = f.nodes
+	}
+	t.lookFor(of)
 	for _, p := range run {
 		res, err := t.check("", p, true)
 		if err = errors.Join(err, t.index); err != nil {
 			return err
 		}
 		if f, there := now[p]; there {
+			t.marks(p, t.texts[p], f.nodes)
 			f.res, f.rests = res, t.rests
 			now[p] = f
 		}
@@ -615,6 +673,9 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			return nil, err
 		}
 		if trace {
+			if err := o.judge(); err != nil { // who asks for the trace reads the findings of its rules too
+				return nil, err
+			}
 			return items.Record(RunName, Result{Nodes: o.nodes()})
 		}
 		if err := o.look(); err != nil {
@@ -629,12 +690,8 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	if err = cmp.Or(err, o.leave()); err != nil {
 		return nil, err
 	}
-	if severity, on := level(state.Read(o.x, Settings(), r.Session), lookRule, ""); all && on {
-		for _, l := range o.open {
-			f := l.finding()
-			f.Severity = severity
-			res.Found = append(res.Found, f)
-		}
+	if all {
+		res.Found = append(res.Found, atLevel(state.Read(o.x, Settings(), r.Session), append(lookFound(o.open), o.judged...))...)
 	}
 	return items.Record(RunName, res)
 }

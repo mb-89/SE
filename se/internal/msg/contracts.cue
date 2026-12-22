@@ -896,9 +896,9 @@ package msg
 #requests: "items/ids": {
 	asks:    "request"
 	answers: "item"
-	does:    "says which of the IDs asked for the project holds, which of them two items name, and how many items there are; with a prefix, also which are in use and how many IDs the prefix has"
+	does:    "says which of the IDs asked for the project holds, which of them two items name, of which of their letters the project holds an ID (F of F31, DEC of DEC-U81), and how many items there are; with a prefix, also which are in use and how many IDs the prefix has"
 	assume: args: close({ids?: [...string], prefix?: #Text})
-	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], all?: int, used?: [...string], count?: int}}
+	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], kinds?: [...string], all?: int, used?: [...string], count?: int}}
 }
 
 #requests: "files/since": {

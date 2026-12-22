@@ -222,10 +222,10 @@ func backlogged(x sio.IO) ([]state.Item, error) {
 	for _, s := range model {
 		dirs = append(dirs, s.Owns...)
 	}
-	all, err := checks.Items(wstate.InGit(x.VCS, x.Files), dirs)
+	all, err := checks.Backlog(wstate.InGit(x.VCS, x.Files), dirs)
 	seen := map[string]bool{}
 	return slices.DeleteFunc(all, func(it state.Item) bool {
-		if it.State != "backlogged" || seen[it.Path] {
+		if seen[it.Path] {
 			return true
 		}
 		seen[it.Path] = true

@@ -13,6 +13,7 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/vc"
@@ -162,11 +163,15 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if code && to == nil {
 		return bare()
 	}
-	if slices.ContainsFunc(t.modules(""), func(m Module) bool { return slices.Contains(to, m.Name) }) {
+	module := slices.ContainsFunc(t.modules(""), func(m Module) bool { return slices.Contains(to, m.Name) })
+	if module && !slices.ContainsFunc(to, vc.ItemForm) {
 		return nil
 	}
-	if one, ok := t.holds("trc-001", traceIDs(to)); one || !ok {
+	switch one, ok := t.holds("trc-001", traceIDs(to)); {
+	case !ok:
 		return nil
+	case one || module:
+		return t.unknown(p, to)
 	}
 	if code && len(comments(b, "traces")) == 0 && inModule() { // it names a use of a contract, and its module is its trace
 		return nil
@@ -189,17 +194,65 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	return []Finding{{Cause: cause, Remedy: remedy}}
 }
 
+// noItemHas is in the cause of trc-001 for a file that serves something, and names what nobody has beside it.
+const noItemHas = ", and no item has the ID"
+
+// unknown is the part of trc-001 for a file that serves something: the IDs of its line to that no item has (gone). An ID is silent while the project holds none of its kind, for nothing tells then
+// that it is wrong.
+func (t *checkRun) unknown(p string, to []string) []Finding {
+	var out []string
+	for _, id := range t.gone(to) {
+		t.rests.kinds = append(t.rests.kinds, items.Letters(id))
+		if t.kinds[items.Letters(id)] {
+			out = append(out, id)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	word := " traces to "
+	if path.Ext(p) != ".md" {
+		word = " serves "
+	}
+	s := ""
+	if len(out) > 1 {
+		s = "s"
+	}
+	list := strings.Join(out, ", ")
+	return []Finding{{Cause: p + ":" + word + list + noItemHas + s + " " + list,
+		Remedy: "write the ID of the item it serves; or drop the link"}}
+}
+
+// wholeIDs gives for each of to that is a part of an item (R1.b) the ID of the item, and of its first part, which says
+// whether the item has parts.
+func wholeIDs(to []string) []string {
+	var out []string
+	for _, id := range to {
+		if m := facetOf.FindStringSubmatch(id); m != nil {
+			out = append(out, m[1], m[1]+".a")
+		}
+	}
+	return out
+}
+
 // shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
 func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
-	var holds []msg.Hold
+	return wstate.Traced(t.outputs(), p, string(b), t.document)
+}
+
+// outputs gives what the outputs of the process must hold.
+func (t *checkRun) outputs() (holds []msg.Hold) {
 	for _, s := range t.steps() {
 		holds = append(holds, s.Holds...)
 	}
-	return wstate.Traced(holds, p, string(b), func(p string) string {
-		t.rests.links = append(t.rests.links, p)
-		text, _ := t.read(p) // a document that is not there names nothing
-		return string(text)
-	})
+	return holds
+}
+
+// document gives the text of a document that the findings of the file in work rest on; "" for one that is not there.
+func (t *checkRun) document(p string) string {
+	t.rests.links = append(t.rests.links, p)
+	text, _ := t.read(p)
+	return string(text)
 }
 
 // tracesOf gives the name of the item or the code file p and what it traces to; a name of "" when p needs no trace. A

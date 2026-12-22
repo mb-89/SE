@@ -7,7 +7,10 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"se/internal/items"
+	"se/internal/state"
 )
 
 // The trace as one graph: a story, a use case, a requirement, an element of the design, a code file and a test are nodes,
@@ -16,17 +19,22 @@ import (
 
 // Node is one thing of the trace.
 type Node struct {
-	ID    string `json:"id"` // of a code file its path, of a test "<file>::<name>"
-	Kind  string `json:"kind"`
-	Path  string `json:"path"`
-	Line  int    `json:"line,omitempty"`
-	Title string `json:"title,omitempty"`
-	Text  string `json:"text,omitempty"` // of an item: what it says, on one line
-	Hash  string `json:"hash"`           // of its text and its links, or of the lines of a test
-	On    []Link `json:"on,omitempty"`
-	Name  string `json:"name,omitempty"` // of a test: its name in its file
-	List  bool   `json:"list,omitempty"` // its place says what it is: it wins from another place that names its ID
-	part  string // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
+	ID    string   `json:"id"` // of a code file its path, of a test "<file>::<name>"
+	Kind  string   `json:"kind"`
+	Path  string   `json:"path"`
+	Line  int      `json:"line,omitempty"`
+	Title string   `json:"title,omitempty"`
+	Text  string   `json:"text,omitempty"` // of an item: what it says, on one line
+	Hash  string   `json:"hash"`           // of its text and its links, or of the lines of a test
+	On    []Link   `json:"on,omitempty"`
+	Name  string   `json:"name,omitempty"` // of a test: its name in its file
+	Gone  []string `json:"gone,omitempty"` // those of the IDs that it names that nobody has (marks)
+	// Changes are the items that an open change request names. They are no links: a change request is nothing to look at
+	// again.
+	Changes []string `json:"changes,omitempty"`
+	Own     bool     `json:"own,omitempty"`  // of an item: it is the page itself
+	List    bool     `json:"list,omitempty"` // its place says what it is: it wins from another place that names its ID
+	part    string   // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
 }
 
 // says is what the text of the node says, of the named facets alone.
@@ -98,13 +106,40 @@ func plain(text string) string {
 // Link names what a node rests on, and why.
 type Link struct {
 	ID  string `json:"id"`
-	Why string `json:"why"` // "serves": it says so; "stands under": the section it is in
+	Why string `json:"why"` // whyServes: it says so; "stands under": the section it is in
 }
 
 const (
 	kindCode = "code"
 	kindTest = "test"
+	kindPlan = "plan"
 )
+
+// planFile is the name of a plan of work packages. Its list cross_cutting names the requirements that every package meets, so
+// no single one names them.
+const planFile = "packages.yaml"
+
+// hasNodes says whether the file p can give nodes to the trace.
+func hasNodes(p string) bool { return path.Ext(p) == ".md" || isCode(p) || path.Base(p) == planFile }
+
+// planOf gives the plan at p as a node that serves the requirements that every package meets; none for a file with no such
+// list, or one that is no YAML.
+func planOf(p string, b []byte) []Node {
+	var plan struct {
+		Every []string `yaml:"cross_cutting"`
+	}
+	if yaml.Unmarshal(b, &plan) != nil || len(plan.Every) == 0 {
+		return nil
+	}
+	n := Node{ID: p, Kind: kindPlan, Path: p, Line: lineOf(b, "cross_cutting:"), Title: "every package", Hash: hashOf(strings.Join(plan.Every, ","))}
+	for _, id := range plan.Every {
+		n.rests(id, whyServes)
+	}
+	return []Node{n}
+}
+
+// whyServes is the Why of a link that the node itself names.
+const whyServes = "serves"
 
 // stage is the place of a kind in the order of work: what a person wants first, then what says how, then what does it.
 func stage(kind string) int {
@@ -142,15 +177,24 @@ func nodesOf(p string, b []byte) []Node {
 	if path.Ext(p) == ".md" {
 		var out []Node
 		for _, r := range items.Definitions(p, b) {
-			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own}
+			if r.Later {
+				continue // in the backlog: no part of the trace, as an item with state: backlogged
+			}
+			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own, Own: r.Own}
 			for _, id := range r.On {
-				n.rests(id, "serves")
+				n.rests(id, whyServes)
 			}
 			n.rests(r.Under, "stands under")
 			n.Hash = hashOf(plain(r.Text) + "\n" + strings.Join(r.On, ","))
+			if r.Own {
+				n.Changes = state.ChangedBy(p, b)
+			}
 			out = append(out, n)
 		}
 		return out
+	}
+	if path.Base(p) == planFile {
+		return planOf(p, b)
 	}
 	if !isCode(p) {
 		return nil
@@ -164,9 +208,9 @@ func nodesOf(p string, b []byte) []Node {
 		for _, s := range testsIn(p, b) {
 			n := Node{ID: s.ID, Kind: kindTest, Path: p, Line: s.Line, Hash: s.Hash, Name: s.Name}
 			for _, id := range s.Serves {
-				n.rests(id, "serves")
+				n.rests(id, whyServes)
 			}
-			if len(n.On) > 0 {
+			if len(n.On) > 0 || n.Name != "" || testAt(p) == nil { // a file with no test in it, such as a helper, is none
 				out = append(out, n)
 			}
 		}
@@ -175,7 +219,7 @@ func nodesOf(p string, b []byte) []Node {
 	for _, l := range named {
 		for _, id := range ids(l) {
 			if !slices.ContainsFunc(out, func(t Node) bool { return slices.ContainsFunc(t.On, func(l Link) bool { return l.ID == id }) }) {
-				n.rests(id, "serves")
+				n.rests(id, whyServes)
 			}
 		}
 	}
@@ -216,6 +260,7 @@ func (n Node) called() string {
 // graph is the nodes of a project, with the links in both directions.
 type graph struct {
 	nodes []Node
+	held  map[string]int // the number of nodes of each file, also of those that another place defines
 	at    map[string]int
 	above [][]edge // of a node: what it rests on
 	below [][]edge // of a node: what rests on it
@@ -233,8 +278,9 @@ type edge struct {
 func newGraph(all []Node) *graph {
 	all = slices.Clone(all)
 	slices.SortStableFunc(all, func(a, b Node) int { return cmp.Or(strings.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line)) })
-	g := &graph{at: map[string]int{}}
+	g := &graph{at: map[string]int{}, held: map[string]int{}}
 	for _, n := range all {
+		g.held[n.Path]++
 		i, ok := g.at[n.ID]
 		switch {
 		case !ok:

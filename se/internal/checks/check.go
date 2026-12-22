@@ -342,41 +342,28 @@ func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, err
 	return res, t.flush(whole)
 }
 
-// looked adds the open looks to the findings of a check of the whole tree, and gives what to keep of them: the looks of
-// each file, and none of a file that had one.
+// looked adds the open looks and the findings of the rules of the graph to those of a check of the whole tree, and gives
+// what to keep of them: those of each file, and none of a file that had one.
 func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
-	severity, on := level(t.layers(chat), lookRule, "")
-	var open []Look
-	if on {
-		var err error
-		if open, _, err = looks(t.x, t.graph()); err != nil {
-			return nil, err
+	in, rules := t.layers(chat), append(graphIDs(), lookRule)
+	now := []Finding{}
+	if slices.ContainsFunc(rules, func(id string) bool { _, on := level(in, id, ""); return on }) {
+		g := t.graph()
+		if _, on := level(in, lookRule, ""); on {
+			open, _, err := looks(t.x, g)
+			if err != nil {
+				return nil, err
+			}
+			now = lookFound(open)
 		}
+		now = atLevel(in, append(now, g.judged()...))
 	}
-	fs, err := lookChanges(t.x, open)
+	fs, err := graphChanges(t.x, rules, now)
 	if err != nil {
 		return nil, err
 	}
-	return keptLooks(fs, severity, res)
-}
-
-// keptLooks gives the findings fs of the looks as they are kept, at the severity, and adds the open ones to res.
-func keptLooks(fs []Finding, severity string, res *Result) (out []keptFile, err error) {
-	by := map[string][]Finding{}
-	for _, f := range fs {
-		if by[f.Path] = by[f.Path]; f.Severity != "" {
-			f.Severity = severity
-			by[f.Path], res.Found = append(by[f.Path], f), append(res.Found, f)
-		}
-	}
-	for _, p := range slices.Sorted(maps.Keys(by)) {
-		shaped, err := ShapeAll(by[p])
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, keptFile{p: p, ids: []string{lookRule}, shaped: shaped})
-	}
-	return out, nil
+	res.Found = append(res.Found, now...)
+	return keptGraph(rules, fs)
 }
 
 // checkAll runs the checks of ps, and keeps nothing before a flush.
@@ -542,7 +529,7 @@ const FailRule = "se-006"
 // locked (C04): each has rule.<id>.on and .level. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
-		"trc-001": "warning", lookRule: "error", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
+		"trc-001": "warning", lookRule: "error", testRule: "warning", servedRule: "warning", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
 		issuerefs.Defers: "warning", issuerefs.Bare: "warning",
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
 		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",

@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -10,7 +11,6 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
-	wstate "se/internal/work/state"
 )
 
 const (
@@ -18,15 +18,16 @@ const (
 	changeFormat = "change/1"
 )
 
-// Item is one item of the trace data (C30): its id, kind, gate (a decision only), file and the ids it traces to.
+// Item is one node of the trace (C30): its id, kind, gate (a decision only), file and the ids it rests on, a part of an item
+// as it names it (F1.a). A code file and a test are items too.
 type Item struct {
 	ID, Kind, Gate, Path string
-	Title, State, Reason string // State is "backlogged" for an item in the backlog, with its Reason
+	Title, Reason        string // of an item in the backlog
 	Traces               []string
 }
 
-// Items reads the trace data of the files below the folders dirs (E6, C30).
-type Items func(f sio.Files, dirs []string) ([]Item, error)
+// Items gives the trace of the project (E6, C30).
+type Items func(x sio.IO) ([]Item, error)
 
 // changeRequest is one file of docs/changes/ (change/1): front matter, then the idea in the person's words.
 type changeRequest struct {
@@ -71,11 +72,7 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 		if i < 0 {
 			return cli.Refuse(c.ID+" enters at "+c.Enters+", no step of the process model", "set enters in "+c.path()+" to a step id")
 		}
-		var dirs []string
-		for _, s := range model {
-			dirs = append(dirs, s.Owns...)
-		}
-		all, err := items(wstate.InGit(x.VCS, x.Files), dirs)
+		all, err := items(x)
 		if err != nil {
 			return cli.Fail("cannot read the trace data ("+err.Error()+")", "run se change "+args[0]+" "+c.ID+" again")
 		}
@@ -162,28 +159,82 @@ func readChange(f sio.Files, id string) (changeRequest, cli.Answer, bool) {
 	return c, cli.Answer{}, true
 }
 
-// suspects gives the items to rework, those that trace to a changed item, and the items to check, those that trace
-// to an item to rework; a check is not followed further (the E2 design's evidence, iteration 2).
+// ChangedBy gives the items that the file p changes when it is an open change request, else none.
+func ChangedBy(p string, b []byte) []string {
+	if path.Dir(p) != changesDir {
+		return nil
+	}
+	if keys, _ := FrontMatter(b); keys["state"] == "open" {
+		return List(keys["changes"])
+	}
+	return nil
+}
+
+// partOf gives the item and the letter of a part of it: F1 and a for F1.a, "" for any other ID.
+func partOf(id string) (whole, letter string) {
+	if len(id) < 3 || id[len(id)-1] < 'a' || id[len(id)-1] > 'z' {
+		return "", ""
+	}
+	whole, letter = id[:len(id)-1], id[len(id)-1:]
+	whole = strings.TrimSuffix(whole, ".")
+	if last := whole[len(whole)-1]; last < '0' || last > '9' {
+		return "", ""
+	}
+	return whole, letter
+}
+
+// suspects gives the items to rework, those that rest on a changed item, and the items to check, all that rest on these, to
+// the end of the trace. A changed item is in neither. A change of a part of an item (F1.a) reaches what rests on that part
+// or on the whole.
 func suspects(changed []string, all []Item) (rework, check map[string]bool) {
 	rework, check = map[string]bool{}, map[string]bool{}
-	tracesTo := func(it Item, set func(string) bool) bool { return slices.ContainsFunc(it.Traces, set) }
+	is := map[string]bool{}
+	below := map[string][]string{} // an ID as the items name it -> the items that rest on it
 	for _, it := range all {
-		if !slices.Contains(changed, it.ID) && tracesTo(it, func(id string) bool { return slices.Contains(changed, id) }) {
-			rework[it.ID] = true
-		}
+		is[it.ID] = true
 	}
 	for _, it := range all {
-		if !rework[it.ID] && !slices.Contains(changed, it.ID) && tracesTo(it, func(id string) bool { return rework[id] }) {
-			check[it.ID] = true
+		for _, on := range it.Traces {
+			below[on] = append(below[on], it.ID)
+			if w, _ := partOf(on); w != "" && !is[on] {
+				below[w+".*"] = append(below[w+".*"], it.ID)
+			}
+		}
+	}
+	from := func(id string) []string { return slices.Concat(below[id], below[id+".*"]) }
+	done := map[string]bool{}
+	for _, id := range changed {
+		done[id] = true
+	}
+	var next []string
+	for _, id := range changed {
+		direct := from(id)
+		if w, letter := partOf(id); w != "" && !is[id] {
+			direct = slices.Concat(below[w], below[w+"."+letter])
+		}
+		for _, on := range direct {
+			if !done[on] {
+				done[on], rework[on], next = true, true, append(next, on)
+			}
+		}
+	}
+	for ; len(next) > 0; next = next[1:] {
+		for _, on := range from(next[0]) {
+			if !done[on] {
+				done[on], check[on], next = true, true, append(next, on)
+			}
 		}
 	}
 	return rework, check
 }
 
-// suspectLines names the suspects of each later step and the later steps that are no gate and hold no suspect
-// (C34 use 2, error 1): "s3: F11 (rework); s6: C04 (check); not reached: s7".
+// suspectLines names the suspects of each later step, and then each later chapter without one (C34 use 2, error 1; F37.f):
+// "s3: F11 (rework); s6: C04 (check); not reached: chapter 8". A step of no chapter stands for itself, and a gate is no
+// chapter.
 func suspectLines(later []Step, rework, check map[string]bool, all []Item) string {
 	var parts, unreached []string
+	reached := map[int]bool{}
+	var free []Step // the steps with no suspect, without the gates
 	for _, s := range later {
 		var r, c []string
 		for _, it := range all {
@@ -204,8 +255,18 @@ func suspectLines(later []Step, rework, check map[string]bool, all []Item) strin
 		switch {
 		case len(ps) > 0:
 			parts = append(parts, s.ID+": "+strings.Join(ps, ", "))
+			reached[s.Chapter] = true
 		case !s.Gate:
-			unreached = append(unreached, s.ID)
+			free = append(free, s)
+		}
+	}
+	for _, s := range free {
+		name := s.ID
+		if s.Chapter > 0 {
+			name = "chapter " + strconv.Itoa(s.Chapter)
+		}
+		if (s.Chapter == 0 || !reached[s.Chapter]) && !slices.Contains(unreached, name) {
+			unreached = append(unreached, name)
 		}
 	}
 	if len(parts) == 0 {

@@ -457,6 +457,16 @@ func Traced(holds []msg.Hold, p, own string, read func(p string) string) (doc st
 	return doc, false
 }
 
+// Defines says whether a document that the outputs of the process take their items from defines the item id. read gives the
+// text of a file, "" for none.
+func Defines(holds []msg.Hold, id string, read func(p string) string) bool {
+	return slices.ContainsFunc(holds, func(h msg.Hold) bool {
+		return slices.ContainsFunc(h.Names, func(n msg.HoldRef) bool {
+			return strings.HasPrefix(id, n.Prefix) && slices.Contains(itemIDs(read(n.From), n.Prefix), id)
+		})
+	})
+}
+
 // Lack is an item with no example, and the line of the text where it starts.
 type Lack struct {
 	ID   string

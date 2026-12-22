@@ -29,6 +29,8 @@ type Answer struct {
 	Handover string
 	// Work are the backlogged items that the person said to work on, with their gate, until their files leave the backlog.
 	Work []string
+	// Unneeded is what no requirement needs any more, once no look at a changed text is open (story 3.2).
+	Unneeded []string
 }
 
 // Next gives the answer for the derived states st of the steps (N1). It is computed each time and changes nothing
@@ -154,6 +156,9 @@ func cycle(steps []state.Step) []string {
 	return nil
 }
 
+// shownUnneeded is how many things that nothing needs the answer names.
+const shownUnneeded = 10
+
 // Text gives the answer's lines: "next:" and "then:", or "done:", or a "broken:" and "remedy:" pair per fault.
 func (a Answer) Text() string {
 	var lines []string
@@ -179,6 +184,14 @@ func (a Answer) Text() string {
 	}
 	for _, w := range a.Work {
 		lines = append(lines, "work on: "+w)
+	}
+	if len(a.Unneeded) > 0 && a.Foreign == "" {
+		names := strings.Join(a.Unneeded[:min(len(a.Unneeded), shownUnneeded)], ", ")
+		if n := len(a.Unneeded) - shownUnneeded; n > 0 {
+			names += fmt.Sprintf(" and %d more", n)
+		}
+		lines = append(lines, "no requirement needs any more: "+names+
+			"; ask the person, and remove them only on their yes; se check --trace says why")
 	}
 	if a.Handover != "" && a.Foreign == "" {
 		lines = append(lines, "handover: "+a.Handover)
