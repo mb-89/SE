@@ -71,11 +71,11 @@ func realDoor(t *testing.T) *forge.Real {
 // R3 (VC3.2): read only. The pull requests of the project on GitHub are listed, a release of a tag that does not
 // exist is ErrNotFound, and a second list is a 304. Needs SE_REAL=1 and SE_PLAN_REPOS; it writes nothing (DEC-U40).
 func TestListPullsAndReleasesReal(t *testing.T) {
-	d := realDoor(t)
 	repo := strings.Split(os.Getenv("SE_PLAN_REPOS"), ",")[0]
 	if repo == "" {
-		t.Skip("R3 needs SE_PLAN_REPOS=owner/name")
+		t.Skip("R3 needs SE_PLAN_REPOS=owner/name and a GitHub token")
 	}
+	d := realDoor(t)
 	for range 2 {
 		if _, err := d.ListPulls(repo, ""); err != nil {
 			t.Fatal(err)

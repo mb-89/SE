@@ -35,6 +35,10 @@ jobs:
       - name: Vet on Linux and Windows
         working-directory: se
         run: go vet ./... && GOOS=windows go vet ./...
+      # A test runs go mod tidy, which starts no download: it needs every module of the graph.
+      - name: The modules
+        working-directory: se
+        run: go mod download
       - name: Tests
         working-directory: se
         run: go test -count=1 ./...

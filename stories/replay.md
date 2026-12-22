@@ -1,0 +1,54 @@
+# Replay of the learning path
+
+**Bottom line.** An agent plays each stakeholder of SE, with only what that person knows. It walks the learning path on
+the installed SE, story after story, in one home. A run with a smart and a small model shows which stories each can carry.
+
+## 1. The path
+
+The path is the one of [the learning path](README.md): the stories in the order in which a person meets them. Each story
+starts where the one before ended: the same home, the same SE, the projects that are there by then. The file
+`se/tests/stories/path.json` holds the order and, for each story, what the person has in hand.
+
+The first replay walks the stories that run today: 1, 3, 2, 4, 6 and 8. Story 6 removes SE, so story 8 reads the work
+without it. The other stories join when their cases run on the installed program.
+
+## 2. The stakeholders
+
+One file each in `stories/stakeholders/`: what they know, want, do not know, and how they speak. Each line comes from the
+stories. A stakeholder never gets the column "SE does" or the section "Usage": those are what the judge looks for.
+
+| Stakeholder | From | File |
+|---|---|---|
+| A developer who joins a team that uses SE | the learning path; stories 1 to 8, 10, 11, 12, 15 | [developer](stakeholders/developer.md) |
+| The colleague who develops SE | the side story 9 | with story 9 |
+| The colleague who gets a page for review, and has no SE | story 15 | with story 15 |
+
+## 3. The replay
+
+- **The person** is an agent with no tools. It sees the screen and gives one act: a line for the shell, a sentence for the
+  session, "done", or "stuck" with the reason. Its goal is the story's "Want" and its column "You do".
+- **SE** is the installed program in a clean home. The session is the real agent, headless.
+- **The judge** is another agent. It never sees the talk: it gets the screens, the state of the projects, and the
+  story's column "SE does". For each row it says met, not met or not reached, and quotes its evidence. A quote that
+  stands nowhere on the screens or in the project counts as no evidence.
+- **Hard checks** come first and cost nothing: SE is installed, the tool's steps are green, the push arrived, no file of
+  SE is left.
+
+A story passes when the person says "done", its hard check holds, and no row is "not met".
+
+## 4. The two runs
+
+The session runs once with the smart and once with the small model. The person and the judge have the same model in both
+runs, so only SE's side changes. The result is a table: story, passed, rows met, where it got stuck, acts, cost.
+
+## 5. When it runs, and its ceiling
+
+It runs at releases and at overhauls, as every agent run does. It has a ceiling in dollars: the run stops there and says
+so. In between, the recorded walks of the same stories run for free. They prove SE's side: the hooks, the tools, the files
+and the answers. They do not prove what an agent makes of SE's guidance: only a replay shows that.
+
+## What it does not show
+
+- The questions of Claude Code before a command: the session may run each one.
+- The drawn status bar: the screen has its text, as SE's module gives it.
+- One run is one sample. A story that fails once is looked at by a person before it counts as a fault of SE.

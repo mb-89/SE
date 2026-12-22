@@ -13,6 +13,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"se/internal/hub"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/programs"
+	kit "se/internal/testkit/real"
 )
 
 // exe is the ending of a program's file name.
@@ -116,8 +122,12 @@ func (m *Machine) build(t testing.TB, pkg, out string) {
 	}
 }
 
-// stop ends the hub of the machine and removes the home. The hub ends by itself when its program is gone.
+// stop ends the hub of the machine and removes the home.
 func (m *Machine) stop(t testing.TB) {
+	r := hub.Real{Dir: filepath.Join(m.Home, "run", "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
+	if st, err := r.Standing(); err == nil {
+		kit.StopHub(st.Pid)
+	}
 	_ = os.RemoveAll(filepath.Join(m.Home, ".se"))
 	for i := 0; ; i++ {
 		err := os.RemoveAll(m.Home)
