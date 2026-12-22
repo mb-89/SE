@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"se/internal/api"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 	"se/internal/testkit/itemindex"
@@ -253,6 +252,3 @@ func TestNoRepositoryIsSaid(t *testing.T) {
 		t.Errorf("missed: %+v; want the item index, and a remedy that helps", res.Missed)
 	}
 }
-
-// Resolve closes the open findings of the rule on the path p.
-func Resolve(x sio.IO, rule, p string) error { return Apply(x, []Finding{api.Closed(rule, p)}) }
