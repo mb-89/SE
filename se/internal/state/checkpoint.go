@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"se/internal/cli"
@@ -34,10 +35,14 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		if step.owned(p) || elementOnly(model, p) {
 			continue
 		}
-		owner, fix := ownerOf(x.Files, p), "commit it with git (git add "+p+", then git commit), then se "+step.ID
-		if i := slices.IndexFunc(model, func(s Step) bool { return s.owned(p) }); i >= 0 { // its step would refuse this one's files
-			owner = "step " + model[i].ID
-			fix = "git stash push -u -- " + p + ", se " + step.ID + ", git stash pop, then se " + model[i].ID
+		owner, fix := ownerOf(x.Files, p), "commit it with git (git add "+word(p)+", then git commit)"
+		if gone(x.Files, p) {
+			fix = "commit its removal with git (git commit -- " + word(p) + ")"
+		}
+		fix += ", then se " + step.ID
+		if other := theOther(model, p); other != nil { // its step would refuse this one's files
+			owner = "step " + other.ID
+			fix = "git stash push -u -- " + strings.Join(ofOthers(x.Files, model, step, changed), " ") + ", se " + step.ID + ", git stash pop, then se " + other.ID
 		}
 		return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, owner), fix)
 	}
@@ -65,6 +70,47 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		n = "1 file"
 	}
 	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
+}
+
+// theOther gives the step that owns p, nil for none.
+func theOther(model []Step, p string) *Step {
+	if i := slices.IndexFunc(model, func(s Step) bool { return s.owned(p) }); i >= 0 {
+		return &model[i]
+	}
+	return nil
+}
+
+// ofOthers gives the changed files of the other steps as the words of a command. git stash takes no name of a file that is
+// gone from the index too, so such a file goes with the owned folder that held it.
+func ofOthers(f sio.Files, model []Step, step Step, changed []string) []string {
+	var out []string
+	for _, p := range changed {
+		other := theOther(model, p)
+		if other == nil || step.owned(p) {
+			continue
+		}
+		if gone(f, p) {
+			p = other.ownerOf(p)
+		}
+		out = append(out, word(p))
+	}
+	folders := slices.DeleteFunc(slices.Clone(out), func(p string) bool { return !strings.HasSuffix(p, "/") })
+	return slices.Compact(slices.DeleteFunc(out, func(p string) bool { // the folder takes it already
+		return slices.ContainsFunc(folders, func(d string) bool { return p != d && strings.HasPrefix(p, d) })
+	}))
+}
+
+func gone(f sio.Files, p string) bool {
+	_, err := f.Read(p)
+	return errors.Is(err, sio.ErrNotFound)
+}
+
+// word gives a path as one word of a command that a person types.
+func word(p string) string {
+	if strings.ContainsAny(p, " '&;()$`") {
+		return strconv.Quote(p)
+	}
+	return p
 }
 
 // changes gives the changed files since HEAD, every file before the first commit. Git names a repository inside this one, or
@@ -122,6 +168,10 @@ func noStep(model []Step, id string) cli.Answer {
 	return cli.Refuse("no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, ids(model)), " or "))
 }
 
+// NameDefault is the first half of the remedy where no default branch is known. Git's setting counts for a branch that is
+// here.
+const NameDefault = "name a branch that is here with git config init.defaultBranch <branch> (git fetch origin <branch>:<branch> brings one)"
+
 // OnDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
 // writes the default branch. A commit with no branch checked out, or with no default branch known, is refused as
 // well, as se push refuses it. The one exception is the first commit of a new project, in a repository with no
@@ -139,7 +189,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	def, _, err := g.DefaultBranch()
 	switch {
 	case err != nil:
-		return vcs.Line(err), "name it with git config init.defaultBranch <branch>", true
+		return vcs.Line(err), NameDefault, true
 	case cur == def:
 		return def + " is the default branch; only se push writes it", work, true
 	}

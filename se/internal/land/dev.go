@@ -40,7 +40,7 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 	main, remote, err := x.VCS.DefaultBranch()
 	switch {
 	case err != nil:
-		return cli.Refuse(vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
+		return cli.Refuse(vcs.Line(err), state.NameDefault+", then se push")
 	case work == main:
 		return cli.Refuse("on "+main+": no work branch to push", "se push on the work branch")
 	}

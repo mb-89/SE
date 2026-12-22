@@ -198,6 +198,35 @@ func TestCheckpointNamesAWayOn(t *testing.T) {
 	}
 }
 
+// The commands of the remedy take what there is: a name with a space, a removed file (git add takes no removal that is
+// staged), and every file of other steps in one stash, for git stash pop gives back one.
+func TestCheckpointNamesCommandsThatWork(t *testing.T) {
+	for name, c := range map[string]struct {
+		was, now []string
+		want     string
+	}{
+		"a space":           {nil, []string{"docs/my notes.md"}, `commit it with git (git add "docs/my notes.md", then git commit), then se kickoff`},
+		"removed":           {[]string{"docs/a.md"}, nil, "commit its removal with git (git commit -- docs/a.md), then se kickoff"},
+		"two other steps":   {nil, []string{"ch6/contracts.json", "ch6/designs/a.md"}, "git stash push -u -- ch6/contracts.json ch6/designs/a.md, se kickoff, git stash pop, then se 6.1"},
+		"renamed elsewhere": {[]string{"ch6/designs/a.md"}, []string{"ch6/designs/b.md"}, "git stash push -u -- ch6/designs/, se kickoff, git stash pop, then se 6.2"},
+	} {
+		x, tree, g := project(t, "work")
+		for _, p := range c.was {
+			_ = tree.Seed(p, []byte("x\n"))
+			if _, err := g.Commit("before", nil, []string{p}); err != nil {
+				t.Fatal(err)
+			}
+			tree.Delete(p)
+		}
+		for _, p := range append(c.now, "ch6/goals.md") {
+			_ = tree.Seed(p, []byte("x\n"))
+		}
+		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || a.Note.Remedy != c.want {
+			t.Errorf("%s: %+v; want the remedy %q", name, a.Note, c.want)
+		}
+	}
+}
+
 // Git names a repository inside this one by its folder: it is no file of the project, and no step waits for it.
 func TestCheckpointLeavesARepositoryInside(t *testing.T) {
 	x, tree, g := project(t, "work")
@@ -269,5 +298,10 @@ func TestHalfWayIsNamed(t *testing.T) {
 	}
 	if st, err := ReadStatus(x); err != nil || !strings.Contains(strings.Join(st.Lines(), "\n"), "se push") {
 		t.Errorf("%v %v", st.Lines(), err)
+	}
+	for _, src := range []string{"startup", "resume", "clear"} { // the session that comes after the killed one hears of it
+		if a := Start(x, schema, startEvent(src)); strings.Count(a.Result, "a se push or se release works on work, or was ended half way") != 1 {
+			t.Errorf("the session start (%s): %+v", src, a)
+		}
 	}
 }

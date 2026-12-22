@@ -346,6 +346,10 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 			lines = append(lines, "last handover ("+handoverPath+"):", handover)
 		}
 	}
+	if u, ok := ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
+		cause, fix := u.Said()
+		lines = append(lines, cause+"; remedy: "+fix)
+	}
 	v := cmp.Or(x.Harness.Version(ev.Chat, ev.Transcript), harnessVersion(x, ev.Dialect), "unknown")
 	details := []string{"se_version=" + Version, "harness=" + ev.Dialect, "harness_version=" + v}
 	if ev.Transcript != "" {

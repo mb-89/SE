@@ -73,7 +73,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	st.Local = unpushed(x.VCS)
 	if u, ok := ReadUnderWay(x.Files); ok {
 		cause, fix := u.Said()
-		st.Local = cause + "; " + fix
+		st.Local = cause + "; remedy: " + fix
 	}
 	st.Found = []api.Finding{unknownFinding(ws.Strange)}
 	return st, nil

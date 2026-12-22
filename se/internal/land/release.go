@@ -42,7 +42,7 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
-		return cli.Refuse(vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se release")
+		return cli.Refuse(vcs.Line(err), state.NameDefault+", then se release")
 	}
 	v, _ := state.Read(x, schema, "").Get("release.branch")
 	branch, _ := v.Value.(string)
