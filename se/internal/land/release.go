@@ -37,8 +37,8 @@ const releases = ".se/releases/"
 // again with the project settings, and E7 runs every test of every language there (the release suite, F15). It
 // shows the report. Any open warning, error or critical finding (tests that did not run are the warning se-007), or
 // a failed test, gives no push and no tag (F16). Else it moves the release branch to the tree and asks the person;
-// on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, and
-// pushes the tag. At the end the branch of the call is checked out again.
+// on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
+// notes in the tag's message (notes), and pushes the tag. At the end the branch of the call is checked out again.
 func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	x = NoChat(x)
 	if state.Mode(x) != "SE" {
@@ -200,7 +200,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := x.VCS.FastForward(branch, id); err != nil {
 		return stuck(branch, err, "se release")
 	}
-	if err := x.VCS.Tag(name, "release "+version+"\n\n"+strings.Join(items, "\n")+"\n"); err != nil {
+	if err := x.VCS.Tag(name, "release "+version+"\n\n"+notes(since)+strings.Join(items, "\n")+"\n"); err != nil {
 		return cli.Fail("cannot tag "+name+" ("+vcs.Line(err)+")", "se release again")
 	}
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
