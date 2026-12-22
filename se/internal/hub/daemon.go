@@ -26,22 +26,32 @@ const hostVersion = "1.0.0"
 // (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. record is the path of the install
 // record components.json; the hub starts its modules (HUB1.4). parts are what the program hands the daemon to run
 // beside its modules (AB1.5, DEC-U88): the hub names none of them. It also returns when its program file changes
-// (HUB1.10): ErrReplaced for a new build, nil for a removed one.
+// (HUB1.10): ErrReplaced for a new build, nil for a removed one. An idle daemon whose door took a session while it
+// ended returns ErrWoken: that session was greeted and needs a hub (HUB1.11).
 //
 // A daemon that hands over (HandsOver) leaves its values in d.Left, holds the start claim, so that no client starts a
 // hub in between, and takes nothing with it that the next one needs.
 func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) (end error) {
-	files, c := d.files(dir), d.Clock
+	m, files, c := Real{Dir: dir, Doors: d}, d.files(dir), d.Clock
 	if _, err := files.Head(folderMark, "se", owner); err != nil { // the lock needs its folder
 		return err
 	}
-	unlock, err := waitLock(d.Lock, dir, c, func() bool { // before the port opens: one hub per machine (S1)
-		_, err := (Real{Dir: dir, Doors: d}).Standing()
+	try := d.Lock
+	if d.Left == nil || !d.Left.Handed {
+		try = func(path string) (func(), bool, error) {
+			if m.handing() { // the place is another hub's, which takes over what the last one had
+				return nil, true, nil
+			}
+			return d.Lock(path)
+		}
+	}
+	unlock, err := waitLock(try, dir, c, func() bool { // before the port opens: one hub per machine (S1)
+		_, err := m.Standing()
 		return err == nil
 	})
 	if err != nil {
-		if why := d.Env[WhyEnv]; HubRuns(err) && why != "" && d.Left != nil {
-			Real{Dir: dir, Doors: d}.tellCrash(crash{Why: why, Left: *d.Left})
+		if why := d.Env[WhyEnv]; HubRuns(err) && d.Left != nil && (why != "" || d.Left.Handed) {
+			m.tell(crash{Why: why, Left: *d.Left})
 		}
 		return err
 	}
@@ -184,8 +194,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if json.Unmarshal(b, &k) != nil {
 			return nil
 		}
+		k.take(values)
 		ph.sessions.take(k.Sessions)
-		again(k.Why, k.Sessions != nil)
+		if k.Why != "" {
+			again(k.Why, k.Sessions != nil)
+		}
 		go ph.reopen(k.Open, there)
 		return []byte("{}")
 	}); err != nil {
@@ -196,7 +209,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	me := Standing{URL: s.ClientURL(), Pid: d.Process.Pid(), Admin: a.admin}
 	defer func() { // remove the standing file only while it is still this hub's
-		if st, err := (Real{Dir: dir, Doors: d}).Standing(); err == nil && st == me {
+		if st, err := m.Standing(); err == nil && st == me {
 			_ = files.Remove(standingFile, owner)
 		}
 	}()
@@ -222,8 +235,15 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		hosted = f.starter
 	}
 	var broken []stuck // the parts that are stuck now
-	defer func() {     // after the door took its last hook, and before the parts and the module host stop
+	idled := false
+	defer func() { // after the door took its last hook, and before the parts and the module host stop
+		if idled && ph.sessions.live(c.Now()) {
+			end = ErrWoken
+		}
 		if HandsOver(end) {
+			if d.Left != nil {
+				_, _ = m.claim(handMark)
+			}
 			ph.drop(broken) // no ask waits for a part that is stuck
 			stand = ph.stand()
 			ph.leave()
@@ -244,12 +264,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	if handed { // the last daemon took the claim for this one
-		Real{Dir: dir, Doors: d}.Release()
+		m.Release()
 	}
 	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
-	pw := newProgramWatch(d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
+	pw := newProgramWatch(d.Runs, d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
 	for {
 		select {
 		case <-done:
@@ -266,19 +286,16 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 				w.last = c.Now()
 			}
 			if w.done(c.Now(), users(s)) {
+				idled = true
 				return nil
 			}
 			if stop, err := pw.check(); stop {
-				if HandsOver(err) {
-					_, _ = Real{Dir: dir, Doors: d}.Claim()
-				}
 				return err
 			}
 		}
 		broken = slices.DeleteFunc(broken, stuck.recovered)
 		if len(broken) > 0 { // else the tries of this minute are used up: the finding stays, and a later tick tries again
 			if _, ok := AgainEnv([]string{againEnv + "=" + d.Env[againEnv]}, broken[0].why, c.Now()); ok {
-				_, _ = Real{Dir: dir, Doors: d}.Claim()
 				go func() { // once the door takes no more hooks: each one that then waits for the stuck part is told
 					<-c.After(dropAfter)
 					ph.drop(broken)

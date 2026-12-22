@@ -487,7 +487,7 @@ func TestStatusFilter(t *testing.T) {
 // findings, it says there are none.
 func TestStatusListsTheFindings(t *testing.T) {
 	h := fakehub.New(t, "shell")
-	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 1}})
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0}}) // its writer can be down
 	h.GivenMessages("findings/hub", &msg.Finding{ID: "hub.port.taken", Rule: "hub.port.taken", Severity: "critical",
 		Cause: "port 4222 is taken", Expectation: "the local door has its port",
 		Remedy: "stop the other program on port 4222, or set SE_LOCAL_PORT", Link: "se help hub.port.taken"})

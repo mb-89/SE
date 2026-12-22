@@ -15,6 +15,7 @@ import (
 	"se/internal/items/filter"
 	"se/internal/msg"
 	"se/internal/resolve"
+	wstate "se/internal/work/state"
 )
 
 // Line is the command line generated from the registry (RG1.2). Each tool that declares the place shell is the
@@ -582,6 +583,9 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	}
 	if s == nil {
 		s = &msg.State{Values: map[string]any{}}
+	}
+	if err := wstate.Critical(p, s); err != nil {
+		return refuse(stderr, err)
 	}
 	if sel == nil {
 		fmt.Fprintln(stdout, summary(s))
