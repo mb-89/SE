@@ -5,6 +5,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
+
+	"se/internal/io/clock"
 )
 
 // rig is the forwarder's world: hook.json (or none), the daemon's answer (or an error) and the spawn of the hub.
@@ -17,8 +20,10 @@ type rig struct {
 	body    []byte
 	spawned int
 	posts   int
-	// upAfter: the daemon answers from this post on (0: never)
-	upAfter int
+	clock   *clock.Fake
+	slow    time.Duration // how long a post waits for its answer
+	upAt    time.Duration // when the daemon answers, from the first post on (0: never)
+	first   time.Time
 }
 
 func (r *rig) read(p string) ([]byte, error) {
@@ -30,16 +35,20 @@ func (r *rig) read(p string) ([]byte, error) {
 
 func (r *rig) post(url string, hdr http.Header, body []byte) ([]byte, error) {
 	r.url, r.hdr, r.body = url, hdr, body
-	r.posts++
-	if r.upAfter > 0 && r.posts >= r.upAfter {
+	if r.posts++; r.posts == 1 {
+		r.first = r.clock.Now()
+	}
+	r.clock.Sleep(r.slow)
+	if r.upAt > 0 && r.clock.Now().Sub(r.first) >= r.upAt {
 		return r.answer, nil
 	}
 	return r.answer, r.err
 }
 
 func (r *rig) run(harness, in string, env map[string]string) string {
+	r.clock = clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC))
 	return Forward(World{Harness: harness, Env: env, GOOS: "linux", Home: "/h", Read: r.read, Post: r.post,
-		Spawn: func() error { r.spawned++; return nil }, Pause: func() {}}, []byte(in))
+		Spawn: func() error { r.spawned++; return nil }, Clock: r.clock}, []byte(in))
 }
 
 const startEv = `{"session_id":"s-1","cwd":"/w","hook_event_name":"SessionStart","source":"startup"}`
@@ -91,29 +100,33 @@ func TestForwardPosts(t *testing.T) {
 }
 
 // A SessionStart with no daemon starts the hub and posts again until its door answers, so the first message of the
-// session still names SE.
+// session still names SE. It waits as long as a slow first start may take, and a post that waits does not add to it.
 func TestStartWaitsForTheHub(t *testing.T) {
 	r := &rig{config: Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes(),
-		err: errors.New("connect: connection refused"), answer: []byte(`{"systemMessage":"SE"}`), upAfter: 4}
-	if out := r.run("claude", startEv, nil); out != `{"systemMessage":"SE"}`+"\n" || r.spawned != 1 || r.posts != 4 {
-		t.Errorf("stdout %q, %d hub starts, %d posts; want the answer, 1 start, 4 posts", out, r.spawned, r.posts)
+		err: errors.New("connect: connection refused"), answer: []byte(`{"systemMessage":"SE"}`), upAt: StartWait - 100*time.Millisecond}
+	if out := r.run("claude", startEv, nil); out != `{"systemMessage":"SE"}`+"\n" || r.spawned != 1 {
+		t.Errorf("stdout %q, %d hub starts; want the answer and 1 start", out, r.spawned)
 	}
 	r = &rig{config: r.config, err: errors.New("connect: connection refused")}
 	if out := r.run("claude", startEv, map[string]string{"SE_HUB_OFF": "1"}); out != "" || r.spawned != 0 || r.posts != 1 {
 		t.Errorf("hub off: stdout %q, %d starts, %d posts; want none, no start, one post", out, r.spawned, r.posts)
 	}
 	r = &rig{config: r.config, err: errors.New("connect: connection refused")}
-	if out := r.run("claude", startEv, nil); !strings.Contains(out, NotRunning) || r.posts != 1+Tries {
-		t.Errorf("a hub that never answers: stdout %q, %d posts; want the notice (PS3.7) and %d", out, r.posts, 1+Tries)
+	if out := r.run("claude", startEv, nil); !strings.Contains(out, NoAnswer) || r.clock.Now().Sub(r.first) != StartWait {
+		t.Errorf("a hub that never answers: stdout %q after %v; want the notice (PS3.7) after %v", out, r.clock.Now().Sub(r.first), StartWait)
+	}
+	r = &rig{config: r.config, err: errors.New("no answer"), slow: wait}
+	if out := r.run("claude", startEv, nil); !strings.Contains(out, NoAnswer) || r.clock.Now().Sub(r.first) > StartWait+2*wait {
+		t.Errorf("a hub that takes each post: stdout %q after %v; want the notice after %v at most", out, r.clock.Now().Sub(r.first), StartWait+2*wait)
 	}
 }
 
 // T6b (PS3.7, the integrator at bless): a SessionStart that gets no answer, after the hub was started, tells the
-// agent once that SE is not running and the sentinel does not check tool calls. Every call still passes (DEC-U84).
+// agent once that SE does not answer and what that means. Every call still passes (DEC-U84).
 func TestHubDownSaysSo(t *testing.T) {
 	r := &rig{config: Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes(), err: errors.New("connect: connection refused")}
 	out := r.run("claude", startEv, nil)
-	if r.spawned != 1 || !strings.Contains(out, `"hookEventName":"SessionStart"`) || !strings.Contains(out, NotRunning) {
+	if r.spawned != 1 || !strings.Contains(out, `"hookEventName":"SessionStart"`) || !strings.Contains(out, NoAnswer) {
 		t.Errorf("SessionStart with no hub: stdout %q, %d hub starts; want one start and the notice", out, r.spawned)
 	}
 	if out := r.run("claude", preToolEv, nil); out != "" {

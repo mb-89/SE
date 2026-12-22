@@ -27,6 +27,8 @@ type Bucket interface {
 	Swap(key string, data []byte, rev uint64) (revision uint64, err error)
 	// Under gives the entries whose key is key, a dot and one more part.
 	Under(key string) (map[string][]byte, error)
+	// All gives every entry of the bucket.
+	All() (map[string][]byte, error)
 	// Delete removes key.
 	Delete(key string) error
 	// Keys gives the keys the bucket holds.
@@ -237,6 +239,19 @@ func (v memView) Under(key string) (map[string][]byte, error) {
 		if strings.HasPrefix(k, key+".") {
 			out[k] = slices.Clone(e.data)
 		}
+	}
+	return out, nil
+}
+
+func (v memView) All() (map[string][]byte, error) {
+	if err := v.open(); err != nil {
+		return nil, err
+	}
+	v.b.mu.Lock()
+	defer v.b.mu.Unlock()
+	out := map[string][]byte{}
+	for k, e := range v.b.entries {
+		out[k] = slices.Clone(e.data)
 	}
 	return out, nil
 }

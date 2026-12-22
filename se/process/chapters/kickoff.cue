@@ -6,8 +6,4 @@ package model
 	with:    #params
 	name:    "Kickoff"
 	owns:    ["ch\(with.chapter)/kickoff/"]
-	holds: [{
-		in: "ch\(with.chapter)/kickoff/"
-		sections: [{name: "Goals", says: "what this chapter must reach, so that its gate can judge it"}]
-	}]
 }

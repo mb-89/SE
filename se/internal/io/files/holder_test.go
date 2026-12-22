@@ -77,4 +77,13 @@ func TestRealHolder(t *testing.T) {
 			t.Errorf("%s: %+v %v, want %+v %v", c.p, got, ok, c.want, c.ok)
 		}
 	}
+	// A caller in no repository: the folder that the process runs in hides no project, and gives no file.
+	t.Chdir(filepath.Join(top, "other"))
+	none := Real{Rules: Rules{NoRepo: true}}
+	if got, ok := none.Holder(filepath.Join(top, "other", "se.yaml")); !ok || !got.SE {
+		t.Errorf("the project this process runs in: %+v %v; want it found", got, ok)
+	}
+	if b, err := none.Read("se.yaml"); err == nil {
+		t.Errorf("a relative path read %q of the folder this process runs in; want a refusal", b)
+	}
 }

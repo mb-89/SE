@@ -55,12 +55,16 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	t.Run("start: a program with its arguments, variables and folder gives exit, stdout and stderr", func(t *testing.T) {
 		r := make(t)
 		dir := t.TempDir()
-		r.teach(`bash -c printf '%s|' "$SE_TEST_VAR" "$PWD"; echo oops >&2; exit 3`,
-			sio.Result{Exit: 3, Stdout: "x|" + dir + "|", Stderr: "oops\n"})
-		res, err := r.door.Start("bash", []string{"-c", `printf '%s|' "$SE_TEST_VAR" "$PWD"; echo oops >&2; exit 3`},
+		// the file, and not $PWD: the shell of Windows writes a folder in its own way
+		if err := os.WriteFile(filepath.Join(dir, "here"), []byte("in the folder"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		r.teach(`bash -c printf '%s|' "$SE_TEST_VAR" "$(cat here)"; echo oops >&2; exit 3`,
+			sio.Result{Exit: 3, Stdout: "x|in the folder|", Stderr: "oops\n"})
+		res, err := r.door.Start("bash", []string{"-c", `printf '%s|' "$SE_TEST_VAR" "$(cat here)"; echo oops >&2; exit 3`},
 			map[string]string{"SE_TEST_VAR": "x"}, dir)
 		built(t, err)
-		if err != nil || res.Exit != 3 || res.Stdout != "x|"+dir+"|" || res.Stderr != "oops\n" {
+		if err != nil || res.Exit != 3 || res.Stdout != "x|in the folder|" || res.Stderr != "oops\n" {
 			t.Fatalf("%+v %v", res, err)
 		}
 	})
@@ -96,7 +100,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err := r.door.Mode(p, 0o600); err != nil {
 			t.Fatalf("mode: %v", err)
 		}
-		if st, err := os.Stat(p); r.name == "linux" && (err != nil || st.Mode().Perm() != fs.FileMode(0o600)) {
+		if st, err := os.Stat(p); runtime.GOOS != "windows" && (err != nil || st.Mode().Perm() != fs.FileMode(0o600)) {
 			t.Fatalf("mode after the call: %v %v", st, err)
 		}
 	})

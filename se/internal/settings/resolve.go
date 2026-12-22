@@ -15,6 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -151,7 +152,7 @@ func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 	var top map[string]any
 	if err := yaml.Unmarshal(data, &top); err != nil {
 		return out, []*msg.Refusal{{
-			Cause:       name + " is no YAML map: " + err.Error(),
+			Cause:       name + " is no YAML map: " + api.YAMLCause(err),
 			Expectation: name + " holds settings as key-value pairs in YAML (DEC-U13)",
 			Remedy:      "fix the line the cause names in " + name + "; until then the defaults apply"}}
 	}
@@ -251,14 +252,15 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 	for _, k := range keys {
 		p := byKey[k]
 		s := &msg.Settings{Key: k, Value: p.Default, Source: FromDefault, By: "se"}
-		// apply takes a layer's value over the one below; a value the parameter does not take leaves that one
+		// apply takes a layer's value over the one below; a value the parameter does not take leaves that one. With no
+		// word in the file of who set it, the setter is the layer: a program can write the file too
 		apply := func(v any, by, why, where, source string) {
 			v, r := p.take(v, why, where)
 			if r != nil {
 				probs = append(probs, r)
 				return
 			}
-			s = &msg.Settings{Key: k, Value: v, Source: source, By: cmp.Or(by, "person"), Why: why} // DEC-7a: only a person writes the settings
+			s = &msg.Settings{Key: k, Value: v, Source: source, By: cmp.Or(by, source), Why: why}
 		}
 		if e, ok := project[k]; ok {
 			apply(e.Value, e.By, e.Why, ProjectFile, FromProject)
@@ -308,8 +310,8 @@ func unknown(keys []string, key, where string) *msg.Refusal {
 		Remedy:      remedy}
 }
 
-// Closest gives the keys nearest to name: those with name as their dotted start or end, else the nearest by edit
-// distance. Ported from old SE (state/setting.go, Schema.closest).
+// Closest gives the keys near to name: those with name as their dotted start or end, else those that a slip of the hand
+// makes of it (cli.Near); none when no key is near. Ported from old SE (state/setting.go, Schema.closest).
 func Closest(keys []string, name string) []string {
 	var near []string
 	for _, k := range keys {
@@ -320,7 +322,7 @@ func Closest(keys []string, name string) []string {
 	if len(near) > 0 {
 		return near
 	}
-	return cli.Closest(name, keys)
+	return cli.Near(name, keys)
 }
 
 // take checks a value of a layer against the parameter and gives it in its type, or a refusal. A guard away from

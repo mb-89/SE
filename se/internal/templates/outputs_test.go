@@ -1,11 +1,9 @@
 package templates
 
 import (
-	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -17,9 +15,9 @@ const missingFixture = "finding/an-output-of-step-6.3-is-missing.yaml"
 
 func installed(t *testing.T) []process.Use {
 	t.Helper()
-	m, found := process.Load(fstest.MapFS{"p.cue": {Data: []byte(fivesteps.CUE)}})
+	m, found := process.Installed()
 	if len(found) > 0 {
-		t.Fatalf("the process gives findings: %v", found)
+		t.Fatalf("the installed process gives findings: %v", found)
 	}
 	return m.Uses()
 }

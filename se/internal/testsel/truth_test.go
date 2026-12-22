@@ -144,7 +144,7 @@ func TestSkippedIsNotRun(t *testing.T) {
 {"Action":"pass","Package":"m/a","Test":"TestA2"}
 {"Action":"pass","Package":"m/b","Test":"TestB"}
 `)
-	if len(a.Warnings) != 1 || a.Warnings[0].Cause != "2 tests not run: real git: set SE_REAL=1 (2)" || !strings.Contains(a.Result, "2 passed, 1 not run") {
+	if len(a.Warnings) != 1 || a.Warnings[0].Cause != "1 test not run, 1 case of other tests not run: real git: set SE_REAL=1 (2)" || !strings.Contains(a.Result, "2 passed, 1 not run") {
 		t.Errorf("%+v", a)
 	}
 }
@@ -183,7 +183,7 @@ func TestUpdateRenewsGolden(t *testing.T) {
 	if a := Test(x, []string{"--update", "a/a_test.go::TestA"}, nil); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "no golden file renewed") {
 		t.Errorf("nothing to renew: %+v", a)
 	}
-	if a := Test(x, []string{"--update"}, nil); a.Kind != cli.Refusal {
+	if a := Test(x, []string{"--update"}, nil); a.Kind != cli.Refusal || a.Note.Cause != "--update with no test named" { // else it renews every golden file
 		t.Errorf("no name: %+v", a)
 	}
 }
@@ -289,6 +289,14 @@ func TestMissingToolWithNoTest(t *testing.T) {
 func TestSkipLineGroupsReasons(t *testing.T) {
 	got := skipLine(map[string]string{"a": "todo: the page", "b": "todo: the band", "c": "real git: set SE_REAL=1"})
 	if got != "3 tests not run: todo, such as todo: the page (2), real git: set SE_REAL=1 (1)" {
+		t.Error(got)
+	}
+}
+
+// Only a Go test has cases: a slash in the name of any other test is part of its name.
+func TestSkipLineCountsATestWithASlash(t *testing.T) {
+	got := skipLine(map[string]string{"src/a.test.js::GET /users/1 gives one": "todo in its file", "a_test.go::TestA/case": "real git: set SE_REAL=1"})
+	if got != "1 test not run, 1 case of other tests not run: real git: set SE_REAL=1 (1), todo in its file (1)" {
 		t.Error(got)
 	}
 }

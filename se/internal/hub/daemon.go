@@ -3,7 +3,9 @@ package hub
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -24,15 +26,33 @@ const hostVersion = "1.0.0"
 // (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. record is the path of the install
 // record components.json; the hub starts its modules (HUB1.4). parts are what the program hands the daemon to run
 // beside its modules (AB1.5, DEC-U88): the hub names none of them. It also returns when its program file changes
-// (HUB1.10): ErrReplaced for a new build, nil for a removed one.
-func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) error {
-	files, c := d.files(dir), d.Clock
-	// The files door makes the private runtime folder and its store folder with the first file written there.
-	if err := files.Write(jsMark, nil, owner); err != nil {
+// (HUB1.10): ErrReplaced for a new build, nil for a removed one. An idle daemon whose door took a session while it
+// ended returns ErrWoken: that session was greeted and needs a hub (HUB1.11).
+//
+// A daemon that hands over (HandsOver) leaves its values in d.Left, holds the start claim, so that no client starts a
+// hub in between, and takes nothing with it that the next one needs.
+func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) (end error) {
+	m, files, c := Real{Dir: dir, Doors: d}, d.files(dir), d.Clock
+	if _, err := files.Head(folderMark, "se", owner); err != nil { // the lock needs its folder
 		return err
 	}
-	unlock, err := lockHub(d.Lock, dir) // before the port opens: one hub per machine (S1)
+	try := d.Lock
+	if d.Left == nil || !d.Left.Handed {
+		try = func(path string) (func(), bool, error) {
+			if m.handing() { // the place is another hub's, which takes over what the last one had
+				return nil, true, nil
+			}
+			return d.Lock(path)
+		}
+	}
+	unlock, err := waitLock(try, dir, c, func() bool { // before the port opens: one hub per machine (S1)
+		_, err := m.Standing()
+		return err == nil
+	})
 	if err != nil {
+		if why := d.Env[WhyEnv]; HubRuns(err) && d.Left != nil && (why != "" || d.Left.Handed) {
+			m.tell(crash{Why: why, Left: *d.Left})
+		}
 		return err
 	}
 	defer unlock()
@@ -41,6 +61,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	// JetStream keeps the values in memory only (HUB1.5, DEC-U73); no account may store a file. The server still
 	// wants a store folder: it gets jsFolder, emptied at each start, so a killed hub leaves nothing for the next.
 	store := filepath.Join(dir, jsFolder)
+	if err := files.Write(jsMark, nil, owner); err != nil {
+		return err
+	}
 	if err := emptyFolder(files, jsFolder); err != nil {
 		return err
 	}
@@ -68,6 +91,23 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer stopClaims()
+	into := func(account string) (Conn, error) { // the hub's own connection: it counts as no client (S14)
+		c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
+			nats.InProcessServer(s))
+		if err != nil {
+			return nil, err
+		}
+		return natsConn{nc: c}, nil
+	}
+	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
+	var stand Left // what the daemon has open at a handover
+	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
+	defer func() { // after every part has ended, and before the server does
+		if d.Left != nil && HandsOver(end) {
+			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
+			*d.Left = leave(a.filled(), values, stand)
+		}
+	}()
 	a.mu.Lock()
 	for ws := range a.book {
 		if err := a.values(ws); err != nil {
@@ -76,23 +116,41 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 	a.mu.Unlock()
+	handed, known := false, false // known: something tells which sessions are open
+	var reopen []string           // what the hub before this one had open
+	if d.Left != nil {
+		d.Left.take(values)
+		known = d.Left.Handed || d.Left.Sessions != nil
+		ph.sessions.take(d.Left.Sessions)
+		reopen = d.Left.Open
+		handed, *d.Left = d.Left.Handed, Left{}
+	}
 	rec := readRecordFile(d, record)
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
 		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
 			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true})
 	}
-	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}}
+	var fwd atomic.Pointer[forward] // the parts of the module host
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
 		URL: s.ClientURL(), Locks: dir, Read: d.read,
-		Dial: func(account string) (Conn, error) { // the hub's own connection: it counts as no client (S14)
-			c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
-				nats.InProcessServer(s))
-			if err != nil {
-				return nil, err
+		Dial: into, Grant: a.grant, Wait: ph.waitOf,
+		Gone: func(name string) {
+			if f := fwd.Load(); f != nil && name == module.HostName {
+				f.reset()
 			}
-			return natsConn{nc: c}, nil
 		},
-		Grant: a.grant, Wait: ph.waitOf})
+		Down: ph.down,
+		Up: func(name string) {
+			if name == module.HostName {
+				ph.up()
+				ph.stands() // a new process knows nothing yet
+			}
+		}})
+	ph.hosted = func(ws, name string) bool {
+		f := fwd.Load()
+		return f != nil && f.serves(ws, name)
+	}
+	ph.endHost = func() { sup.End(module.HostName) }
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
 	sup.Start()
 	ph.register = func(data []byte) []byte {
@@ -108,15 +166,41 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return nil
 		}, sup)
 	}
+	again := func(why string, known bool) {
+		if !known { // no module host outlived the crash to tell of the sessions, so one counts as open (HUB1.11)
+			ph.sessions.seen("open before the crash", true, c.Now())
+		}
+		ph.finding(faultFinding("hub.again", ModuleName, "warning", "SE's hub started again by itself: "+why))
+	}
+	if why := d.Env[WhyEnv]; why != "" {
+		again(why, known)
+	}
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
-	if _, err := nc.Subscribe(registerSubject, func(m *nats.Msg) {
-		if reply := ph.register(m.Data); reply != nil {
+	if _, err := (natsConn{nc: nc}).answerEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
+		reply := ph.register(ask)
+		if reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
 			// the responders of the parts (SET1.1).
-			opens(m.Data, reply, ph.workspace)
-			_ = m.Respond(reply)
+			opens(ask, reply, ph.workspace)
 		}
+		return reply
+	}); err != nil {
+		return err
+	}
+	there := func(top string) bool { _, err := d.Files(top, nil).List("."); return err == nil }
+	if _, err := (natsConn{nc: nc}).Subscribe(crashSubject, func(b []byte) []byte { // a client started this hub first
+		var k crash
+		if json.Unmarshal(b, &k) != nil {
+			return nil
+		}
+		k.take(values)
+		ph.sessions.take(k.Sessions)
+		if k.Why != "" {
+			again(k.Why, k.Sessions != nil)
+		}
+		go ph.reopen(k.Open, there)
+		return []byte("{}")
 	}); err != nil {
 		return err
 	}
@@ -124,18 +208,16 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	me := Standing{URL: s.ClientURL(), Pid: d.Process.Pid(), Admin: a.admin}
-	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
-		return err
-	}
 	defer func() { // remove the standing file only while it is still this hub's
-		if st, err := (Real{Dir: dir, Doors: d}).Standing(); err == nil && st == me {
+		if st, err := m.Standing(); err == nil && st == me {
 			_ = files.Remove(standingFile, owner)
 		}
 	}()
 	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
 	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
-		Each: ph.starts.each, Session: func(id string, open bool) { ph.sessions.seen(id, open, c.Now()) }}
+		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
+	var hosted func(top string, h sio.Hub) func()
 	if len(d.ModuleHost) > 0 {
 		hc, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+ModuleAccount(module.HostName, hostVersion),
 			a.admin), nats.Name(hubUser), nats.InProcessServer(s))
@@ -147,25 +229,56 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if err != nil {
 			return err
 		}
+		fwd.Store(f)
+		ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
 		defer f.close()
-		ph.starts.each(f.starter)
+		hosted = f.starter
 	}
+	var broken []stuck // the parts that are stuck now
+	idled := false
+	defer func() { // after the door took its last hook, and before the parts and the module host stop
+		if idled && ph.sessions.live(c.Now()) {
+			end = ErrWoken
+		}
+		if HandsOver(end) {
+			if d.Left != nil {
+				_, _ = m.claim(handMark)
+			}
+			ph.drop(broken) // no ask waits for a part that is stuck
+			stand = ph.stand()
+			ph.leave()
+		}
+	}()
 	for _, p := range parts {
 		stop, err := p(host)
 		if err != nil {
 			return err
 		}
-		defer stop()
+		defer within(partStopWait, stop)
 	}
+	if hosted != nil { // after the daemon's own parts: the parts of the module host ask them at their start (vc/read)
+		ph.starts.each(hosted)
+	}
+	// Only now does a client find the hub: its first ask finds every part.
+	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
+		return err
+	}
+	if handed { // the last daemon took the claim for this one
+		m.Release()
+	}
+	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
-	pw := newProgramWatch(d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
+	pw := newProgramWatch(d.Runs, d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
 	for {
 		select {
 		case <-done:
 			return nil
+		case s := <-ph.again:
+			broken = append(broken, s)
 		case <-c.After(tick):
 			sup.Tick()
+			ph.starts.renewAll()
 			if t := time.Unix(0, touched.Load()); t.After(w.last) {
 				w.last = t
 			}
@@ -173,14 +286,55 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 				w.last = c.Now()
 			}
 			if w.done(c.Now(), users(s)) {
+				idled = true
 				return nil
 			}
 			if stop, err := pw.check(); stop {
 				return err
 			}
 		}
+		broken = slices.DeleteFunc(broken, stuck.recovered)
+		if len(broken) > 0 { // else the tries of this minute are used up: the finding stays, and a later tick tries again
+			if _, ok := AgainEnv([]string{againEnv + "=" + d.Env[againEnv]}, broken[0].why, c.Now()); ok {
+				go func() { // once the door takes no more hooks: each one that then waits for the stuck part is told
+					<-c.After(dropAfter)
+					ph.drop(broken)
+				}()
+				return fmt.Errorf("%w: %s", ErrStuck, broken[0].why)
+			}
+		}
 	}
 }
+
+// filled gives the workspaces that have values here, also those that came over and that nobody used since.
+func (a *auth) filled() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var out []string
+	for ws := range a.book {
+		if acc, err := a.srv.LookupAccount(accountOf(ws)); err == nil && acc.JetStreamUsage().Streams > 0 {
+			out = append(out, ws)
+		}
+	}
+	return out
+}
+
+// dropClients ends the connection of each client of the server.
+func dropClients(s *server.Server) {
+	z, err := s.Connz(&server.ConnzOptions{Limit: 1 << 16, Username: true})
+	if err != nil {
+		return
+	}
+	for _, c := range z.Conns {
+		if c.Name != hubUser && strings.HasPrefix(c.Account, "ws-") {
+			_ = s.DisconnectClientByID(c.Cid)
+		}
+	}
+}
+
+// dropAfter is how long the bus of a stuck part stays open when the daemon leaves: closed at once, it would tell each
+// hook that the door still takes that nobody checked it, where the next daemon would check it.
+const dropAfter = 100 * time.Millisecond
 
 // users gives the user of each connection of the server: the hub's own (by its name), a module's (by its
 // account), the admin's, or the workspace account of a client.

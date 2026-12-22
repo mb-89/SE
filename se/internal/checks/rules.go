@@ -25,6 +25,7 @@ type Module struct {
 }
 
 const (
+	templatesDir  = "templates/" // the templates of the steps' outputs (C15)
 	modulesPath   = "modules.yaml"
 	modulesFormat = "modules/1"
 )
@@ -66,7 +67,7 @@ func isCode(p string) bool {
 
 var (
 	facetOf   = regexp.MustCompile(`^(.*\d)\.?([a-z])$`) // a facet of an item: F31.a
-	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*(traces|serves):\s*(.+?)\s*(?:\*/)?$`)
+	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?$`)
 )
 
 // item is the front matter of a Markdown item (C30): id, kind, state, and what it traces to (`traces` or `serves`, D2).
@@ -117,11 +118,16 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if name == "" {
 		return nil
 	}
-	if path.Ext(p) != ".md" && to == nil {
-		if _, in := ModuleOf(append(t.modules(""), t.elements()...), p); in {
+	code := path.Ext(p) != ".md"
+	inModule := func() bool {
+		_, in := ModuleOf(append(t.modules(""), t.elements()...), p)
+		return in
+	}
+	if code && to == nil {
+		if inModule() || len(t.modules("")) == 0 && len(t.elements()) == 0 && !t.anItem() { // a project with no item has nothing to trace to
 			return nil
 		}
-		return []Finding{{Cause: p + " has no traces line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line traces: <id>"}}
+		return []Finding{{Cause: p + " has no serves line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"}}
 	}
 	if slices.ContainsFunc(t.modules(""), func(m Module) bool { return slices.Contains(to, m.Name) }) {
 		return nil
@@ -129,15 +135,21 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if one, ok := t.holds("trc-001", traceIDs(to)); one || !ok {
 		return nil
 	}
-	cause := name + " traces to nothing"
+	if code && len(comments(b, "traces")) == 0 && inModule() { // it names a use of a contract, and its module is its trace
+		return nil
+	}
+	cause, remedy := name+" traces to nothing", "name an existing item in its traces"
+	if code {
+		cause, remedy = name+" serves nothing", "name an existing item in its comment line serves: <id>"
+	}
 	if len(to) > 0 {
 		cause += " (no item " + strings.Join(to, ", ") + ")"
 	}
-	return []Finding{{Cause: cause, Remedy: "name an existing item in its traces"}}
+	return []Finding{{Cause: cause, Remedy: remedy}}
 }
 
 // tracesOf gives the name of the item or the code file p and what it traces to; a name of "" when p needs no trace. A
-// code file with no traces line has none (nil).
+// code file with no serves line has none (nil).
 func tracesOf(p string, b []byte) (name string, to []string) {
 	if path.Ext(p) == ".md" {
 		it, ok := itemOf(b)
@@ -146,7 +158,7 @@ func tracesOf(p string, b []byte) (name string, to []string) {
 		}
 		return it.id, it.traces
 	}
-	lines := comments(b, "traces")
+	lines := comments(b, "serves", "traces")
 	if len(lines) == 0 {
 		return p, nil
 	}
@@ -169,11 +181,12 @@ func traceIDs(to []string) []string {
 	return out
 }
 
-// comments gives the values of the comment lines `<key>: ...` of a code file.
-func comments(b []byte, key string) []string {
+// comments gives the values of the comment lines `<key>: ...` of a code file, in any letter case. The word that SE's
+// messages use is serves; traces counts as well.
+func comments(b []byte, keys ...string) []string {
 	var out []string
 	for _, m := range commentAt.FindAllSubmatch(b, -1) {
-		if string(m[1]) == key {
+		if slices.Contains(keys, strings.ToLower(string(m[1]))) {
 			out = append(out, string(m[2]))
 		}
 	}
@@ -193,25 +206,21 @@ func headings(b []byte) []string {
 
 // templateGap is tpl-001 (C05, F8): each heading of the step's template that an output of the step lacks, in an
 // SE project. The template is `templates/<template>.md` as the process model names it for the step (C15).
-func templateGap(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
-	if state.Mode(x) != "SE" {
+func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
+	if !t.se() {
 		return nil
 	}
-	model, err := state.Model(x.Files)
-	if err != nil {
-		return nil
-	}
-	s, ok := state.Owner(model, p)
+	s, ok := state.Owner(t.steps(), p)
 	if !ok || s.Template == "" {
 		return nil
 	}
-	tp := "templates/" + s.Template + ".md"
-	t, err := x.Files.Read(tp)
+	tp := templatesDir + s.Template + ".md"
+	template, err := x.Files.Read(tp)
 	if err != nil {
 		return nil
 	}
 	var out []Finding
-	for _, h := range headings(t) {
+	for _, h := range headings(template) {
 		if !slices.Contains(headings(b), h) {
 			out = append(out, Finding{Cause: fmt.Sprintf("heading %q of %s is missing", h, tp),
 				Remedy: "add the heading " + h + " to " + p})
@@ -243,10 +252,18 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
 	if !ok || !m.IO {
 		return nil
 	}
-	args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
-	stale, err := api.Call(x, "E7.io_stale", args)
-	t.miss("tst-003", err)
-	if stale != true {
+	t.rests.suite = m.Name
+	stale, asked := t.stale[m.Name]
+	if !asked {
+		args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
+		v, err := api.Call(x, "E7.io_stale", args)
+		t.miss("tst-003", err)
+		stale = v == true
+		if err == nil { // else the next file of the module tells it too
+			t.stale[m.Name] = stale
+		}
+	}
+	if !stale {
 		return nil
 	}
 	return []Finding{{Cause: "module " + m.Name + " changed since its suite last passed against the real module",

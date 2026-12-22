@@ -38,6 +38,11 @@ jobs:
       - name: Tests
         working-directory: se
         run: go test -count=1 ./...
+      - name: Each offer of the built se with its daemon has an answer
+        working-directory: se
+        env:
+          SE_REAL: "1"
+        run: go test -count=1 -run TestRealOffersAnswer ./cmd/se/
       - name: CUE for the plan check
         run: go install cuelang.org/go/cmd/cue@v0.18.1
       - name: Plan check
@@ -78,12 +83,29 @@ jobs:
           echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
           pin() { sed -n "s/^\t$1 *= \"\(.*\)\"$/\1/p" internal/process/vale/vale.go; } # the one place that names the version
           go install "$(pin Module)@$(pin Version)"
+      - name: The tests of the real modules
+        run: |
+          pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/real' . | xargs -n1 dirname | sort -u)
+          go test -count=1 -p 1 -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
+      # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
+      - name: No hub is left behind
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: "! pgrep -af ' hub$'"
+      - name: What did not run, and why
+        if: ${{ !cancelled() }}
+        run: |
+          awk '/^=== (RUN|CONT|NAME)/ { test = $3 }
+            /^ +[^ ]+\.go:[0-9]+: / { sub(/^ +[^ ]+: /, ""); why[test] = $0 }
+            /--- SKIP: / { print $3 ": " why[$3] }' "$RUNNER_TEMP/real.txt" | sort -u > "$RUNNER_TEMP/skipped.txt"
+          { echo "### Not run on ${{ runner.os }}: $(wc -l < "$RUNNER_TEMP/skipped.txt") tests"; sed 's/^/- /' "$RUNNER_TEMP/skipped.txt"; } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -s "$RUNNER_TEMP/skipped.txt" ]; then echo "::warning::$(wc -l < "$RUNNER_TEMP/skipped.txt") real tests not run on ${{ runner.os }}: see the summary"; fi
+          ! grep "SE_REAL=1" "$RUNNER_TEMP/skipped.txt"
       # The open findings of this repository never grow: lower MAX when they fall. A rule that could not check fails too,
       # but for the ones that need modules.yaml: SE itself has none yet.
       - name: No new findings
         if: ${{ runner.os == 'Linux' }}
         env:
-          MAX: "3380"
+          MAX: "6"
         run: |
           go build -o "$RUNNER_TEMP/se" ./cmd/se
           (cd .. && "$RUNNER_TEMP/se" check --all) > "$RUNNER_TEMP/findings.txt" 2>&1 || { cat "$RUNNER_TEMP/findings.txt"; exit 1; }
@@ -94,19 +116,6 @@ jobs:
             exit 1
           fi
           if [ "$n" -lt "$MAX" ]; then echo "::warning::$n findings: set MAX to $n in check.yml"; fi
-      - name: The tests of the real modules
-        run: |
-          pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/real' . | xargs -n1 dirname | sort -u)
-          go test -count=1 -p 1 -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
-      - name: What did not run, and why
-        if: ${{ !cancelled() }}
-        run: |
-          awk '/^=== (RUN|CONT|NAME)/ { test = $3 }
-            /^ +[^ ]+\.go:[0-9]+: / { sub(/^ +[^ ]+: /, ""); why[test] = $0 }
-            /--- SKIP: / { print $3 ": " why[$3] }' "$RUNNER_TEMP/real.txt" | sort -u > "$RUNNER_TEMP/skipped.txt"
-          { echo "### Not run on ${{ runner.os }}: $(wc -l < "$RUNNER_TEMP/skipped.txt") tests"; sed 's/^/- /' "$RUNNER_TEMP/skipped.txt"; } | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ -s "$RUNNER_TEMP/skipped.txt" ]; then echo "::warning::$(wc -l < "$RUNNER_TEMP/skipped.txt") real tests not run on ${{ runner.os }}: see the summary"; fi
-          ! grep "SE_REAL=1" "$RUNNER_TEMP/skipped.txt"
       - name: Linux passed
         id: linux
         if: ${{ runner.os == 'Linux' }}

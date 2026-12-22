@@ -42,17 +42,21 @@
   "run": {
    "steps": [
     {
+     "cmd": "se check --all"
+    },
+    {
      "call": "E6.report_finding",
      "args": {
       "rule": "se-008",
       "path": "README.md",
       "line": 1,
       "severity": "critical",
+      "cause": "the shell door is not in force",
       "remedy": "RUNME setup repair"
      }
     },
     {
-     "cmd": "se push dev"
+     "cmd": "se push"
     }
    ]
   },
@@ -64,10 +68,10 @@
    ],
    "remedy": "RUNME setup repair",
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
-  "status": "ready",
-  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step."
+  "status": "ready"
  }
 ]

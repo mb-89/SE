@@ -71,6 +71,23 @@ func TestOpenSessionHoldsTheHub(t *testing.T) {
 	}
 }
 
+// The module host hears of the open sessions when they change, and once in each hour that has events: the hub after a
+// crash counts SessionLimit from there.
+func TestASessionIsToldAgainEachHour(t *testing.T) {
+	at := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+	var p partHost
+	var told []time.Time
+	p.setTell(func(l Left) { told = append(told, l.Sessions["s-1"]) })
+	for _, after := range []time.Duration{0, time.Minute, time.Hour, time.Hour + time.Minute} {
+		p.session("s-1", true, at.Add(after))
+	}
+	p.session("s-1", false, at.Add(2*time.Hour))
+	p.session("s-1", false, at.Add(2*time.Hour))
+	if want := []time.Time{{}, at, at.Add(time.Hour), {}}; !slices.Equal(told, want) {
+		t.Errorf("told %v; want %v", told, want)
+	}
+}
+
 // machineRig is a part host on the fake machine (HUB1.9): each workspace bus it opens is a bus of the fake hub,
 // and each register goes into its book as the daemon's does.
 type machineRig struct {
@@ -158,6 +175,27 @@ func TestAResetStartsTheWritersAgain(t *testing.T) {
 		}
 		if got := r.findings(t, "/w/a"); len(got) != 1 {
 			t.Errorf("%s: the machine findings are %v; want the taken port", c.what, got)
+		}
+	}
+}
+
+// A part looks at the folder of its workspace when it starts. So the parts start again when the folder is another one
+// or becomes an SE project, and none runs while it is gone.
+func TestAnotherFolderStartsThePartsAgain(t *testing.T) {
+	r := newMachineRig(t)
+	stamp, stops := "foreign", 0
+	r.ph.starts.folder = func(string) string { return stamp }
+	r.ph.starts.each(func(string, sio.Hub) func() { return func() { stops++ } })
+	for _, c := range []struct {
+		stamp         string
+		starts, stops int
+	}{{"foreign", 1, 0}, {"foreign", 1, 0}, {"project", 2, 1}, {"", 2, 2}, {"", 2, 2}, {"project", 3, 2}} {
+		stamp = c.stamp
+		if _, ok := r.ph.workspace("/w/a"); !ok {
+			t.Fatal("the workspace does not open")
+		}
+		if r.started["/w/a"] != c.starts || stops != c.stops {
+			t.Errorf("folder %q: %d starts, %d stops; want %d, %d", c.stamp, r.started["/w/a"], stops, c.starts, c.stops)
 		}
 	}
 }

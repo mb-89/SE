@@ -1,6 +1,9 @@
 package state
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -219,5 +222,163 @@ func TestCheckpointHashGivesGreen(t *testing.T) {
 	_, h2, _ := InputHash(r.steps, plain, r.tree)
 	if h2 == hash {
 		t.Fatal("the definition hash is not in the input hash")
+	}
+}
+
+// Git may write a text with CRLF: a file has the same hash on each machine. The bytes of another file are its own.
+func TestLineEndsKeepTheHash(t *testing.T) {
+	hash := func(text string) string {
+		t.Helper()
+		r := newRig(t)
+		_ = r.tree.Seed("a.md", []byte(text))
+		_, h, err := InputHash(r.steps, r.step("b"), r.tree)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	if hash("one\r\ntwo\r\n") != hash("one\ntwo\n") {
+		t.Error("CRLF gives another hash than LF")
+	}
+	if hash("one\rtwo") == hash("one\ntwo") || hash("\x00one\r\n") == hash("\x00one\n") {
+		t.Error("a CR alone, or a file that is no text, has the hash of another content")
+	}
+}
+
+// failing is a Git whose op fails, as a slow or broken version control does.
+type failing struct {
+	Git
+	op string
+}
+
+var errBroken = errors.New("no answer")
+
+func (f failing) Head(ref string) (sio.Commit, error) {
+	if f.op == "head" {
+		return sio.Commit{}, errBroken
+	}
+	return f.Git.Head(ref)
+}
+
+func (f failing) Trailed(ref, key string) ([]sio.Commit, []string, error) {
+	if f.op == "trailed" {
+		return nil, nil, errBroken
+	}
+	return f.Git.Trailed(ref, key)
+}
+
+func (f failing) Files(ref string) ([]string, error) {
+	if f.op == "files" {
+		return nil, errBroken
+	}
+	return f.Git.Files(ref)
+}
+
+func (f failing) Changed(base string) ([]string, error) {
+	if f.op == "changed" {
+		return nil, errBroken
+	}
+	return f.Git.Changed(base)
+}
+
+// A read that fails is not "nothing changed" and not "no checkpoint": Read gives the error, and no step is green.
+func TestAFailedReadGivesNoStates(t *testing.T) {
+	r := newRig(t)
+	for _, s := range r.steps {
+		r.checkpoint(s.ID, "# "+s.ID+"\n")
+	}
+	for _, op := range []string{"head", "trailed", "files", "changed"} {
+		st, err := Read(r.steps, failing{r.g, op}, r.tree)
+		if !errors.Is(err, errBroken) || len(st.Green) > 0 {
+			t.Errorf("%s fails: green %v, error %v; want no green step and the error", op, st.Green, err)
+		}
+	}
+}
+
+// A repository with no commit is no failed read: no step is done.
+func TestNoCommitIsNoFailure(t *testing.T) {
+	r := newRig(t)
+	g := vcs.NewFake(r.tree)
+	g.Init("main")
+	st, err := Read(r.steps, g, r.tree)
+	if err != nil || st.Next != "a" {
+		t.Errorf("next %q, error %v; want the step a", st.Next, err)
+	}
+}
+
+// A file that was committed after the checkpoint and is edited again may be as in the checkpoint: then it did not change.
+func TestAFileAsInItsCheckpointIsNotChanged(t *testing.T) {
+	r := newRig(t)
+	for _, s := range r.steps {
+		r.checkpoint(s.ID, "# "+s.ID+"\n")
+	}
+	_ = r.tree.Seed("c.md", []byte("# other\n"))
+	if _, err := r.g.CommitAll("other", false); err != nil {
+		t.Fatal(err)
+	}
+	want(t, r.read(), "a b", "c", "", "c")
+	_ = r.tree.Seed("c.md", []byte("# c\n"))
+	want(t, r.read(), "a b c", "", "", "")
+	_ = r.tree.Seed("c.md", []byte("# more\n"))
+	want(t, r.read(), "a b", "c", "", "c")
+}
+
+// Git says whether a file is as in its checkpoint: the line ends of this machine, an old encoding and the right to run a
+// file are not the bytes that the commit holds.
+func TestAFileAsInItsCheckpointOnTheRealGit(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	for name, texts := range map[string][3]string{ // the setting core.autocrlf, the text of the checkpoint, another text
+		"CRLF":    {"true", "# goals\r\n", "# more\r\n"},
+		"Latin-1": {"false", "# go\xe4ls\n", "# go\xe4l\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			for k, v := range map[string]string{"GIT_CONFIG_GLOBAL": filepath.Join(dir, "none"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "a",
+				"GIT_AUTHOR_EMAIL": "a@example.invalid", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@example.invalid",
+				"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.autocrlf", "GIT_CONFIG_VALUE_0": texts[0]} {
+				t.Setenv(k, v)
+			}
+			g, err := (&vcs.Real{Dir: dir}).New("p")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = g.(*vcs.Real).Close() })
+			p := filepath.Join(dir, "p", "a.md")
+			steps := []Step{{ID: "a", Owns: []string{"a.md"}}}
+			write := func(text string) {
+				t.Helper()
+				if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			commit := func(ts sio.Trailers) {
+				t.Helper()
+				if _, err := g.Commit("c", ts, []string{"a.md"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			done := func(what string, want bool) {
+				t.Helper()
+				st, err := Read(steps, g, files.Real{Root: filepath.Join(dir, "p")})
+				if err != nil || (len(st.Done) == 1) != want {
+					t.Errorf("%s: done %v, changed %v, %v; want done: %v", what, st.Done, st.Changed, err, want)
+				}
+			}
+			write(texts[1])
+			commit(sio.Trailers{{Key: "SE-Step", Value: "a"}})
+			write(texts[2])
+			commit(nil)
+			done("a later commit", false)
+			write(texts[1])
+			done("the text of the checkpoint again, not committed", true)
+			if err := os.Chmod(p, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if fi, err := os.Stat(p); err == nil && fi.Mode()&0o100 != 0 { // Windows has no such mode
+				done("the same text in a file that runs now", false)
+			}
+		})
 	}
 }

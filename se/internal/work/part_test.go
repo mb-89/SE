@@ -1,6 +1,7 @@
 package work
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -172,9 +173,9 @@ func TestItemProblemIsAFinding(t *testing.T) {
 		!strings.Contains(x.Cause, "two state labels") || !strings.Contains(x.Remedy, "keep one state label on acme/app#") {
 		t.Fatalf("findings/work %v; want %s with its remedy", fs, id)
 	}
-	if err := f.RemoveLabel("acme/app", n.Number, "se:wait-output"); err != nil {
-		t.Fatal(err)
-	}
+	f.Edit("acme/app", n.Number, func(i *issues.Issue) {
+		i.Labels = slices.DeleteFunc(i.Labels, func(l string) bool { return l == "se:wait-output" })
+	})
 	minute := &msg.State{Type: "state", V: msg.Version("state"), Kind: "clock",
 		Values: map[string]any{"minute": "2026-12-17T21:01Z"}}
 	cp, _ := b.Port("clock")

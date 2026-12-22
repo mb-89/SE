@@ -191,18 +191,18 @@ func TestChangedNoteDrifts(t *testing.T) {
 // G-7: the installed guidance has no drift from se/process/pins.cue. After a change of a note, run
 // this test with se test --update: the diff of pins.cue is what a reviewer reads.
 func TestInstalledPins(t *testing.T) {
-	r, fs := InstalledGuidance(Full)
+	r, fs := InstalledGuidance()
 	if golden.Renew() {
 		if err := os.WriteFile("../../process/pins.cue", r.Pins(), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		r, fs = InstalledGuidance(Full)
+		r, fs = InstalledGuidance()
 	}
 	if len(fs) != 0 {
 		t.Fatalf("findings: %+v", fs)
 	}
-	if got := names(t, r, "6.3"); !reflect.DeepEqual(got, []string{"des-004", "iface check", "iface list", "interfaces"}) {
-		t.Errorf("6.3 = %v", got)
+	if got := names(t, r, "6.1"); !reflect.DeepEqual(got, []string{"des-004", "iface check", "iface list", "interfaces"}) {
+		t.Errorf("6.1 = %v", got)
 	}
 	if b, _ := processfiles.Guidance.ReadFile("pins.cue"); string(b) != string(r.Pins()) {
 		t.Errorf("pins.cue is not as Pins writes it; remedy: %s", golden.Remedy(t))

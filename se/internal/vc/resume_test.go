@@ -261,7 +261,12 @@ func TestResumeRealTwoClones(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ga := &vcs.Real{Dir: a, Env: env}
+	open := func(dir string) *vcs.Real {
+		g := &vcs.Real{Dir: dir, Env: env}
+		t.Cleanup(func() { _ = g.Close() }) // Windows removes no folder that the kept git works in
+		return g
+	}
+	ga := open(a)
 	write(a, "docs/requirements/F1.md", "F1\n")
 	checkpoint(t, ga, step32())
 	sh(a, "push", "-q", "-u", "origin", "wp-3")
@@ -270,7 +275,7 @@ func TestResumeRealTwoClones(t *testing.T) {
 	checkpoint(t, ga, step33())
 	sh(a, "push", "-q", "origin", "wp-3")
 
-	r := resume(t, &vcs.Real{Dir: b, Env: env})
+	r := resume(t, open(b))
 	if !r.Found || r.Last.Step != "3.2" || r.Newer == nil || r.Newer.Step != "3.3" || r.Warning != "" {
 		t.Fatalf("%+v", r)
 	}
@@ -278,7 +283,7 @@ func TestResumeRealTwoClones(t *testing.T) {
 		t.Errorf("status bar: %q", got)
 	}
 	sh(b, "pull", "-q", "--ff-only")
-	if got := resume(t, &vcs.Real{Dir: b, Env: env}).Short(); got != "3.3 done, next 3.4" {
+	if got := resume(t, open(b)).Short(); got != "3.3 done, next 3.4" {
 		t.Errorf("after the pull: %q", got)
 	}
 }

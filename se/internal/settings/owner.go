@@ -284,7 +284,7 @@ func InForce(v sio.Value, chat string) (map[string]*msg.Settings, error) {
 	return out, nil
 }
 
-// notInForce gives one finding per value that SE does not apply: the person made a setting, and it has no effect.
+// notInForce gives one finding per value that SE does not apply: a setting is there, and it has no effect.
 func notInForce(probs []*msg.Refusal) []msg.Message {
 	out := []msg.Message{}
 	seen := map[string]bool{}

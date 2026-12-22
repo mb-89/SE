@@ -51,7 +51,7 @@ func (r Real) modes() (dir, file os.FileMode) {
 
 // rules are the rules with the repository's absolute path, comparing real paths.
 func (r Real) rules() Rules {
-	if r.Repo == "" {
+	if r.Repo == "" && !r.NoRepo {
 		if abs, err := filepath.Abs(r.Root); err == nil {
 			r.Repo = filepath.ToSlash(abs)
 		}
@@ -129,7 +129,7 @@ func (r Real) Read(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := os.ReadFile(r.full(q, a))
+	b, err := ReadWhole(r.full(q, a))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, sio.ErrNotFound
 	}
@@ -183,7 +183,7 @@ func (r Real) replace(full string, data []byte) error {
 func Replace(full string, data []byte, mode os.FileMode) error {
 	f, err := tempFile(full, string(data), mode)
 	if err == nil {
-		err = swap(f, full, os.Rename)
+		err = theDisk().swap(f, full)
 	}
 	if err != nil && f != "" {
 		_ = os.Remove(f)
@@ -194,7 +194,7 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 // tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
 // made).
 func tempFile(full, data string, mode os.FileMode) (string, error) {
-	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
+	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+tempMark+"*")
 	if err != nil {
 		return "", err
 	}
@@ -216,7 +216,7 @@ func (r Real) Update(p, by string, change func(old []byte) ([]byte, error)) erro
 		return err
 	}
 	defer unlock()
-	old, err := os.ReadFile(full)
+	old, err := ReadWhole(full)
 	if errors.Is(err, os.ErrNotExist) {
 		old, err = nil, nil
 	}
@@ -390,22 +390,62 @@ func Folder(dir string) fs.FS { return os.DirFS(dir) }
 // asideMax is how many old files swap tries for a file in use: <name>.old, then .old1 to .old9.
 const asideMax = 10
 
-// swap renames tmp over full. Where full is in use and cannot be replaced, as a running program on Windows (HUB1.12),
-// it first moves full aside to the first of <name>.old, <name>.old1, ... that it can take, then renames tmp in. The
-// program that runs keeps its image under the old name; a later swap replaces that file once it no longer runs.
-func swap(tmp, full string, rename func(from, to string) error) error {
-	err := rename(tmp, full)
-	if err == nil || !errors.Is(err, fs.ErrPermission) {
+// ReadWhole gives the bytes of the file at full: those before a Replace or those after it. On Windows it lets a
+// Replace go on while it reads, and it waits a moment for a program that holds the file.
+func ReadWhole(full string) ([]byte, error) {
+	var b []byte
+	err := theDisk().patient(func() (err error) { b, err = readShared(full); return err })
+	return b, err
+}
+
+// patience is how long patient goes on: a reader, a virus scanner or an indexer holds a file for some milliseconds.
+const patience = time.Second
+
+// disk is what swap needs of the system: a rename, whether an error says that another program holds the file, and a wait.
+type disk struct {
+	rename func(from, to string) error
+	busy   func(error) bool
+	sleep  func(time.Duration)
+}
+
+func theDisk() disk { return disk{os.Rename, busy, time.Sleep} }
+
+// patient does do again while another program holds the file, a little later each time, up to patience.
+func (d disk) patient(do func() error) error {
+	var err error
+	for wait, spent := time.Millisecond, time.Duration(0); ; wait = min(2*wait, 50*time.Millisecond) {
+		if err = do(); err == nil || !d.busy(err) || spent >= patience {
+			return err
+		}
+		d.sleep(wait)
+		spent += wait
+	}
+}
+
+// swap renames tmp over full. On Windows another program may hold full. A program that runs is never let go, so its
+// file moves aside at once to the first of <name>.old, <name>.old1, ... that swap can take, and keeps its image under
+// that name; a later swap replaces that file once it no longer runs (HUB1.12). Any other file, tmp too, is held for a
+// moment only: swap waits for it. When the wait does not help, the program goes back to its place.
+func (d disk) swap(tmp, full string) error {
+	err := d.rename(tmp, full)
+	if err == nil || !d.busy(err) {
 		return err
 	}
+	put := func() error { return d.patient(func() error { return d.rename(tmp, full) }) }
 	for i := range asideMax {
+		if !strings.EqualFold(filepath.Ext(full), ".exe") {
+			break
+		}
 		aside := full + ".old"
 		if i > 0 {
 			aside += strconv.Itoa(i)
 		}
-		if rename(full, aside) == nil {
-			return rename(tmp, full)
+		if d.rename(full, aside) == nil {
+			if err = put(); err != nil {
+				err = errors.Join(err, d.patient(func() error { return d.rename(aside, full) }))
+			}
+			return err
 		}
 	}
-	return err
+	return put()
 }

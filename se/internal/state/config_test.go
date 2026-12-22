@@ -1,7 +1,6 @@
 package state
 
 import (
-	"se/internal/testkit/fivesteps"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,7 +29,6 @@ func project(t *testing.T, branch string) (sio.IO, *files.Fake, *vcs.Fake) {
 	if err := tree.Seed("se.yaml", []byte("rule.doc-003.on: false\n")); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -65,18 +63,11 @@ func TestSetProjectAfterHandEdit(t *testing.T) {
 	}
 }
 
-// C02 error 4 (CR-5 D16): a project setting on the default branch is refused, and nothing changes. A project with no
-// remote is one person's own: there the default branch is the work branch.
+// C02 error 4 (CR-5 D16): a project setting on the default branch is refused, and nothing changes.
 func TestSetProjectOnDefaultBranch(t *testing.T) {
-	x, tree, g := project(t, "main")
-	if _, _, refused := OnDefault(g); refused {
-		t.Fatal("no remote: the default branch takes the checkpoint")
-	}
-	if err := g.AddRemote("origin", "/o"); err != nil {
-		t.Fatal(err)
-	}
+	x, tree, _ := project(t, "main")
 	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
-	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push dev writes it" {
+	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push writes it" {
 		t.Fatalf("got %+v", a)
 	}
 	if b, _ := tree.Read("se.yaml"); strings.Contains(string(b), "tst-002") {
@@ -127,7 +118,6 @@ func startEvent(source string) sio.Event {
 func TestStartAddsNoReport(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	for _, src := range []string{"startup", "resume"} {
 		a := Start(x, schema, startEvent(src))
 		if a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
@@ -150,7 +140,6 @@ func TestStartAddsNoReport(t *testing.T) {
 func TestStartRestatesAfterCompactAndClear(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	for _, src := range []string{"compact", "clear"} {
 		a := Start(x, schema, startEvent(src))
 		if a.Kind != cli.Done || a.Result != "no steps done; out of date: kickoff, 6.1-6.3; next: kickoff" {
@@ -183,7 +172,6 @@ func TestStartInAForeignProject(t *testing.T) {
 func TestStartSaysWhenSECannotRun(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	x.Install, tree.Install = "/h/.se", "/h/.se"
 	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.2.0", "components": {}, "files": {"bin/se": "00"}}`)); err != nil {
 		t.Fatal(err)
@@ -210,7 +198,7 @@ func TestAgentCallNamesTheChat(t *testing.T) {
 func TestUnknownKeyClosest(t *testing.T) {
 	x, _, _ := project(t, "work")
 	for args, want := range map[string]string{
-		"learn.retro_evry 5":      "/se-config set learn.retro_every 5",
+		"learn.retro_evry 5":      "se config set learn.retro_every 5",
 		"rule.tst-002.levl loud":  "use rule.tst-002.level",
 		"rule.doc-003.of 1":       "use rule.doc-003.on",
 		"learn.retro_every.x yes": "use learn.retro_every",
@@ -330,6 +318,10 @@ func TestGuardNeedsItsReason(t *testing.T) {
 	if a := typed("set guard.files.outside off"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "needs a reason") ||
 		a.Note.Remedy != "/se-config set guard.files.outside off --reason \"why\"" {
 		t.Errorf("with no reason: %+v", a)
+	}
+	if a := Config(x, schema, []string{"set", "guard.files.outside", "off"}); a.Kind != cli.Refusal || // a terminal has no chat
+		a.Note.Remedy != "se config set guard.files.outside off --project --reason \"why\"" {
+		t.Errorf("in a terminal with no reason: %+v", a)
 	}
 	if a := typed("set guard.files.outside loud --reason r"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "off, warn, block") {
 		t.Errorf("no level: %+v", a)

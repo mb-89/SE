@@ -173,7 +173,7 @@ func TestAgentFileAsksOnlyWhenTold(t *testing.T) {
 			t.Errorf("agent file line %q; want the identity only when the session start asks for it", l)
 		}
 	}
-	if !strings.Contains(string(b), "hen the session start asks") {
+	if !strings.Contains(string(b), "when the session start asks") {
 		t.Error("agent file has no line that says the identity when the session start asks for it")
 	}
 }

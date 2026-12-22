@@ -51,6 +51,8 @@ type Action struct {
 
 	Paths []string `json:"paths"`
 
+	Cwd string `json:"cwd,omitzero"`
+
 	Act string `json:"act,omitzero"`
 
 	Proof string `json:"proof,omitzero"`
@@ -249,53 +251,6 @@ type Step struct {
 	Changes []string `json:"changes,omitzero"`
 
 	Fixes []string `json:"fixes,omitzero"`
-
-	Holds []Hold `json:"holds,omitzero"`
-}
-
-// One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
-type Hold struct {
-	In string `json:"in"`
-
-	Sections []Named `json:"sections,omitzero"`
-
-	Lines []Named `json:"lines,omitzero"`
-
-	Items *HoldItems `json:"items,omitzero"`
-
-	Names []HoldRef `json:"names,omitzero"`
-
-	Skip bool `json:"skip,omitzero"`
-
-	Verdict bool `json:"verdict,omitzero"`
-
-	Tests string `json:"tests,omitzero"`
-
-	Command string `json:"command,omitzero"`
-}
-
-type Named struct {
-	Name string `json:"name"`
-
-	Says string `json:"says"`
-
-	Short bool `json:"short,omitzero"`
-}
-
-type HoldItems struct {
-	Prefix string `json:"prefix"`
-
-	Says string `json:"says"`
-
-	Labels []Named `json:"labels,omitzero"`
-
-	Results bool `json:"results,omitzero"`
-}
-
-type HoldRef struct {
-	Prefix string `json:"prefix"`
-
-	From string `json:"from"`
 }
 
 type Trace struct {

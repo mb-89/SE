@@ -3,11 +3,16 @@ package bridgehead
 import (
 	"encoding/json"
 	"strings"
+	"sync"
+	"time"
 
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	sio "se/internal/io"
+	harnessio "se/internal/io/harness"
+	"se/internal/module"
+	"se/internal/msg"
 )
 
 // The headers of a hook that carry the harness's variables (H5 and H10): the role and package of a session that
@@ -43,26 +48,85 @@ type Place struct {
 	Files start.Reader
 	Notes typed.Notes
 	Feed  *statusbar.Writer
+	// InRepo says whether the folder is in a Git repository; nil: it is. Without one there is no SE project, with
+	// se.yaml or not (C13).
+	InRepo func() bool
+	// Foreign judges a call when the folder is no SE project: a verdict that refuses it, or nil (guard.Foreign). nil:
+	// each such call passes.
+	Foreign func(a *msg.Action) *msg.Verdict
 
 	Prompt func(chat, prompt string) (string, bool)
+	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
+	Missed func()
 }
+
+// project says whether the place is an SE project, whose calls the sentinel judges (C13).
+func (p Place) project() bool { return project(p.Files) && (p.InRepo == nil || p.InRepo()) }
 
 // Bridge is the hook route of the local door (H1): the daemon's environment, and the workspace of a folder.
 type Bridge struct {
 	Env map[string]string // the daemon's environment: the home folder and the harness's config folder
+	// Clock ends the wait of a hook for its answer (AnswerWait); nil: a hook waits as long as it takes.
+	Clock interface {
+		After(d time.Duration) <-chan time.Time
+	}
 	// At gives the place of the workspace that holds the folder cwd; false: no workspace of the hub (H9).
 	At func(cwd string) (Place, bool)
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
 	// listens.
 	Session func(id string, open bool)
+	// Missed counts the calls that passed with no verdict; nil: nobody counts.
+	Missed *Missed
 }
 
 // pass gives the default answer: the call goes on.
 func pass() []byte { return []byte(`{}`) }
 
-// Route answers one hook post of the harness: {} unless the filter table catches the event and SE answers.
-// Only Claude Code's dialect is read today; another harness passes.
+// AnswerWait is how long the route works on a hook: under the 2 s after which the harness goes on with no answer
+// (AB1.5 H14), and over the wait of the hub's calls. A hook thus always gets an answer that says what happened.
+const AnswerWait = 1800 * time.Millisecond
+
+// Route answers one hook post of the harness (route). A tool call whose answer does not come, because something in
+// the daemon is stuck or breaks, passes, and its answer says that nobody checked it. Such a call counts once, also when
+// the late route ends with no verdict after the answer.
 func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
+	var late <-chan time.Time
+	if b.Clock != nil {
+		late = b.Clock.After(AnswerWait)
+	}
+	type result struct {
+		answer []byte
+		broke  error
+	}
+	got := make(chan result, 1)
+	missed := sync.OnceFunc(func() { b.Missed.add(1) })
+	go func() {
+		var r result
+		r.broke = module.Caught(func() { r.answer = b.route(harness, body, header, missed) })
+		got <- r
+	}()
+	cause := "no answer within " + AnswerWait.String()
+	select {
+	case r := <-got:
+		if r.broke == nil {
+			return r.answer
+		}
+		cause = r.broke.Error()
+	case <-late:
+	}
+	var m struct {
+		Hook string `json:"hook_event_name"`
+	}
+	if harness != "claude" || json.Unmarshal(body, &m) != nil || m.Hook != "PreToolUse" {
+		return pass()
+	}
+	code, out, errs := harnessio.Real{}.Answer(unchecked("pre-tool", cause, missed))
+	return httpForm(m.Hook, code, out, errs)
+}
+
+// route answers one hook post of the harness: {} unless the filter table catches the event and SE answers.
+// Only Claude Code's dialect is read today; another harness passes. missed counts the call as one with no verdict.
+func (b Bridge) route(harness string, body []byte, header func(key string) string, missed func()) []byte {
 	if harness != "claude" {
 		return pass()
 	}
@@ -71,6 +135,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		Cwd     string `json:"cwd"`
 		Session string `json:"session_id"`
 		Prompt  string `json:"prompt"`
+		Record  string `json:"transcript_path"`
 	}
 	if json.Unmarshal(body, &m) != nil {
 		return pass()
@@ -85,6 +150,10 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	if !ok {
 		return pass()
 	}
+	if p.project() {
+		b.Missed.scan(m.Record, m.Hook)
+	}
+	p.Missed = missed
 	env := map[string]string{}
 	for k, v := range b.Env {
 		env[k] = v
@@ -95,7 +164,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 			env[v] = s
 		}
 	}
-	code, out, errs := RunWith(body, env, p.Hub, p.Files, p.Notes, p.Feed)
+	code, out, errs := RunAt(body, env, p)
 	if m.Hook == "UserPromptSubmit" && p.Prompt != nil {
 		if text, ok := p.Prompt(m.Session, m.Prompt); ok { // the prompt goes on: the transcript keeps it for C04 error 4
 			out = strings.TrimSpace(out + "\n" + text)

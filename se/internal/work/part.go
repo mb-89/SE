@@ -2,6 +2,7 @@ package work
 
 import (
 	"errors"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -18,12 +19,40 @@ import (
 
 // Run is the part of the Work module (MOD1.9.2 H2): it keeps the person's queue, work/packages, in each SE project
 // with a GitHub origin (WQ5.1), at once and then at each clock/minute. Conditional requests make a quiet minute
-// free (DEC18). With no GitHub token the part writes no queue, so Q stays "?": SE cannot know. Its findings,
+// free (DEC18). In each workspace it also runs the module itself (Start). With no GitHub token the part writes no queue, so Q stays "?": SE cannot know. Its findings,
 // findings/work, then name what to set, and the part asks again each minute (MS1.6, WQ5.2).
 func Run(h module.Host) (func(), error) {
 	env := h.Env
-	h.Each(Queuer(func(top string) Source { return sourceOf(env, top) }))
+	ds := &doors{}
+	h.Each(Queuer(func(top string) Source { return sourceOf(env, top, ds) }))
+	h.Each(func(top string, hb sio.Hub) func() { return Start(top, files.Real{Root: top, Clock: clock.Real{}}, hb) })
 	return func() {}, nil
+}
+
+// Start runs the Work module on h for the workspace at top, whose files f reaches (WQ1.2, DEC-U46): the one writer of
+// work/state, and the answer to next/get. It gives the stop. A module that cannot start answers nothing, and a reader
+// of work/state sees that it is not known.
+func Start(top string, f sio.Files, h sio.Hub) func() {
+	p, err := h.Port(ModuleName)
+	if err != nil {
+		return func() {}
+	}
+	m := &Module{Port: p, Files: f}
+	if top != "" {
+		m.Folder = filepath.Base(filepath.Clean(top))
+	}
+	end, err := p.Answer(NextName, func(ask msg.Message) ([]msg.Message, error) {
+		_ = m.Refresh(true) // the tree of now: the news of an edit or a commit of a moment ago may be on its way
+		return m.Ask(ask)
+	})
+	if err != nil {
+		return func() {}
+	}
+	stop, err := m.Run()
+	if err != nil {
+		stop = func() {} // next/get still answers: each ask reads anew
+	}
+	return func() { stop(); end() }
 }
 
 // Source is what the queue of a workspace reads: the forge and the repository, or why there is none.
@@ -34,12 +63,33 @@ type Source struct {
 	NoToken *msg.Refusal // no source gave a GitHub token (forge.NoToken)
 }
 
+// doors are the forge doors of the open workspaces, one for each repository and token: the clones and worktrees of a
+// repository read its plan once, for a door asks again only for what changed.
+type doors struct {
+	mu sync.Mutex
+	m  map[[2]string]*forge.Real
+}
+
+// of gives the door that reads repo with the token of f: f itself, when it is the first.
+func (d *doors) of(f *forge.Real, repo string) *forge.Real {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	k := [2]string{repo, f.Token}
+	if d.m == nil {
+		d.m = map[[2]string]*forge.Real{}
+	}
+	if d.m[k] == nil {
+		d.m[k] = f
+	}
+	return d.m[k]
+}
+
 // sourceOf gives the source of the queue of the workspace at top.
-func sourceOf(env map[string]string, top string) Source {
+func sourceOf(env map[string]string, top string, ds *doors) Source {
 	if !isProject(top) {
 		return Source{}
 	}
-	f, repo, err := forgeOf(env, top)
+	f, repo, err := forgeOf(env, top, ds)
 	s := Source{Project: true, Host: f, Repo: repo}
 	errors.As(err, &s.NoToken)
 	return s
@@ -48,7 +98,7 @@ func sourceOf(env map[string]string, top string) Source {
 // forgeOf gives the forge door and the repository of the SE project at top. The token is GH_TOKEN, else
 // GITHUB_TOKEN, else gh's login (MS1.6). A project with no GitHub origin gives no door and no error; no token gives
 // the refusal forge.NoToken.
-func forgeOf(env map[string]string, top string) (issues.Host, string, error) {
+func forgeOf(env map[string]string, top string, ds *doors) (issues.Host, string, error) {
 	g := &vcs.Real{Dir: top}
 	defer func() { _ = g.Close() }()
 	rs, err := g.Remotes()
@@ -67,7 +117,7 @@ func forgeOf(env map[string]string, top string) (issues.Host, string, error) {
 		if err != nil {
 			return nil, "", err // no token: Q stays "?" (WQ5.1 P2)
 		}
-		return f, repo, nil
+		return ds.of(f, repo), repo, nil
 	}
 	return nil, "", nil
 }
@@ -125,7 +175,7 @@ func Queuer(open func(top string) Source) func(string, sio.Hub) func() {
 			busy, src, skip = false, at, pass
 			mu.Unlock()
 		}
-		go refresh() // starters run under the host's lock; the first read of a big plan takes minutes (WQ2.1)
+		go refresh() // a project opens once its starters ran; the first read of a big plan takes minutes (WQ2.1)
 		stop, err := p.Watch(clock.Name, func(sio.Value) {
 			mu.Lock()
 			wait := skip > 0

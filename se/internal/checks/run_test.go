@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -13,14 +14,18 @@ import (
 // countingFiles counts the reads of each path through the files port.
 type countingFiles struct {
 	sio.Files
-	mu    sync.Mutex
-	reads map[string]int
+	mu     sync.Mutex
+	reads  map[string]int
+	broken string // the file that cannot be read, "" for none
 }
 
 func (c *countingFiles) Read(p string) ([]byte, error) {
 	c.mu.Lock()
 	c.reads[p]++
 	c.mu.Unlock()
+	if p == c.broken {
+		return nil, errors.New("access denied")
+	}
 	return c.Files.Read(p)
 }
 
@@ -205,5 +210,14 @@ func TestOneFindingsWritePerRun(t *testing.T) {
 	o, err := Open(x)
 	if err != nil || len(o.Findings) != len(res.Found) {
 		t.Errorf("open findings %d (%v); want the %d the run found", len(o.Findings), err, len(res.Found))
+	}
+}
+
+// A serves line counts in any letter case, for the uses that a contract owes as for the trace of the file.
+func TestServedByAnyLetterCase(t *testing.T) {
+	for _, b := range []string{"// Serves: C1.u1\n", "// serves: C1.u1\n", "# SERVES: C1.u1\n"} {
+		if got := servedBy([]byte(b)); !slices.Equal(got, []string{"C1.u1"}) {
+			t.Errorf("%q serves %v; want C1.u1", b, got)
+		}
 	}
 }

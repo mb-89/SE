@@ -1,1 +1,0 @@
-{ "name": "se-statusbar-probe", "version": "0.1.0", "description": "SP6 probe: one SE status row under the prompt, read from a file SE writes." }

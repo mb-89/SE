@@ -5,8 +5,7 @@ import (
 	"testing"
 )
 
-// The name push has two doors: se push dev and se push release are the person's in the shell, and se_push is the
-// agent's tool. Each place gets its own.
+// se push is one command with two doors: the person's in the shell and the agent's tool se_push. Both do the same.
 func TestPushHasTwoDoors(t *testing.T) {
 	x, tree := world(t, true)
 	daemon(t, x)
@@ -17,21 +16,17 @@ func TestPushHasTwoDoors(t *testing.T) {
 	if _, err := x.VCS.Commit("docs: a", nil, []string{"docs"}); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, errs := run(x, "", "push", "dev"); code != 2 || !strings.Contains(errs, "run se check --all") {
-		t.Errorf("se push dev before a check: %d %q; want the refusal that names se check --all", code, errs)
-	}
-	run(x, "", "check", "--all")
-	code, out, errs := run(x, "", "push", "dev")
+	code, out, errs := run(x, "", "push") // no check ran yet: the push runs it
 	if code != 0 || !strings.Contains(out, "main") {
-		t.Errorf("se push dev after the check: %d %q %q; want the work on main", code, out, errs)
+		t.Errorf("se push: %d %q %q; want the work on main", code, out, errs)
 	}
 	if b, err := x.VCS.Show("main", "docs/a.md"); err != nil || string(b) != "# A\n" {
 		t.Errorf("main holds docs/a.md: %q %v", b, err)
 	}
-	if _, _, errs := run(x, "", "push", "release"); strings.Contains(errs, "not a shell command") {
-		t.Errorf("se push release: %q", errs)
+	if text, isErr := callTool(t, x, "se_push", `{}`); !isErr || !strings.Contains(text, "nothing to push") {
+		t.Errorf("se_push after it: %q; want the same command, with nothing left to push", text)
 	}
-	if text, _ := callTool(t, x, "se_push", `{}`); strings.Contains(text, "dev branch") {
-		t.Errorf("se_push: %q; want the agent's own tool", text)
+	if code, _, errs := run(x, "", "push", "dev"); code != 2 || !strings.Contains(errs, "remedy: ") {
+		t.Errorf("the old words se push dev: %d %q; want a refusal with its remedy", code, errs)
 	}
 }

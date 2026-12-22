@@ -2,6 +2,7 @@ package state
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -9,7 +10,6 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/process"
 	wstate "se/internal/work/state"
 )
 
@@ -29,11 +29,8 @@ type Status struct {
 	Changed   map[string][]string // the changed owned files of each open step
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
 	Early     []string            // "5.3 done before its input 5.2"
-	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
-	At        map[string]string   // the commit of each step's latest checkpoint
-	Size      string              // the size of the installed process: small or full
 	Next      *Step               // the earliest out-of-date step; nil: the work is done
-	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1)
+	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
 	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
@@ -59,16 +56,26 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 {
 		st.Next = &st.Model[i]
 	}
-	st.Missing, st.At = ws.Missing, ws.At
-	st.Size = process.SizeOf(x.Files)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
 	}
 	if g == nil {
 		return st, nil
 	}
+	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) { // before the first commit nothing is compared: what is there is written
+		ps, _ := changes(g)
+		for _, s := range model {
+			if mine := slices.DeleteFunc(slices.Clone(ps), func(p string) bool { return !s.owned(p) }); len(mine) > 0 {
+				st.Open, st.Changed[s.ID] = append(st.Open, s.ID), mine
+			}
+		}
+	}
 	st.Local = unpushed(x.VCS)
-	st.Found = append([]api.Finding{unknownFinding(ws.Strange)}, outputFindings(st)...)
+	if u, ok := ReadUnderWay(x.Files); ok {
+		cause, fix := u.Said()
+		st.Local = cause + "; remedy: " + fix
+	}
+	st.Found = []api.Finding{unknownFinding(ws.Strange)}
 	return st, nil
 }
 
@@ -83,7 +90,7 @@ func workSteps(model []Step) []wstate.Step {
 
 func workStep(s Step) wstate.Step {
 	return wstate.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable,
-		RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Gate}
+		RenamedFrom: s.RenamedFrom}
 }
 
 // Inputs gives the inputs of step s and the hash that its checkpoint records as SE-Inputs (WQ1.1: the Work queue's
@@ -92,9 +99,13 @@ func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err
 	return wstate.InputHash(workSteps(model), workStep(s), f)
 }
 
-// holds says whether the commit log[0] holds an owned path of the step (C42).
-func holds(g sio.VersionControl, log []sio.Commit, s Step) bool {
-	return wstate.Holds(g, log, workStep(s))
+// held says whether HEAD holds an owned path of the step (C42).
+func held(g sio.VersionControl, s Step) (bool, error) {
+	c, err := g.Head("HEAD")
+	if err != nil { // no commit yet
+		return false, nil
+	}
+	return wstate.Holds(g, c.ID, workStep(s))
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
@@ -119,54 +130,12 @@ func (st Status) Is(id, state string) bool {
 // unknownFinding is the one warning finding that names the unknown steps, or with none the one that closes it (C05).
 func unknownFinding(unknown []string) api.Finding {
 	if len(unknown) == 0 {
-		return api.Closed(unknownRule, modelPath)
+		return api.Closed(unknownRule, ModelPath)
 	}
-	return api.Finding{Rule: unknownRule, Path: modelPath, Severity: "warning",
+	return api.Finding{Rule: unknownRule, Path: ModelPath, Severity: "warning",
 		Cause: "SE-Step trailers name steps the process model does not know: " + strings.Join(unknown, ", ") +
 			"; those commits are not counted",
-		Remedy: "add each id to renamed_from of its step in " + modelPath + ", or mark the step with se step done <id> --reason <why>"}
-}
-
-// OutputRule is the rule of the finding of a step whose output does not say what the step must hold (F61.i).
-const OutputRule = "step.output-says"
-
-// outputFindings gives a finding per step with a checkpoint: what its output does not say, or, when it says all, the
-// one that closes it.
-func outputFindings(st Status) []api.Finding {
-	var out []api.Finding
-	for _, s := range st.Model {
-		if len(s.Holds) == 0 {
-			continue
-		}
-		at := s.Holds[0].In
-		if len(st.Missing[s.ID]) == 0 {
-			if slices.Contains(st.Green, s.ID) {
-				out = append(out, api.Closed(OutputRule, at))
-			}
-			continue
-		}
-		out = append(out, api.Finding{Rule: OutputRule, Path: at, Severity: "error",
-			Cause:  "step " + s.ID + " is not done: " + strings.Join(st.Missing[s.ID], "; "),
-			Remedy: "write what is missing, then se " + s.ID})
-	}
-	return out
-}
-
-// grownItems is the size at which the small process stops to be enough: SE then proposes the full one, and the person
-// decides. The lines of the need count, not the files of the code.
-const grownItems = 60
-
-// Grown gives the one sentence that proposes the full process to a project that grew past the small one, or "".
-func Grown(f sio.Files, st Status) string {
-	if st.Size != process.Small || !slices.ContainsFunc(st.Model, func(s Step) bool { return s.ID == "need" }) {
-		return ""
-	}
-	n := wstate.Count(f, "docs/need.md", "R")
-	if n <= grownItems {
-		return ""
-	}
-	return fmt.Sprintf("this project has grown to %d requirements: the full process, with chapters and gates, may serve it better; the person decides with /se-config set ", n) +
-		process.SizeKey + " " + process.Full + ` --project --reason "it grew"`
+		Remedy: "add each id to renamed_from of its step in " + ModelPath + ", or mark the step with se step done <id> --reason <why>"}
 }
 
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
@@ -189,20 +158,12 @@ func (st Status) Lines() []string {
 		parts = append(parts, "open: "+strings.Join(st.Open, ", "))
 	}
 	next := "next: none, the work is done"
-	if st.Next == nil {
-		next += changeLine(st)
-	}
 	if st.Next != nil {
 		next = "next: " + st.Next.Label()
 	}
 	lines := append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	if st.Local != "" {
 		lines = append(lines, st.Local)
-	}
-	for _, s := range st.Model {
-		if m := st.Missing[s.ID]; len(m) > 0 {
-			lines = append(lines, s.ID+" has an output that is not enough: "+strings.Join(m, "; "))
-		}
 	}
 	for _, id := range st.Open {
 		lines = append(lines, fmt.Sprintf("%s changed after its last checkpoint: %s", id, strings.Join(st.Changed[id], ", ")))
@@ -249,7 +210,7 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	}
 	st, err := ReadStatus(x)
 	if err != nil {
-		return unreadable(err, "check "+modelPath)
+		return unreadable(err, "check "+ModelPath)
 	}
 	var a cli.Answer
 	if len(args) == 1 {

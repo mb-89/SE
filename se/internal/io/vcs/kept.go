@@ -3,15 +3,20 @@ package vcs
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -27,17 +32,74 @@ type kept struct {
 	in   io.WriteCloser
 	out  *bufio.Reader
 	errs *bytes.Buffer // the process's stderr: "not a git repository" ends it at once
+	last time.Time     // the last ask
+	idle time.Duration // how long the process stands with no ask; 0: keptIdle
+	rest *time.Timer   // ends a process that is idle; nil before the first ask
+	at   place         // the repository that the process reads
+}
+
+// place is what tells a repository from another one made later at the same path: its folder, and its config file as it is
+// written; in a linked worktree, its .git file. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
+type place struct {
+	dir    os.FileInfo
+	config string
+}
+
+func placeOf(dir string) place {
+	p := place{}
+	p.dir, _ = os.Stat(dir)
+	fi, err := os.Stat(filepath.Join(dir, ".git", "config"))
+	if err != nil { // a linked worktree: .git is a file that names its repository
+		fi, err = os.Stat(filepath.Join(dir, ".git"))
+	}
+	if err == nil {
+		p.config = fmt.Sprint(fi.Size(), " ", fi.ModTime().UnixNano())
+	}
+	return p
+}
+
+func (p place) same(q place) bool {
+	return p.config == q.config && (p.dir == nil) == (q.dir == nil) && (p.dir == nil || os.SameFile(p.dir, q.dir))
+}
+
+// keptIdle is how long the kept process stands with no ask. It may hold a pack of the repository, and Windows then
+// moves or removes no folder above it: a person could not rename the project while SE's daemon runs.
+const keptIdle = 5 * time.Second
+
+// used notes an ask, and lets the process end once no other came for the idle time. The caller holds k.mu.
+func (k *kept) used() {
+	idle := cmp.Or(k.idle, keptIdle)
+	k.last = time.Now()
+	if k.rest != nil {
+		return // the timer looks at last
+	}
+	var end func()
+	end = func() {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		if left := idle - time.Since(k.last); left > 0 && k.cmd != nil {
+			k.rest = time.AfterFunc(left, end)
+			return
+		}
+		k.rest = nil
+		_ = k.stop()
+	}
+	k.rest = time.AfterFunc(idle, end)
 }
 
 // errMissing: the kept process does not have the object asked for.
 var errMissing = errors.New("missing")
 
-// start starts the process in dir with env added.
-func (k *kept) start(dir string, env []string) error {
-	c := exec.Command("git", "-C", dir, "cat-file", "--batch-command")
-	if len(env) > 0 {
-		c.Env = append(c.Environ(), env...)
+// start starts the process of r's repository. Git names the repository first: it refuses one of another user, whose
+// settings may name programs, and a process that gets its repository by --git-dir does not ask. The process works at the
+// root of the volume, which is always there: Windows removes no folder in which a program works.
+func (k *kept) start(r *Real) error {
+	dir, err := r.git("", "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return err
 	}
+	c := r.command(nil, []string{"--git-dir=" + strings.TrimRight(dir, "\r\n")}, "cat-file", "--batch-command")
+	c.Dir = filepath.VolumeName(os.TempDir()) + string(filepath.Separator)
 	in, err := c.StdinPipe()
 	if err != nil {
 		return err
@@ -71,13 +133,18 @@ func (k *kept) stop() error {
 }
 
 // ask sends one command and reads its answer: the header, and with "contents" the object. A broken pipe restarts
-// the process once and asks again. A process that ends because the folder is no repository gives ErrNoRepo.
-func (k *kept) ask(dir string, env []string, verb, obj string) (id, typ string, body []byte, err error) {
+// the process once and asks again. Where git names no repository, the error is git's.
+func (k *kept) ask(r *Real, verb, obj string) (id, typ string, body []byte, err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	defer k.used()
+	if now := placeOf(r.Dir); k.cmd != nil && !k.at.same(now) {
+		_ = k.stop()
+	}
 	for try := 0; try < 2; try++ {
 		if k.cmd == nil {
-			if err = k.start(dir, env); err != nil {
+			k.at = placeOf(r.Dir)
+			if err = k.start(r); err != nil {
 				return
 			}
 		}
@@ -87,8 +154,8 @@ func (k *kept) ask(dir string, env []string, verb, obj string) (id, typ string, 
 		}
 		errs := k.errs
 		_ = k.stop() // it waits for the process, so errs holds all it wrote
-		if strings.Contains(errs.String(), "not a git repository") {
-			return "", "", nil, ErrNoRepo
+		if said := strings.TrimSpace(errs.String()); said != "" {
+			err = errors.New(said)
 		}
 	}
 	return
@@ -132,7 +199,7 @@ func (k *kept) once(verb, obj string) (id, typ string, body []byte, err error) {
 }
 
 func (r *Real) ask(verb, obj string) (string, string, []byte, error) {
-	return r.kept.ask(r.Dir, r.Env, verb, obj)
+	return r.kept.ask(r, verb, obj)
 }
 
 // Close ends the kept process; a later read starts a new one. `se` main closes its module when it stops.
@@ -160,25 +227,25 @@ func (r *Real) id(ref string) (string, error) {
 
 // Show: see sio.VersionControl. A missing ref or path is ErrNotFound.
 func (r *Real) Show(ref, p string) ([]byte, error) {
-	_, typ, b, err := r.ask("contents", ref+":"+p)
+	_, typ, b, err := r.ask("contents", ref+":"+path.Clean(p)) // ./p would be a path from the folder of the process
 	switch {
 	case errors.Is(err, errMissing):
 		return nil, sio.ErrNotFound
 	case err != nil:
 		return nil, err
 	case typ != "blob":
-		return nil, fmt.Errorf("%s at %s is a %s, not a file", p, ref, typ)
+		return nil, fmt.Errorf("%s at %s is a %s, not a file: %w", p, ref, typ, sio.ErrNotFound)
 	}
 	return b, nil
 }
 
-// Files: see sio.VersionControl. It walks the trees of ref through the kept process; a submodule is listed as a
+// Files: see sio.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
 // path, as `git ls-tree -r` lists it.
 func (r *Real) Files(ref string) ([]string, error) {
 	var out []string
 	var walk func(tree, prefix string) error
 	walk = func(tree, prefix string) error {
-		_, typ, b, err := r.ask("contents", tree)
+		oid, typ, b, err := r.ask("contents", tree)
 		if errors.Is(err, errMissing) {
 			return fmt.Errorf("fatal: not a tree object: %s", ref)
 		}
@@ -188,14 +255,11 @@ func (r *Real) Files(ref string) ([]string, error) {
 		if typ != "tree" {
 			return fmt.Errorf("fatal: not a tree object: %s", ref)
 		}
+		size := len(oid) / 2 // the bytes of an ID in a tree: 20, or 32 in a SHA-256 repository
 		for len(b) > 0 {
 			sp := bytes.IndexByte(b, ' ')
 			nul := bytes.IndexByte(b, 0)
-			if sp < 0 || nul < sp {
-				return fmt.Errorf("cat-file: a tree entry of %s cannot be read", ref)
-			}
-			size := idSize(b[nul+1:])
-			if size == 0 {
+			if sp < 0 || nul < sp || len(b) < nul+1+size {
 				return fmt.Errorf("cat-file: a tree entry of %s cannot be read", ref)
 			}
 			mode, name := string(b[:sp]), string(b[sp+1:nul])
@@ -213,16 +277,21 @@ func (r *Real) Files(ref string) ([]string, error) {
 		}
 		return nil
 	}
-	err := walk(ref+"^{tree}", "")
+	at, p, _ := strings.Cut(ref, ":")
+	tree, prefix := at+"^{tree}", ""
+	if p = path.Clean(p); p != "." {
+		tree, prefix = at+":"+p, p+"/"
+		_, typ, _, err := r.ask("info", tree)
+		switch {
+		case errors.Is(err, errMissing):
+			return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		case err != nil:
+			return nil, err
+		case typ == "blob":
+			return []string{p}, nil
+		}
+	}
+	err := walk(tree, prefix)
 	sort.Strings(out)
 	return out, err
-}
-
-// idSize is the size of an object id in a tree entry: 20 bytes for SHA-1. A SHA-256 repository is not read yet
-// (VC1.1 Open 4); it gives 0 when fewer bytes remain.
-func idSize(rest []byte) int {
-	if len(rest) < 20 {
-		return 0
-	}
-	return 20
 }

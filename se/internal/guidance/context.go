@@ -22,7 +22,7 @@ type Context struct {
 }
 
 // StepContext gives the guidance of the step (C15): the installed notes its tags pick (PS1.2), at the use of the
-// project's process with the step's id. The step must be in the process model (C42), which E2 reads; E3 keeps no
+// installed process with the step's id. The step must be in the process model (C42), which E2 reads; E3 keeps no
 // copy of the step graph. In an SE project the notes go into the load ledger of the caller's chat (the E3 design:
 // where the harness gives no load event, the ledger comes from C15).
 func StepContext(x sio.IO, step string) (Context, error) {
@@ -37,7 +37,7 @@ func StepContext(x sio.IO, step string) (Context, error) {
 	if !slices.Contains(ids, step) {
 		return Context{}, fmt.Errorf("no step %s in the process model; steps: %s", step, strings.Join(cli.Closest(step, ids), ", "))
 	}
-	loaded, template, err := notes(x.Files, step)
+	loaded, template, err := notes(step)
 	if err != nil {
 		return Context{}, err
 	}
@@ -64,8 +64,8 @@ func StepContext(x sio.IO, step string) (Context, error) {
 }
 
 // notes gives the installed notes of the step, as ledger entries with why and source, and the step's template.
-func notes(f sio.Files, step string) ([]entry, string, error) {
-	r, found := process.ProjectGuidance(f)
+func notes(step string) ([]entry, string, error) {
+	r, found := process.InstalledGuidance()
 	for _, f := range found {
 		if f.Severity == "error" {
 			return nil, "", fmt.Errorf("the installed guidance does not resolve: %s", f.Cause)

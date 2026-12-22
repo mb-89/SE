@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -51,7 +50,7 @@ func rulesOf(t *testing.T, x sio.IO, p string) string {
 	return strings.Join(out, "; ")
 }
 
-// trc-001 (C30): a code file with no traces line; an item whose traces name no item; a story traces to nothing by
+// trc-001 (C30): a code file with no serves line; an item whose traces name no item; a story traces to nothing by
 // design; a code file in a module folder of modules.yaml, or in a code folder of an element's manifest, traces to its
 // module. Test data is read by no rule.
 func TestTraces(t *testing.T) {
@@ -81,13 +80,27 @@ func TestTraces(t *testing.T) {
 	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "design/D3.md": "", "design/D5.md": "", "design/D6.md": "",
 		"design/D4.md": "trc-001:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
 		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",
-		"app/internal/tank/t.go": "trc-001:app/internal/tank/t.go has no traces line",
-		"src/b.go":               "trc-001:src/b.go has no traces line",
-		"src/c.go":               "trc-001:src/c.go traces to nothing (no item D9)",
+		"app/internal/tank/t.go": "trc-001:app/internal/tank/t.go has no serves line",
+		"src/b.go":               "trc-001:src/b.go has no serves line",
+		"src/c.go":               "trc-001:src/c.go serves nothing (no item D9)",
 		"design/D2.md":           "trc-001:D2 traces to nothing (no item R9)"} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q", p, got)
 		}
+	}
+}
+
+// trc-001: in a project that holds no item and no module, such as one that was there before SE, code has nothing to trace to.
+func TestNoItemNoTrace(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"app.py": "x = 1\n", "b.py": "# serves: R9\nx = 1\n", "README.md": "# App\n"})
+	for p, want := range map[string]string{"app.py": "", "b.py": "trc-001:b.py serves nothing (no item R9)"} {
+		if got := rulesOf(t, x, p); got != want {
+			t.Errorf("%s: %q, want %q", p, got, want)
+		}
+	}
+	x = ruleWorld(t, map[string]string{"app.py": "x = 1\n", "docs/S1.md": "---\nid: S1\nkind: story\n---\n"})
+	if got := rulesOf(t, x, "app.py"); got != "trc-001:app.py has no serves line" {
+		t.Errorf("with an item: %q", got)
 	}
 }
 
@@ -167,41 +180,5 @@ func TestAfterSkipsTreeRules(t *testing.T) {
 	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "src/b.go"}`}, nil)
 	if strings.Contains(a.Result, "trc-001") {
 		t.Fatal(a.Result)
-	}
-}
-
-// C29 use 1, CR-13 #815: an allowed shell call of the agent comes back with the chat ID after each se in it (`se
-// --chat <id>`, C39 door), every other command as it was; a line with no se call is not rewritten, so the person's
-// permission rules (Bash(git:*)) see it as typed. A harness that cannot rewrite gets no shell; a foreign project
-// gets no rewrite.
-func TestGuardAddsChat(t *testing.T) {
-	x := ruleWorld(t, nil)
-	for line, want := range map[string]string{
-		"se config show":                           "se --chat c1 config show",
-		"git status":                               "",
-		"cd sub && se check a.md | cat":            "cd sub && se --chat c1 check a.md | cat",
-		"FOO=1 se state; git log -1":               "FOO=1 se --chat c1 state; git log -1",
-		"/usr/local/bin/se state && se  explain x": "/usr/local/bin/se --chat c1 state && se --chat c1  explain x",
-		"(se state)":                               "(se --chat c1 state)",
-		"echo se state":                            "",
-	} {
-		args, _ := json.Marshal(map[string]string{"command": line})
-		ev := sio.Event{Kind: "pre-tool", Dialect: "claude", Chat: "c1", Name: "Bash", Args: string(args)}
-		a := Guard(x, ev)
-		var in struct{ Command string }
-		_ = json.Unmarshal([]byte(a.Input), &in)
-		if in.Command != want {
-			t.Errorf("%q: %+v", line, a)
-		}
-	}
-	ev := sio.Event{Kind: "pre-tool", Dialect: "claude", Chat: "c1", Name: "Bash", Args: `{"command": "se config show"}`}
-	ev.Dialect = "copilot"
-	if a := Guard(x, ev); a.Kind != cli.Refusal || a.Note.Remedy != "run SE's commands through the tools of se mcp" {
-		t.Fatalf("copilot: %+v", a)
-	}
-	x.Files.(*files.Fake).Delete("se.yaml")
-	ev.Dialect = "claude"
-	if a := Guard(x, ev); a.Input != "" {
-		t.Fatalf("foreign: %+v", a)
 	}
 }

@@ -49,9 +49,14 @@ func withIndex(t *testing.T, x sio.IO) sio.IO {
 	if x.Hub == nil {
 		x.Hub = kvHub(t)
 	}
-	own, _ := machines.Load(x.Hub)
-	itemindex.Serve(t, own.(func() sio.Hub)(), x.Files, x.VCS)
+	itemindex.Serve(t, daemonOf(x.Hub), x.Files, x.VCS)
 	return x
+}
+
+// daemonOf gives a bus of the daemon on the machine of the hub h of kvHub.
+func daemonOf(h sio.Hub) sio.Hub {
+	own, _ := machines.Load(h)
+	return own.(func() sio.Hub)()
 }
 
 // kvIO gives an SE project in memory on the hub h.
@@ -131,9 +136,6 @@ func TestUnknownFindingsReadAsQuestionMark(t *testing.T) {
 	if o, err := Open(x); err != nil || o.Known || len(o.Findings) != 1 {
 		t.Fatalf("after a check of one file: %+v %v; want its finding, and the rest unknown", o, err)
 	}
-	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: findings/checks is missing" {
-		t.Fatalf("a push after a check of one file: %v; want a refusal, for no check of the tree ran", err)
-	}
 	if err := Resolve(x, one.Rule, one.Path); err != nil {
 		t.Fatal(err)
 	}
@@ -168,6 +170,11 @@ func TestOneCheckedFileIsNotTheTree(t *testing.T) {
 	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 1 {
 		t.Fatalf("after a check of the whole tree: %+v %v; want the finding, known", o, err)
 	}
+	_ = tree.Seed("docs/a.md", []byte("They leverage it.\n"))
+	check()
+	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 1 {
+		t.Errorf("one file checked after the whole tree: %+v %v; want its finding, still known", o, err)
+	}
 
 	x, tree = kvIO(t, kvHub(t))
 	_ = tree.Seed("docs/a.md", []byte("We leverage it.\n"))
@@ -177,6 +184,24 @@ func TestOneCheckedFileIsNotTheTree(t *testing.T) {
 	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") {
 		t.Errorf("one file checked and fixed: %q; want ? open", a.Result)
 	}
+}
+
+// The hub started again and knows no finding: a push checks the whole tree itself, and it passes only on what that check
+// says. When the tree cannot be checked, no push passes.
+func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
+	x, tree := kvIO(t, kvHub(t))
+	_ = tree.Seed("docs/a.md", []byte("We leverage it.\n"))
+	_ = tree.Seed("docs/b.md", []byte("They leverage it.\n"))
+	r, err := Blocking(x, []string{"docs/a.md"})
+	if err != nil || len(r.Found) != 1 || r.Found[0].Path != "docs/a.md" {
+		t.Errorf("%+v %v; want the finding of the changed file", r, err)
+	}
+	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 2 {
+		t.Errorf("after the push: %+v %v; want the findings of the whole tree, known", o, err)
+	}
+
+	x, tree = kvIO(t, kvHub(t))
+	x.VCS = vcs.NewFake(tree) // no repository: the files of the tree cannot be listed
 	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil {
 		t.Error("a push passes, and no check of the whole tree ran")
 	}
@@ -187,12 +212,6 @@ func TestBlockingReadsTheValue(t *testing.T) {
 	x, tree := kvIO(t, kvHub(t))
 	_ = tree.Seed("docs/a.md", []byte("---\nformat: x/1\n---\n# A\n"))
 	if err := Apply(x, []Finding{opLog("no op log")}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: findings/checks is missing" {
-		t.Fatalf("with only a fault of SE known: %v; want a refusal, for no check of the tree ran", err)
-	}
-	if _, err := Whole(x, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	r, err := Blocking(x, []string{"docs/a.md"})

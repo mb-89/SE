@@ -78,7 +78,7 @@ func TestWritesTheDefaultSteps(t *testing.T) {
 // C4: Writes within the invariant: every step of the installed process carries its definition and no state; a gate
 // carries its gate state.
 func TestWritesWithinTheInvariantSteps(t *testing.T) {
-	r, fs := InstalledGuidance(Full)
+	r, fs := InstalledGuidance()
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}
@@ -89,7 +89,7 @@ func TestWritesWithinTheInvariantSteps(t *testing.T) {
 	within(t, steps)
 	for i, u := range r.Uses() {
 		s := steps[i]
-		if (s.State != "") != (u.Kind == "gate") || s.DefHash != u.DefHash || !slices.Equal(s.Owns, u.Owns) || !slices.Equal(s.Inputs, u.Inputs) {
+		if s.State != "" || s.DefHash != u.DefHash || !slices.Equal(s.Owns, u.Owns) || !slices.Equal(s.Inputs, u.Inputs) {
 			t.Errorf("%s = %+v, want no state and the use's inputs, owns and def_hash", s.ID, s)
 		}
 	}

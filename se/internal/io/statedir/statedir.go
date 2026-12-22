@@ -10,8 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -127,7 +129,7 @@ func (r *Real) Read(n string) ([]byte, error) {
 	if err := name(n); err != nil {
 		return nil, err
 	}
-	b, err := os.ReadFile(filepath.Join(r.dir, n))
+	b, err := files.ReadWhole(filepath.Join(r.dir, n))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, sio.ErrNotFound
 	}
@@ -157,6 +159,21 @@ func (r *Real) Delete(n string) error {
 		return sio.ErrNotFound
 	}
 	return err
+}
+
+// List gives the names of the files in the folder, sorted.
+func (r *Real) List() ([]string, error) {
+	es, err := os.ReadDir(r.dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range es {
+		if e.Type().IsRegular() {
+			out = append(out, e.Name())
+		}
+	}
+	return out, nil
 }
 
 // Fake is the door in memory.
@@ -209,6 +226,13 @@ func (f *Fake) Delete(n string) error {
 	}
 	delete(f.files, n)
 	return nil
+}
+
+// List: see Real.List.
+func (f *Fake) List() ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Sorted(maps.Keys(f.files)), nil
 }
 
 // Fail makes each later Write fail with err; nil heals the fake.

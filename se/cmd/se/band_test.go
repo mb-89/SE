@@ -55,7 +55,8 @@ func TestBandPartBeatsEachWorkspace(t *testing.T) {
 	}
 }
 
-// T2b (AB5.4, AB5 B2): in a foreign project the band part writes no feed.
+// T2b (AB5.4, AB5 B2): in a foreign project the band part writes no feed. The part looks again only after its first beat
+// is over, so at the second look the first one has written what it would.
 func TestBandPartSkipsAForeignProject(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
 	feeds := beats(make(chan statusbar.Feed, 8))
@@ -63,10 +64,13 @@ func TestBandPartSkipsAForeignProject(t *testing.T) {
 	_, b := live(t)
 	stop := beater(c, nil, func(string) (statusbar.Files, bool) { asked <- true; return feeds, false })("/work/other", busHub{b})
 	defer stop()
-	select {
-	case <-asked:
-	case <-time.After(2 * time.Second): // hang safety
-		t.Fatal("the part never looked at the project")
+	for look := 1; look <= 2; look++ {
+		select {
+		case <-asked:
+		case <-time.After(2 * time.Second): // hang safety
+			t.Fatalf("the part never looked at the project the time %d", look)
+		}
+		c.Advance(Beat)
 	}
 	select {
 	case f := <-feeds:

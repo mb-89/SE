@@ -149,3 +149,15 @@ func TestLongTableIsCut(t *testing.T) {
 		t.Errorf("%q", all)
 	}
 }
+
+// The bottom line is what a person reads first: it says that parts were not checked, with how many.
+func TestBottomLineSaysWhatIsNotWhole(t *testing.T) {
+	r := Report{Number: 1}
+	if got := BottomLine(r); strings.Contains(got, "not checked") {
+		t.Errorf("a whole report: %q", got)
+	}
+	r.NotChecked = []Missing{{What: "the commits", Why: "there is none", Remedy: "commit"}, {What: "the reach", Why: "no go", Remedy: "install go"}}
+	if got := BottomLine(r); !strings.HasSuffix(got, "2 parts were not checked.") {
+		t.Errorf("two parts not checked: %q", got)
+	}
+}

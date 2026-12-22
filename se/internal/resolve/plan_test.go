@@ -2,6 +2,7 @@ package resolve_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -238,5 +239,14 @@ func TestReloadKeepsOld(t *testing.T) {
 	good := project(t, "components:\n  se:\n    connect:\n      echo.last: echo/other\n      show.last: echo/other\n")
 	if got, errs = resolve.Reload(old, good, tinyNames(), ms); got == old || len(errs) > 0 {
 		t.Errorf("a good reload: new plan %v, errors %v", got != old, errs)
+	}
+}
+
+// A person who makes an error in se.yaml reads which line has it: the answer of a command shows the first line of a cause.
+func TestReadProjectNamesTheLine(t *testing.T) {
+	_, err := resolve.ReadProject([]byte("some plain words\n"))
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.Cause != "se.yaml does not read: line 1: the str `some pl...` does not fit here" {
+		t.Errorf("%v; want the line and the text", err)
 	}
 }

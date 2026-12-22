@@ -16,14 +16,11 @@ import (
 )
 
 // chapters1to4 loads chapters/kickoff.cue and chapters/1-4/ only, so files of other chapters do not count.
-func chapters1to4(t *testing.T) []process.Use { return loadChapters(t, "chapters/1-4/") }
-
-// loadChapters loads chapters/kickoff.cue and the given folders of chapters/, so files of other chapters do not count.
-func loadChapters(t *testing.T, dirs ...string) []process.Use {
+func chapters1to4(t *testing.T) []process.Use {
 	t.Helper()
 	fsys := fstest.MapFS{}
 	err := fs.WalkDir(processfiles.Chapters, "chapters", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || (p != "chapters/kickoff.cue" && !slices.ContainsFunc(dirs, func(d string) bool { return strings.HasPrefix(p, d) })) {
+		if err != nil || d.IsDir() || (p != "chapters/kickoff.cue" && !strings.HasPrefix(p, "chapters/1-4/")) {
 			return err
 		}
 		b, err := fs.ReadFile(processfiles.Chapters, p)
@@ -100,15 +97,15 @@ var rowField = map[string]string{"Suppliers": "suppliers", "Inputs": "inputs", "
 
 var modelHead = regexp.MustCompile(`^\| (\d+)\.(\d+) .* \| Step model: `)
 
-// boardModels gives the step model tables of chapters from to to: step id, then field, then the row's lines.
-func boardModels(t *testing.T, text string, from, to int) map[string]map[string][]string {
+// boardModels gives the step model tables of chapters 1 to 4: step id, then field, then the row's lines.
+func boardModels(t *testing.T, text string) map[string]map[string][]string {
 	t.Helper()
 	out := map[string]map[string][]string{}
 	var cur map[string][]string
 	for _, l := range strings.Split(text, "\n") {
 		if m := modelHead.FindStringSubmatch(l); m != nil {
 			cur = nil
-			if n, _ := strconv.Atoi(m[1]); n >= from && n <= to {
+			if n, _ := strconv.Atoi(m[1]); n >= 1 && n <= 4 {
 				cur = map[string][]string{}
 				out[m[1]+"."+m[2]] = cur
 			}
@@ -133,14 +130,18 @@ func boardModels(t *testing.T, text string, from, to int) map[string]map[string]
 	return out
 }
 
-// lines splits a cell at <br> and drops a leading "- " (PS1.3 C3).
+// lines splits a cell at <br> and drops a leading "- " (PS1.3 C3) and the full stop at the end.
 func lines(cell string) []string {
 	var out []string
 	for _, s := range strings.Split(cell, "<br>") {
-		out = append(out, strings.TrimPrefix(strings.TrimSpace(s), "- "))
+		out = append(out, bare(strings.TrimPrefix(strings.TrimSpace(s), "- ")))
 	}
 	return out
 }
+
+// bare gives the text with no full stop at its end: the export ends the items of a long list with one, the model
+// does not, and both say the same.
+func bare(s string) string { return strings.TrimSuffix(s, ".") }
 
 // fields gives a step model's rows by field name.
 func fields(m *process.StepModel) map[string][]string {
@@ -148,6 +149,13 @@ func fields(m *process.StepModel) map[string][]string {
 		"outputs": m.Outputs, "customers": m.Customers, "enablers": m.Enablers, "why": m.Why}
 	if m.Skip != nil {
 		out["skip"] = m.Skip
+	}
+	for f, ls := range out {
+		ls = slices.Clone(ls)
+		for i := range ls {
+			ls[i] = bare(ls[i])
+		}
+		out[f] = ls
 	}
 	return out
 }
@@ -181,7 +189,7 @@ func TestChapters1to4Resolve(t *testing.T) {
 // P-2 (the card): each row of each step model table is, line by line, in exactly one use's step model.
 func TestStepModelRowsInOneStep(t *testing.T) {
 	uses := chapters1to4(t)
-	tables := boardModels(t, export(t), 1, 4)
+	tables := boardModels(t, export(t))
 	for id, rows := range tables {
 		for f, want := range rows {
 			var in []string
