@@ -141,6 +141,9 @@ type VersionControl interface {
 	// Head gives the newest commit of ref, with no files: one commit, whatever the length of the history (VC1.5). A
 	// ref with no commit gives ErrNotFound.
 	Head(ref string) (Commit, error)
+	// Tip gives the ID alone of the commit that Head gives: for a branch or HEAD, Git's own files tell it. A ref with no
+	// commit gives ErrNotFound.
+	Tip(ref string) (id string, err error)
 	// Trailed gives the commits of ref and its ancestors that have a trailer with the key, newest first, each with its ID,
 	// its date and its trailers only: no file list is read. ref may be a range "a..b", the commits of b that a lacks. from says
 	// where the commits begin: for a range the commits outside it that it builds on, and each commit of the range with
@@ -158,6 +161,8 @@ type VersionControl interface {
 	Untracked() ([]string, error)
 	// Unmerged gives the files of a merge that Git could not join and that nobody has added since.
 	Unmerged() ([]string, error)
+	// Uncommitted gives what is not committed: the files that Git does not track, and the others that differ from HEAD.
+	Uncommitted() (untracked, changed []string, err error)
 	// Unpushed gives the ids of the commits of branch that base does not hold, oldest first: a commit base holds,
 	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
 	Unpushed(base, branch string) ([]string, error)

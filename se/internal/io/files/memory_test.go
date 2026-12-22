@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -420,5 +421,44 @@ func TestMemoryIsWrittenWhenItIsWorthIt(t *testing.T) {
 		if got := worth(c.opened, c.ago); got != c.want {
 			t.Errorf("%d files, %v after the last write: %v; want %v", c.opened, c.ago, got, c.want)
 		}
+	}
+}
+
+// paces is a clock that counts the waits of Keep, and ends each at once.
+type paces struct {
+	clock.Real
+	asked atomic.Int64
+}
+
+func (p *paces) After(d time.Duration) <-chan time.Time {
+	if d != keepPace {
+		return p.Real.After(d)
+	}
+	p.asked.Add(1)
+	now := make(chan time.Time, 1)
+	now <- p.Now()
+	return now
+}
+
+// Keep wakes for the files that enter, and then no more: an idle daemon has nothing to write.
+func TestRealKeepSleepsUntilAFileEnters(t *testing.T) {
+	top, f := project(t)
+	dir, c := t.TempDir(), &paces{}
+	m := NewMemory()
+	defer m.Keep(dir, "files.gob", top, nil, c)()
+	if _, err := m.read(f, false); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(dir, "files.gob")); err == nil {
+			break
+		}
+		if time.Now().After(end) { // a hang guard only
+			t.Fatal("Keep did not write the memory")
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	if n := c.asked.Load(); n > 3 {
+		t.Errorf("%d waits for one file; want 3 at most", n)
 	}
 }
