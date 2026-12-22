@@ -1,5 +1,71 @@
+diff --git a/README.md b/README.md
+index 87af4629..ffbc6136 100644
+--- a/README.md
++++ b/README.md
+@@ -14,7 +14,17 @@ se/RUNME.cmd showcase
+ ```
+ ## Who it is for
+ 
+-People who build software with Claude Code or GitHub Copilot, and who want the agent to work to a method. The method: requirements, design and tests before code.
++People who build software with Claude Code or GitHub Copilot, and who want the agent to work to a method. The method: first what must be true, then a test of it, then the code.
++
++## The method in three steps
++
++1. **need**: the agent asks you once, and writes what must be true in `docs/need.md`. Each line has an example.
++2. **red**: it writes a test for each line in `tests/`. The tests must fail, as the code is not there yet.
++3. **build**: it writes the code until every test passes.
++
++`se new <name>` starts a project; `se new` alone makes the repository you are in an SE project. `se state` names the next step,
++and `se need`, `se red` and `se build` end one. A later wish goes through the same three steps. You may change a line of
++`docs/need.md` by hand: the agent brings the tests and the code in line.
+ 
+ ## Further reading
+ 
+diff --git a/se/cmd/se/items.go b/se/cmd/se/items.go
+index d1db875c..cb825e46 100644
+--- a/se/cmd/se/items.go
++++ b/se/cmd/se/items.go
+@@ -17,6 +17,7 @@ import (
+ 	"se/internal/process"
+ 	"se/internal/resolve"
+ 	"se/internal/settings"
++	wstate "se/internal/work/state"
+ )
+ 
+ // itemsPart is the part of the daemon that runs the item index in each workspace it opens (IT1.1, IT1.2): it answers
+@@ -64,17 +65,15 @@ func startItems(env map[string]string, top string, h sio.Hub, daemon bool) func(
+ // followSteps says of a path whether a step of the process owns it, as steps/resolved is now: the state of the steps
+ // follows these files, whatever their kind. stop ends it.
+ func followSteps(p sio.HubPort) (owned func(path string) bool, stop func()) {
+-	var owners atomic.Pointer[files.Owners]
++	var steps atomic.Pointer[[]wstate.Step]
+ 	set := func(v sio.Value) {
+-		o := files.Owners{}
++		var ss []wstate.Step
+ 		for _, m := range v.Messages {
+ 			if s, ok := m.(*msg.Step); ok {
+-				for _, q := range s.Owns {
+-					o[q] = s.ID
+-				}
++				ss = append(ss, wstate.Step{ID: s.ID, Owns: s.Owns})
+ 			}
+ 		}
+-		owners.Store(&o)
++		steps.Store(&ss)
+ 	}
+ 	stop, err := p.Watch("steps/resolved", set)
+ 	if err != nil {
+@@ -82,7 +81,7 @@ func followSteps(p sio.HubPort) (owned func(path string) bool, stop func()) {
+ 	}
+ 	v, _ := p.Read("steps/resolved")
+ 	set(v)
+-	return func(path string) bool { return owners.Load().Owner(path) != "" }, stop
++	return func(path string) bool { return wstate.Owned(*steps.Load(), path) }, stop
+ }
+ 
+ // lateStore is the state folder dir, made at the first read or write: a process that never asks the index makes none.
 diff --git a/se/internal/agent/agents/se.md b/se/internal/agent/agents/se.md
-index 6590b1b7..13353c1c 100644
+index 6590b1b7..e6b81edc 100644
 --- a/se/internal/agent/agents/se.md
 +++ b/se/internal/agent/agents/se.md
 @@ -2,66 +2,53 @@
@@ -38,8 +104,8 @@ index 6590b1b7..13353c1c 100644
 +   line `Test command: <command>`. Write only what the person said or accepted. Do not wait for a second yes.
 +3. Red. Write in `tests/` one test or more per line, with its number in the name (`test_r1_...`). Then
 +   `se need && se red`: SE checks both, runs the tests, which must fail now, and commits.
-+4. Build. Write in `src/` the least code that turns the tests green, and nothing that no line asks for. Then `se build`:
-+   SE runs the tests and commits.
++4. Build. Write in `src/`, or where the project keeps its code, the least code that turns the tests green, and nothing
++   that no line asks for. Then `se build`: SE runs the tests and commits.
 +5. Run each new example on the real program, with files as the person has them. Then stop. Answer with the lines of the
 +   need that are new or changed, and what came out. Name what you still assume, and the one thing you need, if any.
  
@@ -127,6 +193,19 @@ index 9198a7fa..762631ab 100644
  		t.Error("agent file has no line that says the identity when the session start asks for it")
  	}
  }
+diff --git a/se/internal/app/app.go b/se/internal/app/app.go
+index 989d3b26..651fe4c8 100644
+--- a/se/internal/app/app.go
++++ b/se/internal/app/app.go
+@@ -361,7 +361,7 @@ func usage(x sio.IO, name string) cli.Answer {
+ 	model, _ := state.Model(x.Files) // old found name in the model
+ 	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == name })
+ 	s := model[i]
+-	return cli.Result("usage: se " + name + "\nstep " + s.Label() + ": write " + strings.Join(s.Owns, ", ") + ", then se " + name)
++	return cli.Result("usage: se " + name + "\nstep " + s.Label() + ": write " + state.Places(s) + ", then se " + name)
+ }
+ 
+ // results name the kind of an answer in the op log.
 diff --git a/se/internal/app/app_test.go b/se/internal/app/app_test.go
 index f1a8a300..f6aed534 100644
 --- a/se/internal/app/app_test.go
@@ -189,10 +268,10 @@ index fca3ae1f..a9fc01f6 100644
  		for _, m := range inText.FindAllStringSubmatch(text, -1) {
 diff --git a/se/internal/app/small_test.go b/se/internal/app/small_test.go
 new file mode 100644
-index 00000000..b4f665d9
+index 00000000..1d07bc73
 --- /dev/null
 +++ b/se/internal/app/small_test.go
-@@ -0,0 +1,257 @@
+@@ -0,0 +1,288 @@
 +package app
 +
 +import (
@@ -286,14 +365,11 @@ index 00000000..b4f665d9
 +func TestSmallProcessRefusesEmptyOutputs(t *testing.T) {
 +	x, write, tests := small(t)
 +	tests(1, "Ran 1 test in 0.000s\nFAILED (failures=1)")
-+	good := map[string]string{"docs/need.md": goodNeed, "tests/test_dupes.py": goodTest, "src/dupes.py": goodCode}
++	good := map[string]string{"docs/need.md": goodNeed, "tests/test_dupes.py": goodTest}
 +	for _, s := range []struct{ id, path, names string }{
 +		{"need", "docs/need.md", "docs/need.md"},
-+		{"red", "tests/test_dupes.py", "tests/"}, {"build", "src/dupes.py", "src/"},
++		{"red", "tests/test_dupes.py", "tests/"},
 +	} {
-+		if s.id == "build" {
-+			tests(0, "Ran 2 tests in 0.001s\nOK")
-+		}
 +		before := green(t, x)
 +		for _, junk := range []string{"{}", "x", "TODO\n", "# TODO\n\ntbd\n"} {
 +			write(s.path, junk)
@@ -404,10 +480,44 @@ index 00000000..b4f665d9
 +		}
 +	}
 +	write("src/dupes.py", goodCode)
-+	write("stray.txt", "a file of no step")
 +	tests(0, "Ran 2 tests in 0.001s\nOK")
-+	if code, _, errs := run(x, "", "build"); code != 2 || !strings.Contains(errs, "stray.txt is outside") {
-+		t.Errorf("a file of no step: %d %q", code, errs)
++	if code, _, errs := run(x, "", "build"); code != 0 {
++		t.Errorf("build: %q", errs)
++	}
++}
++
++// An existing project keeps its code where it is: the build takes a change of any file that no other step and no part of
++// SE keeps, and the steps before it leave that change alone.
++func TestAnExistingProjectKeepsItsPlaces(t *testing.T) {
++	x, write, tests := small(t)
++	write("app.py", "print(1)\n")
++	write("lib/a.go", "package lib\n")
++	if _, err := x.VCS.Commit("the project before SE", nil, []string{"app.py", "lib/a.go"}); err != nil {
++		t.Fatal(err)
++	}
++	write("docs/need.md", goodNeed)
++	write("app.py", "print(2)\n")
++	if code, out, errs := run(x, "", "need"); code != 0 || !strings.Contains(out, "left for their own steps: app.py") {
++		t.Fatalf("se need: %d %q %q", code, out, errs)
++	}
++	write("tests/test_dupes.py", goodTest)
++	tests(0, "Ran 2 tests in 0.001s\nOK")
++	if code, _, errs := run(x, "", "red"); code != 2 || !strings.Contains(errs, "se step done red --reason") {
++		t.Errorf("tests of what the program did before: %d %q", code, errs)
++	}
++	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=1)")
++	run(x, "", "red")
++	tests(0, "Ran 2 tests in 0.001s\nOK")
++	write("lib/b.go", "package lib\n")
++	if code, out, errs := run(x, "", "build"); code != 0 || !strings.Contains(out, "(2 files)") {
++		t.Errorf("se build: %d %q %q", code, out, errs)
++	}
++	if got := green(t, x); !slices.Equal(got, []string{"need", "red", "build"}) {
++		t.Errorf("green: %v", got)
++	}
++	write("lib/b.go", "package lib // changed\n")
++	if got := green(t, x); !slices.Equal(got, []string{"need", "red"}) {
++		t.Errorf("after a change of the code: %v", got)
 +	}
 +}
 +
@@ -572,6 +682,83 @@ index 9e4fdb7b..af0bb1ff 100644
  	}
  	for rule := range levels() {
  		if e, ok := Expectation(rule); !ok || strings.TrimSpace(e) == "" {
+diff --git a/se/internal/checks/modules_yaml_test.go b/se/internal/checks/modules_yaml_test.go
+index d21e3ffb..0c702caf 100644
+--- a/se/internal/checks/modules_yaml_test.go
++++ b/se/internal/checks/modules_yaml_test.go
+@@ -42,7 +42,7 @@ func TestProcessNoFormatLine(t *testing.T) {
+ // The rules that read modules.yaml tell with the answer that they did not run, once per run; a file that does not read
+ // stops the check: "0 findings" would be false.
+ func TestMissingModulesAreSaid(t *testing.T) {
+-	x := ruleWorld(t, map[string]string{"a/a.go": "package a // traces: s\n", "a/b.go": "package a // traces: s\n"})
++	x := ruleWorld(t, map[string]string{"a/a.go": "// serves: Q9\npackage a\n", "a/b.go": "// serves: Q9\npackage a\n"})
+ 	a := Check(x, []string{"--all"})
+ 	if a.Kind != cli.Done || len(a.Warnings) != 1 ||
+ 		a.Warnings[0].Cause != "mod-001, tst-003 not checked: modules.yaml is missing" || a.Warnings[0].Remedy == "" {
+diff --git a/se/internal/checks/owner_test.go b/se/internal/checks/owner_test.go
+index 0906bf5d..6c62db88 100644
+--- a/se/internal/checks/owner_test.go
++++ b/se/internal/checks/owner_test.go
+@@ -232,7 +232,7 @@ func (w *owned) tree() []string {
+ // IT1.6: a change of the settings, the modules or what Git ignores makes the owner check the whole tree again; a write of
+ // the same bytes does not. After lost events it finds what changed.
+ func TestOwnerReadsTheTreeAgain(t *testing.T) {
+-	w := newOwned(t, map[string]string{"docs/a.md": "[gone](gone.md)\n", "src/f.go": "package src\n", "docs/b.md": "B.\n"})
++	w := newOwned(t, map[string]string{"docs/a.md": "[gone](gone.md)\n", "src/f.go": "// serves: Q9\npackage src\n", "docs/b.md": "B.\n"})
+ 	if got := w.open(); !slices.Equal(got, []string{"doc-001 docs/a.md", "trc-001 src/f.go"}) {
+ 		t.Fatalf("at the start: %v", got)
+ 	}
+diff --git a/se/internal/checks/rules.go b/se/internal/checks/rules.go
+index 81d1a465..d9b6854f 100644
+--- a/se/internal/checks/rules.go
++++ b/se/internal/checks/rules.go
+@@ -124,7 +124,7 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+ 		return in
+ 	}
+ 	if code && to == nil {
+-		if inModule() {
++		if inModule() || t.stepTraces(p) {
+ 			return nil
+ 		}
+ 		return []Finding{{Cause: p + " has no serves line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"}}
+@@ -148,6 +148,14 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+ 	return []Finding{{Cause: cause, Remedy: remedy}}
+ }
+ 
++// stepTraces says whether a step of the process checks the trace of p: its tests name each line of the need, and its
++// code passes them. A project with modules of its own traces by them.
++func (t *checkRun) stepTraces(p string) bool {
++	s, ok := state.Owner(t.steps(), p)
++	return ok && slices.ContainsFunc(s.Holds, func(h state.Hold) bool { return h.Tests != "" }) &&
++		len(t.modules("")) == 0 && len(t.elements()) == 0
++}
++
+ // tracesOf gives the name of the item or the code file p and what it traces to; a name of "" when p needs no trace. A
+ // code file with no serves line has none (nil).
+ func tracesOf(p string, b []byte) (name string, to []string) {
+diff --git a/se/internal/checks/rules_test.go b/se/internal/checks/rules_test.go
+index a5911e58..b2caebcb 100644
+--- a/se/internal/checks/rules_test.go
++++ b/se/internal/checks/rules_test.go
+@@ -90,6 +90,18 @@ func TestTraces(t *testing.T) {
+ 	}
+ }
+ 
++// trc-001: the steps of the installed process trace the code and the tests of a project with no modules by the lines of the
++// need. A wrong serves line is a finding there too.
++func TestTracesOfTheInstalledProcess(t *testing.T) {
++	x := ruleWorld(t, map[string]string{"docs/need.md": "- R1 It adds | example: 2 3 -> 5\n", "tests/test_a.py": "def test_r1_adds(): pass\n",
++		"src/a.py": "x = 1\n", "b.py": "# serves: Q9\nx = 1\n"})
++	for p, want := range map[string]string{"tests/test_a.py": "", "src/a.py": "", "b.py": "trc-001:b.py serves nothing (no item Q9)"} {
++		if got := rulesOf(t, x, p); got != want {
++			t.Errorf("%s: %q, want %q", p, got, want)
++		}
++	}
++}
++
+ // trc-001: a text that only mentions an ID defines no item: a row of a list of removed items or of bugs, a heading that
+ // starts like an ID, an example in a code fence. A facet is known when the text of its item names it.
+ func TestMentionIsNoItem(t *testing.T) {
 diff --git a/se/internal/guidance/context.go b/se/internal/guidance/context.go
 index 8e80beca..aba7cfcd 100644
 --- a/se/internal/guidance/context.go
@@ -737,10 +924,10 @@ index 00ff4951..f0b6643a 100644
  
  type Trace struct {
 diff --git a/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml b/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml
-index e1ba3238..de789a4b 100644
+index e1ba3238..28432c8e 100644
 --- a/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml
 +++ b/se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml
-@@ -1738,6 +1738,11 @@
+@@ -1738,15 +1738,20 @@
            - next
          text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
          topic: step
@@ -752,12 +939,23 @@ index e1ba3238..de789a4b 100644
        - kind: topic
          see:
            - next
+-        text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
++        text: SE's process has three steps. need holds what must be true, a line with an example each, in docs/need.md. red holds the tests of those lines in tests/, which fail first. build is the code that makes them pass. The end of a step, se and its name, checks its output, commits it and names the next step. A change of finished work goes through the same three steps.
+         topic: how a step works
+       - kind: term
+         see:
+           - cockpit
+-        text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
++        text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note. SE's own process has no gate; a process of your project, in process/, may have some.
+         topic: gate review
+       - kind: term
+         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
 @@ -2008,7 +2013,7 @@
          name: shell.unparsed
          remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
      title: Process steps
 -  hash: 966995c9dedb
-+  hash: be7c2931747e
++  hash: fcabbf6915fa
    path: se/internal/process/module.yaml
    template: manifest/1
    type: item
@@ -898,10 +1096,10 @@ index da2dc0d6..36f22a80 100644
  const modeled = `package model
  
 diff --git a/se/internal/process/module.yaml b/se/internal/process/module.yaml
-index 4120235b..58f1b9fd 100644
+index 4120235b..d9e40ded 100644
 --- a/se/internal/process/module.yaml
 +++ b/se/internal/process/module.yaml
-@@ -117,6 +117,10 @@ help:
+@@ -117,13 +117,17 @@ help:
      kind: term
      text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
      see: [next]
@@ -911,7 +1109,16 @@ index 4120235b..58f1b9fd 100644
 +    see: [next]
    - topic: how a step works
      kind: topic
-     text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
+-    text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
++    text: SE's process has three steps. need holds what must be true, a line with an example each, in docs/need.md. red holds the tests of those lines in tests/, which fail first. build is the code that makes them pass. The end of a step, se and its name, checks its output, commits it and names the next step. A change of finished work goes through the same three steps.
+     see: [next]
+   - topic: gate review
+     kind: term
+-    text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
++    text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note. SE's own process has no gate; a process of your project, in process/, may have some.
+     see: [cockpit]
+   - topic: DSM
+     kind: term
 diff --git a/se/internal/process/steps.go b/se/internal/process/steps.go
 index 46d7465f..f9190883 100644
 --- a/se/internal/process/steps.go
@@ -943,19 +1150,44 @@ index 46d7465f..f9190883 100644
  // ModelFile says whether the path p of the project is a file of its process model.
  func ModelFile(p string) bool { return path.Dir(p) == ModelDir && path.Ext(p) == ".cue" }
  
+diff --git a/se/internal/state/change.go b/se/internal/state/change.go
+index e40c943d..81038ba9 100644
+--- a/se/internal/state/change.go
++++ b/se/internal/state/change.go
+@@ -10,6 +10,7 @@ import (
+ 	"se/internal/api"
+ 	"se/internal/cli"
+ 	sio "se/internal/io"
++	wstate "se/internal/work/state"
+ )
+ 
+ const (
+@@ -71,7 +72,11 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
+ 		}
+ 		var dirs []string
+ 		for _, s := range model {
+-			dirs = append(dirs, s.Owns...)
++			for _, o := range s.Owns {
++				if o != wstate.Rest && !strings.HasPrefix(o, "!") { // the code holds no items
++					dirs = append(dirs, o)
++				}
++			}
+ 		}
+ 		all, err := items(x.Files, dirs)
+ 		if err != nil {
 diff --git a/se/internal/state/checkpoint.go b/se/internal/state/checkpoint.go
-index bdacf02e..9df5330e 100644
+index 58338202..3e625a1b 100644
 --- a/se/internal/state/checkpoint.go
 +++ b/se/internal/state/checkpoint.go
-@@ -2,6 +2,7 @@ package state
- 
+@@ -3,6 +3,7 @@ package state
  import (
+ 	"errors"
  	"fmt"
 +	"regexp"
  	"slices"
+ 	"strconv"
  	"strings"
- 
-@@ -10,14 +11,15 @@ import (
+@@ -12,14 +13,15 @@ import (
  	"se/internal/io/releases"
  	"se/internal/io/vcs"
  	"se/internal/vc"
@@ -974,33 +1206,44 @@ index bdacf02e..9df5330e 100644
  // step's inputs, C42). Only E2 commits, on the work branch. A step commits and never pushes, a gate step neither:
  // the gate's bless pushes (DEC-U82, VC2.3).
  func CommitStep(x sio.IO, stepID string) cli.Answer {
-@@ -29,24 +31,42 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
+@@ -31,8 +33,14 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
  	if err != nil {
- 		return cli.Refuse(err.Error(), "run se "+stepID+" in a Git repository with a commit")
+ 		return cli.Refuse(err.Error(), "run se "+stepID+" in a Git repository")
  	}
 +	var mine, later []string // the files of this step, and those of other steps: each step commits its own
  	for _, p := range changed {
--		if !step.owned(p) && !elementOnly(model, p) {
-+		switch _, other := Owner(model, p); {
-+		case step.owned(p) || elementOnly(model, p):
+ 		if step.owned(p) || elementOnly(model, p) {
 +			mine = append(mine, p)
-+		case other:
++			continue
++		}
++		if _, other := Owner(model, p); other {
 +			later = append(later, p)
-+		default:
- 			return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, ownerOf(x.Files, model, p)),
- 				"checkpoint it with its own step, or move it into "+strings.Join(step.Owns, ", "))
+ 			continue
  		}
+ 		owner, fix := ownerOf(x.Files, p), "commit it with git (git add "+word(p)+", then git commit)"
+@@ -40,13 +48,10 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
+ 			fix = "commit its removal with git (git commit -- " + word(p) + ")"
+ 		}
+ 		fix += ", then se " + step.ID
+-		if other := theOther(model, p); other != nil { // its step would refuse this one's files
+-			owner = "step " + other.ID
+-			fix = "git stash push -u -- " + strings.Join(ofOthers(x.Files, model, step, changed), " ") + ", se " + step.ID + ", git stash pop, then se " + other.ID
+-		}
+ 		return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, owner), fix)
  	}
 -	if len(changed) == 0 {
--		fix := "write the step's output in " + strings.Join(step.Owns, ", ")
 +	changed = mine
 +	if !slices.ContainsFunc(changed, step.owned) {
-+		fix := "write the step's output in " + Places(step)
- 		if st, err := ReadStatus(x); err == nil && slices.Contains(st.Done, step.ID) { // done before: its output may still hold
- 			fix += `; if the output still holds after its input changed: se step done ` + step.ID + ` --reason "<why>"`
+ 		held, err := held(x.VCS, step)
+ 		switch {
+ 		case err != nil:
+@@ -55,13 +60,24 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
+ 			return cli.Refuse("nothing to commit: the output of step "+step.ID+" is committed already",
+ 				`if it holds: se step done `+step.ID+` --reason "<why>"`)
  		}
- 		return cli.Refuse("step "+step.ID+" has no output; nothing committed", fix)
- 	}
+-		return cli.Refuse("step "+step.ID+" has no output; nothing committed", "write the step's output in "+strings.Join(step.Owns, ", "))
++		return cli.Refuse("step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
++	}
 +	if a := says(x, step); a != nil {
 +		return *a
 +	}
@@ -1011,7 +1254,7 @@ index bdacf02e..9df5330e 100644
 +	ran, a := runTests(x, step)
 +	if a != nil {
 +		return *a
-+	}
+ 	}
  	_, hash, err := Inputs(x.Files, model, step)
  	if err != nil {
  		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
@@ -1021,14 +1264,18 @@ index bdacf02e..9df5330e 100644
  	if err != nil {
  		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
  	}
-@@ -54,7 +74,143 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
+@@ -69,35 +85,146 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
  	if len(changed) == 1 {
  		n = "1 file"
  	}
 -	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
 +	return cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(later)}, append(touched, after(x)...)...), "\n"))
-+}
-+
+ }
+ 
+-// theOther gives the step that owns p, nil for none.
+-func theOther(model []Step, p string) *Step {
+-	if i := slices.IndexFunc(model, func(s Step) bool { return s.owned(p) }); i >= 0 {
+-		return &model[i]
 +// notMine names the changed files of other steps that a checkpoint left for their own.
 +func notMine(later []string) string {
 +	if len(later) == 0 {
@@ -1091,13 +1338,18 @@ index bdacf02e..9df5330e 100644
 +			return append(trailer, sio.Trailer{Key: "SE-Reason", Value: "the tests changed after the build and pass"}), nil
 +		}
 +		return refuse("the tests pass before the build, so they show nothing: "+command,
-+			"make each test check what the program does, with no code in place of the build")
++			"add a test of what the program does not do yet; where every test is of what an older program does already, commit them with git"+
++				" and end the step with se step done "+step.ID+` --reason "<why>"; else write no code before the tests`)
 +	case want == "fail" && brokenTest.MatchString(out):
 +		return refuse("the tests fail for the wrong reason, an error in the test code itself: "+command+tail, "repair the test")
-+	}
+ 	}
+-	return nil
 +	return trailer, nil
-+}
-+
+ }
+ 
+-// ofOthers gives the changed files of the other steps as the words of a command. git stash takes no name of a file that is
+-// gone from the index too, so such a file goes with the owned folder that held it.
+-func ofOthers(f sio.Files, model []Step, step Step, changed []string) []string {
 +// What the output of the common test runners says when no test ran, when some did, and when the test code is broken.
 +var (
 +	noTests   = regexp.MustCompile(`(?i)\bran 0 tests|no tests? (ran|found|were run|to run)|collected 0 items|\[no test files\]|\b0 passing|^1\.\.0|# tests 0\b`)
@@ -1142,31 +1394,44 @@ index bdacf02e..9df5330e 100644
 +	return "; a change starts at the first step it touches: change " + Places(st.Model[0]) + ", then se " + st.Model[0].ID
 +}
 +
-+// Places names the owned paths of a step for a reader: a long list, as that of the code, by its first path.
++// Places names the owned paths of a step for a reader.
 +func Places(s Step) string {
-+	if len(s.Owns) <= 3 {
-+		return strings.Join(s.Owns, ", ")
++	if slices.Contains(s.Owns, wstate.Rest) {
++		return "the code (in a new project in src/)"
 +	}
-+	return s.Owns[0] + " (and " + s.Owns[1] + " and the project files of your language at the top)"
++	return strings.Join(s.Owns, ", ")
 +}
 +
 +// HoldLines gives what the output of the step must hold, a line per thing.
 +func HoldLines(s Step) []string {
-+	var out []string
+ 	var out []string
+-	for _, p := range changed {
+-		other := theOther(model, p)
+-		if other == nil || step.owned(p) {
+-			continue
 +	for _, h := range s.Holds {
-+		out = append(out, "  "+h.In+" must have "+wstate.Asks(h))
++		if h.In != wstate.Rest {
++			out = append(out, "  "+h.In+" must have "+wstate.Asks(h))
+ 		}
+-		if gone(f, p) {
+-			p = other.ownerOf(p)
 +		switch h.Tests {
 +		case "fail":
 +			out = append(out, "  se "+s.ID+" runs the test command; the tests must fail now, as the code is not there")
 +		case "pass":
 +			out = append(out, "  se "+s.ID+" runs the test command; every test must pass")
-+		}
-+	}
+ 		}
+-		out = append(out, word(p))
+ 	}
+-	folders := slices.DeleteFunc(slices.Clone(out), func(p string) bool { return !strings.HasSuffix(p, "/") })
+-	return slices.Compact(slices.DeleteFunc(out, func(p string) bool { // the folder takes it already
+-		return slices.ContainsFunc(folders, func(d string) bool { return p != d && strings.HasPrefix(p, d) })
+-	}))
 +	return out
  }
  
- // trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
-@@ -111,10 +267,12 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
+ func gone(f sio.Files, p string) bool {
+@@ -186,10 +313,12 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
  	if err != nil {
  		return "no branch is checked out (" + vcs.Line(err) + ")", work, true
  	}
@@ -1174,13 +1439,13 @@ index bdacf02e..9df5330e 100644
 +	def, remote, err := g.DefaultBranch()
  	switch {
  	case err != nil:
- 		return vcs.Line(err), "name it with git config init.defaultBranch <branch>", true
+ 		return vcs.Line(err), NameDefault, true
 +	case remote == "" && cur == def:
 +		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
  	case cur == def:
  		return def + " is the default branch; only se push writes it", work, true
  	}
-@@ -126,7 +284,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
+@@ -201,7 +330,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
  // file outside the step's owned paths is refused, also one in a path an element owns (process/, .gitignore): it
  // may be the person's own file. The project settings file is never one: only se config commits it (C04).
  func elementOnly(model []Step, p string) bool {
@@ -1189,18 +1454,26 @@ index bdacf02e..9df5330e 100644
  		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
  		return false
  	}
-@@ -157,6 +315,9 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
+@@ -227,13 +356,16 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
  	if refused != nil {
  		return *refused
  	}
 +	if a := says(x, step); a != nil {
 +		return *a
 +	}
- 	held := false
- 	if c, err := x.VCS.Head("HEAD"); err == nil {
- 		if held, err = holds(x.VCS, c.ID, step); err != nil {
+ 	held, err := held(x.VCS, step)
+ 	if err != nil {
+ 		return cli.Fail("cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+ 	}
+ 	if !held {
+ 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
+-			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
++			"write the step's output in "+Places(step)+" and commit it with se "+id)
+ 	}
+ 	_, hash, err := Inputs(x.Files, model, step)
+ 	if err != nil {
 diff --git a/se/internal/state/checkpoint_test.go b/se/internal/state/checkpoint_test.go
-index 6327a269..685ed64b 100644
+index 9415f519..118b7bbe 100644
 --- a/se/internal/state/checkpoint_test.go
 +++ b/se/internal/state/checkpoint_test.go
 @@ -1,6 +1,7 @@
@@ -1268,6 +1541,79 @@ index 6327a269..685ed64b 100644
  	if _, err := g.CommitAll("start", false); err != nil {
  		t.Fatal(err)
  	}
+@@ -179,17 +186,11 @@ func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
+ func TestCheckpointNamesAWayOn(t *testing.T) {
+ 	x, tree, g := project(t, "work")
+ 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+-	for p, want := range map[string]string{
+-		"docs/other.md":      "commit it with git (git add docs/other.md, then git commit), then se kickoff",
+-		"ch6/contracts.json": "git stash push -u -- ch6/contracts.json, se kickoff, git stash pop, then se 6.1",
+-	} {
+-		_ = tree.Seed(p, []byte("x\n"))
+-		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || a.Note.Remedy != want {
+-			t.Errorf("%s: %+v; want the remedy %q", p, a.Note, want)
+-		}
+-		tree.Delete(p)
+-	}
++	const want = "commit it with git (git add docs/other.md, then git commit), then se kickoff"
+ 	_ = tree.Seed("docs/other.md", []byte("x\n"))
++	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || a.Note.Remedy != want {
++		t.Errorf("%+v; want the remedy %q", a.Note, want)
++	}
+ 	if _, err := g.Commit("docs", nil, []string{"docs/other.md"}); err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -198,17 +199,35 @@ func TestCheckpointNamesAWayOn(t *testing.T) {
+ 	}
+ }
+ 
+-// The commands of the remedy take what there is: a name with a space, a removed file (git add takes no removal that is
+-// staged), and every file of other steps in one stash, for git stash pop gives back one.
++// The changed files of other steps wait for the end of their own, a removed one too: this step commits its own alone.
++func TestCheckpointLeavesTheFilesOfOtherSteps(t *testing.T) {
++	x, tree, g := project(t, "work")
++	_ = tree.Seed("ch6/designs/a.md", []byte("x\n"))
++	if _, err := g.Commit("before", nil, []string{"ch6/designs/a.md"}); err != nil {
++		t.Fatal(err)
++	}
++	tree.Delete("ch6/designs/a.md")
++	for _, p := range []string{"ch6/contracts.json", "ch6/designs/b.md", "ch6/goals.md"} {
++		_ = tree.Seed(p, []byte("x\n"))
++	}
++	a := CommitStep(x, "kickoff")
++	if a.Kind != cli.Done || !strings.Contains(a.Result, "(1 file); left for their own steps: ch6/contracts.json, ch6/designs/a.md, ch6/designs/b.md") {
++		t.Errorf("%+v", a)
++	}
++	if left, err := g.Changed("HEAD"); err != nil || len(left) != 3 {
++		t.Errorf("still changed: %v %v", left, err)
++	}
++}
++
++// The commands of the remedy take what there is: a name with a space, and a removed file (git add takes no removal that is
++// staged).
+ func TestCheckpointNamesCommandsThatWork(t *testing.T) {
+ 	for name, c := range map[string]struct {
+ 		was, now []string
+ 		want     string
+ 	}{
+-		"a space":           {nil, []string{"docs/my notes.md"}, `commit it with git (git add "docs/my notes.md", then git commit), then se kickoff`},
+-		"removed":           {[]string{"docs/a.md"}, nil, "commit its removal with git (git commit -- docs/a.md), then se kickoff"},
+-		"two other steps":   {nil, []string{"ch6/contracts.json", "ch6/designs/a.md"}, "git stash push -u -- ch6/contracts.json ch6/designs/a.md, se kickoff, git stash pop, then se 6.1"},
+-		"renamed elsewhere": {[]string{"ch6/designs/a.md"}, []string{"ch6/designs/b.md"}, "git stash push -u -- ch6/designs/, se kickoff, git stash pop, then se 6.2"},
++		"a space": {nil, []string{"docs/my notes.md"}, `commit it with git (git add "docs/my notes.md", then git commit), then se kickoff`},
++		"removed": {[]string{"docs/a.md"}, nil, "commit its removal with git (git commit -- docs/a.md), then se kickoff"},
+ 	} {
+ 		x, tree, g := project(t, "work")
+ 		for _, p := range c.was {
+@@ -277,7 +296,7 @@ func TestCheckpointBeforeTheFirstCommit(t *testing.T) {
+ 	if st, err := ReadStatus(x); err != nil || !slices.Equal(st.Changed["kickoff"], []string{"ch6/goals.md"}) {
+ 		t.Errorf("%+v %v", st.Changed, err)
+ 	}
+-	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || a.Note.Remedy != "commit it with git (git add se.yaml, then git commit), then se kickoff" {
++	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || a.Note.Remedy != "commit it with git (git add "+fivesteps.Path+", then git commit), then se kickoff" {
+ 		t.Errorf("%+v", a)
+ 	}
+ }
 diff --git a/se/internal/state/config_test.go b/se/internal/state/config_test.go
 index e26ee840..f087f543 100644
 --- a/se/internal/state/config_test.go
@@ -1502,10 +1848,18 @@ index 00000000..0f37c3d6
 +	return "tests: " + strings.Join(at, ", ")
 +}
 diff --git a/se/internal/state/model.go b/se/internal/state/model.go
-index 708aac65..abcff3f8 100644
+index 708aac65..2ad98672 100644
 --- a/se/internal/state/model.go
 +++ b/se/internal/state/model.go
-@@ -21,17 +21,21 @@ const (
+@@ -12,6 +12,7 @@ import (
+ 	sio "se/internal/io"
+ 	"se/internal/msg"
+ 	"se/internal/process"
++	wstate "se/internal/work/state"
+ )
+ 
+ // processDir holds a project's own process: its .cue files, in the form of the installed process (ST1.9, PS1.1).
+@@ -21,17 +22,21 @@ const (
  	ModelPath = processDir + "/"
  )
  
@@ -1536,7 +1890,23 @@ index 708aac65..abcff3f8 100644
  }
  
  // Title is the step's name, or "" when the name is the id in another letter case: the user reads that word once.
-@@ -134,7 +138,7 @@ func steps(m *process.Model) []Step {
+@@ -59,14 +64,7 @@ func Owner(model []Step, p string) (Step, bool) {
+ func (s Step) owned(p string) bool { return s.ownerOf(p) != "" }
+ 
+ // ownerOf gives the owned path of the step that holds p, or "".
+-func (s Step) ownerOf(p string) string {
+-	for _, o := range s.Owns {
+-		if p == o || (strings.HasSuffix(o, "/") && strings.HasPrefix(p, o)) {
+-			return o
+-		}
+-	}
+-	return ""
+-}
++func (s Step) ownerOf(p string) string { return wstate.PathOf(s.Owns, p) }
+ 
+ // Model is the process model (C42): the project's process, the .cue files directly in process/ (ST1.9), else the
+ // process of the installation. Both are CUE, read by the process element's loader (PS1.1).
+@@ -134,7 +132,7 @@ func steps(m *process.Model) []Step {
  	var out []Step
  	for _, u := range m.Uses() {
  		out = append(out, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
@@ -1585,7 +1955,7 @@ index fe131f75..94c74da1 100644
 -	}
 -}
 diff --git a/se/internal/state/new.go b/se/internal/state/new.go
-index a35a79c0..707d5681 100644
+index e3f92b96..21e61262 100644
 --- a/se/internal/state/new.go
 +++ b/se/internal/state/new.go
 @@ -9,6 +9,7 @@ import (
@@ -1605,14 +1975,18 @@ index a35a79c0..707d5681 100644
  	}
  	if err != nil {
  		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", "remove "+name+", then se new "+name)
-@@ -52,7 +53,16 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
+@@ -52,19 +53,28 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
  		return cli.Fail("cannot commit in "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", ")+" in "+name)
  	}
- 	return cli.Result("new SE project " + name + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
+ 	a := cli.Result("new SE project " + name + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
 -		"; next: cd " + name)
 +		"; next: cd " + name + "\n" + Choice(fs))
-+}
-+
+ 	if InRepo(x.VCS) {
+ 		a = a.Warn(name+" is a repository inside this one, which does not hold its files", "add "+name+"/ to .gitignore here, or move it out")
+ 	}
+ 	return a
+ }
+ 
 +// Choice says in one sentence which steps the process of the project has.
 +func Choice(f sio.Files) string {
 +	model, err := Model(f)
@@ -1620,10 +1994,10 @@ index a35a79c0..707d5681 100644
 +		return ""
 +	}
 +	return "process: " + strings.Join(ids(model), ", ") + "; it starts with se " + model[0].ID
- }
- 
++}
++
  // here is `se new` with no name: the missing files of an SE project in the repository of the call.
-@@ -60,7 +70,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
+ func here(x sio.IO, starters []Starter) cli.Answer {
  	if !InRepo(x.VCS) {
  		return cli.Refuse("not in a Git repository", "se new <name> makes a new project in a new folder")
  	}
@@ -1632,7 +2006,7 @@ index a35a79c0..707d5681 100644
  	switch {
  	case err != nil:
  		return cli.Fail("cannot write the files of the project ("+err.Error()+")", "se new again")
-@@ -71,12 +81,12 @@ func here(x sio.IO, starters []Starter) cli.Answer {
+@@ -75,12 +85,15 @@ func here(x sio.IO, starters []Starter) cli.Answer {
  	if len(paths) == 1 {
  		them = "it"
  	}
@@ -1640,6 +2014,9 @@ index a35a79c0..707d5681 100644
 +	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files))
  }
  
++// caches is how many of wstate.Junk are never a folder of the person: a repository that is there gets these alone.
++const caches = 4
++
  // missing writes what the project in f lacks: se.yaml, the .gitignore with the machine-local files of C41 (a
  // .gitignore there gets the lines it lacks), and the files of the starters. It gives the paths it wrote.
 -func missing(f sio.Files, starters []Starter) ([]string, error) {
@@ -1647,7 +2024,7 @@ index a35a79c0..707d5681 100644
  	var paths []string
  	if _, err := f.Read(projectFile); errors.Is(err, sio.ErrNotFound) {
  		if err := f.Write(projectFile, nil, settings.ModuleName); err != nil {
-@@ -84,12 +94,18 @@ func missing(f sio.Files, starters []Starter) ([]string, error) {
+@@ -88,12 +101,18 @@ func missing(f sio.Files, starters []Starter) ([]string, error) {
  		}
  		paths = append(paths, projectFile)
  	}
@@ -1658,15 +2035,15 @@ index a35a79c0..707d5681 100644
  	}
  	have := strings.Split(string(old), "\n")
  	var lack []string
-+	if fresh { // a new project: no test run of it may stand in the way of a checkpoint
-+		for _, d := range wstate.Junk() {
++	for i, d := range wstate.Junk() { // no test run may stand in the way of a checkpoint
++		if (fresh || i < caches) && !slices.Contains(have, d+"/") && !slices.Contains(have, d) {
 +			junk = append(junk, d+"/")
 +		}
 +	}
  	for _, l := range resolve.BuiltinTable().Local { // the local paths of the modules' owns: (MOD1.5)
  		if !slices.Contains(have, l) {
  			lack = append(lack, l)
-@@ -101,6 +117,9 @@ func missing(f sio.Files, starters []Starter) ([]string, error) {
+@@ -105,6 +124,9 @@ func missing(f sio.Files, starters []Starter) ([]string, error) {
  			text += "\n"
  		}
  		text += "# files SE keeps on this machine only; do not commit them\n" + strings.Join(lack, "\n") + "\n"
@@ -1677,19 +2054,19 @@ index a35a79c0..707d5681 100644
  			return nil, err
  		}
 diff --git a/se/internal/state/status.go b/se/internal/state/status.go
-index b8369e6c..c6a4f371 100644
+index 6f4b63ce..01f389bc 100644
 --- a/se/internal/state/status.go
 +++ b/se/internal/state/status.go
-@@ -28,6 +28,8 @@ type Status struct {
+@@ -29,6 +29,8 @@ type Status struct {
  	Changed   map[string][]string // the changed owned files of each open step
  	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
  	Early     []string            // "5.3 done before its input 5.2"
 +	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
 +	At        map[string]string   // the commit of each step's latest checkpoint
  	Next      *Step               // the earliest out-of-date step; nil: the work is done
- 	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1)
+ 	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
  	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
-@@ -55,6 +57,7 @@ func ReadStatus(x sio.IO) (Status, error) {
+@@ -56,6 +58,7 @@ func ReadStatus(x sio.IO) (Status, error) {
  	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 {
  		st.Next = &st.Model[i]
  	}
@@ -1697,16 +2074,16 @@ index b8369e6c..c6a4f371 100644
  	for _, e := range ws.Early {
  		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
  	}
-@@ -62,7 +65,7 @@ func ReadStatus(x sio.IO) (Status, error) {
- 		return st, nil
+@@ -75,7 +78,7 @@ func ReadStatus(x sio.IO) (Status, error) {
+ 		cause, fix := u.Said()
+ 		st.Local = cause + "; remedy: " + fix
  	}
- 	st.Local = unpushed(x.VCS)
 -	st.Found = []api.Finding{unknownFinding(ws.Strange)}
 +	st.Found = append([]api.Finding{unknownFinding(ws.Strange)}, outputFindings(st)...)
  	return st, nil
  }
  
-@@ -77,7 +80,7 @@ func workSteps(model []Step) []wstate.Step {
+@@ -90,7 +93,7 @@ func workSteps(model []Step) []wstate.Step {
  
  func workStep(s Step) wstate.Step {
  	return wstate.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable,
@@ -1715,7 +2092,7 @@ index b8369e6c..c6a4f371 100644
  }
  
  // Inputs gives the inputs of step s and the hash that its checkpoint records as SE-Inputs (WQ1.1: the Work queue's
-@@ -121,6 +124,31 @@ func unknownFinding(unknown []string) api.Finding {
+@@ -138,6 +141,31 @@ func unknownFinding(unknown []string) api.Finding {
  		Remedy: "add each id to renamed_from of its step in " + ModelPath + ", or mark the step with se step done <id> --reason <why>"}
  }
  
@@ -1727,7 +2104,7 @@ index b8369e6c..c6a4f371 100644
 +func outputFindings(st Status) []api.Finding {
 +	var out []api.Finding
 +	for _, s := range st.Model {
-+		if len(s.Holds) == 0 {
++		if len(s.Holds) == 0 || s.Holds[0].In == wstate.Rest {
 +			continue
 +		}
 +		at := s.Holds[0].In
@@ -1747,7 +2124,7 @@ index b8369e6c..c6a4f371 100644
  // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
  // Designs", then the steps done before an input, then the changed files of each open step (the resume point after
  // a crash).
-@@ -141,6 +169,9 @@ func (st Status) Lines() []string {
+@@ -158,6 +186,9 @@ func (st Status) Lines() []string {
  		parts = append(parts, "open: "+strings.Join(st.Open, ", "))
  	}
  	next := "next: none, the work is done"
@@ -1757,7 +2134,7 @@ index b8369e6c..c6a4f371 100644
  	if st.Next != nil {
  		next = "next: " + st.Next.Label()
  	}
-@@ -148,6 +179,11 @@ func (st Status) Lines() []string {
+@@ -165,6 +196,11 @@ func (st Status) Lines() []string {
  	if st.Local != "" {
  		lines = append(lines, st.Local)
  	}
@@ -1823,10 +2200,10 @@ index 00000000..7a430a1c
 +}
 +`
 diff --git a/se/internal/work/module.go b/se/internal/work/module.go
-index 0632853f..d23d4b84 100644
+index 0c1a0680..fcc9f107 100644
 --- a/se/internal/work/module.go
 +++ b/se/internal/work/module.go
-@@ -303,7 +303,7 @@ func (m *Module) steps() (steps []state.Step, known bool, err error) {
+@@ -318,7 +318,7 @@ func (m *Module) steps() (steps []state.Step, known bool, err error) {
  	for _, x := range v.Messages {
  		if s, ok := x.(*msg.Step); ok {
  			steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
@@ -1850,10 +2227,10 @@ index c4bbdd11..8399b423 100644
  	case st.Changed == nil:
 diff --git a/se/internal/work/state/holds.go b/se/internal/work/state/holds.go
 new file mode 100644
-index 00000000..186efa32
+index 00000000..25566a7d
 --- /dev/null
 +++ b/se/internal/work/state/holds.go
-@@ -0,0 +1,344 @@
+@@ -0,0 +1,347 @@
 +package state
 +
 +import (
@@ -1878,6 +2255,9 @@ index 00000000..186efa32
 +func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 +	var out []string
 +	for _, h := range holds {
++		if h.In == Rest { // the code: its tests say whether it is enough
++			continue
++		}
 +		text, err := textOf(f, h.In)
 +		if err != nil {
 +			return nil, err
@@ -2200,10 +2580,10 @@ index 00000000..186efa32
 +}
 diff --git a/se/internal/work/state/holds_test.go b/se/internal/work/state/holds_test.go
 new file mode 100644
-index 00000000..4f5f84c8
+index 00000000..4b9d2d33
 --- /dev/null
 +++ b/se/internal/work/state/holds_test.go
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,99 @@
 +package state
 +
 +import (
@@ -2287,11 +2667,27 @@ index 00000000..4f5f84c8
 +		}
 +	}
 +}
++
++// "*" is every file, and a path with a "!" is out, in whatever order they stand.
++func TestPathOf(t *testing.T) {
++	owns := []string{"*", "!tests/", "!se.yaml"}
++	for p, want := range map[string]string{"app.py": "*", "lib/a/b.go": "*", "tests/a.py": "", "se.yaml": "", "a/tests/b.py": "*"} {
++		if got := PathOf(owns, p); got != want {
++			t.Errorf("%s: %q, want %q", p, got, want)
++		}
++	}
++	if got := PathOf([]string{"a.md", "docs/"}, "docs/x.md"); got != "docs/" {
++		t.Errorf("a folder: %q", got)
++	}
++	if PathOf([]string{"a.md"}, "b.md") != "" {
++		t.Error("a path of nobody has an owner")
++	}
++}
 diff --git a/se/internal/work/state/state.go b/se/internal/work/state/state.go
-index 6dfb1699..e2948294 100644
+index 11a4c3f7..9e0b2485 100644
 --- a/se/internal/work/state/state.go
 +++ b/se/internal/work/state/state.go
-@@ -9,10 +9,12 @@ import (
+@@ -10,10 +10,12 @@ import (
  	"encoding/hex"
  	"errors"
  	"fmt"
@@ -2304,7 +2700,7 @@ index 6dfb1699..e2948294 100644
  	"se/internal/vc"
  )
  
-@@ -31,6 +33,7 @@ type Step struct {
+@@ -32,6 +34,7 @@ type Step struct {
  	DefHash     string   // the hash of its expanded definition (PS1.1); "" for a step with none
  	Repeatable  bool
  	RenamedFrom []string
@@ -2312,7 +2708,41 @@ index 6dfb1699..e2948294 100644
  }
  
  // Owned says whether one of the steps owns p. A step reads only files that a step owns, so another file changes no state.
-@@ -58,7 +61,8 @@ type Git interface {
+@@ -40,13 +43,28 @@ func Owned(steps []Step, p string) bool {
+ }
+ 
+ // ownerOf gives the owned path of the step that holds p, or "".
+-func (s Step) ownerOf(p string) string {
+-	for _, o := range s.Owns {
+-		if p == o || (strings.HasSuffix(o, "/") && strings.HasPrefix(p, o)) {
+-			return o
++func (s Step) ownerOf(p string) string { return PathOf(s.Owns, p) }
++
++// Rest is the owned path of a step that takes every file, but for those that its paths with a "!" name.
++const Rest = "*"
++
++// PathOf gives the owned path that holds p, or "". A path that ends in "/" is a folder; "*" is every file; "!docs/" takes
++// a path out again.
++func PathOf(owns []string, p string) string {
++	found := ""
++	for _, o := range owns {
++		bare, out := strings.CutPrefix(o, "!")
++		if bare != Rest && p != bare && !(strings.HasSuffix(bare, "/") && strings.HasPrefix(p, bare)) {
++			continue
++		}
++		if out {
++			return ""
++		}
++		if found == "" {
++			found = o
+ 		}
+ 	}
+-	return ""
++	return found
+ }
+ 
+ // Git is what the derivation needs of version control: the checkpoints, the files of a commit and the changed paths. The
+@@ -58,7 +76,8 @@ type Git interface {
  	Changed(base string) ([]string, error)
  }
  
@@ -2322,7 +2752,7 @@ index 6dfb1699..e2948294 100644
  type Early struct{ Step, Input string }
  
  // States is the derived state of every step.
-@@ -71,6 +75,8 @@ type States struct {
+@@ -71,6 +90,8 @@ type States struct {
  	Open      []string            // steps with changed owned files after their checkpoint, in model order
  	Changed   map[string][]string // the changed owned files of each open step
  	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint
@@ -2331,7 +2761,7 @@ index 6dfb1699..e2948294 100644
  	Early     []Early
  	Next      string   // the earliest out-of-date step; "": the work is done
  	Strange   []string // SE-Step trailers that name no step of the model, in the order of the log
-@@ -81,7 +87,8 @@ type States struct {
+@@ -81,7 +102,8 @@ type States struct {
  // A read that fails gives no states: a step whose changes are not known is not green.
  // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
  func Read(steps []Step, g Git, f sio.Files) (States, error) {
@@ -2341,7 +2771,7 @@ index 6dfb1699..e2948294 100644
  	if g == nil {
  		return st, st.derive(steps, f, map[string]bool{})
  	}
-@@ -124,6 +131,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
+@@ -124,6 +146,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
  			}
  			if holds {
  				checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(vc.TrailerInputs)
@@ -2349,7 +2779,7 @@ index 6dfb1699..e2948294 100644
  			}
  		}
  		if last == "" {
-@@ -166,7 +174,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
+@@ -168,7 +191,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
  	}
  	for _, s := range steps {
  		for _, in := range s.Inputs {
@@ -2358,7 +2788,7 @@ index 6dfb1699..e2948294 100644
  				st.Early = append(st.Early, Early{s.ID, in})
  			}
  		}
-@@ -204,6 +212,7 @@ func sinceCommit(g Git, steps []Step, f sio.Files, cp, head string, tree []strin
+@@ -197,6 +220,7 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
  }
  
  // derive sets the state of each step and the next step (C42, F7). A step is out of date when it is not done, its
@@ -2366,7 +2796,7 @@ index 6dfb1699..e2948294 100644
  // output changed after its checkpoint, or the hash of its inputs differs from its checkpoint's SE-Inputs (a step
  // with neither inputs nor a definition hash has nothing to compare); else unknown when a step it reads from is not
  // green; else green. A repeatable step never blocks the order: it counts as green for its readers and is never
-@@ -215,10 +224,19 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error
+@@ -208,10 +232,19 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error
  		if err != nil {
  			return err
  		}
@@ -2387,7 +2817,18 @@ index 6dfb1699..e2948294 100644
  			if !s.Repeatable {
  				st.OutOfDate = append(st.OutOfDate, s.ID)
  				st.Of[s.ID] = OutOfDate
-@@ -299,6 +317,9 @@ func walk(f sio.Files, p string) ([]string, error) {
+@@ -242,6 +275,10 @@ func repeatable(steps []Step, id string) bool {
+ // Holds says whether the commit holds an owned path of the step: a file, or a folder with a file (C42: a checkpoint counts
+ // when its owned paths existed in that commit).
+ func Holds(g Git, commit string, s Step) (bool, error) {
++	if slices.Contains(s.Owns, Rest) {
++		ps, err := g.Files(commit)
++		return slices.ContainsFunc(ps, func(p string) bool { return s.ownerOf(p) != "" }), err
++	}
+ 	for _, o := range s.Owns {
+ 		_, err := g.Files(commit + ":" + strings.TrimSuffix(o, "/"))
+ 		if !errors.Is(err, sio.ErrNotFound) {
+@@ -295,6 +332,9 @@ func walk(f sio.Files, p string) ([]string, error) {
  	}
  	var out []string
  	for _, n := range names {
@@ -2397,8 +2838,598 @@ index 6dfb1699..e2948294 100644
  		got, err := walk(f, p+"/"+n)
  		if err != nil {
  			return nil, err
+diff --git a/se/process/chapters/1-4/ch1.cue b/se/process/chapters/1-4/ch1.cue
+deleted file mode 100644
+index 7d75c6e0..00000000
+--- a/se/process/chapters/1-4/ch1.cue
++++ /dev/null
+@@ -1,18 +0,0 @@
+-// Chapter 1, Vision and value propositions: the steps to the first gate (the board, PS1.3).
+-// Gate preparation 1.10 and gate 1 come with the gate steps (PS5.1).
+-package model
+-
+-uses: [=~"^1\\."]: tags: "chapter-1": true
+-
+-uses: {
+-	"1.0": #Kickoff & {with: chapter: 1}
+-	"1.1": #Step & {name: "Vision", inputs: ["1.0"], owns: ["ch1/vision/"]}
+-	"1.2": #Step & {name: "As-is", inputs: ["1.1"], owns: ["ch1/as-is/"]}
+-	"1.3": #Step & {name: "Delta", inputs: ["1.2"], owns: ["ch1/delta/"]}
+-	"1.4": #Step & {name: "Prior art", inputs: ["1.3"], owns: ["ch1/prior-art/"]}
+-	"1.5": #Step & {name: "Value propositions", inputs: ["1.4"], owns: ["ch1/value-propositions/"]}
+-	"1.6": #Step & {name: "Top risks", inputs: ["1.5"], owns: ["ch1/top-risks/"]}
+-	"1.7": #Step & {name: "Scope and non-goals", inputs: ["1.6"], owns: ["ch1/scope-and-non-goals/"]}
+-	"1.8": #Step & {name: "PR-FAQ pressure test", inputs: ["1.7"], owns: ["ch1/pr-faq-pressure-test/"]}
+-	"1.9": #Step & {name: "Pitch", inputs: ["1.8"], owns: ["ch1/pitch/"]}
+-}
+diff --git a/se/process/chapters/1-4/ch2.cue b/se/process/chapters/1-4/ch2.cue
+deleted file mode 100644
+index 6546c56e..00000000
+--- a/se/process/chapters/1-4/ch2.cue
++++ /dev/null
+@@ -1,12 +0,0 @@
+-// Chapter 2, Function and usage: the steps to the second gate (the board, PS1.3).
+-// Gate preparation 2.4 and gate 2 come with the gate steps (PS5.1).
+-package model
+-
+-uses: [=~"^2\\."]: tags: "chapter-2": true
+-
+-uses: {
+-	"2.0": #Kickoff & {with: chapter: 2}
+-	"2.1": #Step & {name: "User stories", inputs: ["2.0"], owns: ["ch2/user-stories/"]}
+-	"2.2": #Step & {name: "Context", inputs: ["2.1"], owns: ["ch2/context/"]}
+-	"2.3": #Step & {name: "Use cases", inputs: ["2.2"], owns: ["ch2/use-cases/"]}
+-}
+diff --git a/se/process/chapters/1-4/ch3.cue b/se/process/chapters/1-4/ch3.cue
+deleted file mode 100644
+index 9ab337b2..00000000
+--- a/se/process/chapters/1-4/ch3.cue
++++ /dev/null
+@@ -1,13 +0,0 @@
+-// Chapter 3, Requirements: the steps to the third gate (the board, PS1.3).
+-// Gate preparation 3.5 and gate 3 come with the gate steps (PS5.1).
+-package model
+-
+-uses: [=~"^3\\."]: tags: "chapter-3": true
+-
+-uses: {
+-	"3.0": #Kickoff & {with: chapter: 3}
+-	"3.1": #Step & {name: "Applicability matrix", inputs: ["3.0"], owns: ["ch3/applicability-matrix/"]}
+-	"3.2": #Step & {name: "Functional requirements", inputs: ["3.1"], owns: ["ch3/functional-requirements/"]}
+-	"3.3": #Step & {name: "Quality requirements", inputs: ["3.2"], owns: ["ch3/quality-requirements/"]}
+-	"3.4": #Step & {name: "Assumptions into RAID", inputs: ["3.3"], owns: ["ch3/assumptions-into-raid/"]}
+-}
+diff --git a/se/process/chapters/1-4/ch4.cue b/se/process/chapters/1-4/ch4.cue
+deleted file mode 100644
+index b58bea8e..00000000
+--- a/se/process/chapters/1-4/ch4.cue
++++ /dev/null
+@@ -1,220 +0,0 @@
+-// Chapter 4, Candidates: the steps to the fourth gate (the board, PS1.3). Steps 4.1 to 4.4 carry the board's
+-// step models, row by row. Gate preparation 4.5 and gate 4 come with the gate steps (PS5.1).
+-package model
+-
+-uses: [=~"^4\\."]: tags: "chapter-4": true
+-
+-uses: {
+-	"4.0": #Kickoff & {with: chapter: 4}
+-	"4.1": #Step & {
+-		name:   "Function structure"
+-		inputs: ["4.0", "2.2", "2.3", "3.2", "3.3", "3.4"]
+-		owns:   ["ch4/function-structure/"]
+-		tags:   {"function-structure": true}
+-		model: {
+-			suppliers: [
+-				"Chapter 3: requirements",
+-				"Chapter 2: context diagram, use cases",
+-				"RAID register: assumptions",
+-				"The person: answers",
+-			]
+-			inputs: [
+-				"F requirements: what the functions must do",
+-				"IF requirements and the context: the boundary flows",
+-				"Use cases: the order of the flows",
+-			]
+-			process: [
+-				"1. Black box: SE's overall function with its boundary flows.",
+-				"2. Open the box: each function turns an input flow into an output flow (verb plus noun). Each flow has a type: an artifact or a signal, with its format. State sits in stores.",
+-				"3. Join the functions where an output's type matches an input's type.",
+-				"4. Derive the function DSM from the joins, by tool, and cluster it. Confirm or move each function. One or two levels.",
+-				"5. Close the flows: each flow has a producer and a consumer. Gaps go back to chapter 3.",
+-			]
+-			outputs: [
+-				"Function structure: functions, typed flows, stores.",
+-				"Function DSM (derived, never drawn by hand).",
+-				"Clusters.",
+-				"Gaps: missing or changed requirements.",
+-				"Renames count: functions that only restate one requirement.",
+-			]
+-			customers: [
+-				"4.3 Option search: options per cluster.",
+-				"4.4 Morphological box: clusters as rows; flow types show which options fit together.",
+-				"5.5 Element structure: crossing flows and shared stores become interfaces.",
+-				"Chapter 3: the gaps.",
+-			]
+-			enablers: [
+-				"Method card: Function structure (Methods page).",
+-				"Tools: DSM derivation and clustering.",
+-				"Validators: flow closure, matching types, output differs from input, every F requirement has a function.",
+-				"The person, for the clusters.",
+-			]
+-			why: [
+-				"Requirements say what a person gets, not what passes inside SE. Only the typed flows give the interfaces (5.5) and the clusters (4.4). The step also finds functions no requirement names, and gaps in the requirements.",
+-			]
+-			skip: [
+-				"Skip 4.1 when all of these hold. Most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements.",
+-			]
+-		}
+-	}
+-	"4.2": #Step & {
+-		name:   "Decision criteria"
+-		inputs: ["4.0", "1.1", "1.5", "1.6", "3.2", "3.3", "3.4"]
+-		owns:   ["ch4/decision-criteria/"]
+-		tags:   {"decision-model": true, prioritization: true}
+-		model: {
+-			suppliers: [
+-				"Chapter 1: goal system, value propositions",
+-				"Chapter 3: requirements",
+-				"RAID register",
+-				"The person: the judgments",
+-			]
+-			inputs: [
+-				"Value propositions with their measures: the seed",
+-				"Requirements with their From trace: the groups",
+-				"RAID register: impact and probability per source",
+-			]
+-			process: [
+-				"1. Seed: each value proposition is one criterion, with the requirements that trace to it. The vision is the same for every candidate: no criterion.",
+-				"2. Fill up to 11: group the other requirements by their shared source (a risk, a dependency, a use case). A rating function gives each group its importance and difficulty, H/M/L, from data already collected (for a RAID source: its probability and impact). The person can change the function's weights. Take (H,H), then (H,M) and (M,H).",
+-				"3. Each criterion gets a definition and how it is judged.",
+-				"4. Order by pairwise judgments. The agent proposes, with a reason per place; the person decides.",
+-				"5. Weight: two lines through the order give three bands; the band gives the weight.",
+-				"No requirement is scored alone: 5.6 checks the winner against every requirement.",
+-				"All before any candidate exists.",
+-			]
+-			outputs: [
+-				"Criteria table: name, definition, how judged, source, requirement ids, ratings, weight.",
+-				"The order, each place with its reason.",
+-				"Groups left out, with their ratings.",
+-				"Findings: cycles, unjudged pairs, a criterion that lost every pair.",
+-			]
+-			customers: [
+-				"5.1 Pugh matrix: criteria and weights",
+-				"5.3 Combination search: what \"better\" means",
+-			]
+-			enablers: [
+-				"Method cards: Decision model, Prioritization (Methods page).",
+-				"Comparison tool: asks only the pairs not yet implied (10 to 26 questions for 11 criteria), computes the order, flags cycles.",
+-				"The person, for every judgment.",
+-			]
+-			why: [
+-				"Nobody can score every option on every requirement. The criteria are the few that tell candidates apart, fixed before any candidate exists, so nobody can tune them to make a favourite win. Requirements give no weights.",
+-			]
+-		}
+-	}
+-	"4.3": #Step & {
+-		name:   "Option search"
+-		inputs: ["4.1", "4.2"]
+-		owns:   ["ch4/option-search/"]
+-		tags:   {"option-finders": true}
+-		model: {
+-			suppliers: [
+-				"4.1: clusters and typed flows.",
+-				"4.2: criteria and knock-outs.",
+-				"The outside world: papers, products, open repositories, catalogs.",
+-				"Old systems: quack, kern, old SE.",
+-				"The person: options they know.",
+-			]
+-			inputs: [
+-				"Clusters with their flow types: what an option must take in and give out.",
+-				"Criteria: what makes an option worth a cell.",
+-				"Requirements: what prunes an option.",
+-				"What exists today: the baseline and its parts.",
+-			]
+-			process: [
+-				"1. Per cluster, run the finders. Each searches a different way:",
+-				"prior art: written down or shipped, our old systems included. Search online, never from memory: memory only gives search words. Start from what changed (vendor changelogs, GitHub search of repositories and code, package registries, standards bodies). Use one query per function in its own verbs. Each option has a link and the date it was seen.",
+-				"TRIZ: a contradiction that looked impossible.",
+-				"analogy: the problem solved in another field.",
+-				"trimming: do not do it at all.",
+-				"heuristics: old engineering rules.",
+-				"SCAMPER: change what exists.",
+-				"probe: the cheapest runnable try, to see if it is an option at all.",
+-				"2. A finder may be skipped, with a named reason.",
+-				"3. Miss check: a second searcher with a fresh context, no example list and the first list in hand, is used. This searcher searches for what is new (this year's releases and standards). It also searches for what the first search missed.",
+-				"4. Record each option: what it does, its source, its flow types in and out. Record its evidence too: shipped, shown, described, or only an idea.",
+-				"5. Merge duplicates. Prune what breaks a requirement, with the reason.",
+-				"The search gives no scores: an agent that knows the score writes options that earn it.",
+-			]
+-			outputs: [
+-				"Option list per cluster: name, what it does, source, flow types in and out, evidence.",
+-				"Pruned options, each with its reason.",
+-				"Coverage: cluster × finder, with the count or the skip reason.",
+-			]
+-			customers: [
+-				"4.4 Morphological box: options fill the cells; flow types feed the fit check.",
+-				"5.3 Combination search: the whole list, pruned options included.",
+-				"5.4 Decision records: the roads not taken.",
+-				"Gate 4: coverage shows the search was wide.",
+-			]
+-			enablers: [
+-				"Method cards for the seven finders (quack v3 has them).",
+-				"Web search and researcher workers: as many in parallel as the configuration allows (C3 allows one today).",
+-				"Validators: each option has a source and flow types; each coverage cell has a count or a reason.",
+-				"The person, for options they know.",
+-			]
+-			why: [
+-				"One agent asked for \"options\" finds the obvious ones. Each finder searches a different way, and an agent can run each catalog to the end. Without the step, the box holds near-twins and the Pugh matrix compares variants of one idea. Coverage tells the gate an empty cell from a search nobody did.",
+-			]
+-			skip: [
+-				"Skip the search for a cluster with one obvious option that meets every requirement, when nobody proposes a second. It enters every candidate as a fixed block. Skip a finder only with a named reason.",
+-			]
+-		}
+-	}
+-	"4.4": #Step & {
+-		name:   "Morphological box"
+-		inputs: ["4.1", "4.3", "3.2", "3.3"]
+-		owns:   ["ch4/morphological-box/"]
+-		tags:   {"morphological-box": true}
+-		model: {
+-			suppliers: [
+-				"4.1: clusters, flows, function DSM",
+-				"4.3: options with their flow types",
+-				"Chapter 3: requirements",
+-				"What exists today",
+-				"The person: fit judgments",
+-			]
+-			inputs: [
+-				"Clusters: the rows.",
+-				"Options: the cells.",
+-				"Flows between clusters: which rows must fit.",
+-				"Flow types of each option: in and out.",
+-				"The baseline as a line.",
+-			]
+-			process: [
+-				"1. Rows: the clusters of 4.1. Cells: the options of 4.3. A cluster with one option is a fixed block, not a row.",
+-				"2. Fit check, by tool first. Two rows need a check only where they exchange a flow. There, the producer's output type must match the consumer's input type. The person judges what the types cannot decide (Ritchey: cross-consistency). Each excluded pair gets a reason.",
+-				"3. Lines, by judgment: the agent draws the lines that make sense together, never a strange line only to use an option. What exists today is one line. Lines are not checked against every requirement: 5.6 checks the winner. Options no line uses are listed: likely useless or worse, open again at 5.3. The person may draw more lines, for example to use the box for ideas.",
+-				"4. Write each candidate: how it works, the seams between its options, what it leans on, and its feasibility. Its feasibility is in doubt where an option is only described or an idea, or a seam was never built. New assumptions go to RAID.",
+-				"No scores here: 5.1 judges.",
+-			]
+-			outputs: [
+-				"The box: rows, options, fixed blocks.",
+-				"Excluded pairs, each with its reason (tool or person).",
+-				"Candidates: each a line through the box, with how it works, its seams, what it leans on and its feasibility doubts.",
+-				"Options no line uses.",
+-				"New RAID assumptions.",
+-			]
+-			customers: [
+-				"Gate 4: the candidate set.",
+-				"5.1 Pugh matrix: the candidates; the baseline line is the datum.",
+-				"5.3 Combination search: the box, its exclusions, the unused options.",
+-				"5.5 Element structure: the winner's seams become interfaces.",
+-				"RAID register.",
+-			]
+-			enablers: [
+-				"Method card: Morphological box (Zwicky; Ritchey's cross-consistency).",
+-				"Tools: fit check by flow type; the list of options no line uses.",
+-				"Validators: each row is a cluster, each option has a source, each exclusion a reason, each candidate is a consistent line.",
+-				"The person, for the fits types cannot decide and for the lines.",
+-			]
+-			why: [
+-				"The box shows the whole space and which parts cannot combine. Without it, the candidates are the first ideas, and the combination search has nothing to look back at. The excluded pairs are the only record of why a combination was never drawn.",
+-			]
+-			skip: [
+-				"No box when only one row has more than one option: the options of that row are the candidates, each with the fixed blocks.",
+-			]
+-		}
+-	}
+-}
+diff --git a/se/process/chapters/kickoff.cue b/se/process/chapters/kickoff.cue
+deleted file mode 100644
+index c80705c3..00000000
+--- a/se/process/chapters/kickoff.cue
++++ /dev/null
+@@ -1,9 +0,0 @@
+-// The kickoff of a chapter, defined once and used in each chapter with its number (PS1.3, F43).
+-package model
+-
+-#Kickoff: #StepDef & {
+-	#params: close({chapter: int & >=1})
+-	with:    #params
+-	name:    "Kickoff"
+-	owns:    ["ch\(with.chapter)/kickoff/"]
+-}
+diff --git a/se/process/chapters1to4_test.go b/se/process/chapters1to4_test.go
+deleted file mode 100644
+index 2244c9d9..00000000
+--- a/se/process/chapters1to4_test.go
++++ /dev/null
+@@ -1,282 +0,0 @@
+-package processfiles_test
+-
+-import (
+-	"io/fs"
+-	"os"
+-	"reflect"
+-	"regexp"
+-	"slices"
+-	"strconv"
+-	"strings"
+-	"testing"
+-	"testing/fstest"
+-
+-	"se/internal/process"
+-	processfiles "se/process"
+-)
+-
+-// chapters1to4 loads chapters/kickoff.cue and chapters/1-4/ only, so files of other chapters do not count.
+-func chapters1to4(t *testing.T) []process.Use {
+-	t.Helper()
+-	fsys := fstest.MapFS{}
+-	err := fs.WalkDir(processfiles.Chapters, "chapters", func(p string, d fs.DirEntry, err error) error {
+-		if err != nil || d.IsDir() || (p != "chapters/kickoff.cue" && !strings.HasPrefix(p, "chapters/1-4/")) {
+-			return err
+-		}
+-		b, err := fs.ReadFile(processfiles.Chapters, p)
+-		fsys[p] = &fstest.MapFile{Data: b}
+-		return err
+-	})
+-	if err != nil {
+-		t.Fatal(err)
+-	}
+-	m, fds := process.Load(fsys)
+-	if len(fds) != 0 {
+-		t.Fatalf("findings: %v", fds)
+-	}
+-	return m.Uses()
+-}
+-
+-// export reads the board's text export, the source of the port (PS1.3 C13).
+-func export(t *testing.T) string {
+-	t.Helper()
+-	b, err := os.ReadFile("../../board-export/work.md")
+-	if err != nil {
+-		t.Fatal(err)
+-	}
+-	return string(b)
+-}
+-
+-// boardStep is a step of the export's chapter sections.
+-type boardStep struct{ id, name string }
+-
+-var (
+-	chapterHead = regexp.MustCompile(`^# Chapter (\d+) `)
+-	stepLine    = regexp.MustCompile(`^(\d+)\.(\d+) (.+)$`)
+-)
+-
+-// boardSteps gives the steps of chapters 1 to 4 in the export, gate preparation left out, and the chapters with a
+-// kickoff.
+-func boardSteps(t *testing.T, text string) ([]boardStep, []int) {
+-	t.Helper()
+-	var out []boardStep
+-	var kickoffs []int
+-	seen := map[string]bool{}
+-	chapter := 0
+-	for _, l := range strings.Split(text, "\n") {
+-		if strings.HasPrefix(l, "# ") {
+-			chapter = 0
+-			if m := chapterHead.FindStringSubmatch(l); m != nil {
+-				chapter, _ = strconv.Atoi(m[1])
+-			}
+-			continue
+-		}
+-		if chapter < 1 || chapter > 4 {
+-			continue
+-		}
+-		if l == "Kickoff" && !slices.Contains(kickoffs, chapter) {
+-			kickoffs = append(kickoffs, chapter)
+-		}
+-		m := stepLine.FindStringSubmatch(l)
+-		if m == nil || m[1] != strconv.Itoa(chapter) || m[3] == "Gate preparation" {
+-			continue
+-		}
+-		id := m[1] + "." + m[2]
+-		if !seen[id] {
+-			seen[id] = true
+-			out = append(out, boardStep{id, m[3]})
+-		}
+-	}
+-	return out, kickoffs
+-}
+-
+-// rowField maps a row name of a step model table to its field.
+-var rowField = map[string]string{"Suppliers": "suppliers", "Inputs": "inputs", "Process": "process",
+-	"Outputs": "outputs", "Customers": "customers", "Enablers": "enablers", "Why the step pays": "why",
+-	"Skip rule": "skip", "Skip": "skip"}
+-
+-var modelHead = regexp.MustCompile(`^\| (\d+)\.(\d+) .* \| Step model: `)
+-
+-// boardModels gives the step model tables of chapters 1 to 4: step id, then field, then the row's lines.
+-func boardModels(t *testing.T, text string) map[string]map[string][]string {
+-	t.Helper()
+-	out := map[string]map[string][]string{}
+-	var cur map[string][]string
+-	for _, l := range strings.Split(text, "\n") {
+-		if m := modelHead.FindStringSubmatch(l); m != nil {
+-			cur = nil
+-			if n, _ := strconv.Atoi(m[1]); n >= 1 && n <= 4 {
+-				cur = map[string][]string{}
+-				out[m[1]+"."+m[2]] = cur
+-			}
+-			continue
+-		}
+-		if cur == nil || !strings.HasPrefix(l, "| ") || strings.HasPrefix(l, "|---") {
+-			if !strings.HasPrefix(l, "|") {
+-				cur = nil
+-			}
+-			continue
+-		}
+-		cells := strings.Split(strings.Trim(l, "| "), " | ")
+-		if len(cells) != 2 {
+-			t.Fatalf("row %q has %d cells", l, len(cells))
+-		}
+-		f, ok := rowField[cells[0]]
+-		if !ok {
+-			t.Fatalf("unknown row %q", cells[0])
+-		}
+-		cur[f] = lines(cells[1])
+-	}
+-	return out
+-}
+-
+-// lines splits a cell at <br> and drops a leading "- " (PS1.3 C3) and the full stop at the end.
+-func lines(cell string) []string {
+-	var out []string
+-	for _, s := range strings.Split(cell, "<br>") {
+-		out = append(out, bare(strings.TrimPrefix(strings.TrimSpace(s), "- ")))
+-	}
+-	return out
+-}
+-
+-// bare gives the text with no full stop at its end: the export ends the items of a long list with one, the model
+-// does not, and both say the same.
+-func bare(s string) string { return strings.TrimSuffix(s, ".") }
+-
+-// fields gives a step model's rows by field name.
+-func fields(m *process.StepModel) map[string][]string {
+-	out := map[string][]string{"suppliers": m.Suppliers, "inputs": m.Inputs, "process": m.Process,
+-		"outputs": m.Outputs, "customers": m.Customers, "enablers": m.Enablers, "why": m.Why}
+-	if m.Skip != nil {
+-		out["skip"] = m.Skip
+-	}
+-	for f, ls := range out {
+-		ls = slices.Clone(ls)
+-		for i := range ls {
+-			ls[i] = bare(ls[i])
+-		}
+-		out[f] = ls
+-	}
+-	return out
+-}
+-
+-// P-1 (the card): every step of chapters 1 to 4 resolves, with the board's id and name, and no use is left over.
+-func TestChapters1to4Resolve(t *testing.T) {
+-	uses := chapters1to4(t)
+-	steps, kickoffs := boardSteps(t, export(t))
+-	if len(steps) == 0 || len(kickoffs) != 4 {
+-		t.Fatalf("the export gave %d steps and kickoffs %v", len(steps), kickoffs)
+-	}
+-	for _, c := range kickoffs {
+-		steps = append(steps, boardStep{strconv.Itoa(c) + ".0", "Kickoff"})
+-	}
+-	got := map[string]string{}
+-	for _, u := range uses {
+-		got[u.ID] = u.Name
+-	}
+-	for _, s := range steps {
+-		name, ok := got[s.id]
+-		if !ok || name != s.name {
+-			t.Errorf("step %s %q: use gives %q (found %v)", s.id, s.name, name, ok)
+-		}
+-		delete(got, s.id)
+-	}
+-	if len(got) > 0 {
+-		t.Errorf("uses not on the board: %v", got)
+-	}
+-}
+-
+-// P-2 (the card): each row of each step model table is, line by line, in exactly one use's step model.
+-func TestStepModelRowsInOneStep(t *testing.T) {
+-	uses := chapters1to4(t)
+-	tables := boardModels(t, export(t))
+-	for id, rows := range tables {
+-		for f, want := range rows {
+-			var in []string
+-			for _, u := range uses {
+-				if u.Model != nil && reflect.DeepEqual(fields(u.Model)[f], want) {
+-					in = append(in, u.ID)
+-				}
+-			}
+-			if !reflect.DeepEqual(in, []string{id}) {
+-				t.Errorf("row %s of %s is in uses %v, want only %s", f, id, in, id)
+-			}
+-		}
+-	}
+-	for _, u := range uses {
+-		if u.Model == nil {
+-			continue
+-		}
+-		rows, ok := tables[u.ID]
+-		if len(tables) > 0 && !ok {
+-			t.Errorf("use %s has a step model the export lacks", u.ID)
+-		}
+-		if ok && len(fields(u.Model)) != len(rows) {
+-			t.Errorf("use %s has %d rows, the export %d", u.ID, len(fields(u.Model)), len(rows))
+-		}
+-	}
+-}
+-
+-// P-3 (F43): the kickoff is defined once and used per chapter with its own folder and tag.
+-func TestKickoffDefinedOnce(t *testing.T) {
+-	var hashes []string
+-	for _, u := range chapters1to4(t) {
+-		if u.Name != "Kickoff" {
+-			continue
+-		}
+-		n := strings.TrimSuffix(u.ID, ".0")
+-		if u.Step != "Kickoff" || !reflect.DeepEqual(u.Owns, []string{"ch" + n + "/kickoff/"}) ||
+-			!slices.Contains(u.Tags, "chapter-"+n) {
+-			t.Errorf("kickoff %s: step %q, owns %v, tags %v", u.ID, u.Step, u.Owns, u.Tags)
+-		}
+-		hashes = append(hashes, u.DefHash)
+-	}
+-	if len(hashes) != 4 || len(slices.Compact(slices.Clone(hashes))) != 1 {
+-		t.Fatalf("kickoff definition hashes = %v, want four equal", hashes)
+-	}
+-}
+-
+-var supplierStep = regexp.MustCompile(`^(\d+\.\d+)[: ]`)
+-
+-// P-4: each supplier of a step model that names a step is an input of the step.
+-func TestSuppliersAreInputs(t *testing.T) {
+-	n := 0
+-	for _, u := range chapters1to4(t) {
+-		if u.Model == nil {
+-			continue
+-		}
+-		for _, s := range u.Model.Suppliers {
+-			if m := supplierStep.FindStringSubmatch(s); m != nil {
+-				n++
+-				if !slices.Contains(u.Inputs, m[1]) {
+-					t.Errorf("%s: supplier %q is not an input %v", u.ID, s, u.Inputs)
+-				}
+-			}
+-		}
+-	}
+-	if n == 0 {
+-		t.Fatal("no supplier names a step")
+-	}
+-}
+-
+-// P-5: no owned path of one use lies in another use's owned path, so a checkpoint knows its step.
+-func TestOwnsDisjoint(t *testing.T) {
+-	uses := chapters1to4(t)
+-	if len(uses) == 0 {
+-		t.Fatal("no uses")
+-	}
+-	for _, a := range uses {
+-		if len(a.Owns) == 0 {
+-			t.Errorf("%s owns nothing", a.ID)
+-		}
+-		for _, b := range uses {
+-			for _, pa := range a.Owns {
+-				for _, pb := range b.Owns {
+-					if a.ID != b.ID && strings.HasPrefix(pa, pb) {
+-						t.Errorf("%s owns %s, inside %s's %s", a.ID, pa, b.ID, pb)
+-					}
+-				}
+-			}
+-		}
+-	}
+-}
 diff --git a/se/process/installed/steps.cue b/se/process/installed/steps.cue
-index 007db8f1..51cbd5fe 100644
+index 007db8f1..7d4ef581 100644
 --- a/se/process/installed/steps.cue
 +++ b/se/process/installed/steps.cue
 @@ -1,10 +1,37 @@
@@ -2442,14 +3473,24 @@ index 007db8f1..51cbd5fe 100644
 +		name:   "Build"
 +		inputs: ["need", "red"]
 +		owns:   #Code
-+		holds: [{in: "src/", tests: "pass", command: "docs/need.md"}]
++		holds: [{in: "*", tests: "pass", command: "docs/need.md"}]
 +	}
  }
 diff --git a/se/process/model/step.cue b/se/process/model/step.cue
-index 929e71e0..01c0ebee 100644
+index 929e71e0..a094a649 100644
 --- a/se/process/model/step.cue
 +++ b/se/process/model/step.cue
-@@ -23,10 +23,33 @@ package model
+@@ -12,7 +12,8 @@ package model
+ 	name: string | *""
+ 	// Tags pick guidance (DEC-6e). A set, not a list: a derived step adds tags by unification.
+ 	tags: [string]: true
+-	// The paths the step owns; a path that ends in "/" is a folder.
++	// The paths the step owns; a path that ends in "/" is a folder. "*" is every file, and "!docs/" takes a path out of it.
++	// No step takes a step with "*" as its input.
+ 	owns: [...string]
+ 	// The uses or paths the step takes.
+ 	inputs: [...string]
+@@ -23,10 +24,33 @@ package model
  	// The template of the step's outputs: the name of a template of the project ("requirement"). SE checks
  	// that each output item of a finished step has it (PS2.2); "" for no check.
  	template: string | *""
@@ -2462,7 +3503,7 @@ index 929e71e0..01c0ebee 100644
  
 +// #Hold is one thing that the output of a step must say (the type Hold of contracts.cue).
 +#Hold: close({
-+	// An owned file, or an owned folder: every text file in it counts.
++	// An owned file, or an owned folder: every text file in it counts. "*": the tests alone say whether the step is done.
 +	in!: string & !=""
 +	// The lines "<name>: <value>".
 +	lines?: [...#Named]
@@ -2483,14 +3524,30 @@ index 929e71e0..01c0ebee 100644
  // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
  #StepModel: close({
  	suppliers: [string, ...string]
-@@ -54,3 +77,7 @@ _useIDs: close({for id, _ in uses {(id): true}})
+@@ -54,3 +78,7 @@ _useIDs: close({for id, _ in uses {(id): true}})
  uses: [string]~(ID,_): _inputs: {for i in uses[ID].inputs if !(i =~ "/") {
  	(i): _useIDs[i]
  }}
 +
-+// #Code are the paths of a project's code: src/, and the files that tools and people look for at the top.
-+#Code: ["src/", "README.md", "LICENSE", "Makefile", "go.mod", "go.sum", "package.json", "package-lock.json",
-+	"tsconfig.json", "pyproject.toml", "requirements.txt", "Cargo.toml", "Cargo.lock"]
++// #Code are the paths of a project's code, wherever it lies: every file that no other step and no part of SE keeps.
++#Code: ["*", "!docs/need.md", "!tests/", "!process/", "!.se/", "!docs/changes/", "!docs/decisions/", "!AGENTS.md",
++	"!.gitignore", "!se.yaml", "!se.lock"]
+diff --git a/se/process/process.go b/se/process/process.go
+index cca12e77..13dcad9d 100644
+--- a/se/process/process.go
++++ b/se/process/process.go
+@@ -13,11 +13,6 @@ var Schema embed.FS
+ //go:embed installed/*.cue
+ var Installed embed.FS
+ 
+-// Chapters holds the chapters of SE's process (PS1.3, PS1.4): chapters/kickoff.cue and a folder per group of chapters.
+-//
+-//go:embed chapters
+-var Chapters embed.FS
+-
+ // Guidance holds the installed guidance notes, guidance/**/*.md, and their pins, pins.cue (PS1.2).
+ //
+ //go:embed guidance pins.cue
 diff --git a/se/tests/cases/C02.json b/se/tests/cases/C02.json
 index 20f9a414..5911c32a 100644
 --- a/se/tests/cases/C02.json
@@ -2505,6 +3562,41 @@ index 20f9a414..5911c32a 100644
     }
    ],
    "run": {
+diff --git a/se/tests/cases/i2/story-02-start-a-project.json b/se/tests/cases/i2/story-02-start-a-project.json
+index b2a342bf..ba57978e 100644
+--- a/se/tests/cases/i2/story-02-start-a-project.json
++++ b/se/tests/cases/i2/story-02-start-a-project.json
+@@ -74,7 +74,7 @@
+  {
+   "id": "S2.u2.e3",
+   "source": "stories/story-02-start-a-project.md",
+-  "text": "session: I need a test rig for brake pads, about 200 bar # expect: the status bar shows \"brake-test-rig · iteration 1 · step 1.1\"; only step 1.1's guidance loads",
++  "text": "session: I need a test rig for brake pads, about 200 bar # expect: the status bar shows \"brake-test-rig · step need\"; only the guidance of the need loads",
+   "serves": [
+    "S2.r2"
+   ],
+diff --git a/se/tests/cases/i2/story-03-continue-a-project.json b/se/tests/cases/i2/story-03-continue-a-project.json
+index e2543ec9..b4f612ff 100644
+--- a/se/tests/cases/i2/story-03-continue-a-project.json
++++ b/se/tests/cases/i2/story-03-continue-a-project.json
+@@ -2,7 +2,7 @@
+  {
+   "id": "S3.u1.e1",
+   "source": "stories/story-03-continue-a-project.md",
+-  "text": "shell: git clone https://github.com/<owner>/<project>.git && cd <project> && claude # expect: the status bar shows \"SE 0\", the counts of findings, \"brake-test-rig · iteration 2 · step 3.2\" and \"?\"",
++  "text": "shell: git clone https://github.com/<owner>/<project>.git && cd <project> && claude # expect: the status bar shows \"SE 0\", the counts of findings, \"brake-test-rig · step red\" and \"?\"",
+   "serves": [
+    "S3.r1"
+   ],
+@@ -203,7 +203,7 @@
+  {
+   "id": "S3.u4.e1",
+   "source": "stories/story-03-continue-a-project.md",
+-  "text": "session: yes # expect: starts step 3.2; long work goes to its own agents, and the chat stays free",
++  "text": "session: yes # expect: starts step red; long work goes to its own agents, and the chat stays free",
+   "serves": [
+    "S3.r4"
+   ],
 diff --git a/se/tests/memory_test.go b/se/tests/memory_test.go
 index 6f877bb0..be47a390 100644
 --- a/se/tests/memory_test.go
@@ -2525,3 +3617,152 @@ index 6f877bb0..be47a390 100644
  			if err := m.files.Seed("se.yaml", []byte("{}\n")); err != nil {
  				return err
  			}
+diff --git a/stories/README.md b/stories/README.md
+index e35fc624..48aba1e1 100644
+--- a/stories/README.md
++++ b/stories/README.md
+@@ -64,16 +64,16 @@ Week 2: your own project
+ 
+ **Day 6**
+ 
+-**Story 2: start a project · Chapter 1**
++**Story 2: start a project · the need**
+ 
+-First, you see that the team's last release went out, with its documentation hosted as pages (Story 5). Then the team gives you your own project. You start it and write the vision.
++First, you see that the team's last release went out, with its documentation hosted as pages (Story 5). Then the team gives you your own project. You start it, answer the questions of the agent and read the need it writes.
+ 
+ Full story: [[story-02-start-a-project|Story 2: start a project]]
+ 
+ **Day 7**
+ 
+-**Chapters 2 to 5 · Story 3.2: feed forward a late idea**
+-You write usage, requirements, candidates and the architecture. A late idea belongs in an earlier chapter, and you feed it forward.
++**The tests and the build · Story 3.2: feed forward a late idea**
++The agent writes the tests, then the code. A late idea becomes a line of the need, then a test, then code. The story shows it for a process with chapters.
+ 
+ Full story: [[story-03.2-feed-forward-a-late-idea|Story 3.2: feed forward a late idea]]
+ 
+@@ -86,12 +86,12 @@ Full story: [[story-15-share-for-review-and-discuss-in-a-call|Story 15: share fo
+ 
+ **Day 9**
+ 
+-**Story 11: build your product on two fronts · Chapters 6 to 8**
++**Story 11: build your product on two fronts** (a process of your own)
+ SE plans the build. Agents work the design front and the build front; a colleague takes a task on their machine. One evening you stay half an hour longer and bless the design input of five more packages; cloud workers build them overnight.
+ 
+ Full story: [[story-11-build-your-product-on-two-fronts|Story 11: build your product on two fronts]]
+ 
+-**Story 10: bless a work item**
++**Story 10: bless a work item** (a process of your own)
+ Your review queue holds work items. You bless the design input of each, then its output.
+ 
+ Full story: [[story-10-bless-a-work-item|Story 10: bless a work item]]
+diff --git a/stories/story-02-start-a-project.md b/stories/story-02-start-a-project.md
+index 56df7b62..cb2a2409 100644
+--- a/stories/story-02-start-a-project.md
++++ b/stories/story-02-start-a-project.md
+@@ -14,7 +14,7 @@ As a user, I want to hand SE an engineering problem in my own words. The goal is
+ |---|---|
+ | Start a new session in your harness and pick SE as the agent | Boots and identifies itself, so you see it is running |
+ | Describe your problem freely | Loads only the guidance and tools the work needs, so the session is not filled with the rest. For something new, it creates a Git repository for the project |
+-| Answer its questions and make the decisions it asks for | Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop. Work reaches the default branch only while no error is open |
++| Answer its questions and make the decisions it asks for | Asks once, then writes the need with an example per line, the tests, which fail first, and the code. No code or prose that no line of the need asks for. While you work, it warns where an output breaks a guardrail, but does not stop. Work reaches the default branch only while no error is open |
+ | Ask how SE works, at any point | Explains the guidance it is following |
+ | Stop whenever you like | Drops nothing: the work stays in the project's folder, and each finished step is committed |
+ 
+@@ -35,7 +35,7 @@ report says the same.
+ I need a test rig for brake pads, about 200 bar
+ # expect: the agent proposes the name "brake-test-rig" and, after your yes, calls `se new brake-test-rig`
+ # expect: the folder is a Git repository with SE's marker and settings file `se.yaml`
+-# expect: the status bar shows "brake-test-rig · iteration 1 · step 1.1"; only step 1.1's guidance loads
++# expect: the status bar shows "brake-test-rig · step need"; only the guidance of the need loads
+ ```
+ `se new` is a tool for the agent and a shell command; a person in a session says it in words.
+ 
+diff --git a/stories/story-03-continue-a-project.md b/stories/story-03-continue-a-project.md
+index cf000719..bb1998a3 100644
+--- a/stories/story-03-continue-a-project.md
++++ b/stories/story-03-continue-a-project.md
+@@ -27,7 +27,7 @@ As a user, I want to pick up a project where I left it, on any machine, and be g
+ ### Open the project's repository, or clone it on another machine, and start a session with SE
+ ```shell
+ git clone https://github.com/<owner>/<project>.git && cd <project> && claude
+-# expect: the status bar shows "SE 0", the counts of findings, "brake-test-rig · iteration 2 · step 3.2" and "?"
++# expect: the status bar shows "SE 0", the counts of findings, "brake-test-rig · step red" and "?"
+ ```
+ The status bar under the prompt shows that SE runs; there is no start report. From left to right:
+ - `SE 0`: SE and its major version, as one link: a click prints the versions of SE and of each installed component,
+@@ -39,7 +39,7 @@ The status bar under the prompt shows that SE runs; there is no start report. Fr
+   to them in the cockpit.
+ - `I2 W1 E0 C0`: the open information, warnings, errors and criticals. Each is a link to its list. A part of SE that
+   does not run properly is a critical.
+-- What is in work: the project, the iteration and the step, or a short text the agent sets when it starts other work.
++- What is in work: the project and the step, or a short text the agent sets when it starts other work.
+ - `?` at the right border: a link that shows `/se:help <question>` and the link to the documentation.
+ 
+ The bar may take two lines when it holds many counts. The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
+@@ -75,7 +75,7 @@ se help gate
+ Plain words answer the proposal of `/se:next`; there is no command.
+ ```session
+ yes
+-# expect: starts step 3.2; long work goes to its own agents, and the chat stays free
++# expect: starts step red; long work goes to its own agents, and the chat stays free
+ no, first fix the glossary
+ # expect: fixes the glossary first
+ ```
+diff --git a/stories/story-03.2-feed-forward-a-late-idea.md b/stories/story-03.2-feed-forward-a-late-idea.md
+index 1c4b0bec..5663473b 100644
+--- a/stories/story-03.2-feed-forward-a-late-idea.md
++++ b/stories/story-03.2-feed-forward-a-late-idea.md
+@@ -6,6 +6,9 @@ title: "feed forward a late idea"
+ 
+ # Story 3.2: feed forward a late idea
+ 
++> SE's own process has three steps, and no chapter and no gate. A late idea changes a line of the need.
++> This story is of a project with a process of its own.
++
+ **Want**
+ 
+ As a user, I want to bring in an idea that belongs to an earlier chapter while I work on a later one. The goal is that it reaches the work without a new iteration.
+diff --git a/stories/story-10-bless-a-work-item.md b/stories/story-10-bless-a-work-item.md
+index a7f7f558..be4550c8 100644
+--- a/stories/story-10-bless-a-work-item.md
++++ b/stories/story-10-bless-a-work-item.md
+@@ -6,6 +6,9 @@ title: "bless a work item"
+ 
+ # Story 10: bless a work item
+ 
++> SE's own process has three steps, and no work item and no bless.
++> This story is of a project with a process of its own.
++
+ **Want**
+ 
+ As a user, I want each piece of work as one page that SE proposes and I bless twice. I bless first the design input and then the output. The goal is that I steer the work without writing it.
+diff --git a/stories/story-11-build-your-product-on-two-fronts.md b/stories/story-11-build-your-product-on-two-fronts.md
+index fb92f177..09e200d9 100644
+--- a/stories/story-11-build-your-product-on-two-fronts.md
++++ b/stories/story-11-build-your-product-on-two-fronts.md
+@@ -6,6 +6,9 @@ title: "build your product on two fronts"
+ 
+ # Story 11: build your product on two fronts
+ 
++> SE's own process has three steps, and no plan and no fronts.
++> This story is of a project with a process of its own.
++
+ **Want**
+ 
+ As a user, I want SE to plan the build of my product and run it on two fronts, design ahead and build behind. The goal is that agents work in parallel and I only review.
+diff --git a/stories/story-12-run-the-build-in-streams.md b/stories/story-12-run-the-build-in-streams.md
+index 0a3608c6..660e8d82 100644
+--- a/stories/story-12-run-the-build-in-streams.md
++++ b/stories/story-12-run-the-build-in-streams.md
+@@ -6,6 +6,9 @@ title: "run the build in streams"
+ 
+ # Story 12: run the build in streams
+ 
++> SE's own process has three steps, and no plan, no streams and no gate.
++> This story is of a project with a process of its own.
++
+ **Want**
+ 
+ As a user, I want to run the implementation in parallel streams with sync points, and to backlog what does not fit. The goal is that the build meets its deadline and the trace stays clean.

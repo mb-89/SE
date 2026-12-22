@@ -1,26 +1,34 @@
-# The slim SE, ready for a merge
+# The slim SE, ready to try
 
-`slim.patch` is one change for the head of the overhaul (`claude/gifted-thompson-xl14bd`). It is no part of this branch's own
-code, and nothing merged it. It waits for the owner's yes.
+`slim.patch` is one change for commit `0a23acfc` of the overhaul (`claude/gifted-thompson-xl14bd`). It is a proposal: nothing
+merged it, and it waits for the owner's yes. The branch is meant to be called `claude/overhaul-slim`.
 
-To take it: check out commit `ba56a051` in a new branch, then run `git apply --index slim.patch` and commit.
+To make that branch, from the top of this repository on `claude/overhaul-process-chapters`:
+
+```sh
+cp prelim/slim-se/slim.patch /tmp/slim.patch
+git switch -c claude/overhaul-slim 0a23acfc && git apply --index /tmp/slim.patch
+git commit -m "The process of the installation: need, red, build"
+```
 
 ## What is in it
 
-- The process of the installation has three steps in place of five: the need, the tests, the build.
-- An empty output ends no step.
-- The test command fails before the build and passes after it.
-- A line of the need that changed needs a changed test.
-- The guide of the agent is short and names these steps.
-- Tests of what every process has bring their own process, `testkit/fivesteps`.
-
-## What is left out
-
-- The full process: chapters 5 to 8, the gates, their notes and the setting `process.size`.
-- The message on edits by hand. In round 4 the text alone found those edits, also when they were committed or merged.
-- The long test and its projects.
+- Three steps in place of five: the need, the tests, the build.
+- Three checks. An empty need or empty tests end no step. The tests fail before the build and pass after it. A line of the
+  need that changed needs a changed test.
+- The build owns the code wherever it lies, so an existing project keeps its places.
+- The help, the README, the stories and the guide of the agent name the three steps.
+- The chapters 1 to 4, which no program read, are gone.
 
 ## What was checked
 
-On `ba56a051`: `se test --all` has 1708 passed and none failed, 151 were not run. `se check --all` counts 3380 findings, with
-a HOME of its own. In a fresh home, on a slightly older head, the built program went from `se new` to the build, and refused an empty need and a red build.
+`se test --all`: 1748 passed, none failed, 171 not run. `se check --all`: 6 findings, and the limit is 6. The trial with
+agents is in `prelim/long-test/RESULTS-5.md`.
+
+## What is open
+
+- `se push` does not run the test command of the need. It relies on the build step, which did.
+- The tests of a project must lie in `tests/`. A project with other places needs a process of its own in `process/`.
+- A long line with several examples in `docs/need.md` gets a warning about long sentences.
+- Four stories (3.2, 10, 11, 12) tell of chapters, gates, blessings and plans. They now say that they need a process of
+  the project's own.
