@@ -63,12 +63,16 @@ func Open(r Reader) (map[string][]string, error) {
 }
 
 // Due says whether the case of the source line is due by open: every package it needs is merged. A case of a story or
-// test that the plan does not know is not due; a new one is planned first.
+// test that the plan does not know is not due; a new one is planned first (TestEachNeedCanBeMet).
 func Due(open map[string][]string, id, source string) bool {
-	key := id
-	if name, ok := strings.CutPrefix(source, StoriesDir+"/"); ok {
-		key = strings.TrimSuffix(name, ".md")
-	}
-	missing, known := open[key]
+	missing, known := open[needKey(id, source)]
 	return known && len(missing) == 0
+}
+
+// needKey gives the key in Open of the case of the source line: its story, or its integration test.
+func needKey(id, source string) string {
+	if name, ok := strings.CutPrefix(source, StoriesDir+"/"); ok {
+		return strings.TrimSuffix(name, ".md")
+	}
+	return id
 }

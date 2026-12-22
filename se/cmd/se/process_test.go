@@ -44,6 +44,30 @@ func TestProcessPartWritesSteps(t *testing.T) {
 	t.Errorf("steps after the change %v; want the step b", ids())
 }
 
+// A model that does not load has no steps, and findings/process says why: the steps of the last good model do not stay.
+func TestABrokenModelHasNoSteps(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	h := fakehub.New(t, process.ModuleName)
+	for _, c := range []struct {
+		src           string
+		steps, faults int
+	}{{sampleModel("a"), 1, 0}, {"broken {", 0, 1}, {sampleModel("a"), 1, 0}} {
+		if err := tree.Seed("process/model.cue", []byte(c.src)); err != nil {
+			t.Fatal(err)
+		}
+		startSteps(tree, h.Hub())()
+		steps, faults := h.Read("steps/resolved"), h.Read("findings/process")
+		if len(steps.Messages) != c.steps || len(faults.Messages) != c.faults {
+			t.Errorf("%.8q: %d steps, %d findings; want %d, %d", c.src, len(steps.Messages), len(faults.Messages), c.steps, c.faults)
+		}
+		for _, m := range faults.Messages {
+			if f := m.(*msg.Finding); f.Path != "process/model.cue" {
+				t.Errorf("the finding names %q; want the path in the project", f.Path)
+			}
+		}
+	}
+}
+
 // sampleModel is a project's process model of one step, id.
 func sampleModel(id string) string {
 	return `package model

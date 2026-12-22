@@ -261,6 +261,39 @@ func TestAModuleThatDoesNotStartIsTold(t *testing.T) {
 	wantTold("said hello with")
 }
 
+// A daemon that leaves closes the bus of a stuck part: an ask of the daemon itself that waits for the part, as each hook
+// that waits for the guard, ends at once. A part that came back keeps its bus.
+func TestTheAsksOfAStuckPartEndWithItsBus(t *testing.T) {
+	b, err := OpenStatic(NewStatic(clock.Real{}), clock.Real{}, "test", embedded(t), Options{Wait: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	took, never := make(chan struct{}), make(chan struct{})
+	defer close(never)
+	if _, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { close(took); <-never; return line("late") }); err != nil {
+		t.Fatal(err)
+	}
+	got := make(chan error, 1)
+	go func() { _, err := portOf(t, b, "agent").Call("ids/take", takeID()); got <- err }()
+	<-took
+	p := &partHost{buses: map[string]*Bus{"a": b}}
+	back := make(chan struct{})
+	close(back)
+	p.drop([]stuck{{workspace: "a", back: back}})
+	if p.buses["a"] == nil {
+		t.Error("the bus of a part that came back is closed")
+	}
+	p.drop([]stuck{{workspace: "a", back: never}})
+	select {
+	case err := <-got:
+		if err == nil {
+			t.Error("the stuck part answered")
+		}
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Error("the ask still waits for the stuck part")
+	}
+}
+
 // A module that serves again is told, so its critical finding becomes a warning; what the daemon itself has stuck
 // stays critical.
 func TestAFindingEndsWithItsFault(t *testing.T) {

@@ -73,6 +73,7 @@ type Fake struct {
 	Made      map[string]string
 	identity  *[2]string
 	graph     *graph
+	shallow   bool // SetShallow
 	repo      bool
 	head      string              // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
 	refs      map[string]string   // full ref name -> commit
@@ -328,6 +329,43 @@ func (c *commit) out() sio.Commit {
 	return sio.Commit{ID: c.id, Date: c.date, Author: FakeAuthor, Message: c.message, Trailers: lastTrailers(c.message)}
 }
 
+// Trailed: see sio.VersionControl.
+func (f *Fake) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
+	base, tip, ranged := strings.Cut(ref, "..")
+	if !ranged {
+		base, tip = "", ref
+	}
+	id, err := f.resolve(tip)
+	if err != nil {
+		return nil, nil, err
+	}
+	in, out := f.ancestors(id), map[string]bool{}
+	if ranged {
+		if base, err = f.resolve(base); err != nil {
+			return nil, nil, err
+		}
+		out = f.ancestors(base)
+	}
+	maps.DeleteFunc(in, func(c string, _ bool) bool { return out[c] })
+	ids := f.sorted(in)
+	edges := map[string]bool{}
+	for _, a := range ids {
+		c := f.graph.commits[a].out()
+		if c.Trailers.Get(key) != "" {
+			cs = append(cs, sio.Commit{ID: c.ID, Trailers: c.Trailers})
+		}
+		for _, p := range f.graph.commits[a].parents {
+			edges[p] = edges[p] || out[p]
+		}
+	}
+	slices.Reverse(cs)
+	if !ranged {
+		return cs, ids[:1], nil
+	}
+	maps.DeleteFunc(edges, func(_ string, outside bool) bool { return !outside })
+	return cs, slices.Sorted(maps.Keys(edges)), nil
+}
+
 // Head gives the newest commit of ref, with no files (VC1.5).
 func (f *Fake) Head(ref string) (sio.Commit, error) {
 	id, err := f.resolve(ref)
@@ -396,11 +434,18 @@ func (f *Fake) Show(ref, p string) ([]byte, error) {
 }
 
 func (f *Fake) Files(ref string) ([]string, error) {
-	id, err := f.resolve(ref)
+	at, below, part := strings.Cut(ref, ":")
+	id, err := f.resolve(at)
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(slices.Sorted(maps.Keys(f.treeOf(id))), f.Tree.IsLocal), nil
+	out := slices.DeleteFunc(slices.Sorted(maps.Keys(f.treeOf(id))), func(p string) bool {
+		return f.Tree.IsLocal(p) || part && p != below && !strings.HasPrefix(p, below+"/")
+	})
+	if part && len(out) == 0 { // git keeps no empty folder
+		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	return out, nil
 }
 
 func (f *Fake) Tags() ([]sio.Tag, error) {
@@ -424,11 +469,19 @@ func (f *Fake) Tag(name, _ string) error {
 }
 
 func (f *Fake) Changed(base string) ([]string, error) {
-	id, err := f.resolve(base)
+	from, to, commits := strings.Cut(base, "..")
+	id, err := f.resolve(from)
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(diff(f.treeOf(id), f.Tree.Snapshot()), f.Tree.IsLocal), nil
+	now := f.Tree.Snapshot()
+	if commits {
+		if to, err = f.resolve(to); err != nil {
+			return nil, err
+		}
+		now = f.treeOf(to)
+	}
+	return slices.DeleteFunc(diff(f.treeOf(id), now), f.Tree.IsLocal), nil
 }
 
 // Untracked: with no commit on HEAD, every file is untracked.
@@ -570,6 +623,17 @@ func (f *Fake) CheckoutNew(branch string) error {
 	f.head = branch
 	return nil
 }
+
+// Shallow: see sio.VersionControl. SetShallow sets it.
+func (f *Fake) Shallow() (bool, error) {
+	if !f.repo {
+		return false, ErrNoRepo
+	}
+	return f.shallow, nil
+}
+
+// SetShallow makes the repository a shallow clone, or no more one.
+func (f *Fake) SetShallow(on bool) { f.shallow = on }
 
 // DefaultBranch: see sio.VersionControl.
 func (f *Fake) DefaultBranch() (string, string, error) {

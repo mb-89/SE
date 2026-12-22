@@ -696,14 +696,18 @@ func (s *spyConn) Publish(subject string, data []byte) error {
 }
 
 // T8 of MOD1.2 (MOD1 D15): an answer and a call send no lookup of the service ($SRV.INFO) or of anything but the
-// name's own subject. The caller's own responder has that subject with the bus's id.
+// name's own subject. A responder of the caller's own process is asked with no message at all.
 func TestNoLookup(t *testing.T) {
 	c := embedded(t)
 	spy := &spyConn{Conn: NewStatic(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC))).Conn()}
-	b, err := NewBus(spy, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), "ws-one", c, Options{})
-	if err != nil {
-		t.Fatal(err)
+	opens := func(conn Conn) *Bus {
+		b, err := NewBus(conn, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), "ws-one", c, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
 	}
+	b := opens(spy)
 	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
 		return kit.Load(t, "verdict/a-force-push-refused.yaml"), nil
 	})
@@ -711,13 +715,22 @@ func TestNoLookup(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	if _, err := portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml")); err != nil {
-		t.Fatal(err)
+	router := spy.Conn.(*memConn).r
+	router.mu.Lock()
+	other := &spyConn{Conn: router.conn("")}
+	router.mu.Unlock()
+	for _, caller := range []*Bus{b, opens(other)} {
+		if _, err := portOf(t, caller, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml")); err != nil {
+			t.Fatal(err)
+		}
 	}
+	if len(spy.sent) != 0 {
+		t.Errorf("the bus sent to %v; its own responder needs no message", spy.sent)
+	}
+	spy = other
 	spy.mu.Lock()
 	defer spy.mu.Unlock()
 	want, _ := Subject("ws-one", "guard/check")
-	want += "." + b.id
 	if len(spy.sent) != 1 || spy.sent[0] != want {
 		t.Errorf("the bus sent to %v; want only %s, once", spy.sent, want)
 	}

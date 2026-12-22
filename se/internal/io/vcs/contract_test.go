@@ -227,6 +227,81 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("since the zero time: %d commits %v; want all %d", len(l), err, len(all))
 		}
 	})
+	t.Run("the commits with a trailer, of a ref and of a range, and where they begin", func(t *testing.T) {
+		r := make(t)
+		commit := func(name string, ts sio.Trailers) string {
+			t.Helper()
+			r.write(name+".md", name+"\n")
+			id, err := r.g.Commit(name, ts, []string{name + ".md"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		want := func(ref string, from []string, cs ...string) {
+			t.Helper()
+			got, begin, err := r.g.Trailed(ref, "SE-Step")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ids []string
+			for _, c := range got {
+				ids = append(ids, c.ID)
+				if c.Trailers.Get("SE-Step") == "" || len(c.Files) > 0 {
+					t.Errorf("%s: %+v; want its trailers and no file", ref, c)
+				}
+			}
+			slices.Sort(from)
+			slices.Sort(begin)
+			if !slices.Equal(ids, cs) || !slices.Equal(begin, from) {
+				t.Errorf("%s: %v from %v; want %v from %v", ref, ids, begin, cs, from)
+			}
+		}
+		l, _ := r.g.Log("HEAD")
+		first := l[0].ID
+		step := sio.Trailers{{Key: "SE-Step", Value: "1"}, {Key: "SE-Inputs", Value: "h"}}
+		a, b, c := commit("a", step), commit("b", nil), commit("c", step)
+		want("HEAD", []string{first}, c, a)
+		want(a+"..HEAD", []string{a}, c)
+		want(c+"..HEAD", nil)
+		want("HEAD.."+b, nil) // an older commit: the range is empty and builds on nothing
+		if err := r.g.CheckoutNew("side"); err != nil {
+			t.Fatal(err)
+		}
+		d := commit("d", step)
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		e := commit("e", nil)
+		want(d+"..main", []string{c}) // another branch: the range builds on the commit where the two part
+		m, _, err := r.g.Merge("side", "merge", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want(c+".."+m, []string{c}, d)
+		want(e+".."+m, []string{e, c}, d) // the merge brings a commit that is no descendant of e
+		if _, _, err := r.g.Trailed("nowhere", "SE-Step"); err == nil {
+			t.Error("a ref that is not there: no error")
+		}
+	})
+	t.Run("the files at a path of a commit", func(t *testing.T) {
+		r := make(t)
+		r.write("a/x.md", "x\n")
+		r.write("a/b/y.md", "y\n")
+		two, err := r.g.Commit("one", nil, []string{"."})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.write("a/new.md", "not committed\n")
+		for p, want := range map[string]string{"a": "a/b/y.md a/x.md", "a/x.md": "a/x.md"} {
+			if fs, err := r.g.Files(two + ":" + p); err != nil || strings.Join(fs, " ") != want {
+				t.Errorf("files at %s: %v %v; want %s", p, fs, err, want)
+			}
+		}
+		if fs, err := r.g.Files(two + ":nope"); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("files at no path: %v %v; want ErrNotFound", fs, err)
+		}
+	})
 	t.Run("a commit takes only the named paths", func(t *testing.T) {
 		r := make(t)
 		for _, p := range []string{"a.md", "b.md", "ch6/x.md", "ch6/y.md"} {
@@ -382,6 +457,15 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		r.head("origin", "main")
 		want("main", "backup") // origin/HEAD beats init.defaultBranch
 		if _, _, err := make(t).norepo(t).DefaultBranch(); !errors.Is(err, ErrNoRepo) {
+			t.Fatalf("not a repository: %v", err)
+		}
+	})
+	t.Run("a whole repository is not shallow", func(t *testing.T) {
+		r := make(t)
+		if on, err := r.g.Shallow(); on || err != nil {
+			t.Fatalf("%v %v", on, err)
+		}
+		if _, err := r.norepo(t).Shallow(); !errors.Is(err, ErrNoRepo) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
@@ -806,6 +890,9 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if fs, err := r.g.Files("HEAD"); err != nil || strings.Join(fs, " ") != "a.md d/b.md" {
 			t.Fatalf("files after the outside commit: %v %v", fs, err)
 		}
+		if _, err := r.g.Show("HEAD", "d"); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("a folder is no file: %v", err)
+		}
 		if _, err := r.g.Show("HEAD", "nope.md"); !errors.Is(err, sio.ErrNotFound) {
 			t.Fatalf("a missing file after reads: %v", err)
 		}
@@ -857,6 +944,11 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if ch, err := r.g.Changed("work"); err != nil || len(ch) != 1 || ch[0] != "m.md" {
 			t.Fatalf("merged tree: %v %v", ch, err)
 		}
+		r.write("a.md", "edited\n")
+		if ch, err := r.g.Changed("work..main"); err != nil || strings.Join(ch, " ") != "m.md w.md" {
+			t.Fatalf("two commits, the tree is edited: %v %v; want m.md w.md", ch, err)
+		}
+		r.write("a.md", "a\n")
 		base := l[slices.IndexFunc(l, func(c sio.Commit) bool { return c.Message == "base" })].ID
 		if err := r.g.FastForward("work", base); err == nil || !strings.Contains(err.Error(), "not a fast-forward") {
 			t.Fatalf("backward move: %v", err)
@@ -1071,6 +1163,9 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if _, err := g.Files("HEAD"); !errors.Is(err, ErrNoRepo) {
 			t.Fatalf("files: %v", err)
+		}
+		if _, err := g.Head("HEAD"); !errors.Is(err, sio.ErrNotFound) { // a folder with no repository has no commit
+			t.Fatalf("head: %v", err)
 		}
 	})
 }

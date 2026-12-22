@@ -198,7 +198,7 @@ package msg
 	path?:        #Text                        @go(,type=string)
 	text?:        string
 	disposition?: #Text                        @go(,type=string) // a name of the Learn element's dispositions table (LN1.4)
-	op?:          "keep" | "return" | "delete"                   // an ask to a note store
+	op?:          "keep" | "return" | "delete" | "list"          // an ask to a note store
 }
 
 // The rules of a type that its Go type cannot hold live here, not in the type: cue exp gengotypes makes a Go
@@ -326,7 +326,7 @@ package msg
 	many:      "set"
 	key:       "path"
 	event:     true
-	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash"
+	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash; and each file of the process that changed or is gone, whatever its kind: the model and the paths that the steps own (a file that is gone has the hash of no bytes)"
 	invariant: #Items
 	default:   #Empty // no change
 }
@@ -452,6 +452,7 @@ package msg
 		C:                                         _
 		project?:                                  #Text                                           // no iteration: SE names versions (WQ1.8)
 		step?:                                     #Text
+		part?:                                     #Text                                           // why I W E C are not those of the whole tree with every rule
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
@@ -512,6 +513,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "the next action toward the goal for this role, computed, nothing written"
+	wait:     30 // it reads the history and compares the tree with the checkpoint of each step
 	assume: args: close({})
 	guarantee: #Answer & {text: #Text}
 }
@@ -846,8 +848,9 @@ package msg
 #requests: "vc/read": {
 	asks:    "request"
 	answers: "item"
-	does:    "log, show, files, changed, remotes (DEC-U11)"
-	assume: args: close({op: "log" | "head" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
+	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, remotes (DEC-U11)"
+	wait:    10 // git reads each file of a big or cold tree
+	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }
 
@@ -909,8 +912,8 @@ package msg
 #requests: "notes/local": {
 	asks:      "note"
 	answers:   "note"
-	does:      "keeps and returns private notes in the local log, outside the repository; Learn's fallback adapter"
-	assume:    #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
+	does:      "keeps, returns, deletes and lists private notes in the state folder, outside the repository; a list gives one note per kept note, never its text (LN1.6)"
+	assume:    #Note & {op: "keep" | "return" | "delete" | "list", if op == "keep" {text!: #Text}} // a list names no note: its id and session are "*"
 	guarantee: #Note
 }
 

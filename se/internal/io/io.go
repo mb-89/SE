@@ -132,11 +132,18 @@ type VersionControl interface {
 	// Head gives the newest commit of ref, with no files: one commit, whatever the length of the history (VC1.5). A
 	// ref with no commit gives ErrNotFound.
 	Head(ref string) (Commit, error)
+	// Trailed gives the commits of ref and its ancestors that have a trailer with the key, newest first, each with its ID
+	// and its trailers only: no file list is read. ref may be a range "a..b", the commits of b that a lacks. from says
+	// where the commits begin: for a range the commits outside it that it builds on, so from is a alone when b holds a
+	// and no commit of the range is older; else the oldest commit.
+	Trailed(ref, key string) (cs []Commit, from []string, err error)
 	// Show gives the bytes of a file as committed at ref, or ErrNotFound (also for a ref that does not exist).
 	Show(ref, path string) ([]byte, error)
-	// Files gives the paths of the files committed at ref (the release tree), sorted.
+	// Files gives the paths of the files committed at ref (the release tree), sorted. A ref "<commit>:<path>" gives
+	// the path itself when it is a file, those below it when it is a folder, and ErrNotFound when it is not there.
 	Files(ref string) ([]string, error)
-	// Changed gives the paths where the working tree differs from base, untracked files included.
+	// Changed gives the paths where the working tree differs from base, untracked files included. For a base "a..b" it
+	// gives the paths where the commit b differs from the commit a, and does not look at the working tree.
 	Changed(base string) ([]string, error)
 	// Untracked gives the files of the working tree that Git does not track.
 	Untracked() ([]string, error)
@@ -155,6 +162,8 @@ type VersionControl interface {
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
+	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
+	Shallow() (bool, error)
 	// Checkout moves to a branch, or to a commit id with no branch (detached HEAD). Untracked files stay.
 	Checkout(ref string) error
 	// CheckoutNew makes a branch at HEAD and moves to it.

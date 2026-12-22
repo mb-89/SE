@@ -1,8 +1,11 @@
 package casegen
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 
 	"se/internal/io/files"
 )
@@ -40,5 +43,63 @@ func TestDueWhenEachNeedIsMerged(t *testing.T) {
 	seed(Plan, "no table\n")
 	if _, err := Open(tree); err == nil {
 		t.Error("a plan with no green point gives no error: then no case would ever be due")
+	}
+}
+
+// Every generated case can turn red one day: the plan knows its story or test, and packages.yaml plans each package it
+// waits for. A story in unplanned has no package yet: when the plan gets its row, it goes from the list.
+func TestEachNeedCanBeMet(t *testing.T) {
+	unplanned := map[string]string{
+		"story-16-use-a-tool-with-or-without-se": "no package of packages.yaml serves F65 to F67 yet",
+	}
+	disk := files.Real{Root: "../../../.."}
+	open, err := Open(disk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := disk.Read("ch6/i2/packages.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plan struct {
+		Groups map[string]struct{ Packages map[string]any }
+	}
+	if err := yaml.Unmarshal(b, &plan); err != nil {
+		t.Fatal(err)
+	}
+	planned := map[string]bool{}
+	for _, g := range plan.Groups {
+		for p := range g.Packages {
+			planned[p] = true
+		}
+	}
+	for key, missing := range open {
+		for _, p := range missing {
+			if !planned[p] {
+				t.Errorf("%s waits for %s, which packages.yaml does not plan: its cases are never due", key, p)
+			}
+		}
+		if unplanned[key] != "" {
+			t.Errorf("%s is in %s now: take it from the list unplanned", key, Plan)
+		}
+	}
+	tables, err := disk.List(TablesDir)
+	if err != nil || len(tables) == 0 {
+		t.Fatalf("%q %v", tables, err)
+	}
+	for _, n := range tables {
+		b, err := disk.Read(TablesDir + "/" + n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cases []struct{ ID, Source string }
+		if err := json.Unmarshal(b, &cases); err != nil {
+			t.Fatalf("%s: %v", n, err)
+		}
+		for _, c := range cases {
+			if key := needKey(c.ID, c.Source); open[key] == nil && unplanned[key] == "" {
+				t.Errorf("%s: %s has no row in %s: the case is never due", c.ID, key, Plan)
+			}
+		}
 	}
 }

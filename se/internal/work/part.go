@@ -42,9 +42,7 @@ func Start(top string, f sio.Files, h sio.Hub) func() {
 		m.Folder = filepath.Base(filepath.Clean(top))
 	}
 	end, err := p.Answer(NextName, func(ask msg.Message) ([]msg.Message, error) {
-		if m.moved() { // a commit of a moment ago: the clock tells it only at the next minute
-			_ = m.Refresh(true)
-		}
+		_ = m.Refresh(true) // the tree of now: the news of an edit or a commit of a moment ago may be on its way
 		return m.Ask(ask)
 	})
 	if err != nil {
@@ -177,7 +175,7 @@ func Queuer(open func(top string) Source) func(string, sio.Hub) func() {
 			busy, src, skip = false, at, pass
 			mu.Unlock()
 		}
-		go refresh() // starters run under the host's lock; the first read of a big plan takes minutes (WQ2.1)
+		go refresh() // a project opens once its starters ran; the first read of a big plan takes minutes (WQ2.1)
 		stop, err := p.Watch(clock.Name, func(sio.Value) {
 			mu.Lock()
 			wait := skip > 0

@@ -114,7 +114,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `session/start` | request | request → session | agent | benchmark, work | 1 | 0 |
 | `settings/effective` | value | settings | settings | agent, checks, help, learn, pages, process, work | 1 | 0 |
 | `steps/gates` | value | step | process | pages, work | 3 | 0 |
-| `steps/resolved` | value | step | process | agent, pages, work | 2 | 0 |
+| `steps/resolved` | value | step | process | agent, items, pages, work | 2 | 0 |
 | `trace/current` | value | trace | checks | pages, work | 2 | 0 |
 | `vc/read` | request | request → item | vc | checks, install, items, work | 2 | 1 |
 | `vc/write` | request | request → answer | vc | checks, process, work | 1 | 1 |
@@ -1027,7 +1027,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### items (Items): 26 tests
+### items (Items): 30 tests
 
 - `files/changed`
   - Writes example "an edit of a.go": the value holds a message that meets then and the invariant
@@ -1065,6 +1065,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
+- `steps/resolved`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "step 6.3 in work" (MSG1 `Expects`)
+  - Reads example "CR-4 at chapter 3" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `vc/read`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "the remotes": the fake responder gives it; the caller does not fail

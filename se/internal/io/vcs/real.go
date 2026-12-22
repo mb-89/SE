@@ -14,6 +14,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	sio "se/internal/io"
@@ -30,7 +32,35 @@ type Real struct {
 	Env []string
 	// Local are the machine-local paths of the modules' owns: (MOD1.5): Git never takes them (C41).
 	Local []string
-	kept  kept // the kept process of the object reads (kept.go)
+	kept  kept                   // the kept process of the object reads (kept.go)
+	index atomic.Pointer[string] // the path of the index, once git gave it: it does not change
+	heads sync.Map               // the commit that Head gave last for a ref (string -> sio.Commit)
+}
+
+// Bound are the variables that bind git to one repository, or to the call that set them (git rev-parse
+// --local-env-vars). git gives them to its hooks. A program that serves many repositories must not keep them.
+func Bound() []string {
+	return []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX", "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE", "GIT_CONFIG_PARAMETERS"}
+}
+
+// The folders of this door in the temp folder: a copy of the index, and a commit of a remote.
+const (
+	indexTemp = "se-index-"
+	showTemp  = "se-show-"
+)
+
+// Sweep removes the folders of this door in the temp folder that are older than an hour: a program that was ended
+// during a call left them.
+func Sweep(now time.Time) {
+	for _, name := range []string{indexTemp, showTemp} {
+		dirs, _ := filepath.Glob(filepath.Join(os.TempDir(), name+"*"))
+		for _, d := range dirs {
+			if st, err := os.Stat(d); err == nil && now.Sub(st.ModTime()) > time.Hour {
+				_ = os.RemoveAll(d)
+			}
+		}
+	}
 }
 
 func (r *Real) git(stdin string, args ...string) (string, error) {
@@ -218,14 +248,48 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	return cs, nil
 }
 
-// Head gives the newest commit of ref, with no file list: one git log -1 (VC1.5).
+// Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
+// range builds on, each with the mark "-".
+func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
+	out, err := r.git("", "log", "--boundary", "--format=%m%H%x1f%(trailers:only,unfold)%x1e", ref, "--")
+	if err != nil {
+		return nil, nil, err
+	}
+	oldest := ""
+	for _, part := range strings.Split(out, "\x1e") {
+		id, ts, ok := strings.Cut(strings.TrimSpace(part), "\x1f")
+		if !ok {
+			continue
+		}
+		if edge, ok := strings.CutPrefix(id, "-"); ok {
+			from = append(from, edge)
+			continue
+		}
+		oldest = id[1:]
+		if c := (sio.Commit{ID: oldest, Trailers: trailers(ts)}); c.Trailers.Get(key) != "" {
+			cs = append(cs, c)
+		}
+	}
+	if !strings.Contains(ref, "..") && oldest != "" {
+		from = []string{oldest}
+	}
+	return cs, from, nil
+}
+
+// Head gives the newest commit of ref, with no file list: one git log -1 (VC1.5). While ref names the commit of the last
+// call, the kept process says so and no process starts.
 func (r *Real) Head(ref string) (sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
+	if c, ok := r.heads.Load(ref); ok {
+		if id, err := r.id(ref); err == nil && id == c.(sio.Commit).ID {
+			return c.(sio.Commit), nil
+		}
+	}
 	out, err := r.git("", "log", "-1", "--format="+format, ref, "--")
 	if err != nil {
-		if s := err.Error(); strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
+		if s := err.Error(); errors.Is(err, ErrNoRepo) || strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
 			strings.Contains(s, "ambiguous argument") || strings.Contains(s, "does not have any commits") {
 			return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 		}
@@ -235,7 +299,11 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 	if len(f) < 5 {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
-	return commitOf(f)
+	c, err := commitOf(f)
+	if err == nil {
+		r.heads.Store(ref, c)
+	}
+	return c, err
 }
 
 // trailers reads "Key: value" lines, in their order.
@@ -249,42 +317,58 @@ func trailers(s string) sio.Trailers {
 	return out
 }
 
+// indexPath gives the path of the index, "" when git gives none.
+func (r *Real) indexPath() string {
+	if p := r.index.Load(); p != nil {
+		return *p
+	}
+	out, err := r.git("", "rev-parse", "--git-path", "index")
+	if err != nil {
+		return ""
+	}
+	p := filepath.FromSlash(strings.TrimRight(out, "\r\n"))
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(r.Dir, p)
+	}
+	r.index.Store(&p)
+	return p
+}
+
 // ownIndex gives the environment in which git reads a copy of the index, and the end of the copy. git diff writes the
 // index again after an edit, also with GIT_OPTIONAL_LOCKS=0, and holds .git/index.lock for it. SE compares in the
 // background, so a git add of the person or the agent at that moment would fail. The copy keeps the time of the index:
 // git takes a file for unchanged when its entry is older than the index. With no copy, git reads the index itself.
+// The variable GIT_OPTIONAL_LOCKS=0 is for the git status that git diff starts in each submodule: that one reads the
+// index of the submodule, and would write it again.
 func (r *Real) ownIndex() (env []string, done func()) {
-	none := func() {}
-	out, err := r.git("", "rev-parse", "--git-path", "index")
-	if err != nil {
-		return nil, none
-	}
-	index := filepath.FromSlash(strings.TrimRight(out, "\r\n"))
-	if !filepath.IsAbs(index) {
-		index = filepath.Join(r.Dir, index)
-	}
+	env, none := []string{"GIT_OPTIONAL_LOCKS=0"}, func() {}
+	index := r.indexPath()
 	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less
 	if err != nil {
-		return nil, none
+		return env, none
 	}
 	b, err := os.ReadFile(index)
 	if err != nil {
-		return nil, none
+		return env, none
 	}
-	dir, err := os.MkdirTemp("", "se-index-")
+	dir, err := os.MkdirTemp("", indexTemp)
 	if err != nil {
-		return nil, none
+		return env, none
 	}
 	done = func() { _ = os.RemoveAll(dir) }
 	own := filepath.Join(dir, "index")
 	if os.WriteFile(own, b, 0o600) != nil || os.Chtimes(own, st.ModTime(), st.ModTime()) != nil {
 		done()
-		return nil, none
+		return env, none
 	}
-	return []string{"GIT_INDEX_FILE=" + own}, done
+	return append(env, "GIT_INDEX_FILE="+own), done
 }
 
 func (r *Real) Changed(base string) ([]string, error) {
+	if strings.Contains(base, "..") {
+		d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
+		return names(d), err
+	}
 	env, done := r.ownIndex()
 	defer done()
 	d, err := r.gitWith(env, "", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
@@ -355,6 +439,12 @@ func lines(s string) []string {
 func (r *Real) Branch() (string, error) {
 	b, err := r.git("", "symbolic-ref", "--short", "HEAD")
 	return strings.TrimSpace(b), err
+}
+
+// Shallow: see sio.VersionControl. Git answers: in a linked worktree .git is a file, and the mark is in the main one.
+func (r *Real) Shallow() (bool, error) {
+	out, err := r.git("", "rev-parse", "--is-shallow-repository")
+	return strings.TrimSpace(out) == "true", err
 }
 
 // DefaultBranch: see sio.VersionControl.
@@ -598,7 +688,7 @@ func (r *Real) ShowRemote(url, tag, p string) ([]byte, error) {
 	if !filepath.IsAbs(url) && !strings.Contains(url, ":") { // a relative path is a path from this repository
 		url = filepath.Join(r.Dir, url)
 	}
-	tmp, err := os.MkdirTemp("", "se-show-")
+	tmp, err := os.MkdirTemp("", showTemp)
 	if err != nil {
 		return nil, err
 	}

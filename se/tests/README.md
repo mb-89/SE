@@ -43,9 +43,12 @@ reach the break. `se test --mutate <file, folder or file::Func>...` breaks the n
 kinds: a function gives nothing, a condition is always or never true, or a call is left out. The answer names each break that no test sees,
 with its file and line. First come those that tests reach and still pass, then the places that no test gets to.
 
-- One build holds every break of a package behind a switch. The files come from `.se/`, so the working tree stays as it
-  is.
-- One call tries breaks for 5 minutes. The tries are kept by the content they build from, so the same command goes on.
+- One build holds every break of a package behind a switch. The tests run in a copy of the tree in `.se/`, because a
+  break of a guard can write and delete files. What a test does outside its tree, a break can do there too.
+- A break is caught when a test fails with it, and passes again without it.
+- One call tries breaks for 5 minutes, one call at a time. The tries are kept by the content they build from, so the
+  same command goes on.
+- Suite-only tests and tests that skip themselves say nothing. The answer names them when a break survives.
 - A survivor is a question, not a fault: would a person be hurt if the code did this? If so, write a better test. If
   not, leave it. There is no score to reach.
 
