@@ -79,6 +79,11 @@ parameters:
     type: int
     default: 5
     help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
+  - key: tests.exit
+    type: text
+    default: "off"
+    values: ["off", "on"]
+    help: whether the exit code tells the result, for a CI job. off - se test and se check --trace end with 0 and a warning. on - 1 for a failed test or a requirement that is not fine, 5 for tests that did not run
 sentinel:
   - name: no-example
     help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.

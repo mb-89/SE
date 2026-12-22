@@ -61,7 +61,7 @@ func TestNamedRunsUnchanged(t *testing.T) {
 
 // With no change and no argument nothing runs, and the answer says so.
 func TestNoChangeSaysNotRun(t *testing.T) {
-	if runs, a := seTest(t); len(runs) != 0 || !strings.Contains(a.Result, "not run: every test, because no file changed since HEAD") {
+	if runs, a := seTest(t); len(runs) != 0 || !strings.HasPrefix(a.Result, "NO TEST RAN: no file changed since HEAD") {
 		t.Errorf("%q %+v", runs, a)
 	}
 }

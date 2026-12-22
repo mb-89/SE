@@ -198,8 +198,8 @@ var (
 	word     = regexp.MustCompile(`\w+`)
 )
 
-// isTest says whether the code file p holds tests, by its name or its folder.
-func isTest(p string) bool { return isCode(p) && (testPath.MatchString(p) || namedEnd.MatchString(p)) }
+// IsTest says whether the code file p holds tests, by its name or its folder.
+func IsTest(p string) bool { return isCode(p) && (testPath.MatchString(p) || namedEnd.MatchString(p)) }
 
 // testAt gives the reading of a test's first line for the language of p: the indent and the name; nil for a language
 // whose tests SE cannot tell apart.
@@ -224,7 +224,7 @@ type span struct {
 // testsIn gives the tests of the file p; none when it holds no test. A file in whose language SE does not see the
 // single tests is one test.
 func testsIn(p string, b []byte) []ServingTest {
-	if !isTest(p) {
+	if !IsTest(p) {
 		return nil
 	}
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")

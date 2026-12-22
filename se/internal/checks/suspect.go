@@ -519,7 +519,20 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	if state.Mode(x) == "SE" {
 		a = a.Report(findingsOfReqs(all)...)
 	}
+	if ExitsRed(x) && slices.ContainsFunc(vs, func(v ReqVerdict) bool { return v.State != StateFine }) {
+		a.Exit = 1
+	}
 	return a
+}
+
+// exitKey is the switch of the exit codes of se test and se check --trace: off, the default, keeps the contract that a
+// command that worked ends with 0, whatever it found.
+const exitKey = "tests.exit"
+
+// ExitsRed says whether the exit code tells the result of the tests and the requirements (tests.exit on).
+func ExitsRed(x sio.IO) bool {
+	v, _ := state.Read(x, state.Schema{exitKey: "off"}, "").Get(exitKey) // the project's value: a chat does not change a CI job
+	return fmt.Sprint(v.Value) == "on" || v.Value == true
 }
 
 // findingsOfReqs closes trc-002 on each page of the verdicts, then opens it for each suspect.

@@ -282,3 +282,24 @@ func TestOneWordForTheComment(t *testing.T) {
 		}
 	}
 }
+
+// se check --trace follows the switch tests.exit: off gives 0, on gives 1 while a requirement is not fine.
+func TestTraceExitCode(t *testing.T) {
+	x, write, _ := fees(t, nil, passes())
+	code := func() int {
+		var o, e strings.Builder
+		return Check(x, []string{"--trace"}).Write("check", &o, &e)
+	}
+	write("docs/requirements.md", strings.Replace(feeReq, "15", "20", 1))
+	if got := code(); got != 0 {
+		t.Errorf("off: exit %d", got)
+	}
+	write("se.yaml", "components: {se: {config: {checks: {tests.exit: \"on\"}}}}\n")
+	if got := code(); got != 1 {
+		t.Errorf("on, a suspect: exit %d", got)
+	}
+	write("docs/requirements.md", feeReq)
+	if got := code(); got != 0 {
+		t.Errorf("on, fine: exit %d", got)
+	}
+}

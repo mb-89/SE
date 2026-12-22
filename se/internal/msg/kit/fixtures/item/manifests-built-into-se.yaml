@@ -1,5 +1,5 @@
 # registry/manifests, the default: the manifests built into SE. Written by
-# go test ./internal/resolve -update; do not edit it by hand.
+# se test --update se/internal/resolve; do not edit it by hand.
 - body: ""
   fields:
     agents:
@@ -257,6 +257,9 @@
       - kind: parameter
         text: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
         topic: tests.quiet
+      - kind: parameter
+        text: whether the exit code tells the result, for a CI job. off - se test and se check --trace end with 0 and a warning. on - 1 for a failed test or a requirement that is not fine, 5 for tests that did not run
+        topic: tests.exit
       - kind: guard
         text: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
         topic: guard.no-example
@@ -474,6 +477,13 @@
         help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
         key: tests.quiet
         type: int
+      - default: "off"
+        help: whether the exit code tells the result, for a CI job. off - se test and se check --trace end with 0 and a warning. on - 1 for a failed test or a requirement that is not fine, 5 for tests that did not run
+        key: tests.exit
+        type: text
+        values:
+          - "off"
+          - "on"
     part: true
     ports:
       clock:
@@ -574,7 +584,7 @@
         name: files.outside
         remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
     title: Checks
-  hash: 4f776aaf0c4e
+  hash: 59381dc36a89
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

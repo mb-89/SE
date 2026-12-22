@@ -110,7 +110,8 @@ type Outcome struct {
 	// Output is the file with the full output of the failed tests; "" for none.
 	Output string
 	skips  string // the tests that skipped themselves, in one line; "" for none
-	failed []skip // the languages whose tool did not run
+	failed []skip // the languages whose tool did not run, or found none of the tests there are
+	alone  []skip // the languages with tests and no runner of SE
 }
 
 // skip is a language whose tests did not run, and why.
@@ -142,6 +143,11 @@ func selectTests(x sio.IO, ask Ask, base string, changed []string, tree string, 
 		fresh: len(ask.Names) == 0, progress: progress}, tree)
 	if len(ask.Names) == 0 {
 		o.Notes = append(o.Notes, noRunner(none)...)
+		for _, l := range none {
+			if slices.ContainsFunc(files, func(p string) bool { return language(p) == l && testFile(x, p) }) {
+				o.alone = append(o.alone, skip{lang: l, cause: "SE has no test runner for " + l})
+			}
+		}
 	}
 	return o, err
 }
@@ -225,6 +231,12 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + err.Error(), Remedy: remedy + ", then se test"})
 			o.failed = append(o.failed, skip{l, err.Error(), remedy})
+			continue
+		}
+		if s.all && l != "go" && r.total == 0 && len(r.tests) == 0 && hasTests(x, s, l) { // a run of every test that ran none
+			none := skip{l, tools()[l] + " found no test in the project's test files", "check the test files and the settings of " + tools()[l]}
+			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + none.cause, Remedy: none.remedy + ", then se test --all"})
+			o.failed = append(o.failed, none)
 			continue
 		}
 		all.add(r)
@@ -326,10 +338,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if o.Total > 0 {
 		head += fmt.Sprintf(" of %d", o.Total)
 	}
-	lines = append(lines, head+" ("+scope+")"+Line(o))
-	if len(changed) == 0 && ask.All && !ask.Every {
-		lines = append(lines, "not run: every test, because no file changed since HEAD; se test --all runs them")
-	}
+	lines = append(lines, o.ranNothing(x, ask, changed)+head+" ("+scope+")"+Line(o)+o.stillPassed())
 	lines = append(lines, testLines(o)...)
 	lines = append(lines, leftLines(o.Left)...)
 	if n := len(o.SuiteOnly); n > 0 {
@@ -340,6 +349,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		return cli.Fail("cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
 	a := Tell(cli.Result(strings.Join(append(lines, traced...), "\n")), o)
+	if checks.ExitsRed(x) {
+		a.Exit = o.exit(x, ask, changed)
+	}
 	if len(missing) > 0 {
 		a = a.Warn("not run: no test matches "+strings.Join(missing, " "), "name it by its path from the top of the repository")
 	}
