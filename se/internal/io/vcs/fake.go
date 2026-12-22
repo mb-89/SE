@@ -680,7 +680,7 @@ func (f *Fake) Stash() (bool, error) {
 // Unstash: see sio.VersionControl.
 func (f *Fake) Unstash() error {
 	if len(f.stashes) == 0 {
-		return errors.New("No stash entries found.")
+		return fmt.Errorf("no stash entry: %w", sio.ErrNotFound)
 	}
 	aside := f.stashes[len(f.stashes)-1]
 	f.stashes = f.stashes[:len(f.stashes)-1]
@@ -705,9 +705,13 @@ func (f *Fake) far(remote string) (*Bare, string, error) {
 }
 
 func (f *Fake) Push(remote, ref string) error {
-	id, err := f.resolve(ref)
+	src, to, named := strings.Cut(ref, ":") // git's <source>:<full name on the remote's side>
+	id, err := f.resolve(src)
 	if err != nil {
 		return err
+	}
+	if named {
+		ref = strings.TrimPrefix(to, "refs/heads/")
 	}
 	b, url, err := f.far(remote)
 	if err != nil {

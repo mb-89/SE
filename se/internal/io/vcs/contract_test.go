@@ -352,6 +352,32 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("the staged file is lost: %v", err)
 		}
 	})
+	t.Run("a commit takes a deletion and a rename that are staged already", func(t *testing.T) {
+		r := make(t)
+		for _, p := range []string{"d/a.md", "gone.md"} {
+			r.write(p, "a\n")
+		}
+		if _, err := r.g.Commit("two", nil, []string{"d", "gone.md"}); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range [][2]string{{"d/a.md", "d/b.md"}, {"gone.md", ""}} { // git mv, then git rm
+			paths := []string{c[0]}
+			r.remove(c[0])
+			r.stage(c[0])
+			if c[1] != "" {
+				r.write(c[1], "a\n")
+				r.stage(c[1])
+				paths = append(paths, c[1])
+			}
+			r.write("mine.md", "not named\n")
+			if _, err := r.g.Commit("without "+c[0], nil, paths); err != nil {
+				t.Fatalf("%v: %v", paths, err)
+			}
+			if l, err := r.g.Log("HEAD"); err != nil || !slices.Equal(l[0].Files, paths) {
+				t.Errorf("committed %v %v; want %v", l[0].Files, err, paths)
+			}
+		}
+	})
 	t.Run("a body of key-like lines before the trailers is not read as trailers (VC2.1 D-2)", func(t *testing.T) {
 		r := make(t)
 		r.write("docs/req.md", "req\n")
@@ -642,6 +668,28 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if far, ok := r.far("origin", "main"); ok {
 			t.Errorf("main is on the far side, not pushed: %q", far)
+		}
+	})
+	t.Run("a push of a commit that no branch holds yet", func(t *testing.T) {
+		r := make(t)
+		r.remote("far")
+		l, _ := r.g.Log("main")
+		if err := r.g.Checkout(l[0].ID); err != nil {
+			t.Fatal(err)
+		}
+		r.write("a.md", "a\n")
+		id, err := r.g.Commit("on no branch", nil, []string{"a.md"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Push("far", id+":refs/heads/main"); err != nil {
+			t.Fatal(err)
+		}
+		if ms, _ := r.far("far", "main"); len(ms) != 2 || ms[0] != "on no branch" {
+			t.Errorf("the remote's main has %q", ms)
+		}
+		if c, err := r.g.Head("main"); err != nil || c.ID != l[0].ID {
+			t.Errorf("main is at %s %v; want it unmoved", c.ID, err)
 		}
 	})
 	t.Run("a refused push gives the remote's reason", func(t *testing.T) {
@@ -987,6 +1035,26 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatal("a branch at a commit that is not there")
 		}
 	})
+	t.Run("fast-forward of a branch that another working tree has checked out moves that tree too", func(t *testing.T) {
+		r := make(t)
+		dir := r.spare()
+		if err := r.g.AddWorktree(dir, "dev", "main"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("a.md", "a\n")
+		id, err := r.g.Commit("two", nil, []string{"a.md"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 2 { // the second time there is nothing to move
+			if err := r.g.FastForward("dev", id); err != nil {
+				t.Fatal(err)
+			}
+			if b, head, ok := r.worktree(dir); !ok || b != "dev" || head != id {
+				t.Fatalf("the other working tree: %q %q %v; want dev at %s", b, head, ok, id)
+			}
+		}
+	})
 	t.Run("a merge conflict gives the conflicting paths and changes nothing", func(t *testing.T) {
 		r := make(t)
 		diverged(t, r, map[string]string{"a.md": "base\n", "b.md": "b\n"}, map[string]string{"a.md": "work\n", "b.md": "w\n"},
@@ -1099,6 +1167,9 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if err := r.g.Unstash(); err != nil {
 			t.Fatal(err)
+		}
+		if err := r.g.Unstash(); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("nothing is put aside: %v; want ErrNotFound", err)
 		}
 		if ch, err := r.g.Changed("HEAD"); err != nil || strings.Join(ch, " ") != "a.md b.md new.md" || r.read("a.md") != "changed\n" || r.read("b.md") != "" {
 			t.Fatalf("after unstash: %v %v", ch, err)
