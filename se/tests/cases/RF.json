@@ -3219,7 +3219,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "1 error"
+    "tst-004 error"
    ],
    "files": {
     "{hub}/findings/checks": "TestAdd"
