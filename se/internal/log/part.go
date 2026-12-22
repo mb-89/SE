@@ -98,8 +98,5 @@ func Starter(told func(top string, n int), open func(top string, h sio.Hub) (hub
 	}
 }
 
-// isProject says whether top holds an SE project: se.yaml at its top (C13).
-func isProject(top string) bool {
-	_, err := files.Real{Root: top, Clock: clock.Real{}}.Read("se.yaml")
-	return err == nil
-}
+// isProject says whether top holds an SE project (C13).
+func isProject(top string) bool { return sio.IsProject(files.Real{Root: top}) }
