@@ -65,6 +65,9 @@ func TestRealOpensOfTheProject(t *testing.T) {
 	r.commit()
 	time.Sleep(3 * time.Second)
 	same(".git/index")
+	// The daemon followed these writes. On a slow machine it read a file between two of them, and what it knows of that
+	// file does not hold: the next look opens it again, and rightly. A new daemon reads files that nobody changes.
+	real.StopHub(r.pid())
 	o := real.NewOpens(t, r.proj)
 
 	// budget checks that the opens of what are at most those of most; a file that most does not name has 0.
