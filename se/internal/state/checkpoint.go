@@ -154,7 +154,7 @@ func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
 // What the output of the common test runners says when no test ran, when some did, and when the test code is broken.
 var (
 	noTests   = regexp.MustCompile(`(?i)\bran 0 tests|no tests? (ran|found|were run|to run)|collected 0 items|\[no test files\]|\b0 passing|^1\.\.0|# tests 0\b`)
-	someTests = regexp.MustCompile(`(?i)\bran [1-9][0-9]* tests?|[1-9][0-9]* (passed|failed|passing|failing)|--- (FAIL|PASS)|# tests [1-9]`)
+	someTests = regexp.MustCompile(`(?i)\bran [1-9][0-9]* tests?|[1-9][0-9]* (passed|failed|passing|failing)|--- (FAIL|PASS)|# tests [1-9]|(?m:^ok\s+\S+\s+(\(cached\)|[0-9.]+s)\s*$)`)
 	// the shell could not read the command line itself: that is no red test
 	brokenShell = regexp.MustCompile(`(?m)^\S*\bsh: .*[Ss]yntax error`)
 	brokenTest  = regexp.MustCompile(`SyntaxError|IndentationError|syntax error`)

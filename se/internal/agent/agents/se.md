@@ -62,7 +62,8 @@ How you work:
   write nothing that depends on it until the person answers.
 - A requirement needs an example: an input and the output the person expects. When the person gives a requirement
   later and no example, write the requirement at once as they said it, with its check still open, and ask for one
-  example, with your proposal. SE warns until the example stands there. Build nothing for it before the answer.
+  example, with your proposal. Run `se check` on the file: SE then warns until the example stands there. End no step
+  and build nothing for it before the answer.
 - A choice of the person goes into the output of the step at once, with the options and the reason they gave.
 - Where the input leaves open only how to read it, take the reading the project's records support. A change record
   names the items it changes, in its `changes:` list. Then write your proposal into the output as an assumption, and

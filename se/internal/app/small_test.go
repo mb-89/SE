@@ -470,3 +470,42 @@ func TestARequirementWithNoExampleIsAWarning(t *testing.T) {
 		t.Errorf("with the example: %q", w)
 	}
 }
+
+// An agent writes its files with shell commands too, which no hook sees: the end of a step checks what it commits, and
+// its answer names what it found.
+func TestTheEndOfAStepChecksItsFiles(t *testing.T) {
+	x, write, _ := small(t)
+	write("docs/need.md", strings.Replace(goodNeed, "\n## Not in it", "- R3: It holds the pressure. Check: look whether the rig holds the pressure.\n\n## Not in it", 1))
+	code, out, errs := run(x, "", "need")
+	if code != 0 || !strings.Contains(out, "R3 has no example") || !strings.Contains(out, "docs/need.md:") {
+		t.Errorf("se need: %d %q %q; want the finding in the answer", code, out, errs)
+	}
+	o, err := checks.Open(x)
+	if err != nil || !slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Rule == checks.ExampleRule }) {
+		t.Errorf("open findings %v %v; want the one of R3", o.Findings, err)
+	}
+}
+
+// go test ./... names each package with no test beside the ones that ran: that is a run of tests.
+func TestAFolderWithNoTestBesideTestsThatRan(t *testing.T) {
+	for out, want := range map[string]bool{
+		"?   \trig/src\t[no test files]\nok  \trig/tests\t0.312s":   true,
+		"ok  \trig/tests\t(cached)\n?   \trig/src\t[no test files]": true,
+		"?   \trig/src\t[no test files]":                            false,
+		"ok  \trig/tests\t0.312s [no tests to run]":                 false,
+	} {
+		x, write, tests := small(t)
+		write("docs/need.md", goodNeed)
+		run(x, "", "need")
+		write("docs/shape.md", goodShape)
+		run(x, "", "shape")
+		write("tests/test_dupes.py", goodTest)
+		tests(1, "FAILED (failures=2)\nRan 2 tests in 0.001s")
+		run(x, "", "red")
+		write("src/dupes.py", goodCode)
+		tests(0, out)
+		if code, _, errs := run(x, "", "build"); (code == 0) != want {
+			t.Errorf("%q: %d %q; want done %v", out, code, errs, want)
+		}
+	}
+}

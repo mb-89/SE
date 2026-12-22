@@ -118,7 +118,7 @@
   ]
  },
  {
-  "person": "Say in one sentence what this project measures.",
+  "person": "Say in one sentence which rig this project is for, and what the tool gives.",
   "agent": [
    {
     "says": "This project gives the clamp force of the test rig in newton. Nothing is needed from you."
