@@ -69,14 +69,26 @@ func goModules(x sio.IO, changed []string) []string {
 // the module's folder, and keeps per test the hash of the files it builds from.
 func goTests(x sio.IO, s selection) (ran, error) {
 	var out ran
-	for _, m := range goModules(x, s.changed) {
-		r, err := goModuleTests(x, s, m)
+	mods := goModules(x, s.changed)
+	for _, m := range mods {
+		r, err := goModuleTests(x, s, m, mods)
 		if err != nil {
 			return ran{}, err
 		}
 		out.add(r)
 	}
 	return out, nil
+}
+
+// moduleOf gives the folder of the Go module that holds the folder dir: the deepest of mods above it, or "".
+func moduleOf(mods []string, dir string) string {
+	best := ""
+	for _, m := range mods {
+		if (m == "." || dir == m || strings.HasPrefix(dir, m+"/")) && (best == "" || best == "." || len(m) > len(best)) {
+			best = m
+		}
+	}
+	return best
 }
 
 // goReach says whether a changed file with no language can touch Go tests: it lies in the folder of a Go module
@@ -117,8 +129,9 @@ func (g goPkg) runs(suite string) bool {
 // goModuleTests is goTests for the module in the folder m. The packages of a module's contract suite (modules.yaml)
 // run first: a user of the module builds from its suite's result in place of its code (F29: a change that keeps
 // the suite's result leaves the users closed). A suite that does not run in this call holds by its kept results
-// (CK3.2, keptContracts).
-func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
+// (CK3.2, keptContracts). mods are all module folders: with a go.work, `go list -deps` also gives the packages of the
+// other modules that m builds from. They count as built, and their tests run in their own module only.
+func goModuleTests(x sio.IO, s selection, m string, mods []string) (ran, error) {
 	r, err := x.Programs.Run("go", inModule(m, goListArgs()), "")
 	if err != nil {
 		return ran{}, err
@@ -157,6 +170,9 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	known := map[string][]goTest{} // per package with tests: its tests
 	for _, ip := range slices.Sorted(maps.Keys(plain)) {
 		p := plain[ip]
+		if moduleOf(mods, dirs[ip]) != m {
+			continue
+		}
 		tests, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
 		if err != nil {
 			return ran{}, err
