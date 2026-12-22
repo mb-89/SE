@@ -102,3 +102,6 @@ type Pages interface {
 
 // ErrNoTag is the refusal of a release on a tag the remote does not have.
 var ErrNoTag = errors.New("the remote has no such tag")
+
+// ErrNotFound is the error of a read of a pull request, a release or an issue that the repository does not have.
+var ErrNotFound = errors.New("not found on the host")

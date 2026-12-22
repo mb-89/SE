@@ -264,7 +264,7 @@ func noStep(model []Step, id string) cli.Answer {
 
 // OnDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
 // writes the default branch. A commit with no branch checked out, or with no default branch known, is refused as
-// well, as se push dev refuses it. The one exception is the first commit of a new project, in a repository with no
+// well, as se push refuses it. The one exception is the first commit of a new project, in a repository with no
 // commits; with no repository the commit answers.
 // The fix is the first half of the remedy.
 func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {

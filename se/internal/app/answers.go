@@ -5,30 +5,38 @@ import (
 	"se/internal/cli"
 	"se/internal/help"
 	sio "se/internal/io"
-	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/process"
 	"se/internal/work"
 )
 
-// Answerer is one element's answers to the requests of the shell and of the agent's tools: the module that must be
-// installed, and Serve, which answers on the hub of x until its stop.
+// Answerer is one element's answers that the daemon gives, once per workspace: the module that must be installed, and
+// Serve, which answers on the hub of x until its stop. With the hub off the process of the call runs them.
 type Answerer struct {
 	Module string
 	Serve  func(x sio.IO) (stop func(), err error)
 }
 
-// Answerers gives the answers that need the elements of this package. The daemon runs each once per workspace, so two
-// open sessions share one answer; with the hub off the process of the call runs them. No list says which requests are
-// answered: the hub knows.
+// Answerers gives the answers of the daemon that need the elements of this package. What needs the folder, the chat or
+// the terminal of the caller, the caller's own process answers (here).
 func Answerers() []Answerer {
+	on := func(module string, serve func(p sio.HubPort, x sio.IO) (func(), error)) Answerer {
+		return Answerer{module, func(x sio.IO) (func(), error) {
+			if x.Hub == nil {
+				return func() {}, nil
+			}
+			p, err := x.Hub.Port(module)
+			if err != nil {
+				return nil, err
+			}
+			return serve(p, x)
+		}}
+	}
 	return []Answerer{
-		{work.ModuleName, servePush},
-		{pages.ModuleName, serveCockpit},
-		{help.ModuleName, serveHelp},
-		{learn.ModuleName, serveRetro},
-		{process.ModuleName, serveNew},
+		on(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return ServeCockpit(p, x.VCS) }),
+		on(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) }),
+		on(process.ModuleName, serveNew),
 		{checks.ModuleName, serveFirst},
 	}
 }

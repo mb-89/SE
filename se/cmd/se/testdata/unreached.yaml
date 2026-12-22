@@ -1,0 +1,222 @@
+# What no program in se/cmd reaches today, each with the open card that will connect it. TestEveryPartIsReached reads it.
+# The list only gets shorter: call a new part from a program, and take an entry off once its part is called or deleted.
+# An RD1 card or RG1.8 beside a part means that no card calls it: that card rewrites its folder and leaves the part out.
+
+# Code that only tests use, by folder. A fake beside its door is known by its name.
+test-tools: [internal/checks/boundary, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
+
+# The number of functions that no program and no test tool reaches.
+most: 448
+
+# A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
+waiting:
+  - {card: "RG1.8 #2864", parts: [internal/app.Call]}
+  - card: "RD1.1 #2800"
+    parts:
+      - internal/hub.Bus.Workspace
+      - internal/hub.Contracts.Plan
+      - internal/hub.Start
+      - internal/hub.Supervisor.Faults
+      - internal/msg.Wiring.Ports
+      - internal/msg/contract.Checker.Runs
+  - card: "RD1.2 #2801"
+    parts:
+      - internal/io/harness.Load
+      - internal/io/programs.Process.Stamp
+      - internal/io/programs.Runner.RunRaw
+      - internal/io/vcs.Real.BranchDelete
+      - internal/io/vcs.Real.keptPid
+  - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.Commands, internal/process/guards/shell.ReadInstallRaw]}
+  - card: "RD1.4 #2803"
+    parts:
+      - internal/resolve.Manifest.Hash
+      - internal/resolve.Reload
+  - card: "RD1.5 #2804"
+    parts:
+      - internal/testsel.Background.wait
+      - internal/vc.Close
+      - internal/vc.Decide
+      - internal/vc.GateFinding
+      - internal/vc.PushGate
+      - internal/vc.ReadDecision
+      - internal/vc.Request
+      - internal/work.Module.Raw
+      - internal/work.Module.Serve
+  - card: "RD1.6 #2805"
+    parts:
+      - internal/help.ReadSettings
+      - internal/process.Resolution.Pins
+  - card: "RD1.8 #2807"
+    parts:
+      - internal/log.Log.AppendRaw
+      - internal/sedoc.Template.Render
+  - card: "SET1.6 #2769"
+    parts:
+      - internal/templates.Cache.Load
+      - internal/templates.NewCache
+      - internal/templates.NewProcessReporter
+      - internal/templates.Outputs
+      - internal/templates.Set.Data
+      - internal/templates.Union.Writes
+  - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
+  - card: "MOD2 #2863"
+    parts:
+      - internal/hub.Bus.Claims
+      - internal/hub.Claims.Claim
+      - internal/hub.Claims.Count
+      - internal/hub.Claims.Release
+      - internal/hub.Claims.Watch
+  - {card: "MOD1.14 #2762", parts: [internal/resolve.Complete]}
+  - {card: "ST1.7 #2500", parts: [internal/settings.Pin]}
+  - card: "IT1.6 #2655"
+    parts:
+      - internal/items.Index.Backlinks
+      - internal/items.Index.Broken
+      - internal/items.Index.ByID
+      - internal/items.Index.Linked
+      - internal/items.Index.Search
+      - internal/items.Index.generation
+      - internal/items.Index.stale
+      - internal/items.Reporter.Templates
+      - internal/items.Reporter.checks
+      - internal/items.Server.Raw
+      - internal/items.Server.Report
+      - internal/items.Server.Serve
+      - internal/items/values.Shape
+      - internal/items/filter.Parse
+      - internal/items/filter.ParseYAML
+      - internal/items/filter.Run
+      - internal/items/filter.Shorthand
+      - internal/items/filter.String
+  - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
+  - {card: "LN1.6 #2662", parts: [internal/agent/notes, internal/learn/notes.Shared.Moving]}
+  - {card: "LN1.5 #2610", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
+  - {card: "PS3.3 #2510", parts: [internal/checks.NewVerdicts, internal/checks.Verdicts.Serve]}
+  - {card: "CK2.2 #2524", parts: [internal/checks/trace]}
+  - {card: "CK4.2 #2535", parts: [internal/process/vale]}
+  - card: "MSG1.10 #2790"
+    parts:
+      - internal/io/forge.Real.AddLabels
+      - internal/io/forge.Real.Blockers
+      - internal/io/forge.Real.Comment
+      - internal/io/forge.Real.Create
+      - internal/io/forge.Real.Labels
+      - internal/io/forge.Real.Link
+      - internal/io/forge.Real.NewLabel
+      - internal/io/forge.Real.Unlink
+      - internal/io/forge.Real.Update
+  - card: "CK5.2 #2537"
+    parts:
+      - internal/io/vcs.Real.AddWorktree
+      - internal/io/vcs.Real.RemoveWorktree
+      - internal/io/programs.NewRunner
+      - internal/io/programs.Runner.Serve
+      - internal/release.Starter.Serve
+      - internal/testsel.SelectAsk
+      - internal/testsel.ViaHub
+  - card: "WQ1.5 #2580"
+    parts:
+      - internal/vc.Commit
+      - internal/vc.Report.Lines
+      - internal/vc.Report.Short
+      - internal/vc.Resume
+  - {card: "WQ4.4 #2902", parts: [internal/private.List.Terms]}
+  # A page with a field needs dictation (PG16 #2923): the frame has no script for it, and se-flow serves one.
+  - card: "PG1.6 #2661"
+    parts:
+      - internal/pages/data.HoldsAll.Questions
+      - internal/pages/data.List.Register
+      - internal/pages/data.Module.Serve
+      - internal/pages/data.ReadBack
+      - internal/pages/frame.Frame.Build
+  - {card: "PG2.1 #2558", parts: [internal/pages/view]}
+  - {card: "PG2.2 #2559", parts: [internal/pages/save]}
+  - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
+  # The installer is a Go module of its own (se/installer, MOD1.11): it calls these, and this test does not read it.
+  - card: "MOD1.11, the installer"
+    parts:
+      - internal/agent/plugin.Generate
+      - internal/agent/plugin.Hooks
+      - internal/agent/plugin.HooksFile
+      - internal/agent/plugin.events
+      - internal/agent/plugin.headerVars
+      - internal/agent/plugin.httpEvents
+      - internal/agent/plugin.installed
+      - internal/agent/plugin.isToken
+      - internal/agent/plugin.jsonFile
+      - internal/agent/plugin.skill
+      - internal/agent/plugin.yamlText
+      - internal/agent/statusbar.Mod
+      - internal/cli.Term.Ask
+      - internal/io/localdoor.Choose
+      - internal/io/localdoor.StartAt
+      - internal/io/osdoor.Real.Packages
+      - internal/io/osdoor.probes
+      - internal/io/osdoor.versionOf
+      - internal/io/programs.Real.File
+      - internal/io/releases.Real.Program
+      - internal/io/vcs.RealIdentity.SetIdentity
+  - card: "VC3.2, the forge door for pull requests and releases"
+    parts:
+      - internal/io/forge.Real.Attach
+      - internal/io/forge.Real.GetPull
+      - internal/io/forge.Real.GetRelease
+      - internal/io/forge.Real.ListPulls
+      - internal/io/forge.Real.MakeRelease
+      - internal/io/forge.Real.OpenPull
+      - internal/io/forge.Real.PagesSite
+      - internal/io/forge.Real.SetPagesSource
+      - internal/io/forge.Real.getRelease
+      - internal/io/forge.Real.listPulls
+      - internal/io/forge.Real.pagesSite
+      - internal/io/forge.call
+      - internal/io/forge.ghAsset.asset
+      - internal/io/forge.ghPull.ref
+      - internal/io/forge.ghRelease.ref
+      - internal/io/forge.notFound
+      - internal/io/forge.owner
+      - internal/io/forge.releaseOf
+  # From the packages that only this branch holds.
+  - card: "none yet"
+    parts:
+      - internal/log.Notes.Serve
+      - internal/learn/notes.Learn.Restore
+      - internal/msg.Wiring.NamesOf
+      - internal/msg.Wiring.Port
+      - internal/process.BriefOf
+      - internal/resolve.CompileSchema
+      - internal/resolve.Manifest.Dir
+      - internal/resolve.Schema.Source
+      - internal/sedoc.Check
+      - internal/sedoc.Registry.Code
+      - internal/sedoc.SetTrust
+      - internal/sedoc.Template.Accepts
+      - internal/sedoc.mapValue
+      - internal/settings.texts
+
+# A request or a value of the hub that a manifest declares and no part of a program gives.
+names:
+  - {card: "AB2.1 #2547", names: [session/start]}
+  - {card: "AB3.2 #2551", names: [person/ask]}
+  - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run]}
+  - {card: "CK2.2 #2524", names: [trace/current]}
+  - {card: "CK3.4 #2531", names: [results/tests]}
+  - {card: "CK5.2 #2537", names: [programs/run]}
+  - {card: "CK5.4 #2539", names: [release/confirm]}
+  - {card: "LN1.5 #2610", names: [notes/collect, notes/list]}
+  - {card: "LN1.6 #2662", names: [notes/artifact]}
+  - {card: "LN2.4 #2614", names: [retro/accept]}
+  - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
+  - {card: "MSG1.10 #2790", names: [host/issues]}
+  - {card: "PG1.6 #2661", names: [pages/snapshot]}
+  - {card: "PG6 #2566", names: [plan/bless]}
+  - {card: "PL1.2 #2443", names: [plan/schedule]}
+  - {card: "PS3.3 #2510", names: [checks/verdict]}
+  - {card: "PS5.1 #2515", names: [steps/gates]}
+  - {card: "PS5.2 #2516", names: [gate/verdict]}
+  - {card: "WQ4.2 #2590", names: [vc/write]}
+  - {card: "WQ5.2 #2593", names: [work/bless]}
+  - {card: "WQ5.4 #2595", names: [work/send-back]}
+  - {card: "WQ7.4 #2603", names: [work/backlog, work/unbacklog]}
+  - {card: "LN1.6 #2662", names: [notes/mirror]}
+  - {card: "PG3.3 #2562", names: [pages/import]}

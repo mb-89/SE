@@ -32,6 +32,7 @@ func shellSmoke() map[string][]string {
 		"note":       {"the pump is loud"},
 		"push":       {},
 		"retro":      {},
+		"release":    {},
 		"status":     {},
 		"trust":      {"acme@v1.0.0"},
 	}
@@ -57,6 +58,7 @@ func toolSmoke() map[string]map[string]any {
 		"se_note":       {"text": "the pump is loud"},
 		"se_push":       {},
 		"se_retro":      {},
+		"se_release":    {},
 	}
 }
 
@@ -135,7 +137,7 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 	for _, s := range found {
 		skills = append(skills, filepath.Base(s))
 	}
-	if !slices.Equal(skills, []string{"cfg", "cockpit", "help", "new", "next", "note", "retro", "status"}) {
+	if !slices.Equal(skills, []string{"cfg", "cockpit", "help", "new", "next", "note", "release", "retro", "status"}) {
 		t.Errorf("the plugin offers /se: %v; each of them is a command that answers", skills)
 	}
 }

@@ -23,7 +23,32 @@ func Run(h module.Host) (func(), error) {
 		b, err := OpenNotes(c.Conn(), hub.Workspace(top))
 		return b, err == nil
 	}))
+	h.Each(func(top string, hb sio.Hub) func() {
+		c, ok := hb.(interface{ Conn() hub.Conn })
+		if !ok || !isProject(top) {
+			return func() {}
+		}
+		return serveLog(hb, c.Conn(), hub.Workspace(top))
+	})
 	return func() {}, nil
+}
+
+// serveLog answers log/append and log/read on h, over the log stream of the workspace (LOG1.4), and gives the stop. A
+// stream that does not open leaves them unanswered: the caller of a line is told so.
+func serveLog(h sio.Hub, conn hub.Conn, workspace string) func() {
+	p, err := h.Port(ModuleName)
+	if err != nil {
+		return func() {}
+	}
+	s, err := OpenStream(conn, workspace)
+	if err != nil {
+		return func() {}
+	}
+	stop, err := New(s, clock.Real{}).Serve(p)
+	if err != nil {
+		return func() {}
+	}
+	return stop
 }
 
 // Starter gives the starter of the notes store: in the workspace at top, where open gives a bucket, it answers

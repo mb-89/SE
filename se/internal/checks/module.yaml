@@ -4,13 +4,13 @@ element: checks
 commands:
   - name: release
     purpose: start a release - run every check at full strictness, then ask to release
-    help: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
+    help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
     places:
-      shell: runs the release; exit 1 while anything fails, then asks y/N
+      shell: runs the release; it is refused while anything fails, then asks y/N
       session: runs the release and lists what passes and what fails
-      tool: starts the release for the agent
+      tool: runs the release for the agent up to the person's yes
     request: release/start
-    waits-for: the release element in the hub; se push release releases until then
+    needs-agent: true # the run is longer than a hook waits, so the typed /se:release goes to the agent
 parameters:
   - key: finding.no-example
     schema: '"off" | "info" | *"warn" | "error" | "critical"'
@@ -77,6 +77,10 @@ sentinel:
     help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
     expectation: an agent writes only where the session works, or into the temp folder
     remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
+  - name: files.link-outside
+    help: A link in the repository to a file outside it lets a later write leave the repository.
+    expectation: a link in the repository leads to a file of the repository
+    remedy: copy the file into the repository, or leave it where it is
 help:
   - topic: no-example
     kind: rule

@@ -103,11 +103,10 @@ func words(line string) []string {
 // the installed program.
 func TestStoryCommandsRunWithHelp(t *testing.T) {
 	reg := tools(t)
-	// removed names a story command that a record removed; the story is not this package's to change. Remove the
-	// entry once the story follows (UN1 Open).
-	removed := map[string]string{"tool undo": "DEC-U83"}
+	// The stories name commands that SE does not offer (the map removed of internal/resolve/stories_test.go).
+	removed := func(w []string) bool { return w[0] == "benchmark" || w[0] == "tool" }
 	for _, w := range shellLines(t) {
-		if _, ok := removed[strings.Join(w, " ")]; ok {
+		if removed(w) {
 			continue
 		}
 		l := cli.Line{Tools: reg}
@@ -120,9 +119,6 @@ func TestStoryCommandsRunWithHelp(t *testing.T) {
 			continue
 		}
 		tool, _ := reg.Get(name)
-		if tool.WaitsFor != "" {
-			continue // TestAWaitingCommandSaysWhatItWaitsFor
-		}
 		code, out, errs := run(l, append(strings.Fields(name), "-h")...)
 		if code != 0 || errs != "" || !strings.HasPrefix(out, "usage: se "+name) || !strings.Contains(out, tool.Purpose) {
 			t.Errorf("se %s -h: exit %d, %q %q; want the usage and the purpose", name, code, out, errs)
@@ -147,19 +143,18 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 			}
 		}
 	}
-	// Every command of SE is in the shell today or waits: two of the test's own show the refusal.
-	reg, err := resolve.New([]*resolve.Manifest{{Element: "test", Commands: []resolve.Command{
-		{Name: "agent only", Purpose: "for the agent", Request: "cfg/set", Places: map[string]string{resolve.PlaceTool: "does it"}},
-		{Name: "typed", Purpose: "for a session", Request: "cfg/set", Places: map[string]string{resolve.PlaceSession: "does it"}},
-	}}})
+	// Each command of SE has the shell today, so the refusal is asked of a manifest made for the test.
+	reg, err := resolve.New([]*resolve.Manifest{{Element: "shell", Commands: []resolve.Command{
+		{Name: "only tool", Purpose: "for the agent", Places: map[string]string{resolve.PlaceTool: "does it"}},
+		{Name: "only chat", Purpose: "for a chat", Places: map[string]string{resolve.PlaceSession: "does it"}}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	l = cli.Line{Tools: reg}
 	refused := 0
 	for _, tool := range reg.Tools() {
-		if tool.In(resolve.PlaceShell) || tool.WaitsFor != "" {
-			continue
+		if tool.In(resolve.PlaceShell) {
+			t.Errorf("%s declares the shell; the test wants commands that do not", tool.Name)
 		}
 		refused++
 		for _, w := range [][]string{strings.Fields(tool.Name), append(strings.Fields(tool.Name), "-h")} {
@@ -177,49 +172,23 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 		}
 	}
 	if refused != 2 {
-		t.Fatalf("%d commands refused; want 2", refused)
+		t.Fatalf("%d refusals checked, want 2", refused)
 	}
 }
 
-// A command that waits for an element is offered nowhere: se -h leaves it out, and the command says what it waits for,
-// with exit 3.
-func TestAWaitingCommandSaysWhatItWaitsFor(t *testing.T) {
-	reg := tools(t)
-	n := 0
-	for _, tool := range reg.Tools() {
-		if tool.WaitsFor == "" {
-			continue
-		}
-		n++
-		for _, place := range []string{resolve.PlaceShell, resolve.PlaceSession, resolve.PlaceTool} {
-			if tool.In(place) {
-				t.Errorf("%s waits for %s and is offered in the %s", tool.Name, tool.WaitsFor, place)
-			}
-		}
-		if strings.HasPrefix(tool.Name, "tool ") {
-			continue // the launcher says it: TestNotBuiltPrintsHelpAndRefuses
-		}
-		code, _, errs := run(cli.Line{Tools: reg}, strings.Fields(tool.Name)...)
-		if code != 3 || !strings.Contains(errs, "it waits for "+tool.WaitsFor) {
-			t.Errorf("se %s: %d %q; want exit 3 and what it waits for", tool.Name, code, errs)
-		}
-	}
-	if n == 0 {
-		t.Skip("no command waits any more")
-	}
-}
-
-// L3: a side tool with no launcher prints its help, then a refusal with Q5, exit 3.
+// L3: a command whose manifest names no request prints its help, then a refusal with Q5, exit 3.
 func TestNotBuiltPrintsHelpAndRefuses(t *testing.T) {
-	reg := tools(t)
+	reg, err := resolve.New([]*resolve.Manifest{{Element: "shell", Commands: []resolve.Command{
+		{Name: "later", Purpose: "comes later", Places: map[string]string{resolve.PlaceShell: "does it"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	l := cli.Line{Tools: reg}
-	for _, name := range []string{"tool call-listener stop"} {
-		code, out, errs := run(l, strings.Fields(name)...)
-		_, help, _ := run(l, append(strings.Fields(name), "-h")...)
-		if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: "+name+": ") ||
-			!strings.Contains(errs, "not built yet") || !strings.Contains(errs, "; expected: ") || !strings.Contains(errs, "; remedy: ") {
-			t.Errorf("se %s: %d %q %q; want its help, then the refusal, exit 3", name, code, out, errs)
-		}
+	code, out, errs := run(l, "later")
+	_, help, _ := run(l, "later", "-h")
+	if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: later: ") ||
+		!strings.Contains(errs, "not built yet") || !strings.Contains(errs, "; expected: ") || !strings.Contains(errs, "; remedy: ") {
+		t.Errorf("se later: %d %q %q; want its help, then the refusal, exit 3", code, out, errs)
 	}
 }
 
@@ -251,8 +220,8 @@ func TestParserIsGenerated(t *testing.T) {
 	for _, c := range []struct{ line, cause string }{
 		{"cfg set finding.no-example", "value"},
 		{"cfg set a b --color red", "--color"},
-		{"benchmark history --head three", "--head"},
-		{"benchmark history --head", "--head"},
+		{"id RSK three", "<n> takes"},
+		{"id RSK --for", "--for"},
 		{"note", "text"},
 		{"cfg set a b --why", "--why"},
 	} {
@@ -262,9 +231,6 @@ func TestParserIsGenerated(t *testing.T) {
 		_, _, err := cli.ParseCorrected(tool, w[len(strings.Fields(name)):])
 		if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, c.cause) {
 			t.Errorf("se %s: the cause %q does not name %s", c.line, r.Cause, c.cause)
-		}
-		if tool.WaitsFor != "" {
-			continue
 		}
 		if code, _, errs := run(l, w...); code != 2 || !strings.HasPrefix(errs, "se: refused: ") || !strings.Contains(errs, "se "+name+" -h") {
 			t.Errorf("se %s: %d %q; want a refusal that names se %s -h", c.line, code, errs, name)
@@ -300,11 +266,18 @@ func shellExamples(t *testing.T) []example {
 		t.Fatal(err)
 	}
 	_ = names
+	offered := map[string]bool{}
+	for _, tool := range tools(t).Tools() {
+		offered[tool.Request] = true
+	}
 	w := c.Wiring
 	var out []example
 	for req, r := range doc.Requests {
 		if !slices.ContainsFunc(w.Followers(req), func(p msg.PortRef) bool { return p.Instance == "shell" }) {
-			continue // the shell does not call it: the line is another place's (se push is the agent's)
+			continue // the shell does not call it: the line is another place's
+		}
+		if !offered[req] {
+			continue // a port of a part that is not started yet: SE offers no command for it
 		}
 		for name, ex := range r.Examples {
 			w := words(ex.From.Line)
@@ -314,6 +287,9 @@ func shellExamples(t *testing.T) []example {
 			var ask msg.Request
 			if err := json.Unmarshal(ex.Ask, &ask); err != nil {
 				t.Fatalf("%s %s: %v", req, name, err)
+			}
+			if ask.Actor != "person" {
+				continue // an agent's ask, which its tool sends
 			}
 			out = append(out, example{req, name, ex.From.Line, w[1:], ask, r.Answers})
 		}
@@ -609,7 +585,7 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 			t.Errorf("se %v: taken by the line: %q %q", w, o.String(), e.String())
 		}
 	}
-	if names := l.Names(); !slices.Contains(names, "cfg") || !slices.Contains(names, "status") || !slices.Contains(names, "push") {
+	if names := l.Names(); !slices.Contains(names, "cfg") || !slices.Contains(names, "push") || slices.Contains(names, "plan") {
 		t.Errorf("the first words of the shell commands: %v", names)
 	}
 }

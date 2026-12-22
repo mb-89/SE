@@ -245,17 +245,14 @@ func TestSchemaIsGenerated(t *testing.T) {
 	if got := asJSON(t, mcp.Schema(set)); got != want {
 		t.Errorf("cfg set:\n got %s\nwant %s", got, want)
 	}
-	hist, _ := reg.Get("benchmark history")
-	s := mcp.Schema(hist)
-	props, _ := s["properties"].(map[string]any)
-	head, _ := props["head"].(map[string]any)
-	if head["type"] != "integer" {
-		t.Errorf("benchmark history: --head is no integer: %v", s)
+	probe := resolve.Tool{Command: resolve.Command{Name: "probe", Inputs: []resolve.Input{
+		{Name: "head", Type: "int"}, {Name: "no-ask", Type: "bool"}}}}
+	props, _ := mcp.Schema(probe)["properties"].(map[string]any)
+	if head, _ := props["head"].(map[string]any); head["type"] != "integer" {
+		t.Errorf("a whole number is no integer: %v", props)
 	}
-	run, _ := reg.Get("benchmark run")
-	props, _ = mcp.Schema(run)["properties"].(map[string]any)
 	if _, ok := props["no_ask"]; !ok {
-		t.Errorf("benchmark run: the input no-ask is not the property no_ask: %v", props)
+		t.Errorf("the input no-ask is not the property no_ask: %v", props)
 	}
 	for _, tl := range reg.In(resolve.PlaceTool) {
 		if _, ok := mcp.Schema(tl)["required"]; ok && len(mcp.Schema(tl)["required"].([]string)) == 0 {
@@ -274,8 +271,8 @@ func TestArgumentsAreChecked(t *testing.T) {
 		want string
 	}{
 		"unknown":  {"se_cfg_get", map[string]any{"query": "*", "project": true}, "se_cfg_get has no input project"},
-		"type":     {"se_benchmark_history", map[string]any{"head": "three"}, "head takes a whole number"},
-		"fraction": {"se_benchmark_history", map[string]any{"head": 2.5}, "head takes a whole number"},
+		"type":     {"se_id", map[string]any{"prefix": "RSK", "n": "three"}, "n takes a whole number"},
+		"fraction": {"se_id", map[string]any{"prefix": "RSK", "n": 2.5}, "n takes a whole number"},
 		"bool":     {"se_cfg_set", map[string]any{"key": "a", "value": "b", "batch": "yes"}, "batch takes true or false"},
 		"values":   {"se_cfg_set", map[string]any{"key": "a", "value": "b", "scope": "machine"}, "scope takes one of session, project"},
 		"missing":  {"se_cfg_set", map[string]any{"key": "a"}, "se_cfg_set needs value"},
@@ -284,13 +281,6 @@ func TestArgumentsAreChecked(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			if tl, ok := reg.Agent(c.name); ok && tl.WaitsFor != "" { // no client reaches it yet: the check of its arguments stands
-				args, _ := c.args.(map[string]any)
-				if _, _, err := mcp.Args(tl, args); err == nil || !strings.Contains(err.Error(), c.want) {
-					t.Errorf("%v; want a refusal with %q", err, c.want)
-				}
-				return
-			}
 			got, out := serve(t, mcp.Server{Tools: reg}, call(1, c.name, c.args))
 			if name == "list" {
 				if len(got) != 1 || got[0].Error == nil || got[0].Error.Code != -32602 {

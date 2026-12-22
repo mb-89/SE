@@ -15,12 +15,12 @@ import (
 	"se/internal/agent"
 	"se/internal/agent/doors"
 	"se/internal/agent/start"
-	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/msg"
+	"se/internal/process/guards/line"
 	"se/internal/resolve"
 	"se/internal/settings"
 )
@@ -40,35 +40,29 @@ const (
 // Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3): the exit
 // code, standard output and standard error for the harness.
 func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
-	return RunWith(stdin, env, h, fs, nil, nil)
+	return RunAt(stdin, env, Place{Hub: h, Files: fs})
 }
 
-// RunWith is Run with notes, the state folder door of the agent's note (AB6 T5), and feed, the files port of the
-// status band's feed (AB5). nil: the agent is not told, and no feed is written.
-func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, notes typed.Notes, feed *statusbar.Writer) (int, string, string) {
-	return RunAt(stdin, env, Place{Hub: h, Files: fs, Notes: notes, Feed: feed})
-}
-
-// RunAt is Run in the place pl: its hub, files, notes, feed and guide. The guide (AB1.4) adds the step context at a
+// RunAt is Run at the place p: its hub, files, notes, feed and guide. The guide (AB1.4) adds the step context at a
 // session start, and at a prompt whose step changed in that chat.
-func RunAt(stdin []byte, env map[string]string, pl Place) (int, string, string) {
-	h, fs, notes, feed := pl.Hub, pl.Files, pl.Notes, pl.Feed
+func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
+	h, fs := p.Hub, p.Files
 	ad := harness.Real{}
 	ev, err := ad.Event(stdin)
 	if err != nil { // no event SE reads: it passes (C29)
 		return 0, "", ""
 	}
-	if feed != nil && (ev.Kind == "session-start" || ev.Kind == "prompt") && project(fs) {
-		_ = feed.Refresh(h) // the band shows what it can; a failure never stalls the agent (C25)
+	if p.Feed != nil && (ev.Kind == "session-start" || ev.Kind == "prompt") && project(fs) {
+		_ = p.Feed.Refresh(h) // the band shows what it can; a failure never stalls the agent (C25)
 	}
-	if a, ok := typedAnswer(ev, h, notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
+	if a, ok := typedAnswer(ev, h, p.Notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
 		if ev.Kind == "prompt" {
-			a.Context = join(a.Context, guide(ev, h, pl.Guide))
+			a.Context = join(a.Context, guide(ev, h, p.Guide))
 		}
 		return ad.Answer(a)
 	}
 	if ev.Kind == "prompt" {
-		if lines := guide(ev, h, pl.Guide); len(lines) > 0 {
+		if lines := guide(ev, h, p.Guide); len(lines) > 0 {
 			return ad.Answer(sio.Answer{Event: ev.Kind, Context: join("", lines)})
 		}
 		return 0, "", ""
@@ -80,7 +74,7 @@ func RunAt(stdin []byte, env map[string]string, pl Place) (int, string, string) 
 			if lines, err := restate(ev, env, h); err == nil && len(lines) > 0 {
 				a.Context = join(a.Context, lines)
 			}
-			a.Context = join(a.Context, guide(ev, h, pl.Guide))
+			a.Context = join(a.Context, guide(ev, h, p.Guide))
 		}
 		if a.Context == "" && a.Notice == "" {
 			return 0, "", ""
@@ -91,16 +85,35 @@ func RunAt(stdin []byte, env map[string]string, pl Place) (int, string, string) 
 	if !ok {
 		return 0, "", ""
 	}
-	v, err := check(h, a)
-	if err != nil { // no verdict: the call passes (DEC-U84), and says so
-		return ad.Answer(unchecked(ev.Kind, err.Error()))
-	}
-	if v.Allow {
-		if v.Guard != "" && v.Cause != "" { // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
-			return ad.Answer(sio.Answer{Event: ev.Kind, Context: v.Reason})
+	if !p.project() { // the rules of SE judge no call of a foreign project (C13); an SE project it writes to guards itself
+		if p.Foreign != nil {
+			if v := p.Foreign(a); v != nil {
+				return ad.Answer(refusal(ev, v))
+			}
 		}
 		return 0, "", ""
 	}
+	out := sio.Answer{Event: ev.Kind}
+	v, err := check(h, a)
+	switch {
+	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
+		out = unchecked(ev.Kind, err.Error(), p.Missed)
+	case !v.Allow:
+		return ad.Answer(refusal(ev, v))
+	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
+		out.Context = v.Reason
+	}
+	if a.Tool == "bash" { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
+		out.Input, _ = ad.Door(ev, line.WithChat(a.Args[0], env, ev.Chat)) // Claude Code takes a rewrite
+	}
+	if out.Context == "" && out.Input == "" {
+		return 0, "", ""
+	}
+	return ad.Answer(out)
+}
+
+// refusal gives the answer of a verdict that refuses the call.
+func refusal(ev sio.Event, v *msg.Verdict) sio.Answer {
 	reason := v.Cause
 	if v.Guard != "" {
 		reason = v.Guard + ": " + reason
@@ -108,13 +121,17 @@ func RunAt(stdin []byte, env map[string]string, pl Place) (int, string, string) 
 	if v.Expectation != "" {
 		reason += "; expected: " + v.Expectation
 	}
-	return ad.Answer(sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy})
+	return sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy}
 }
 
 // unchecked is the answer of a tool call that no rule looked at. The call passes: with a broken SE the agent must be
 // able to repair it (the person, PS3.7 S11). The daemon runs, so the band does not show the fault: this text does, to
-// the agent and to the person. A call that was not checked never looks like one that was.
-func unchecked(event, cause string) sio.Answer {
+// the agent and to the person. A call that was not checked never looks like one that was. missed counts the call; nil:
+// nobody counts.
+func unchecked(event, cause string, missed func()) sio.Answer {
+	if missed != nil {
+		missed()
+	}
 	return sio.Answer{Event: event, Notice: "SE did not check this tool call, and let it pass: " + cause,
 		Context: "[SE] not checked: the sentinel gave no verdict on this call, so it passes with no check (" + cause +
 			"). No rule of SE looked at it: see for yourself that it forces no push, writes nothing outside the project " +
@@ -139,8 +156,9 @@ func typedAnswer(ev sio.Event, h sio.Hub, notes typed.Notes) (sio.Answer, bool) 
 	return sio.Answer{}, false
 }
 
-// project says whether the client runs in an SE project: se.yaml in the repository's root (DEC-U13). The band's
-// feed is written only there; SE keeps no file in a foreign project, so the band shows ?? there.
+// project says whether the client runs in an SE project: se.yaml in the repository's root (DEC-U13). Only there the
+// sentinel judges a call, and the band's feed is written; SE keeps no file in a foreign project, so the band shows ??
+// there.
 func project(fs start.Reader) bool {
 	if fs == nil {
 		return false

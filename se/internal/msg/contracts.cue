@@ -39,6 +39,7 @@ package msg
 	tool:   #Text @go(,type=string)
 	args:   [...string]
 	paths:  [...string]
+	cwd?:   #Text @go(,type=string) // the folder the tool runs in
 	act?:   #Text @go(,type=string)
 	proof?: "page button" | "shell prompt" | "typed command"
 	session?: #Text @go(,type=string) // the chat the action comes from

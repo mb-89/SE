@@ -97,7 +97,7 @@ func TestSameNoteSameId(t *testing.T) {
 func TestNoSessionOrBlankTextRefused(t *testing.T) {
 	h := learnOn(t)
 	noSession := askOf(t, climateAsk)
-	noSession.Session = "" // an agent's note names its session; a person's shell has none (TestANoteFromThePersonsShell)
+	noSession.Session = "" // an agent's note names its session; a person's shell has none (TestNoteFromTheShell)
 	noSession.Actor = "agent"
 	blank := askOf(t, climateAsk)
 	blank.Args["text"] = "   "
@@ -117,15 +117,22 @@ func TestNoSessionOrBlankTextRefused(t *testing.T) {
 	}
 }
 
-// A person writes a note in a shell of their own, where no agent session runs: it is kept as the shell's.
-func TestANoteFromThePersonsShell(t *testing.T) {
+// A note from the person's terminal has no chat: its session is terminal. Held gives it back with its text.
+func TestNoteFromTheShell(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, climateAsk)
-	ask.Session, ask.Actor = "", "person"
-	h.Script(keepCall(t, ShellSession, textOf(ask)))
+	ask.Session = ""
+	id := ID(ShellSession, textOf(ask))
+	h.Script(keepCall(t, ShellSession, textOf(ask)), fakehub.Call{Name: LocalName,
+		Ask:   json.RawMessage(`{"op":"return","id":"` + id + `","session":"terminal"}`),
+		Reply: json.RawMessage(`{"answer":{"type":"note","v":1,"id":"` + id + `","session":"terminal","text":"the text"}}`)})
 	if _, err := h.Ask(AddName, ask); err != nil {
 		t.Fatal(err)
 	}
+	if ns, err := Held(h.Port()); err != nil || len(ns) != 1 || ns[0].ID != id || ns[0].Text != "the text" {
+		t.Errorf("Held: %+v %v; want the note %s with its text", ns, err, id)
+	}
+	h.Done()
 }
 
 // A-6: the log line names the note's id and never its text; neither does the answer.

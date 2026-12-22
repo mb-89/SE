@@ -49,3 +49,19 @@ func TestLogPartStarts(t *testing.T) {
 		}
 	}
 }
+
+// The part answers the log too: a line that an element sends is kept, and a read gives it back.
+func TestTheLogIsAnswered(t *testing.T) {
+	c := clock.NewFake(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC))
+	r := hub.NewStatic(c)
+	b, err := hub.OpenStatic(r, c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	defer serveLog(partHub{b}, r.Conn(), "proj-0000abcd")()
+	guard, _ := b.Port("process")
+	if _, err := guard.Call(Name, &msg.Log{Type: "log", V: 1, Kind: "finding", Session: "s-1", Text: "refused git push"}); err != nil {
+		t.Errorf("log/append: %v", err)
+	}
+}

@@ -1,48 +1,12 @@
 # The manifest of the component Benchmark (manifest/1, MF1.2). It is installed only in SE's own clones.
 template: manifest/1
 element: benchmark
-commands:
-  - name: benchmark
-    purpose: ask the agent whether to run the benchmark
-    help: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
-    places:
-      session: the agent recommends a run or not; a yes runs it
-    request: benchmark/run
-    waits-for: the benchmark in the hub
-    needs-agent: true # AB6 T1: the typed /se:benchmark needs the agent's judgement or context
-  - name: benchmark run
-    purpose: run the benchmark on the person's yes
-    help: Warns that a run is expensive and asks y/N; runs only after a yes. Each result goes into the history.
-    places:
-      shell: asks y/N, then runs the benchmark in its own sessions
-      tool: runs the benchmark for the agent
-    request: benchmark/run
-    waits-for: the benchmark in the hub
-    inputs:
-      - name: no-ask
-        type: bool
-        help: run at once, without the question
-  - name: benchmark history
-    purpose: list and compare the benchmark runs
-    help: One row per run, newest first - SE version, released or not, model, exact cost. It takes the filter language.
-    places:
-      shell: prints one row per run
-      tool: gives the agent the runs
-    request: benchmark/history
-    waits-for: the benchmark in the hub
-    inputs:
-      - name: filter
-        type: text
-        help: a filter in the filter language, for example status - released
-        positional: true
-      - name: head
-        type: int
-        help: show only the newest runs, this many
+# No command yet: a run needs session/start and items/put, and nothing answers them. The commands of story 9 come back
+# with their answerers.
 help:
   - topic: benchmark
     kind: term
     text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
-    see: [benchmark run, benchmark history]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

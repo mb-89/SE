@@ -91,13 +91,31 @@
   v: 1
   value: block
 - by: se
+  key: guard.files.link-outside
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.files.outside
   source: default
   type: settings
   v: 1
   value: block
 - by: se
+  key: guard.git.dev-branch
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
   key: guard.git.force-push
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.git.handover
   source: default
   type: settings
   v: 1
@@ -115,7 +133,25 @@
   v: 1
   value: block
 - by: se
+  key: guard.git.push-release
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.no-example
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.settings.agent-change
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.settings.files
   source: default
   type: settings
   v: 1
@@ -174,6 +210,12 @@
   type: settings
   v: 1
   value: block
+- by: se
+  key: guard.tools.replaced
+  source: default
+  type: settings
+  v: 1
+  value: warn
 - by: se
   key: plan.deadline
   source: default

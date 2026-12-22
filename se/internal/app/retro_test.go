@@ -1,12 +1,10 @@
 package app
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
 	"se/internal/io/programs"
-	"se/internal/msg"
 )
 
 // F22.b: se retro in the shell writes the report into the local store and prints its bottom line and its place; it
@@ -43,10 +41,8 @@ func TestRetroToolWritesTheReport(t *testing.T) {
 // Outside an SE project the retro is refused, and nothing is written.
 func TestRetroInAForeignProject(t *testing.T) {
 	x, tree := world(t, false)
-	_, err := runRetro(x)(&msg.Request{Kind: retroRequest, Actor: "agent"})
-	var r *msg.Refusal
-	if !errors.As(err, &r) || !strings.Contains(r.Cause, "foreign project") || r.Remedy == "" {
-		t.Errorf("%v", err)
+	if code, _, errs := run(x, "", "retro"); code != 2 || !strings.Contains(errs, "foreign project") || !strings.Contains(errs, "remedy: ") {
+		t.Errorf("%d %q", code, errs)
 	}
 	if _, err := tree.List(".se/retros"); err == nil {
 		t.Error("a foreign project has a retro")

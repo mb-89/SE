@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"sync"
+	"sync/atomic"
 
 	"se/internal/agent"
 	"se/internal/agent/bridgehead"
@@ -13,12 +15,14 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/state"
 )
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
@@ -29,7 +33,12 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 		notes := bandNotes(env, clock.Real{})   // the band's notes, also when a hook writes the feed (AB5.7)
 		places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 		tops := map[string]string{}             // by cwd, also for a folder of no workspace
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, At: func(cwd string) (bridgehead.Place, bool) {
+		// The manifests load once, at the first call from a folder of no SE project.
+		foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
+			return app.Foreign(sio.IO{Files: disk(env, ""), Env: env})
+		})
+		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -51,10 +60,12 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 				return bridgehead.Place{}, false
 			}
 			fs := disk(env, top)
+			p = bridgehead.Place{Files: fs, InRepo: untilYes(func() bool { return inRepo(top) }),
+				Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }}
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
-				return bridgehead.Place{Files: fs}, true
+				return p, true
 			}
-			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
+			p = bridgehead.Place{Hub: hb, Files: fs, InRepo: p.InRepo, Foreign: p.Foreign, Notes: stateNotes(env, top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
 				Guide: &agent.Guide{},
 				Prompt: func(chat, prompt string) (string, bool) {
 					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
@@ -89,6 +100,35 @@ func machineFinding(r *msg.Refusal) msg.Finding {
 		Remedy: r.Remedy, Link: link}
 }
 
+// unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the
+// count too, for se status lists a finding with its remedy only.
+func unanswered(n int) msg.Finding {
+	const id = "guard.unanswered"
+	return msg.Finding{ID: id, Rule: id, Severity: "warning",
+		Cause:       fmt.Sprintf("tool calls that ran with no verdict of the sentinel, for SE gave no answer in time: %d", n),
+		Expectation: "the sentinel judges each tool call of an SE project",
+		Remedy:      fmt.Sprintf("read what these calls changed (%d calls with no verdict); se status starts SE when it is down", n), Link: "se help " + id}
+}
+
+// inRepo says whether the folder top is in a Git repository.
+func inRepo(top string) bool {
+	g := &vcs.Real{Dir: top} // it keeps a git process for its reads
+	defer func() { _ = g.Close() }()
+	return state.InRepo(g)
+}
+
+// untilYes gives a question that asks again until the answer is yes: se new may make the repository while the daemon
+// runs, and the sentinel then judges its calls.
+func untilYes(ask func() bool) func() bool {
+	var yes atomic.Bool
+	return func() bool {
+		if !yes.Load() {
+			yes.Store(ask())
+		}
+		return yes.Load()
+	}
+}
+
 // disk is the files port of the repository at top, with the home folder and the installed SE (~/.se); the route
 // reads through it (AB1.3), and writes the status band's feed (AB5).
 func disk(env map[string]string, top string) sio.Files {
@@ -98,9 +138,21 @@ func disk(env map[string]string, top string) sio.Files {
 		Clock: clock.Real{}}
 }
 
+// envOS is the operating system with the environment env, the one SE was given.
+type envOS struct {
+	osdoor.Real
+	env map[string]string
+}
+
+// Env gives the variable of env.
+func (o envOS) Env(name string) (string, bool, error) {
+	v, ok := o.env[name]
+	return v, ok, nil
+}
+
 // stateNotes opens the state folder of the project at top for the agent's note (AB6 T5); nil when it cannot.
-func stateNotes(top string) typed.Notes {
-	root, err := statedir.Root(osdoor.Real{}, hub.Workspace(top))
+func stateNotes(env map[string]string, top string) typed.Notes {
+	root, err := statedir.Root(envOS{env: env}, hub.Workspace(top))
 	if err != nil {
 		return nil
 	}

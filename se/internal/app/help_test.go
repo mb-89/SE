@@ -7,7 +7,7 @@ import (
 
 // Findings 46, 47 and 59 of the prose review, ported by RG1.2: se -h and se --help answer the list of the commands
 // of the manifests with exit 0, and no old command is in it; --help after an old command or a step gives its usage
-// line; an unknown word is refused.
+// line; se help with no hub is refused; an unknown word is refused.
 func TestHelp(t *testing.T) {
 	x, _ := world(t, true)
 	line, err := commandLine(x)
@@ -31,7 +31,7 @@ func TestHelp(t *testing.T) {
 		{[]string{"check", "-h"}, "usage: se check <path> | --changed | --all\ncheck files\n"},
 		{[]string{"config", "show", "--help"}, "usage: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>\n"},
 		{[]string{"trace", "--help"}, "usage: se trace <id>\ncheck the trace from requirements to tests\n"},
-		{[]string{"version", "--help"}, "usage: se version\nshow the version of SE and of its installed files (not built yet)\n"},
+		{[]string{"version", "--help"}, "usage: se version\nshow the version of SE\n"},
 		{[]string{"6.1", "--help"}, "usage: se 6.1\nstep 6.1 Interfaces: write ch6/contracts.json, then se 6.1\n"},
 	} {
 		if code, out, errs := run(x, "", c.args...); code != 0 || !strings.HasPrefix(out, c.want) || errs != "" {
@@ -44,7 +44,10 @@ func TestHelp(t *testing.T) {
 	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: unknown command nosuch; remedy: ") {
 		t.Errorf("se nosuch: %d %q", code, errs)
 	}
-	x.Hub = nil // status reads the hub; this world has none
+	x.Hub = nil // help and status read the hub; this world has none
+	if code, _, errs := run(x, "", "help"); code != 2 || !strings.Contains(errs, "no hub in this run") {
+		t.Errorf("se help: %d %q", code, errs)
+	}
 	if code, _, errs := run(x, "", "STATUS"); code != 2 || !strings.HasPrefix(errs, "se: corrected: STATUS -> status\n") {
 		t.Errorf("se STATUS: %d %q", code, errs) // status reads the hub; the world in memory has none
 	}
@@ -53,7 +56,7 @@ func TestHelp(t *testing.T) {
 // EX1.1 at the command line: se help answers a question from the help entries, and with no question lists the commands.
 func TestHelpAnswersInTheShell(t *testing.T) {
 	x, _ := world(t, true)
-	defer answering(t, x)()
+	daemon(t, x)
 	for q, want := range map[string]string{
 		"":                     "cockpit: open the cockpit",
 		"links.missing":        "Every link names an existing item",
@@ -70,6 +73,7 @@ func TestHelpAnswersInTheShell(t *testing.T) {
 // The agent's tool se_help, which /se:help uses, gives the same answer as the shell.
 func TestHelpAnswersTheAgent(t *testing.T) {
 	x := hubWorld(t)
+	daemon(t, x)
 	text, isErr := callTool(t, x, "se_help", `{"question": "links.missing"}`)
 	if isErr || !strings.Contains(text, "Every link names an existing item") || !strings.Contains(text, "se help links.missing") {
 		t.Errorf("se_help: %v %q", isErr, text)

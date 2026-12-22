@@ -357,7 +357,7 @@
    "F26.v"
   ],
   "claims": [
-   "S2.r3: work reaches the default branch only while no error is open: with an error, se push dev refuses",
+   "S2.r3: work reaches the default branch only while no error is open: with an error, se push refuses",
    "S2.r3: the default branch and the remote do not move",
    "F26.v: an error blocks the push to the dev branch"
   ],
@@ -391,7 +391,14 @@
    }
   ],
   "run": {
-   "cmd": "se push dev"
+   "steps": [
+    {
+     "cmd": "se check --all"
+    },
+    {
+     "cmd": "se push"
+    }
+   ]
   },
   "want": {
    "exit": 2,
@@ -400,14 +407,14 @@
    ],
    "remedy": "",
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ],
    "remote": {
     "origin/main": null
    }
   },
   "status": "ready",
-  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "The remedy is the finding's own; its text is not fixed, so only its presence is checked. The bare remote shows that the remote does not move (lookback-1 #26).",
   "wave": 1
  },
@@ -450,7 +457,14 @@
    }
   ],
   "run": {
-   "cmd": "se push dev"
+   "steps": [
+    {
+     "cmd": "se check --all"
+    },
+    {
+     "cmd": "se push"
+    }
+   ]
   },
   "want": {
    "exit": 0,
@@ -469,11 +483,11 @@
    "unchanged": [
     "refs/heads/main",
     "HEAD",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "No remote: the merge stays local (C18.e4); the case checks the default branch.",
   "wave": 1
  },

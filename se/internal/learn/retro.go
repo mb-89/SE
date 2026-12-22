@@ -350,6 +350,24 @@ func openNotes(x sio.IO) (int, error) {
 	return len(v.Messages), nil
 }
 
+// OpenNotes gives a line for each open note, with its text: for a person alone, because a note is private. The report
+// has their number only.
+func OpenNotes(x sio.IO) []string {
+	if x.Hub == nil {
+		return nil
+	}
+	p, err := x.Hub.Port(ModuleName)
+	if err != nil {
+		return nil // the report says that the notes were not read
+	}
+	ns, _ := notes.Held(p)
+	var out []string
+	for _, n := range ns {
+		out = append(out, "open note "+n.ID+" ("+n.Session+"): "+strings.Join(strings.Fields(n.Text), " "))
+	}
+	return out
+}
+
 // leftover gives the branches whose every commit the default branch holds, without the default branch and the one
 // checked out. It removes none (LN2.11).
 func leftover(g sio.VersionControl) ([]string, error) {
@@ -450,7 +468,7 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
-	not("the speed of SE and of the agent", "a measurement of time costs tokens, and it is the benchmark's", "se benchmark run")
+	not("the speed of SE and of the agent", "a measurement of time costs tokens, and it is the benchmark's", "se bench")
 	not("the full test suite", "a retro runs no tests", "se test --all")
 	not("the sunset of rules and guidance", "no rule states when it ends", "the rules that never fired stand in for it")
 	paths, err := x.VCS.Files("HEAD")

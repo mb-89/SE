@@ -6,46 +6,38 @@ import (
 	"strings"
 
 	"se/internal/checks"
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/learn"
 	"se/internal/msg"
+	"se/internal/state"
 )
 
-// The answer of retro/run (LN2): se retro in the shell and the agent's se_retro. The daemon answers it, as it
-// does pages/open.
-
-// retroRequest is the request; retroInstance is the module of the wiring that answers it.
-const (
-	retroRequest  = "retro/run"
-	retroInstance = learn.ModuleName
-)
-
-// runRetro answers one ask of retro/run with the report's place and its bottom line.
-func runRetro(x sio.IO) func(msg.Message) ([]msg.Message, error) {
-	return func(ask msg.Message) ([]msg.Message, error) {
-		q, ok := ask.(*msg.Request)
-		if !ok {
-			return nil, &msg.Refusal{Cause: retroRequest + " got a " + msg.NameOf(ask) + " message", Expectation: "a request message", Remedy: "se retro"}
-		}
-		if why := foreign(x); why != "" {
-			return nil, &msg.Refusal{Cause: "foreign project: SE keeps no retro here", Expectation: "an SE project", Remedy: why}
-		}
-		asked, _ := q.Args["overhaul"].(bool)
-		r, err := learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable()})
-		var refused *msg.Refusal
-		switch {
-		case errors.As(err, &refused):
-			return nil, refused
-		case err != nil:
-			return nil, &msg.Refusal{Cause: "the retro did not finish: " + err.Error(), Expectation: "a report in the local store of SE",
-				Remedy: "repair what the cause names, then se retro again"}
-		}
-		link := r.Page
-		if link == "" {
-			link = r.Dir + "/manifest.md"
-		}
-		return []msg.Message{&msg.Answer{Text: r.Text, Link: link}}, nil
+// retro is `se retro` and the agent's se_retro (C31, LN2): it writes the report and gives the bottom line and the place.
+// This process answers, because the retro reads the project at the call's own folder. A person at a terminal also gets
+// the text of the open notes; an agent gets their number, which the bottom line has: a note is private.
+func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
+	if state.Mode(x) != "SE" {
+		return state.Foreign(x, "SE keeps no retro here", "")
 	}
+	asked, _ := args["overhaul"].(bool)
+	r, err := learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable()})
+	var refused *msg.Refusal
+	switch {
+	case errors.As(err, &refused):
+		return cli.Refuse(refused.Cause, refused.Remedy)
+	case err != nil:
+		return cli.Fail("the retro did not finish: "+err.Error(), "repair what the cause names, then se retro again")
+	}
+	lines := []string{r.Text}
+	if t.In != nil {
+		lines = append(lines, learn.OpenNotes(x)...)
+	}
+	link := r.Page
+	if link == "" {
+		link = r.Dir + "/manifest.md"
+	}
+	return cli.Result(strings.Join(append(lines, link), "\n"))
 }
 
 // switchable gives the ids of the rules a person may switch off: the project's rules, not SE's own failures (se-...).
@@ -60,16 +52,4 @@ func switchable() []string {
 	}
 	slices.Sort(rules)
 	return rules
-}
-
-// serveRetro starts the answer to retro/run on the hub of x. It gives the stop. With no hub, it answers none.
-func serveRetro(x sio.IO) (stop func(), err error) {
-	if x.Hub == nil {
-		return func() {}, nil
-	}
-	p, err := x.Hub.Port(retroInstance)
-	if err != nil {
-		return nil, err
-	}
-	return p.Answer(retroRequest, runRetro(x))
 }

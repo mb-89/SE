@@ -105,6 +105,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.files.link-outside",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.files.outside",
   "Value": "block",
   "Source": "default",
@@ -112,7 +119,21 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.dev-branch",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.git.force-push",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.handover",
   "Value": "block",
   "Source": "default",
   "By": "se",
@@ -133,11 +154,32 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.push-release",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.no-example",
   "Value": "warn",
   "Source": "project",
   "By": "person",
   "Why": "the old requirements have no examples yet"
+ },
+ {
+  "Key": "guard.settings.agent-change",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.settings.files",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
  },
  {
   "Key": "guard.shell.here-string",
@@ -198,6 +240,13 @@
  {
   "Key": "guard.tests.direct",
   "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.tools.replaced",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""

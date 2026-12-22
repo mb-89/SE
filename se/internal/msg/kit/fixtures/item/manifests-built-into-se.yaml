@@ -210,19 +210,19 @@
       - internal/testkit
       - tests
     commands:
-      - help: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
+      - help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
         name: release
+        needs_agent: true
         places:
           session: runs the release and lists what passes and what fails
-          shell: runs the release; exit 1 while anything fails, then asks y/N
-          tool: starts the release for the agent
+          shell: runs the release; it is refused while anything fails, then asks y/N
+          tool: runs the release for the agent up to the person's yes
         purpose: start a release - run every check at full strictness, then ask to release
         request: release/start
-        waits_for: the release element in the hub; se push release releases until then
     element: checks
     help:
       - kind: command
-        text: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
+        text: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
         topic: release
       - kind: parameter
         text: the level of the finding that a requirement has no example (an input and the output you expect)
@@ -281,6 +281,9 @@
       - kind: guard
         text: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
         topic: guard.files.outside
+      - kind: guard
+        text: A link in the repository to a file outside it lets a later write leave the repository.
+        topic: guard.files.link-outside
       - kind: rule
         text: A requirement with an example, one input and the output you expect, means the same to the person and to the agent, and a test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
         topic: no-example
@@ -628,8 +631,14 @@
         match: []
         name: files.outside
         remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
+      - expectation: a link in the repository leads to a file of the repository
+        help: A link in the repository to a file outside it lets a later write leave the repository.
+        level: block
+        match: []
+        name: files.link-outside
+        remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: a8ed41d9ff1f
+  hash: c238566c12fb
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -641,32 +650,9 @@
       - cmd/se
       - internal/app
       - internal/tools
-    commands:
-      - help: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
-        name: tool call-listener start
-        places:
-          shell: sets up the recording device for the call
-        purpose: let the agent follow a video call
-        waits_for: the source of the call listener
-      - help: Sets every audio default and level back to what it was before the call.
-        name: tool call-listener stop
-        places:
-          shell: restores the audio settings
-        purpose: stop following the call
-        waits_for: the source of the call listener
+    commands: []
     element: shell
-    help:
-      - kind: command
-        text: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
-        topic: tool call-listener start
-      - kind: command
-        text: Sets every audio default and level back to what it was before the call.
-        topic: tool call-listener stop
-      - kind: term
-        see:
-          - tool call-listener start
-        text: A side tool runs from any folder, with or without an SE session, outside the hub. se tool runs it.
-        topic: side tool
+    help: []
     io:
       - terminal
     note: the se command line, generated from the manifests (RG1); its y/N prompt is one proof of a person (F64)
@@ -793,7 +779,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: a1e1bb8ba062
+  hash: 4d227838eebd
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -981,17 +967,6 @@
   v: 1
 - body: ""
   fields:
-    blocklist:
-      entry:
-        - cause: only se config changes the settings (C04)
-          do: refuse
-          match: se.yaml
-          remedy: tell the person to type /se-config set <key> <value>
-        - cause: only se config changes the settings (C04)
-          do: refuse
-          match: .se/sessions/
-          remedy: tell the person to type /se-config set <key> <value>
-      module: files
     commands: []
     door:
       leads:
@@ -1002,7 +977,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: 3bd1acf6ce24
+  hash: 798f0e8e2a52
   path: se/internal/io/files/module.yaml
   template: manifest/1
   type: item
@@ -1024,25 +999,6 @@
   v: 1
 - body: ""
   fields:
-    blocklist:
-      entry:
-        - cause: 'se hook in a tool call: only the harness calls a hook, so the agent''s call cannot pass as the person''s typed command'
-          do: refuse
-          match: se hook
-          remedy: run the se command itself (se --list)
-        - cause: 'se-hook in a tool call: only the harness calls a hook, so the agent''s call cannot pass as the person''s typed command'
-          do: refuse
-          match: se-hook
-          remedy: run the se command itself (se --list)
-        - cause: 'only the person changes settings: type /se-config set {args}'
-          do: refuse
-          match: se config set
-          remedy: /se-config set {args}
-        - cause: 'only the person changes settings: type /se-config reset {args}'
-          do: refuse
-          match: se config reset
-          remedy: /se-config reset {args}
-      module: harness
     commands: []
     door:
       leads:
@@ -1051,7 +1007,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: 321c91ec92a3
+  hash: 5cbdd4aca24c
   path: se/internal/io/harness/module.yaml
   template: manifest/1
   type: item
@@ -1091,21 +1047,6 @@
   v: 1
 - body: ""
   fields:
-    blocklist:
-      entry:
-        - cause: 'go test by hand: a test run outside SE''s test tool, which runs only the affected tests'
-          do: step.test.manual
-          match: go test
-          remedy: se test
-        - cause: 'pytest by hand: a test run outside SE''s test tool, which runs only the affected tests'
-          do: step.test.manual
-          match: pytest
-          remedy: se test
-        - cause: 'npx jest by hand: a test run outside SE''s test tool, which runs only the affected tests'
-          do: step.test.manual
-          match: npx jest
-          remedy: se test
-      module: programs
     code:
       - internal/io/programs
     commands: []
@@ -1146,7 +1087,7 @@
         port: answer request answer
     sentinel: []
     title: Programs
-  hash: 3665e24a0690
+  hash: 63a68ca985a9
   path: se/internal/io/programs/module.yaml
   template: manifest/1
   type: item
@@ -1183,81 +1124,6 @@
   v: 1
 - body: ""
   fields:
-    blocklist:
-      entry:
-        - cause: --no-verify skips the push checks (A8)
-          do: refuse
-          match: git push --no-verify
-          remedy: se push dev
-        - cause: core.hooksPath set for one command skips the push checks (A8)
-          do: refuse
-          match: git -c core.hooksPath
-          remedy: se push dev
-        - cause: git config core.hooksPath skips the push checks (A8)
-          do: refuse
-          match: git config core.hooksPath *
-          remedy: se push dev
-        - cause: push to release by hand
-          do: step.push-release.manual
-          match: git push {release}
-          remedy: se push release
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git push {dev}
-          remedy: se push dev
-        - cause: commit on dev by hand
-          do: step.push-dev.manual
-          match: git commit {dev}
-          remedy: commit on a work branch (se <step> commits the output of a step); then se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git merge {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git pull {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git rebase {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git cherry-pick {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git revert {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git am {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git reset {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git branch {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git update-ref {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git checkout {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git switch {dev}
-          remedy: se push dev
-        - cause: push to dev by hand
-          do: step.push-dev.manual
-          match: git fetch {dev}
-          remedy: se push dev
-      module: git
     commands: []
     door:
       leads:
@@ -1266,7 +1132,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: cf87c98412ec
+  hash: 5ad70b716a23
   path: se/internal/io/vcs/module.yaml
   template: manifest/1
   type: item
@@ -1383,7 +1249,7 @@
     code:
       - internal/learn
     commands:
-      - help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro reads them.
+      - help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
         inputs:
           - help: the note, in your words
             name: text
@@ -1413,7 +1279,7 @@
     element: learn
     help:
       - kind: command
-        text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro reads them.
+        text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
         topic: note
       - kind: command
         text: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
@@ -1525,7 +1391,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 6364dbc9f999
+  hash: 53f439992ef5
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1571,53 +1437,11 @@
           tool: gives the agent the link of the cockpit
         purpose: open the cockpit
         request: pages/open
-      - help: Writes a static copy of the page into the review folder, which stays out of Git. The page decides what its snapshot holds. Comments added to the snapshot stay in it when it is saved.
-        inputs:
-          - help: the page, for example cockpit
-            name: page
-            positional: true
-            required: true
-            type: text
-          - help: your answers to the page's questions, as key=value pairs split by commas
-            name: choices
-            type: text
-        name: snapshot
-        places:
-          session: writes the snapshot and gives its path in the chat
-          shell: writes the snapshot and prints its path
-          tool: writes the snapshot for the agent
-        purpose: make a static snapshot of a page, to keep or send
-        request: pages/snapshot
-        waits_for: the pages of the hub
-      - help: Reads one or more copies of one page that colleagues saved, merges their comments by author and id, and puts each comment on today's page at the place it was made. A comment whose paragraph moved follows it by its quoted text. A comment whose place is gone is kept and shown next to the nearest place that is left. A copy of another page, or one SE cannot read, is refused with the reason; the other copies are still taken. Each new or changed comment also becomes a note.
-        inputs:
-          - help: the page the copies are of; by default the page each copy names, when all name the same one
-            name: page
-            type: text
-          - help: the saved copies, as paths split by spaces
-            name: files
-            positional: true
-            required: true
-            type: text
-        name: review import
-        places:
-          session: takes the copies and gives the same answer in the chat
-          shell: takes the copies and prints the copies taken and refused, the authors, the counts, and each comment that moved or lost its place
-          tool: takes the copies for the agent
-        purpose: bring the comments of returned copies of a page back onto today's page
-        request: pages/import
-        waits_for: the pages of the hub
     element: pages
     help:
       - kind: command
         text: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         topic: cockpit
-      - kind: command
-        text: Writes a static copy of the page into the review folder, which stays out of Git. The page decides what its snapshot holds. Comments added to the snapshot stay in it when it is saved.
-        topic: snapshot
-      - kind: command
-        text: Reads one or more copies of one page that colleagues saved, merges their comments by author and id, and puts each comment on today's page at the place it was made. A comment whose paragraph moved follows it by its quoted text. A comment whose place is gone is kept and shown next to the nearest place that is left. A copy of another page, or one SE cannot read, is refused with the reason; the other copies are still taken. Each new or changed comment also becomes a note.
-        topic: review import
       - kind: term
         see:
           - cockpit
@@ -1772,7 +1596,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: db2bbc37f29e
+  hash: ea9b1ce07ce0
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -1817,6 +1641,18 @@
       - kind: guard
         text: Another hooks folder skips the tracked hooks and the pre-push checks.
         topic: guard.git.hooks-path
+      - kind: guard
+        text: The release branch moves only through se release, which checks everything first and asks the person.
+        topic: guard.git.push-release
+      - kind: guard
+        text: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
+        topic: guard.git.dev-branch
+      - kind: guard
+        text: A handover is private. In version control it is a leak (HND1).
+        topic: guard.git.handover
+      - kind: guard
+        text: A tool of SE does this step. The step by hand passes with a warning that names the tool (C28).
+        topic: guard.tools.replaced
       - kind: guard
         text: The outer shell changes the quotes and the $ variables of a script run inside another shell.
         topic: guard.shell.nested
@@ -1887,10 +1723,12 @@
       - kind: rule
         text: Each output of a step has the step's template, so that SE can check it. Set the template in the front matter, or move the file out of the folder of the step.
         topic: step.output-template
+      - kind: rule
+        see:
+          - status
+        text: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions. Read what the calls changed; se status starts SE when it is down.
+        topic: guard.unanswered
     hooks:
-      - command: '{install}/bin/se-hook --se hook PreToolUse'
-        event: PreToolUse
-        matcher: Bash|Write|Edit|MultiEdit|NotebookEdit
       - door: true
         event: PreToolUse
     io:
@@ -2015,6 +1853,61 @@
             pattern: git config set core.hooksPath *
         name: git.hooks-path
         remedy: leave core.hooksPath as the setup sets it, and call se push
+      - expectation: the release branch moves only through se release
+        help: The release branch moves only through se release, which checks everything first and asks the person.
+        level: block
+        match:
+          - cause: push to release by hand
+            pattern: git push {release}
+        name: git.push-release
+        remedy: se release
+      - expectation: the default branch moves only through se push
+        help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
+        level: warn
+        match:
+          - cause: push to dev by hand
+            pattern: git push {dev}
+          - cause: commit on dev by hand
+            pattern: git commit {dev}
+            remedy: commit on a work branch (se <step> commits the output of a step); then se push
+          - cause: push to dev by hand
+            pattern: git merge {dev}
+          - cause: push to dev by hand
+            pattern: git pull {dev}
+          - cause: push to dev by hand
+            pattern: git rebase {dev}
+          - cause: push to dev by hand
+            pattern: git cherry-pick {dev}
+          - cause: push to dev by hand
+            pattern: git revert {dev}
+          - cause: push to dev by hand
+            pattern: git am {dev}
+          - cause: push to dev by hand
+            pattern: git reset {dev}
+          - cause: push to dev by hand
+            pattern: git branch {dev}
+          - cause: push to dev by hand
+            pattern: git update-ref {dev}
+          - cause: push to dev by hand
+            pattern: git checkout {dev}
+          - cause: push to dev by hand
+            pattern: git switch {dev}
+          - cause: push to dev by hand
+            pattern: git fetch {dev}
+        name: git.dev-branch
+        remedy: se push
+      - expectation: a commit adds no handover file
+        help: A handover is private. In version control it is a leak (HND1).
+        level: block
+        match: []
+        name: git.handover
+        remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
+      - expectation: a step that a tool replaces runs through the tool
+        help: A tool of SE does this step. The step by hand passes with a warning that names the tool (C28).
+        level: warn
+        match: []
+        name: tools.replaced
+        remedy: use the tool that the cause names
       - expectation: one shell, never a shell inside another shell (DEC-U28 rule 2)
         help: The outer shell changes the quotes and the $ variables of a script run inside another shell.
         level: block
@@ -2070,7 +1963,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: ef7428bbd0bf
+  hash: e7fc9557dd8c
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2310,6 +2203,12 @@
       - kind: parameter
         text: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
         topic: component.release-notes
+      - kind: guard
+        text: Only se config changes the settings files, so that each change is the person's and is logged (C04).
+        topic: guard.settings.files
+      - kind: guard
+        text: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
+        topic: guard.settings.agent-change
       - kind: term
         see:
           - cfg get
@@ -2378,9 +2277,38 @@
         name:
           - cfg/set
         port: answer request settings
-    sentinel: []
+    sentinel:
+      - expectation: a settings file changes only through se config
+        help: Only se config changes the settings files, so that each change is the person's and is logged (C04).
+        level: block
+        match: []
+        name: settings.files
+        remedy: tell the person to type /se-config set <key> <value>
+        writes:
+          - cause: only se config changes the settings (C04)
+            pattern: se.yaml
+          - cause: only se config changes the settings (C04)
+            pattern: .se/sessions/
+      - expectation: the person changes settings
+        help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
+        level: block
+        match:
+          - cause: 'se hook in a tool call: only the harness calls a hook, so the agent''s call cannot pass as the person''s typed command'
+            pattern: se hook
+            remedy: run the se command itself (se -h lists them)
+          - cause: 'se-hook in a tool call: only the harness calls a hook, so the agent''s call cannot pass as the person''s typed command'
+            pattern: se-hook
+            remedy: run the se command itself (se -h lists them)
+          - cause: 'only the person changes settings: type /se-config set {args}'
+            pattern: se config set
+            remedy: /se-config set {args}
+          - cause: 'only the person changes settings: type /se-config reset {args}'
+            pattern: se config reset
+            remedy: /se-config reset {args}
+        name: settings.agent-change
+        remedy: tell the person to type /se-config
     title: Settings
-  hash: 941598b35d97
+  hash: 4d340085139c
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -2689,58 +2617,10 @@
   fields:
     code:
       - tools/benchmark
-    commands:
-      - help: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
-        name: benchmark
-        needs_agent: true
-        places:
-          session: the agent recommends a run or not; a yes runs it
-        purpose: ask the agent whether to run the benchmark
-        request: benchmark/run
-        waits_for: the benchmark in the hub
-      - help: Warns that a run is expensive and asks y/N; runs only after a yes. Each result goes into the history.
-        inputs:
-          - help: run at once, without the question
-            name: no-ask
-            type: bool
-        name: benchmark run
-        places:
-          shell: asks y/N, then runs the benchmark in its own sessions
-          tool: runs the benchmark for the agent
-        purpose: run the benchmark on the person's yes
-        request: benchmark/run
-        waits_for: the benchmark in the hub
-      - help: One row per run, newest first - SE version, released or not, model, exact cost. It takes the filter language.
-        inputs:
-          - help: a filter in the filter language, for example status - released
-            name: filter
-            positional: true
-            type: text
-          - help: show only the newest runs, this many
-            name: head
-            type: int
-        name: benchmark history
-        places:
-          shell: prints one row per run
-          tool: gives the agent the runs
-        purpose: list and compare the benchmark runs
-        request: benchmark/history
-        waits_for: the benchmark in the hub
+    commands: []
     element: benchmark
     help:
-      - kind: command
-        text: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
-        topic: benchmark
-      - kind: command
-        text: Warns that a run is expensive and asks y/N; runs only after a yes. Each result goes into the history.
-        topic: benchmark run
-      - kind: command
-        text: One row per run, newest first - SE version, released or not, model, exact cost. It takes the filter language.
-        topic: benchmark history
       - kind: term
-        see:
-          - benchmark run
-          - benchmark history
         text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
         topic: benchmark
     note: a component, installed only in SE's own clones (DEC-U12); its history is items in SE's repository
@@ -2788,7 +2668,7 @@
         port: call request session
     sentinel: []
     title: Benchmark
-  hash: fa3b5baeb4aa
+  hash: 8cd1f86d45b4
   path: se/tools/benchmark/module.yaml
   template: manifest/1
   type: item

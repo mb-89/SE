@@ -89,9 +89,8 @@ func TestEveryCommandIsOneTool(t *testing.T) {
 			for _, p := range places {
 				_, declared := c.Places[p]
 				listed := slices.ContainsFunc(r.In(p), func(x resolve.Tool) bool { return x.Name == c.Name })
-				offered := declared && c.WaitsFor == ""
-				if tool.In(p) != offered || listed != offered {
-					t.Errorf("the tool %q in the place %s: In %v, listed %v, want %v", c.Name, p, tool.In(p), listed, offered)
+				if tool.In(p) != declared || listed != declared {
+					t.Errorf("the tool %q in the place %s: In %v, listed %v, want %v", c.Name, p, tool.In(p), listed, declared)
 				}
 			}
 		}
@@ -131,22 +130,5 @@ func TestRegistryRefuses(t *testing.T) {
 	} {
 		_, err := resolve.New(c.ms)
 		refusal(t, c.name, err, c.want)
-	}
-}
-
-// R7: the hand steps the tools replace, as words with their tool.
-func TestReplaced(t *testing.T) {
-	r := defaultRegistry(t)
-	got := r.Replaced()
-	want := resolve.Replaced{Words: []string{"git", "push", "by", "the", "agent"}, Tool: "push"}
-	if !slices.ContainsFunc(got, func(x resolve.Replaced) bool { return reflect.DeepEqual(x, want) }) {
-		t.Errorf("Replaced gives %+v, want it to hold %+v", got, want)
-	}
-	n := 0
-	for _, tool := range r.Tools() {
-		n += len(tool.Replaces)
-	}
-	if len(got) != n {
-		t.Errorf("Replaced gives %d hand steps, the tools declare %d", len(got), n)
 	}
 }

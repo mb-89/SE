@@ -14,7 +14,7 @@ import (
 )
 
 // PushWork pushes the committed work of the project (push/package from a session with no package, and se push): on a work
-// branch as PushDev does. On the default branch, the work of a project that had no remote until now, it checks the
+// branch as Push does. On the default branch, the work of a project that had no remote until now, it checks the
 // files that the remote lacks and pushes the branch. With no remote it says how to add one.
 func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	if state.Mode(x) != "SE" {
@@ -25,8 +25,8 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 		return cli.Refuse(vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
 	}
 	if work, err := x.VCS.Branch(); err != nil || work != main {
-		_ = checks.First(x, checks.SmallTree) // PushDev refuses while the findings are not known, and names the check
-		a := PushDev(x, schema)
+		_ = checks.First(x, checks.SmallTree) // Push refuses while the findings are not known, and names the check
+		a := Push(x, schema)
 		if i := slices.IndexFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "; not pushed: ") }); i >= 0 {
 			return cli.Refuse(a.Warnings[i].Cause, a.Warnings[i].Remedy)
 		}

@@ -21,10 +21,21 @@ type Tool struct {
 // A command word has no _, so the name maps back to one tool.
 func (t Tool) AgentName() string { return "se_" + strings.ReplaceAll(t.Name, " ", "_") }
 
-// In says whether SE offers the tool in the place: the tool declares it, and waits for nothing.
+// Use gives how the agent starts the tool: its shell command, else its agent tool, else its session command.
+func (t Tool) Use() string {
+	switch {
+	case t.In(PlaceShell):
+		return "se " + t.Name
+	case t.In(PlaceTool):
+		return "the tool " + t.AgentName()
+	}
+	return "/se:" + t.Name
+}
+
+// In says whether the tool declares the place.
 func (t Tool) In(place string) bool {
 	_, ok := t.Places[place]
-	return ok && t.WaitsFor == ""
+	return ok
 }
 
 // Registry holds every tool of the manifests once, sorted by name. RG1.2 generates the commands and RG1.3 the MCP
@@ -33,12 +44,6 @@ type Registry struct {
 	tools   []Tool
 	byName  map[string]int
 	byAgent map[string]int
-}
-
-// Replaced is one hand step a tool replaces, as its words, with the tool's name. The tools-first guard reads it.
-type Replaced struct {
-	Words []string
-	Tool  string
 }
 
 const registered = "each command of the manifests is registered once, with a purpose and at least one place"
@@ -108,19 +113,6 @@ func (r *Registry) at(index map[string]int, key string) (Tool, bool) {
 // In gives the tools that declare the place, sorted by name.
 func (r *Registry) In(place string) []Tool {
 	return slices.DeleteFunc(r.Tools(), func(t Tool) bool { return !t.In(place) })
-}
-
-// Replaced gives each hand step a tool replaces, as its words, with the tool (the old E4.replaced call).
-func (r *Registry) Replaced() []Replaced {
-	var out []Replaced
-	for _, t := range r.tools {
-		for _, s := range t.Replaces {
-			if w := strings.Fields(s); len(w) > 0 {
-				out = append(out, Replaced{Words: w, Tool: t.Name})
-			}
-		}
-	}
-	return out
 }
 
 // ReservedFor says whether the request's args make the tool's command a reserved act (F64, RG1.6): one of its

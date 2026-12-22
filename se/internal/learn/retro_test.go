@@ -129,7 +129,7 @@ func TestOverhaulIsDue(t *testing.T) {
 		t.Errorf("asked for: %+v", o)
 	}
 	c.Advance(time.Hour)
-	if _, err := Log(x, "cli", "se push release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
+	if _, err := Log(x, "cli", "se release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
 		t.Fatal(err)
 	}
 	if o := mustRetro(t, x, Ask{}).Report.Overhaul; o == nil || !strings.Contains(o.Why, "full suite failed") {

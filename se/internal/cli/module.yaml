@@ -1,25 +1,7 @@
-# The manifest of the element Command line (manifest/1, MF1.2). Its commands run side tools: they run without a
-# session and outside the hub, and send no request (contracts.json, not_commands).
+# The manifest of the element Command line (manifest/1, MF1.2). It offers no command of its own: SE's copy holds no side
+# tool yet. A side tool declares its commands here, as tool <name> <words>, once its source is in tools/<name>/.
 template: manifest/1
 element: shell
-commands:
-  - name: tool call-listener start
-    purpose: let the agent follow a video call
-    help: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
-    places:
-      shell: sets up the recording device for the call
-    waits-for: the source of the call listener
-  - name: tool call-listener stop
-    purpose: stop following the call
-    help: Sets every audio default and level back to what it was before the call.
-    places:
-      shell: restores the audio settings
-    waits-for: the source of the call listener
-help:
-  - topic: side tool
-    kind: term
-    text: A side tool runs from any folder, with or without an SE session, outside the hub. se tool runs it.
-    see: [tool call-listener start]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -42,11 +24,11 @@ ports:
   help: {port: call request answer, name: help/ask}
   new: {port: call request answer, name: project/new}
   note: {port: call request answer, name: notes/add}
-  retro: {port: call request answer, name: retro/run}
   release-start: {port: call request answer, name: release/start}
   confirm: {port: call request verdict, name: release/confirm}
   benchmark: {port: call request answer, name: benchmark/run}
   history: {port: call request answer, name: benchmark/history}
+  retro: {port: call request answer, name: retro/run}
   cockpit: {port: call request answer, name: pages/open}
   snapshot: {port: call request answer, name: pages/snapshot}
   review-import: {port: call request answer, name: pages/import}

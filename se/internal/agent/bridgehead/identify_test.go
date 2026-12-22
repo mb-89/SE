@@ -160,6 +160,7 @@ func TestBarShowsNothingAdded(t *testing.T) {
 func barWorld() *files.Fake {
 	f := files.NewFake(files.Rules{Home: idHome, Install: idHome + "/.se", Repo: "/work/proj"})
 	_ = seBand(f)
+	_ = f.Seed("se.yaml", []byte("name: proj\n")) // an SE project
 	return f
 }
 

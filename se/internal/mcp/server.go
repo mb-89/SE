@@ -32,6 +32,8 @@ func Versions() []string { return []string{"2025-11-25", "2025-06-18", "2025-03-
 type Server struct {
 	// Tools is the registry the agent tools come from.
 	Tools *resolve.Registry
+	// Here gives the requests that this process answers itself, by name: they need the session's folder or chat.
+	Here map[string]cli.Here
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
@@ -147,6 +149,13 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	var lines []string
 	for _, f := range fixes { // the corrections come first in the text (C43 use 9, F33)
 		lines = append(lines, f.Line())
+	}
+	if here := s.Here[t.Request]; here != nil {
+		var out strings.Builder
+		var a cli.Answer
+		_ = resolve.Progress(s.Clock, report, func() error { a = here(args, cli.Term{Out: &out}); return nil })
+		a.Write(t.AgentName(), &out, &out)
+		return result(strings.Join(append(lines, strings.TrimSuffix(out.String(), "\n")), "\n"), a.Kind != cli.Done)
 	}
 	if t.Request == "" {
 		return result(cli.NotBuiltLine(t), true)

@@ -382,6 +382,9 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		return m.se(c, nil, stdin, args)
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, memRoot)
+		if r.Hook == "PreToolUse" {
+			return toolCall(t, m.io(c, nil), stdin)
+		}
 		return m.se(c, nil, stdin, args)
 	case r.Suite != "":
 		return runSuite(r.Suite, r.Test, false)

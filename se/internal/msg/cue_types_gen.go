@@ -51,6 +51,8 @@ type Action struct {
 
 	Paths []string `json:"paths"`
 
+	Cwd string `json:"cwd,omitzero"`
+
 	Act string `json:"act,omitzero"`
 
 	Proof string `json:"proof,omitzero"`

@@ -55,11 +55,7 @@ func main() {
 		os.Exit(serveHub(env))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
-		code := module.MainHost(hostParts(), os.Args[2:])
-		if code == 0 { // a hub that ends ends this process first: the hub crashed
-			reviveHub()
-		}
-		os.Exit(code)
+		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub))
 	}
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{})))
@@ -137,7 +133,7 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		}
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
-			if err == nil { // no daemon: this process runs the daemon's parts itself (PS1.5)
+			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(env, top), b, clock.Real{})
 				startSteps(disk(env, top), b)
 				startVCRead(env, top, b, vc.NewIDs())
@@ -182,7 +178,7 @@ func daemonParts(env map[string]string, socket *localdoor.Socket) []hub.ModulePa
 // of the registry: se starts it, detached, on first use.
 func serveHub(env map[string]string) int {
 	b, handle, _ := programs.Process{}.Left() // what the daemon left whose place this one takes (hub.HandsOver)
-	socket := &localdoor.Socket{File: handle}
+	socket := &localdoor.Socket{File: handle, Keep: programs.Process{}.PassesHandles()}
 	left := &hub.Left{}
 	if json.Unmarshal(b, left) != nil {
 		left = &hub.Left{}
@@ -226,11 +222,12 @@ func serveHub(env map[string]string) int {
 }
 
 // reviveHub starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
-// no check. Its values are gone (DEC-U73). A client that starts one at the same moment is no matter: one hub gets
+// no check. Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
+// their values again. A client that starts one at the same moment is no matter: one hub gets
 // the lock.
-func reviveHub() {
-	if env, ok := hub.AgainEnv(os.Environ(), "it crashed, and its values are gone", clock.Real{}.Now()); ok {
-		_ = programs.Process{}.Detached(self(), []string{"hub"}, env)
+func reviveHub(stand []byte) {
+	if env, ok := hub.AgainEnv(os.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
+		_ = programs.Process{}.Successor(self(), []string{"hub"}, env, stand, nil)
 	}
 }
 

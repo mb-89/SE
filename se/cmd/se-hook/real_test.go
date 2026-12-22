@@ -45,6 +45,14 @@ func TestRealCallCost(t *testing.T) {
 		!strings.Contains(got, "git.force-push") || !strings.Contains(got, "se push") {
 		t.Errorf("a force push by HTTP: %s; want a deny with the remedy", got)
 	}
+	// #2943: from a folder of no SE project, the project of the target guards its settings; any other write passes.
+	for file, want := range map[string]string{"se.yaml": "settings.files", "a.md": ""} {
+		in, _ := json.Marshal(map[string]any{"session_id": "s-2", "cwd": t.TempDir(), "hook_event_name": "PreToolUse",
+			"tool_name": "Write", "tool_input": map[string]any{"file_path": filepath.Join(r.proj, file), "content": "x"}})
+		if got := r.http(in); (want == "") != (got == `{}`) || !strings.Contains(got, want) {
+			t.Errorf("a write of %s from a foreign folder: %s; want a deny by %q, or {}", file, got, want)
+		}
+	}
 	start := []byte(`{"session_id":"s-1","cwd":"` + r.proj + `","hook_event_name":"SessionStart","source":"startup"}`)
 	if code, out, errs := r.send(start); code != 0 || errs != "" || !strings.Contains(out, `"systemMessage":"SE `+releases.This) {
 		t.Errorf("SessionStart: exit %d, stdout %q, stderr %q; want exit 0 and the notice that names SE", code, out, errs)
@@ -117,35 +125,6 @@ func TestRealClaudeAcceptsHooks(t *testing.T) {
 	}
 }
 
-// CI1.3 T2 (SE_REAL=1): the built se-hook --se hook PreToolUse, the shell guard's hook row, gives the verdict of
-// the built se hook PreToolUse, on every system, with the real daemon.
-func TestRealShellGuardHook(t *testing.T) {
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("the real daemon and the built programs: SE_REAL=1")
-	}
-	r := newRealRig(t)
-	run := func(prog string, args []string, in []byte) (int, string) {
-		c := exec.Command(filepath.Join(r.bin, prog+r.exe), args...)
-		c.Dir, c.Env, c.Stdin = r.proj, r.env, bytes.NewReader(in)
-		out, err := c.Output()
-		code := 0
-		if e, ok := err.(*exec.ExitError); ok {
-			code = e.ExitCode()
-		} else if err != nil {
-			t.Fatal(err)
-		}
-		return code, string(out)
-	}
-	for _, line := range []string{"git status", "git push --force origin main"} {
-		in := r.pre(line)
-		wc, wout := run("se", []string{"hook", "PreToolUse"}, in)
-		gc, gout := run("se-hook", []string{"--se", "hook", "PreToolUse"}, in)
-		if gc != wc || gout != wout || strings.Contains(gout, "critical: SE is not running") {
-			t.Errorf("%s: se-hook --se gave %d %q; se hook gave %d %q", line, gc, gout, wc, wout)
-		}
-	}
-}
-
 func itoa(n int) string { return strconv.Itoa(n) }
 
 // realRig is the built se and se-hook with a real daemon in a runtime folder of the test (SE_HUB_DIR): its door
@@ -182,6 +161,16 @@ func newRealRig(t *testing.T) *realRig {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if git, err := exec.LookPath("git"); err == nil { // a sealed run has no git: there se.yaml alone makes the project
+		if out, err := exec.Command(git, "init", "-q", "-b", "main", proj).CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v\n%s", err, out)
+		}
+	} else if err := os.Mkdir(filepath.Join(proj, ".git"), 0o700); err != nil { // a write from outside finds the repository by it
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(proj, "se.yaml"), []byte("name: proj\n"), 0o600); err != nil { // an SE project
+		t.Fatal(err)
 	}
 	exe := ""
 	if strings.HasSuffix(os.Args[0], ".exe") {

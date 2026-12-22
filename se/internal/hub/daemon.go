@@ -92,12 +92,13 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 		return natsConn{nc: c}, nil
 	}
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
+	var stand Left // what the daemon has open at a handover
 	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}, again: make(chan stuck, 1),
 		contracts: func() (Contracts, error) { return NewContracts(d.folder(modules), modules) }}
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
-			*d.Left = leave(ph.opened(), values, ph.sessions.kept())
+			*d.Left = leave(ph.opened(), values, stand)
 		}
 	}()
 	a.mu.Lock()
@@ -110,9 +111,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 	a.mu.Unlock()
 	var always []Component
 	handed := false
+	var reopen []string // what the hub before this one had open
 	if d.Left != nil {
 		d.Left.take(values)
 		ph.sessions.take(d.Left.Sessions)
+		reopen = d.Left.Open
 		handed, *d.Left = d.Left.Handed, Left{}
 	}
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
@@ -132,6 +135,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 		Up: func(name string) {
 			if name == module.HostName {
 				ph.up()
+				ph.stands() // a new process knows nothing yet
 			}
 		}})
 	ph.hosted = func(ws, name string) bool {
@@ -187,7 +191,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
 	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
-		Each: ph.starts.each, Session: func(id string, open bool) { ph.sessions.seen(id, open, c.Now()) }}
+		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
 	if len(d.ModuleHost) > 0 {
 		hc, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+ModuleAccount(module.HostName, hostVersion),
 			a.admin), nats.Name(hubUser), nats.InProcessServer(s))
@@ -200,12 +204,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 			return err
 		}
 		fwd.Store(f)
+		ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
 		defer f.close()
 		ph.starts.each(f.starter)
 	}
 	var broke stuck
 	defer func() { // after the door took its last hook, and before the parts and the module host stop
 		if HandsOver(end) {
+			stand = ph.stand()
 			ph.leave(broke.workspace)
 		}
 	}()
@@ -217,8 +223,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 		if err != nil {
 			return err
 		}
-		defer stop()
+		defer within(partStopWait, stop)
 	}
+	go ph.reopen(reopen, func(top string) bool {
+		_, err := d.Files(top, nil).List(".")
+		return err == nil
+	})
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
 	pw := newProgramWatch(d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
@@ -248,7 +258,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 		if broke.why != "" { // else the tries of this minute are used up: the finding stays, and a later tick tries again
 			if _, ok := AgainEnv([]string{againEnv + "=" + d.Env[againEnv]}, broke.why, c.Now()); ok {
 				_, _ = Real{Dir: dir, Doors: d}.Claim()
-				ph.drop(broke.workspace)
+				go func() { // once the door takes no more hooks: each one that then waits for the stuck part is told
+					<-c.After(dropAfter)
+					ph.drop(broke.workspace)
+				}()
 				return fmt.Errorf("%w: %s", ErrStuck, broke.why)
 			}
 		}
@@ -267,6 +280,10 @@ func dropClients(s *server.Server) {
 		}
 	}
 }
+
+// dropAfter is how long the bus of a stuck part stays open when the daemon leaves: closed at once, it would tell each
+// hook that the door still takes that nobody checked it, where the next daemon would check it.
+const dropAfter = 100 * time.Millisecond
 
 // users gives the user of each connection of the server: the hub's own (by its name), a module's (by its
 // account), the admin's, or the workspace account of a client.

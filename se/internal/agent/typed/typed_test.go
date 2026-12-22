@@ -126,7 +126,7 @@ func TestTypedNoteIsNoted(t *testing.T) {
 func TestAgentCommandsPass(t *testing.T) {
 	h := fakehub.New(t, instance)
 	hk := Hook{Tools: tools(t), Hub: h.Hub(), Notes: statedir.NewFake()}
-	for _, c := range []string{"se:help", "se:next", "se:status"} {
+	for _, c := range []string{"se:help", "se:next", "se:retro", "se:release"} {
 		if a, ok := hk.Typed(typedEvent(t, c, "what is a gate")); ok || a != (sio.Answer{}) {
 			t.Errorf("/%s: got %+v, want no answer", c, a)
 		}
@@ -251,11 +251,11 @@ func TestBadArgs(t *testing.T) {
 }
 
 // Y10: the side of each session command is declared: a direct one declares a request; help, next, retro and
-// benchmark need the agent. status goes to the agent too: AB5.2's plugin skill runs se status, and status sends
+// release need the agent. status goes to the agent too: AB5.2's plugin skill runs se status, and status sends
 // no request. A manifest that breaks either rule is refused.
 func TestSidesAreDeclared(t *testing.T) {
 	r := tools(t)
-	agent := map[string]bool{"help": true, "next": true, "retro": true, "benchmark": true, "status": true}
+	agent := map[string]bool{"help": true, "next": true, "retro": true, "release": true, "status": true}
 	for _, tl := range r.In(resolve.PlaceSession) {
 		if tl.NeedsAgent != agent[tl.Name] {
 			t.Errorf("/se:%s: needs-agent %v, want %v", tl.Name, tl.NeedsAgent, agent[tl.Name])
