@@ -1,6 +1,55 @@
 # The manifest of the element Agent binding (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: agent
+
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: agent.command.place
+    description: The command cannot be typed in a session.
+    remedy: run it in the shell with se, or ask the agent
+  - id: agent.command.group
+    description: The word names a group of commands, not one command.
+    remedy: type one of the commands that the line names; add -h for its usage
+  - id: agent.hub.none
+    description: The typed command found no hub to ask.
+    remedy: run se once in the project to start the hub, then type the command again
+  - id: agent.workspace.closed
+    description: The hub does not open the project of the session, so SE checks no call of the agent there.
+    remedy: run se status in the project; it starts or joins the hub
+  - id: agent.verdict.none
+    description: The check of a tool call gave no verdict, so the call passed unchecked.
+    remedy: run RUNME setup install, which starts a new hub
+  - id: agent.hook.invalid
+    description: An entry of SE's hook table is none that the harness takes, so SE writes no hooks.
+    remedy: fix the hook table of the plugin, or run RUNME setup install --new-port
+  - id: agent.status.newer
+    description: The status is of a newer SE than the one that reads it.
+    remedy: update se
+  - id: agent.transcript.harness
+    description: SE reads the transcripts of Claude Code only.
+    remedy: read the tokens of another harness from its usage stream
+  - id: agent.artifact.none
+    description: The session has no artifact tools, so it cannot keep notes in an artifact.
+    remedy: keep the note on this machine
+  - id: agent.artifact.ask
+    description: The request for the notes artifact lacks a part, or asks for something that is not there.
+    remedy: send what the line names
+  - id: agent.artifact.unseen
+    description: The session did not yet write or read the note in the notes artifact.
+    remedy: keep the local copy; the note is written or read on a later step
+  - id: agent.artifact.unread
+    description: SE deletes a note only after it read it in the notes artifact.
+    remedy: ask for a fresh read of the notes artifact, then delete
+  - id: agent.artifact.changed
+    description: The note changed in the notes artifact since SE read it.
+    remedy: read the notes artifact again, check the note, then delete it
+  - id: mcp.hub.none
+    description: The MCP server of SE found no hub to ask.
+    remedy: start se mcp from the se program, which starts the hub
+  - id: mcp.args.invalid
+    description: The arguments of the tool do not fit its schema.
+    remedy: call the tool with the arguments that its schema lists
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Agent binding"

@@ -62,7 +62,7 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 	rest := words[len(strings.Fields(found)):]
 	switch {
 	case !t.In(resolve.PlaceSession):
-		return block(ev, cli.RefusedLine(&msg.Refusal{Cause: "/se:" + t.Name + " is no session command",
+		return block(ev, cli.RefusedLine(&msg.Refusal{ID: "agent.command.place", Cause: "/se:" + t.Name + " is no session command",
 			Expectation: "a command runs only in the places its manifest declares",
 			Remedy:      "run se " + t.Name + " in the shell, or ask the agent"})), true
 	case t.NeedsAgent:
@@ -107,7 +107,7 @@ func (h Hook) group(ev sio.Event, words []string) (sio.Answer, bool) {
 	if len(names) == 0 {
 		return sio.Answer{}, false
 	}
-	return block(ev, cli.RefusedLine(&msg.Refusal{Cause: "/se:" + words[0] + " needs a command",
+	return block(ev, cli.RefusedLine(&msg.Refusal{ID: "agent.command.group", Cause: "/se:" + words[0] + " needs a command",
 		Expectation: "one of " + strings.Join(names, ", "), Remedy: "type one of them; add -h for its usage"})), true
 }
 
@@ -115,7 +115,7 @@ func (h Hook) group(ev sio.Event, words []string) (sio.Answer, bool) {
 // the verdicts that allow with a cause (cli.Warning).
 func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string, []string, error) {
 	if h.Hub == nil {
-		return "", nil, &msg.Refusal{Cause: "no hub in this hook call", Expectation: "/se:" + t.Name + " asks the hub of the machine",
+		return "", nil, &msg.Refusal{ID: "agent.hub.none", Cause: "no hub in this hook call", Expectation: "/se:" + t.Name + " asks the hub of the machine",
 			Remedy: "run se once in the project to start the hub, then type the command again"}
 	}
 	p, err := h.Hub.Port(instance)

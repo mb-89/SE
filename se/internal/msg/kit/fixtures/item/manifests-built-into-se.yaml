@@ -10,7 +10,98 @@
       - cmd/se-hook
     commands: []
     element: agent
-    help: []
+    errors:
+      - description: The command cannot be typed in a session.
+        id: agent.command.place
+        remedy: run it in the shell with se, or ask the agent
+      - description: The word names a group of commands, not one command.
+        id: agent.command.group
+        remedy: type one of the commands that the line names; add -h for its usage
+      - description: The typed command found no hub to ask.
+        id: agent.hub.none
+        remedy: run se once in the project to start the hub, then type the command again
+      - description: The hub does not open the project of the session, so SE checks no call of the agent there.
+        id: agent.workspace.closed
+        remedy: run se status in the project; it starts or joins the hub
+      - description: The check of a tool call gave no verdict, so the call passed unchecked.
+        id: agent.verdict.none
+        remedy: run RUNME setup install, which starts a new hub
+      - description: An entry of SE's hook table is none that the harness takes, so SE writes no hooks.
+        id: agent.hook.invalid
+        remedy: fix the hook table of the plugin, or run RUNME setup install --new-port
+      - description: The status is of a newer SE than the one that reads it.
+        id: agent.status.newer
+        remedy: update se
+      - description: SE reads the transcripts of Claude Code only.
+        id: agent.transcript.harness
+        remedy: read the tokens of another harness from its usage stream
+      - description: The session has no artifact tools, so it cannot keep notes in an artifact.
+        id: agent.artifact.none
+        remedy: keep the note on this machine
+      - description: The request for the notes artifact lacks a part, or asks for something that is not there.
+        id: agent.artifact.ask
+        remedy: send what the line names
+      - description: The session did not yet write or read the note in the notes artifact.
+        id: agent.artifact.unseen
+        remedy: keep the local copy; the note is written or read on a later step
+      - description: SE deletes a note only after it read it in the notes artifact.
+        id: agent.artifact.unread
+        remedy: ask for a fresh read of the notes artifact, then delete
+      - description: The note changed in the notes artifact since SE read it.
+        id: agent.artifact.changed
+        remedy: read the notes artifact again, check the note, then delete it
+      - description: The MCP server of SE found no hub to ask.
+        id: mcp.hub.none
+        remedy: start se mcp from the se program, which starts the hub
+      - description: The arguments of the tool do not fit its schema.
+        id: mcp.args.invalid
+        remedy: call the tool with the arguments that its schema lists
+    help:
+      - kind: error
+        text: 'The command cannot be typed in a session. Remedy: run it in the shell with se, or ask the agent.'
+        topic: agent.command.place
+      - kind: error
+        text: 'The word names a group of commands, not one command. Remedy: type one of the commands that the line names; add -h for its usage.'
+        topic: agent.command.group
+      - kind: error
+        text: 'The typed command found no hub to ask. Remedy: run se once in the project to start the hub, then type the command again.'
+        topic: agent.hub.none
+      - kind: error
+        text: 'The hub does not open the project of the session, so SE checks no call of the agent there. Remedy: run se status in the project; it starts or joins the hub.'
+        topic: agent.workspace.closed
+      - kind: error
+        text: 'The check of a tool call gave no verdict, so the call passed unchecked. Remedy: run RUNME setup install, which starts a new hub.'
+        topic: agent.verdict.none
+      - kind: error
+        text: 'An entry of SE''s hook table is none that the harness takes, so SE writes no hooks. Remedy: fix the hook table of the plugin, or run RUNME setup install --new-port.'
+        topic: agent.hook.invalid
+      - kind: error
+        text: 'The status is of a newer SE than the one that reads it. Remedy: update se.'
+        topic: agent.status.newer
+      - kind: error
+        text: 'SE reads the transcripts of Claude Code only. Remedy: read the tokens of another harness from its usage stream.'
+        topic: agent.transcript.harness
+      - kind: error
+        text: 'The session has no artifact tools, so it cannot keep notes in an artifact. Remedy: keep the note on this machine.'
+        topic: agent.artifact.none
+      - kind: error
+        text: 'The request for the notes artifact lacks a part, or asks for something that is not there. Remedy: send what the line names.'
+        topic: agent.artifact.ask
+      - kind: error
+        text: 'The session did not yet write or read the note in the notes artifact. Remedy: keep the local copy; the note is written or read on a later step.'
+        topic: agent.artifact.unseen
+      - kind: error
+        text: 'SE deletes a note only after it read it in the notes artifact. Remedy: ask for a fresh read of the notes artifact, then delete.'
+        topic: agent.artifact.unread
+      - kind: error
+        text: 'The note changed in the notes artifact since SE read it. Remedy: read the notes artifact again, check the note, then delete it.'
+        topic: agent.artifact.changed
+      - kind: error
+        text: 'The MCP server of SE found no hub to ask. Remedy: start se mcp from the se program, which starts the hub.'
+        topic: mcp.hub.none
+      - kind: error
+        text: 'The arguments of the tool do not fit its schema. Remedy: call the tool with the arguments that its schema lists.'
+        topic: mcp.args.invalid
     hooks:
       - command: '{install}/bin/se-hook --harness claude'
         event: SessionStart
@@ -188,7 +279,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ad724b65f8aa
+  hash: 7eb51cd0d853
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -901,15 +992,277 @@
       - internal/resolve
     commands: []
     element: hub
+    errors:
+      - description: The hub of this machine does not answer.
+        id: hub.none
+        remedy: run the command again; se starts a new hub
+      - description: No part of SE answered the request, or not in time. The part may still do the request.
+        id: hub.unanswered
+        remedy: look whether the change is there. If it is not, run the command again; if it fails again, run RUNME setup install
+      - description: A hub runs on this machine already, and one is enough.
+        id: hub.runs
+        remedy: use the hub that runs; stop its process first to start a new one
+      - description: The hub makes place for a new one.
+        id: hub.leaves
+        remedy: run the command again
+      - description: The hub cannot take its lock in the runtime folder of SE.
+        id: hub.lock
+        remedy: check that the runtime folder of SE belongs to you and has room
+      - description: The connection to the hub failed.
+        id: hub.connection
+        remedy: run the command again; se starts or joins the hub
+      - description: The hub gave no token for this workspace.
+        id: hub.register
+        remedy: run the command again; if it fails again, stop the hub process that the line names and run it once more
+      - description: The hub started and did not answer in time.
+        id: hub.start.late
+        remedy: run the command again; if it fails again, remove the runtime folder of SE and run it once more
+      - description: SE cannot write in its runtime folder, so it starts no hub.
+        id: hub.start.claim
+        remedy: check that the runtime folder of SE belongs to you and has room
+      - description: The program of the hub did not start.
+        id: hub.start.failed
+        remedy: check that the se program can run, then run the command again
+      - description: The program was started without the token of its workspace.
+        id: hub.token.none
+        remedy: start the program from se, or from a shell of the workspace
+      - description: The hub does not know the token that the program has. The token is an old one.
+        id: hub.token.unknown
+        remedy: start the program again from se in its workspace
+      - description: The variable SE_WORKSPACE holds a name that is no workspace.
+        id: hub.workspace.invalid
+        remedy: start the program from se
+      - description: A request to the hub lacks a field that it needs.
+        id: hub.ask.invalid
+        remedy: send the field that the line names
+      - description: The hub cannot tell which workspace uses the resource.
+        id: hub.claim.unknown
+        remedy: claim it from a workspace connection
+      - description: The hub did not count the users of a resource.
+        id: hub.claim.unanswered
+        remedy: run the command again; se starts a new hub
+      - description: The programs of SE on the two sides of the hub do not read each other.
+        id: hub.reply.broken
+        remedy: update se on both sides
+      - description: The hub was opened without the contracts of SE.
+        id: hub.contracts.none
+        remedy: open it with hub.Embedded()
+      - description: The start value of a name in the contracts of SE does not read.
+        id: hub.default.broken
+        remedy: update se
+      - description: The hub cannot open the values of the workspace.
+        id: hub.values.closed
+        remedy: run the command again; se starts or joins the hub
+      - description: The hub holds no entry of the value. A newer se may have reset the values.
+        id: hub.values.none
+        remedy: run the command again
+      - description: The entry of the value does not read. Two versions of se may write it.
+        id: hub.values.broken
+        remedy: run the command again with the same se on both sides
+      - description: The contracts of SE define no value or request of this name.
+        id: hub.name.unknown
+        remedy: use a name that contracts.cue defines
+      - description: The name is of another kind than the operation, such as a value that is called like a request.
+        id: hub.name.kind
+        remedy: use the operation of its kind
+      - description: A module wrote a whole family of values. It writes one member.
+        id: hub.name.family
+        remedy: write the member that its module.yaml binds
+      - description: A module used a name that no port of its module.yaml is bound to.
+        id: hub.name.unbound
+        remedy: bind a port of the module to the name in its module.yaml
+      - description: A module used a name that another module leads. Each name has one lead.
+        id: hub.name.lead
+        remedy: bind a port of the module to the name in place of the other one
+      - description: The project has no module of this name.
+        id: hub.module.unknown
+        remedy: use the name of a module, or add the module to the project
+      - description: A module sent a message of another type than the name carries.
+        id: hub.message.type
+        remedy: send a message of the type that the line names
+      - description: The message is larger than the hub takes.
+        id: hub.message.size
+        remedy: send less, or split the value
+      - description: The value has no groups, so it is read and written as a whole.
+        id: hub.set.whole
+        remedy: read or write the whole value
+      - description: A change gave a member of a group that it did not name.
+        id: hub.set.group
+        remedy: name the group in the change
+      - description: Two responders answer one request.
+        id: hub.responder.twice
+        remedy: stop the first responder before a second one answers
+      - description: The module that answers the request failed.
+        id: hub.responder.failed
+        remedy: fix the fault that the line names, then ask again
+      - description: The program of a module does not start.
+        id: hub.module.start
+        remedy: run the installer again
+      - description: The program of a module is of another version than the hub and the install record.
+        id: hub.module.hello
+        remedy: run the installer again
+      - description: The module is switched off.
+        id: hub.module.disabled
+        remedy: enable the module, or install it
+      - description: The module stopped while it answered.
+        id: hub.module.stopped
+        remedy: ask again; the hub starts the module again
+      - description: The module starts and cannot answer yet.
+        id: hub.module.starting
+        remedy: ask again after the seconds that the line names
+      - description: The module failed three times within a minute, so the hub waits a minute.
+        id: hub.module.broken
+        remedy: ask again in a minute; if it fails again, run the installer again
+      - description: The folder with the workspace's own modules has no install record.
+        id: hub.modules.none
+        remedy: build the workspace's modules into the folder, or register without a module folder
+      - description: The install record of the workspace's own modules does not read.
+        id: hub.modules.broken
+        remedy: build the workspace's modules again
+      - description: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work.
+        id: hub.port.taken
+        remedy: stop that program, or run RUNME setup install --new-port
+      - description: The hooks of SE reach it on one port of this machine. Every port of its range is in use.
+        id: hub.port.none
+        remedy: stop a program that holds one, then run RUNME setup install --new-port
+      - description: The hooks of SE read their port from the file hook.json, which cannot be read.
+        id: hub.port.config
+        remedy: run RUNME setup install --new-port; it writes the file
     help:
-      - kind: rule
-        text: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work. Stop that program, or run the setup of SE again to get another port.
+      - kind: error
+        text: 'The hub of this machine does not answer. Remedy: run the command again; se starts a new hub.'
+        topic: hub.none
+      - kind: error
+        text: 'No part of SE answered the request, or not in time. The part may still do the request. Remedy: look whether the change is there. If it is not, run the command again; if it fails again, run RUNME setup install.'
+        topic: hub.unanswered
+      - kind: error
+        text: 'A hub runs on this machine already, and one is enough. Remedy: use the hub that runs; stop its process first to start a new one.'
+        topic: hub.runs
+      - kind: error
+        text: 'The hub makes place for a new one. Remedy: run the command again.'
+        topic: hub.leaves
+      - kind: error
+        text: 'The hub cannot take its lock in the runtime folder of SE. Remedy: check that the runtime folder of SE belongs to you and has room.'
+        topic: hub.lock
+      - kind: error
+        text: 'The connection to the hub failed. Remedy: run the command again; se starts or joins the hub.'
+        topic: hub.connection
+      - kind: error
+        text: 'The hub gave no token for this workspace. Remedy: run the command again; if it fails again, stop the hub process that the line names and run it once more.'
+        topic: hub.register
+      - kind: error
+        text: 'The hub started and did not answer in time. Remedy: run the command again; if it fails again, remove the runtime folder of SE and run it once more.'
+        topic: hub.start.late
+      - kind: error
+        text: 'SE cannot write in its runtime folder, so it starts no hub. Remedy: check that the runtime folder of SE belongs to you and has room.'
+        topic: hub.start.claim
+      - kind: error
+        text: 'The program of the hub did not start. Remedy: check that the se program can run, then run the command again.'
+        topic: hub.start.failed
+      - kind: error
+        text: 'The program was started without the token of its workspace. Remedy: start the program from se, or from a shell of the workspace.'
+        topic: hub.token.none
+      - kind: error
+        text: 'The hub does not know the token that the program has. The token is an old one. Remedy: start the program again from se in its workspace.'
+        topic: hub.token.unknown
+      - kind: error
+        text: 'The variable SE_WORKSPACE holds a name that is no workspace. Remedy: start the program from se.'
+        topic: hub.workspace.invalid
+      - kind: error
+        text: 'A request to the hub lacks a field that it needs. Remedy: send the field that the line names.'
+        topic: hub.ask.invalid
+      - kind: error
+        text: 'The hub cannot tell which workspace uses the resource. Remedy: claim it from a workspace connection.'
+        topic: hub.claim.unknown
+      - kind: error
+        text: 'The hub did not count the users of a resource. Remedy: run the command again; se starts a new hub.'
+        topic: hub.claim.unanswered
+      - kind: error
+        text: 'The programs of SE on the two sides of the hub do not read each other. Remedy: update se on both sides.'
+        topic: hub.reply.broken
+      - kind: error
+        text: 'The hub was opened without the contracts of SE. Remedy: open it with hub.Embedded().'
+        topic: hub.contracts.none
+      - kind: error
+        text: 'The start value of a name in the contracts of SE does not read. Remedy: update se.'
+        topic: hub.default.broken
+      - kind: error
+        text: 'The hub cannot open the values of the workspace. Remedy: run the command again; se starts or joins the hub.'
+        topic: hub.values.closed
+      - kind: error
+        text: 'The hub holds no entry of the value. A newer se may have reset the values. Remedy: run the command again.'
+        topic: hub.values.none
+      - kind: error
+        text: 'The entry of the value does not read. Two versions of se may write it. Remedy: run the command again with the same se on both sides.'
+        topic: hub.values.broken
+      - kind: error
+        text: 'The contracts of SE define no value or request of this name. Remedy: use a name that contracts.cue defines.'
+        topic: hub.name.unknown
+      - kind: error
+        text: 'The name is of another kind than the operation, such as a value that is called like a request. Remedy: use the operation of its kind.'
+        topic: hub.name.kind
+      - kind: error
+        text: 'A module wrote a whole family of values. It writes one member. Remedy: write the member that its module.yaml binds.'
+        topic: hub.name.family
+      - kind: error
+        text: 'A module used a name that no port of its module.yaml is bound to. Remedy: bind a port of the module to the name in its module.yaml.'
+        topic: hub.name.unbound
+      - kind: error
+        text: 'A module used a name that another module leads. Each name has one lead. Remedy: bind a port of the module to the name in place of the other one.'
+        topic: hub.name.lead
+      - kind: error
+        text: 'The project has no module of this name. Remedy: use the name of a module, or add the module to the project.'
+        topic: hub.module.unknown
+      - kind: error
+        text: 'A module sent a message of another type than the name carries. Remedy: send a message of the type that the line names.'
+        topic: hub.message.type
+      - kind: error
+        text: 'The message is larger than the hub takes. Remedy: send less, or split the value.'
+        topic: hub.message.size
+      - kind: error
+        text: 'The value has no groups, so it is read and written as a whole. Remedy: read or write the whole value.'
+        topic: hub.set.whole
+      - kind: error
+        text: 'A change gave a member of a group that it did not name. Remedy: name the group in the change.'
+        topic: hub.set.group
+      - kind: error
+        text: 'Two responders answer one request. Remedy: stop the first responder before a second one answers.'
+        topic: hub.responder.twice
+      - kind: error
+        text: 'The module that answers the request failed. Remedy: fix the fault that the line names, then ask again.'
+        topic: hub.responder.failed
+      - kind: error
+        text: 'The program of a module does not start. Remedy: run the installer again.'
+        topic: hub.module.start
+      - kind: error
+        text: 'The program of a module is of another version than the hub and the install record. Remedy: run the installer again.'
+        topic: hub.module.hello
+      - kind: error
+        text: 'The module is switched off. Remedy: enable the module, or install it.'
+        topic: hub.module.disabled
+      - kind: error
+        text: 'The module stopped while it answered. Remedy: ask again; the hub starts the module again.'
+        topic: hub.module.stopped
+      - kind: error
+        text: 'The module starts and cannot answer yet. Remedy: ask again after the seconds that the line names.'
+        topic: hub.module.starting
+      - kind: error
+        text: 'The module failed three times within a minute, so the hub waits a minute. Remedy: ask again in a minute; if it fails again, run the installer again.'
+        topic: hub.module.broken
+      - kind: error
+        text: 'The folder with the workspace''s own modules has no install record. Remedy: build the workspace''s modules into the folder, or register without a module folder.'
+        topic: hub.modules.none
+      - kind: error
+        text: 'The install record of the workspace''s own modules does not read. Remedy: build the workspace''s modules again.'
+        topic: hub.modules.broken
+      - kind: error
+        text: 'The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work. Remedy: stop that program, or run RUNME setup install --new-port.'
         topic: hub.port.taken
-      - kind: rule
-        text: The hooks of SE reach it on one port of this machine. Every port of its range is in use. Stop a program that holds one, then run the setup of SE again.
+      - kind: error
+        text: 'The hooks of SE reach it on one port of this machine. Every port of its range is in use. Remedy: stop a program that holds one, then run RUNME setup install --new-port.'
         topic: hub.port.none
-      - kind: rule
-        text: The hooks of SE read their port from the file hook.json, which cannot be read. Run the setup of SE again; it writes the file.
+      - kind: error
+        text: 'The hooks of SE read their port from the file hook.json, which cannot be read. Remedy: run RUNME setup install --new-port; it writes the file.'
         topic: hub.port.config
       - kind: rule
         text: A part of SE broke while it worked on one request. SE refused that request and went on. Report the text of the finding as a fault of SE.
@@ -937,7 +1290,7 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: 77e4750bc7a7
+  hash: e39bc476f802
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item
@@ -1116,7 +1469,26 @@
         - terminal
         - installation
     element: programs
-    help: []
+    errors:
+      - description: The request names a program that SE does not run, or gives its arguments in a wrong form.
+        id: programs.ask.invalid
+        remedy: send the program and its arguments as the line says
+      - description: The request is of another version than this se reads.
+        id: programs.ask.newer
+        remedy: update se on this machine
+      - description: The program did not start.
+        id: programs.run.failed
+        remedy: do what the line says, or run the program by hand to see why
+    help:
+      - kind: error
+        text: 'The request names a program that SE does not run, or gives its arguments in a wrong form. Remedy: send the program and its arguments as the line says.'
+        topic: programs.ask.invalid
+      - kind: error
+        text: 'The request is of another version than this se reads. Remedy: update se on this machine.'
+        topic: programs.ask.newer
+      - kind: error
+        text: 'The program did not start. Remedy: do what the line says, or run the program by hand to see why.'
+        topic: programs.run.failed
     io:
       - go
       - vale
@@ -1145,7 +1517,7 @@
         port: answer request answer
     sentinel: []
     title: Programs
-  hash: 63a68ca985a9
+  hash: c29e2e68c3c5
   path: se/internal/io/programs/module.yaml
   template: manifest/1
   type: item

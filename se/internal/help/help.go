@@ -150,8 +150,10 @@ func Answer(es []Entry, question string) *msg.Answer {
 		return general(es)
 	}
 	low := strings.ToLower(strings.TrimRight(q, "?!. "))
-	if hit := matching(es, func(e Entry) bool { return strings.ToLower(e.Topic) == low }); len(hit) > 0 {
-		return one(hit)
+	for _, topic := range []string{low, guard + low} { // a refusal of a guard names it without the word guard (ER1.2)
+		if hit := matching(es, func(e Entry) bool { return strings.ToLower(e.Topic) == topic }); len(hit) > 0 {
+			return one(hit)
+		}
 	}
 	qw := words(q)
 	best, size := "", 0
@@ -191,6 +193,9 @@ func Answer(es []Entry, question string) *msg.Answer {
 	return &msg.Answer{
 		Text: fmt.Sprintf("no help entry for %q; se help lists the commands, se help <word> searches the entries", q)}
 }
+
+// guard starts the topic of a guard, before its name.
+const guard = "guard."
 
 func matching(es []Entry, ok func(Entry) bool) []Entry {
 	var out []Entry

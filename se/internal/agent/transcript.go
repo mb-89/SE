@@ -93,6 +93,7 @@ type line struct {
 func Read(harness string, lines []string) ([]Entry, []Skip, error) {
 	if harness != Harness {
 		return nil, nil, &msg.Refusal{
+			ID:          "agent.transcript.harness",
 			Cause:       fmt.Sprintf("the transcript reader cannot read a transcript of harness %q", harness),
 			Expectation: "a Claude Code transcript (harness \"claude\")",
 			Remedy:      "read the tokens of this harness from its usage stream (AB2.3); its transcript format is not documented",

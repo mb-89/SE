@@ -50,7 +50,7 @@ type Hook struct {
 }
 
 // IDInvalid is the ID of the error of a hook entry that fails the check (H13, DEC-U81).
-const IDInvalid = "plugin.hook.invalid"
+const IDInvalid = "agent.hook.invalid"
 
 // Hooks gives the hook table H (AB1.1, AB1.5) from the rows of the modules' hooks: (MOD1.7), with {install} the
 // installation folder. An installed program {install}/bin/<name> gets the suffix exe (CI1.2). A row with door posts
@@ -144,8 +144,9 @@ func HooksFile(table []Hook, d Door) ([]byte, error) {
 		Hooks   []entry `json:"hooks"`
 	}
 	bad := func(h Hook, why string) error {
-		return fmt.Errorf("%s: the hook entry %s %q is refused: %s; remedy: fix the hook table of the plugin "+
-			"(se/internal/agent/plugin) or run RUNME setup install --new-port", IDInvalid, h.Event, h.Matcher, why)
+		return &msg.Refusal{ID: IDInvalid, Cause: fmt.Sprintf("the hook entry %s %q is refused: %s", h.Event, h.Matcher, why),
+			Expectation: "each hook entry of the plugin is one that the harness takes",
+			Remedy:      "fix the hook table of the plugin (se/internal/agent/plugin) or run RUNME setup install --new-port"}
 	}
 	out := map[string][]group{}
 	for _, h := range table {

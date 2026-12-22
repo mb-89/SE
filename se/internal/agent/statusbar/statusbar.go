@@ -83,6 +83,7 @@ func Render(state, record sio.Value) (Feed, error) {
 	if s.V > msg.Version("state") {
 		f.Step = "SE is older than the status: update se"
 		return f, &msg.Refusal{
+			ID:          "agent.status.newer",
 			Cause:       fmt.Sprintf("%s holds a state message of version %d; this SE reads version %d", StateName, s.V, msg.Version("state")),
 			Expectation: fmt.Sprintf("a state message of version %d", msg.Version("state")),
 			Remedy:      "update se, so that the status band reads the newer status",

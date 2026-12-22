@@ -7,7 +7,6 @@ package bridgehead
 
 import (
 	"encoding/json"
-	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"se/internal/agent/doors"
 	"se/internal/agent/start"
 	"se/internal/agent/typed"
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
@@ -169,7 +169,7 @@ func typedAnswer(ev sio.Event, h sio.Hub, notes typed.Notes) (sio.Answer, bool) 
 	case "typed-command":
 		tools, err := resolve.Default()
 		if err != nil {
-			return sio.Answer{Event: ev.Kind, Block: true, Reason: "se: refused: " + err.Error()}, true
+			return sio.Answer{Event: ev.Kind, Block: true, Reason: cli.RefusedLine(err)}, true
 		}
 		return typed.Hook{Tools: tools, Hub: h, Notes: notes}.Typed(ev)
 	case "prompt":
@@ -252,10 +252,22 @@ func join(context string, lines []string) string {
 	return strings.TrimPrefix(context+"\n"+strings.Join(lines, "\n"), "\n")
 }
 
+// closed is the refusal when the hub does not open the workspace of the event.
+func closed() error {
+	return &msg.Refusal{ID: "agent.workspace.closed", Cause: "the hub does not open this workspace",
+		Expectation: "the hub opens the workspace of each session", Remedy: "run se status in the project; it starts or joins the hub"}
+}
+
+// noVerdict is the refusal of an answer of guard/check that is not one verdict: it gave what.
+func noVerdict(what string) error {
+	return &msg.Refusal{ID: "agent.verdict.none", Cause: GuardName + " gave " + what,
+		Expectation: GuardName + " gives one verdict", Remedy: "run RUNME setup install, which starts a new hub"}
+}
+
 // write writes the session message on session/events.
 func write(h sio.Hub, s *msg.Session) error {
 	if h == nil {
-		return errors.New("the hub does not open this workspace")
+		return closed()
 	}
 	p, err := h.Port(Instance)
 	if err != nil {
@@ -267,7 +279,7 @@ func write(h sio.Hub, s *msg.Session) error {
 // check asks guard/check for the verdict of a.
 func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 	if h == nil {
-		return nil, errors.New("the hub does not open this workspace")
+		return nil, closed()
 	}
 	p, err := h.Port(Instance)
 	if err != nil {
@@ -278,11 +290,11 @@ func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 		return nil, err
 	}
 	if len(ms) != 1 {
-		return nil, errors.New("guard/check gave " + strconv.Itoa(len(ms)) + " messages, want one verdict")
+		return nil, noVerdict(strconv.Itoa(len(ms)) + " messages")
 	}
 	v, ok := ms[0].(*msg.Verdict)
 	if !ok {
-		return nil, errors.New("guard/check gave no verdict")
+		return nil, noVerdict("a message that is no verdict")
 	}
 	return v, nil
 }

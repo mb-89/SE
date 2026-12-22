@@ -153,7 +153,7 @@ func TestTheHookTable(t *testing.T) {
 	}
 }
 
-// H-8 (card): each bad entry is refused with plugin.hook.invalid, and no file is given to write.
+// H-8 (card): each bad entry is refused with agent.hook.invalid, and no file is given to write.
 func TestHooksFileChecked(t *testing.T) {
 	good := Door{Port: 27190, Token: token}
 	for _, c := range []struct {

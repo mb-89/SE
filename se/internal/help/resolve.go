@@ -79,7 +79,7 @@ func Resolve(ss []*msg.Settings, es []Entry, ts *templates.Set, question string)
 	}
 	keys, firsts := names(ss, ts)
 	for _, w := range ws {
-		if slices.ContainsFunc(es, func(e Entry) bool { return strings.EqualFold(e.Topic, w) }) {
+		if slices.ContainsFunc(es, func(e Entry) bool { return strings.EqualFold(e.Topic, w) || strings.EqualFold(e.Topic, guard+w) }) {
 			continue
 		}
 		first, rest, _ := strings.Cut(w, ".")
