@@ -148,8 +148,19 @@ func TestARepairComesBeforeThePerson(t *testing.T) {
 	}
 }
 
-// serves: F37.e
-// A checkpoint that says that SE's checks were enough lets the bless stand; with none it blesses nothing.
+// checksEnough writes the checkpoint that an older SE wrote at a gate when its checks alone were enough for a late change.
+func checksEnough(t *testing.T, x sio.IO, model []Step, gate Step) {
+	t.Helper()
+	ts, err := trailers(x, model, gate)
+	if err == nil {
+		_, err = x.VCS.CommitEmpty(gate.ID+": nothing was touched", append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: "checks only, nothing was touched"}))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A checkpoint of an older SE that says that its checks were enough lets the bless stand; with none it blesses nothing.
 func TestChecksLetTheBlessStand(t *testing.T) {
 	for _, blessed := range []bool{true, false} {
 		x, tree, _ := chapter(t, "Verdict: passed, by the reviewer")
@@ -162,9 +173,7 @@ func TestChecksLetTheBlessStand(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if line, no := (Late{Gate: model[2], Review: Review{Size: SizeTools, Why: "nothing was touched"}}).Carry(x, model); no != nil || line != "gate-1: no new review, nothing was touched" {
-			t.Fatal(line, no)
-		}
+		checksEnough(t, x, model, model[2])
 		if blessed {
 			stands(t, x, "checked after the bless", wstate.GatePassed, "2.1", "")
 		} else {
@@ -240,9 +249,7 @@ func TestTheBlessOutlivesASquash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, no := (Late{Gate: model[2], Review: Review{Size: SizeTools, Why: "nothing was touched"}}).Carry(x, model); no != nil {
-		t.Fatal(no)
-	}
+	checksEnough(t, x, model, model[2])
 	stands(t, x, "checked on the branch", wstate.GatePassed, "2.1", "")
 	own, _, err := g.Trailed("after-work", vc.TrailerStep)
 	if err != nil {

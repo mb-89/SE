@@ -34,7 +34,6 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if len(with) > 0 {
 		end = with[0]
 	}
-	late := end.Late
 	changed, err := changes(x.VCS)
 	if err != nil {
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+stepID+" in a Git repository")
@@ -94,35 +93,16 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		return cli.Fail(errid.StateRead, "cannot read the files of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	ts = append(ts, ran...)
-	for _, l := range late {
-		if l.Size != SizeTools {
-			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
-		}
-	}
 	id, err := x.VCS.Commit("step "+step.ID, ts, changed)
 	if err != nil {
 		undo()
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
-	var stands []string
-	for _, l := range late {
-		if l.Size != SizeTools {
-			if wstate.HasFlow(x.Files) { // after names no step of SE there
-				stands = append(stands, l.Gate.ID+": "+l.Says())
-			}
-			continue
-		}
-		line, a := l.Carry(x, model)
-		if a != nil {
-			return *a
-		}
-		stands = append(stands, line)
-	}
 	n := fmt.Sprintf("%d files", len(changed))
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, append(stands, after(x)...)...), "\n"))
+	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")

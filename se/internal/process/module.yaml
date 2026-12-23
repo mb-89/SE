@@ -284,10 +284,6 @@ help:
     kind: term
     text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
     see: [cockpit]
-  - topic: delta review
-    kind: term
-    text: A delta review is a second look at a gate that you passed before, when a late change crosses it. You see what changed, and not the whole chapter again. A change that touches no requirement, interface, budget or decision gets only the checks of the tools.
-    see: [next]
   - topic: reserved act
     kind: term
     text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.

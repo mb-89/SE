@@ -25,7 +25,6 @@ type Decision struct {
 
 // Ending is what the end of a step takes along.
 type Ending struct {
-	Late []Late     // the reviews of the gates that the step prepares, for a late change
 	Said []Decision // what the person decided, as the agent brings it
 	Own  bool       // the person typed the command in a terminal of their own: that is their yes
 }
