@@ -311,7 +311,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			}
 		}
 		// The AND of the ask and the touched set, then the suite-only filter of a work run (C6).
-		c := Choose(s.ask, ids, func(string) bool { return touched }, func(id string) string {
+		c := Choose(s.ask, ids, func(id string) bool { return touched || s.walk[byID[id].file] }, func(id string) string {
 			if s.work && byID[id].suiteOnly {
 				return ReasonSuiteOnly
 			}
@@ -329,9 +329,9 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			build = append(build, ip)
 		}
 	}
-	kept := func(ip, id, inputs string) bool { // a pass is kept; for every test, it holds for the rest of the tree too
+	kept := func(ip, id, inputs string) bool { // a pass is kept; for every test, and for one that walks the tree, it holds for the rest of the tree too
 		p := pass{id: id, inputs: inputs}
-		if s.all {
+		if file, _, _ := strings.Cut(id, "::"); s.all || s.walk[file] {
 			p.rest = rest[ip]
 		}
 		return s.passed[p]

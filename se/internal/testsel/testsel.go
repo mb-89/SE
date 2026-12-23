@@ -55,9 +55,10 @@ type selection struct {
 	changed                      []string
 	open                         []string // the tests with an open finding, which run also when no change affects them
 	passed                       map[pass]bool
-	loose, whole                 string    // the hashes of the tree (treeHashes); "" in a dry run
-	progress                     io.Writer // the progress lines of a long run (C43 use 8); nil: none
-	kept                         *Kept     // the answers of go list to use again; nil: go is asked
+	walk                         map[string]bool // the test files that walk a folder in which a changed file came or went (treeTests)
+	loose, whole                 string          // the hashes of the tree (treeHashes); "" in a dry run
+	progress                     io.Writer       // the progress lines of a long run (C43 use 8); nil: none
+	kept                         *Kept           // the answers of go list to use again; nil: go is asked
 }
 
 // ran is what one language's adapter gives: the number of tests it knows, the result of each it ran or reused, the
@@ -147,10 +148,14 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree st
 		files = slices.Concat(committed, changed)
 	}
 	langs, none := split(files)
-	if !slices.Contains(langs, "go") && goReach(x, files) {
+	walk := map[string]bool{}
+	if !all {
+		walk = treeTests(x, cameOrWent(x, base, changed))
+	}
+	if !slices.Contains(langs, "go") && (goReach(x, files) || len(walk) > 0) {
 		langs = append(langs, "go")
 	}
-	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, work: true,
+	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, walk: walk, work: true,
 		fresh: len(ask.Names) == 0, progress: progress}, tree)
 	if len(ask.Names) == 0 {
 		o.Notes, o.none = append(o.Notes, noRunner(none)...), none
