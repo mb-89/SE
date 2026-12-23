@@ -90,13 +90,13 @@ func Fields(schema cue.Value, inst any) ([]Field, error) {
 }
 
 // Form draws the document inst with the widgets of the template schema. Each problem is shown at its widget, and one
-// with no widget at the top.
-func Form(schema cue.Value, inst any, problems []Problem) (Drawn, error) {
+// with no widget at the top. A value at a pointer of fixed is SE's: it is shown, and nobody changes it.
+func Form(schema cue.Value, inst any, problems []Problem, fixed ...string) (Drawn, error) {
 	r, err := read(schema, inst, problems)
 	if err != nil {
 		return Drawn{}, err
 	}
-	return draw(r.root(), r.inst, problems), nil
+	return draw(r.root(), r.inst, problems, fixed), nil
 }
 
 // Allowed says in words what the template schema allows at each pointer of at, in the document inst that holds a wrong

@@ -217,7 +217,8 @@ func text(v any) string {
 }
 
 // Content gives the item's note with its one content (V4, V5): the bottom line with the block id ^lead, the
-// template's fields in order with their help, the fields the template does not know, then the item's own text.
+// fields that the item has in the order of the template, the fields the template does not know, then the item's own text. It holds
+// nothing of the template itself, so a filter of the page finds an item by what the item holds.
 func Content(t Template, e items.Entry) (frame.Note, error) {
 	slug := Slug(e.ID)
 	if slug == "" {
@@ -245,20 +246,10 @@ func Content(t Template, e items.Entry) (frame.Note, error) {
 	known := map[string]bool{"title": true, "template": true}
 	for _, f := range t.Fields {
 		known[f.Name] = true
+		if e.Fields[f.Name] == nil {
+			continue
+		}
 		b.WriteString("- **" + text(f.Title) + ":** " + text(e.Fields[f.Name]) + "\n")
-		var help []string
-		if f.Help != "" {
-			help = append(help, text(f.Help))
-		}
-		if f.Required {
-			help = append(help, "Required.")
-		}
-		if len(f.Enum) > 0 {
-			help = append(help, "One of: "+text(strings.Join(f.Enum, ", "))+".")
-		}
-		if len(help) > 0 {
-			b.WriteString("  - " + strings.Join(help, " ") + "\n")
-		}
 	}
 	var other []string
 	for k := range e.Fields {
@@ -270,7 +261,7 @@ func Content(t Template, e items.Entry) (frame.Note, error) {
 	if len(other) > 0 {
 		b.WriteString("\n## Other fields\n\n")
 		for _, k := range other {
-			b.WriteString("- **" + text(k) + ":** " + text(e.Fields[k]) + "\n  - Not in the template.\n")
+			b.WriteString("- **" + text(k) + ":** " + text(e.Fields[k]) + "\n")
 		}
 	}
 	for i, l := range rest {

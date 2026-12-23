@@ -49,7 +49,7 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub, installed string) func() {
 		return func() {}
 	}
 	var mu sync.Mutex
-	last, size := "", "" // of the last write: the digest of the model, and the size that the settings had
+	last, size := "", "" // of the last write: the digest of the model, and what the settings said of the size
 	var faults []msg.Finding
 	mods := &moduleManifests{files: f, dir: installed}
 	tell := func() {
@@ -174,13 +174,14 @@ func (m *moduleManifests) write(p sio.HubPort) bool {
 	return true
 }
 
-// sizeOf gives the process.size of a value of the settings, "" for none. The size is the project's: a value that only a
-// session has does not count.
+// sizeOf gives what a value of the settings says of process.size: the size and who set it, "" for none. A project that goes on
+// with the full process while it sets no size takes the small one when a person sets that, though small is the default too. The
+// size is the project's: a value that only a session has does not count.
 func sizeOf(v sio.Value) string {
 	for _, m := range v.Messages {
 		if s, ok := m.(*msg.Settings); ok && s.Key == process.SizeKey && s.Source != "session" {
 			size, _ := s.Value.(string)
-			return size
+			return s.Source + " " + size
 		}
 	}
 	return ""

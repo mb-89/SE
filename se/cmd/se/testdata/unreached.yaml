@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 393
+most: 377
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -123,12 +123,28 @@ waiting:
   - card: "PG2.3 #2560"
     parts:
       - internal/pages/data.HoldsAll.Questions
-      - internal/pages/data.List.Register
-      - internal/pages/data.Module.Serve
       - internal/pages/frame.Frame.Build
   # The comments of a returned copy become notes: open point 1 of #2988, which has no issue of its own yet.
   - {card: "none yet: OP1 of #2988", parts: [internal/pages/data.ReadBack]}
-  - {card: "PG2.3 #2560", parts: [internal/pages/view]}
+  - card: "PG5 #2564" # the view of an item list, for the pages that obs draws
+    parts:
+      - internal/pages/view.Embed
+      - internal/pages/view.Holds.Keep
+      - internal/pages/view.Page
+      - internal/pages/view.ParseTemplate
+      - internal/pages/view.Table
+      - internal/pages/view.cut
+      - internal/pages/view.firstText
+      - internal/pages/view.humanize
+      - internal/pages/view.indexText
+      - internal/pages/view.lead
+      - internal/pages/view.node.get
+      - internal/pages/view.node.str
+      - internal/pages/view.readNode
+      - internal/pages/view.refuse
+      - internal/pages/view.resolve
+      - internal/pages/view.text
+      - internal/pages/view.title
   - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
@@ -175,10 +191,8 @@ names:
   - {card: "CK5.4 #2539", names: [release/confirm]}
   - {card: "LN1.5 #2610", names: [notes/collect, notes/list]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
-  - {card: "LN2.4 #2614", names: [retro/accept]}
   - {card: "MOD1 #2678", names: [install/record]}
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}
-  - {card: "PG2.3 #2560", names: [pages/snapshot]}
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
   - {card: "PS3.3 #2510", names: [vc/write]}

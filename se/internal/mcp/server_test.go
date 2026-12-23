@@ -371,7 +371,7 @@ func TestAgentCallsTheContractExamples(t *testing.T) {
 // refuses are se: refused. Each is a tool error, not a protocol error.
 func TestNotBuiltAndRefused(t *testing.T) {
 	reg := tools(t)
-	got, out := serve(t, mcp.Server{Tools: reg}, call(1, "se_snapshot", nil))
+	got, out := serve(t, mcp.Server{Tools: reg}, call(1, "se_benchmark_run", nil))
 	if len(got) != 1 || got[0].Error == nil || got[0].Error.Code != -32602 {
 		t.Errorf("a tool that waits for its element is no tool: %s", out)
 	}
