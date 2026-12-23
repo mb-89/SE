@@ -119,7 +119,11 @@ type Commit struct {
 	Message  string
 	Trailers Trailers
 	Files    []string
+	Texts    map[string]Text // of LogSince: what the commit did to the text of each file
 }
+
+// Text names the text that a file had before a commit and has after it, by an ID that two equal texts share; "" is no file.
+type Text struct{ Was, Is string }
 
 // Sent is a commit of a push with the lines that it adds. Its Files are not read.
 type Sent struct {

@@ -502,7 +502,32 @@ func (f *Fake) Log(ref string) ([]sio.Commit, error) {
 // LogSince gives the commits of Log made at since or later.
 func (f *Fake) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	l, err := f.Log(ref)
-	return slices.DeleteFunc(l, func(c sio.Commit) bool { return c.Date.Before(since) }), err
+	l = slices.DeleteFunc(l, func(c sio.Commit) bool { return c.Date.Before(since) })
+	defer f.lock()()
+	for i, c := range l {
+		if len(c.Files) == 0 {
+			continue
+		}
+		var was map[string][]byte
+		if ps := f.parents(c.ID); len(ps) > 0 && ps[0] != "" {
+			was = f.treeOf(ps[0])
+		}
+		is := f.treeOf(c.ID)
+		l[i].Texts = map[string]sio.Text{}
+		for _, p := range c.Files {
+			l[i].Texts[p] = sio.Text{Was: textID(was, p), Is: textID(is, p)}
+		}
+	}
+	return l, err
+}
+
+// textID names the text of the file p in the tree; "" for no file.
+func textID(tree map[string][]byte, p string) string {
+	b, ok := tree[p]
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha1.Sum(b))
 }
 
 // Newest gives the newest n commits of Log, with no files.
