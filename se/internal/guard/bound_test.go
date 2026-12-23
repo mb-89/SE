@@ -68,6 +68,11 @@ func growing() map[string]string {
 	return map[string]string{
 		"variables that hold variables":      "a='" + many(1000, "$b ") + "'; b='" + many(1000, "$c ") + "'; c='" + many(1000, "$a ") + "'; $a",
 		"a variable of itself":               "a='" + many(1000, "$a ") + "'; $a",
+		"a word that doubles":                "a=x; " + many(30, `a="$a$a"; `) + "git push origin $a",
+		"a here-document of megabytes":       "cat > a.txt <<'E'\n" + many(300_000, "a line\n") + "E",
+		"a here-document read by a shell":    "bash <<E\n" + many(100_000, "ls a\n") + "E",
+		"a function that calls itself twice": "f() { f; f; }; f",
+		"substitutions in substitutions":     "echo " + many(200, "$(echo $(ls) ") + many(200, ")"),
 		"variables of ten":                   ten + "echo $a11",
 		"a long value many times":            big + "echo " + many(1900, "$b "),
 		"a long value in quotes":             big + "echo " + many(1900, `"$b" `),
@@ -94,11 +99,13 @@ func growing() map[string]string {
 // gives an answer. A line over the bound is refused: the push in it never passes.
 func TestALineThatGrowsHasAnAnswer(t *testing.T) {
 	x := newTable(t, "main")
+	all := growing()
+	maps.Copy(all, heavy())
 	for _, tool := range []string{"bash", "pwsh"} {
-		for _, name := range slices.Sorted(maps.Keys(growing())) {
+		for _, name := range slices.Sorted(maps.Keys(all)) {
 			var was, is runtime.MemStats
 			runtime.ReadMemStats(&was)
-			got := x.rules(tool, growing()[name]+"\ngit push --force origin main")
+			got := x.rules(tool, all[name]+"\ngit push --force origin main")
 			runtime.ReadMemStats(&is)
 			if mb := (is.TotalAlloc - was.TotalAlloc) >> 20; mb > mostMB {
 				t.Errorf("%s: %s: %d MB; want at most %d", tool, name, mb, mostMB)
