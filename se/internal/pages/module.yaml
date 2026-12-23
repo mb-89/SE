@@ -15,7 +15,7 @@ commands:
   - name: snapshot
     purpose: make a page of SE as one file
     replaces: ["write a form with its fields and rules by hand"]
-    help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. The page docs is the documentation of SE. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
+    help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
     places:
       shell: writes the file and prints its path, or what it needs to know first
       tool: writes the file and gives its path for the person, or what to ask them
@@ -23,7 +23,7 @@ commands:
     inputs:
       - name: page
         type: text
-        help: the page, docs or form-<template>, for example form-requirement
+        help: the page, docs, process or form-<template>, for example form-requirement
         positional: true
         required: true
       - name: choices

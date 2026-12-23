@@ -51,8 +51,8 @@ func TestSnapshotOfAnItem(t *testing.T) {
 }
 
 // PG15 (IF4.c): se snapshot docs makes the documentation as one file. It holds the help of SE and the learning path of the
-// project. An unknown page names those that there are.
-func TestSnapshotOfTheDocs(t *testing.T) {
+// project. PG8: se snapshot process makes the process view. An unknown page names those that there are.
+func TestSnapshotOfAPageThatShows(t *testing.T) {
 	w := newWorld(t, map[string]string{"stories/README.md": "---\nkind: learning-path\n---\n\n# Path\n\nThe first day.\n"})
 	w.pages.Build = func(p frame.Page) ([]byte, error) { // the notes, as obs gets them
 		files, err := frame.Vault(p)
@@ -75,6 +75,12 @@ func TestSnapshotOfTheDocs(t *testing.T) {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("the page lacks %q", want)
 		}
+	}
+	if ms, err = ask("process"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := w.tree.Read(ms[0].(*msg.Answer).Link); !strings.Contains(string(b), "# SE does not know the step states yet") {
+		t.Errorf("the process view: %.300s", b)
 	}
 	if _, err := ask("nosuch"); err == nil || !strings.Contains(err.Error(), "docs") {
 		t.Errorf("an unknown page: %v", err)

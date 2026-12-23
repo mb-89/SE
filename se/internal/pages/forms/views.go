@@ -7,11 +7,12 @@ import (
 	sio "se/internal/io"
 	"se/internal/pages/data"
 	"se/process/pages/docs"
+	"se/process/pages/process"
 )
 
 // views gives the pages of the workspace that only show. Each page package states its own page.
 func (w *Workspace) views() []data.Page {
-	return []data.Page{docs.Page(func(data.Ask) (docs.Input, error) { return w.docs() })}
+	return []data.Page{docs.Page(func(data.Ask) (docs.Input, error) { return w.docs() }), process.Page(w.Port)}
 }
 
 // docs gives what the documentation shows: each entry of se help of this SE, and the learning path where the project has one.
