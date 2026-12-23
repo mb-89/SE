@@ -32,6 +32,8 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 		State    any    `json:"state"`
 		Status   any    `json:"status"`
 		Method   any    `json:"method"`
+		Branch   any    `json:"branch"`
+		Ref      any    `json:"ref"`
 	}
 	_ = json.Unmarshal([]byte(ev.Args), &in)
 	a := &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: ev.Name,
@@ -40,7 +42,7 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 		a.Tool, a.Args = sh, []string{in.Command}
 	}
 	if strings.HasPrefix(ev.Name, "mcp__") { // what the call makes of an item; its texts are marked, for the log holds the action
-		for n, v := range map[string]any{"state": in.State, "status": in.Status, "method": in.Method} {
+		for n, v := range map[string]any{"state": in.State, "status": in.Status, "method": in.Method, "branch": in.Branch, "ref": in.Ref} {
 			if s, ok := v.(string); ok && s != "" {
 				a.Args = append(a.Args, n+"="+s)
 			}

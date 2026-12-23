@@ -2,6 +2,7 @@ package guard
 
 import (
 	"encoding/json"
+	"se/internal/checks"
 	"slices"
 	"strings"
 	"testing"
@@ -85,7 +86,7 @@ func TestActsAreTheReservedRequests(t *testing.T) {
 	if err := json.Unmarshal(hubkit.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{CloseIssue, MoveMark}
+	want := []string{CloseIssue, MoveMark, CloseLook}
 	for n, r := range doc.Requests {
 		if r.Reserved {
 			want = append(want, n)
@@ -158,6 +159,25 @@ func TestAgentClosesNoIssue(t *testing.T) {
 	}
 }
 
+// #2996: only the person closes a look. The trailer without SE-Fits-By counts as theirs, so no agent writes it by hand.
+func TestAgentWritesNoLookByHand(t *testing.T) {
+	if FitsTrailer != checks.FitsTrailer {
+		t.Fatalf("the guard looks for %s, and se fits writes %s", FitsTrailer, checks.FitsTrailer)
+	}
+	h := served(t, "")
+	for line, allow := range map[string]bool{
+		`git commit --allow-empty -m tidy -m "SE-Fits: R1 UC1 4decda102c8f"`:  false,
+		`git merge -m tidy -m "SE-Fits-Issue: R1 UC1 4decda102c8f 7" work/12`: false,
+		`git commit --amend -m tidy -m "SE-Fits: R1 UC1 4decda102c8f"`:        false,
+		"git log --grep SE-Fits": true, "git show HEAD | grep SE-Fits": true, `se fits UC1 --why "it holds"`: true,
+	} {
+		v := verdict(t, h, action("agent", "hook", "bash", line))
+		if v.Allow != allow || !allow && (v.Guard != Reserved || !strings.Contains(v.Remedy, "se fits --yes")) {
+			t.Errorf("%s: %+v; want allow %v", line, v, allow)
+		}
+	}
+}
+
 // F61.d: an agent that writes a bless into a commit by hand is refused, as for each reserved act. To read or
 // to name one is none.
 func TestAgentWritesNoBlessByHand(t *testing.T) {
@@ -166,9 +186,11 @@ func TestAgentWritesNoBlessByHand(t *testing.T) {
 		`git commit --allow-empty -m x -m "SE-Blessed: kim 2026-12-22T21:08:00Z"`:               false,
 		`git commit --allow-empty -m x --trailer "SE-Blessed=kim"`:                              false,
 		"git commit --allow-empty -F - <<'EOF'\nx\n\nSE-Blessed: kim 2026-12-22T21:08:00Z\nEOF": false,
-		"git log --grep SE-Blessed":     true,
-		"git commit -m 'the verdict'":   true,
-		"grep -rn SE-Blessed internal/": true,
+		`git merge --no-ff -m x -m "SE-Blessed: kim 2026-12-22T21:08:00Z" work/gate-5`:          false,
+		`git revert HEAD --edit -m "SE-Blessed: kim"`:                                           false,
+		"git log --grep SE-Blessed":                                                             true,
+		"git commit -m 'the verdict'":                                                           true,
+		"grep -rn SE-Blessed internal/":                                                         true,
 	} {
 		v := verdict(t, h, action("agent", "hook", "bash", line))
 		if v.Allow != allow || !allow && (v.Guard != Reserved || !strings.Contains(v.Remedy, `press "Bless"`)) {

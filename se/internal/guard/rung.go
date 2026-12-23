@@ -43,6 +43,12 @@ type Act struct{ Name, Place string }
 // CloseIssue is the act of closing an issue on GitHub by hand. It is no request of SE: the guard reads it in the line.
 const CloseIssue = "issue/close"
 
+// CloseLook is the act of saying yes to a prepared look. It is no request of SE: the guard reads it in the line of a commit.
+const CloseLook = "checks/fits"
+
+// FitsTrailer begins each trailer of se fits; its own name is in checks, which the guard does not open.
+const FitsTrailer = "SE-Fits"
+
 // MoveMark is the act of putting an item into the backlog, or of taking it out: its mark is two lines in its file (F53.a). It
 // is no request of SE: the hook reads it in the tool call. On the branch of an issue it is work that waits for the bless.
 const MoveMark = "item/backlog"
@@ -62,6 +68,7 @@ func Acts() []Act {
 		{"release/confirm", "se release in a terminal, with the answer y"},
 		{MoveMark, cockpit + `bless the issue that moves the mark on its branch work/<id>; in a project without the flow tool, ` +
 			`write "state: backlogged" and "reason: <why>" into the front matter of the item, or take both lines out`},
+		{CloseLook, "se fits --yes in a terminal"},
 		{CloseIssue, `on the page of the issue on GitHub, press "Close issue"`},
 	}
 }
@@ -124,8 +131,10 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 		}
 	case closes(runs, at):
 		r = below(a.Actor, CloseIssue)
-	case slices.ContainsFunc(runs, writesBless):
+	case slices.ContainsFunc(runs, func(r shell.Run) bool { return writes(r, vc.TrailerBlessed) }):
 		r = below(a.Actor, "work/bless")
+	case slices.ContainsFunc(runs, func(r shell.Run) bool { return writes(r, FitsTrailer) }):
+		r = below(a.Actor, CloseLook)
 	}
 	if r == nil {
 		return nil, nil
@@ -133,11 +142,12 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 	return &line.Entry{Rule: Reserved, Cause: r.Cause, Remedy: r.Remedy}, nil
 }
 
-// writesBless says whether the command makes a commit with the trailer of a bless by hand: only the flow tool writes it, when
-// it merges what the person blessed (F61.d).
-func writesBless(r shell.Run) bool {
-	return shell.Program(r.Words[0]) == "git" && (slices.Contains(r.Words, "commit") || slices.Contains(r.Words, "commit-tree")) &&
-		(strings.Contains(r.Line, vc.TrailerBlessed) || strings.Contains(strings.Join(r.Words, "\n"), vc.TrailerBlessed))
+// writes says whether the command makes a commit with the trailer by hand. Only the flow tool writes the trailer of a bless,
+// when it merges what the person blessed (F61.d), and only se fits the one of a look (#2996).
+func writes(r shell.Run, trailer string) bool {
+	return shell.Program(r.Words[0]) == "git" &&
+		slices.ContainsFunc(r.Words, func(w string) bool { return slices.Contains([]string{"commit", "commit-tree", "merge", "revert"}, w) }) &&
+		(strings.Contains(r.Line, trailer) || strings.Contains(strings.Join(r.Words, "\n"), trailer))
 }
 
 // closes says whether one of the commands runs closes an issue by hand.

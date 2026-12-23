@@ -111,7 +111,6 @@ sentinel:
       - {pattern: gh pr merge, cause: gh pr merge merges past the flow}
       - {pattern: "gh api */merge", cause: the API merges past the flow}
       - {pattern: "gh api */merges", cause: the API merges past the flow}
-      - {pattern: "mcp__*__merge_pull_request", cause: the tool merges past the flow}
     expectation: a project without se-flow merges as it wants
     remedy: se push
     flow:
@@ -123,10 +122,7 @@ sentinel:
     level: off
     match:
       - {pattern: gh issue create, cause: gh issue create files an issue past the checks of the flow}
-      - {pattern: "mcp__*__create_issue", cause: the tool files an issue past the checks of the flow}
-      - {pattern: "mcp__*__issue_write method=create", cause: the tool files an issue past the checks of the flow}
       - {pattern: gh pr create, cause: "gh pr create opens a pull request past the flow, so no issue has it"}
-      - {pattern: "mcp__*__create_pull_request", cause: "the tool opens a pull request past the flow, so no issue has it"}
     expectation: a project without se-flow files its issues and pull requests as it wants
     remedy: go on
     flow:
