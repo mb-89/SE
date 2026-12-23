@@ -26,3 +26,4 @@
 .se-form .err p { margin: 0; }
 .se-form > .err { margin-bottom: 1.125rem; }
 .se-form .fall { font-size: 0.875rem; border: 1px dashed var(--se-line); border-radius: var(--size-radius); padding: var(--size-space) 0.625rem; margin: 0.25rem 0; overflow-wrap: anywhere; }
+.se-form .fixed { margin: 0.25rem 0; }

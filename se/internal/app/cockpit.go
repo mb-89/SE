@@ -1,9 +1,6 @@
 package app
 
 import (
-	"strings"
-
-	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/issues"
 	"se/internal/msg"
@@ -17,15 +14,7 @@ import (
 // until stop. Another page is refused: no element of this build serves it.
 func ServeCockpit(p sio.HubPort, vc sio.VersionControl) (stop func(), err error) {
 	return p.Answer(data.OpenName, func(ask msg.Message) ([]msg.Message, error) {
-		page := ""
-		if r, ok := ask.(*msg.Request); ok {
-			page, _ = r.Args["page"].(string)
-		}
-		if p := strings.TrimSpace(page); p != "" && p != "cockpit" {
-			return nil, msg.Refuse(errid.PagesUnknown, "no page "+p+" in this build", "the page cockpit",
-				"se cockpit")
-		}
 		repo, _ := issues.Origin(vc) // with no answer of git the link has no repository
-		return data.OpenCockpit(repo), nil
+		return data.AnswerOpen(repo, ask)
 	})
 }

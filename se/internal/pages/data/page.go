@@ -1,7 +1,6 @@
-// Package data is the Pages module's way to serve a page and to make its snapshot (PG1.2, DEC-U54). Every page is
-// served first: pages/open starts its server and opens it in the browser. To keep or send a page, the person makes a
-// snapshot through pages/snapshot. All pages share one snapshot mechanism; each page gives the rule of what its
-// snapshot holds. The comments of a returned snapshot come back as private notes (ReadBack, DEC-U64).
+// Package data holds the page list of the Pages module and makes the file of a page (PG1.2, DEC-U54). A page is a file,
+// made through pages/snapshot: SE serves none. All pages share one snapshot mechanism; each page gives the rule of what
+// its snapshot holds. The comments of a returned snapshot come back as private notes (ReadBack, DEC-U64).
 package data
 
 import (
@@ -15,24 +14,27 @@ import (
 	"se/internal/pages/frame"
 )
 
-// Kind is how a page is served: today only a vault that obs-html serves live. The cockpit is no page of SE: it is
-// se-flow's page, and pages/open gives its link (CockpitLink).
+// Kind is how a page is drawn. The cockpit is no page of SE: it is se-flow's page, and pages/open gives its link
+// (CockpitLink).
 type Kind int
 
 const (
-	// Vault is a page that SE gives as an obs vault; obs-html serves it live (D2).
+	// Vault is a page that SE gives as an obs vault; obs-html draws it (D2).
 	Vault Kind = iota + 1
+	// Ready is a page that its package draws whole, such as a form (PG2.3): Bytes gives the finished file.
+	Ready
 )
 
 // Ask is what a page's content gets: the workspace that asks.
 type Ask struct{ Workspace string }
 
-// Page is one page of the page list (D7). A Vault page gives Content.
+// Page is one page of the page list (D7). A Vault page gives Content, a Ready page Bytes.
 type Page struct {
 	Name     string
 	Kind     Kind
 	Document bool
 	Content  func(Ask) (frame.Page, error)
+	Bytes    func(ask Ask, choices map[string]string) ([]byte, error)
 	Rule     Rule // what a snapshot holds; nil: the page cannot be snapshotted (D12)
 }
 
@@ -63,7 +65,7 @@ func (l *List) Register(p Page) error {
 		return fmt.Errorf("a page without a name")
 	case l.pages[p.Name].Name != "":
 		return fmt.Errorf("the page %s is registered twice", p.Name)
-	case p.Kind != Vault || p.Content == nil:
+	case (p.Kind != Vault || p.Content == nil) && (p.Kind != Ready || p.Bytes == nil):
 		return fmt.Errorf("the page %s has no content", p.Name)
 	}
 	l.pages[p.Name] = p

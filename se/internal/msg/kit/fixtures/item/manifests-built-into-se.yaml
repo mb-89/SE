@@ -4339,6 +4339,7 @@
   fields:
     code:
       - internal/pages
+      - process/pages
     commands:
       - help: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         name: cockpit
@@ -4348,6 +4349,22 @@
           tool: gives the agent the link of the cockpit
         purpose: open the cockpit
         request: pages/open
+      - help: Writes the form of a template as one HTML file, such as form-requirement. Whoever gets it opens it in a browser, fills it without SE and without a network, and presses Save. It asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
+        inputs:
+          - help: the page, form-<template>, for example form-requirement
+            name: page
+            positional: true
+            required: true
+            type: text
+          - help: the answers to what it asks, for example item=new or item=F12
+            name: choices
+            type: text
+        name: snapshot
+        places:
+          shell: writes the file and prints its path, or what it needs to know first
+          tool: writes the file and gives its path for the person, or what to ask them
+        purpose: make the form of a template as one file
+        request: pages/snapshot
       - help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
         inputs:
           - help: the form page that came back
@@ -4426,22 +4443,37 @@
         level: error
         name: pages.form.file
         remedy: name the file with --to, for example --to docs/store.md
-      - description: The document or item that the form was made for is not there.
+      - description: The document or item of the form is not there.
         fixed: what the command needs is not there
         id: pag-011
         level: error
         name: pages.form.gone
-        remedy: check whether the file was moved; if so, make a new form
+        remedy: check its ID, and whether its file was moved; then make a new form
       - description: An answer of a returned form is missing, or the template does not allow it. SE took the other answers and left this one out.
         fixed: SE took every other answer, and this one stays as it was
         id: pag-012
         level: error
         name: pages.form.answer
         remedy: read what the line allows, correct the answer in the form, and give the form back
+      - description: The document or item has another template than the form that you asked for.
+        fixed: the command stopped here, and nothing after it ran
+        id: pag-013
+        level: error
+        name: pages.form.other
+        remedy: make the form of its own template, which the line names
+      - description: Two templates give a form of the same name, so SE makes no form.
+        fixed: the command stopped here, and nothing after it ran
+        id: pag-014
+        level: error
+        name: pages.form.twice
+        remedy: rename one of the two templates that the line names
     help:
       - kind: command
         text: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         topic: cockpit
+      - kind: command
+        text: Writes the form of a template as one HTML file, such as form-requirement. Whoever gets it opens it in a browser, fills it without SE and without a network, and presses Save. It asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
+        topic: snapshot
       - kind: command
         text: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
         topic: form
@@ -4496,7 +4528,7 @@
         was:
           - pages.form.file
       - kind: error
-        text: 'The document or item that the form was made for is not there. Remedy: check whether the file was moved; if so, make a new form.'
+        text: 'The document or item of the form is not there. Remedy: check its ID, and whether its file was moved; then make a new form.'
         topic: pag-011
         was:
           - pages.form.gone
@@ -4505,6 +4537,16 @@
         topic: pag-012
         was:
           - pages.form.answer
+      - kind: error
+        text: 'The document or item has another template than the form that you asked for. Remedy: make the form of its own template, which the line names.'
+        topic: pag-013
+        was:
+          - pages.form.other
+      - kind: error
+        text: 'Two templates give a form of the same name, so SE makes no form. Remedy: rename one of the two templates that the line names.'
+        topic: pag-014
+        was:
+          - pages.form.twice
       - kind: term
         see:
           - cockpit
@@ -4517,7 +4559,9 @@
       browser:
         what: the browser and its File System Access
       obs:
-        what: obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)
+        what: obs, obs-html and obs-html-style-generic (DEP6)
+    owns:
+      - path: review/
     parameters: []
     part: true
     ports:
@@ -4677,7 +4721,7 @@
     sentinel: []
     short: pag
     title: Pages
-  hash: e5d421d70748
+  hash: 18e88b2ca623
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
