@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -180,7 +181,8 @@ func TestRealTheStatusAboveProjects(t *testing.T) {
 			t.Errorf("se %v: %s; want the lines of proj and rig", args, got)
 		}
 		for _, l := range strings.Split(strings.TrimSpace(got), "\n") {
-			if !strings.HasPrefix(l, "rig: ") && !strings.HasPrefix(l, "proj: ") {
+			flow := strings.HasPrefix(l, "theirs: ") && slices.Contains(args, "status") // the one that only se-flow manages
+			if !strings.HasPrefix(l, "rig: ") && !strings.HasPrefix(l, "proj: ") && !flow {
 				t.Errorf("se %v: the line %q names no project", args, l)
 			}
 		}
@@ -194,9 +196,10 @@ func TestRealTheStatusAboveProjects(t *testing.T) {
 // shell, the agent's tools and the next prompt take that one, and say so. Before any call each asks by the names.
 func TestRealAnActAboveProjects(t *testing.T) {
 	r, folder := aboveRig(t)
+	chat := "s-2" // a session that made no call yet; the rig's own is s-1
 	in := func(stdin string, args ...string) string {
 		c := exec.Command(r.se, args...)
-		c.Dir, c.Env, c.Stdin = folder, append(r.env, "CLAUDE_CODE_SESSION_ID=s-1"), strings.NewReader(stdin)
+		c.Dir, c.Env, c.Stdin = folder, append(slices.Clone(r.env), "CLAUDE_CODE_SESSION_ID="+chat), strings.NewReader(stdin)
 		out, _ := c.CombinedOutput()
 		return string(out)
 	}
@@ -205,7 +208,7 @@ func TestRealAnActAboveProjects(t *testing.T) {
 	}
 	r.post(folder, "SessionStart", "", nil)
 	const names = "proj, rig, theirs"
-	if got := in("", "--chat", "s-1", "next"); !strings.Contains(got, names) {
+	if got := in("", "--chat", chat, "next"); !strings.Contains(got, names) {
 		t.Errorf("se next before any work: %s; want the choices", got)
 	}
 	if got := tool("{}"); !strings.Contains(got, names) {
@@ -214,8 +217,9 @@ func TestRealAnActAboveProjects(t *testing.T) {
 	if got := tool(`{"project": "proj"}`); !strings.Contains(got, "in proj") || strings.Contains(got, "refused") {
 		t.Errorf("the tool se_next for proj: %s", got)
 	}
+	chat = "s-1"
 	r.post(folder, "PreToolUse", "Bash", map[string]any{"command": "cd rig && ls"})
-	if got := in("", "--chat", "s-1", "next"); !strings.Contains(got, "in rig: ") || strings.Contains(got, "refused") {
+	if got := in("", "--chat", chat, "next"); !strings.Contains(got, "in rig: ") || strings.Contains(got, "refused") {
 		t.Errorf("se next after work in rig: %s", got)
 	}
 	if got := tool("{}"); !strings.Contains(got, "in rig: ") || strings.Contains(got, "refused") {

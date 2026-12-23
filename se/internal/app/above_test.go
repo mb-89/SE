@@ -93,7 +93,7 @@ func TestAnActAboveProjects(t *testing.T) {
 func TestANoteAboveProjectsStandsInItsProject(t *testing.T) {
 	x, projects, _ := aboveWorld(t)
 	worked(t, &x, "/w/bee")
-	size := func(f *files.Fake) int { names, _ := f.List("raid"); return len(names) + len(read(f, "raid.md")) }
+	size := func(f *files.Fake) int { return len(read(f, "docs/raid.md")) }
 	before := map[string]int{}
 	for n, tree := range projects {
 		before[n] = size(tree)
@@ -110,18 +110,17 @@ func TestANoteAboveProjectsStandsInItsProject(t *testing.T) {
 func TestAFileAboveProjectsIsOfItsProject(t *testing.T) {
 	x, projects, opened := aboveWorld(t)
 	for _, n := range []string{"ant", "bee"} {
-		_ = projects[n].Seed("b.md", []byte("---\nid: REQ-BBBBB\nkind: requirement\ntraces: REQ-CCCCC\n---\n"))
-		_ = x.Files.(*files.Fake).Seed(n+"/b.md", []byte("x"))
+		_ = projects[n].Seed("ch6/contracts.json", []byte(`{"contracts": {"C12": {"users": []}}}`))
 	}
 	worked(t, &x, "/w/bee")
 	for _, c := range []struct{ args, want string }{
-		{"ant/b.md", "ant"}, {"./ant/b.md", "ant"}, {"/w/ant/b.md", "ant"}, {"ant", "ant"}, {"ant/b.md bee/b.md", "ant bee"},
+		{"ant/ch6/contracts.json", "ant"}, {"./ant/ch6/contracts.json", "ant"}, {"/w/ant/ch6/contracts.json", "ant"}, {"ant", "ant"}, {"ant/ch6/contracts.json bee/ch6/contracts.json", "ant bee"},
 	} {
 		_, out, errs := run(x, "", append([]string{"check"}, strings.Fields(c.args)...)...)
 		if got := strings.Join(opened(), " "); got != c.want {
 			t.Errorf("se check %s works in %q; want %q (%s)", c.args, got, c.want, errs)
 		}
-		if !strings.Contains(out+errs, "REQ-CCCCC") {
+		if !strings.Contains(out+errs, "chk-029") {
 			t.Errorf("se check %s: %q %q; want the finding of the file", c.args, out, errs)
 		}
 	}
