@@ -148,6 +148,12 @@ func NewFrom(port sio.HubPort, session string, ms []*resolve.Manifest) *Element 
 	return &Element{port: port, session: session, commands: commands, writes: writes, rules: rules}
 }
 
+// Of gives the element the sentinel rules of the manifests ms: those of the project.
+func (e *Element) Of(ms []*resolve.Manifest) *Element {
+	e.rules, e.commands, e.writes = Join(ms)
+	return e
+}
+
 // Serve makes the element the responder of guard/check.
 func (e *Element) Serve() (stop func(), err error) {
 	return e.port.Answer(Name, e.Check)

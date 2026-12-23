@@ -7,6 +7,13 @@
   "Why": ""
  },
  {
+  "Key": "checks.languages",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "component.release-notes",
   "Value": "on",
   "Source": "default",
@@ -707,6 +714,41 @@
   "Why": ""
  },
  {
+  "Key": "rule.chk-107.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-108.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-109.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-110.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-111.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.doc-101.level",
   "Value": "error",
   "Source": "default",
@@ -772,6 +814,13 @@
  {
   "Key": "rule.hub-061.level",
   "Value": "info",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.hub-081.level",
+  "Value": "warning",
   "Source": "default",
   "By": "se",
   "Why": ""

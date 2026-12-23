@@ -35,10 +35,10 @@ commands:
     replaces: ["keep in mind which text you looked at"]
   - name: test
     purpose: run the tests
-    help: With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system.
+    help: With --dry-run it names the tests that would run, and runs none. With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system.
     places:
       shell: runs the tests, and prints what failed and what did not run
-    words: '(what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>]'
+    words: '(what the change touches) | --all | <test, file or folder>... | --dry-run | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>]'
     replaces: ["pick the tests of a change yourself"]
   - name: trace
     purpose: tell what an item, a code file or a test rests on, and what a change of it touches
@@ -68,6 +68,9 @@ parameters:
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
+  - key: checks.languages
+    schema: 'string | *""'
+    help: the languages that the project is written in, such as go, python. A file of another language is then an error until a person adds it here. Empty asks for no check (a project setting)
   - key: tests.background
     schema: '*"off" | "on"'
     help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
@@ -755,12 +758,30 @@ errors:
     level: error
     expects: each release record holds what its template allows
   - id: chk-107
+    name: build.departs
+    description: The program stays the one that was designed. When an integration test passes, a push compares the code with the elements of step 5.5. A finding names a use that the elements do not allow, or code that belongs to no element.
+    remedy: change the code, or change the elements and run the step again
+    level: error
+    expects: the build has the structure of step 5.5 (F57.f)
+  - id: chk-108
+    name: file.form
+    description: A text file is UTF-8 with no byte order mark, and has one kind of line end. A file in another form looks the same to a reader, and breaks each tool that compares its bytes.
+    remedy: write the file again in this form
+    level: error
+    expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"
+  - id: chk-109
+    name: language.new
+    description: A file is in a language that the project names in checks.languages. A new language brings a compiler or a runtime to each machine that builds the project, so a person decides it.
+    remedy: write it in a language of the project, or let the person add the language to checks.languages
+    level: error
+    expects: "each file is in a language that the project names"
+  - id: chk-110
     name: trace.test-not-requirement
     description: A test names the requirement it verifies, so that you see for each requirement whether it holds. The finding names the test file and its tests without one. A file with no such line at all has the finding chk-028.
     remedy: write the comment line serves, a colon and the ID of the requirement above each test
     level: warning
     expects: each test names the requirement it verifies
-  - id: chk-108
+  - id: chk-111
     name: trace.unserved
     description: Each requirement is served by a design, by code or by a test, so that nothing you ask for is forgotten. The finding names the page and the requirements that nothing serves. It waits until the first requirement of the project is served.
     remedy: add the link to what serves it, or drop the requirement, or put it into the backlog

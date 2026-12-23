@@ -124,6 +124,10 @@ type past struct {
 	seen    []Seen
 	files   map[string][]Node // "<commit>:<file>" -> its nodes then
 	place   map[string]string // an ID -> the page that changed since and held it at the base
+
+	versions map[[2]string]string   // the answers of version, by commit and file
+	holders  map[[2]string][]string // the answers of places, by file and, for a text, its ID
+	births   map[[3]string]int      // the answers of born, by ID, file and hash
 }
 
 // lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
@@ -285,7 +289,8 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 	if err != nil || base == "" {
 		return nil, false, err
 	}
-	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{}}
+	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{},
+		versions: map[[2]string]string{}, holders: map[[2]string][]string{}, births: map[[3]string]int{}}
 	if h.changed, err = x.VCS.Changed(base); err != nil {
 		return nil, false, err
 	}
@@ -469,6 +474,16 @@ func (h *past) then(rev string, n Node, exact bool) (Node, bool) {
 
 // version gives the commit that made the file p what it is at rev, so that one version of a file is read once.
 func (h *past) version(rev, p string) string {
+	k := [2]string{rev, p}
+	v, ok := h.versions[k]
+	if !ok {
+		v = h.lastChange(rev, p)
+		h.versions[k] = v
+	}
+	return v
+}
+
+func (h *past) lastChange(rev, p string) string {
 	i := slices.IndexFunc(h.log, func(c sio.Commit) bool { return c.ID == rev })
 	if i < 0 {
 		return rev
@@ -483,16 +498,20 @@ func (h *past) version(rev, p string) string {
 
 // places gives the files that can hold the node n at a commit since the base, its file of today first.
 func (h *past) places(n Node) []string {
-	ps := []string{n.Path}
-	more := []string{h.place[n.ID]}
+	k, more := [2]string{n.Path, n.ID}, []string{h.place[n.ID]}
 	if n.Kind == kindTest || n.Kind == kindCode {
-		more = h.changed
+		k[1], more = "", h.changed // the same for all of its file
 	}
+	if ps, ok := h.holders[k]; ok {
+		return ps
+	}
+	ps := []string{n.Path}
 	for _, p := range more {
 		if p != "" && p != n.Path && path.Ext(p) == path.Ext(n.Path) && IsTest(p) == IsTest(n.Path) {
 			ps = append(ps, p)
 		}
 	}
+	h.holders[k] = ps
 	return ps
 }
 
@@ -530,10 +549,7 @@ func (h *past) fits(at, on Node) (was string, said lookSaid, err error) {
 	if err != nil {
 		return "", lookSaid{}, err
 	}
-	born, err := h.born(at, log)
-	if err != nil {
-		return "", lookSaid{}, err
-	}
+	born := h.born(at, log)
 	if born >= 0 {
 		rev := h.base
 		if born < len(log) {
@@ -611,14 +627,25 @@ func fitsValue(at string, on Node) string { return at + " " + on.ID + " " + text
 
 // born gives the place in log of the commit that gave the node its present form: len(log) is the base, and -1 stands for a
 // form that is not committed. Only a commit that names a file of the node can be it, so the others are not read. The
-// newest of these can be of a side branch that has another form: the search begins at the first with this one.
-func (h *past) born(n Node, log []sio.Commit) (int, error) {
+// newest of these can be of a side branch that has another form: the search begins at the first with this one. It is the same
+// for each text that the node rests on, so it is looked for once.
+func (h *past) born(n Node, log []sio.Commit) int {
+	k := [3]string{n.ID, n.Path, n.Hash}
+	i, ok := h.births[k]
+	if !ok {
+		i = h.birth(n, log)
+		h.births[k] = i
+	}
+	return i
+}
+
+func (h *past) birth(n Node, log []sio.Commit) int {
 	head := h.base
 	if len(log) > 0 {
 		head = log[0].ID
 	}
 	if now, ok := h.then(head, n, true); !ok || now.Hash != n.Hash {
-		return -1, nil
+		return -1
 	}
 	ps, born := h.places(n), -1
 	for i := 0; i <= len(log); i++ {
@@ -634,7 +661,7 @@ func (h *past) born(n Node, log []sio.Commit) (int, error) {
 			break
 		}
 	}
-	return max(born, 0), nil
+	return max(born, 0)
 }
 
 // tested gives the text of on that the kept runs of se test saw first with the test in its present form, when it is not

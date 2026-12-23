@@ -1,15 +1,20 @@
 # Where each view of the board is now
 
-103 of 105 views are covered. 2 need your decision: accept the loss, or name a home.
-
-This list was made from the export, not from the board. A view that the export left out is not in it. Before you retire the board, run the tool once with the elements file of the board.
+62 of 71 views are covered. 9 need your decision: accept the loss, or name a home.
 
 ## Your decision
 
 | Kind | View | Home | Mark |
 |---|---|---|---|
-| container | Gate reviews | none: the reviews of the gates are not in the working tree; Git and the board have them | open |
-| table | Impact and probability (the heat map) | none: the heat map can be made again: each file of raid/ has its probability and impact | open |
+| container | The trap: organizational scar tissue | none: why the work began anew; it is on the board alone | open |
+| table | # / Open point / Impact / Difficulty / Blocking / Status | none: the points of gate 4 are in Git (gate-reviews/gate4-answers.md); those of gate 5 are on the board alone | open |
+| container | Evidence | none: why the work began anew; it is on the board alone | open |
+| table | What / Amount | none: the numbers beside "Evidence" are on the board alone | open |
+| table | # / Open point / Impact / Difficulty / Blocking / Status | none: the points of gate 4 are in Git (gate-reviews/gate4-answers.md); those of gate 5 are on the board alone | open |
+| table | # / Finding / Impact / Difficulty / Blocking / Answer (round 7) | none: the answers of round 7 at gates 6 and 7 are on the board alone | open |
+| table | # / Point / Impact / Difficulty / Blocking / Answer (round 7) | none: the answers of round 7 at gates 6 and 7 are on the board alone | open |
+| page | Backlog | none: ideas for later; 6 of 79 lines are in Git. An idea that you still want needs an issue | open |
+| page | Handover | none: how agents work on the board. A handover is private, so it never goes into this repository | open |
 
 Retired: not yet. When you retire the board, write the date and your name here.
 
@@ -17,108 +22,67 @@ Retired: not yet. When you retire the board, write the date and your name here.
 
 | Kind | View | Home | Mark |
 |---|---|---|---|
+| table | ID / Finder / Option / What it does / Source / In → out / Evidence | `git:c76bb23f4^:ch4/chapter4.md` | covered |
+| table | ID / Function / Serves / In / Out | `git:c76bb23f4^:ch4/chapter4.md` | covered |
+| table | Outside actor / Flows into SE / Flows out of SE | `git:c76bb23f4^:ch4/blackbox.json` | covered |
+| table | # / Criterion / Definition / How judged / Source / Requirements / Weight | `git:c76bb23f4^:ch4/chapter4.md` | covered |
+| table | Flow / Kind / Type / From / To | `git:c76bb23f4^:ch4/chapter4.md` | covered |
+| table | Group (source) / Importance / Difficulty / Score / RAID / Result | `git:c76bb23f4^:ch4/chapter4.md` | covered |
+| table | Cluster / Pruned option / Reason | `git:c76bb23f4^:ch4/chapter4.md` | covered |
+| table | Cluster / prior art / TRIZ / analogy / trimming / heuristics / SCAMPER / probe / miss chec | `git:c76bb23f4^:ch4/chapter4.md` | covered |
+| table | Cluster / Functions / Moved, and why | `git:c76bb23f4^:ch4/chapter4.md` | covered |
+| table | Flows from row to column / K1 / K2 / K3 / K4 / K5 / K6 / K7 / K8 | `git:c76bb23f4^:ch4/chapter4.md` | covered |
+| table | Row (cluster) / L0 Baseline: old SE, local path / L1 Harness-native / L2 SE as one tool /  | `git:c76bb23f4^:ch4/chapter4.md` | covered |
+| table | Option / Option / By / Reason | `git:c76bb23f4^:ch4/chapter4.md` | covered |
+| table | 4.3 Option search / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/1-4/ch4.cue` | covered |
+| table | 4.1 Function structure / Step model: suppliers, inputs, process, outputs, customers, enabl | `se/process/chapters/1-4/ch4.cue` | covered |
 | container | Chapter 4 · Candidates: the steps to the fourth gate | `board-export/work.md` | covered |
 | container | Chapter 1 · Vision and value propositions: the steps to the first gate | `board-export/work.md` | covered |
+| table | 4.4 Morphological box / Step model: suppliers, inputs, process, outputs, customers, enable | `se/process/chapters/1-4/ch4.cue` | covered |
+| table | 4.2 Decision criteria / Step model: suppliers, inputs, process, outputs, customers, enable | `se/process/chapters/1-4/ch4.cue` | covered |
+| table | 5.4 Decision records / Step model: suppliers, inputs, process, outputs, customers, enabler | `se/process/chapters/5-8/ch5.cue` | covered |
+| table | 5.5 Element structure / Step model: suppliers, inputs, process, outputs, customers, enable | `se/process/chapters/5-8/ch5.cue` | covered |
 | container | Chapter 5 · Architecture: the steps to the fifth gate | `board-export/work.md` | covered |
+| container | Gate 1 review (method on the Methods page) | `git:c76bb23f4^:gate-reviews` | covered |
 | container | Chapter 2 · Function and usage: the steps to the second gate | `board-export/work.md` | covered |
 | container | Context diagram | `board-export/work.md` | covered |
-| container | Chapter 3 · Requirements: the steps to the third gate | `board-export/work.md` | covered |
-| table | ID / Requirement | `requirements/` | covered |
-| table | Use case or quality / 1 / 2 / 3 / 4 / 5a / 5b / 6 / 7 / 8 | `board-export/work.md` | covered |
-| container | Chapter 7 · Implementation: the steps to the seventh gate | `board-export/work.md` | covered |
-| container | Chapter 6 · Interfaces, integration tests and plan: the steps to the sixth gate | `board-export/work.md` | covered |
-| container | RAID register | `raid/` | covered |
-| table | ID / Type / Entry | `raid/` | covered |
-| container | Step models | `board-export/work.md` | covered |
-| table | 4.1 Function structure / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/1-4/ch4.cue` | covered |
-| table | 4.2 Decision criteria / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/1-4/ch4.cue` | covered |
-| table | 4.3 Option search / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/1-4/ch4.cue` | covered |
-| table | 4.4 Morphological box / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/1-4/ch4.cue` | covered |
+| container | People | `board-export/work.md` | covered |
+| container | Outside interfaces (technical) | `board-export/work.md` | covered |
 | table | 5.1 Pugh matrix / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch5.cue` | covered |
-| table | 5.2 Spikes (optional) / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch5.cue` | covered |
-| table | 5.3 Synergies (combination search, then the winner) / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch5.cue` | covered |
-| table | 5.4 Decision records / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch5.cue` | covered |
-| table | 5.5 Element structure / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch5.cue` | covered |
-| table | 5.6 Allocation and fit / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch5.cue` | covered |
-| table | 6.1 Usage in the stories / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
-| table | 6.2 Consistency check / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
-| table | 6.3 Contracts between elements / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
-| table | 6.4 Work packages / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
-| table | 6.5 Package verification / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
-| table | 6.6 Integration tests / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
-| table | 6.7 Work plan / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
-| table | 6.8 Red for the right reason / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
+| container | Gate 2 review (method on the Methods page) | `git:c76bb23f4^:gate-reviews` | covered |
+| table | 5.3 Synergies (combination search, then the winner) / Step model: suppliers, inputs, proce | `se/process/chapters/5-8/ch5.cue` | covered |
+| table | 5.6 Allocation and fit / Step model: suppliers, inputs, process, outputs, customers, enabl | `se/process/chapters/5-8/ch5.cue` | covered |
+| container | How we work on the book (every chapter) | `board-export/method.md` | covered |
+| table | Impact ↓ / Probability → / 1 / 2 / 3 / 4 / 5 | `raid/` | covered |
+| container | Reference methods | `board-export/method.md` | covered |
+| container | Part I · Design input | none: a heading over chapters, with nothing of its own | covered |
+| container | Part II · Architecture | none: a heading over chapters, with nothing of its own | covered |
+| container | Part III · Design output | none: a heading over chapters, with nothing of its own | covered |
+| container | Part IV · Proof and delivery | none: a heading over chapters, with nothing of its own | covered |
+| table | ID / Type / Entry / P / I / From / State | `raid/` | covered |
+| table | 5.2 Spikes (optional) / Step model: suppliers, inputs, process, outputs, customers, enable | `se/process/chapters/5-8/ch5.cue` | covered |
+| container | Gate review: increasing scrutiny | `board-export/method.md` | covered |
+| container | Chapter 3 · Requirements: the steps to the third gate | `board-export/work.md` | covered |
+| table | Use case or quality / 1 / 2 / 3 / 4 / 5a / 5b / 6 / 7 / 8 | `board-export/work.md` | covered |
+| container | Gate 3 review (method on the Methods page) | `git:c76bb23f4^:gate-reviews` | covered |
+| table | Gate preparation (every chapter) / Step model: suppliers, inputs, process, outputs, custom | `board-export/method.md` | covered |
+| table | ID / Requirement / Quality, phase / Verification, pass / Why / From / Adds | `requirements/` | covered |
+| table | ID / Requirement / Kind, phase / Verification, pass / Why / From / Adds | `requirements/` | covered |
+| container | Chapter 6 · Interfaces, integration tests and plan: the steps to the sixth gate | `board-export/work.md` | covered |
+| container | Chapter 7 · Implementation: the steps to the seventh gate | `board-export/work.md` | covered |
+| table | 6.1 Usage in the stories / Step model: suppliers, inputs, process, outputs, customers, ena | `se/process/chapters/5-8/ch6.cue` | covered |
+| table | 6.5 Package verification / Step model: suppliers, inputs, process, outputs, customers, ena | `se/process/chapters/5-8/ch6.cue` | covered |
 | table | 7.1 Design input / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch7.cue` | covered |
+| table | 7.4 When stuck (optional) / Step model: suppliers, inputs, process, outputs, customers, en | `se/process/chapters/5-8/ch7.cue` | covered |
+| table | 6.2 Consistency check / Step model: suppliers, inputs, process, outputs, customers, enable | `se/process/chapters/5-8/ch6.cue` | covered |
+| table | 6.6 Integration tests / Step model: suppliers, inputs, process, outputs, customers, enable | `se/process/chapters/5-8/ch6.cue` | covered |
 | table | 7.2 Build / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch7.cue` | covered |
-| table | 7.3 Output and merge / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch7.cue` | covered |
-| table | 7.4 When stuck (optional) / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch7.cue` | covered |
-| container | Methods | `board-export/method.md` | covered |
-| card | Glossary | `board-export/method.md` | covered |
-| card | One point of truth | `board-export/method.md` | covered |
-| card | Prior art before solutions | `board-export/method.md` | covered |
-| card | Existing solutions are alternatives | `board-export/method.md` | covered |
-| card | 1 Understandable and in form | `board-export/method.md` | covered |
-| card | 2 Verify: built it right | `board-export/method.md` | covered |
-| card | Each chapter answers its own question | `board-export/method.md` | covered |
-| card | Old systems are input, not answers | `board-export/method.md` | covered |
-| card | Bootstrapping: templates later | `board-export/method.md` | covered |
-| card | 3 Validate: built the right thing | `board-export/method.md` | covered |
-| card | Every chapter starts with a kickoff | `board-export/method.md` | covered |
-| card | No forward assertions, no history | `board-export/method.md` | covered |
-| card | Story shape | `board-export/method.md` | covered |
-| card | 4 Goals and traces | `board-export/method.md` | covered |
-| card | Use case shape | `board-export/method.md` | covered |
-| card | Traces point to what is consumed | `board-export/method.md` | covered |
-| card | Diagrams | `board-export/method.md` | covered |
-| card | 5 Red team | `board-export/method.md` | covered |
-| card | RAID register | `board-export/method.md` | covered |
-| card | Applicability matrix | `board-export/method.md` | covered |
-| card | Experiment | `board-export/method.md` | covered |
-| card | 6 Steelman the opposite | `board-export/method.md` | covered |
-| card | Requirement record | `board-export/method.md` | covered |
-| card | ISO/IEC 25010:2023 qualities and their sub-characteristics | `board-export/method.md` | covered |
-| card | 7 Rate every finding | `board-export/method.md` | covered |
-| card | Rules pull their weight | `board-export/method.md` | covered |
-| card | Interface requirements | `board-export/method.md` | covered |
-| card | 8 Verdict, by the person | `board-export/method.md` | covered |
-| card | Requirement template | `board-export/method.md` | covered |
-| card | Template: decision criterion | `board-export/method.md` | covered |
-| card | Timing budgets | `board-export/method.md` | covered |
-| card | Gate preparation | `board-export/method.md` | covered |
-| card | Words and IDs | `board-export/method.md` | covered |
-| card | A measure needs a case | `board-export/method.md` | covered |
-| card | Detail before adding | `board-export/method.md` | covered |
-| card | Step model | `board-export/method.md` | covered |
-| card | Elephant-goldfish | `board-export/method.md` | covered |
-| card | RCA on an A3 | `board-export/method.md` | covered |
-| card | Function analysis and ideality | `board-export/method.md` | covered |
-| card | Kano | `board-export/method.md` | covered |
-| card | Requirements pyramid | `board-export/method.md` | covered |
-| card | IEEE 29148 checklist | `board-export/method.md` | covered |
-| card | Quality-attribute scenario | `board-export/method.md` | covered |
-| card | Utility tree | `board-export/method.md` | covered |
-| card | Planguage | `board-export/method.md` | covered |
-| card | Prioritization: PICK, Wiegers | `board-export/method.md` | covered |
-| card | FMEA | `board-export/method.md` | covered |
-| card | Cynefin | `board-export/method.md` | covered |
-| card | Architecture content spine | `board-export/method.md` | covered |
-| card | FRAME | `board-export/method.md` | covered |
-| card | Function tree, element tree | `board-export/method.md` | covered |
-| card | Morphological analysis | `board-export/method.md` | covered |
-| card | Decision model | `board-export/method.md` | covered |
-| card | DSM and DMM | `board-export/method.md` | covered |
-| card | Heuristics (Maier) | `board-export/method.md` | covered |
-| card | Governance rules | `board-export/method.md` | covered |
-| card | Views and arc42 | `board-export/method.md` | covered |
-| card | Risk-based testing | `board-export/method.md` | covered |
-| card | Test design, Right-BICEP | `board-export/method.md` | covered |
-| card | Design for testability | `board-export/method.md` | covered |
-| card | Walking skeleton | `board-export/method.md` | covered |
-| card | Technical debt | `board-export/method.md` | covered |
-| card | Architecture review | `board-export/method.md` | covered |
-| card | Function structure | `board-export/method.md` | covered |
-| card | Trace view | `board-export/method.md` | covered |
-| card | Clustering a structure | `board-export/method.md` | covered |
-| card | Scoring a structure | `board-export/method.md` | covered |
+| table | 6.3 Contracts between elements / Step model: suppliers, inputs, process, outputs, customer | `se/process/chapters/5-8/ch6.cue` | covered |
+| table | 6.7 Work plan / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
+| table | 7.3 Output and merge / Step model: suppliers, inputs, process, outputs, customers, enabler | `se/process/chapters/5-8/ch7.cue` | covered |
+| table | 6.4 Work packages / Step model: suppliers, inputs, process, outputs, customers, enablers | `se/process/chapters/5-8/ch6.cue` | covered |
+| table | 6.8 Red for the right reason / Step model: suppliers, inputs, process, outputs, customers, | `se/process/chapters/5-8/ch6.cue` | covered |
+| page | Methods | `board-export/method.md` | covered |
+| page | RAID register | `raid/` | covered |
 
-Written by `tools/board_coverage.py` from the export in `board-export/`. The tool changes nothing on the board.
+Written by `tools/board_coverage.py` from the elements file of the board. The tool changes nothing on the board.

@@ -9,8 +9,8 @@ import (
 )
 
 // Forwarded gives the hub of the workspace at top as a part in the module host sees it (MOD1.9.2): each operation
-// goes through the subjects of the module host, on the hub of m, to the workspace's hub h. The module host runs
-// modules. A test runs a part both ways with it. stop ends the forwarding.
+// goes through the subjects of the module host, on the hub of m, to the workspace's hub h. The module host runs modules.
+// A test runs a part both ways with it. stop ends the forwarding.
 func (m *Local) Forwarded(top string, h sio.Hub, modules ...string) (hb sio.Hub, stop func(), err error) {
 	return m.forwarded(top, h, func(c Conn) Conn { return c }, modules)
 }

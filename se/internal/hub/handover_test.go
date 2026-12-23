@@ -123,8 +123,8 @@ func TestTheHubStartsAgainThreeTimesAMinute(t *testing.T) {
 func TestAStuckPartIsEnded(t *testing.T) {
 	r := newMachineRig(t)
 	var ended []string
-	r.ph.hosted = func(_, name string) bool { return name == "doc/get" }
-	r.ph.endHost = func() { ended = append(ended, "modules") }
+	r.ph.hosted = func(_, name string) string { return map[string]string{"doc/get": "modules"}[name] }
+	r.ph.endHost = func(program string) { ended = append(ended, program) }
 	r.ph.again = make(chan stuck, 1)
 	r.findings(t, "/w/a")
 	ws := Workspace("/w/a")

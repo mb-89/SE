@@ -525,6 +525,8 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.ContractUnused), reads: contracts, find: noUsers, places: byCause},
 		{id: string(errid.FormatMissing), reads: func(p string) bool { return formatOf(formats, p) != "" },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
+		{id: string(errid.FileForm), reads: isText, find: otherForm, places: byFile},
+		{id: string(errid.LanguageNew), reads: func(p string) bool { return languageOf(p) != "" }, find: newLanguage, places: byFile},
 		{id: string(errid.ReleaseRecord), reads: func(p string) bool { return strings.HasPrefix(p, ".se/releases/") },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return ReleaseProblems(p, b) }, places: byCause},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
