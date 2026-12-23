@@ -43,7 +43,7 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 		out = append(out, h.Entry)
 	}
 	if rd.Commits && at.Adds != nil {
-		out = append(out, at.Adds()...)
+		out = append(out, at.Adds(rd)...)
 	}
 	if rd.Commits && at.Home != nil {
 		if cause, remedy := at.Home(rd); cause != "" {
