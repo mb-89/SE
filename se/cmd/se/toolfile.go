@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"se/internal/gate"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -54,7 +55,7 @@ func (d toolDoor) Serve(source, session string) sio.Lines {
 }
 
 func (d toolDoor) Skill(tool string) {
-	x := world.Installation(d.env)
+	x := gate.For(toolfile.ModuleName, world.Installation(d.env))
 	x.Env = d.env
 	_ = install.ToolSkill(x, tool) // without it the shell and the agent still have the tool
 }

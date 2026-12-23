@@ -97,9 +97,9 @@ note: "the status bar is drawn here from work/state, install/record and notes/op
 io: # each outside thing that the module reads or changes, and what for
   harness: the event of each tool call, and the texts of a chat
   project-files: the state of the work for the start of a session and the status bar; it adds a line to the log of the session
-  se-yaml: whether this is a project of SE, and its settings
-  vcs: whether a repository is here, its branch, and whether a release is due
-  history: the commits since the last retro, and the steps that a commit records, for the notes of the status bar
+  se-yaml read-only: whether this is a project of SE, and its settings
+  vcs read-only: whether a repository is here, its branch, and whether a release is due
+  history read-only: the commits since the last retro, and the steps that a commit records, for the notes of the status bar
   installation: which SE is installed; it writes the list of the projects that the status bar shows
   go: the tests that a change of the session touches, while the session is quiet
   programs: the same tests in a project that is not in Go

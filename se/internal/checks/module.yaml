@@ -878,7 +878,7 @@ io: # each outside thing that the module reads or changes, and what for
   project-files: the texts that it checks; it keeps the results of tests
   se-yaml read-only: whether this is a project of SE, and its settings
   vcs: what changed since the last commit; a push and a release write their commits, branches and tags
-  history: since when a text rests on another one, and what a push or a release brings
+  history read-only: since when a text rests on another one, and what a push or a release brings
   installation read-only: whether the installed SE is whole, before a release
   state-folder read-only: the words of the person that must not leave the machine
   forge read-only: the issue where the person says yes to a release
