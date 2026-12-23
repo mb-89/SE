@@ -1,7 +1,6 @@
 package vcs
 
 import (
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -31,42 +30,12 @@ func (r *Real) MergeOver(base, work, message string, trailers sio.Trailers) (id 
 	return id, true, r.Checkout(id)
 }
 
-// settled says whether a merge of tip onto base takes each file from tip. That is so where git compares the two with a
-// commit whose files are those of base: base itself when tip goes on from it, or the commit that base merged, when that
-// merge changed nothing in it. A push makes such a merge, and the work goes on from before it. The commit must hold all
-// that the two have in common: else git compares with another one too.
+// settled says whether a merge of tip onto base takes each file from tip: the one commit where the two meet has the files of base.
+// That is base itself when tip goes on from it, or the commit that base merged, when that merge changed nothing in it. A push
+// makes such a merge, and the work goes on from before it. Where they meet in more than one commit, git compares with each.
 func (r *Real) settled(base, tip string) bool {
-	set := func(id string) (map[string]bool, error) {
-		os, err := r.whole(id)
-		out := map[string]bool{}
-		for _, o := range os {
-			out[o.ID] = true
-		}
-		return out, err
-	}
-	of, err := set(tip)
-	if err != nil || of[base] {
-		return err == nil
-	}
-	b, err := r.object(base)
-	on, serr := set(base)
-	files, terr := r.treeID(base)
-	if err != nil || serr != nil || terr != nil || on[tip] {
-		return false
-	}
-	for _, p := range b.parents {
-		if same, err := r.treeID(p); !of[p] || err != nil || same != files {
-			continue
-		}
-		below, err := set(p)
-		if err != nil {
-			return false
-		}
-		if !slices.ContainsFunc(slices.Collect(maps.Keys(on)), func(id string) bool { return of[id] && !below[id] }) {
-			return true
-		}
-	}
-	return false
+	at, err := r.bases(base, tip)
+	return err == nil && len(at) == 1 && at[0] != tip && r.sameTree(at[0], base)
 }
 
 // treeID gives the ID of the files of the commit id.

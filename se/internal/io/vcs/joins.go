@@ -12,16 +12,8 @@ import (
 	sio "se/internal/io"
 )
 
-// Joins: see sio.VersionControl. The walk answers it with no start of git.
+// Joins: see sio.VersionControl. One git log, and one git merge-base for each join; in a shallow clone one git rev-list more.
 func (r *Real) Joins(ref, remote string) ([]sio.Join, error) {
-	if js, err := r.joinsOf(ref, remote); err == nil {
-		return js, nil
-	}
-	return r.joinsAsked(ref, remote)
-}
-
-// joinsAsked is Joins by one git log, and one git merge-base for each join; in a shallow clone one git rev-list more.
-func (r *Real) joinsAsked(ref, remote string) ([]sio.Join, error) {
 	args := []string{"log", "--merges", "--format=%x1e%H%x1f%P%x1f%B", ref}
 	if remote != "" {
 		args = append(args, "--not", "--remotes="+remote)

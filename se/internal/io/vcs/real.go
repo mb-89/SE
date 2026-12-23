@@ -385,13 +385,6 @@ func (r *Real) Newest(ref string, n int) ([]sio.Commit, error) {
 	if _, err := r.tip(ref); errors.Is(err, errMissing) {
 		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
-	if id, err := r.fixed(ref); err == nil && isID(id) && n > 0 {
-		if os, err := r.walk(id, func(_ object, have int) bool { return have == n }); err == nil {
-			if cs, err := sureOf(os); err == nil {
-				return cs, nil
-			}
-		}
-	}
 	cs, err := r.commits(ref, "log", "-"+strconv.Itoa(n), "--format=%x1e"+format, "-z")
 	if err != nil {
 		return nil, noCommit(ref, err)
@@ -501,9 +494,6 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
 // range builds on, each with the mark "-", and a commit with no parent is where a history begins.
 func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
-	if cs, from, err := r.trailedOf(ref, key); err == nil {
-		return cs, from, nil
-	}
 	args := []string{"log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e"}
 	if out, ok := r.within(ref, args); ok {
 		if cs, from, err = trailed(out, ref, key); err == nil && len(cs) < 2 && len(from) < 2 { // their order is git's

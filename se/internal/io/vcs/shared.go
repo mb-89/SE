@@ -23,7 +23,7 @@ type facts struct {
 	seen    time.Time     // when the folder of home was looked at last
 	disk    *files.Memory // git's own files, as SE read them last. The memory of the project keeps none of .git
 	config  config
-	objects map[string]object     // the commits that the walk read, by their IDs
+	objects map[string]object     // the commits that the kept process gave, by their IDs
 	heads   map[string]sio.Commit // the commit that Head gave last for a ref
 	told    []answer              // the last answers of history, the newest last
 	asks    map[string]*ask       // what a part asks git now

@@ -42,25 +42,25 @@ func TestRealCostOfADay(t *testing.T) {
 		// The look at a fresh clone can fall in here, when git did not see each file at the start.
 		"the first edit of a Go file":  {5, 1400, 8, 16500},
 		"the first se status":          {2, 13, 2, 75},
-		"the first se check of a file": {2, 15, 3, 95},
+		"the first se check of a file": {3, 42, 3, 145},
 		"the first se check --all":     {5, 500, 4, 2200},
 		"the first se test":            {17, 858, 19, 19323},
 		"the first git commit":         {6, 110, 7, 1700},
 		// One start of each push is the hub's, which looks at the file of a step that the test changes after it.
-		"the first se push": {17, 489, 21, 9617},
+		"the first se push": {23, 570, 23, 9800},
 		// The look of the hub at what the push made can fall in here; the first prompt has none.
 		"the second prompt":                    {1, 22, 3, 190},
 		"the second shell call":                {0, 3, 2, 55},
-		"the second edit of a text":            {0, 6, 2, 240},
+		"the second edit of a text":            {0, 12, 2, 240},
 		"the second edit of a Go file":         {3, 60, 4, 710},
 		"the second se status":                 {2, 13, 2, 75},
-		"the second se check of a file":        {2, 15, 3, 95},
+		"the second se check of a file":        {3, 42, 3, 145},
 		"the second se check --all":            {4, 65, 3, 1250},
 		"the second se test":                   {17, 893, 19, 19412},
 		"the second git commit":                {10, 200, 10, 2000},
-		"the second se push":                   {16, 543, 20, 8513},
+		"the second se push":                   {22, 640, 22, 8800},
 		"a session start, no hub":              {12, 240, 20, 4700},
-		"the first edit of a Go file after it": {3, 55, 4, 2400},
+		"the first edit of a Go file after it": {3, 66, 4, 2400},
 	})
 }
 
