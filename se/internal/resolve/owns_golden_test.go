@@ -55,9 +55,10 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 		".se/size.said.txt":  "work",                              // SE told the project's size
 		"skills/.gitkeep":    "process",                           // the folder of a module's skills (PS6.1)
 		".githooks/pre-push": "process", ".gitattributes": "work", // the hook of a push by hand (PS3.3)
-		"review/":     "pages",   // the files of the pages (PG2.3)
-		"docs/gates/": "process", // the notes that the preparation of a gate settles (PS5.3)
-		".se/issues/": "process"} // the text of the issue of a gate (PS5.2)
+		"review/":      "pages",   // the files of the pages (PG2.3)
+		"docs/gates/":  "process", // the notes that the preparation of a gate settles (PS5.3)
+		".se/issues/":  "process", // the text of the issue of a gate (PS5.2)
+		".se/settled/": "process"} // what the settled notes said
 	for p, l := range old.Owners {
 		want[p] = label[l]
 	}
@@ -65,7 +66,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 	if !reflect.DeepEqual(got.Owners, want) {
 		t.Errorf("owners\n got  %v\n want %v", got.Owners, want)
 	}
-	old.Local = append(old.Local, ".se/ids.local", ".se/issues/", ".se/size.said.txt", ".se/scratch/")
+	old.Local = append(old.Local, ".se/ids.local", ".se/issues/", ".se/settled/", ".se/size.said.txt", ".se/scratch/")
 	old.Formats["docs/scripts/"] = "scripts/1"
 	slices.Sort(old.Local)
 	if !slices.Equal(got.Local, old.Local) {

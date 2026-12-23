@@ -53,7 +53,7 @@ func commands() map[string]command {
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
 		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
-		"step":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
+		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
