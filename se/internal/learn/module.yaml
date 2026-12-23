@@ -21,7 +21,7 @@ commands:
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
     replaces: ["read the logs and the chats of the sessions"]
-    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. It proposes for each one-off script since then whether it becomes a tool, stays as evidence or goes. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. An overhaul runs your agent twice in a scratch project, to see that SE starts cleanly and that a small change lands within 5 minutes. That costs the tokens of two small runs. A retro changes nothing in the project. The report stays in .se/retros/, which Git ignores.
     places:
       shell: writes the report and prints its bottom line and its place
       session: runs the retro and gives the link to the report
@@ -31,9 +31,26 @@ commands:
       - name: overhaul
         type: bool
         help: run an overhaul now, due or not
+      - name: findings
+        type: text
+        help: findings that an agent judged, a YAML list; they join the newest report, and no retro runs
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
+  - name: bench
+    purpose: time SE's overhead per use against its limits
+    places:
+      shell: prints each time beside its limit
+    help: Times each use of SE. With --agent it times a fixed task of your agent. With --live your agent runs twice in a scratch project, as an overhaul does - a clean start, and a small change that lands. That costs the tokens of two small runs.
+    words: '[--agent | --live]'
+    replaces: ["time SE with a clock"]
+  - name: raid
+    purpose: add or close an entry of the RAID register docs/raid.md
+    places:
+      shell: writes the entry
+    words: 'add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>'
+    replaces: ["edit the list of risks by hand"]
   - name: retro answer
     purpose: write the person's answers from the issue into the report of the retro
+    replaces: ["copy the answers of the person into the report of the retro"]
     help: Writes what the person answered on the issue of the newest retro into its report, each answer with its source. It takes the number of the issue and no answer - SE reads the answers from the issue, as se-flow read it last. Only a key that the person pressed there, or a comment that they wrote, counts. What an agent wrote is no answer. It gives what the issue of each blessed decision must say.
     places:
       tool: writes the answers of the person from the issue into the report, and gives what each new issue must say
@@ -169,6 +186,12 @@ errors:
     remedy: answer on the issue, in the cockpit or with a comment of your own
     level: error
     fixed: what the command needs is not there
+  - id: lrn-021
+    name: learn.retro.finding
+    description: A judged finding lacks something, so SE added none of them to the report.
+    remedy: repair each one that the line names, then hand all of them in again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: note
     kind: term
@@ -176,8 +199,12 @@ help:
     see: [note, retro]
   - topic: retro
     kind: term
-    text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You bless or decline each one.
+    text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
     see: [retro]
+  - topic: scratch
+    kind: term
+    text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. SE commits at the push what is in it, under docs/scripts/, so that you can find later what made a result. A file with private data stays where it is, and a warning at the push names it. The next retro proposes for each one whether it becomes a tool, stays as evidence or goes. It waits for your yes.
+    see: [push]
 
 # The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
 sentinel:
@@ -185,6 +212,8 @@ sentinel:
     help: A retro and its times are private, so no commit adds a retro report.
     expectation: a commit adds no retro report (F57.h)
     remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
+# The agent files of the module: the one that runs a retro (LN2.11).
+agents: [agents/se-retro.md]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -215,6 +244,8 @@ owns:
   - {path: ".se/op.log", format: op-log/1, local: true}
   - {path: "docs/raid.md", format: raid/1}
   - {path: ".se/retros/", format: retro/1, local: true}
+  - {path: ".se/scratch/", local: true}
+  - {path: "docs/scripts/", format: scripts/1}
   - {path: ".se/retros/", items: true} # what the retro says of the notes
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
 

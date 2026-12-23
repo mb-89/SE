@@ -12,6 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/testkit/faults"
+	wstate "se/internal/work/state"
 )
 
 // Whatever call of a door fails during a command that writes, the person reads it, and the same command again does the
@@ -76,14 +77,14 @@ func TestCommandsWithAFault(t *testing.T) {
 			check: func(x sio.IO, _ *vcs.Fake) error { return holds(x, ".se/sessions/c1.yaml", "7") }},
 		"a new project": {
 			given:   func(tree *files.Fake, _ *vcs.Fake) { tree.Delete("se.yaml") }, // the folder of the call is none
-			command: func(x sio.IO) cli.Answer { return New(x, []string{"demo"}) },
+			command: func(x sio.IO) cli.Answer { return New(x, cli.Term{}, false, []string{"demo"}) },
 			check: func(x sio.IO, _ *vcs.Fake) error {
 				return errors.Join(holds(x, "demo/.gitignore", ".se/"), holds(x, "demo/se.yaml", "project:"))
 			},
 			half: "demo exists"}, // the first answer says: remove it
 		"the missing files": {
 			given:   func(tree *files.Fake, _ *vcs.Fake) { _ = tree.Seed(".gitignore", []byte("mine")) },
-			command: func(x sio.IO) cli.Answer { return New(x, nil) },
+			command: func(x sio.IO) cli.Answer { return New(x, cli.Term{}, false, nil) },
 			check: func(x sio.IO, _ *vcs.Fake) error {
 				return errors.Join(holds(x, ".gitignore", "mine\n# files SE"), holds(x, "se.yaml", "rule.chk-031.on: false"))
 			}},
@@ -97,7 +98,7 @@ func TestCommandsWithAFault(t *testing.T) {
 			}},
 		"a change request that is dropped": {
 			given: func(tree *files.Fake, _ *vcs.Fake) {
-				_ = tree.Seed("docs/changes/CR-4.md", changeRequest{ID: "CR-4", Enters: "kickoff", State: "open", Idea: "an idea"}.text())
+				_ = tree.Seed("docs/changes/CR-4.md", wstate.Request{ID: "CR-4", Enters: "kickoff", State: "open", Idea: "an idea"}.Text())
 			},
 			command: func(x sio.IO) cli.Answer {
 				return Change(x, []string{"drop", "CR-4", "--reason", "too late"}, items)

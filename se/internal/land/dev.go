@@ -37,6 +37,9 @@ func Push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 }
 
 func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
+	if err := Machinery(x); err != nil {
+		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
+	}
 	work, err := x.VCS.Branch()
 	if err != nil {
 		return cli.Refuse(errid.VcBranchNone, vcs.Line(err), "check out the work branch, then se push")
@@ -295,10 +298,10 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", stop).Log(details...), ""
 	}
 	a := cli.Result(line(id, main, r, said) + own.line)
-	if said, err := checks.AgentFits(x); err != nil {
+	if head, rows, err := checks.AgentFits(x); err != nil {
 		return cli.Fail(errid.VcGit, "cannot read who closed the looks ("+vcs.Line(err)+")", "se push again"), ""
-	} else if said != "" {
-		a = a.Warn(said, "read them; change what does not fit")
+	} else if len(rows) > 0 {
+		a = a.Warn(head+": "+strings.Join(rows, "; "), "read them; change what does not fit")
 	}
 	for _, n := range notes {
 		a = a.Warn(n.Cause, n.Remedy)

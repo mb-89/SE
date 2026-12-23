@@ -418,7 +418,7 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 	x, tree := world(t, true)
 	itemindex.Serve(t, busOf(t, x), x.Files, x.VCS)
 	g := &asked{VersionControl: x.VCS}
-	o := withCalls(x)
+	o := WithCalls(x)
 	o.VCS = g
 	p, err := busOf(t, x).Port(checks.ModuleName)
 	if err != nil {

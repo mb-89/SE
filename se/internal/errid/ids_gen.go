@@ -69,7 +69,7 @@ const (
 	ChecksFindingTwice known = "chk-077"
 	// ChecksFindings: SE cannot read or keep the list of its findings.
 	ChecksFindings known = "chk-067"
-	// ChecksFitsNoReason: You say that something still fits, and others need to know why.
+	// ChecksFitsNoReason: Somebody says that a place still fits, and others need to know why. An agent gives each place that rests on the changed text a reason of its own.
 	ChecksFitsNoReason known = "chk-073"
 	// ChecksFitsNothingOpen: Nobody asked for a look at this item, so there is nothing to close.
 	ChecksFitsNothingOpen known = "chk-074"
@@ -153,10 +153,6 @@ const (
 	FormatMissing known = "chk-038"
 	// GuardUnanswered: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions.
 	GuardUnanswered known = "prc-008"
-	// GuidanceBroken: SE cannot read the guidance that came with it.
-	GuidanceBroken known = "prc-014"
-	// GuidanceNoStep: No step is open, so there is no guidance to explain.
-	GuidanceNoStep known = "prc-015"
 	// HelpQuestion: SE takes one question at a time.
 	HelpQuestion known = "hlp-001"
 	// HelpTemplates: SE cannot read the forms of its documents, so it cannot explain their fields.
@@ -351,6 +347,10 @@ const (
 	LandCheckout known = "chk-051"
 	// LandHalfWay: An earlier se push or se release stopped half way. Your changes are safe.
 	LandHalfWay known = "chk-054"
+	// LandHookFailed: SE could not read or write the hook that checks a push by hand.
+	LandHookFailed known = "vc-038"
+	// LandHookOther: This clone has hooks of its own, so SE does not switch its own hook on.
+	LandHookOther known = "vc-037"
 	// LandNothing: Your branch has nothing new to push.
 	LandNothing known = "chk-049"
 	// LandPublishBuild: The build of the release failed, or it did not make what the project declares. Nothing was released.
@@ -399,6 +399,8 @@ const (
 	LearnRetroDecision known = "lrn-018"
 	// LearnRetroFailed: The retro could not finish.
 	LearnRetroFailed known = "lrn-016"
+	// LearnRetroFinding: A judged finding lacks something, so SE added none of them to the report.
+	LearnRetroFinding known = "lrn-021"
 	// LearnRetroNone: There is no retro on this machine, so there is no decision to answer.
 	LearnRetroNone known = "lrn-017"
 	// LearnRetroUnanswered: The person did not answer the decisions of the retro on this issue yet. An answer that an agent writes is none.
@@ -755,7 +757,7 @@ const (
 	TestFlaky known = "chk-004"
 	// TestMissing: A test names each contract use and each error of the project, so that no promise is untested.
 	TestMissing known = "chk-035"
-	// TestNotRun: A check needed test results, and the tests did not run.
+	// TestNotRun: A check needed test results, and the tests did not run. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it.
 	TestNotRun known = "chk-042"
 	// TestOs: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects.
 	TestOs known = "chk-044"
@@ -1281,6 +1283,7 @@ func Errors() []Entry {
 		{ID: LearnRetroDecision, Name: "learn.retro.decision", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroAnswer, Name: "learn.retro.answer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroUnanswered, Name: "learn.retro.unanswered", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: LearnRetroFinding, Name: "learn.retro.finding", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesUnknown, Name: "pages.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesCopies, Name: "pages.copies", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1300,8 +1303,6 @@ func Errors() []Entry {
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessGate, Name: "process.gate", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessModuleName, Name: "process.module.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: GuidanceBroken, Name: "guidance.broken", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: GuidanceNoStep, Name: "guidance.no-step", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProgramsAskInvalid, Name: "programs.ask.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsAskNewer, Name: "programs.ask.newer", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsRunFailed, Name: "programs.run.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1335,6 +1336,8 @@ func Errors() []Entry {
 		{ID: PrivateNote, Name: "private.note", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateSend, Name: "private.send", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateUnread, Name: "private.unread", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: LandHookOther, Name: "land.hook.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LandHookFailed, Name: "land.hook.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: WorkAsk, Name: "work.ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: WorkIssue, Name: "work.issue", Level: "error", Fixed: "what the command needs is not there"},
 	}

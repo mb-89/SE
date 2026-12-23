@@ -1,0 +1,128 @@
+- id: S10.u1.e1
+  source: stories/story-10-bless-a-work-item.md
+  text: 'page: cockpit: open the queue # expect: the items that wait for you, in plan order, each with its age'
+  serves: [S10.r1]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S10.u1.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S10.u2.e1
+  source: stories/story-10-bless-a-work-item.md
+  text: 'page: cockpit: in the queue, open WP-12 # expect: the work item page: its state and review rounds, the bottom line first'
+  serves: [S10.r2]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S10.u2.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S10.u3.e1
+  source: stories/story-10-bless-a-work-item.md
+  text: 'page: WP-12: read the design input # expect: the mechanical checks as run, the open points marked, and a proposal on each decision'
+  serves: [S10.r3]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S10.u3.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S10.u4.e1
+  source: stories/story-10-bless-a-work-item.md
+  text: 'page: WP-12: keep each switch at its proposal, then press "Bless" # expect: the design input is frozen with its fingerprint'
+  serves: [S10.r4]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S10.u4.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S10.u5.e1
+  source: stories/story-10-bless-a-work-item.md
+  text: 'page: cockpit: open the queue # expect: WP-12 is gone from the queue while its agent works'
+  serves: [S10.r5]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S10.u5.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S10.u6.e1
+  source: stories/story-10-bless-a-work-item.md
+  text: 'page: cockpit: in the queue, open WP-12 # expect: the agent''s checklist, SE''s own test run as evidence, and the deviations'
+  serves: [S10.r6]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S10.u6.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S10.u7.e1
+  source: stories/story-10-bless-a-work-item.md
+  text: 'page: WP-12: press "Bless" # expect: merges the work into `main`'
+  serves: [S10.r7]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S10.u7.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S10.u7.e2
+  source: stories/story-10-bless-a-work-item.md
+  text: 'page: WP-12: press "Send back", note "The cold start case is missing" # expect: reopens WP-12 with the note'
+  serves: [S10.r7]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S10.u7.e2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'

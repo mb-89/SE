@@ -86,7 +86,7 @@ func settled(reason string) bool {
 }
 
 // KeepFindings reports the run to E6. A close is for a whole file, so an open finding of the file that this run says
-// nothing of is reported again.
+// nothing of is reported again. A measurement that did not run stays open until its test ran and measured.
 func KeepFindings(x sio.IO, o Outcome) error {
 	open, err := checks.Open(x)
 	if err != nil {
@@ -105,6 +105,16 @@ func KeepFindings(x sio.IO, o Outcome) error {
 		file, _, _ := strings.Cut(id, "::")
 		met[file] = true
 	}
+	missing := unmeasured(o.skipped)
+	waits := func(f api.Finding) bool { // whether a finding chk-042 stays; a new one takes the place of a missing measurement
+		id := measuredBy(f)
+		if id == "" {
+			return true
+		}
+		_, err := x.Files.Read(f.Path)
+		gone := err != nil || met[f.Path] && result[id] == "" && o.Left[id] == ""
+		return !gone && result[id] != "pass" && missing[id] == ""
+	}
 	stays := func(f api.Finding) bool {
 		id := idOf(f)
 		if strings.HasSuffix(id, "::"+buildName) && slices.Contains(o.built, path.Dir(f.Path)) {
@@ -121,7 +131,15 @@ func KeepFindings(x sio.IO, o Outcome) error {
 	}
 	var closed, kept []api.Finding
 	for _, f := range open.Findings {
-		if !Judged(f.Rule) {
+		switch {
+		case f.Rule == NotRunRule:
+			if waits(f) {
+				kept = append(kept, f)
+			} else {
+				closed = append(closed, api.Closed(f.Rule, f.Path))
+			}
+			continue
+		case !Judged(f.Rule):
 			continue
 		}
 		if stays(f) {
@@ -130,5 +148,5 @@ func KeepFindings(x sio.IO, o Outcome) error {
 			closed = append(closed, api.Closed(f.Rule, f.Path))
 		}
 	}
-	return checks.Apply(x, slices.Concat(closed, leveled(x, findings(o.Tests)), kept))
+	return checks.Apply(x, slices.Concat(closed, leveled(x, findings(o.Tests)), measuring(o.Tests, o.skipped), kept))
 }

@@ -16,7 +16,8 @@
     ],
     "localdoor": [
       "harness",
-      "local-door"
+      "local-door",
+      "editor"
     ],
     "osdoor": [
       "installation"
@@ -45,7 +46,6 @@
     ".se/corrections.yaml": "corrections/1",
     ".se/handover.md": "handover/1",
     ".se/io-suites.yaml": "io-suites/1",
-    ".se/load-ledger": "ledger/1",
     ".se/op.log": "op-log/1",
     ".se/releases/": "release/1",
     ".se/results/": "results/1",
@@ -70,7 +70,6 @@
     ".se/handover.md",
     ".se/op.log",
     ".se/results/",
-    ".se/load-ledger",
     ".se/bench/",
     ".se/retros/",
     ".se/status.json",
@@ -78,7 +77,6 @@
   ],
   "nodoor": {
     "browser": "SE starts no browser; a page saves itself",
-    "editor": "the editor talks to SE's language server, which is not built",
     "jj": "Undo is a side tool outside SE's program (DEC-U32)",
     "vale": "SE runs no Vale yet; it needs an adapter in the programs door first"
   },
@@ -89,7 +87,6 @@
     ".se/findings": "E6 Checks",
     ".se/handover.md": "E2 Session and state",
     ".se/io-suites.yaml": "E7 Test selection",
-    ".se/load-ledger": "E3 Guidance",
     ".se/op.log": "E9 Learning",
     ".se/releases/": "E8 Land and release",
     ".se/results/": "E7 Test selection",

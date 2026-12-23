@@ -7,7 +7,7 @@ the installed SE, story after story, in one home. A run with a smart and a small
 
 The path is the one of [the learning path](README.md): the stories in the order in which a person meets them. Each story
 starts where the one before ended: the same home, the same SE, the projects that are there by then. The file
-`se/tests/stories/path.json` holds the order and, for each story, what the person has in hand.
+`se/tests/stories/path.yaml` holds the order and, for each story, what the person has in hand.
 
 The first replay walks the stories that run today: 1, 3, 2, 4, 6 and 8. Story 6 removes SE, so story 8 reads the work
 without it. The other stories join when their cases run on the installed program.
@@ -20,6 +20,7 @@ stories. A stakeholder never gets the column "SE does" or the section "Usage": t
 | Stakeholder | From | File |
 |---|---|---|
 | A developer who joins a team that uses SE | the learning path; stories 1 to 8, 10, 11, 12, 15 | [developer](stakeholders/developer.md) |
+| A newcomer who found SE alone | "Start here" of the learning path | [newcomer](stakeholders/newcomer.md) |
 | The colleague who develops SE | the side story 9 | with story 9 |
 | The colleague who gets a page for review, and has no SE | story 15 | with story 15 |
 
@@ -32,7 +33,7 @@ stories. A stakeholder never gets the column "SE does" or the section "Usage": t
   story's column "SE does". For each row it says met, not met or not reached, and quotes its evidence. A quote that
   stands nowhere on the screens or in the project counts as no evidence. It is asked twice: where its answers differ, the
   row is "unclear", never "met".
-- **Rules** decide a row where words on the screen can (`rules` in `path.json`). There the judge has no say.
+- **Rules** decide a row where words on the screen can (`rules` in `path.yaml`). There the judge has no say.
 - **Hard checks** come first and cost nothing: SE is installed, the tool's steps are green, the push arrived, no file of
   SE is left.
 
@@ -42,6 +43,13 @@ A story passes when the person says "done", its hard check holds, and no row is 
 
 The session runs once with the smart and once with the small model. The person and the judge have the same model in both
 runs, so only SE's side changes. The result is a table: story, passed, rows met, where it got stuck, acts, cost.
+
+## The newcomer
+
+One more walk stands beside the path: `TestANewcomerStartsASession`. The newcomer has a home and a talk of their own, and only
+two pages: the front page and the learning path. They get no line of `path.json`. The walk passes when SE is installed, SE's
+agent is open with its line on the screen, and SE asked or proposed something. The case IT36 holds the words that must stand on
+the screen. No judge is asked. It takes the variables of section 5, with its own name in place of the last one.
 
 ## 5. When it runs, and its ceiling
 

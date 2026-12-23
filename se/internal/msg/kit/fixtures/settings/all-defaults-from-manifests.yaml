@@ -211,6 +211,12 @@
   v: 1
   value: ""
 - by: se
+  key: project.se
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: release.artifacts
   source: default
   type: settings

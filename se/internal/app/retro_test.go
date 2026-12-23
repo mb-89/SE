@@ -103,6 +103,14 @@ func TestRetroDocumentFitsItsTemplate(t *testing.T) {
 	if code, _, errs := run(x, "", "retro"); code != 0 {
 		t.Fatal(errs)
 	}
+	if text, isErr := callTool(t, x, "se_retro", `{"findings": "- {class: New, what: a, evidence: b, decision: {today: t, criteria: [{key: k, label: K, weight: 1}], ways: [{name: A, action: a, marks: {k: 1}}, {name: B, action: b, marks: {k: 2}}]}}"}`); isErr || !strings.Contains(text, "1 finding is added to retro #1. ") {
+		t.Errorf("a judged finding: %v %q", isErr, text)
+	}
+	for _, args := range [][]string{{"retro", "--findings", "x"}, {"retro", "--overhaul", "--findings", "x"}} {
+		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "remedy: ") {
+			t.Errorf("%v: %d %q", args, code, errs)
+		}
+	}
 	check("as written")
 	_, ds, err := learn.Decisions(x.Files)
 	if err != nil {
@@ -129,6 +137,14 @@ func TestTheAnswerIsThePersonsOnTheIssue(t *testing.T) {
 	x.Files.(*files.Fake).Temp = "/tmp"
 	oneLongCall(x)
 	text, isErr := callTool(t, x, "se_retro", `{}`)
+	if isErr || !strings.Contains(text, "Show the report to the person") || !strings.Contains(text, ".se/retros/retro-1/manifest.md") {
+		t.Fatalf("se_retro: %v %q", isErr, text)
+	}
+	judged, _ := json.Marshal(map[string]string{"findings": "- {class: Slow checks, what: the texts, evidence: a note, decision: {today: all, criteria: [{key: k, label: K, weight: 1}], " +
+		"ways: [{name: One, action: a, marks: {k: 1}}, {name: Two, action: b, marks: {k: 2}}]}}"})
+	if text, isErr = callTool(t, x, "se_retro", string(judged)); isErr {
+		t.Fatalf("se_retro with findings: %q", text)
+	}
 	_, ds, err := learn.Decisions(x.Files)
 	if err != nil || len(ds) < 2 {
 		t.Fatalf("%+v %v", ds, err)

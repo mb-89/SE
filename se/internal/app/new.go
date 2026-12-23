@@ -17,7 +17,7 @@ const newName = "project/new"
 
 // newProject makes a new SE project or the repository of a module (PS6.1), or, with no name, the files that an SE project lacks in this repository. The status
 // bar then shows its counts, not ?.
-func newProject(x sio.IO, args map[string]any) cli.Answer {
+func newProject(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	var words []string
 	if name, _ := args["name"].(string); name != "" {
 		words = []string{name}
@@ -31,12 +31,13 @@ func newProject(x sio.IO, args map[string]any) cli.Answer {
 		}
 		starters = append(starters, s)
 	}
-	a := state.New(x, words, starters...)
+	yes, _ := args["yes"].(bool)
+	a := state.New(x, t, yes, words, starters...)
 	if len(starters) > 0 { // the writer knows projects only: the answer names what was made
 		a.Result = strings.Replace(a.Result, "new SE project ", "new module repository ", 1)
 	}
 	if a.Kind == cli.Done {
-		_ = checks.First(withCalls(x), checks.SmallTree)
+		_ = checks.First(WithCalls(x), checks.SmallTree)
 		derived(x)
 	}
 	return a
@@ -53,7 +54,7 @@ func serveNew(p sio.HubPort, x sio.IO) (stop func(), err error) {
 		if r, ok := ask.(*msg.Request); ok {
 			args = r.Args
 		}
-		a := newProject(x, args)
+		a := newProject(x, args, cli.Term{}) // nobody is at a terminal
 		if a.Kind != cli.Done {
 			return nil, msg.Refuse(a.Note.ID, a.Note.Cause, "a name for a new folder, or a Git repository",
 				a.Note.Remedy)
