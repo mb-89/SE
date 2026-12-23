@@ -22,6 +22,8 @@ const (
 	AffectedRule = string(errid.TestAffected)
 	// FlakyRule is the rule of a test that gave a pass and a fail on the same inputs: a note, no error.
 	FlakyRule = string(errid.TestFlaky)
+	// BudgetRule is the rule of a test that passed over its budget of cost: a note, for the overhaul.
+	BudgetRule = string(errid.TestBudget)
 )
 
 // The end of the cause of each finding, after the name of the test: idOf takes it off.
@@ -29,6 +31,7 @@ const (
 	failed     = " failed"
 	noPass     = " has no pass since a change it builds from"
 	twoResults = " gave a pass and a fail on the same inputs"
+	overCost   = " is over its budget: "
 )
 
 // notMeasured starts the reason with which a test, or a case of one, skips itself because the machine cannot measure
@@ -81,7 +84,7 @@ func measuredBy(f api.Finding) string {
 func Waits(rule string) bool { return rule == TestRule || rule == AffectedRule }
 
 // Judged says whether a run of the tests judges the findings of the rule.
-func Judged(rule string) bool { return Waits(rule) || rule == FlakyRule }
+func Judged(rule string) bool { return Waits(rule) || rule == FlakyRule || rule == BudgetRule }
 
 // AllPass closes the findings that wait for a pass, and keeps the pass for the trace: the test command of the project ran on
 // the code with the hash code, and the tests passed. When the code is another one now, it keeps nothing and says so.
@@ -159,13 +162,13 @@ func holdAll(x sio.IO, code string) error {
 	return keepSeen(x, r, &s)
 }
 
-// findings gives the findings of the tests that ran: the three rules closed on each test file, then the findings of each
+// findings gives the findings of the tests that ran: their rules closed on each test file, then the findings of each
 // test.
 func findings(tests []Result) []api.Finding {
 	var out []api.Finding
 	for _, t := range tests {
 		if file, _, _ := strings.Cut(t.ID, "::"); !slices.ContainsFunc(out, func(f api.Finding) bool { return f.Path == file }) {
-			out = append(out, api.Closed(TestRule, file), api.Closed(AffectedRule, file), api.Closed(FlakyRule, file))
+			out = append(out, api.Closed(TestRule, file), api.Closed(AffectedRule, file), api.Closed(FlakyRule, file), api.Closed(BudgetRule, file))
 		}
 	}
 	for _, t := range tests {
@@ -182,11 +185,14 @@ func findings(tests []Result) []api.Finding {
 		if t.Flaky {
 			add(FlakyRule, "info", twoResults, "find why, and make the test give one result for its inputs; then se test")
 		}
+		if t.over != "" {
+			add(BudgetRule, "info", overCost+t.over, "make it cheaper, or change its budget and say why; it stops no push and no release")
+		}
 	}
 	return out
 }
 
-// leveled gives fs with the two rules of CK3.4 at the levels that the project sets (rule.<id>.level); one that is off is
+// leveled gives fs with the rules of the tests, but a failed test, at the levels that the project sets (rule.<id>.level); one that is off is
 // left out.
 func leveled(x sio.IO, fs []api.Finding) []api.Finding {
 	var out []api.Finding

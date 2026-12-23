@@ -3,6 +3,7 @@ package retro
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -138,6 +139,44 @@ func TestGuards(t *testing.T) {
 	}
 	if refusals, _, _ = Guards(nil, op); total(refusals) != 2 {
 		t.Errorf("with no session log, the operation log shows the hook's refusals: %+v", refusals)
+	}
+}
+
+// F22.b, CK3.5: what the refusals of a guard cost, and whether they changed what the agent did. A guard whose refused
+// calls run later all the same costs more than it saves; the retro says so, and leaves the guard on.
+func TestWorths(t *testing.T) {
+	no := func(guard string) string { return "!PreToolUse:Bash hook error: " + guard + ": no" }
+	var a, b chatLines
+	a.run(0, 1, "go test ./a", no("tests.direct")) // 1 s of its own, and 9 s until the next call
+	a.run(10, 11, "go test ./a", no("tests.direct"))
+	a.run(20, 21, "se test a", "ok")
+	for i := range 3 { // the same words run after each refusal
+		b.run(i*100, i*100, "cp x y", no("files.outside"))
+		b.run(i*100+30, i*100+31, "cp x y", "ok")
+	}
+	b.run(400, 401, "rm -rf /x", "!Permission to use Bash with command rm has been denied.")
+	b.run(402, 402, "last one", no("tests.direct")) // nothing after it: no time is lost
+	chats := []Chat{readChat("a", a.lines, asIs), readChat("b", b.lines, asIs)}
+	want := []Worth{{Name: "files.outside", Refusals: 3, Same: 3, Lost: 90 * time.Second}, {Name: "tests.direct", Refusals: 3, Again: 1, Lost: 20 * time.Second}}
+	got := Worths(chats)
+	if !slices.Equal(got, want) {
+		t.Fatalf("got  %+v\nwant %+v", got, want)
+	}
+	if !got[0].Costs() || got[1].Costs() || (Worth{Refusals: 2, Same: 2}).Costs() {
+		t.Error("only the guard whose refused calls ran later costs more than it saves, from three refusals on")
+	}
+	r := Report{Chats: chats, Notes: -1, Overhaul: &Overhaul{OverBudget: []string{"a_test.go: TestA is over its budget: 12, at most 10"}}}
+	v := Vault(r)
+	for page, says := range map[string][]string{
+		"what-we-change.md": {"## Guards that cost more than they save", "3 of 3 refused calls ran later in the same words; 1 min 30 s lost", "leave it on",
+			"## Budgets that are exceeded", "TestA is over its budget: 12, at most 10"},
+		"guards.md": {"## What the refusals cost", "| `files.outside` | 3 | 1 min 30 s | 3 | 0 |"},
+	} {
+		for _, s := range says {
+			if !strings.Contains(v[page], s) {
+				t.Errorf("%s does not say %q:\n%s", page, s, v[page])
+			}
+		}
 	}
 }
 

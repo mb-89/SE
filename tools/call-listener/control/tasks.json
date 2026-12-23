@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Call listener: start",
+      "detail": "Your dictation app hears both sides of the call. Tell the others.",
+      "type": "process",
+      "command": "se",
+      "args": ["tool", "call-listener", "start"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Call listener: stop",
+      "detail": "Ends it. No audio setting was changed.",
+      "type": "process",
+      "command": "se",
+      "args": ["tool", "call-listener", "stop"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared" }
+    },
+    {
+      "label": "Call listener: check",
+      "detail": "Which way this computer has to hear a call.",
+      "type": "process",
+      "command": "se",
+      "args": ["tool", "call-listener", "check"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared" }
+    }
+  ]
+}

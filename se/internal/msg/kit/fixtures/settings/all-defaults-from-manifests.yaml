@@ -649,6 +649,18 @@
   v: 1
   value: warning
 - by: se
+  key: rule.chk-113.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.chk-114.level
+  source: default
+  type: settings
+  v: 1
+  value: info
+- by: se
   key: rule.doc-101.level
   source: default
   type: settings
@@ -902,6 +914,12 @@
   value: warning
 - by: se
   key: tests.background
+  source: default
+  type: settings
+  v: 1
+  value: "off"
+- by: se
+  key: tests.baseline
   source: default
   type: settings
   v: 1

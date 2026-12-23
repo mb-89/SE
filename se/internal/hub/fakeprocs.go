@@ -4,6 +4,8 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/nats-io/nats.go"
+
 	"se/internal/module"
 )
 
@@ -101,6 +103,7 @@ type FakeProc struct {
 	ended   bool // guarded by procs.mu
 	code    int
 	conns   []module.Endpoints
+	left    []func() // each waits until the hub knows that a connection is gone
 	locks   []string
 }
 
@@ -123,12 +126,15 @@ func (p *FakeProc) Sys() module.Sys {
 			if err != nil {
 				return nil, err
 			}
-			e, err := module.Dial(url, token, service, version, o...)
+			nc := make(chan *nats.Conn, 1)
+			e, err := module.Dial(url, token, service, version, append(o, nats.ConnectHandler(func(c *nats.Conn) { nc <- c }))...)
 			if err != nil {
 				return nil, err
 			}
+			gone := p.procs.machine.gone(<-nc)
 			p.procs.mu.Lock()
 			p.conns = append(p.conns, e)
+			p.left = append(p.left, gone)
 			ended := p.ended
 			p.procs.mu.Unlock()
 			if ended {
@@ -161,13 +167,16 @@ func (p *FakeProc) end(code int, text string) {
 		f := p.procs
 		f.mu.Lock()
 		p.ended, p.code = true, code
-		conns := p.conns
+		conns, left := p.conns, p.left
 		for _, l := range p.locks {
 			delete(f.locks, l)
 		}
 		f.mu.Unlock()
 		for _, c := range conns {
 			c.Close()
+		}
+		for _, wait := range left { // else the hub gives the next ask to the process that ended
+			wait()
 		}
 		p.exited(code, text)
 		close(p.dead) // after the supervisor heard of the exit, so a test that waits for it sees its effect

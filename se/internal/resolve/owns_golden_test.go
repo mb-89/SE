@@ -48,6 +48,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 	old := oldTables(t)
 	got := resolve.BuiltinTable()
 	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "checks",
+		".se/modules/":       "install",                           // the editable components of one clone (ST1.7)
 		".se/frozen/":        "sedoc",                             // the kept versions of the templates (PS2.3)
 		"docs/manifest.md":   "work",                              // the list of the documents (Story 8)
 		".se/scratch/":       "learn",                             // the one-off scripts of a session (F54.e)
@@ -66,7 +67,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 	if !reflect.DeepEqual(got.Owners, want) {
 		t.Errorf("owners\n got  %v\n want %v", got.Owners, want)
 	}
-	old.Local = append(old.Local, ".se/ids.local", ".se/issues/", ".se/settled/", ".se/size.said.txt", ".se/scratch/")
+	old.Local = append(old.Local, ".se/ids.local", ".se/issues/", ".se/modules/", ".se/settled/", ".se/size.said.txt", ".se/scratch/")
 	old.Formats["docs/scripts/"] = "scripts/1"
 	slices.Sort(old.Local)
 	if !slices.Equal(got.Local, old.Local) {

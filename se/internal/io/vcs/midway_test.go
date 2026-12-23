@@ -3,7 +3,6 @@ package vcs
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -15,36 +14,21 @@ import (
 // the file goes from the untracked ones to the index and to HEAD between them. The test adds it before each of the starts,
 // and commits it before each one after that. Who misses the file does not ask again, for no edit of it follows.
 func TestAFileCommittedMidwayIsNotMissed(t *testing.T) {
-	if _, err := exec.LookPath("sh"); err != nil || os.PathListSeparator != ':' {
-		t.Skip("the git of this test is a shell script")
-	}
 	r := keptRepo(t)
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
 	base, err := r.id("HEAD")
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	script := `#!/bin/sh
-d=` + dir + `; echo x >> $d/starts; n=$(wc -l < $d/starts)
-other() { env -u GIT_INDEX_FILE ` + git + ` -C ` + r.Dir + ` -c user.name=a -c user.email=a@example.invalid "$@" >&2; }
-if [ $n = $(cat $d/add) ]; then other add -A; fi
-if [ $n = $(cat $d/commit) ]; then other commit -q -m more; fi
-exec ` + git + ` "$@"
-`
+	dir, _ := testGit(t)
 	write := func(name, text string) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o700); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	write("git", script)
-	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	write("repo", r.Dir)
 	starts := func() int {
-		b, _ := os.ReadFile(filepath.Join(dir, "starts"))
+		b, _ := os.ReadFile(filepath.Join(dir, "log"))
 		return strings.Count(string(b), "\n")
 	}
 	lists := map[string]func(q *Real) ([]string, error){
@@ -70,7 +54,7 @@ exec ` + git + ` "$@"
 				if _, err := q.where(); err != nil { // the daemon knows its repository
 					t.Fatal(err)
 				}
-				write("starts", "")
+				write("log", "")
 				write("add", strconv.Itoa(add))
 				write("commit", strconv.Itoa(commit))
 				got, err := list(q)
