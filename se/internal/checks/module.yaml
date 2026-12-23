@@ -19,6 +19,9 @@ parameters:
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
+  - key: checks.languages
+    schema: 'string | *""'
+    help: the languages that the project is written in, such as go, python. A file of another language is then an error until a person adds it here. Empty asks for no check (a project setting)
   - key: tests.background
     schema: '*"off" | "on"'
     help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
@@ -668,6 +671,12 @@ errors:
     remedy: write the file again in this form
     level: error
     expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"
+  - id: chk-101
+    name: language.new
+    description: A file is in a language that the project names in checks.languages. A new language brings a compiler or a runtime to each machine that builds the project, so a person decides it.
+    remedy: write it in a language of the project, or let the person add the language to checks.languages
+    level: error
+    expects: "each file is in a language that the project names"
 help:
   - topic: finding
     kind: term
