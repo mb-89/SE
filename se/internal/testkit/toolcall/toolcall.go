@@ -88,6 +88,13 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	if err != nil {
 		t.Fatal(err)
 	}
+	ms := s.manifests
+	if x.Modules != nil { // with the modules that the project installed, as the daemon reads them
+		project, _ := x.Files.Read(sio.ProjectFile)
+		if ms, _, err = resolve.OfProject(x.Modules, project); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// The owner of the settings, as the daemon starts it (cmd/se/settings.go): the levels of the rules come from it.
 	op, err := b.Port(settings.ModuleName)
 	if err != nil {
@@ -99,7 +106,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 		t.Fatal(err)
 	}
 	defer stopOwner()
-	e, err := processpart.Sentinel(p, s.manifests, func(cwd string) (sio.IO, func()) {
+	e, err := processpart.Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		if cwd != "" {
 			if x.At != nil {
@@ -125,7 +132,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	defer stop()
 	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
 	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: processpart.Foreign(s.manifests, x), Mark: items.Mark, Missed: missed})
+		Foreign: processpart.Foreign(ms, x), Mark: items.Mark, Missed: missed})
 	return code, out, errs, log
 }
 

@@ -123,56 +123,6 @@
   status: ready
   note: 'learn.retro_every = 2 and one push to dev (lookback-1 #11). "kickoff" shows that the session start answered.'
   wave: 2
-- id: S7.r3
-  source: S7.r3
-  text: 'you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on'
-  serves: [S7.r3, UC9.main, C31.u2, F24.v]
-  claims:
-    - 'S7.r3: an accepted proposal is recorded in the retro file, to be built through the normal steps'
-    - 'F24.v: an accepted proposal is recorded, to be built'
-  level: system
-  reqs: [F24]
-  needs: [E9]
-  kind: cli
-  setup:
-    - se_project: {}
-    - file:
-        path: se.yaml
-        text: |
-          learn.retro_every: 2
-    - commit: 'settings: learn.retro_every = 2'
-    - commit: |-
-        Push to dev 1
-
-        SE-Push-Dev: 1
-    - commit: |-
-        Push to dev 2
-
-        SE-Push-Dev: 2
-    - fake: claude
-    - transcript:
-        chat: c1
-        lines:
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"go vet ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:02:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Bash","input":{"command":"go build ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:03:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_03","name":"Bash","input":{"command":"git status"}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:04:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_04","name":"Bash","input":{"command":"go vet ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:05:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_05","name":"Bash","input":{"command":"go build ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:06:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_06","name":"Bash","input":{"command":"git status"}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:07:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_07","name":"Bash","input":{"command":"go vet ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:08:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_08","name":"Bash","input":{"command":"go build ./..."}}]}}'
-          - '{"type":"assistant","sessionId":"c1","timestamp":"2026-12-08T10:09:00Z","version":"2.1.339","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_09","name":"Bash","input":{"command":"git status"}}]}}'
-  run:
-    cmd: se retro
-    stdin: |
-      y
-  want:
-    exit: 0
-    files:
-      .se/retros/retro-1/manifest.md: accepted
-  status: ready
-  todo: 'LN2: the retro writes its report and asks nothing. The answers come from the issue (se_retro_answer, PG12); a run with a real agent ports this case.'
-  wave: 2
 - id: S7.r3b
   source: S7.r3
   text: 'you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on'
@@ -189,35 +139,40 @@
   setup:
     - se_project: {}
     - file:
-        path: registry/vet-build.toml
+        path: se.yaml
         text: |
-          format = "component/1"
-          name = "vet-build"
-          kind = "tool"
-          group = "project"
-          help = "vet and build the code"
-          inputs = []
-          outputs = []
-          needs = ["go"]
-          replaces = ["go vet ./..."]
+          components:
+            vet-build: {version: v1.0.0}
     - commit: 'tool: vet-build'
   run:
-    hook: PreToolUse
-    event:
-      session_id: c1
-      hook_event_name: PreToolUse
-      tool_name: Bash
-      tool_input:
-        command: go vet ./...
-      tool_use_id: toolu_test
+    steps:
+      - file:
+          path: '{install}/modules/vet-build/module.yaml'
+          text: |
+            template: manifest/1
+            element: vet-build
+            short: vet
+            commands:
+              - name: vet-build
+                purpose: vet and build the code
+                places:
+                  shell: vets and builds the code
+                replaces: [go vet ./...]
+      - hook: PreToolUse
+        event:
+          session_id: c1
+          hook_event_name: PreToolUse
+          tool_name: Bash
+          tool_input:
+            command: go vet ./...
+          tool_use_id: toolu_test
   want:
     exit: 2
     stderr_contains: [se vet-build]
     remedy: se vet-build
     unchanged: [.se]
   status: ready
-  todo: 'RG1.2: the component/1 registry (registry/*.toml of a project) went with the old TOML registry. A project''s own tool needs a manifest of manifest/1; the package that installs components (IN) ports this case.'
-  note: 'The tool is a project component (E4.b5) that states the command it replaces (C28.u6, CR-13 #17); guard.tools.replaced is at its default, block.'
+  note: 'The tool is an installed module that se.yaml names. Its manifest states the command it replaces (C28.u6); guard.tools.replaced is at its default, block.'
   wave: 2
 - id: S7.r3c
   source: S7.r3
@@ -235,37 +190,38 @@
         path: se.yaml
         text: |
           components:
+            vet-build: {version: v1.0.0}
             se:
               config:
                 process:
                   guard.tools.replaced: {value: warn, why: a test}
-    - file:
-        path: registry/vet-build.toml
-        text: |
-          format = "component/1"
-          name = "vet-build"
-          kind = "tool"
-          group = "project"
-          help = "vet and build the code"
-          inputs = []
-          outputs = []
-          needs = ["go"]
-          replaces = ["go vet ./..."]
     - commit: 'tool: vet-build'
   run:
-    hook: PreToolUse
-    event:
-      session_id: c1
-      hook_event_name: PreToolUse
-      tool_name: Bash
-      tool_input:
-        command: go vet ./...
-      tool_use_id: toolu_test
+    steps:
+      - file:
+          path: '{install}/modules/vet-build/module.yaml'
+          text: |
+            template: manifest/1
+            element: vet-build
+            short: vet
+            commands:
+              - name: vet-build
+                purpose: vet and build the code
+                places:
+                  shell: vets and builds the code
+                replaces: [go vet ./...]
+      - hook: PreToolUse
+        event:
+          session_id: c1
+          hook_event_name: PreToolUse
+          tool_name: Bash
+          tool_input:
+            command: go vet ./...
+          tool_use_id: toolu_test
   want:
     exit: 0
     stdout_contains: [se vet-build]
   status: ready
-  todo: 'RG1.2: the component/1 registry (registry/*.toml of a project) went with the old TOML registry. A project''s own tool needs a manifest of manifest/1; the package that installs components (IN) ports this case.'
   note: 'The rule at warn (C28.u6; lookback-3 #10).'
   wave: 2
 - id: S7.r4
