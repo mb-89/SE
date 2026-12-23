@@ -867,7 +867,7 @@ package msg
 #requests: "pages/snapshot": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "makes a static snapshot of a page into the review folder; the page's own rule decides what it holds (DEC-U54)"
+	does:     "makes a page as one file in the review folder, such as the form of a template; the page's own rule decides what it holds (DEC-U54)"
 	assume: args: close({page: #Text, choices?: #Text})
 	guarantee: #Answer
 }

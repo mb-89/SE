@@ -477,12 +477,16 @@ const (
 	PagesFormChanged known = "pag-009"
 	// PagesFormFile: The form is for something new, and nobody named the file that it goes into.
 	PagesFormFile known = "pag-010"
-	// PagesFormGone: The document or item that the form was made for is not there.
+	// PagesFormGone: The document or item of the form is not there.
 	PagesFormGone known = "pag-011"
 	// PagesFormNone: The file is no form of SE, or its answers cannot be read.
 	PagesFormNone known = "pag-007"
+	// PagesFormOther: The document or item has another template than the form that you asked for.
+	PagesFormOther known = "pag-013"
 	// PagesFormTemplate: SE does not have the template that the form was made from, or has a newer one.
 	PagesFormTemplate known = "pag-008"
+	// PagesFormTwice: Two templates give a form of the same name, so SE makes no form.
+	PagesFormTwice known = "pag-014"
 	// PagesSnapshotBroken: The file is not the copy of the page that SE made.
 	PagesSnapshotBroken known = "pag-005"
 	// PagesSnapshotLoads: The copy of the page would load something from the network, and a copy must work without it.
@@ -1247,6 +1251,8 @@ func Errors() []Entry {
 		{ID: PagesFormFile, Name: "pages.form.file", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesFormGone, Name: "pages.form.gone", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "SE took every other answer, and this one stays as it was"},
+		{ID: PagesFormOther, Name: "pages.form.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesFormTwice, Name: "pages.form.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessPersonOnly, Name: "process.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

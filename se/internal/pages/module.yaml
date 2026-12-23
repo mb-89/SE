@@ -12,6 +12,22 @@ commands:
       session: gives the link of the cockpit in the chat
       tool: gives the agent the link of the cockpit
     request: pages/open
+  - name: snapshot
+    purpose: make the form of a template as one file
+    help: Writes the form of a template as one HTML file, such as form-requirement. Whoever gets it opens it in a browser, fills it without SE and without a network, and presses Save. It asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
+    places:
+      shell: writes the file and prints its path, or what it needs to know first
+      tool: writes the file and gives its path for the person, or what to ask them
+    request: pages/snapshot
+    inputs:
+      - name: page
+        type: text
+        help: the page, form-<template>, for example form-requirement
+        positional: true
+        required: true
+      - name: choices
+        type: text
+        help: the answers to what it asks, for example item=new or item=F12
   - name: form
     purpose: take the answers of a form that came back
     help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
@@ -93,8 +109,8 @@ errors:
     fixed: what the command needs is not there
   - id: pag-011
     name: pages.form.gone
-    description: The document or item that the form was made for is not there.
-    remedy: check whether the file was moved; if so, make a new form
+    description: The document or item of the form is not there.
+    remedy: check its ID, and whether its file was moved; then make a new form
     level: error
     fixed: what the command needs is not there
   - id: pag-012
@@ -103,6 +119,18 @@ errors:
     remedy: read what the line allows, correct the answer in the form, and give the form back
     level: error
     fixed: SE took every other answer, and this one stays as it was
+  - id: pag-013
+    name: pages.form.other
+    description: The document or item has another template than the form that you asked for.
+    remedy: make the form of its own template, which the line names
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: pag-014
+    name: pages.form.twice
+    description: Two templates give a form of the same name, so SE makes no form.
+    remedy: rename one of the two templates that the line names
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: cockpit
     kind: term
@@ -157,4 +185,8 @@ ports:
   log: {port: call log answer, name: log/append}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/pages]
+code: [internal/pages, process/pages]
+
+# The paths the module owns (MOD1.5): the files of its pages. A .gitignore in the folder keeps them out of Git.
+owns:
+  - {path: "review/"}

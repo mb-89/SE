@@ -1,0 +1,129 @@
+package forms
+
+import (
+	"html"
+	"maps"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"se/internal/errid"
+	"se/internal/msg"
+	"se/internal/pages/data"
+	"se/internal/pages/forms/widgets"
+	"se/internal/sedoc"
+	"se/process/pages/form"
+)
+
+// PG2.3 (IF5.a): se snapshot makes the form of an item by its ID, or by its file, into the folder that Git leaves out.
+func TestSnapshotOfAnItem(t *testing.T) {
+	w := newWorld(t, map[string]string{"docs/req/f1.md": requirement})
+	ask := func(item string) ([]msg.Message, error) {
+		return w.agent.Call(data.SnapshotName, &msg.Request{Kind: data.SnapshotName, Actor: "agent", Session: "s-1", Args: map[string]any{"page": "form-requirement", "choices": "item=" + item}})
+	}
+	stop, err := w.pages.Serve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	for _, item := range []string{"F1", "docs/req/f1.md"} {
+		ms, err := ask(item)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := w.tree.Read(ms[0].(*msg.Answer).Link)
+		d, err := sedoc.Pull(b)
+		if err != nil || d.ID != "F1" || sedoc.Meta(b, sedoc.HomeMeta) != "docs/req/f1.md" || !strings.Contains(string(b), "<h1>F1 Old</h1>") {
+			t.Errorf("%s: %+v %v", item, d, err)
+		}
+	}
+	if b, _ := w.tree.Read("review/.gitignore"); string(b) != "*\n" {
+		t.Errorf("review/ goes into Git: %q", b)
+	}
+	_, err = ask("F9")
+	if r, ok := err.(*msg.Refusal); !ok || r.ID != errid.PagesFormGone {
+		t.Errorf("an ID that nothing has: %v", err)
+	}
+}
+
+// PG2.3: two files with one ID are refused, for nobody knows which one is meant.
+func TestAnIDOfTwoFilesIsRefused(t *testing.T) {
+	w := newWorld(t, map[string]string{"docs/req/a.md": requirement, "docs/req/b.md": requirement})
+	if _, err := w.pages.find(&msg.Request{Actor: "person"}, "F1"); err == nil || !strings.Contains(err.Error(), "docs/req/a.md, docs/req/b.md") {
+		t.Errorf("%v", err)
+	}
+}
+
+// code finds what only the makers of a template read: CUE, and the number of a decision or a requirement in brackets.
+var code = regexp.MustCompile(`=~|!=|\s& |_\|_|\[\.\.\.|\bDEC-|\([A-Z]+\d+(\.\w+)?[),]|\bstring\b|\bint\b|\bSET\d|>=\d`)
+
+var markup = regexp.MustCompile(`(?s)<style.*?</style>|<script.*?</script>|<[^>]*>`)
+
+// PG2.3 (IF4.c): a person never reads CUE or the number of a decision, in no form and in no message, whatever is wrong
+// with the answers.
+func TestAPersonReadsWords(t *testing.T) {
+	w := newWorld(t, nil)
+	ts, err := form.Templates(w.pages.in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tp := range ts {
+		k, err := w.kind(tp.Ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		say := func(what, s string) {
+			if hit := code.FindString(s); hit != "" {
+				t.Errorf("%s, %s: %q in %s", tp.Slug, what, hit, s)
+			}
+		}
+		page, err := form.Draw(tp, nil, w.pages.in.Tokens)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range markup.Split(string(page), -1) {
+			say("the page", html.UnescapeString(x))
+		}
+		fields, err := widgets.Fields(k.schema, map[string]any{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wrong := map[string]any{}
+		for _, f := range fields {
+			wrong[f.Name] = map[string]any{"no": 1.0}
+		}
+		for _, doc := range []map[string]any{{}, wrong, {"colour": "red"}} {
+			for _, p := range k.check(doc) {
+				say(p.Pointer, p.Text)
+				if !strings.HasSuffix(p.Text, ".") || strings.Contains(p.Text, ": .") {
+					t.Errorf("%s: %s says %q", tp.Slug, p.Pointer, p.Text)
+				}
+			}
+		}
+	}
+	doc := pugh(t)
+	k, _ := w.kind(ref(t, "pugh"))
+	var broken func(at string, v any)
+	broken = func(at string, v any) {
+		for _, x := range []any{"?!", nil} {
+			for _, p := range k.check(set(t, doc, at, x)) {
+				if hit := code.FindString(p.Text); hit != "" {
+					t.Errorf("pugh, %s: %q in %s", at, hit, p.Text)
+				}
+			}
+		}
+		switch y := v.(type) {
+		case map[string]any:
+			for _, n := range slices.Sorted(maps.Keys(y)) {
+				broken(at+"/"+n, y[n])
+			}
+		case []any:
+			broken(at+"/"+strconv.Itoa(0), y[0])
+		}
+	}
+	for _, n := range slices.Sorted(maps.Keys(doc)) {
+		broken("/"+n, doc[n])
+	}
+}

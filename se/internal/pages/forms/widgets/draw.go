@@ -22,11 +22,12 @@ type drawer struct {
 	b        strings.Builder
 	problems map[string][]string // by pointer
 	readOnly []string
-	names    int // the radio groups and problems so far: each has a name of its own
+	fixed    []string // the pointers of the values that nobody changes here
+	names    int      // the radio groups and problems so far: each has a name of its own
 }
 
-func draw(fields []*node, inst map[string]any, problems []Problem) Drawn {
-	d := &drawer{problems: map[string][]string{}}
+func draw(fields []*node, inst map[string]any, problems []Problem, fixed []string) Drawn {
+	d := &drawer{problems: map[string][]string{}, fixed: fixed}
 	for _, p := range problems {
 		d.problems[p.Pointer] = append(d.problems[p.Pointer], p.Text)
 	}
@@ -62,8 +63,12 @@ func (d *drawer) widget(n *node) {
 		tag, name, class = "fieldset", "legend", "w group"
 	}
 	kind := n.kind
-	if n.unfit {
+	held := !n.unfit && n.has && slices.Contains(d.fixed, n.Pointer)
+	switch {
+	case n.unfit:
 		kind = gone
+	case held:
+		kind = Nothing // the script gives back the value as it is
 	}
 	bare := ""
 	if n.bare {
@@ -75,22 +80,25 @@ func (d *drawer) widget(n *node) {
 		d.b.WriteString("<label>")
 	}
 	required := ""
-	if n.Required {
+	if n.Required && !held {
 		required = " <span class=\"req\">required</span>"
 	}
 	fmt.Fprintf(&d.b, "<%s class=\"name\">%s%s</%s>", name, html.EscapeString(n.Label), required, name)
-	if n.Help != "" {
+	if n.Help != "" && !held {
 		fmt.Fprintf(&d.b, "<span class=\"help\">%s</span>", html.EscapeString(n.Help))
 	}
-	if n.unfit {
+	switch {
+	case n.unfit:
 		d.held("The template does not allow this value here.", n)
-	} else {
+	case held:
+		fmt.Fprintf(&d.b, "<p class=\"fixed\">%s</p>", html.EscapeString(shown(n.value)))
+	default:
 		d.control(n, id)
 	}
 	if labelled {
 		d.b.WriteString("</label>")
 	}
-	if n.Hint != "" {
+	if n.Hint != "" && !held {
 		fmt.Fprintf(&d.b, "<p class=\"hint\">%s</p>", html.EscapeString(n.Hint))
 	}
 	d.errors(texts, id)
