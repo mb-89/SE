@@ -2,7 +2,7 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 11 warnings. 27 values, 49 requests, 15 types, 19 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 12 warnings. 27 values, 49 requests, 15 types, 19 instances, 17 outside things.
 
 Counts: 120 examples, 25 error cases, 750 generated tests (179 responder, 278 caller, 58 writer, 235 reader), and 140 checks that are always on.
 
@@ -19,6 +19,7 @@ A known error stood there before this page read the contracts that SE runs. A ne
 - warning: the command "doc render" (doc/render) is in no story
 - warning: the command "form" (pages/form) is in no story
 - warning: the command "id" (ids/take) is in no story
+- warning: the command "note list" (notes/list) is in no story
 - warning: the command "retro answer" (retro/decide) is in no story
 - warning: the command "services" (hub/services) is in no story
 - warning: the command "snapshot" (pages/snapshot) is in no story
@@ -119,7 +120,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `notes/add` | request | request → answer | learn | agent, pages, shell | 2 | 0 |
 | `notes/artifact` | request | note → note | agent | learn | 2 | 1 |
 | `notes/collect` | request | request → answer | learn | process, work | 1 | 0 |
-| `notes/list` | request | request → note | learn | agent, pages | 1 | 0 |
+| `notes/list` | request | request → note | learn | pages, shell | 1 | 0 |
 | `notes/local` | request | note → note | log | learn | 2 | 0 |
 | `notes/mirror` | value | note | agent | learn | 1 | 0 |
 | `notes/open` | value | note | learn | agent, pages, process, work | 1 | 0 |
@@ -156,7 +157,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 110 tests
+### agent (Agent binding): 109 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -254,9 +255,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "Learn stores a note": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "the harness has no artifact tools": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `notes/list`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a click on N": the fake responder gives it; the caller does not fail
 - `notes/mirror`
   - Writes example "two notes in the artifact": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
@@ -453,7 +451,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 92 tests
+### shell (Command line): 93 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -552,6 +550,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a note on the climate chamber": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a note on the examples": the fake responder gives it; the caller does not fail
+- `notes/list`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "a click on N": the fake responder gives it; the caller does not fail
 - `pages/form`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "se form form-pugh.html --to docs/store.md": the fake responder gives it; the caller does not fail
@@ -1402,7 +1403,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Documents | doc/create, doc/get, doc/patch, doc/render |
 | Agent binding | Help | help/ask |
 | Agent binding | Hub | hub/services |
-| Agent binding | Learn | notes/add, notes/artifact (answer), notes/list, notes/mirror, person/ask (answer), retro/decide, retro/run, session/events |
+| Agent binding | Learn | notes/add, notes/artifact (answer), notes/mirror, person/ask (answer), retro/decide, retro/run, session/events |
 | Agent binding | Log | log/append |
 | Agent binding | Pages | pages/form, pages/import, pages/open, pages/snapshot |
 | Agent binding | Process steps | guard/check, project/new |
@@ -1432,7 +1433,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Command line | Documents | doc/create, doc/get, doc/patch, doc/render, doc/trust |
 | Command line | Help | help/ask |
 | Command line | Hub | hub/services |
-| Command line | Learn | notes/add, retro/run |
+| Command line | Learn | notes/add, notes/list, retro/run |
 | Command line | Pages | pages/form, pages/import, pages/open, pages/snapshot |
 | Command line | Process steps | guard/check, project/new |
 | Command line | Settings | cfg/get, cfg/renew, cfg/set |
@@ -1473,8 +1474,8 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Items | Tool files | files/changed |
 | Items | Version control | items/ids (answer), vc/read |
 | Items | Work queue | findings/items, items/changed, items/query (answer) |
-| Learn | Agent binding | notes/add (answer), notes/artifact, notes/list (answer), notes/open, person/ask, retro/decide (answer), retro/run (answer) |
-| Learn | Command line | notes/add (answer), retro/run (answer) |
+| Learn | Agent binding | notes/add (answer), notes/artifact, notes/open, person/ask, retro/decide (answer), retro/run (answer) |
+| Learn | Command line | notes/add (answer), notes/list (answer), retro/run (answer) |
 | Learn | Items | items/put |
 | Learn | Log | log/append, log/read, notes/local |
 | Learn | Pages | notes/add (answer), notes/list (answer), notes/open |

@@ -62,7 +62,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		}
 		return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
 	}
-	if a := says(x, step); a != nil {
+	if a := says(x, model, step); a != nil {
 		return *a
 	}
 	if a := lead(x, step); a != nil {
@@ -156,12 +156,17 @@ func notMine(model []Step, left []string) string {
 
 // says refuses the end of a step whose output does not say what the step must hold: the refusal names each thing that
 // is missing. nil: the output says it.
-func says(x sio.IO, step Step) *cli.Answer {
+func says(x sio.IO, model []Step, step Step) *cli.Answer {
 	missing, err := wstate.Missing(step.Holds, x.Files)
 	if err == nil {
 		var points []string
 		points, err = wstate.PointFaults(step.Holds, x.Files)
 		missing = append(missing, points...)
+	}
+	if err == nil {
+		var left []string
+		left, err = dropped(x, model, step)
+		missing = append(missing, left...)
 	}
 	if err != nil {
 		a := cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
@@ -262,13 +267,16 @@ func after(x sio.IO) []string {
 		out = append(out, g)
 	}
 	if st.Next == nil {
-		return append(out, "every step is green: the work is done"+changeLine(st))
+		return append(out, "every step is green: the work is done", shipLine+changeLine(st))
 	}
 	if w := st.Waits[st.Next.ID]; w != "" {
 		return append(out, "next: "+st.Next.Label()+": "+w)
 	}
 	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID+WithYou(*st.Next)), HoldLines(*st.Next)...)
 }
+
+// shipLine says how finished work leaves the machine.
+const shipLine = "to bring it to the others: se push; to make a version of it, with the yes of the person in a terminal: se release"
 
 // changeLine says where a change of finished work comes in: at the first step it touches.
 func changeLine(st Status) string {
@@ -440,7 +448,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if step.Judged() {
 		return cli.Refuse(errid.ProcessPersonOnly, "only the person passes "+id+"; nothing committed", "se "+id+": it says what the gate waits for")
 	}
-	if a := says(x, step); a != nil {
+	if a := says(x, model, step); a != nil {
 		return *a
 	}
 	if want, _, err := wstate.TestCommand(step.Holds, x.Files); err != nil || want == "pass" { // the word of a person makes no test green

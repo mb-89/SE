@@ -75,6 +75,10 @@ func TestContractWritesSeStatus(t *testing.T) {
 			t.Errorf("values.%s = %v, want %v", k, got[k], want)
 		}
 	}
+	states.Next = "3.1" // one source: the bar shows the step that se next names, also when a later one changed
+	if got := values(t, write(t, hubkit.New(t, instance), Writer{States: func() (States, error) { return states, nil }})); got["step"] != "3.1" {
+		t.Errorf("the step is %v; want the next one", got["step"])
+	}
 	if !reflect.DeepEqual(got["out_of_date"], []any{"3.2"}) ||
 		!reflect.DeepEqual(got["steps"], map[string]any{"3.1": "green", "3.2": "out of date"}) {
 		t.Errorf("out_of_date %v, steps %v", got["out_of_date"], got["steps"])

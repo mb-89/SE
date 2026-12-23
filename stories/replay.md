@@ -57,6 +57,9 @@ It runs at releases and at overhauls, as every agent run does. It has a ceiling 
 so. In between, the recorded walks of the same stories run for free. They prove SE's side: the hooks, the tools, the files
 and the answers. They do not prove what an agent makes of SE's guidance: only a replay shows that.
 
+To start the free walks: `SE_REAL=1 SE_AGENT=recorded se test se/tests/stories`. They play the stories 1 to 8 but 3.2, and 16
+with a stand-in for GitHub. Story 8 needs obs-document. With `SE_TRANSCRIPTS=<folder>` each walk leaves a file there with all that it showed.
+
 To start it: `SE_REAL=1 SE_REPLAY=1 SE_REPLAY_DOLLARS=<ceiling> SE_REAL_MODEL=<session> SE_REPLAY_PEOPLE=<person and judge>
 SE_TRANSCRIPTS=<folder> GOFLAGS=-timeout=90m se test se/tests/stories/replay_test.go::TestReplayTheLearningPath`. The
 folder then holds the table and the words of each story.

@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"se/internal/errid"
+	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -192,18 +193,42 @@ func number(v any) int {
 // List answers one ask of notes/list: each open note with its text, for a person only (F54, LN1.2). The text comes
 // from the notes artifact, or from the local store when the artifact does not hold the note.
 func (c *Collector) List(ask msg.Message) ([]msg.Message, error) {
-	r, err := request(ListName, ask)
-	if err != nil {
+	if err := personOnly(ask); err != nil {
 		return nil, err
-	}
-	if r.Actor != "person" || r.Proof == "" {
-		return nil, msg.Refuse(errid.NotesPersonOnly, "notes/list is asked by "+r.Actor+", not by the person",
-			"only the person reads the text of the open notes, with a proof (a page button or a typed command)",
-			"an agent collects the notes with notes/collect; the person clicks N")
 	}
 	var out []msg.Message
 	for _, n := range c.learn.Open() {
 		out = append(out, c.text(n))
+	}
+	return out, nil
+}
+
+// personOnly refuses an ask of notes/list that is not a person's.
+func personOnly(ask msg.Message) error {
+	r, err := request(ListName, ask)
+	if err == nil && (r.Actor != "person" || r.Proof == "") {
+		return msg.Refuse(errid.NotesPersonOnly, "notes/list is asked by "+r.Actor+", not by the person",
+			"only the person reads the text of the open notes, with a proof (a page button or a typed command)",
+			"the person types se note list in a terminal of their own; an agent collects the notes with se retro")
+	}
+	return err
+}
+
+// ListLocal answers notes/list from the store of this machine: each open note with its text, and one that does not read without.
+func ListLocal(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
+	if err := personOnly(ask); err != nil {
+		return nil, err
+	}
+	open, unread, err := Read(p)
+	if err != nil {
+		return nil, err
+	}
+	var out []msg.Message
+	for _, n := range open {
+		out = append(out, &msg.Note{ID: n.ID, Session: n.Session, Text: n.Text})
+	}
+	for _, id := range slices.Sorted(maps.Keys(unread)) {
+		out = append(out, &msg.Note{ID: id, Session: "unknown"}) // a note message names a session
 	}
 	return out, nil
 }

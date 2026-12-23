@@ -18,6 +18,13 @@ commands:
         help: the note, in your words
         positional: true
         required: true
+  - name: note list
+    purpose: show the open notes with their text
+    replaces: ["open the files of the notes"]
+    help: Shows each open note with its number and its text. They are for the person alone, so an agent gets no text. The next retro takes them in.
+    places:
+      shell: prints a line for each open note
+    request: notes/list
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
     replaces: ["read the logs and the chats of the sessions"]

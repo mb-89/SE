@@ -177,7 +177,8 @@ func Draw(t Template, e *Existing, tokens json.RawMessage) ([]byte, error) {
 	}
 	esc := html.EscapeString
 	s.Body = fmt.Appendf(nil, "<main data-page=\"%s\">\n<h1>%s</h1>\n<p class=\"lead\">%s Then press Save and give the file back.<noscript> Open the file in a browser: here it cannot be filled.</noscript></p>\n"+
-		"%s<div class=\"act\"><button type=\"button\" id=\"se-act\">Save</button><span id=\"se-says\" role=\"status\"></span></div>\n</main>\n<script>\n%s%s</script>\n",
+		"%s<section class=\"se-beside\"><label for=\"se-comment\">A comment on the whole</label><textarea id=\"se-comment\" rows=\"3\"></textarea>\n"+
+		"<label for=\"se-who\">Your name</label><input id=\"se-who\" type=\"text\" value=\"\"></section>\n<div class=\"act\"><button type=\"button\" id=\"se-act\">Save</button><span id=\"se-says\" role=\"status\"></span></div>\n</main>\n<script>\n%s%s</script>\n",
 		prefix+t.Slug, esc(s.Title), esc(lead), form.HTML, widgets.Script, script)
 	return s.Page()
 }
