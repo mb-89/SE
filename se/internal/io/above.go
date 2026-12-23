@@ -3,7 +3,6 @@ package io
 import (
 	"path"
 	"slices"
-	"strings"
 )
 
 // Checkout is a project one folder down from a folder that is no repository: a cloud session with several repositories starts
@@ -34,13 +33,4 @@ func ProjectsBelow(f interface {
 		}
 	}
 	return out
-}
-
-// Names gives the names of ps for a person.
-func Names(ps []Checkout) string {
-	var out []string
-	for _, p := range ps {
-		out = append(out, p.Name)
-	}
-	return strings.Join(out, ", ")
 }
