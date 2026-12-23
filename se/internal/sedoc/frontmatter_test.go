@@ -38,7 +38,7 @@ func TestCardThroughTheGate(t *testing.T) {
 	s, fsys := service(t)
 	bad := okCard(t)
 	delete(bad, "estimate_min")
-	_, err := s.Create(req(CreateName, map[string]any{"template": "se-std/item/card@1.0.0", "path": "cards/PS2.6.md",
+	_, err := s.Create(req(CreateName, map[string]any{"template": "se-std/item/card@2.0.0", "path": "cards/PS2.6.md",
 		"state": Complete, "instance": bad}))
 	if err == nil || !strings.Contains(err.Error(), "/estimate_min") || !strings.Contains(err.Error(), "is missing") || !strings.Contains(err.Error(), "Remedy: add /estimate_min") {
 		t.Fatalf("a card without estimate_min: want a refusal at /estimate_min, got %v", err)
@@ -46,7 +46,7 @@ func TestCardThroughTheGate(t *testing.T) {
 	if _, rerr := fsys.Read("cards/PS2.6.md"); rerr == nil {
 		t.Error("the refused card was written")
 	}
-	a, err := s.Create(req(CreateName, map[string]any{"template": "se-std/item/card@1.0.0", "path": "cards/PS2.6.md",
+	a, err := s.Create(req(CreateName, map[string]any{"template": "se-std/item/card@2.0.0", "path": "cards/PS2.6.md",
 		"state": Complete, "instance": okCard(t)}))
 	if err != nil {
 		t.Fatalf("a right card: %v", err)
@@ -97,7 +97,7 @@ func TestFrontMatterHomeCanonical(t *testing.T) {
 		}
 	}
 	// A draft keeps its state; a body of parts is written by its headings and reads back the same.
-	h := []byte("---\nid: X1\ntitle: T\ntemplate: se-std/item/card@1.0.0\nse-state: draft\n---\n\nLead text.\n\n## A\n\nText a.\n\n### A1\n\nSub.\n\n## B\n\nText b.\n")
+	h := []byte("---\nid: X1\ntitle: T\ntemplate: se-std/item/card@2.0.0\nse-state: draft\n---\n\nLead text.\n\n## A\n\nText a.\n\n### A1\n\nSub.\n\n## B\n\nText b.\n")
 	d, err := ReadHome(h)
 	if err != nil || d.State != Draft {
 		t.Fatalf("a draft home: %+v %v", d, err)
@@ -163,23 +163,30 @@ func mustRead(t *testing.T, p string) []byte {
 	return b
 }
 
-// T5 (SET1.4): CheckOnly gives the gate's errors for a template and an instance without writing; a card of the
+// T5 (SET1.4): CheckItem gives the gate's errors for a template and an instance without writing; a card of the
 // kind a person wrote by hand is checked the same.
 func TestCheckWithoutWriting(t *testing.T) {
 	s, _ := service(t)
 	bad := okCard(t)
 	bad["kind"] = "story"
-	errs, err := s.CheckOnly("se-std/item/card@1.0.0", bad)
+	check := func(ref string, inst map[string]any) ([]Error, error) {
+		t, err := s.ItemTemplate(ref)
+		if err != nil {
+			return nil, err
+		}
+		return s.CheckItem(t, inst, ""), nil
+	}
+	errs, err := check("se-std/item/card@2.0.0", bad)
 	if err != nil || len(errs) != 1 || errs[0].Path != "/kind" || errs[0].Rule != RuleValue {
 		t.Fatalf("a wrong kind: %+v %v", errs, err)
 	}
-	if errs, err := s.CheckOnly("se-std/item/card@1.0.0", okCard(t)); err != nil || len(errs) != 0 {
+	if errs, err := check("se-std/item/card@2.0.0", okCard(t)); err != nil || len(errs) != 0 {
 		t.Errorf("a right card: %+v %v", errs, err)
 	}
-	if _, err := s.CheckOnly("se-std/item/nothing@1.0.0", bad); err == nil {
+	if _, err := check("se-std/item/nothing@1.0.0", bad); err == nil {
 		t.Error("an unknown template gave no error")
 	}
-	if _, err := s.CheckOnly("se-std/item/card@9.0.0", bad); err == nil {
+	if _, err := check("se-std/item/card@9.0.0", bad); err == nil {
 		t.Error("another version gave no error")
 	}
 }

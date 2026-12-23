@@ -8,6 +8,8 @@ import (
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/sedoc"
+	"se/std"
 )
 
 // builtin gives the entries of the manifests built into SE.
@@ -170,10 +172,7 @@ func TestRuleEntryIsFound(t *testing.T) {
 // ER1.0 T6, new 6.5 sentence: se help cli-002 shows the error's description and remedy. The question goes past
 // the settings and the templates, as in Ask.
 func TestHelpShowsAnError(t *testing.T) {
-	ts, err := Templates()
-	if err != nil {
-		t.Fatal(err)
-	}
+	ts := Templates((&sedoc.Service{Std: std.FS}).ItemTemplates())
 	items, err := resolve.Value(resolve.Builtin())
 	if err != nil {
 		t.Fatal(err)

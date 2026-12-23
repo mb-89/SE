@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/templates"
+	"se/internal/sedoc"
 	"se/internal/vc"
 )
 
@@ -389,7 +389,7 @@ func headKind(title string) string {
 }
 
 // IsRaid says whether the reference of an item to its template names the one of an entry of a RAID register.
-func IsRaid(ref string) bool { return templates.NameOf(ref) == "se-std/item/raid" }
+func IsRaid(ref string) bool { name, _ := sedoc.ItemName(ref); return name == "raid" }
 
 // itemHead gives the ID, the kind, the state and the title that the front matter of a page names, and the IDs that it
 // serves or traces to. The kind is that of the template when the item names none.

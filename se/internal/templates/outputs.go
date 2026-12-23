@@ -62,7 +62,7 @@ func Outputs(uses []process.Use, states map[string]string, files map[string]stri
 		for _, own := range u.Owns {
 			for _, p := range under(paths, own) {
 				got := NameOf(files[p])
-				if !strings.HasSuffix(p, ".md") || key(got) == key(u.Template) {
+				if !strings.HasSuffix(p, ".md") || strings.EqualFold(got, u.Template) {
 					continue
 				}
 				has := "the template " + got

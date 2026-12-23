@@ -1,14 +1,15 @@
-// The requirement template (PS2.7, F44.d, DEC-U65): one item per requirement, its facets inside it. The rules between two
-// facets (the letters follow each other, a lettered facet has a name and a text) are in se/internal/items/facets.go: the
-// check of a template sees one field at a time.
-package templates
+// The requirement template, se-std/item/requirement (PS2.7, SET1.5; F44.d, DEC-U65): one item per requirement, its
+// facets inside it. The rules between two facets (the letters follow each other, a lettered facet has a name and a text)
+// are in se/internal/items/facets.go.
 
-// #Requirement is an item that states what SE must do: one file per requirement (F44.c).
-#Requirement: {
-	@extends(Item)
+template: {name: "item/requirement", version: "1.0.0", ancestry: ["se-std/item"], home: "front-matter"}
+
+// Requirement is an item that states what SE must do: one file per requirement (F44.c).
+Requirement: {
+	Item
 
 	// A requirement ID: F, Q, C or IF and a number. A facet adds its letter (F31.a); the file has no letter.
-	id: =~"^(F|Q|C|IF)[0-9]+$"
+	id: =~"^(F|Q|C|IF)[0-9]+$" & string & =~"^[A-Z]+[0-9]+(\\.[a-z0-9]+)?$"
 	// Requirements are never in draft: they have passed the gate of chapter 3.
 	status: "review" | "done"
 	// The requirement in one sentence, the lead before its facets: "SE shall check every item against its template".
@@ -33,6 +34,8 @@ package templates
 	// What it adds, in a few words.
 	adds?: string & !=""
 }
+
+#Requirement: Requirement
 
 // #Facet is one unit of a requirement: what it states and how it is verified.
 #Facet: {

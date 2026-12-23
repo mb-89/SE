@@ -1,16 +1,17 @@
-package templates
+package sedoc
 
 import (
 	"fmt"
 	"strings"
 	"testing"
-	"testing/fstest"
+
+	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
 )
 
 // F44.e: a template lists the values of a field, also of one in a list, of one below another, and of one that a child narrows.
 func TestChoicesOfAField(t *testing.T) {
-	set, found := Load(fstest.MapFS{"a.cue": {Data: []byte(`package templates
-
+	set := cuecontext.New().CompileString(`
 #Base: {
 	// Where it is.
 	state: "draft" | "review" | *"draft"
@@ -24,13 +25,13 @@ func TestChoicesOfAField(t *testing.T) {
 }
 
 #Child: {
-	@extends(Base)
+	#Base
 	kind: "b" | "c"
 	open: true
 }
-`)}})
-	if len(found) > 0 {
-		t.Fatal(found)
+`)
+	if set.Err() != nil {
+		t.Fatal(set.Err())
 	}
 	for ask, want := range map[string]string{
 		"Base state":   "[draft review] bool=false list=false Where it is.",
@@ -47,7 +48,7 @@ func TestChoicesOfAField(t *testing.T) {
 			path = strings.Split(p, ".")
 		}
 		got := ""
-		if c, ok := ChoicesOf(set.Get(name).Value, path); ok {
+		if c, ok := choicesOf(set.LookupPath(cue.ParsePath("#"+name)), path); ok {
 			got = fmt.Sprintf("%v bool=%v list=%v %s", c.Values, c.Bool, c.List, c.Doc)
 		}
 		if got != want {

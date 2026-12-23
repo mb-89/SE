@@ -6,18 +6,16 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"se/internal/io/clock"
 	"se/internal/msg"
-	"se/internal/templates"
 	"se/internal/testkit/hubkit"
 )
 
-const requirement = `package templates
+const pumpItem = `template: {name: "pump", version: "1.0.0", home: "front-matter"}
 
-#Requirement: {
+#Pump: {
 	id!: string & =~"^[A-Z]+[0-9]+$"
 	title!: string & !=""
 	template?: string
@@ -26,8 +24,8 @@ const requirement = `package templates
 `
 
 const (
-	good = "---\nid: F1\ntitle: Pump\nverification: test\ntemplate: requirement\n---\n\nText.\n"
-	bad  = "---\nid: F1\ntitle: 7\ncolor: red\ntemplate: requirement\n---\n\nText.\n"
+	good = "---\nid: F1\ntitle: Pump\nverification: test\ntemplate: pump\n---\n\nText.\n"
+	bad  = "---\nid: F1\ntitle: 7\ncolor: red\ntemplate: pump\n---\n\nText.\n"
 )
 
 // world is a server with workspaces in memory, by their top folder.
@@ -36,26 +34,22 @@ type world struct {
 	s     *Server
 	clock *clock.Fake
 	hubs  map[string]*hubkit.Hub
-	set   *templates.Set
 	asks  []string // the folders that the server asked for
 }
 
 func newWorld(t *testing.T, tops ...string) *world {
 	t.Helper()
-	set, found := templates.Load(fstest.MapFS{"req.cue": {Data: []byte(requirement)}})
-	if len(found) > 0 {
-		t.Fatal(found)
-	}
-	w := &world{t: t, clock: clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)), hubs: map[string]*hubkit.Hub{}, set: set}
+	tree := projectTemplates(t)
+	w := &world{t: t, clock: clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)), hubs: map[string]*hubkit.Hub{}}
 	for _, top := range tops {
 		w.hubs[top] = hubkit.New(t, "checks")
 	}
-	w.s = New(Options{Version: "9.9", Clock: w.clock, Catalog: names(t), Templates: func(string) *templates.Set { return w.set },
+	w.s = New(Options{Version: "9.9", Clock: w.clock, Catalog: names(t),
 		At: func(dir string) (Place, bool, bool) {
 			w.asks = append(w.asks, dir)
 			for top, h := range w.hubs {
 				if dir == top || strings.HasPrefix(dir, top+"/") {
-					return Place{Top: top, Hub: h.Hub()}, true, true
+					return Place{Top: top, Hub: h.Hub(), Files: tree}, true, true
 				}
 			}
 			return Place{}, false, false
@@ -302,19 +296,14 @@ func TestLifecycle(t *testing.T) {
 	t.Error("a session with no post did not end")
 }
 
-// L8: with no template set only the daemon's findings show, and an item that names a template which SE does not have is not
-// marked: se check does not mark it either.
-func TestNoTemplateSet(t *testing.T) {
+// L8: an item that names a template which SE does not have is not marked: se check does not mark it either.
+func TestAnUnknownTemplateIsNotMarked(t *testing.T) {
 	w := newWorld(t, "/w")
 	e, _ := w.open("a", "file:///w")
-	odd := strings.Replace(bad, "template: requirement", "template: note", 1)
-	if r := e.post(false, false, text("didOpen", "file:///w/a.md", odd, 1)); !r.Known {
-		t.Fatal("not known")
-	}
-	w.set = nil
-	e.post(false, false, text("didOpen", "file:///w/b.md", bad, 1))
-	w.finds("/w", "findings/checks", finding("doc-001", "warning", "b.md", 2, "b"))
-	w.want("the daemon's only", told(e.post(true, false)), "file:///w/b.md: 2 1 doc-001")
+	odd := strings.Replace(bad, "template: pump", "template: note", 1)
+	e.post(false, false, text("didOpen", "file:///w/a.md", odd, 1))
+	w.finds("/w", "findings/checks", finding("doc-001", "warning", "a.md", 2, "b"))
+	w.want("the daemon's only", told(e.post(true, false)), "file:///w/a.md: 2 1 doc-001")
 }
 
 // The daemon ends: a post that waits hears it at once, so the door does not wait for it.

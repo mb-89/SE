@@ -34,7 +34,7 @@ func (w *world) fields() map[string]any {
 }
 
 func (w *world) requirement(home string, was, now map[string]any) []byte {
-	return w.filled(w.Items.Get("requirement").Version, home, was, now)
+	return w.filled(w.refOf("requirement"), home, was, now)
 }
 
 // PG2.2: a wrong answer never takes the value that was there, however deep it lies in a list and whatever else changed.

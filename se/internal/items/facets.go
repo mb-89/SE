@@ -8,7 +8,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
-	"se/internal/templates"
+	"se/internal/sedoc"
 )
 
 // This file reads the facets that a requirement item has in its front matter (PS2.7). The ID of a facet is the ID of the
@@ -48,7 +48,8 @@ func unitsOf(head string) (statement string, fs []facet) {
 
 // isRequirement says whether the reference of an item to its template names the requirement template.
 func isRequirement(ref string) bool {
-	return strings.EqualFold(templates.NameOf(ref), requirementTemplate)
+	name, _ := sedoc.ItemName(ref)
+	return name == requirementTemplate
 }
 
 // saidOf gives the text of a requirement item on one line, in the form in which a table has it: the statement, then "a. Name:

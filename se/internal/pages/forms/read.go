@@ -4,7 +4,6 @@ package forms
 
 import (
 	"encoding/json"
-	"io/fs"
 	"path"
 	"regexp"
 	"slices"
@@ -15,15 +14,13 @@ import (
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/process/pages/form"
 )
 
 // Module reads returned forms in one workspace.
 type Module struct {
-	Call  func(name string, args map[string]any) (msg.Message, error) // an ask of the hub, for the person of the form
-	Std   fs.FS                                                       // se-std, with the document templates
-	Items *templates.Set                                              // the item templates of the process
+	Call func(name string, args map[string]any) (msg.Message, error) // an ask of the hub, for the person of the form
+	Docs *sedoc.Service                                              // the templates of SE and of the project
 }
 
 // What a returned page may hold: more is no form that a person filled.
@@ -104,7 +101,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 		found = append(keeps(now.Instance, answers), slices.DeleteFunc(found, func(p bad) bool { return slices.Contains(form.Fixed, p.Pointer) })...)
 	}
 	order := func(string) []int { return nil }
-	if fields, err := widgets.Fields(k.schema, answers); err == nil {
+	if fields, err := widgets.Fields(k.Schema(), answers); err == nil {
 		order = func(p string) []int { return rank(fields, tokens(p)) }
 	}
 	slices.SortStableFunc(found, func(a, b bad) int { return slices.Compare(order(a.Pointer), order(b.Pointer)) })
@@ -136,7 +133,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 	}
 	res.Item, res.Saved = home, changed(now.Instance, keep)
 	if res.Saved > 0 || now.isNew {
-		if err := k.write(m, home, d.Template, now, keep, open); err != nil {
+		if err := k.write(m, home, now, keep, open); err != nil {
 			return Result{}, err
 		}
 	}
@@ -151,8 +148,8 @@ func (m *Module) target(k kind, d sedoc.Doc, home, to string, was, answers map[s
 	}
 	switch {
 	case home == "" && to == "":
-		return "", stored{}, msg.Refuse(errid.PagesFormFile, "the form is for a new "+k.name+", and no file is named for it", "a new document or item gets a file in the project",
-			"name the file with --to, such as --to docs/"+k.name+".md")
+		return "", stored{}, msg.Refuse(errid.PagesFormFile, "the form is for a new "+path.Base(k.Name)+", and no file is named for it", "a new document or item gets a file in the project",
+			"name the file with --to, such as --to docs/"+path.Base(k.Name)+".md")
 	case home != "" && to != "" && to != home:
 		return "", stored{}, msg.Refuse(errid.PagesFormFile, "the form is for "+home+", not for "+to, "the answers go into the file that the form was made for", "leave out --to")
 	case home != "":
