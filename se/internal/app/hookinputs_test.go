@@ -51,7 +51,6 @@ func samples() []sample {
 	start := func(source string, grows map[string]string) sample {
 		return sample{"SessionStart", source, map[string]any{"source": source}, grows}
 	}
-	gone := "with no chat file the settings come back from the person's own commands"
 	restate := "the restate rule picks the worst findings from the whole set"
 	return []sample{
 		tool("PreToolUse", "Bash", map[string]any{"command": "for i in 1 2; do ls; done"}, nil),
@@ -63,13 +62,12 @@ func samples() []sample {
 		tool("PostToolUse", "Bash", map[string]any{"command": "ls"}, nil),
 		tool("PostToolUse", "Write", map[string]any{"file_path": "docs/a.md", "content": "x"}, nil),
 		start("startup", nil),
-		start("resume", map[string]string{value(checks.FindingsName): restate,
-			transcript: gone}),
+		start("resume", map[string]string{value(checks.FindingsName): restate}),
 		start("compact", map[string]string{value(checks.FindingsName): restate}),
 		start("clear", nil),
 		{"UserPromptExpansion", "se:cfg", map[string]any{"command_name": "se:cfg", "command_args": "get"}, nil},
 		{"UserPromptSubmit", "", map[string]any{"prompt": "go on"}, nil},
-		{"UserPromptSubmit", "", map[string]any{"prompt": "/se-config set learn.retro_every 7"}, map[string]string{transcript: gone}},
+		{"UserPromptSubmit", "", map[string]any{"prompt": "/se-config set learn.retro_every 7"}, nil},
 		{"PreCompact", "auto", map[string]any{"trigger": "auto"}, nil},
 		{"SessionEnd", "clear", map[string]any{"reason": "clear"}, nil},
 		{"SessionEnd", "logout", map[string]any{"reason": "logout"}, nil},
@@ -252,7 +250,7 @@ func project(t *testing.T, size int) sio.IO {
 	_ = tree.Seed("docs/a.md", []byte("# A\n\nThis sentence has too many words, for it goes on and on and says the same thing again and again, "+
 		"so that the check of the sentences has a reason to give a finding for this file at each write of the agent.\n"))
 	var found []checks.Finding
-	entries := []string{`{"type":"user","version":"2.1.3","message":{"content":"/se-config set learn.retro_every 9"}}`}
+	var entries []string
 	for i := range size {
 		found = append(found, checks.Finding{Rule: "chk-031", Path: fmt.Sprintf("docs/%d.md", i), Severity: "warning", Cause: "c", Remedy: "r"})
 		entries = append(entries, `{"type":"assistant","version":"2.1.3"}`)

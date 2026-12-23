@@ -69,7 +69,7 @@ func TestASessionSaysThatTheProjectIsBehind(t *testing.T) {
 			line = "  se: " + on + "\n"
 		}
 		_ = tree.Seed("se.yaml", []byte("project:\n  name: demo\n"+line))
-		a := Start(x, schema, startEvent("startup"))
+		a := Start(x, startEvent("startup"))
 		if a.Kind != cli.Done || want == nil && a.Result != "" {
 			t.Errorf("on %q: %+v", on, a)
 		}

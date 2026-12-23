@@ -1098,31 +1098,6 @@
   status: ready
   note: 'The door is "registered and answering" (C25.u3); a changed hook script also differs from the lockfile, so the line names the file either way (lookback-3 #23).'
   wave: 3
-- id: F11.vb
-  source: F11.v
-  text: 'Test per scope: the change applies; it holds after a resume in the same chat and is gone in a new chat; the record exists'
-  serves: [F11.v, C04.e4]
-  claims:
-    - 'F11: a chat setting is kept after a restart of its machine: the chat file is gone and is rebuilt from the chat''s own /se-config commands'
-  level: system
-  reqs: [F11]
-  needs: [E2]
-  kind: prompt
-  setup:
-    - se_project: {}
-    - chat: c1
-    - transcript:
-        chat: c1
-        lines:
-          - '{"type":"user","sessionId":"c1","timestamp":"2026-12-08T10:01:00Z","version":"2.1.339","message":{"role":"user","content":"/se-config set rule.chk-035.level warning"}}'
-  run:
-    prompt: /se-config show
-  want:
-    exit: 0
-    stdout_contains: [rule.chk-035.level = warning (chat]
-  status: ready
-  note: The chat step starts the chat without the chat file; the transcript holds the typed command, as after a restart (A14, C04.e4).
-  wave: 3
 - id: F12.vb
   source: F12.v
   text: 'Test: an agent''s request to change any setting is refused; the same change typed by the person applies'

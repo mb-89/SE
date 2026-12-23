@@ -67,9 +67,6 @@ func commandIn(source string) string {
 // config runs `set`, `reset` or `show` for the chat; source and op name it in the op log (C06).
 func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
 	verbs := "show, set <key> <value> or reset <key>"
-	if err := restore(x, schema, chat); err != nil {
-		return cli.Fail(errid.StateWrite, "cannot restore the chat settings ("+err.Error()+")", "type the command again")
-	}
 	switch {
 	case len(args) == 0:
 		return cli.Refuse(errid.CliUsage, "no verb", verbs)
@@ -313,7 +310,7 @@ func show(x sio.IO, schema Schema, chat, source string) cli.Answer {
 		}
 		a = a.Warn(e.Error(), remedy)
 	}
-	return in.Tell(a)
+	return a
 }
 
 // showKey is `show <key>`: the value of the key in force and its scope.
@@ -328,9 +325,8 @@ func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 		}
 		return cli.Refuse(errid.SettingsKeyUnknown, schema.unknown(key).Error(), "se config show "+strings.Join(near, " or se config show "))
 	}
-	in := Read(x, schema, chat)
-	v, _ := in.Get(key)
-	return in.Tell(cli.Result(fmt.Sprintf("%s = %v (%s)", key, v.Value, v.Scope)))
+	v, _ := Read(x, schema, chat).Get(key)
+	return cli.Result(fmt.Sprintf("%s = %v (%s)", key, v.Value, v.Scope))
 }
 
 // Start is the session start (C25). SE's status band is SE's identity and shows the state (DEC-U4, DEC-U61), so a
@@ -341,7 +337,7 @@ func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 // In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
 // does there (C25 use 3; UC6, Q3), and states the house rules (F13.a): no state and no next step steer the agent away from the project's own rules
 // (F13, F14).
-func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
+func Start(x sio.IO, ev sio.Event) cli.Answer {
 	shell := agentShell(x)
 	if Mode(x) != "SE" {
 		lines := shell
@@ -376,14 +372,11 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		lines = append(lines, cause+": before the first commit, "+fix)
 	}
 	var st Status
-	var err, herr, serr error
+	var err, herr error
 	var handover string
 	switch Source(ev) {
 	default: // the agent has its context, or needs none: the start says only that the process cannot be read
 		_, err = Model(x.Files, x.VCS)
-		if Source(ev) == "resume" { // the machine may have started again since the chat's last turn
-			serr = restore(x, schema, ev.Chat)
-		}
 	case "compact", "clear": // the agent lost its context (F6): the state, and the handover; else se next names it (AB5.7)
 		if st, err = ReadStatus(x); st.Model != nil {
 			lines = append(lines, st.Lines()...)
@@ -409,9 +402,6 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+ModelPath+", then se state")
-	}
-	if serr != nil {
-		a = a.Warn("cannot restore the chat settings ("+serr.Error()+")", "type the /se-config commands of this chat again")
 	}
 	if herr != nil {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
@@ -514,11 +504,9 @@ func osSuiteKept(x sio.IO, name string) bool {
 }
 
 // OffDefault lists the project settings that differ from their defaults, each with the date and the reason of the
-// commit that set it (C32, Q9: a release reads the project layer and the defaults only), with the findings of the
-// read for the caller to report.
-func OffDefault(x sio.IO, schema Schema) ([]string, []api.Finding) {
-	in := Read(x, schema, "")
-	return changedSettings(x, schema.entries(in.ls)), in.Found()
+// commit that set it (C32, Q9: a release reads the project layer and the defaults only).
+func OffDefault(x sio.IO, schema Schema) []string {
+	return changedSettings(x, schema.entries(Read(x, schema, "").ls))
 }
 
 // changedSettings gives each entry with the date and the reason of the commit that set it (C37 log), or with its

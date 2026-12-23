@@ -173,11 +173,12 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return stopped(err, "run the release suite")
 	}
-	settings, found := state.OffDefault(x, schema)
+	settings := state.OffDefault(x, schema)
 	o, err := checks.Open(x)
 	if err != nil {
 		return stopped(err, "read the open findings")
 	}
+	var found []checks.Finding
 	for _, f := range o.Findings { // the tests that did not run now: their findings replace the open ones (C32 error 2)
 		if f.Rule == testsel.NotRunRule {
 			found = append(found, api.Closed(f.Rule, f.Path))

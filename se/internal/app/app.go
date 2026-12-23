@@ -190,10 +190,7 @@ func manifestSettings() map[string]any {
 // gives the findings it met; the call reports them, as a command does (C05).
 func calls() sio.Calls {
 	c := sio.Calls{
-		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
-			v, found, err := state.SettingCall(x, schema(), args)
-			return v, errors.Join(err, checks.Apply(x, found))
-		},
+		"E2.setting":     func(x sio.IO, args json.RawMessage) (any, error) { return state.SettingCall(x, schema(), args) },
 		"E2.step":        state.StepCall,
 		"E2.gates":       state.GatesCall,
 		"E5.delegate":    delegate.DelegateCall,
@@ -461,7 +458,7 @@ func answer(x sio.IO, ev sio.Event, kept *testsel.Kept) cli.Answer {
 	case "typed-command":
 		return state.Typed(x, schema(), ev)
 	case "session-start":
-		return state.Start(x, schema(), ev)
+		return state.Start(x, ev)
 	case "session-end":
 		return state.End(x, ev)
 	case "pre-compact":

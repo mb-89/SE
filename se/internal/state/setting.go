@@ -11,11 +11,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/keep"
 	"se/internal/resolve"
 	"se/internal/settings"
 )
@@ -81,13 +79,6 @@ func (s *Layers) add(l layer, err error) {
 	}
 }
 
-// Found gives the findings of the layers, to keep or to close: none since CR-11 K8 removed se-004 (a hand edit
-// applies at the next read).
-func (s Layers) Found() []api.Finding { return nil }
-
-// Tell adds to the answer of a command the findings of the read.
-func (s Layers) Tell(a cli.Answer) cli.Answer { return a.Report(s.Found()...) }
-
 // Get is the value of key in force. The value is always one to use; an error names a layer that was skipped, or
 // the unknown key.
 func (s Layers) Get(key string) (Value, error) {
@@ -108,23 +99,20 @@ func (s Layers) Get(key string) (Value, error) {
 	return Value{def, "default"}, errors.Join(errs...)
 }
 
-// SettingCall is the call E2.setting: {"key", "release"}; the chat is the caller's. It gives the findings of the
-// read for the caller to report.
-func SettingCall(x sio.IO, schema Schema, args json.RawMessage) (any, []api.Finding, error) {
+// SettingCall is the call E2.setting: {"key", "release"}; the chat is the caller's.
+func SettingCall(x sio.IO, schema Schema, args json.RawMessage) (any, error) {
 	var a struct {
 		Key     string `json:"key"`
 		Release bool   `json:"release"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	if a.Release {
 		chat = ""
 	}
-	in := Read(x, schema, chat)
-	v, err := in.Get(a.Key)
-	return v, in.Found(), err
+	return Read(x, schema, chat).Get(a.Key)
 }
 
 // parse reads the text of a value of key as the schema types it.
@@ -243,82 +231,10 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	return l, nil
 }
 
-// restore writes a chat file that is gone (a restart of the machine) from the chat's own /se-config commands in its
-// transcript (C04 error 4, A14): the person's typed set and reset, in order; a command that was refused then changes
-// nothing now. A transcript is long, so a resumed session and se config restore; each other read takes the file alone.
-func restore(x sio.IO, schema Schema, chat string) error {
-	p := settings.ChatFile(chat)
-	if p == "" || Mode(x) != "SE" {
-		return nil
-	}
-	l, err := read(x, "chat", p)
-	if l.data != nil || err != nil {
-		return nil // a file SE cannot read stays: its reader says so
-	}
-	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
-	for _, e := range entries {
-		if !strings.Contains(e, "/se-config") { // most entries: to parse them all takes longer than a hook waits
-			continue
-		}
-		args, ok := typedConfig(e)
-		switch {
-		case !ok || len(args) == 0:
-		case args[0] == "set":
-			words, project, why := setArgs(args[1:])
-			if len(words) != 2 || project {
-				continue
-			}
-			if v, err := schema.value(words[0], words[1], why); err == nil {
-				l.keys[words[0]], l.whys[words[0]] = fmt.Sprint(v), why
-			}
-		case len(args) == 2 && args[0] == "reset":
-			delete(l.keys, args[1])
-		}
-	}
-	for _, k := range slices.Sorted(maps.Keys(l.keys)) { // the file the keys make: one dotted key per line
-		if l.data, err = schema.set(l.data, k, l.keys[k], l.whys[k]); err != nil {
-			return err
-		}
-	}
-	if l.data == nil {
-		return nil
-	}
-	err = keep.Replace(x.Files, p, settings.ModuleName, nil, l.data)
-	if errors.Is(err, keep.ErrChanged) {
-		return nil // another call made it meanwhile
-	}
-	return err
-}
-
 // TypedLine gives the arguments of the /se-config command that text is.
 func TypedLine(text string) (args string, ok bool) {
 	name, args, _ := strings.Cut(text, " ")
 	return args, name == "/se-config"
-}
-
-// typedConfig gives the words of a /se-config command the person typed, from a transcript entry (Claude Code: a
-// user entry whose content is the command, or the command's name and args tags).
-func typedConfig(entry string) ([]string, bool) {
-	var e struct {
-		Type    string `json:"type"`
-		Message struct {
-			Content any `json:"content"`
-		} `json:"message"`
-	}
-	if json.Unmarshal([]byte(entry), &e) != nil || e.Type != "user" {
-		return nil, false
-	}
-	text, _ := e.Message.Content.(string)
-	if args, ok := TypedLine(text); ok {
-		return cli.Fields(args), true
-	}
-	if _, rest, ok := strings.Cut(text, "<command-name>/se-config</command-name>"); ok {
-		if _, args, ok := strings.Cut(rest, "<command-args>"); ok {
-			args, _, _ = strings.Cut(args, "</command-args>")
-			return cli.Fields(args), true
-		}
-	}
-	return nil, false
 }
 
 // notYAML is a layer that is no settings YAML: it has no keys.
@@ -418,18 +334,18 @@ func keyModules() map[string]string {
 }
 
 // ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A push to dev
-// names them in its merge commit (C18, F11). It gives the findings of the read for the push to report.
-func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, []api.Finding, error) {
+// names them in its merge commit (C18, F11).
+func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, error) {
 	if settings.ChatFile(chat) == "" {
-		return nil, nil, nil
+		return nil, nil
 	}
 	l, err := read(x, "chat", settings.ChatFile(chat))
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	var out []string
 	for _, e := range schema.entries([]layer{l}) {
 		out = append(out, e.key+"="+e.text)
 	}
-	return out, nil, nil
+	return out, nil
 }

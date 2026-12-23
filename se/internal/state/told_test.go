@@ -2,37 +2,14 @@ package state
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
-	"se/internal/io/harness"
 	st "se/internal/settings"
 )
 
 // What SE tells a person or an agent that lost its context. se test --mutate found that no test saw these parts: the
 // code could leave each one out.
-
-// A setting that the person took back stays taken back when the chat file is built again from the transcript.
-func TestResetIsRebuiltToo(t *testing.T) {
-	x, _, _ := project(t, "work")
-	user := func(text string) string {
-		return `{"type":"user","sessionId":"c1","message":{"role":"user","content":` + strconv.Quote(text) + `}}`
-	}
-	x.Harness.(*harness.Fake).Chats["c1"] = []string{
-		user("/se-config set learn.retro_every 7"),
-		user("/se-config set rule.chk-035.level warning"),
-		user("/se-config reset rule.chk-035.level"),
-	}
-	Start(x, schema, startEvent("resume"))
-	in := Read(x, schema, "c1")
-	if v, err := in.Get("rule.chk-035.level"); err != nil || v != (Value{"error", "default"}) {
-		t.Errorf("the reset key: %+v %v; want the default again", v, err)
-	}
-	if v, err := in.Get("learn.retro_every"); err != nil || v != (Value{7, "chat"}) {
-		t.Errorf("the key that stays: %+v %v", v, err)
-	}
-}
 
 // A push to dev names the chat settings that differ from their defaults, sorted: the commit says under which rules it
 // was checked (F11). The project's settings and those at their default are no chat settings.
