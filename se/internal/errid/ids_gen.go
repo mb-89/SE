@@ -199,7 +199,7 @@ const (
 	HubModuleUnknown known = "hub-033"
 	// HubModulesBroken: The install record of the workspace's own modules does not read.
 	HubModulesBroken known = "hub-047"
-	// HubModulesNone: The folder with the workspace's own modules has no install record.
+	// HubModulesNone: The install record of the project's own modules is there and cannot be read.
 	HubModulesNone known = "hub-046"
 	// HubNameFamily: A module wrote a whole family of values. It writes one member.
 	HubNameFamily known = "hub-030"
@@ -269,6 +269,8 @@ const (
 	InstallComponentUnknown known = "ins-008"
 	// InstallDoor: SE cannot write the file that tells the agent how to reach it.
 	InstallDoor known = "ins-011"
+	// InstallEditable: SE cannot use a component from its folder on this machine. The build that the project had stays in use.
+	InstallEditable known = "ins-016"
 	// InstallNone: SE is not installed on this machine.
 	InstallNone known = "ins-001"
 	// InstallPackageFailed: A program that SE needs did not install.
@@ -1180,6 +1182,7 @@ func Errors() []Entry {
 		{ID: InstallRemove, Name: "install.remove", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallUpdateFolder, Name: "install.update.folder", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallUpdateFailed, Name: "install.update.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: InstallEditable, Name: "install.editable", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ItemsAsk, Name: "items.ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ItemsUnknown, Name: "items.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ItemsPath, Name: "items.path", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

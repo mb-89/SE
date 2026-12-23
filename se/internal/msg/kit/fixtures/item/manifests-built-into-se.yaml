@@ -2401,18 +2401,18 @@
         level: error
         name: hub.module.broken
         remedy: ask again in a minute; if it fails again, run the installer again
-      - description: The folder with the workspace's own modules has no install record.
+      - description: The install record of the project's own modules is there and cannot be read.
         fixed: what the command needs is not there
         id: hub-046
         level: error
         name: hub.modules.none
-        remedy: build the workspace's modules into the folder, or register without a module folder
+        remedy: run RUNME setup install in the project, which builds its modules again
       - description: The install record of the workspace's own modules does not read.
         fixed: SE cannot read what it needs
         id: hub-047
         level: error
         name: hub.modules.broken
-        remedy: build the workspace's modules again
+        remedy: run RUNME setup install in the project, which builds its modules again
       - description: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work.
         fixed: the part that answers cannot go on
         id: hub-048
@@ -2831,12 +2831,12 @@
         was:
           - hub.module.broken
       - kind: error
-        text: 'The folder with the workspace''s own modules has no install record. Remedy: build the workspace''s modules into the folder, or register without a module folder.'
+        text: 'The install record of the project''s own modules is there and cannot be read. Remedy: run RUNME setup install in the project, which builds its modules again.'
         topic: hub-046
         was:
           - hub.modules.none
       - kind: error
-        text: 'The install record of the workspace''s own modules does not read. Remedy: build the workspace''s modules again.'
+        text: 'The install record of the workspace''s own modules does not read. Remedy: run RUNME setup install in the project, which builds its modules again.'
         topic: hub-047
         was:
           - hub.modules.broken
@@ -3019,7 +3019,7 @@
     sentinel: []
     short: hub
     title: Hub
-  hash: 5767202c6819
+  hash: 173c9ce3f32b
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item
@@ -3123,6 +3123,12 @@
         level: error
         name: install.update.failed
         remedy: do what the line says, then update SE again
+      - description: SE cannot use a component from its folder on this machine. The build that the project had stays in use.
+        fixed: the command stopped here, and nothing after it ran
+        id: ins-016
+        level: error
+        name: install.editable
+        remedy: do what the line says in the folder of the component, then run RUNME setup install again
     help:
       - kind: error
         text: 'SE is not installed on this machine. Remedy: run RUNME setup install.'
@@ -3199,6 +3205,11 @@
         topic: ins-015
         was:
           - install.update.failed
+      - kind: error
+        text: 'SE cannot use a component from its folder on this machine. The build that the project had stays in use. Remedy: do what the line says in the folder of the component, then run RUNME setup install again.'
+        topic: ins-016
+        was:
+          - install.editable
     io:
       - installation
     note: RUNME writes the installation before the hub runs; inside the se binary this module publishes the record at start
@@ -3207,6 +3218,9 @@
         readers:
           - process
         what: 'the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME'
+    owns:
+      - local: true
+        path: .se/modules/
     parameters: []
     ports:
       findings:
@@ -3224,7 +3238,7 @@
     sentinel: []
     short: ins
     title: Installation
-  hash: 83c93a1bb688
+  hash: 76316a6fd6fd
   path: se/internal/install/module.yaml
   template: manifest/1
   type: item
