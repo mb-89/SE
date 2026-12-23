@@ -35,6 +35,10 @@ const (
 	Item = "item"
 )
 
+// Fixed is the values of something that is there already which its form shows and nobody changes in it: SE gave the ID, and
+// other files name it. The reader of a returned form keeps the same ones (PG2.2).
+var Fixed = []string{"/id"}
+
 // Template is one template that gets a form.
 type Template struct {
 	Name   string // in words: pugh, requirement
@@ -165,7 +169,7 @@ func Draw(t Template, e *Existing, tokens json.RawMessage) ([]byte, error) {
 		s.Doc, s.Home = sedoc.Doc{Template: t.Ref, ID: e.ID, State: e.State, Instance: e.Instance}, e.Home
 		title, _ := e.Instance["title"].(string)
 		s.Title, lead = strings.TrimSpace(e.ID+" "+title), "Change the fields of "+e.ID+"."
-		fixed = []string{"/id"} // SE gave the ID, and other files name it
+		fixed = Fixed
 	}
 	form, err := widgets.Form(t.Schema, s.Instance, nil, fixed...)
 	if err != nil {
