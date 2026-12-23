@@ -86,7 +86,7 @@ func (t *checkRun) graph() *graph {
 	}
 	var all []Node
 	for _, p := range t.tree() {
-		if path.Ext(p) != ".md" && !isCode(p) {
+		if !hasNodes(p) {
 			continue
 		}
 		if b, err := t.read(p); err == nil {

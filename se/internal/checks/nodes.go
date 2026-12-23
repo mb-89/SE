@@ -134,6 +134,9 @@ func kindName(kind string) string {
 	return kind
 }
 
+// hasNodes says whether the file p can give nodes to the trace.
+func hasNodes(p string) bool { return path.Ext(p) == ".md" || isCode(p) || holdsCases(p) }
+
 // nodesOf gives the nodes of the file p. needs are the places of the requirements (checkRun.needs).
 func nodesOf(p string, b []byte, needs []string) []Node {
 	if items.Planted(p) {
@@ -142,6 +145,9 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 	if path.Ext(p) == ".md" {
 		var out []Node
 		for _, r := range items.Definitions(p, b, needs...) {
+			if r.Later {
+				continue // in the backlog: no part of the trace, as an item with state: backlogged
+			}
 			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own}
 			for _, id := range r.On {
 				n.rests(id, "serves")
@@ -151,6 +157,9 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 			out = append(out, n)
 		}
 		return out
+	}
+	if holdsCases(p) {
+		return casesIn(p, b)
 	}
 	if !isCode(p) {
 		return nil
