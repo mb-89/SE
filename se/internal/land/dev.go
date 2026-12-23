@@ -134,7 +134,10 @@ func mergeMessage(work string) string { return "push " + work + " to dev" }
 
 // target is where a push goes: the branch main (the dev branch, or the branch of a card) at base, its remote ("" for none) with main at far there, and the
 // commit from which the work starts.
-type target struct{ main, remote, far, base, from string }
+type target struct {
+	main, remote, far, base, from string
+	blessed                       bool // the person blesses the work after this push, as with a card
+}
 
 // publish pushes the commit id to the remote's dev branch, or answers why it is not there.
 func (to target) publish(x sio.IO, id string) *cli.Answer {
@@ -191,7 +194,7 @@ func merged(x sio.IO, schema state.Schema, work string, to target, onMain []sio.
 				"move the untracked files that "+to.main+" also holds out of the way, then se push"),
 			""
 	}
-	return gate(x, work, to.main, to.base, trailers, untracked)
+	return gate(x, work, to.main, to.base, trailers, untracked, to.blessed)
 }
 
 // pushDev pushes the checked merge of the work branch to the dev branch.
@@ -220,8 +223,9 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio
 
 // gate merges work into HEAD (main's commit, base) with the trailers, then checks the merged tree and runs its
 // affected tests. With no tracked change in the working tree, the files the merge commit changes are the changed
-// files but the untracked ones. It answers the push's answer and the merge commit.
-func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
+// files but the untracked ones. blessed says that
+// the person blesses the work after the push. It answers the push's answer and the merge commit.
+func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []string, blessed bool) (cli.Answer, string) {
 	id, conflicts, err := x.VCS.Merge(work, mergeMessage(work), trailers)
 	switch {
 	case err != nil:
@@ -284,14 +288,15 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	case no != nil:
 		stop = append(stop, cli.Note{Cause: cmp.Or(no.Note.Cause, "the tests of the merged tree did not run"), Remedy: cmp.Or(no.Note.Remedy, "se test")})
 	}
+	if r.Waits != "" && !blessed { // after this push the look is forgotten: so the person says yes before it
+		stop = append(stop, cli.Note{Cause: r.Waits, Remedy: "the person reads them and runs se fits --yes in a terminal of their own"})
+	}
 	if len(stop) > 0 {
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", stop).Log(details...), ""
 	}
 	a := cli.Result(line(id, main, r, said) + own.line)
-	if head, rows, err := checks.AgentFits(x); err != nil {
-		return cli.Fail(errid.VcGit, "cannot read who closed the looks ("+vcs.Line(err)+")", "se push again"), ""
-	} else if len(rows) > 0 {
-		a = a.Warn(head+": "+strings.Join(rows, "; "), "read them; change what does not fit")
+	if r.Waits != "" {
+		a = a.Warn(r.Waits, "the person reads them with the work; the bless of the card is the yes, or se fits --yes")
 	}
 	for _, n := range notes {
 		a = a.Warn(n.Cause, n.Remedy)

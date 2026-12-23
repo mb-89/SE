@@ -31,7 +31,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 	if err != nil {
 		return unread(main, err)
 	}
-	to := target{main: main, base: cmp.Or(onMain, near)}
+	to := target{main: main, base: cmp.Or(onMain, near), blessed: true}
 	if onMain != "" {
 		to.main = remote + "/" + main // main here may be behind it
 	}

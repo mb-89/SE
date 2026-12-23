@@ -36,7 +36,8 @@ const FitsTrailer = "SE-Fits"
 // value of FitsTrailer, then the number of the issue.
 const IssueTrailer = "SE-Fits-Issue"
 
-// SaidBy is the commit trailer that says who gave the word of FitsTrailer or IssueTrailer: "agent" or "person".
+// SaidBy is the commit trailer that says who gave the word of FitsTrailer or IssueTrailer: "agent" or "person". Only the word
+// of the person closes a look. The one of an agent prepares it, and the look stays open.
 const SaidBy = "SE-Fits-By"
 
 // Look is one open look: At rests on On, whose text was Was when At got its present form.
@@ -46,6 +47,10 @@ type Look struct {
 	Was string `json:"was"`
 	Why string `json:"why"`
 	Via string `json:"via,omitempty"` // what At rests on, when that still fits On
+	// Prepared is what an agent says of the look, with its reason: the answer that waits for the yes of the person. Issue is the
+	// number of the issue in which the new text waits, where the agent says that At does not fit.
+	Prepared string `json:"prepared,omitempty"`
+	Issue    string `json:"issue,omitempty"`
 }
 
 // Seen is what one kept run of se test saw (E7.seen): the text of each requirement that a test serves, and the hash of
@@ -318,9 +323,11 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 		if !moved[on] {
 			continue
 		}
-		if ok, err := h.said(g.nodes[on], g.nodes[on], -1); err != nil {
+		itself, err := h.said(g.nodes[on], g.nodes[on], -1)
+		if err != nil {
 			return nil, err
-		} else if ok != "" { // the words changed, and not what they mean
+		}
+		if itself.what != "" && itself.prepared == "" { // the words changed, and not what they mean
 			continue
 		}
 		var mine []Look
@@ -334,10 +341,13 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 		}
 		waits := func(l Look) bool { // something between the change and it is open
 			return l.Via != "" && slices.ContainsFunc(g.above[g.at[l.At.ID]], func(e edge) bool {
-				return slices.ContainsFunc(mine, func(m Look) bool { return m.At.ID == g.nodes[e.to].ID })
+				return slices.ContainsFunc(mine, func(m Look) bool { return m.At.ID == g.nodes[e.to].ID && (m.Prepared == "" || m.Issue != "") })
 			})
 		}
 		for _, l := range mine {
+			if l.Prepared == "" {
+				l.Prepared = itself.prepared
+			}
 			if !waits(l) {
 				out = append(out, l)
 			}
@@ -372,17 +382,22 @@ func (h *past) step(g *graph, on, from int, done map[int]bool) (open []Look, fit
 		if from != on {
 			l.Via = g.nodes[from].ID
 		}
+		if said.prepared != "" { // open until the person says yes; what comes after it opens now, so that it is prepared too
+			l.Prepared, l.Issue = said.prepared, said.issue
+			open = append(open, l)
+			was = ""
+		}
 		switch {
-		case said == inIssue:
+		case said.what == inIssue:
 		case at.Kind == kindTest && was == "":
-			followed, kept = followed || said == "", kept || said == stillFits
+			followed, kept = followed || said.what == "", kept || said.what == stillFits
 		case at.Kind == kindTest:
 			tests = append(tests, l)
 		case at.Kind == kindCode && was != "":
 			code = append(code, l)
 		case was != "":
 			open = append(open, l)
-		case said == stillFits && stage(at.Kind) < stage(items.KindRequirement):
+		case said.what == stillFits && stage(at.Kind) < stage(items.KindRequirement):
 			fit = append(fit, e.to)
 		}
 	}
@@ -494,16 +509,23 @@ const (
 	inIssue   lookWord = "issue"
 )
 
+// lookSaid is what somebody said about a place and a changed text. prepared is empty for the word of the person; for the one of an
+// agent it is that word with its reason.
+type lookSaid struct {
+	what            lookWord
+	prepared, issue string
+}
+
 // fits says whether the node at was last changed for the text that on has now: was is "" when it was, or when somebody said
-// that it still fits or waits in an issue; else the text that it was written for.
-func (h *past) fits(at, on Node) (was string, said lookWord, err error) {
+// that it still fits or waits in an issue; else the text that it was written for, also while an agent only prepared the word.
+func (h *past) fits(at, on Node) (was string, said lookSaid, err error) {
 	log, err := h.commits()
 	if err != nil {
-		return "", "", err
+		return "", lookSaid{}, err
 	}
 	born, err := h.born(at, log)
 	if err != nil {
-		return "", "", err
+		return "", lookSaid{}, err
 	}
 	if born >= 0 {
 		rev := h.base
@@ -520,36 +542,61 @@ func (h *past) fits(at, on Node) (was string, said lookWord, err error) {
 		}
 	}
 	if was == "" {
-		return "", "", nil
+		return "", lookSaid{}, nil
 	}
-	if said, err = h.said(at, on, born); said != "" {
+	if said, err = h.said(at, on, born); said.what != "" && said.prepared == "" {
 		was = ""
 	}
 	return was, said, err
 }
 
 // said gives the newest word about at and the text that on has now, in the first n commits of the log: a word from before
-// the last change of at is about another form of it. n under 0 stands for every commit.
-func (h *past) said(at, on Node, n int) (lookWord, error) {
+// the last change of at is about another form of it. n under 0 stands for every commit. The word of the person counts before the
+// one of an agent, whichever is newer.
+func (h *past) said(at, on Node, n int) (lookSaid, error) {
 	log, err := h.commits()
 	if err != nil {
-		return "", err
+		return lookSaid{}, err
 	}
 	if n >= 0 {
 		log = log[:n]
 	}
 	want := fitsValue(at.ID, on)
+	var agents lookSaid
 	for _, c := range log {
 		for _, t := range c.Trailers {
+			w := lookSaid{}
 			if t.Key == FitsTrailer && t.Value == want {
-				return stillFits, nil
+				w.what = stillFits
+			} else if issue, ok := strings.CutPrefix(t.Value, want+" "); ok && t.Key == IssueTrailer {
+				w.what, w.issue = inIssue, issue
 			}
-			if t.Key == IssueTrailer && strings.HasPrefix(t.Value, want+" ") {
-				return inIssue, nil
+			if w.what == "" {
+				continue
+			}
+			if c.Trailers.Get(SaidBy) != "agent" {
+				return w, nil
+			}
+			if agents.what == "" {
+				w.prepared = reasonIn(c.Message, at)
+				agents = w
 			}
 		}
 	}
-	return "", nil
+	return agents, nil
+}
+
+// reasonIn gives what the message of a commit of se fits says of the place at: its line, or for a commit of an older SE the
+// place and then the reason.
+func reasonIn(message string, at Node) string {
+	what, rest, _ := strings.Cut(message, "\n")
+	for l := range strings.Lines(rest) {
+		if row, ok := strings.CutPrefix(strings.TrimSpace(l), rowMark); ok && (strings.HasPrefix(row, at.ID+" ") || at.Name != "" && strings.HasPrefix(row, at.Name+" ")) {
+			return row
+		}
+	}
+	why, _, _ := strings.Cut(strings.TrimSpace(rest), "\n")
+	return strings.TrimSuffix(what+": "+strings.TrimPrefix(why, rowMark), ": ")
 }
 
 // fitsValue is the value of FitsTrailer for the node with the ID at, and the text that on has now.
@@ -648,6 +695,11 @@ func (l Look) finding() Finding {
 	on := l.On.name()
 	if l.Via != "" {
 		on = l.Via + ", which rests on " + on
+	}
+	if l.Prepared != "" {
+		return Finding{Rule: lookRule, Path: l.At.Path, Line: l.At.Line, Severity: "info",
+			Cause:  fmt.Sprintf("%s waits for the yes of the person: %s %s, whose text changed from %q to %q; the agent says: %s", name, why, on, was, now, l.Prepared),
+			Remedy: "the person says yes with " + yesUsage(l.At.ID) + ", or with the bless of the work; or change " + name}
 	}
 	return Finding{Rule: lookRule, Path: l.At.Path, Line: l.At.Line, Severity: levels()[lookRule],
 		Cause:  fmt.Sprintf("look again at %s: it %s %s, whose text changed from %q to %q", name, why, on, was, now),
@@ -833,7 +885,7 @@ func (g *graph) because(es []edge, in []int, _ int, other bool) string {
 }
 
 // fitsUsage is how se fits is typed: a reason for each place that fits, and an issue for each place that does not.
-const fitsUsage = `se fits <id> --why "<reason>" [<id> --why "<reason>"]... or se fits <id> --issue <number>`
+const fitsUsage = `se fits <id> --why "<reason>" [<id> --why "<reason>"]... or se fits <id> --issue <number>; the person: se fits --yes [<id>...]`
 
 // fitsPart is one part of se fits: the places that it names, and the reason or the issue that stands for them.
 type fitsPart struct {
@@ -902,9 +954,13 @@ func eachPlace(ids []string) string {
 
 // Fits is `se fits <id> --why <reason>`: the word that a named item, code file or test still fits the changed text that it
 // rests on. `--issue <number>` says that it does not, and that its new text waits in the issue. It closes the looks with one
-// commit that has no file. An agent gives each place a reason of its own. A person can give one for several, and can name the
+// commit that has no file. An agent gives each place a reason of its own, and its word only prepares the answer: the look stays
+// open until the person says yes (sayYes). A person can give one for several, and can name the
 // changed item itself: its words changed, and not what they mean, so nothing that rests on it is open.
 func Fits(x sio.IO, args []string) cli.Answer {
+	if slices.Contains(args, yesOption) && state.Mode(x) == "SE" {
+		return sayYes(x, slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == yesOption }))
+	}
 	parts, no := fitsArgs(args)
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE keeps no trace here", "")
@@ -957,10 +1013,94 @@ func Fits(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")
 	}
-	closed := len(slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
+	if by == "agent" {
+		return cli.Result(what + ": prepared for the person; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+	}
+	return cli.Result(what + ": " + looksOf(closedOf(open, left)) + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+}
+
+// closedOf gives how many looks of open are not in left.
+func closedOf(open, left []Look) int {
+	return len(slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
 		return slices.ContainsFunc(left, func(l Look) bool { return l.At.ID == o.At.ID && l.On.ID == o.On.ID })
 	}))
-	return cli.Result(what + ": " + looksOf(closed) + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+}
+
+// yesOption is the option of se fits with which the person takes what an agent prepared.
+const yesOption = "--yes"
+
+// yesUsage is the command of the person for the place.
+func yesUsage(id string) string { return "se fits " + yesOption + " " + quoted(id) }
+
+// sayYes is `se fits --yes [<id>...]`: the person takes the answers that an agent prepared, of the named places or of all. Each
+// keeps the reason of the agent. No agent can say it.
+func sayYes(x sio.IO, names []string) cli.Answer {
+	if by := x.Harness.Caller(x.Env).Said(); by == "agent" {
+		return cli.Refuse(errid.ProcessPersonOnly, "only the person says yes to a prepared look", "the person runs se fits "+yesOption+" in a terminal of their own; se check --trace lists what waits")
+	}
+	open, err := Looks(x)
+	if err != nil {
+		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", fitsUsage)
+	}
+	var tr sio.Trailers
+	var rows, met []string
+	for _, l := range preparedOf(open) {
+		i := slices.IndexFunc(names, func(n string) bool { return n == l.At.ID || n == l.At.Name })
+		if i < 0 && len(names) > 0 {
+			continue
+		}
+		if i >= 0 {
+			met = append(met, names[i])
+		}
+		t := sio.Trailer{Key: FitsTrailer, Value: fitsValue(l.At.ID, l.On)}
+		if l.Issue != "" {
+			t = sio.Trailer{Key: IssueTrailer, Value: t.Value + " " + l.Issue}
+		}
+		if !slices.Contains(tr, t) {
+			tr, rows = append(tr, t), append(rows, rowMark+l.Prepared)
+		}
+	}
+	for _, n := range names {
+		if !slices.Contains(met, n) {
+			return cli.Refuse(errid.ChecksFitsNothingOpen, "nothing is prepared for "+n, "se check --trace names what waits for your yes")
+		}
+	}
+	if len(tr) == 0 {
+		return cli.Refuse(errid.ChecksFitsNothingOpen, "nothing waits for your yes", "se check --trace names the open looks")
+	}
+	head := "the person says yes to " + looksOf(len(tr))
+	if _, err := x.VCS.CommitEmpty(head+"\n\n"+strings.Join(slices.Compact(rows), "\n"), append(tr, sio.Trailer{Key: SaidBy, Value: "person"})); err != nil {
+		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", "se fits "+yesOption+" again")
+	}
+	g, left, err := looksIn(x)
+	if err == nil {
+		err = publishTrace(x, g, left)
+	}
+	if err != nil {
+		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")
+	}
+	return cli.Result(head + ": " + looksOf(closedOf(open, left)) + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+}
+
+// preparedOf gives the looks that wait for the yes of the person; todo gives the others.
+func preparedOf(ls []Look) []Look {
+	return slices.DeleteFunc(slices.Clone(ls), func(l Look) bool { return l.Prepared == "" })
+}
+
+func todo(ls []Look) []Look {
+	return slices.DeleteFunc(slices.Clone(ls), func(l Look) bool { return l.Prepared != "" })
+}
+
+// waitLine says how many looks wait for the yes of the person; "" for none.
+func waitLine(ls []Look) string {
+	switch n := len(preparedOf(ls)); n {
+	case 0:
+		return ""
+	case 1:
+		return "1 look waits for the yes of the person"
+	default:
+		return fmt.Sprintf("%d looks wait for the yes of the person", n)
+	}
 }
 
 // close gives what the part says of the place n, and the trailers that close the open looks at it.
@@ -1015,52 +1155,34 @@ func looksOf(n int) string {
 	return fmt.Sprintf("%d looks", n)
 }
 
-// AgentFits gives the looks that an agent closed since the last push, for the person to read: how many, and a line for each
-// place with its reason or its issue. No line for none.
-func AgentFits(x sio.IO) (head string, rows []string, err error) {
-	base, err := settled(x)
-	if err != nil || base == "" {
-		return "", nil, err
-	}
-	log, err := x.VCS.Log(base + "..HEAD")
-	if err != nil {
-		return "", nil, err
-	}
-	n := 0
-	for _, c := range slices.Backward(log) {
-		if c.Trailers.Get(SaidBy) != "agent" {
-			continue
-		}
-		for _, t := range c.Trailers {
-			if t.Key == FitsTrailer || t.Key == IssueTrailer {
-				n++
-			}
-		}
-		what, rest, _ := strings.Cut(c.Message, "\n")
-		was := len(rows)
-		for l := range strings.Lines(rest) {
-			if row, ok := strings.CutPrefix(strings.TrimSpace(l), rowMark); ok {
-				rows = append(rows, row)
-			}
-		}
-		if len(rows) == was { // a commit of an older SE: the place, then the reason
-			why, _, _ := strings.Cut(strings.TrimSpace(rest), "\n")
-			rows = append(rows, what+": "+why)
+// Prepared gives the looks that wait for the yes of the person: how many, and what the agent says of each, with its reason or
+// its issue. No line for none.
+func Prepared(x sio.IO) (head string, rows []string, err error) {
+	ls, err := Looks(x)
+	head, rows = preparedLines(ls)
+	return head, rows, err
+}
+
+func preparedLines(ls []Look) (head string, rows []string) {
+	for _, l := range preparedOf(ls) {
+		if !slices.Contains(rows, l.Prepared) {
+			rows = append(rows, l.Prepared)
 		}
 	}
-	if n == 0 {
-		return "", nil, nil
-	}
-	return looksOf(n) + " closed by the agent, with its reasons", rows, nil
+	return waitLine(ls), rows
 }
 
 // openLine says how many looks are open, and names the next one.
-func openLine(ls []Look) string {
+func openLine(all []Look) string {
+	ls, waits := todo(all), waitLine(all)
+	if waits != "" {
+		waits = "; " + waits
+	}
 	if len(ls) == 0 {
-		return "nothing is open"
+		return "nothing is open" + waits
 	}
 	f := ls[0].finding()
-	return fmt.Sprintf("%d open, next: %s; remedy: %s", len(ls), f.Cause, f.Remedy)
+	return fmt.Sprintf("%d open, next: %s; remedy: %s", len(ls), f.Cause, f.Remedy) + waits
 }
 
 // lookFindings closes the rule on each file of was, and opens a finding for each look of now.
