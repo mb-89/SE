@@ -83,7 +83,7 @@ func looksIn(x sio.IO) (*graph, []Look, error) {
 	if t.broken != nil {
 		return nil, nil, t.broken
 	}
-	ls, _, err := looks(t.x, t.needs, g)
+	ls, _, err := looks(t, g)
 	return g, ls, err
 }
 
@@ -278,8 +278,9 @@ func had(g sio.VersionControl, rev string) (bool, error) {
 }
 
 // looks gives the open looks of the graph g. still says that no text of the graph is another one than before: then no
-// change of a test or of code can open a look. needs gives what the outputs of the steps must hold. Where nothing has a text, it asks Git only for the line, and that once.
-func looks(x sio.IO, needs func() []string, g *graph) (open []Look, still bool, err error) {
+// change of a test or of code can open a look. Where nothing has a text, it asks Git only for the line, and that once.
+func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
+	x := t.x
 	if !slices.ContainsFunc(g.nodes, Node.wants) {
 		if _, err := x.Files.Read(lineFile); err != nil {
 			if _, err := x.VCS.Tip("HEAD"); err != nil { // no commit yet
@@ -295,7 +296,7 @@ func looks(x sio.IO, needs func() []string, g *graph) (open []Look, still bool, 
 	if err != nil || base == "" {
 		return nil, false, err
 	}
-	h := &past{x: x, needs: needs, base: base, files: map[string][]Node{}, place: map[string]string{},
+	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{},
 		known: map[string]class{}, moved: map[string]map[trait][2]Node{}, births: map[[3]string]int{}}
 	if h.changed, err = x.VCS.Changed(base); err != nil {
 		return nil, false, err

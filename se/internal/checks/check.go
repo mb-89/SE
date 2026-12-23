@@ -257,7 +257,7 @@ type Result struct {
 	Found  []Finding `json:"found"`
 	Read   int       `json:"read"`
 	Missed []Missed  `json:"missed"`
-	Due    int       `json:"due"`             // the files that the owner did not check yet, or 1 while it reads the history: ask again
+	Due    int       `json:"due"`             // the files that the owner did not check yet: ask again
 	Nodes  []Node    `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
 	Looks  []Look    `json:"looks,omitempty"` // its open looks, for an ask with looks
 }
@@ -374,7 +374,7 @@ func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
 		g := t.graph()
 		g.inModule = t.inModule
 		if _, on := level(in, lookRule, ""); on {
-			open, _, err := looks(t.x, t.needs, g)
+			open, _, err := looks(t, g)
 			if err != nil {
 				return nil, err
 			}
