@@ -391,6 +391,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		handover, herr = LastHandover(x.Files)
 		if handover != "" && (st.Model == nil || handover != handoverBody(st)) { // a note that only repeats the state is left out
 			lines = append(lines, "last handover ("+handoverPath+"):", handover)
+			tellShown(x.Files)
 		}
 	}
 	if u, ok, _ := ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too

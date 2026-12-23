@@ -91,7 +91,7 @@ func TestTheReadmeNamesTheDocuments(t *testing.T) {
 
 // A step changes only the lines of SE in the list: the words of the person stay, on a line of a document that is gone too.
 func TestTheListKeepsTheWordsOfThePerson(t *testing.T) {
-	const old = "---\ntitle:  Pumps\n---\n\n\nRead.  \n\n- [[gone|Gone]] ([gone.md](gone.md))\n- [[lost|Lost]] was the best of all\n- [[need|Need and checks]]\n\n\n## Mine\n\nWords.\n"
+	const old = "---\ntitle:  Pumps\n---\n\n\nRead.  \n\n- [[gone|Gone]] ([gone.md](gone.md))\n- [[lost|Lost]] was the best of all\n- [[Glossary]]\n```\n- [[old|Old]] ([old.md](old.md))\n```\n- [[need|Need and checks]]\n\n\n## Mine\n\nWords.\n"
 	want := strings.NewReplacer("- [[gone|Gone]] ([gone.md](gone.md))\n", "", "- [[need|Need and checks]]\n", "- [[need|Need and checks]] ([need.md](need.md))\n",
 		"Words.\n", "Words.\n- [[more|more]] ([more.md](more.md))\n").Replace(old)
 	for _, form := range []func(string) string{func(s string) string { return s }, func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }} {
