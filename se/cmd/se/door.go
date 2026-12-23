@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -31,7 +30,7 @@ import (
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
 // hands it to hub.Serve; the hub names neither (DEC-U88).
-func localDoor(env map[string]string, socket *localdoor.Socket, makes func(hub.Build) bool, above *statusbar.Above) hub.Part {
+func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar.Above) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		var mu sync.Mutex
 		// the band's notes, also when a hook writes the feed (AB5.7)
@@ -112,10 +111,6 @@ func localDoor(env map[string]string, socket *localdoor.Socket, makes func(hub.B
 			return p, true
 		}}
 		return localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
-			func(build string) bool {
-				var b hub.Build
-				return json.Unmarshal([]byte(build), &b) == nil && makes(b)
-			},
 			func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 	}
 }
@@ -158,7 +153,7 @@ func untilYes(ask func() bool) func() bool {
 func disk(mem *files.Memory, env map[string]string, top string) sio.Files {
 	h := sio.Home(env)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
-	return files.Real{Root: top, Rules: files.Rules{NoRepo: top == "", Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: h + "/.se", Home: h},
+	return files.Real{Root: top, Rules: files.Rules{NoRepo: top == "", Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: sio.InstallDir(env), Home: h},
 		Clock: clock.Real{}, Memory: mem}
 }
 

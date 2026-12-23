@@ -691,10 +691,19 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 		}
 	}
 	// The program goes first: the hub that runs it ends then, and writes nothing more into SE's folders.
-	if err := drop(s.x, &s.l, "se"); err != nil {
+	mark := s.x.Install + "/" + sio.RemovedMark
+	var err error
+	if s.l.SE != "" {
+		err = s.x.Files.Write(mark, nil, files.Installer)
+	}
+	if err == nil {
+		err = drop(s.x, &s.l, "se")
+	}
+	if err != nil {
 		return cli.Fail(errid.InstallRemove, "cannot remove the installation ("+err.Error()+")", "RUNME setup remove")
 	}
 	ended(s.x)
+	_ = s.x.Files.Remove(mark, files.Installer) // where the folder stays
 	folders := slices.Clone(s.x.Own)
 	if len(left) == 0 {
 		folders = append(folders, s.x.Install)

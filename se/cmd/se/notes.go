@@ -49,7 +49,7 @@ func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock, door func(
 func notesIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
 	x, ok := part.WorkspaceIO(mem, env, top)
 	home := sio.Home(env)
-	x.Home, x.Install = home, home+"/.se"
+	x.Home, x.Install = home, sio.InstallDir(env)
 	return x, ok
 }
 

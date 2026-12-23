@@ -84,9 +84,10 @@ type Machine interface {
 	Spawn() error
 	// Dial connects to the hub at url with token.
 	Dial(url, token string) (Conn, error)
-	// Mine gives the build of this program, and Meets what it finds in a hub of the build o (Doors).
+	// Mine gives the build of this program, Ours says whether a hub of the build o answers it, and Stop ends a hub (Doors).
 	Mine() Build
-	Meets(o Build) Meeting
+	Ours(o Build) bool
+	Stop(pid int) bool
 }
 
 // Start starts the machine's hub, or joins the one that runs, and connects to the account of workspace. It gives
@@ -108,11 +109,7 @@ func startAt(m Machine, c sio.Clock, workspace, modules, top string, until time.
 	if err != nil {
 		return nil, "", err
 	}
-	mine := m.Mine()
-	if mine.Stamp != st.Build.Stamp { // a copy of the hub's program
-		mine.ID = st.Build.ID
-	}
-	a := map[string]any{"workspace": workspace, "build": mine}
+	a := map[string]string{"workspace": workspace}
 	if modules != "" {
 		a["modules"] = modules
 	}
@@ -153,9 +150,9 @@ func Join(m Machine, c sio.Clock, env map[string]string, until time.Time) (Conn,
 	}
 	st, err := m.Standing()
 	conn, derr := dialIf(m, st, err, token)
-	if derr == nil && m.Meets(st.Build) != Same {
+	if derr == nil && !m.Ours(st.Build) {
 		conn.Close()
-		derr = errPlace
+		derr = errOther
 	}
 	if derr != nil && !errors.Is(derr, ErrUnknownToken) { // no hub answers: start one; it reads its book
 		var admin Conn
@@ -184,16 +181,15 @@ func dialIf(m Machine, st Standing, err error, token string) (Conn, error) {
 	return m.Dial(st.URL, token)
 }
 
-// errPlace: the hub is of another build, and leaves its place.
-var errPlace = errors.New("the hub of another build of SE leaves its place")
+// errOther: the hub is of another build.
+var errOther = errors.New("the hub is of another build of SE")
 
 // placeWait is how long a hub that does not know the ask for its place may take to see that its program file is another
-// one now (programWatch).
+// one now. After that it is ended.
 const placeWait = 4 * time.Second
 
 // ensure gives the standing file of a hub of this build that answers, and a connection with its admin token. It asks a hub
-// of an older build to make place, and refuses under a newer one. When no hub
-// answers, it takes the claim and spawns the daemon; when another caller holds the claim, it waits for that
+// of another build for its place, and waits for the next one. When no hub answers, it takes the claim and spawns the daemon; when another caller holds the claim, it waits for that
 // caller's hub. It gives up after startWait, or at until when that is earlier (zero: never). Then the hub that it
 // started may still come, so its claim stays: the next caller starts no second one.
 func ensure(m Machine, c sio.Clock, until time.Time) (Standing, Conn, error) {
@@ -202,7 +198,6 @@ func ensure(m Machine, c sio.Clock, until time.Time) (Standing, Conn, error) {
 	if !until.IsZero() && until.Before(end) {
 		end, early = until, true
 	}
-	left, old := "", false // where the hub listens that leaves its place, and whether it knows the ask for it
 	claimed := false
 	defer func() {
 		if claimed {
@@ -212,26 +207,21 @@ func ensure(m Machine, c sio.Clock, until time.Time) (Standing, Conn, error) {
 	for {
 		st, err := m.Standing()
 		admin, why := dialIf(m, st, err, st.Admin)
+		if why == nil && m.Ours(st.Build) {
+			return st, admin, nil
+		}
 		if why == nil {
-			if st.URL != left {
-				meets := m.Meets(st.Build)
-				if meets == Same {
-					return st, admin, nil
-				}
-				if meets == Older {
-					err = askPlace(admin, m.Mine())
-				}
-				if meets == Newer {
-					err = otherBuild(st.Build)
-				}
-				left, old = st.URL, errors.Is(err, errOld)
-			}
+			err := askPlace(admin, m.Mine())
 			admin.Close()
 			if r := (*msg.Refusal)(nil); errors.As(err, &r) {
 				return st, nil, r
 			}
-			if !c.Now().Before(end) || old && c.Now().Sub(begin) >= placeWait {
+			old := errors.Is(err, errOld) && c.Now().Sub(begin) >= placeWait
+			if !c.Now().Before(end) || old && !m.Stop(st.Pid) {
 				return st, nil, stays(st)
+			}
+			if old {
+				begin = c.Now()
 			}
 			c.Sleep(10 * poll) // its place is not free yet
 			continue

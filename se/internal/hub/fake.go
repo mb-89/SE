@@ -28,7 +28,7 @@ type Fake struct {
 	locks   map[string]bool // the OS locks of the machine (osdoor.TryLock): the hub lock
 	refused []error         // the daemons that stopped at the hub lock
 	sup     *Supervisor
-	// Doors hold the build of the programs on this machine (Runs, Path, ID).
+	// Doors hold the build of the programs on this machine (Runs, ID, Program, Stops).
 	Doors Doors
 	files *memDisk // the file storage of the machine's disk: streams and buckets that outlive a hub (LOG1.4 L6)
 }
@@ -151,11 +151,11 @@ func (f *Fake) Spawn() error {
 			return nil
 		}, sup)
 	}}}
-	doors := f.Doors // of the build that this hub is of
-	place := make(chan Build, 1)
+	pw := newProgramWatch(f.Doors, nil)
+	pw.Process = fakeProcess(1000 + f.spawns)
 	h.subs[adminAccount+" "+placeSubject] = []*sub{{fn: func(ask []byte) []byte {
-		b := doors.makesPlace(ask, place)
-		if len(place) > 0 { // the real one hands over; here the asker starts the next one
+		b := pw.asked(ask)
+		if pw.good != "" { // the real one hands over; here the asker starts the next one
 			f.mu.Lock()
 			f.standing = nil
 			f.mu.Unlock()
@@ -165,15 +165,24 @@ func (f *Fake) Spawn() error {
 	}}}
 	f.hubs = append(f.hubs, h)
 	if !f.Silent {
-		f.standing = &Standing{URL: h.url, Pid: 1000 + f.spawns, Admin: h.accounts.admin, Build: f.Doors.Mine()}
+		f.standing = &Standing{URL: h.url, Pid: 1000 + f.spawns, Admin: h.accounts.admin, Build: f.Doors.known()}
 	}
 	return nil
 }
 
-// Mine and Meets are the ones of the doors.
+// Mine, Ours and Stop are the ones of the doors.
 func (f *Fake) Mine() Build { return f.Doors.Mine() }
 
-func (f *Fake) Meets(o Build) Meeting { return f.Doors.Meets(o) }
+func (f *Fake) Ours(o Build) bool { return f.Doors.Ours(o) }
+
+func (f *Fake) Stop(pid int) bool { return f.Doors.Stop(pid) }
+
+// fakeProcess is a process with this number.
+type fakeProcess int
+
+func (p fakeProcess) Pid() int                                { return int(p) }
+func (fakeProcess) Exe() (string, error)                      { return "/bin/se", nil }
+func (fakeProcess) Detached(string, []string, []string) error { return nil }
 
 func (f *Fake) Dial(url, token string) (Conn, error) {
 	f.mu.Lock()

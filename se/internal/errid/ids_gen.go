@@ -163,7 +163,7 @@ const (
 	HubAgain known = "hub-004"
 	// HubAskInvalid: A request to the hub lacks a field that it needs.
 	HubAskInvalid known = "hub-018"
-	// HubBuildOther: The hub of this machine is of another build of SE than this program. Its answer can be wrong for this program, so it gives none.
+	// HubBuildOther: The hub is of another build of SE than this program. Its answer can be wrong for this program, so it gives none.
 	HubBuildOther known = "hub-081"
 	// HubClaimUnanswered: The hub did not count the users of a resource.
 	HubClaimUnanswered known = "hub-020"
@@ -227,6 +227,8 @@ const (
 	HubPortNone known = "hub-049"
 	// HubPortTaken: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work.
 	HubPortTaken known = "hub-048"
+	// HubProgramStays: The program file of SE is gone, or its hub does not start. The hub goes on with the build that it runs and checks each tool call as before.
+	HubProgramStays known = "hub-082"
 	// HubRegister: The hub gave no token for this workspace.
 	HubRegister known = "hub-011"
 	// HubReplyBroken: The programs of SE on the two sides of the hub do not read each other.
@@ -910,6 +912,7 @@ func Rules() []Entry {
 		{ID: HubModuleDown, Name: "hub.module.down", Level: "critical"},
 		{ID: HubAgain, Name: "hub.again", Level: "warning"},
 		{ID: ResolveLinkDirect, Name: "resolve.link.direct", Level: "info"},
+		{ID: HubProgramStays, Name: "hub.program.stays", Level: "warning"},
 		{ID: ItemsLinkMissing, Name: "items.link-missing", Level: "error"},
 		{ID: ItemsLinkAmbiguous, Name: "items.link-ambiguous", Level: "error"},
 		{ID: ItemsUnreadable, Name: "items.unreadable", Level: "error"},

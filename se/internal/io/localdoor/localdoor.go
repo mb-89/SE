@@ -152,7 +152,6 @@ type Door struct {
 	cfg    Config
 	routes map[string]Route
 	touch  func()
-	place  func(build string) bool
 	ending bool // each answer closes its connection
 }
 
@@ -172,10 +171,6 @@ func (d *Door) Handle(name string, r Route) {
 // Touch sets fn, which the door calls on each post that passes its checks: the hub's idle timer (H11).
 func (d *Door) Touch(fn func()) { d.mu.Lock(); d.touch = fn; d.mu.Unlock() }
 
-// Place sets fn, which says whether the hub makes place for the build of a sender (BuildHeader): the door then answers
-// nothing, and the hub of that build does.
-func (d *Door) Place(fn func(build string) bool) { d.mu.Lock(); d.place = fn; d.mu.Unlock() }
-
 // Alive is the path on which the door says that SE runs: a GET with no token gets 204. Its answer holds nothing, and
 // nobody's session is at work because of it, so it does not touch the idle timer.
 const Alive = "/alive"
@@ -185,7 +180,7 @@ const Alive = "/alive"
 // 404 for no route.
 func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d.mu.RLock()
-	cfg, touch, place := d.cfg, d.touch, d.place
+	cfg, touch := d.cfg, d.touch
 	d.mu.RUnlock()
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == Alive && r.Host == addr(cfg.Port):
@@ -222,10 +217,6 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no route "+name, http.StatusNotFound)
 		return
 	}
-	if b := r.Header.Get(BuildHeader); b != "" && place != nil && place(Unescape(b)) {
-		http.Error(w, "a newer build of SE takes over", http.StatusServiceUnavailable)
-		return
-	}
 	if touch != nil {
 		touch()
 	}
@@ -256,7 +247,6 @@ type Setup struct {
 	Rand       io.Reader // nil: crypto/rand
 	Routes     map[string]Route
 	Touch      func()
-	Place      func(build string) bool // Door.Place
 	// Again: this daemon takes the place of another one, so an isolated door keeps the port and token of its hook.json.
 	Again bool
 	// Refuse takes an error the daemon runs on with: a taken port, a broken hook.json. nil drops it.
@@ -316,7 +306,6 @@ func Open(s Setup) (stop func(), err error) {
 		d.Handle(name, r)
 	}
 	d.Touch(s.Touch)
-	d.Place(s.Place)
 	busy := &conns{}
 	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second, ConnState: busy.state}
 	served := make(chan struct{})
@@ -442,9 +431,9 @@ func (k *kept) Close() error {
 
 // OpenReal is Open on this machine: the user's config folder, and the TCP socket s on the loopback address. write is
 // Setup.Write.
-func OpenReal(env map[string]string, s *Socket, write func(string, []byte) error, routes map[string]Route, touch func(), place func(build string) bool, refuse func(*msg.Refusal)) (func(), error) {
+func OpenReal(env map[string]string, s *Socket, write func(string, []byte) error, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
 	home, _ := os.UserHomeDir()
 	return Open(Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write,
-		Listen: s.listen, Again: s.File != nil, Routes: routes, Touch: touch, Place: place,
+		Listen: s.listen, Again: s.File != nil, Routes: routes, Touch: touch,
 		Refuse: refuse})
 }

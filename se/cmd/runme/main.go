@@ -57,7 +57,7 @@ func environment() map[string]string {
 func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
 	home := sio.Home(env)
 	vc := vcs.At(dir)
-	install, top, own := home+"/.se", vc.Dir, own(env, home)
+	install, top, own := sio.InstallDir(env), vc.Dir, own(env, home)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	vc.Local = owned.Local
 	*opened = append(*opened, vc)

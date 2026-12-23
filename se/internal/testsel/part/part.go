@@ -41,7 +41,7 @@ func Disk(mem *files.Memory, env map[string]string, top string) sio.Files {
 	h := sio.Home(env)
 	owned := resolve.BuiltinTable()
 	return files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local,
-		Temp: TempDir(env), Install: h + "/.se", Home: h}, Clock: clock.Real{}, Memory: mem}
+		Temp: TempDir(env), Install: sio.InstallDir(env), Home: h}, Clock: clock.Real{}, Memory: mem}
 }
 
 // TempDir gives the folder of temporary files that env names, as the OS does: TMPDIR, TEMP or TMP, else /tmp.

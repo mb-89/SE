@@ -1,124 +1,58 @@
 package hub
 
-// One build at a time: a hub answers the programs of its own build only. An answer of another build can be wrong, as its
-// rules are others. Each side knows the other's build before the first ask: the standing file names the hub's, and each
-// register names the client's. When they differ, the build whose program file was written last goes first (Meets):
-//   - a newer program asks the hub to make place. The hub hands over to that program (handover.go), so no hook is lost;
-//   - an older program gets no answer. It never ends the hub of a newer build, so two builds at work do not end each
-//     other's hub in turn. The command of an older build runs with the program of the hub (Real.Instead).
+// A hub answers the programs of its own build only: the answer of another build can be wrong, as its rules are others. The
+// hub of a runtime folder belongs to one program file, and it leaves its place only for a new file at that same path
+// (program.go). The standing file names the build of the hub, so a client compares it before its first ask. A client of a
+// newer build asks for the place, and the ask names no program: the hub looks at its own path.
 
 import (
 	"encoding/json"
 	"errors"
 	"strconv"
-	"strings"
 
 	"se/internal/errid"
 	"se/internal/msg"
 )
 
-// Build is one build of SE on this machine.
+// Build is one build of SE.
 type Build struct {
-	Program string `json:"program"` // the path of its file
-	Stamp   string `json:"stamp"`   // of its file (programs.StampOf)
-	// ID is of what the file holds, so two copies of one build are one; "" when nobody asked for it.
+	Stamp string `json:"stamp"` // of its program file (programs.StampOf)
+	// ID is of what the file holds, so two installs of one build are one; "" when nobody asked for it.
 	ID string `json:"id,omitempty"`
 }
 
 // same says whether two programs are of one build.
 func (b Build) same(o Build) bool { return b.Stamp == o.Stamp || b.ID != "" && b.ID == o.ID }
 
-// after says whether the file of b was written after the one of o. Two that were written at once have an order too.
-func (b Build) after(o Build) bool {
-	if x, y := b.written(), o.written(); x != y {
-		return x > y
-	}
-	return b.Stamp+b.ID > o.Stamp+o.ID
-}
-
-// written gives the time in the stamp of b, in nanoseconds.
-func (b Build) written() int64 {
-	_, at, _ := strings.Cut(b.Stamp, " ")
-	n, _ := strconv.ParseInt(at, 10, 64)
-	return n
-}
-
-// Meeting is what a program finds when it meets another one of SE.
-type Meeting int
-
-const (
-	Same    Meeting = iota // one build
-	Older                  // the other one is older, or an SE that names no build
-	Newer                  // the other one is newer
-	Leaving                // the other one is newer, and its file is gone or another one: it ends soon
-)
-
 // Mine gives the build of this program, with no ID.
-func (d Doors) Mine() Build { return Build{Program: d.Path, Stamp: d.Runs} }
+func (d Doors) Mine() Build { return Build{Stamp: d.Runs} }
 
-// known gives b with its ID, which is read from the program. A program that ended has none.
-func (d Doors) known(b Build) Build {
-	if b.ID == "" && d.ID != nil {
-		b.ID = d.ID(b)
+// known is Mine with the ID, which the first ask reads from the program.
+func (d Doors) known() Build {
+	b := d.Mine()
+	if b.Stamp != "" && d.ID != nil {
+		b.ID = d.ID()
 	}
 	return b
 }
 
-// Meets gives what this program finds in another one of the build o. It opens a file only when the stamps differ. A program
-// with no stamp takes each build as its own (a test).
-func (d Doors) Meets(o Build) Meeting {
-	mine := d.Mine()
-	switch {
-	case mine.Stamp == "" || mine.same(o):
-		return Same
-	case o.Stamp == "":
-		return Older
-	}
-	if mine, o = d.known(mine), d.known(o); mine.same(o) {
-		return Same
-	}
-	switch {
-	case mine.after(o):
-		return Older
-	case d.StampOf != nil && d.StampOf(o.Program) != o.Stamp:
-		return Leaving
-	}
-	return Newer
+// Ours says whether a hub of the build o answers this program. The ID counts only when the stamps differ. A hub that names
+// no build is of an SE from before this rule: it answers only where nobody may end it (Stops).
+func (d Doors) Ours(o Build) bool {
+	return d.Runs == "" || d.Runs == o.Stamp || o.ID != "" && d.known().same(o) || o.Stamp == "" && d.Stops == nil
 }
 
-// placeSubject is the request, in the admin account, of a newer build that wants to run the hub.
+// Stop ends the hub with the process pid, of an SE from before this rule. false: it cannot.
+func (d Doors) Stop(pid int) bool { return d.Stops != nil && d.Stops(pid) }
+
+// placeSubject is the request, in the admin account, of a program that is of another build than the hub.
 const placeSubject = "hub.place"
-
-// Makes says whether this hub makes place for the build o, and tells it so on place.
-func (d Doors) Makes(o Build, place chan<- Build) bool {
-	if o.Program == "" || d.Meets(o) != Newer {
-		return false
-	}
-	select {
-	case place <- o:
-	default: // it leaves already
-	}
-	return true
-}
-
-// makesPlace answers the ask of a build on placeSubject.
-func (d Doors) makesPlace(ask []byte, place chan<- Build) []byte {
-	var o Build
-	if json.Unmarshal(ask, &o) != nil || o.Program == "" {
-		return refusedReply(refused(errid.HubAskInvalid, "the ask on "+placeSubject+" names no program",
-			`an ask {"program": "<the path of se>", "stamp": "<its size and time>"}`, "send the program"))
-	}
-	if !d.Makes(o, place) {
-		return refusedReply(otherBuild(d.Mine()))
-	}
-	return []byte("{}")
-}
 
 // errOld: the hub is of an SE that does not know the ask.
 var errOld = errors.New("the hub does not know how to make place")
 
-// askPlace asks the hub at admin to make place for the build mine. errOld: it cannot. Any other error of the connection
-// says that the hub leaves already.
+// askPlace asks the hub at admin to leave its place to the new file at its path, which mine must be. errOld: the hub does
+// not know the ask. nil: it leaves, or it tries the new file.
 func askPlace(admin Conn, mine Build) error {
 	b, err := admin.Request(placeSubject, mustJSON(mine), leaveWait)
 	if errors.Is(err, ErrNoResponders) {
@@ -131,60 +65,16 @@ func askPlace(admin Conn, mine Build) error {
 	return nil
 }
 
-// foreign answers the register ask of a program of another build with a refusal; nil: it is of this hub's build.
-func (d Doors) foreign(ask []byte) []byte {
-	var a struct {
-		Build Build `json:"build"`
-	}
-	_ = json.Unmarshal(ask, &a)
-	if d.Runs == "" || a.Build.same(d.Mine()) || a.Build.ID != "" && a.Build.ID == d.known(d.Mine()).ID {
-		return nil
-	}
-	return refusedReply(otherBuild(d.Mine()))
+// otherBuild is the refusal of a program that is not the new file at the path of the hub.
+func otherBuild() *msg.Refusal {
+	return refused(errid.HubBuildOther, "the hub is of another build of SE than this program",
+		"a hub answers the programs of its own build only, and leaves only for a new file at its own path",
+		"run the command again; if it is refused again, run RUNME setup install, or give this program a "+DirEnv+" of its own")
 }
 
-// otherBuild is the refusal of a program that is of another build than the hub.
-func otherBuild(hub Build) *msg.Refusal {
-	return refused(errid.HubBuildOther, "the hub is of another build of SE than this program: "+hub.Program,
-		"a hub answers the programs of its own build only",
-		"run the command again; if it is refused again, run "+hub.Program+", or RUNME setup install")
-}
-
-// stays is the refusal when a hub of another build does not leave its place.
+// stays is the refusal when the hub of another build does not leave its place.
 func stays(st Standing) *msg.Refusal {
-	return refused(errid.HubBuildOther, "the hub is of another build of SE than this program, and does not end",
-		"the hub of an older build makes place for a newer one",
-		"stop its process "+strconv.Itoa(st.Pid)+" or run RUNME setup install, then run the command again")
-}
-
-// placed is the end of a hub that makes place for the program of another build.
-type placed struct{ Build }
-
-func (p placed) Error() string { return "a newer build of SE takes over: " + p.Program }
-func (placed) Unwrap() error   { return ErrReplaced }
-
-// Next gives the program that takes the place of a hub that ended with err; own, unless a newer build asked for it.
-func Next(err error, own string) string {
-	if p := (placed{}); errors.As(err, &p) {
-		return p.Program
-	}
-	return own
-}
-
-// Instead gives the program that must do the work of this one, for the hub that stands is of a newer build. For none it
-// gives the standing file that it read, nil when there is none. A standing file that a crash left names no program.
-func (r Real) Instead() (*Standing, string) {
-	st, err := r.Standing()
-	if err != nil {
-		return nil, ""
-	}
-	if r.Meets(st.Build) != Newer || st.Build.Program == r.Path {
-		return &st, ""
-	}
-	c, err := r.Dial(st.URL, st.Admin)
-	if err != nil {
-		return &st, ""
-	}
-	c.Close()
-	return nil, st.Build.Program
+	return refused(errid.HubBuildOther, "the hub with the process "+strconv.Itoa(st.Pid)+" is of another build of SE and does not leave its place",
+		"the hub leaves its place when the hub of the new build starts",
+		"run the command again; if it is refused again, stop that process and run RUNME setup install")
 }

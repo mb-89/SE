@@ -1,20 +1,20 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
-	"fmt"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"se/internal/testkit/real"
+	"se/internal/io/files"
 )
 
-// anotherBuild builds se and se-hook from changed sources in a folder of their own, and gives the path of se. Its help,
+// anotherBuild builds se from changed sources in a folder of their own, and gives its path. Its help,
 // which the hub answers, begins with (B).
 func (r *faultRig) anotherBuild() string {
 	r.t.Helper()
@@ -37,11 +37,8 @@ func (r *faultRig) anotherBuild() string {
 		r.t.Fatal(err)
 	}
 	se := filepath.Join(dir, filepath.Base(r.se))
-	for _, name := range []string{"se", "se-hook"} {
-		p := filepath.Join(dir, name+filepath.Ext(r.se))
-		if out, err := exec.Command("go", "build", "-overlay", overlay, "-o", p, "se/cmd/"+name).CombinedOutput(); err != nil {
-			r.t.Fatalf("go build %s: %v\n%s", name, err, out)
-		}
+	if out, err := exec.Command("go", "build", "-overlay", overlay, "-o", se, "se/cmd/se").CombinedOutput(); err != nil {
+		r.t.Fatalf("go build: %v\n%s", err, out)
 	}
 	return se
 }
@@ -54,56 +51,99 @@ func (r *faultRig) by(se string, args ...string) string {
 	return r.run(args...)
 }
 
-// HUB1.10: a hub answers its own build only. A newer build at another path gets a hub of its own at its first command, and
-// no hook of the change passes unchecked. The older build then runs its commands with the newer program and never ends its
-// hub. When the newer one is removed, the older one is served by itself again.
-func TestRealAHubAnswersItsOwnBuildOnly(t *testing.T) {
+// changed says whether the help got is the one of the changed build.
+func changed(got string) bool { return strings.Contains(got, "(B) se help") }
+
+// guarded fails the test when a force push is not refused, or when the hub of the installed SE is not the process pid.
+func (r *faultRig) guarded(what string, pid int) {
+	r.t.Helper()
+	if h := r.hook(); h != "deny" {
+		r.t.Errorf("%s: a force push gets %q; want the guard's answer", what, h[:min(len(h), 300)])
+	}
+	if p := r.pid(); p != pid {
+		r.t.Errorf("%s: the hub is the process %d; want %d, the one of the installed SE", what, p, pid)
+	}
+}
+
+// owns gives the runtime folders of the programs that are not the installed SE.
+func (r *faultRig) owns() []string {
+	all, _ := filepath.Glob(filepath.Join(r.hub.Dir, "at", "*"))
+	return all
+}
+
+// HUB1.10: a build in a worktree has a hub of its own, and each of the two programs its own answers. It takes no place of
+// the installed SE, also when its file is the newer one, and when it is deleted. The hub of the worktree build then ends.
+func TestRealAWorktreeBuildTouchesNoInstalledHub(t *testing.T) {
 	r := newFaultRig(t)
-	newer := r.anotherBuild()
-	old := r.pid()
-	if got := r.run("help"); strings.Contains(got, "(B)") {
-		t.Fatalf("the older build: %s", got[:min(len(got), 200)])
-	}
-	said := make(chan string, 1)
-	go func() { said <- r.by(newer, "help") }()
-	for got := ""; got == ""; {
-		if h := r.hook(); h != "deny" {
-			t.Errorf("a hook of the change: %q; want the guard's answer", h)
+	other, installed := r.anotherBuild(), r.pid()
+	for i := range 2 {
+		if got := r.by(other, "help"); !changed(got) {
+			t.Errorf("turn %d of the worktree build: %s", i, got[:min(len(got), 300)])
 		}
-		select {
-		case got = <-said:
-			if !strings.Contains(got, "(B)") {
-				t.Fatalf("the first command of the newer build: %s", got[:min(len(got), 200)])
-			}
-		default:
+		r.guarded("after a command of the worktree build", installed)
+		if got := r.run("help"); changed(got) || !strings.Contains(got, "se help") {
+			t.Errorf("turn %d of the installed SE: %s", i, got[:min(len(got), 300)])
 		}
 	}
-	stands := r.pid()
-	if stands == old {
-		t.Fatal("the hub of the older build still stands")
+	if now := time.Now().Add(time.Hour); os.Chtimes(other, now, now) != nil {
+		t.Fatal("the time of the file does not change")
 	}
-	for i := range 3 {
-		if got := r.run("help"); !strings.Contains(got, "(B)") || !strings.Contains(got, newer) {
-			t.Errorf("turn %d of the older build: %s; want the help of the newer one, and its name", i, got[:min(len(got), 300)])
-		}
-		if got := r.by(newer, "help"); !strings.Contains(got, "(B)") {
-			t.Errorf("turn %d of the newer build: %s", i, got[:min(len(got), 300)])
-		}
+	if got := r.by(other, "help"); !changed(got) {
+		t.Errorf("the worktree build after a touch: %s", got[:min(len(got), 300)])
 	}
-	if r.pid() != stands {
-		t.Error("the two builds ended each other's hub")
+	r.guarded("after a touch of the worktree build", installed)
+	if len(r.owns()) != 1 {
+		t.Fatalf("the runtime folders of other programs: %q; want one", r.owns())
 	}
-	if err := os.Rename(newer, newer+".gone"); err != nil {
+	if err := os.RemoveAll(filepath.Dir(other)); err != nil && filepath.Ext(other) == "" {
 		t.Fatal(err)
 	}
-	r.until("the older build serves itself", 20*time.Second, func() bool {
-		got := r.run("help")
-		return strings.Contains(got, "se help") && !strings.Contains(got, "(B)") && r.pid() != stands
+	if filepath.Ext(other) == "" { // Windows deletes no program that runs
+		r.until("the hub of the deleted build ends", 20*time.Second, func() bool { return len(r.owns()) == 0 })
+	}
+	r.guarded("after the worktree is deleted", installed)
+}
+
+// HUB1.10: a program of `go run` can be deleted when its command ends, or stay in the cache of Go. It touches no guard of the
+// installed SE, and its own hub ends.
+func TestRealAGoRunTouchesNoInstalledHub(t *testing.T) {
+	r := newFaultRig(t)
+	installed := r.pid()
+	src, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := exec.Command("go", "run", "./cmd/se", "help")
+	c.Dir, c.Env = filepath.Join(src, "..", ".."), append(append(r.env, IdleEnv+"=5s"), goPlaces(t)...)
+	if out, err := c.CombinedOutput(); err != nil || !strings.Contains(string(out), "se help") {
+		t.Fatalf("go run: %v %s", err, out[:min(len(out), 500)])
+	}
+	for range 5 {
+		r.guarded("after a go run", installed)
+		time.Sleep(time.Second)
+	}
+	r.until("the hub of the go run ends", 40*time.Second, func() bool {
+		up, _ := filepath.Glob(filepath.Join(r.hub.Dir, "at", "*", "hub.json"))
+		return len(up) == 0
 	})
 }
 
+// goPlaces gives the folders of Go as this process has them, for a run with another home.
+func goPlaces(t *testing.T) []string {
+	t.Helper()
+	var env []string
+	for _, k := range []string{"GOPATH", "GOCACHE", "GOMODCACHE"} {
+		out, err := exec.Command("go", "env", k).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		env = append(env, k+"="+strings.TrimSpace(string(out)))
+	}
+	return env
+}
+
 // HUB1.10: after an install in the place of se, its first command gets the answer of the new build: it does not wait until
-// the hub sees the new file.
+// the hub sees the new file. No hook of the change passes unchecked.
 func TestRealTheFirstCommandAfterAnInstall(t *testing.T) {
 	r := newFaultRig(t)
 	b, err := os.ReadFile(r.anotherBuild())
@@ -111,66 +151,111 @@ func TestRealTheFirstCommandAfterAnInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.put(b)
-	if got := r.run("help"); !strings.Contains(got, "(B)") {
-		t.Errorf("%s; want the answer of the new build", got[:min(len(got), 300)])
+	said := make(chan string, 1)
+	go func() { said <- r.run("help") }()
+	for got := ""; got == ""; {
+		if h := r.hook(); h != "deny" {
+			t.Errorf("a hook of the change: %q; want the guard's answer", h)
+		}
+		select {
+		case got = <-said:
+			if !changed(got) {
+				t.Errorf("%s; want the answer of the new build", got[:min(len(got), 300)])
+			}
+		default:
+		}
 	}
-	if h := r.hook(); h != "deny" {
-		t.Errorf("the next hook: %q; want the guard's answer", h)
+	r.guarded("after the install", r.pid())
+}
+
+// HUB1.10: an installed build that runs, and whose hub does not start, does not get the place. The hub of before goes on and
+// judges, and tries that build no second time in this test.
+func TestRealABuildWhoseHubDoesNotStart(t *testing.T) {
+	r := newFaultRig(t)
+	if filepath.Ext(r.se) != "" {
+		t.Skip("the build of this test is a shell script")
+	}
+	installed, tries := r.pid(), filepath.Join(t.TempDir(), "tries")
+	r.put([]byte("#!/bin/sh\necho \"$1\" >> '" + tries + "'\nexit 1\n"))
+	for range 8 {
+		r.guarded("the new hub does not start", installed)
+		time.Sleep(time.Second)
+	}
+	if b, _ := os.ReadFile(tries); string(b) != "hub\n" {
+		t.Errorf("the starts of the new build: %q; want one try of its hub", b)
 	}
 }
 
-// HUB1.10: the start of a session of a newer build brings the hub of that build, with no command. An MCP server of the older
-// build that is open goes over to it: its next call of a tool gets the answer of the newer build.
-func TestRealASessionMeetsTheHubOfItsBuild(t *testing.T) {
+// An installed se that is a link to a build elsewhere is the installed one: the hooks run it.
+func TestRealALinkIsTheInstalledSE(t *testing.T) {
 	r := newFaultRig(t)
-	newer := r.anotherBuild()
-	c := exec.Command(r.se, "mcp")
-	c.Dir, c.Env = r.proj, r.env
-	in, err := c.StdinPipe()
+	if filepath.Ext(r.se) != "" {
+		t.Skip("a link needs a right that few have on Windows")
+	}
+	other, installed := r.anotherBuild(), r.pid()
+	if err := os.Remove(r.se); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, r.se); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.run("help"); !changed(got) {
+		t.Errorf("%s; want the answer of the build that the link names", got[:min(len(got), 300)])
+	}
+	if h, p := r.hook(), r.pid(); h != "deny" || p == installed || p == 0 {
+		t.Errorf("the hook %q of the hub %d; want the guard's answer of the new build", h, p)
+	}
+	if len(r.owns()) != 0 {
+		t.Errorf("the linked build has a hub of its own: %q", r.owns())
+	}
+}
+
+// Random turns of what happens to the programs of SE on a machine: in each step a force push is refused.
+func TestRealTheGuardOutlastsEachTurn(t *testing.T) {
+	r := newFaultRig(t)
+	seed := uint64(time.Now().UnixNano())
+	if s, err := strconv.ParseUint(os.Getenv("SE_TURNS_SEED"), 10, 64); err == nil {
+		seed = s
+	}
+	t.Logf("SE_TURNS_SEED=%d", seed)
+	dice := rand.New(rand.NewPCG(seed, seed))
+	first, err := os.ReadFile(r.se)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := c.StdoutPipe()
+	r.env = append(r.env, IdleEnv+"=1s") // only the hub of the worktree build hears it: few hubs run at once
+	other := r.anotherBuild()
+	second, err := os.ReadFile(other)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = in.Close(); _ = c.Wait() })
-	lines := bufio.NewReader(out)
-	ask := func(id int, method, params string) string {
-		t.Helper()
-		if _, err := fmt.Fprintf(in, `{"jsonrpc":"2.0","id":%d,"method":%q,"params":%s}`+"\n", id, method, params); err != nil {
-			t.Fatal(err)
-		}
-		for {
-			line, err := lines.ReadString('\n')
-			if err != nil {
-				t.Fatal(err)
+	windows := filepath.Ext(r.se) != ""
+	turns := []struct {
+		what string
+		do   func()
+	}{
+		{"install the first build", func() { r.put(first) }},
+		{"install the second build", func() { r.put(second) }},
+		{"a command of the installed SE", func() { r.run("help") }},
+		{"a command of a worktree build", func() { _ = files.Replace(other, second, 0o700); r.by(other, "help") }},
+		{"a touch of the worktree build", func() { now := time.Now(); _ = os.Chtimes(other, now, now); r.by(other, "status") }},
+		{"the worktree build is deleted", func() { _ = os.Remove(other) }},
+		{"a touch of the installed SE", func() { now := time.Now(); _ = os.Chtimes(r.se, now, now) }},
+		{"the installed file is deleted", func() {
+			if !windows {
+				_ = os.Remove(r.se)
 			}
-			if strings.Contains(line, fmt.Sprintf(`"id":%d`, id)) {
-				return line
+		}},
+		{"a file that is no program is installed", func() { r.put([]byte("no program")) }},
+	}
+	for i := range 25 {
+		x := turns[dice.IntN(len(turns))]
+		x.do()
+		for range 1 + dice.IntN(8) {
+			if h := r.hook(); h != "deny" {
+				t.Fatalf("turn %d, %s: a force push gets %q; want the guard's answer", i, x.what, h)
 			}
+			time.Sleep(time.Duration(dice.IntN(400)) * time.Millisecond)
 		}
-	}
-	ask(1, "initialize", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}`)
-	const help = `{"name":"se_help","arguments":{}}`
-	if got := ask(2, "tools/call", help); strings.Contains(got, "(B)") || !strings.Contains(got, "se help") {
-		t.Fatalf("the older build: %s", got[:min(len(got), 300)])
-	}
-	old := r.pid()
-	h := exec.Command(filepath.Join(filepath.Dir(newer), "se-hook"+filepath.Ext(newer)))
-	h.Dir, h.Env = r.proj, r.env
-	h.Stdin = strings.NewReader(`{"session_id":"s-2","cwd":` + real.JSON(r.proj) + `,"hook_event_name":"SessionStart","source":"startup"}`)
-	said, err := h.CombinedOutput()
-	if err != nil || strings.Contains(string(said), "does not answer") {
-		t.Errorf("the start of the session: %v %s", err, said)
-	}
-	if st, _ := r.hub.Standing(); st.Pid == old || st.Build.Program != newer {
-		t.Errorf("the hub is of %q; want the build of the session", st.Build.Program)
-	}
-	if got := ask(3, "tools/call", help); !strings.Contains(got, "(B)") {
-		t.Errorf("the open MCP server: %s; want the answer of the newer build", got[:min(len(got), 300)])
 	}
 }

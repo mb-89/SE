@@ -31,8 +31,8 @@ func TestAnOpenSessionGetsTheServerOfTheNewSE(t *testing.T) {
 	stamp.Store("a")
 	stopped := make(chan string, 3)
 	var programs atomic.Int32
-	f := Follow{Runs: "a", Now: func() (string, string) { return stamp.Load().(string), "/bin/se" }, Every: 5 * time.Millisecond, Clock: clock.Real{},
-		Start: func(_ string, in io.Reader, out io.Writer) error {
+	f := Follow{Runs: "a", Stamp: func() string { return stamp.Load().(string) }, Every: 5 * time.Millisecond, Clock: clock.Real{},
+		Start: func(in io.Reader, out io.Writer) error {
 			n := programs.Add(1)
 			if n == 2 {
 				return errors.New("it does not start")

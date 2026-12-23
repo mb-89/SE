@@ -78,36 +78,6 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
-// HUB1.10: the start of a session of a newer build gets no answer of this hub, which makes place for it. A sender with a
-// wrong token does not reach that: the hub would start the program that it names.
-func TestTheDoorMakesPlaceForANewerBuild(t *testing.T) {
-	d, asked := door(t), []string{}
-	d.Place(func(build string) bool { asked = append(asked, build); return build == "newer" })
-	for _, x := range []struct {
-		build, token string
-		code, asks   int
-	}{
-		{"newer", strings.Repeat("ab", 32), 503, 1},
-		{"older", strings.Repeat("ab", 32), 200, 1},
-		{"", strings.Repeat("ab", 32), 200, 0},
-		{"newer", strings.Repeat("cd", 32), 401, 0},
-	} {
-		asked = nil
-		r := httptest.NewRequest(http.MethodPost, "/hook/claude", strings.NewReader("{}"))
-		r.Host = "127.0.0.1:27190"
-		r.Header.Set("Authorization", "Bearer "+x.token)
-		r.Header.Set("Content-Type", "application/json")
-		if x.build != "" {
-			r.Header.Set(BuildHeader, x.build)
-		}
-		w := httptest.NewRecorder()
-		d.ServeHTTP(w, r)
-		if w.Code != x.code || len(asked) != x.asks {
-			t.Errorf("%+v: HTTP %d, asked %v", x, w.Code, asked)
-		}
-	}
-}
-
 // The band asks the door whether SE runs (AB5.4): a GET with no token gets an empty 204, from the door's own Host only.
 // It is no use of SE, so it does not touch the idle timer: a session that stands open would keep the hub up for ever.
 func TestTheDoorSaysThatSERuns(t *testing.T) {

@@ -64,7 +64,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer unlock()
-	mine := d.known(d.Mine())
+	mine := d.known()
 	b, _ := files.Read(bookFile)
 	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), imported: map[string]bool{}}
 	// JetStream keeps the values in memory and the records (the log, the local notes) on disk (HUB1.5, LOG1.4 L5). The
@@ -143,7 +143,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	var fwd atomic.Pointer[forward] // the parts of the module host
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
-		URL: s.ClientURL(), Locks: dir, Read: d.read, Runs: d.Runs,
+		URL: s.ClientURL(), Locks: dir, Read: d.read,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
 		Gone: func(name string) {
 			if f := fwd.Load(); f != nil && name == module.HostName {
@@ -189,9 +189,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
 	if _, err := (natsConn{nc: nc}).answerEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
-		if other := d.foreign(ask); other != nil {
-			return other
-		}
 		reply := ph.register(ask)
 		if reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
@@ -218,11 +215,16 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}); err != nil {
 		return err
 	}
-	place := d.Place
-	if place == nil {
-		place = make(chan Build, 1)
-	}
-	if _, err := (natsConn{nc: nc}).Subscribe(placeSubject, func(ask []byte) []byte { return d.makesPlace(ask, place) }); err != nil {
+	pw := newProgramWatch(d, func(why string) { // a new install replaces the program: this daemon stops (HUB1.10)
+		f := faultFinding(string(errid.HubProgramStays), ModuleName, "warning", why+"; the hub goes on with the build that it runs")
+		f.Expectation, f.Remedy = "the program file of SE starts its hub", "run RUNME setup install"
+		if why == "" {
+			ph.clear(f.ID)
+		} else {
+			ph.finding(f)
+		}
+	})
+	if _, err := (natsConn{nc: nc}).Subscribe(placeSubject, pw.asked); err != nil {
 		return err
 	}
 	if err := nc.Flush(); err != nil {
@@ -288,13 +290,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
-	pw := newProgramWatch(d.Runs, d.Program, d.Gone) // a new install replaces the program: this daemon stops (HUB1.10)
 	for {
 		select {
 		case <-done:
 			return nil
-		case b := <-place:
-			return placed{b}
+		case <-pw.tried:
+			if stop, err := pw.check(); stop {
+				return err
+			}
 		case s := <-ph.again:
 			broken = append(broken, s)
 		case <-c.After(tick):

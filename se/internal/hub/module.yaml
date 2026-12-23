@@ -483,10 +483,15 @@ errors:
     fixed: the part that answers cannot go on
   - id: hub-081
     name: hub.build.other
-    description: The hub of this machine is of another build of SE than this program. Its answer can be wrong for this program, so it gives none.
+    description: The hub is of another build of SE than this program. Its answer can be wrong for this program, so it gives none.
     remedy: run the command again; if it is refused again, run RUNME setup install
     level: error
     fixed: the part that answers cannot go on
+  - id: hub-082
+    name: hub.program.stays
+    description: The program file of SE is gone, or its hub does not start. The hub goes on with the build that it runs and checks each tool call as before.
+    remedy: run RUNME setup install
+    level: warning
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"

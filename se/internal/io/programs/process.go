@@ -45,14 +45,14 @@ func (p Process) Stamp() string {
 	return StampOf(exe)
 }
 
-// StampOf gives the size and the change time of the file at path, which a new install changes (HUB1.10); "" when
+// StampOf gives the size, the change time and the number of the file at path, which a new install changes (HUB1.10); "" when
 // the file is gone or cannot be read.
 func StampOf(path string) string {
 	fi, err := os.Stat(path)
 	if err != nil {
 		return ""
 	}
-	return fmt.Sprintf("%d %d", fi.Size(), fi.ModTime().UnixNano())
+	return fmt.Sprintf("%d %d %d", fi.Size(), fi.ModTime().UnixNano(), inode(fi))
 }
 
 // Detached starts exe so that it outlives this process. It runs in the temp folder, not in the folder of the caller: that

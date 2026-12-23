@@ -24,7 +24,7 @@ func realSys() Sys {
 			env[k] = v
 		}
 	}
-	for _, k := range []string{NameEnv, VersionEnv, TokenEnv, URLEnv, LocksEnv, BuildEnv} {
+	for _, k := range []string{NameEnv, VersionEnv, TokenEnv, URLEnv, LocksEnv} {
 		p.Forget(k)
 	}
 	return Sys{Env: env, TryLock: p.TryLock, Dial: dial, Pid: p.Pid()}
@@ -91,13 +91,7 @@ func (e *natsEnds) Request(subject string, data []byte, timeout time.Duration) (
 	return m.Data, nil
 }
 
-// MainHost is the main of the real module host, of the build with the stamp runs: RunHost on the real machine (MOD1.9.2). A
-// new install can take the program file between the start of the hub and this one: then it leaves the place, as a copy too
-// many does, and that hub ends soon.
-func MainHost(parts map[string]Part, names []string, runs string, orphan func(stand []byte)) int {
-	s := realSys()
-	if hub := s.Env[BuildEnv]; hub != "" && hub != runs {
-		return ExitHeld
-	}
-	return RunHost(s, parts, names, orphan)
+// MainHost is the main of the real module host: RunHost on the real machine (MOD1.9.2).
+func MainHost(parts map[string]Part, names []string, orphan func(stand []byte)) int {
+	return RunHost(realSys(), parts, names, orphan)
 }

@@ -213,7 +213,7 @@ func identify(ev sio.Event, env map[string]string, fs start.Reader) sio.Answer {
 	if ev.Kind != "session-start" || source(ev) == "compact" || start.BarShows(ev.Dialect, env, fs) {
 		return a
 	}
-	id := start.Identify(releases.This, sio.Home(env)+"/.se", fs)
+	id := start.Identify(releases.This, sio.InstallDir(env), fs)
 	a.Notice, a.Context = id.Notice, id.Context
 	return a
 }

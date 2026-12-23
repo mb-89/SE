@@ -55,7 +55,6 @@ type World struct {
 	Spawn      func() error           // starts the hub daemon, detached
 	Direct     func(in []byte) string // the answer of a program of its own to the event in
 	Shell      func() error           // puts se on the PATH of the agent's shell, as the daemon does at a start; nil: nothing does
-	Build      func() string          // the build of SE that starts the session (BuildHeader); nil: the hub is not asked for it
 	Clock      sio.Clock
 }
 
@@ -81,10 +80,6 @@ const (
 	EnvFileHeader    = "X-SE-Env-File"
 )
 
-// BuildHeader carries the build of the se beside the forwarder at a session start, as hub.Build in JSON: a hub of an older
-// build makes place before the session begins. No other hook has it: the harness sends those itself.
-const BuildHeader = "X-SE-Build"
-
 // Headers maps each header to the variable it carries.
 func Headers() map[string]string {
 	return map[string]string{RoleHeader: "SE_ROLE", PackageHeader: "SE_PACKAGE", EntrypointHeader: "CLAUDE_CODE_ENTRYPOINT",
@@ -102,7 +97,7 @@ func Forward(w World, in []byte) string {
 		case errors.Is(err, errNoConfig) && w.Env[HubDirEnv] == "": // a daemon would open no door
 			return withNotice(direct(w, in), NoDoor)
 		case errors.As(err, &slow) && slow.Timeout(): // the hub hangs: another one could not start
-		case errors.Is(err, errBusy) || w.Spawn() == nil: // busy: the next hub comes by itself
+		case w.Spawn() == nil:
 			// Nothing starts the daemon but this: start it, and give it a moment, so the session's first message
 			// still names SE. A failed start passes too: the next SessionStart tries again.
 			for end := w.Clock.Now().Add(StartWait); err != nil && w.Clock.Now().Before(end); {
@@ -183,9 +178,6 @@ func ask(w World, in []byte) ([]byte, error) {
 	}
 	url := "http://127.0.0.1:" + strconv.Itoa(c.Port) + "/hook/" + w.Harness
 	if isStart(in) {
-		if w.Build != nil {
-			h.Set(BuildHeader, escape(w.Build()))
-		}
 		if err := w.Alive(url); err != nil {
 			return nil, err
 		}
@@ -232,9 +224,6 @@ func newClient(wait time.Duration) *http.Client {
 		DialContext: (&net.Dialer{Timeout: wait}).DialContext}}
 }
 
-// errBusy: the hub makes place for a newer build.
-var errBusy = errors.New("the hub makes place for another one")
-
 // post is the real post with the client: a reply other than 200 is no answer.
 func post(client *http.Client, url string, hdr http.Header, body []byte) ([]byte, error) {
 	r, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
@@ -247,9 +236,6 @@ func post(client *http.Client, url string, hdr http.Header, body []byte) ([]byte
 		return nil, err
 	}
 	defer res.Body.Close()
-	if res.StatusCode == http.StatusServiceUnavailable {
-		return nil, errBusy
-	}
 	if res.StatusCode != http.StatusOK {
 		return nil, errors.New("the door replied " + res.Status)
 	}
