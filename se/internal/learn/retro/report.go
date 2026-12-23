@@ -609,7 +609,7 @@ func anything(r Report) string {
 	for _, m := range r.Missing {
 		s += " Missing: " + m.What + "."
 	}
-	return s + "\n\nThe answer is **Nothing else**, unless you write more on the issue."
+	return s + "\n\nThe answer is **Nothing else**, unless you write more."
 }
 
 // sources names what the run read, with its counts. A source with count 0 is left out.

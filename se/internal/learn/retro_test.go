@@ -526,10 +526,10 @@ func TestAnAnswerFromTheIssue(t *testing.T) {
 		t.Fatalf("%d %+v %v", n, ds, err)
 	}
 	body, said := retro.Rows(1, ds), []retro.Said{{URL: "https://x/1", Body: "1 yes, in " + "/root/a", At: c.Now()}}
-	if out, page, err := Decide(x, body, nil); err == nil || !strings.Contains(err.Error(), "no answer of the person") || page != "" || len(out) != 0 {
+	if out, page, err := Decide(x, retro.ByPerson, body, nil); err == nil || !strings.Contains(err.Error(), "no answer of the person") || page != "" || len(out) != 0 {
 		t.Errorf("nobody answered: %+v %q %v", out, page, err)
 	}
-	out, page, err := Decide(x, body, said)
+	out, page, err := Decide(x, retro.ByPerson, body, said)
 	if err != nil || len(out) != 1 || out[0].Text != "Blessed." || out[0].Refusal != nil || page == "" {
 		t.Fatalf("an answer: %+v %v", out, err)
 	}
@@ -546,7 +546,7 @@ func TestAnAnswerFromTheIssue(t *testing.T) {
 	if r := mustRetro(t, x, Ask{}); r.Report.Number != 2 || !strings.Contains(r.Text, "blessed: retro-1/decision-01, the texts\nthe chosen option: Two: none") {
 		t.Errorf("the next retro: %d %q", r.Report.Number, r.Text)
 	}
-	if out, _, err := Decide(x, body, said); err == nil {
+	if out, _, err := Decide(x, retro.ByPerson, body, said); err == nil {
 		t.Errorf("an answer to the older retro: %+v %v", out, err)
 	}
 	if _, err := g.CommitEmpty("build it", sio.Trailers{{Key: retro.Trailer, Value: "retro-1/decision-01"}}); err != nil {
