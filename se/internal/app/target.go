@@ -51,7 +51,11 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if refused != nil {
 			return *refused
 		}
-		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID, state.Ending{Late: late, Said: said, Own: ownTerminal(x, t)}))))
+		code, err := codeOf(x, s)
+		if err != nil {
+			return cli.Fail(errid.StateRead, "cannot read the code of the project ("+err.Error()+")", "se "+s.ID+" again")
+		}
+		a := done(checked(x, passed(x, s, code, state.CommitStep(x, s.ID, state.Ending{Late: late, Said: said, Own: ownTerminal(x, t)}))))
 		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
 			v := handIn(x, s, st.Flow, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
@@ -132,15 +136,31 @@ func holdText(s state.Step) string {
 }
 
 // passed closes the findings of the tests with no pass when the step s ended and its end needs green tests: the test
-// command of the project just ran, and they passed.
-func passed(x sio.IO, s state.Step, a cli.Answer) cli.Answer {
-	if a.Kind != cli.Done || !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" }) {
+// command of the project just ran, and they passed. code is the hash of the code before it ran.
+func passed(x sio.IO, s state.Step, code string, a cli.Answer) cli.Answer {
+	if a.Kind != cli.Done || !needsGreen(s) {
 		return a
 	}
-	if err := testsel.AllPass(x); err != nil {
+	switch moved, err := testsel.AllPass(x, code); {
+	case err != nil:
 		return a.Warn("cannot close the findings of the tests ("+err.Error()+")", "se test")
+	case moved != nil:
+		return a.Warn(moved.Cause, moved.Remedy+": se test --all")
 	}
 	return a
+}
+
+// needsGreen says whether the end of the step runs the tests, and needs them to pass.
+func needsGreen(s state.Step) bool {
+	return slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" })
+}
+
+// codeOf gives the hash of the code for passed; "" for a step that runs no tests.
+func codeOf(x sio.IO, s state.Step) (string, error) {
+	if !needsGreen(s) {
+		return "", nil
+	}
+	return testsel.Code(x)
 }
 
 // namedFindings is how many findings the answer of a step names.
