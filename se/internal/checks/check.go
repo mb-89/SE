@@ -538,6 +538,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
 		{id: ErrRule, reads: isGo, find: errShape, tree: true},
+		{id: noLinkRule, reads: testsLink, find: testLinks, places: byText},
 	}
 }
 
@@ -561,7 +562,7 @@ func levels() map[string]string {
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
 		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",
 		"tst-004": "error", "tst-005": "info",
-		"step.output-says": "error", ErrRule: "error", ExampleRule: "warning"}
+		"step.output-says": "error", noLinkRule: "error", ErrRule: "error", ExampleRule: "warning"}
 }
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the

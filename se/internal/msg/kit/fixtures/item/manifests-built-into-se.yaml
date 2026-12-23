@@ -705,6 +705,11 @@
         topic: tst-005
       - kind: rule
         see:
+          - cfg get
+        text: No test makes a link, symbolic or hard, because Windows gives a normal user no right to make a symbolic one. A finding names the file, the line and the call. Copy the file, or use a stand-in.
+        topic: tst-006
+      - kind: rule
+        see:
           - release
         text: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
         topic: boundary.import
@@ -1097,7 +1102,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 8cde0be259ab
+  hash: b3286ba2f3c8
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
