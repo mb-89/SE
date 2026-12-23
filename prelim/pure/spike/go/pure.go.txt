@@ -1,0 +1,143 @@
+// Package pure keeps the answers of pure functions, so that a process computes each one once. A function is pure when its
+// answer rests on its arguments and on what is built into SE alone: no door, no clock, no lock, no write to an argument.
+//
+// The line //se:pure over a function declares it. `gopure -declared` reads the declarations from the code, refuses one that
+// does not hold, and asks for one on each function that goes into Keep. Whether a declared function is kept is a second
+// question, which a measurement answers (se/internal/pure/README): most are cheaper than their key.
+package pure
+
+import (
+	"fmt"
+	"hash/maphash"
+	"math/bits"
+	"reflect"
+	"sync"
+	"sync/atomic"
+	"testing"
+)
+
+// Keep gives f with each answer kept by its argument, also an error: a pure function gives the same one again. It serves
+// many goroutines, and f runs once per argument. All callers get one answer, which nobody may change: in a test, the hits
+// 1, 2, 4, 8 and so on compare it with the first one, and panic when somebody wrote into it. A panic of f comes again at each
+// call. A K that holds a pointer is no key: what it points to may change (gopure refuses it). An f that asks itself for the
+// same argument waits for ever. After most answers it forgets all and starts again: the hub runs for days.
+func Keep[K comparable, V any](f func(K) (V, error)) func(K) (V, error) {
+	return KeepBy(func(k K) K { return k }, f)
+}
+
+// KeepBy is Keep for an argument that is no key by itself, such as files: key gives a digest of all of it.
+func KeepBy[A any, K comparable, V any](key func(A) K, f func(A) (V, error)) func(A) (V, error) {
+	var all sync.Map
+	var held atomic.Int64
+	return func(a A) (V, error) {
+		c, was := all.LoadOrStore(key(a), &answer[V]{})
+		if !was && held.Add(1) > most {
+			held.Store(0)
+			all.Clear()
+		}
+		x := c.(*answer[V])
+		x.once.Do(func() {
+			defer func() { x.panicked = recover() }()
+			x.v, x.err = f(a)
+			if testing.Testing() {
+				x.seed = maphash.MakeSeed()
+				x.was = digest(x.seed, x.v)
+			}
+		})
+		if x.panicked != nil {
+			panic(x.panicked)
+		}
+		if testing.Testing() {
+			x.look()
+		}
+		return x.v, x.err
+	}
+}
+
+// most is how many answers one Keep holds.
+const most = 64
+
+type answer[V any] struct {
+	once     sync.Once
+	v        V
+	err      error
+	panicked any
+	seed     maphash.Seed
+	was      uint64
+	mu       sync.Mutex
+	hits     uint
+}
+
+// look compares the answer with the first one, at the hits that are a power of two. A change stays in the answer, so a
+// later look finds it too.
+func (x *answer[V]) look() {
+	x.mu.Lock()
+	x.hits++
+	now := bits.OnesCount(x.hits) == 1
+	x.mu.Unlock()
+	if now && digest(x.seed, x.v) != x.was {
+		panic(fmt.Sprintf("a caller wrote into a kept answer of type %T; expected: callers only read it; remedy: copy it before the change (gopure lists the functions that write into an argument)", x.v))
+	}
+}
+
+// digest gives a hash of all that v holds, with what its pointers point to.
+func digest(seed maphash.Seed, v any) uint64 {
+	var h maphash.Hash
+	h.SetSeed(seed)
+	walk(&h, seed, reflect.ValueOf(v), map[uintptr]bool{})
+	return h.Sum64()
+}
+
+func walk(h *maphash.Hash, seed maphash.Seed, v reflect.Value, seen map[uintptr]bool) {
+	fmt.Fprint(h, v.Kind(), ":")
+	switch v.Kind() {
+	case reflect.Bool:
+		fmt.Fprint(h, v.Bool())
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		fmt.Fprint(h, v.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		fmt.Fprint(h, v.Uint())
+	case reflect.Float32, reflect.Float64:
+		fmt.Fprint(h, v.Float())
+	case reflect.String:
+		fmt.Fprint(h, v.Len(), ":")
+		_, _ = h.WriteString(v.String())
+	case reflect.Pointer:
+		if v.IsNil() || seen[v.Pointer()] {
+			return
+		}
+		seen[v.Pointer()] = true
+		walk(h, seed, v.Elem(), seen)
+	case reflect.Interface:
+		if !v.IsNil() {
+			fmt.Fprint(h, v.Elem().Type())
+			walk(h, seed, v.Elem(), seen)
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			walk(h, seed, v.Field(i), seen)
+		}
+	case reflect.Slice:
+		fmt.Fprint(h, v.IsNil(), v.Len(), ":")
+		for i := range v.Slice(0, v.Cap()).Len() { // to its capacity: two callers that append write into the same memory
+			walk(h, seed, v.Slice(0, v.Cap()).Index(i), seen)
+		}
+	case reflect.Func, reflect.Chan, reflect.UnsafePointer:
+		fmt.Fprint(h, v.Pointer())
+	case reflect.Array:
+		fmt.Fprint(h, v.Len(), ":")
+		for i := range v.Len() {
+			walk(h, seed, v.Index(i), seen)
+		}
+	case reflect.Map: // in no order: the sum of the hashes of its entries
+		var sum uint64
+		for _, k := range v.MapKeys() {
+			var e maphash.Hash
+			e.SetSeed(seed)
+			walk(&e, seed, k, seen)
+			walk(&e, seed, v.MapIndex(k), seen)
+			sum += e.Sum64()
+		}
+		fmt.Fprint(h, v.IsNil(), v.Len(), ":", sum)
+	}
+}

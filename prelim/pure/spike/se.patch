@@ -1,0 +1,425 @@
+diff --git a/se/internal/process/model.go b/se/internal/process/model.go
+index 02a85c0c7..c67ed3644 100644
+--- a/se/internal/process/model.go
++++ b/se/internal/process/model.go
+@@ -24,6 +24,7 @@ import (
+ 
+ 	"se/internal/errid"
+ 	"se/internal/msg"
++	"se/internal/pure"
+ 	processfiles "se/process"
+ )
+ 
+@@ -119,7 +120,32 @@ func Load(fsys fs.FS) (*Model, []msg.Finding) {
+ 	if fs != nil {
+ 		return &Model{}, fs
+ 	}
+-	return load(files)
++	l, _ := loads(files)
++	return l.m, slices.Clone(l.fs)
++}
++
++// loaded is the answer of load as one value.
++type loaded struct {
++	m  *Model
++	fs []msg.Finding
++}
++
++var loads = pure.KeepBy(keyOf, loadKept)
++
++//se:pure
++func loadKept(files []file) (loaded, error) {
++	m, fs := load(files)
++	return loaded{m, fs}, nil
++}
++
++//se:pure
++func keyOf(files []file) string {
++	h := sha256.New()
++	for _, f := range files {
++		fmt.Fprintf(h, "%s %d\n", f.name, len(f.src))
++		h.Write(f.src)
++	}
++	return string(h.Sum(nil))
+ }
+ 
+ // read gives the process files, or the finding why they cannot be read.
+diff --git a/se/internal/process/steps.go b/se/internal/process/steps.go
+index 770ca1164..b15912fb4 100644
+--- a/se/internal/process/steps.go
++++ b/se/internal/process/steps.go
+@@ -128,6 +128,7 @@ func Installed(size string) (*Model, []msg.Finding) {
+ 	}
+ 	m, fs := Load(files)
+ 	if o, ofs := Load(other); !hasError(fs) && !hasError(ofs) {
++		m = &Model{uses: m.Uses()} // a copy: every caller of Load has the same model
+ 		knowsStepsOf(m, o)
+ 	}
+ 	return m, fs
+diff --git a/se/internal/pure/pure.go b/se/internal/pure/pure.go
+new file mode 100644
+index 000000000..c96416bec
+--- /dev/null
++++ b/se/internal/pure/pure.go
+@@ -0,0 +1,143 @@
++// Package pure keeps the answers of pure functions, so that a process computes each one once. A function is pure when its
++// answer rests on its arguments and on what is built into SE alone: no door, no clock, no lock, no write to an argument.
++//
++// The line //se:pure over a function declares it. `gopure -declared` reads the declarations from the code, refuses one that
++// does not hold, and asks for one on each function that goes into Keep. Whether a declared function is kept is a second
++// question, which a measurement answers (se/internal/pure/README): most are cheaper than their key.
++package pure
++
++import (
++	"fmt"
++	"hash/maphash"
++	"math/bits"
++	"reflect"
++	"sync"
++	"sync/atomic"
++	"testing"
++)
++
++// Keep gives f with each answer kept by its argument, also an error: a pure function gives the same one again. It serves
++// many goroutines, and f runs once per argument. All callers get one answer, which nobody may change: in a test, the hits
++// 1, 2, 4, 8 and so on compare it with the first one, and panic when somebody wrote into it. A panic of f comes again at each
++// call. A K that holds a pointer is no key: what it points to may change (gopure refuses it). An f that asks itself for the
++// same argument waits for ever. After most answers it forgets all and starts again: the hub runs for days.
++func Keep[K comparable, V any](f func(K) (V, error)) func(K) (V, error) {
++	return KeepBy(func(k K) K { return k }, f)
++}
++
++// KeepBy is Keep for an argument that is no key by itself, such as files: key gives a digest of all of it.
++func KeepBy[A any, K comparable, V any](key func(A) K, f func(A) (V, error)) func(A) (V, error) {
++	var all sync.Map
++	var held atomic.Int64
++	return func(a A) (V, error) {
++		c, was := all.LoadOrStore(key(a), &answer[V]{})
++		if !was && held.Add(1) > most {
++			held.Store(0)
++			all.Clear()
++		}
++		x := c.(*answer[V])
++		x.once.Do(func() {
++			defer func() { x.panicked = recover() }()
++			x.v, x.err = f(a)
++			if testing.Testing() {
++				x.seed = maphash.MakeSeed()
++				x.was = digest(x.seed, x.v)
++			}
++		})
++		if x.panicked != nil {
++			panic(x.panicked)
++		}
++		if testing.Testing() {
++			x.look()
++		}
++		return x.v, x.err
++	}
++}
++
++// most is how many answers one Keep holds.
++const most = 64
++
++type answer[V any] struct {
++	once     sync.Once
++	v        V
++	err      error
++	panicked any
++	seed     maphash.Seed
++	was      uint64
++	mu       sync.Mutex
++	hits     uint
++}
++
++// look compares the answer with the first one, at the hits that are a power of two. A change stays in the answer, so a
++// later look finds it too.
++func (x *answer[V]) look() {
++	x.mu.Lock()
++	x.hits++
++	now := bits.OnesCount(x.hits) == 1
++	x.mu.Unlock()
++	if now && digest(x.seed, x.v) != x.was {
++		panic(fmt.Sprintf("a caller wrote into a kept answer of type %T; expected: callers only read it; remedy: copy it before the change (gopure lists the functions that write into an argument)", x.v))
++	}
++}
++
++// digest gives a hash of all that v holds, with what its pointers point to.
++func digest(seed maphash.Seed, v any) uint64 {
++	var h maphash.Hash
++	h.SetSeed(seed)
++	walk(&h, seed, reflect.ValueOf(v), map[uintptr]bool{})
++	return h.Sum64()
++}
++
++func walk(h *maphash.Hash, seed maphash.Seed, v reflect.Value, seen map[uintptr]bool) {
++	fmt.Fprint(h, v.Kind(), ":")
++	switch v.Kind() {
++	case reflect.Bool:
++		fmt.Fprint(h, v.Bool())
++	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
++		fmt.Fprint(h, v.Int())
++	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
++		fmt.Fprint(h, v.Uint())
++	case reflect.Float32, reflect.Float64:
++		fmt.Fprint(h, v.Float())
++	case reflect.String:
++		fmt.Fprint(h, v.Len(), ":")
++		_, _ = h.WriteString(v.String())
++	case reflect.Pointer:
++		if v.IsNil() || seen[v.Pointer()] {
++			return
++		}
++		seen[v.Pointer()] = true
++		walk(h, seed, v.Elem(), seen)
++	case reflect.Interface:
++		if !v.IsNil() {
++			fmt.Fprint(h, v.Elem().Type())
++			walk(h, seed, v.Elem(), seen)
++		}
++	case reflect.Struct:
++		for i := range v.NumField() {
++			walk(h, seed, v.Field(i), seen)
++		}
++	case reflect.Slice:
++		fmt.Fprint(h, v.IsNil(), v.Len(), ":")
++		for i := range v.Slice(0, v.Cap()).Len() { // to its capacity: two callers that append write into the same memory
++			walk(h, seed, v.Slice(0, v.Cap()).Index(i), seen)
++		}
++	case reflect.Func, reflect.Chan, reflect.UnsafePointer:
++		fmt.Fprint(h, v.Pointer())
++	case reflect.Array:
++		fmt.Fprint(h, v.Len(), ":")
++		for i := range v.Len() {
++			walk(h, seed, v.Index(i), seen)
++		}
++	case reflect.Map: // in no order: the sum of the hashes of its entries
++		var sum uint64
++		for _, k := range v.MapKeys() {
++			var e maphash.Hash
++			e.SetSeed(seed)
++			walk(&e, seed, k, seen)
++			walk(&e, seed, v.MapIndex(k), seen)
++			sum += e.Sum64()
++		}
++		fmt.Fprint(h, v.IsNil(), v.Len(), ":", sum)
++	}
++}
+diff --git a/se/internal/pure/pure_test.go b/se/internal/pure/pure_test.go
+new file mode 100644
+index 000000000..7780e599e
+--- /dev/null
++++ b/se/internal/pure/pure_test.go
+@@ -0,0 +1,94 @@
++package pure
++
++import (
++	"errors"
++	"fmt"
++	"strings"
++	"sync"
++	"sync/atomic"
++	"testing"
++)
++
++func TestManyCallersComputeOnce(t *testing.T) {
++	var runs atomic.Int64
++	f := Keep(func(s string) ([]string, error) { runs.Add(1); return strings.Fields(s), nil })
++	var wg sync.WaitGroup
++	for range 50 {
++		wg.Go(func() { _, _ = f("a b") })
++	}
++	wg.Wait()
++	if runs.Load() != 1 {
++		t.Fatalf("the body ran %d times", runs.Load())
++	}
++}
++
++func TestAnErrorIsKept(t *testing.T) {
++	runs := 0
++	f := Keep(func(int) (int, error) { runs++; return 0, errors.New("no") })
++	for range 3 {
++		if _, err := f(1); err == nil {
++			t.Fatal("no error")
++		}
++	}
++	if runs != 1 {
++		t.Fatalf("the body ran %d times", runs)
++	}
++}
++
++func TestACallerThatWritesIsFound(t *testing.T) {
++	type deep struct{ m map[string]*[]int }
++	f := Keep(func(string) (deep, error) { return deep{map[string]*[]int{"x": {1, 2}}}, nil })
++	d, _ := f("k")
++	(*d.m["x"])[1] = 9
++	defer func() {
++		if r := recover(); r == nil || !strings.Contains(r.(string), "wrote into a kept answer") {
++			t.Fatalf("not found: %v", r)
++		}
++	}()
++	_, _ = f("k")
++}
++
++// Two callers that append to a kept list with room write into the same memory.
++func TestAnAppendIntoTheRoomOfAKeptListIsFound(t *testing.T) {
++	f := Keep(func(string) ([]string, error) { return append(make([]string, 0, 4), "a"), nil })
++	l, _ := f("k")
++	_ = append(l, "mine")
++	defer func() {
++		if recover() == nil {
++			t.Fatal("not found")
++		}
++	}()
++	_, _ = f("k")
++}
++
++func TestAPanicComesAgain(t *testing.T) {
++	f := Keep(func(s string) (byte, error) { return s[3], nil })
++	for range 2 {
++		func() {
++			defer func() {
++				if r := recover(); r == nil || strings.Contains(fmt.Sprint(r), "kept answer") {
++					t.Fatalf("got %v, want the panic of f", r)
++				}
++			}()
++			_, _ = f("")
++		}()
++	}
++}
++
++func TestItForgetsAfterMost(t *testing.T) {
++	runs := 0
++	f := Keep(func(int) (int, error) { runs++; return 0, nil })
++	for i := range most + 1 {
++		_, _ = f(i)
++	}
++	if _, _ = f(0); runs != most+2 {
++		t.Fatalf("the body ran %d times", runs)
++	}
++}
++
++func BenchmarkHit(b *testing.B) {
++	f := Keep(func(s string) (int, error) { return len(s), nil })
++	for b.Loop() {
++		_, _ = f("a key of some length")
++	}
++}
+diff --git a/se/internal/resolve/manifest.go b/se/internal/resolve/manifest.go
+index be5a37e9d..6bd17fa35 100644
+--- a/se/internal/resolve/manifest.go
++++ b/se/internal/resolve/manifest.go
+@@ -12,6 +12,7 @@ import (
+ 	"bytes"
+ 	"cmp"
+ 	"crypto/sha256"
++	"embed"
+ 	"encoding/hex"
+ 	"encoding/json"
+ 	"errors"
+@@ -28,6 +29,7 @@ import (
+ 	"se/internal/api"
+ 	"se/internal/errid"
+ 	"se/internal/msg"
++	"se/internal/pure"
+ )
+ 
+ // Template is the template of a manifest.
+@@ -370,7 +372,22 @@ func Answers(p string, data []byte) ([]string, error) {
+ //
+ // Load is for the manifests built into SE, so it leaves out the rules of #Module: a start of SE does not pay for them.
+ // TestBuiltinManifestsMeetTheRules holds each of those files to the rules. A project's manifest goes through a Checker.
++//
++// It loads the manifests built into SE once per process: they do not change. Callers read them.
+ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
++	if b, ok := fsys.(embed.FS); ok && b == se.Modules() {
++		ms, err := builtin(root)
++		return slices.Clone(ms), err
++	}
++	return load(fsys, root)
++}
++
++var builtin = pure.Keep(loadBuiltin)
++
++//se:pure
++func loadBuiltin(root string) ([]*Manifest, error) { return load(se.Modules(), root) }
++
++func load(fsys fs.FS, root string) ([]*Manifest, error) {
+ 	names := Files(fsys)
+ 	var ms []*Manifest
+ 	var errs []error
+@@ -456,7 +473,7 @@ func Items(ms []*Manifest) []*msg.Item {
+ 		c := *m
+ 		c.Commands = orEmpty(c.Commands)
+ 		c.Parameters = orEmpty(c.Parameters)
+-		c.Sentinel = orEmpty(c.Sentinel)
++		c.Sentinel = orEmpty(slices.Clone(c.Sentinel))
+ 		for i := range c.Sentinel {
+ 			c.Sentinel[i].Match = orEmpty(c.Sentinel[i].Match)
+ 		}
+diff --git a/se/internal/testkit/hubkit/hubkit.go b/se/internal/testkit/hubkit/hubkit.go
+index b99563a97..3ece23e66 100644
+--- a/se/internal/testkit/hubkit/hubkit.go
++++ b/se/internal/testkit/hubkit/hubkit.go
+@@ -474,7 +474,7 @@ func (h *Hub) AskRaw(name string, data []byte) ([]msg.Message, error) {
+ // Contracts gives the contracts built into se, or fails t.
+ func Contracts(t kit.T) hub.Contracts {
+ 	t.Helper()
+-	c, err := hub.Embedded()
++	c, err := contracts()
+ 	if err != nil {
+ 		t.Fatalf("hubkit: %v", err)
+ 	}
+@@ -514,3 +514,6 @@ func ModuleRoot(t kit.T) string {
+ 	t.Fatalf("hubkit: no go.mod above the working folder")
+ 	return ""
+ }
++
++// contracts gives the contracts of SE, compiled once for the tests of a package: a checker is an object with a lock, no value.
++var contracts = sync.OnceValues(hub.Embedded)
+diff --git a/se/internal/testkit/toolcall/toolcall.go b/se/internal/testkit/toolcall/toolcall.go
+index 0156a029b..850688e26 100644
+--- a/se/internal/testkit/toolcall/toolcall.go
++++ b/se/internal/testkit/toolcall/toolcall.go
+@@ -5,6 +5,7 @@ package toolcall
+ import (
+ 	"encoding/json"
+ 	"strings"
++	"sync"
+ 	"testing"
+ 	"time"
+ 
+@@ -34,7 +35,7 @@ func (h bus) Close()                             {}
+ // and the lines of the sentinel's log (its kind and its text).
+ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log []string) {
+ 	t.Helper()
+-	c, err := hub.Embedded()
++	c, err := contracts()
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -134,3 +135,6 @@ func Answer(t testing.TB, x sio.IO, ev sio.Event) (cli.Answer, []string) {
+ 	}
+ 	return a, log
+ }
++
++// contracts gives the contracts of SE, compiled once for the tests of a package: a checker is an object with a lock, no value.
++var contracts = sync.OnceValues(hub.Embedded)
+diff --git a/se/modules.go b/se/modules.go
+index 41f7c0162..2a7ffafbe 100644
+--- a/se/modules.go
++++ b/se/modules.go
+@@ -5,7 +5,6 @@ package se
+ 
+ import (
+ 	"embed"
+-	"io/fs"
+ )
+ 
+ // modules holds each element's module.yaml and its agent files (MOD1.7). The pattern names no module.
+@@ -14,4 +13,4 @@ import (
+ var modules embed.FS
+ 
+ // Modules gives the module files, at their paths below the module root se/.
+-func Modules() fs.FS { return modules }
++func Modules() embed.FS { return modules }

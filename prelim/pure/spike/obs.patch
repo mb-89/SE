@@ -1,0 +1,1412 @@
+diff --git a/src/obs/adapter.py b/src/obs/adapter.py
+index ebb8431..5b5a605 100644
+--- a/src/obs/adapter.py
++++ b/src/obs/adapter.py
+@@ -4,7 +4,7 @@ import json
+ import re
+ from collections.abc import Callable
+ from dataclasses import dataclass
+-from functools import cache
++from obs.pure import PROCESS, pure
+ from pathlib import Path
+ 
+ from jsonschema import Draft202012Validator
+@@ -97,7 +97,7 @@ def load_adapter(name: str) -> dict[str, object]:
+     return manifest
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _manifest_validator() -> Draft202012Validator:
+     """adapter.schema.json's validator, checked against its meta-schema and compiled once per process."""
+     schema = json.loads(ADAPTER_SCHEMA_PATH.read_text(encoding="utf-8"))
+diff --git a/src/obs/authoring_skill.py b/src/obs/authoring_skill.py
+index 5c0bb79..07e31ab 100644
+--- a/src/obs/authoring_skill.py
++++ b/src/obs/authoring_skill.py
+@@ -20,6 +20,8 @@ from typing import Mapping, Sequence
+ 
+ import yaml
+ 
++from obs import yaml_text
++
+ from obs.capabilities import build_capability_reference
+ from obs.output import write_output
+ 
+@@ -111,7 +113,7 @@ def build_skill(notes: Path, coverage: Path | None = None) -> dict[str, str]:
+     examples = {}
+     for path in sorted(notes.glob("*.md")):
+         text = path.read_text(encoding="utf-8")
+-        frontmatter = yaml.safe_load(text.split("---", 2)[1])
++        frontmatter = yaml_text.load(text.split("---", 2)[1])
+         if frontmatter.get("kind") == "capability":
+             examples[frontmatter["capability"]["id"]] = note_examples(text)
+     return skill_files(reference, examples)
+diff --git a/src/obs/block_fields.py b/src/obs/block_fields.py
+index ae25c1a..9623c8a 100644
+--- a/src/obs/block_fields.py
++++ b/src/obs/block_fields.py
+@@ -16,6 +16,9 @@ from typing import Any, Iterator
+ from markdown_it.token import Token
+ import yaml
+ 
++from obs import yaml_text
++from obs.pure import pure
++
+ from obs.node_ids import CONTAINERS, IDENTIFIED, _alone
+ from obs.note import parser
+ 
+@@ -40,13 +43,14 @@ class FieldLineError(ValueError):
+         self.key, self.line, self.problem, self.remedy = key, line, problem, remedy
+ 
+ 
++@pure
+ def scalar(text: str | None) -> object:
+     """A field line's value: None for an empty one (unset), else the YAML scalar the text is, or the
+     text itself where YAML reads it as no single scalar."""
+     if text is None or not text.strip():
+         return None
+     try:
+-        value = yaml.safe_load(text)
++        value = yaml_text.load(text)
+     except (yaml.YAMLError, ValueError):
+         return text
+     if isinstance(value, (datetime.date, datetime.time)):
+diff --git a/src/obs/capabilities.py b/src/obs/capabilities.py
+index 820f0b7..c19b6fb 100644
+--- a/src/obs/capabilities.py
++++ b/src/obs/capabilities.py
+@@ -4,16 +4,17 @@ import json
+ import re
+ from pathlib import Path
+ from typing import Sequence
+-import yaml
++
++from obs import yaml_text
+ 
+ from obs.output import write_output
++from obs.pure import PROCESS, pure
+ 
+ 
+-def _frontmatter(path: Path) -> dict[str, object]:
+-    source = path.read_text(encoding="utf-8")
++def _frontmatter(path: str, source: str) -> dict[str, object]:
+     if not source.startswith("---\n"):
+         raise ValueError(f"Capability note has no frontmatter: {path}")
+-    loaded = yaml.safe_load(source.split("---", 2)[1])
++    loaded = yaml_text.load(source.split("---", 2)[1])
+     if not isinstance(loaded, dict):
+         raise ValueError(f"Capability frontmatter is not a mapping: {path}")
+     return loaded
+@@ -21,9 +22,19 @@ def _frontmatter(path: Path) -> dict[str, object]:
+ 
+ def build_capability_reference(notes_root: Path, coverage: Path | None = None,
+                                references: Sequence[Path] = ()) -> dict[str, object]:
++    """The capability reference of the notes in ``notes_root``: the files are read here, and ``_reference`` makes the value."""
++    def read(path: Path) -> str:
++        return path.read_text(encoding="utf-8")
++
++    return _reference(tuple((str(path), read(path)) for path in sorted(notes_root.glob("*.md"))),
++                      read(coverage) if coverage else None, tuple(map(read, references)))
++
++
++@pure(keep=PROCESS)
++def _reference(notes: tuple[tuple[str, str], ...], coverage: str | None, references: tuple[str, ...]) -> dict[str, object]:
+     capabilities = []
+-    for path in sorted(notes_root.glob("*.md")):
+-        frontmatter = _frontmatter(path)
++    for path, source in notes:
++        frontmatter = _frontmatter(path, source)
+         if frontmatter.get("kind") != "capability":
+             continue
+         value = frontmatter["capability"]
+@@ -35,14 +46,14 @@ def build_capability_reference(notes_root: Path, coverage: Path | None = None,
+         raise ValueError("Capability identifiers must be unique.")
+     external = {
+         item["id"] for reference in references
+-        for item in json.loads(reference.read_text(encoding="utf-8"))["capabilities"]
++        for item in json.loads(reference)["capabilities"]
+     }
+     missing = sorted({dependency for item in capabilities for dependency in item["dependsOn"]
+                       if dependency not in identifiers | external})
+     if missing:
+         raise ValueError(f"Capability dependencies do not exist: {', '.join(missing)}")
+     if coverage is not None:
+-        sections = json.loads(coverage.read_text(encoding="utf-8"))["sections"]
++        sections = json.loads(coverage)["sections"]
+         expected = {name for name, kind in sections.items() if kind == "input"}
+         actual = {item["source"].removesuffix("]]" ).split("#", 1)[1] for item in capabilities}
+         if expected != actual:
+@@ -50,7 +61,8 @@ def build_capability_reference(notes_root: Path, coverage: Path | None = None,
+     return {"schemaVersion": 1, "capabilities": capabilities}
+ 
+ 
+-def _dependency_id(value: object, path: Path) -> str:
++@pure
++def _dependency_id(value: object, path: str) -> str:
+     match = re.fullmatch(r"\[\[[^\]]*/([a-z][a-z0-9-]*)\]\]", str(value))
+     if match is None:
+         raise ValueError(f"Capability dependency is not a note link: {path}")
+diff --git a/src/obs/comments.py b/src/obs/comments.py
+index 35b01d5..e5f6406 100644
+--- a/src/obs/comments.py
++++ b/src/obs/comments.py
+@@ -9,7 +9,7 @@ overlay format.
+ import json
+ import re
+ from datetime import datetime
+-from functools import cache
++from obs.pure import PROCESS, pure
+ from pathlib import Path
+ from typing import Any, Iterator
+ 
+@@ -57,12 +57,12 @@ def _unnamed(model: dict[str, Any], names: list[str]) -> Iterator[tuple[str, dic
+                 yield f"{kind}[{index}].{_NAME[kind]}", entry, entry[_NAME[kind]]
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _validator() -> Draft202012Validator:
+     return Draft202012Validator(_SCHEMA)
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _returned() -> Draft202012Validator:
+     """A returned copy's comments: the resolved shape (``$defs/resolved``), which an adapter hands back."""
+     return Draft202012Validator({"$defs": _SCHEMA["$defs"], "$ref": "#/$defs/resolved"})
+diff --git a/src/obs/diagram.py b/src/obs/diagram.py
+index b61c672..e283d37 100644
+--- a/src/obs/diagram.py
++++ b/src/obs/diagram.py
+@@ -20,6 +20,7 @@ every host. Only a character that font lacks, such as a CJK one or an emoji, is
+ from __future__ import annotations
+ 
+ import atexit
++import functools
+ import hashlib
+ import json
+ import queue
+@@ -27,7 +28,7 @@ import re
+ import shutil
+ import threading
+ from dataclasses import dataclass
+-from functools import cache
++from obs.pure import RUNS, pure
+ from importlib.resources import files
+ from pathlib import Path
+ from typing import Callable
+@@ -328,6 +329,7 @@ _CONTENT_TYPES = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/
+ XLINK = "http://www.w3.org/1999/xlink"
+ 
+ 
++@pure
+ def _declare_xlink(svg: str) -> str:
+     """The SVG with the xlink prefix declared on its root where it uses the prefix undeclared, as
+     Mermaid's markup of a ``click`` link does (an ``xlink:href`` it serializes as HTML)."""
+@@ -336,8 +338,7 @@ def _declare_xlink(svg: str) -> str:
+     return f'<svg xmlns:xlink="{XLINK}"{svg[4:]}'
+ 
+ 
+-@cache
+-def render(kind: str, text: str) -> str:
++def _render(kind: str, text: str) -> str:
+     """The SVG markup of the diagram ``text`` of ``kind`` (a key of ``RENDERERS``)."""
+     renderer = RENDERERS[kind]
+     name = "diagram-" + hashlib.sha256(f"{kind}\n{text}".encode("utf-8")).hexdigest()[:12]
+@@ -365,3 +366,19 @@ def render(kind: str, text: str) -> str:
+                            "Rebuild the obs package, whose build installs the renderers from "
+                            "src/obs/diagrams/package-lock.json")
+     return svg
++
++
++_kept = pure(keep=RUNS, tool=True, rests_on=("diagrams/package-lock.json",))(_render)
++_NOT_PURE = re.compile(r"gantt|%")
++"""Text whose drawing holds the day it is drawn: Mermaid's gantt has a line for today, and PlantUML has functions
++such as %date(). No later run may take such a drawing."""
++
++
++@functools.cache
++def _in_this_process(kind: str, text: str) -> str:
++    return _render(kind, text)
++
++
++@functools.wraps(_render)
++def render(kind: str, text: str) -> str:
++    return (_in_this_process if _NOT_PURE.search(text) else _kept)(kind, text)
+diff --git a/src/obs/document.py b/src/obs/document.py
+index 074eb18..4faa202 100644
+--- a/src/obs/document.py
++++ b/src/obs/document.py
+@@ -5,7 +5,7 @@ import subprocess
+ import sys
+ import tempfile
+ from contextlib import ExitStack
+-from functools import cache
++from obs.pure import PROCESS, pure
+ from pathlib import Path
+ from typing import Sequence
+ 
+@@ -102,7 +102,7 @@ def read_answers(path: Path) -> list[dict[str, object]]:
+     return answers["verdicts"]
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _answers_validator() -> Draft202012Validator:
+     """answers.schema.json's validator, compiled once per process."""
+     return Draft202012Validator(json.loads(ANSWERS_SCHEMA_PATH.read_text(encoding="utf-8")))
+@@ -148,7 +148,7 @@ def read_capability_reference(path: Path) -> dict[str, object]:
+     return reference
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def document_validators() -> tuple[Draft202012Validator, dict[str, Draft202012Validator]]:
+     """document.schema.json's validator and one per figure body kind ($defs/figureBodies), compiled
+     once per process, with figure.schema.json, answers.schema.json, comments.schema.json, sync.schema.json
+diff --git a/src/obs/equations.py b/src/obs/equations.py
+index c9425aa..a6f71fe 100644
+--- a/src/obs/equations.py
++++ b/src/obs/equations.py
+@@ -9,12 +9,14 @@ from __future__ import annotations
+ import json
+ import math
+ import re
+-from functools import cache
++from obs.pure import PROCESS, RUNS, pure
+ from pathlib import Path
+ 
+ import pint
+ import sympy
+ import yaml
++
++from obs import yaml_text
+ from jsonschema import Draft202012Validator
+ from sympy.core.function import AppliedUndef
+ from sympy.parsing.sympy_parser import convert_equals_signs, parse_expr, standard_transformations
+@@ -57,7 +59,7 @@ def read(content: object, _media_type: str | None = None) -> dict[str, object]:
+     field = "source" if isinstance(content, bytes) else "content"
+     if isinstance(content, bytes):
+         try:
+-            content = yaml.safe_load(content.decode("utf-8"))
++            content = yaml_text.load(content.decode("utf-8"))
+         except (UnicodeDecodeError, yaml.YAMLError) as error:
+             raise FigureContentError("source", f"is not YAML or JSON: {error}", f"Write the file as YAML{SEE}") from error
+     error = schema_error(list(_validator().iter_errors(content)), "", OWNER, field=field)
+@@ -69,7 +71,7 @@ def read(content: object, _media_type: str | None = None) -> dict[str, object]:
+     return content
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _validator() -> Draft202012Validator:
+     schema = json.loads(Path(__file__).with_name("input.schema.json").read_text(encoding="utf-8"))
+     return Draft202012Validator({"$ref": "#/$defs/equationFigure", "$defs": schema["$defs"]})
+@@ -301,6 +303,7 @@ class _Unsupported(ValueError):
+     """An expression the tree has no node for, such as a Piecewise solution."""
+ 
+ 
++@pure
+ def _combine(left: dict[str, float], right: dict[str, float], power: float) -> dict[str, float]:
+     result = dict(left)
+     for name, exponent in right.items():
+@@ -349,12 +352,23 @@ def resolve(content: dict[str, object], context: FigureContext) -> dict[str, obj
+         "equations": [{"source": source, "lhs": figure.tree(equation.lhs), "rhs": figure.tree(equation.rhs)}
+                       for source, equation in equations],
+         "variables": variables, "unknowns": unknowns,
+-        "solution": (_differential if differential else _algebraic)(figure, [eq for _, eq in equations], unknowns,
+-                                                                    variables, shown["sweep"]),
++        "solution": _solution(json.dumps(content["variables"]), tuple(sources), tuple(unknowns), json.dumps(variables),
++                              shown["sweep"], differential, context.field),
+         "plot": shown,
+     }
+ 
+ 
++@pure(keep=RUNS)
++def _solution(content: str, sources: tuple[str, ...], unknowns: tuple[str, ...], variables: str, sweep: str,
++              differential: bool, field: str) -> dict[str, object]:
++    """The solution of a figure whose equations and variables are checked, as SymPy finds it. ``content``
++    is the figure's variables and ``variables`` the resolved ones, each as JSON."""
++    figure = _Figure({"variables": json.loads(content)}, FigureContext(field, None, lambda _: "", None, ""))
++    parsed = [figure.parse(source, "") for source in sources]
++    equations = [item if isinstance(item, sympy.Eq) else sympy.Eq(item, 0, evaluate=False) for item in parsed]
++    return (_differential if differential else _algebraic)(figure, equations, list(unknowns), json.loads(variables), sweep)
++
++
+ def _exact(figure: _Figure, expression: sympy.Expr, variables: dict, unknowns: list[str],
+            sweep: str) -> tuple[dict[str, object], list[dict[str, object]]]:
+     """An exact solution's tree, piecewise where a denominator vanishes inside a variable's range, with
+diff --git a/src/obs/figure.py b/src/obs/figure.py
+index 743a37a..7309560 100644
+--- a/src/obs/figure.py
++++ b/src/obs/figure.py
+@@ -2,7 +2,7 @@
+ import base64
+ from dataclasses import dataclass
+ from datetime import date
+-from functools import cache
++from obs.pure import PROCESS, pure
+ import json
+ from pathlib import Path
+ from typing import Callable
+@@ -12,6 +12,8 @@ from jsonschema import Draft202012Validator
+ from referencing import Registry, Resource
+ import yaml
+ 
++from obs import yaml_text
++
+ from obs import diagram
+ from obs.input import schema_error
+ 
+@@ -99,7 +101,7 @@ def _json(content: object) -> object:
+         raise FigureContentError("source", f"is not JSON: {error}", "Write the file as JSON") from error
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _figure_validator(definition: str | None = None) -> Draft202012Validator:
+     """figure.schema.json's validator: of the FigureDescriptor, or of one of its ``$defs``."""
+     schema = json.loads(FIGURE_SCHEMA_PATH.read_text(encoding="utf-8"))
+@@ -176,7 +178,7 @@ SHORT_WORDS = 5
+ """The most words an option's short name has (input-model, Pugh decision figures)."""
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _document_validator(definition: str) -> Draft202012Validator:
+     """A validator of one ``$defs`` entry of document.schema.json that refers to no other file."""
+     schema = json.loads(Path(__file__).with_name("document.schema.json").read_text(encoding="utf-8"))
+@@ -191,7 +193,7 @@ def _pugh(content: object, _media_type: str | None) -> dict[str, object]:
+     matrix = content
+     if isinstance(content, (bytes, str)):
+         try:
+-            matrix = yaml.safe_load(content)
++            matrix = yaml_text.load(content)
+         except yaml.YAMLError as error:
+             raise FigureContentError(field, f"is not valid YAML: {error}".replace("\n", " "),
+                                      f"Write the matrix as a YAML mapping; see {PUGH}") from error
+@@ -290,7 +292,7 @@ TIMELINE_LANES = 8
+ """The most lanes a timeline has (input-model, Timeline figures)."""
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def figure_registry() -> Registry:
+     """The core schemas a figure body's schema refers to, by file name: figure.schema.json and
+     input.schema.json."""
+@@ -299,14 +301,14 @@ def figure_registry() -> Registry:
+         for path in (FIGURE_SCHEMA_PATH, INPUT_SCHEMA_PATH))
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _timeline_validator() -> Draft202012Validator:
+     schema = json.loads(Path(__file__).with_name("document.schema.json").read_text(encoding="utf-8"))
+     return Draft202012Validator({"$schema": schema["$schema"], "$defs": schema["$defs"],
+                                  "$ref": "#/$defs/figureBodies/timeline"}, registry=figure_registry())
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _tones() -> tuple[str, ...]:
+     """The tones of input.schema.json's ``$defs/tone``, the one tone vocabulary."""
+     return tuple(json.loads(INPUT_SCHEMA_PATH.read_text(encoding="utf-8"))["$defs"]["tone"]["enum"])
+@@ -328,7 +330,7 @@ def _timeline(content: object, _media_type: str | None) -> dict[str, object]:
+     field = "source" if isinstance(content, bytes) else "content"
+     if isinstance(content, bytes):
+         try:
+-            content = yaml.safe_load(content.decode("utf-8"))
++            content = yaml_text.load(content.decode("utf-8"))
+         except (UnicodeDecodeError, yaml.YAMLError) as error:
+             raise FigureContentError(field, f"is not YAML or JSON: {error}".replace("\n", " "),
+                                      f"Write the content as a YAML mapping; see {TIMELINE}") from error
+diff --git a/src/obs/figure_lint.py b/src/obs/figure_lint.py
+index e7a8942..9cc4cd5 100644
+--- a/src/obs/figure_lint.py
++++ b/src/obs/figure_lint.py
+@@ -16,6 +16,9 @@ import re
+ from collections.abc import Callable, Sequence
+ 
+ import yaml
++
++from obs import yaml_text
++from obs.pure import pure
+ from markdown_it.token import Token
+ 
+ from obs.note import parser
+@@ -39,9 +42,10 @@ def _fences(tokens: Sequence[Token]) -> list[tuple[int, str | None]]:
+     return found
+ 
+ 
++@pure
+ def _caption(text: str) -> object:
+     try:
+-        fence = yaml.safe_load(text)
++        fence = yaml_text.load(text)
+     except yaml.YAMLError:
+         return None
+     return fence.get("caption") if isinstance(fence, dict) else None
+diff --git a/src/obs/input.py b/src/obs/input.py
+index 439dbb8..4eea66c 100644
+--- a/src/obs/input.py
++++ b/src/obs/input.py
+@@ -2,7 +2,7 @@
+ from __future__ import annotations
+ 
+ from datetime import date, datetime
+-from functools import cache
++from obs.pure import PROCESS, pure
+ from importlib.resources import files
+ import json
+ from math import isfinite
+@@ -13,6 +13,8 @@ from jsonschema import Draft202012Validator
+ from jsonschema.exceptions import ValidationError, best_match
+ import yaml
+ 
++from obs import yaml_text
++
+ from obs import components
+ from obs.quantity import UnitError, parse_unit
+ 
+@@ -152,12 +154,12 @@ _CALLOUT_NAMES = {
+ _CALLOUT_MARKER = re.compile(r"\[!(?P<keyword>[A-Za-z]+)\](?P<fold>[+-]?)(?:[ \t]+|$)")
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _schema() -> dict[str, object]:
+     return json.loads(files("obs").joinpath("input.schema.json").read_text(encoding="utf-8"))
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def input_validator(name: str) -> Draft202012Validator:
+     schema = _schema()
+     return Draft202012Validator({"$ref": f"#/$defs/{name}", "$defs": schema["$defs"]})
+@@ -165,7 +167,7 @@ def input_validator(name: str) -> Draft202012Validator:
+ 
+ def parse_card_spec(text: str, source_path: object, place: str = "cards fence") -> dict[str, object]:
+     try:
+-        specification = yaml.safe_load(text)
++        specification = yaml_text.load(text)
+     except yaml.YAMLError as error:
+         raise input_error(source_path, place, f"is not valid YAML: {error}",
+                           "Write JSON or YAML; see capabilities/cards-metrics") from error
+@@ -212,7 +214,7 @@ def parse_property_editor(
+     """A validated property-editor fence of the note whose ``frontmatter`` is given; its shape is
+     input.schema.json's (``propertyEditor``), its projection rules capabilities/property-editors'."""
+     try:
+-        specification = yaml.safe_load(text)
++        specification = yaml_text.load(text)
+     except yaml.YAMLError as error:
+         raise input_error(source_path, place, f"is not valid YAML: {error}",
+                           "Write YAML; see capabilities/property-editors") from error
+@@ -377,7 +379,7 @@ def validate_quantity(metadata: dict[str, object], source_path: object) -> None:
+              "link the supporting note, such as source: \"[[drawing]]\"")
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _schema_validator(name: str) -> Draft202012Validator:
+     """The validator of the packaged schema ``name``, compiled once per process."""
+     return Draft202012Validator(json.loads(files("obs").joinpath(name).read_text(encoding="utf-8")))
+@@ -486,12 +488,12 @@ def refuse_moved_keys(mapping: object, contract: str, source_path: object, field
+ COVER_METADATA_OWNER = "input-model#Cover metadata and history"
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _cover_metadata_validator() -> Draft202012Validator:
+     return Draft202012Validator(_cover_metadata_schema())
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _cover_metadata_schema() -> dict[str, object]:
+     return json.loads(files("obs").joinpath("cover-metadata.schema.json").read_text(encoding="utf-8"))
+ 
+diff --git a/src/obs/note.py b/src/obs/note.py
+index f8b1448..64cac53 100644
+--- a/src/obs/note.py
++++ b/src/obs/note.py
+@@ -7,7 +7,7 @@ from __future__ import annotations
+ 
+ from collections.abc import Iterator, Mapping
+ from contextlib import contextmanager
+-from functools import cache
++from obs.pure import PROCESS, pure
+ from pathlib import Path
+ import re
+ from typing import NamedTuple
+@@ -17,6 +17,8 @@ from markdown_it.rules_block import StateBlock
+ from mdit_py_plugins.dollarmath import dollarmath_plugin
+ import yaml
+ 
++from obs import yaml_text
++
+ IGNORED = "ignored"
+ """The frontmatter field that marks a note as ignored; see markdown-frontmatter."""
+ _FENCE = re.compile(r"[ \t]*(?P<marker>`{3,}|~{3,})")
+@@ -63,7 +65,7 @@ def lines(text: str) -> list[str]:
+     return _LINE.findall(text)
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def parser(columns: bool = False) -> MarkdownIt:
+     """The supported Markdown dialect: CommonMark, pipe tables, strikethrough and TeX math, and
+     with ``columns`` the ``|||`` delimiter lines of capabilities/columns."""
+@@ -283,7 +285,7 @@ def _split_frontmatter(source: str, path: Path) -> tuple[dict[str, object], str]
+     # From the opening line's newline on, so PyYAML's line marks are the file's lines.
+     frontmatter = source[3:closing]
+     try:
+-        metadata = yaml.safe_load(frontmatter)
++        metadata = yaml_text.load(frontmatter)
+     except yaml.reader.ReaderError as error:
+         raise VaultError(f"Invalid frontmatter in {path}: {_reader_error_text(error, frontmatter)}") from error
+     except yaml.YAMLError as error:
+diff --git a/src/obs/pure.py b/src/obs/pure.py
+new file mode 100644
+index 0000000..a035211
+--- /dev/null
++++ b/src/obs/pure.py
+@@ -0,0 +1,392 @@
++"""``pure``: the mark of a function whose answer rests on its arguments and on the installed package alone.
++
++Reader: whoever writes a function that asks no clock and no environment, reads no file outside the
++package, starts no process, and changes neither its arguments nor a global. The package's own files
++count as its code: they do not change while it runs.
++
++``@pure``                          a promise, checked in the tests; nothing is kept, a call costs nothing more
++``@pure(keep=PROCESS)``            the answers of this process are kept
++``@pure(keep=RUNS)``               they are also kept in files, for later runs and parallel workers, where
++                                   OBS_PURE_KEPT names a folder
++
++An argument of a kept function is a value that == compares whole: text, a number, a tuple, a frozen dataclass; the check
++refuses an object, whose state may change behind the kept answer, and two equal arguments of other types, as (1,) and (True,). An
++answer that a caller could change is handed out as a copy; ``shared=True`` hands out the one object,
++which the check then compares at each call. A call that raises is run again. Which functions to keep
++is measured: OBS_PURE=measure writes what each marked function cost and what keeping it saves
++(report.py of the spike reads it). OBS_PURE=check checks the promise (the module's second half).
++"""
++from __future__ import annotations
++
++import contextlib
++import dataclasses
++import enum
++import functools
++import hashlib
++import json
++import marshal
++import os
++import pickle
++import random
++import re
++import sys
++import threading
++import time
++from datetime import date, time as time_of_day
++from pathlib import Path, PurePath
++from typing import Callable
++
++PROCESS, RUNS = "process", "runs"
++ENTRIES = 4096
++"""How many answers a function keeps in a process; the language server runs for days."""
++MARKED: dict[str, dict[str, object]] = {}
++"""Every marked function by name, with how it is kept."""
++_FIXED = (str, bytes, int, float, bool, type(None), frozenset)
++_PACKAGE = Path(__file__).resolve().parent
++_MODE = os.environ.get("OBS_PURE", "")
++
++
++def pure(function: Callable | None = None, *, keep: str | None = None, shared: bool = False,
++         rests_on: tuple[str, ...] = (), tool: bool = False) -> Callable:
++    """The mark. ``rests_on`` names package files a function kept over runs reads, besides those its
++    modules name; ``tool`` marks a function that asks a pinned tool, such as the diagram browser, so
++    the check lets it start processes and threads."""
++    if function is None:
++        return functools.partial(pure, keep=keep, shared=shared, rests_on=rests_on, tool=tool)
++    name = f"{function.__module__}.{function.__qualname__}"
++    MARKED[name] = {"keep": keep, "shared": shared}
++    if _MODE == "measure":
++        return _measured(name, function, keep, shared)
++    body = _checked(name, function, tool) if _MODE == "check" else function
++    if keep is None:
++        return body
++    if keep == RUNS and os.environ.get("OBS_PURE_KEPT"):
++        body = _filed(name, body, function.__module__, rests_on)
++
++    @functools.lru_cache(maxsize=ENTRIES, typed=True)
++    def kept(*arguments, **options):
++        answer = body(*arguments, **options)
++        asked = _whole((arguments, options), name) if _MODE == "check" else None
++        if shared:
++            return False, answer, _frozen(answer) if _MODE == "check" else None, asked
++        fixed = isinstance(answer, _FIXED)
++        return not fixed, answer if fixed else pickle.dumps(answer, pickle.HIGHEST_PROTOCOL), None, asked
++
++    @functools.wraps(function)
++    def call(*arguments, **options):
++        if name in _fresh:
++            return function(*arguments, **options)
++        packed, answer, was, asked = kept(*arguments, **options)
++        if asked is not None and asked != _whole((arguments, options), name):
++            raise NotPure(f"{name}: these arguments get the answer of others that == them: {asked[:200]}. Expected: equal arguments "
++                          "are the same value. Remedy: hand in one type, such as int(x), and compare every field.")
++        if was is not None and _frozen(answer) != was:
++            raise NotPure(f"{name}: a caller changed the kept answer. Expected: callers only read a shared answer. "
++                          "Remedy: copy it before the change, or drop shared=True.")
++        return pickle.loads(answer) if packed else answer
++
++    call.cache_info, call.cache_clear = kept.cache_info, kept.cache_clear
++    return call
++
++
++_fresh: list[str] = []
++
++
++@contextlib.contextmanager
++def fresh(function: Callable):
++    """Each call of the kept ``function`` runs it and keeps nothing: for a test that replaces what it calls."""
++    _fresh.append(f"{function.__module__}.{function.__qualname__}")
++    try:
++        yield
++    finally:
++        _fresh.pop()
++
++
++# Answers in files, for later runs and parallel workers.
++
++_IMPORTS = re.compile(r"^\s*(?:from obs\.(\w+) import|import obs\.(\w+)|from obs import (\([^)]*\)|.*))", re.MULTILINE)
++
++
++@functools.cache
++def code_key(module: str, rests_on: tuple[str, ...] = ()) -> str:
++    """The content of the module, of every package module and package file it names, directly or through
++    another, and the names of the installed distributions with their versions."""
++    modules = {path.stem: path for path in _PACKAGE.glob("*.py")}
++    data = {path.name: path for path in _PACKAGE.glob("*.json")}
++    digest, waiting, seen = hashlib.sha256(sys.version.encode()), [module.rpartition(".")[2]], {}
++    while waiting:
++        name = waiting.pop()
++        if name in seen:
++            continue
++        seen[name] = source = (modules.get(name) or data[name]).read_text(encoding="utf-8")
++        if name in modules:
++            named = {name for match in _IMPORTS.finditer(source) for part in match.groups() if part for name in re.findall(r"\w+", part)}
++            waiting += named & modules.keys()
++            waiting += [other for other in data if other in source]
++    for name, source in sorted({**seen, **{file: _PACKAGE.joinpath(file).read_text(encoding="utf-8") for file in rests_on}}.items()):
++        digest.update(f"{name}\0{source}\0".encode())
++    for folder in {Path(entry) for entry in sys.path if entry.endswith("site-packages")}:
++        digest.update("\0".join(sorted(entry for entry in os.listdir(folder) if entry.endswith(".dist-info"))).encode())
++    return digest.hexdigest()[:16]
++
++
++def _filed(name: str, body: Callable, module: str, rests_on: tuple[str, ...]) -> Callable:
++    def call(*arguments, **options):
++        folder = Path(os.environ["OBS_PURE_KEPT"], name, code_key(module, rests_on))
++        file = folder / hashlib.sha256(json.dumps([arguments, options], sort_keys=True).encode()).hexdigest()[:32]
++        try:
++            return json.loads(file.read_bytes())
++        except (OSError, ValueError):
++            pass
++        answer = body(*arguments, **options)
++        text = json.dumps(answer)
++        if json.loads(text) != answer:
++            raise TypeError(f"{name}: its answer is no JSON value. Expected: text, numbers, lists and dicts, which a "
++                            "file holds. Remedy: keep=PROCESS.")
++        try:
++            folder.mkdir(parents=True, exist_ok=True)
++            staged = folder / f"{file.name}.{os.getpid()}"
++            staged.write_text(text, encoding="utf-8")
++            os.replace(staged, file)
++        except OSError:  # Another process holds or wrote the same answer.
++            pass
++        return answer
++    return call
++
++
++# The check (OBS_PURE=check): is a marked function pure?
++
++class NotPure(BaseException):
++    """A function marked ``pure`` is not; the message has the cause and the remedy. No ``except Exception`` of the
++    code under the check takes it for an error of its own."""
++
++
++CHECKS = 5
++"""How many different calls of a function one process checks; the check runs the body three times."""
++_WRITES = ("os.remove", "os.rename", "os.mkdir", "os.rmdir", "os.putenv", "shutil.", "subprocess.", "socket.", "os.posix_spawn", "os.system", "os.chmod", "os.symlink", "os.link", "sqlite3.",
++           "_thread.start_new_thread", "os.listdir", "os.scandir")
++_watching: dict[int, list[str]] = {}
++"""The threads that run a function under the check, each with what the function did."""
++_ROOTS = tuple({os.path.realpath(path) for path in (_PACKAGE, sys.prefix, sys.base_prefix)})
++
++
++def _importing() -> bool:
++    frame = sys._getframe(2)
++    while frame is not None:
++        if frame.f_code.co_filename.startswith("<frozen importlib"):
++            return True
++        frame = frame.f_back
++    return False
++
++
++def _heard(event: str, arguments: tuple) -> None:
++    did = _watching.get(threading.get_ident()) if _watching else None
++    if did is None or event != "open" and not event.startswith(_WRITES) or _importing():
++        return
++    if event == "open":
++        path, mode, flags = arguments
++        if isinstance(path, int):
++            return
++        path = os.path.realpath(os.fsdecode(path))
++        writes = flags & (os.O_WRONLY | os.O_RDWR) if isinstance(flags, int) else False
++        if "__pycache__" not in path and (writes or not path.startswith(_ROOTS)):
++            did.append(f"{'wrote' if writes else 'read'} the file {path}")
++    elif event.startswith(_WRITES):
++        if event in ("os.listdir", "os.scandir") and arguments[0] and os.path.realpath(os.fsdecode(arguments[0])).startswith(_ROOTS):
++            return
++        did.append(f"{event}{arguments[:1]}")
++
++
++def _door(name: str, real: Callable) -> Callable:
++    """``real``, which notes its caller where the caller is under the check."""
++    @functools.wraps(real)
++    def call(*arguments, **options):
++        did = _watching.get(threading.get_ident())
++        if did is not None and not _importing():
++            did.append(f"asked {name}")
++        return real(*arguments, **options)
++    return call
++
++
++class _Environment:
++    """``os.environ``, which notes each use under the check."""
++
++    def __init__(self, real) -> None:
++        self._real = real
++
++    def __getattr__(self, name):
++        did = _watching.get(threading.get_ident())
++        if did is not None and not _importing():
++            did.append("read os.environ")
++        return getattr(self._real, name)
++
++    def __getitem__(self, key): return self.__getattr__("__getitem__")(key)
++    def __contains__(self, key): return self.__getattr__("__contains__")(key)
++    def __iter__(self): return self.__getattr__("__iter__")()
++    def __len__(self): return self.__getattr__("__len__")()
++    def __setitem__(self, key, value): self.__getattr__("__setitem__")(key, value)
++    def __delitem__(self, key): self.__getattr__("__delitem__")(key)
++
++
++_DOORS = [(time, name) for name in ("time", "time_ns", "strftime", "localtime", "gmtime", "mktime", "monotonic", "perf_counter")] + \
++         [(random, name) for name in ("random", "randint", "choice", "shuffle", "getrandbits", "seed")] + \
++         [(os, name) for name in ("getcwd", "urandom", "getpid")]
++
++
++def _frozen(value: object) -> bytes | None:
++    """The value's content, or None where it has none that can be compared, such as a compiled validator."""
++    try:
++        return marshal.dumps(value, 2)  # Version 2 writes no references, so equal values give equal bytes.
++    except ValueError:
++        pass
++    try:
++        return pickle.dumps(value)
++    except Exception:  # Any object may refuse to be pickled, with any error.
++        return None
++
++
++def _whole(value: object, name: str) -> str:
++    """The value with the type of each part, for the arguments of a kept function; an object is no value."""
++    if value is None or type(value) in (str, bytes, int, float, bool, complex) or isinstance(value, (type, enum.Enum, PurePath, date, time_of_day)):
++        return repr(value)
++    if type(value) is tuple:
++        return f"({','.join(_whole(part, name) for part in value)})"
++    if type(value) is frozenset:
++        return f"{{{','.join(sorted(_whole(part, name) for part in value))}}}"
++    if type(value) is dict:  # the keyword arguments
++        return ",".join(f"{key}={_whole(part, name)}" for key, part in sorted(value.items()))
++    if dataclasses.is_dataclass(value) and type(value).__dataclass_params__.frozen:
++        return f"{type(value).__qualname__}({','.join(_whole(getattr(value, field.name), name) for field in dataclasses.fields(value))})"
++    raise NotPure(f"{name}: an argument is a {type(value).__qualname__}, whose state may change behind the kept answer. Expected: text, a number, "
++                  "a tuple, a frozen dataclass of these. Remedy: hand in the value the function reads, or drop keep=.")
++
++
++def _globals() -> dict[str, bytes]:
++    """The plain values, lists, dicts and sets that the package's modules hold."""
++    return {f"{module}.{name}": frozen for module, loaded in list(sys.modules.items()) if module.startswith("obs.") and module != __name__
++            for name, value in list(vars(loaded).items()) if isinstance(value, (list, dict, set, int, float, str, tuple)) and not name.startswith("__")
++            and (frozen := _frozen(value)) is not None}
++
++
++def _outcome(function: Callable, arguments: tuple, options: dict) -> tuple[object, Exception | None]:
++    try:
++        return function(*arguments, **options), None
++    except Exception as error:
++        return None, error
++
++
++def _checked(name: str, function: Callable, tool: bool) -> Callable:
++    seen: set = set()
++
++    @functools.wraps(function)
++    def call(*arguments, **options):
++        given, me = _frozen((arguments, options)), threading.get_ident()
++        defaults = _frozen((function.__defaults__, function.__kwdefaults__))
++        if len(seen) >= CHECKS or given in seen or me in _watching:
++            return function(*arguments, **options)
++        seen.add(given)
++        found: list[str] = []
++        # The first run may import and compile, which _heard leaves out; what it keeps for the others is seen in this run alone.
++        held = _globals()
++        saved = [(module, door, getattr(module, door)) for module, door in _DOORS]
++        environment = os.environ
++        if not tool:
++            _watching[me] = found
++        try:
++            if not tool:
++                for module, door, real in saved:
++                    setattr(module, door, _door(f"{module.__name__}.{door}", real))
++                os.environ = _Environment(environment)
++            first, failed = _outcome(function, arguments, options)
++            again = [_outcome(function, arguments, options) for _ in range(1 if tool else 2)]
++        finally:
++            _watching.pop(me, None)
++            for module, door, real in saved:
++                setattr(module, door, real)
++            os.environ = environment
++        if given is not None and _frozen((arguments, options)) != given:
++            found.append("changed an argument")
++        if _frozen((function.__defaults__, function.__kwdefaults__)) != defaults:
++            found.append("changed a default argument")
++        now = _globals()
++        found += [f"changed the global {key}" for key in held if now.get(key) != held[key]]
++        for other, error in again:
++            if repr(error) != repr(failed) or failed is None and _differ(first, other):
++                found.append("gave two answers for the same arguments")
++        if found:
++            raise NotPure(f"{name} is marked pure and {'; '.join(dict.fromkeys(found))}. Expected: an answer that rests on the arguments and the "
++                          "installed package alone. Remedy: hand the value in as an argument, or remove the mark.")
++        if failed is not None:
++            raise failed
++        return first
++    return call
++
++
++def _differ(one: object, two: object) -> bool:
++    a, b = _frozen(one), _frozen(two)
++    try:
++        return a is not None and a != b and not one == two
++    except Exception:
++        return False
++
++
++if _MODE == "check":
++    sys.addaudithook(_heard)
++
++
++# The measurement (OBS_PURE=measure): what does a function cost, and what would keeping it save?
++
++_NOTES: dict[str, dict[str, object]] = {}
++
++
++def _measured(name: str, function: Callable, keep: str | None, shared: bool) -> Callable:
++    """The function with its costs noted. A kept one stays kept, so what calls it is not charged for it; a repeated
++    call then counts as the mean of the others."""
++    note = _NOTES[name] = {"keep": keep, "calls": 0, "body": 0.0, "again": 0.0, "hit": 0.0, "unhashable": 0, "different": 0}
++    seen: dict = {}
++    clock = time.perf_counter
++
++    @functools.wraps(function)
++    def call(*arguments, **options):
++        note["calls"] += 1
++        start = clock()
++        try:
++            key = functools._make_key(arguments, options, True)
++            known = key in seen
++        except TypeError:
++            note["unhashable"] += 1
++            key = _frozen((arguments, options))
++            known = key in seen
++        note["hit"] += clock() - start
++        if known and keep:
++            note["again"] += note["body"] / note["different"]
++            return seen[key]
++        start = clock()
++        try:
++            answer = function(*arguments, **options)
++        finally:
++            spent = clock() - start
++            note["again" if known else "body"] += spent
++            note["different"] += not known
++        seen[key] = answer if keep else None
++        if not shared and not isinstance(answer, _FIXED):
++            start = clock()
++            pickle.loads(pickle.dumps(answer, pickle.HIGHEST_PROTOCOL))
++            note["hit"] += clock() - start
++        return answer
++
++    call.cache_clear, call.cache_info = seen.clear, lambda: None
++    return call
++
++
++def _write_notes() -> None:
++    folder = Path(os.environ.get("OBS_PURE_NOTES", "."))
++    folder.mkdir(parents=True, exist_ok=True)
++    (folder / f"pure-{os.getpid()}.json").write_text(json.dumps(
++        {name: note for name, note in _NOTES.items() if note["calls"]}, indent=1), encoding="utf-8")
++
++
++if _MODE == "measure":
++    import atexit
++
++    atexit.register(_write_notes)
+diff --git a/src/obs/quantity.py b/src/obs/quantity.py
+index 71a1c76..6f158ca 100644
+--- a/src/obs/quantity.py
++++ b/src/obs/quantity.py
+@@ -1,12 +1,12 @@
+ """The unit system of quantity notes: parsing a display unit; see capabilities/quantities."""
+ from __future__ import annotations
+ 
+-from functools import cache
++from obs.pure import PROCESS, pure
+ 
+ import pint
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _registry() -> pint.UnitRegistry:
+     """Pint's default registry: SI, its prefixes and the common engineering units."""
+     return pint.UnitRegistry()
+@@ -16,6 +16,7 @@ class UnitError(ValueError):
+     """A unit the unit system does not know; its message says what is wrong."""
+ 
+ 
++@pure
+ def parse_unit(unit: str) -> pint.Unit:
+     """The physical unit a display unit names, or UnitError."""
+     try:
+@@ -36,6 +37,7 @@ def dimension(unit: str) -> dict[str, int | float]:
+             for name, power in sorted(parse_unit(unit).dimensionality.items()) if power}
+ 
+ 
++@pure
+ def document_quantity(metadata: dict[str, object]) -> dict[str, object]:
+     """A validated quantity note's Document quantity; document.schema.json ($defs/quantity)."""
+     unit = str(metadata.get("unit", ""))
+@@ -89,6 +91,7 @@ def _combine(operation: str, left: Operand, right: Operand) -> dict[str, object]
+     return document_quantity({"value": value, "unit": left_quantity["unit"]})
+ 
+ 
++@pure
+ def shown_dimension(dimension: dict[str, int | float]) -> str:
+     """A dimension for a message, such as length*time^-1; a plain number is dimensionless."""
+     return "*".join(name if power == 1 else f"{name}^{power}" for name, power in dimension.items()) \
+diff --git a/src/obs/selection.py b/src/obs/selection.py
+index d129179..6068129 100644
+--- a/src/obs/selection.py
++++ b/src/obs/selection.py
+@@ -6,7 +6,7 @@ Document includes and which records a register's views select.
+ """
+ from __future__ import annotations
+ 
+-from functools import cache
++from obs.pure import PROCESS, pure
+ from itertools import pairwise
+ from importlib.resources import files
+ import json
+@@ -30,7 +30,7 @@ def selectable(fields: dict[str, object]) -> bool:
+     return fields.get(IGNORED) is not True
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _folds() -> dict[int, str]:
+     table = json.loads(files("obs").joinpath("case-folding.json").read_text(encoding="utf-8"))
+     return {int(code, 16): folded for code, folded in table["folds"].items()}
+@@ -98,7 +98,7 @@ def _resolve(fields: dict[str, object], path: str, field: str) -> object:
+     return traverse(fields, field.split("."))
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _comparison() -> re.Pattern[str]:
+     schema = json.loads(files("obs").joinpath("base.schema.json").read_text(encoding="utf-8"))
+     return re.compile(schema["$defs"]["comparison"]["pattern"])
+@@ -250,7 +250,7 @@ Mark = tuple[str, str]
+ """A note's mark: its category and identifier (capabilities/marks)."""
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def note_marks(body: str) -> tuple[Mark, ...]:
+     """The marks a note's Markdown body holds outside code; see capabilities/marks."""
+     marks: list[Mark] = []
+@@ -265,7 +265,7 @@ ParagraphMark = tuple[str, str, str]
+ """A mark of a marked paragraph: its category, identifier and the paragraph's text without marks."""
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def paragraph_marks(body: str, columns: bool = False) -> tuple[ParagraphMark, ...]:
+     """The marks of a note's marked paragraphs, in order; see capabilities/marks. With ``columns``
+     a ``|||`` line ends a paragraph (capabilities/columns#Delimiters)."""
+diff --git a/src/obs/sync.py b/src/obs/sync.py
+index 0995f96..47a168f 100644
+--- a/src/obs/sync.py
++++ b/src/obs/sync.py
+@@ -6,7 +6,7 @@ puts every record file in the Document's ``sync``.
+ """
+ import json
+ import re
+-from functools import cache
++from obs.pure import PROCESS, pure
+ from pathlib import Path
+ from typing import Any, Iterator
+ 
+@@ -28,7 +28,7 @@ _NAMESPACE = re.compile(_SCHEMA["$defs"]["namespace"]["pattern"])
+ _KIND = "sync"
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _validator(definition: str = "") -> Draft202012Validator:
+     """The record file's validator, or with ``definition`` that ``$defs`` entry's, comments.schema.json registered."""
+     registry = Registry().with_resource(
+diff --git a/src/obs/vault.py b/src/obs/vault.py
+index b695429..71e53a5 100644
+--- a/src/obs/vault.py
++++ b/src/obs/vault.py
+@@ -4,7 +4,8 @@ from __future__ import annotations
+ import base64
+ import hashlib
+ from copy import copy
+-from functools import cache, partial
++from functools import partial
++from obs.pure import PROCESS, pure
+ from dataclasses import dataclass, field, replace
+ import mimetypes
+ import json
+@@ -18,6 +19,8 @@ from jsonschema import Draft202012Validator
+ from markdown_it.token import Token
+ import yaml
+ 
++from obs import yaml_text
++
+ from obs.commands import CommandError, run_command
+ from obs.config import (
+     DEFAULT_CORE_CONFIG, DEFAULT_FIGURE_LABELS, DEFAULT_LONG_PARAGRAPHS,
+@@ -1054,14 +1057,14 @@ def _blocks(
+     return result
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _block_node() -> Draft202012Validator:
+     """Whether a node is a block node; document.schema.json ($defs/blockNode) owns the list."""
+     schema = json.loads(Path(__file__).with_name("document.schema.json").read_text(encoding="utf-8"))
+     return Draft202012Validator({**schema["$defs"]["blockNode"], "$defs": schema["$defs"]})
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _block_types() -> frozenset[str]:
+     """The types that key a branch of document.schema.json ($defs/blockNode), each by its ``const`` or
+     ``enum``: a node of any other type matches no branch (src/obs/discriminator.py)."""
+@@ -1190,7 +1193,7 @@ def _fence_node(token: Token, context: _Context) -> dict[str, object] | list[dic
+     try:
+         if language == "base":
+             try:
+-                specification = yaml.safe_load(token.content)
++                specification = yaml_text.load(token.content)
+             except yaml.YAMLError as error:
+                 raise input_error(source_path, place, f"is not valid YAML: {error}",
+                                   "Write YAML; see capabilities/bases") from error
+@@ -1251,7 +1254,7 @@ def _fence_node(token: Token, context: _Context) -> dict[str, object] | list[dic
+                 for rows, view in zip(_view_rows(specification, vault.records), specification["views"])]
+     if language == "base":
+         try:
+-            spec = yaml.safe_load(token.content)
++            spec = yaml_text.load(token.content)
+         except yaml.YAMLError as error:
+             raise VaultError(f"Invalid {language} fence in {source_path}: {error}") from error
+         if spec is not None:
+@@ -1317,7 +1320,7 @@ def _list_view_node(rows: list[str], view: dict[str, object], context: _Context)
+ def _figure_fence(text: str, context: _Context, place: str) -> dict[str, object]:
+     """A figure fence's mapping, checked against the fence's schema."""
+     try:
+-        fence = yaml.safe_load(text)
++        fence = yaml_text.load(text)
+     except yaml.YAMLError as error:
+         raise input_error(context.source_path, place, f"is not valid YAML: {error}",
+                           f"Write a YAML mapping; see {FIGURES}") from error
+@@ -1407,7 +1410,7 @@ def _figure(fence: dict[str, object], context: _Context, place: str, opener: int
+             "children": [{"type": fence["kind"], "attrs": body, "children": links}]}
+ 
+ 
+-@cache
++@pure(keep=PROCESS, shared=True)
+ def _figure_body(kind: str) -> Draft202012Validator:
+     """The validator of a figure kind's body, document.schema.json ($defs/figureBodies), compiled once."""
+     schema = json.loads(Path(__file__).with_name("document.schema.json").read_text(encoding="utf-8"))
+@@ -1632,7 +1635,7 @@ def _semantic_text_nodes(text: str, context: _Context) -> list[dict[str, object]
+             context.embedded.add(resolved)
+         if is_base and resolved is not None:
+             try:
+-                definition = yaml.safe_load(resolved.read_text(encoding="utf-8-sig"))
++                definition = yaml_text.load(resolved.read_text(encoding="utf-8-sig"))
+             except (OSError, yaml.YAMLError) as error:
+                 raise VaultError(
+                     f"Cannot read the Base {target} embedded in {vault.relative(source_path)}: "
+diff --git a/src/obs/yaml_text.py b/src/obs/yaml_text.py
+new file mode 100644
+index 0000000..b755002
+--- /dev/null
++++ b/src/obs/yaml_text.py
+@@ -0,0 +1,14 @@
++"""The YAML of a note, a fence or a file: its text becomes a value here, with PyYAML's C loader where it is built in."""
++from __future__ import annotations
++
++import yaml
++
++from obs.pure import PROCESS, pure
++
++LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
++
++
++@pure(keep=PROCESS)
++def load(text: str | bytes) -> object:
++    """``yaml.safe_load`` of ``text``; it raises as that does."""
++    return yaml.load(text, LOADER)
+diff --git a/test/conftest.py b/test/conftest.py
+index 7a1e545..834f6df 100644
+--- a/test/conftest.py
++++ b/test/conftest.py
+@@ -46,7 +46,7 @@ def pytest_sessionstart(session):
+ 
+ @pytest.hookimpl(tryfirst=True)
+ def pytest_collection_modifyitems(config, items):
+-    tiers.modify_items(config, items)
++    tiers.modify_items(config, items, tiers.kept_tiers())
+     bounds.mark(items)
+     group_by_module(items)
+     door_contracts(items)
+@@ -76,7 +76,7 @@ def diagram_session() -> None:
+     a session fixture's setup is no test's, as the spawn guard counts it."""
+     from obs import diagram
+ 
+-    diagram.render("mermaid", "graph LR\n  drawn --> once\n")
++    diagram.render.__wrapped__("mermaid", "graph LR\n  drawn --> once\n")  # Drawn, not read from an earlier run.
+ 
+ 
+ @pytest.fixture(autouse=True)
+diff --git a/test/test_command_fences.py b/test/test_command_fences.py
+index 8beebd1..e65d967 100644
+--- a/test/test_command_fences.py
++++ b/test/test_command_fences.py
+@@ -28,10 +28,10 @@ def _vault(tmp_path: Path, chapter: str) -> Path:
+ 
+ 
+ def _reference(tmp_path: Path) -> Path:
+-    from obs.capabilities import build_capability_reference
++    from schemas import capability_reference
+ 
+     path = tmp_path / "capabilities.json"
+-    path.write_text(json.dumps(build_capability_reference(ROOT / "spec" / "capabilities")), encoding="utf-8")
++    path.write_text(json.dumps(capability_reference()), encoding="utf-8")
+     return path
+ 
+ 
+diff --git a/test/test_core_namespace.py b/test/test_core_namespace.py
+index 514c850..92a9a96 100644
+--- a/test/test_core_namespace.py
++++ b/test/test_core_namespace.py
+@@ -9,8 +9,8 @@ import re
+ 
+ import pytest
+ 
+-from obs.capabilities import build_capability_reference
+ from obs.document import DocumentError, build_document
++from schemas import capability_reference
+ 
+ ROOT = Path(__file__).parents[1]
+ RECORD_TYPES = ("note", "chapter", "tag", "glossary", "documentMetadata", "documentHistory", "block")
+@@ -28,9 +28,7 @@ def _vault(tmp_path: Path, base: str) -> Path:
+ 
+ 
+ def _build(vault: Path) -> dict[str, object]:
+-    capabilities = ROOT / "spec" / "capabilities"
+-    return build_document(vault / "manifest.md",
+-                          build_capability_reference(capabilities, capabilities / "coverage.json"))
++    return build_document(vault / "manifest.md", capability_reference())
+ 
+ 
+ def _message(vault: Path) -> str:
+diff --git a/test/test_cover_metadata.py b/test/test_cover_metadata.py
+index aeb6df6..e6d5f1e 100644
+--- a/test/test_cover_metadata.py
++++ b/test/test_cover_metadata.py
+@@ -13,8 +13,8 @@ from pathlib import Path
+ 
+ import pytest
+ 
+-from obs.capabilities import build_capability_reference
+ from obs.document import DocumentError, build_document
++from schemas import capability_reference
+ 
+ ROOT = Path(__file__).parents[1]
+ OWNER = "; see input-model#Cover metadata and history."
+@@ -27,9 +27,7 @@ def _build(tmp_path: Path, frontmatter: str) -> dict[str, object]:
+     vault.mkdir()
+     (vault / "manifest.md").write_text(f"---\ntitle: Cover\n{frontmatter}---\n- [[chapter]]\n", encoding="utf-8")
+     (vault / "chapter.md").write_text("# Chapter\n\nText.\n", encoding="utf-8")
+-    capabilities = ROOT / "spec" / "capabilities"
+-    return build_document(vault / "manifest.md",
+-                          build_capability_reference(capabilities, capabilities / "coverage.json"))
++    return build_document(vault / "manifest.md", capability_reference())
+ 
+ 
+ def test_the_document_number_reaches_the_document_metadata(tmp_path) -> None:
+diff --git a/test/test_diagram_figures.py b/test/test_diagram_figures.py
+index c4b97e5..53b08a6 100644
+--- a/test/test_diagram_figures.py
++++ b/test/test_diagram_figures.py
+@@ -163,11 +163,11 @@ def _drawn_in_a_fresh_session(monkeypatch) -> dict[str, str]:
+ 
+ @pytest.mark.spawns("contract: the diagram browser")
+ def test_a_mermaid_diagram_is_the_same_svg_where_the_hosts_fonts_are_gone(figures, tmp_path, monkeypatch) -> None:
+-    """Two fresh sessions, as two builds of one vault, the second in a browser that finds only the host's
++    """Two sessions, as two builds of one vault: the worker's own, and a fresh one in a browser that finds only the host's
+     monospace font whatever it asks for: Mermaid measures the font the core ships. (Chromium on Linux takes
+     its fonts from fontconfig's file; on another platform both browsers have the host's fonts, and the test
+     holds only the repetition.)"""
+-    here = _drawn_in_a_fresh_session(monkeypatch)
++    here = {kind: diagram.render("mermaid", text) for kind, text in HOST_DEPENDENT.items()}
+     configuration = tmp_path / "fonts.conf"
+     configuration.write_text('<fontconfig><include>/etc/fonts/fonts.conf</include><match target="pattern">'
+                              '<edit name="family" mode="assign" binding="strong"><string>monospace</string></edit>'
+diff --git a/test/test_equation_figures.py b/test/test_equation_figures.py
+index 7d3f89c..b0844fd 100644
+--- a/test/test_equation_figures.py
++++ b/test/test_equation_figures.py
+@@ -14,6 +14,8 @@ from pathlib import Path
+ import pytest
+ import sympy
+ 
++from obs import equations, pure
++
+ from obs.document import DocumentError, build_document
+ 
+ from expression_trees import evaluate, sympy_expression
+@@ -233,7 +235,8 @@ def test_where_sympy_finds_no_limit_the_document_marks_the_value_for_the_numeric
+         raise NotImplementedError("no limit")
+ 
+     monkeypatch.setattr(sympy, "limit", no_limit)
+-    document = _build(tmp_path, _figure(OSCILLATOR))
++    with pure.fresh(equations._solution):
++        document = _build(tmp_path, _figure(OSCILLATOR))
+ 
+     [node] = [node for node in document["chapters"][0]["content"] if node["type"] == "figures"]
+     solution = node["children"][0]["attrs"]["solution"]
+diff --git a/test/test_hatch_build.py b/test/test_hatch_build.py
+index 6e87d6e..1002fa3 100644
+--- a/test/test_hatch_build.py
++++ b/test/test_hatch_build.py
+@@ -195,6 +195,11 @@ def test_the_build_replaces_the_capability_reference_atomically_and_leaves_a_cur
+     build.initialize("standard", {"artifacts": []})
+     current = reference.read_bytes()
+     stale = json.dumps({**json.loads(current), "capabilities": []}, indent=2).encode()
++    # The race is about the write: the value, the same 50 times, is not built from the notes again.
++    source, value = hook._source_module, json.loads(current)
++    built = types.SimpleNamespace(build_capability_reference=lambda *_: value)
++    monkeypatch.setattr(hook, "_source_module",
++                        lambda root, name: built if name == "obs.capabilities" else source(root, name))
+ 
+     partial_reads, done = [], threading.Event()
+ 
+diff --git a/test/test_record_projections.py b/test/test_record_projections.py
+index c0a2332..1d6bf95 100644
+--- a/test/test_record_projections.py
++++ b/test/test_record_projections.py
+@@ -25,8 +25,8 @@ views:
+ @pytest.fixture(scope="module")
+ def register_rows(tmp_path_factory):
+     """One vault built by the core: the rows of its two registers."""
+-    from obs.capabilities import build_capability_reference
+     from obs.document import build_document
++    from schemas import capability_reference
+ 
+     vault = tmp_path_factory.mktemp("register-projections")
+     (vault / "manifest.md").write_text("- [[registers]]\n", encoding="utf-8")
+@@ -49,11 +49,7 @@ def register_rows(tmp_path_factory):
+         encoding="utf-8",
+     )
+     manifest = vault / "manifest.md"
+-    reference = build_capability_reference(
+-        Path(__file__).parents[1] / "spec" / "capabilities",
+-        Path(__file__).parents[1] / "spec" / "capabilities" / "coverage.json",
+-    )
+-    document = build_document(manifest, reference)
++    document = build_document(manifest, capability_reference())
+     records = {record["id"]: record for record in document["records"]}
+     [chapter] = [item for item in document["chapters"] if item["id"] == "registers"]
+     risks, glossary = [node["attrs"] for node in chapter["content"] if node["type"] == "registers"]
+diff --git a/test/tiers.py b/test/tiers.py
+index 0b4d968..50803a3 100644
+--- a/test/tiers.py
++++ b/test/tiers.py
+@@ -9,7 +9,9 @@ A bare ``pytest`` runs every tier except external, which runs only when selected
+ ``-m external``; a test named by its node id runs whatever its tier.
+ """
+ import ast
++import hashlib
+ import inspect
++import json
+ import os
+ import re
+ import sys
+@@ -146,17 +148,37 @@ def classify(item, sources: _Sources, evidence: _Evidence | None = None) -> str:
+     return "unit"
+ 
+ 
++def kept_tiers(root: Path = Path(__file__).resolve().parent) -> Path:
++    """The file of the tiers these test files give their tests: its name is the files' content, so a
++    changed test file gives another name, and every worker and every later run reads one result."""
++    digest = hashlib.sha256(sys.version.encode())
++    for path in sorted(root.rglob("*.py")):
++        digest.update(path.relative_to(root).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
++    return root.parent / "data" / "data_output" / "test-tiers" / f"{digest.hexdigest()[:16]}.json"
++
++
++def _keep_tiers(kept: Path, tiers: dict[str, str]) -> None:
++    kept.parent.mkdir(parents=True, exist_ok=True)
++    staged = kept.with_name(f"{kept.name}.{os.getpid()}")
++    staged.write_text(json.dumps(tiers), encoding="utf-8")
++    os.replace(staged, kept)
++
++
+ def _explicitly_named(config) -> set[str]:
+     return {argument.replace("\\", "/") for argument in config.args if "::" in argument}
+ 
+ 
+-def modify_items(config, items) -> None:
++def modify_items(config, items, kept: Path | None = None) -> None:
++    """Give each item its tier; ``kept`` is the file that holds the tiers known (kept_tiers), if any."""
+     sources = _Sources(Path(__file__).parent)
++    known = json.loads(kept.read_text(encoding="utf-8")) if kept and kept.is_file() else {}
+     tiers = {}
+     for item in items:
+-        tier = classify(item, sources)
++        tier = known.get(item.nodeid) or classify(item, sources)
+         tiers[item.nodeid] = tier
+         item.add_marker(tier)
++    if kept and not tiers.keys() <= known.keys():
++        _keep_tiers(kept, {**known, **tiers})
+     config.stash[_TIER_KEY] = tiers
+     if config.option.markexpr:
+         return
