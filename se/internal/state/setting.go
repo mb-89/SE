@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -242,9 +243,9 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	return l, nil
 }
 
-// restore writes a chat file that is gone (a restart of the machine) from the chat's own /se-config commands in its
-// transcript (C04 error 4, A14): the person's typed set and reset, in order; a command that was refused then changes
-// nothing now. A transcript is long, so a resumed session and se config restore; each other read takes the file alone.
+// restore writes a chat file that is gone (a restart of the machine) from the commands that the person typed in the chat, as its
+// transcript has them (C04 error 4, A14): /se:cfg set, and set and reset of /se-config, in order; a command that was refused then
+// changes nothing now. A transcript is long, so a resumed session and se config restore; each other read takes the file alone.
 func restore(x sio.IO, schema Schema, chat string) error {
 	p := settings.ChatFile(chat)
 	if p == "" || Mode(x) != "SE" {
@@ -256,22 +257,26 @@ func restore(x sio.IO, schema Schema, chat string) error {
 	}
 	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
 	for _, e := range entries {
-		if !strings.Contains(e, "/se-config") { // most entries: to parse them all takes longer than a hook waits
+		if !strings.Contains(e, "/se-config") && !strings.Contains(e, typedCfg) { // most entries: to parse them all takes longer than a hook waits
 			continue
 		}
-		args, ok := typedConfig(e)
-		switch {
-		case !ok || len(args) == 0:
-		case args[0] == "set":
-			words, project, why := setArgs(args[1:])
-			if len(words) != 2 || project {
-				continue
+		line, ok := typedIn(e)
+		if !ok {
+			continue
+		}
+		if args, ok := TypedLine(line); ok {
+			words := cli.Fields(args)
+			if len(words) == 2 && words[0] == "reset" {
+				delete(l.keys, words[1])
+			} else if len(words) > 0 && words[0] == "set" {
+				if words, project, why := setArgs(words[1:]); len(words) == 2 && !project {
+					l.take(schema, words[0], words[1], why)
+				}
 			}
-			if v, err := schema.value(words[0], words[1], why); err == nil {
-				l.keys[words[0]], l.whys[words[0]] = fmt.Sprint(v), why
+		} else if key, value, why, ok := typedSet(line); ok {
+			for _, k := range settings.Keys(slices.Sorted(maps.Keys(schema)), key) {
+				l.take(schema, k, value, why)
 			}
-		case len(args) == 2 && args[0] == "reset":
-			delete(l.keys, args[1])
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(l.keys)) { // the file the keys make: one dotted key per line
@@ -289,35 +294,89 @@ func restore(x sio.IO, schema Schema, chat string) error {
 	return err
 }
 
+// take gives the layer the value of a key, where the schema takes it.
+func (l layer) take(schema Schema, key, text, why string) {
+	if v, err := schema.value(key, text, why); err == nil {
+		l.keys[key], l.whys[key] = fmt.Sprint(v), why
+	}
+}
+
+// typedCfg is the typed command of the settings (cfg set).
+const typedCfg = "/se:cfg"
+
+// typedSet reads a typed /se:cfg set of a chat setting; false for any other line. The project's settings are in se.yaml.
+func typedSet(line string) (key, value, why string, ok bool) {
+	words := cli.Fields(line)
+	if len(words) < 2 || words[0] != typedCfg || words[1] != "set" {
+		return "", "", "", false
+	}
+	var plain []string
+	for i := 2; i < len(words); i++ {
+		name, v, eq := strings.Cut(words[i], "=")
+		if (name == "--why" || name == "--scope") && !eq && i+1 < len(words) {
+			i++
+			v = words[i]
+		}
+		switch {
+		case name == "--why":
+			why = v
+		case name == "--project", name == "--scope" && v != "session", words[i] == "-h", name == "--help":
+			return "", "", "", false
+		case name == "--scope", name == "--batch":
+		default:
+			plain = append(plain, words[i])
+		}
+	}
+	if len(plain) != 2 {
+		return "", "", "", false
+	}
+	return plain[0], plain[1], why, true
+}
+
 // TypedLine gives the arguments of the /se-config command that text is.
 func TypedLine(text string) (args string, ok bool) {
 	name, args, _ := strings.Cut(text, " ")
 	return args, name == "/se-config"
 }
 
-// typedConfig gives the words of a /se-config command the person typed, from a transcript entry (Claude Code: a
-// user entry whose content is the command, or the command's name and args tags).
-func typedConfig(entry string) ([]string, bool) {
+// blockedLine is the head of the notice that Claude Code writes for a typed line that a hook answered, and lineAt stands before
+// the line. The answer of the hook is between them.
+var blockedLine = regexp.MustCompile(`^UserPrompt(?:Submit|Expansion) operation blocked by hook:\n`)
+
+const lineAt = "\n\nOriginal prompt: "
+
+// typedIn gives the command of SE that the person typed, from an entry of the transcript of Claude Code. The hook of SE answers
+// such a line, so it is a notice of the system: with the answer, and the line after it. A /se-config that
+// no hook answered is an entry of the user, as the text or as the command's name and args tags. false: the entry is none of these, or SE refused the
+// command. What the agent says, and what a tool gives, has another type.
+func typedIn(entry string) (line string, ok bool) {
 	var e struct {
 		Type    string `json:"type"`
+		Content string `json:"content"`
 		Message struct {
 			Content any `json:"content"`
 		} `json:"message"`
 	}
-	if json.Unmarshal([]byte(entry), &e) != nil || e.Type != "user" {
-		return nil, false
+	if json.Unmarshal([]byte(entry), &e) != nil {
+		return "", false
 	}
-	text, _ := e.Message.Content.(string)
-	if args, ok := TypedLine(text); ok {
-		return cli.Fields(args), true
-	}
-	if _, rest, ok := strings.Cut(text, "<command-name>/se-config</command-name>"); ok {
-		if _, args, ok := strings.Cut(rest, "<command-args>"); ok {
-			args, _, _ = strings.Cut(args, "</command-args>")
-			return cli.Fields(args), true
+	switch e.Type {
+	case "system":
+		head := blockedLine.FindString(e.Content)
+		answer, line, ok := strings.Cut(strings.TrimPrefix(e.Content, head), lineAt)
+		return line, ok && head != "" && !strings.HasPrefix(answer, "se: refused")
+	case "user":
+		text, _ := e.Message.Content.(string)
+		if _, rest, ok := strings.Cut(text, "<command-name>/se-config</command-name>"); ok {
+			if _, args, ok := strings.Cut(rest, "<command-args>"); ok {
+				args, _, _ = strings.Cut(args, "</command-args>")
+				return "/se-config " + args, true
+			}
 		}
+		_, ok := TypedLine(text) // a /se:cfg that no hook answered set nothing
+		return text, ok
 	}
-	return nil, false
+	return "", false
 }
 
 // notYAML is a layer that is no settings YAML: it has no keys.

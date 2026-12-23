@@ -405,7 +405,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+ModelPath+", then se state")
 	}
 	if serr != nil {
-		a = a.Warn("cannot restore the chat settings ("+serr.Error()+")", "type the /se-config commands of this chat again")
+		a = a.Warn("cannot restore the chat settings ("+serr.Error()+")", "type the /se:cfg set commands of this chat again")
 	}
 	if herr != nil {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
