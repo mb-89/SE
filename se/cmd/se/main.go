@@ -36,6 +36,7 @@ import (
 	"se/internal/release"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/toolfile"
 	"se/internal/tools"
 	"se/internal/vc"
 	"se/internal/work"
@@ -145,6 +146,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Home:     home,
 		Install:  install,
 		Modules:  world.Modules(env),
+		Calls:    sio.Calls{toolfile.Call: toolfile.Of(seHas)},
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),

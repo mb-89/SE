@@ -32,6 +32,7 @@ func withSample(t *testing.T) (sio.IO, func(path, text string)) {
 	sum := sha256.Sum256(b)
 	seed("tools/greeter.html", string(b))
 	seed("se.yaml", "project: {}\ncomponents:\n  greeter:\n    source: tools/greeter.html\n    version: 1.2.0\n    sha256: "+hex.EncodeToString(sum[:])+"\n")
+	x.Calls = sio.Calls{toolfile.Call: toolfile.Of(nil)}
 	x.Programs.(*programs.Fake).TeachProgram("node", func(args []string, _ string) sio.Result {
 		return sio.Result{Stdout: "ran " + strings.Join(args, " ") + "\n", Exit: 5}
 	})

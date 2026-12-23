@@ -22,10 +22,12 @@ const toolIdle = 5 * time.Minute
 
 // toolFiles is the part of the module toolfile (TF2).
 func toolFiles() module.Part {
-	copyDir := files.Real{Root: seCopy()}
-	return toolfile.Part(func(name string) bool { return side.Has(copyDir, name) },
+	return toolfile.Part(seHas,
 		func(h module.Host, top string) toolfile.Door { return toolDoor{h.Memory, h.Env, top} })
 }
+
+// seHas says whether this SE has a side tool with the name.
+func seHas(name string) bool { return side.Has(files.Real{Root: seCopy()}, name) }
 
 // toolDoor is the real door to the tool files of the project at top.
 type toolDoor struct {

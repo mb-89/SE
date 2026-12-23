@@ -30,7 +30,6 @@ import (
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
-	"se/internal/toolfile"
 	side "se/internal/tools"
 	"se/internal/vc"
 )
@@ -213,10 +212,12 @@ func calls() sio.Calls {
 	return c
 }
 
-// WithCalls gives x with the calls of the elements, when it has none.
+// WithCalls gives x with the calls of the elements beside those that the program handed in.
 func WithCalls(x sio.IO) sio.IO {
-	if x.Calls == nil {
-		x.Calls = calls()
+	if _, has := x.Calls["E2.step"]; !has {
+		c := calls()
+		maps.Copy(c, x.Calls)
+		x.Calls = c
 	}
 	return x
 }
@@ -280,6 +281,13 @@ func manifests(x sio.IO) ([]*resolve.Manifest, error) {
 	return ms, err
 }
 
+// ownTools are the tool files of the project (TF2), as the call toolfile.shell gives them.
+type ownTools interface {
+	Manifests() []*resolve.Manifest
+	// Or runs a tool file, and other for each other tool.
+	Or(other func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)) func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
+}
+
 // commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that this
 // process answers. The hub knows who answers the others. With files it has the commands of the project's tool files too
 // (TF2): it reads each of them for that.
@@ -292,11 +300,13 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 	if err != nil {
 		return cli.Line{}, err
 	}
-	var tf toolfile.Loaded
-	if files && x.Files != nil {
-		tf = toolfile.Load(x.Files, func(name string) bool { return x.CopyFiles != nil && side.Has(x.CopyFiles, name) })
-		if all, err := resolve.New(append(ms, tf.Manifests()...)); err == nil {
-			reg = all
+	var project ownTools
+	if tools := x.Calls["toolfile.shell"]; files && tools != nil {
+		if got, err := tools(x, nil); err == nil && got != nil {
+			project = got.(ownTools)
+			if all, err := resolve.New(append(ms, project.Manifests()...)); err == nil {
+				reg = all
+			}
 		}
 	}
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), Own: own(x),
@@ -307,14 +317,8 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)
 		l.Side = side.Launcher{Copy: x.Copy, Files: x.CopyFiles, Programs: x.Programs}.Launch
 	}
-	if len(tf.Tools)+len(tf.Refused) > 0 && x.Programs != nil {
-		l.Side = toolfile.Shell{Loaded: tf, Programs: x.Programs, Else: l.Side, Agent: func() bool {
-			if x.Harness == nil {
-				return false
-			}
-			c := x.Harness.Caller(x.Env)
-			return c.By == "agent" || c.Within
-		}}.Run
+	if project != nil {
+		l.Side = project.Or(l.Side)
 	}
 	return l, nil
 }

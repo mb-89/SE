@@ -255,24 +255,24 @@ func TestShell(t *testing.T) {
 	s := Shell{Loaded: Load(f, nil), Programs: script{run: func(file string, args []string) (int, error) {
 		ran = file + " " + strings.Join(args, " ")
 		return 7, nil
-	}},
-		Else: func(string, []string, io.Reader, io.Writer, io.Writer) (int, error) { return 9, nil }}
-	if code, err := s.Run("greeter", []string{"sign", "x"}, nil, nil, nil); code != 7 || err != nil || ran != "tools/greeter.html sign x" {
+	}}}
+	other := func(string, []string, io.Reader, io.Writer, io.Writer) (int, error) { return 9, nil }
+	if code, err := s.Or(other)("greeter", []string{"sign", "x"}, nil, nil, nil); code != 7 || err != nil || ran != "tools/greeter.html sign x" {
 		t.Errorf("a person: %d %v %q", code, err, ran)
 	}
-	if code, err := s.Run("other", nil, nil, nil, nil); code != 9 || err != nil {
+	if code, err := s.Or(other)("other", nil, nil, nil, nil); code != 9 || err != nil {
 		t.Errorf("a tool of SE's own: %d %v", code, err)
 	}
-	_, err := s.Run("broken", nil, nil, nil, nil)
+	_, err := s.Or(other)("broken", nil, nil, nil, nil)
 	refusal(t, err, errid.ToolfileHash)
 	s.Agent = func() bool { return true }
-	_, err = s.Run("greeter", []string{"sign"}, nil, nil, nil)
+	_, err = s.Or(other)("greeter", []string{"sign"}, nil, nil, nil)
 	refusal(t, err, errid.ToolfileWho)
-	if code, err := s.Run("greeter", []string{"greet"}, nil, nil, nil); code != 7 || err != nil {
+	if code, err := s.Or(other)("greeter", []string{"greet"}, nil, nil, nil); code != 7 || err != nil {
 		t.Errorf("an agent's own command: %d %v", code, err)
 	}
 	s.Programs = script{run: func(string, []string) (int, error) { return 0, sio.ErrNotInstalled }}
-	_, err = s.Run("greeter", []string{"greet"}, nil, nil, nil)
+	_, err = s.Or(other)("greeter", []string{"greet"}, nil, nil, nil)
 	refusal(t, err, errid.ToolfileNode, "install Node.js")
 }
 
