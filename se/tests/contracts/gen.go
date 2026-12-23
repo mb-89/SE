@@ -7,7 +7,7 @@
 // "Contract: CT.<instance>.<name>.<n>". Until then the case is pending ("not built yet"). A case claimed twice is
 // an error. A test file that claims a case imports no other element's package and not the real hub (Q11.b).
 //
-//	go run ./tests/contracts/write    writes the table se/tests/contracts/cases.json (run it in se/)
+//	go run ./tests/contracts/write    writes the table se/tests/contracts/cases.yaml (run it in se/)
 package contracts
 
 import (
@@ -31,7 +31,7 @@ import (
 // the catalog, each module's examples.cue, and the wiring of the hub. ch6/i2/contracts keeps the chapter 6 record.
 const (
 	ContractsMD = "ch6/i2/contracts.md"
-	TablePath   = "se/tests/contracts/cases.json"
+	TablePath   = "se/tests/contracts/cases.yaml"
 	// ContractsSource is the source each case of the table names: the catalog.
 	ContractsSource = "se/internal/msg/contracts.cue"
 )

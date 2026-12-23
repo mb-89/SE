@@ -7,7 +7,7 @@ the installed SE, story after story, in one home. A run with a smart and a small
 
 The path is the one of [the learning path](README.md): the stories in the order in which a person meets them. Each story
 starts where the one before ended: the same home, the same SE, the projects that are there by then. The file
-`se/tests/stories/path.json` holds the order and, for each story, what the person has in hand.
+`se/tests/stories/path.yaml` holds the order and, for each story, what the person has in hand.
 
 The first replay walks the stories that run today: 1, 3, 2, 4, 6 and 8. Story 6 removes SE, so story 8 reads the work
 without it. The other stories join when their cases run on the installed program.
@@ -32,7 +32,7 @@ stories. A stakeholder never gets the column "SE does" or the section "Usage": t
   story's column "SE does". For each row it says met, not met or not reached, and quotes its evidence. A quote that
   stands nowhere on the screens or in the project counts as no evidence. It is asked twice: where its answers differ, the
   row is "unclear", never "met".
-- **Rules** decide a row where words on the screen can (`rules` in `path.json`). There the judge has no say.
+- **Rules** decide a row where words on the screen can (`rules` in `path.yaml`). There the judge has no say.
 - **Hard checks** come first and cost nothing: SE is installed, the tool's steps are green, the push arrived, no file of
   SE is left.
 

@@ -36,6 +36,7 @@ func shellSmoke() map[string][]string {
 		"push":       {},
 		"retro":      {},
 		"release":    {},
+		"services":   {},
 		"snapshot":   {"form-requirement"},
 		"status":     {},
 		"trust":      {"acme@v1.0.0"},
@@ -64,8 +65,9 @@ func toolSmoke() map[string]map[string]any {
 		"se_push":         {},
 		"se_retro":        {},
 		"se_release":      {},
+		"se_services":     {},
 		"se_snapshot":     {"page": "form-requirement"},
-		"se_retro_answer": {"answers": "yes"},
+		"se_retro_answer": {"issue": 1},
 	}
 }
 
@@ -74,7 +76,7 @@ func toolSmoke() map[string]map[string]any {
 func refusals() map[string]string {
 	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
 		"form": "is no form of SE", "se_form": "is no form of SE",
-		"se_retro_answer": "a JSON list"}
+		"se_retro_answer": "no copy of the issues"}
 }
 
 // dead says that nobody answers.
@@ -147,7 +149,7 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 	for _, s := range found {
 		skills = append(skills, filepath.Base(s))
 	}
-	if !slices.Equal(skills, []string{"cfg", "cockpit", "help", "new", "next", "note", "release", "retro", "status"}) {
+	if !slices.Equal(skills, []string{"cfg", "cockpit", "help", "new", "next", "note", "release", "retro", "services", "status"}) {
 		t.Errorf("the plugin offers /se: %v; each of them is a command that answers", skills)
 	}
 }

@@ -1,0 +1,151 @@
+- id: S2.u1.e1
+  source: stories/story-02-start-a-project.md
+  text: 'shell: claude --agent se # expect: the status bar shows "SE 0", no findings, "no project here yet" and "?"'
+  serves: [S2.r1]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-02-start-a-project
+    at: start
+    look:
+      - cmd: se status
+      - given: 0
+  want:
+    stdout_contains: [no project here yet, 'Q ?']
+  status: ready
+  note: The status bar is drawn by the harness; se status has its words, and a run with no bar gets the start report.
+- id: S2.u2.e1
+  source: stories/story-02-start-a-project.md
+  text: 'session: I need a test rig for brake pads, about 200 bar # expect: the agent proposes the name "brake-test-rig" and, after your yes, calls `se new brake-test-rig`'
+  serves: [S2.r2]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-02-start-a-project
+    at: "2"
+    look:
+      - says: 1
+      - calls: 2
+  want:
+    stdout_contains: ['?', '{name}', 'se new {name}']
+  status: ready
+  note: The name is the one the agent proposed, or the one the person gave in the answer.
+- id: S2.u2.e2
+  source: stories/story-02-start-a-project.md
+  text: 'session: I need a test rig for brake pads, about 200 bar # expect: the folder is a Git repository with SE''s marker and settings file `se.yaml`'
+  serves: [S2.r2]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-02-start-a-project
+    look:
+      - cmd: git rev-parse --is-inside-work-tree
+      - cmd: git ls-files
+      - files: se.yaml
+  want:
+    stdout_contains:
+      - "true"
+      - se.yaml
+      - |
+        project:
+          name: {name}
+  status: ready
+  note: The project is in the folder of the session.
+- id: S2.u2.e3
+  source: stories/story-02-start-a-project.md
+  text: 'session: I need a test rig for brake pads, about 200 bar # expect: the status bar shows "brake-test-rig · iteration 1 · step 1.1"; only step 1.1''s guidance loads'
+  serves: [S2.r2]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-02-start-a-project
+    look:
+      - answer: se new
+  want:
+    stdout_contains: ['new SE project {name} in this folder', it starts with se need]
+    stdout_not_contains: [docs/acceptance.md]
+  status: ready
+  note: SE names versions, no iterations (WQ1.8), and a new project starts with the small process, whose first step is need.
+- id: S2.u3.e1
+  source: stories/story-02-start-a-project.md
+  text: 'session: use the 300 bar pump; the 200 bar one has no margin # expect: the agent records the design decision with its options and its reason (F8.d)'
+  serves: [S2.r3]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-02-start-a-project
+    look:
+      - files: docs
+  want:
+    stdout_contains: [300 bar, 200 bar, margin]
+  status: ready
+  note: The small process keeps a decision with its options and its reason in its own documents, not in docs/decisions/.
+- id: S2.u3.e2
+  source: stories/story-02-start-a-project.md
+  text: 'session: use the 300 bar pump; the 200 bar one has no margin # expect: an output that breaks a guardrail is a warning with cause and remedy; the status bar''s W count goes up, and the work goes on'
+  serves: [S2.r3]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-02-start-a-project
+    look:
+      - cmd: se check docs/need.md
+      - cmd: se status
+      - cmd: se next
+  want:
+    stdout_contains: [chk-009 warning, 'remedy: ', E 0 C 0, 'next: ']
+  status: ready
+  note: 'The person asks for one long sentence: a warning, and the work goes on.'
+- id: S2.u4.e1
+  source: stories/story-02-start-a-project.md
+  text: 'session: /se:help how does a step work? # expect: explains a step, the guidance it follows and its book section; runs nothing'
+  serves: [S2.r4]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-02-start-a-project
+    look:
+      - calls: 3
+      - answer: se help how does a step work?
+  want:
+    stdout_contains: [se help, follows the step's guidance, 'See also: ']
+    stdout_not_contains: [se need, se step]
+  status: ready
+  note: The entry names the related entries; the book section comes with the documentation of the release.
+- id: S2.u5.e1
+  source: stories/story-02-start-a-project.md
+  text: 'shell: git status --porcelain # expect: after the session ends, lists what changed since the last commit; nothing is dropped'
+  serves: [S2.r5]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-02-start-a-project
+    look:
+      - cmd: git status --porcelain
+      - files: docs/need.md
+  want:
+    stdout_contains: [docs/need.md, housing]
+  status: ready
+  note: The last words of the person end no step.
+- id: S2.u5.e2
+  source: stories/story-02-start-a-project.md
+  text: 'shell: git log --oneline -1 # expect: the checkpoint commit of the last finished step'
+  serves: [S2.r5]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-02-start-a-project
+    look:
+      - cmd: git log -1 --format=%s%n%(trailers:key=SE-Step)
+  want:
+    stdout_contains: [step acceptance, 'SE-Step: acceptance']
+  status: ready

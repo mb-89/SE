@@ -306,8 +306,8 @@ func (m mapReader) Read(p string) ([]byte, error) {
 // T8: the loader takes ready and judged cases; another status is an error; SE_CASES and SE_WAVE filter.
 func TestLoad(t *testing.T) {
 	r := mapReader{
-		"cases/S1.json":  `[{"id": "S1.r2", "status": "ready", "wave": 2}, {"id": "S1.r1", "status": "ready", "wave": 1}]`,
-		"cases/UC1.json": `[{"id": "UC1.main", "status": "judged", "wave": 1}, {"id": "UC1.f1", "status": "draft"}]`,
+		"cases/S1.yaml":  "- {id: S1.r2, status: ready, wave: 2}\n- {id: S1.r1, status: ready, wave: 1}\n",
+		"cases/UC1.yaml": "- {id: UC1.main, status: judged, wave: 1}\n- {id: UC1.f1, status: draft}\n",
 		"cases/notes.md": `not a table`,
 	}
 	ids := func(cs []Case) string {
@@ -330,7 +330,7 @@ func TestLoad(t *testing.T) {
 	if cs, _ := Load(r, "cases", Mode{Wave: 1}); ids(cs) != "S1.r1 UC1.main" {
 		t.Errorf("SE_WAVE=1: %q", ids(cs))
 	}
-	if _, errs := Load(mapReader{"cases/B.json": `{`}, "cases", Mode{Wave: -1}); len(errs) != 1 {
+	if _, errs := Load(mapReader{"cases/B.yaml": `{`}, "cases", Mode{Wave: -1}); len(errs) != 1 {
 		t.Errorf("a broken table: %v; want one error", errs)
 	}
 }
