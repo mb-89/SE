@@ -43,6 +43,7 @@ type checkRun struct {
 	missed  []Missed             // the rules that could not do their work on the file in work
 	broken  error                // an input that is there and cannot be read: the run gives no answer
 	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
+	before  *before              // the files of the commit that this run is on; nil: those of now
 	headID  string               // the head commit, once past asked for it
 	listed  []string             // the files of the project (tree)
 }
@@ -92,6 +93,7 @@ type Missed struct {
 
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
+	x.Files = sio.Still(x.Files) // each rule on each file asks for the same documents
 	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{},
 		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, project: newProject()}
 }
@@ -272,9 +274,9 @@ func (t *checkRun) same(rule, id string) []string {
 	t.look([]string{id})
 	t.miss(rule, t.index)
 	ps := t.twice[vc.NormalID(id)]
-	if f, ok := t.x.Files.(before); ok { // the index is that of today
+	if t.before != nil { // the index is that of today
 		ps = slices.DeleteFunc(slices.Clone(ps), func(p string) bool {
-			b, err := f.Read(p)
+			b, err := t.x.Files.Read(p)
 			return err != nil || vc.NormalID(vc.ItemID(b)) != vc.NormalID(id)
 		})
 	}
