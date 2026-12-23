@@ -37,6 +37,7 @@ type Script struct {
 type Held struct {
 	File, Why string
 	Private   bool // it holds private data: no list names it, for the list is committed
+	Link      bool // it is a link of this machine: SE follows none, and the committed list does not name it
 }
 
 // Record is what one record of the scratch folder committed.
@@ -87,17 +88,22 @@ func recordOwner(x sio.IO) string {
 // and a list that names them. The commit takes only that folder, and the files leave the scratch folder only after it. A
 // file in which the private check finds something stays, and so does the output of such a script: a repository may be
 // public, and a commit is for good (F54.d). A binary file, a large one and one that Git ignores stay too, and the list names them.
+// SE follows no link. A file leaves only when the commit holds the bytes that it has at that moment.
 func RecordScripts(x sio.IO) (Record, error) {
-	names := scratchFiles(x.Files, scratchDir)
+	names, links := scratchFiles(x.Files, scratchDir)
+	var held []Held
+	for _, l := range links {
+		held = append(held, Held{File: l, Why: "it is a link, and SE follows none", Link: true})
+	}
 	if len(names) == 0 {
-		return Record{}, nil
+		return Record{Held: held}, nil
 	}
 	private, err := PrivateList(x)
 	if err != nil {
 		return Record{}, err
 	}
 	dir := scriptsDir + recordOwner(x) + "/"
-	r := Record{Index: dir + scriptsFile}
+	r := Record{Index: dir + scriptsFile, Held: held}
 	texts := map[string][]byte{}
 	var groups [][]string
 	for _, g := range grouped(names) {
@@ -109,13 +115,13 @@ func RecordScripts(x sio.IO) (Record, error) {
 			_, hits := private.Scrub(string(b))
 			switch {
 			case closed:
-				r.Held = append(r.Held, Held{n, "it goes with " + g[0], true})
+				r.Held = append(r.Held, Held{File: n, Why: "it goes with " + g[0], Private: true})
 			case err != nil:
-				r.Held = append(r.Held, Held{n, "SE cannot read it", true})
+				r.Held = append(r.Held, Held{File: n, Why: "SE cannot read it", Private: true})
 			case len(inName) > 0:
-				r.Held = append(r.Held, Held{n, "its name holds a " + inName[0].Label, true})
+				r.Held = append(r.Held, Held{File: n, Why: "its name holds a " + inName[0].Label, Private: true})
 			case len(hits) > 0:
-				r.Held = append(r.Held, Held{n, fmt.Sprintf("line %d holds a %s", hits[0].Line, hits[0].Label), true})
+				r.Held = append(r.Held, Held{File: n, Why: fmt.Sprintf("line %d holds a %s", hits[0].Line, hits[0].Label), Private: true})
 			case bytes.IndexByte(b, 0) >= 0:
 				r.Held = append(r.Held, Held{File: n, Why: "binary"})
 			case len(b) > mostBytes:
@@ -191,7 +197,7 @@ func RecordScripts(x sio.IO) (Record, error) {
 		}
 	}
 	for _, h := range r.Held {
-		if !h.Private {
+		if !h.Private && !h.Link {
 			add("- `" + h.File + "`, not committed: " + h.Why)
 		}
 	}
@@ -210,12 +216,42 @@ func RecordScripts(x sio.IO) (Record, error) {
 			return Record{}, err
 		}
 	}
-	for n := range texts {
+	for _, n := range slices.Sorted(maps.Keys(texts)) {
+		if why := unkept(x, n, dir+to[n]); why != "" {
+			r.Held = append(r.Held, Held{File: n, Why: why})
+			continue
+		}
 		if err := x.Files.Remove(scratchDir+n, owner); err != nil {
 			return Record{}, err
 		}
 	}
 	return r, nil
+}
+
+// unkept says why the file n must stay in the scratch folder: the commit does not hold, at p, the bytes that it has now. ""
+// when it may go.
+func unkept(x sio.IO, n, p string) string {
+	if leadsAway(x.Files, scratchDir+n) {
+		return "it is a link now"
+	}
+	now, err := x.Files.Read(scratchDir + n)
+	if err != nil {
+		return "SE cannot read it any more"
+	}
+	if in, err := x.VCS.Show("HEAD", p); err != nil || !bytes.Equal(in, now) {
+		return "the commit does not hold the bytes that it has now"
+	}
+	return ""
+}
+
+// leadsAway says whether p, or a folder above it in the repository, is a link.
+func leadsAway(f sio.Files, p string) bool {
+	for p = path.Clean(p); p != "."; p = path.Dir(p) {
+		if f.Linked(p) {
+			return true
+		}
+	}
+	return false
 }
 
 // notTaken gives the files of to, sorted, that Git takes into no commit: they are not in HEAD, and Git does not show them as new.
@@ -295,33 +331,37 @@ func committedScripts(g sio.VersionControl, log []sio.Commit) ([]retro.Script, e
 	return out, nil
 }
 
-// scratchFiles gives the files below dir, by their names there, sorted. What a tool put there stays out: a hidden file or
-// folder, the packages of Python and Node, and a repository. A link stays out too: what lies behind it is not of the folder,
-// and the record removes what it commits.
-func scratchFiles(f sio.Files, dir string) []string {
-	var below func(rel string, depth int) []string
-	below = func(rel string, depth int) []string {
-		names, err := f.List(path.Join(dir, rel))
-		if err != nil || depth == 0 || slices.Contains(names, ".git") || slices.Contains(names, "pyvenv.cfg") {
-			return nil
+// scratchFiles gives the files below dir, by their names there, and the links, both sorted. What a tool put there stays out: a
+// hidden file or folder, the packages of Python and Node, and a repository. What lies behind a link is not of the folder, and
+// the record removes what it commits. The link "" is dir itself, or a folder above it.
+func scratchFiles(f sio.Files, dir string) (names, links []string) {
+	if leadsAway(f, dir) {
+		return nil, []string{""}
+	}
+	var below func(rel string, depth int)
+	below = func(rel string, depth int) {
+		in, err := f.List(path.Join(dir, rel))
+		if err != nil || depth == 0 || slices.Contains(in, ".git") || slices.Contains(in, "pyvenv.cfg") {
+			return
 		}
-		var out []string
-		for _, n := range names {
+		for _, n := range in {
 			p := path.Join(rel, n)
-			if strings.HasPrefix(n, ".") || n == "__pycache__" || n == "node_modules" || f.Linked(path.Join(dir, p)) {
+			if strings.HasPrefix(n, ".") || n == "__pycache__" || n == "node_modules" {
 				continue
 			}
-			if _, err := f.List(path.Join(dir, p)); err != nil { // no folder
-				out = append(out, p)
+			if f.Linked(path.Join(dir, p)) {
+				links = append(links, p)
+			} else if _, err := f.List(path.Join(dir, p)); err != nil { // no folder
+				names = append(names, p)
 			} else {
-				out = append(out, below(p, depth-1)...)
+				below(p, depth-1)
 			}
 		}
-		return out
 	}
-	out := below("", mostFolders)
-	slices.Sort(out)
-	return out
+	below("", mostFolders)
+	slices.Sort(names)
+	slices.Sort(links)
+	return names, links
 }
 
 // stem is the name of a file without its ending.
