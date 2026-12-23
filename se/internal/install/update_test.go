@@ -132,7 +132,7 @@ func TestRemovalNamesTheStartFile(t *testing.T) {
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)
 	}
-	if got, want := Removal(x), "run in a terminal: /h/se/RUNME.cmd setup remove"; got != want {
+	if got, want := Removal(x), "run in a terminal: \"/h/se/RUNME.cmd\" setup remove"; got != want {
 		t.Errorf("from RUNME itself: %q, want %q", got, want)
 	}
 	x.Env = nil
@@ -142,7 +142,7 @@ func TestRemovalNamesTheStartFile(t *testing.T) {
 		t.Errorf("the clone is gone: %q", got)
 	}
 	_ = there.Seed("RUNME.cmd", []byte("x"))
-	if got, want := Removal(x), "run in a terminal: /h/se/RUNME.cmd setup remove"; got != want {
+	if got, want := Removal(x), "run in a terminal: \"/h/se/RUNME.cmd\" setup remove"; got != want {
 		t.Errorf("%q, want %q", got, want)
 	}
 }

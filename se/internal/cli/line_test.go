@@ -791,3 +791,36 @@ func TestWordsCommandTakesItsWords(t *testing.T) {
 		t.Errorf("-h: %d %q, it ran with %q", code, out, got)
 	}
 }
+
+// Words after a command that takes none are the text of the shorter command: se note list shows the notes, and se note list the
+// pumps is a note. A shell that a session started asks as the agent, also where the session is not named.
+func TestWordsAfterAListAreANote(t *testing.T) {
+	for line, want := range map[string]string{"note list": "notes/list", "note list the pumps": "notes/add list the pumps", "note a pump": "notes/add a pump"} {
+		h := &heardHub{}
+		if code, _, errs := run(cli.Line{Tools: tools(t), Hub: h}, strings.Fields(line)...); code != 0 {
+			t.Errorf("se %s: %d %q", line, code, errs)
+		}
+		text, _ := h.ask.Args["text"].(string)
+		if got := strings.TrimSpace(h.ask.Kind + " " + text); got != want || h.ask.Actor != "person" {
+			t.Errorf("se %s asks %q as %s; want %q", line, got, h.ask.Actor, want)
+		}
+	}
+	h := &heardHub{}
+	run(cli.Line{Tools: tools(t), Hub: h, Caller: func() sio.Caller { return sio.Caller{By: "person", Within: true} }}, "note", "list")
+	if h.ask.Actor != "agent" {
+		t.Errorf("a shell within a session asks as %s", h.ask.Actor)
+	}
+}
+
+// heardHub keeps the request that it gets.
+type heardHub struct {
+	sio.HubPort
+	ask *msg.Request
+}
+
+func (h *heardHub) Port(string) (sio.HubPort, error) { return h, nil }
+func (h *heardHub) Close()                           {}
+func (h *heardHub) Call(_ string, ask msg.Message) ([]msg.Message, error) {
+	h.ask, _ = ask.(*msg.Request)
+	return []msg.Message{&msg.Answer{Text: "ok"}}, nil
+}

@@ -94,6 +94,14 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 			"one of "+strings.Join(names, ", "), "se "+prefix+" -h lists them")), true
 	}
 	t, _ := l.Tools.Get(name)
+	if n := len(strings.Fields(name)); n > 1 && len(args) > n && len(t.Inputs) == 0 && !strings.HasPrefix(args[n], "-") {
+		// a command that takes no words got some: they are the text of the shorter command, as in se note list the pumps
+		if short, ok := l.Find(args[:n-1]); ok {
+			if s, _ := l.Tools.Get(short); s.In(resolve.PlaceShell) && slices.ContainsFunc(s.Inputs, func(i resolve.Input) bool { return i.Positional }) {
+				name, t = short, s
+			}
+		}
+	}
 	rest := args[len(strings.Fields(name)):]
 	if !t.In(resolve.PlaceShell) {
 		return refuse(stderr, elsewhere(t)), true
@@ -148,7 +156,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
-		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"),
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: actor(caller),
 			Proof: proof, Session: caller.Chat})
 		return err
 	})
@@ -172,6 +180,14 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		}
 	}
 	return 0, true
+}
+
+// actor says who asks: an agent's own shell is the agent's, also where only the harness says that a session started it.
+func actor(c sio.Caller) string {
+	if c.By == "" {
+		return "person"
+	}
+	return c.Said()
 }
 
 // Warning gives the line of a verdict that allows with a cause, a sentinel rule at warn (PS3.1 R10):

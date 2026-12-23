@@ -123,6 +123,9 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		n = "1 file"
 	}
 	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, append(stands, after(x)...)...), "\n"))
+	if _, maybe, err := dropped(x, model, step); err == nil && len(maybe) > 0 { // the end stands: only a reader can say whether it belongs to it
+		done = done.Warn(strings.Join(maybe, "; "), "take it out where it belongs to what went; leave it where it is another thing, or says why it went")
+	}
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
@@ -165,7 +168,7 @@ func says(x sio.IO, model []Step, step Step) *cli.Answer {
 	}
 	if err == nil {
 		var left []string
-		left, err = dropped(x, model, step)
+		left, _, err = dropped(x, model, step)
 		missing = append(missing, left...)
 	}
 	if err != nil {

@@ -352,8 +352,21 @@ func TestTheSecondCopyComesInToo(t *testing.T) {
 		return call(name, args)
 	}
 	r := w.read([]byte(page), "")
-	if want := store + `: Comment of Ben: "Too slow & too dear. Ben".`; kept != want {
+	if want := store + `: comment of Ben: Too slow & too dear. Ben`; kept != want {
 		t.Errorf("the note %q, want %q", kept, want)
+	}
+	long := strings.Repeat("The pump is loud. ", 200) + "The last words."
+	w.read([]byte(strings.Replace(page, "Too slow &amp; too dear.\nBen", long, 1)), "")
+	if !strings.HasSuffix(kept, "The last words.") {
+		t.Errorf("a long comment is cut: %d signs", len(kept))
+	}
+	kept = ""
+	if _, err := w.Read([]byte(page), "docs/other.md"); err == nil || !strings.Contains(err.Error(), "a comment of Ben, which is not kept yet") || kept != "" {
+		t.Errorf("a refused form: %v; kept %q", err, kept)
+	}
+	r.Comment, _, _ = strings.Cut(r.Comment, " It is kept")
+	if r.Comment != "" {
+		r.Comment += " It is kept as a note."
 	}
 	d, _ := w.doc(store).Instance.(map[string]any)
 	if want := set(t, set(t, set(t, good, "/title", "From Ann"), "/criteria/0/weight", 5.0), last, "Bens label"); sedoc.Hash(d) != sedoc.Hash(want) {

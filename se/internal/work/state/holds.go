@@ -546,22 +546,25 @@ func names(text, id string) bool {
 	return regexp.MustCompile(`(?:(?:^|[^A-Za-z0-9])(?i:` + prefix + `)|[a-z]` + prefix + `)0*` + n + `(?:[^0-9]|$)`).MatchString(text)
 }
 
-// Named gives those of ids that the output of the hold names, as a reader writes an ID: R3, TestR3Limit or test_r3_limit. A
-// variable r3 is no such name.
-func Named(h msg.Hold, f sio.Files, ids []string) ([]string, error) {
+// Named gives those of ids that the output of the hold has as its own, an item with a result or the name of a test (TestR3Limit,
+// test_r3_limit), and those that only stand in it, as the word R3. A variable r3 is no such name.
+func Named(h msg.Hold, f sio.Files, ids []string) (own, named []string, err error) {
 	text, err := textOf(f, h.In)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []string
 	for _, id := range ids {
 		prefix := strings.TrimRight(id, "0123456789")
 		n := `0*` + strings.TrimPrefix(id, prefix)
-		if regexp.MustCompile(`(?:^|[^A-Z0-9])` + prefix + n + `(?:[^0-9]|$)|_` + strings.ToLower(prefix) + n + `(?:[^0-9A-Za-z]|$)`).MatchString(text) {
-			out = append(out, id)
+		inName := regexp.MustCompile(`(?i:test|\bit)\w*?(?:\(\s*["'` + "`" + `])?(?:` + prefix + n + `(?:[^0-9]|$)|_` + strings.ToLower(prefix) + n + `(?:[^0-9A-Za-z]|$))`)
+		switch {
+		case h.Items != nil && slices.Contains(itemIDs(text, prefix), id), h.Tests == "fail" && inName.MatchString(text):
+			own = append(own, id)
+		case regexp.MustCompile(`(?:^|[^A-Z0-9])` + prefix + n + `(?:[^0-9]|$)|_` + strings.ToLower(prefix) + n + `(?:[^0-9A-Za-z]|$)`).MatchString(text):
+			named = append(named, id)
 		}
 	}
-	return out, nil
+	return own, named, nil
 }
 
 // Count gives how many items of the prefix the file p defines.

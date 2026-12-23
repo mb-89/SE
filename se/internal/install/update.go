@@ -64,7 +64,7 @@ func Updates(x sio.IO) []string {
 func Removal(x sio.IO) string {
 	const again = "clone SE's repository again, then run RUNME.cmd setup remove in it"
 	if here := x.Env["here"]; here != "" { // RUNME.cmd runs this and says its folder
-		return "run in a terminal: " + here + "/RUNME.cmd setup remove"
+		return "run in a terminal: \"" + here + "/RUNME.cmd\" setup remove"
 	}
 	l, err := readLock(x)
 	if err != nil || l.From == "" || x.Folder == nil {
@@ -73,7 +73,7 @@ func Removal(x sio.IO) string {
 	if _, err := x.Folder(l.From).Read("RUNME.cmd"); err != nil {
 		return again + "; it is no longer in " + l.From
 	}
-	return "run in a terminal: " + l.From + "/RUNME.cmd setup remove"
+	return "run in a terminal: \"" + l.From + "/RUNME.cmd\" setup remove"
 }
 
 // Update is `se update`: it calls RUNME's update, which builds the new version and installs it, or goes back. A session

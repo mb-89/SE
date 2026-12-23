@@ -84,8 +84,8 @@ func TestHelp(t *testing.T) {
 	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: cli-006: unknown command nosuch; remedy: ") {
 		t.Errorf("se nosuch: %d %q", code, errs)
 	}
-	for _, name := range []string{"remove", "uninstall", "setup"} { // Story 6: the start file does that, and there is no se uninstall
-		if code, _, errs := run(x, "", name); code != 2 || !strings.Contains(errs, "what installed SE removes it") || !strings.Contains(errs, "RUNME.cmd setup remove") {
+	for name, says := range map[string]string{"remove": "what installed SE removes it", "uninstall": "what installed SE removes it", "setup": "RUNME.cmd setup -h"} { // Story 6: the start file does that
+		if code, _, errs := run(x, "", name); code != 2 || !strings.Contains(errs, says) {
 			t.Errorf("se %s: %d %q", name, code, errs)
 		}
 	}
