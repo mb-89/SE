@@ -4044,12 +4044,15 @@ since:
     - 2574-source
     - 2635b
     - 2993-review
+    - 2996-list
     - 2996-looks
+    - 2996-switch
     - 2996-tests
     - LN1.5
     - LN2.9
     - PS2.8
     - SET1.5
+    - SET1.6
     - above-main
     - above-projects
     - cost-tests-count
@@ -4062,10 +4065,12 @@ since:
     - fast-git
     - fast-reads
     - fewer-imports
+    - filter-requirements
     - gates-review
     - guard-any-github
     - guard-inplace
     - handover-keeps
+    - handover-keeps-dev
     - help-words
     - hub-of-the-same-build
     - lost-in-a-join
@@ -4074,10 +4079,16 @@ since:
     - main-bundle-2
     - main-bundle-3
     - main-bundle-4
+    - main-second
     - old-plan-scripts
+    - overhaul-2
+    - person-acts
     - record-folder
     - red-tests-tpl
     - red-walks
+    - renew-comment
+    - retro-corrected-twice
+    - retro-unused-tools
     - review-c
     - review2-1
     - review2-2
@@ -4086,8 +4097,11 @@ since:
     - steady-hub-tests
     - stories-main
     - test-flags
+    - test-speed
     - way-to-main
     - win-finds
+    - windows-install-once
+    - windows-main
     branches that moved:
     - '2962'
     - HUB1.6
@@ -4453,3 +4467,18 @@ groups:
     - RG1.8
     - '2992'
     - '3002'
+sentences:
+- is: When a module runs
+  at: Q17.f; answer it first
+  now: it starts with SE and stays.
+  new: it is loaded at most once on a machine, with SE or on its first use, and is idle until used.
+  also: The plan (HUB1.4) says "per workspace"; it becomes "once for all workspaces".
+- is: What a retro does on your yes
+  at: UC9
+  now: '"On your yes it builds them."'
+  new: each proposal that you take becomes an issue, and SE builds it after your bless.
+  also: Or one yes is enough; then Story 7 and the program change.
+- is: The order of components
+  at: Q17
+  now: you can "add, remove or reorder" them; the test says that they have no order.
+  new: '"add or remove", or a sentence that says what order means.'

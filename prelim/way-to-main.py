@@ -488,11 +488,15 @@ def order(d):
 
 def walk(d):
     """The walk-over for the owner, on two pages of a phone: what goes against their words, what they see, one line for the rest.
-    walk (is, words, built, proposal, why, issues) and sees (a group and its issues) stand in the file, by hand."""
+    walk (is, words, built, proposal, why, issues), sentences (is, at, now, new, also) and groups stand in the file, by hand."""
     es = {e['id']: e for e in d['issues']}
     out = ['# Walk-over', '', f"{len(d['walk'])} points go against your own words. Say drop, change or keep for each; my proposal is in bold.", '', '## Against your words', '']
     for n, w in enumerate(d['walk'], 1):
         out += [f"**{n}. {w['is']}** ({', '.join(w['issues'])})", f"You: {w['words']}", f"Built: {w['built']}", f"**{w['proposal']}**: {w['why']}", '']
+    if d.get('sentences'):
+        out += ['## Sentences that no longer fit', '']
+        for n, w in enumerate(d['sentences'], 1):
+            out += [f"**{n}. {w['is']}** ({w['at']})", f"Now: {w['now']}", f"**Would be**: {w['new']}", *([w['also']] if w.get('also') else []), '']
     out += ['## What you will see', '']
     seen = 0
     for g, x in d['groups'].items():
@@ -505,7 +509,8 @@ def walk(d):
     if left:
         print('visible, and in no group:', left)
     with open(os.path.join(HERE, 'walk-over.md'), 'w', encoding='utf-8') as f:
-        f.write('\n'.join(out))
+        # two spaces at the end keep the lines of one entry apart when the page is drawn
+        f.write('\n'.join(l + '  ' if l and n and not l.startswith(('#', '-')) else l for l, n in zip(out, out[1:] + [''])))
 
 
 def main(a):
