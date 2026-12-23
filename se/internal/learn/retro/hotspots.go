@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	sio "se/internal/io"
 )
 
 // The hotspots of the repository (LN2.8, F22.g): files that one change carries too far, copies and old names, all by
@@ -50,6 +52,8 @@ type Package struct {
 type Change struct {
 	ID, Subject string
 	Files       []string
+	Texts       map[string]sio.Text
+	Cut         bool // a shallow clone lacks what came before, so each file looks new here
 }
 
 // Tree is what the measure reads.
@@ -80,7 +84,7 @@ const (
 func Hotspots(t Tree, l Limits) []Hotspot {
 	files := map[string][]byte{}
 	for p, b := range t.Files {
-		if !skipped(p, l.Ignore) && !generated(b) && !bytes.Contains(b, []byte{0}) && len(b) <= 1<<20 {
+		if !skipped(p, l.Ignore) && !Generated(b) && !bytes.Contains(b, []byte{0}) && len(b) <= 1<<20 {
 			files[p] = b
 		}
 	}
@@ -134,7 +138,8 @@ func skipped(p string, ignore []string) bool {
 
 var generatedLine = regexp.MustCompile(`(?m)^// Code generated .* DO NOT EDIT\.$`)
 
-func generated(b []byte) bool { return generatedLine.Match(b) }
+// Generated says whether a program writes the text.
+func Generated(b []byte) bool { return generatedLine.Match(b) }
 
 // Reach gives, for each file a package builds from, the share of the packages of its Go module that rebuild when it
 // changes.

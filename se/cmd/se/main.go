@@ -22,6 +22,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/forge"
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
@@ -175,6 +176,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Copy:       copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
+		GitHub:  forge.Ask(forge.API, clock.Real{}.Now),
 		Hub:     settings.Fresh(h, cli.ModuleName, clock.Real{}),
 		Answers: localdoor.Answers,
 	}

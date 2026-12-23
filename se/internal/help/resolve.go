@@ -7,6 +7,7 @@ package help
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -228,7 +229,7 @@ func TemplateEntries(ts *templates.Set) []Entry {
 		for _, d := range t.Value.Doc() {
 			doc = append(doc, strings.TrimSpace(d.Text()))
 		}
-		text := strings.Join(doc, " ")
+		text := strings.Join(doc, " ") + " A step, a command or a form of SE makes such an item; se doc create makes documents only."
 		if p := strings.TrimPrefix(text, "#"+t.Name+" "); p != text {
 			text = "The template " + t.Name + " " + p
 		}
@@ -311,4 +312,15 @@ func dotted(w string) bool {
 		}
 	}
 	return true
+}
+
+// DocumentEntries gives one help entry for each document that se doc create makes, kind document, topic "<name> document":
+// what its template says of itself, and the command that makes it.
+func DocumentEntries() []Entry {
+	var out []Entry
+	for _, d := range templates.Documents() {
+		out = append(out, Entry{Topic: strings.ReplaceAll(path.Base(d.Name), "-", " ") + " document", Kind: "document",
+			Text: d.Says + " se doc create " + d.Name + " <file.md> --instance '{}' starts one, and its answer names each field."})
+	}
+	return out
 }

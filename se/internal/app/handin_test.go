@@ -246,3 +246,33 @@ func TestTheGateListsEachDecision(t *testing.T) {
 		t.Errorf("%v, the text of the step:\n%s", err, b)
 	}
 }
+
+// se step done gives a yes back that a squash took, and no yes to another text: where the output changed after what the person
+// decided, the step waits for their yes again. One commit that holds both, as a squash makes it, is enough.
+// serves: F8.c, F64.c
+func TestStepDoneNeedsTheYesToThisText(t *testing.T) {
+	x, write := gates(t, nil, true)
+	write(fivesteps.Path, aGateWithDecisions)
+	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	x.Env["SE_CHAT"] = "c1"
+	write("ch1/a/a.md", "a rig that tests brakes")
+	if code, _, errs := run(x, "", "1.1", "--decided", "the vision", "--yes", "good, take it"); code != 0 {
+		t.Fatal(errs)
+	}
+	done := func() (int, string) {
+		code, _, errs := run(x, "", "step", "done", "1.1", "--reason", "a squash took it")
+		return code, errs
+	}
+	if code, errs := done(); code != 0 {
+		t.Errorf("the text that the person saw: %d %q", code, errs)
+	}
+	write("ch1/a/a.md", "a rig that tests engines")
+	if _, err := x.VCS.Commit("another text", nil, []string{"ch1/a/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if code, errs := done(); code != 2 || !strings.Contains(errs, "waits for the yes of the person") {
+		t.Errorf("another text: %d %q", code, errs)
+	}
+}

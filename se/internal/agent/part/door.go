@@ -33,7 +33,7 @@ func (c Commands) bridge(h module.Host, door func() int, above *statusbar.Above)
 	env := h.Env
 	var mu sync.Mutex
 	// the band's notes, also when a hook writes the feed (AB5.7)
-	notes := bandNotes(h.Memory, env, clock.Real{}, door)
+	notes := c.bandNotes(h.Memory, env, clock.Real{}, door)
 	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 	tops := map[string]string{}             // by cwd, also for a folder of no workspace
 	desks := map[string]Desk{}              // by top folder: the sessions of a project share it
@@ -95,6 +95,7 @@ func (c Commands) bridge(h module.Host, door func() int, above *statusbar.Above)
 		p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
 		p.Guide = &agent.Guide{}
 		p.Prompt = func(chat, prompt string) (string, bool) { return c.Prompt(x, chat, prompt) }
+		p.Used = func(name string) { c.Used(x(), "typed", name) }
 		p.Tools = func() (*resolve.Registry, error) {
 			project, _ := fs.Read(sio.ProjectFile) // none: SE's own
 			return resolve.RegistryOf(world.Modules(env), project)

@@ -73,6 +73,10 @@ func (t *Template) overFrontMatter(f keep.Front, was, d Doc) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	text, err := renderParts(body, 2)
+	if err != nil {
+		return nil, err
+	}
 	h, err := keep.YAML([]byte(f.Head), n)
 	if err != nil {
 		return nil, below(err, f.Open)
@@ -84,9 +88,8 @@ func (t *Template) overFrontMatter(f keep.Front, was, d Doc) ([]byte, error) {
 	eol := keep.EOL(f.Open)
 	f.Head = string(h)
 	if !samePart(old, body) {
-		text, err := renderParts(body, 2)
-		if err != nil {
-			return nil, err
+		if h := headed(body, 2); h != "" {
+			return nil, keep.Lost{Cause: "a lead holds the heading " + strconv.Quote(h) + ", which would be read as a part: give it in outline and sections"}
 		}
 		lines, err := weave(strings.SplitAfter(f.Body, "\n"), body, 2, eol)
 		if err != nil {
@@ -103,12 +106,31 @@ func (t *Template) overFrontMatter(f keep.Front, was, d Doc) ([]byte, error) {
 	return f.Bytes(), nil
 }
 
+// headed gives the first heading in a lead that would cut its part; "" for none.
+func headed(p map[string]any, level int) string {
+	lead, _ := p["lead"].(string)
+	for l := 2; l <= level; l++ {
+		if c := cutParts(strings.Split(lead, "\n"), l); len(c.names) > 0 {
+			return c.heads[c.names[0]]
+		}
+	}
+	secs, _ := p["sections"].(map[string]any)
+	for _, k := range slices.Sorted(maps.Keys(secs)) {
+		if sec, ok := secs[k].(map[string]any); ok {
+			if h := headed(sec, level+1); h != "" {
+				return h
+			}
+		}
+	}
+	return ""
+}
+
 // number is what Parts adds to the name of a repeated heading. It counts from the top, so it moves when one of them goes.
 var number = regexp.MustCompile(`(?m)^(##+ .*?)( \(\d+\))+$`)
 
 // sections gives a body in SE's own form, with no numbers.
 func sections(body string) string {
-	s, _ := renderParts(Parts(strings.TrimSpace(body)), 2) // what Parts read can be written
+	s, _ := renderParts(Parts(trimmed(body)), 2) // what Parts read can be written
 	return number.ReplaceAllString(s, "$1")
 }
 
@@ -223,7 +245,7 @@ func readFrontMatter(fm, body string) (Doc, error) {
 		delete(m, StateKey)
 	}
 	id, _ := m["id"].(string)
-	if text := strings.TrimSpace(body); text != "" {
+	if text := trimmed(body); text != "" {
 		m[BodyField] = Parts(text)
 	}
 	return Doc{Template: ref, ID: id, State: state, Instance: m}, nil
@@ -262,19 +284,27 @@ func (c cutLines) text() string {
 			b.WriteString("\n")
 		}
 	}
-	return strings.TrimSpace(b.String())
+	return trimmed(b.String())
+}
+
+// trimmed gives a text without the empty lines around it. The blanks before its first word stay: they can make it a block of code.
+func trimmed(s string) string {
+	for s = strings.TrimRight(s, " \t\r\n"); ; {
+		l, rest, more := strings.Cut(s, "\n")
+		if !more || strings.TrimSpace(l) != "" {
+			return s
+		}
+		s = rest
+	}
 }
 
 // cutParts cuts the lines, with or without their line ends.
 func cutParts(lines []string, level int) cutLines {
 	mark := strings.Repeat("#", level) + " "
 	c := cutLines{heads: map[string]string{}, under: map[string][]string{}}
-	cur, fence := "", false
+	cur, fence := "", keep.Fence{}
 	for _, l := range lines {
-		if strings.HasPrefix(strings.TrimSpace(l), "```") {
-			fence = !fence
-		}
-		if !fence && level <= 6 && strings.HasPrefix(l, mark) && strings.TrimSpace(l[len(mark):]) != "" {
+		if !fence.In(l) && level <= 6 && strings.HasPrefix(l, mark) && strings.TrimSpace(l[len(mark):]) != "" {
 			cur = strings.TrimSpace(l[len(mark):])
 			base, n := cur, 1
 			for _, seen := c.under[cur]; seen; _, seen = c.under[cur] {

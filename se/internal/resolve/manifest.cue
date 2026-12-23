@@ -73,6 +73,7 @@ import (
 	inputs?:   [...#Input]
 	words?:    #Text @remedy("give words the usage of the command after its name")
 	replaces?: [...string]
+	"by-hand"?: close({"refused-by"!: [#Key, ...#Key]}) | close({free!: #Text}) @remedy("give by-hand the sentinel rules that refuse the act (refused-by), or say why none is refused (free)")
 	needs?:    [...string]
 	// A reserved condition names only inputs the command declares, and at least one.
 	reserved?:                   [...struct.MinFields(1) & {for i in *inputs | [] {(i.name)?: string}}] @remedy("name the inputs the command declares and the values that make the command a reserved act")
@@ -164,6 +165,7 @@ import (
 	pattern!: #Text @remedy("give pattern a text")
 	cause!:   #Text @remedy("give cause a text")
 	remedy?:  string
+	edits?:   bool
 }
 
 // #Entry is a help entry. A command, a parameter and a sentinel rule have their entry already.

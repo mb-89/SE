@@ -91,17 +91,19 @@ func TestAChangeKeepsTheRest(t *testing.T) {
 	}
 }
 
-// Files at the edges: empty, comments only, a map on one line, a change behind a last line without its end.
+// Files at the edges: empty, comments only, a change behind a last line without its end.
 func TestTheEdges(t *testing.T) {
 	for _, c := range []struct{ from, to, want string }{
 		{"", "a: 1", "a: 1\n"},
 		{"# only this\n", "a: 1", "# only this\na: 1\n"},
 		{"{}\n", "a: 1", "a: 1\n"},
+		{"# c\n{} # d\n", "a: 1", "# c\n# d\na: 1\n"},
 		{"a: 1\n", "", ""},
 		{"a: 1", "a: 1\nb: 2", "a: 1\nb: 2"},
 		{"a:\n- x\n- y # c\n", "a: [x, z]", "a:\n- x\n- z # c\n"},
 		{"a: # c\n  b: 1\n  # d\n  c: 2\n", "a: 1", "a: 1 # c\n# d\n"},
 		{"a: 1 # c\n", "a: \"x\\ny\\n\"", "a: | # c\n  x\n  y\n"},
+		{"\ufeffa: 1 # c\nb: 2\n", "a: 3\nb: 2", "\ufeffa: 3 # c\nb: 2\n"},
 		{"é: {ü: 1} # ö\nb: 2\n", "é: {ü: 2}\nb: 2", "é: {ü: 2} # ö\nb: 2\n"},
 	} {
 		if got, err := YAML([]byte(c.from), tree(t, c.to)); err != nil || string(got) != c.want {
@@ -112,14 +114,18 @@ func TestTheEdges(t *testing.T) {
 
 // The tree of the text itself, changed: a key with another name keeps its place, its comments and its value.
 func TestAKeyWithAnotherName(t *testing.T) {
-	const from = "# one\na: 1 # one\n\n# two\nb:\n  # in\n  x: 1\n\n\"c\": 3\n"
+	const from = "# one\na: 1 # one\n\n# two\nb:\n  # in\n  x: 1\n\nc: 3\n"
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte(from), &doc); err != nil {
 		t.Fatal(err)
 	}
 	m := doc.Content[0].Content
+	m[0].Value = "a1"
+	if _, err := YAML([]byte(strings.Replace(from, "a: 1", "'a': 1", 1)), &doc); err == nil || !strings.Contains(err.Error(), "line 2: 'a': 1") {
+		t.Errorf("a name in quotes: %v", err)
+	}
 	m[0].Value, m[2].Value, m[3].Content[1].Value, m[4].Value = "a1", "true", "2", "c1"
-	const want = "# one\na1: 1 # one\n\n# two\n\"true\":\n  # in\n  x: 2\n\n\"c1\": 3\n"
+	const want = "# one\na1: 1 # one\n\n# two\n\"true\":\n  # in\n  x: 2\n\nc1: 3\n"
 	if got, err := YAML([]byte(from), &doc); err != nil || string(got) != want {
 		t.Errorf("%v\n%s\nwant\n%s", err, got, want)
 	}
@@ -129,7 +135,9 @@ func TestAKeyWithAnotherName(t *testing.T) {
 func TestWhatCannotStayIsRefused(t *testing.T) {
 	for _, c := range []struct{ from, to, line string }{
 		{"a: &x 1\nb: *x\n", "a: 2\nb: 1", "line 1: a: &x 1"},
-		{"a: 1\n---\nb: 2\n", "a: 2", "more than one YAML document"},
+		{"a: 1\n---\nb: 2\n", "a: 2", "more than one document"},
+		{"{a: 1}\n", "a: 2", "no YAML map with a line for each key"},
+		{"a: 1\rb: 2\r", "a: 2", "an end of line that is neither"},
 		{"? a\n: 1\n", "a: 2", "line 1: ? a"},
 		{"a: {b: 1, # c\n  d: 2}\nz: 1\n", "a: \"x\\n\"\nz: 1", ""},
 	} {
@@ -241,9 +249,20 @@ func TestAnyChange(t *testing.T) {
 func TestCut(t *testing.T) {
 	for _, s := range []string{"", "x", "---\na: 1\n---\nbody", "---\r\na: 1\r\n---\r\n\r\nbody\r\n", "---\na: 1\n---", "---\na: 1\n", "---\n---\n"} {
 		f, ok := Cut([]byte(s))
-		if string(f.Bytes()) != s || ok != (strings.Count(s, "---") == 2 && strings.Contains(s, "a: 1")) {
+		if string(f.Bytes()) != s || ok != (strings.Count(s, "---") == 2) {
 			t.Errorf("%q: %+v, %v", s, f, ok)
 		}
+	}
+}
+
+// A map that takes values of another by << is refused when it changes; the rest of the file changes as ever.
+func TestAMergeKeyIsRefused(t *testing.T) {
+	const from = "base: &b {x: 1}\nm:\n  <<: *b # shared\n  y: 1\nz: 1\n"
+	if got, err := YAML([]byte(from), tree(t, strings.Replace(from, "z: 1", "z: 2", 1))); err != nil || string(got) != strings.Replace(from, "z: 1", "z: 2", 1) {
+		t.Errorf("%v\n%s", err, got)
+	}
+	if got, err := YAML([]byte(from), tree(t, strings.Replace(from, "y: 1", "y: 2", 1))); err == nil || !strings.Contains(err.Error(), "line 3: <<: *b") {
+		t.Errorf("%v\n%s", err, got)
 	}
 }
 
@@ -263,5 +282,51 @@ func TestReplace(t *testing.T) {
 	}
 	if b, err := fs.Read("a.md"); err != nil || len(b) != 0 {
 		t.Errorf("%q, %v; want an empty file", b, err)
+	}
+}
+
+// The tree of the text itself brings its comments along: none of them is written twice, and one of a key that moves stays where it was.
+func TestNoCommentComesTwice(t *testing.T) {
+	const from = "a: {x: 1} # one\nb: [1, 2] # two\n# three\nc: 3 # four\nm:\n  d: 4\n"
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(from), &doc); err != nil {
+		t.Fatal(err)
+	}
+	m := doc.Content[0]
+	m.Content[1].Content[1].Value = "2"
+	m.Content[3].Content[1].Value = "5"
+	k, v := m.Content[4], m.Content[5]
+	m.Content = append(m.Content[:4:4], m.Content[6:]...)
+	in := m.Content[5]
+	in.Content = append(in.Content, k, v)
+	const want = "a: {x: 2} # one\nb: [1, 5] # two\n# three\n# four\nm:\n  d: 4\n  c: 3\n"
+	if got, err := YAML([]byte(from), &doc); err != nil || string(got) != want {
+		t.Errorf("%v\n%s\nwant\n%s", err, got, want)
+	}
+}
+
+// A block of code by the rule of Markdown: its first line holds no more of its marks, and as many of them, alone on a line, end it.
+func TestFence(t *testing.T) {
+	for name, c := range map[string]string{
+		"a block":                     "0 a\n1 ```go\n1 # x\n1 ```\n0 b",
+		"a code span at the start":    "0 ```se state``` prints it.\n0 # x",
+		"tildes":                      "1 ~~~\n1 ```\n1 ~~~\n0 b",
+		"tildes with a mark behind":   "1 ~~~ a ` b\n1 x\n1 ~~~\n0 b",
+		"a longer one with one in it": "1 ````md\n1 ```\n1 x\n1 ```\n1 `````\n0 b",
+		"an end with words is none":   "1 ```\n1 ``` go\n1 ```  \n0 b",
+		"nobody closed it":            "1 ```\n1 a\n1 b",
+		"on the line of a bullet":     "1 - ```sh\n1   run\n1   ```\n0 b",
+		"a bullet never ended":        "1 - ```sh\n1   run\n1 \n0 ## Part\n1 ```\n1 x\n1 ```",
+		"in a deeper item":            "0 - a\n1   - ```\n1     run\n0   more",
+		"at a number":                 "1 1. ~~~\n1    run\n1    ~~~\n0 b",
+		"two marks":                   "0 ``\n0 a",
+		"in a list, on Windows":       "0 - a\r\n1   ```\r\n1   x\r\n1   ```\r\n0 b\r\n",
+	} {
+		var f Fence
+		for i, l := range strings.SplitAfter(c, "\n") {
+			if l != "" && f.In(l[2:]) != (l[0] == '1') {
+				t.Errorf("%s, line %d: %q", name, i+1, l)
+			}
+		}
 	}
 }

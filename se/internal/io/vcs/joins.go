@@ -2,6 +2,7 @@ package vcs
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,8 +13,12 @@ import (
 )
 
 // Joins: see sio.VersionControl. One git log, and one git merge-base for each join; in a shallow clone one git rev-list more.
-func (r *Real) Joins(ref string) ([]sio.Join, error) {
-	out, err := r.git("", "log", "--merges", "--format=%x1e%H%x1f%P%x1f%B", ref, "--")
+func (r *Real) Joins(ref, remote string) ([]sio.Join, error) {
+	args := []string{"log", "--merges", "--format=%x1e%H%x1f%P%x1f%B", ref}
+	if remote != "" {
+		args = append(args, "--not", "--remotes="+remote)
+	}
+	out, err := r.git("", append(args, "--")...)
 	if err != nil {
 		return nil, noCommit(ref, err)
 	}
@@ -80,16 +85,22 @@ func (f *Fake) Deepen(remote string, _ int, cut []string) error {
 }
 
 // Joins: see sio.VersionControl.
-func (f *Fake) Joins(ref string) ([]sio.Join, error) {
+func (f *Fake) Joins(ref, remote string) ([]sio.Join, error) {
 	cs, err := f.Log(ref)
 	if err != nil {
 		return nil, err
 	}
 	defer f.lock()()
+	there := map[string]bool{}
+	for name, tip := range f.refs {
+		if remote != "" && strings.HasPrefix(name, "refs/remotes/"+remote+"/") {
+			maps.Copy(there, f.ancestors(tip))
+		}
+	}
 	var js []sio.Join
 	for _, c := range cs {
 		ps := f.parents(c.ID)
-		if len(ps) < 2 {
+		if len(ps) < 2 || there[c.ID] {
 			continue
 		}
 		both := f.ancestors(ps[0])
@@ -110,4 +121,36 @@ func (f *Fake) Joins(ref string) ([]sio.Join, error) {
 		js = append(js, j)
 	}
 	return js, nil
+}
+
+// RemoteTips: see sio.VersionControl.
+func (r *Real) RemoteTips(remote string) (map[string]string, error) {
+	at := "refs/remotes/" + remote + "/"
+	out, err := r.git("", "for-each-ref", "--format=%(objectname) %(refname)", at)
+	if err != nil {
+		return nil, err
+	}
+	tips := map[string]string{}
+	for _, l := range lines(out) {
+		id, ref, _ := strings.Cut(l, " ")
+		if name := strings.TrimPrefix(ref, at); name != "HEAD" {
+			tips[name] = id
+		}
+	}
+	return tips, nil
+}
+
+// RemoteTips: see sio.VersionControl.
+func (f *Fake) RemoteTips(remote string) (map[string]string, error) {
+	defer f.lock()()
+	if !f.repo {
+		return nil, ErrNoRepo
+	}
+	tips := map[string]string{}
+	for ref, id := range f.refs {
+		if name, ok := strings.CutPrefix(ref, "refs/remotes/"+remote+"/"); ok && name != "HEAD" {
+			tips[name] = id
+		}
+	}
+	return tips, nil
 }

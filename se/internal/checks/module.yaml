@@ -7,6 +7,7 @@ commands:
     purpose: start a release - run every check at full strictness, then ask to release
     replaces: ["merge into the release branch, tag and push by hand"]
     help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags. Where the flow tool is, an agent gets the text of an issue instead. Your bless of it is the yes, and the next se release of the same content pushes and tags. When release.places names a place, it builds the files and the pages first, and sends them there after the tag.
+    by-hand: {refused-by: [git.push-release, release.record]}
     places:
       shell: runs the release; it is refused while anything fails, then asks y/N
       session: runs the release and lists what passes and what fails
@@ -16,12 +17,14 @@ commands:
   - name: check
     purpose: check files
     help: With --trace it says what to look at again, and what each requirement stands at. With --cost it gives the time and the findings of each rule, and keeps nothing.
+    by-hand: {free: "it reads the files, and keeps what it finds in SE itself"}
     places:
       shell: prints the findings of the files, or what a requirement stands at
     words: '<file or folder> | <rule> [<file or folder>] | --changed | --all | --trace [<requirement>...] | --cost'
     replaces: ["look for faults in the files yourself"]
   - name: findings
     purpose: list the open findings
+    by-hand: {free: "it only reads"}
     places:
       shell: prints each open finding with its remedy
     words: '--open'
@@ -29,19 +32,22 @@ commands:
   - name: fits
     purpose: say that what rests on a changed text still fits it, or waits in an issue
     help: What an agent says waits for the yes of the person, and the look stays open until then. The person says yes with --yes, for all or for the named ones.
+    by-hand: {free: "its record is a line in the message of a commit, and the guard does not judge what a message says"}
     places:
       shell: keeps your reason; the word of a person closes the look, the word of an agent prepares it
     words: '<id> --why "<reason>" [<id> --why "<reason>"]... | <id> --issue <number> | --yes [<id>...]'
     replaces: ["keep in mind which text you looked at"]
   - name: test
     purpose: run the tests
-    help: With --dry-run it names the tests that would run, and runs none. With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system.
+    help: With --dry-run it names the tests that would run, and runs none. With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system. -v shows what the tests print. The flags after -- reach go test, pytest or Jest as they are, such as -race. A run with flags other than -v and -count proves nothing, so SE keeps no pass of it.
+    by-hand: {refused-by: [tests.direct]}
     places:
       shell: runs the tests, and prints what failed and what did not run
-    words: '(what the change touches) | --all | <test, file or folder>... | --dry-run | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>]'
+    words: '(what the change touches) | --all | <test, file, folder or name of a Go test>... [-v] [-- <flags of the runner>] | --dry-run | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>]'
     replaces: ["pick the tests of a change yourself"]
   - name: trace
     purpose: tell what an item, a code file or a test rests on, and what a change of it touches
+    by-hand: {free: "it only reads"}
     places:
       shell: prints both lists
     words: '<id>'
@@ -87,12 +93,25 @@ parameters:
     schema: '*"off" | "on"'
     help: whether passed tests travel with the history, so a new checkout runs only what changed. on - se push writes them as Git notes (refs/notes/se-results) beside the pushed commit, and se test reads the notes of its history (a project setting)
 sentinel:
+  - name: git.push-release
+    help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
+    match:
+      - {pattern: "git push {release}", cause: push to release by hand}
+      - {pattern: "git push {tag}", cause: push of a tag by hand}
+    expectation: the release branch and the tags move only through se release
+    remedy: se release
+  - name: release.record
+    help: The records in .se/releases/ say what a release checked and what the person confirmed. Only se release writes them.
+    writes:
+      - {pattern: ".se/releases/*.yaml", edits: true, cause: only se release writes the record of a release}
+    expectation: the record of a release comes from the release
+    remedy: se release
   - name: no-example
     help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
     expectation: each requirement has an example before a push
     remedy: add the example, or switch the rule off with se cfg set guard.no-example off --project --why
   - name: tests.direct
-    help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). The rule holds where se test can run the language in the project now, and always where the project itself sets guard.tests.direct to block.
+    help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). A run that se test has no form of passes, such as a benchmark, -race, a fuzzing, a profile or a coverage. The rule holds where se test can run the language in the project now, and always where the project itself sets guard.tests.direct to block.
     match:
       - {pattern: go test, cause: "go test by hand, a test run outside SE's test tool"}
       - {pattern: pytest, cause: "pytest by hand, a test run outside SE's test tool"}
@@ -109,6 +128,7 @@ sentinel:
     remedy: copy the file into the repository, or leave it where it is
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [112]
 errors:
   - id: chk-001
     name: requirement.example
@@ -504,12 +524,6 @@ errors:
     remedy: do what the line says, then run se release again
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: chk-112
-    name: land.release.unpushed
-    description: The release would not hold your newest work. A release takes what is on the default branch, and this work is not there yet.
-    remedy: run se push, then se release again
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: chk-064
     name: land.release.findings
     description: A release needs a clean project, and some findings are still open. Warnings count too.
@@ -814,6 +828,18 @@ errors:
     remedy: bring back what the finding names; or say why it goes, with its name, in the message of a commit
     level: error
     expects: "a join has what each parent added, or a message of the push names what goes"
+  - id: chk-116
+    name: stored.entry
+    description: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
+    remedy: correct the entry as the finding says, or let se raid write it
+    level: error
+    expects: each entry of a stored file holds what its template allows
+  - id: chk-117
+    name: join.number
+    description: Each number of a register, such as that of an error or of a requirement, means one thing. Two branches can take the same next number while they are apart, and Git joins both without a conflict. A push looks at each of its joins for that.
+    remedy: give one of the two things the free number that the finding names
+    level: error
+    expects: "each registered number stands for one thing"
 help:
   - topic: finding
     kind: term
@@ -823,6 +849,10 @@ help:
     kind: topic
     text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In an item it is offered the values that the template lists for a field. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
     see: [cfg get]
+  - topic: suspect
+    kind: term
+    text: A suspect is an item that is out of date. Something that it rests on has changed, and nobody has looked at the item since. It is up to date again when it is changed too, or when you say that it still fits.
+    see: [trace, fits]
   - topic: guardrail
     kind: term
     text: A guardrail is a check that SE runs on your work. While you work it warns; a release runs every guardrail at full strictness.
@@ -848,6 +878,8 @@ ports:
   results: {port: out result, name: results/tests}
   release: {port: out state, name: release/status}
   phase: {port: in state, name: release/status}
+  compared: {port: out state, name: joins/compared}
+  whole: {port: in state, name: joins/compared}
   items: {port: in item, name: items/changed}
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}
@@ -874,5 +906,5 @@ owns:
   - {path: "modules.yaml", format: modules/1}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/checks, internal/lsp, internal/release, internal/testsel, internal/land, internal/testkit, tests]
+code: [internal/checks, internal/atonce, internal/lsp, internal/release, internal/testsel, internal/land, internal/testkit, tests]
 part: true

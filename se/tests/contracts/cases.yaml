@@ -990,22 +990,6 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.agent.notes/list.1
-  source: se/internal/msg/contracts.cue
-  text: 'agent notes/list: Takes the answer of example "a click on N": the fake responder gives it; the caller does not fail'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.agent.notes/list.1
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.agent.notes/mirror.1
   source: se/internal/msg/contracts.cue
   text: 'agent notes/mirror: Writes example "two notes in the artifact": the value holds a message that meets then and the invariant'
@@ -2376,6 +2360,86 @@
   run:
     args:
       case: CT.checks.items/query.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.joins/compared.1
+  source: se/internal/msg/contracts.cue
+  text: 'checks joins/compared: Writes example "a push that brought one join": the value holds a message that meets then and the invariant'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.joins/compared.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.joins/compared.2
+  source: se/internal/msg/contracts.cue
+  text: 'checks joins/compared: Writes the default: with only the inputs of the default, the value equals the default'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.joins/compared.2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.joins/compared.3
+  source: se/internal/msg/contracts.cue
+  text: 'checks joins/compared: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.joins/compared.3
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.joins/compared.4
+  source: se/internal/msg/contracts.cue
+  text: 'checks joins/compared: Reads example "a push that brought one join" (MSG1 `Expects`)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.joins/compared.4
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.checks.joins/compared.5
+  source: se/internal/msg/contracts.cue
+  text: 'checks joins/compared: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.checks.joins/compared.5
     call: pending
   want:
     result:
@@ -3806,6 +3870,22 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.shell.items/requirements.1
+  source: se/internal/msg/contracts.cue
+  text: 'shell items/requirements: Takes the answer of example "the interface requirements as a list": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.shell.items/requirements.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.shell.next/get.1
   source: se/internal/msg/contracts.cue
   text: 'shell next/get: Takes the answer of example "/se:next in story 3": the fake responder gives it; the caller does not fail'
@@ -3880,6 +3960,22 @@
   run:
     args:
       case: CT.shell.notes/add.2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.shell.notes/list.1
+  source: se/internal/msg/contracts.cue
+  text: 'shell notes/list: Takes the answer of example "a click on N": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.shell.notes/list.1
     call: pending
   want:
     result:
@@ -5176,6 +5272,38 @@
   run:
     args:
       case: CT.items.items/query.2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.items.items/requirements.1
+  source: se/internal/msg/contracts.cue
+  text: 'items items/requirements: Answers example "the interface requirements as a list": the answer meets guarantee and the example; the calls are the scripted ones, in order'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.items.items/requirements.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.items.items/requirements.2
+  source: se/internal/msg/contracts.cue
+  text: 'items items/requirements: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.items.items/requirements.2
     call: pending
   want:
     result:
@@ -7912,6 +8040,22 @@
   run:
     args:
       case: CT.process.guard/check.5
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.process.hub/services.1
+  source: se/internal/msg/contracts.cue
+  text: 'process hub/services: Takes the answer of example "se services": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.process.hub/services.1
     call: pending
   want:
     result:

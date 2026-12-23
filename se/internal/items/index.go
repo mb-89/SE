@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -454,23 +455,18 @@ func firstLine(s string) string {
 // gives its whole text as the body. Ported from quackitect (src/index/front.go).
 func fenced(text string) (head, body string, ok bool) {
 	f, ok := keep.Cut([]byte(text))
-	return strings.TrimSuffix(keep.LF(f.Head), "\n"), keep.LF(f.Body), ok
+	return strings.TrimSuffix(keep.LF(f.Head), "\n"), keep.Plain(f.Body), ok
 }
+
+// quotes are the marks of a quotation at the start of a line.
+var quotes = regexp.MustCompile(`^(?:[ \t]*> ?)+`)
 
 // uncoded gives a Markdown text without its fenced code, and with a space for each code span.
 func uncoded(body string) string {
 	var out strings.Builder
-	marks := "" // those that began the block of code
+	var fence keep.Fence
 	for l := range strings.Lines(body) {
-		t := strings.Trim(l, "> \t\r\n")
-		if marks != "" {
-			if strings.HasPrefix(t, marks) && strings.Trim(t, marks[:1]) == "" {
-				marks = ""
-			}
-			continue
-		}
-		if m := fenceMarks.FindStringSubmatch(t); m != nil {
-			marks = m[1] + m[2]
+		if fence.In(quotes.ReplaceAllString(l, "")) { // also in a quotation
 			continue
 		}
 		out.WriteString(codeSpan.ReplaceAllString(l, " "))

@@ -9,6 +9,7 @@ import (
 	"se/internal/checks"
 	"se/internal/guard"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/land"
 	"se/internal/learn"
@@ -17,6 +18,7 @@ import (
 	"se/internal/process/guards/line"
 	"se/internal/release"
 	"se/internal/state"
+	"se/internal/testsel"
 )
 
 // Sentinel gives the sentinel (PS3.1) on port, the one guard of a tool call. at gives the I/O parts of the project of a
@@ -68,12 +70,50 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				return cause, remedy
 			},
 			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
-			Flow: flow,
+			Document: documents(x),
+			Flow:     flow,
 			Card: func() bool {
 				branch, err := x.VCS.Branch()
 				return err == nil && state.CardBranch(branch) && flow()
 			}}, done
 	}), nil
+}
+
+// documents gives guard.Place.Document over the files of x, and over the disk for another project.
+func documents(x sio.IO) func(top, p string) bool {
+	return func(top, p string) bool {
+		f := x.Files
+		if top != "" {
+			f = files.Real{Root: top}
+		}
+		return checks.Patched(f, p)
+	}
+}
+
+// Callers are the requests of the block lists that the process of the caller answers itself, so they need no other part.
+func Callers() []string { return []string{"push/package", "release/start", "retro/decide"} }
+
+// HandWay says why the act by hand is the way in the project of x now: SE cannot run the command that does it. "" where it
+// can, so the rule refuses the act. answered says whether a part of SE answers the request on the hub now.
+func HandWay(x sio.IO, s guard.Step, at guard.Place, answered func(request string) bool) string {
+	if s.Rule == "tests.direct" {
+		return testsel.ByHand(x, s.Match)
+	}
+	why := ""
+	for _, c := range s.Does {
+		switch {
+		case c.Request != "" && !slices.Contains(Callers(), c.Request) && !answered(c.Request):
+			why = "no part of SE answers " + c.Request + " now, so se " + c.Name + " does not work"
+		case c.Request == "push/package":
+			why = land.Beyond(at.VCS, s.Line)
+		default:
+			return ""
+		}
+		if why == "" { // one that works is enough
+			return ""
+		}
+	}
+	return why
 }
 
 // repo gives the Git door of the repository at a folder: that of x for the folder of the call.
@@ -97,7 +137,7 @@ func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
 	return func(a *msg.Action) *msg.Verdict {
 		y := x
 		y.Dir = a.Cwd
-		return e.Foreign(a, guard.Place{IO: y, Repo: repo(y), Private: func() (*private.List, error) {
+		return e.Foreign(a, guard.Place{IO: y, Repo: repo(y), Document: documents(y), Private: func() (*private.List, error) {
 			return private.LoadFrom(y, private.Config{}) // the person's own list: a project that is not SE's names none
 		}})
 	}

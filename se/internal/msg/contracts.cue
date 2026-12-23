@@ -44,6 +44,7 @@ package msg
 	act?:   #Text @go(,type=string)
 	proof?: "page button" | "shell prompt" | "typed command"
 	session?: #Text @go(,type=string) // the chat the action comes from
+	words?: bool // an edit that leaves the data of a document as it is, and changes only the words around it
 }
 
 #Verdict: {
@@ -107,7 +108,7 @@ package msg
 #State: {
 	#Stamp...
 	type:   "state"
-	kind:   "status" | "release" | "clock" | "files"
+	kind:   "status" | "release" | "clock" | "files" | "joins"
 	values: {...}
 }
 
@@ -486,6 +487,16 @@ package msg
 		fails?:  [...#Text]
 	}}
 	default: {type: "state", v: 1, kind: "release", values: {}} // no release in work
+}
+
+#values: "joins/compared": {
+	type:  "state"
+	holds: "the joins that a push of this machine compared with what they join and found whole, the newest last, and the version of SE that did it"
+	invariant: #State & {kind: "joins", values: {
+		by?:    #Text
+		whole?: [...#Text]
+	}}
+	default: {type: "state", v: 1, kind: "joins", values: {}} // none: each join of a push is compared
 }
 
 #values: "work/packages": {
@@ -914,6 +925,13 @@ package msg
 	does:    "the items of a template that a filter matches (the filter language, DEC-U5)"
 	assume: args: close({template?: #Text, filter?: #Text})
 	guarantee: #Items
+}
+#requests: "items/requirements": {
+	asks:    "request"
+	answers: "answer"
+	does:    "lists the requirements that a filter matches, one line each with the ID and the title; with json, every field of them as one JSON list"
+	assume: args: close({filter?: #Text, json?: bool})
+	guarantee: #Answer
 }
 #requests: "items/ids": {
 	asks:    "request"

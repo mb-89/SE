@@ -1,6 +1,7 @@
 package forms
 
 import (
+	"slices"
 	"strings"
 
 	"se/internal/help"
@@ -22,7 +23,7 @@ func (w *Workspace) docs() (docs.Input, error) {
 		return docs.Input{}, err
 	}
 	ts := w.in.Items
-	in := docs.Input{Entries: append(append(es, help.TemplateEntries(ts)...), help.FieldEntries(ts)...)}
+	in := docs.Input{Entries: slices.Concat(es, help.DocumentEntries(), help.TemplateEntries(ts), help.FieldEntries(ts))}
 	if b, err := w.Files.Read(docs.PathFile); err == nil && strings.Contains(string(b), "\n"+docs.PathKind+"\n") {
 		in.Path = b
 	}

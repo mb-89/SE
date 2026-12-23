@@ -120,7 +120,6 @@ ports:
   help: {port: call request answer, name: help/ask}
   new: {port: call request answer, name: project/new}
   note: {port: call request answer, name: notes/add}
-  notes-list: {port: call request note, name: notes/list}
   retro: {port: call request answer, name: retro/run}
   decide: {port: call request answer, name: retro/decide}
   release-start: {port: call request answer, name: release/start}

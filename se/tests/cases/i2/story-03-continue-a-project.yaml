@@ -233,7 +233,7 @@
     look:
       - ran: 10
   want:
-    stdout_contains: ['the push to main stops: 1 error', ids-001, it stopped]
+    stdout_contains: ['the push to main stops: 1 error', is the ID of docs/a.md too, it stopped]
     stdout_not_contains: [it went]
   status: ready
   note: With the check of a push by hand switched on in the clone (se pre-push --on).

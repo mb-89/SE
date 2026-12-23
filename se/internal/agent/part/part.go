@@ -22,6 +22,10 @@ type Commands struct {
 	// Prompt gives the text that SE adds to a prompt of the person in the chat; false: none. open gives the I/O modules of
 	// the project.
 	Prompt func(open func() sio.IO, chat, prompt string) (string, bool)
+	// Used writes into the op log that the command name came in from source.
+	Used func(x sio.IO, source, name string)
+	// ReleaseDue gives, for one workspace, the question whether a release is due there (F7.e). It keeps what it read.
+	ReleaseDue func() func(x sio.IO) (bool, error)
 }
 
 // Desk answers the start and the end of a session, a compaction and an edit in one project.
@@ -41,7 +45,7 @@ func Run(c Commands, news func(h module.Host) func()) module.Part {
 		if err := h.Take(taker(b, editors.Route)); err != nil {
 			return nil, err
 		}
-		band(h, port, above)
+		c.band(h, port, above)
 		return editors.Close, nil
 	}
 }

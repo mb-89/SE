@@ -295,6 +295,12 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	if got := string(stuck.Route("claude", other, noHeader)); got != "{}" {
 		t.Errorf("a typed command that is not SE's: %s; want {}", got)
 	}
+	for _, name := range []string{"Bash", "PowerShell", "mcp__plugin_se_se__se_new"} { // no check follows their end
+		shell := []byte(`{"session_id":"s-1","hook_event_name":"PostToolUse","tool_name":"` + name + `"}`)
+		if got := string(stuck.Route("claude", shell, noHeader)); got != "{}" {
+			t.Errorf("the end of %s: %s; want {}", name, got)
+		}
+	}
 }
 
 // A project whose workspace opens slowly, as on a machine where each start of a program takes long: a session start and a

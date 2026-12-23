@@ -63,7 +63,8 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 	return &NoRunner{Why: why, Remedy: remedy}
 }
 
-// ByHand gives why the test command match passes by hand in this project now, or "": for the sentinel rule tests.direct.
+// ByHand gives why the test command match passes by hand in this project now, or "": for the sentinel rule
+// tests.direct.
 func ByHand(x sio.IO, match string) string {
 	if lang := runners()[match]; lang != "" {
 		if no := CanRun(x, lang); no != nil {

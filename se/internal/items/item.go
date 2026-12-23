@@ -96,7 +96,7 @@ func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (sto
 			stop()
 		}
 	}
-	for _, name := range []string{GetName, PutName, QueryName, IDsName, SinceName} {
+	for _, name := range []string{GetName, PutName, QueryName, RequirementsName, IDsName, SinceName} {
 		stop, err := p.Answer(name, ask)
 		if err != nil {
 			stopAll()
@@ -118,7 +118,7 @@ func (s *Server) Raw(data []byte) ([]msg.Message, error) {
 	return s.Ask(&r)
 }
 
-// Ask answers one request of items/get, items/put, items/query or items/ids.
+// Ask answers one request of the items, by its name.
 func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
@@ -143,12 +143,14 @@ func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 		return s.put(r)
 	case QueryName:
 		return s.query(r)
+	case RequirementsName:
+		return s.requirements(r)
 	case IDsName:
 		return s.ids(r)
 	case SinceName:
 		return s.since(r)
 	}
-	return nil, refuse(errid.ItemsAsk, "items does not answer "+r.Kind, "items answers items/get, items/put, items/query, items/ids and files/since",
+	return nil, refuse(errid.ItemsAsk, "items does not answer "+r.Kind, "items answers items/get, items/put, items/query, items/requirements, items/ids and files/since",
 		"ask the element that answers "+r.Kind)
 }
 
@@ -314,16 +316,17 @@ func merge(p string, old []byte, source, template string, fields map[string]any,
 	f, ok := keep.Cut(old)
 	if !ok {
 		f.Open, f.Close = "---"+keep.EOL(f.Body), "---"+keep.EOL(f.Body)
+		if rest, marked := strings.CutPrefix(f.Body, keep.BOM); marked {
+			f.Open, f.Body = keep.BOM+f.Open, rest
+		}
 	}
 	head := f.Head
 	doc := &yaml.Node{Kind: yaml.DocumentNode}
-	if strings.TrimSpace(head) != "" {
-		if err := yaml.Unmarshal([]byte(head), doc); err != nil || len(doc.Content) != 1 ||
-			doc.Content[0].Kind != yaml.MappingNode {
-			return nil, refuse(errid.ItemsFrontMatter, "the front matter of "+p+" is no YAML map", "a put changes an item it can read",
-				"fix the front matter of "+p+", then put again")
-		}
-	} else {
+	if err := yaml.Unmarshal([]byte(head), doc); err != nil || len(doc.Content) > 0 && doc.Content[0].Kind != yaml.MappingNode {
+		return nil, refuse(errid.ItemsFrontMatter, "the front matter of "+p+" is no YAML map", "a put changes an item it can read",
+			"fix the front matter of "+p+", then put again")
+	}
+	if len(doc.Content) == 0 {
 		doc.Content = []*yaml.Node{{Kind: yaml.MappingNode}}
 	}
 	m := doc.Content[0]
@@ -351,7 +354,9 @@ func merge(p string, old []byte, source, template string, fields map[string]any,
 	if err != nil {
 		return nil, err
 	}
-	f.Head = string(h)
+	if f.Head = string(h); head == "" { // it has no line end to go by
+		f.Head = keep.Like(f.Open, f.Head)
+	}
 	if text, given := body.(string); hasBody && given && text != keep.LF(f.Body) {
 		if text != "" && !strings.HasSuffix(text, "\n") {
 			text += "\n"
