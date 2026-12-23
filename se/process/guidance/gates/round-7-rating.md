@@ -7,4 +7,11 @@ tags: [review]
 
 Give each finding of rounds 1 to 6 its impact and its difficulty (H, M or L), and a proposed repair with its place.
 Blocking is impact H, or impact M with difficulty H. Any other finding is an open point: it does not stop the pass.
-A finding about a later chapter is a note for the review of that chapter.
+Write the open points into a section "Open points", or the word none. The section has the table of the issues:
+
+`| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |`
+
+- Problem starts with how much the point matters: `Criticality: high.`, `medium` or `low`, for impact H, M or L.
+- Needs is `decision`, `mechanism`, `access` or `design`.
+- Disposition is where the point goes: an issue (`#12`), a later chapter (`chapter 6`), `backlog`, or `person`. A chapter
+  passes only when no point says `person` or nothing. SE brings a point for a later chapter back at the gate of that chapter.

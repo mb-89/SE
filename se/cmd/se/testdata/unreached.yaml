@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 422
+most: 425
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -182,7 +182,6 @@ names:
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
   - {card: "PS3.3 #2510", names: [checks/verdict, vc/write]}
-  - {card: "PS5.2 #2516", names: [gate/verdict]}
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}
   - {card: "WQ7.4 #2603", names: [work/backlog, work/unbacklog]}

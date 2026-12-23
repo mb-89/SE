@@ -68,10 +68,6 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if a != nil {
 		return *a
 	}
-	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
-	if err != nil {
-		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
-	}
 	page, err := list(x, model, step, left)
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+manifestPath+" ("+err.Error()+")", "run se "+step.ID+" again")
@@ -79,7 +75,11 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if page != "" && !slices.Contains(changed, page) {
 		changed, left = append(changed, page), slices.DeleteFunc(left, func(p string) bool { return p == page })
 	}
-	id, err := x.VCS.Commit("step "+step.ID, append(trailers(step.ID, hash), ran...), changed)
+	ts, err := trailers(x, model, step)
+	if err != nil {
+		return cli.Fail(errid.StateRead, "cannot read the files of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+	}
+	id, err := x.VCS.Commit("step "+step.ID, append(ts, ran...), changed)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
@@ -91,10 +91,6 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
-	}
-	if step.Gate && x.Harness.Caller(x.Env).By == "agent" { // the verdict is the person's (F61.d)
-		return done.Warn("an agent wrote the verdict of "+step.ID+": it is a proposal until the person has read it",
-			"tell the person that "+strings.Join(step.Owns, ", ")+" waits for them")
 	}
 	return done
 }
@@ -127,6 +123,11 @@ func notMine(model []Step, left []string) string {
 // is missing. nil: the output says it.
 func says(x sio.IO, step Step) *cli.Answer {
 	missing, err := wstate.Missing(step.Holds, x.Files)
+	if err == nil {
+		var points []string
+		points, err = wstate.PointFaults(step.Holds, x.Files)
+		missing = append(missing, points...)
+	}
 	if err != nil {
 		a := cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 		return &a
@@ -225,6 +226,9 @@ func after(x sio.IO) []string {
 	if st.Next == nil {
 		return append(out, "every step is green: the work is done"+changeLine(st))
 	}
+	if w := st.Waits[st.Next.ID]; w != "" {
+		return append(out, "next: "+st.Next.Label()+": "+w)
+	}
 	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID), HoldLines(*st.Next)...)
 }
 
@@ -273,9 +277,16 @@ func changes(g sio.VersionControl) ([]string, error) {
 	return slices.DeleteFunc(ps, func(p string) bool { return strings.HasSuffix(p, "/") }), err
 }
 
-// trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
-func trailers(id, hash string) sio.Trailers {
-	return sio.Trailers{{Key: "SE-Step", Value: id}, {Key: "SE-Version", Value: Version}, {Key: vc.TrailerInputs, Value: hash}}
+// trailers are the trailers of a checkpoint of the step s now (C02, C42): the hash of its inputs, and that of its output, by
+// which a copy of the checkpoint in the message of a squash is known to be of the text there.
+func trailers(x sio.IO, model []Step, s Step) (sio.Trailers, error) {
+	f := wstate.InGit(x.VCS, x.Files)
+	_, in, err := Inputs(f, model, s)
+	if err != nil {
+		return nil, err
+	}
+	out, err := wstate.OutputHash(workStep(s), f)
+	return sio.Trailers{{Key: vc.TrailerStep, Value: s.ID}, {Key: vc.TrailerVersion, Value: Version}, {Key: vc.TrailerInputs, Value: in}, {Key: vc.TrailerOutput, Value: out}}, err
 }
 
 // stepFor is the start of a checkpoint of the step id (C02): in an SE project, on a work branch, a step of the
@@ -390,11 +401,11 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}
-	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
+	ts, err := trailers(x, model, step)
 	if err != nil {
-		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+		return cli.Fail(errid.StateRead, "cannot read the files of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(trailers(id, hash), sio.Trailer{Key: "SE-Reason", Value: args[3]}))
+	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(ts, sio.Trailer{Key: "SE-Reason", Value: args[3]}))
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}

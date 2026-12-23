@@ -4558,16 +4558,12 @@
         name:
           - work/unbacklog
         port: call request answer
-      verdict:
-        name:
-          - gate/verdict
-        port: call request verdict
     proof:
       - page button
     sentinel: []
     short: pag
     title: Pages
-  hash: 4e2288a21c50
+  hash: a096dd1ade13
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -4876,7 +4872,7 @@
       - kind: term
         see:
           - cockpit
-        text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
+        text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
         topic: reserved act
       - kind: term
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
@@ -4896,6 +4892,9 @@
       - path: skills/.gitkeep
       - format: madr/4
         path: docs/decisions/
+      - path: docs/gates/
+      - local: true
+        path: .se/issues/
       - items: true
         path: docs/
         remedy: write under docs/, outside docs/findings/ and docs/retro/
@@ -4968,10 +4967,6 @@
         name:
           - vc/write
         port: call request answer
-      verdict:
-        name:
-          - gate/verdict
-        port: answer request verdict
     sentinel:
       - expectation: an agent pushes through se push, which merges and checks first
         flow:
@@ -5158,7 +5153,7 @@
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     short: prc
     title: Process steps
-  hash: aa57a866db65
+  hash: 1819e199d496
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

@@ -1,0 +1,216 @@
+package state
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/msg"
+	"se/internal/vc"
+)
+
+// This file reads how a gate passes. A gate is an issue like every other: the agents write the preparation and the report on
+// a branch and hand it in, the person blesses the issue, and the flow tool merges the branch. The message of that merge says
+// who blessed it and when, and nothing else passes a gate (F61.d). The line "Verdict:" in a report is what the reviewer says.
+
+// The words of the reviewer in the line "Verdict:".
+const (
+	Passed    = "passed"
+	WithFixes = "passed with fixes"
+	Failed    = "failed"
+)
+
+// Bless is the bless of the person on the issue of a step, as the merge of its branch records it.
+type Bless struct {
+	By, Issue string
+	Commit    string // the merge
+	At        time.Time
+}
+
+// BlessIn gives the bless that the mark c records; false for none.
+func BlessIn(c sio.Commit) (Bless, bool) {
+	by := strings.TrimSpace(c.Trailers.Get(vc.TrailerBlessed))
+	if by == "" {
+		return Bless{}, false
+	}
+	b := Bless{By: by, Issue: c.Trailers.Get(vc.TrailerIssue), Commit: c.ID, At: c.Date}
+	if i := strings.LastIndex(by, " "); i > 0 { // a name of Git can hold blanks, the login of an issue has none
+		if t, err := time.Parse(time.RFC3339, by[i+1:]); err == nil {
+			b.By, b.At = by[:i], t
+		}
+	}
+	return b, true
+}
+
+// Points gives the open points of a report, from the table in its section "Open points", and what is wrong with the
+// section. A report with no such section has none: it was written before the reviews had one.
+func Points(text string) ([]msg.OpenPoint, []string) {
+	body, ok := section(text, msg.PointsHeading)
+	if !ok {
+		return nil, nil
+	}
+	return msg.Points(body)
+}
+
+// PointFaults gives what the open points of a review lack (PS2.12), for each hold with a verdict: each is whole, and a
+// review that lets the chapter pass has none without a place to go. The end of the gate asks for them (Missing does not):
+// a review that has its bless stays as it is.
+func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
+	var out []string
+	for _, h := range holds {
+		if !h.Verdict {
+			continue
+		}
+		text, err := textOf(f, h.In)
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := section(text, msg.PointsHeading); !ok {
+			out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, msg.PointsHeading, pointsSay))
+			continue
+		}
+		ps, faults := Points(text)
+		for _, x := range faults {
+			out = append(out, fmt.Sprintf("%q of %s %s", msg.PointsHeading, h.In, x))
+		}
+		v, _ := proposal(text)
+		for _, p := range ps {
+			for _, x := range p.Faults() {
+				out = append(out, p.ID+" of "+h.In+" "+x)
+			}
+			if v.Word != Failed && !p.Settled() {
+				to := "name an issue, a later chapter or backlog as its Disposition, or ask the person"
+				if p.Disposition == "person" {
+					to = "ask the person, and write what they say as its Disposition: an issue, a later chapter or backlog"
+				}
+				out = append(out, p.ID+" of "+h.In+" has no place to go: "+to)
+			}
+		}
+	}
+	return out, nil
+}
+
+// pointsSay tells what stands below the heading "Open points" of a review.
+const pointsSay = `what the review leaves open, in the table "| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |" with "Criticality: high", "medium" or "low" in Problem, or the word none`
+
+// Said is what the reviewer says in the line "Verdict:" of a report: the word, who, and the fixes.
+type Said struct {
+	Word, By string
+	Fixes    []string
+}
+
+// verdictForm is the value of a line "Verdict:".
+var verdictForm = regexp.MustCompile(`(?i)^[\s*]*(passed with fixes|passed|failed)\b[\s,;.:*-]*(?:by\b)?\s*(.*?)[\s*.]*$`)
+
+// fixLine is a line "Fix:" of a report, also in a list.
+var fixLine = regexp.MustCompile(`(?im)^[\s>#*-]*Fix\**\s*:\**[ \t]*(\S.*?)\s*$`)
+
+// Proposal gives what the report of a gate says; false when it has no word of a verdict, or no name.
+func Proposal(holds []msg.Hold, f sio.Files) (Said, bool, error) {
+	for _, h := range holds {
+		if h.Verdict {
+			text, err := textOf(f, h.In)
+			if err != nil {
+				return Said{}, false, err
+			}
+			v, ok := proposal(text)
+			return v, ok, nil
+		}
+	}
+	return Said{}, false, nil
+}
+
+func proposal(text string) (Said, bool) {
+	m := verdictForm.FindStringSubmatch(line(text, "Verdict"))
+	if m == nil || len(words(m[2])) == 0 {
+		return Said{}, false
+	}
+	v := Said{Word: strings.ToLower(m[1]), By: m[2]}
+	if v.Word == WithFixes {
+		for _, m := range fixLine.FindAllStringSubmatch(text, -1) {
+			v.Fixes = append(v.Fixes, m[1])
+		}
+	}
+	return v, true
+}
+
+// verdictFaults gives what the line of the verdict in the report text of the hold h lacks.
+func verdictFaults(h msg.Hold, text string) []string {
+	v, ok := proposal(text)
+	switch {
+	case !ok:
+		return []string{h.In + " has no line " + verdictLines}
+	case v.Word == WithFixes && len(v.Fixes) == 0:
+		return []string{h.In + ` says "passed with fixes" and has no line "Fix: ..." that names one`}
+	}
+	return nil
+}
+
+// verdictLines are the lines that a report may have for its verdict.
+const verdictLines = `"Verdict: passed, by <who>", "Verdict: passed with fixes, by <who>" with a line "Fix: ..." for each fix, or "Verdict: failed, by <who>"`
+
+// Judged says whether the person decides on the step: it is a gate whose report has a verdict.
+func (s Step) Judged() bool {
+	return slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Verdict })
+}
+
+// judge finds the bless that counts for each gate, and what the others wait for. marks are the checkpoints and the merges of
+// blessed steps, newest first, and ids gives the step of a trailer. A bless counts while neither the report nor the gate
+// preparation has a newer checkpoint with other evidence: it is on the text that the person saw.
+func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, f sio.Files, done map[string]bool) error {
+	for _, s := range steps {
+		if !s.Judged() || !done[s.ID] {
+			continue
+		}
+		newer := "" // the step of the newest checkpoint that counts
+		var b Bless
+		blessed := false
+		for i, c := range marks {
+			id := ids[c.Trailers.Get(vc.TrailerStep)]
+			if id != s.ID && !slices.Contains(s.Inputs, id) {
+				continue
+			}
+			said, ok := BlessIn(c)
+			if ok = ok && id == s.ID; !ok && again(c, marks[i+1:], ids) {
+				continue
+			}
+			newer, b, blessed = id, said, ok
+			break
+		}
+		if blessed {
+			st.Blessed[s.ID] = b
+			continue
+		}
+		p, _, err := Proposal(s.Holds, f)
+		switch {
+		case err != nil:
+			return err
+		case newer != s.ID:
+			st.Waits[s.ID] = "its report is older than the gate preparation: a reviewer with a fresh context writes a new one"
+		case p.Word == Passed:
+			st.HandIn = append(st.HandIn, s.ID)
+			st.Waits[s.ID] = "waits for the bless of the person"
+		default: // the reviewer found something: the agents repair it before the person sees the gate
+			st.Waits[s.ID] = "the reviewer says " + strings.Join(append([]string{p.Word}, p.Fixes...), "; ") + ": repair the chapter, and end the gate preparation again"
+			for _, in := range s.Inputs {
+				st.Waits[in] = s.ID + ": " + st.Waits[s.ID]
+			}
+		}
+	}
+	return nil
+}
+
+// again says whether the checkpoint c is the one before it of its step once more, with the same evidence: a squash of a branch
+// that began on another branch brings the checkpoints of that branch a second time. ids gives the step of a trailer.
+func again(c sio.Commit, older []sio.Commit, ids map[string]string) bool {
+	step := func(m sio.Commit) string { return ids[m.Trailers.Get(vc.TrailerStep)] }
+	i := slices.IndexFunc(older, func(m sio.Commit) bool { return step(m) == step(c) })
+	same := func(key string) bool { return c.Trailers.Get(key) == older[i].Trailers.Get(key) }
+	return i >= 0 && c.Trailers.Get(vc.TrailerOutput) != "" && same(vc.TrailerInputs) && same(vc.TrailerOutput)
+}
+
+// Text gives the text of the file p, or of every text file below the folder p.
+func Text(f sio.Files, p string) (string, error) { return textOf(f, p) }
