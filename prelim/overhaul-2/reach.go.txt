@@ -301,15 +301,17 @@ func main() {
 			doors[f] = true
 			continue
 		}
-		k := 0
+		k, why := 0, map[string]bool{}
 		for h := range withInner(f) {
 			if direct[h] != "" {
 				k = 2
-				reasons[direct[h]]++
-				break
+				why[direct[h]] = true
 			} else if through[h] {
-				k = 1
+				k = max(k, 1)
 			}
+		}
+		for w := range why { // a function with inner ones can have more than one reason
+			reasons[w]++
 		}
 		m := strings.Join(strings.Split(p, "/")[:min(3, len(strings.Split(p, "/")))], "/")
 		if mods[m] == nil {
@@ -335,7 +337,10 @@ func main() {
 	for m := range mods {
 		ms = append(ms, m)
 	}
-	sort.Slice(ms, func(i, j int) bool { return mods[ms[i]].lines[2] > mods[ms[j]].lines[2] })
+	sort.Slice(ms, func(i, j int) bool {
+		a, b := mods[ms[i]].lines[2], mods[ms[j]].lines[2]
+		return a > b || a == b && ms[i] < ms[j]
+	})
 	for _, m := range ms {
 		fmt.Printf("    %s: %s\n", m, show(mods[m]))
 	}

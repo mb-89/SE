@@ -125,8 +125,8 @@ pure:
     functions: [3072, 611, 652]
     lines: [42919, 10421, 17479]
   lines of the I/O modules: 8950
-  why not pure by itself: {door Files: 231, door VersionControl: 136, door HubPort: 91, door Clock: 60, door Hub: 38, door Harness: 24, door Programs: 19, 'Go: os': 12, door OS: 10,
-    door Bucket: 6, 'Go: crypto/rand': 4, door Identity: 3, door Lines: 3, door Proc: 3}
+  why not pure by itself: {door Files: 241, door VersionControl: 136, door HubPort: 96, door Clock: 63, door Hub: 42, door Harness: 24, door Programs: 21, 'Go: os': 12, door OS: 10,
+    door Bucket: 6, 'Go: crypto/rand': 4, door Watcher: 4, door Identity: 3, door Lines: 3}
   modules:
     se/internal/testsel:
       functions: [134, 41, 75]
@@ -230,27 +230,27 @@ pure:
     se/internal/delegate:
       functions: [1, 2, 1]
       lines: [1, 13, 6]
-    se/internal/errid:
-      functions: [8, 0, 0]
-      lines: [503, 0, 0]
-    se/internal/msg:
-      functions: [94, 0, 0]
-      lines: [965, 0, 0]
-    se/internal/issues:
-      functions: [54, 0, 0]
-      lines: [483, 0, 0]
-    se/internal/runme:
-      functions: [0, 1, 0]
-      lines: [0, 14, 0]
-    se/internal/resolve:
-      functions: [78, 0, 0]
-      lines: [1145, 0, 0]
-    se/internal/keep:
-      functions: [33, 0, 0]
-      lines: [585, 0, 0]
-    se/process/templates:
-      functions: [1, 0, 0]
-      lines: [1, 0, 0]
     se/internal/api:
       functions: [14, 0, 0]
       lines: [98, 0, 0]
+    se/internal/errid:
+      functions: [8, 0, 0]
+      lines: [503, 0, 0]
+    se/internal/issues:
+      functions: [54, 0, 0]
+      lines: [483, 0, 0]
+    se/internal/keep:
+      functions: [33, 0, 0]
+      lines: [585, 0, 0]
+    se/internal/msg:
+      functions: [94, 0, 0]
+      lines: [965, 0, 0]
+    se/internal/resolve:
+      functions: [78, 0, 0]
+      lines: [1145, 0, 0]
+    se/internal/runme:
+      functions: [0, 1, 0]
+      lines: [0, 14, 0]
+    se/process/templates:
+      functions: [1, 0, 0]
+      lines: [1, 0, 0]

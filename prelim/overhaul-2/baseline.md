@@ -138,7 +138,8 @@ The owner wants every function outside the I/O modules to be pure. Counted witho
 | Not pure by itself | 652 | 17,479 |
 
 - So 29 % of the functions and 39 % of the lines are not pure. The I/O modules themselves have 8,950 lines.
-- **Why:** 232 functions use the files, 136 Git, 132 the hub, 57 the clock. About 15 go around a door to Go's own library.
+- **Why:** 241 functions use the files, 136 Git, 138 the hub, 63 the clock; some use several. About 16 go around a door to Go's own
+  library.
 - **Where most of it is:** `testsel` 2,216 lines, `learn` 1,619, `checks` 1,524, `state` 1,392, `land` 1,374, `hub` 1,235.
 - "Not pure by itself" means that it calls a door, asks Go for the clock, chance or the system, or writes a variable of its package.
   A function that only hands a door on is in the middle row.
