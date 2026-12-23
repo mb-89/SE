@@ -366,6 +366,52 @@ func TestTheHubWaitsForAModuleAsTheContractSays(t *testing.T) {
 	}
 }
 
+// unheardConn is a connection to a busy server: a subscription counts only once a Flush came back.
+type unheardConn struct {
+	Conn
+	late *[]func() error
+}
+
+func (c unheardConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
+	*c.late = append(*c.late, func() error { _, err := c.Conn.Subscribe(subject, fn); return err })
+	return func() {}, nil
+}
+
+func (c unheardConn) Flush() error {
+	for _, subscribe := range *c.late {
+		if err := subscribe(); err != nil {
+			return err
+		}
+	}
+	*c.late = nil
+	return c.Conn.Flush()
+}
+
+// The hub starts a module only when the server knows that the hub listens: a hello that comes earlier is lost, and nothing
+// says it again. The module would then start for ever.
+func TestNoHelloIsLost(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	dial := r.sup.c.Dial
+	r.sup.c.Dial = func(account string) (Conn, error) {
+		conn, err := dial(account)
+		if err != nil || !strings.HasPrefix(account, "MOD_") {
+			return conn, err
+		}
+		return unheardConn{conn, new([]func() error)}, nil
+	}
+	r.sup.Start()
+	conn, got := r.client("ws-a", ""), make(chan string, 1)
+	go func() { got <- answered(t, conn, "ws-a", "echo/ask", `"hi"`) }()
+	select {
+	case a := <-got:
+		if !strings.HasPrefix(a, "echo "+echoV) {
+			t.Errorf("echo answered %q", a)
+		}
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Fatal("echo never got ready: the hub did not hear its hello")
+	}
+}
+
 // T7: the module dies during an ask; that ask gets "stopped while it answered" at once; the hub starts it again.
 func TestCrashAnswersInFlight(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
