@@ -18,6 +18,7 @@ import (
 // as it names it (F1.a). A code file and a test are items too.
 type Item struct {
 	ID, Kind, Gate, Path string
+	Title, State, Reason string // State is "backlogged" for an item in the backlog, with its Reason
 	Traces               []string
 }
 
@@ -278,28 +279,71 @@ func readChange(f sio.Files, id string) (wstate.Request, cli.Answer, bool) {
 	return c, cli.Answer{}, true
 }
 
-// suspects gives the items to rework, those that trace to a changed item, and the items to check, those that trace
-// to an item to rework; a check is not followed further (the E2 design's evidence, iteration 2).
+// partOf gives the item and the letter of a part of it: F1 and a for F1.a, "" for any other ID.
+func partOf(id string) (whole, letter string) {
+	if len(id) < 3 || id[len(id)-1] < 'a' || id[len(id)-1] > 'z' {
+		return "", ""
+	}
+	whole, letter = id[:len(id)-1], id[len(id)-1:]
+	whole = strings.TrimSuffix(whole, ".")
+	if last := whole[len(whole)-1]; last < '0' || last > '9' {
+		return "", ""
+	}
+	return whole, letter
+}
+
+// suspects gives the items to rework, those that rest on a changed item, and the items to check, all that rest on these, to
+// the end of the trace. A changed item is in neither. A change of a part of an item (F1.a) reaches what rests on that part
+// or on the whole.
 func suspects(changed []string, all []Item) (rework, check map[string]bool) {
 	rework, check = map[string]bool{}, map[string]bool{}
-	tracesTo := func(it Item, set func(string) bool) bool { return slices.ContainsFunc(it.Traces, set) }
+	is := map[string]bool{}
+	below := map[string][]string{} // an ID as the items name it -> the items that rest on it
 	for _, it := range all {
-		if !slices.Contains(changed, it.ID) && tracesTo(it, func(id string) bool { return slices.Contains(changed, id) }) {
-			rework[it.ID] = true
-		}
+		is[it.ID] = true
 	}
 	for _, it := range all {
-		if !rework[it.ID] && !slices.Contains(changed, it.ID) && tracesTo(it, func(id string) bool { return rework[id] }) {
-			check[it.ID] = true
+		for _, on := range it.Traces {
+			below[on] = append(below[on], it.ID)
+			if w, _ := partOf(on); w != "" && !is[on] {
+				below[w+".*"] = append(below[w+".*"], it.ID)
+			}
+		}
+	}
+	from := func(id string) []string { return slices.Concat(below[id], below[id+".*"]) }
+	done := map[string]bool{}
+	for _, id := range changed {
+		done[id] = true
+	}
+	var next []string
+	for _, id := range changed {
+		direct := from(id)
+		if w, letter := partOf(id); w != "" && !is[id] {
+			direct = slices.Concat(below[w], below[w+"."+letter])
+		}
+		for _, on := range direct {
+			if !done[on] {
+				done[on], rework[on], next = true, true, append(next, on)
+			}
+		}
+	}
+	for ; len(next) > 0; next = next[1:] {
+		for _, on := range from(next[0]) {
+			if !done[on] {
+				done[on], check[on], next = true, true, append(next, on)
+			}
 		}
 	}
 	return rework, check
 }
 
-// suspectLines names the suspects of each later step and the later steps that are no gate and hold no suspect
-// (C34 use 2, error 1): "s3: F11 (rework); s6: C04 (check); not reached: s7".
+// suspectLines names the suspects of each later step, and then each later chapter without one (C34 use 2, error 1; F37.f):
+// "s3: F11 (rework); s6: C04 (check); not reached: chapter 8". A step of no chapter stands for itself, and a gate is no
+// chapter.
 func suspectLines(later []Step, rework, check map[string]bool, all []Item) string {
 	var parts, unreached []string
+	reached := map[int]bool{}
+	var free []Step // the steps with no suspect, without the gates
 	for _, s := range later {
 		var r, c []string
 		for _, it := range all {
@@ -320,8 +364,18 @@ func suspectLines(later []Step, rework, check map[string]bool, all []Item) strin
 		switch {
 		case len(ps) > 0:
 			parts = append(parts, s.ID+": "+strings.Join(ps, ", "))
+			reached[s.Chapter] = true
 		case !s.Gate:
-			unreached = append(unreached, s.ID)
+			free = append(free, s)
+		}
+	}
+	for _, s := range free {
+		name := s.ID
+		if s.Chapter > 0 {
+			name = "chapter " + strconv.Itoa(s.Chapter)
+		}
+		if (s.Chapter == 0 || !reached[s.Chapter]) && !slices.Contains(unreached, name) {
+			unreached = append(unreached, name)
 		}
 	}
 	if len(parts) == 0 {
@@ -338,11 +392,20 @@ func suspectLines(later []Step, rework, check map[string]bool, all []Item) strin
 // decision; else the tools only.
 func gateLines(later []Step, c wstate.Request, rework, check map[string]bool, all []Item) string {
 	var lines, delta, tools []string
+	var changed, reached []Item
+	for _, it := range all {
+		if it.Kind == "" {
+			continue // a row of a table that says nothing of its kind: the forecast leaves it to the review
+		}
+		if slices.Contains(c.Changes, it.ID) {
+			changed = append(changed, it)
+		} else if rework[it.ID] || check[it.ID] {
+			reached = append(reached, it)
+		}
+	}
 	var touched []string
-	for _, kind := range []string{"requirement", "interface", "budget", "decision"} {
-		if slices.ContainsFunc(all, func(it Item) bool {
-			return it.Kind == kind && (rework[it.ID] || check[it.ID] || slices.Contains(c.Changes, it.ID))
-		}) {
+	for _, kind := range []string{"requirement", "interface", "budget", kindDecision} {
+		if slices.ContainsFunc(slices.Concat(changed, reached), func(it Item) bool { return it.Kind == kind }) {
 			touched = append(touched, kind)
 		}
 	}
@@ -350,16 +413,10 @@ func gateLines(later []Step, c wstate.Request, rework, check map[string]bool, al
 		if !s.Gate {
 			continue
 		}
-		var overturned []string
-		for _, it := range all {
-			if it.Kind == "decision" && it.Gate == s.ID && slices.Contains(c.Changes, it.ID) {
-				overturned = append(overturned, it.ID)
-			}
-		}
-		switch {
-		case len(overturned) > 0:
-			lines = append(lines, "gate "+s.ID+" decision "+strings.Join(overturned, ", ")+" changes: full review of gate "+s.ID)
-		case len(touched) > 0:
+		switch size, why := sizeOf(s, changed, reached); size {
+		case SizeFull:
+			lines = append(lines, "gate "+s.ID+" "+strings.TrimSuffix(strings.TrimPrefix(why, "the "), "changed")+"changes: full review of gate "+s.ID)
+		case SizeDelta:
 			delta = append(delta, s.ID)
 		default:
 			tools = append(tools, s.ID)

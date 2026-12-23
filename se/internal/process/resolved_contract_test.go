@@ -47,7 +47,7 @@ uses: "6.3": #Step & {name: "Design summary", tags: {contracts: true}}
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}
-	steps := r.Steps(nil)
+	steps := r.Steps()
 	within(t, steps)
 	if len(steps) != 1 {
 		t.Fatalf("steps = %+v", steps)
@@ -100,26 +100,26 @@ func TestWritesTheDefaultSteps(t *testing.T) {
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}
-	if steps := r.Steps(nil); len(steps) != 0 {
+	if steps := r.Steps(); len(steps) != 0 {
 		t.Errorf("steps = %+v, want none", steps)
 	}
 }
 
-// C4: Writes within the invariant: every step of the installed process carries its definition and no state; a gate
-// carries its gate state.
+// C4: Writes within the invariant: every step of the installed process and every gate carries its definition
+// and no state.
 func TestWritesWithinTheInvariantSteps(t *testing.T) {
 	r, fs := InstalledGuidance(Full)
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}
-	steps := r.Steps(nil)
+	steps := r.Steps()
 	if len(steps) != len(r.Uses()) || len(steps) == 0 {
 		t.Fatalf("steps = %d, uses = %d", len(steps), len(r.Uses()))
 	}
 	within(t, steps)
 	for i, u := range r.Uses() {
 		s := steps[i]
-		if (s.State != "") != (u.Kind == "gate") || s.DefHash != u.DefHash || !slices.Equal(s.Owns, u.Owns) || !slices.Equal(s.Inputs, u.Inputs) {
+		if s.State != "" || s.DefHash != u.DefHash || !slices.Equal(s.Owns, u.Owns) || !slices.Equal(s.Inputs, u.Inputs) {
 			t.Errorf("%s = %+v, want no state and the use's inputs, owns and def_hash", s.ID, s)
 		}
 	}
@@ -128,11 +128,7 @@ func TestWritesWithinTheInvariantSteps(t *testing.T) {
 		t.Fatal(fs)
 	}
 	gr, _ := Resolve(g, fstest.MapFS{})
-	within(t, gr.Steps(nil))
-	within(t, gr.Steps(map[string]string{"gate-6": "open"}))
-	if s := gr.Steps(map[string]string{"gate-6": "open"}); s[0].State != "open" {
-		t.Errorf("gate-6 state = %q, want open", s[0].State)
-	}
+	within(t, gr.Steps())
 }
 
 // AB1.4 (IF1.c): Steps gives each step its step model and the text of each of its notes, tool notes too, so a
@@ -150,7 +146,7 @@ func TestStepCarriesModelAndTexts(t *testing.T) {
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}
-	steps := r.Steps(nil)
+	steps := r.Steps()
 	within(t, steps)
 	by := map[string]msg.Step{}
 	for _, s := range steps {

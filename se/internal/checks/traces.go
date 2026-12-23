@@ -1,6 +1,9 @@
 package checks
 
 import (
+	"errors"
+	"strings"
+
 	sio "se/internal/io"
 	"se/internal/state"
 	wstate "se/internal/work/state"
@@ -30,11 +33,48 @@ func Items(x sio.IO) ([]state.Item, error) {
 			if err != nil {
 				return nil, err
 			}
-			if keys, _ := wstate.FrontMatter(b); keys["id"] == n.ID {
+			keys, _ := wstate.FrontMatter(b)
+			if keys["id"] == n.ID { // the page is the decision itself
 				it.Gate = keys["gate"]
 			}
 		}
 		out = append(out, it)
 	}
 	return out, nil
+}
+
+// Backlog gives the items in the backlog that the Markdown files below the folders dirs hold: the front matter of each names
+// its id, its title and the reason. A missing folder holds none.
+func Backlog(f sio.Files, dirs []string) ([]state.Item, error) {
+	var out []state.Item
+	for _, d := range dirs {
+		got, err := backlogIn(f, strings.TrimSuffix(d, "/"))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, got...)
+	}
+	return out, nil
+}
+
+func backlogIn(f sio.Files, p string) ([]state.Item, error) {
+	if b, err := f.Read(p); err == nil {
+		keys, _ := wstate.FrontMatter(b)
+		if !strings.HasSuffix(p, ".md") || keys["id"] == "" || keys["state"] != "backlogged" {
+			return nil, nil
+		}
+		return []state.Item{{ID: keys["id"], Path: p, Title: keys["title"], Reason: keys["reason"]}}, nil
+	}
+	names, err := f.List(p)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	dirs := make([]string, len(names))
+	for i, n := range names {
+		dirs[i] = p + "/" + n
+	}
+	return Backlog(f, dirs)
 }
