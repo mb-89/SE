@@ -529,13 +529,25 @@ type IO struct {
 	Answers func(port int) bool
 }
 
-// Path gives a path as the call names it: a relative path is taken from the working folder Dir (C17, C29).
+// Path gives a path as the call names it: a relative path is taken from the working folder Dir (C17, C29). Where Dir has a
+// drive, /c/a is the name that Git Bash has for C:/a.
 func (x IO) Path(p string) string {
-	if x.Dir == "" || p == "" || path.IsAbs(p) || filepath.IsAbs(p) {
+	if len(p) > 1 && p[0] == '/' && letter(p[1]) && (len(p) == 2 || p[2] == '/') && Drive(x.Dir) {
+		return strings.ToUpper(p[1:2]) + ":" + p[2:] + strings.Repeat("/", 3-min(3, len(p)))
+	}
+	if x.Dir == "" || p == "" || path.IsAbs(p) || Drive(p) || filepath.IsAbs(p) {
 		return p
 	}
 	return filepath.ToSlash(filepath.Join(x.Dir, p))
 }
+
+// Drive says whether p starts with the drive of a Windows path and a slash of either kind, on any system: SE's paths come
+// from the person's machine (CI1.1: a Windows install path read as a project path).
+func Drive(p string) bool {
+	return len(p) > 2 && letter(p[0]) && p[1] == ':' && (p[2] == '/' || p[2] == '\\')
+}
+
+func letter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 
 // Calls maps a call name ("E2.setting") to its function.
 type Calls map[string]func(x IO, args json.RawMessage) (any, error)
