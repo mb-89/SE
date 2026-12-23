@@ -246,7 +246,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			add(gitAt, gitTargets(args, vars))
 			_, in := rd.rel(gitAt)
 			if elsewhere := gitAt == unknownDir && at != unknownDir; in && !elsewhere { // a git command in this repository
-				rd.git(args, vars)
+				rd.git(gitAt, args, vars)
 				rd.adds(gitAt, args)
 			}
 			if at != unknownDir && gitEmpties(args) { // the untracked files git stash --all and git clean -dx take
@@ -342,9 +342,10 @@ func WithChat(line string, env map[string]string, chat string) string {
 }
 
 // git reads a git command in the repository: the entries with {dev} or {release} it matches, and whether it commits.
-func (rd *Reading) git(args []string, vars map[string]string) {
+// In a folder at that nobody knows the push may be of a new repository (mktemp -d): the hook of Git knows it.
+func (rd *Reading) git(at string, args []string, vars map[string]string) {
 	for _, e := range rd.commands {
-		if ok, target, _ := Match(e.Match, args, vars); ok && target != "" {
+		if ok, target, _ := Match(e.Match, args, vars); ok && at != unknownDir && target != "" {
 			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, target: target})
 		}
 	}

@@ -564,6 +564,7 @@ func devLines() []devLine {
 		{"git merge main", "work", false},
 		{"git -C /tmp/se/other push origin main", "main", false}, // another repository
 		{"cd /tmp/se/other && git push origin main", "main", false},
+		{"cd \"$(mktemp -d)\" && git init -q && git push origin main", "main", false}, // nobody knows the folder here: the hook does
 	}
 }
 
