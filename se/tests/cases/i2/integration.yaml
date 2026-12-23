@@ -99,7 +99,7 @@
     files:
       se.yaml: "\n  se: "
   status: ready
-  note: The line of a new project is TestANewProjectNamesItsSE, and nothing brings a project to another SE any more: cuts/older-projects.md.
+  note: The line of a new project is TestANewProjectNamesItsSE, and nothing brings a project to another SE any more (cuts/older-projects.md).
 - id: IT7
   source: ch6/i2/integration.yaml
   text: 'IT7 (F4.e): given a sandbox project at a green checkpoint; then a seeded breaking commit; then a seeded unresolved merge conflict in a step output that no undo removes; when the what-next answer runs; the person first answers no, then yes, for each seed; then each answer names what broke and the last good state; after the no, nothing changes; after the first yes, the breaking commit is undone; after the second yes, the project is at the last good state; every commit and item recorded before each seed is still in the history or the operation log'
