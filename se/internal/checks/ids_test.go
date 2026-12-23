@@ -14,7 +14,7 @@ import (
 	"se/internal/vc"
 )
 
-// VC2.5 U-T7: after a merge, two items with one ID give chk-025 (error) on the newer one only.
+// VC2.5 U-T7: after a merge, two items with one ID give chk-025 (error) on the one that came since the last push only.
 func TestDuplicateIDAfterMerge(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
 	g := vcs.NewFake(tree)
@@ -22,6 +22,9 @@ func TestDuplicateIDAfterMerge(t *testing.T) {
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("docs/a.md", []byte("---\nid: REQ-AAAAA\n---\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := lastPush(sio.IO{Files: tree, VCS: g}); err != nil { // SE looks at the project before the work
 		t.Fatal(err)
 	}
 	if err := g.CheckoutNew("other"); err != nil {

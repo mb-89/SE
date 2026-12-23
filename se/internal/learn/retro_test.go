@@ -211,15 +211,15 @@ func TestRetroDue(t *testing.T) {
 	}
 }
 
-// logCount counts the reads of a log.
+// logCount counts the searches of the log.
 type logCount struct {
 	sio.VersionControl
 	n int
 }
 
-func (l *logCount) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
+func (l *logCount) Search(ref, line string, most int) ([]sio.Commit, error) {
 	l.n++
-	return l.VersionControl.LogSince(ref, since)
+	return l.VersionControl.Search(ref, line, most)
 }
 
 // F22.h: the sessions that the commits name and this machine does not hold are missing logs.

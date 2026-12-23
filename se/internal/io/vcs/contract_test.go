@@ -424,6 +424,75 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Error("a ref that is not there: no error")
 		}
 	})
+	t.Run("the commits that Git finds by a trailer, and where two of them meet", func(t *testing.T) {
+		r := make(t)
+		commit := func(message string, ts sio.Trailers) string {
+			t.Helper()
+			id, err := r.g.CommitEmpty(message, ts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		r.write("a.md", "a\n")
+		if _, err := r.g.Commit("a file", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		first, _ := r.g.Tip("HEAD")
+		a := commit("a", sio.Trailers{{Key: "SE-Fits", Value: "R1 UC1 h"}, {Key: "SE-Fits-By", Value: "agent"}})
+		b := commit("b", sio.Trailers{{Key: "SE-Fits-Issue", Value: "R1 UC1 h 7"}})
+		commit("quoted\n\nSE-Fits: R1 is what a trailer looks like\n\nand more text", nil)
+		for _, c := range []struct {
+			ref, key string
+			most     int
+			want     []string
+		}{{"HEAD", "SE-Fits", 0, []string{b, a}}, {"HEAD", "SE-Fits", 1, []string{b}}, {a + "..HEAD", "SE-Fits", 0, []string{b}},
+			{"HEAD", "SE-Fits-By", 1, []string{a}}, {"HEAD", "SE-Step", 1, nil}, {"HEAD..HEAD", "SE-Fits", 0, nil}} {
+			cs, err := sio.WithTrailer(r.g, c.ref, c.key, c.most)
+			var ids []string
+			for _, m := range cs {
+				if ids = append(ids, m.ID); m.Message == "" || len(m.Trailers) == 0 || len(m.Files) > 0 {
+					t.Errorf("%+v; want its message, its trailers and no file", m)
+				}
+			}
+			if err != nil || !slices.Equal(ids, c.want) {
+				t.Errorf("%s %s %d: %v %v; want %v", c.ref, c.key, c.most, ids, err, c.want)
+			}
+		}
+		if cs, err := r.g.Search("HEAD", "^(b|quoted)$", 0); err != nil || len(cs) != 2 || cs[1].ID != b {
+			t.Errorf("a search of a line: %+v %v", cs, err)
+		}
+		meet := func(x, y, want string) {
+			t.Helper()
+			if got, err := r.g.Meet(x, y); err != nil || got != want {
+				t.Errorf("%s and %s meet at %s %v; want %s", x, y, got, err, want)
+			}
+		}
+		meet("HEAD", a, a)
+		meet(first, "HEAD", first)
+		meet("HEAD", "HEAD", commit("c", nil))
+		if err := r.g.Checkout(a); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.CheckoutNew("side"); err != nil {
+			t.Fatal(err)
+		}
+		commit("d", nil)
+		meet("main", "side", a)
+		if _, _, err := r.g.Merge("main", "merge", nil); err != nil {
+			t.Fatal(err)
+		}
+		tip, _ := r.g.Tip("main")
+		meet("main", "side", tip) // what the branch merged since counts
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		r.orphan("apart")
+		commit("e", nil)
+		if _, err := r.g.Meet("main", "apart"); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("nothing in common: %v", err)
+		}
+	})
 	t.Run("a commit some steps back, and none before the first", func(t *testing.T) {
 		r := make(t)
 		first, err := r.g.Head("HEAD")

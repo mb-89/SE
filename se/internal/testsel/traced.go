@@ -15,7 +15,7 @@ import (
 	"se/internal/state"
 )
 
-// What the kept results say to the verdict per requirement (checks, chk-027): what each run saw (E7.seen), and which
+// What the kept results say to the verdict per requirement (checks, chk-027): which
 // results hold for the files as they are now (E7.holds).
 
 // runs gives the kept results of every tree, the newest first. A file from before the field at has no time: it comes last.
@@ -34,27 +34,25 @@ func runs(f sio.Files) []Results {
 	return out
 }
 
-// sight is what a run saw: the text of each requirement that a test serves, the hash of each of these tests, and the hash of the
-// code.
+// sight is what a run saw: the hash of each test that serves a requirement, and the hash of the code.
 type sight struct {
-	texts, tests map[string]string
-	serves       map[string][]string // the requirements of each of these tests
-	code         string
+	tests  map[string]string
+	serves map[string][]string // the requirements of each of these tests
+	code   string
 }
 
 // sees gives what a run on the files as they are now sees. code is the hash of the code; "": it is read here.
 func sees(x sio.IO, code string) (s sight, err error) {
-	if s.texts, s.tests, s.serves, err = checks.Serving(x); err == nil && code == "" && s.texts != nil {
+	if s.tests, s.serves, err = checks.Serving(x); err == nil && code == "" && s.tests != nil {
 		code, err = Code(x)
 	}
 	s.code = code
 	return s, err
 }
 
-// noted adds to the results what the run saw: its time, the hash of the code, the requirements and their tests. last are
-// the results kept before for the same tree: the first time it was seen stays. Where r has the hash of the code before the run and
+// noted adds to the results what the run saw: its time, the hash of the code, and the tests that serve a requirement. Where r has the hash of the code before the run and
 // the code is another one now, nobody knows which code a test ran on: the results hold for none.
-func noted(x sio.IO, r Results, last Results, s *sight) (Results, error) {
+func noted(x sio.IO, r Results, s *sight) (Results, error) {
 	if s == nil {
 		now, err := sees(x, "")
 		if err != nil {
@@ -62,7 +60,7 @@ func noted(x sio.IO, r Results, last Results, s *sight) (Results, error) {
 		}
 		s = &now
 	}
-	r.Texts, r.Traced = s.texts, s.tests
+	r.Traced = s.tests
 	tables := reader{x: x, texts: map[string]string{}}
 	for i, t := range r.Tests {
 		if t.Cases != nil {
@@ -70,13 +68,10 @@ func noted(x sio.IO, r Results, last Results, s *sight) (Results, error) {
 			r.Tests[i].Cases = tables.casesOf(t, r.Traced)
 		}
 	}
-	if r.Texts == nil {
+	if r.Traced == nil {
 		return r, nil
 	}
 	r.At = x.Clock.Now().UTC().Format(time.RFC3339Nano)
-	if r.First = last.First; r.First == "" {
-		r.First = r.At
-	}
 	if r.Code == "" || r.Code == s.code {
 		r.Code = s.code
 	} else {
@@ -88,20 +83,6 @@ func noted(x sio.IO, r Results, last Results, s *sight) (Results, error) {
 // movedCode stands for the hash of the code in the results of a run while which the code changed: it is no hash, so they hold for
 // no code.
 const movedCode = "changed while the tests ran"
-
-// SeenCall is the call E7.seen: what each kept run saw of the requirements, the newest first ([]checks.Seen).
-func SeenCall(x sio.IO, _ json.RawMessage) (any, error) {
-	var out []checks.Seen
-	for _, r := range runs(x.Files) {
-		if len(r.Traced) == 0 {
-			continue
-		}
-		at, _ := time.Parse(time.RFC3339Nano, r.First)
-		out = append(out, checks.Seen{Time: at, Texts: r.Texts, Tests: r.Traced})
-	}
-	slices.SortStableFunc(out, func(a, b checks.Seen) int { return b.Time.Compare(a.Time) })
-	return out, nil
-}
 
 // HoldsCall is the call E7.holds {tests}: the result of each test that holds for the files as they are now, by its id. A
 // result holds while the code is the one it ran on. A Go test's pass holds for its own inputs too (F15). A case of a YAML
@@ -192,7 +173,7 @@ func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) erro
 	if i < 0 || len(kept[i].Tests[j].Cases) == 0 {
 		return nil
 	}
-	_, now, err := checks.Served(x)
+	now, _, err := checks.Serving(x)
 	if err != nil {
 		return err
 	}

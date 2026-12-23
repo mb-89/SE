@@ -26,7 +26,6 @@ func TestTheNeedHoldsTheRequirements(t *testing.T) {
 	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) {
 		return map[string]string{"tests/test_fee.py::test_max": "pass"}, nil
 	}
-	x.Calls["E7.seen"] = func(sio.IO, json.RawMessage) (any, error) { return []Seen(nil), nil }
 	looked(t, x)
 	got := Check(x, []string{"--trace"}).Result
 	for _, w := range []string{"NOT fine: 1 of 2 requirements (1 no test)", "R1 fine", "R2 no test (docs/need.md:9)"} {
