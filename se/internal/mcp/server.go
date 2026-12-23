@@ -90,7 +90,7 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 		}
 		return map[string]any{
 			"protocolVersion": v,
-			"capabilities":    map[string]any{"tools": map[string]any{}},
+			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": true}},
 			"serverInfo":      map[string]any{"name": "se", "version": s.Version},
 		}, nil
 	case "ping":

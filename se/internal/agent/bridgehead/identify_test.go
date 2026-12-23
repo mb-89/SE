@@ -20,7 +20,7 @@ const (
 // seBand seeds f with SE's plugin and the band's module at user scope (MS1.3), as AB1.1's install writes them.
 func seBand(f *files.Fake) error {
 	for p, s := range map[string]string{
-		".claude-plugin/plugin.json": `{"name":"se","version":"7.2.0"}`,
+		".claude-plugin/plugin.json": `{"name":"se","version":"7.3.0"}`,
 		"hooks/hooks.json":           `{"hooks":{},"modules":["./register.tsx"]}`,
 		"hooks/register.tsx":         "export default function register() {}\n",
 	} {

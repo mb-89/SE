@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	sio "se/internal/io"
 )
@@ -161,6 +162,7 @@ func (r Real) Tool(path string, args []string, stdin io.Reader, stdout, stderr i
 	}
 	c.Dir = "" // the caller's own folder: a side tool runs where the person called it (F62.a)
 	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
+	c.WaitDelay = time.Second // a reader that is no file may give nothing more, and hold the end of the program
 	return exitOf(c.Run())
 }
 

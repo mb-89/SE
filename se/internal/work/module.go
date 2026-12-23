@@ -441,7 +441,7 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 // answer gives the answer from the step definitions and the states.
 func (m *Module) answer() (Answer, error) {
 	if m.foreign() { // no state to answer from (WQ1.7)
-		return Answer{Foreign: cmp.Or(m.Folder, "this repository")}, nil
+		return Answer{Foreign: cmp.Or(m.Folder, "this repository"), Below: state.FlowBelow(m.Files)}, nil
 	}
 	steps, known, err := m.steps()
 	if err != nil {

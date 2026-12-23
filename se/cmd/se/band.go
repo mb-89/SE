@@ -1,12 +1,18 @@
 package main
 
 import (
+	"path"
+	"path/filepath"
+	"sync"
 	"time"
 
 	"se/internal/agent/statusbar"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/work"
+	wstate "se/internal/work/state"
 )
 
 // The clock of the band part (AB5.4). Look is how often it looks when no write told it to: for the age of the queue, the
@@ -20,14 +26,57 @@ const (
 // once, and when a value that it shows is written. door gives the port of the local door, which the feed names: the band
 // asks there whether the daemon lives, so no write has to say it. The program hands the part to hub.Serve; the hub names
 // neither the part nor the band (DEC-U88).
-func band(env map[string]string, door func() int) hub.Part {
+func band(env map[string]string, door func() int, above *statusbar.Above) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		notes := bandNotes(h.Memory, env, clock.Real{}, door)
 		h.Each(func(top string, hb sio.Hub) func() {
 			fs := disk(h.Memory, env, top) // once, not at each look: it parses the manifests of the modules
-			return feeder(clock.Real{}, notes, feedOf(fs))(top, hb)
+			return feeder(clock.Real{}, notes, feedOf(fs), above.Take)(top, hb)
 		})
+		_ = above.Start()
 		return func() {}, nil
+	}
+}
+
+// below keeps the feed of the folder above the projects, for the events of a session that started there: a cloud session
+// with several repositories does. The projects are the folders one down that are of SE, or that se-flow manages. The hub
+// opens each of SE, as if a session worked there. A tool call looks only when this daemon does not know the folder yet.
+func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event, cwd string) {
+	fs := disk(h.Memory, env, "")
+	var queues sync.Map // the reader of the queue of each project that is not of SE, by its top folder
+	return func(event, cwd string) {
+		folder := cwd
+		at, in := fs.Holder(cwd)
+		if in { // the session's shell went into a checkout
+			folder = path.Dir(at.Top)
+		}
+		holds, known := above.Holds(folder)
+		if known && event != "SessionStart" && event != "UserPromptSubmit" || in && !holds {
+			return
+		}
+		list := files.Real{Root: folder, Memory: h.Memory}
+		var ps []statusbar.Below
+		var se []string
+		for _, n := range wstate.Below(list, func(string) bool { return true }) {
+			top := path.Join(filepath.ToSlash(folder), n)
+			x, ok := fs.Holder(top)
+			switch {
+			case !ok || path.Base(x.Top) != n || x.Path != ".":
+			case x.SE:
+				ps, se = append(ps, statusbar.Below{Top: x.Top, Name: n}), append(se, x.Top)
+			case wstate.FlowIn(list, n):
+				b := statusbar.Below{Top: x.Top, Name: n, Step: statusbar.Flow}
+				queue, _ := queues.LoadOrStore(x.Top, work.SavedQueue(h.Memory, env, filepath.FromSlash(x.Top)))
+				if q := queue.(func() work.Waiting)(); !q.Read.IsZero() {
+					b.Counts = map[string]int{"Q": len(q.Packages)}
+				}
+				ps = append(ps, b)
+			}
+		}
+		_ = above.Watch(folder, ps)
+		for _, top := range se {
+			_, _ = h.Workspace(filepath.FromSlash(top)) // its band gives the feed
+		}
 	}
 }
 
@@ -48,8 +97,8 @@ func feedOf(fs sio.Files) func(top string) (statusbar.Files, bool) {
 }
 
 // feeder gives the starter of the band part: for the workspace at top it keeps the feed of files(top) right on the clock
-// c, until its stop. A look where files says the folder is no SE project writes nothing.
-func feeder(c sio.Clock, notes func(top string) func() statusbar.Notes, files func(top string) (statusbar.Files, bool)) func(top string, h sio.Hub) func() {
+// c, until its stop, and gives each to took. A look where files says the folder is no SE project writes nothing.
+func feeder(c sio.Clock, notes func(top string) func() statusbar.Notes, files func(top string) (statusbar.Files, bool), took func(top string, f statusbar.Feed) error) func(top string, h sio.Hub) func() {
 	return func(top string, h sio.Hub) func() {
 		var n func() statusbar.Notes
 		if notes != nil {
@@ -67,7 +116,7 @@ func feeder(c sio.Clock, notes func(top string) func() statusbar.Notes, files fu
 				rest, look := c.After(Rest), c.After(Look) // asked first: the time of a look counts
 				if fs, ok := files(top); ok {
 					// A failed write leaves the old feed: the next look tries again.
-					_ = (&statusbar.Writer{Files: fs, Clock: c, Notes: n}).Refresh(h)
+					_ = (&statusbar.Writer{Files: fs, Clock: c, Notes: n, Took: func(f statusbar.Feed) { _ = took(top, f) }}).Refresh(h)
 				}
 				select {
 				case <-done:

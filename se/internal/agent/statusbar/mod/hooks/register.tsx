@@ -5,7 +5,8 @@
 // It reads the feed .se/status.json, which SE's daemon writes when what it shows changes, from work/state and
 // install/record (statusbar.Refresh), and asks the door that the feed names whether the daemon runs (AB5.4). No answer:
 // C!! and the hub down on line 2. A folder that is no SE project has no feed: the band shows the version, ?? in each
-// count, and that no project is here yet; in a repository, that it found no marker of SE (sio.MarkOf). The sign that SE is there is this band: the agent does
+// count, and that no project is here yet; above projects it
+// shows the sum of their counts, and the state of each in its turn; in a repository, that it found no marker of SE (sio.MarkOf). The sign that SE is there is this band: the agent does
 // not introduce itself. [?] puts /se:help in the prompt box, on each surface that has one. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
@@ -18,9 +19,15 @@ const HELP = '/se:help'
 const NO_PROJECT = 'no project here yet: say what you want to build'
 const NO_MARKER = '' // the plugin's generator writes the sentence here (msg.NoMarker)
 const MARKER = '' // the plugin's generator writes the pattern of the line that marks an SE project here (sio.MarkLine)
+const UPDATES = '' // the plugin's generator writes the path here: what RUNME would take now (install.UpdatesFile)
+const FOLDERS = '' // the plugin's generator writes the path here: the feeds of folders above projects (statusbar.FoldersFile)
+const TURN_MS = 10_000 // how long line 2 shows one of several projects
 const status = atom({ plugin: 'se', key: 'status' } as const, {} as Status)
 const theirs = atom({ plugin: 'se', key: 'theirs' } as const, false) // a repository with no feed of SE
 const isOpen = atom({ plugin: 'se', key: 'isOpen' } as const, false)
+const updates = atom({ plugin: 'se', key: 'updates' } as const, [] as string[])
+
+const turn = atom({ plugin: 'se', key: 'turn' } as const, 0) // which of several projects line 2 shows
 
 const KEYS = ['Q', 'N', 'S', 'I', 'W', 'E', 'C'] as const
 // The same words as `se status <letter>` (kinds() in se/internal/cli/line.go).
@@ -60,12 +67,11 @@ const silent = async ($: any, door: unknown): Promise<boolean> => {
 }
 const hubDown = atom({ plugin: 'se', key: 'hubDown' } as const, false)
 
-const newer = (s: Status) => s.update === true
 const version = (s: Status) => s.version || VERSION
 const major = (s: Status) => (/^\d+/.test(version(s)) ? version(s).split('.')[0] : '??')
-const noProject = (s: Status) => Object.keys(s).length === 0
+const noProject = (s: Status) => !s.projects && Object.keys(s.counts ?? {}).length === 0 && !s.step
 // "SE7  ", "SE13*": the major version and the star cell, always five cells.
-const head = (s: Status) => `SE${major(s)}${newer(s) ? '*' : ' '}`.padEnd(5).slice(0, 5)
+const head = (s: Status, isOld: boolean) => `SE${major(s)}${isOld ? '*' : ' '}`.padEnd(5).slice(0, 5)
 
 // parse reads the words file; a file that is missing or not JSON gives {}: every slot ??.
 export const parse = (raw: string): Status => {
@@ -104,6 +110,9 @@ export const register: Register = on => {
       } finally { asking = false }
     }
     const load = async () => {
+      let news: string[] = [] // also in a folder with no feed: SE belongs to the machine
+      try { news = String(await $.fs.read(UPDATES)).split('\n').filter(l => l.trim()) } catch { news = [] }
+      if (news.join() !== (await read($, updates)).join()) await update($, updates, () => news)
       let raw = ''
       try { raw = await $.fs.read(FILE) } catch { raw = '' }
       if (first && raw && !(await marked($))) old = raw
@@ -116,6 +125,11 @@ export const register: Register = on => {
       }
       if (git) git = !(await marked($)) // a fresh clone of an SE project has no feed yet
       if (git !== (await read($, theirs))) await update($, theirs, () => git)
+      if (!raw) {
+        let all: any = {}
+        try { all = JSON.parse(String(await $.fs.read(FOLDERS))) } catch { all = {} }
+        raw = JSON.stringify((git ? null : all?.[e.cwd]) ?? all?.[''] ?? {}) // SE itself stands in any folder
+      }
       const s = parse(raw)
       door = s.door
       if (raw === last) return
@@ -124,6 +138,9 @@ export const register: Register = on => {
     }
     await load()
     $.clock.every(2000, load) // the SessionStart hook can write the file after this hook ran
+    $.clock.every(TURN_MS, async () => {
+      if (((await read($, status)).projects?.length ?? 0) > 1) await update($, turn, n => n + 1)
+    })
     void ask()
     $.clock.every(ASK_MS, ask)
     return next(e)
@@ -132,6 +149,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e) // a survey holds the band
     const s = await read($, status)
+    const news = await read($, updates)
     const open = await read($, isOpen)
     const isDown = await read($, hubDown)
     const foreign = await read($, theirs)
@@ -148,7 +166,8 @@ export const register: Register = on => {
       return COLOR[k] ? <Text key={`n${k}`} color={COLOR[k]}>{text}</Text> : <Text key={`n${k}`}>{text}</Text>
     }
     const countsLine = KEYS.flatMap((k, i) => (i ? [<Text key={`g${k}`}> </Text>, count(k)] : [count(k)]))
-    const step = isDown ? DOWN : noProject(s) ? (foreign ? NO_MARKER : NO_PROJECT) : s.step && s.step.trim() ? s.step : '??'
+    const at = s.projects?.[(await read($, turn)) % s.projects.length]
+    const step = isDown ? DOWN : at ? `${at.name}: ${at.step || '??'}` : noProject(s) ? (foreign ? NO_MARKER : NO_PROJECT) : s.step && s.step.trim() ? s.step : '??'
 
     // One dashboard line: a label in the six-cell column, what it is, and the slash command on the right.
     const row = (k: string, label: any, what: string, cmd: string) => (
@@ -159,8 +178,12 @@ export const register: Register = on => {
       </Box>
     )
     const versionText = version(s)
-      ? `SE ${version(s)}${newer(s) ? ', a newer SE is out' : ''}`
+      ? `SE ${version(s)}${s.date ? `, ${s.date}` : ''}`
       : 'SE version not known'
+
+    // Whose they are: "SE 3, rig 1: open notes".
+    const whose = (k: string) => s.projects?.filter(p => live(p.counts?.[k])).map(p => `${p.name} ${p.counts?.[k]}`).join(', ')
+    const meaning = (k: (typeof KEYS)[number]) => (whose(k) ? `${whose(k)}: ` : '') + MEANING[k]
 
     // The question is the person's: help only begins the line, and never writes over a draft.
     const help = async () => {
@@ -173,7 +196,7 @@ export const register: Register = on => {
       <Box key="se-band" mono flexDirection="column">
         <Box key="line1" flexDirection="row">
           <Box flexGrow={1} flexShrink={1} minWidth={0}>
-            <Text wrap="truncate-end"><Text weight="semibold">{head(s)}</Text> {countsLine}{s.part ? '+' : ''}</Text>
+            <Text wrap="truncate-end"><Text weight="semibold">{head(s, news.length > 0)}</Text> {countsLine}{s.part ? '+' : ''}</Text>
           </Box>
           {atRight(<Button key="more" plain label={open ? '[-]' : '[+]'} onPress={() => update($, isOpen, v => !v)} />)}
         </Box>
@@ -188,8 +211,9 @@ export const register: Register = on => {
           <Box flexDirection="column">
             <Text dimColor wrap="clip">{'─'.repeat(240)}</Text>
             {row('h', '[?]', 'ask about a word, a letter or a number of SE', HELP)}
-            {row('v', head(s).trimEnd(), versionText, '/se:status')}
-            {KEYS.map(k => row(`c${k}`, count(k), k === 'C' && isDown ? DOWN : MEANING[k], `/se:status ${k}`))}
+            {row('v', head(s, news.length > 0).trimEnd(), versionText, '/se:status')}
+            {news.map((l, i) => row(`u${i}`, '', l, 'say: update SE'))}
+            {KEYS.map(k => row(`c${k}`, count(k), k === 'C' && isDown ? DOWN : meaning(k), `/se:status ${k}`))}
           </Box>
         ) : null}
       </Box>

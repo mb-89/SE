@@ -229,6 +229,20 @@ func TestStartInAForeignProject(t *testing.T) {
 	if a := Start(x, schema, startEvent("startup")); a.Result != want {
 		t.Fatalf("no repository: %+v", a)
 	}
+	// A folder above the checkouts, as a session with several repositories starts.
+	for _, c := range []struct{ add, names, run string }{
+		{"rig", "rig", "rig"},
+		{"pump", "pump, rig", "<checkout>"},
+	} {
+		_ = tree.Seed("plain/README.md", nil)
+		_ = tree.Seed(".hidden/.flow/flow.html", nil)
+		_ = tree.Seed(c.add+"/.flow/flow.html", nil)
+		a := Start(x, schema, startEvent("startup"))
+		if !strings.Contains(a.Result, "checkouts in this folder: "+c.names+"\n") || !strings.Contains(a.Result, "run node "+c.run+"/.flow/flow.html how dispatcher in the shell") ||
+			strings.Contains(a.Result, "se new") {
+			t.Fatalf("above %s: %q", c.names, a.Result)
+		}
+	}
 }
 
 // unread is a repository whose history cannot be read.
@@ -242,7 +256,7 @@ func TestStartSaysWhenSECannotRun(t *testing.T) {
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	x.Install, tree.Install = "/h/.se", "/h/.se"
-	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.2.0", "components": {}, "files": {"bin/se": "00"}}`)); err != nil {
+	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.3.0", "components": {}, "files": {"bin/se": "00"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	a := Start(x, schema, startEvent("startup"))

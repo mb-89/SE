@@ -54,6 +54,8 @@ When the person gives you a problem or tells you to do something, in an SE proje
 In a project that se-flow manages (`.flow/flow.html` stands at its top):
 - The flow has the next step, not the steps of SE. When the person wants to go on with the project, call the tool `how`
   of the server `flow` (`mcp__flow__how`) with role `dispatcher`, and follow it. Ask no question before it.
+- Did the session start in a folder above the checkouts? Then it has no server `flow`, and the session start names the
+  command that does the same.
 - Are you a worker or an integrator of the flow already? Then stay in that role, and follow its steps.
 - What SE itself finds, such as a conflict or a broken state, still counts: name it, and act on its remedy.
 
@@ -75,6 +77,8 @@ How you use SE:
   call of `se push` and nothing else, and tell the person its answer. No `git` or `echo` belongs in that call or after it.
   In a project that se-flow manages it pushes the branch of the card, `work/<id>`, and its answer names the hand-in.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
+- A star in the status bar (`SE7*`) says that a newer SE is there. Update only when the person asks for it, in any
+  words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.
 - In an SE project, only the person changes a setting. When the person asks for a change, give them the typed
   command to enter: `/se-config set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--reason "<why>"`.
   A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;

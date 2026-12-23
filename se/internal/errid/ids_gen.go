@@ -247,6 +247,10 @@ const (
 	InstallRemove known = "install.remove"
 	// InstallSource: SE cannot get its releases or its programs.
 	InstallSource known = "install.source"
+	// InstallUpdateFailed: SE did not take its new version. The installed one stays.
+	InstallUpdateFailed known = "install.update.failed"
+	// InstallUpdateFolder: SE does not know the RUNME.cmd that installed it, and only that one can update it.
+	InstallUpdateFolder known = "install.update.folder"
 	// InstallWrite: SE cannot write its files on this machine.
 	InstallWrite known = "install.write"
 	// ItemsAsk: A part of SE asked for documents of the project in a form that does not work.

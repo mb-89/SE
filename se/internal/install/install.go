@@ -80,6 +80,9 @@ type component struct {
 type lock struct {
 	Format     string               `json:"format"`
 	SE         string               `json:"se,omitempty"`
+	From       string               `json:"from,omitempty"`   // the folder of the RUNME that installed SE (update.go)
+	Commit     string               `json:"commit,omitempty"` // the commit of that folder then
+	Date       string               `json:"date,omitempty"`   // its day, for people
 	Harnesses  []string             `json:"harnesses,omitempty"`
 	TestedOn   []string             `json:"tested_on,omitempty"`
 	Components map[string]component `json:"components"`
@@ -366,7 +369,9 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if version != "" && s.l.SE != "" && releases.Compare(version, s.l.SE) < 0 {
 		moveSE = s.t.Confirm(version + " is older than " + s.l.SE + ": a fallback from a broken newer release. Go on?")
 	}
-	if version == "" && s.l.SE != "" {
+	if version == "" && s.l.SE != "" && !start { // RUNME setup upgrade: the person asked for it
+		moveSE = moveSE || target != s.l.SE
+	} else if version == "" && s.l.SE != "" {
 		target = s.l.SE
 		if releases.Compare(offered[len(offered)-1], s.l.SE) > 0 {
 			ups = append(ups, "se "+s.l.SE+" -> "+offered[len(offered)-1])
@@ -449,7 +454,15 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		}
 	}
 	s.l.Harnesses = found
-	if err := s.save(); err != nil {
+	s.l.From = cmp.Or(s.x.Env["here"], s.l.From) // RUNME.cmd says its folder
+	s.l.Commit, s.l.Date = "", ""
+	if s.x.At != nil && s.l.From != "" {
+		if c, err := s.x.At(s.l.From).VCS.Head("HEAD"); err == nil { // else that folder is no clone
+			s.l.Commit, s.l.Date = c.ID, c.Date.UTC().Format(time.DateOnly)
+		}
+	}
+	err = s.x.Files.Remove(s.x.Install+"/"+UpdatesFile, files.Installer) // of the SE before this one
+	if err := errors.Join(err, s.save()); err != nil {
 		return cli.Fail(errid.InstallWrite, err.Error(), again)
 	}
 	withWarn := func(a cli.Answer) cli.Answer {
@@ -553,7 +566,7 @@ func (s *setup) done(name string) cli.Answer {
 	return cli.Result("")
 }
 
-// list is `RUNME setup list`: each installed component with its version and source, and the pending upgrades.
+// list is `RUNME setup list`: each installed component with its version and source, and what RUNME update would take.
 func (s *setup) list() cli.Answer {
 	if s.l.SE == "" && len(s.l.Components) == 0 {
 		return cli.Result("no SE component installed")
@@ -570,17 +583,7 @@ func (s *setup) list() cli.Answer {
 			lines = append(lines, p+" "+c.Version+" ("+c.Source+")")
 		}
 	}
-	ups := upgrades(s.x, s.l)
-	if s.l.SE != "" && !slices.ContainsFunc(ups, func(u string) bool { return strings.HasPrefix(u, "se ") }) {
-		// The clone of SE goes on between two releases: its build is then not the installed one, at the same version.
-		if changed, err := rebuilt(s.x, s.l); err == nil && len(changed) > 0 {
-			ups = append([]string{"se " + s.l.SE + " -> another build of it"}, ups...)
-		}
-	}
-	if len(ups) > 0 {
-		lines = append(lines, "upgrades: "+strings.Join(ups, ", ")+"; RUNME setup upgrade installs them")
-	}
-	return cli.Result(strings.Join(lines, "\n"))
+	return cli.Result(strings.Join(append(lines, Updates(s.x)...), "\n"))
 }
 
 // repair writes again each installed file that differs from the lockfile, and the harness registration (C21).
@@ -769,37 +772,6 @@ func ended(x sio.IO) {
 			}
 		}
 	}
-}
-
-// Upgrades gives the pending upgrades of the installation ("se 7.2.0 -> 7.3.0"), as RUNME setup list names them
-// (C21 use 9: the session start shows them). None with no installation or no release source. Another build of the same
-// release is not in it: the installed SE, which asks, knows only its own build.
-func Upgrades(x sio.IO) []string {
-	l, err := readLock(x)
-	if err != nil {
-		return nil
-	}
-	return upgrades(x, l)
-}
-
-func upgrades(x sio.IO, l lock) []string {
-	if x.Releases == nil {
-		return nil
-	}
-	var ups []string
-	if l.SE != "" {
-		if offered, err := x.Releases.SE(); err == nil && len(offered) > 0 && releases.Compare(offered[len(offered)-1], l.SE) > 0 {
-			ups = append(ups, "se "+l.SE+" -> "+offered[len(offered)-1])
-		}
-	}
-	for _, p := range packages() {
-		if c, ok := l.Components[p]; ok {
-			if want, err := x.Releases.Package(p); err == nil && releases.Compare(c.Version, want) < 0 {
-				ups = append(ups, p+" "+c.Version+" -> "+want)
-			}
-		}
-	}
-	return ups
 }
 
 // Verify gives what of the installation is not in force (C01 installed.verify, C25 use 3): the installed files

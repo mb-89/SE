@@ -13,7 +13,7 @@ import (
 	"context"
 )
 
-// real is the real agent: `claude -p` with SE's agent, one session over the turns.
+// real is the real agent: `claude -p` with SE's agent, one session over the turns until a turn opens a new one.
 type real struct {
 	m    *Machine
 	dir  string
@@ -26,6 +26,9 @@ type real struct {
 const realTurn = 15 * time.Minute
 
 func (a *real) Log() []Event { return a.log }
+func (a *real) Open(_ testing.TB, _ int, dir string) {
+	a.dir, a.chat = dir, ""
+}
 func (a *real) End(t testing.TB) {
 	t.Logf("the real agent cost %.2f dollars", a.Cost)
 	if d := os.Getenv("SE_TRANSCRIPTS"); d != "" { // to read the walk after the run; the folder is the person's
@@ -36,8 +39,21 @@ func (a *real) End(t testing.TB) {
 
 func (a *real) Say(t testing.TB, turn int, words string) {
 	t.Helper()
-	args := []string{"-p", words, "--agent", "se:se", "--output-format", "stream-json", "--verbose",
-		"--allowedTools", "Bash Read Write Edit Glob Grep mcp__plugin_se_se"}
+	args := []string{"-p", words, "--output-format", "stream-json", "--verbose"}
+	tools := "Bash Read Write Edit Glob Grep mcp__plugin_se_se"
+	if servers := a.m.servers(t, a.dir); servers == nil {
+		args = append(args, "--agent", "se:se")
+	} else {
+		b, err := json.Marshal(map[string]any{"mcpServers": servers})
+		if err != nil {
+			t.Fatal(err)
+		}
+		args = append(args, "--mcp-config", string(b))
+		for name := range servers {
+			tools += " mcp__" + name
+		}
+	}
+	args = append(args, "--allowedTools", tools)
 	if model := os.Getenv("SE_REAL_MODEL"); model != "" {
 		args = append(args, "--model", model)
 	}
@@ -57,6 +73,7 @@ func (a *real) Say(t testing.TB, turn int, words string) {
 			Cost    float64 `json:"total_cost_usd"`
 			IsError bool    `json:"is_error"`
 			Result  string
+			Output  string // of a hook
 			Message struct{ Content json.RawMessage }
 		}
 		if json.Unmarshal([]byte(l), &e) != nil {
@@ -70,6 +87,10 @@ func (a *real) Say(t testing.TB, turn int, words string) {
 			if e.IsError {
 				t.Fatalf("turn %d: the agent failed: %s", turn, e.Result)
 			}
+		}
+		var hook answer
+		if e.Output != "" && json.Unmarshal([]byte(e.Output), &hook) == nil && hook.Specific.Context != "" {
+			a.log = append(a.log, Event{turn, "given", strings.TrimSpace(hook.Specific.Context)})
 		}
 		var parts []struct {
 			Type, Text, Name, ID string
@@ -88,8 +109,15 @@ func (a *real) Say(t testing.TB, turn int, words string) {
 				}
 			case "tool_use":
 				calls[p.ID] = len(a.log)
+				if p.Name == "ToolSearch" { // it loads the tools it names, and calls none
+					calls[p.ID] = -1
+					continue
+				}
 				a.log = append(a.log, Event{turn, "call", callText(p.Name, p.Input)})
 			case "tool_result":
+				if calls[p.ToolUse] < 0 {
+					continue
+				}
 				a.log = answered(a.log, calls, p.ToolUse, Event{turn, "answer", resultText(p.Content)})
 			}
 		}
