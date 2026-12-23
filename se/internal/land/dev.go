@@ -252,18 +252,10 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 				"merge "+main+" into "+work+", solve the conflicts"+joinVersion(conflicts, to.version)+", commit, then se push"),
 			""
 	}
-	loose, err := x.VCS.Changed("HEAD") // what is in the tree beside the merge; the tests take it too
-	var changed []string
-	if err == nil {
-		changed, err = x.VCS.Changed(base + ".." + id)
-	}
+	changed, err := x.VCS.Changed(base)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the changed files ("+vcs.Line(err)+")", "se push again"), ""
 	}
-	if loose == nil {
-		loose = []string{} // none, and the tests know it
-	}
-	changed = slices.Compact(slices.Sorted(slices.Values(slices.Concat(changed, loose))))
 	asked := x
 	asked.VCS = compared{x.VCS, base, slices.Clone(changed)}
 	// Every error that is open stops the push, and the answer names them all: the person repairs them in one go.
@@ -295,7 +287,7 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 	case err != nil:
 		return cli.Fail(errid.ChecksFailed, "cannot check the merged tree ("+err.Error()+")", "se push again"), ""
 	}
-	said, own, notes, no := tested(x, main, work, base, id, changed, loose)
+	said, own, notes, no := tested(x, main, work, base, id, changed)
 	stop = append(stop, blocking(lost)...)
 	if unseen > 0 {
 		cause, remedy := checks.NotCompared(unseen, to.remote)
@@ -398,7 +390,7 @@ type ownTests struct {
 // tested runs the tests that the merged tree id affects (C19, C10) and the test command of the project, compares
 // the code with the elements when that is a green point, and answers what the push says of them, or why they do not let it
 // through.
-func tested(x sio.IO, main, work, base, id string, changed, loose []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
+func tested(x sio.IO, main, work, base, id string, changed []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
 	stop := func(a cli.Answer) (string, ownTests, []cli.Note, *cli.Answer) { return said, own, nil, &a }
 	command, code := testsel.Command(x), "" // code: the code on which the command passed
 	if command != "" {
@@ -415,10 +407,7 @@ func tested(x sio.IO, main, work, base, id string, changed, loose []string) (sai
 			own.line = ", the project's tests passed on this code before (" + command + ")"
 		}
 	}
-	if command != "" {
-		loose = nil // the command ran, and it can have written
-	}
-	run, err := testsel.Select(x, base, changed, id, loose)
+	run, err := testsel.Select(x, base, changed, id)
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return stop(cli.Stub())

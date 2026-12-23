@@ -108,15 +108,11 @@ func goTests(x sio.IO, s selection) (ran, error) {
 	var out ran
 	x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
 	if !s.dry {
-		if s.extra.loose == nil {
-			s.extra.loose, _ = x.VCS.Changed("HEAD")
-		}
-		s.loose, s.whole = treeHashes(x, s.extra.loose)
+		s.loose, s.whole = treeHashes(x)
 		defer func() {
 			after := x
 			after.Files = sio.Still(x.Files)
-			now, _ := x.VCS.Changed("HEAD") // a test can have written
-			loose, whole := treeHashes(after, now)
+			loose, whole := treeHashes(after)
 			for i, r := range out.tests {
 				if r.Rest != loose && r.Rest != whole {
 					out.tests[i].Rest = ""
@@ -749,11 +745,12 @@ func buildFiles(plain map[string]goPackage, dirs map[string]string, deps []strin
 	return append(out, testdata...)
 }
 
-// treeHashes gives two hashes of the files of the tree, committed at HEAD or in changed, which are those that differ from
-// HEAD: of the loose ones, which are not Go's and which any test can read; and of all, for the tests that leave their folder (leavesFolder). Both hold the
+// treeHashes gives two hashes of the files of the tree, committed at HEAD or changed: of the loose ones, which are not
+// Go's and which any test can read; and of all, for the tests that leave their folder (leavesFolder). Both hold the
 // settings of go. SE's own files in .se/ are not the project's. A file that cannot be read counts as its error.
-func treeHashes(x sio.IO, changed []string) (loose, whole string) {
+func treeHashes(x sio.IO) (loose, whole string) {
 	committed, _ := x.VCS.Files("HEAD")
+	changed, _ := x.VCS.Changed("HEAD")
 	var a, b strings.Builder
 	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
 		if strings.HasPrefix(k, "GO") || strings.HasPrefix(k, "CGO") {

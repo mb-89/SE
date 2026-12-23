@@ -147,10 +147,9 @@ type skip struct{ lang, cause, remedy string }
 
 // Select runs the tests that the changed files affect (C19 tests_for, F29), the changes being against the commit
 // base, and keeps the results for the tree (C10), for every test that the change touches. A language with no selector
-// affects none of its tests: a note says its tests run in the release suite (R4). loose are the paths that differ from HEAD,
-// for a caller that has just asked Git for them; nil: the run asks.
-func Select(x sio.IO, base string, changed []string, tree string, loose []string) (Outcome, error) {
-	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{loose: loose})
+// affects none of its tests: a note says its tests run in the release suite (R4).
+func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
+	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{})
 }
 
 // selectTests runs the tests of the ask, then the tool's filter, with the progress lines on progress. But for a named test, a
