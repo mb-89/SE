@@ -152,6 +152,7 @@ type Door struct {
 	cfg    Config
 	routes map[string]Route
 	touch  func()
+	mark   func() string
 	ending bool // each answer closes its connection
 }
 
@@ -171,19 +172,25 @@ func (d *Door) Handle(name string, r Route) {
 // Touch sets fn, which the door calls on each post that passes its checks: the hub's idle timer (H11).
 func (d *Door) Touch(fn func()) { d.mu.Lock(); d.touch = fn; d.mu.Unlock() }
 
-// Alive is the path on which the door says that SE runs: a GET with no token gets 204. Its answer holds nothing, and
-// nobody's session is at work because of it, so it does not touch the idle timer.
+// Alive is the path on which the door says that SE runs: a GET with no token gets 204. Its answer holds nothing but
+// Socket.Mark, and nobody's session is at work because of it, so it does not touch the idle timer.
 const Alive = "/alive"
+
+// MarkHeader is the header of that answer with the mark.
+const MarkHeader = "X-SE-Mark"
 
 // ServeHTTP checks a post and hands it to its route (H6): 405 for no POST, 421 for a Host other than the
 // door's, 401 for a wrong token (in constant time), 415 for a body that is not JSON, 413 for a body over MaxBody,
 // 404 for no route.
 func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d.mu.RLock()
-	cfg, touch := d.cfg, d.touch
+	cfg, touch, mark := d.cfg, d.touch, d.mark
 	d.mu.RUnlock()
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == Alive && r.Host == addr(cfg.Port):
+		if mark != nil {
+			w.Header().Set(MarkHeader, mark())
+		}
 		w.WriteHeader(http.StatusNoContent)
 		return
 	case r.Method != http.MethodPost:
@@ -247,6 +254,7 @@ type Setup struct {
 	Rand       io.Reader // nil: crypto/rand
 	Routes     map[string]Route
 	Touch      func()
+	Mark       func() string // Socket.Mark
 	// Again: this daemon takes the place of another one, so an isolated door keeps the port and token of its hook.json.
 	Again bool
 	// Refuse takes an error the daemon runs on with: a taken port, a broken hook.json. nil drops it.
@@ -306,6 +314,7 @@ func Open(s Setup) (stop func(), err error) {
 		d.Handle(name, r)
 	}
 	d.Touch(s.Touch)
+	d.mark = s.Mark
 	busy := &conns{}
 	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second, ConnState: busy.state}
 	served := make(chan struct{})
@@ -363,6 +372,9 @@ const (
 // one. A hook that comes between the two waits in the socket's queue, and is not lost.
 type Socket struct {
 	File *os.File // from the last daemon until the door opens, and this door's own once it has ended; nil: none
+	// Mark names the state of what the status bands show: while it stays, a band reads no file. It is a number that says
+	// nothing else, for each program of the machine can ask. nil: the door tells none.
+	Mark func() string
 	port atomic.Int32
 	open func(*os.File) (net.Listener, error) // nil: net.FileListener
 }
@@ -434,6 +446,6 @@ func (k *kept) Close() error {
 func OpenReal(env map[string]string, s *Socket, write func(string, []byte) error, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
 	home, _ := os.UserHomeDir()
 	return Open(Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write,
-		Listen: s.listen, Again: s.File != nil, Routes: routes, Touch: touch,
+		Listen: s.listen, Again: s.File != nil, Routes: routes, Touch: touch, Mark: s.Mark,
 		Refuse: refuse})
 }

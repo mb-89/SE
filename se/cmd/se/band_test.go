@@ -111,7 +111,8 @@ func TestAProjectThatLeavesLosesItsFeed(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local})
 	_ = fs.Seed("se.yaml", []byte("{}\n"))
 	_ = fs.Seed(statusbar.File, []byte("{}"))
-	feed := feedOf(fs)
+	gone := ""
+	feed := feedOf(fs, func(top string) { gone = top })
 	if _, ok := feed("/w"); !ok {
 		t.Fatal("an SE project has no feed")
 	}
@@ -120,6 +121,9 @@ func TestAProjectThatLeavesLosesItsFeed(t *testing.T) {
 		if _, ok := feed("/w"); ok {
 			t.Error("a foreign project gets the feed")
 		}
+	}
+	if gone != "/w" {
+		t.Errorf("the bands hear that %q lost its feed; want /w", gone)
 	}
 	if _, err := fs.Read(statusbar.File); err == nil {
 		t.Error("the old feed stays")

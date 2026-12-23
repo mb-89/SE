@@ -99,6 +99,12 @@ func TestTheDoorSaysThatSERuns(t *testing.T) {
 			t.Errorf("%s from %s: HTTP %d %q; want %d", c.method, c.host, w.Code, w.Body, c.code)
 		}
 	}
+	d.mark = func() string { return "a-1" }
+	r, w := httptest.NewRequest(http.MethodGet, Alive, nil), httptest.NewRecorder()
+	r.Host = "127.0.0.1:27190"
+	if d.ServeHTTP(w, r); w.Code != 204 || w.Header().Get(MarkHeader) != "a-1" || w.Body.Len() > 0 {
+		t.Errorf("with a mark: HTTP %d, %v, %q", w.Code, w.Header(), w.Body)
+	}
 	if touched {
 		t.Error("the question touched the idle timer")
 	}

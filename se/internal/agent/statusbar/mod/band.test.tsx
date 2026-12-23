@@ -303,6 +303,34 @@ for (const [what, door, answer, least] of never) {
   })
 }
 
+// The answer of the door has a mark of the files that the band reads. A virus scanner can look at each open.
+test('the band opens no file while the mark of the door stays, and shows a new feed within 2 s', async ($, on) => {
+  const clock = mock.clock(on)
+  let feed = fed(27190)
+  let mark = 'a-1'
+  let reads = 0
+  on('fs.read', (_: unknown, e: any) => {
+    reads++
+    const path = String(e?.path ?? e)
+    return { value: path.endsWith('/updates') ? '' : path.includes('se.yaml') ? 'project:\n  name: demo\n' : feed }
+  })
+  on('http.fetch', () => ({ value: { status: 204, ok: true, headers: { 'X-SE-Mark': mark }, text: '' } }))
+  on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.advance(2_000) // it knows the mark now
+  reads = 0
+  for (let i = 0; i < 20; i++) await clock.advance(2_000)
+  expect(reads).toBe(0)
+  expect(await shows($, 'iteration 2')).toBe(true)
+  feed = feed.replace('iteration 2', 'iteration 3')
+  mark = 'a-2'
+  await clock.advance(2_000)
+  expect(await shows($, 'iteration 3')).toBe(true)
+  reads = 0
+  for (let i = 0; i < 31; i++) await clock.advance(2_000)
+  expect(reads).toBe(2) // once a minute it looks all the same: the feed and what RUNME would take
+})
+
 // folders opens a session in /w, with the file of the feeds of folders above projects.
 const folders = async ($: any, on: any, all: object, git = false) => {
   const clock = mock.clock(on)

@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"maps"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strconv"
 	"sync"
 
 	"se/internal/io/files"
@@ -33,11 +35,36 @@ type Above struct {
 	// other separators, a short name of Windows, another case, or through a link. nil: no two are.
 	Same func(a, b string) bool
 	On   func() bool // SE is installed: else no bar reads the file, and it is written for a folder above projects only
+	Born string      // tells this daemon from the one before (Mark)
 
 	mu      sync.Mutex
 	feeds   map[string]Feed // by the top folder of a project, with slashes
 	folders map[string][]Below
 	written map[string]Feed // what stands in the file; nil: not read yet. Only the daemon writes it
+	news    int             // how often a file that a band reads changed
+}
+
+// Mark names the state of all files that a band reads: the feeds, FoldersFile and what RUNME would take. While it stays, a
+// band opens none of them. The local door gives it (localdoor.Alive).
+func (a *Above) Mark() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.Born + "-" + strconv.Itoa(a.news)
+}
+
+// News says that a file that a band reads changed by another hand than Take and Watch.
+func (a *Above) News() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.news++
+}
+
+// Left says that the project at top has no feed any more.
+func (a *Above) Left(top string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.feeds, filepath.ToSlash(top))
+	a.news++
 }
 
 // Below is a project below a folder: its top folder, and what its band says when SE has no feed of it.
@@ -92,7 +119,11 @@ func (a *Above) Take(top string, f Feed) error {
 	if a.feeds == nil {
 		a.feeds = map[string]Feed{}
 	}
-	a.feeds[filepath.ToSlash(top)] = f // the hub names it as the system does
+	top = filepath.ToSlash(top) // the hub names it as the system does
+	if old, ok := a.feeds[top]; !ok || !reflect.DeepEqual(old, f) {
+		a.news++
+	}
+	a.feeds[top] = f
 	return a.write()
 }
 
@@ -128,6 +159,7 @@ func (a *Above) write() error {
 		return err // the next write tries again
 	}
 	a.written = all
+	a.news++
 	return nil
 }
 

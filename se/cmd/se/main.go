@@ -207,14 +207,11 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 const IdleEnv = "SE_HUB_IDLE"
 
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
-func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
+func daemonParts(env map[string]string, socket *localdoor.Socket, above *statusbar.Above, keeps func(hub.Part) hub.Part) []hub.Part {
 	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
 	for _, a := range app.Answerers() {
 		parts = append(parts, answers(env, a))
 	}
-	x := installed(env)
-	above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
-		Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
 	parts = append(parts, localDoor(env, socket, above), band(env, socket.Port, above)) // the band names the door that opened
 	for i, p := range parts {
 		parts[i] = keeps(p)
@@ -255,8 +252,13 @@ func serveHub(env map[string]string) int {
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
-	go lookForUpdates(env, done)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, daemonParts(env, socket, remembers(mem))...)
+	x := installed(env)
+	above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
+		Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
+		Born: strconv.FormatInt(clock.Real{}.Now().UnixNano(), 36)}
+	socket.Mark = above.Mark
+	go lookForUpdates(env, above.News, done)
+	err := hub.Serve(hubDir(env), idle, done, doors, record, daemonParts(env, socket, above, remembers(mem))...)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
 		if errors.Is(err, hub.ErrStuck) {
@@ -316,7 +318,7 @@ func installed(env map[string]string) sio.IO {
 
 // lookForUpdates asks RUNME for a new version of SE until done, for the star on the band. A test or development hub
 // (SE_HUB_DIR) has no installation.
-func lookForUpdates(env map[string]string, done <-chan struct{}) {
+func lookForUpdates(env map[string]string, looked func(), done <-chan struct{}) {
 	if env[hub.DirEnv] != "" {
 		return
 	}
@@ -324,6 +326,7 @@ func lookForUpdates(env map[string]string, done <-chan struct{}) {
 	<-clock.Real{}.After(5 * time.Second) // the install that started this hub writes its record last
 	for {
 		_ = install.Look(x)
+		looked()
 		select {
 		case <-done:
 			return

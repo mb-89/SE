@@ -33,7 +33,7 @@ func band(env map[string]string, door func() int, above *statusbar.Above) hub.Pa
 		notes := bandNotes(h.Memory, env, clock.Real{}, door)
 		h.Each(func(top string, hb sio.Hub) func() {
 			fs := disk(h.Memory, env, top) // once, not at each look: it parses the manifests of the modules
-			return feeder(clock.Real{}, notes, feedOf(fs), above.Take)(top, hb)
+			return feeder(clock.Real{}, notes, feedOf(fs, above.Left), above.Take)(top, hb)
 		})
 		_ = above.Start()
 		return func() {}, nil
@@ -90,15 +90,16 @@ func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event
 
 // feedOf says whether the folder of fs is an SE project now. A foreign project gets no feed: SE keeps no file there (AB5
 // B2). A project that left SE loses its feed: an old one would show the hub as down there for ever.
-func feedOf(fs sio.Files) func(top string) (statusbar.Files, bool) {
+func feedOf(fs sio.Files, gone func(top string)) func(top string) (statusbar.Files, bool) {
 	left := false // the feed was taken away already
-	return func(string) (statusbar.Files, bool) {
+	return func(top string) (statusbar.Files, bool) {
 		if sio.IsProject(fs) {
 			left = false
 			return fs, true
 		}
 		if !left {
 			left = fs.Remove(statusbar.File, statusbar.Instance) == nil
+			gone(top)
 		}
 		return nil, false
 	}

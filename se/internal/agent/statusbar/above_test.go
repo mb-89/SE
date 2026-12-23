@@ -91,3 +91,32 @@ func TestAFolderHasSeveralNames(t *testing.T) {
 		t.Errorf("a tool call: %q, and the disk was asked %d times", got, asked)
 	}
 }
+
+// A band opens its files only when the mark changed: so each change of what a band shows gives another mark, and a look that
+// changes nothing gives the same one.
+func TestTheMarkFollowsWhatTheBandsShow(t *testing.T) {
+	a := &Above{Files: files.NewFake(files.Rules{Install: "/h/.se", Home: "/h"}), Path: "/h/.se/" + FoldersFile, Born: "b", Date: func() string { return "" },
+		Door: func() int { return 1 }, On: func() bool { return true }}
+	was := a.Mark()
+	step := func(what string, moves bool, do func()) {
+		t.Helper()
+		do()
+		if now := a.Mark(); (now != was) != moves {
+			t.Errorf("%s: the mark was %s and is %s", what, was, now)
+		} else {
+			was = now
+		}
+	}
+	one := func() { _ = a.Take("/p", Feed{V: 1, Counts: map[string]int{"N": 1}}) }
+	step("the start", true, func() { _ = a.Start() })
+	step("a feed", true, one)
+	step("the same feed", false, one)
+	step("another count", true, func() { _ = a.Take("/p", Feed{V: 1, Counts: map[string]int{"N": 2}}) })
+	step("a folder above it", true, func() { _ = a.Watch("/", []Below{{Top: "/p", Name: "p"}}) })
+	step("the same folder", false, func() { _ = a.Watch("/", []Below{{Top: "/p", Name: "p"}}) })
+	step("a new version to take", true, a.News)
+	step("a project that left", true, func() { a.Left("/p") })
+	if b := (&Above{Born: "c"}); b.Mark() == (&Above{Born: "b"}).Mark() {
+		t.Error("two daemons give one mark")
+	}
+}
