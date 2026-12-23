@@ -514,8 +514,8 @@ func lookChanges(x sio.IO, open []Look) ([]Finding, error) {
 }
 
 // LookText is what SE tells the agent of the open looks with the person's prompt; "" for none. The owner of the findings
-// works them out after each change, so a prompt starts no program. While the owner does not know them, nobody tells: the
-// next prompt does.
+// works them out after each change, so a prompt starts no program. While the owner does not know them, as in its first check of
+// the project or after a change of many files, nobody tells: the next prompt does.
 func LookText(x sio.IO) string {
 	if x.Hub == nil {
 		return ""
