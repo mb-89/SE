@@ -40,7 +40,12 @@ func judge(port *others, ms []*resolve.Manifest, at func(cwd string) (sio.IO, fu
 	}
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
-		flow := sync.OnceValue(func() bool { return state.Flow(x.VCS) })
+		flow := sync.OnceValue(func() bool { // the checks have a git that runs already
+			if a, err := ask(port, map[string]any{"flow": true}); err == nil {
+				return a["flow"] == true
+			}
+			return state.Flow(x.VCS)
+		})
 		return guard.Place{IO: x,
 			Release: func() string { return setting(port, releaseKey, "release") },
 			Adds:    func(rd line.Reading) []line.Entry { return adds(port, rd) },

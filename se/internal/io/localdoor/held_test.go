@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -195,4 +197,58 @@ func hookTo(c Config) (string, error) {
 	h.Set("Content-Type", "application/json")
 	b, err := post(newClient(5*time.Second), "http://"+addr(c.Port)+"/hook/claude", h, []byte("{}"))
 	return string(b), err
+}
+
+// killed is a program that somebody ends.
+type killed chan struct{}
+
+func (k killed) Kill() { close(k) }
+
+// hangs starts programs that serve nobody.
+type hangs struct{ ended chan struct{} }
+
+func (h hangs) Start(_ string, _ []string, _ map[string]string, exited func(int, string)) (sio.Proc, error) {
+	k := make(killed)
+	go func() { <-k; exited(-1, "killed"); close(h.ended) }()
+	return k, nil
+}
+
+// A program that hangs between two calls takes no caller: the hub ends it, and says why. One that started a moment ago has its time.
+func TestAProgramThatTakesNoCallIsEnded(t *testing.T) {
+	var moved atomic.Int64
+	x := hangs{make(chan struct{})}
+	said := ""
+	h := &Held{Env: map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true },
+		Modules: func(*os.File) sio.Procs { return x }, after: 50 * time.Millisecond, now: func() time.Time { return time.Unix(moved.Load(), 0) }}
+	if _, err := h.Start("se", nil, nil, func(_ int, text string) { said = text }); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = h.Take().Close() }()
+	b, err := os.ReadFile(filepath.Join(h.Env[HubDirEnv], "hook.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Decode(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(c.Port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer caller.Close()
+	select {
+	case <-x.ended:
+		t.Fatal("the program had no time to start")
+	case <-time.After(300 * time.Millisecond):
+	}
+	moved.Store(int64(settled / time.Second))
+	select {
+	case <-x.ended:
+	case <-time.After(10 * time.Second): // a hang guard only
+		t.Fatal("a program that takes no caller goes on")
+	}
+	if !strings.Contains(said, "took no call") {
+		t.Errorf("the hub hears %q; want why it was ended", said)
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
+	"se/internal/state"
 )
 
 // CallName is the request of the guard for what the checks know of a tool call that it judges (contracts.cue).
@@ -42,6 +43,8 @@ func Call(x sio.IO, tests ByHand) func(ask msg.Message) ([]msg.Message, error) {
 				f = files.Real{Root: top}
 			}
 			out["patched"] = Patched(f, text("document"))
+		case r.Args["flow"] == true:
+			out["flow"] = state.Flow(x.VCS)
 		case text("match") != "":
 			out["why"] = tests.Why(text("match"))
 		default:

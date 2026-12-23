@@ -173,3 +173,75 @@ func TestRealNoCallTextStopsTheGuard(t *testing.T) {
 		t.Errorf("a call that does nothing: %s; want it to pass", got)
 	}
 }
+
+// A guard that hangs between two calls is found by the first call after it: the hub ends it, and the new one judges that call in time.
+func TestRealAGuardThatHangsBetweenTwoCalls(t *testing.T) {
+	r := newFaultRig(t)
+	guard := func() int { return real.Child(r.pid(), "se-guard") }
+	time.Sleep(11 * time.Second) // a guard that started a moment ago has its time
+	was := guard()
+	if !real.Freeze(was) {
+		t.Skip("this system does not stop a program for a while")
+	}
+	t.Cleanup(func() { real.Thaw(was) })
+	if !r.force(r.proj) {
+		t.Error("the call after the hang passed with no verdict")
+	}
+	if now := guard(); now == was || now == 0 {
+		t.Errorf("the guard is %d; want a new one after %d", now, was)
+	}
+}
+
+// The same six new builds while many other programs keep the machine busy (SE_BUSY=<how many>): a measurement, so it runs only when asked.
+func TestRealInstallsOnABusyMachine(t *testing.T) {
+	if os.Getenv("SE_BUSY_SELF") != "" { // one of the busy programs
+		for {
+		}
+	}
+	busy, _ := strconv.Atoi(os.Getenv("SE_BUSY"))
+	if busy == 0 {
+		t.Skip("a measurement: set SE_BUSY to the number of the busy programs")
+	}
+	r := newFaultRig(t)
+	for range busy {
+		c := exec.Command(os.Args[0], "-test.run=TestRealInstallsOnABusyMachine")
+		c.Env = append(os.Environ(), "SE_BUSY_SELF=1")
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Process.Kill(); _ = c.Wait() })
+	}
+	for i := range 6 {
+		var calls, open atomic.Int64
+		var worst atomic.Int64
+		stop := make(chan struct{})
+		var wg sync.WaitGroup
+		for range sessions {
+			wg.Go(func() {
+				for {
+					select {
+					case <-stop:
+						return
+					default:
+					}
+					from := time.Now()
+					if !r.force(r.proj) {
+						open.Add(1)
+					}
+					if d := int64(time.Since(from)); d > worst.Load() {
+						worst.Store(d)
+					}
+					calls.Add(1)
+				}
+			})
+		}
+		time.Sleep(200 * time.Millisecond)
+		old := r.pid()
+		r.install()
+		r.until("a new hub stands", 30*time.Second, func() bool { p := r.pid(); return p != 0 && p != old })
+		time.Sleep(3 * time.Second)
+		close(stop)
+		wg.Wait()
+		t.Logf("%d busy programs, install %d: %d of %d calls got no verdict in time, the slowest took %s", busy, i+1, open.Load(), calls.Load(), time.Duration(worst.Load()).Round(time.Millisecond))
+	}
+}

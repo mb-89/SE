@@ -1,6 +1,7 @@
 package localdoor
 
 import (
+	"cmp"
 	"os"
 	"sync"
 	"time"
@@ -24,6 +25,25 @@ type Held struct {
 	socket Socket
 	again  bool // the door had a socket before: it keeps its port and token
 	starts int
+	watch  func()           // ends the look at the queue of the socket; nil: nobody looks
+	serves *served          // the program that runs the door
+	now    func() time.Time // the time; nil: that of the system
+	after  time.Duration    // in place of hungAfter; 0: that
+}
+
+// time gives the time now.
+func (h *Held) time() time.Time {
+	if h.now != nil {
+		return h.now()
+	}
+	return clock.Real{}.Now()
+}
+
+// served is a program that runs the door.
+type served struct {
+	proc sio.Proc
+	from time.Time // its start
+	hung bool      // it did not take a caller, and was ended
 }
 
 // Hold gives h with the socket of the last hub, nil: none.
@@ -47,17 +67,55 @@ func (h *Held) Start(program string, args []string, env map[string]string, exite
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		if h.starts == n {
+			h.unlook()
 			h.socket.Free()
 		}
 	}
+	s := &served{from: h.time()}
 	p, err := h.Modules(f).Start(program, args, env, func(code int, text string) {
 		go free()
+		h.mu.Lock()
+		if s.hung {
+			text = "it took no call for a second, so SE ended it"
+		}
+		h.mu.Unlock()
 		exited(code, text)
 	})
 	if err != nil { // no process ends, so nothing else would free it
 		go free()
+		return p, err
 	}
-	return p, err
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if s.proc = p; h.starts == n {
+		h.serves = s
+	}
+	return p, nil
+}
+
+// stuck ends the program that runs the door, which takes no caller: the hub starts it again, and the callers wait in the socket.
+func (h *Held) stuck() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if s := h.serves; s != nil && s.proc != nil && !s.hung && h.time().Sub(s.from) >= settled {
+		s.hung = true
+		s.proc.Kill()
+	}
+}
+
+// look watches the queue of the socket, from the first program that serves it on (h.mu held).
+func (h *Held) look() {
+	if h.watch == nil && h.socket.File != nil {
+		h.watch, _ = watchQueue(h.socket.File, cmp.Or(h.after, hungAfter), h.stuck) // where the system does not say it, a hang shows by the calls that pass
+	}
+}
+
+// unlook ends it (h.mu held).
+func (h *Held) unlook() {
+	if h.watch != nil {
+		h.watch()
+		h.watch = nil
+	}
 }
 
 // open gives the socket, which it opens when none is open, and the number of the start. nil: it does not open, and the
@@ -74,6 +132,7 @@ func (h *Held) open() (*os.File, int) {
 			h.again = true
 		}
 	}
+	h.look()
 	return h.socket.File, h.starts
 }
 
@@ -81,6 +140,7 @@ func (h *Held) open() (*os.File, int) {
 func (h *Held) Take() *os.File {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.unlook()
 	f := h.socket.File
 	h.socket.File = nil
 	h.starts++ // no program that ended frees it any more
