@@ -9,13 +9,13 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // PS3.8 T6 (C13, G5): in a foreign project the client asks no guard: each tool call passes with no output, and no
 // call counts as missed.
 func TestForeignProjectPasses(t *testing.T) {
-	h := fakehub.New(t, Instance) // it has no script: an ask fails the test
+	h := hubkit.New(t, Instance) // it has no script: an ask fails the test
 	foreign := barWorld()
 	foreign.Delete("se.yaml")
 	other := barWorld()
@@ -49,7 +49,7 @@ func TestForeignProjectPasses(t *testing.T) {
 // #2943: in a foreign project the SE project that a call writes to guards its settings: a verdict of the place's
 // Foreign is the answer of the call.
 func TestForeignProjectWritesToAnSEProject(t *testing.T) {
-	h := fakehub.New(t, Instance) // it has no script: an ask fails the test
+	h := hubkit.New(t, Instance) // it has no script: an ask fails the test
 	files := barWorld()
 	files.Delete("se.yaml")
 	p := Place{Hub: h.Hub(), Files: files, Foreign: func(a *msg.Action) *msg.Verdict {

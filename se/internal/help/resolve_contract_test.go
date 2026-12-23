@@ -6,14 +6,14 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // sessionSetting is the fixture of example "a session setting" of settings/effective.
 const sessionSetting = "settings/a-session-setting.yaml"
 
 // whereFrom asks help where the value of key comes from.
-func whereFrom(t *testing.T, h *fakehub.Hub, key string) *msg.Answer {
+func whereFrom(t *testing.T, h *hubkit.Hub, key string) *msg.Answer {
 	t.Helper()
 	ms, err := h.Ask(Name, &msg.Request{Kind: Name, Args: map[string]any{"question": "where does " + key + " come from?"},
 		Actor: "person", Proof: "typed command"})
@@ -29,7 +29,7 @@ func whereFrom(t *testing.T, h *fakehub.Hub, key string) *msg.Answer {
 
 // C12, settings/effective: no writer answers; help reads the default, marked not provided, and does not fail.
 func TestContractSettingsReadsTheDefault(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	v, err := h.Port().Read(SettingsName)
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)
@@ -50,7 +50,7 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 
 // C13, settings/effective: help reads example "a session setting" (MSG1 Expects), given through the hub.
 func TestContractSettingsReadsTheExample(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Given(SettingsName, sessionSetting)
 	stop, err := Serve(h.Port())
 	if err != nil {

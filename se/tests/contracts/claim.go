@@ -148,7 +148,7 @@ func Unknown(cs []Case, c Claims) []string {
 	return out
 }
 
-// Hub is the package of the real hub; a contract test uses the fake hub (se/internal/testkit/fakehub).
+// Hub is the package of the real hub; a contract test uses the test hub (se/internal/testkit/hubkit).
 const Hub = "se/internal/hub"
 
 // Elements gives the Go package of each instance of the wiring that has one: se/internal/<instance>. The instance
@@ -177,7 +177,7 @@ func ImportFaults(c Claims, elems map[string]string) []string {
 		own := "se/" + f[:strings.LastIndex(f, "/")]
 		for _, im := range c.Imports[f] {
 			if im == Hub {
-				out = append(out, fmt.Sprintf("%s imports %q, the real hub; a contract test uses %s/fakehub", f, im, Hub))
+				out = append(out, fmt.Sprintf("%s imports %q, the real hub; a contract test uses se/internal/testkit/hubkit", f, im))
 				continue
 			}
 			for inst, pkg := range elems {

@@ -859,6 +859,14 @@ package msg
 	guarantee: #Answer
 }
 
+#requests: "hub/services": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "lists each module that answers in the workspace, its requests, how often each was asked since the hub started, how long an answer took and how many were refused"
+	assume: args: close({})
+	guarantee: #Answer & {text: #Text}
+}
+
 #requests: "pages/open": {
 	asks:     "request"
 	answers:  "answer"

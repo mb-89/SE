@@ -8,7 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // instance is the module of the wiring that this package is.
@@ -17,10 +17,10 @@ const instance = "help"
 // given is the fixture that every example of help/ask gives as registry/manifests.
 const given = "item/registry-help-entries.yaml"
 
-// served gives the element on a fake hub, with registry/manifests given as the examples give it.
-func served(t *testing.T) *fakehub.Hub {
+// served gives the element on a test hub, with registry/manifests given as the examples give it.
+func served(t *testing.T) *hubkit.Hub {
 	t.Helper()
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Given(ManifestsName, given)
 	stop, err := Serve(h.Port())
 	if err != nil {
@@ -114,7 +114,7 @@ func TestContractRefusesNewer(t *testing.T) {
 
 // C10, registry/manifests: no writer answers; the reader gets the default, marked not provided, and does not fail.
 func TestContractManifestsReadsTheDefault(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	v, err := h.Port().Read(ManifestsName)
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)
@@ -137,7 +137,7 @@ func TestContractManifestsReadsTheDefault(t *testing.T) {
 
 // C11, registry/manifests: the reader takes example "se -h" (MSG1 Expects), given through the hub.
 func TestContractManifestsReadsTheExample(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Given(ManifestsName, "item/manifests-built-into-se.yaml")
 	v, err := h.Port().Read(ManifestsName)
 	if err != nil || !v.Provided {

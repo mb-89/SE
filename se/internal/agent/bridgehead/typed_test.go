@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // Y12 (AB6): the client runs a typed command: SP7's t1 input gives one cfg/set call and the block JSON with exit 0;
@@ -16,8 +16,8 @@ func TestHookRunsTyped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := fakehub.New(t, Instance)
-	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"answer":{"type":"settings","v":1,` +
+	h := hubkit.New(t, Instance)
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: json.RawMessage(`{"answer":{"type":"settings","v":1,` +
 		`"key":"guard.tests","value":"off","source":"project","by":"person","why":"probe"}}`)})
 	code, out, errs := RunAt(t1, nil, Place{Hub: h.Hub()})
 	var j struct{ Decision, Reason string }

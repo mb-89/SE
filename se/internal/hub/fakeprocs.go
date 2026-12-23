@@ -10,18 +10,18 @@ import (
 // FakeProgram is a module program in memory: its main, which gets its process and gives the exit code.
 type FakeProgram func(p *FakeProc) int
 
-// FakeProcs is the Procs port in memory (S17): a program runs its main in a goroutine, with the machine's fake
-// locks and the fake hub. A test crashes or kills a process at a point it chooses.
+// FakeProcs is the Procs port in memory (S17): a program runs its main in a goroutine, with locks
+// in memory and the machine's hub. A test crashes or kills a process at a point it chooses.
 type FakeProcs struct {
 	mu       sync.Mutex
-	machine  *Fake
+	machine  *Local
 	programs map[string]FakeProgram
 	locks    map[string]bool
 	procs    []*FakeProc
 }
 
 // NewFakeProcs gives the processes of the machine m, with no programs.
-func NewFakeProcs(m *Fake) *FakeProcs {
+func NewFakeProcs(m *Local) *FakeProcs {
 	return &FakeProcs{machine: m, programs: map[string]FakeProgram{}, locks: map[string]bool{}}
 }
 
@@ -100,11 +100,11 @@ type FakeProc struct {
 	dead    chan struct{}
 	ended   bool // guarded by procs.mu
 	code    int
-	conns   []*memConn
+	conns   []module.Endpoints
 	locks   []string
 }
 
-// Sys gives the process's machine as the module SDK sees it: its variables, the locks, the fake hub.
+// Sys gives the process's machine as the module SDK sees it: its variables, the locks, the hub.
 func (p *FakeProc) Sys() module.Sys {
 	return module.Sys{Env: p.Env, Pid: p.Pid,
 		TryLock: func(path string) (func(), bool, error) {
@@ -118,20 +118,23 @@ func (p *FakeProc) Sys() module.Sys {
 			p.locks = append(p.locks, path)
 			return func() {}, false, nil // the lock goes with the process (end)
 		},
-		Dial: func(url, token, _, _ string) (module.Endpoints, error) {
-			c, err := p.procs.machine.Dial(url, token)
+		Dial: func(url, token, service, version string) (module.Endpoints, error) {
+			o, err := p.procs.machine.inProcess(url)
 			if err != nil {
 				return nil, err
 			}
-			fc := c.(*memConn)
+			e, err := module.Dial(url, token, service, version, o...)
+			if err != nil {
+				return nil, err
+			}
 			p.procs.mu.Lock()
-			p.conns = append(p.conns, fc)
+			p.conns = append(p.conns, e)
 			ended := p.ended
 			p.procs.mu.Unlock()
 			if ended {
-				fc.Close()
+				e.Close()
 			}
-			return fc, nil
+			return e, nil
 		}}
 }
 

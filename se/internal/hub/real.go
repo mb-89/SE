@@ -53,6 +53,8 @@ type Doors struct {
 	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
 	// daemon starts no module host.
 	ModuleHost []string
+	// Version is the version of SE that the daemon belongs to, for its services; "": not installed.
+	Version string
 	// Env is the environment that the daemon gives its parts (Host.Env).
 	Env map[string]string
 	// Store is the absolute JetStream store folder, <state>/se/hub/jetstream (LOG1.4 L5): it holds the log and the
@@ -61,6 +63,8 @@ type Doors struct {
 	// Left is what the last daemon left to this one, and at a handover what this one leaves to the next (HandsOver).
 	// nil: the daemon takes and leaves nothing.
 	Left *Left
+	// inside is the daemon of a Local, in the process of its clients: its server opens no port. nil: a daemon of its own.
+	inside *localHub
 }
 
 // files gives the files module of the runtime folder dir; the hub owns its files.
@@ -130,7 +134,7 @@ const handMark = " handover"
 
 func (r Real) claim(mark string) (bool, error) {
 	f := r.files(r.Dir)
-	mine := strconv.FormatInt(r.Clock.Now().UnixNano(), 10) + " " + newToken() + mark
+	mine := claimLine(r.Clock.Now(), mark)
 	for range 2 {
 		got, err := f.Head(claimFile, mine, owner)
 		if err != nil || got == mine {
@@ -144,6 +148,11 @@ func (r Real) claim(mark string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// claimLine is the line of a claim that is taken at the time at.
+func claimLine(at time.Time, mark string) string {
+	return strconv.FormatInt(at.UnixNano(), 10) + " " + newToken() + mark
 }
 
 // fresh says whether the claim with this line still counts.
@@ -168,22 +177,28 @@ func (r Real) Spawn() error { return r.Process.Detached(r.Exe, r.Args, r.Env) }
 // Dial connects with the token and no reconnect (quackitect's Dial): a new hub has a new port, so a client reads
 // the standing file again (H9), as lasting does for a client that lives long.
 func (r Real) Dial(url, token string) (Conn, error) {
+	return dial(url, token, nats.Timeout(time.Second))
+}
+
+func dial(url, token string, o ...nats.Option) (Conn, error) {
 	ended := make(chan struct{})
-	nc, err := nats.Connect(url, nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second),
-		nats.ClosedHandler(func(*nats.Conn) { close(ended) }))
+	nc, err := nats.Connect(url, append(o, nats.Token(token), nats.NoReconnect(),
+		nats.ClosedHandler(func(*nats.Conn) { close(ended) }))...)
 	if err != nil {
 		if errors.Is(err, nats.ErrAuthorization) || strings.Contains(strings.ToLower(err.Error()), "authorization") {
 			return nil, ErrUnknownToken
 		}
 		return nil, fmt.Errorf("dial %s: %w", url, err)
 	}
-	return natsConn{nc, ended}, nil
+	return natsConn{nc: nc, ended: ended}, nil
 }
 
 // natsConn is a Conn over a NATS connection.
 type natsConn struct {
 	nc    *nats.Conn
 	ended chan struct{} // closes with the connection; nil: nobody asked for it (Dial)
+	// services are what the hub answers on this connection of its own; nil: a client's connection, which answers nothing.
+	services *services
 }
 
 // Ended gives a channel that closes when the connection ended for good.
@@ -194,29 +209,33 @@ func (c natsConn) Publish(subject string, data []byte) error {
 }
 
 func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, "", fn, false)
+	return c.subscribe(subject, fn, false)
 }
 
-// answerers is the queue group of the responders: the hub gives each request to one member.
-const answerers = "answer"
-
-func (c natsConn) Answer(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, answerers, fn, false)
+func (c natsConn) Answer(e Endpoint, fn func([]byte) []byte) (func(), error) {
+	if c.services == nil {
+		return nil, errNoServer
+	}
+	stop, err := c.services.answer(c.nc, e, fn)
+	if err == nil { // the server knows it now: an ask of another connection that comes next finds it
+		err = c.nc.Flush()
+	}
+	return stop, closed(err)
 }
 
-// answerEach is Answer with each message in a goroutine of its own (the supervisor's forward, S11).
-func (c natsConn) answerEach(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, answerers, fn, true)
+// subscribeEach is Subscribe with each message in a goroutine of its own: one that takes long holds no other.
+func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(subject, fn, true)
 }
 
-// subscribe gives fn the messages on subject; the members of a queue group that is not "" share them.
-func (c natsConn) subscribe(subject, group string, fn func([]byte) []byte, each bool) (func(), error) {
+// subscribe gives fn the messages on subject.
+func (c natsConn) subscribe(subject string, fn func([]byte) []byte, each bool) (func(), error) {
 	answer := func(m *nats.Msg) {
 		if r := fn(m.Data); r != nil && m.Reply != "" {
 			_ = m.Respond(r)
 		}
 	}
-	s, err := c.nc.QueueSubscribe(subject, group, func(m *nats.Msg) {
+	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
 		if each {
 			go answer(m)
 		} else {
@@ -433,7 +452,7 @@ func (c natsConn) Stream(name string, subjects []string, l StreamLimits) (Stream
 	}
 	st, err := js.CreateOrUpdateStream(cx, cfg)
 	if err != nil {
-		return nil, fmt.Errorf("the stream %s: %w", name, err)
+		return nil, fmt.Errorf("the stream %s: %w", name, closed(err))
 	}
 	return jsStream{js: js, st: st, name: name}, nil
 }
@@ -450,7 +469,7 @@ func (s jsStream) Append(subject, data string) (uint64, error) {
 	defer cancel()
 	ack, err := s.js.Publish(c, subject, []byte(data))
 	if err != nil {
-		return 0, err
+		return 0, closed(err)
 	}
 	return ack.Sequence, nil
 }
@@ -464,17 +483,17 @@ func (s jsStream) Read(subject string, fn func(string) error) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		return closed(err)
 	}
 	cons, err := s.st.OrderedConsumer(c, jetstream.OrderedConsumerConfig{FilterSubjects: []string{subject},
 		DeliverPolicy: jetstream.DeliverAllPolicy})
 	if err != nil {
-		return err
+		return closed(err)
 	}
 	for {
 		m, err := cons.Next(jetstream.FetchMaxWait(wait))
 		if err != nil {
-			return err
+			return closed(err)
 		}
 		meta, err := m.Metadata()
 		if err != nil {

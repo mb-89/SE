@@ -6,7 +6,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The reader of install/record, restored for PS3.1: guard/check calls FromInstall (cleanup1 had removed it while
@@ -17,7 +17,7 @@ const instance = "process"
 
 // C1, install/record: no writer answers; the reader gets the default, not provided, and does not fail.
 func TestContractInstallReadsTheDefault(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	v, err := h.Port().Read("install/record")
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)
@@ -34,7 +34,7 @@ func TestContractInstallReadsTheDefault(t *testing.T) {
 
 // C2, install/record: the reader takes example "an update is out" (MSG1 Expects), given through the hub.
 func TestContractInstallReadsTheExample(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Given("install/record", "item/an-update-is-out.yaml")
 	v, err := h.Port().Read("install/record")
 	if err != nil || !v.Provided || len(v.Messages) != 1 {
