@@ -1104,6 +1104,7 @@ requests: {for n, r in #requests {
 		reserved: r.reserved
 		if r.wait != _|_ {wait: r.wait}
 		if r.stuck != _|_ {stuck: r.stuck}
+		if r.each != _|_ {each: r.each}
 	}
 }}
 

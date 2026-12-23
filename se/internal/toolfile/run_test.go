@@ -24,6 +24,7 @@ type memDoor struct {
 	f      *files.Fake
 	mods   fs.FS         // the folder of the installed modules
 	slow   chan struct{} // greet slow waits for it
+	came   chan struct{} // closes when greet slow runs
 	mu     sync.Mutex
 	starts []string // the session of each process
 	ends   int
@@ -81,6 +82,7 @@ func (l *memLines) Ask(line []byte, _ time.Duration) ([]byte, error) {
 		return nil, &sio.Late{Limit: callLimit}
 	case r.Cmd == "greet":
 		if len(r.Args) == 1 && r.Args[0] == "slow" {
+			close(l.d.came)
 			<-l.d.slow
 		}
 		return json.Marshal(map[string]any{"id": 1, "ok": true, "text": "hello", "answer": map[string]any{"hello": strings.Join(r.Args, " "), "session": l.session, "said": r.Stdin}})
@@ -93,7 +95,7 @@ func (l *memLines) Kill() { l.End() }
 
 func started(t *testing.T, texts map[string]string) (*hubkit.Hub, *memDoor) {
 	t.Helper()
-	h, d := hubkit.New(t, ModuleName), &memDoor{f: tree(t, texts), slow: make(chan struct{})}
+	h, d := hubkit.New(t, ModuleName), &memDoor{f: tree(t, texts), slow: make(chan struct{}), came: make(chan struct{})}
 	t.Cleanup(Start(h.Hub(), d, nil))
 	return h, d
 }
@@ -138,13 +140,24 @@ func TestAHubRequestReachesTheTool(t *testing.T) {
 	refusal(t, err, errid.ToolfileSaid, "sample: fail refuses", "another command", "greet")
 	slow := make(chan error, 1)
 	go func() { _, err := call(h, "s-1", "greeter", "greet", "slow"); slow <- err }()
-	if got, err := call(h, "s-2", "greeter", "greet", "eve"); err != nil || !strings.Contains(got, `"session":"s-2"`) {
-		t.Errorf("another session beside a slow command: %q %v", got, err)
-	}
+	<-d.came // so the other session does not come first
+	beside := make(chan error, 1)
+	go func() {
+		got, err := call(h, "s-2", "greeter", "greet", "eve")
+		if err == nil && !strings.Contains(got, `"session":"s-2"`) {
+			err = errors.New(got)
+		}
+		beside <- err
+	}()
 	select {
+	case err := <-beside:
+		if err != nil {
+			t.Errorf("another session beside a slow command: %v", err)
+		}
 	case err := <-slow:
-		t.Errorf("the slow command came back: %v", err)
-	default:
+		t.Fatalf("the slow command came back: %v", err)
+	case <-time.After(20 * time.Second):
+		t.Error("another session waits behind a slow command")
 	}
 	close(d.slow)
 	if err := <-slow; err != nil {
