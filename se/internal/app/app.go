@@ -43,7 +43,10 @@ func commands() map[string]command {
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses())
 		},
-		"change":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
+		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
+		"lsp": func(sio.IO, []string, cli.Term) cli.Answer { // the program itself serves it, with no word after it (cmd/se/lsp.go)
+			return cli.Refuse(errid.CliUsage, "se lsp takes no arguments", "se lsp, started by the editor as a language server; se help lsp gives its settings")
+		},
 		"mcp":         serveMCP,
 		"release-run": releaseRun,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {

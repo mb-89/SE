@@ -16,7 +16,8 @@
     ],
     "localdoor": [
       "harness",
-      "local-door"
+      "local-door",
+      "editor"
     ],
     "osdoor": [
       "installation"
@@ -78,7 +79,6 @@
   ],
   "nodoor": {
     "browser": "SE starts no browser; a page saves itself",
-    "editor": "the editor talks to SE's language server, which is not built",
     "jj": "Undo is a side tool outside SE's program (DEC-U32)",
     "vale": "SE runs no Vale yet; it needs an adapter in the programs door first"
   },

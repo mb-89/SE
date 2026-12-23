@@ -188,7 +188,7 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 		c, ok := r.cache[e.Path]
 		if !ok || c.key != key {
 			r.checked++
-			c = checkedItem{key: key, fs: r.checkItem(e, name, t)}
+			c = checkedItem{key: key, fs: checkItem(r.docs, e, name, t)}
 			r.cache[e.Path] = c
 		}
 		out = append(out, c.fs...)
@@ -201,10 +201,39 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 	return out
 }
 
+// TextRules are the rules of CheckText: what one text says of itself.
+func TextRules() []string {
+	return []string{RuleUnreadable, RuleTemplateUnknown, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing, RuleFacet}
+}
+
+// CheckText gives the findings of one item from its text alone, for an editor whose text is not saved yet (CK6.1): front
+// matter that is no YAML, and what the template check of the Reporter finds with the set. With no set no template check
+// runs, as in the Reporter. docs are the templates of the documents of the project; nil: those that SE brings.
+func CheckText(p string, text []byte, set *templates.Set, docs *sedoc.Service) []msg.Finding {
+	e := parse(p, text)
+	if e.Problem != "" {
+		return []msg.Finding{unreadable(p, e.Problem)}
+	}
+	if set == nil || e.Template == "" {
+		return nil
+	}
+	if docs == nil {
+		docs = &sedoc.Service{Std: std.FS}
+	}
+	name := templates.NameOf(e.Template)
+	return checkItem(docs, e, name, set.Get(name))
+}
+
+// unreadable is the finding of front matter that cannot be read.
+func unreadable(p, problem string) msg.Finding {
+	return finding(RuleUnreadable, RuleUnreadable+"@"+p, p, "the front matter of "+p+" is not YAML: "+problem,
+		"the front matter of every item is YAML", "fix the front matter of "+p)
+}
+
 // checkItem gives the template findings of one entry; t is nil for a template the set does not have.
-func (r *Reporter) checkItem(e Entry, name string, t *templates.Template) []msg.Finding {
+func checkItem(docs *sedoc.Service, e Entry, name string, t *templates.Template) []msg.Finding {
 	if t == nil && strings.HasPrefix(name, sedoc.Module+"/") {
-		return gateFindings(r.docs, e)
+		return gateFindings(docs, e)
 	}
 	if t == nil {
 		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
@@ -249,9 +278,8 @@ func IndexFindings(x *Index) []msg.Finding {
 	byID := map[string]msg.Finding{}
 	for p, e := range x.entries {
 		if e.Problem != "" && !ofATool(p) {
-			id := RuleUnreadable + "@" + p
-			byID[id] = finding(RuleUnreadable, id, p, "the front matter of "+p+" is not YAML: "+e.Problem,
-				"the front matter of every item is YAML", "fix the front matter of "+p)
+			f := unreadable(p, e.Problem)
+			byID[f.ID] = f
 		}
 		x.valueFindings(p, e, byID)
 		for _, t := range e.Links {

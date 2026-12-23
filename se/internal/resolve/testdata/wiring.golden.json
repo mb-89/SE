@@ -64,6 +64,7 @@
   "port checks.run call request answer relies [] names [programs/run]",
   "port checks.run-files answer request item relies [] names [checks/run]",
   "port checks.settings in settings  relies [] names [settings/effective]",
+  "port checks.shown in finding  relies [] names [findings/*]",
   "port checks.since call request item relies [] names [files/since]",
   "port checks.start answer request answer relies [] names [release/start]",
   "port checks.trace out trace  relies [] names [trace/current]",
