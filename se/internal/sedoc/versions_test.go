@@ -106,9 +106,10 @@ func TestAnUnraisedVersionIsFound(t *testing.T) {
 		t.Errorf("pugh with a new version: %v", changed)
 	}
 	for p, want := range map[string][]string{
-		"pugh/content.cue": {"se-std/pugh@1.1.0"},
-		"pugh/layout.cue":  {"se-std/pugh@1.1.0"},
-		"item/content.cue": {"se-std/item/card@1.0.0", "se-std/item@1.0.0"},
+		"pugh/content.cue":       {"se-std/pugh@1.1.0"},
+		"pugh/layout.cue":        {"se-std/pugh@1.1.0"},
+		"item/content.cue":       {"se-std/item/card@2.0.0", "se-std/item/designinput@1.0.0", "se-std/item/requirement@1.0.0", "se-std/item/stepitem@1.0.0", "se-std/item@1.0.1"},
+		"item/sipoc/content.cue": {"se-std/item/sipoc@1.0.0", "se-std/item/stepitem@1.0.0"},
 	} {
 		data := copyStd(t)
 		data[p].Data = append(slices.Clone(data[p].Data), "\n// changed\n"...)

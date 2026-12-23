@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -220,4 +221,53 @@ func sampleModel(id string) string {
 
 uses: {"` + id + `": #Kickoff & {with: chapter: "x"}}
 `
+}
+
+// SET1.6: the daemon checks the outputs of the finished steps with the gate: after a change of the step states, and after a
+// change of a file that such a step owns. A bad output is a finding, and a good one takes the finding away.
+func TestProcessPartJudgesOutputs(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	seed := func(p, text string) {
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed("process/model.cue", strings.Replace(sampleModel("a"), "owns:", "template: \"requirement\"\n\towns:", 1))
+	h := hubkit.New(t, process.ModuleName)
+	defer Steps(tree, nil, h.Hub())()
+	want := func(when string, ids ...string) {
+		t.Helper()
+		var got []string
+		for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+			got = nil
+			for _, m := range h.Read(process.Findings).Messages {
+				got = append(got, m.(*msg.Finding).ID)
+			}
+			if slices.Equal(got, ids) {
+				return
+			}
+		}
+		t.Fatalf("%s: findings %v; want %v", when, got, ids)
+	}
+	state := func(s string) {
+		h.GivenMessages("work/state", &msg.State{Type: "state", V: msg.Version("state"), Kind: "status", Values: map[string]any{"Q": "?", "N": "?", "S": "?",
+			"I": "?", "W": "?", "E": "?", "C": "?", "steps": map[string]any{"a": s}}})
+	}
+	changed := func(p string) {
+		h.GivenMessages("items/changed", &msg.Item{Type: "item", V: msg.Version("item"), Path: p, Hash: p, Fields: map[string]any{}})
+	}
+	want("at open")
+	state("green")
+	want("the step is green, and nothing is there", process.RuleOutputMissing+"@a")
+	seed("x/goals.md", "# A\n")
+	changed("x/goals.md")
+	want("the output has no template", process.RuleOutputTemplate+"@a#x/goals.md")
+	seed("x/goals.md", "---\ntemplate: requirement\n---\n# A\n")
+	changed("x/goals.md")
+	want("the output has the template")
+	seed("x/goals.md", "# A\n")
+	changed("x/goals.md")
+	want("the output lost its template", process.RuleOutputTemplate+"@a#x/goals.md")
+	state("out of date")
+	want("the step is out of date")
 }

@@ -12,23 +12,13 @@ import (
 	"se/internal/msg"
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
-	"se/internal/templates"
 )
 
-// kind is the template of a form with its check and its store: a document of se-std, which the write gate keeps, or an item
-// of the process, which the items keep.
+// kind is the template of a form, and the store that keeps its answers: the items keep an item, whose text a person writes,
+// and the write gate keeps a document. An item with a body goes through the gate too, for the items take no body in parts.
 type kind struct {
-	name   string
-	schema cue.Value
-	// check gives each problem of the answers.
-	check func(answers map[string]any) []bad
-	// now gives what the file home holds.
-	now func(m *Module, home string) (stored, error)
-	// fits says that a form of the template form may change a file of the template file.
-	fits func(file, form string) bool
-	// write keeps the answers over what was there. open says that an answer is still missing. A file that somebody changed
-	// since then is refused.
-	write func(m *Module, home, template string, was stored, answers map[string]any, open bool) error
+	*sedoc.Template
+	item bool // the items keep it
 }
 
 // stored is what the project holds for a form.
@@ -40,21 +30,21 @@ type stored struct {
 
 // kind gives the kind of the template ref, or a refusal for one that SE does not have.
 func (m *Module) kind(ref string) (kind, error) {
-	name := sedoc.TemplateName(ref)
-	if strings.HasPrefix(ref, sedoc.Module+"/") {
-		if t, err := sedoc.Load(m.Std, name); err == nil {
-			if t.Ref() != ref {
-				return kind{}, older(ref, t.Ref())
-			}
-			return document(t), nil
-		}
-	} else if t := m.Items.Get(templates.NameOf(ref)); t != nil {
-		if t.Version != ref {
-			return kind{}, older(ref, t.Version)
-		}
-		return item(t), nil
+	var t *sedoc.Template
+	var err error
+	name, item := sedoc.ItemName(ref)
+	if item {
+		t, err = m.Docs.ItemTemplate(name)
+	} else {
+		t, err = sedoc.Load(m.Docs.Std, sedoc.TemplateName(ref))
 	}
-	return kind{}, msg.Refuse(errid.PagesFormTemplate, "SE has no template "+ref, "a form of a template that SE has", "send a form of a template of SE")
+	switch {
+	case err != nil:
+		return kind{}, msg.Refuse(errid.PagesFormTemplate, "SE has no template "+ref, "a form of a template that SE has", "send a form of a template of SE")
+	case t.Ref() != ref:
+		return kind{}, older(ref, t.Ref())
+	}
+	return kind{t, item && !t.Has(sedoc.BodyField)}, nil
 }
 
 func older(form, now string) error {
@@ -66,44 +56,79 @@ func stale(home string) error {
 		"send a new form of "+home+", and copy the answers over")
 }
 
-func document(t *sedoc.Template) kind {
-	return kind{name: t.Name[strings.LastIndex(t.Name, "/")+1:], schema: t.Schema(),
-		check: func(answers map[string]any) []bad {
-			return problems(t.Schema(), answers, t.Check(answers, sedoc.Complete))
-		},
-		now: func(m *Module, home string) (stored, error) {
-			a, err := m.Call(sedoc.GetName, map[string]any{"path": home})
-			if err != nil {
-				return stored{}, err
-			}
-			var now stored
-			if x, ok := a.(*msg.Answer); !ok || len(x.Lines) == 0 || json.Unmarshal([]byte(x.Lines[0]), &now) != nil {
-				return stored{}, msg.Refuse(errid.PagesFormGone, "no document "+home, "the file of the form", "send a new form")
-			}
-			return now, nil
-		},
-		fits: func(file, form string) bool { return file == form },
-		write: func(m *Module, home, template string, was stored, answers map[string]any, open bool) error {
-			if was.isNew {
-				state := sedoc.Complete
-				if open {
-					state = sedoc.Draft
-				}
-				_, err := m.Call(sedoc.CreateName, map[string]any{"template": template, "path": home, "state": state, "instance": answers})
-				return err
-			}
-			ops := []any{map[string]any{"op": "test", "path": sedoc.HashPath, "value": was.Hash}}
-			for _, o := range diff(was.Instance, answers) {
-				ops = append(ops, o)
-			}
-			args := map[string]any{"path": home, "patch": ops}
-			if open { // else the state stays: the person says when a draft is done
-				args["state"] = sedoc.Draft
-			}
-			_, err := m.Call(sedoc.PatchName, args)
-			return err
-		},
+// check gives each problem of the answers.
+func (k kind) check(answers map[string]any) []bad {
+	return problems(k.Schema(), answers, k.Check(answers, sedoc.Complete))
+}
+
+// fits says that a form of the template form may change a file of the template file.
+func (k kind) fits(file, form string) bool {
+	if !k.item {
+		return file == form
 	}
+	a, _ := sedoc.ItemName(file)
+	b, _ := sedoc.ItemName(form)
+	return a == b
+}
+
+// now gives what the file home holds.
+func (k kind) now(m *Module, home string) (now stored, err error) {
+	if k.item {
+		it, err := m.item(home)
+		if err != nil {
+			return now, err
+		}
+		now = stored{Template: it.Template, Hash: it.Hash}
+		b, err := json.Marshal(Answers(it)) // the values as a page holds them
+		if err == nil {
+			err = json.Unmarshal(b, &now.Instance)
+		}
+		return now, err
+	}
+	a, err := m.Call(sedoc.GetName, map[string]any{"path": home})
+	if err != nil {
+		return now, err
+	}
+	if x, ok := a.(*msg.Answer); !ok || len(x.Lines) == 0 || json.Unmarshal([]byte(x.Lines[0]), &now) != nil {
+		return stored{}, msg.Refuse(errid.PagesFormGone, "no document "+home, "the file of the form", "send a new form")
+	}
+	return now, nil
+}
+
+// write keeps the answers over what was there. open says that an answer is still missing. A file that somebody changed since
+// then is refused.
+func (k kind) write(m *Module, home string, was stored, answers map[string]any, open bool) error {
+	if k.item {
+		name, _, _ := strings.Cut(was.Template, "@") // the item keeps the name that it gives its template
+		if was.isNew {
+			name, _ = sedoc.ItemName(k.Ref())
+		}
+		fields := map[string]any{}
+		for _, o := range diff(was.Instance, answers) {
+			f := strings.NewReplacer("~1", "/", "~0", "~").Replace(strings.TrimPrefix(o["path"].(string), "/"))
+			fields[f] = o["value"] // none for a cleared answer: null takes the field out
+		}
+		_, err := m.Call("items/put", map[string]any{"path": home, "template": name, "fields": fields, "was": was.Hash})
+		return err
+	}
+	if was.isNew {
+		state := sedoc.Complete
+		if open {
+			state = sedoc.Draft
+		}
+		_, err := m.Call(sedoc.CreateName, map[string]any{"template": k.Ref(), "path": home, "state": state, "instance": answers})
+		return err
+	}
+	ops := []any{map[string]any{"op": "test", "path": sedoc.HashPath, "value": was.Hash}}
+	for _, o := range diff(was.Instance, answers) {
+		ops = append(ops, o)
+	}
+	args := map[string]any{"path": home, "patch": ops}
+	if open { // else the state stays: the person says when a draft is done
+		args["state"] = sedoc.Draft
+	}
+	_, err := m.Call(sedoc.PatchName, args)
+	return err
 }
 
 // diff gives the operations that make the top fields of was those of now.
@@ -121,44 +146,6 @@ func diff(was, now map[string]any) []map[string]any {
 		}
 	}
 	return ops
-}
-
-func item(t *templates.Template) kind {
-	return kind{name: strings.ToLower(t.Name), schema: t.Value,
-		check: func(answers map[string]any) []bad {
-			var found []sedoc.Error
-			for _, p := range templates.Check(t, answers) {
-				rule := map[string]string{templates.KindMissing: sedoc.RuleMissing, templates.KindUnknown: sedoc.RuleUnknown}[p.Kind]
-				if rule == "" {
-					rule = sedoc.RuleValue
-				}
-				found = append(found, sedoc.Error{Path: "/" + strings.ReplaceAll(p.Field, ".", "/"), Rule: rule, Observed: p.Got})
-			}
-			return problems(t.Value, answers, found)
-		},
-		now: func(m *Module, home string) (stored, error) {
-			it, err := m.item(home)
-			if err != nil {
-				return stored{}, err
-			}
-			now := stored{Template: it.Template, Hash: it.Hash}
-			b, err := json.Marshal(Answers(it)) // the values as a page holds them
-			if err == nil {
-				err = json.Unmarshal(b, &now.Instance)
-			}
-			return now, err
-		},
-		fits: func(file, form string) bool { return templates.NameOf(file) == templates.NameOf(form) },
-		write: func(m *Module, home, template string, was stored, answers map[string]any, _ bool) error {
-			fields := map[string]any{}
-			for _, o := range diff(was.Instance, answers) {
-				k := strings.NewReplacer("~1", "/", "~0", "~").Replace(strings.TrimPrefix(o["path"].(string), "/"))
-				fields[k] = o["value"] // none for a cleared answer: null takes the field out
-			}
-			_, err := m.Call("items/put", map[string]any{"path": home, "template": templates.NameOf(template), "fields": fields, "was": was.Hash})
-			return err
-		},
-	}
 }
 
 // item asks for the item of the file home.

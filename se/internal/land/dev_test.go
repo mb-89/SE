@@ -11,6 +11,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/derived"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -19,7 +20,6 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/state"
-	"se/internal/templates"
 )
 
 // schema is the key schema of a push: E6.s settings and E8.s.
@@ -347,7 +347,7 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 // serves: F44.c
 func TestPushDevRefusesADerivedPage(t *testing.T) {
 	x, tree, g := world(t)
-	_ = tree.Seed("docs/a.html", templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html></html>")))
+	_ = tree.Seed("docs/a.html", derived.Stamp("a.html", "docs/a.md", "note@1", []byte("<html></html>")))
 	if _, err := g.CommitAll("work: a page", false); err != nil {
 		t.Fatal(err)
 	}

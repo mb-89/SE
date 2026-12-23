@@ -141,7 +141,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 	home := sio.Home(env)
 	install := home + "/.se"
 	copyDir := seCopy()
-	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
+	owned := world.Table(mem) // the owned and local paths of the modules (MOD1.5)
 	vc.Local = owned.Local
 	*opened = append(*opened, vc)
 	h := seHub(env, top, static, mem, until)
