@@ -133,21 +133,38 @@
    "F4.d"
   ],
   "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "IT6"
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
    },
-   "call": "pending"
+   {
+    "file": {
+     "path": "se.yaml",
+     "text": "project:\n  name: demo\n  se: 0.4.0\n"
+    }
+   },
+   {
+    "commit": "a project made with SE 0.4.0"
+   }
+  ],
+  "run": {
+   "cmd": "se new"
   },
   "want": {
-   "result": {
-    "written": true
+   "exit": 0,
+   "stdout_contains": [
+    "it was on 0.4.0"
+   ],
+   "files": {
+    "se.yaml": "\n  se: "
+   },
+   "files_not_contains": {
+    "se.yaml": "0.4.0"
    }
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The line of a new project is TestANewProjectNamesItsSE, and the word at the first session after the upgrade is TestASessionSaysThatTheProjectIsBehind."
  },
  {
   "id": "IT7",

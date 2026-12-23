@@ -44,7 +44,7 @@ func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if se {
-		if err := tree.Seed("se.yaml", []byte("project: {}\n")); err != nil {
+		if err := tree.Seed("se.yaml", []byte("project: {se: "+state.Version+"}\n")); err != nil {
 			t.Fatal(err)
 		}
 		if old {
@@ -565,7 +565,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		!strings.Contains(out, "git remote add origin") {
 		t.Fatalf("se new demo in an empty folder: %d %q %q", code, out, errs)
 	}
-	if got := read(tree, "se.yaml"); got != "project:\n  name: demo\n" {
+	if got := read(tree, "se.yaml"); got != "project:\n  name: demo\n  se: "+state.Version+"\n" {
 		t.Fatalf("se.yaml %q", got)
 	}
 	if code, _, errs := run(x, "", "new", "other"); code != 2 || !strings.Contains(errs, "an SE project already") {
