@@ -6,7 +6,7 @@ short: cli # the prefix of all that the module registers
 commands:
   - name: tool call-listener start
     purpose: let your dictation app hear both sides of a call
-    help: Plays your microphone and the sound of the call into one recording device, and names that device. Select it as the microphone in your dictation app. The call app keeps its own devices. It runs until you stop it, in the window where you started it. It runs on Windows only, changes no audio setting, and stores and sends nothing. With --mic, --call and --into, each with a part of the name of a device, you choose others than those that Windows uses for calls.
+    help: Plays your microphone and the sound of the call into one recording device, and names that device. Select it as the microphone in your dictation app. The call app keeps its own devices. It runs until you stop it, in the window where you started it. It runs on Windows only, changes no audio setting, and stores and sends nothing. With --mic, --call and --into, each with a part of the name of a device, you choose others than those that Windows uses for calls. To start and stop it from VS Code, put what se tool call-listener tasks prints into your user tasks.
     places:
       shell: names the device to select and runs until it is stopped
   - name: tool call-listener stop
@@ -19,6 +19,16 @@ commands:
     help: Prints whether the call listener runs. When it does, the line has the microphone, the speaker of the call and the recording device for your dictation app.
     places:
       shell: prints one line
+  - name: tool call-listener map
+    purpose: map what was said in the call to the open items
+    help: "Takes two files, the items and the transcript of the dictation app; a - reads one of them from the input. The items are a JSON list of id and text. The answer is JSON: for each item its passages with the reason, and a draft. It also names the items that nobody spoke of, and the passages of no item. The agent words one answer for each item from its passages and shows it with the words from the call. It works in only the answers that the person confirms."
+    places:
+      shell: prints the mapping as JSON; the exit code is 1 when nobody spoke of an item
+  - name: tool call-listener tasks
+    purpose: print the editor tasks that start, stop and check the call listener
+    help: Prints three tasks for VS Code. Open the command "Tasks - Open User Tasks" there and put them in. Then the editor starts and stops the call listener from any folder.
+    places:
+      shell: prints the tasks as JSON
   - name: tool call-listener check
     purpose: see which audio route the call listener can use
     help: Lists the ways that bring the sound of a call into a recording device, so that your dictation app hears both sides. It says which one is ready, and what to do for each of the others. It runs on Windows only, needs no administrator rights and changes nothing.
