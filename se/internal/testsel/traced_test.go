@@ -16,7 +16,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 const (
@@ -48,8 +48,8 @@ func feeWorld(t *testing.T) (x sio.IO, write func(p, text string), run *string) 
 	p, out := programs.NewFake(), feeRun
 	p.TeachProgram("pytest", func([]string, string) sio.Result { return sio.Result{Stdout: out} })
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	m := hubkit.Machine(t, c)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h,
 		Calls: sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}}, write, &out

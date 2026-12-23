@@ -23,7 +23,7 @@ func (f Finding) String() string {
 	return fmt.Sprintf("stage %d %s: %s: %s", f.Stage, f.Check, f.Where, f.Msg)
 }
 
-// Availability says whether SE would accept a request now, and if not, why. A page package gives the fake hub's
+// Availability says whether SE would accept a request now, and if not, why. A page package gives the test hub's
 // answer for the page's state (K6).
 type Availability func(request string) (ok bool, why string)
 

@@ -10,7 +10,7 @@ import (
 	"se/internal/checks/boundary"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // idForm is the id rule K2: <rule>@<path>, then :<line> or #<part>; or <rule> alone.
@@ -150,7 +150,7 @@ func TestAWriteRefusesABrokenFinding(t *testing.T) {
 		"no expectation":  {good, noExpectation},
 		"two with one id": {good, good},
 	} {
-		h := fakehub.New(t, "checks")
+		h := hubkit.New(t, "checks")
 		kit.Refused(t, publish(h.Port(), fs))
 		if v := h.Read(FindingsName); v.Provided {
 			t.Errorf("%s: findings/checks is written", name)

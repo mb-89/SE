@@ -16,7 +16,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // barHeaders gives the headers of a hook from the terminal with SE's status line: the bar path of AB1.3.
@@ -40,11 +40,11 @@ func answerOf(t *testing.T, what string, b []byte) map[string]any {
 // H-2 (card): AB1.2's recorded session through the route gives the same guard/check asks, verdicts and
 // session/events as T1: each answer passes, and the compaction's start carries the restated state.
 func TestRecordedSessionSameVerdicts(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.Script(
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 	)
 	b := Bridge{Env: idEnv(""), At: func(cwd string) (Place, bool) {
 		return Place{Hub: h.Hub(), Files: barWorld()}, cwd == "/work/proj"
@@ -120,9 +120,9 @@ func TestUnknownCwdPasses(t *testing.T) {
 
 // A refusing verdict is a deny with its reason; a worker's role comes from its header.
 func TestRefusalIsADeny(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	v := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
-	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(v)})
+	h.Script(hubkit.Call{Name: "guard/check", Reply: reply(v)})
 	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{Hub: h.Hub(), Files: barWorld()}, true }}
 	a := answerOf(t, "a refusal", b.Route("claude", pre("Bash", map[string]any{"command": "git push --force origin main"}), barHeaders().Get))
 	spec, _ := a["hookSpecificOutput"].(map[string]any)
@@ -133,7 +133,7 @@ func TestRefusalIsADeny(t *testing.T) {
 	}
 	h.Done()
 
-	w := fakehub.New(t, Instance)
+	w := hubkit.New(t, Instance)
 	hd := barHeaders()
 	hd.Set(localdoor.RoleHeader, "worker")
 	hd.Set(localdoor.PackageHeader, "AB1.5")
@@ -199,8 +199,8 @@ func TestRouteCost(t *testing.T) {
 // T2 (HUB1.11): the route tells the daemon of each session: SessionStart and any later event open it or keep it
 // open, SessionEnd ends it. An event with no session_id tells nothing.
 func TestRouteTellsTheSessions(t *testing.T) {
-	h := fakehub.New(t, Instance)
-	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(allow())})
+	h := hubkit.New(t, Instance)
+	h.Script(hubkit.Call{Name: "guard/check", Reply: reply(allow())})
 	var told []string
 	b := Bridge{Env: idEnv(""), At: func(cwd string) (Place, bool) { return Place{Hub: h.Hub(), Files: barWorld()}, true },
 		Session: func(id string, open bool) {
@@ -222,7 +222,7 @@ func TestRouteTellsTheSessions(t *testing.T) {
 // The daemon inherits the variables of the session that started it. A hook of another session that sends none is no
 // worker of that session, and a hook that sends one is what it says.
 func TestTheDaemonsRoleIsNotTheCallers(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	env := idEnv("")
 	for _, v := range localdoor.Headers() {
 		env[v] = "of-the-daemon"
@@ -252,7 +252,7 @@ func TestTheDaemonsRoleIsNotTheCallers(t *testing.T) {
 // The elements' answer to the start of a session comes before the identity; an edit gives their answer alone, and its
 // environment is the session's: the daemon's own agent, role and file for the shell are of another session.
 func TestTheWorkOfTheElements(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	daemon := idEnv("")
 	daemon["Path"], daemon["AI_AGENT"], daemon["CLAUDE_ENV_FILE"] = "/daemon", "old", "/old" // Windows writes Path
 	var got map[string]string

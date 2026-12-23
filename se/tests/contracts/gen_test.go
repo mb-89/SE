@@ -246,13 +246,13 @@ const claimOne = `package settings
 import (
 	"testing"
 
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // TestRead reads.
 //
 // Contract: CT.pages.item/changed.1
-func TestRead(t *testing.T) { _ = fakehub.New }
+func TestRead(t *testing.T) { _ = hubkit.New }
 `
 
 // A-3: a case claimed by one Go test passes; claimed by two it is an error that names both.
@@ -333,7 +333,7 @@ func TestTableIsCurrent(t *testing.T) {
 }
 
 // A-6: a test file that claims a contract case imports no other element's package and not the real hub; it
-// uses the stand-ins (msg, kit, fakehub) and doors (Q11.b).
+// uses the stand-ins (msg, kit, hubkit) and doors (Q11.b).
 func TestElementTestsImportNoOtherElement(t *testing.T) {
 	elems := Elements(load(t))
 	if elems["settings"] != "se/internal/settings" {
@@ -343,7 +343,7 @@ func TestElementTestsImportNoOtherElement(t *testing.T) {
 	if f := ImportFaults(ok, elems); len(f) != 0 {
 		t.Errorf("stand-ins only: %v", f)
 	}
-	badSrc := strings.Replace(claimOne, `"se/internal/testkit/fakehub"`, `"se/internal/hub/fakehub"
+	badSrc := strings.Replace(claimOne, `"se/internal/testkit/hubkit"`, `"se/internal/testkit/hubkit"
 	"se/internal/items"
 	"se/internal/hub"`, 1)
 	bad := claims(t, map[string]string{"se/internal/settings/read_test.go": badSrc})

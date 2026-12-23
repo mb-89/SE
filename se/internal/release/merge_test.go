@@ -14,11 +14,11 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The element tests of CK5.1 (ch7/i2/packages/CK5.1.md, M-1 to M-7). Each runs in memory: the Git fake, the
-// programs fake and the fake hub as the instance checks. No test pushes or starts a process.
+// programs fake and the test hub as the instance checks. No test pushes or starts a process.
 
 // repo gives a fake repository on main with one committed file, and its files.
 func repo(t *testing.T) (*vcs.Fake, *files.Fake) {
@@ -49,7 +49,7 @@ func commit(t *testing.T, g *vcs.Fake, tree *files.Fake, path, text string) stri
 }
 
 // status gives the values of release/status as a reader sees them.
-func status(t *testing.T, h *fakehub.Hub) map[string]any {
+func status(t *testing.T, h *hubkit.Hub) map[string]any {
 	t.Helper()
 	v := h.Read(StatusName)
 	if len(v.Messages) != 1 {
@@ -75,7 +75,7 @@ func (h held) MergeInto(branch, into, message string, tr sio.Trailers) (string, 
 // edit in the work tree succeed; the checkout is unchanged; then the merge ends with phase merged.
 func TestWorkGoesOnDuringMerge(t *testing.T) {
 	g, tree := repo(t)
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	hg := held{Fake: g, started: make(chan struct{}), release: make(chan struct{})}
 	done := make(chan error, 1)
 	go func() { done <- Run(h.Port(), hg) }()
@@ -107,7 +107,7 @@ func TestWorkGoesOnDuringMerge(t *testing.T) {
 func TestFirstReleaseStartsFromDev(t *testing.T) {
 	g, _ := repo(t)
 	tip, _ := g.Log("main")
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	if err := Run(h.Port(), g); err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestFirstReleaseStartsFromDev(t *testing.T) {
 // M-3: only committed work is merged; an uncommitted file is no reason to refuse.
 func TestOnlyCommittedWorkMerged(t *testing.T) {
 	g, tree := repo(t)
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	if err := Run(h.Port(), g); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestOnlyCommittedWorkMerged(t *testing.T) {
 // M-4: a conflict: the fails name the files and the remedy; release and the checkout are unchanged.
 func TestConflictFails(t *testing.T) {
 	g, tree := repo(t)
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	if err := Run(h.Port(), g); err != nil {
 		t.Fatal(err)
 	}
@@ -170,10 +170,10 @@ func TestConflictFails(t *testing.T) {
 	}
 }
 
-// start answers release/start on a fake hub with the programs fake; it gives the hub and the programs.
-func start(t *testing.T) (*fakehub.Hub, *programs.Fake) {
+// start answers release/start on a test hub with the programs fake; it gives the hub and the programs.
+func start(t *testing.T) (*hubkit.Hub, *programs.Fake) {
 	t.Helper()
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	p := programs.NewFake()
 	stop, err := Starter{Detach: p.Detach}.Serve(h.Port())
 	if err != nil {
@@ -225,7 +225,7 @@ func settingsOf(value, origin string) *msg.Settings {
 // M-6: a chat value of release.branch is ignored; the project value is used (Q9).
 func TestChatBranchIgnored(t *testing.T) {
 	g, _ := repo(t)
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.GivenMessages("settings/effective", settingsOf("chat-release", "session"))
 	if err := Run(h.Port(), g); err != nil {
 		t.Fatal(err)
@@ -262,7 +262,7 @@ func (p *pushes) PushWithLease(remote, branch, expect string) error {
 func TestNothingPushed(t *testing.T) {
 	g, _ := repo(t)
 	p := &pushes{Fake: g}
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	if err := Run(h.Port(), p); err != nil {
 		t.Fatal(err)
 	}
