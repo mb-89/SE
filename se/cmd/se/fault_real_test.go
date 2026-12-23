@@ -377,6 +377,11 @@ func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
 		kill(t, last)
 	}
 	r.until("se status counts it", 5*time.Second, func() bool { return strings.Contains(r.run("status"), " C 1") })
+	// The door is down with it (MOD1.12). Its port is closed, so a hook ends at once: it does not wait for nobody (DEC-3b).
+	r.until("a hook does not wait for a door that is down", 5*time.Second, func() bool {
+		at := time.Now()
+		return r.hook() == "" && time.Since(at) < time.Second
+	})
 }
 
 // The parts of the module host answer again after its process ended.
