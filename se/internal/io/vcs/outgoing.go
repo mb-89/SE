@@ -74,6 +74,13 @@ func (r *Real) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 // pushAddresses gives the addresses that git pushes to for the remote, and the remotes with one of them: what their
 // branches hold here is there. A name that is no remote is an address.
 func (r *Real) pushAddresses(remote string) (addresses, known []string, err error) {
+	c, err := r.config()
+	if err != nil {
+		return nil, nil, err
+	}
+	if urls := c.plainURLs(remote); len(urls) > 0 && r.environment()["GIT_CONFIG_PARAMETERS"] == "" {
+		return urls, []string{remote}, nil
+	}
 	out, err := r.git("", "remote", "-v")
 	if err != nil {
 		return nil, nil, err
@@ -99,6 +106,23 @@ func (r *Real) pushAddresses(remote string) (addresses, known []string, err erro
 		}
 	}
 	return addresses, known, nil
+}
+
+// plainURLs gives the URLs of the remote where they are what git pushes to, as they stand. nil: another setting changes
+// them (pushurl, insteadOf, pushInsteadOf, an empty URL that takes back those before it), and only git tells.
+func (c config) plainURLs(remote string) []string {
+	urls := c.values["remote."+remote+".url"]
+	if len(c.values["remote."+remote+".pushurl"]) > 0 || slices.Contains(urls, "") {
+		return nil
+	}
+	for k, begins := range c.values { // url.<new>.insteadof, url.<new>.pushinsteadof
+		for _, begin := range begins {
+			if strings.HasPrefix(k, "url.") && slices.ContainsFunc(urls, func(u string) bool { return strings.HasPrefix(u, begin) }) {
+				return nil
+			}
+		}
+	}
+	return slices.Clone(urls)
 }
 
 // gitMost is git for an answer of at most so many bytes: more gives sio.ErrTooMuch, and git ends.
