@@ -128,6 +128,47 @@ func gitTargets(args []string, vars map[string]string) []string {
 	return targets
 }
 
+// isPush says whether the command is git push.
+func isPush(args []string) bool {
+	if len(args) == 0 || path.Base(args[0]) != "git" {
+		return false
+	}
+	sub, _, _ := gitSub(args[1:])
+	return sub == "push"
+}
+
+// makes gives the folders that a command makes, taken from the folder it works in; writes are the files it writes.
+func makes(args, writes []string) []string {
+	if len(args) == 0 {
+		return nil
+	}
+	switch prog := path.Base(args[0]); {
+	case prog == "git":
+		if f := gitMakes(args); f != "" {
+			return []string{f}
+		}
+	case oneOf("mkdir cp mv ln rsync install", prog):
+		return writes
+	}
+	return nil
+}
+
+// gitMakes gives the folder that git clone, git init or git worktree add makes, taken from the folder git works in, or "".
+func gitMakes(args []string) string {
+	sub, rest, _ := gitSub(args[1:])
+	g := grammar{short: "bcoju", long: "branch origin depth config jobs template reference upload-pack filter object-format initial-branch reason orphan"}
+	plain := g.read(rest).plain
+	switch {
+	case sub == "init" && len(plain) > 0:
+		return plain[0]
+	case (sub == "clone" || sub == "worktree" && len(plain) > 0 && plain[0] == "add") && len(plain) > 1:
+		return plain[1]
+	case sub == "clone" && len(plain) == 1:
+		return strings.TrimSuffix(path.Base(clean(plain[0])), ".git")
+	}
+	return ""
+}
+
 // gitWritesIn says whether a git command may write in the folder it works in: any subcommand but those that only
 // read, and the forms of branch, tag, remote, config and stash that list or read.
 func gitWritesIn(args []string) bool {

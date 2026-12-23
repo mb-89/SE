@@ -40,12 +40,13 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				branch, _ := v.Value.(string)
 				return branch
 			},
-			Adds: func() (out []line.Entry) {
+			Adds: func(rd line.Reading) (out []line.Entry) {
 				o, err := uncommitted()
 				if err != nil {
 					return nil
 				}
-				all := slices.Concat(o.untracked, o.changed)
+				// what the commit can take: a file that Git does not track only when the line adds it; the others are staged or known
+				all := slices.Concat(slices.DeleteFunc(slices.Clone(o.untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), o.changed)
 				if ps, err := checks.Handovers(x, all, "HEAD"); err == nil && len(ps) > 0 {
 					cause, _ := checks.HandoverRefusal(ps)
 					out = append(out, line.Entry{Rule: checks.GuardHandover, Cause: cause})
