@@ -2,6 +2,7 @@ package install
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -76,6 +77,42 @@ func TestRepair(t *testing.T) {
 		t.Errorf("repair of a sound installation: %+v", a)
 	}
 	// A changed plugin file: TestRepairWritesThePluginAgain (plugin_test.go).
+}
+
+// TL1.1 L3: the installation holds the source of the side tools, so that se tool works from any folder. A file that a tool
+// has no more goes at the next install, a repair brings a lost one back, and a removal leaves none.
+func TestSideToolsAreInstalled(t *testing.T) {
+	x, _ := machine(t)
+	x.Env = map[string]string{"here": "/h/src/se"}
+	tree := x.Files.(*files.Fake)
+	for p, text := range map[string]string{"listener/go.mod": "module listener\n", "listener/main.go": "package main\n", "listener/sub/a.go": "package sub\n", "script.sh": "no tool\n"} {
+		if err := tree.Seed("/h/src/se/tools/"+p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	there := func(p string) bool { _, err := x.Files.Read("/h/.se/tools/" + p); return err == nil }
+	run(x, "", "install")
+	if !there("listener/go.mod") || !there("listener/sub/a.go") || there("script.sh") {
+		t.Fatalf("the installed tools: %v", tree.Snapshot())
+	}
+	if err := errors.Join(tree.Remove("/h/.se/tools/listener/main.go", files.Installer)); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := run(x, "", "repair"); !strings.Contains(a.Result, "tools/listener/main.go") || !there("listener/main.go") {
+		t.Errorf("the repair: %+v", a)
+	}
+	tree.Delete("/h/src/se/tools/listener/sub/a.go")
+	if err := tree.Seed("/h/src/se/tools/listener/main.go", []byte("package main // new\n")); err != nil {
+		t.Fatal(err)
+	}
+	run(x, "", "install")
+	if b, _ := x.Files.Read("/h/.se/tools/listener/main.go"); string(b) != "package main // new\n" || there("listener/sub/a.go") {
+		t.Errorf("after the next install: %q; the old file is there: %v", b, there("listener/sub/a.go"))
+	}
+	run(x, "", "remove", "--yes")
+	if there("listener/go.mod") || there("listener/main.go") {
+		t.Error("a removal leaves the tools")
+	}
 }
 
 // A package that was on the machine before SE stays on it at a removal of the component (F17).

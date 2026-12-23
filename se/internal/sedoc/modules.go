@@ -6,8 +6,6 @@ package sedoc
 // version and hash match the module tree.
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -96,7 +94,7 @@ func DevFetch(name string, c Component) (fs.FS, error) {
 // TreeHash gives the SHA-256 of a module tree as hex (M6): over every regular file in path order, each as its path,
 // its size and its bytes. The .git folder is no part of the tree.
 func TreeHash(fsys fs.FS) (string, error) {
-	h := sha256.New()
+	var ps []string
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -110,15 +108,13 @@ func TreeHash(fsys fs.FS) (string, error) {
 		if !d.Type().IsRegular() {
 			return nil
 		}
-		b, err := fs.ReadFile(fsys, p)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(h, "%s\x00%d\x00", p, len(b))
-		h.Write(b)
+		ps = append(ps, p)
 		return nil
 	})
-	return hex.EncodeToString(h.Sum(nil)), err
+	if err != nil {
+		return "", err
+	}
+	return files.TreeHash(func(p string) ([]byte, error) { return fs.ReadFile(fsys, p) }, ps)
 }
 
 // Registry finds the template modules named in the components of se.yaml. It loads nothing that components does not

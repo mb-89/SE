@@ -66,3 +66,14 @@ func TestPackageIDs(t *testing.T) {
 		t.Errorf("apt install: %v", args)
 	}
 }
+
+// F17.a: what apt says of a removal names the programs that need the package.
+func TestWhatARemovalTakesAlong(t *testing.T) {
+	const out = "NOTE: This is only a simulation!\nThe following packages will be REMOVED:\n  git git-lfs\nRemv git-lfs [3.4.1-1ubuntu0.3]\nRemv git [1:2.43.0-1ubuntu7.3]\n"
+	if got := removed(out, "git"); !slices.Equal(got, []string{"git-lfs"}) {
+		t.Errorf("%q", got)
+	}
+	if got := removed("Remv git [1:2.43.0]\n", "git"); len(got) != 0 {
+		t.Errorf("git alone: %q", got)
+	}
+}

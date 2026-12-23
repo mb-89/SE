@@ -31,6 +31,12 @@ settings|state|show the steps done, open and next|shell=prints the steps
 settings|step|mark a step done without its tool|shell=makes the checkpoint of the step, with your reason
 settings|version|show the version of SE|shell=prints the version
 shell|showcase|show SE at work - a scratch project in the temp folder, and your agent with the SE agent on a small goal|shell=makes the project and starts your agent in it
+shell|tool call-listener check|see which audio route the call listener can use|shell=prints one line for each route
+shell|tool call-listener map|map what was said in the call to the open items|shell=prints the mapping as JSON; the exit code is 1 when nobody spoke of an item
+shell|tool call-listener start|let your dictation app hear both sides of a call|shell=names the device to select and runs until it is stopped
+shell|tool call-listener status|say whether the call listener runs, and with which devices|shell=prints one line
+shell|tool call-listener stop|stop the call listener after the call|shell=ends the one that runs, or says that none does
+shell|tool call-listener tasks|print the editor tasks that start, stop and check the call listener|shell=prints the tasks as JSON
 vc|id|take new unique IDs of a prefix, such as REQ or RSK|shell=prints the new IDs, one per line;tool=gives the agent new IDs of the prefix
 vc|pre-push|say whether a push by hand may go|shell=prints what stops the push, or nothing
 work|next|propose the next step toward the goal, with its reason|session=gives the answer - a yes starts the step it proposes; where the flow has the next step, make the call that the answer names;shell=prints the proposed step and its reason;tool=gives the agent the next step for its role; in a project that se-flow manages, the call that gives it
