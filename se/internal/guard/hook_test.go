@@ -285,6 +285,8 @@ func TestTheLookAfterACallTakesItsChangeBack(t *testing.T) {
 		{"perl -pi -e s/1/2/ se.yaml", "se.yaml", "a: 2\n"},
 		{"tool .se/sessions/", ".se/sessions/c1.yaml", "b: 2\n"},
 		{"tool .se/sessions/", ".se/sessions/new.yaml", "c: 2\n"},
+		{"[ -d x ] || cd /tmp/se; cat a.txt > se.yaml; cat se.yaml", "se.yaml", "a: 2\n"}, // the reader of the folders takes another one
+		{"cd $X; rm -rf .se", ".se/sessions/c1.yaml", "b: 2\n"},
 	} {
 		call, tree := watched(t)
 		was := read(tree, c.path)
@@ -311,7 +313,7 @@ func TestTheLookAfterACallTakesItsChangeBack(t *testing.T) {
 
 // The person edits a guarded file in an editor while a call runs: it stays, for the line names no such file, or only shows it.
 func TestTheLookLeavesThePersonsEdit(t *testing.T) {
-	for _, line := range []string{"make test", "sleep 60; cat se.yaml", "grep a se.yaml; make", "git diff se.yaml", "se check se.yaml"} {
+	for _, line := range []string{"make test", "sleep 60; cat se.yaml", "grep a se.yaml; make", "git diff se.yaml", "se check se.yaml", "cat .se/results/a.txt > b.txt", "make .settings x.sequence"} {
 		call, tree := watched(t)
 		if v := call("", line); !v.Allow {
 			t.Fatalf("%s: %+v", line, v)

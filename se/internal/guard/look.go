@@ -39,25 +39,48 @@ func callOf(a *msg.Action) string {
 	return a.Session + "\x00" + strings.ReplaceAll(strings.Join(a.Args, " "), " --chat "+shell.Quote(a.Session), "")
 }
 
-// named gives the guarded paths that the line of a names, in a command that can change them. A command that only shows or
-// searches what it names cannot: a change of the file while it runs is the person's.
+// named gives the guarded paths that the line of a names, or a folder of one, where a command can change them. A command that only
+// shows or searches what it names cannot: a change of the file while it runs is the person's.
 func (e *Element) named(a *msg.Action, runs []shell.Run) []line.Entry {
+	lines := map[string]bool{strings.Join(a.Args, " "): true} // and those of the shells inside it
+	for _, r := range runs {
+		lines[r.Line] = true
+	}
 	var out []line.Entry
-	text := strings.Join(a.Args, " ")
 	for _, w := range e.writes {
-		n := path.Base(w.Match)
-		if strings.Contains(text, n) && (!slices.ContainsFunc(runs, func(r shell.Run) bool { return names(r, n) }) ||
-			slices.ContainsFunc(runs, func(r shell.Run) bool { return names(r, n) && !line.Harmless(r.Words) })) {
+		in := func(text string) bool { // the first part of the path is enough: rm -rf .se
+			for i, n := 0, strings.Split(w.Match, "/")[0]; ; i += len(n) {
+				j := strings.Index(text[i:], n)
+				if j < 0 {
+					return false
+				}
+				if i += j; i+len(n) == len(text) || !strings.ContainsRune(nameRunes, rune(text[i+len(n)])) {
+					return true
+				}
+			}
+		}
+		if !slices.ContainsFunc(slices.Collect(maps.Keys(lines)), in) {
+			continue
+		}
+		shown := false // a harmless command names it
+		changes := slices.ContainsFunc(runs, func(r shell.Run) bool {
+			names := slices.ContainsFunc(r.Words, in)
+			shown = shown || names
+			return names && !line.Harmless(r.Words)
+		})
+		for l := range lines {
+			cs, _ := shell.Split(l)
+			changes = changes || slices.ContainsFunc(cs, func(c shell.Simple) bool { return slices.ContainsFunc(c.Redirects, in) })
+		}
+		if changes || !shown {
 			out = append(out, w)
 		}
 	}
 	return out
 }
 
-// names says whether the command r has the file name n in one of its words.
-func names(r shell.Run, n string) bool {
-	return slices.ContainsFunc(r.Words, func(w string) bool { return strings.Contains(w, n) })
-}
+// nameRunes are the characters that go on with the name of a file.
+const nameRunes = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
 
 // texts gives the text of each file of the guarded path w; no entry for one that is not there. The files port opens a file only when its
 // size or time is another one than at the last look.
