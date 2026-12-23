@@ -58,6 +58,32 @@ func TestItemsInTheirForms(t *testing.T) {
 	}
 }
 
+// F61.i: a complete form stands for the headings and items of its step, and not for what the step must name. A draft holds the
+// step up. Neither the history of a form nor a document of another kind says anything for it.
+func TestAFormStandsForItsStep(t *testing.T) {
+	h := []msg.Hold{{In: "ch5/a/", Sections: []msg.Named{{Name: "Walk", Says: "each quality"}}, Names: []msg.HoldRef{{Prefix: "F", From: "ch3/"}}}}
+	doc := func(template, state, says string) string {
+		return "---\nse:\n  template: " + template + "@1.0.0\n  id: a\n  state: " + state + "\n---\n\n```se:x\ntitle: A\nrows:\n  - what: " + says + "\n```\n"
+	}
+	for name, c := range map[string]struct{ file, text, want string }{
+		"complete":            {"a.md", doc("se-std/form/walk", "complete", "F1 gives light"), ""},
+		"names nothing":       {"a.md", doc("se-std/form/walk", "complete", "it gives light"), "does not name F1"},
+		"a draft":             {"a.md", doc("se-std/form/walk", "draft", "F1 gives light"), "ch5/a/a.md is a draft"},
+		"another document":    {"a.md", doc("acme/risk", "complete", "F1 gives light"), `no heading "Walk"`},
+		"a history":           {"a" + HistorySuffix, "F1 gives light in the night\n## Walk\nF1 gives light", "says nothing"},
+		"a text":              {"a.md", "## Walk\n\nF1 gives light in the night.\n", ""},
+		"a text with no walk": {"a.md", "F1 gives light in the night.\n", `no heading "Walk"`},
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("ch3/f.md", []byte("- F1: Give light.\n"))
+		_ = f.Seed("ch5/a/"+c.file, []byte(c.text))
+		got, err := Missing(h, f)
+		if all := strings.Join(got, "\n"); err != nil || (all == "") != (c.want == "") || !strings.Contains(all, c.want) {
+			t.Errorf("%s: %q, want %q (%v)", name, all, c.want, err)
+		}
+	}
+}
+
 // An id counts in prose and in the names of tests, and R1 is not R10.
 func TestNamesAnItem(t *testing.T) {
 	for text, want := range map[string]bool{"serves R1.": true, "(R1, R2)": true, "def test_r1_finds():": true,

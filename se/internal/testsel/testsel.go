@@ -166,7 +166,7 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree st
 	langs, none := split(files)
 	walk := map[string]bool{}
 	if !all {
-		walk = treeTests(x, cameOrWent(x, base, changed))
+		walk = walked(x, base, changed)
 	}
 	if !slices.Contains(langs, "go") && (goReach(x, files) || len(walk) > 0) {
 		langs = append(langs, "go")
@@ -348,7 +348,7 @@ const OverTimeRemedy = "run them again when the machine is less busy; GOFLAGS=-t
 
 // Usage names the forms of se test.
 const Usage = "se test, se test --all, se test <test, file or folder>..., each also with --dry-run, or with -v and with -- <flags of the runner>, se test --update <golden test>..., " +
-	"se test --mutate [<file, folder or file::Func>...], or se test --leg <path>... [--since <commit>]"
+	"se test --mutate [<file, folder or file::Func>...], se test --leg <path>... [--since <commit>], or se test --checks [<name>...]"
 
 // listed is the number of passed tests up to which se test names each.
 const listed = 50
@@ -363,10 +363,14 @@ const listed = 50
 // code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
 // in place of that: which of them no test sees (mutaterun.go). --leg runs nothing: it says whether the change since
 // --since (HEAD) reaches a platform leg of the named paths (leg.go). --dry-run names the tests that would run, and runs
-// none (preview.go).
+// none (preview.go). --checks runs the checks of the project beyond the tests (list.go); a run for a change runs the quick ones that it touches,
+// and names the others.
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	ask, update, mutate, asLeg, dry, since := AskAll(), false, false, false, false, ""
 	args, more := flagsOf(args)
+	if len(args) > 0 && args[0] == "--checks" {
+		return runList(x, args[1:], progress)
+	}
 	for i, a := range args {
 		switch {
 		case i > 0 && args[i-1] == "--since":
@@ -487,6 +491,15 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if left := o.suiteLeft(); left != "" {
 		lines = append(lines, left)
 	}
+	var listed Checked
+	if len(ask.Names) == 0 && more.proves() {
+		if listed, err = Checks(x, changed, WithChange); err != nil {
+			listed.Red = []cli.Note{{Cause: "cannot run the checks of the project (" + err.Error() + ")", Remedy: "correct " + ListPath}}
+		}
+		if l := listed.Line(); l != "" {
+			lines = append(lines, l)
+		}
+	}
 	var own string // the test command of the project
 	var red *cli.Note
 	if ask.Every && more.proves() {
@@ -514,8 +527,11 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if red != nil {
 		a = a.Warn(red.Cause, red.Remedy+", then se test --all")
 	}
+	for _, n := range listed.Red {
+		a = a.Warn(n.Cause, n.Remedy)
+	}
 	switch {
-	case o.Failed > 0 || red != nil || len(o.OverTime) > 0: // a script and a chain with && stop here
+	case o.Failed > 0 || red != nil || len(listed.Red) > 0 || len(o.OverTime) > 0: // a script and a chain with && stop here
 		a.Exit = exitFailed
 	case checks.ExitsRed(x):
 		a.Exit = o.exit(x, ask, changed)

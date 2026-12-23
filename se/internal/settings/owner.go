@@ -68,8 +68,6 @@ func ChatFile(chat string) string {
 type Service struct {
 	Port  sio.HubPort
 	Files sio.Files
-	// Builtin gives the manifests built into SE to a caller that has them. nil: the owner reads them, once.
-	Builtin func() ([]*msg.Item, error)
 
 	mu   sync.Mutex
 	last string // the files of the last write; "" writes at the next look
@@ -240,9 +238,6 @@ func (o *Service) files() []file {
 // builtin gives the manifests built into se. They do not change, and a call of the sentinel waits for the owner's read:
 // so it loads them once.
 func (o *Service) builtin() ([]*msg.Item, error) {
-	if o.Builtin != nil {
-		return o.Builtin()
-	}
 	o.once.Do(func() { o.own, o.ownErr = resolve.Value(resolve.Builtin()) })
 	return o.own, o.ownErr
 }

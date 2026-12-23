@@ -491,6 +491,10 @@ ports:
   reset: {port: answer request settings, name: cfg/reset}
   renew: {port: answer request answer, name: cfg/renew}
   move: {port: call request answer, name: doc/move}
+  # a step makes its file from its form and closes it (TPL1)
+  form-create: {port: call request answer, name: doc/create}
+  form-get: {port: call request answer, name: doc/get}
+  form-patch: {port: call request answer, name: doc/patch}
   guard: {port: call action verdict, name: guard/check}
   log: {port: call log answer, name: log/append}
 

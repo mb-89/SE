@@ -9470,6 +9470,70 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.settings.doc/create.1
+  source: se/internal/msg/contracts.cue
+  text: 'settings doc/create: Takes the answer of example "an agent creates the transport matrix": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.settings.doc/create.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.settings.doc/create.2
+  source: se/internal/msg/contracts.cue
+  text: 'settings doc/create: Passes on the refusal of error case "a mark the template does not allow": its cause, expectation and remedy reach the output unchanged (Q5)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.settings.doc/create.2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.settings.doc/get.1
+  source: se/internal/msg/contracts.cue
+  text: 'settings doc/get: Takes the answer of example "the agent reads the matrix": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.settings.doc/get.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.settings.doc/get.2
+  source: se/internal/msg/contracts.cue
+  text: 'settings doc/get: Passes on the refusal of error case "a home a person broke": its cause, expectation and remedy reach the output unchanged (Q5)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.settings.doc/get.2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.settings.doc/move.1
   source: se/internal/msg/contracts.cue
   text: 'settings doc/move: Takes the answer of example "a project whose documents fit": the fake responder gives it; the caller does not fail'
@@ -9480,6 +9544,38 @@
   run:
     args:
       case: CT.settings.doc/move.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.settings.doc/patch.1
+  source: se/internal/msg/contracts.cue
+  text: 'settings doc/patch: Takes the answer of example "an agent fixes a mark on its base": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.settings.doc/patch.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.settings.doc/patch.2
+  source: se/internal/msg/contracts.cue
+  text: 'settings doc/patch: Passes on the refusal of error case "a stale base": its cause, expectation and remedy reach the output unchanged (Q5)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.settings.doc/patch.2
     call: pending
   want:
     result:
