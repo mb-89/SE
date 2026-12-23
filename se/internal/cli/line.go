@@ -155,6 +155,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if err != nil {
 		return refuse(stderr, err), true
 	}
+	if len(ms) == 0 { // a list with nothing in it
+		fmt.Fprintln(stdout, "none")
+	}
 	for _, m := range ms {
 		if v, ok := m.(*msg.Verdict); ok && Warning(v) != "" { // a warning is no result: standard error, exit unchanged (PS3.6 V3)
 			fmt.Fprintln(stderr, "se: "+Warning(v))
@@ -871,6 +874,8 @@ func Show(m msg.Message) string {
 			s += ": " + a.Why
 		}
 		return s + ")"
+	case *msg.Note:
+		return a.ID + ": " + cmp.Or(strings.Join(strings.Fields(a.Text), " "), "its text is not on this machine")
 	case *msg.Verdict: // a refusal and a warning have lines of their own; an allowed act says what it did
 		if a.Allow {
 			return cmp.Or(a.Reason, "done")

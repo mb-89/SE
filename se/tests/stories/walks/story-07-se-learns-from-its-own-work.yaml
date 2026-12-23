@@ -1,0 +1,8 @@
+- person: /se:note writing the examples took longer than the requirement
+- person: which notes are open
+  run: se note list && se status N
+- person: /se:retro
+  agent:
+    - tool: mcp__plugin_se_se__se_retro
+      input: {}
+    - says: The report is in .se/retros/retro-1. Its first page says what to change.

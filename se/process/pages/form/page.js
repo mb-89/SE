@@ -40,6 +40,9 @@
       says.textContent = 'Saved in your downloads.';
     };
     act.addEventListener('click', save);
+    const who = document.getElementById('se-who'), comment = document.getElementById('se-comment');
+    who.addEventListener('input', () => { who.setAttribute('value', who.value); says.textContent = ''; }); // the file holds what the page holds
+    comment.addEventListener('input', () => { comment.textContent = comment.value; says.textContent = ''; });
     document.querySelector('.se-form').addEventListener('input', () => { says.textContent = ''; });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

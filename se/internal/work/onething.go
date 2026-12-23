@@ -59,7 +59,7 @@ func (n Need) Line() string {
 	case !n.known && n.why != "":
 		return "need: not known: " + n.why
 	case !n.known:
-		return "need: not known: SE has no queue of se-flow for this repository"
+		return "need: none known, for this repository has no cards of se-flow"
 	case n.Waiting == 0:
 		l = "need: none"
 	case n.Waiting == 1:

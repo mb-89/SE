@@ -8,6 +8,7 @@ commands:
     purpose: create an SE document from a template, through the write gate
     replaces: ["copy an older document and empty it"]
     help: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it. A template of the form front-matter, such as se-std/item/card, has its fields as the front matter of the file, as a work item has them.
+    by-hand: {free: "a new file is no document of SE yet, and doc get checks each one that it reads"}
     places:
       shell: creates the document from JSON and prints its hash, or the wrong fields
       tool: creates the document; a wrong value is refused with the allowed values
@@ -36,6 +37,7 @@ commands:
     purpose: change an SE document by a JSON Patch, all or nothing
     replaces: ["edit the data of a document by hand"]
     help: Applies a JSON Patch (RFC 6902) - add, remove, replace and test - through the write gate. One wrong operation changes nothing. A test of /_hash with the hash from doc get checks that nobody changed the document since. --state complete moves a draft on once every value is there.
+    by-hand: {refused-by: [docs.by-hand]}
     places:
       shell: applies the patch and prints the new hash, or the wrong fields
       tool: applies the patch; a wrong value is refused with the allowed values
@@ -58,6 +60,7 @@ commands:
     purpose: read an SE document with its hash
     replaces: ["open the file and work out its hash"]
     help: Reads a document through the write gate and gives it with its hash. A home that a person edited to a wrong value is refused with the wrong fields and the last good snapshot. --from reads a page that doc render wrote.
+    by-hand: {free: "it only reads"}
     places:
       shell: prints the document as JSON with its hash
       tool: gives the agent the document and its hash
@@ -74,6 +77,7 @@ commands:
     purpose: write the standalone HTML page of an SE document
     replaces: ["export a document with another program"]
     help: Writes one HTML page that opens from disk with no network, or a Markdown file with --adapter markdown. The page holds the document in a data block, so it reads back to the same document. A part the adapter cannot draw shows as a table of its fields, and the answer names each such part.
+    by-hand: {free: "no page is there before, and a commit takes none (templates.home)"}
     places:
       shell: writes the page and prints its path
       tool: writes the page and gives its path
@@ -96,6 +100,7 @@ commands:
     purpose: trust the code of a template module, by its version and content hash
     replaces: ["write the hash of a module into the settings by hand"]
     help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash). A code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
+    by-hand: {free: "the hash stands in se.yaml, which settings.files guards"}
     places:
       shell: prints the version and the hash to record
     request: doc/trust
@@ -115,6 +120,10 @@ help:
 
 # The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
 sentinel:
+  - name: docs.by-hand
+    help: A document of SE holds its data in one block. se doc patch checks each value and keeps the history; an edit by hand does neither. A document that SE cannot read is free, for only an edit repairs it.
+    expectation: the data of a document of SE changes through se doc patch
+    remedy: se doc patch <document> --patch <JSON Patch>; se doc get <document> gives its data now; its words around the data change with the Edit tool
   - name: templates.home
     help: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
     expectation: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)

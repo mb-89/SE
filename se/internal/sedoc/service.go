@@ -5,6 +5,7 @@ package sedoc
 // the remedy name each wrong field with the allowed values, and detail.errors holds the list.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -502,6 +503,24 @@ func (s *Service) adapterOf(p string) *Adapter {
 		}
 	}
 	return nil
+}
+
+// Patches says whether doc/patch can change the data of the file p: a document with its data in one block, which holds good
+// values. Any other file changes by an edit alone. It writes nothing.
+func (s *Service) Patches(p string) bool {
+	if !strings.HasSuffix(p, ".md") { // before the read: a log can be long
+		return false
+	}
+	b, err := s.Files.Read(p)
+	if err != nil || !bytes.Contains(b, []byte("\n```se:")) {
+		return false
+	}
+	d, err := ReadHome(b)
+	if err != nil {
+		return false
+	}
+	t, err := s.template(d.Template)
+	return err == nil && t.HomeForm != HomeFrontMatter && len(t.Check(d.Instance, d.State)) == 0
 }
 
 // read reads the home at the path given through the gate, and gives its path in the project and its bytes. An edit that a

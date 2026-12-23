@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -117,11 +118,26 @@ func TestGuardFollowsFolders(t *testing.T) {
 	}
 }
 
-// level gives an se.yaml that sets rules of the module: each rule and its level.
-func level(module string, set ...string) string {
-	out := "components:\n  se:\n    config:\n      " + module + ":\n"
-	for i := 0; i < len(set); i += 2 {
-		out += "        guard." + set[i] + ": {value: \"" + set[i+1] + "\", why: a test}\n"
+// loaded gives the manifests built into SE, read once for all the tests here.
+var loaded = sync.OnceValues(func() ([]*resolve.Manifest, error) {
+	fsys, root := resolve.Builtin()
+	return resolve.Load(fsys, root)
+})
+
+// level gives an se.yaml that sets sentinel rules: each rule under the module that brings it, and its level.
+func level(set ...string) string {
+	ms, err := loaded()
+	if err != nil {
+		panic(err)
+	}
+	out := "components:\n  se:\n    config:\n"
+	for _, m := range ms {
+		head := "      " + m.Element + ":\n"
+		for i := 0; i < len(set); i += 2 {
+			if slices.ContainsFunc(m.Sentinel, func(r resolve.Rule) bool { return r.Name == set[i] }) {
+				out, head = out+head+"        guard."+set[i]+": {value: \""+set[i+1]+"\", why: a test}\n", ""
+			}
+		}
 	}
 	return out
 }
@@ -129,7 +145,7 @@ func level(module string, set ...string) string {
 // nested gives an se.yaml with the rules shell.nested, shell.inline-code and shell.long-text off. They refuse a line of
 // sh -c, and a quoted script of more than one line, by themselves (TestNestedShellIsRefusedFirst); off, the line inside is judged.
 func nested() []byte {
-	return []byte(level("process", "shell.nested", "off", "shell.inline-code", "off", "shell.long-text", "off"))
+	return []byte(level("shell.nested", "off", "shell.inline-code", "off", "shell.long-text", "off"))
 }
 
 // kind names a guard's answer for the tests: allow, refuse with its rule, or not built.
@@ -482,7 +498,7 @@ func TestGuardForeignNew(t *testing.T) {
 func guardPushDev(t *testing.T, line, on string, set ...string) (string, cli.Answer) {
 	t.Helper()
 	set = append(set, "git.force-push", "off", "git.push-release", "off", "shell.nested", "off") // they refuse their lines first
-	a := guardProject(t, line, on, level("process", set...), false)
+	a := guardProject(t, line, on, level(set...), false)
 	switch {
 	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push"):
 		return "refuse", a
@@ -496,6 +512,13 @@ func guardPushDev(t *testing.T, line, on string, set ...string) (string, cli.Ans
 
 // guardProject answers the line on the branch on of a project with the settings toml and a remote; flow: se-flow manages it.
 func guardProject(t *testing.T, line, on, toml string, flow bool) cli.Answer {
+	t.Helper()
+	args, _ := json.Marshal(map[string]string{"command": line})
+	return Guard(t, flowProject(t, on, toml, flow), sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+}
+
+// flowProject gives the project of guardProject.
+func flowProject(t *testing.T, on, toml string, flow bool) sio.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte(toml))
@@ -514,10 +537,8 @@ func guardProject(t *testing.T, line, on, toml string, flow bool) cli.Answer {
 			t.Fatal(err)
 		}
 	}
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
-	args, _ := json.Marshal(map[string]string{"command": line})
-	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 }
 
 // devLine is a command line on the branch on; lands says whether it writes the default branch.
@@ -766,7 +787,7 @@ func TestGuardPushRelease(t *testing.T) {
 		{"git push origin HEAD:release", "", "refuse"},
 		{"git push origin stable", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "refuse"},
 		{"git push origin release", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "allow"},
-		{"git push origin release", level("process", "git.push-release", "warn"), "warn"},
+		{"git push origin release", level("git.push-release", "warn"), "warn"},
 	} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 		_ = tree.Seed("se.yaml", []byte(c.toml))
@@ -837,7 +858,7 @@ func TestGuardPushTag(t *testing.T) {
 	} {
 		for _, lvl := range []string{"block", "warn"} {
 			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
-			_ = tree.Seed("se.yaml", []byte(level("process", "git.push-release", lvl, "git.force-push", "off", "git.dev-branch", "off", "git.push-dev", "off", "private.send", "off", "shell.nested", "off")))
+			_ = tree.Seed("se.yaml", []byte(level("git.push-release", lvl, "git.force-push", "off", "git.dev-branch", "off", "git.push-dev", "off", "private.send", "off", "shell.nested", "off")))
 			g := vcs.NewFake(tree)
 			g.Init("main")
 			if _, err := g.CommitAll("first", true); err != nil {

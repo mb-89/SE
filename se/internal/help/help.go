@@ -121,7 +121,7 @@ func Ask(p sio.HubPort, ts Templates, ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	es = append(es, TemplateEntries(ts)...)
+	es = append(append(es, DocumentEntries()...), TemplateEntries(ts)...)
 	sv, err := p.Read(SettingsName)
 	if err != nil {
 		return nil, err
@@ -231,6 +231,9 @@ func nearest(es []Entry, qw []string) []Entry {
 	}
 	var out []Entry
 	for _, e := range es {
+		if e.Kind == "template" { // SE's own items: no command makes one, so a search offers the documents only
+			continue
+		}
 		if n := points(e); n > 0 {
 			score[e.Kind+" "+e.Topic] = n
 			out = append(out, e)

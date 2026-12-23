@@ -68,6 +68,8 @@ const (
 func (u Use) End(with int, flow bool) string {
 	asks := u.Step == "Kickoff" || slices.Contains(u.Tags, "asks") // the person has a real choice there
 	switch {
+	case u.Chapter == 0 && asks && with > 0: // the small process has no chapters: its need and shape are what chapters 1 to 4 decide
+		return EndYes
 	case u.Chapter == 0 || slices.Contains(u.Tags, "package"): // the packages are issues already and keep their own rules
 		return EndGreen
 	case u.Kind == "gate":

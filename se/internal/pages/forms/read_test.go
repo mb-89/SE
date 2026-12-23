@@ -309,7 +309,9 @@ func TestAnItemTakesItsAnswers(t *testing.T) {
 		t.Errorf("%+v\n%s", r, s)
 	}
 	now["title"] = "Another" // neither what the page showed nor what the file holds: somebody else could have written it
-	w.refused(w.filled(w.refOf("requirement"), "docs/req/f1.md", was, now), "", errid.PagesFormChanged)
+	if r := w.read(w.filled(w.refOf("requirement"), "docs/req/f1.md", was, now), ""); r.Saved != 0 || !slices.Contains(places(r), "/title") || w.fields()["title"] != "New" {
+		t.Errorf("%+v: %v", r, w.fields())
+	}
 	w.read(w.filled(w.refOf("requirement"), "", map[string]any{}, aRequirement("F2")), "docs/new.md")
 	if b, _ := w.tree.Read("docs/new.md"); !strings.Contains(string(b), "id: F2") {
 		t.Errorf("no new item: %s", b)
@@ -331,14 +333,52 @@ func TestWrongFormIsRefused(t *testing.T) {
 	}
 }
 
-// PG2.2: nothing is written into a document that changed since the form went out.
-func TestChangedItemIsRefused(t *testing.T) {
+// Story 15: two people fill copies of the same form. The second copy brings what only it changed, a new row too. Where both
+// changed one value, the first stays, and the answer names the place and both values. A comment comes along with its name.
+func TestTheSecondCopyComesInToo(t *testing.T) {
+	w := newWorld(t, nil)
+	good := pugh(t)
+	w.stored(good)
+	copyOf := func(now map[string]any) []byte { return w.filled(ref(t, "pugh"), store, good, now) }
+	w.read(copyOf(set(t, set(t, good, "/title", "From Ann"), "/criteria/0/weight", 5.0)), "")
+	rows := good["criteria"].([]any)
+	last := fmt.Sprintf("/criteria/%d/label", len(rows)-1)
+	page := string(copyOf(set(t, set(t, good, "/title", "From Ben"), last, "Bens label"))) +
+		`<textarea id="se-comment" rows="3">Too slow &amp; too dear.` + "\nBen</textarea><input id=\"se-who\" type=\"text\" value=\"Ben\">"
+	kept, call := "", w.Module.Call
+	w.Module.Call = func(name string, args map[string]any) (msg.Message, error) {
+		if name == notesAdd {
+			kept, _ = args["text"].(string)
+			return &msg.Answer{Text: "noted"}, nil
+		}
+		return call(name, args)
+	}
+	r := w.read([]byte(page), "")
+	if want := store + `: Comment of Ben: "Too slow & too dear. Ben".`; kept != want {
+		t.Errorf("the note %q, want %q", kept, want)
+	}
+	d, _ := w.doc(store).Instance.(map[string]any)
+	if want := set(t, set(t, set(t, good, "/title", "From Ann"), "/criteria/0/weight", 5.0), last, "Bens label"); sedoc.Hash(d) != sedoc.Hash(want) {
+		t.Errorf("the document: %v\nwant %v", d, want)
+	}
+	if !slices.Equal(places(r), []string{"/title"}) || !strings.Contains(r.Problems[0].Text, "From Ann") || !strings.Contains(r.Problems[0].Text, "From Ben") {
+		t.Errorf("%+v; want the title with both values", r.Problems)
+	}
+	if want := `Saved 1 answer in ` + store + `. Comment of Ben: "Too slow & too dear. Ben". It is kept as a note. 1 answer needs a look:`; r.Text() != want {
+		t.Errorf("%q, want %q", r.Text(), want)
+	}
+}
+
+// PG2.2: no answer takes the place of a value that somebody changed since the form went out.
+func TestAChangedValueStays(t *testing.T) {
 	w := newWorld(t, nil)
 	good := pugh(t)
 	w.read(w.filled(ref(t, "pugh"), "", map[string]any{}, good), "decisions/store.md")
 	form := w.filled(ref(t, "pugh"), "decisions/store.md", good, set(t, good, "/title", "Mine"))
 	w.read(w.filled(ref(t, "pugh"), "decisions/store.md", good, set(t, good, "/title", "Theirs")), "")
-	w.refused(form, "", errid.PagesFormChanged)
+	if r := w.read(form, ""); r.Saved != 0 || !slices.Equal(places(r), []string{"/title"}) || w.doc("decisions/store.md").Instance.(map[string]any)["title"] != "Theirs" {
+		t.Errorf("%+v", r)
+	}
 }
 
 // PG2.2: answers that are each right and do not go together write nothing, and are named.

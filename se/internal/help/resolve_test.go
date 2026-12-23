@@ -249,7 +249,11 @@ func TestHelpReadsTheGate(t *testing.T) {
 			ref = "se-std/item@1.0.1"
 		}
 		text := es[i].Text
-		if !strings.HasPrefix(text, "The template ") || !strings.Contains(text, " "+c[0]) || !strings.Contains(text, "Version: "+ref+". Fields: "+c[1]+". ") {
+		says, parents, _ := strings.Cut(c[0], " Parents: ")
+		if parents != "" {
+			parents = " Parents: " + parents
+		}
+		if !strings.HasPrefix(text, "The template ") || !strings.Contains(text, " "+says) || !strings.Contains(text, " A step, a command or a form of SE makes such an item; se doc create makes documents only."+parents) || !strings.Contains(text, "Version: "+ref+". Fields: "+c[1]+". ") {
 			t.Errorf("%s: %q\nwant %q\nand the version %s\nand the fields %s", name, text, c[0], ref, c[1])
 		}
 	}
@@ -258,6 +262,30 @@ func TestHelpReadsTheGate(t *testing.T) {
 	}
 	if a := Answer(append(sample(t), es...), "card template"); !strings.Contains(a.Text, "estimate_min") || !strings.Contains(a.Text, "Parents: Item.") {
 		t.Errorf("se help card template: %q", a.Text)
+	}
+}
+
+// Story 3.1: a search offers the documents that se doc create makes, each with its command, and no template that it refuses.
+func TestASearchOffersWhatSEMakes(t *testing.T) {
+	docs := DocumentEntries()
+	es := append(slices.Clone(docs), TemplateEntries(set(t))...)
+	a := Answer(es, "where do I write a design with its options")
+	if len(a.Lines) == 0 {
+		t.Fatalf("%+v; want documents", a)
+	}
+	for _, l := range a.Lines {
+		if !strings.Contains(l, "(document)") {
+			t.Errorf("the search offers %s", l)
+		}
+	}
+	if a := Answer(es, "pugh document"); !strings.Contains(a.Text, "se doc create pugh <file.md> --instance '{}'") {
+		t.Errorf("%+v", a)
+	}
+	for _, e := range docs {
+		ref := strings.Fields(e.Text[strings.Index(e.Text, "se doc create ")+len("se doc create "):])[0]
+		if _, err := sedoc.Load(std.FS, ref); err != nil {
+			t.Errorf("%s: %v", e.Topic, err)
+		}
 	}
 }
 

@@ -39,7 +39,11 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if len(rd.Hits) > 0 && at.Release != nil {
 		release = at.Release()
 	}
+	_, own := rel(".")
 	for _, h := range rd.Standing(at.VCS, release, at.flow) {
+		if h.Taken != "" && !own && at.scratch(at.Path(h.Taken)) {
+			continue
+		}
 		out = append(out, h.Entry)
 	}
 	if rd.Commits && at.Adds != nil {
@@ -50,8 +54,13 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 			out = append(out, line.Entry{Rule: home, Cause: cause, Remedy: remedy})
 		}
 	}
+	for _, t := range rd.Targets { // a document that goes, or gets another name, keeps its data
+		if p, in := rel(t); in && !a.Words && !slices.Contains(rd.Gone, t) && at.document("", p) {
+			out = append(out, patched(p, p))
+		}
+	}
 	for _, t := range slices.Concat(rd.Targets, rd.Folders) { // git's own changes in the repository stay allowed
-		if x := e.outside(at, at.Path(t)); x != nil {
+		if x := e.outside(at, at.Path(t), slices.Contains(rd.Gone, t)); x != nil {
 			out = append(out, *x)
 		}
 	}
@@ -64,16 +73,29 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	return out
 }
 
+// document says whether se doc patch can change the file p of the SE project at top ("": the project of the call).
+func (p Place) document(top, file string) bool { return p.Document != nil && p.Document(top, file) }
+
+// scratch says whether the absolute path abs is in the temp folder. What an agent made there it may take away, also a whole
+// project of SE; in the project where the session works a removal stays judged.
+func (p Place) scratch(abs string) bool { return p.Files.Within(abs, nil) }
+
+// patched is the entry of a write to the document at the path p, which the refusal calls name.
+func patched(p, name string) line.Entry {
+	return line.Entry{Rule: document, Match: p, Cause: "se doc patch changes the data of a document of SE",
+		Remedy: "se doc patch " + p + " --patch <JSON Patch>; se doc get " + p + " gives its data now; its words around the data change with the Edit tool"}.At(name)
+}
+
 // outside judges a write of the file abs outside the repository; nil: it passes. The repository that holds abs judges
 // it (#2943): an SE project by the same guarded paths, as its own guard does; any other repository lets it through, as
 // a foreign project does (C13). A folder in no repository is allowed in the temp folder, the harness's own folders and
 // the session's working folders. Any other write breaks the rule files.outside (Q16, CR-7 G3).
-func (e *Element) outside(at Place, abs string) *line.Entry {
+func (e *Element) outside(at Place, abs string, gone bool) *line.Entry {
 	if _, err := at.Files.Rel(abs); err == nil || at.Files.Within(abs, at.Harness.Folders(at.Env)) {
 		return nil
 	}
 	if h, ok := at.Files.Holder(abs); ok {
-		return e.held(h)
+		return e.held(at, h, gone)
 	}
 	if at.Files.Within(abs, at.Harness.WorkFolders(at.Env)) {
 		return nil
@@ -86,8 +108,17 @@ func (e *Element) outside(at Place, abs string) *line.Entry {
 
 // held judges a write to the place h in the repository that holds it: nil unless that is an SE project and the place is
 // one of the guarded paths.
-func (e *Element) held(h sio.Holder) *line.Entry {
+func (e *Element) held(at Place, h sio.Holder, gone bool) *line.Entry {
 	x := line.Named(e.writes, path.Clean(h.Path))
+	if x != nil && gone && (x.Edits || at.scratch(path.Join(h.Top, h.Path))) {
+		return nil
+	}
+	if x == nil && h.SE && !gone && at.document(h.Top, h.Path) {
+		y := patched(h.Path, path.Join(h.Top, h.Path))
+		x = &y
+		x.Cause += " (in the SE project " + h.Top + ")"
+		return x
+	}
 	if !h.SE || x == nil {
 		return nil
 	}
@@ -119,16 +150,17 @@ func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []
 // action writes guards it (#2943), so its settings stay the person's; and nothing private goes to a public host (WQ4.4). The
 // folder has no rules of its own, so any other call passes and nothing is logged (C13). A refusal here has no level: no project of the call could set one.
 func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
-	var writes []string
+	var writes, gone []string
 	switch l, sh := line.Of(a); {
 	case sh:
-		writes = line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Targets
+		rd := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil)
+		writes, gone = rd.Targets, rd.Gone
 	case slices.Contains(writeTools(), a.Tool):
 		writes = a.Paths
 	}
 	for _, t := range writes {
 		if h, ok := at.Files.Holder(at.Path(t)); ok {
-			if x := e.held(h); x != nil {
+			if x := e.held(at, h, slices.Contains(gone, t)); x != nil {
 				v := e.refusal(*x, at)
 				v.Override = ""
 				return v

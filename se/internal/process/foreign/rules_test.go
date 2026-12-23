@@ -121,6 +121,28 @@ func TestHistoryStyle(t *testing.T) {
 	}
 }
 
+// Story 4: a word before a colon is no type of a conventional commit, a short history shows no habit, and what the project wrote
+// down comes before what its history shows.
+func TestTheHistoryClaimsNoMoreThanItShows(t *testing.T) {
+	r := seed(t, map[string]string{"CLAUDE.md": "x"})
+	var ms []string
+	for i := range 6 {
+		ms = append(ms, fmt.Sprintf("pump: hours %d", i))
+	}
+	few, err := foreign.Read(r, history(t, r, ms[:3], nil))
+	if err != nil || !strings.Contains(few.Text(), "write a subject as the history does, such as \"pump: hours 2\"") {
+		t.Errorf("three commits show no style: %v\n%s", err, few.Text())
+	}
+	rules, err := foreign.Read(r, history(t, r, ms, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rules.Text(); strings.Contains(got, "type(scope)") ||
+		!strings.Contains(got, "Read and follow CLAUDE.md.\nWhere they say nothing of commits, write a subject as the history does: up to 13 characters, such as \"pump: hours 5\"") {
+		t.Errorf("the text:\n%s", got)
+	}
+}
+
 // A trailer is advice only when a clear majority of the commits that a person made carries it, with a value that a new
 // commit can have too. The counts of obs, obs-html, runme and se-flow are those of their newest 50 commits.
 func TestTrailersOfTheHistory(t *testing.T) {
@@ -177,7 +199,7 @@ func TestPlainHistory(t *testing.T) {
 	if err != nil || rules.Conventional || len(rules.Trailers) > 0 || len(rules.Branches) > 0 {
 		t.Errorf("%+v %v", rules, err)
 	}
-	if want := `Write a commit subject as the history does: up to 11 characters, such as "[T-2] more", "fix: one", "[T-1] rules".`; !strings.Contains(rules.Text(), want) {
+	if want := `Write a commit subject as the history does, such as "[T-2] more", "fix: one", "[T-1] rules".`; !strings.Contains(rules.Text(), want) {
 		t.Errorf("the text:\n%s\nlacks\n%s", rules.Text(), want)
 	}
 }

@@ -34,6 +34,15 @@
             Check: run `go run ./src 200 32` and see `force 16085 N`.
           - R2: It refuses a pressure above what the pump gives.
             Check: run `go run ./src 320 32` and see `320 bar is over the limit of the pump, 300 bar`.
+    - says: |-
+        docs/need.md says what the program does. It gives the force for a pressure and a diameter (R1), and it refuses a pressure above 300 bar (R2). It draws no rig and controls no pump.
+
+        Is that what you need? "yes" is a full reply.
+- person: Yes, that is it.
+  agent:
+    - tool: Bash
+      input:
+        command: se need --decided "the force for a pressure and a diameter, the limit of 300 bar, and no drawing" --yes "Yes, that is it."
     - tool: Write
       input:
         file_path: docs/shape.md
@@ -53,9 +62,15 @@
           - `tests/rig_test.go`: runs the program as a person does (R1, R2).
 
           Test command: `go test ./tests/`
+    - says: |-
+        docs/shape.md says how it works. One command with two numbers prints one line, and the limit in the program is 300 bar: the 200 bar pump has no margin.
+
+        Do I build it so? "yes" is a full reply.
+- person: Yes, build it.
+  agent:
     - tool: Bash
       input:
-        command: se need && se shape
+        command: se shape --decided "one command with two numbers that prints one line, for the 300 bar pump" --yes "Yes, build it."
     - tool: Write
       input:
         file_path: tests/rig_test.go
