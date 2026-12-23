@@ -223,6 +223,13 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			}
 			if m := reqHeading.FindStringSubmatch(l); m != nil && !noID.MatchString(m[2]) && !slices.Contains(record[:], true) &&
 				(listed() || sectionID.MatchString(h[2])) {
+				if m[2] == id { // the title of the page itself: what stands below it is the text of the item
+					if out[item].Title == "" {
+						out[item].Title = plain(m[3])
+					}
+					under[len(m[1])] = id
+					continue
+				}
 				add(m[2], i, m[3])
 				open, level, gap = len(out)-1, len(m[1]), false
 				out[open].Title, under[len(m[1])] = plain(m[3]), m[2]
