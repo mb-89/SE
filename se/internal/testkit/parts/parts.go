@@ -38,8 +38,10 @@ type Kind struct {
 	AtOnce   int
 }
 
-// Kinds are the kinds of parts of the workflow. GitHub gives this account 20 machines at a time.
-var Kinds = []Kind{{Work, "linux", 4, 4}, {Real, "linux", 5, 1}, {Windows, "windows", 7, 1}}
+// kinds gives the kinds of parts of the workflow. GitHub gives this account 20 machines at a time.
+func kinds() []Kind {
+	return []Kind{{Work, "linux", 4, 4}, {Real, "linux", 5, 1}, {Windows, "windows", 7, 1}}
+}
 
 // alsoOnWindows has tests that ask for no real module, but its sockets and locks are the system's own.
 const alsoOnWindows = "internal/io/localdoor"
@@ -92,7 +94,7 @@ func Make(files map[string][]byte, times map[string]float64, windows bool) (Plan
 		return Plan{}, err
 	}
 	p := Plan{Times: times}
-	for _, k := range Kinds {
+	for _, k := range kinds() {
 		if k.Name == Windows && !windows {
 			continue
 		}
