@@ -10,3 +10,4 @@ Start: cc12e4c1d. Each cut has a commit of its own; `git revert` of it brings th
 | Chat settings that come back from the transcript after a restart of the machine (F11, C04 error 4) | 75 | Who loses the chat file, on a new machine in the cloud, types the `/se-config` commands of that chat again. The project settings stay. One acceptance case goes: F11.vb. |
 | The empty lists of findings that a read of the settings handed on (nothing made one since CR-11) | 20 | Nobody. |
 | The calls E2.step and E2.gates, and the second names of api.Newer and api.CheckFormat | 45 | Nobody: no part of SE made these calls. |
+| The warning that a handover written by hand lacks the line Open step, Done or Next (Q5) | 26 | Who writes the note by hand is not told that a line is missing. The note still reaches the next session. |

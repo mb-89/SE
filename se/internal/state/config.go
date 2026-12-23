@@ -406,10 +406,6 @@ func Start(x sio.IO, ev sio.Event) cli.Answer {
 	if herr != nil {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
 	}
-	if no := handoverLacks(handover); handover != "" && len(no) > 0 {
-		a = a.Warn("the last handover does not say all that the next session needs: no "+strings.Join(no, ", no "),
-			"write a line for each into "+handoverPath+", such as \""+no[0]+": <what is so now>\"; a handover has the lines "+strings.Join(handoverParts(), ", "))
-	}
 	return a
 }
 
