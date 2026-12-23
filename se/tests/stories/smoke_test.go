@@ -22,11 +22,11 @@ func shellSmoke() map[string][]string {
 		"bench":                     {},
 		"cfg get":                   {"process.size"},
 		"cfg renew":                 {},
+		"cfg reset":                 {"tests.quiet", "--project"},
 		"cfg set":                   {"tests.quiet", "6", "--project"},
 		"change":                    {"add", "a quieter pump", "--enters", "need"},
 		"check":                     {"--all"},
 		"cockpit":                   {},
-		"config":                    {"show", "process.size"},
 		"doc create":                {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
 		"doc get":                   {"docs/pump.md"},
 		"doc patch":                 {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},
@@ -68,7 +68,7 @@ func shellSmoke() map[string][]string {
 }
 
 // person are the commands whose act a person proves at a terminal (F64.b): here, with none, the refusal is their answer.
-func person() []string { return []string{"cfg set", "cfg renew", "trust"} }
+func person() []string { return []string{"cfg set", "cfg reset", "cfg renew", "trust"} }
 
 // toolSmoke gives the same for each tool of the agent. The agent changes no setting: that refusal is the answer.
 func toolSmoke() map[string]map[string]any {

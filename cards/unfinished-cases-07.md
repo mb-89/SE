@@ -50,6 +50,5 @@ Three belong to an open issue, and two need a new card.
 - **What.** The overhaul proposes commands that nobody ran and rules that never fired, each with its evidence. It never proposes guidance. SE keeps only
   the newest step of a session, so it cannot say which guidance nobody loads. The report says that under "Not checked".
 - **For whom.** A person who pays for each page that an agent loads, and wants to drop what helps nobody.
-- **How big.** Small. SE keeps a count for each page that a step loaded, and the overhaul proposes those with none in 90 days, as it does for
-  commands.
+- **How big.** Small. SE keeps a count for each page that a step loaded. The overhaul proposes those with none in 90 days, as it does for commands.
 - **Proposal.** #2906 leaves this gap open on purpose, and no issue closes it. Write a card for it, beside #3010, which does the same for commands.

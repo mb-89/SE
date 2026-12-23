@@ -3,7 +3,7 @@
 One of the eight cases runs now: an issue leaves the queue while its agent works (`S10.u5.e1`). The cockpit of
 this story is the page of se-flow, for SE serves no page (DEC-U90). I opened that page in a browser, with made-up issues and a stand-in for GitHub. Four lines hold only in part. For the last three, the owner decides how a test may press a button.
 
-One thing to look at: #2593 still waits for a yes to its design, but the flow tool of this branch refuses such a change already
+One thing to look at: #2593 still waits for a yes to its design. The flow tool of this branch refuses such a change already
 (`frozenChange`). So look whether anything of #2593 is left.
 
 ## The queue shows how long each issue waits (S10.u1.e1): new card in se-flow
