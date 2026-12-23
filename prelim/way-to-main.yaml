@@ -4484,8 +4484,8 @@ sentences:
   now: you can "add, remove or reorder" them; the test says that they have no order.
   new: '"add or remove", or a sentence that says what order means.'
 - is: Requirements that no test can check
-  at: F58, Q1, Q22, IF8
-  now: streams, "clearly lower cost", lean code and "speech that people can understand" have no number.
-  new: sentences with a number, or the backlog.
-  also: 'Yours to say: streams or backlog (the flow tool shows their end already, not blessed yet)? Clear win at 80 % of the tokens, clear failure
-    at 150 % (both guessed)? A fixed number of lines for each package? A range of tones beside the speech?'
+  at: Q1, Q22, IF8
+  now: '"clearly lower cost", lean code and "speech that people can understand" have no number.'
+  new: sentences with a number.
+  also: 'Yours to say: a clear win at 80 % of the tokens, a clear failure at 150 % (both guessed)? A fixed number of lines for each package? A
+    range of tones beside the speech? And may a test in the flow tool prove a requirement of SE (F58)?'
