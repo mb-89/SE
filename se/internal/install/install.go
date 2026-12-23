@@ -80,7 +80,8 @@ type component struct {
 type lock struct {
 	Format     string               `json:"format"`
 	SE         string               `json:"se,omitempty"`
-	From       string               `json:"from,omitempty"` // the folder of the RUNME that installed SE (update.go)
+	From       string               `json:"from,omitempty"`   // the folder of the RUNME that installed SE (update.go)
+	Commit     string               `json:"commit,omitempty"` // the commit of that folder then
 	Harnesses  []string             `json:"harnesses,omitempty"`
 	TestedOn   []string             `json:"tested_on,omitempty"`
 	Components map[string]component `json:"components"`
@@ -452,7 +453,11 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		}
 	}
 	s.l.Harnesses = found
-	s.l.From = cmp.Or(s.x.Env["here"], s.l.From)                         // RUNME.cmd says its folder
+	s.l.From = cmp.Or(s.x.Env["here"], s.l.From) // RUNME.cmd says its folder
+	if s.l.Commit = ""; s.x.At != nil && s.l.From != "" {
+		c, _ := s.x.At(s.l.From).VCS.Head("HEAD") // none in a folder that is no clone
+		s.l.Commit = c.ID
+	}
 	err = s.x.Files.Remove(s.x.Install+"/"+UpdatesFile, files.Installer) // of the SE before this one
 	if err := errors.Join(err, s.save()); err != nil {
 		return cli.Fail(errid.InstallWrite, err.Error(), again)

@@ -1,6 +1,7 @@
 package install
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/io/vcs"
 )
 
 // cloned is a machine where RUNME in the clone /c installs SE. sh gives r for each call of RUNME, and keeps its words.
@@ -22,6 +24,13 @@ func cloned(t *testing.T, r *sio.Result) (sio.IO, *[]string) {
 		*ran = append(*ran, strings.Join(args, " "))
 		return *r
 	})
+	g := x.VCS.(*vcs.Fake)
+	err := g.Init("main")
+	if _, e := g.CommitAll("c", true); errors.Join(err, e) != nil {
+		t.Fatal(err, e)
+	}
+	clone := x
+	x.At = func(string) sio.IO { return clone }
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)
 	}
@@ -42,7 +51,9 @@ func TestSEAsksRUNMEWhatIsNew(t *testing.T) {
 		}
 	}
 	look("a new version", news)
-	if want := []string{"/c/RUNME.cmd update --dry-run"}; !slices.Equal(*ran, want) {
+	// The commit is that of the installed SE: somebody may have pulled the clone by hand since then.
+	head, _ := x.VCS.Head("HEAD")
+	if want := []string{"/c/RUNME.cmd update --dry-run " + head.ID}; head.ID == "" || !slices.Equal(*ran, want) {
 		t.Errorf("SE ran sh %q; want %q", *ran, want)
 	}
 	if a, _ := run(x, "", "list"); !strings.HasSuffix(a.Result, "\n"+news) {

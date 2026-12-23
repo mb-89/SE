@@ -26,7 +26,11 @@ func Look(x sio.IO) error {
 	}
 	said := ""
 	if l.From != "" {
-		if r, err := x.Programs.Run("sh", []string{l.From + "/RUNME.cmd", "update", "--dry-run"}, ""); err == nil && r.Exit == 0 {
+		ask := []string{l.From + "/RUNME.cmd", "update", "--dry-run"}
+		if l.Commit != "" { // that clone can be newer than SE: somebody pulled it by hand
+			ask = append(ask, l.Commit)
+		}
+		if r, err := x.Programs.Run("sh", ask, ""); err == nil && r.Exit == 0 {
 			said = r.Stdout
 		}
 	}
