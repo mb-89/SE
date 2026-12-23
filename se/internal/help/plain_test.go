@@ -31,6 +31,8 @@ func TestPlainQuestionsHaveAnAnswer(t *testing.T) {
 		"where is the call listener": "call listener",
 		"house rules":                "house rules",
 		"how do I remove SE?":        "remove SE",
+		"review copy":                "review copy",
+		"how do I export my design for a review as a copy": "review copy",
 	} {
 		if a := Answer(es, q); a.Link != "se help "+topic {
 			t.Errorf("%s: %q %q %v; want the entry %s", q, a.Link, a.Text, a.Lines, topic)
