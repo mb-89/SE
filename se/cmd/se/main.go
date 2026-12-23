@@ -59,7 +59,7 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
 	}
-	mem := files.NewMemory()
+	mem := newMemory(env)
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	x := modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now()))
 	code := 0
@@ -80,6 +80,20 @@ func main() {
 		_ = g.Close()
 	}
 	os.Exit(code)
+}
+
+// newMemory gives the memory of this process. It keeps what git said, for the next process (vcs.Keep): in the state folder,
+// or for a test or development hub in the folder of that one.
+func newMemory(env map[string]string) *files.Memory {
+	mem := files.NewMemory()
+	dir, err := filepath.Join(env[hub.DirEnv], "git"), error(nil)
+	if env[hub.DirEnv] == "" {
+		dir, err = statedir.Root(osdoor.Real{}, "git")
+	}
+	if err == nil {
+		vcs.Keep(mem, dir)
+	}
+	return mem
 }
 
 // follow keeps the MCP server of an open session the one of the installed SE (mcp.Follow).

@@ -6,6 +6,7 @@ import (
 	agentpart "se/internal/agent/part"
 	"se/internal/app"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	clockpart "se/internal/io/clock/part"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
@@ -23,7 +24,9 @@ import (
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name. door is the socket
 // of the local door that the hub holds.
 func hostParts(door *localdoor.Socket) map[string]module.Part {
-	keeps := remembers(files.NewMemory())
+	mem := newMemory(environ())
+	vcs.Tidy(mem, clock.Real{}.Now())
+	keeps := remembers(mem)
 	parts := map[string]module.Part{"agent": agentpart.Run(agentCommands(), door), "checks": part.Run, "help": answers(helpAnswers()), "install": func(h module.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedoc.Run,
 		"settings": settingsPart, "shell": answers(app.Answerers()...), "vc": vcPart, "work": work.Run}
