@@ -738,9 +738,73 @@ button.t-box { cursor: pointer; }
   dialog { padding: 14px 14px; width: calc(100% - 16px); }
   #menu .menu-body { min-width: 0; width: min(300px, calc(100vw - 24px)); }
 }
+#statistics { max-width: 720px; margin: 0 auto; }
+#statistics .names:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 8px 0; }
+#statistics button { font: inherit; font-size: 14px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); cursor: pointer; overflow-wrap: anywhere; }
+#statistics .names button[aria-pressed="true"] { border-color: var(--accent); }
+#statistics button:disabled { opacity: .5; cursor: default; }
+#statistics .bar { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 8px 0; color: var(--muted); font-size: 14px; }
+#statistics .when { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.chart { --s1: var(--accent); --s2: var(--ok); margin: 24px 0; text-align: center; }
+.chart figcaption { font-weight: 600; }
+.chart-read { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; margin: 2px 0 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.chart-day { color: var(--muted); }
+.chart .key { display: inline-block; width: 14px; height: 0; margin-right: 6px; border-top: 3px solid var(--s1); vertical-align: middle; }
+.chart .key.s2 { border-color: var(--s2); }
+.chart svg { display: block; touch-action: pan-y; }
+.chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.chart text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .cross { stroke: var(--muted); stroke-width: 1; }
+.chart path { fill: none; stroke: var(--s1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart path.s2 { stroke: var(--s2); }
+.chart circle { fill: var(--s1); stroke: var(--bg); stroke-width: 2; }
+.chart circle.s2 { fill: var(--s2); }
+.arrive { margin: 16px 0 0; text-align: center; font-size: 26px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+.arrive small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.arrive.old { color: var(--muted); }
+#statistics .due { display: block; margin: 2px auto 0; padding: 4px 12px; border: 0; background: none; color: var(--bad); font-size: 15px; font-weight: 600; }
+.due svg { width: 16px; height: 16px; vertical-align: -2px; margin-right: 6px; fill: currentColor; }
+.pace { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 12px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+.pace b { display: block; font-size: 22px; line-height: 1.2; color: var(--fg); font-variant-numeric: tabular-nums; }
+.pace + .chart { margin-top: 16px; }
+.chart .key.box { height: 10px; width: 10px; border: 0; border-radius: 2px; vertical-align: -1px; }
+.chart .key.new, .chart rect.new { background: var(--muted); fill: var(--muted); }
+.chart .key.finished, .chart rect.finished { background: var(--ok); fill: var(--ok); }
+.chart .key.box.dropped { border: 1px solid var(--muted); }
+.chart rect.dropped { fill: none; stroke: var(--muted); stroke-width: 1; }
+.chart figcaption .chart-day { margin-left: 8px; font-weight: 400; }
+.chart-read.cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; font-size: 13px; color: var(--muted); }
+.chart-read.cols b { display: block; font-size: 15px; color: var(--fg); }
+.chart-read.cols .key { margin-right: 5px; }
+.stats { border-top: 1px solid var(--line); font-size: 15px; }
+.stats > * { border-bottom: 1px solid var(--line); }
+#statistics .stats .row { display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(64px, auto) 14px; align-items: center; gap: 0 10px; width: 100%; min-height: 48px; margin: 0; padding: 6px 2px; border-radius: 0; text-align: left; font-size: 15px; cursor: pointer; list-style: none; }
+#statistics .stats button.row { border: 0; border-bottom: 1px solid var(--line); background: none; }
+.stats a.row { color: inherit; text-decoration: none; }
+.stats button.row > span, .stats a.row > span { grid-column: 1 / 3; }
+.stats .row::-webkit-details-marker { display: none; }
+.stats .row b { grid-column: 3; text-align: right; font-variant-numeric: tabular-nums; }
+.stats .row::after { content: "\203A"; grid-column: 4; color: var(--muted); font-size: 18px; line-height: 1; text-align: center; }
+.stats .row.still::after { content: none; }
+#statistics .stats .row.still { cursor: default; }
+.stats .row:focus-visible, #statistics .due:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.stats details > .row::after { transform: rotate(90deg); }
+.stats details[open] > .row::after { transform: rotate(-90deg); }
+.stats .spark { grid-column: 2; grid-row: 1; display: block; width: 84px; height: 28px; }
+.spark path { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.spark circle { fill: var(--accent); }
+.stats .over b { color: var(--bad); }
+.stats .chart { margin: 4px 0 12px; }
+.stats .chart figcaption { display: none; }
+.stats .more { margin: 0 0 14px; padding: 0; list-style: none; font-size: 14px; }
+.stats .more li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 2px; }
+.stats .more li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.stats .more a { color: var(--accent); }
+.stats .more span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 </style>
-<meta name="flow-built" content="2026-12-23T13:07:53Z">
-<script type="application/json" id="flow-manifest">{"name":"se-flow","version":"0.1.0","build":"fe0590b3b5","loader":1,"serve":{"run":["node","\u003cfile>","serve"],"protocol":"json-lines","request":{"id":"any","cmd":"string","args":["string"],"stdin":"string, optional"},"answer":{"id":"the request's","ok":"boolean","exit":"number","answer":"the --json answer","text":"the text answer","error":"the refusal"}},"commands":[{"name":"how","usage":"how \u003crole>","who":"everyone","says":"The role's steps, from this definition: what the dispatcher, the integrator, a worker or the person does.","json":true},{"name":"template","usage":"template \u003ckind>","who":"person, agent","says":"The template to fill, before any writing.","json":true},{"name":"new","usage":"new \u003ckind> \u003cfile>","who":"person, agent","says":"Checks it like the page form; refused with every missing field at once. With attach, puts a find on an open issue that it fits instead.","json":true},{"name":"pull","usage":"pull --as \u003crole>","who":"person, agent, runner","says":"The next issue for that role and the chapters to deliver, or why there is none. For a review: its questions to the person first, then the choices the worker made.","json":true},{"name":"waiting","usage":"waiting","who":"person, dispatcher, integrator","says":"What waits for the person, most valuable first: each issue's questions, then the choices the worker made. It only lists; the answers are the person's.","json":true},{"name":"claim","usage":"claim \u003cissue>","who":"agent","says":"A worker session claims its issue once it runs: the act pull, as the runner's claim makes it. One that loses its claim ends.","json":true},{"name":"release","usage":"release \u003cissue>","who":"agent, integrator, person","says":"Ends a claim the tool cannot judge: your own when you stop, or with --owner that of a session you know has ended. A claim of a run that lives stays.","json":true},{"name":"end-dead-claims","usage":"end-dead-claims","who":"integrator, person","says":"One look at the claims: ends those of runs that GitHub says have ended, so their issues go back to the queue, and names those it cannot judge, such as a session's.","json":true},{"name":"round","usage":"round","who":"integrator","says":"One round of the integrator: ends the claims of runs and sessions that have ended, starts the merge of blessed outputs, decides for each ready issue between a run, the batch and a session, starts the runs, and answers with what only a session can do: the workers to start, the sessions to look at, and what to tell the person.","json":true},{"name":"calls","usage":"calls","who":"person, agent","says":"Which door of this machine (the commands, the server of an agent, a job) asked GitHub how often in the last hour, how many of the calls cost nothing, and what is left of GitHub's hour.","json":true},{"name":"propose","usage":"propose","who":"integrator","says":"What to start now: for each issue a worker may pull, a session (it may need a person), the batch (a design that is not urgent) or either box, and the starts that follow. Above review_ceiling it holds the new designs back, says so in review.why, and names what to do instead; --lift leaves the mark out for one run, when the person asks for it.","json":true},{"name":"start","usage":"start","who":"integrator","says":"Start the runner for one issue with an ask, and watch it until it runs or start_check_min passes: started, or why not.","json":true},{"name":"close","usage":"close \u003cissue>","who":"integrator","says":"Closes an issue that has the person's yes and whose work the base holds already, with the proof: a commit of the base and its files.","json":true},{"name":"look","usage":"look \u003cissue>","who":"agent","says":"The second look at a design that says a person would notice nothing: gives the design and what a person sees; with found, writes its word: nothing, seen (the person would notice it), or fix (wrong or weak, and nobody would see it).","json":true},{"name":"retro","usage":"retro","who":"person, dispatcher","says":"How many designs and builds went in by the rule, and which of them the person changed afterwards, with the kind of decision.","json":true},{"name":"watch","usage":"watch","who":"integrator","says":"The state of a run of the runner, by its id or its ask: queued, starting, started, or how it ended (claim-lost, api-closed, sign-in-refused, budget-out, released, stopped, no-sign-in, done).","json":true},{"name":"push","usage":"push \u003cissue> \u003cfile>","who":"person, agent, runner","says":"Checks the chapters of the target state; refused with every gap, and with every point of a refused hand-in or of the issue before that is gone without an answer. A refused push leaves its points on the issue.","json":true},{"name":"bless","usage":"bless \u003cissue>","who":"person","says":"Blesses what waits for the person; with --text, with changes. The comment is the record.","json":true},{"name":"send-back","usage":"send-back \u003cissue>","who":"person","says":"Sends back what waits for the person, with --text and the reason.","json":true},{"name":"park","usage":"park \u003cissue>","who":"person","says":"Parks an issue that waits for the person, or unparks it with --off.","json":true},{"name":"urgent","usage":"urgent \u003cissue>","who":"person","says":"Marks an issue urgent, or takes the mark off with --off.","json":true},{"name":"gate","usage":"gate --event \u003cfile>","who":"tool","says":"The gate on writes from outside: undoes a write on an issue that fails its template, and says why.","json":false},{"name":"moves","usage":"moves \u003cissue>","who":"everyone","says":"Where the issue stands, the moves open from there, and who may make each.","json":true},{"name":"help","usage":"help \u003cissue>","who":"everyone","says":"Which filter or key keeps the issue from being pulled now. Without an issue: every command.","json":true},{"name":"settings","usage":"settings","who":"everyone","says":"The settings and where each value comes from: the default or the project's own section.","json":true},{"name":"check","usage":"check \u003cfile>","who":"person, agent, runner","says":"The page's own checks on an issue, before anyone writes it; every problem at once.","json":true},{"name":"flow","usage":"flow","who":"everyone","says":"This definition, as JSON.","json":true},{"name":"run","usage":"run","who":"runner","says":"One run of the runner for one issue (--card): the claim, the sign-in, the agent's acknowledgement, the work, the hand-in. --dry-run says whether it would take the issue and writes nothing. --stage watchdog ends the claims whose owner has ended, and names the ones it cannot judge.","json":true},{"name":"sweep","usage":"sweep","who":"runner","says":"The issues that are not urgent, in one batch at half the price; each answer is checked, and pushed as soon as it passes. --resume goes on with a sweep that ended before its issues did.","json":true},{"name":"setup","usage":"setup","who":"person","says":"Walks you through putting the runner into a project: the workflows, the labels, the Claude sign-in, the switch. --write writes what it names; --sign-in yes or no says whether the project has a Claude sign-in, where setup cannot read it.","json":true},{"name":"platform","usage":"platform","who":"everyone","says":"Looks at each assumption about Claude Code, the Claude API and GitHub: holds, broken or not probed, with what to do. No session, no model call. It ends with an error when one is broken; --strict also when a probe could not run.","json":true},{"name":"manifest","usage":"manifest","who":"tool","says":"The file's manifest, as the loader contract asks: its name, version, commands and the serve protocol.","json":true},{"name":"serve","usage":"serve","who":"tool","says":"Answers requests as JSON lines on standard input and output, one request per line, with the same answers as --json. A project's loader runs it.","json":false},{"name":"mcp","usage":"mcp","who":"tool","says":"The tool as an MCP server on standard input and output: a project's .mcp.json names it, and its agents call the commands as tools. The person's acts are no tools there.","json":false}]}</script>
+<meta name="flow-built" content="2026-12-23T19:13:57Z">
+<script type="application/json" id="flow-manifest">{"name":"se-flow","version":"0.1.0","build":"2370121d75","loader":1,"serve":{"run":["node","\u003cfile>","serve"],"protocol":"json-lines","request":{"id":"any","cmd":"string","args":["string"],"stdin":"string, optional"},"answer":{"id":"the request's","ok":"boolean","exit":"number","answer":"the --json answer","text":"the text answer","error":"the refusal"}},"commands":[{"name":"how","usage":"how \u003crole>","who":"everyone","says":"The role's steps, from this definition: what the dispatcher, the integrator, a worker or the person does.","json":true},{"name":"template","usage":"template \u003ckind>","who":"person, agent","says":"The template to fill, before any writing.","json":true},{"name":"new","usage":"new \u003ckind> \u003cfile>","who":"person, agent","says":"Checks it like the page form; refused with every missing field at once. With attach, puts a find on an open issue that it fits instead.","json":true},{"name":"pull","usage":"pull --as \u003crole>","who":"person, agent, runner","says":"The next issue for that role and the chapters to deliver, or why there is none. For a review: its questions to the person first, then the choices the worker made.","json":true},{"name":"waiting","usage":"waiting","who":"person, dispatcher, integrator","says":"What waits for the person, most valuable first: each issue's questions, then the choices the worker made. It only lists; the answers are the person's.","json":true},{"name":"claim","usage":"claim \u003cissue>","who":"agent","says":"A worker session claims its issue once it runs: the act pull, as the runner's claim makes it. One that loses its claim ends.","json":true},{"name":"release","usage":"release \u003cissue>","who":"agent, integrator, person","says":"Ends a claim the tool cannot judge: your own when you stop, or with --owner that of a session you know has ended. A claim of a run that lives stays.","json":true},{"name":"end-dead-claims","usage":"end-dead-claims","who":"integrator, person","says":"One look at the claims: ends those of runs that GitHub says have ended, so their issues go back to the queue, and names those it cannot judge, such as a session's.","json":true},{"name":"round","usage":"round","who":"integrator","says":"One round of the integrator: ends the claims of runs and sessions that have ended, starts the merge of blessed outputs, decides for each ready issue between a run, the batch and a session, starts the runs, and answers with what only a session can do: the workers to start, the sessions to look at, and what to tell the person.","json":true},{"name":"calls","usage":"calls","who":"person, agent","says":"Which door of this machine (the commands, the server of an agent, a job) asked GitHub how often in the last hour, how many of the calls cost nothing, and what is left of GitHub's hour.","json":true},{"name":"propose","usage":"propose","who":"integrator","says":"What to start now: for each issue a worker may pull, a session (it may need a person), the batch (a design that is not urgent) or either box, and the starts that follow. Above review_ceiling it holds the new designs back, says so in review.why, and names what to do instead; --lift leaves the mark out for one run, when the person asks for it.","json":true},{"name":"start","usage":"start","who":"integrator","says":"Start the runner for one issue with an ask, and watch it until it runs or start_check_min passes: started, or why not.","json":true},{"name":"close","usage":"close \u003cissue>","who":"integrator","says":"Closes an issue that has the person's yes and whose work the base holds already, with the proof: a commit of the base and its files.","json":true},{"name":"look","usage":"look \u003cissue>","who":"agent","says":"The second look at a design that says a person would notice nothing: gives the design and what a person sees; with found, writes its word: nothing, seen (the person would notice it), or fix (wrong or weak, and nobody would see it).","json":true},{"name":"retro","usage":"retro","who":"person, dispatcher","says":"How many designs and builds went in by the rule, and which of them the person changed afterwards, with the kind of decision.","json":true},{"name":"watch","usage":"watch","who":"integrator","says":"The state of a run of the runner, by its id or its ask: queued, starting, started, or how it ended (claim-lost, api-closed, sign-in-refused, budget-out, released, stopped, no-sign-in, done).","json":true},{"name":"push","usage":"push \u003cissue> \u003cfile>","who":"person, agent, runner","says":"Checks the chapters of the target state; refused with every gap, and with every point of a refused hand-in or of the issue before that is gone without an answer. A refused push leaves its points on the issue.","json":true},{"name":"bless","usage":"bless \u003cissue>","who":"person","says":"Blesses what waits for the person; with --text, with changes. The comment is the record.","json":true},{"name":"send-back","usage":"send-back \u003cissue>","who":"person","says":"Sends back what waits for the person, with --text and the reason.","json":true},{"name":"park","usage":"park \u003cissue>","who":"person","says":"Parks an issue that waits for the person, or unparks it with --off.","json":true},{"name":"urgent","usage":"urgent \u003cissue>","who":"person","says":"Marks an issue urgent, or takes the mark off with --off.","json":true},{"name":"gate","usage":"gate --event \u003cfile>","who":"tool","says":"The gate on writes from outside: undoes a write on an issue that fails its template, and says why.","json":false},{"name":"moves","usage":"moves \u003cissue>","who":"everyone","says":"Where the issue stands, the moves open from there, and who may make each.","json":true},{"name":"help","usage":"help \u003cissue>","who":"everyone","says":"Which filter or key keeps the issue from being pulled now. Without an issue: every command.","json":true},{"name":"settings","usage":"settings","who":"everyone","says":"The settings and where each value comes from: the default or the project's own section.","json":true},{"name":"check","usage":"check \u003cfile>","who":"person, agent, runner","says":"The page's own checks on an issue, before anyone writes it; every problem at once.","json":true},{"name":"flow","usage":"flow","who":"everyone","says":"This definition, as JSON.","json":true},{"name":"run","usage":"run","who":"runner","says":"One run of the runner for one issue (--card): the claim, the sign-in, the agent's acknowledgement, the work, the hand-in. --dry-run says whether it would take the issue and writes nothing. --stage watchdog ends the claims whose owner has ended, and names the ones it cannot judge.","json":true},{"name":"sweep","usage":"sweep","who":"runner","says":"The issues that are not urgent, in one batch at half the price; each answer is checked, and pushed as soon as it passes. --resume goes on with a sweep that ended before its issues did.","json":true},{"name":"setup","usage":"setup","who":"person","says":"Walks you through putting the runner into a project: the workflows, the labels, the Claude sign-in, the switch. --write writes what it names; --sign-in yes or no says whether the project has a Claude sign-in, where setup cannot read it.","json":true},{"name":"platform","usage":"platform","who":"everyone","says":"Looks at each assumption about Claude Code, the Claude API and GitHub: holds, broken or not probed, with what to do. No session, no model call. It ends with an error when one is broken; --strict also when a probe could not run.","json":true},{"name":"manifest","usage":"manifest","who":"tool","says":"The file's manifest, as the loader contract asks: its name, version, commands and the serve protocol.","json":true},{"name":"serve","usage":"serve","who":"tool","says":"Answers requests as JSON lines on standard input and output, one request per line, with the same answers as --json. A project's loader runs it.","json":false},{"name":"mcp","usage":"mcp","who":"tool","says":"The tool as an MCP server on standard input and output: a project's .mcp.json names it, and its agents call the commands as tools. The person's acts are no tools there.","json":false}]}</script>
 <script>document.addEventListener('DOMContentLoaded',function(){var s='*'+'/';var c=[].slice.call(document.childNodes).reverse().filter(function(n){return n.nodeType===8&&n.data.indexOf(s)===0;})[0];if(c)(new Function(c.data.slice(2)))();});</script>
 </head>
 <body data-conn="idle" data-polls="0">
@@ -770,6 +834,7 @@ button.t-box { cursor: pointer; }
   <button type="button" role="tab" data-tab="mvp" aria-selected="true">MVP</button>
   <button type="button" role="tab" data-tab="queues" aria-selected="false">List</button>
   <button type="button" role="tab" data-tab="plan" aria-selected="false">Plan</button>
+  <button type="button" role="tab" data-tab="statistics" aria-selected="false">Statistics</button>
 </nav>
 <main>
   <div id="banner" role="status"></div>
@@ -809,6 +874,7 @@ button.t-box { cursor: pointer; }
     </div>
     <div class="plan-list" id="plan-list"></div>
   </div>
+  <div id="statistics" hidden></div>
 </main>
 
 <dialog id="help" aria-labelledby="help-title">
@@ -839,8 +905,8 @@ button.t-box { cursor: pointer; }
       <li><b>Resource owner:</b> the owner of the project repository.</li>
       <li><b>Repository access:</b> <b>All repositories</b>, or <b>Only select repositories</b> and then the project
           repository. Fewer repositories limit the harm if the token leaks.</li>
-      <li><b>Repository permissions:</b> set <b>Issues</b> to <b>Read and write</b>, and give it no more.
-          <b>Metadata</b> is <b>Read-only</b>; GitHub sets it for you. The page reads a repository's files (the
+      <li><b>Repository permissions:</b> set <b>Issues</b> to <b>Read and write</b>, and give it no more; only for the check time of a
+          private repository also <b>Actions</b> to <b>Read-only</b>. <b>Metadata</b> is <b>Read-only</b>; GitHub sets it for you. The page reads a repository's files (the
           estimate calibration) only where the repository is public or a token can read them; without them, the
           times are not calibrated.</li>
       <li><b>Account permissions:</b> none. "Issue fields" and "Issue types" are not needed.</li>
@@ -1971,7 +2037,7 @@ module.exports = { add, sum, rateOf, plus, HOUR };
 // Shared: runs in node and in the browser.
 //
 // { number, title, body, labels, open, state, marks: { parked, urgent, withPerson }, blockedBy, blocking,
-//   milestone, updatedAt }, with `repo` and `ref` (src/ref.js). blockedBy, blocking and milestone hold refs
+//   milestone, updatedAt, createdAt }, with `repo` and `ref` (src/ref.js). blockedBy, blocking and milestone hold refs
 // `owner/name#n` (card #12). Beside the shape, what the engine and pull read from the issue:
 // kind ('card' | 'milestone' | 'issue'), trusted, claimed, suspect, size, commentCount, and from the comments once
 // read: comments, answer, sentBack, stopped (null while not read).
@@ -2082,6 +2148,7 @@ function fromIssue(issue, more) {
     opens: issue.issue_dependencies_summary ? issue.issue_dependencies_summary.blocking || 0 : null,
     milestone: null,
     updatedAt: issue.updated_at || null,
+    createdAt: issue.created_at || null,
     kind: has(gh.card) ? 'card' : isMilestone ? 'milestone' : 'issue',
     trusted: trusted(issue),
     claimed: has(gh.claim),
@@ -2357,12 +2424,24 @@ const answers = require('../answers.js');
 const bless = require('../template/bless.js');
 const checks = require('../template/checks.js');
 const project = require('../node/project.js');
+const { moved } = require('../moved.js');
 const { client } = require('../node/github-write.js');
 const { CARD } = require('../node/cli-args.js');
 
 const refuse = (cause, expected, remedy) => new Error(`${cause}; expected ${expected}; remedy: ${remedy}`);
 
+// Gives the files that count by a move alone. Refuses where none of the files is the work of the card: in its `where`, or at the place to which such a file was moved since.
+async function mustBeIts(request, card, files, base) {
+  const where = checks.listOf(checks.workItem(card.body).front.where || []).map(String);
+  const its = (places) => files.some((f) => checks.inWhere(f, places));
+  if (!where.length || its(where)) return [];
+  const now = await moved(request, where, { base, since: card.createdAt });
+  if (!its(now)) throw refuse(`none of the files is in the card's where (${where.join(', ')})${now.length ? `, which GitHub sees moved to ${now.slice(0, 5).join(', ')}` : ''}`, 'at least one that is', 'look whether it is the work of another card');
+  return files.filter((f) => checks.inWhere(f, now));
+}
+
 module.exports = {
+  mustBeIts,
   name: 'close',
   tool: {
     writes: 'a comment with the proof, and the closing of the card',
@@ -2390,10 +2469,9 @@ module.exports = {
     const its = (commit.files || []).map((f) => f.filename);
     const not = files.filter((f) => !its.includes(f));
     if (not.length) throw refuse(`${a.commit} does not change ${not.join(', ')}`, `files of ${its.slice(0, 10).join(', ') || 'it, and it changes none'}`, 'name files that it changes');
-    const where = checks.listOf(checks.workItem(card.body).front.where || []).map(String);
-    if (where.length && !files.some((f) => checks.inWhere(f, where))) throw refuse(`none of the files is in the card's where (${where.join(', ')})`, 'at least one that is', 'look whether it is the work of another card');
+    const now = await mustBeIts(request, card, files, base);
     const by = act.ownerHere() || 'hand';
-    const text = `Closed by ${by}: its work is in \`${base}\` already. The proof: commit ${commit.sha.slice(0, 7)} changes ${files.map((f) => `\`${f}\``).join(', ')}. The person's yes to the output stands.`;
+    const text = `Closed by ${by}: its work is in \`${base}\` already. The proof: commit ${commit.sha.slice(0, 7)} changes ${files.map((f) => `\`${f}\``).join(', ')}.${now.length ? ` GitHub sees ${now.map((f) => `\`${f}\``).join(', ')} as moved from a file that the card names.` : ''} The person's yes to the output stands.`;
     const out = await act.run(n, 'merge', { text, dry: a['dry-run'] }, { repoName: a.repo });
     return act.report(out, a.json, 'Closed');
   },
@@ -4511,6 +4589,61 @@ function higher(model) {
 }
 
 module.exports = { TIERS, frontValue, tierOf, modelOf, modelFor, higher, modelLabel, prefixOf, ORDER };
+
+},
+"./moved.js": function (module, exports, require) {
+// Where the files of a card are today (SPEC R5.o). A card names its files in `where`, and its text stays as the person blessed it. A file that was
+// moved since then has another name, and Git knows it: GitHub names the old one beside the new one in the commit that moved it. So this
+// needs no history here: the checkout of a cloud session has only the last commits.
+// Shared: no node built-ins.
+'use strict';
+
+const HOPS = 5;                   // how often one file is followed
+const MOST = 40;                  // the most places that one card asks for
+const FILES = 300;                // the files that GitHub names of a commit at once
+const plain = (path) => String(path).replace(/^\.\//, '').replace(/\/$/, '');
+
+// What GitHub said of a commit, by the request function: a commit never changes, and the cards of one look ask for the same ones.
+const said = new WeakMap();
+function filesOf(request, sha, page) {
+  if (!said.has(request)) said.set(request, new Map());
+  const by = said.get(request), key = `commits/${sha}?page=${page}`;
+  if (!by.has(key)) by.set(key, request('GET', key).then((c) => c.files || [], (e) => { by.delete(key); throw e; }));
+  return by.get(key);
+}
+
+// The commit's moves out of `path`, a file or a folder: the new names.
+async function outOf(request, sha, path) {
+  const out = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const files = await filesOf(request, sha, page);
+    out.push(...files.filter((f) => f.status === 'renamed' && (f.previous_filename === path || f.previous_filename.startsWith(`${path}/`))).map((f) => f.filename));
+    if (files.length < FILES) break;
+  }
+  return out;
+}
+
+// The new names of these places (files or folders) in `base`, moved after the time `since`; [] where nothing was moved. The newest commit that
+// touched a name is the one that moved it away, or it was not moved. GitHub calls a file moved by its likeness, so a new file that looks like a deleted one counts too.
+// there(path): whether the base has the file, where the caller knows it: such a name is not followed further.
+async function moved(request, places, { base, since, there = () => false }) {
+  const found = new Set(), asked = new Set();
+  let next = places.map(plain);
+  for (let hop = 0; hop < HOPS && next.length; hop += 1) {
+    const now = [];
+    for (const path of next) {
+      if (!path || asked.has(path) || asked.size >= MOST) continue;
+      asked.add(path);
+      const [last] = await request('GET', `commits?sha=${encodeURIComponent(base)}&path=${encodeURIComponent(path)}&since=${encodeURIComponent(since)}&per_page=1`);
+      if (last) now.push(...await outOf(request, last.sha, path));
+    }
+    for (const f of now) found.add(f);
+    next = now.filter((f) => !there(f));
+  }
+  return [...found];
+}
+
+module.exports = { moved, plain };
 
 },
 "./node/act.js": function (module, exports, require) {
@@ -8129,6 +8262,7 @@ const project = require('../project.js');
 const checks = require('../../template/checks.js');
 const { in_way: IN_WAY } = require('../../template/work-item.js');
 const held = require('./held.js');
+const { moved, plain: placed } = require('../../moved.js');
 const { trailers } = require('../../release-note.js');
 const { narrowed, groupOf } = require('../../design-rule.js');
 const { FILE } = require('../../manifest.js');
@@ -8286,7 +8420,13 @@ async function inBase(ctx, card, branch, commit) {
   const how = (x) => `its pull request #${x.number} was merged on ${String(x.merged_at).slice(0, 10)}`;
   if (same) return word(held.landed(run, base, same.merge_commit_sha, same.number, how(same)), true);
   const id = acts.idOf(card);
-  const said = held.named(run, base, { number: card.number, id: /[a-z]/i.test(id) ? id : '', where: whereOf(card) });
+  const named = (where) => held.named(run, base, { number: card.number, id: /[a-z]/i.test(id) ? id : '', where });
+  let said = named(whereOf(card));
+  // A file that is not in the base any more may have another name today. Where no commit names the card, that changes nothing.
+  const there = (f) => { try { run(['cat-file', '-e', `${base}:${placed(f)}`]); return true; } catch (e) { if (e.fault) throw e; return false; } };
+  const missing = !said || said.held ? [] : whereOf(card).filter((f) => !there(f));
+  const now = missing.length ? await moved(ctx.request, missing, { base: ctx.settings.runner_base, since: card.createdAt, there }) : [];
+  if (now.length) said = named(whereOf(card).concat(now));
   // While the branch is there it may simply be new work, and the words be about something else.
   if (!gone) return said && said.held ? { ...word(said), held: false, sure: false } : null;
   if (said && (said.held || said.out)) return word(said, false);
@@ -11249,6 +11389,118 @@ function boot() {
 module.exports = { boot };
 
 },
+"./page/chart.js": function (module, exports, require) {
+// A chart of numbers over days, as SVG in the page's own colours (SPEC R5.e). It has the width of its box, so its text is never scaled.
+// Under the title stand the numbers of the last day that has some, and where the days go on after it, that they end there. Under a finger,
+// the mouse or the arrow keys stand those of that day.
+'use strict';
+const HEIGHT = 200, STRIP = 100, TOP = 8, BOTTOM = 24, LEFT = 48, RIGHT = 10;
+
+const svg = (tag, attrs, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
+
+// The steps of the axis of numbers, from 0 to the first one at or over `max`: three to five clean ones, and whole numbers.
+function ticks(max) {
+  const raw = Math.max(max, 1) / 4, ten = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].map((n) => n * ten).find((n) => n >= raw && Number.isInteger(n)) || 1);
+  return Array.from({ length: Math.ceil(Math.max(max, 1) / step) + 1 }, (_, i) => i * step);
+}
+const short = (n, top) => (top < 10000 || !n ? n.toLocaleString() : n >= 1e6 ? n / 1e6 + 'M' : n / 1000 + 'K');
+const dayText = (day) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
+
+// o: { el, title, series: [{ key, name }], bars: [{ key, name, up }], points: [{ day, <key>: number or undefined }], none: what stands there without a point }.
+// The bars stand in a strip under the lines, on the same days: `up` ones above its 0, the others below it.
+// Gives the figure; draw() draws it
+// in the width that it has now.
+function chart({ el, title, series, bars = [], points, none }) {
+  const read = el('p', { class: 'chart-read' });
+  const box = el('div', { class: 'chart-box' });
+  const when = bars.length ? el('span', { class: 'chart-day' }) : null;
+  const fig = el('figure', { class: 'chart' }, el('figcaption', {}, title, when), read, box);
+  if (when) read.classList.add('cols');
+  if (!points.length) { read.textContent = none; return { fig, draw() {} }; }
+  const lastAt = points.length - 1, end = points.findLastIndex((p) => series.some((s) => p[s.key] != null));
+  let at = end, show = () => {};
+  const text = (p, key) => p[key].toLocaleString();
+  const has = (p, s) => p[s.key] != null;
+  // With bars each number has its column, also on a day without one, so that nothing jumps under the finger.
+  const column = (p, s) => el('span', {}, el('i', { class: 'key ' + (series.includes(s) ? 's' + (series.indexOf(s) + 1) : 'box ' + s.key), 'aria-hidden': 'true' }), s.name, el('b', { text: has(p, s) ? text(p, s.key) : '–' }));
+  function say(i) {
+    const p = points[i];
+    if (bars.length) { when.textContent = dayText(p.day); read.replaceChildren(...series.concat(bars).map((s) => column(p, s))); return; }
+    read.replaceChildren(...series.filter((s) => has(p, s)).map((s, n) => el('span', {}, s.name ? el('i', { class: 'key s' + (n + 1), 'aria-hidden': 'true' }) : null, s.name ? s.name + ' ' : '', el('b', { text: text(p, s.key) }))), el('span', { class: 'chart-day', text: (i === end && end < lastAt ? 'Last updated ' : '') + dayText(p.day) }));
+  }
+  function draw() {
+    const width = Math.floor(box.clientWidth);
+    if (!width) return;
+    const steps = ticks(Math.max(...points.flatMap((p) => series.map((s) => p[s.key] || 0)))), top = steps[steps.length - 1];
+    const left = LEFT, whole = HEIGHT + (bars.length ? STRIP : 0), base = HEIGHT - BOTTOM, wide = width - left - RIGHT;
+    // With bars each day has a slot, and its point stands in the middle of it.
+    const slot = wide / points.length;
+    const x = (i) => (bars.length ? left + (i + 0.5) * slot : lastAt ? left + i * (width - left - RIGHT) / lastAt : (left + width - RIGHT) / 2), y = (n) => TOP + (HEIGHT - TOP - BOTTOM) * (1 - n / top);
+    const g = svg('svg', { width, height: whole, viewBox: `0 0 ${width} ${whole}`, tabindex: '0', role: 'img', 'aria-label': `${title}, ${dayText(points[0].day)} to ${dayText(points[lastAt].day)}: ${series.concat(bars).filter((s) => has(points[end], s)).map((s) => `${s.name || ''} ${text(points[end], s.key)}`.trim()).join(', ')}` });
+    for (const n of steps) g.append(svg('line', { class: 'grid', x1: left, x2: width - RIGHT, y1: y(n), y2: y(n) }), svg('text', { x: left - 6, y: y(n) + 4, 'text-anchor': 'end' }, short(n, top)));
+    // The days stand at even steps, back from the last one.
+    const by = Math.max(1, Math.ceil(points.length / (width < 480 ? 4 : 7)));
+    for (let i = lastAt; i >= 0; i -= by) { const edge = i === lastAt && lastAt && (!bars.length || slot < 40); g.append(svg('text', { x: edge ? width - RIGHT : x(i), y: whole - 6, 'text-anchor': edge ? 'end' : 'middle' }, dayText(points[i].day))); }
+    if (bars.length) g.append(...strip({ bars, points, x, slot, left, right: width - RIGHT, from: base + 20, to: whole - BOTTOM - 2 }));
+    series.forEach((s, n) => g.append(svg('path', { class: 's' + (n + 1), d: points.map((p, i) => (has(p, s) ? `${points.slice(0, i).some((q) => has(q, s)) ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p[s.key]).toFixed(1)}` : '')).join('') })));
+    const line = svg('line', { class: 'cross', y1: TOP, y2: whole - BOTTOM });
+    const dots = series.map((s, n) => svg('circle', { class: 's' + (n + 1), r: 4.5 }));
+    g.append(line, ...dots);
+    show = (i) => {
+      at = Math.min(lastAt, Math.max(0, i));
+      line.setAttribute('x1', x(at)); line.setAttribute('x2', x(at));
+      line.style.display = at === end ? 'none' : '';
+      dots.forEach((d, n) => { const there = has(points[at], series[n]); d.style.display = there ? '' : 'none'; if (there) { d.setAttribute('cx', x(at)); d.setAttribute('cy', y(points[at][series[n].key])); } });
+      say(at);
+    };
+    const under = (ev) => { const at_ = (ev.clientX - g.getBoundingClientRect().left - left) / Math.max(1, wide); show(bars.length ? Math.floor(at_ * points.length) : Math.round(at_ * lastAt)); };
+    g.addEventListener('pointerdown', under);
+    g.addEventListener('pointermove', under);
+    g.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') show(end); });
+    g.addEventListener('blur', () => show(end));
+    g.addEventListener('keydown', (ev) => { const by = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (by) { ev.preventDefault(); show(at + by); } });
+    box.replaceChildren(g);
+    show(at);
+  }
+  return { fig, draw };
+}
+
+// The strip of bars between the heights `from` and `to`. One scale for up and down, so that a new issue and a finished one are as long.
+function strip({ bars, points, x, slot, left, right, from, to }) {
+  const sum = (p, up) => bars.filter((b) => !!b.up === up).reduce((n, b) => n + (p[b.key] || 0), 0);
+  const [up, down] = [true, false].map((way) => Math.max(...points.map((p) => sum(p, way)))), one = (to - from) / Math.max(1, up + down), zero = from + up * one;
+  const thick = Math.max(2, Math.min(24, slot - 2)), out = [];
+  const label = (n, y) => svg('text', { x: left - 6, y, 'text-anchor': 'end' }, short(n, 0));
+  points.forEach((p, i) => {
+    for (const way of [true, false]) {
+      let edge = zero;
+      for (const b of bars) if (!!b.up === way && p[b.key]) {
+        // A frame stands inside its place. Two pixels at least, so that one issue is seen.
+        const h = Math.max(2, p[b.key] * one), pale = b.frame ? 0.5 : 0;
+        if (way) edge -= h;
+        out.push(svg('rect', { class: b.key, x: x(i) - thick / 2 + pale, y: edge + pale + (way ? 0 : 1), width: thick - 2 * pale, height: Math.max(1, h - 1 - 2 * pale), rx: 1 }));
+        if (!way) edge += h;
+      }
+    }
+  });
+  out.push(svg('line', { class: 'grid', x1: left, x2: right, y1: zero, y2: zero }), label(0, zero + 4));
+  if (zero - from > 14) out.push(label(up, from + 8));
+  if (to - zero > 14) out.push(label(down, to));
+  return out;
+}
+
+// The way of a number over the days, small beside it, from 0; null with fewer than five days that have one.
+function spark(points, key) {
+  const W = 84, H = 28, there = points.map((p, i) => [i, p[key]]).filter(([, v]) => v != null), max = Math.max(...there.map(([, v]) => v), 1);
+  if (there.length < 5) return null;
+  const at = ([i, v]) => `${(3 + i * (W - 6) / (points.length - 1)).toFixed(1)} ${(H - 3 - v / max * (H - 6)).toFixed(1)}`, [cx, cy] = at(there[there.length - 1]).split(' ');
+  return svg('svg', { class: 'spark', viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, svg('path', { d: 'M' + there.map(at).join('L') }), svg('circle', { cx, cy, r: 2.5 }));
+}
+
+module.exports = { chart, spark, svg, dayText, ticks };
+
+},
 "./page/cockpit.js": function (module, exports, require) {
 // The page (SPEC R5.d): SE's cockpit, moved into flow.html. It shows the person's queues from the GitHub issues of one
 // or more repositories and writes the person's answers back. The markup and the styles are in src/page/index.html.
@@ -11267,6 +11519,7 @@ const REPLIES = require('./replies.js');
 const VERSION_ORDER = require('../version-order.js');
 const FINISHED = require('./done.js');
 const { fitTable } = require('./table.js');
+const { statistics } = require('./statistics.js');
 const OUTBOX = require('./outbox.js');
 const sha256 = require('../sha256.js');
 const SETTINGS = require('../settings.js');
@@ -11279,7 +11532,8 @@ const TRACE = require('./trace.js');
 const CALLS = require('../calls.js');
 const { LABEL_COLOR } = require('../parts.js');
 const VERSION = require('../version.js');
-const { LABEL, PACKAGE, MILESTONE, PARKED, URGENT, ITER, WITH_PERSON } = require('./labels.js');
+const { LABEL, PACKAGE, MILESTONE, PARKED, URGENT, ITER, WITH_PERSON, PERSONS } = require('./labels.js');
+const N = require('../statistics.js');
 
 function startCockpit() {
   // ---------- Settings and storage ----------
@@ -11357,7 +11611,7 @@ function startCockpit() {
   }
   const linkNote = () => (LINK_BAD.length ? 'The link names ' + LINK_BAD.join(', ') + ', which is no owner/name; it is left out. Fix the link: #repos=owner/name,owner/name.' : '');
   // The view to open: MVP, unless the address names another (#view=queues or #view=plan).
-  const START_VIEW = ['mvp', 'queues', 'plan'].includes(hash.get('view')) ? hash.get('view') : 'mvp';
+  const START_VIEW = ['mvp', 'queues', 'plan', 'statistics'].includes(hash.get('view')) ? hash.get('view') : 'mvp';
   let api = DEFAULT_API;
   let apiRefused = false;
   let pollFloorMs = 2000;
@@ -11452,16 +11706,24 @@ function startCockpit() {
   // a token cannot see, so while searching, a 404 tries the next token too. No token fits: the last refusal, with
   // noToken set. A call outside a repository (/user) takes the first token GitHub lets in. A file of a repository
   // (/contents/, or with `once`) needs a permission the cockpit's token need not have: it is read with the repository's token (or
-  // the first one) alone, and its refusal never changes which token serves the repository.
+  // the first one) alone, and its refusal never changes which token serves the repository. With `any` the other tokens are asked too, and
+  // still none is remembered; `of` names the repository where the path does not (GraphQL), and `good` throws where the answer is a refusal.
   const refused = new Set();       // the tokens GitHub knows no more (401)
   async function gh(path, o = {}) {
     if (apiRefused) throw new HttpError(0, 'API address refused');
     if (o.anon) return ghWith(path, o, null);
     const list = tokens();
     const m = /^\/repos\/([^/]+\/[^/?]+)/.exec(path);
-    const repo = m ? decodeURIComponent(m[1]) : null;
+    const repo = m ? decodeURIComponent(m[1]) : o.of || null;
     const map = tokenMap();
     const known = repo && list.includes(map[repo]) ? map[repo] : null;
+    if (repo && o.any) {
+      let last = null;
+      for (const t of [...new Set([known, ...list])].filter(Boolean)) {
+        try { const a = await ghWith(path, o, t); if (o.good) o.good(a.data); return a; } catch (e) { if (rateLimited(e) || ![401, 403, 404].includes(e.status)) throw e; if (!last || e.status === 403) last = e; }
+      }
+      throw last || new HttpError(401, 'this browser has no token');
+    }
     if (repo && (o.once || /^\/repos\/[^/]+\/[^/]+\/contents\//.test(path))) return ghWith(path, o, known || list[0] || null);
     if (known) {
       try { return await ghWith(path, o, known); } catch (e) {
@@ -11774,7 +12036,7 @@ function startCockpit() {
   // true on a change.
   const LIST_MS = pollFloorMs < 2000 && hash.has('list') ? Number(hash.get('list')) : 5 * 60 * 1000;
   // MVP shows a card with no open blocker first, which moves when a blocker closes: then the list is asked soon, else seldom.
-  const listDue = (st) => Date.now() - (st.listAt || 0) >= (st.left ? LIST_MS / 5 : swipeOn() ? LIST_MS * 6 : LIST_MS);
+  const listDue = (st) => Date.now() - (st.listAt || 0) >= (st.left ? LIST_MS / 5 : readsFew() ? LIST_MS * 6 : LIST_MS);
   async function openList(repo, full) {
     const st = rs(repo);
     const old = st.pages || [];
@@ -12096,6 +12358,7 @@ function startCockpit() {
     drawSwipe();
     drawDone();
     info();
+    if (view === 'statistics') stats.listed();
   }
   // How many issues the agents finished in the last hour (SPEC R5.s), beside the count of the buffer: 0 says that the loop
   // stands. Only a number that GitHub confirmed a moment ago shows; it goes down by the clock alone.
@@ -12756,13 +13019,18 @@ function startCockpit() {
         opened: swKeys.filter((k) => opened.has(k)).map((k) => [k, opened.get(k)]),
       };
       const parts = new Map([...issues].map(([k, i]) => [k, [i, ccache.get(k), deps.get(k), outs.get(k)]]));
-      const fresh = [...parts].filter(([k, x]) => !savedCards.has(k) || x.some((v, n) => v !== savedCards.get(k)[n]));
+      let fresh = [...parts].filter(([k, x]) => !savedCards.has(k) || x.some((v, n) => v !== savedCards.get(k)[n]));
       const gone = [...savedCards.keys()].filter((k) => !parts.has(k));
       try {
         await stateDo('readwrite', (st) => {
-          for (const [k, [i, cc, dep, out]] of fresh) st.put({ issue: wholeIssue(i), cc, dep, out }, CARD_KEY + k);
-          for (const k of gone) st.delete(CARD_KEY + k);
-          return st.put(snap, 'snap');
+          const had = st.getKey('snap');
+          had.onsuccess = () => {
+            // Another tab, or the browser, emptied the store: a record of the page with no cards would hide them all.
+            if (!had.result) fresh = [...parts];
+            for (const [k, [i, cc, dep, out]] of fresh) st.put({ issue: wholeIssue(i), cc, dep, out }, CARD_KEY + k);
+            for (const k of gone) st.delete(CARD_KEY + k);
+            st.put(snap, 'snap');
+          };
         });
         for (const [k, x] of fresh) savedCards.set(k, x);
         for (const k of gone) savedCards.delete(k);
@@ -12857,6 +13125,7 @@ function startCockpit() {
     if (changed) saveSoon();
   }
   async function clearCache() {
+    stats.forget();
     store(OLD_KEY, null);
     savedCards.clear();
     try { await stateDo('readwrite', (st) => st.clear()); } catch (e) { /* not there */ }
@@ -13101,7 +13370,7 @@ function startCockpit() {
       const r = rank(i);
       // Swipe (CP1.13) reads comments only for the card on screen and the next one, and no dependency links (but see pathTasks):
       // a phone spends little of the rate limit. The list reads the rest when it opens.
-      const sw = swipeOn();
+      const sw = readsFew();
       if (needsComments(i) && (!sw || swKeys.includes(i._key))) tasks.push({ r, key: i._key, what: 'comments', run: () => commentTask(i, force) });
     }
     // A stable sort: in plan order inside each rank, so the rows fill from the top.
@@ -13144,7 +13413,7 @@ function startCockpit() {
     const asked = new Set();
     linksMissed = false;
     try {
-      await inPool(detailTasks(force).concat(swipeOn() ? pathTasks(asked) : repos().filter((repo) => rs(repo).read && !rs(repo).error).map((repo) => () => readMilestones(repo))), swipeOn() ? undefined : linkTasks());
+      await inPool(detailTasks(force).concat(readsFew() ? pathTasks(asked) : repos().filter((repo) => rs(repo).read && !rs(repo).error).map((repo) => () => readMilestones(repo))), readsFew() ? undefined : linkTasks());
       // The links just read may name one more card on the path.
       for (let more; (more = pathTasks(asked)).length;) await inPool(more);
     } catch (e) { partial = true; throw e; } finally { computeFlow(); } // whoever asked: the next poll reads the rest
@@ -13460,6 +13729,8 @@ function startCockpit() {
   // page (the person, after a scroll parked a card). Comment opens a speech bubble over the card; a second tap closes it.
   let view = 'mvp';                // the first tab: the one card that matters now (CP1.16)
   const swipeOn = () => view === 'mvp';
+  // Statistics shows no issue, so the polls read as little beside it as beside MVP.
+  const readsFew = () => swipeOn() || view === 'statistics';
   let swShown = null;              // the card the page last scrolled to the top for
   let swDeck = [];                 // the waiting items in swipe order (render)
   let swKeys = [];                 // the keys of the card on screen and the next one: the only comments Swipe reads
@@ -13804,16 +14075,39 @@ function startCockpit() {
     for (const [k, d] of itemEls) { const text = $('.answer-text', d).value; if (text.trim()) rows.push([k, text, !$('.bubble', d).hidden]); }
     store(KEY.typed, lines.length || notes.length || rows.length ? JSON.stringify({ notes, lines, rows }) : null);
   }
-  // The views: MVP, the list and Plan.
+  // The views: MVP, the list, Plan and Statistics.
+  // Whose turn it is, by the open issues of the plan (SPEC R5.e); null while the repository was not read.
+  function turn(repo) {
+    if (!rs(repo).read) return null;
+    const out = { waits: 0, ready: 0, backlog: 0 };
+    for (const i of issues.values()) {
+      if (i._repo !== repo || i.state !== 'open') continue;
+      const labels = labelsOf(i), st = stateOf(i);
+      if (N.inBacklog(labels)) out.backlog += 1;
+      if (!N.inPlan(labels) || st.length > 1) continue;
+      if (PERSONS.includes(st[0])) out.waits += 1;
+      else if ((!st.length || ANSWERED[st[0]]) && !((i.issue_dependencies_summary || {}).blocked_by > 0) && !labels.includes(WITH_PERSON)) out.ready += 1;
+    }
+    return out;
+  }
+  const stats = statistics({ $, el, gh, repoPath, nextLink, repos, turn, list: () => openView('queues') });
   function showView(name) {
     view = name;
     for (const x of $('#tabs').children) x.setAttribute('aria-selected', String(x.dataset.tab === name));
     $('#view-queues').hidden = name !== 'queues';
     $('#swipe').hidden = name !== 'mvp';
     $('#plan').hidden = name !== 'plan';
+    $('#statistics').hidden = name !== 'statistics';
+    if (name === 'statistics') stats.show();
     document.body.dataset.swipe = swipeOn() ? '1' : '';
     if (swipeOn()) { swDrawn = ''; swReadFor = ''; swShown = null; drawSwipe(); }
     renderPlan();
+  }
+  // The person opens a view. MVP and Statistics read the comments of two cards at most: the list and Plan read the rest now, with ETags.
+  function openView(name) {
+    const was = readsFew();
+    showView(name);
+    if (was && !readsFew()) fillDetails(false).then(() => { render(); saveSoon(); }, handleError);
   }
   // The floating answer bar sits under the sticky header, whatever its height.
   const headEl = $('header');
@@ -14026,11 +14320,7 @@ function startCockpit() {
   // Tabs: both views show the same data; switching reads nothing.
   $('#tabs').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-tab]');
-    if (!b) return;
-    const was = swipeOn();
-    showView(b.dataset.tab);
-    // MVP read the comments of two cards only: the list and Plan read the rest now, with ETags.
-    if (was && !swipeOn()) fillDetails(false).then(() => { render(); saveSoon(); }, handleError);
+    if (b) openView(b.dataset.tab);
   });
   $('#plan-filters').addEventListener('change', () => renderPlan());
 
@@ -15070,6 +15360,8 @@ module.exports = {
   URGENT: card.labelOf('urgent'),
   // The next phase needs the person while it runs.
   WITH_PERSON: card.labelOf('with-person'),
+  // The states in which a card waits for the person.
+  PERSONS: def.states.filter((s) => s.person).map((s) => card.labelOf(s.id)),
   // The iteration: ITER + a number (SE's).
   ITER: 'se:iter-',
 };
@@ -15998,6 +16290,441 @@ function steps(repo, f, know = {}) {
 }
 
 module.exports = { look, missing, steps, tokenUrl, TOKENS_URL };
+
+},
+"./page/statistics.js": function (module, exports, require) {
+// The tab Statistics (SPEC R5.e): when a repository arrives, and what may hold it up, over its days (src/statistics.js). It
+// asks GitHub only when the person clicks Update, and keeps the last numbers on the device.
+//
+// A click asks GraphQL for what the charts need and nothing else: of the issues the times (later only of those that changed, for some days);
+// the commits of the main branch back to the last known one; for the last commit of each new day the folders that no other day and no
+// click before had, each file with its number of lines; and the texts of the tests of the newest day that were not counted yet, for only a
+// text tells how many tests it has. REST gives the runs of the check on the main branch and the jobs of its newest green one. Only numbers are kept. GraphQL answers many objects at once, in ten seconds or not at all, and at times in
+// part: what does not come is asked again in smaller parts.
+'use strict';
+const N = require('../statistics.js');
+const STORE = require('./store.js');
+const { chart, spark, svg, dayText } = require('./chart.js');
+const { PACKAGE, LABEL } = require('./labels.js');
+
+const SHAPE = 7;                  // of what is kept
+const ANEW_MS = 3 * 86400000;     // after so long the issues are read as a whole again
+const WAIT_MS = 60000;            // for one answer
+const DAYS = 40;                  // the most days that one click counts
+const PAGES = 200;                // the most pages of 100 commits
+const AT_ONCE = { folders: 60, texts: 100 }; // the most objects of one question
+const CALLS = 400;                // the most questions of one click
+const BYTES = 1500000;            // the most text of one question
+const LINE = 40;                  // the signs of a line, about: the size of a text is not asked
+const SINGLE = 50;                // the most texts that one click asks one by one: the calls of the hour are for the polls and the answers too
+// A question that was too much for GitHub, whichever way it says so.
+const tooMuch = (e) => [500, 502, 503, 504].includes(e.status) || /RESOURCE_LIMITS|NODE_LIMIT|timed? ?out|something went wrong|too (large|complex|many)/i.test(`${e.type || ''} ${e.message}`);
+const refusal = (list) => { const [e] = list; const type = e.type || (e.extensions || {}).code || ''; return Object.assign(new Error(e.message || type || 'an error without a word'), { type, status: { NOT_FOUND: 404, FORBIDDEN: 403, INSUFFICIENT_SCOPES: 403, RATE_LIMITED: 429 }[type] || 200 }); };
+
+const DAY_MS = 86400000;
+const CHART_DAYS = 42;            // the days of the burn-down and of the check
+
+// p: { $, el, gh, repoPath, nextLink, repos(), turn(repo): { waits, ready, backlog } of the open issues, or null while they are not read, list(): opens the tab List }
+function statistics(p) {
+  const { $, el, gh } = p;
+  const root = $('#statistics');
+  const db = STORE.open('se-flow-statistics');
+  const button = el('button', { type: 'button', 'data-act': 'update-statistics', text: 'Update' });
+  const when = el('span', { class: 'when', role: 'status' });
+  const names = el('div', { class: 'names', role: 'group', 'aria-label': 'Repository' });
+  const charts = el('div', { class: 'charts' });
+  root.append(names, el('p', { class: 'bar' }, when, button), charts);
+  const kept = new Map();         // repository -> what is saved of it, or null
+  const failed = new Map();       // repository -> why its last update did not end
+  let repo = '', going = null, figures = [], opened = '', times = 0, drawn = '';
+  const keyOf = (r) => r.toLowerCase();
+
+  async function load(r) {
+    if (kept.has(keyOf(r))) return;
+    let was = null;
+    try { was = await db.stateDo('readonly', (st) => st.get(keyOf(r))); } catch (e) { /* no saved numbers */ }
+    if (!kept.has(keyOf(r))) kept.set(keyOf(r), was && was.shape === SHAPE ? was : null);
+  }
+
+  // The cause of a failure in words; right: the permission that a 403 lacks.
+  const because = (e, right) => String(e && e.status === 403 && !/rate limit/i.test(e.message) ? `the token may not read ${right}` : (e && e.message) || e).replace(/\.+$/, '') + '.';
+
+  // ---------- The read ----------
+  async function read(r, was) {
+    const said = going;
+    const ask = async (path, o, most = CALLS) => {
+      if (said.done >= most) throw new Error(`this click asked ${CALLS} questions, and there are more`);
+      let timer = null;
+      const late = new Promise((ok, no) => { timer = setTimeout(() => no(new Error('GitHub gave no answer in a minute')), WAIT_MS); });
+      try { return await Promise.race([gh(path, o), late]); } finally { clearTimeout(timer); said.done += 1; tell(); }
+    };
+    const more = (n) => { said.all += n; tell(); };
+    const at = p.repoPath(r), [owner, name] = r.split('/').map((x) => JSON.stringify(x));
+    // One question: the answer's repository, with null for each object that did not come, and {} for one of another kind.
+    const graph = async (what, inner, whole) => {
+      const good = (x) => { if (!(x && x.data && x.data.repository)) throw refusal((x && x.errors) || [{ message: 'an answer without data' }]); };
+      try { const x = (await ask('/graphql', { method: 'POST', body: { query: `query{repository(owner:${owner},name:${name}){${inner}}}` }, any: true, of: r, good })).data; if (whole && x.errors) throw refusal(x.errors); return x.data.repository; } catch (e) { e.message = `GraphQL, ${what}: ${e.message}`; throw e; }
+    };
+    // A list by its pages: inner(the arguments) is the question, listOf(repository) its list or null for none. take(nodes, all) says true when it has enough.
+    const list = async (what, inner, listOf, take) => {
+      for (let after = '', n = 0, first = 100; n < PAGES; n += 1) {
+        more(1);
+        let x;
+        try { x = listOf(await graph(what, inner(`first:${first}${after && `,after:${JSON.stringify(after)}`}`), true)); } catch (e) { if (!tooMuch(e) || first < 20) throw e; first = Math.floor(first / 2); continue; }
+        if (x && (x.nodes || [null]).includes(null)) throw new Error(`GraphQL, ${what}: one came empty`);
+        if (!x || take(x.nodes) || !x.pageInfo.hasNextPage) return;
+        after = x.pageInfo.endCursor;
+      }
+    };
+
+    // The issues: those of the flow, or, since the last click, each that changed, for one may have lost its label.
+    const fresh = !was || !was.since || Date.now() - was.anew > ANEW_MS;
+    const start = () => ({ issues: fresh ? {} : { ...was.issues }, since: fresh ? '' : was.since });
+    const flow = JSON.stringify(PACKAGE);
+    const put = (out, number, labels, ...times) => { if (N.inPlan(labels)) out.issues[number] = N.issueOf(...times, labels); else delete out.issues[number]; };
+    // What the repository takes at GitHub with all its branches and its history, in kilobytes.
+    let size = null;
+    const byGraph = async () => {
+      const out = start();
+      let since = '';
+      await list('the issues', (args) => `${since ? '' : 'diskUsage last:issues(first:1,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{updatedAt}} '}issues(${args},orderBy:{field:CREATED_AT,direction:ASC},filterBy:{${fresh ? `labels:[${flow}]` : `since:${JSON.stringify(out.since)}`}}){pageInfo{hasNextPage endCursor} nodes{number createdAt closedAt stateReason labels(first:100){nodes{name}}}}`,
+        (x) => { if (x.diskUsage != null) size = x.diskUsage; if (x.last) since = ((x.last.nodes || [])[0] || {}).updatedAt || out.since; return x.issues; },
+        (nodes) => { for (const i of nodes) put(out, i.number, ((i.labels || {}).nodes || []).filter(Boolean).map((l) => l.name), i.createdAt, i.closedAt, i.stateReason); });
+      return { ...out, since };
+    };
+    const byRest = async () => {
+      const out = start();
+      for (let path = at + '/issues?state=all&sort=created&direction=asc&per_page=100' + (fresh ? '&labels=' + encodeURIComponent(PACKAGE) : '&since=' + encodeURIComponent(out.since)); path;) {
+        more(1);
+        const a = await ask(path, { any: true, of: r }); // the link to the next page may name the repository by its number
+        for (const i of a.data) {
+          put(out, i.number, i.pull_request ? [] : i.labels.map((l) => l.name || l), i.created_at, i.closed_at, i.state_reason);
+          if (i.updated_at > out.since) out.since = i.updated_at;
+        }
+        path = p.nextLink(a.link);
+      }
+      more(1);
+      size = await ask(at, { any: true }).then((a) => a.data.size, () => null);
+      return out;
+    };
+    // Nobody has seen GraphQL give the issues to this page: until then REST, which sends them whole, stands behind it.
+    let long = null;
+    const got = await byGraph().catch((e) => { long = e; return byRest(); });
+    // Each other part may fail alone: its old numbers stay, and the parts after it are asked.
+    const code = { points: [], folders: {}, tests: {}, last: undefined, extra: null, big: null };
+    const today = N.dayOf(Date.now()), sizes = ((was && was.sizes) || []).filter((x) => size == null || x.day !== today).concat(size == null ? [] : [{ day: today, size: size * 1024 }]);
+    if (was) for (const k of Object.keys(code)) code[k] = was[k];
+    code.tests = { ...code.tests };
+    const check = { ...(was && was.check) }, broken = [];
+    let ends = false;
+    try { await count(code, check, { ask, more, graph, list, at }); } catch (e) { ends = true; broken.push(['Lines and tests', because(e, 'Contents')]); }
+    try { await runs(check, { ask, more, at, of: r }); } catch (e) { broken.push(['Check time', because(e, 'Actions')]); }
+    const why = broken.length > 1 ? `Lines, tests and check time not updated: ${broken[0][1]}` : broken.length ? `${broken[0][0]} not updated: ${broken[0][1]}` : long ? `Issues read whole: ${because(long, 'Issues')}` : '';
+    return { shape: SHAPE, at: Date.now(), ...got, anew: fresh ? Date.now() : was.anew, ...code, check, sizes, heavy: (was && was.heavy) || null, ends, why, turn: p.turn(r) || (was && was.turn) || null };
+  }
+
+  // The runs of the check into `check`: { branch, workflow, at: when they were read, runs: [N.runOf], jobs: { run, list: [[name, minutes, link]] } }.
+  async function runs(check, { ask, more, at, of: r }) {
+    // Some questions are left for it, whatever the count took. A public repository shows its runs to anybody: where the token may not read them, the page asks without it.
+    let open = false;
+    const get = async (path) => {
+      const one = (o) => { more(1); return ask(path, o, CALLS + 20); };
+      if (open) return one({ anon: true });
+      try { return await one({ any: true, of: r }); } catch (e) {
+        if (e.status !== 403 || /rate limit/i.test(e.message)) throw e;
+        try { const a = await one({ anon: true }); open = true; return a; } catch (x) { throw e; }
+      }
+    };
+    if (!check.branch) check.branch = (await get(at)).data.default_branch;
+    const of = `?branch=${encodeURIComponent(check.branch)}&event=push&status=completed&per_page=`;
+    const newest = () => check.runs[check.runs.length - 1];
+    // The check is the workflow whose green runs take the longest; where none is green, the one with the most runs.
+    const find = async () => {
+      const by = new Map();
+      for (const x of (await get(`${at}/actions/runs${of}30`)).data.workflow_runs) { const run = N.runOf(x); if (run) by.set(x.workflow_id, (by.get(x.workflow_id) || []).concat([run])); }
+      const rank = ([, list]) => { const green = list.filter((x) => !x[3]).map((x) => x[2]); return [green.length ? N.median(green) : -1, list.length]; };
+      const [best] = [...by].sort((a, b) => { const [x, y] = [rank(a), rank(b)]; return y[0] - x[0] || y[1] - x[1]; });
+      const id = best ? best[0] : null;
+      if (id !== check.workflow) Object.assign(check, { workflow: id, runs: [], jobs: null, at: 0 });
+    };
+    const fetchRuns = async () => {
+      const got = new Map(check.runs.map((x) => [x[0], x]));
+      const begun = Date.now();
+      for (let path = `${at}/actions/workflows/${check.workflow}/runs${of}100${check.at ? `&created=${encodeURIComponent('>=' + new Date(check.at - 6 * 3600000).toISOString().slice(0, 19) + 'Z')}` : ''}`; path;) {
+        const a = await get(path);
+        for (const x of a.data.workflow_runs) { const run = N.runOf(x); if (run) got.set(run[0], run); }
+        // The first read takes the newest 100, and no more.
+        path = check.at ? p.nextLink(a.link) : null;
+      }
+      check.runs = [...got.values()].filter((x) => Date.parse(x[1]) > Date.now() - CHART_DAYS * DAY_MS).sort((x, y) => (x[1] < y[1] ? -1 : 1));
+      check.at = begun;
+    };
+    let looked = !check.workflow || !check.runs.length || Date.parse(newest()[1]) < Date.now() - 14 * DAY_MS;
+    if (looked) await find();
+    if (check.workflow) {
+      // A workflow that is gone is looked for anew, once.
+      try { await fetchRuns(); } catch (e) { if (e.status !== 404 || looked) throw e; looked = true; await find(); if (check.workflow) await fetchRuns(); }
+    }
+    const green = (check.runs || []).filter((x) => !x[3]).pop();
+    if (green && (check.jobs || {}).run !== green[0]) {
+      const jobs = (await get(`${at}/actions/runs/${green[0]}/jobs?per_page=100`)).data.jobs;
+      const list = jobs.map((j) => [j.name, (Date.parse(j.completed_at) - Date.parse(j.started_at)) / 60000, j.html_url]).filter((j) => j[1] >= 1);
+      check.jobs = { run: green[0], list: list.sort((a, b) => b[1] - a[1]).slice(0, 5) };
+    }
+  }
+
+  // Counts the days after code.last into `code`.
+  async function count(code, check, { ask, more, graph, list, at }) {
+    // Asks for each of these objects, as many at once as come back. take(object, of) gets each, and says false where it is not whole; the
+    // ones that do not come alone either are the answer.
+    const objects = async (what, wanted, most, fields, weigh, take) => {
+      const lost = [], failed = new Set();
+      let rest = wanted, size = most, alone = 0; // lost.why: what GitHub said last
+      for (let asked = 0; rest.length;) {
+        let n = 1;
+        for (let sum = weigh(rest[0]); n < Math.min(size, rest.length) && (sum += weigh(rest[n])) <= BYTES;) n += 1;
+        const part = rest.slice(0, n);
+        const left = Math.ceil((rest.length - n) / n);
+        if (left + 1 > asked) { more(left + 1 - asked); asked = left + 1; }
+        asked -= 1;
+        let got = {};
+        try { got = await graph(what, part.map((x, i) => `o${i}:object(oid:"${x.sha}"){${fields}}`).join(' ')); } catch (e) { if (!tooMuch(e) || alone > 3) throw e; lost.why = e; }
+        const missing = part.filter((x, i) => { const o = got[`o${i}`]; return !Object.keys(o || {}).length || take(o, x) === false; });
+        // One by one, and still none comes: then GitHub is down, and the question is not too big.
+        alone = missing.length && n === 1 ? alone + 1 : 0;
+        if (alone) lost.push(...missing);
+        rest = (n === 1 ? [] : missing).concat(rest.slice(n));
+        if (lost.length >= SINGLE) { lost.push(...rest); return lost; }
+        const half = Math.max(1, Math.floor(n / 2));
+        // A size that failed twice is not tried again.
+        if (missing.length && failed.has(n)) most = half;
+        if (missing.length) failed.add(n);
+        size = missing.length ? half : Math.min(most, size * 2);
+      }
+      return lost;
+    };
+
+    // The commits.
+    const commits = [];
+    let way = { way: [], met: false, whole: true };
+    await list('the commits', (args) => `defaultBranchRef{name target{... on Commit{history(${args}){pageInfo{hasNextPage endCursor} nodes{oid committedDate parents(first:1){nodes{oid}}}}}}}`, (x) => {
+      if (!x.defaultBranchRef) return null;
+      if (x.defaultBranchRef.name && x.defaultBranchRef.name !== check.branch) { for (const k of Object.keys(check)) delete check[k]; check.branch = x.defaultBranchRef.name; }
+      const h = (x.defaultBranchRef.target || {}).history;
+      if (!h) throw new Error('GraphQL, the commits: the main branch came without its history');
+      return h;
+    }, (nodes) => {
+      commits.push(...nodes.map((c) => ({ sha: c.oid, date: c.committedDate, parent: (c.parents.nodes[0] || {}).oid })));
+      way = N.mainWay(commits, code.last);
+      return way.met;
+    });
+    if (!commits.length) return;
+    // A history that was written anew begins again.
+    if (!way.met) {
+      if (!way.whole) throw new Error(`the main branch has more than ${PAGES * 100} commits, and this page reads no more`);
+      code.points = [];
+    }
+    const { points } = code, days = N.spread(N.daysOf(way.way, points.length ? points[points.length - 1].day : undefined), DAYS);
+    if (!days.length) return;
+
+    // The folders, from the top down. One that is known already, from another day or from the last click, is not asked, nor what is below it.
+    const entries = new Map(), ENTRIES = 'oid entries{name type oid lineCount}';
+    const come = async (what, wanted, fields, of) => {
+      const lost = await objects(what, wanted, AT_ONCE.folders, fields, () => 0, (o, x) => { const tree = of(o); if (!tree || !tree.entries) return false; x.top = tree.oid; entries.set(tree.oid, tree.entries); return true; });
+      if (lost.length) throw lost.why || new Error(`GraphQL, ${what}: ${lost.length} of the folders did not come`);
+    };
+    await come('the lines', days, `... on Commit{tree{${ENTRIES}}}`, (o) => o.tree);
+    const newest = days[days.length - 1], seenAt = new Set();
+    for (let next = days.map((d) => ['', d.top]); next.length;) {
+      const ask_ = new Map(next.filter(([, sha]) => !entries.has(sha)).map(([, sha]) => [sha, { sha }]));
+      await come('the lines', [...ask_.values()], `... on Tree{${ENTRIES}}`, (o) => o);
+      next = next.flatMap(([path, sha]) => N.foldersIn(path, entries.get(sha))).filter(([path, sha]) => { const k = N.keyOf(path, sha); if (code.folders[k] || seenAt.has(k)) return false; seenAt.add(k); return true; });
+    }
+
+    // The texts: of the tests of the newest day, and of what holds something and has no line, GitHub says, or no number of them.
+    const need = N.needs(days.map((d) => d.top), newest.top, entries, code);
+    if (need.blank.length > SINGLE) throw new Error(`GitHub does not say how many lines ${need.blank.length} of the files have`);
+    const own = new Map(), seen = [];
+    let single = 0;
+    const take = (text, f) => {
+      if (!f.lineCount) own.set(f.oid, N.linesOf(text));
+      if (N.hasTests(f.path)) code.tests[N.keyOf(f.path, f.oid)] = [N.testsOf(f.path, text), N.linesOf(text)];
+      if (f.lineCount) seen.push([f.lineCount, text]);
+    };
+    const texts = async (files) => {
+      const odd = [], by = files.map((f) => ({ ...f, sha: f.oid }));
+      const lost = await objects('the texts', by, AT_ONCE.texts, '... on Blob{isBinary isTruncated text}', (f) => (f.lineCount || 1000) * LINE, (o, f) => {
+        if (o.isBinary) take('', f); else if (o.text == null || o.isTruncated) odd.push(f); else take(o.text, f);
+      });
+      // A text that is too big for GraphQL comes by itself.
+      for (const f of odd.concat(lost)) {
+        if (single >= SINGLE) throw new Error(`GraphQL, the texts: more than ${SINGLE} did not come; the next click goes on`);
+        single += 1; more(1);
+        take((await ask(`${at}/git/blobs/${f.sha}`, { raw: true, any: true })).data, f);
+      }
+    };
+    await texts(need.tests.concat(need.blank));
+    // How GitHub counts, the texts of the tests tell; where there are few, for one may be odd, some others do. null: nobody knows yet.
+    if (seen.length < 5 && code.extra == null) await texts(need.some);
+    if (seen.length >= 5 || code.extra == null) code.extra = N.surplus(seen);
+
+    const sums = N.sums(entries, { known: code.folders, tests: code.tests, own, extra: code.extra || 0 });
+    const now = days.map((d) => { const { lines, testLines, tests } = sums.of('', d.top); return { day: d.day, lines, testLines, ...(d === newest && { tests }) }; });
+    code.points = points.filter((x) => x.day < now[0].day).concat(now);
+    code.last = newest.sha;
+    code.big = sums.of('', newest.top).big;
+    // Only what the newest day has may come again.
+    ({ folders: code.folders, tests: code.tests } = sums.kept(newest.top));
+  }
+
+  async function update() {
+    if (going || !repo) return;
+    const r = repo, k = keyOf(r), time = times;
+    going = { repo: r, done: 0, all: 0 };
+    failed.delete(k);
+    tell();
+    try {
+      await load(r);
+      const now = await read(r, kept.get(k));
+      // "Forget tokens" or "Clear cache" came in between: nothing comes back.
+      if (time === times) {
+        kept.set(k, now);
+        try { await db.stateDo('readwrite', (st) => st.put(now, k)); } catch (e) { /* full or blocked: the numbers stand until the page closes */ }
+        if (time !== times) await forget();
+      }
+    } catch (e) { if (time === times) failed.set(k, 'Not updated: ' + because(e, 'Issues')); }
+    going = null;
+    draw();
+  }
+
+  // ---------- What the tab shows ----------
+  function tell() {
+    const was = kept.get(keyOf(repo)), mine = going && going.repo === repo;
+    button.disabled = !!going || !repo;
+    when.textContent = mine ? 'Reading ' + going.done + ' of ' + Math.max(going.all, going.done) : failed.get(keyOf(repo)) || (was && was.why) || (was ? 'Last updated ' + new Date(was.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Not updated yet');
+  }
+  function draw() {
+    const list = p.repos();
+    drawn = list.join();
+    if (!list.includes(repo)) repo = list[0] || '';
+    names.hidden = list.length < 2;
+    names.replaceChildren(...list.map((r) => {
+      const b = el('button', { type: 'button', 'aria-pressed': String(r === repo), text: r });
+      b.addEventListener('click', () => { repo = r; show(); });
+      return b;
+    }));
+    tell();
+    const s = kept.get(keyOf(repo));
+    figures = [];
+    charts.replaceChildren(...(s ? [...arrives(s), ...rows(s)] : []));
+    for (const f of figures) f.draw();
+  }
+  const figure = (o) => { const f = chart({ el, ...o }); figures.push(f); return f; };
+
+  // When the plan arrives, the numbers behind it, and the burn-down. Nothing where there never was an issue in it.
+  function arrives(s) {
+    const burn = N.burnDown(s.issues, N.dayOf(s.at)), says = N.arrival(burn, dayText);
+    const sign = overdue(s) ? [signOf()] : [];
+    if (!says) return sign;
+    const pace = (n) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString();
+    const tile = (name, n) => el('span', {}, el('b', { text: n }), name);
+    return [
+      el('p', { class: 'arrive' + (Date.now() - s.at > 7 * DAY_MS ? ' old' : '') }, says.head, says.small ? el('small', { text: says.small }) : null),
+      ...sign,
+      el('div', { class: 'pace' }, tile('Open', burn[burn.length - 1].open.toLocaleString()), ...(says.pace ? [tile('New a day', pace(says.pace.work)), tile('Finished a day', pace(says.pace.finished))] : [])),
+      figure({ title: 'Burn-down', series: [{ key: 'open', name: 'Open' }], bars: [{ key: 'new', name: 'New', up: true }, { key: 'finished', name: 'Finished' }, { key: 'dropped', name: 'Dropped', frame: true }], points: burn.slice(-CHART_DAYS) }).fig,
+    ];
+  }
+  // The row Size. GitHub's number is of all branches and the history; the largest things on the main branch are asked when the row opens, once for each commit.
+  function sizeRow(s, row, linked) {
+    const sizes = N.everyDay(s.sizes.map(({ day, size }) => ({ day, mb: size / 1048576 })), null), r = repo, now = s.heavy && s.heavy.of === s.last ? s.heavy : null;
+    const link = (kind, path) => linked(kind === 'tree' ? path : path.split('/').pop(), `https://github.com/${r}/${kind}/HEAD/${path.split('/').map(encodeURIComponent).join('/')}`);
+    const d = row({
+      name: 'Size', value: N.sizeText(s.sizes[s.sizes.length - 1].size), line: spark(sizes.slice(-CHART_DAYS), 'mb'),
+      fig: s.sizes.length > 1 ? figure({ title: 'Size', series: [{ key: 'mb', name: 'MB' }], points: sizes.map((x) => ({ ...x, mb: Math.round(x.mb * 10) / 10 })) }) : null,
+      more: [[el('span', { text: 'Files on ' + (s.check.branch || 'main') }), now && !now.cut ? N.sizeText(now.all) : '–'], ...(now && !now.cut ? [...now.folders.map(([path, n]) => [link('tree', path), N.sizeText(n)]), ...now.files.map(([path, n]) => [link('blob', path), N.sizeText(n)])] : [])],
+    });
+    d.addEventListener('toggle', () => { if (d.open && !now) weigh(r); });
+    return d;
+  }
+  const weighing = new Set();
+  async function weigh(r) {
+    const s = kept.get(keyOf(r)), time = times;
+    if (!s || weighing.has(keyOf(r))) return;
+    weighing.add(keyOf(r));
+    let heavy = null;
+    // No answer: the row keeps its number, and the next tap asks again. A list that GitHub cuts off is none, and it is not asked again for this commit.
+    try { const { tree, truncated } = (await gh(`${p.repoPath(r)}/git/trees/${s.last || 'HEAD'}?recursive=1`, { any: true })).data; heavy = { of: s.last, ...(truncated ? { cut: true } : N.heaviest(tree)) }; } catch (e) { /* as above */ }
+    weighing.delete(keyOf(r));
+    // An update may have ended in between.
+    const now = kept.get(keyOf(r));
+    if (!heavy || time !== times || !now) return;
+    if (heavy.of === now.last) now.heavy = heavy;
+    try { await db.stateDo('readwrite', (st) => st.put(now, keyOf(r))); } catch (e) { /* it is asked again after a restart */ }
+    if (repo === r && !root.hidden) draw();
+  }
+  const overdue = (s) => N.cleanUp(N.checkDays(s.check.runs || []));
+  // The one sign; a tap opens the row that it is about.
+  function signOf() {
+    const b = el('button', { type: 'button', class: 'due' }, svg('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, svg('path', { d: 'M8 1 15.5 14.5H.5ZM7.2 6v4h1.6V6Zm0 5.2v1.6h1.6v-1.6Z', 'fill-rule': 'evenodd' })), 'Clean up: check time');
+    b.addEventListener('click', () => { const d = $('.over', charts).parentNode; d.open = true; d.scrollIntoView({ block: 'center' }); });
+    return b;
+  }
+
+  // The rows, always in this order. One that opens has its chart behind it, drawn when it opens; a tap asks GitHub nothing, but Size for its list.
+  function rows(s) {
+    const { runs = [], jobs } = s.check, today = N.dayOf(s.at), minutes = (n) => Math.max(1, Math.round(n)).toLocaleString() + ' min';
+    const out = [];
+    const cells = (name, value, line) => [el('span', { text: name }), line, el('b', { text: value })];
+    const still = (name, value) => el('div', { class: 'row still' }, ...cells(name, value));
+    const linked = (text, href) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', text });
+    const row = ({ name, value, line, due, fig, more = [] }) => {
+      const d = el('details', { name: 'stat' }, el('summary', { class: 'row' + (due ? ' over' : '') }, ...cells(name, value, line)), fig && fig.fig, more.length ? el('ul', { class: 'more' }, ...more.map(([what, n]) => el('li', {}, what, el('span', { text: n })))) : null);
+      d.open = opened === name;
+      d.addEventListener('toggle', () => { if (d.open) { opened = name; if (fig) fig.draw(); } else if (opened === name) opened = ''; });
+      return d;
+    };
+    if (s.turn) {
+      for (const [name, n] of [['Waiting for you', s.turn.waits], ['Ready for agents', s.turn.ready]]) {
+        const b = el('button', { type: 'button', class: 'row' }, ...cells(name, n.toLocaleString()));
+        b.addEventListener('click', p.list);
+        out.push(b);
+      }
+      out.push(el('a', { class: 'row', target: '_blank', rel: 'noopener noreferrer', href: `https://github.com/${repo}/issues?q=${encodeURIComponent(`is:issue is:open label:${PACKAGE} label:${LABEL.backlog}`)}` }, ...cells('Backlog', s.turn.backlog.toLocaleString())));
+    }
+    if (runs.length) {
+      const days = N.checkDays(runs), [points] = N.sameDays(days), last = runs.slice(-10);
+      out.push(row({
+        name: 'Check time', value: days.length ? minutes(days[days.length - 1].minutes) : '–', due: overdue(s), line: days.length ? spark(points, 'minutes') : null,
+        fig: days.length ? figure({ title: 'Check time', series: [{ key: 'minutes', name: 'Minutes' }], points: points.map((x) => (x.minutes == null ? x : { ...x, minutes: Math.max(1, Math.round(x.minutes)) })) }) : null,
+        more: [...((days.length && jobs && jobs.list) || []).map(([name, n, href]) => [linked(name, href), minutes(n)]), [el('span', { text: 'Red runs' }), `${last.filter((x) => x[3]).length} of the last ${last.length}`]],
+      }));
+    }
+    const [code] = N.sameDays(N.everyDay(s.points, s.ends ? null : today), [{ day: today }]), newest = s.points[s.points.length - 1], counted = s.points.filter((x) => x.tests != null);
+    const size = s.sizes.length ? [sizeRow(s, row, linked)] : [];
+    if (!newest) return [el('div', { class: 'stats' }, ...out, still('Lines of code', '–'), ...size, still('Tests', '–'))];
+    out.push(row({
+      name: 'Lines of code', value: newest.lines.toLocaleString(), line: spark(code.slice(-CHART_DAYS), 'lines'), fig: figure({ title: 'Lines of code', series: [{ key: 'lines', name: 'Code' }, { key: 'testLines', name: 'Tests' }], points: code }),
+      more: s.big && s.big[1] ? [[linked('Biggest file: ' + s.big[1].split('/').pop(), `https://github.com/${repo}/blob/HEAD/${s.big[1].split('/').map(encodeURIComponent).join('/')}`), s.big[0].toLocaleString()]] : [],
+    }), ...size);
+    const tests = counted.length ? counted[counted.length - 1].tests.toLocaleString() : '–';
+    out.push(counted.length < 2 ? still('Tests', tests) : row({ name: 'Tests', value: tests, line: spark(code.slice(-CHART_DAYS), 'tests'), fig: figure({ title: 'Tests', series: [{ key: 'tests' }], points: code }) }));
+    return [el('div', { class: 'stats' }, ...out)];
+  }
+  // The tab opens, or another repository: what the device has shows, and GitHub is not asked.
+  async function show() { draw(); await load(repo); if (!root.hidden) draw(); }
+  // The list of the repositories may be another one.
+  const listed = () => { if (p.repos().join() !== drawn) show(); };
+  // "Clear cache" and "Forget tokens" take these numbers too.
+  async function forget() { times += 1; kept.clear(); failed.clear(); try { await db.stateDo('readwrite', (st) => st.clear()); } catch (e) { /* none there */ } if (!root.hidden) draw(); }
+
+  button.addEventListener('click', update);
+  let width = 0;
+  new ResizeObserver(() => { if (charts.clientWidth && charts.clientWidth !== width) { width = charts.clientWidth; for (const f of figures) f.draw(); } }).observe(charts);
+  return { show, listed, forget };
+}
+
+module.exports = { statistics };
 
 },
 "./page/store.js": function (module, exports, require) {
@@ -17420,6 +18147,289 @@ function stands(card, settings, now = Date.now()) {
 }
 
 module.exports = { stands };
+
+},
+"./statistics.js": function (module, exports, require) {
+// The numbers of a repository over time (SPEC R5.e): open and finished issues, lines of code, tests, one point for each day. The page
+// takes them from GitHub (src/page/statistics.js): the issues, and from Git the folders at the last commit of each day. Shared: runs in node
+// and in the browser. A day is one of UTC.
+'use strict';
+
+const def = require('./definition.js');
+
+const LANGUAGE = /\.(go|[cm]?js|jsx|[cm]?ts|tsx|vue|svelte|py|rb|php|pl|lua|r|jl|ex|exs|erl|hs|ml|clj|scala|kt|kts|java|cs|fs|swift|dart|rs|zig|c|h|cc|cpp|hpp|m|mm|s|asm|sh|bash|ps1|cmd|bat|sql|css|scss|less|cue|proto|tf)$/i;
+// What a tool wrote or somebody else did; and what tests only read. HTML is left out as a language: pages are texts, or are built.
+const NOT_OURS = /(^|\/)(vendor|node_modules|third_party|dist|build|out|testdata|fixtures|__snapshots__)\/|[._-](gen|generated|min|pb)\.\w+$/i;
+const TEST = /(^|\/)(tests?|__tests__|spec)\/|_test\.\w+$|\.(test|spec)\.\w+$|(^|\/)test_[^/]*\.py$/i;
+// The line that begins a test, by the language of its file.
+const BEGINS = [[/\.go$/i, /^func (?:Test|Fuzz)\w*\(/], [/\.([cm]?[jt]sx?|vue|svelte)$/i, /^\s*(?:test|it)(?:\.\w+)*\(/], [/\.py$/i, /^\s*(?:async )?def test_?\w*\(/], [/\.rs$/i, /^\s*#\[(?:\w+::)*test\b/],
+  [/\.(java|kts?|scala)$/i, /^\s*@(?:Test|ParameterizedTest)\b/], [/\.(cs|fs)$/i, /^\s*\[<?(?:Fact|Theory|Test|TestMethod|TestCase)\b/], [/\.(rb|exs?)$/i, /^\s*(?:it|test)[ (]/], [/\.(php|swift)$/i, /^\s*(?:\w+ )*func(?:tion)? test\w*\(/i]];
+
+// 'code', 'test' or null for the path of a file.
+const kindOf = (path) => (!LANGUAGE.test(path) || NOT_OURS.test(path) ? null : TEST.test(path) ? 'test' : 'code');
+
+// The day of a time: 2026-12-23.
+const dayOf = (time) => new Date(time).toISOString().slice(0, 10);
+// The lines of a text; a last one without an end is one too. And the tests in it, by the language of its file.
+const linesOf = (text) => (text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0);
+const beginOf = (path) => (BEGINS.find(([file]) => file.test(path)) || [])[1];
+function testsOf(path, text) {
+  const begin = beginOf(path);
+  return begin ? text.split('\n').filter((l) => begin.test(l)).length : 0;
+}
+
+// The end of a day in ms.
+const endOf = (day) => Date.parse(day) + 86400000;
+// Each day from one to the other.
+function daysBetween(from, to) {
+  const out = [];
+  for (let d = from; d <= to; d = dayOf(endOf(d))) out.push(d);
+  return out;
+}
+
+// The way of the main branch back from its newest commit along the first parents: the others are the commits of a branch that was merged.
+// commits: [{ sha, date, parent }], newest first; until: the commit that ends it. { way, met: whether it ended there, whole: whether it ended }.
+function mainWay(commits, until) {
+  const by = new Map(commits.map((c) => [c.sha, c]));
+  const way = [];
+  let sha = commits.length ? commits[0].sha : null;
+  for (; sha && sha !== until && by.has(sha); sha = by.get(sha).parent) way.push(by.get(sha));
+  return { way, met: !!until && sha === until, whole: !sha };
+}
+// The state at the end of each day: [{ day, sha }], oldest first. A clock that ran ahead on an older commit moves no day back,
+// and one that says a day before `floor` (else the day of the oldest commit) says nothing.
+function daysOf(way, floor = way.length ? dayOf(way[way.length - 1].date) : '') {
+  const out = [];
+  let day = '';
+  for (const c of way) {
+    const its = dayOf(c.date);
+    if (its >= floor && (!day || its < day)) day = its;
+    // The newest state is that of the newest commit, whatever its clock says.
+    if (day && (!out.length || out[0].day !== day)) out.unshift({ day, sha: out.length ? c.sha : way[0].sha });
+  }
+  return out.length || !way.length ? out : [{ day: floor, sha: way[0].sha }];
+}
+
+// At most `max` of them, evenly spread, and always the last one.
+const spread = (list, max) => (list.length <= max ? list : Array.from({ length: max }, (_, i) => list[Math.round((i + 1) * list.length / max) - 1]));
+
+// The empty text has no line, whoever counts.
+const EMPTY = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391';
+// Whether a text of this file is read for the number of its tests.
+const hasTests = (path) => kindOf(path) === 'test' && !!beginOf(path);
+const under = (path, name) => (path ? `${path}/${name}` : name);
+// What a folder or a text counts hangs on its content and its place.
+const keyOf = (path, sha) => `${sha} ${path}`;
+
+// A folder as GitHub gives it: entries, a Map of its ID -> [{ name, type, oid, lineCount }]. The folders in one that can hold code: [[path, id]].
+const foldersIn = (path, list) => list.filter((e) => e.type === 'tree' && kindOf(under(path, e.name) + '/a.js')).map((e) => [under(path, e.name), e.oid]);
+const filesIn = (path, list) => list.filter((e) => e.type === 'blob' && e.oid !== EMPTY && kindOf(under(path, e.name))).map((e) => ({ ...e, path: under(path, e.name) }));
+// The texts to read, for the folders at the top of the days: { tests: those of the newest day that known.tests does not have, blank: files
+// that hold something and have no number of lines, some: five others, of the newest day where it has them }.
+function needs(tops, newest, entries, known) {
+  const out = { tests: [], blank: [], some: [] }, seen = new Set();
+  const walk = (path, sha, isNewest) => {
+    const key = keyOf(path, sha);
+    if (known.folders[key] || seen.has(key)) return;
+    seen.add(key);
+    for (const f of filesIn(path, entries.get(sha))) {
+      if (!f.lineCount) out.blank.push(f);
+      if (isNewest && hasTests(f.path) && known.tests[keyOf(f.path, f.oid)] == null) out.tests.push(f);
+      if (f.lineCount && !hasTests(f.path) && out.some.length < 5 && !out.some.some((x) => x.oid === f.oid)) out.some.push(f);
+    }
+    for (const [p, id] of foldersIn(path, entries.get(sha))) walk(p, id, isNewest);
+  };
+  walk('', newest, true);
+  for (const top of tops) walk('', top, false);
+  return out;
+}
+// The sums of folders: of(path, id) gives { lines, testLines, tests, big: [lines, path] of its largest file of code }, `tests` only where all its texts were read. o: { known: the sums of folders from before, by
+// keyOf, tests: [tests, lines] of each text that was read, by keyOf too, own: Map of the lines of the texts without a lineCount, extra }. kept(top) gives what the next click needs.
+function sums(entries, { known, tests, own, extra }) {
+  const made = new Map();
+  const linesIn = (f) => { const read = tests[keyOf(f.path, f.oid)]; return read ? read[1] : f.lineCount ? Math.max(0, f.lineCount - extra) : own.get(f.oid) || 0; };
+  function of(path, sha) {
+    const key = keyOf(path, sha);
+    if (!made.has(key) && known[key]) made.set(key, known[key]);
+    if (!made.has(key)) {
+      const sum = [0, 0, 0, [0, '']], larger = (big) => { if (big[0] > sum[3][0]) sum[3] = big; };
+      for (const f of filesIn(path, entries.get(sha))) { const test = kindOf(f.path) === 'test'; const lines = linesIn(f); sum[test ? 1 : 0] += lines; if (!test) larger([lines, f.path]); if (hasTests(f.path)) sum[2] += (tests[keyOf(f.path, f.oid)] || [])[0]; }
+      for (const [p, id] of foldersIn(path, entries.get(sha))) { const { lines, testLines, tests: n, big } = of(p, id); sum[0] += lines; sum[1] += testLines; sum[2] += n; larger(big); }
+      made.set(key, sum);
+    }
+    const [lines, testLines, n, big] = made.get(key);
+    return { lines, testLines, tests: n, big };
+  }
+  function kept(top) {
+    const out = { folders: {}, tests: {} };
+    // What stood below a folder that is as it was stands there still.
+    const same = (from, to, path) => { for (const [key, v] of Object.entries(from)) if (key.startsWith(path && path + '/', key.indexOf(' ') + 1)) to[key] = v; };
+    const walk = (path, sha) => {
+      const key = keyOf(path, sha);
+      of(path, sha);
+      out.folders[key] = made.get(key);
+      const list = entries.get(sha);
+      if (!list) { same(known, out.folders, path); same(tests, out.tests, path); return; }
+      for (const f of filesIn(path, list)) if (hasTests(f.path)) out.tests[keyOf(f.path, f.oid)] = tests[keyOf(f.path, f.oid)];
+      for (const [p, id] of foldersIn(path, list)) walk(p, id);
+    };
+    walk('', top);
+    return out;
+  }
+  return { of, kept };
+}
+// GitHub's lineCount may count one more line in a text that ends with a line end. How much, most of the texts that were read tell: seen:
+// [[lineCount, text]]. null where none tells it; it throws where most tell anything else, for then the count means something else.
+function surplus(seen) {
+  const by = new Map();
+  for (const [count, text] of seen) if (text.endsWith('\n')) by.set(count - linesOf(text), (by.get(count - linesOf(text)) || 0) + 1);
+  if (!by.size) return null;
+  const [most] = [...by].sort((a, b) => b[1] - a[1])[0];
+  if (most !== 0 && most !== 1) throw new Error(`GitHub counts lines in another way (${most} more than there are)`);
+  return most;
+}
+
+// ---------- The issues ----------
+
+const stateNamed = (is) => def.states.find(is).labels;
+const [DONE, BACKLOG] = [stateNamed((s) => s.closed), stateNamed((s) => s.id === 'backlog')];
+const inBacklog = (labels) => labels.some((l) => BACKLOG.includes(l));
+// Whether an issue is of the plan: one of the flow, not in the backlog, and no milestone.
+const inPlan = (labels) => labels.includes(def.github.card) && !inBacklog(labels) && !labels.includes(def.github.milestone);
+// What is kept of an issue: [created, closed or null, whether it is finished]. A finished one has the yes of the person; one that was closed in
+// any other way is dropped.
+const issueOf = (created, closed, reason, labels) => [Date.parse(created), closed ? Date.parse(closed) : null, !!closed && !/^(not_planned|duplicate)$/i.test(reason || '') && labels.some((l) => DONE.includes(l))];
+// Each day of the plan: { day, open, new, work, finished, dropped }; work: the new ones that were not dropped since. The issues of the first day are
+// the stock: it has `open` alone.
+function burnDown(issues, today) {
+  const all = Object.values(issues).map(([created, closed, done]) => ({ from: dayOf(created), to: closed == null ? null : dayOf(closed), done }));
+  if (!all.length) return [];
+  const by = new Map(), at = (day) => { if (!by.has(day)) by.set(day, { new: 0, work: 0, finished: 0, dropped: 0 }); return by.get(day); };
+  for (const { from, to, done } of all) {
+    at(from).new += 1;
+    if (to == null || done) at(from).work += 1;
+    if (to != null) at(to < from ? from : to)[done ? 'finished' : 'dropped'] += 1;
+  }
+  let open = 0;
+  return daysBetween(all.map((i) => i.from).sort()[0], today).map((day, i) => {
+    const it = at(day);
+    open += it.new - it.finished - it.dropped;
+    return i ? { day, open, ...it } : { day, open };
+  });
+}
+
+// ---------- When the plan ends ----------
+
+// The chance that nothing is open after 1, 2, ... days, where each coming day is like one of the past ones, each as likely. steps: how
+// each past day changed the pile. The same numbers give the same days: no dice.
+function ends(open, steps) {
+  const most = open * 4 + 200, out = [];          // a pile over `most` never ends
+  let now = new Float64Array(most + 1), done = 0;
+  now[open] = 1;
+  for (let d = 0; d < 366 && done < 0.999; d += 1) {
+    const next = new Float64Array(most + 1);
+    for (let s = 1; s <= most; s += 1) if (now[s]) for (const x of steps) {
+      if (s + x <= 0) done += now[s] / steps.length; else if (s + x <= most) next[s + x] += now[s] / steps.length;
+    }
+    now = next;
+    out.push(done);
+  }
+  return out;
+}
+const dayAt = (chances, share) => { const i = chances.findIndex((p) => p >= share - 1e-9); return i < 0 ? null : i + 1; };
+// How many days are left: early, where no new issue comes and all goes well; middle, the same without the luck; late, with new issues. null: not there.
+function range(open, days) {
+  const alone = ends(open, days.map((p) => -p.finished)), late = dayAt(ends(open, days.map((p) => p.work - p.finished)), 0.85);
+  return { early: dayAt(alone, 0.15), middle: dayAt(alone, 0.5), late: late > 180 ? null : late };
+}
+
+const PACE_DAYS = 14;
+// What the burn-down says of the end: { head, small, and with a pace, pace: { work, finished } a day }. burn: up to the day of the click, which is no
+// whole day and counts for no pace; nor does the first one. show: how a day is written.
+function arrival(burn, show) {
+  if (!burn.length) return null;
+  const { day: today, open } = burn[burn.length - 1], days = burn.slice(1, -1).slice(-PACE_DAYS), n = days.length;
+  const sum = (key) => days.reduce((all, p) => all + p[key], 0), finished = sum('finished'), pace = n < 7 ? null : { work: sum('work') / n, finished: finished / n };
+  const says = (head, small = '') => ({ head, small, pace }), date = (k) => show(dayOf(Date.parse(today) + k * 86400000));
+  if (!open) return says('Nothing open');
+  if (!pace) return says('Too early to tell');
+  if (!finished) return says(`Nothing finished in ${n} days`);
+  if (finished < 5) return says('Too few finished to tell');
+  const { early, middle, late } = range(open, days);
+  // In whole issues, so that no rounding decides.
+  if ((finished - sum('work')) * 10 < finished) return says('No end at this pace', middle ? `Without new issues: about ${date(middle)}` : '');
+  if (late) return says(late > early ? `${date(early)} to ${date(late)}` : date(early));
+  return says(early ? `Not before ${date(early)}` : 'No end within a year');
+}
+
+// ---------- The check on the main branch ----------
+
+const RUN_MAX = 6 * 60;          // minutes: a longer one hung
+// What is kept of a run of GitHub Actions: [id, created, minutes, whether it is red], or null for one that counts for nothing.
+function runOf(r) {
+  const minutes = (Date.parse(r.updated_at) - Date.parse(r.run_started_at)) / 60000, red = ['failure', 'timed_out'].includes(r.conclusion);
+  return r.event === 'push' && r.status === 'completed' && (red || r.conclusion === 'success') && minutes >= 0 && minutes <= RUN_MAX ? [r.id, r.created_at, minutes, red] : null;
+}
+function median(list) {
+  const all = list.slice().sort((a, b) => a - b);
+  return (all[(all.length - 1) >> 1] + all[all.length >> 1]) / 2;
+}
+// The minutes of each day with a green run, the median of them, oldest first: [{ day, minutes }].
+function checkDays(runs) {
+  const by = new Map();
+  for (const [, created, minutes, red] of runs) if (!red) by.set(dayOf(created), (by.get(dayOf(created)) || []).concat(minutes));
+  return [...by].sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, list]) => ({ day, minutes: median(list) }));
+}
+// Whether it is time to clean up: the check takes over 10 minutes on two of its days, one after the other, or over 5 for a week; then until a day has 5 or
+// less. days: checkDays.
+function cleanUp(days) {
+  let due = false, since = null, was = 0;
+  for (const { day, minutes } of days) {
+    if (minutes <= 5) { due = false; since = null; } else {
+      since = since || day;
+      due = due || (minutes > 10 && was > 10) || Date.parse(day) - Date.parse(since) >= 7 * 86400000;
+    }
+    was = minutes;
+  }
+  return due;
+}
+
+// ---------- The size ----------
+
+const MB = 1048576;
+// A size in words: 84 MB, 1.2 MB, 236 KB.
+function sizeText(bytes) {
+  const n = bytes >= MB ? bytes / MB : bytes / 1024;
+  return `${(n >= 10 || bytes < MB ? Math.max(1, Math.round(n)) : Math.round(n * 10) / 10).toLocaleString()} ${bytes >= MB ? 'MB' : 'KB'}`;
+}
+// What takes the room in a list of files (GitHub's tree: [{ path, type, size }]): { all: of all files, folders: [[path, bytes]] by the first two levels,
+// files: [[path, bytes]] }, the largest five of each. Each file is in one folder; those at the top are in none.
+function heaviest(tree) {
+  const files = tree.filter((f) => f.type === 'blob'), by = new Map();
+  for (const { path, size } of files) { const folder = path.split('/').slice(0, -1).slice(0, 2).join('/'); if (folder) by.set(folder, (by.get(folder) || 0) + size); }
+  const five = (list) => list.sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return { all: files.reduce((n, f) => n + f.size, 0), folders: five([...by]), files: five(files.map((f) => [f.path, f.size])) };
+}
+
+// ---------- The days of a chart ----------
+
+// A point for each day: one with no commit has the numbers of the day before, up to `today`, or up to the last point without it.
+function everyDay(points, today) {
+  if (!points.length) return [];
+  const by = new Map(points.map((p) => [p.day, p])), end = points[points.length - 1].day;
+  let last = null;
+  return daysBetween(points[0].day, today && today > end ? today : end).map((day) => { last = by.get(day) || last; return { ...last, day }; });
+}
+// The lists with the same days, from the first to the last one of all: a day that a list does not have has no number there. An empty one
+// stays empty.
+function sameDays(...lists) {
+  const there = lists.filter((l) => l.length);
+  if (!there.length) return lists;
+  const from = there.map((l) => l[0].day).sort()[0], to = there.map((l) => l[l.length - 1].day).sort().pop();
+  return lists.map((l) => { const by = new Map(l.map((p) => [p.day, p])); return l.length ? daysBetween(from, to).map((day) => by.get(day) || { day }) : l; });
+}
+
+module.exports = { EMPTY, kindOf, linesOf, testsOf, dayOf, mainWay, daysOf, spread, hasTests, keyOf, foldersIn, needs, sums, surplus, inPlan, inBacklog, issueOf, burnDown, ends, dayAt, range, arrival, runOf, median, checkDays, cleanUp, sizeText, heaviest, everyDay, sameDays };
 
 },
 "./template/bless.js": function (module, exports, require) {
@@ -20385,7 +21395,7 @@ module.exports = {
 };
 },
 "./version.js": function (module, exports, require) {
-module.exports = {"name":"se-flow","version":"0.1.0","build":"fe0590b3b5"};
+module.exports = {"name":"se-flow","version":"0.1.0","build":"2370121d75"};
 }
 }, typeof require === 'function' ? require : (n) => { throw new Error('flow: ' + n + ' is only there in node'); });
 //-->
