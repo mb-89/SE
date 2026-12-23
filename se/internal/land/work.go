@@ -46,7 +46,10 @@ func scripts(x sio.IO) (string, []cli.Note) {
 	}
 	var notes []cli.Note
 	for _, h := range r.Held {
-		if h.Private {
+		switch {
+		case h.Link:
+			notes = append(notes, cli.Note{Cause: sio.ScratchDir + h.File + " is left alone: " + h.Why, Remedy: "put a copy there when it belongs to the scripts"})
+		case h.Private:
 			notes = append(notes, cli.Note{Cause: sio.ScratchDir + h.File + " is not committed: " + h.Why, Remedy: "take it out of the file, then se push; or delete the file"})
 		}
 	}
@@ -103,6 +106,15 @@ func pushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the work ("+err.Error()+")", "se push again")
 	}
+	unseen := 0
+	if far.ID != "" {
+		var lost []checks.Finding
+		lost, unseen, err = checks.LostInJoins(x, remote, far.ID, head.ID)
+		if err != nil {
+			return cli.Fail(errid.VcGit, "cannot compare the joins of "+main+" with their parents ("+vcs.Line(err)+")", "se push again")
+		}
+		r.Blocking = append(r.Blocking, lost...)
+	}
 	if len(r.Blocking) > 0 {
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", blocking(r.Blocking))
 	}
@@ -112,7 +124,11 @@ func pushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err := x.VCS.Push(remote, main); err != nil {
 		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
 	}
-	return left(x, r.Tell(cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))), remote, main, done)
+	a := cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))
+	if unseen > 0 {
+		a = a.Warn(checks.NotCompared(unseen, remote))
+	}
+	return left(x, r.Tell(a), remote, main, done)
 }
 
 // done says that a push is the whole push.

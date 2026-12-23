@@ -13,21 +13,6 @@ import (
 // writeTools are the harness tools that write the file their input names; any other tool with a path reads it.
 func writeTools() []string { return []string{"Write", "Edit", "MultiEdit", "NotebookEdit"} }
 
-// lineOf gives the line of a shell that the action runs, as bash has it; false for another tool. The programs and the files of a
-// line are the same in each shell, so each rule reads them all.
-func lineOf(a *msg.Action) (string, bool) {
-	if len(a.Args) == 0 {
-		return "", false
-	}
-	switch a.Tool {
-	case "bash":
-		return a.Args[0], true
-	case "pwsh":
-		return line.FromPwsh(a.Args[0]), true
-	}
-	return "", false
-}
-
 // read gives what the rules of a write, a link, a push and a commit find in the action: a line of a shell, or a tool
 // that writes a file. A shell target is taken in its real folder: ~, $HOME, cd, env -C, sudo -D and git -C lead it
 // there. Without a place, or for any other tool, it finds nothing.
@@ -40,11 +25,10 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 		return p, err == nil
 	}
 	var rd line.Reading
-	text, isLine := lineOf(a)
-	switch {
-	case isLine:
+	switch l, sh := line.Of(a); {
+	case sh:
 		there := func(t string) bool { return at.Files.Folder(at.Path(cmp.Or(t, "."))) }
-		rd = line.Read(text, at.Env, rel, there, e.writes, e.commands)
+		rd = line.Read(l, at.Env, rel, there, e.writes, e.commands)
 	case slices.Contains(writeTools(), a.Tool) && len(a.Paths) > 0:
 		rd = line.Written(a.Paths[0], rel, e.writes)
 	default:
@@ -118,10 +102,9 @@ func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []
 	var out []string
 	x := sio.IO{Dir: a.Cwd}
 	in := func(t string) bool { return there == nil || there(x.Path(cmp.Or(t, "."))) }
-	text, isLine := lineOf(a)
-	switch {
-	case isLine:
-		rd := line.Read(text, env, func(string) (string, bool) { return "", false }, in, nil, nil)
+	switch l, sh := line.Of(a); {
+	case sh:
+		rd := line.Read(l, env, func(string) (string, bool) { return "", false }, in, nil, nil)
 		out = slices.Concat(rd.Places, rd.Targets, rd.Folders)
 	case slices.Contains(writeTools(), a.Tool):
 		out = slices.Clone(a.Paths)
@@ -137,10 +120,9 @@ func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []
 // folder has no rules of its own, so any other call passes and nothing is logged (C13). A refusal here has no level: no project of the call could set one.
 func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 	var writes []string
-	text, isLine := lineOf(a)
-	switch {
-	case isLine:
-		writes = line.Read(text, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Targets
+	switch l, sh := line.Of(a); {
+	case sh:
+		writes = line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Targets
 	case slices.Contains(writeTools(), a.Tool):
 		writes = a.Paths
 	}

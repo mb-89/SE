@@ -192,7 +192,7 @@ func TestOnlyComponentsLoad(t *testing.T) {
 	if fetched != 0 {
 		t.Fatalf("the registry fetched a module that components does not name")
 	}
-	if cs, _ := ReadComponents([]byte("components:\n  se: {config: {}}\n  acme: {remote: x, version: v1}\n")); len(cs) != 1 || cs["acme"].Version != "v1" {
+	if cs, _ := ReadComponents([]byte("components:\n  se: {config: {}}\n  acme: {remote: x, version: v1}\n  flow: {source: flow.html, version: 0.1.0, sha256: ab}\n")); len(cs) != 1 || cs["acme"].Version != "v1" {
 		t.Fatalf("components: %+v", cs)
 	}
 }
@@ -280,5 +280,61 @@ func TestCompanyTightensAChildTemplate(t *testing.T) {
 	}
 	if c.HomeForm != HomeFrontMatter || c.Layout.Node == "" || len(c.Ancestry) != 2 {
 		t.Fatalf("home %q, layout %+v, ancestry %v", c.HomeForm, c.Layout, c.Ancestry)
+	}
+}
+
+// F11.j (ST1.7): the folder of an editable tag stands for the entry in se.yaml, at the version of that entry. A changed
+// template counts after the next setup, which writes the record.
+func TestAnEditableFolderHasTheTemplates(t *testing.T) {
+	s := companyService(t, company(t), "")
+	s.Top = t.TempDir()
+	mine := filepath.Join(s.Top, "mine")
+	if err := os.CopyFS(mine, os.DirFS(company(t))); err != nil {
+		t.Fatal(err)
+	}
+	var from []string
+	s.Fetch = func(name string, c Component) (fs.FS, error) {
+		at := c.Remote
+		if c.Dev {
+			at = c.Path
+		}
+		from = append(from, at)
+		return files.Folder(at), nil
+	}
+	load := func() string {
+		t.Helper()
+		r, err := s.registry()
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := r.Module("acme")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.Component.Version != "v1.0.0" {
+			t.Errorf("the version of the entry is %s", m.Component.Version)
+		}
+		return m.Hash
+	}
+	load()
+	seed := s.Files.(*files.Fake).Seed
+	if err := seed("se.local.yaml", []byte("components:\n  acme: {editable: mine}\n")); err != nil {
+		t.Fatal(err)
+	}
+	before := load()
+	if len(from) != 2 || from[1] != mine {
+		t.Fatalf("the module comes from %q; want %s after the tag", from, mine)
+	}
+	if err := os.WriteFile(filepath.Join(mine, "new.txt"), []byte("new"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if load() != before || len(from) != 2 {
+		t.Error("a changed folder counts before the setup")
+	}
+	if err := seed(ownRecord, []byte("{}\n")); err != nil {
+		t.Fatal(err)
+	}
+	if load() == before {
+		t.Error("the changed folder does not count after the setup")
 	}
 }
