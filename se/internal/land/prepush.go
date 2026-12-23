@@ -84,7 +84,11 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 			lines = strings.Split(text, "\n")
 		}
 	}
-	return judge(x, cmp.Or(remote, "origin"), main, releaseBranch(x, schema), lines)
+	a := judge(x, cmp.Or(remote, "origin"), main, releaseBranch(x, schema), lines)
+	if !refs && a.Kind == cli.Done && a.Result == "" { // a person asked; Git's hook hears a refusal and a warning alone
+		a.Result = "a push of this commit to " + main + " may go"
+	}
+	return a
 }
 
 // none is the commit that Git names for a branch that is not there.
