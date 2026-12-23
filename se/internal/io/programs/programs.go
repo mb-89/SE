@@ -222,11 +222,11 @@ func (Real) OnPath(name string, env map[string]string) bool {
 	return false
 }
 
-// noRoute is a proxy address where nothing listens: a sealed program reaches no host through it.
-const noRoute = "http://127.0.0.1:9"
+// NoRoute is a proxy address where nothing listens: a sealed program reaches no host through it.
+const NoRoute = "http://127.0.0.1:9"
 
 // Sealed runs the program with a PATH that holds only the program itself (no git), every proxy variable set to
-// noRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the guard.
+// NoRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the guard.
 func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, error) {
 	p, err := r.look(name)
 	if err != nil || onList(r.list(), name) != nil {
@@ -250,7 +250,7 @@ func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, erro
 	})
 	env = append(env, "PATH="+dir, "CGO_ENABLED=0", "NO_PROXY=", "no_proxy=")
 	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
-		env = append(env, k+"="+noRoute)
+		env = append(env, k+"="+NoRoute)
 	}
 	return r.run(name, args, stdin, env)
 }
