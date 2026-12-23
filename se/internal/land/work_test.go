@@ -2,6 +2,7 @@ package land
 
 import (
 	"fmt"
+	"path"
 	"strings"
 	"testing"
 	"time"
@@ -77,7 +78,7 @@ func TestPushCommitsTheScripts(t *testing.T) {
 		_ = tree.Seed(".se/scratch/"+p, []byte(s))
 	}
 	_ = tree.Seed(".se/scratch/in", []byte("x\n")) // the fake lists a link only where something stands
-	tree.Link(tree.Rules.Repo+"/.se/scratch/in", tree.Rules.Repo+"/notes")
+	tree.Link(path.Join(tree.Rules.Repo, ".se/scratch/in"), path.Join(tree.Rules.Repo, "notes"))
 	a := PushWork(x, schema(), "")
 	for _, want := range []string{"committed first", "Scripts: `docs/scripts/work/scripts.md` (1 script, 2 files stay on this machine)", "every file is committed"} {
 		if a.Kind != cli.Done || !strings.Contains(a.Result, want) {
