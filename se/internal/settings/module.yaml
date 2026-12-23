@@ -71,13 +71,6 @@ commands:
     replaces: [edit se.yaml by hand]
     reserved: # F64.a: it changes the settings of the project
       - scope: project
-  - name: change
-    purpose: keep an idea for an earlier step as a change request
-    by-hand: {free: "only an edit writes the rest of a change request"}
-    places:
-      shell: writes the change request, or lists what it makes suspect
-    words: 'add "<idea>" --enters <step> | add "<idea>" --changes <id>,<id> | enter <CR> now|gate | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"'
-    replaces: ["edit a requirement and keep in mind what rests on it"]
   - name: config
     purpose: show or set settings of se.yaml
     by-hand: {refused-by: [settings.files]}
@@ -399,13 +392,13 @@ errors:
   - id: cfg-045
     name: state.change.unknown
     description: The project has no request for a change with this number.
-    remedy: use the number that the line proposes, or make a new one with se change add
+    remedy: use the number that the line proposes, or write a new file into docs/changes/
     level: error
     fixed: what the command needs is not there
   - id: cfg-046
     name: state.change.closed
     description: The request for a change is closed already.
-    remedy: nothing to do; for a new idea use se change add
+    remedy: nothing to do; for a new idea write a new file into docs/changes/
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: cfg-047
@@ -451,7 +444,7 @@ help:
   - topic: change request
     kind: term
     text: A change request is an idea that belongs to an earlier step. SE keeps it at once, and the work goes on. You say whether it goes in now or at the next gate. What rests on the changed text is then out of date, and only that is worked on again.
-    see: [change]
+    see: [next]
   - topic: component
     kind: term
     text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.

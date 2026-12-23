@@ -146,9 +146,10 @@ How you work in an SE project:
   in it under `docs/scripts/`. In a project that se-flow manages, put the line of its answer into F9 of the field report.
 - After work on requirements, tests or code, run `se test`. It ends with the verdict per requirement, and
   `se check --trace` gives it alone. The work is not done while a requirement is not fine.
-- An idea that belongs to an earlier step: keep it at once, `se change add "<idea>" --changes <id>,<id>` with the items that it
-  changes, or `--enters <step>` when it touches none yet. The work goes on. Then ask the person: now, or at the next gate?
-  Never choose it yourself. Give their answer to `se change enter <CR> now` or `se change enter <CR> gate`.
+- An idea that belongs to an earlier step: keep it at once in a file `docs/changes/CR-<number>.md`: the lines
+  `format: change/1`, `id: CR-<number>`, `enters: <step>`, `changes: [<id>]` and `state: open` between two lines `---`, then the idea. The step is the
+  first one whose text it changes. The work goes on. Then ask the person: now, or at the next gate?
+  Never choose it yourself. Write their answer into the file: `when: now`, or `when:` and the name of the gate.
 - When `se next` names requests that waited for a gate, tell the person, and write them in.
   - In a project that se-flow manages, tell the open issues when the change is in: `node .flow/flow.html changed <ID>... --what
     "<text>"`, or `--wording "<text>"` when no decision, goal, requirement or test changed.
@@ -166,8 +167,8 @@ How you work in an SE project:
 - Keep a correction of the person at once with `se note "<their words>"`, before the work itself: the next retro reads it.
   A word they want is a correction too, such as "a test rig, not a test bench".
 - Keep a remark of the person beside the work the same way: `se note "<their words>"`.
-- After you write a change request into its chapter, run `se change suspects <CR>`. It names each chapter or step that
-  the change does not reach. In a project with the flow tool, write one open point for them into the hand-in of the issue:
+- After you write a change request into its chapter, run `se trace <id>` for each item that it changed. Rework what rests on it, and look which
+  chapters it does not reach. In a project with the flow tool, write one open point for them into the hand-in of the issue:
   is that right? Without it, ask the person in the chat.
 - When SE names what no requirement needs any more, `se check --trace` gives the reasons. Remove a whole file only when SE
   names the file, else the lines of the item or the test.

@@ -187,7 +187,7 @@ func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []Use, []msg.Finding) 
 }
 
 // withRequests puts the ID of each open change request at the step that it enters (F37.b). A request that enters at a step
-// the process does not have stands nowhere: se change says so.
+// the process does not have stands nowhere.
 func withRequests(steps []msg.Step, f sio.Files) []msg.Step {
 	for _, r := range wstate.OpenRequests(f) {
 		i := slices.IndexFunc(steps, func(s msg.Step) bool { return s.ID == r.Enters || slices.Contains(s.RenamedFrom, r.Enters) })

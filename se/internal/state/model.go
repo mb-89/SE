@@ -169,3 +169,12 @@ func GatesCall(x sio.IO, _ json.RawMessage) (any, error) {
 
 // Judged says whether the person decides on the step by its report: it is a gate.
 func (s Step) Judged() bool { return workStep(s).Judged() }
+
+// ids gives the ids of the steps.
+func ids(model []Step) []string {
+	out := make([]string, len(model))
+	for i, s := range model {
+		out[i] = s.ID
+	}
+	return out
+}

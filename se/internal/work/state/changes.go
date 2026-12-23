@@ -93,21 +93,6 @@ func RequestNumber(name string) int {
 	return n
 }
 
-// NextGate gives the first gate that has not passed, from the step in work on; "" when no gate comes any more.
-func (st States) NextGate(steps []Step) string {
-	from := max(slices.IndexFunc(steps, func(s Step) bool { return s.ID == st.Next }), 0)
-	if st.Next == "" {
-		return ""
-	}
-	of := st.Gates(steps)
-	for _, s := range steps[from:] {
-		if s.Gate && of[s.ID] != GatePassed {
-			return s.ID
-		}
-	}
-	return ""
-}
-
 // Due gives the requests that wait for a gate which is open or passed, in the order of the process by the step they enter.
 // A gate that the process does not have any more holds none back.
 func (st States) Due(rs []Request, steps []Step) []Request {

@@ -129,7 +129,7 @@ func due(st state.States, rs []state.Request, steps []state.Step) string {
 	if len(rs) > 1 {
 		them = "them"
 	}
-	return fmt.Sprintf("%s; write %s in now, from %s on: se change enter %s now", strings.Join(parts, "; "), them, rs[0].Enters, rs[0].ID)
+	return fmt.Sprintf("%s; write %s in now, from %s on: say so in %s, as when: now", strings.Join(parts, "; "), them, rs[0].Enters, rs[0].Path())
 }
 
 // readersOf gives the steps that read from id, directly or through other steps.

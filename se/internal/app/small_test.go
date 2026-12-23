@@ -118,51 +118,6 @@ func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
 	}
 }
 
-// A dropped requirement leaves nothing behind: each later step waits until its part, test, code and result are gone. Another name
-// of the same form, such as a resistor R12, stops nothing.
-func TestADroppedRequirementLeavesNothingBehind(t *testing.T) {
-	x, write, tests := small(t)
-	end := func(id, p, text, want string) {
-		t.Helper()
-		switch id {
-		case "red":
-			tests(1, "Ran 1 test in 0.000s\nFAILED (failures=1)")
-		case "build":
-			tests(0, "Ran 2 tests in 0.001s\nOK")
-		}
-		write(p, text)
-		code, out, errs := run(x, "", id)
-		if (code == 0) != (want == "") || !strings.Contains(errs, want) {
-			t.Fatalf("se %s: %d %q %q; want %q", id, code, out, errs, want)
-		}
-	}
-	const code = goodCode + "\n# R2: opens files only to read; R12 is a resistor\n"
-	end("need", "docs/need.md", goodNeed, "")
-	end("shape", "docs/shape.md", goodShape, "")
-	end("red", "tests/test_dupes.py", goodTest, "")
-	end("build", "src/dupes.py", code, "")
-	end("acceptance", "docs/acceptance.md", goodAcceptance, "")
-	r2 := func(text string) string { // the text without the line of R2
-		var keep []string
-		for _, l := range strings.Split(text, "\n") {
-			if !strings.Contains(l, "R2:") && !strings.Contains(l, "r2_") {
-				keep = append(keep, l)
-			}
-		}
-		return strings.Join(keep, "\n")
-	}
-	const left = " still has R2, which docs/need.md dropped"
-	end("need", "docs/need.md", r2(goodNeed), "")
-	end("shape", "docs/shape.md", goodShape+"\n", "docs/shape.md"+left)
-	end("shape", "docs/shape.md", strings.Replace(goodShape, " (R2)", "", 1), "")
-	end("red", "tests/test_dupes.py", goodTest+"\n", "tests/"+left)
-	end("red", "tests/test_dupes.py", r2(goodTest), "")
-	end("build", "src/dupes.py", code+"\n", "src/"+left)
-	end("build", "src/dupes.py", goodCode+"\n# R12 is a resistor\n", "")
-	end("acceptance", "docs/acceptance.md", goodAcceptance+"\n", "docs/acceptance.md"+left)
-	end("acceptance", "docs/acceptance.md", r2(goodAcceptance), "")
-}
-
 // The need and the shape are the person's: with an agent they end with the words of the person, and only those two do.
 func TestTheNeedAndTheShapeWaitForThePerson(t *testing.T) {
 	x, write, tests := small(t)

@@ -43,7 +43,7 @@ func TestAWaitingChangeIsNamedAtItsGate(t *testing.T) {
 			t.Errorf("%s:\n got %q\nwant %q", when, line, want)
 		}
 	}
-	const both = "waits for gate-3: CR-2 (enters at 3.1), CR-1 (enters at 3.2); write them in now, from 3.1 on: se change enter CR-2 now"
+	const both = "waits for gate-3: CR-2 (enters at 3.1), CR-1 (enters at 3.2); write them in now, from 3.1 on: say so in docs/changes/CR-2.md, as when: now"
 	r.checkpoint("3.1", "# 3.1\n")
 	says("before the gate", "")
 	r.checkpoint("3.2", "# 3.2\n")
@@ -51,11 +51,11 @@ func TestAWaitingChangeIsNamedAtItsGate(t *testing.T) {
 	r.checkpoint("gate-3", "# passed\n")
 	says("the gate passed", both)
 	request("CR-2", "3.1", state.Now)
-	says("one is in", "waits for gate-3: CR-1 (enters at 3.2); write it in now, from 3.2 on: se change enter CR-1 now")
+	says("one is in", "waits for gate-3: CR-1 (enters at 3.2); write it in now, from 3.2 on: say so in docs/changes/CR-1.md, as when: now")
 	request("CR-1", "3.2", "gate-0")
-	says("a gate that is gone holds nothing back", "waits for gate-0: CR-1 (enters at 3.2); write it in now, from 3.2 on: se change enter CR-1 now")
+	says("a gate that is gone holds nothing back", "waits for gate-0: CR-1 (enters at 3.2); write it in now, from 3.2 on: say so in docs/changes/CR-1.md, as when: now")
 	if err := r.tree.Seed(".flow/flow.html", []byte("<html>")); err != nil {
 		t.Fatal(err)
 	}
-	says("in a project of the flow", "waits for gate-0: CR-1 (enters at 3.2); write it in now, from 3.2 on: se change enter CR-1 now")
+	says("in a project of the flow", "waits for gate-0: CR-1 (enters at 3.2); write it in now, from 3.2 on: say so in docs/changes/CR-1.md, as when: now")
 }
