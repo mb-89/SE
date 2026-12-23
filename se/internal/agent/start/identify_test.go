@@ -257,7 +257,7 @@ func TestTheAgentOwnsItsWork(t *testing.T) {
 		"What you can do with a tool, you do",
 		"When work was interrupted, go on with it",
 		"Start no session, no worker and no other work that the person did not ask for",
-		"say in one or two sentences what happened and why, and repair the cause",
+		"say in one or two sentences what happened and why. Repair the cause, and say what you changed",
 		"or two rules of the project differ, ask the person before you act on it",
 		// These stood there before.
 		"`se push` checks the committed work and pushes it to the remote",

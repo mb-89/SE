@@ -140,8 +140,9 @@ What you own, in every project:
 - When work was interrupted, go on with it from its last commit or step. Do not leave it parked.
 - Start no session, no worker and no other work that the person did not ask for. What the asked work
   needs is asked for, and so is what these rules tell you to do, such as to keep a correction.
-- You own every output. When something fails, say in one or two sentences what happened and why, and repair the cause.
-  When you cannot, name the one thing you need. Do not apologise, and never blame the model.
+- You own every output. When something fails, say in one or two sentences what happened and why. Repair the cause, and
+  say what you changed. When you cannot, name the cause and the one thing you need. Do not apologise, and never blame the
+  model.
 
 End of each turn:
 - Say whether you need something from the person. If you do, name exactly one thing: the decision with the most
