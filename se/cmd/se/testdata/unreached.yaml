@@ -119,7 +119,7 @@ waiting:
       - internal/pages/view.resolve
       - internal/pages/view.text
       - internal/pages/view.title
-  - {card: "PG3.3 #2562", parts: [internal/pages/review]}
+  - {card: "PG3.3 #2562", parts: [internal/pages/review.Importer.Serve, internal/pages/review.Intake.Take, internal/pages/review.View, internal/pages/review.parse]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
       - internal/io/forge.Real.Attach
@@ -140,7 +140,6 @@ waiting:
       - internal/io/forge.notFound
       - internal/io/forge.owner
       - internal/io/forge.releaseOf
-  - {card: "PS5.1 #2515", parts: [internal/items.Without]}
   # From the packages that only this branch holds.
   - card: "none yet"
     parts:

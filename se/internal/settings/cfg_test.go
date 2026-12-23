@@ -518,8 +518,8 @@ func TestAProjectWithNoMarkIsAFinding(t *testing.T) {
 // se cfg reset takes the value out of its layer, so that the one below it holds again: of the chat, then of the project, also where
 // it stands in the entry of its module. What a person wrote beside it stays. It is refused as a set is.
 func TestResetGivesTheLayerBelow(t *testing.T) {
-	x := owner(t, map[string]string{ProjectFile: "project: {name: rig} # mine\ncomponents:\n  se:\n    config:\n      checks:\n        checks.background: \"off\"\n",
-		ChatFile("s-1"): "checks.background: \"on\"\nproject.name: talk\n"})
+	x := owner(t, map[string]string{ProjectFile: "project: {name: rig} # mine\ncomponents:\n  se:\n    config:\n      checks:\n        tests.exit: \"on\"\n",
+		ChatFile("s-1"): "tests.exit: \"off\"\nproject.name: talk\n"})
 	x.serve(t)
 	reset := func(session, actor string, args map[string]any) ([]*msg.Settings, error) {
 		t.Helper()
@@ -530,8 +530,8 @@ func TestResetGivesTheLayerBelow(t *testing.T) {
 		}
 		return out, err
 	}
-	key := "checks.background"
-	if ss, err := reset("s-1", "person", map[string]any{"key": key, "scope": "session"}); err != nil || len(ss) != 1 || ss[0].Value != "off" || ss[0].Was != "on" || ss[0].Source != FromProject {
+	key := "tests.exit"
+	if ss, err := reset("s-1", "person", map[string]any{"key": key, "scope": "session"}); err != nil || len(ss) != 1 || ss[0].Value != "on" || ss[0].Was != "off" || ss[0].Source != FromProject {
 		t.Errorf("of the chat: %+v %v; want the project's", ss, err)
 	}
 	if got := x.file(ChatFile("s-1")); got != "project.name: talk\n" {
@@ -547,9 +547,9 @@ func TestResetGivesTheLayerBelow(t *testing.T) {
 	refused(t, err, "--project")
 	_, err = reset("s-1", "person", map[string]any{"key": "guard.files.outside", "scope": "session"})
 	refused(t, err, "--why")
-	_, err = reset("s-1", "person", map[string]any{"key": "checks.*", "scope": "session"})
+	_, err = reset("s-1", "person", map[string]any{"key": "tests.*", "scope": "session"})
 	refused(t, err, "--batch")
-	if ss, err := reset("", "person", map[string]any{"key": key, "scope": "project", "why": "it helps"}); err != nil || ss[0].Value != "on" || ss[0].Source != FromDefault {
+	if ss, err := reset("", "person", map[string]any{"key": key, "scope": "project", "why": "it helps"}); err != nil || ss[0].Value != "off" || ss[0].Source != FromDefault {
 		t.Errorf("of the project: %+v %v; want the default", ss, err)
 	}
 	if got := x.file(ProjectFile); got != "project: {name: rig} # mine\n" {

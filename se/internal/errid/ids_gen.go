@@ -423,7 +423,7 @@ const (
 	LearnRetroFinding known = "lrn-021"
 	// LearnRetroNone: There is no retro on this machine, so there is no decision to answer.
 	LearnRetroNone known = "lrn-017"
-	// LearnRetroUnanswered: The person did not answer the decisions of the retro on this issue yet. An answer that an agent writes is none.
+	// LearnRetroUnanswered: The person did not answer the decisions of the retro yet. An answer that an agent writes is none.
 	LearnRetroUnanswered known = "lrn-020"
 	// LinkBroken: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises.
 	LinkBroken known = "chk-030"
@@ -709,6 +709,8 @@ const (
 	SettingsParamSchema known = "cfg-015"
 	// SettingsPersonOnly: Only the person changes settings, never the agent.
 	SettingsPersonOnly known = "cfg-006"
+	// SettingsProjectOnly: The setting counts for the whole project, and a chat cannot have a value of its own.
+	SettingsProjectOnly known = "cfg-053"
 	// SettingsQuery: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
 	SettingsQuery known = "cfg-007"
 	// SettingsValue: The setting does not take this value, so it has no effect.
@@ -1122,6 +1124,7 @@ func Errors() []Entry {
 		{ID: StateNewTaken, Name: "state.new.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewWho, Name: "state.new.who", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewMark, Name: "state.new.mark", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsProjectOnly, Name: "settings.project-only", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProseParagraph, Name: "prose.paragraph", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseGuess, Name: "prose.guess", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseEnumeration, Name: "prose.enumeration", Level: "warning", Fixed: "no program checks this rule yet"},
