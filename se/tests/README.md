@@ -40,6 +40,10 @@ run has no Git and skips them. The variables:
 - `SE_REAL_MODEL` names a model.
 - `SE_TRANSCRIPTS=<folder>` keeps what the agent did.
 - `SE_REAL_NAMES=<name,...>` gives names that no file of story 2 may hold.
+- `SE_PLAY_SE=<commit>` and `SE_PLAY_FLOW=<flow.html>` give the SE and the flow tool that story 3.3 installs, as the cloud
+  installs them. Without them it takes this commit and the flow tool in `.flow`. Before a push to main, this one command
+  shows that "let's continue working on SE" still gets to the start of the integrator:
+  `SE_REAL=1 SE_AGENT=recorded SE_PLAY_SE=<commit> SE_PLAY_FLOW=<file> se test se/tests/stories/flow_test.go`.
 
 `smoke_test.go` runs each shell command and each tool of the agent once. A command that nobody answers has `waits-for` in
 its manifest, and SE offers it nowhere.
