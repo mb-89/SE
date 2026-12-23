@@ -54,6 +54,8 @@ When the person gives you a problem or tells you to do something, in an SE proje
 In a project that se-flow manages (`.flow/flow.html` stands at its top):
 - The flow has the next step, not the steps of SE. When the person wants to go on with the project, call the tool `how`
   of the server `flow` (`mcp__flow__how`) with role `dispatcher`, and follow it. Ask no question before it.
+- Did the session start in a folder above the checkouts? Then it has no server `flow`, and the session start names the
+  command that does the same.
 - Are you a worker or an integrator of the flow already? Then stay in that role, and follow its steps.
 - What SE itself finds, such as a conflict or a broken state, still counts: name it, and act on its remedy.
 

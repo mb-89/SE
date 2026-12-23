@@ -17,6 +17,7 @@ import (
 	"se/internal/process"
 	"se/internal/process/foreign"
 	"se/internal/settings"
+	wstate "se/internal/work/state"
 )
 
 // Config is `se config` (C04) for the caller the harness names (C39): `set` and `reset` from the agent's shell call
@@ -330,7 +331,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		lines := shell
 		if !InRepo(x.VCS) { // se new needs a name here
 			lines = append(lines, "mode: foreign: not a Git repository; SE writes nothing of its own here",
-				"next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)")
+				cmp.Or(wstate.FlowBelow(x.Files), "next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)"))
 		} else {
 			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here")
 			if empty(x.Files) {
