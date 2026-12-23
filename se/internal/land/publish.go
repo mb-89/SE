@@ -39,6 +39,7 @@ const (
 // outgoing is what a release sends and where to.
 type outgoing struct {
 	x                       sio.IO
+	branch                  string // the release branch
 	build, artifacts, pages string
 	targets                 []pub.Target
 	urls                    []string // of the places that are a branch of a remote
@@ -62,7 +63,7 @@ func declared(x sio.IO, schema state.Schema) (o *outgoing, places []string) {
 	if len(places) == 0 {
 		return nil, nil
 	}
-	return &outgoing{x: x, build: text(buildKey), artifacts: text(artifactsKey), pages: text(pagesKey)}, places
+	return &outgoing{x: x, branch: text("release.branch"), build: text(buildKey), artifacts: text(artifactsKey), pages: text(pagesKey)}, places
 }
 
 // open opens each place, so that one that cannot take the release stops it before the question. close ends their work.
@@ -112,6 +113,14 @@ func (o *outgoing) target(place string) (pub.Target, error) {
 		return nil, errors.New("the project has no such remote, or the place names no branch")
 	}
 	url := rs[i].URL
+	main, home, err := x.VCS.DefaultBranch()
+	if err != nil {
+		return nil, err
+	}
+	work := slices.ContainsFunc(rs, func(r sio.Remote) bool { return r.Name == home && r.URL == url })
+	if work && (branch == main || branch == o.branch) {
+		return nil, errors.New("the branch " + branch + " holds the work of the project, and no file of a release goes there")
+	}
 	if private.HostOf(url) == "" && !strings.Contains(url, "://") && !filepath.IsAbs(url) && !path.IsAbs(url) { // Git takes it from the project's folder
 		url = filepath.Join(topOf(x), url)
 	}

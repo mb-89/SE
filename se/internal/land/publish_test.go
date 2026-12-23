@@ -179,6 +179,8 @@ func TestReleaseStopsBeforeTheQuestion(t *testing.T) {
 		"the build leaves a file":     {"../down", "changed files that Git takes: made.txt", func(s *shop) { s.litter = true }},
 		"a place in the project":      {"down", "the place down: the folder is in the project", nil},
 		"a remote that is not there":  {"far#pages", "the project has no such remote", nil},
+		"the default branch":          {"origin#main", "the branch main holds the work of the project", nil},
+		"the release branch":          {"../down, origin#release", "the branch release holds the work of the project", nil},
 		"a branch with no name":       {"origin#", "the place names no branch", nil},
 		"something private in a page": {"origin#pages", "the private check finds something private in 3 places", func(s *shop) { _ = s.tree.Seed(".se/private.local", []byte("of one\n")) }},
 	} {

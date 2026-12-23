@@ -230,6 +230,30 @@ func TestFlowDoors(t *testing.T) {
 				t.Errorf("the release holds the card's work: %s", out)
 			}
 		}},
+		{door: "se release sends its files to a branch of their own, and never to main", main: true, do: func(t *testing.T, p flowProject) {
+			p.x.Temp = t.TempDir()
+			fs := p.x.Files.(files.Real)
+			fs.Temp = p.x.Temp
+			p.x.Files = fs
+			p.x.Folder = func(d string) sio.Files {
+				return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: "checks"}}}
+			}
+			p.x.Repository = func(d string) sio.VersionControl { return vcs.Beside(p.x.Dir, d) }
+			p.git("checkout", "-q", "main")
+			for _, place := range []string{"origin#main", "origin#pages"} {
+				p.commit(t, "se.yaml", "project: {}\ncomponents: {se: {config: {checks: {release.artifacts: docs, release.places: \""+place+"\"}}}}\n")
+				p.commit(t, "docs/"+strings.TrimPrefix(place, "origin#")+".md", "# Text\n")
+				main := p.at("main")
+				var out strings.Builder
+				a := land.Release(p.x, schema(), cli.Term{In: strings.NewReader("y\n"), Out: &out, Err: &out})
+				if refused := place == "origin#main"; refused != (a.Kind == cli.Refusal) || refused != (p.at("pages") == "") || p.at("main") != main {
+					t.Errorf("%s: %+v %s", place, a, out.String())
+				}
+			}
+			if out := p.git("--git-dir", p.far, "log", "--format=%s %an", "pages"); out != "release v0.1.0 t" {
+				t.Errorf("the branch pages: %s", out)
+			}
+		}},
 		{door: "the ask vc/read, the one that a program answers over Git, writes nothing", do: func(t *testing.T, p flowProject) {
 			head := p.git("rev-parse", "HEAD")
 			for _, args := range []map[string]any{
@@ -307,6 +331,7 @@ func TestFlowDoorsAreAll(t *testing.T) {
 	want := []string{
 		"land/dev.go", "land/release.go", "land/tree.go", "land/work.go",
 		"release/merge.go",
+		"release/place.go", // a branch for the files of a release alone: land/publish.go refuses the ones with work
 		"testkit/faults/faults.go",
 		"vc/gatepush.go", // no program calls it (cmd/se/testdata/unreached.yaml)
 		"vc/serve.go",    // vc/write: no program answers it (the same file)

@@ -232,7 +232,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	} else if err := x.VCS.Push(remote, name); err != nil {
 		fix := "a person runs git push " + remote + " " + name
 		if out != nil {
-			fix += ", then se release publishes it"
+			fix += ", then se release"
 		}
 		return a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), fix)
 	}

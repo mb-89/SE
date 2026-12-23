@@ -27,7 +27,7 @@ parameters:
     help: the folder with the documentation pages, such as site; empty for none; only the project's value counts
   - key: release.places
     schema: 'string | *""'
-    help: where se release sends the files and the pages after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads; empty for nowhere; only the project's value counts
+    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; empty for nowhere; only the project's value counts
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)

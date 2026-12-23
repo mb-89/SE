@@ -1006,7 +1006,7 @@
         text: the folder with the documentation pages, such as site; empty for none; only the project's value counts
         topic: release.pages
       - kind: parameter
-        text: where se release sends the files and the pages after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads; empty for nowhere; only the project's value counts
+        text: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; empty for nowhere; only the project's value counts
         topic: release.places
       - kind: parameter
         text: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
@@ -1617,7 +1617,7 @@
       - help: the folder with the documentation pages, such as site; empty for none; only the project's value counts
         key: release.pages
         schema: string | *""
-      - help: where se release sends the files and the pages after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads; empty for nowhere; only the project's value counts
+      - help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; empty for nowhere; only the project's value counts
         key: release.places
         schema: string | *""
       - help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
@@ -1762,7 +1762,7 @@
         remedy: copy the file into the repository, or leave it where it is
     short: chk
     title: Checks
-  hash: 48405766e54f
+  hash: 09d3f1ba6497
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

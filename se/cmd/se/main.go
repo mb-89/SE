@@ -150,7 +150,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Folder: func(d string) sio.Files {
 			return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: release.Owner}}, Clock: clock.Real{}}
 		},
-		Repository: func(d string) sio.VersionControl { return &vcs.Real{Dir: d} },
+		Repository: func(d string) sio.VersionControl { return vcs.Beside(top, d) },
 		Copy:       copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
