@@ -37,8 +37,15 @@ def table(d):
     return '\n'.join(lines)
 
 
+# Where the rows of a table of the board live now, by the head of the table: the export leaves it out (BD1.1).
+MOVED = {'| ID | Requirement |': 'requirements/'}
+
+
 def text(d):
-    return table(d) if d.get('type') == 'table' else (d.get('text') or '').strip()
+    if d.get('type') != 'table':
+        return (d.get('text') or '').strip()
+    t = table(d)
+    return next((f'The rows are the files in `{home}`.' for head, home in MOVED.items() if t.startswith(head)), t)
 
 
 reviews = [k for k, d in els.items() if d.get('type') == 'container' and 'review' in (d.get('text') or '').lower()]

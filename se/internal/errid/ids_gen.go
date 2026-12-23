@@ -299,6 +299,8 @@ const (
 	IssuerefsDefers known = "chk-021"
 	// ItemsAsk: A part of SE asked for documents of the project in a form that does not work.
 	ItemsAsk known = "itm-016"
+	// ItemsFacet: Each facet of a requirement has its own letter, a name and a text, so that a card or a test can name it, such as F31.a. A requirement of one sentence has one facet with no letter.
+	ItemsFacet known = "itm-025"
 	// ItemsFieldMissing: Every item has the fields that its template requires.
 	ItemsFieldMissing known = "itm-007"
 	// ItemsFieldUnknown: An item has only the fields of its template, so that a wrong field name does not go unseen.
@@ -921,6 +923,7 @@ func Rules() []Entry {
 		{ID: ValuesBad, Name: "values.bad", Level: "error"},
 		{ID: ValuesFlow, Name: "values.flow", Level: "error"},
 		{ID: ValuesDerive, Name: "values.derive", Level: "error"},
+		{ID: ItemsFacet, Name: "items.facet", Level: "error"},
 		{ID: LearnReportIncomplete, Name: "learn.report-incomplete", Level: "error"},
 		{ID: StepOutputSays, Name: "step.output-says", Level: "error", Expects: "the output of a finished step says what the step must hold", Was: "step.output-says"},
 		{ID: ProcessModel, Name: "process.model", Level: "error"},

@@ -3,7 +3,7 @@
 """Check and schedule the preliminary package plan (plan.yaml).
 
 Checks: every `in` names a package, no cycles, every package has the card's fields, every requirement of the
-board export (board-export/work.md) is served by a package or listed as not served, every 5.4 decision is served.
+requirements (requirements/) is served by a package or listed as not served, every 5.4 decision is served.
 Enabler phase: the plan has enablers (phase: enabler) or enabler_phase.none says why.
 Schedule: list scheduling on N workers, enablers first, then earliest milestone, then longest remaining chain, then id (as the flow
 direction says). Writes plan.md and schedule.svg next to this file. Usage: plan.py [workers]
@@ -63,14 +63,10 @@ while i:
     cp.append(i)
     users = [q for q in P if i in P[q]['in']]
     i = max(users, key=lambda u: memo[u]) if users else None
-# coverage against the board export
-work = open(os.path.join(R, 'board-export', 'work.md')).read()
-reqs = {}
-for l in work.splitlines():
-    m = re.match(r'\| ((?:F|IF|C|Q)\d+) \| ([^|]*)', l)
-    if m:
-        facets = re.findall(r'<br>([a-z])\. ', m.group(2))
-        reqs[m.group(1)] = (facets, 'Backlogged' in m.group(2)[:40] or ': Backlogged' in m.group(2))
+# coverage against the requirements
+sys.path.insert(0, os.path.join(R, 'tools'))
+from requirements import lettered, load, waits  # noqa: E402
+reqs = {r['id']: ([f['letter'] for f in lettered(r)], waits(r)) for r in load(R)}
 served = {}
 for p in P.values():
     for s in p['serves']:

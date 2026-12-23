@@ -55,12 +55,7 @@ func facets(text, part string) string {
 	if part == "" {
 		return text
 	}
-	next, begin := byte('a'), []int{} // the facets follow each other: "e. g." is none
-	for _, m := range facetMark.FindAllStringSubmatchIndex(text, -1) {
-		if text[m[4]] == next {
-			next, begin = next+1, append(begin, m[4])
-		}
-	}
+	begin := facetsAt(text)
 	if len(begin) == 0 {
 		return text
 	}
@@ -75,6 +70,20 @@ func facets(text, part string) string {
 	}
 	return out
 }
+
+// facetsAt gives where each facet of the text begins. They follow each other, so the "e. g." of a sentence is none.
+func facetsAt(text string) (begin []int) {
+	next := byte('a')
+	for _, m := range facetMark.FindAllStringSubmatchIndex(text, -1) {
+		if text[m[4]] == next {
+			next, begin = next+1, append(begin, m[4])
+		}
+	}
+	return begin
+}
+
+// hasFacet says whether the text has the facet of the letter part.
+func hasFacet(text, part string) bool { return int(part[0]-'a') < len(facetsAt(text)) }
 
 // noWord are the marks around a word that say nothing of a value.
 const noWord = ".,;:!?()[]{}\"'`*_|–—-…"
