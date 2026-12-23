@@ -3,6 +3,7 @@ package toolfile
 import (
 	"io"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 )
 
@@ -20,7 +21,7 @@ type Shell struct {
 func (s Shell) Run(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
 	t, why := s.Get(name)
 	switch {
-	case t == nil && why != nil && (s.Else == nil || why.ID != nameTaken):
+	case t == nil && why != nil && (s.Else == nil || why.ID != errid.ToolfileName):
 		return 0, why
 	case t == nil && s.Else == nil:
 		return 0, sio.ErrNotImplemented

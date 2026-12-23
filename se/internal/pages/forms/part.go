@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -228,15 +229,15 @@ func (w *Workspace) take(r *msg.Request) ([]msg.Message, error) {
 }
 
 // Answer gives the result as the answer of pages/form: a line for each problem, with its error and its place. A bad
-// answer never gets into the project, so it is no open finding. The file changed with the good answers, so this form is
-// old now: the last line names the next one.
+// answer never gets into the project, so it is no open finding.
 func (r Result) Answer() *msg.Answer {
 	a := &msg.Answer{Text: r.Text(), Link: r.Item}
-	for _, p := range r.Problems {
-		a.Lines = append(a.Lines, errid.PagesFormAnswer.String()+" "+strings.TrimPrefix(p.Pointer, "/")+": "+p.Text)
-	}
-	if len(r.Problems) > 0 && r.Item != "" {
-		a.Lines = append(a.Lines, "the next form: se snapshot "+form.PageOf(r.Template)+" --choices item="+r.Item)
+	for i, p := range r.Problems {
+		if i == maxShown {
+			a.Lines = append(a.Lines, strconv.Itoa(len(r.Problems)-i)+" more")
+			break
+		}
+		a.Lines = append(a.Lines, errid.PagesFormAnswer.String()+" "+shown(strings.TrimPrefix(p.Pointer, "/"))+": "+p.Text)
 	}
 	return a
 }

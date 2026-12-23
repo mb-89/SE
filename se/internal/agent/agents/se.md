@@ -32,7 +32,11 @@ When the person gives you a problem or tells you to do something, in an SE proje
   Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
   new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
   Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
-- After the answer, work to the end without another question. Do not ask the person to approve the text you wrote:
+- Some steps are done with the person: `se <step>` says so, and with the full process these are all steps of chapters 1 to 4.
+  Do them one at a time. Ask what you lack, with your proposed answers. Then show the output and name what the person
+  decides with it. Go on only when they answer. End the step with their own words:
+  `se <step> --decided "<what>" --yes "<their words>"`. Never write a yes that they did not say. A yes is for this step only.
+- In every other step, work to the end after the answer, without another question. Do not ask the person to approve the text you wrote:
   the questions came first, and at the end the person sees the result. There are two exceptions: a decision that nobody
   foresaw and that is hard to undo, and a new requirement with no example.
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
@@ -41,7 +45,7 @@ When the person gives you a problem or tells you to do something, in an SE proje
 - The person's words hold as they say them. What the person leaves to you, take as you proposed it.
 - A step: `se <step>` tells you what to write, and `se <step>` again ends it: it checks the output and commits it.
   Its answer names the next step and what that step must hold, so you need no `se state` in between.
-- You may write the outputs of several steps in one go and end them in order: `se need && se shape && se red`.
+- You may write the outputs of several steps in one go, where the person does not end them. End them in order: `se need && se shape && se red`.
   The code comes last: the tests must be red first.
 - A README of the project has the line `The documents: [docs/manifest.md](docs/manifest.md)`. SE keeps that list itself.
 - Keep each output as short as the work: one sentence where one is enough, and each fact once. A tool of one evening
@@ -146,10 +150,11 @@ How you work in an SE project:
   opens when one is done. The push stops while one is open.
 - Read each named place whole, with the sentences that changed. Where it fits the new text as it is, say why, one reason for
   each place: `se fits <id> --why "<reason>" <id> --why "<reason>"`. Go on until nothing is open: a use case that
-  fits opens the requirements below it.
+  fits opens the requirements below it. Your word prepares the answer; only the person closes the look, with
+  `se fits --yes` in a terminal of their own or with their bless of the work. Never say it for them.
 - Where code or a test does not fit, change it at once. Any other text is the person's: change it only when their words
   already say how. Else put it into one issue for the whole change: the place, the old sentence, the new
-  sentence and why, and how many places fitted. Then `se fits <id> --issue <number>` closes the look. After their yes, put the
+  sentence and why, and how many places fitted. Then say so: `se fits <id> --issue <number>`. After their yes, put the
   new sentences in. With no misfit, make no issue. With no issues in the project, ask the person in the chat.
 - Keep a correction of the person at once with `se note "<their words>"`, before the work itself: the next retro reads it.
   A word they want is a correction too, such as "a test rig, not a test bench".

@@ -26,9 +26,6 @@ const (
 	changedName   = "files/changed"
 )
 
-// nameTaken is the error of a tool file whose name another tool has: the shell runs that other one.
-var nameTaken = errid.ToolfileName
-
 // callLimit is how long a command may take: the module ends its process then, before the hub counts the module as stuck.
 const callLimit = 590 * time.Second
 

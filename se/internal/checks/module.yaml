@@ -28,9 +28,10 @@ commands:
     replaces: ["read the output of each check again"]
   - name: fits
     purpose: say that what rests on a changed text still fits it, or waits in an issue
+    help: What an agent says waits for the yes of the person, and the look stays open until then. The person says yes with --yes, for all or for the named ones.
     places:
-      shell: keeps your reason, and the look at the text is no longer open
-    words: '<id> --why "<reason>" [<id> --why "<reason>"]... | <id> --issue <number>'
+      shell: keeps your reason; the word of a person closes the look, the word of an agent prepares it
+    words: '<id> --why "<reason>" [<id> --why "<reason>"]... | <id> --issue <number> | --yes [<id>...]'
     replaces: ["keep in mind which text you looked at"]
   - name: test
     purpose: run the tests
@@ -60,7 +61,7 @@ parameters:
     help: the folder with the documentation pages, such as site; empty for none; only the project's value counts
   - key: release.places
     schema: 'string | *""'
-    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; empty for nowhere; only the project's value counts
+    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; SE changes and removes there only the files of its own list se-published.yaml; empty for nowhere; only the project's value counts
   - key: release.version-file
     schema: 'string | *""'
     help: the file that holds the version of your project, such as VERSION, with the number and nothing else. se push --bump raises it, and a release tags it. Empty means that a release counts the number from the commits (a project setting)
@@ -262,7 +263,7 @@ errors:
   - id: chk-027
     name: trace.look
     description: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
-    remedy: change what the finding names; when it fits as it is, se fits <id> --why "<reason>"; when a person must decide the new text, put it into an issue, then se fits <id> --issue <number>
+    remedy: change what the finding names; when it fits as it is, se fits <id> --why "<reason>"; when a person must decide the new text, put it into an issue, then se fits <id> --issue <number>. The word of an agent waits for the yes of the person, se fits --yes
     level: error
     expects: what rests on a text was looked at after the text changed
     was: trc-002

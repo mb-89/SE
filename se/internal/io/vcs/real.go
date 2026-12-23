@@ -890,11 +890,13 @@ type RealIdentity struct {
 }
 
 // Beside is the port of the folder dir, whose commits have the identity that counts in the folder top: a person can have set it
-// for the one project alone.
+// for the one project alone. The ignore file and the line ends of the person's own Git do not count there: a commit takes each
+// file as it is.
 func Beside(top, dir string) *Real {
-	r := &Real{Dir: dir}
+	r := &Real{Dir: dir, Env: []string{"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=core.autocrlf", "GIT_CONFIG_VALUE_0=false",
+		"GIT_CONFIG_KEY_1=core.excludesFile", "GIT_CONFIG_VALUE_1=" + filepath.ToSlash(filepath.Join(dir, ".git", "no-ignore-file"))}}
 	if name, mail, err := (RealIdentity{Dir: top}).Identity(); err == nil && name != "" {
-		r.Env = []string{"GIT_AUTHOR_NAME=" + name, "GIT_AUTHOR_EMAIL=" + mail, "GIT_COMMITTER_NAME=" + name, "GIT_COMMITTER_EMAIL=" + mail}
+		r.Env = append(r.Env, "GIT_AUTHOR_NAME="+name, "GIT_AUTHOR_EMAIL="+mail, "GIT_COMMITTER_NAME="+name, "GIT_COMMITTER_EMAIL="+mail)
 	}
 	return r
 }

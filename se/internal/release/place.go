@@ -1,6 +1,7 @@
 package release
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"maps"
@@ -43,43 +44,6 @@ func Tree(f sio.Files, dir string) (Files, error) {
 	return out, nil
 }
 
-// replace makes files the content of the folder dir of the port. The new files come first, so a reader of the place never
-// meets a folder that is empty.
-func replace(f sio.Files, dir string, files Files) error {
-	old, err := Tree(f, dir)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return err
-	}
-	for _, p := range slices.Sorted(maps.Keys(files)) {
-		if err := f.Write(path.Join(dir, p), files[p], Owner); err != nil {
-			return err
-		}
-	}
-	for _, p := range slices.Sorted(maps.Keys(old)) {
-		if _, stays := files[p]; stays {
-			continue
-		}
-		if err := f.Remove(path.Join(dir, p), Owner); err != nil {
-			return err
-		}
-		for d := path.Dir(p); d != "."; d = path.Dir(d) { // the folders that it leaves empty; one with files stays
-			if f.Remove(path.Join(dir, d), Owner) != nil {
-				break
-			}
-		}
-	}
-	return nil
-}
-
-// has says whether the port holds the notes of the version, the last file of a release.
-func has(f sio.Files, version string) (bool, error) {
-	_, err := f.Read(artifactsOf(version) + "/" + NotesFile)
-	if errors.Is(err, sio.ErrNotFound) {
-		return false, nil
-	}
-	return err == nil, err
-}
-
 // Folder is a place that is a folder. At is the files port with the folder as its root.
 type Folder struct {
 	Place string
@@ -95,11 +59,12 @@ func OpenFolder(place string, at sio.Files) (*Folder, error) {
 }
 
 func (d *Folder) Name() string                      { return d.Place }
-func (d *Folder) Has(version string) (bool, error)  { return has(d.At, version) }
-func (d *Folder) Put(dir string, files Files) error { return replace(d.At, dir, files) }
+func (d *Folder) Has(version string) (bool, error)  { return site{d.At}.has(version) }
+func (d *Folder) Takes(r Release) error             { return site{d.At}.takes(r) }
+func (d *Folder) Put(dir string, files Files) error { return site{d.At}.put(dir, files) }
 
 func (d *Folder) Finish(file string, body []byte, _ string) error {
-	return d.At.Write(file, body, Owner)
+	return site{d.At}.add(file, body)
 }
 
 // OnBranch is a place that is a branch of a Git remote. It works in a repository of its own, At with Git, so the folder and
@@ -159,33 +124,60 @@ func (b *OnBranch) fetch() error {
 }
 
 func (b *OnBranch) Name() string                     { return b.Place }
-func (b *OnBranch) Has(version string) (bool, error) { return has(b.At, version) }
+func (b *OnBranch) Has(version string) (bool, error) { return site{b.At}.has(version) }
+
+// Takes makes the commit of the release here, and looks whether it holds each file as it is: the branch can have a .gitignore that
+// leaves one out, or a .gitattributes that changes its text. Nothing is pushed.
+func (b *OnBranch) Takes(r Release) error {
+	if err := (site{b.At}).takes(r); err != nil {
+		return err
+	}
+	for dir, files := range r.parts() {
+		if err := (site{b.At}).put(dir, files); err != nil {
+			return err
+		}
+		b.keep(dir, files)
+	}
+	_, err := b.commit("release " + r.Version)
+	return err
+}
 
 func (b *OnBranch) Put(dir string, files Files) error {
-	b.puts = append(b.puts, put{dir, files})
-	return replace(b.At, dir, files)
+	b.keep(dir, files)
+	return site{b.At}.put(dir, files)
+}
+
+// keep remembers the files of a folder of the release.
+func (b *OnBranch) keep(dir string, files Files) {
+	b.puts = append(slices.DeleteFunc(b.puts, func(p put) bool { return p.dir == dir }), put{dir, files})
 }
 
 func (b *OnBranch) Finish(file string, body []byte, version string) error {
-	paths := []string{file}
-	for _, p := range b.puts {
-		paths = append(paths, p.dir)
+	for i, p := range b.puts { // the notes are a file of their folder from now on
+		if p.dir == path.Dir(file) {
+			files := maps.Clone(p.files)
+			if files == nil {
+				files = Files{}
+			}
+			files[path.Base(file)] = body
+			b.puts[i].files = files
+		}
 	}
 	for n := 1; ; n++ {
-		if err := b.At.Write(file, body, Owner); err != nil {
+		if err := (site{b.At}).add(file, body); err != nil {
 			return err
 		}
-		id, err := b.commit("release "+version, paths)
+		id, err := b.commit("release " + version)
 		if err != nil {
 			return err
 		}
-		if id == "" { // a try before this one brought all of it
+		was, _ := b.Git.Tip("refs/remotes/" + origin + "/" + b.Branch)
+		if id == was { // the branch has all of it
 			return nil
 		}
 		if err = b.Git.Push(origin, id+":refs/heads/"+b.Branch); err == nil {
 			return nil
 		}
-		was, _ := b.Git.Tip("refs/remotes/" + origin + "/" + b.Branch)
 		if ferr := b.Git.Fetch(origin, b.Branch); ferr != nil {
 			return err
 		}
@@ -204,26 +196,72 @@ func (b *OnBranch) Finish(file string, body []byte, version string) error {
 			return err
 		}
 		for _, p := range b.puts {
-			if err := replace(b.At, p.dir, p.files); err != nil {
+			if err := (site{b.At}).put(p.dir, p.files); err != nil {
 				return err
 			}
 		}
 	}
 }
 
-// commit commits what differs below the paths; "" when nothing does.
-func (b *OnBranch) commit(message string, paths []string) (string, error) {
-	untracked, changed, err := b.state()
-	if err != nil {
-		return "", err
+// commit commits what differs, and gives the commit that is checked out then. It holds each file of the release, byte for byte.
+func (b *OnBranch) commit(message string) (string, error) {
+	paths := []string{ListFile}
+	for _, p := range b.puts {
+		paths = append(paths, p.dir)
 	}
 	in := func(p string) bool {
 		return slices.ContainsFunc(paths, func(d string) bool { return p == d || strings.HasPrefix(p, d+"/") })
 	}
-	if !slices.ContainsFunc(untracked, in) && !slices.ContainsFunc(changed, in) {
-		return "", nil
+	untracked, changed, err := b.state()
+	if err != nil {
+		return "", err
 	}
-	return b.Git.Commit(message, nil, paths)
+	held, err := b.held()
+	if err != nil {
+		return "", err
+	}
+	sent := []string{ListFile}
+	for _, p := range b.puts {
+		for _, f := range slices.Sorted(maps.Keys(p.files)) {
+			sent = append(sent, path.Join(p.dir, f))
+		}
+	}
+	for _, f := range sent { // before the commit: Git names no file that it leaves out
+		if !held[f] && !slices.Contains(untracked, f) {
+			return "", fmt.Errorf("Git leaves out %s, by a .gitignore of the branch %s; take that line out there, or name another place", f, b.Branch)
+		}
+	}
+	// a folder that is there on neither side is no path for Git
+	paths = slices.DeleteFunc(paths, func(d string) bool {
+		of := func(p string) bool { return p == d || strings.HasPrefix(p, d+"/") }
+		return !slices.ContainsFunc(untracked, of) && !slices.ContainsFunc(changed, of)
+	})
+	if slices.ContainsFunc(untracked, in) || slices.ContainsFunc(changed, in) {
+		if _, err := b.Git.Commit(message, nil, paths); err != nil {
+			return "", err
+		}
+	}
+	for _, p := range b.puts {
+		for _, f := range slices.Sorted(maps.Keys(p.files)) {
+			if got, err := b.Git.Show("HEAD", path.Join(p.dir, f)); err != nil || !bytes.Equal(got, p.files[f]) {
+				return "", fmt.Errorf("Git changes %s, by a .gitattributes of the branch %s; take that line out there, or name another place", path.Join(p.dir, f), b.Branch)
+			}
+		}
+	}
+	return b.Git.Tip("HEAD")
+}
+
+// held gives the files of the last commit; none with no commit yet.
+func (b *OnBranch) held() (map[string]bool, error) {
+	out := map[string]bool{}
+	if _, err := b.Git.Tip("HEAD"); errors.Is(err, sio.ErrNotFound) {
+		return out, nil
+	}
+	all, err := b.Git.Files("HEAD")
+	for _, p := range all {
+		out[p] = true
+	}
+	return out, err
 }
 
 // state gives the files that the last commit does not have as they are now; with no commit yet, each file is untracked.
