@@ -64,19 +64,25 @@ func IsHandoverFile(p string) bool {
 	return strings.EqualFold(path.Base(p), "handover.md")
 }
 
-// before heads the text of the note that somebody wrote in the place of SE's own. It is kept once: the next note leaves it
-// out, when nobody changed the note in between.
+// before heads the text of the note that somebody wrote in the place of SE's own. It stays until a start has shown it (shown), or for as
+// long as somebody changes the note.
 const before = "The note before this one:"
 
-// byHand gives the text of the note b when it is not as SE wrote it (sum); "" else. A line of the front matter that is none
-// of SE's comes with it.
+// shown is the key that a start puts into the note when it gave the kept text to a session.
+const shown = "shown"
+
+// byHand gives the text that the next note keeps of the note b: all of it when it is not as SE wrote it (sum), else the text that it
+// keeps itself and no start has shown. A line of the front matter that is none of SE's comes with it.
 func byHand(b []byte) string {
 	f, _ := keep.Cut(b)
-	body, mark, own := strings.TrimSpace(keep.LF(f.Body)), "", []string{}
+	body, mark, own := strings.TrimSpace(keep.LF(strings.TrimPrefix(f.Body, keep.BOM))), "", []string{}
+	seen := false
 	for _, l := range strings.Split(keep.LF(f.Head), "\n") {
 		k, v, _ := strings.Cut(l, ": ")
 		switch k {
 		case "", "format", "head":
+		case shown:
+			seen = true
 		case "sum":
 			mark = v
 		default:
@@ -84,9 +90,23 @@ func byHand(b []byte) string {
 		}
 	}
 	if mark == sumOf(body) {
-		body = ""
+		_, kept, _ := strings.Cut(body, "\n"+before+"\n")
+		if body = strings.TrimSpace(kept); seen {
+			body = ""
+		}
 	}
 	return strings.TrimSpace(strings.Join(own, "\n") + "\n\n" + body)
+}
+
+// tellShown writes into the note that a start has shown the text it keeps. Where that fails, the text stays for the next one.
+func tellShown(files sio.Files) {
+	b, err := files.Read(handoverPath)
+	f, ok := keep.Cut(b)
+	if err != nil || !ok || !strings.Contains(keep.LF(f.Body), "\n"+before+"\n") || strings.Contains(keep.LF("\n"+f.Head), "\n"+shown+": ") {
+		return
+	}
+	f.Head += shown + ": a start gave it to a session" + keep.EOL(f.Open)
+	_ = keep.Replace(files, handoverPath, owner, b, f.Bytes())
 }
 
 // sumOf is the mark of a text that SE wrote.

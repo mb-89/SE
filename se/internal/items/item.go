@@ -310,6 +310,9 @@ func merge(p string, old []byte, template string, fields map[string]any, body an
 	f, ok := keep.Cut(old)
 	if !ok {
 		f.Open, f.Close = "---"+keep.EOL(f.Body), "---"+keep.EOL(f.Body)
+		if rest, marked := strings.CutPrefix(f.Body, keep.BOM); marked {
+			f.Open, f.Body = keep.BOM+f.Open, rest
+		}
 	}
 	head := f.Head
 	doc := &yaml.Node{Kind: yaml.DocumentNode}

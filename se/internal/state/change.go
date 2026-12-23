@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -129,7 +131,16 @@ func drop(x sio.IO, id, reason string) cli.Answer {
 	if c.State == "closed" {
 		return cli.Refuse(errid.StateChangeClosed, c.ID+" is closed already", "nothing to do")
 	}
-	if err := keep.Replace(x.Files, c.path(), owner, old, withKeys(old, "state: closed", "reason: "+strings.Join(strings.Fields(reason), " "))); err != nil {
+	f, _ := keep.Cut(old) // readChange read it
+	h, err := keep.Set([]byte(f.Head), [2]string{"state", "closed"}, [2]string{"reason", strings.Join(strings.Fields(reason), " ")})
+	if err != nil {
+		if l := (keep.Lost{}); errors.As(err, &l) {
+			err = l.Below(1)
+		}
+		return cli.Refuse(errid.StateWrite, "cannot close "+c.path()+" ("+err.Error()+")", "write state: closed and the reason there by hand")
+	}
+	f.Head = string(h)
+	if err := keep.Replace(x.Files, c.path(), owner, old, f.Bytes()); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+c.path()+" ("+err.Error()+")", "run se change drop again")
 	}
 	return cli.Result("closed " + c.ID)
@@ -261,48 +272,37 @@ func gateLines(later []Step, c changeRequest, rework, check map[string]bool, all
 	return strings.Join(lines, "\n")
 }
 
-// FrontMatter gives the keys of the front matter of a Markdown file ("key: value" lines between two "---" lines)
-// and the text after it. A file with no front matter gives no keys and the whole text.
+// FrontMatter gives the keys of the front matter of a Markdown file at its top level, each as a text without quotes and comments: a list of
+// texts as "[a, b]", and no map. It gives the text after it too. A file with no front matter gives no keys and the whole text. Where the
+// front matter is no YAML, as a note of a person can be, the lines "key: value" count.
 func FrontMatter(b []byte) (map[string]string, string) {
 	keys := map[string]string{}
 	f, ok := keep.Cut(b)
 	if !ok {
 		return keys, string(b)
 	}
+	var doc yaml.Node
+	if yaml.Unmarshal([]byte(f.Head), &doc) == nil && len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode {
+		for i, m := 0, doc.Content[0].Content; i+1 < len(m); i += 2 {
+			switch v := m[i+1]; v.Kind {
+			case yaml.ScalarNode:
+				keys[m[i].Value] = strings.TrimSpace(v.Value)
+			case yaml.SequenceNode:
+				var es []string
+				for _, e := range v.Content {
+					es = append(es, e.Value)
+				}
+				keys[m[i].Value] = "[" + strings.Join(es, ", ") + "]"
+			}
+		}
+		return keys, keep.LF(f.Body)
+	}
 	for _, l := range strings.Split(keep.LF(f.Head), "\n") {
-		if k, v, ok := keyOf(l); ok {
-			keys[k] = v
+		if k, v, ok := strings.Cut(l, ":"); ok && l[0] != ' ' && l[0] != '\t' { // an indented line belongs to the key above it
+			keys[strings.TrimSpace(k)] = strings.TrimSpace(v)
 		}
 	}
 	return keys, keep.LF(f.Body)
-}
-
-// keyOf gives the key and the value of a line of a front matter. An indented line belongs to the key above it: it is none.
-func keyOf(l string) (key, value string, ok bool) {
-	key, value, ok = strings.Cut(l, ":")
-	return strings.TrimSpace(key), strings.TrimSpace(value), ok && l[0] != ' ' && l[0] != '\t'
-}
-
-// withKeys gives the Markdown file b with the front matter lines "key: value" in the place of those with the same key, or
-// behind the line before it. The front matter is read by its lines (FrontMatter), so it is written by its lines too.
-func withKeys(b []byte, keys ...string) []byte {
-	f, _ := keep.Cut(b)
-	lines, eol := strings.SplitAfter(f.Head, "\n"), keep.EOL(f.Open)
-	at := len(lines) - 1 // the last is the empty text behind the last line end
-	for _, kv := range keys {
-		key, _, _ := strings.Cut(kv, ":")
-		if i := slices.IndexFunc(lines, func(l string) bool { k, _, ok := keyOf(l); return ok && k == key }); i >= 0 {
-			_, why, noted := strings.Cut(strings.TrimRight(lines[i], "\r\n"), " #")
-			if lines[i], at = kv+eol, i+1; noted {
-				lines[i] = kv + " #" + why + eol
-			}
-			continue
-		}
-		lines = slices.Insert(lines, at, kv+eol)
-		at++
-	}
-	f.Head = strings.Join(lines, "")
-	return f.Bytes()
 }
 
 // List reads a front matter list, "[a, b]", as its items.
