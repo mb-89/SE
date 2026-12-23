@@ -15,7 +15,7 @@ func other(t *testing.T, version string, change ...string) fs.FS {
 	t.Helper()
 	out := copyStd(t)
 	c := out["pugh/content.cue"]
-	for i, old := range append([]string{`version: "1.0.0"`}, change...) {
+	for i, old := range append([]string{`version: "1.1.0"`}, change...) {
 		now := `version: "` + version + `"`
 		if i > 0 {
 			if i%2 == 0 {
@@ -78,9 +78,9 @@ func TestADocumentMoves(t *testing.T) {
 		change      []string
 		want, state string
 	}{
-		"every answer fits":      {wider, matrix + " pugh@1.0.0>pugh@1.1.0 whole", "state: complete"},
-		"a new question":         {asks, matrix + " pugh@1.0.0>pugh@1.1.0 draft criteria.0.source is missing", "state: draft"},
-		"an answer does not fit": {narrower, matrix + " pugh@1.0.0>pugh@1.1.0 stays criteria.0.weight is ", "state: complete"},
+		"every answer fits":      {wider, matrix + " pugh@1.1.0>pugh@1.2.0 whole", "state: complete"},
+		"a new question":         {asks, matrix + " pugh@1.1.0>pugh@1.2.0 draft criteria.0.source is missing", "state: draft"},
+		"an answer does not fit": {narrower, matrix + " pugh@1.1.0>pugh@1.2.0 stays criteria.0.weight is ", "state: complete"},
 	} {
 		s, fs := service(t)
 		create(t, s, "pugh", matrix, transport(t))
@@ -90,7 +90,7 @@ func TestADocumentMoves(t *testing.T) {
 		if got := moves(t, s, true, matrix, "README.md", "docs/note.md", "docs/gone.md"); got != "" {
 			t.Errorf("%s: on the same SE %q moves", name, got)
 		}
-		n := after(s, other(t, "1.1.0", c.change...))
+		n := after(s, other(t, "1.2.0", c.change...))
 		if got := moves(t, n, false, matrix, "README.md", "docs/note.md"); !strings.HasPrefix(got, c.want) {
 			t.Errorf("%s: listed %q; want %q", name, got, c.want)
 		}
@@ -102,7 +102,7 @@ func TestADocumentMoves(t *testing.T) {
 		if !strings.Contains(now, c.state) || !strings.Contains(text(t, fs, HistoryPath(matrix)), history) {
 			t.Errorf("%s: the document is\n%s", name, now)
 		}
-		if stays := strings.Contains(c.want, " stays "); stays != (now == before) || stays == strings.Contains(now, "pugh@1.1.0") {
+		if stays := strings.Contains(c.want, " stays "); stays != (now == before) || stays == strings.Contains(now, "pugh@1.2.0") {
 			t.Errorf("%s: the document is\n%s", name, now)
 		}
 		if got := moves(t, n, true, matrix); (got == "") == strings.Contains(c.want, " stays ") {
@@ -117,7 +117,7 @@ func TestADocumentMovesBack(t *testing.T) {
 	s, fs := service(t)
 	create(t, s, "pugh", matrix, transport(t))
 	first := text(t, fs, matrix)
-	n := after(s, other(t, "1.1.0", wider...))
+	n := after(s, other(t, "1.2.0", wider...))
 	moves(t, n, true, matrix)
 	old := after(s, copyStd(t))
 	if got := moves(t, old, true, matrix); got != "" {
@@ -135,7 +135,7 @@ func TestADocumentMovesBack(t *testing.T) {
 	if _, err := old.Get(req(GetName, map[string]any{"path": matrix})); err == nil || !strings.Contains(err.Error(), "update SE") {
 		t.Errorf("the document of a newer SE: %v; want the remedy to update SE", err)
 	}
-	if got := moves(t, old, true, matrix); got != matrix+" pugh@1.1.0>pugh@1.0.0 whole" || text(t, fs, matrix) != first {
+	if got := moves(t, old, true, matrix); got != matrix+" pugh@1.2.0>pugh@1.1.0 whole" || text(t, fs, matrix) != first {
 		t.Errorf("back: %q\n%s", got, text(t, fs, matrix))
 	}
 }
@@ -145,8 +145,8 @@ func TestADocumentMovesBack(t *testing.T) {
 func TestATemplateThatKeptItsVersion(t *testing.T) {
 	s, fs := service(t)
 	create(t, s, "pugh", matrix, transport(t))
-	n := after(s, other(t, "1.0.0", asks...))
-	if got := moves(t, n, true, matrix); !strings.HasPrefix(got, matrix+" pugh@1.0.0>pugh@1.0.0 draft criteria.0.source is missing") || !strings.Contains(text(t, fs, matrix), "state: draft") {
+	n := after(s, other(t, "1.1.0", asks...))
+	if got := moves(t, n, true, matrix); !strings.HasPrefix(got, matrix+" pugh@1.1.0>pugh@1.1.0 draft criteria.0.source is missing") || !strings.Contains(text(t, fs, matrix), "state: draft") {
 		t.Errorf("%q\n%s", got, text(t, fs, matrix))
 	}
 	s, fs = service(t)
@@ -164,9 +164,9 @@ func TestTheHistoryHasTheTextBeforeTheMove(t *testing.T) {
 	b := text(t, fs, matrix)
 	i := strings.Index(b, "title: ")
 	_ = fs.Seed(matrix, []byte(b[:i]+"title: By hand\n"+b[i+strings.Index(b[i:], "\n")+1:]))
-	moves(t, after(s, other(t, "1.1.0", wider...)), true, matrix)
+	moves(t, after(s, other(t, "1.2.0", wider...)), true, matrix)
 	lines := strings.Split(strings.TrimSpace(text(t, fs, HistoryPath(matrix))), "\n")
-	if len(lines) != 3 || !strings.Contains(lines[1], "By hand") || !strings.Contains(lines[1], "pugh@1.0.0") || !strings.Contains(lines[2], `"cause":"move"`) || !strings.Contains(lines[2], "pugh@1.1.0") {
+	if len(lines) != 3 || !strings.Contains(lines[1], "By hand") || !strings.Contains(lines[1], "pugh@1.1.0") || !strings.Contains(lines[2], `"cause":"move"`) || !strings.Contains(lines[2], "pugh@1.2.0") {
 		t.Errorf("the history has %d lines:\n%s", len(lines), strings.Join(lines, "\n"))
 	}
 }

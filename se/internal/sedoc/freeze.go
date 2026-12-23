@@ -19,6 +19,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/std"
 )
 
 // FrozenDir is the folder of the archive in the project.
@@ -216,10 +217,37 @@ func (a archive) load(ref string, std fs.FS) (*Template, []string) {
 	return t, edited
 }
 
+// earlier is se-std as it was when the template name had an older version: that one comes from the folder at in std.Was.
+type earlier struct {
+	fs.FS
+	name, at string
+}
+
+func (e earlier) Open(p string) (fs.File, error) {
+	if rest, ok := strings.CutPrefix(p, e.name+"/"); ok {
+		return std.Was.Open(e.at + "/" + rest)
+	}
+	return e.FS.Open(p)
+}
+
+// shipped gives an older version of a template of se-std that SE still has, or nil. now is the se-std of now.
+func shipped(name, version string, now fs.FS) *Template {
+	at := "was/" + name + "@" + version
+	if _, err := fs.Stat(std.Was, at); err != nil {
+		return nil
+	}
+	t, err := Load(earlier{now, name, at}, name)
+	if err != nil {
+		return nil
+	}
+	t.std = now
+	return t
+}
+
 // The states of a document's version of its template.
 const (
 	VersionCurrent = "current" // the version of now, or nothing to say: no version, or a template SE does not know
-	VersionOld     = "old"     // the template has a newer version, and the archive has the one of the document
+	VersionOld     = "old"     // the template has a newer version, and SE or the archive has the one of the document
 	VersionMissing = "missing" // neither SE nor the archive has it
 )
 
@@ -245,7 +273,7 @@ func (s *Service) Standing(ref string) Version {
 	v := Version{State: VersionMissing, Now: ref0(mod, name) + "@" + now}
 	set, edited := archive{s.Files}.find(ref0(mod, name) + "@" + version)
 	v.Edited = edited
-	if set != nil {
+	if set != nil || mod == Module && shipped(name, version, s.Std) != nil {
 		v.State = VersionOld
 		if newerThan(version, now) {
 			v.State = VersionCurrent // written by a newer SE: there is nothing to move to

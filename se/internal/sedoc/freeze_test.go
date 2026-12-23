@@ -146,6 +146,47 @@ func mustTemplate(t *testing.T, s *Service, ref string) *Template {
 	return tp
 }
 
+// PS2.3: a file that an older SE wrote on the Pugh matrix 1.0.0, with no copy of that version in the project, is read by its own
+// version: the file keeps every byte, a field of 1.1.0 is unknown to it, and a write leaves it on 1.0.0 and keeps the copy.
+func TestAFileOfAnOlderProject(t *testing.T) {
+	was, f := service(t)
+	was.templates = map[string]*Template{"se-std/pugh": shipped("pugh", "1.0.0", std.FS)}
+	create(t, was, "pugh", matrix, transport(t))
+	for p := range f.Snapshot() {
+		if strings.HasPrefix(p, FrozenDir+"/") {
+			f.Delete(p)
+		}
+	}
+	first := text(t, f, matrix)
+	if !strings.Contains(first, "template: se-std/pugh@1.0.0\n") {
+		t.Fatalf("the file of the older SE:\n%s", first)
+	}
+	s := &Service{Files: f, Clock: was.Clock, Std: std.FS}
+	if v := s.Standing("se-std/pugh@1.0.0"); v.State != VersionOld || v.Now != "se-std/pugh@1.1.0" {
+		t.Errorf("standing %+v", v)
+	}
+	if _, err := s.Get(req(GetName, map[string]any{"path": matrix})); err != nil || text(t, f, matrix) != first {
+		t.Fatalf("read: %v\n%s", err, text(t, f, matrix))
+	}
+	if _, err := s.Render(req(RenderName, map[string]any{"path": matrix, "out": "docs/page.html"})); err != nil {
+		t.Errorf("its page: %v", err)
+	}
+	judged := map[string]any{"path": matrix, "patch": []Op{{Op: "add", Path: "/criteria/0/judged_by", Value: "the bill"}}}
+	_, err := s.Patch(req(PatchName, judged))
+	if r := refusal(t, err, "doc-105"); !strings.Contains(r.Cause, "no field of se-std/pugh@1.0.0") {
+		t.Errorf("a field of 1.1.0: %+v", r)
+	}
+	if err := reweigh(s, matrix, 2); err != nil {
+		t.Fatal(err)
+	}
+	if now := text(t, f, matrix); !strings.Contains(now, "template: se-std/pugh@1.0.0\n") || !strings.Contains(now, "weight: 2") {
+		t.Errorf("the write moved the file:\n%s", now)
+	}
+	if set, _ := (archive{f}).find("se-std/pugh@1.0.0"); set == nil {
+		t.Error("the write kept no copy of the version")
+	}
+}
+
 // PS2.3: a version that neither SE nor the archive has is refused, as before.
 func TestVersionMissing(t *testing.T) {
 	s, _ := service(t)
