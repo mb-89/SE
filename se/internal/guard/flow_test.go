@@ -75,9 +75,17 @@ func TestGuardFlow(t *testing.T) {
 	if a := Guard(t, tree, sio.Event{Kind: "pre-tool", Name: "mcp__github__merge_pull_request", Cwd: "/w/proj", Args: `{"pullNumber": 12}`}); a.Kind != cli.Refusal {
 		t.Errorf("the merge tool of GitHub: %+v", a)
 	}
+	// Each harness names the server of GitHub as it likes: a cloud session of claude.ai gives it a UUID.
+	for _, server := range servers {
+		if a := Guard(t, tree, sio.Event{Kind: "pre-tool", Name: "mcp__" + server + "__merge_pull_request", Cwd: "/w/proj", Args: `{"pullNumber": 12}`}); a.Kind != cli.Refusal {
+			t.Errorf("the merge tool of the server %s: %+v", server, a)
+		}
+	}
 	// A setting of the person for the project holds, as for every rule (DEC-U6).
 	check("work", "git push origin HEAD:main", "warn", level("process", "git.flow-merge", "warn"))
 }
+
+var servers = []string{"b6be2f0a-1533-41f3-8991-00692028c4db", "plugin_github_github", "claude_ai_GitHub"}
 
 // In a project that se-flow manages, an issue and a pull request come from the flow, which checks them. Reading and a comment
 // stay free, and in any other project all of them do.
@@ -98,6 +106,19 @@ func TestGuardRawFiling(t *testing.T) {
 	for tool, want := range map[string]cli.Kind{"mcp__github__create_issue": cli.Refusal, "mcp__github__create_pull_request": cli.Refusal, "mcp__github__add_issue_comment": cli.Done} {
 		if a := Guard(t, alone(t), sio.Event{Kind: "pre-tool", Name: tool, Cwd: "/w/proj", Args: `{"title": "a"}`}); a.Kind != want {
 			t.Errorf("%s: %+v", tool, a)
+		}
+	}
+}
+
+// GitHub's own server files an issue with issue_write, whose method says whether it is a new one.
+func TestGuardRawFilingOfAnyServer(t *testing.T) {
+	for _, server := range append([]string{"github"}, servers...) {
+		for call, want := range map[string]cli.Kind{"create_issue {}": cli.Refusal, "create_pull_request {}": cli.Refusal, `issue_write {"method":"create"}`: cli.Refusal,
+			`issue_write {"method":"update"}`: cli.Done, "add_issue_comment {}": cli.Done, "create_issue_type {}": cli.Done} {
+			name, args, _ := strings.Cut(call, " ")
+			if a := Guard(t, alone(t), sio.Event{Kind: "pre-tool", Name: "mcp__" + server + "__" + name, Cwd: "/w/proj", Args: args}); a.Kind != want {
+				t.Errorf("%s of %s: %+v", call, server, a)
+			}
 		}
 	}
 }
