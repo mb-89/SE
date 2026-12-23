@@ -4,6 +4,11 @@ import (
 	"bytes"
 	"regexp"
 	"strings"
+
+	sio "se/internal/io"
+	"se/internal/learn"
+	"se/internal/sedoc"
+	"se/std"
 )
 
 // formatOf gives the format a file at p names, by the formats of the modules' owns: (C41, MOD1.5), or "" when no
@@ -35,4 +40,38 @@ func noFormat(formats map[string]string, p string, b []byte) []Finding {
 		return nil
 	}
 	return []Finding{{Line: 1, Cause: "no format line; " + f + " required", Remedy: "add the format line of " + f + " at the top of " + p}}
+}
+
+// stored gives for each path that chk-112 reads the function that names what is wrong in the file.
+func stored() map[string]func(b []byte) ([]learn.Problem, error) {
+	return map[string]func(b []byte) ([]learn.Problem, error){
+		learn.RaidPath: func(b []byte) ([]learn.Problem, error) { return learn.RaidProblems(b, RaidGate) },
+	}
+}
+
+// RaidGate gives what the template se-std/item/raid does not allow in an entry of the register (learn.Gate).
+func RaidGate(inst map[string]any) ([]learn.Wrong, error) {
+	t, err := sedoc.Load(std.FS, "item/raid")
+	if err != nil {
+		return nil, err
+	}
+	var out []learn.Wrong
+	for _, e := range t.Check(inst, sedoc.Complete) {
+		out = append(out, learn.Wrong{Path: e.Path, Observed: e.Observed, Allowed: e.Allowed, Missing: e.Rule == sedoc.RuleMissing})
+	}
+	return out, nil
+}
+
+// wrongStored is chk-112: each wrong entry of a stored file. A template that SE cannot read is a finding too: the entries of
+// the file are not checked then.
+func wrongStored(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
+	ps, err := stored()[p](b)
+	if err != nil {
+		return []Finding{{Line: 1, Cause: "SE cannot check the entries: " + err.Error(), Remedy: "RUNME setup repair"}}
+	}
+	var out []Finding
+	for _, x := range ps {
+		out = append(out, Finding{Line: x.Line, Cause: x.Cause, Remedy: x.Remedy})
+	}
+	return out
 }
