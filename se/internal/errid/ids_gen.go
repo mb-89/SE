@@ -147,6 +147,8 @@ const (
 	DocWrite known = "doc-118"
 	// ErrShape: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module. se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
 	ErrShape known = "chk-023"
+	// FileForm: A text file is UTF-8 with no byte order mark, and has one kind of line end. A file in another form looks the same to a reader, and breaks each tool that compares its bytes.
+	FileForm known = "chk-100"
 	// FormatMissing: Every file that SE stores starts with its format line, so that a later SE can read it.
 	FormatMissing known = "chk-038"
 	// GuardUnanswered: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions.
@@ -899,6 +901,7 @@ func Rules() []Entry {
 		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
+		{ID: FileForm, Name: "file.form", Level: "error", Expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

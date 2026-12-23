@@ -48,7 +48,7 @@ func TestMissingModulesAreSaid(t *testing.T) {
 		a.Warnings[0].Cause != "chk-033, chk-036 not checked: modules.yaml is missing" || a.Warnings[0].Remedy == "" {
 		t.Errorf("no modules.yaml: %+v; want one warning that names the two rules", a)
 	}
-	if first, _, _ := strings.Cut(a.Result, "\n"); first != "checked 2 files: 2 findings, 2 rules not checked" {
+	if first, _, _ := strings.Cut(a.Result, "\n"); first != "checked 3 files: 2 findings, 2 rules not checked" {
 		t.Errorf("the first line is %q; want the rules that did not run beside the count", first)
 	}
 	tree := x.Files.(*files.Fake)

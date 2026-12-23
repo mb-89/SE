@@ -662,6 +662,12 @@ errors:
     description: Each row of the list of files in another data language covers a file, so that the list only shrinks.
     remedy: take the row off
     level: error
+  - id: chk-100
+    name: file.form
+    description: A text file is UTF-8 with no byte order mark, and has one kind of line end. A file in another form looks the same to a reader, and breaks each tool that compares its bytes.
+    remedy: write the file again in this form
+    level: error
+    expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"
 help:
   - topic: finding
     kind: term
