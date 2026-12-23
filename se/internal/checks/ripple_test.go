@@ -11,6 +11,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/msg/kit"
 	"se/internal/state"
 )
 
@@ -649,6 +650,9 @@ func TestTheTraceHasTheOrphans(t *testing.T) {
 		v, err := p.Read(TraceName)
 		if err != nil || len(v.Messages) != 1 {
 			t.Fatalf("%s: the trace on the hub: %+v %v", what, v, err)
+		}
+		if err := kit.Check(t, v.Messages[0]); err != nil {
+			t.Errorf("%s: %v", what, err)
 		}
 		if got := v.Messages[0].(*msg.Trace).Orphans; !slices.Equal(got, want) {
 			t.Errorf("%s: the orphans %v; want %v", what, got, want)
