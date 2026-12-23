@@ -6,7 +6,7 @@
 - **Level:** 3, "Handover and look back after a compaction" in `features.yaml`.
 - **Who loses what:** an agent after a clear or a compaction. It still gets the state of the steps, but no note of what the session before did.
 - **Stays:** no commit takes a handover file (`git.handover`, HND1). A note that a person or an agent writes into `.se/handover.md` is never
-  touched by SE, and `se next` names it until the next checkpoint. The state of the steps comes at the start after a compaction.
+  touched by SE, and `se next` names it as long as it is there (until the next checkpoint when its front matter has `head: <commit>`). The state of the steps comes at the start after a compaction.
 - **Sentences that no longer hold:** F5 (a handover before a clear and a compaction), the half of F6 on the last handover, Q5 on the parts of a
   note, S2.r5b.
 - **Comes back:** `git revert` of this commit.
