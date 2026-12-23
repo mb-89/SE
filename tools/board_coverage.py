@@ -1,0 +1,141 @@
+# traces: BD1.3
+"""Lists each view of the concept-book board with the place in this repository that holds it now, so that a person can
+retire the board. It only reads the board: its elements file (as tools/export_board.py takes it) or the Markdown export.
+
+A view is a container or a table of the board, and in the export also a card of the Methods page. Its home is a row of
+HOMES. A home is covered when it holds the view, empty when it exists and does not, and missing when it does not exist. A
+view with no home is open: the person decides. Usage, from the root: python3 -I tools/board_coverage.py [<elements-file>]
+Writes ch7/board-retirement.md."""
+import json, os, re, sys
+
+EXPORT = ('board-export/work.md', 'board-export/method.md')
+STEPS = 'se/process/chapters/{part}/ch{n}.cue'
+# The home of each view, by its kind and the start of its name: the first row that fits holds. {n} is the chapter of the view,
+# {part} the folder of the chapter. A home of '' has none, for the reason that stands there.
+HOMES = [
+    ('table', r'ID \| Requirement', 'requirements/', ''),
+    ('table', r'ID \| Type \| Entry', 'raid/', ''),
+    ('table', r'Impact', '', 'the heat map can be made again: each file of raid/ has its probability and impact'),
+    ('table', r'(?P<title>\d\.\d+ .*?) \| Step model', STEPS, ''),
+    ('table', r'(?P<title>Use case or quality) \|', 'board-export/work.md', ''),
+    ('container', r'.*[Rr]eview', '', 'the reviews of the gates are not in the working tree; Git and the board have them'),
+    ('container', r'(?P<title>Context diagram)', 'board-export/work.md', ''),
+    ('container', r'(?P<title>Chapter \d)', 'board-export/work.md', ''),
+    ('container', r'RAID register', 'raid/', ''),
+    ('container', r'(?P<title>Step models)', 'board-export/work.md', ''),
+    ('container', r'(?P<title>Methods)', 'board-export/method.md', ''),
+    ('card', r'(?P<title>.*)', 'board-export/method.md', ''),
+]
+# What the export leaves out or puts elsewhere, so that only the elements file shows it.
+NOT_EXPORTED = [('container', 'Gate reviews'), ('table', 'Impact and probability (the heat map)')]
+
+
+def of_elements(text):
+    """The views of an elements file: (kind, name), in the order of the board from left to right."""
+    out = []
+    for line in text.splitlines():
+        i = line.find('{')
+        try:
+            d = json.loads(line[i:])['data'] if i >= 0 else {}
+        except (ValueError, KeyError, TypeError):
+            continue
+        if d.get('type') == 'container':
+            out.append((d.get('x', 0), d.get('y', 0), 'container', ' '.join((d.get('text') or 'no title').split())))
+        elif d.get('type') == 'table':
+            cols = sorted(d['cols'], key=lambda c: d['cols'][c]['at'])
+            head = min(d['rows'].values(), key=lambda r: r['at'], default={})
+            cells = [' '.join(str(head.get(c, '')).split()) for c in cols]
+            out.append((d.get('x', 0), d.get('y', 0), 'table', ' | '.join(c for c in cells if c) or 'no head'))
+    return [(kind, name) for *_, kind, name in sorted(out)]
+
+
+def of_export(work, method):
+    """The views of the Markdown export: its sections, its tables, those that moved, and the cards of the Methods page."""
+    out, before = [], ''
+    for line in work.splitlines():
+        if line.startswith('# '):
+            out.append(('container', line[2:]))
+        elif line == 'Context diagram':
+            out.append(('container', line))
+        elif line == 'The rows are the files in `requirements/`.':
+            out.append(('table', 'ID | Requirement'))
+        elif line == 'The rows are the files in `raid/`.':
+            out.append(('table', 'ID | Type | Entry'))
+        elif line.startswith('|') and not before.startswith('|'):
+            out.append(('table', line.strip('| ')))
+        before = line
+    out.append(('container', 'Methods'))
+    out += [('card', m) for m in re.findall(r'^\*\*([^*\n]+)\*\*', method, re.M)]
+    return list(dict.fromkeys(out)) + NOT_EXPORTED
+
+
+def home_of(kind, name):
+    """The home of a view: (path, the title that the home must hold, the reason for none)."""
+    for k, pattern, home, why in HOMES:
+        m = re.match(pattern, name) if k == kind else None
+        if m:
+            n = re.search(r'\d', name)
+            part = '1-4' if n and int(n[0]) < 5 else '5-8'
+            return home.format(n=n[0] if n else '', part=part), m.groupdict().get('title') or '', why
+    return '', '', 'no row of the table names this view'
+
+
+def mark(root, path, title):
+    """covered, empty or missing. A folder holds items; a file holds the title. A step is there by its number or its name."""
+    at = os.path.join(root, path)
+    if not os.path.exists(at):
+        return 'missing'
+    if os.path.isdir(at):
+        return 'covered' if any(f.endswith('.md') for f in os.listdir(at)) else 'empty'
+    with open(at, encoding='utf-8') as f:
+        text = f.read()
+    names = [title, re.sub(r'^\d\.\d+ | \(.*\)$', '', title)]
+    return 'covered' if any(n and n in text for n in names) else 'empty'
+
+
+def rows_of(root, views):
+    out = []
+    for kind, name in views:
+        path, title, why = home_of(kind, name)
+        out.append((kind, name, path or 'none: ' + why, mark(root, path, title) if path else 'open'))
+    return out
+
+
+def page(rows, source, note=''):
+    count = lambda m: sum(r[3] == m for r in rows)
+    left = [r for r in rows if r[3] != 'covered']
+    cell = lambda s: s.replace('|', '/')
+    table = lambda rs: ['| Kind | View | Home | Mark |', '|---|---|---|---|'] + [f'| {k} | {cell(n)} | {h if h.startswith("none") else f"`{h}`"} | {m} |' for k, n, h, m in rs]
+    return '\n'.join([
+        '# Where each view of the board is now', '',
+        f'{count("covered")} of {len(rows)} views are covered. {len(left)} need your decision: accept the loss, or name a home.', '',
+        *([note, ''] if note else []),
+        '## Your decision', '', *(table(left) if left else ['Nothing is open.']), '',
+        'Retired: not yet. When you retire the board, write the date and your name here.', '',
+        '## Covered', '', *table([r for r in rows if r[3] == 'covered']), '',
+        f'Written by `tools/board_coverage.py` from {source}. The tool changes nothing on the board.', ''])
+
+
+def main(root, args):
+    note = ''
+    if args:
+        with open(args[0], encoding='utf-8') as f:
+            views, source = of_elements(f.read()), 'the elements file of the board'
+    else:
+        texts = []
+        for p in EXPORT:
+            with open(os.path.join(root, p), encoding='utf-8') as f:
+                texts.append(f.read())
+        views, source = of_export(*texts), 'the export in `board-export/`'
+        note = ('This list was made from the export, not from the board. A view that the export left out is not in it. Before you '
+                'retire the board, run the tool once with the elements file of the board.')
+    if not views:
+        sys.exit('no view found; expected the file that db_list(collection="elements", as_file=true) saves')
+    rows = rows_of(root, views)
+    with open(os.path.join(root, 'ch7', 'board-retirement.md'), 'w', encoding='utf-8') as f:
+        f.write(page(rows, source, note))
+    print(f'{len(rows)} views, {sum(r[3] == "covered" for r in rows)} covered')
+
+
+if __name__ == '__main__':
+    main(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), sys.argv[1:])
