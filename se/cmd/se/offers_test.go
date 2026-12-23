@@ -202,7 +202,7 @@ func TestRealOffersAnswer(t *testing.T) {
 	check := func(o offer, got string) {
 		t.Helper()
 		t.Logf("%s: %q", o.name, got[:min(len(got), 160)])
-		if got == "" || deadEnd().MatchString(got) {
+		if got == "" && o.tool.Name != "pre-push" || deadEnd().MatchString(got) { // pre-push says nothing when nothing stops the push
 			t.Errorf("%s is offered and nothing answers it: %q", o.name, got)
 		}
 	}

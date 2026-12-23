@@ -155,6 +155,24 @@ func (h home) ref(name string, read func(full string) ([]byte, error)) (string, 
 	return "", errMissing
 }
 
+// none says that the repository has no ref below the folder dir, such as refs/tags; false also where its files do not say so.
+func (h home) none(dir string, read func(full string) ([]byte, error)) bool {
+	if _, err := os.Stat(filepath.Join(h.common, "reftable")); !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	err := filepath.WalkDir(filepath.Join(h.common, filepath.FromSlash(dir)), func(_ string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			return errAsk
+		}
+		return err
+	})
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	b, err := read(filepath.Join(h.common, "packed-refs"))
+	return errors.Is(err, os.ErrNotExist) || err == nil && !strings.Contains(string(b), " "+dir+"/")
+}
+
 // tip gives the ID of the commit that ref names, for HEAD and the full name of a branch, here or of a remote. errAsk: any
 // other ref (a tag can name an object that names the commit).
 func (r *Real) tip(ref string) (string, error) {
