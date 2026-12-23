@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
+	processpart "se/internal/process/part"
 )
 
 // hubWorld gives an SE project with the remote origin on GitHub and a hub in this process.
@@ -54,4 +55,15 @@ func callTool(t *testing.T, x sio.IO, name, args string) (string, bool) {
 		t.Fatalf("the answer %q: %v", out, err)
 	}
 	return m.Result.Content[0].Text, m.Result.IsError
+}
+
+// The sentinel takes these requests as answered without asking the hub: the process that asks answers them itself.
+func TestTheCallerAnswersWhatTheBlockListsSay(t *testing.T) {
+	x, _ := world(t, true)
+	own := here(x, "cli")
+	for _, r := range processpart.Callers() {
+		if own[r] == nil {
+			t.Errorf("no caller answers %s", r)
+		}
+	}
 }

@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 16 known errors, 12 warnings. 27 values, 49 requests, 15 types, 19 instances, 17 outside things.
 
-Counts: 120 examples, 25 error cases, 750 generated tests (179 responder, 278 caller, 58 writer, 235 reader), and 140 checks that are always on.
+Counts: 120 examples, 25 error cases, 751 generated tests (179 responder, 279 caller, 58 writer, 235 reader), and 141 checks that are always on.
 
 ## Check
 
@@ -105,7 +105,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 2 | 2 |
 | `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
 | `host/issues` | request | request → item | vc | learn, work | 3 | 1 |
-| `hub/services` | request | request → answer | hub | agent, shell | 1 | 0 |
+| `hub/services` | request | request → answer | hub | agent, process, shell | 1 | 0 |
 | `ids/take` | request | request → answer | vc | agent, shell | 1 | 1 |
 | `install/record` | value | item | install | agent, process, settings | 1 | 0 |
 | `items/changed` | value | item | items | checks, pages, process, work | 1 | 0 |
@@ -949,7 +949,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 44 tests
+### process (Process steps): 45 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -965,6 +965,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "an unknown actor or a missing proof": a refusal with Q5 that meets the case. Nothing is written
   - Refuses error case "a missing proof": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `hub/services`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "se services": the fake responder gives it; the caller does not fail
 - `install/record`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "an update is out" (MSG1 `Expects`)
@@ -1452,6 +1455,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Hub | Checks | findings/hub |
 | Hub | Command line | findings/hub, hub/services (answer) |
 | Hub | Pages | findings/hub |
+| Hub | Process steps | hub/services (answer) |
 | Hub | Work queue | findings/hub |
 | Installation | Agent binding | findings/install, install/record |
 | Installation | Checks | findings/install |
@@ -1506,6 +1510,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Process steps | Agent binding | findings/process, guard/check (answer), project/new (answer), steps/resolved |
 | Process steps | Checks | findings/process, guard/check (answer) |
 | Process steps | Command line | findings/process, guard/check (answer), project/new (answer) |
+| Process steps | Hub | hub/services |
 | Process steps | Items | items/put, items/query, steps/resolved |
 | Process steps | Learn | notes/collect |
 | Process steps | Log | log/append |
@@ -1555,7 +1560,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Process steps | guard/check |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
-New against 5.5 (77), from each element to the elements listed:
+New against 5.5 (79), from each element to the elements listed:
 
 - Agent binding to Documents, Hub, Tool files
 - Benchmark to Command line, Items
@@ -1564,13 +1569,13 @@ New against 5.5 (77), from each element to the elements listed:
 - Command line to Benchmark, Checks, Documents, Help, Hub, Learn, Pages, Process steps, Settings, Tool files, Version control, Work queue
 - Documents to Agent binding, Command line, Pages, Settings, Version control
 - Help to Command line, Items
-- Hub to Agent binding, Checks, Command line, Pages, Work queue
+- Hub to Agent binding, Checks, Command line, Pages, Process steps, Work queue
 - Installation to Command line, Settings, Version control
 - Items to Benchmark, Command line, Learn, Log, Settings, Tool files
 - Learn to Command line, Log, Programs
 - Log to Programs, Settings
 - Pages to Command line, Documents
-- Process steps to Command line, Items, Version control
+- Process steps to Command line, Hub, Items, Version control
 - Programs to Checks, Learn, Log
 - Settings to Command line, Documents, Hub, Learn, Log, Tool files
 - Tool files to Agent binding, Checks, Command line, Help, Pages, Settings, Work queue

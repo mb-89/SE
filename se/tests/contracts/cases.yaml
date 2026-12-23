@@ -7998,6 +7998,22 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.process.hub/services.1
+  source: se/internal/msg/contracts.cue
+  text: 'process hub/services: Takes the answer of example "se services": the fake responder gives it; the caller does not fail'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.process.hub/services.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.process.install/record.1
   source: se/internal/msg/contracts.cue
   text: 'process install/record: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'

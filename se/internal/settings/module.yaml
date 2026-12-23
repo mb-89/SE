@@ -8,6 +8,7 @@ commands:
     purpose: show settings with their value and source
     replaces: ["read se.yaml and the defaults of the code"]
     help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
+    by-hand: {free: "it only reads"}
     places:
       shell: prints the project's settings and their sources
       session: prints the settings of this chat and their sources
@@ -22,6 +23,7 @@ commands:
   - name: cfg set
     purpose: change a setting for the chat or the project
     help: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
+    by-hand: {refused-by: [settings.files]}
     places:
       shell: changes a project setting; the shell has no chat
       session: changes a setting for this chat, or for the project when the person typed it
@@ -56,6 +58,7 @@ commands:
   - name: cfg renew
     purpose: write the old keys of se.yaml as SE names them now
     help: An older SE wrote some settings under another name or at another place. This writes each of them as SE names it now, with its value and its reason. A key that SE does not know stays, and the answer names it.
+    by-hand: {refused-by: [settings.files]}
     places:
       shell: renews the keys and prints each one
     request: cfg/renew
@@ -70,35 +73,41 @@ commands:
       - scope: project
   - name: change
     purpose: keep an idea for an earlier step as a change request
+    by-hand: {free: "only an edit writes the rest of a change request"}
     places:
       shell: writes the change request, or lists what it makes suspect
     words: 'add "<idea>" --enters <step> | add "<idea>" --changes <id>,<id> | enter <CR> now|gate | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"'
     replaces: ["edit a requirement and keep in mind what rests on it"]
   - name: config
     purpose: show or set settings of se.yaml
+    by-hand: {refused-by: [settings.files]}
     places:
       shell: prints the settings, or changes one
     words: 'show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>'
     replaces: ["edit se.yaml by hand"]
   - name: mode
     purpose: say whether this is an SE project
+    by-hand: {free: "it only reads"}
     places:
       shell: prints SE or foreign
     replaces: ["look for se.yaml in the folder"]
   - name: state
     purpose: show the steps done, open and next
+    by-hand: {free: "it only reads"}
     places:
       shell: prints the steps
     words: '[--json]'
     replaces: ["read the commits to find the steps that are done"]
   - name: step
     purpose: mark a step done without its tool
+    by-hand: {free: "a commit by hand ends no step, and SE says so"}
     places:
       shell: makes the checkpoint of the step, with your reason
     words: 'done <id> --reason <why>'
     replaces: ["write the checkpoint of a step by hand"]
   - name: version
     purpose: show the version of SE
+    by-hand: {free: "it only reads"}
     places:
       shell: prints the version
     replaces: ["look for the release of the installed SE"]

@@ -23,7 +23,7 @@ var flowStep = []string{"se push", "work/<id>", "mcp__flow__push"}
 // past the merge of the flow. A line that writes the default branch here passes with a warning, as in any project: it
 // reaches no remote. Each of them names the step of the flow.
 func TestGuardFlow(t *testing.T) {
-	loose := level("process", "git.force-push", "off", "git.push-release", "off", "shell.nested", "off") // they refuse their lines first
+	loose := level("git.force-push", "off", "git.push-release", "off", "shell.nested", "off") // they refuse their lines first
 	check := func(on, line, want, toml string) {
 		t.Helper()
 		a := guardProject(t, line, on, toml, true)
@@ -82,7 +82,7 @@ func TestGuardFlow(t *testing.T) {
 		}
 	}
 	// A setting of the person for the project holds, as for every rule (DEC-U6).
-	check("work", "git push origin HEAD:main", "warn", level("process", "git.flow-merge", "warn"))
+	check("work", "git push origin HEAD:main", "warn", level("git.flow-merge", "warn"))
 }
 
 var servers = []string{"b6be2f0a-1533-41f3-8991-00692028c4db", "plugin_github_github", "claude_ai_GitHub"}
