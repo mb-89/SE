@@ -303,7 +303,7 @@ func TestAScriptInASessionIsNoPerson(t *testing.T) {
 	if a := Fits(x, []string{"R1", "--why", "the cap is the same"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	if got, err := AgentFits(x); err != nil || !strings.Contains(got, "R1 still fits UC1 (the cap is the same)") {
+	if _, got, err := AgentFits(x); err != nil || !slices.Equal(got, []string{"R1 still fits UC1: the cap is the same"}) {
 		t.Errorf("%q %v; want the word of the agent", got, err)
 	}
 }
@@ -315,20 +315,150 @@ func TestWhoSaidThatItFits(t *testing.T) {
 	if a := Fits(x, []string{"R1", "--why", "a person says so"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	if got, err := AgentFits(x); err != nil || got != "" {
+	if head, got, err := AgentFits(x); err != nil || head != "" || got != nil {
 		t.Errorf("a person: %q %v", got, err)
 	}
 	x.Env = map[string]string{"SE_CHAT": "c1"}
 	if a := Fits(x, []string{"R2", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	want := "1 look closed by the agent, with its reasons: R2 still fits UC1 (the first hour has no cap)"
-	if got, err := AgentFits(x); err != nil || got != want {
-		t.Errorf("%q %v; want %q", got, err, want)
+	want := "1 look closed by the agent, with its reasons:\n  R2 still fits UC1: the first hour has no cap"
+	if head, rows, err := AgentFits(x); err != nil || head+":\n  "+strings.Join(rows, "\n  ") != want {
+		t.Errorf("%q %q %v; want %q", head, rows, err, want)
 	}
 	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
 	if a := Check(x, []string{"--trace"}); !strings.Contains(a.Result, want) {
 		t.Errorf("%s", a.Result)
+	}
+}
+
+// agentChain is the chain with a new price in the use case, and an agent that works on it.
+func agentChain(t *testing.T) (x sio.IO, write func(p, text string), commit func(string)) {
+	t.Helper()
+	x, write, commit = chain(t)
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	x.Env = map[string]string{"SE_CHAT": "c1"}
+	return x, write, commit
+}
+
+// refused wants a refusal of se fits that names the remedy, and no commit.
+func refused(t *testing.T, x sio.IO, args []string, cause, remedy string) {
+	t.Helper()
+	was, _ := x.VCS.Head("HEAD")
+	if a := Fits(x, args); a.Kind != cli.Refusal || a.Note.Cause != cause || !strings.HasSuffix(a.Note.Remedy, remedy) {
+		t.Errorf("%q: %+v\nwant %s; remedy: %s", args, a, cause, remedy)
+	}
+	if now, _ := x.VCS.Head("HEAD"); now.ID != was.ID {
+		t.Errorf("%q made a commit", args)
+	}
+}
+
+// An agent closes several looks in one call, with one commit, and each place has its own reason.
+// serves: F37.c
+func TestAnAgentGivesAReasonForEachPlace(t *testing.T) {
+	x, _, commit := agentChain(t)
+	refused(t, x, []string{"R1", "R2", "--why", "all fine"}, "one reason for 2 places: R1, R2", `se fits R1 --why "<reason>" R2 --why "<reason>"`)
+	refused(t, x, []string{"R1", "--why", "the cap is elsewhere", "R2"}, "no reason for R2", `se fits R2 --why "<reason>": why it still fits the text that changed`)
+	was, _ := x.VCS.Log("HEAD")
+	a := Fits(x, []string{"R1", "--why", "the cap is elsewhere", "R2", "--why", "the first hour has no cap"})
+	if a.Kind != cli.Done || a.Result != "R1 still fits UC1, R2 still fits UC1: 2 looks closed; nothing is open" {
+		t.Errorf("%+v", a)
+	}
+	if now, _ := x.VCS.Log("HEAD"); len(now) != len(was)+1 {
+		t.Errorf("%d commits; want one", len(now)-len(was))
+	}
+	want := []string{"R1 still fits UC1: the cap is elsewhere", "R2 still fits UC1: the first hour has no cap"}
+	if head, rows, err := AgentFits(x); err != nil || head != "2 looks closed by the agent, with its reasons" || !slices.Equal(rows, want) {
+		t.Errorf("%q %q %v", head, rows, err)
+	}
+	commit("the price")
+	wantOpen(t, x, "and the price is committed", "")
+}
+
+// A commit of an SE that wrote one reason for a commit still tells it.
+func TestTheReasonOfAnOldCommit(t *testing.T) {
+	x, _, _ := agentChain(t)
+	ls, err := Looks(x)
+	if err != nil || len(ls) != 2 {
+		t.Fatalf("%v %v", ls, err)
+	}
+	if _, err := x.VCS.CommitEmpty("R1 still fits UC1\n\nthe cap is elsewhere", sio.Trailers{{Key: FitsTrailer, Value: fitsValue("R1", ls[0].On)}, {Key: SaidBy, Value: "agent"}}); err != nil {
+		t.Fatal(err)
+	}
+	wantOpen(t, x, "the old word holds", "R2<UC1")
+	if _, rows, err := AgentFits(x); err != nil || !slices.Equal(rows, []string{"R1 still fits UC1: the cap is elsewhere"}) {
+		t.Errorf("%q %v", rows, err)
+	}
+}
+
+// A place that does not fit goes into an issue. That closes its look and opens nothing below it; a later change of the text
+// that it rests on asks again.
+// serves: F37.c
+func TestAMisfitNamesItsIssue(t *testing.T) {
+	x, write, commit := agentChain(t)
+	commit("the price")
+	refused(t, x, []string{"R1", "--issue", "soon"}, `"soon" is no number of an issue`, "se fits R1 --issue <number>")
+	refused(t, x, []string{"UC1", "--issue", "12"}, "UC1 is the text that changed: name the place that does not fit it", "se fits R1 --issue 12")
+	a := Fits(x, []string{"R1", "--issue", "#12", "R2", "--why", "no cap"})
+	if a.Kind != cli.Done || a.Result != "R1 does not fit UC1, see issue #12, R2 still fits UC1: 2 looks closed; nothing is open" {
+		t.Errorf("%+v", a)
+	}
+	log, _ := x.VCS.Log("HEAD")
+	if got := log[0].Trailers.Get(IssueTrailer); !strings.HasPrefix(got, "R1 UC1 ") || !strings.HasSuffix(got, " 12") {
+		t.Errorf("the trailer %q", got)
+	}
+	if _, rows, err := AgentFits(x); err != nil || !slices.Equal(rows, []string{"R1 does not fit UC1, see issue #12", "R2 still fits UC1: no cap"}) {
+		t.Errorf("%q %v", rows, err)
+	}
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 25 euros", 1))
+	wantOpen(t, x, "the text changed again", "R1<UC1 R2<UC1")
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1))
+	wantOpen(t, x, "the new sentence is in", "D1<R1 test_max<R1")
+}
+
+// A use case that still fits opens what rests on it; one that waits in an issue does not.
+func TestAMisfitOfAUseCaseOpensNothingBelow(t *testing.T) {
+	x, write, commit := chain(t)
+	write("docs/story.md", "- S1: a driver pays at most 5 euros\n")
+	write("docs/use-cases.md", strings.Replace(useCases, "Park for a day", "Park for a day (serves S1)", 1))
+	commit("a story")
+	pushed(t, x)
+	write("docs/story.md", "- S1: a driver pays at most 8 euros\n")
+	wantOpen(t, x, "the story changed", "UC1<S1")
+	if a := Fits(x, []string{"UC1", "--issue", "7"}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	wantOpen(t, x, "the use case waits", "")
+}
+
+// An agent cannot close all places at once by the name of the changed text: it reads each. A person can.
+// serves: F37.c
+func TestAnAgentReadsEachPlace(t *testing.T) {
+	x, _, _ := agentChain(t)
+	args := []string{"UC1", "--why", "only the wording"}
+	refused(t, x, args, "UC1 is the text that changed: name each place that rests on it", `se fits R1 --why "<reason>" R2 --why "<reason>"`)
+	x.Env = nil
+	if a := Fits(x, args); a.Kind != cli.Done || a.Result != "UC1 means what it did: 2 looks closed; nothing is open" {
+		t.Errorf("%+v", a)
+	}
+}
+
+// A test that waits in an issue closes its own look only: the other tests of the requirement stay open, and the code does not
+// open for it.
+func TestAMisfitOfATest(t *testing.T) {
+	x, write, commit := chain(t)
+	write("lost.py", "# serves: R3\ndef lost(): return 30\n")
+	write("tests/test_fee.py", chainTst+"\n\n# serves: R3\ndef test_lost_again():\n    assert lost() == 30\n")
+	commit("more")
+	pushed(t, x)
+	write("docs/requirements.md", strings.Replace(chainReq, "30 euros", "40 euros", 1))
+	wantOpen(t, x, "the requirement changed", "test_lost<R3 test_lost_again<R3")
+	for _, c := range [][2]string{{"test_lost", "test_lost_again<R3"}, {"test_lost_again", ""}} {
+		if a := Fits(x, []string{"tests/test_fee.py::" + c[0], "--issue", "7"}); a.Kind != cli.Done {
+			t.Fatalf("%+v", a)
+		}
+		wantOpen(t, x, c[0]+" waits", c[1])
 	}
 }
 

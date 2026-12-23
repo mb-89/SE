@@ -22,7 +22,8 @@ import (
 // opens the look at its design, its code and its tests. When it still fits, the ripple ends there.
 //
 // Only a change since the last push counts, so the history of a project is quiet. Nothing is stored: Git tells what the
-// texts were, and a person's "it still fits" is a commit.
+// texts were, and the word "it still fits" is a commit. An agent gives it too, with a reason for each place that it read. A
+// place that does not fit goes into an issue for the person, and the commit names the issue.
 
 // lookRule is the rule of an open look.
 const lookRule = string(errid.TraceLook)
@@ -31,7 +32,11 @@ const lookRule = string(errid.TraceLook)
 // text>". The message of the commit gives the reason.
 const FitsTrailer = "SE-Fits"
 
-// SaidBy is the commit trailer that says who gave the word of FitsTrailer: "agent" or "person".
+// IssueTrailer is the commit trailer of a node that does not fit a changed text, and whose new text waits in an issue: the
+// value of FitsTrailer, then the number of the issue.
+const IssueTrailer = "SE-Fits-Issue"
+
+// SaidBy is the commit trailer that says who gave the word of FitsTrailer or IssueTrailer: "agent" or "person".
 const SaidBy = "SE-Fits-By"
 
 // Look is one open look: At rests on On, whose text was Was when At got its present form.
@@ -315,7 +320,7 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 		}
 		if ok, err := h.said(g.nodes[on], g.nodes[on], -1); err != nil {
 			return nil, err
-		} else if ok { // the words changed, and not what they mean
+		} else if ok != "" { // the words changed, and not what they mean
 			continue
 		}
 		var mine []Look
@@ -342,8 +347,8 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 	return out, nil
 }
 
-// step gives the open looks at what rests on the node from, for the change of on, and the stories and use cases that a
-// person said still fit it. A requirement can have tests of a part that did not change, so one test that follows is
+// step gives the open looks at what rests on the node from, for the change of on, and the stories and use cases that still
+// fit it by somebody's word. What waits in an issue is not open, and it opens nothing before its text changes. A requirement can have tests of a part that did not change, so one test that follows is
 // enough, and it stands for the code. When the tests only still fit, none checks what changed: then the code is open.
 func (h *past) step(g *graph, on, from int, done map[int]bool) (open []Look, fit []int, err error) {
 	var tests, code []Look
@@ -368,15 +373,16 @@ func (h *past) step(g *graph, on, from int, done map[int]bool) (open []Look, fit
 			l.Via = g.nodes[from].ID
 		}
 		switch {
+		case said == inIssue:
 		case at.Kind == kindTest && was == "":
-			followed, kept = followed || !said, kept || said
+			followed, kept = followed || said == "", kept || said == stillFits
 		case at.Kind == kindTest:
 			tests = append(tests, l)
 		case at.Kind == kindCode && was != "":
 			code = append(code, l)
 		case was != "":
 			open = append(open, l)
-		case said && stage(at.Kind) < stage(items.KindRequirement):
+		case said == stillFits && stage(at.Kind) < stage(items.KindRequirement):
 			fit = append(fit, e.to)
 		}
 	}
@@ -480,16 +486,24 @@ func (h *past) commits() ([]sio.Commit, error) {
 	return h.log, nil
 }
 
-// fits says whether the node at was last changed for the text that on has now: was is "" when it was, or when a person said
-// that it still fits; else the text that it was written for.
-func (h *past) fits(at, on Node) (was string, said bool, err error) {
+// lookWord is what somebody said of a node and the changed text that it rests on; "" for nothing.
+type lookWord string
+
+const (
+	stillFits lookWord = "fits"
+	inIssue   lookWord = "issue"
+)
+
+// fits says whether the node at was last changed for the text that on has now: was is "" when it was, or when somebody said
+// that it still fits or waits in an issue; else the text that it was written for.
+func (h *past) fits(at, on Node) (was string, said lookWord, err error) {
 	log, err := h.commits()
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	born, err := h.born(at, log)
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	if born >= 0 {
 		rev := h.base
@@ -506,29 +520,40 @@ func (h *past) fits(at, on Node) (was string, said bool, err error) {
 		}
 	}
 	if was == "" {
-		return "", false, nil
+		return "", "", nil
 	}
-	if said, err = h.said(at, on, born); said {
+	if said, err = h.said(at, on, born); said != "" {
 		was = ""
 	}
 	return was, said, err
 }
 
-// said says whether a person said that at still fits the text on has now, in one of the first n commits of the log: a word
-// from before the last change of at is about another form of it. n under 0 stands for every commit.
-func (h *past) said(at, on Node, n int) (bool, error) {
+// said gives the newest word about at and the text that on has now, in the first n commits of the log: a word from before
+// the last change of at is about another form of it. n under 0 stands for every commit.
+func (h *past) said(at, on Node, n int) (lookWord, error) {
 	log, err := h.commits()
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	if n >= 0 {
 		log = log[:n]
 	}
-	want := at.ID + " " + on.ID + " " + textHash(on.says())
-	return slices.ContainsFunc(log, func(c sio.Commit) bool {
-		return slices.ContainsFunc(c.Trailers, func(t sio.Trailer) bool { return t.Key == FitsTrailer && t.Value == want })
-	}), nil
+	want := fitsValue(at.ID, on)
+	for _, c := range log {
+		for _, t := range c.Trailers {
+			if t.Key == FitsTrailer && t.Value == want {
+				return stillFits, nil
+			}
+			if t.Key == IssueTrailer && strings.HasPrefix(t.Value, want+" ") {
+				return inIssue, nil
+			}
+		}
+	}
+	return "", nil
 }
+
+// fitsValue is the value of FitsTrailer for the node with the ID at, and the text that on has now.
+func fitsValue(at string, on Node) string { return at + " " + on.ID + " " + textHash(on.says()) }
 
 // born gives the place in log of the commit that gave the node its present form: len(log) is the base, and -1 stands for a
 // form that is not committed. Only a commit that names a file of the node can be it, so the others are not read. The
@@ -797,68 +822,123 @@ func (g *graph) because(es []edge, in []int, _ int, other bool) string {
 	return strings.Join(parts, "; ")
 }
 
-// Fits is `se fits <id>... --why <reason>`: a person's word that each named item, code file or test still fits the changed
-// text that it rests on. The changed item itself can be named too: its words changed, and not what they mean, so nothing
-// that rests on it is open. It closes the looks with one commit that has no file.
-func Fits(x sio.IO, args []string) cli.Answer {
-	const usage = `se fits <id>... --why "<reason>"`
-	var names []string
-	why := ""
-	for i := 0; i < len(args); i++ {
-		switch a := args[i]; {
-		case a == "--why" && i+1 < len(args):
-			i++
-			why = strings.Join(strings.Fields(args[i]), " ")
-		case strings.HasPrefix(a, "-"):
-			return cli.Refuse(errid.CliUsage, "unknown option "+a, usage)
-		default:
-			names = append(names, strings.TrimSuffix(a, ","))
-		}
+// fitsUsage is how se fits is typed: a reason for each place that fits, and an issue for each place that does not.
+const fitsUsage = `se fits <id> --why "<reason>" [<id> --why "<reason>"]... or se fits <id> --issue <number>`
+
+// fitsPart is one part of se fits: the places that it names, and the reason or the issue that stands for them.
+type fitsPart struct {
+	names      []string
+	why, issue string
+}
+
+// fitsArgs reads the places of se fits, each with the --why or the --issue that comes after it.
+func fitsArgs(args []string) (parts []fitsPart, no *cli.Answer) {
+	refuse := func(id errid.ID, cause, remedy string) ([]fitsPart, *cli.Answer) {
+		a := cli.Refuse(id, cause, remedy)
+		return nil, &a
 	}
+	var p fitsPart
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if !strings.HasPrefix(a, "-") {
+			p.names = append(p.names, strings.TrimSuffix(a, ","))
+			continue
+		}
+		if a != "--why" && a != "--issue" {
+			return refuse(errid.CliUsage, "unknown option "+a, fitsUsage)
+		}
+		if len(p.names) == 0 {
+			return refuse(errid.CliUsage, "no place stands before "+a, fitsUsage)
+		}
+		value := ""
+		if i++; i < len(args) {
+			value = strings.Join(strings.Fields(args[i]), " ")
+		}
+		if a == "--why" {
+			if value == "" {
+				return refuse(errid.ChecksFitsNoReason, "no reason for "+strings.Join(p.names, ", "), fitsUsage)
+			}
+			p.why = value
+		} else {
+			n, err := strconv.Atoi(strings.TrimPrefix(value, "#"))
+			if err != nil || n < 1 {
+				return refuse(errid.CliUsage, fmt.Sprintf("%q is no number of an issue", value), "se fits "+quoted(p.names[0])+" --issue <number>")
+			}
+			p.issue = itoa(n)
+		}
+		parts, p = append(parts, p), fitsPart{}
+	}
+	if len(p.names) > 0 {
+		return refuse(errid.ChecksFitsNoReason, "no reason for "+strings.Join(p.names, ", "),
+			"se fits "+quoted(p.names[0])+` --why "<reason>": why it still fits the text that changed`)
+	}
+	if len(parts) == 0 {
+		return refuse(errid.CliUsage, "se fits names nothing", fitsUsage)
+	}
+	return parts, nil
+}
+
+// eachPlace is the command that gives each of the places its own reason.
+func eachPlace(ids []string) string {
+	out := "se fits"
+	for i, id := range ids {
+		if i == shownRows {
+			return out + " ..."
+		}
+		out += " " + quoted(id) + ` --why "<reason>"`
+	}
+	return out
+}
+
+// Fits is `se fits <id> --why <reason>`: the word that a named item, code file or test still fits the changed text that it
+// rests on. `--issue <number>` says that it does not, and that its new text waits in the issue. It closes the looks with one
+// commit that has no file. An agent gives each place a reason of its own. A person can give one for several, and can name the
+// changed item itself: its words changed, and not what they mean, so nothing that rests on it is open.
+func Fits(x sio.IO, args []string) cli.Answer {
+	parts, no := fitsArgs(args)
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE keeps no trace here", "")
 	}
-	if len(names) == 0 {
-		return cli.Refuse(errid.CliUsage, "se fits names nothing", usage)
+	if no != nil {
+		return *no
 	}
 	open, err := Looks(x)
 	if err != nil {
-		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", usage)
+		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", fitsUsage)
 	}
-	if why == "" {
-		return cli.Refuse(errid.ChecksFitsNoReason, "no reason", usage+": why it still fits the text that changed")
-	}
+	by := x.Harness.Caller(x.Env).Said()
 	var tr sio.Trailers
-	var said []string
-	for _, n := range names {
-		var on []string
-		word := " still fits "
-		for _, l := range open {
-			at := l.At.ID
-			switch n {
-			case l.At.ID, l.At.Name:
-			case l.On.ID: // the changed item itself, whole
-				at, word, l.On.part = n, " means what it did", ""
-			default:
-				continue
+	var said, rows []string
+	for _, p := range parts {
+		if by == "agent" && p.why != "" && len(p.names) > 1 {
+			return cli.Refuse(errid.ChecksFitsNoReason, fmt.Sprintf("one reason for %d places: %s", len(p.names), strings.Join(p.names, ", ")),
+				"read each place and give each its own reason: "+eachPlace(p.names))
+		}
+		for _, n := range p.names {
+			what, ts, no := p.close(n, open, by)
+			if no != nil {
+				return *no
 			}
-			t := sio.Trailer{Key: FitsTrailer, Value: at + " " + l.On.ID + " " + textHash(l.On.says())}
-			if !slices.Contains(tr, t) {
-				tr, on = append(tr, t), append(on, l.On.name())
+			for _, t := range ts {
+				if !slices.Contains(tr, t) {
+					tr = append(tr, t)
+				}
 			}
+			said = append(said, what)
+			if p.why != "" {
+				what += ": " + p.why
+			}
+			rows = append(rows, rowMark+what)
 		}
-		if len(on) == 0 {
-			return cli.Refuse(errid.ChecksFitsNothingOpen, n+" has no open look", "se check --trace names the open ones")
-		}
-		if word == " still fits " {
-			word += strings.Join(on, ", ")
-		}
-		said = append(said, n+word)
 	}
-	tr = append(tr, sio.Trailer{Key: SaidBy, Value: x.Harness.Caller(x.Env).Said()})
+	tr = append(tr, sio.Trailer{Key: SaidBy, Value: by})
 	what := strings.Join(said, ", ")
-	if _, err := x.VCS.CommitEmpty(what+"\n\n"+why, tr); err != nil {
-		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", usage)
+	head := what
+	if len(said) > 2 {
+		head = fmt.Sprintf("%d places looked at", len(said))
+	}
+	if _, err := x.VCS.CommitEmpty(head+"\n\n"+strings.Join(rows, "\n"), tr); err != nil {
+		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", fitsUsage)
 	}
 	g, left, err := looksIn(x)
 	if err == nil {
@@ -870,47 +950,98 @@ func Fits(x sio.IO, args []string) cli.Answer {
 	closed := len(slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
 		return slices.ContainsFunc(left, func(l Look) bool { return l.At.ID == o.At.ID && l.On.ID == o.On.ID })
 	}))
-	head := "1 look"
-	if closed != 1 {
-		head = fmt.Sprintf("%d looks", closed)
-	}
-	return cli.Result(what + ": " + head + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
+	return cli.Result(what + ": " + looksOf(closed) + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
 }
 
-// AgentFits gives the looks that an agent closed since the last push, each with its reason, for the person to read; "" for
-// none.
-func AgentFits(x sio.IO) (string, error) {
+// close gives what the part says of the place n, and the trailers that close the open looks at it.
+func (p fitsPart) close(n string, open []Look, by string) (what string, tr sio.Trailers, no *cli.Answer) {
+	var on, below []string
+	itself := false
+	for _, l := range open {
+		at := l.At.ID
+		switch n {
+		case l.At.ID, l.At.Name:
+		case l.On.ID: // the changed item itself, whole
+			if below = append(below, l.At.ID); by == "agent" || p.issue != "" {
+				continue
+			}
+			at, itself, l.On.part = n, true, ""
+		default:
+			continue
+		}
+		t := sio.Trailer{Key: FitsTrailer, Value: fitsValue(at, l.On)}
+		if p.issue != "" {
+			t = sio.Trailer{Key: IssueTrailer, Value: t.Value + " " + p.issue}
+		}
+		if !slices.Contains(tr, t) {
+			tr, on = append(tr, t), append(on, l.On.name())
+		}
+	}
+	switch {
+	case len(on) == 0 && len(below) > 0:
+		a := cli.Refuse(errid.ChecksFitsNoReason, n+" is the text that changed: name each place that rests on it", eachPlace(below))
+		if p.issue != "" {
+			a = cli.Refuse(errid.ChecksFitsNoReason, n+" is the text that changed: name the place that does not fit it", "se fits "+quoted(below[0])+" --issue "+p.issue)
+		}
+		return "", nil, &a
+	case len(on) == 0:
+		a := cli.Refuse(errid.ChecksFitsNothingOpen, n+" has no open look", "se check --trace names the open ones")
+		return "", nil, &a
+	case p.issue != "":
+		return n + " does not fit " + strings.Join(on, ", ") + ", see issue #" + p.issue, tr, nil
+	case itself:
+		return n + " means what it did", tr, nil
+	}
+	return n + " still fits " + strings.Join(on, ", "), tr, nil
+}
+
+// rowMark begins the line of one place in the message of the commit.
+const rowMark = "- "
+
+func looksOf(n int) string {
+	if n == 1 {
+		return "1 look"
+	}
+	return fmt.Sprintf("%d looks", n)
+}
+
+// AgentFits gives the looks that an agent closed since the last push, for the person to read: how many, and a line for each
+// place with its reason or its issue. No line for none.
+func AgentFits(x sio.IO) (head string, rows []string, err error) {
 	base, err := settled(x)
 	if err != nil || base == "" {
-		return "", err
+		return "", nil, err
 	}
 	log, err := x.VCS.Log(base + "..HEAD")
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	n := 0
-	var out []string
 	for _, c := range slices.Backward(log) {
 		if c.Trailers.Get(SaidBy) != "agent" {
 			continue
 		}
 		for _, t := range c.Trailers {
-			if t.Key == FitsTrailer {
+			if t.Key == FitsTrailer || t.Key == IssueTrailer {
 				n++
 			}
 		}
 		what, rest, _ := strings.Cut(c.Message, "\n")
-		why, _, _ := strings.Cut(strings.TrimSpace(rest), "\n")
-		out = append(out, what+" ("+why+")")
+		was := len(rows)
+		for l := range strings.Lines(rest) {
+			if row, ok := strings.CutPrefix(strings.TrimSpace(l), rowMark); ok {
+				rows = append(rows, row)
+			}
+		}
+		if len(rows) == was { // a commit of an older SE: the place, then the reason
+			why, _, _ := strings.Cut(strings.TrimSpace(rest), "\n")
+			rows = append(rows, what+": "+why)
+		}
 	}
 	if n == 0 {
-		return "", nil
+		return "", nil, nil
 	}
-	head := "1 look"
-	if n > 1 {
-		head = fmt.Sprintf("%d looks", n)
-	}
-	return head + " closed by the agent, with its reasons: " + strings.Join(out, "; "), nil
+	return looksOf(n) + " closed by the agent, with its reasons", rows, nil
 }
 
 // openLine says how many looks are open, and names the next one.

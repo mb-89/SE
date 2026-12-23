@@ -531,7 +531,7 @@
         id: chk-027
         level: error
         name: trace.look
-        remedy: change what the finding names; when it fits as it is, a person says se fits <id> --why "<reason>"
+        remedy: change what the finding names; when it fits as it is, se fits <id> --why "<reason>"; when a person must decide the new text, put it into an issue, then se fits <id> --issue <number>
         was: trc-002
       - description: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches.
         expects: every item, code file and test names an item it serves
@@ -817,12 +817,12 @@
         level: error
         name: checks.trace.unknown
         remedy: check the ID; the line shows one that is close, or how to give an item its ID
-      - description: You say that something still fits, and others need to know why.
+      - description: Somebody says that a place still fits, and others need to know why. An agent gives each place that rests on the changed text a reason of its own.
         fixed: the request lacks what SE needs to do it
         id: chk-073
         level: error
         name: checks.fits.no-reason
-        remedy: add --why and the reason
+        remedy: add --why and the reason after each place
       - description: Nobody asked for a look at this item, so there is nothing to close.
         fixed: the command stopped here, and nothing after it ran
         id: chk-074
@@ -1154,7 +1154,7 @@
           - id.by-hand
           - ids-002
       - kind: rule
-        text: 'What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it. Remedy: change what the finding names; when it fits as it is, a person says se fits <id> --why "<reason>".'
+        text: 'What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it. Remedy: change what the finding names; when it fits as it is, se fits <id> --why "<reason>"; when a person must decide the new text, put it into an issue, then se fits <id> --issue <number>.'
         topic: chk-027
         was:
           - trace.look
@@ -1402,7 +1402,7 @@
         was:
           - checks.trace.unknown
       - kind: error
-        text: 'You say that something still fits, and others need to know why. Remedy: add --why and the reason.'
+        text: 'Somebody says that a place still fits, and others need to know why. An agent gives each place that rests on the changed text a reason of its own. Remedy: add --why and the reason after each place.'
         topic: chk-073
         was:
           - checks.fits.no-reason
@@ -1716,7 +1716,7 @@
         remedy: copy the file into the repository, or leave it where it is
     short: chk
     title: Checks
-  hash: 4f9d88532ed6
+  hash: b1a98a374efd
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
