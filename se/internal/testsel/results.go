@@ -48,7 +48,8 @@ type Results struct {
 	Selected          int      `json:"selected"`
 	SkippedUnaffected int      `json:"skipped_unaffected"`
 	Tests             []Result `json:"tests,omitempty"`
-	// Held are the tests that the run left out and whose last pass holds (pytest-testmon).
+	// Held are the tests that the run left out and whose last pass holds (pytest-testmon), and those that the test command of
+	// the project passed (AllPass).
 	Held []string `json:"held,omitempty"`
 	// What the run saw, for the verdict per requirement (traced.go): when it ran on this tree the first and the last time,
 	// the hash of the code, the text of each requirement that a test serves, and the hash of each of these tests.
@@ -83,7 +84,7 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 }
 
 // keepResults writes the results of their tree to `.se/results/<tree>.json` (C10, C41), only in an SE project
-// (C13). A pass or a fail kept before for the same tree stays when its test did not run now: the next result of the test
+// (C13). A pass or a fail kept before for the same tree stays when its test did not run now, and so does a pass that holds: the next result of the test
 // is held against it (markFlaky). A result with no hash of its inputs can say so of a pass only.
 func keepResults(x sio.IO, r Results) error {
 	if state.Mode(x) != "SE" {
@@ -98,6 +99,11 @@ func keepResults(x sio.IO, r Results) error {
 		for _, t := range last.Tests {
 			if (t.Result == "pass" || t.Result == "fail" && t.Inputs != "") && !now[t.ID] {
 				r.Tests = append(slices.Clip(r.Tests), t)
+			}
+		}
+		for _, id := range last.Held {
+			if !now[id] && !slices.Contains(r.Held, id) {
+				r.Held = append(slices.Clip(r.Held), id)
 			}
 		}
 	}

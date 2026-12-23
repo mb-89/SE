@@ -416,4 +416,15 @@ func TestPushRunsTheTestCommandOfTheProject(t *testing.T) {
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "the project's tests passed on this code before (make check)") || runs != 1 {
 		t.Errorf("the same code again: %+v, %d runs", a, runs)
 	}
+	// the pass counts for the test of a requirement, on the files of the merge
+	if err := g.CheckoutNew("work4"); err != nil {
+		t.Fatal(err)
+	}
+	work(map[string]string{"docs/requirements.md": "- R1: it adds\n", "tests/a_test.rs": "// serves: R1\nfn t() {}\n"})
+	if a = Push(x, schema()); a.Kind != cli.Done || runs != 2 {
+		t.Fatalf("with a test of a requirement: %+v, %d runs", a, runs)
+	}
+	if got, err := testsel.HoldsCall(x, []byte(`{"tests": ["tests/a_test.rs"]}`)); err != nil || got.(map[string]string)["tests/a_test.rs"] != "pass" {
+		t.Errorf("the pass of the test: %v %v", got, err)
+	}
 }
