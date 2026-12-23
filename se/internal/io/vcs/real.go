@@ -365,7 +365,7 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
-	args := []string{"log", "--format=%x1e" + format, "--name-only", "--no-renames", "-z"}
+	args := []string{"log", "--format=%x1e" + format, "--raw", "--no-abbrev", "--no-renames", "-z"}
 	if !since.IsZero() {
 		args = append(args, "--since="+since.UTC().Format(time.RFC3339))
 	}
@@ -401,13 +401,30 @@ func (r *Real) commits(ref string, args ...string) ([]sio.Commit, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, n := range names(f[5]) {
-			c.Files = append(c.Files, strings.TrimPrefix(n, "\n")) // a line break comes before the first name
+		ns := names(f[5])
+		for i := 0; i+1 < len(ns); i += 2 { // ":100644 100644 <was> <is> M", then the name; a line break comes before the first
+			m := strings.Fields(ns[i])
+			if len(m) != 5 {
+				return nil, fmt.Errorf("git log gave %q, no change of a file", ns[i])
+			}
+			c.Files = append(c.Files, ns[i+1])
+			if c.Texts == nil {
+				c.Texts = map[string]sio.Text{}
+			}
+			c.Texts[ns[i+1]] = sio.Text{Was: blob(m[2]), Is: blob(m[3])}
 		}
 		sort.Strings(c.Files)
 		cs = append(cs, c)
 	}
 	return cs, nil
+}
+
+// blob gives the ID of a text as git log --raw names it: zeros alone are no file.
+func blob(id string) string {
+	if strings.Trim(id, "0") == "" {
+		return ""
+	}
+	return id
 }
 
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a

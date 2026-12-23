@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/keep"
 	"se/internal/sedoc"
 	"se/internal/vc"
 )
@@ -122,6 +123,7 @@ func restsOn(s string) []string {
 // sections of it. A row of any table headed ID and a section with an ID of two parts are in it too, with no kind. needs are
 // the places where the process of the project keeps the requirements: a page there lists them, whatever its name.
 func Definitions(p string, b []byte, needs ...string) []Requirement {
+	b = []byte(keep.Plain(string(b)))
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	var out []Requirement
 	first := 0 // the first line below the front matter
@@ -139,17 +141,17 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			page = ""
 		}
 	}
-	open := -1                // the requirement whose text goes on, an index of out
-	level, indent := 0, 0     // of the open one: its heading level (0: a line), and the indent of its line
-	gap := false              // a blank line came after the open one's text
-	above := map[int]string{} // heading level -> the kind that its title names
-	under := map[int]string{} // heading level -> the ID that the heading defines
-	fence, item := false, -1  // in a code block; the item itself, an index of out
-	var asides map[int]bool   // the columns of the table that are no text
-	var rests map[int]bool    // those of them that hold what a row rests on
-	defines := false          // the head of the table says that its first column holds the IDs of its rows
-	var record [7]bool        // heading level -> its text is a record, of bugs or of what was removed
-	place := func() string {  // the kind of what stands here
+	open := -1                      // the requirement whose text goes on, an index of out
+	level, indent := 0, 0           // of the open one: its heading level (0: a line), and the indent of its line
+	gap := false                    // a blank line came after the open one's text
+	above := map[int]string{}       // heading level -> the kind that its title names
+	under := map[int]string{}       // heading level -> the ID that the heading defines
+	fence, item := keep.Fence{}, -1 // the blocks of code; the item itself, an index of out
+	var asides map[int]bool         // the columns of the table that are no text
+	var rests map[int]bool          // those of them that hold what a row rests on
+	defines := false                // the head of the table says that its first column holds the IDs of its rows
+	var record [7]bool              // heading level -> its text is a record, of bugs or of what was removed
+	place := func() string {        // the kind of what stands here
 		if judges {
 			return ""
 		}
@@ -193,11 +195,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 	}
 	for i := first; i < len(lines); i++ {
 		l := lines[i]
-		if t := strings.TrimSpace(l); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-			fence = !fence
-			continue
-		}
-		if fence {
+		if fence.In(l) {
 			continue
 		}
 		blank := strings.TrimSpace(l) == ""
@@ -312,9 +310,9 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		}
 		out[i].Text = plain(out[i].Text)
 		out[i].Later = state == backlogged || later.MatchString(out[i].Text)
-		if h := headingAt.FindStringSubmatch(lines[out[i].Line-1]); out[i].Own {
+		if out[i].Own { // with no text below its front matter, its line is behind the last one
 			out[i].End = len(lines)
-		} else if h != nil {
+		} else if h := headingAt.FindStringSubmatch(lines[out[i].Line-1]); h != nil {
 			out[i].End = sectionEnd(lines, out[i].Line, len(h[1]))
 		}
 	}
@@ -324,11 +322,12 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 // sectionEnd gives the last line of the section that begins with the heading of the level in the line at: the one before the
 // next heading that is no deeper.
 func sectionEnd(lines []string, at, level int) int {
-	fence := false
+	var fence keep.Fence
 	for i := at; i < len(lines); i++ {
-		if t := strings.TrimSpace(lines[i]); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-			fence = !fence
-		} else if h := headingAt.FindStringSubmatch(lines[i]); h != nil && !fence && len(h[1]) <= level {
+		if fence.In(lines[i]) {
+			continue
+		}
+		if h := headingAt.FindStringSubmatch(lines[i]); h != nil && len(h[1]) <= level {
 			return i
 		}
 	}

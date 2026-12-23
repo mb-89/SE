@@ -22,4 +22,4 @@ runner_check_jobs: check
 visible: "README.md **/*.md **/*.html **/*.css **/*.cue se/cmd/ se/process/ se/std/ se/internal/agent/ se/internal/app/ se/internal/checks/ se/internal/cli/ se/internal/derived/ se/internal/guard/ se/internal/guidance/ se/internal/help/ se/internal/install/ se/internal/land/ se/internal/learn/ se/internal/mcp/ se/internal/pages/ se/internal/process/ se/internal/release/ se/internal/runme/ se/internal/sedoc/ se/internal/settings/ se/internal/work/ stories/ use-cases/ ch4/ ch5/ ch6/ se.yaml flow.yaml RUNME.cmd tools/cloud-setup.sh .github/ .claude/ .flow/ !board-export/ !ch7/ !ch8/ ch7/**/*.html ch8/**/*.html !se/go.sum !se/internal/msg/kit/fixtures/"
 
 # A merge by the tool is a push that starts no workflow, so the tool starts this one.
-after_merge: windows-install.yml pages.yml
+after_merge: pages.yml

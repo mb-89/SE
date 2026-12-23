@@ -29,9 +29,9 @@ func TestSeNext(t *testing.T) {
 	x, tree := world(t, true)
 	daemon(t, x)
 	defer answering(t, x)()
-	shared := func() int { // .se/results/ is the place of the checks, which run beside it
+	shared := func() int { // .se/results/ is the place of the checks, which run beside it, and .se/op.log names each run (F22.g)
 		got := tree.Snapshot()
-		maps.DeleteFunc(got, func(p string, _ []byte) bool { return strings.HasPrefix(p, ".se/results/") })
+		maps.DeleteFunc(got, func(p string, _ []byte) bool { return strings.HasPrefix(p, ".se/results/") || p == ".se/op.log" })
 		return len(got)
 	}
 	before := shared()
