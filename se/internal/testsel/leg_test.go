@@ -137,7 +137,8 @@ func TestLegCommandKeepsNothing(t *testing.T) {
 	}
 }
 
-// F29.c: each job of the workflows on a Windows runner waits for a job that asks whether the change reaches it.
+// F29.c: each job of the workflows on a Windows runner waits for a job that asks whether the change reaches it. One that only a
+// person starts by hand does not ask.
 func TestEveryWindowsJobAsksFirst(t *testing.T) {
 	workflows, err := filepath.Glob("../../../.github/workflows/*.yml")
 	if err != nil || len(workflows) == 0 {
@@ -161,6 +162,13 @@ func TestEveryWindowsJobAsksFirst(t *testing.T) {
 	if n, silent := windowsJobs(t, []byte("jobs:\n  a: {runs-on: windows-latest}\n  b: {runs-on: '${{ matrix.os }}', strategy: {matrix: {os: [windows-latest]}}}\n  c: {runs-on: ubuntu-latest}\n")); n != 2 || len(silent) != 2 {
 		t.Errorf("a sample: %d Windows jobs, %q do not ask", n, silent)
 	}
+	const job = "jobs:\n  a: {runs-on: windows-latest}\n"
+	if n, _ := windowsJobs(t, []byte("on: {workflow_dispatch: {inputs: {tests: {default: ''}}}}\n"+job)); n != 0 {
+		t.Errorf("by hand alone: %d jobs must ask; want none", n)
+	}
+	if n, silent := windowsJobs(t, []byte("on: {workflow_dispatch: {inputs: {}}, push: {branches: [main]}}\n"+job)); n != 1 || len(silent) != 1 {
+		t.Errorf("by hand and at a push: %d jobs, %q do not ask", n, silent)
+	}
 }
 
 // windowsJobs gives the number of jobs of the workflow that can run on Windows, and those of them that do not ask first.
@@ -175,9 +183,15 @@ func windowsJobs(t *testing.T, workflow []byte) (n int, silent []string) {
 			Uses string `yaml:"uses"`
 		} `yaml:"steps"`
 	}
-	var w struct{ Jobs map[string]job }
+	var w struct {
+		On   any `yaml:"on"`
+		Jobs map[string]job
+	}
 	if err := yaml.Unmarshal(workflow, &w); err != nil {
 		t.Fatal(err)
+	}
+	if on, ok := w.On.(map[string]any); ok && len(on) == 1 && on["workflow_dispatch"] != nil { // only a person starts it, so nobody has to ask
+		return 0, nil
 	}
 	for name, j := range w.Jobs {
 		where, _ := yaml.Marshal([]any{j.RunsOn, j.Strategy})

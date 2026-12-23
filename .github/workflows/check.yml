@@ -77,7 +77,8 @@ jobs:
         working-directory: se
         run: |
           go build -o "$RUNNER_TEMP/real-tests" ./internal/testkit/real/named/cmd
-          pkgs=$("$RUNNER_TEMP/real-tests" | cut -f1 | tr '\n' ' ')
+          # and the package localdoor: its tests need no SE_REAL, but its sockets and locks are the system's own
+          pkgs=$( ("$RUNNER_TEMP/real-tests" | cut -f1; echo ./internal/io/localdoor) | sort -u | tr '\n' ' ')
           echo "packages=$pkgs" >> "$GITHUB_OUTPUT"
           echo "paths=$(echo "$pkgs" | sed 's#\./#se/#g')" >> "$GITHUB_OUTPUT"
       - id: leg

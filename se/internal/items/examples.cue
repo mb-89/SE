@@ -60,6 +60,15 @@ package msg
 	}
 }
 
+#requests: "items/requirements": {
+	commands: ["requirements"]
+	examples: "the interface requirements as a list": {
+		outside: "project-files": "docs/requirements/"
+		ask: {args: {filter: "kind: Interface"}, actor: "person"}
+		answer: text: "2 of 3 requirements"
+	}
+}
+
 #requests: "items/ids": {
 	examples: "two items with one ID": {
 		outside: "project-files": "docs/requirements/"

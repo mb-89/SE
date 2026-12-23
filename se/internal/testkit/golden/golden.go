@@ -18,5 +18,6 @@ func Renew() bool { return flag.Lookup("update").Value.String() == "true" }
 func Remedy(t testing.TB) string {
 	_, file, _, _ := runtime.Caller(1)
 	name, _, _ := strings.Cut(t.Name(), "/")
-	return "se test --update " + file[strings.LastIndex("/"+file, "/se/internal/"):] + "::" + name
+	i := max(strings.LastIndex("/"+file, "/se/internal/"), strings.LastIndex("/"+file, "/se/cmd/"), 0)
+	return "se test --update " + file[i:] + "::" + name
 }

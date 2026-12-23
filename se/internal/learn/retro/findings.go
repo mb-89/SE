@@ -41,6 +41,18 @@ const stepsRepeat = "Steps that repeat"
 // scriptsClass is the class of the ad hoc scripts. Nothing happens to one before the person says yes.
 const scriptsClass = "Ad hoc scripts"
 
+// waits says whether the findings of the class wait for one yes of the person, so that none goes into an issue before.
+func waits(class string) bool {
+	return class == scriptsClass || class == redoneClass || class == unusedClass
+}
+
+// asks says whether the class holds a finding that a yes changes something for.
+func asks(c Class) bool {
+	return waits(c.Name) && slices.ContainsFunc(c.Findings, func(f Finding) bool {
+		return strings.HasPrefix(f.Action, onYes) && !strings.HasPrefix(f.Action, onYes+string(Freeze))
+	})
+}
+
 // The limits of the proposals (LN2.3).
 const (
 	TopSteps  = 3    // the costliest kinds of work that get a proposal
@@ -159,6 +171,13 @@ func Classes(r Report) []Class {
 		fs = append(fs, plan(c, "you said it, and nothing checks it", "make it a rule"))
 	}
 	add("Corrections without a rule", fs)
+
+	fs = nil
+	for _, d := range told(r.Redone) {
+		fs = append(fs, d.finding())
+	}
+	add(redoneClass, fs)
+	add(unusedClass, dropping(r.Unused))
 
 	fs = nil
 	for _, b := range r.Leftover {
