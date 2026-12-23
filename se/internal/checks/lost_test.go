@@ -75,7 +75,8 @@ func joined(t *testing.T, ours, theirs, result map[string]string, message, later
 	return x, base
 }
 
-// F12: a join that drops what one side brought is an error of the push that brings it, and the finding names the thing, its file and
+// serves: F26.a
+// A join that drops what one side brought is an error of the push that brings it, and the finding names the thing, its file and
 // the parent that has it. What one side took away on purpose, what a message names, and what moved to another file, is none.
 func TestAJoinThatLosesWork(t *testing.T) {
 	const added = "package a\n\nfunc TestOld(t *testing.T) {}\n\nfunc TestNew(t *testing.T) {}\n"
@@ -175,6 +176,7 @@ func TestAJoinIsComparedOnce(t *testing.T) {
 	}
 }
 
+// serves: F26.a
 // Two branches take the same next number, and Git joins both entries: the finding names both places and a number that is free here and
 // on the branches of the remote. A number that one side gave, or that has another one later, is none.
 func TestANumberThatEachSideTook(t *testing.T) {

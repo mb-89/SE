@@ -25,7 +25,8 @@ func (s handSolved) Joins(ref, remote string) ([]sio.Join, error) {
 	return js, err
 }
 
-// F12: a push that brings a join which lost something stops, by hand to any branch and with se push. It goes once a message
+// serves: F26.a
+// A push that brings a join which lost something stops, by hand to any branch and with se push. It goes once a message
 // names what went.
 func TestAPushStopsAtAJoinThatLostWork(t *testing.T) {
 	x, tree, g := world(t)
