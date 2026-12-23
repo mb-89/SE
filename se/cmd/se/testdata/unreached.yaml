@@ -177,7 +177,7 @@ names:
   - {card: "LN1.5 #2610", names: [notes/collect, notes/list]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
   - {card: "LN2.4 #2614", names: [retro/accept]}
-  - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
+  - {card: "MOD1 #2678", names: [install/record]}
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}
   - {card: "PG1.6 #2661", names: [pages/snapshot]}
   - {card: "PG6 #2566", names: [plan/bless]}

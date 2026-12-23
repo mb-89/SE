@@ -644,12 +644,16 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 54 tests
+### process (Process steps): 57 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "the merged tree of WP-12": the fake responder gives it; the caller does not fail
   - Takes the answer of error case "an open error finding"
+- `files/changed`
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "an edit of a.go" (MSG1 `Expects`)
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/process`
   - Writes example "an output of step 6.3 is missing": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default

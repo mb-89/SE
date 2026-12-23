@@ -130,6 +130,16 @@ type Spec struct {
 	Optional, Dev bool
 }
 
+// ComponentNames gives the names of the components list of a se.yaml, sorted, without SE itself; none for a file that is no YAML.
+func ComponentNames(data []byte) []string {
+	var raw struct {
+		Components map[string]any `yaml:"components"`
+	}
+	_ = yaml.Unmarshal(data, &raw) // the reader of the settings says what is wrong with the file
+	delete(raw.Components, self)
+	return slices.Sorted(maps.Keys(raw.Components))
+}
+
 // readList reads the components list of a se.yaml. where names the file in a problem. A field the list does not
 // take is a problem, and the entry is skipped.
 func readList(data []byte, where string) ([]Spec, []*msg.Refusal) {

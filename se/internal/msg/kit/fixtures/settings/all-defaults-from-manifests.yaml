@@ -739,6 +739,12 @@
   v: 1
   value: warning
 - by: se
+  key: rule.prc-016.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
   key: rule.vc-001.level
   source: default
   type: settings
