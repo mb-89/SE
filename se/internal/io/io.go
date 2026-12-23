@@ -120,6 +120,7 @@ type Commit struct {
 	Trailers Trailers
 	Files    []string
 	Texts    map[string]Text // of LogSince: what the commit did to the text of each file
+	Cut      bool            // of LogSince: a shallow clone cuts the history here, so what came before is not known
 }
 
 // Text names the text that a file had before a commit and has after it, by an ID that two equal texts share; "" is no file.
@@ -632,8 +633,8 @@ type IO struct {
 	// the tool cache .build/tools/. "" and nil where the caller hands none.
 	Copy      string
 	CopyFiles Files
-	// GitHub reads the issue that holds a yes of the person (a release); nil where the caller hands none.
-	GitHub Asker
+	// Forge reads the issue that holds a yes of the person (a release); nil where the caller hands none.
+	Forge Asker
 	// Hub is the machine's hub (HUB1.2): each element instance opens its port on it. nil where the caller hands none.
 	Hub Hub
 	// Answers says whether something listens on a loopback port (the local door's port choice, AB1.5). nil: no
@@ -785,4 +786,18 @@ type Value struct {
 	// Fixture names the recorded fixture of a default (contracts.cue `default.fixture`). Messages hold it when the
 	// hub could load it.
 	Fixture string
+}
+
+// Deepened brings the history that a shallow clone lacks (VersionControl.Deepen), few commits first, as what is missing is mostly of
+// today. cut names the commits at which it is still cut for the caller; it is asked again after each fetch. It ends when cut names
+// none, or when the remote ("" for none) does not give them: the caller then says what it could not read.
+func Deepened(g VersionControl, remote string, cut func() ([]string, error)) error {
+	for _, by := range []int{100, 400, 1600} {
+		ids, err := cut()
+		if err != nil || len(ids) == 0 || remote == "" || g.Deepen(remote, by, ids) != nil {
+			return err
+		}
+	}
+	_, err := cut()
+	return err
 }

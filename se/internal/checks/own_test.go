@@ -38,12 +38,11 @@ func inOwn(t *testing.T, has func(p string) bool, fn func(p string, b []byte)) {
 	}
 }
 
-// noTestYet are the requirements of SE that no test names, each with its reason. Take a line off once a test does.
+// noTestYet are the requirements of SE that no test names, each with its reason. Take a line off once a test does. ch6/i2/untestable-requirements.md
+// says for each what a test could check.
 func noTestYet() map[string]string {
 	return map[string]string{
-		"F58": "the plan is issues now, and SE makes no streams of them",
-		"F66": "not built: its design waits for the person",
-		"IF8": "a person shows it: speech that people understand, in a test call",
+		"F58": "the flow tool makes the streams, and its tests are in the repository of se-flow",
 		"Q1":  "an analysis of benchmark runs, which cost money",
 		"Q22": "no rewrite target names a package now",
 	}

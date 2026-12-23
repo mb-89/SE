@@ -74,6 +74,7 @@ func agentTools(t *testing.T, x sio.IO, call string) (names []string, answer str
 
 // T2 of TF2 (F66.b): the commands of a tool file stand in the shell, in the help and among the tools of the agent; one that
 // is only the person's is no tool of the agent, and an agent's shell does not run it.
+// serves: F66.b
 func TestCommandsInEachPlace(t *testing.T) {
 	x, seed := withSample(t)
 	if code, out, errs := run(x, "", "tool", "greeter", "greet", "bob", "-x"); code != 5 || out != "ran tools/greeter.html greet bob -x\n" {
