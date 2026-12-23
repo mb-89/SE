@@ -13,4 +13,25 @@ changes no audio setting. The computer needs one way that brings what it plays i
 `se tool call-listener check` says which way your computer has, and what to do for each of the others. It needs no
 administrator rights.
 
-Tell the others on the call that an agent follows it.
+## In a call
+
+1. `se tool call-listener start`. It names the recording device to select, and the two devices that it listens to.
+2. Select that device as the microphone in your dictation app. Your call app keeps its own microphone and speaker.
+3. Tell the others on the call that an agent follows it.
+4. After the call: `se tool call-listener stop`, or press Ctrl+C.
+
+`start` takes the devices that Windows uses for calls. Name others with a part of their names:
+
+```shell
+se tool call-listener start --mic headset --call headset --into "cable input"
+```
+
+`se tool call-listener status` says whether it runs, and with which devices. Two notes:
+
+- With Stereo Mix, the speaker of the computer plays the call aloud. `start` says what to do.
+- A stop, a crash or a killed process leaves nothing to repair, for the tool changes no default device and no level.
+
+## Try it on your computer
+
+The tests run in memory on every system. Two of them need a Windows computer with sound, and a way that is ready. In a
+clone of SE, set the variable `SE_AUDIO` to 1 and run `se test tools/call-listener`.

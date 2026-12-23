@@ -1,0 +1,282 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"strings"
+	"testing"
+	"time"
+)
+
+// The sound of these tests is made here: a voice is a tone of its own that comes and goes, as words do.
+
+// voice gives a tone of hz for the frames from to to of a recording, in both channels. words cuts it into pieces with
+// silence between them.
+func voice(hz float64, words bool, from, to int) []int16 {
+	out := make([]int16, (to-from)*channels)
+	for i := from; i < to; i++ {
+		if words && i/(rate/4)%4 == 3 { // a pause of a quarter of a second after three
+			continue
+		}
+		v := int16(8000 * math.Sin(2*math.Pi*hz*float64(i)/rate))
+		out[(i-from)*channels], out[(i-from)*channels+1] = v, v
+	}
+	return out
+}
+
+// strength gives how much of the tone hz is in the left channel of s: 1 is the tone of voice, as it is.
+func strength(s []int16, hz float64) float64 {
+	var re, im float64
+	n := len(s) / channels
+	for i := range n {
+		a := 2 * math.Pi * hz * float64(i) / rate
+		re += float64(s[i*channels]) * math.Cos(a)
+		im += float64(s[i*channels]) * math.Sin(a)
+	}
+	return 2 * math.Hypot(re, im) / float64(max(n, 1)) / 8000
+}
+
+// recording is a device that gives frames of a voice at each read, a little more or less when its clock is not ours.
+type recording struct {
+	hz     float64
+	words  bool
+	each   func(read int) int // the frames of a read
+	reads  int
+	at     int
+	fails  int // the read that fails; 0: none
+	closed bool
+}
+
+func (r *recording) read() ([]int16, error) {
+	r.reads++
+	if r.reads == r.fails {
+		return nil, errGone
+	}
+	n := r.each(r.reads)
+	s := voice(r.hz, r.words, r.at, r.at+n)
+	r.at += n
+	return s, nil
+}
+
+func (r *recording) close() { r.closed = true }
+
+func steady(n int) func(int) int { return func(int) int { return n } }
+
+// speaker is a device that plays a hundredth of a second at each turn, and keeps what it played.
+type speaker struct {
+	played []int16
+	waits  int
+	closed bool
+}
+
+func (s *speaker) room() (int, error) {
+	s.waits = max(s.waits-rate/100, 0)
+	return ahead - s.waits, nil
+}
+
+func (s *speaker) write(b []int16) error {
+	s.played = append(s.played, b...)
+	s.waits += len(b) / channels
+	return nil
+}
+
+func (s *speaker) close() { s.closed = true }
+
+// turns runs play for n turns.
+func turns(t *testing.T, n int, near, far *part, out sink) error {
+	t.Helper()
+	tick, stop := make(chan time.Time), make(chan struct{})
+	end := make(chan error, 1)
+	go func() { end <- play(near, far, "the speaker", out, tick, stop) }()
+	for range n {
+		select {
+		case tick <- time.Time{}:
+		case err := <-end:
+			return err
+		}
+	}
+	close(stop)
+	return <-end
+}
+
+// T4 (F60.a, IF8.b): the mix holds both sides of the call, each as loud as it was.
+func TestMixHoldsBoth(t *testing.T) {
+	near, far, out := &part{name: "n", from: &recording{hz: 440, each: steady(480)}}, &part{name: "f", from: &recording{hz: 1000, each: steady(480)}}, &speaker{}
+	if err := turns(t, 200, near, far, out); err != nil {
+		t.Fatal(err)
+	}
+	s := out.played[ahead*3*channels:]
+	for hz, want := range map[float64]float64{440: 1, 1000: 1, 700: 0} {
+		if got := strength(s, hz); math.Abs(got-want) > 0.05 {
+			t.Errorf("%.0f Hz: %.2f; want %.0f", hz, got, want)
+		}
+	}
+}
+
+// T4: while nobody speaks, a playback device gives nothing. Silence stands for it, and the near side runs on without a gap.
+func TestLateSideIsSilence(t *testing.T) {
+	far := &recording{hz: 1000, each: func(read int) int {
+		if read < 100 || read >= 200 {
+			return 0
+		}
+		return 480
+	}}
+	out := &speaker{}
+	if err := turns(t, 300, &part{from: &recording{hz: 440, each: steady(480)}}, &part{from: far}, out); err != nil {
+		t.Fatal(err)
+	}
+	sec := func(from, to float64) []int16 {
+		return out.played[int(from*rate)*channels : int(to*rate)*channels]
+	}
+	for _, c := range []struct{ from, to, far float64 }{{0.3, 0.9, 0}, {1.3, 1.9, 1}, {2.3, 2.9, 0}} {
+		if n, f := strength(sec(c.from, c.to), 440), strength(sec(c.from, c.to), 1000); math.Abs(n-1) > 0.05 || math.Abs(f-c.far) > 0.05 {
+			t.Errorf("from %.1f s to %.1f s: near %.2f, far %.2f; want 1 and %.0f", c.from, c.to, n, f, c.far)
+		}
+	}
+}
+
+// Two devices have two clocks. In a call of ten minutes one of them gets a second ahead; the side stays close behind and has
+// no gap and no jump.
+func TestClocksDriftApart(t *testing.T) {
+	for name, each := range map[string]func(int) int{
+		"faster": func(read int) int { return 480 + map[bool]int{true: 8}[read%10 == 0] },
+		"slower": func(read int) int { return 480 - map[bool]int{true: 8}[read%10 == 0] },
+	} {
+		var q queue
+		most, jump, last := 0, 0, int16(0)
+		r := &recording{hz: 200, each: each}
+		for i := range 60_000 {
+			s, _ := r.read()
+			q.add(s)
+			most = max(most, q.frames())
+			for _, v := range q.take(480) {
+				if i > 100 {
+					jump = max(jump, int(math.Abs(float64(v)-float64(last))))
+				}
+				last = v
+			}
+		}
+		if most > late || q.frames() < low/2 { // a tone of 200 Hz grows by at most 210 from one frame to the next
+			t.Errorf("%s: at most %d frames wait, %d at the end", name, most, q.frames())
+		}
+		if jump > 2*210+10 {
+			t.Errorf("%s: a jump of %d, which one hears", name, jump)
+		}
+	}
+}
+
+// What waits for longer than 200 ms goes, so the agent hears the call as it is now.
+func TestLateSoundGoes(t *testing.T) {
+	var q queue
+	q.add(voice(440, false, 0, late))
+	if q.frames() != late {
+		t.Errorf("%d frames wait; want %d", q.frames(), late)
+	}
+	q.add(voice(440, false, 0, 1))
+	if q.frames() != ahead {
+		t.Errorf("after one more %d frames wait; want the newest %d", q.frames(), ahead)
+	}
+}
+
+// Two loud voices at once stay on the scale.
+func TestLoudVoicesStayOnTheScale(t *testing.T) {
+	got := mix([]int16{32767, -32768, 32767, 20000, 100}, []int16{32767, -32768, -32768, 10000, 23})
+	if got[0] < 30000 || got[1] > -30000 || got[2] != -1 || got[3] <= 24576 || got[3] >= 30000 || got[4] != 123 {
+		t.Errorf("%v", got)
+	}
+}
+
+// board is a device list of a laptop with a sound card, a USB headset and, with a name of a cable, that cable.
+func board(more ...device) []device {
+	on := func(id, name, card string, records bool) device {
+		return device{id: id, name: name + " (" + card + ")", card: card, records: records}
+	}
+	return append([]device{
+		on("mic", "Mikrofonarray", "Realtek(R) Audio", true), on("mix", "Stereomix", "Realtek(R) Audio", true), on("hmic", "Headset", "Jabra", true),
+		on("digital", "Digitale Ausgabe Digital Output", "Realtek(R) Audio", false), on("speaker", "Lautsprecher", "Realtek(R) Audio", false), on("hear", "Kopfhörer", "Jabra", false),
+	}, more...)
+}
+
+func vb() []device {
+	const card = "VB-Audio Virtual Cable"
+	return []device{{id: "cout", name: "CABLE Output (" + card + ")", card: card, records: true}, {id: "c16", name: "CABLE In 16ch (" + card + ")", card: card}, {id: "cin", name: "CABLE Input (" + card + ")", card: card}}
+}
+
+// The playback device of a route is one of the same card, and no digital output while there is another; the names are German.
+func TestPairByCard(t *testing.T) {
+	ds := board(vb()...)
+	for rec, want := range map[string]string{"mix": "speaker", "cout": "cin"} {
+		for _, d := range ds {
+			if d.id == rec {
+				if got, ok := pair(d, ds); !ok || got.id != want {
+					t.Errorf("%s: %+v; want %s", rec, got, want)
+				}
+			}
+		}
+	}
+	if _, ok := pair(device{id: "x", card: "none"}, ds); ok {
+		t.Error("a card with no playback device has a pair")
+	}
+}
+
+// planned gives the plan in short: mic call into, "near" when only the near side plays; or the ID of the refusal.
+func planned(ds []device, w wish, mic, call string) string {
+	s, err := plan(ds, w, mic, call)
+	var f fault
+	if errors.As(err, &f) {
+		return f.id
+	}
+	out := s.mic.id + " " + s.call.id + " " + s.into.id
+	if s.nearOnly {
+		out += " near"
+	}
+	return out
+}
+
+// The choice of the devices: a cable before Stereo Mix, because it makes no sound; the ones that Windows uses for calls; and
+// the names that the person gives.
+func TestPlan(t *testing.T) {
+	cabled := board(vb()...)
+	for _, c := range []struct {
+		name      string
+		ds        []device
+		w         wish
+		mic, call string
+		want      string
+	}{
+		{"a cable before Stereo Mix", cabled, wish{}, "hmic", "hear", "hmic hear cin"},
+		{"Stereo Mix, the call on a headset", board(), wish{}, "hmic", "hear", "hmic hear speaker"},
+		{"Stereo Mix, the call on its own card", board(), wish{}, "mic", "speaker", "mic speaker speaker near"},
+		{"names", cabled, wish{mic: "mikrofon", call: "lautsprecher"}, "hmic", "hear", "mic speaker cin"},
+		{"a loop cable", board(), wish{into: "Digital Output"}, "hmic", "hear", "hmic hear digital"},
+		{"the microphone is the cable", cabled, wish{}, "cout", "hear", errLoop},
+		{"the call plays into the cable", cabled, wish{}, "hmic", "cin", errLoop},
+		{"no route", []device{{id: "m", name: "m", records: true}, {id: "s", name: "s"}}, wish{}, "m", "s", errNoRoute},
+		{"an unknown name", cabled, wish{mic: "nobody"}, "hmic", "hear", errDevice},
+		{"a name of two", cabled, wish{call: "realtek"}, "hmic", "hear", errDevice},
+		{"no microphone", []device{{id: "s", name: "s"}}, wish{}, "", "s", errDevice},
+		{"Windows names none", cabled, wish{}, "", "hear", errDevice},
+	} {
+		if got := planned(c.ds, c.w, c.mic, c.call); got != c.want {
+			t.Errorf("%s: %s; want %s", c.name, got, c.want)
+		}
+	}
+	s, _ := plan(board(), wish{into: "digital"}, "hmic", "hear") // a digital output of the card of Stereo Mix
+	if !strings.Contains(s.records, "Stereomix") {
+		t.Errorf("Stereo Mix records its whole card: %q", s.records)
+	}
+}
+
+// Each error of a device says what helps.
+func TestRefusalsOfADevice(t *testing.T) {
+	for err, want := range map[error]string{errBlocked: "Privacy & security", errHeld: "exclusive mode", errGone: "went away", errors.New("0x1"): "does not work: 0x1"} {
+		got := refusal("Mic", fmt.Errorf("x: %w", err))
+		if err.Error() == "0x1" {
+			got = refusal("Mic", err)
+		}
+		if !strings.Contains(got.Error(), want) || !strings.Contains(got.Error(), "\"Mic\"") {
+			t.Errorf("%v: %v", err, got)
+		}
+	}
+}
