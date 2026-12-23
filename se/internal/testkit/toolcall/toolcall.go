@@ -16,6 +16,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/items"
 	selog "se/internal/log"
 	"se/internal/msg"
 	processpart "se/internal/process/part"
@@ -95,7 +96,7 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	defer stop()
 	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
 	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: processpart.Foreign(x), Missed: missed})
+		Foreign: processpart.Foreign(x), Mark: items.Mark, Missed: missed})
 	return code, out, errs, log
 }
 

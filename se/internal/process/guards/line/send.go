@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"se/internal/process/guards/shell"
 )
 
 // This file reads what a command sends to another computer (WQ4.4): the refs of a git push, and the texts that gh and the tool
@@ -30,7 +32,7 @@ type Push struct {
 
 // Pushed reads the command as a git push; false: it is none, or it sends nothing (--delete, --dry-run).
 func (r Ran) Pushed() (Push, bool) {
-	if program(r.Args[0]) != "git" {
+	if shell.Program(r.Args[0]) != "git" {
 		return Push{}, false
 	}
 	sub, rest, configs := gitSub(r.Args[1:])
@@ -88,7 +90,7 @@ func (r Ran) Pushed() (Push, bool) {
 
 // Makes says whether the command makes a commit or moves a branch or a tag: what a push after it sends is not there yet.
 func (r Ran) Makes() bool {
-	if program(r.Args[0]) != "git" {
+	if shell.Program(r.Args[0]) != "git" {
 		return false
 	}
 	sub, rest, _ := gitSub(r.Args[1:])
@@ -128,8 +130,8 @@ func writes(group, verb string) bool {
 // Says gives the texts that the command sends, and the host that it names ("" for that of the repository). false: it is no
 // command of gh or of se-flow that sends a text.
 func (r Ran) Says() (host string, texts []Said, ok bool) {
-	args := r.Args
-	if program(args[0]) == "node" && len(args) > 2 && flowTool.MatchString(args[1]) {
+	args := ghCommand(r.Args)
+	if shell.Program(args[0]) == "node" && len(args) > 2 && flowTool.MatchString(args[1]) {
 		for _, w := range args[2:] { // a card's file, or a text: the guard reads the file when there is one
 			_, v, eq := strings.Cut(w, "=")
 			if !eq || !strings.HasPrefix(w, "--") {
@@ -139,7 +141,7 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 		}
 		return "", texts, true
 	}
-	if program(args[0]) != "gh" || len(args) < 2 {
+	if shell.Program(args[0]) != "gh" || len(args) < 2 {
 		return "", nil, false
 	}
 	host = r.Host

@@ -827,6 +827,12 @@ errors:
     remedy: open with the answer that the evidence gives; keep at most three questions that stop the work, and answer the others yourself
     level: warning
     expects: a research report opens with its answer and asks at most three questions
+  - id: chk-115
+    name: join.lost
+    description: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push compares each of its joins with the parents.
+    remedy: bring back what the finding names; or say why it goes, with its name, in the message of a commit
+    level: error
+    expects: "a join has what each parent added, or a message of the push names what goes"
 help:
   - topic: finding
     kind: term

@@ -15,7 +15,8 @@ type Entry struct {
 	// Path is the file that a write names, relative to the repository. Line is the git command that writes the branch or
 	// the tag of the match. "" for any other entry.
 	Path, Line string
-	Edits      bool // a path that is guarded against an edit alone (resolve.Pattern)
+	Edits      bool   // a path that is guarded against an edit alone (resolve.Pattern)
+	Hint       string // what the remedy says beside: how to write the line plainly
 }
 
 // At gives the entry of a guarded path for a write to the path p that it names.

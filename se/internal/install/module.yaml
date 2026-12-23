@@ -120,7 +120,7 @@ title: "Installation"
 note: "RUNME writes the installation before the hub runs; inside the se binary this module publishes the record at start"
 io: ["installation"]
 outside:
-  installation: {what: "the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME", readers: [process]}
+  installation: {what: "the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME", readers: [process, toolfile]}
 ports:
   record: {port: out item, name: install/record}
   findings: {port: out finding, name: findings/install}

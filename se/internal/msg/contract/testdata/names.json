@@ -332,6 +332,11 @@
     "Answers": "",
     "Default": {}
   },
+  "tool/run": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "trace/current": {
     "Kind": "value",
     "Type": "trace",

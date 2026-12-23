@@ -82,16 +82,31 @@ func TestGuardFlow(t *testing.T) {
 // In a project that se-flow manages, an issue and a pull request come from the flow, which checks them. Reading and a comment
 // stay free, and in any other project all of them do.
 func TestGuardRawFiling(t *testing.T) {
-	for line, tool := range map[string]string{"gh issue create --title a --body b": "mcp__flow__new", "gh pr create --fill": "mcp__flow__push"} {
-		if a := guardProject(t, line, "work", "{}\n", true); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, tool) {
+	inFlow := func(line string) cli.Answer { // the project is o/r on GitHub
+		x := alone(t)
+		_ = x.Files.Write("a.json", []byte("{}"), "test")
+		if err := x.VCS.(*vcs.Fake).AddRemote("origin", "https://github.com/o/r"); err != nil {
+			t.Fatal(err)
+		}
+		args, _ := json.Marshal(map[string]string{"command": line})
+		return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+	}
+	for line, tool := range map[string]string{"gh issue create --title a --body b": "mcp__flow__new", "gh pr create --fill": "mcp__flow__push",
+		"gh issue new -t a -b b": "mcp__flow__new", "gh pr new --fill": "mcp__flow__push", "gh -R o/r issue create -t a": "mcp__flow__new",
+		"gh --repo=o/r pr create": "mcp__flow__push", "gh issue -R o/r create -t a": "mcp__flow__new", "gh issue create -R o/r -t a": "mcp__flow__new",
+		"gh api repos/o/r/issues -f title=a": "mcp__flow__new", "gh api -X POST /repos/o/r/pulls -f title=a": "mcp__flow__push",
+		"gh api repos/{owner}/{repo}/issues -F title=a": "mcp__flow__new", "gh api --method=POST repos/o/r/issues": "mcp__flow__new"} {
+		if a := inFlow(line); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, tool) {
 			t.Errorf("%s: %+v; want a refusal that names %s", line, a, tool)
 		}
 		if a := guardProject(t, line, "work", "{}\n", false); a.Kind != cli.Done || len(a.Warnings) > 0 {
 			t.Errorf("%s with no flow: %+v", line, a)
 		}
 	}
-	for _, line := range []string{"gh issue list", "gh issue comment 7 --body a", "gh pr view 12", "node .flow/flow.html new work-item card.md"} {
-		if a := guardProject(t, line, "work", "{}\n", true); a.Kind != cli.Done || len(a.Warnings) > 0 {
+	for _, line := range []string{"gh issue list", "gh issue comment 7 --body a", "gh pr view 12", "node .flow/flow.html new work-item card.md",
+		"gh pr create --help", "gh issue create -h", "gh issue create -R other/repo -t a", "gh -R other/repo pr new", "gh api repos/o/r/issues",
+		"gh api -X GET repos/o/r/issues -f state=open", "gh api repos/other/repo/issues -f title=a", "gh api repos/o/r/issues/7/comments -f body=a"} {
+		if a := inFlow(line); a.Kind != cli.Done || len(a.Warnings) > 0 {
 			t.Errorf("%s: %+v", line, a)
 		}
 	}
