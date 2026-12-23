@@ -37,7 +37,10 @@ type Target interface {
 	Name() string
 	// Has says whether the place has the whole release of the version.
 	Has(version string) (bool, error)
-	// Put makes files the content of the folder dir of the place, in place of what stands there. It touches nothing else.
+	// Takes says why the place cannot take the release, or nil. It is asked before the person is, and changes nothing there.
+	Takes(r Release) error
+	// Put makes files the ones of SE in the folder dir of the place, in place of those of the release before. It touches nothing
+	// that SE did not write.
 	Put(dir string, files Files) error
 	// Finish puts the last file, and everything that Put took is where people find it.
 	Finish(file string, body []byte, version string) error
@@ -45,6 +48,19 @@ type Target interface {
 
 // artifactsOf is the folder of the files of a version at a place.
 func artifactsOf(version string) string { return "artifacts/" + version }
+
+// parts are the folders that the release fills at a place. The notes come into the one of the files.
+func (r Release) parts() map[string]Files {
+	artifacts := Files{NotesFile: []byte(r.Notes)}
+	for p, b := range r.Artifacts {
+		artifacts[p] = b
+	}
+	out := map[string]Files{artifactsOf(r.Version): artifacts}
+	if r.WithPages {
+		out[r.Version], out[DevPages] = r.Pages, r.Dev
+	}
+	return out
+}
 
 // Check says why the release cannot go out, or nil. It looks at all of it, before anything leaves.
 func (r Release) Check() error {
@@ -81,10 +97,13 @@ type StepError struct {
 func (e *StepError) Error() string { return e.Step + ": " + e.Err.Error() }
 func (e *StepError) Unwrap() error { return e.Err }
 
-// Publish sends the release to the target: the files, the pages of the version, the pages of the version in work, then the
+// Publish sends the release to the target, when that can take all of it: the files, the pages of the version, the pages of the version in work, then the
 // notes. It stops at the first error and names the step. A second try does each step again, and leaves the same place.
 func Publish(t Target, r Release) error {
 	if err := r.Check(); err != nil {
+		return err
+	}
+	if err := t.Takes(r); err != nil {
 		return err
 	}
 	step := func(name string, err error) error {

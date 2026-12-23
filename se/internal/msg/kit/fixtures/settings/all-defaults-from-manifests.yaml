@@ -199,6 +199,12 @@
   v: 1
   value: small
 - by: se
+  key: process.with-person
+  source: default
+  type: settings
+  v: 1
+  value: 4
+- by: se
   key: project.name
   source: default
   type: settings

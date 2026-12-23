@@ -41,7 +41,7 @@ func Run(c Commands, socket *localdoor.Socket) module.Part {
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
 		h.Last(func() (func(), error) {
 			stop, err := c.openDoor(h, socket, above)
-			band(h, socket.Port, above) // after the door: the feed names the one that opened
+			band(h, socket.Port, above)                  // after the door: the feed names the one that opened
 			return func() { stop(); socket.Free() }, err // the hub holds the socket; one that this part opened itself is free then
 		})
 		return func() {}, nil

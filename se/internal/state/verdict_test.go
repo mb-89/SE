@@ -91,6 +91,9 @@ func TestALineInTheReportPassesNoGate(t *testing.T) {
 	if st, _ := ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
 		t.Errorf("to hand in: %v", st.HandIn)
 	}
+	if st, _ := ReadStatus(x); !strings.HasSuffix(st.Lines()[0], "next: gate-1: waits for the bless of the person") {
+		t.Errorf("se state: %q", st.Lines()[0])
+	}
 	bless(t, x, "1.1")
 	stands(t, x, "the bless of another step", wstate.GateOpen, "gate-1", "waits for the bless of the person")
 	bless(t, x, "gate-1")

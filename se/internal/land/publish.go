@@ -45,6 +45,7 @@ type outgoing struct {
 	urls                    []string // of the places that are a branch of a remote
 	release                 pub.Release
 	ends                    []func()
+	agent                   bool // no person is there who can say yes to a second try
 }
 
 // declared gives what the project declares, nil when it names no place: then a release sends nothing.
@@ -102,7 +103,11 @@ func (o *outgoing) target(place string) (pub.Target, error) {
 		if _, err := x.Files.Rel(filepath.ToSlash(dir)); err == nil {
 			return nil, errors.New("the folder is in the project, so the next commit would take what goes there")
 		}
-		return pub.OpenFolder(place, x.Folder(dir))
+		at := x.Folder(dir)
+		if _, err := at.Rel(filepath.ToSlash(topOf(x))); err == nil {
+			return nil, errors.New("the folder holds the project itself")
+		}
+		return pub.OpenFolder(place, at)
 	}
 	rs, err := x.VCS.Remotes()
 	if err != nil {
@@ -195,7 +200,16 @@ func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cl
 	if err := o.release.Check(); err != nil {
 		return stop("the build of the release is not whole: "+err.Error(), "correct "+buildKey+", "+artifactsKey+" or "+pagesKey+", then se release")
 	}
-	return o.private()
+	if no := o.private(); no != nil {
+		return no
+	}
+	for _, t := range o.targets { // nothing that SE did not write is changed there, and each file arrives as it is
+		if err := t.Takes(o.release); err != nil {
+			a := cli.Refuse(errid.LandPublishPlace, "no release to the place "+t.Name()+": "+vcs.Line(err), "do that, or correct "+placesKey+", then se release")
+			return &a
+		}
+	}
+	return nil
 }
 
 func stop(cause, remedy string) *cli.Answer {
@@ -298,11 +312,19 @@ func (o *outgoing) send(a cli.Answer) cli.Answer {
 			if errors.As(err, &step) {
 				at, err = at+", "+step.Step, step.Err
 			}
-			return a.Warn(o.release.Version+" is tagged; publish "+at+": "+vcs.Line(err), "se release again")
+			return a.Warn(o.release.Version+" is tagged; publish "+at+": "+vcs.Line(err), o.again())
 		}
 	}
 	a.Result += "; published to " + strings.Join(o.names(), ", ")
 	return a
+}
+
+// again names the next try. The yes to it is a person's.
+func (o *outgoing) again() string {
+	if o.agent {
+		return "a person runs se release in a terminal"
+	}
+	return "se release again"
 }
 
 // page names the command with which a person makes the page of the release on GitHub: SE itself writes nothing there but
@@ -317,18 +339,44 @@ func (o *outgoing) page(a cli.Answer, remote string) cli.Answer {
 	return a
 }
 
+// tagged refuses to publish a version whose tag the remote of the project does not have: the push of the tag can have failed.
+func (o *outgoing) tagged(remote, last string, tags []sio.Tag) *cli.Answer {
+	if remote == "" {
+		return nil
+	}
+	rs, err := o.x.VCS.Remotes()
+	i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == remote })
+	var far []sio.Tag
+	if err == nil && i >= 0 {
+		far, err = o.x.VCS.RemoteTags(rs[i].URL)
+	}
+	if err != nil {
+		a := cli.Refuse(errid.LandRemoteSilent, "cannot read the tags of "+remote+" ("+vcs.Line(err)+")", "make it answer, then se release")
+		return &a
+	}
+	same := func(g sio.Tag) bool {
+		return g.Name == last && slices.ContainsFunc(tags, func(h sio.Tag) bool { return h.Name == last && h.ID == g.ID })
+	}
+	if slices.ContainsFunc(far, same) {
+		return nil
+	}
+	a := cli.Refuse(errid.LandPublishPlace, "nothing published: "+remote+" does not have the tag "+last, "a person runs git push "+remote+" "+last+", then se release in a terminal")
+	return &a
+}
+
 // told gives the notes of a release as a page: the notes of its commits and the lines of its report.
 func told(version, notes string, items []string) string {
 	return "# " + version + "\n\n" + notes + "- " + strings.Join(items, "\n- ") + "\n"
 }
 
 // publishAgain publishes the last release, which the tag last names and whose tree is checked out, to each place that does not
-// have all of it. nil: no place lacks it, or no person can say yes.
-func publishAgain(x sio.IO, schema state.Schema, t cli.Term, last string, log []sio.Commit, tags []sio.Tag, dev, tip string, way state.UnderWay) *cli.Answer {
+// have all of it. nil: no place lacks it.
+func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string, log []sio.Commit, tags []sio.Tag, dev, tip string, way state.UnderWay) *cli.Answer {
 	o, places := declared(x, schema)
-	if o == nil || t.In == nil {
+	if o == nil {
 		return nil
 	}
+	o.agent = t.In == nil
 	defer o.close()
 	if no := o.open(places); no != nil {
 		return no
@@ -348,6 +396,13 @@ func publishAgain(x sio.IO, schema state.Schema, t cli.Term, last string, log []
 		return nil
 	}
 	o.targets = lack
+	if no := o.tagged(remote, last, tags); no != nil {
+		return no
+	}
+	if o.agent {
+		a := cli.Refuse(errid.LandPublishPlace, last+" is released, but not published to "+strings.Join(o.names(), ", "), o.again())
+		return &a
+	}
 	_, since := lastTag(slices.DeleteFunc(slices.Clone(tags), func(g sio.Tag) bool { return g.ID == log[0].ID }), log)
 	var rec struct {
 		Report []string `yaml:"report"`

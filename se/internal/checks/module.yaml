@@ -61,7 +61,7 @@ parameters:
     help: the folder with the documentation pages, such as site; empty for none; only the project's value counts
   - key: release.places
     schema: 'string | *""'
-    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; empty for nowhere; only the project's value counts
+    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; SE changes and removes there only the files of its own list se-published.yaml; empty for nowhere; only the project's value counts
   - key: release.version-file
     schema: 'string | *""'
     help: the file that holds the version of your project, such as VERSION, with the number and nothing else. se push --bump raises it, and a release tags it. Empty means that a release counts the number from the commits (a project setting)
