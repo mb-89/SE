@@ -20,6 +20,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
+	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/testkit/real"
 )
@@ -52,9 +53,7 @@ func newFaultRig(t *testing.T) *faultRig {
 			t.Fatal(err)
 		}
 	}
-	if out, err := exec.Command("go", "build", "-o", r.se, "se/cmd/se").CombinedOutput(); err != nil {
-		t.Fatalf("go build se: %v\n%s", err, out)
-	}
+	real.BuildSE(t, tmp)
 	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -148,23 +147,25 @@ func (r *faultRig) until(what string, limit time.Duration, ok func() bool) {
 	}
 }
 
-// put writes b in the place of se as the setup does: on Windows the program that runs moves aside (HUB1.12), and a virus
+// put writes b in the place of the program p as the setup does: on Windows the program that runs moves aside (HUB1.12), and a virus
 // scanner that reads the file has a moment to end.
-func (r *faultRig) put(b []byte) {
+func (r *faultRig) put(p string, b []byte) {
 	r.t.Helper()
-	if err := files.Replace(r.se, b, 0o700); err != nil {
+	if err := files.Replace(p, b, 0o700); err != nil {
 		r.t.Fatal(err)
 	}
 }
 
-// install puts a new build in the place of se.
+// install puts a new build in the place of the programs of SE.
 func (r *faultRig) install() {
 	r.t.Helper()
-	b, err := os.ReadFile(r.se)
-	if err != nil {
-		r.t.Fatal(err)
+	for _, p := range []string{programs.HubBeside(r.se), r.se} {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			r.t.Fatal(err)
+		}
+		r.put(p, b)
 	}
-	r.put(b)
 }
 
 // A command that works while a new build takes over ends as it does on any other day.
@@ -272,21 +273,22 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 	}
 }
 
-// part puts the first n bytes of se in its place, as a copy that pauses does, and waits until the hub has left for it
+// part puts the first n bytes of se-hub in its place, as a copy that pauses does, and waits until the hub has left for it
 // and failed to start it. It gives the way back to the whole file.
 func (r *faultRig) part(n int) (whole func()) {
 	r.t.Helper()
-	b, err := os.ReadFile(r.se)
+	core := programs.HubBeside(r.se)
+	b, err := os.ReadFile(core)
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	r.put(b[:min(n, len(b)/2)])
+	r.put(core, b[:min(n, len(b)/2)])
 	r.until("the hub leaves for the file", 10*time.Second, func() bool { return r.pid() == 0 })
 	time.Sleep(time.Second) // the first start of the file has failed
 	if r.pid() != 0 {
 		r.t.Error("a hub runs, and the file does not: it is not the file that an install wrote")
 	}
-	return func() { r.put(b) }
+	return func() { r.put(core, b) }
 }
 
 // A program file that is not whole yet ends no hub for good: the hub starts the file once it is whole, and with only
@@ -377,6 +379,9 @@ func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
 		kill(t, last)
 	}
 	r.until("se status counts it", 5*time.Second, func() bool { return strings.Contains(r.run("status"), " C 1") })
+	// The door is down with it (MOD1.12). Its port is closed, so a hook ends at once: it does not wait for nobody (DEC-3b).
+	port, _ := strconv.Atoi(strings.TrimSuffix(r.url[strings.LastIndex(r.url, ":")+1:], "/hook/claude"))
+	r.until("the port of the door is closed", 5*time.Second, func() bool { return !localdoor.Answers(port) })
 }
 
 // The parts of the module host answer again after its process ended.

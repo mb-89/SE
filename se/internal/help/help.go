@@ -27,7 +27,7 @@ const (
 type Entry struct {
 	Element string
 	Topic   string
-	Kind    string // command, parameter, guard, error, term, topic or rule
+	Kind    string // command, parameter, guard, error, term, topic or rule; template or field, from the templates
 	Text    string
 	See     []string
 	Places  map[string]string // a command's places
@@ -192,7 +192,7 @@ func Answer(es []Entry, question string) *msg.Answer {
 			near = near[:most]
 		}
 		for _, e := range near {
-			a.Lines = append(a.Lines, fmt.Sprintf("%s (%s): %s", e.Topic, e.Kind, sentence(e.Text)))
+			a.Lines = append(a.Lines, fmt.Sprintf("%s (%s): %s", e.Topic, e.Kind, Sentence(e.Text)))
 		}
 		return a
 	}
@@ -264,8 +264,27 @@ func one(es []Entry) *msg.Answer {
 	return &msg.Answer{Text: strings.Join(paras, "\n\n"), Link: "se help " + es[0].Topic}
 }
 
-// way says how to reach what an entry describes: the command in its places, the value of a key, the entries it sees.
+// way says how to reach what an entry describes, and names the entries it sees.
 func way(e Entry) string {
+	var s []string
+	if r := Reach(e); r != "" {
+		s = append(s, r)
+	}
+	if len(e.See) > 0 {
+		var see []string
+		for _, x := range e.See {
+			see = append(see, "se help "+x)
+		}
+		s = append(s, "See also: "+strings.Join(see, ", ")+".")
+	}
+	if len(s) == 0 {
+		return ""
+	}
+	return " " + strings.Join(s, " ")
+}
+
+// Reach says how to reach what an entry describes: the command in its places, or the value of a key. "" for the others.
+func Reach(e Entry) string {
 	var s []string
 	switch e.Kind {
 	case "command":
@@ -288,17 +307,7 @@ func way(e Entry) string {
 		}
 		s = append(s, "For its value and its source: se cfg get "+e.Topic+".")
 	}
-	if len(e.See) > 0 {
-		var see []string
-		for _, x := range e.See {
-			see = append(see, "se help "+x)
-		}
-		s = append(s, "See also: "+strings.Join(see, ", ")+".")
-	}
-	if len(s) == 0 {
-		return ""
-	}
-	return " " + strings.Join(s, " ")
+	return strings.Join(s, " ")
 }
 
 // general is the help with no question: how to search, then one line per command with its purpose (H5).
@@ -308,7 +317,7 @@ func general(es []Entry) *msg.Answer {
 		if e.Kind == "command" {
 			p := e.Purpose
 			if p == "" {
-				p = sentence(e.Text)
+				p = Sentence(e.Text)
 			}
 			lines = append(lines, e.Topic+": "+p)
 		}
@@ -318,8 +327,8 @@ func general(es []Entry) *msg.Answer {
 			"/se:help <question>. Help names the command that does what you ask, and runs nothing. The commands:"}
 }
 
-// sentence gives the first sentence of a text.
-func sentence(text string) string {
+// Sentence gives the first sentence of a text.
+func Sentence(text string) string {
 	if i := strings.Index(text, ". "); i >= 0 {
 		return text[:i+1]
 	}

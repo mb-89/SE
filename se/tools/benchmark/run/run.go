@@ -3,12 +3,13 @@
 // history (F55.a to F55.c, IF7). Without the yes it asks and starts nothing. It also gives the advice to run or to
 // skip while a release waits for the person, and answers the history.
 //
-// The package reaches the world only through the hub port and three ports of its own: the suite (a file system),
-// the clock, and the outcomes of a session (passed or failed, and the tokens). The lines changed since a version
-// come from a function the program gives.
+// The package reaches the world only through the hub port and four ports of its own: the suite (a file system), the clock,
+// the start of a session, and its outcome (passed or failed, and the tokens). The lines changed since a version come from a
+// function the program gives.
 package run
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -85,6 +86,9 @@ type Options struct {
 	Model   string
 	// Settings are the harness settings of both arms, written into the record.
 	Settings map[string]any
+	// Start starts the session of a task in an arm: a plain session of the harness, with SE or with SE switched off, and with
+	// the same settings in both arms (F55.b). The program gives it, so the benchmark asks no other element for a session.
+	Start func(t Task, arm string) (*msg.Session, error)
 	// Outcomes reads the outcome of each session.
 	Outcomes Outcomes
 	// Lines gives the lines of SE's code outside tests changed since a version; nil when not known.
@@ -259,6 +263,7 @@ type arm struct {
 	Passed  bool
 	Seconds float64
 	Tokens  int
+	Fault   string // the harness fault that ended it; "" for none
 }
 
 // run runs the suite in both arms and writes the record.
@@ -267,9 +272,9 @@ func (b *Benchmark) run() (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	if b.o.Outcomes == nil || b.o.Clock == nil {
-		return nil, refusal(errid.BenchmarkNoOutcomes, "this SE cannot read the outcome of a session",
-			"the benchmark has a clock and a reader of the outcomes", "run the benchmark from an SE that has them")
+	if b.o.Outcomes == nil || b.o.Clock == nil || b.o.Start == nil {
+		return nil, refusal(errid.BenchmarkNoOutcomes, "this SE cannot start a session or read its outcome",
+			"the benchmark has a clock, a start of sessions and a reader of their outcomes", "run the benchmark from an SE that has them")
 	}
 	at := b.o.Clock.Now().UTC().Format(time.RFC3339)
 	earlier, err := b.records()
@@ -279,25 +284,28 @@ func (b *Benchmark) run() (*msg.Answer, error) {
 	same := ofModel(earlier, b.o.Model)
 	var rows []arm
 	harness := ""
+	faults := guard{}
 	for _, t := range tasks {
 		for _, a := range []string{ArmOn, ArmOff} {
 			if err := b.unchanged(tasks, hash); err != nil {
 				return nil, err
 			}
 			start := b.o.Clock.Now()
+			var out Outcome
 			s, err := b.start(t, a)
+			if err == nil {
+				harness = cmp.Or(harness, s.Harness)
+				out, err = b.o.Outcomes.Outcome(t, a, s)
+			}
+			row := arm{ID: t.ID, Arm: a, Passed: out.Passed, Tokens: out.Tokens}
 			if err != nil {
-				return nil, err
+				row = arm{ID: t.ID, Arm: a}
+				if row.Fault, err = faults.fault(t, a, err); err != nil {
+					return nil, err
+				}
 			}
-			if harness == "" {
-				harness = s.Harness
-			}
-			out, err := b.o.Outcomes.Outcome(t, a, s)
-			if err != nil {
-				return nil, err
-			}
-			rows = append(rows, arm{ID: t.ID, Arm: a, Passed: out.Passed, Tokens: out.Tokens,
-				Seconds: b.o.Clock.Now().Sub(start).Seconds()})
+			row.Seconds = b.o.Clock.Now().Sub(start).Seconds()
+			rows = append(rows, row)
 		}
 	}
 	if err := b.unchanged(tasks, hash); err != nil {
@@ -329,24 +337,14 @@ func (b *Benchmark) run() (*msg.Answer, error) {
 	return &msg.Answer{Text: text.String()}, nil
 }
 
-// start starts the session of task t in arm a. Both arms send the same ask but for se (F55.b).
+// start starts the session of task t in arm a.
 func (b *Benchmark) start(t Task, a string) (*msg.Session, error) {
-	ask := &msg.Request{Type: "request", V: msg.Version("request"), Kind: "session/start",
-		Actor: "agent", Args: map[string]any{"role": "worker", "package": t.ID, "se": a}}
-	ms, err := b.port.Call("session/start", ask)
-	if err != nil {
-		return nil, err
+	s, err := b.o.Start(t, a)
+	if err == nil && (s == nil || s.Session == "") {
+		return nil, refusal(errid.BenchmarkNoSession, "the harness gave no session for "+t.ID+"/"+a,
+			"each task gets a session of its own", "check that the agent runs by itself, then run again")
 	}
-	if len(ms) != 1 {
-		return nil, refusal(errid.BenchmarkNoSession, fmt.Sprintf("session/start gave %d messages", len(ms)),
-			"session/start gives one session", "check the agent binding's session/start")
-	}
-	s, ok := ms[0].(*msg.Session)
-	if !ok || s.Session == "" {
-		return nil, refusal(errid.BenchmarkNoSession, "session/start gave no session",
-			"session/start gives one session", "check the agent binding's session/start")
-	}
-	return s, nil
+	return s, err
 }
 
 // slug gives model as a part of a file name.
@@ -382,8 +380,11 @@ type record struct {
 func (r record) fields() map[string]any {
 	tasks := make([]any, 0, len(r.Tasks))
 	for _, t := range r.Tasks {
-		tasks = append(tasks, map[string]any{"id": t.ID, "arm": t.Arm, "passed": t.Passed, "seconds": t.Seconds,
-			"tokens": t.Tokens})
+		row := map[string]any{"id": t.ID, "arm": t.Arm, "passed": t.Passed, "seconds": t.Seconds, "tokens": t.Tokens}
+		if t.Fault != "" {
+			row["fault"] = t.Fault
+		}
+		tasks = append(tasks, row)
 	}
 	settings := r.Settings
 	if settings == nil {
@@ -412,7 +413,8 @@ func parse(it *msg.Item) (record, bool) {
 		p, _ := m["passed"].(bool)
 		sec, _ := number(m["seconds"])
 		tok, _ := number(m["tokens"])
-		r.Tasks = append(r.Tasks, arm{ID: id, Arm: a, Passed: p, Seconds: sec, Tokens: int(tok)})
+		fault, _ := m["fault"].(string)
+		r.Tasks = append(r.Tasks, arm{ID: id, Arm: a, Passed: p, Seconds: sec, Tokens: int(tok), Fault: fault})
 	}
 	return r, true
 }
@@ -430,11 +432,11 @@ func number(v any) (float64, bool) {
 	return 0, false
 }
 
-// summary gives the arms of r: passed of all, the seconds and the tokens, with SE first.
+// summary gives the arms of r: passed of all with the faults, the seconds and the tokens, with SE first.
 func (r record) summary() string {
 	var parts []string
 	for _, a := range []string{ArmOn, ArmOff} {
-		n, passed, sec, tok := 0, 0, 0.0, 0
+		n, passed, faults, sec, tok := 0, 0, 0, 0.0, 0
 		for _, t := range r.Tasks {
 			if t.Arm != a {
 				continue
@@ -445,12 +447,15 @@ func (r record) summary() string {
 			if t.Passed {
 				passed++
 			}
+			if t.Fault != "" {
+				faults++
+			}
 		}
 		name := "with SE"
 		if a == ArmOff {
 			name = "without SE"
 		}
-		parts = append(parts, fmt.Sprintf("%s %d/%d passed, %.0f s, %d tokens", name, passed, n, sec, tok))
+		parts = append(parts, fmt.Sprintf("%s %d/%d passed%s, %.0f s, %d tokens", name, passed, n, faulted(faults), sec, tok))
 	}
 	return strings.Join(parts, "; ")
 }

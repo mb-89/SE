@@ -112,6 +112,9 @@ func newMachineRig(t *testing.T) *machineRig {
 		t.Fatal(err)
 	}
 	a, m := &auth{accounts: newAccounts(book{})}, newLocal(t, c)
+	if err := m.Spawn(); err != nil { // the hub runs: two workspaces that open at once do not both start one on the clock of a test
+		t.Fatal(err)
+	}
 	r := &machineRig{started: map[string]int{}}
 	r.ph = &partHost{a: a, buses: map[string]*Bus{}, c: contracts,
 		register: func(ask []byte) []byte {

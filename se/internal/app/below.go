@@ -8,9 +8,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/settings"
 	"se/internal/state"
-	wstate "se/internal/work/state"
 )
 
 // below gives the SE projects one folder down that answer the command args, by their folder: none when the call stands in
@@ -21,9 +19,9 @@ func below(x sio.IO, args []string) []string {
 	if !reads || x.At == nil || x.Files == nil || slices.ContainsFunc(args, cli.HelpWord) || state.InRepo(x.VCS) {
 		return nil
 	}
-	return wstate.Below(x.Files, func(n string) bool {
+	return sio.Below(x.Files, func(n string) bool {
 		names, err := x.Files.List(n)
-		return err == nil && slices.Contains(names, settings.ProjectFile) && state.Mode(x.At(x.Path(n))) == "SE"
+		return err == nil && slices.Contains(names, sio.ProjectFile) && state.Mode(x.At(x.Path(n))) == "SE"
 	})
 }
 

@@ -50,8 +50,12 @@ func TestRealFormIntoAnItem(t *testing.T) {
 	if err := os.WriteFile(form, []byte(page), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c := exec.Command(se, "form", form, "--to", "docs/req/f1.md")
-	c.Dir, c.Env = proj, append(os.Environ(), hub.DirEnv+"="+run)
+	below := filepath.Join(proj, "docs") // a command names its files from the folder where it runs
+	if err := os.Mkdir(below, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	c := exec.Command(se, "form", "../../back.html", "--to", `req\f1.md`)
+	c.Dir, c.Env = below, append(os.Environ(), hub.DirEnv+"="+run)
 	out, err := c.CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "Saved 3 answers in docs/req/f1.md. 6 answers need a look:") || !strings.Contains(string(out), "kind: \"guess\" is not allowed here. Allowed: one of functional") {
 		t.Errorf("%v: %s", err, out)

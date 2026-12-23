@@ -15,6 +15,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -27,6 +28,8 @@ import (
 	"se/internal/items"
 	"se/internal/learn"
 	"se/internal/msg"
+	"se/internal/pages"
+	"se/internal/pages/data"
 	"se/internal/process"
 	"se/internal/settings"
 	"se/internal/state"
@@ -121,7 +124,9 @@ func answering(t *testing.T, x sio.IO) (stop func()) {
 	}
 	x.Hub = busOf(t, x)
 	var stops []func()
-	for _, a := range Answerers() {
+	for _, a := range append(Answerers(), // and those that the daemon adds
+		On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
+		On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })) {
 		s, err := a.Serve(x)
 		if err != nil {
 			t.Fatalf("the answers of %s: %v", a.Module, err)

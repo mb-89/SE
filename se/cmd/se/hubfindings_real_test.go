@@ -43,7 +43,7 @@ func startWorld(t *testing.T) daemonWorld {
 			t.Fatal(err)
 		}
 	}
-	d.se = d.build(t, "se")
+	d.se = real.BuildSE(t, d.bin)
 	for _, kv := range os.Environ() {
 		if k, _, _ := strings.Cut(kv, "="); k != hub.DirEnv && !strings.HasPrefix(k, "XDG_") && k != "HOME" && k != "APPDATA" && k != "USERPROFILE" && k != "LOCALAPPDATA" {
 			d.env = append(d.env, kv)

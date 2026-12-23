@@ -17,6 +17,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/learn/principles"
 	"se/internal/learn/retro"
 	"se/internal/resolve"
 )
@@ -317,8 +318,15 @@ func TestOverhaulWithoutTheGoTool(t *testing.T) {
 	}
 	x.Programs.(*programs.Fake).TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stderr: "no network\nmore"} })
 	r := mustRetro(t, x, Ask{Overhaul: true}).Report
-	if !names(r.NotChecked, "the reach of the files", "go list in app: no network") || !names(r.NotChecked, "the design principles", "no PRINCIPLES.md") {
+	if !names(r.NotChecked, "the reach of the files", "go list in app: no network") {
 		t.Errorf("not checked: %+v", r.NotChecked)
+	}
+	var by []string // the project names no principles of its own, so those of SE hold
+	for _, p := range r.Overhaul.Principles {
+		by = append(by, p.Name)
+	}
+	if !slices.Equal(by, principles.Names(principles.Own)) {
+		t.Errorf("a project with no PRINCIPLES.md is measured by %q", by)
 	}
 	if len(r.Overhaul.Hotspots) != 1 || r.Overhaul.Hotspots[0].Reach != -1 {
 		t.Errorf("%+v", r.Overhaul.Hotspots)

@@ -24,14 +24,15 @@ func beside(name string) (string, error) {
 	return filepath.Join(filepath.Dir(self), name) + filepath.Ext(self), nil
 }
 
-// spawn starts `se hub` from the se program beside se-hook, detached, as se starts it (AB1.2 A8).
+// spawn starts the hub of the se program beside se-hook, detached, as se starts it (AB1.2 A8).
 func spawn(env []string) func() error {
 	return func() error {
 		exe, err := beside("se")
 		if err != nil {
 			return err
 		}
-		return programs.Process{}.Detached(exe, []string{"hub"}, env)
+		hub, args := programs.HubOf(exe)
+		return programs.Process{}.Detached(hub, args, env)
 	}
 }
 

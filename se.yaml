@@ -7,5 +7,5 @@ project:
 # update also install the SE that they built here. The first build takes minutes, so prepare says so before it starts.
 runme:
   need: git go
-  prepare: cd se && { [ -e ../.build/se ] || [ -e ../.build/se.exe ] || echo RUNME builds SE, which takes some minutes the first time; } && GOTOOLCHAIN=auto go build -buildvcs=false -o ../.build/ ./cmd/runme ./cmd/se ./cmd/se-hook && { [ -z "$RUNME_WORD" ] || ../.build/runme setup upgrade; }
+  prepare: cd se && { [ -e ../.build/se ] || [ -e ../.build/se.exe ] || echo RUNME builds SE, which takes some minutes the first time; } && GOTOOLCHAIN=auto go build -buildvcs=false -o ../.build/ ./cmd/runme ./cmd/se ./cmd/se-hub ./cmd/se-hook && { [ -z "$RUNME_WORD" ] || ../.build/runme setup upgrade; }
   run: $here/.build/runme
