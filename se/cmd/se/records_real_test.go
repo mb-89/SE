@@ -13,19 +13,18 @@ import (
 )
 
 // worded are the commands that take words of the person or a choice of theirs, each with inputs that hold them. MARK is the
-// word that the test looks for. wordless are the others: they take none, or their words are the files of the project. se cfg set asks a person at a terminal, and writes as se config set does. The words of se form and se retro answer that no
+// word that the test looks for. wordless are the others: they take none, or their words are the files of the project. se cfg set and se cfg reset ask a person at a terminal, which this test has not. The words of se form and se retro answer that no
 // file takes go in as notes, so se note stands for them. A new command stands in one of the two.
 func worded() map[string][]string {
 	return map[string][]string{
 		"note":   {"note", "MARK"},
-		"config": {"config", "set", "process.size", "small", "--project", "--reason", "MARK"},
 		"id":     {"id", "MRK", "--for", "MARK"},
 		"change": {"change", "add", "MARK", "--enters", "need"},
 		"raid":   {"raid", "add", "risk", "MARK", "--p", "2", "--i", "2"},
 	}
 }
 
-const wordless = "bench,cfg get,cfg renew,cfg set,check,cockpit,doc create,doc get,doc patch,doc render,findings,fits,form,help,mode,new,next,note list," +
+const wordless = "bench,cfg get,cfg renew,cfg reset,cfg set,check,cockpit,doc create,doc get,doc patch,doc render,findings,fits,form,help,mode,new,next,note list," +
 	"pre-push,push,release,requirements,retro,retro answer,services,showcase,snapshot,state,status,step,test,tool call-listener check," +
 	"tool call-listener map,tool call-listener start,tool call-listener status,tool call-listener stop,tool call-listener tasks,trace,trust,update,version"
 
