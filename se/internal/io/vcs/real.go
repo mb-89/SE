@@ -43,6 +43,7 @@ type Real struct {
 	alone bool          // a variable that binds git to another repository does not count (Bound)
 	kept  kept          // the kept process of the object reads (kept.go)
 	once  sync.Once     // makes own
+	homes string        // where Keep keeps what git says of a repository, when Memory is not there yet
 	own   *facts        // what git said of the repository, by facts()
 	late  bool          // git did not tell At in time where the repository is
 	limit time.Duration // the longest that a read may take, in place of limitOf; 0: none
@@ -131,6 +132,8 @@ func settings() []string {
 		"i18n.logOutputEncoding=UTF-8", "i18n.commitEncoding=UTF-8",
 		"commit.cleanup=whitespace", // a line that begins with # stays
 		"merge.log=false",           // it writes a list after the trailers, which then are none
+		// Git tidies the repository after its own commands of the person. After SE's it would start two programs each time.
+		"maintenance.auto=false", "gc.auto=0",
 	}
 }
 
@@ -555,7 +558,7 @@ func (r *Real) Tip(ref string) (string, error) {
 
 // head asks git for the commit that at names, and keeps it for ref.
 func (r *Real) head(ref, at string) (sio.Commit, error) {
-	out, err := r.git("", "log", "-1", "--format="+format, at, "--")
+	out, err := r.said(at, []string{"log", "-1", "--format=" + format}, []string{"--"})
 	if err != nil {
 		return sio.Commit{}, noCommit(ref, err)
 	}
@@ -665,15 +668,23 @@ func (r *Real) Changed(base string) ([]string, error) {
 		return names(d), err
 	}
 	u, free := []string(nil), errAsk
-	if r.isHead(base) { // the usual case, which several parts ask at the same time
-		n, err := r.look(index)
-		if errors.Is(err, ErrLate) {
+	if head, no := r.tip("HEAD"); no == nil {
+		n, err := r.look(index) // several parts ask this at the same time
+		switch {
+		case errors.Is(err, ErrLate):
 			return nil, err
-		}
-		if err == nil && n.sure {
+		case err == nil && n.sure && r.isHead(base):
 			out := slices.Concat(n.changed, n.untracked)
 			sort.Strings(out)
 			return slices.Compact(out), nil
+		case err == nil && n.sure && len(n.changed)+len(n.untracked) == 0:
+			// The tree is as in HEAD, so the two commits say it, and what git says of them is kept (said).
+			d, err := r.said(base+".."+head, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
+			if now, no := r.tip("HEAD"); err == nil && no == nil && now == head { // else HEAD moved meanwhile
+				out := names(d)
+				sort.Strings(out)
+				return slices.Compact(out), nil
+			}
 		}
 		u, free = n.untracked, err
 	}
@@ -796,7 +807,7 @@ func (r *Real) Branch() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if s, err := h.ref("HEAD"); err == nil {
+	if s, err := h.ref("HEAD", r.read); err == nil {
 		if b, ok := strings.CutPrefix(s, "ref: refs/heads/"); ok {
 			return b, nil
 		} else if isID(s) {
@@ -820,7 +831,7 @@ func (r *Real) Cut() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	b, err := os.ReadFile(filepath.Join(h.common, "shallow"))
+	b, err := r.read(filepath.Join(h.common, "shallow"))
 	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
 		return "", nil
 	}
@@ -842,7 +853,7 @@ func (r *Real) DefaultBranch() (string, string, error) {
 		return b != "" && err == nil
 	}
 	const remotes = "refs/remotes/"
-	far, err := h.ref(remotes + "origin/HEAD")
+	far, err := h.ref(remotes+"origin/HEAD", r.read)
 	if errors.Is(err, errAsk) {
 		far, err = r.git("", "symbolic-ref", "-q", remotes+"origin/HEAD")
 		far = "ref: " + strings.TrimSpace(far)

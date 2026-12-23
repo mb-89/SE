@@ -120,9 +120,6 @@ sentinel:
   - name: git.flow-new
     help: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
     level: off
-    match:
-      - {pattern: gh issue create, cause: gh issue create files an issue past the checks of the flow}
-      - {pattern: gh pr create, cause: "gh pr create opens a pull request past the flow, so no issue has it"}
     expectation: a project without se-flow files its issues and pull requests as it wants
     remedy: go on
     flow:

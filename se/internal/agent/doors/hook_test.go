@@ -34,9 +34,9 @@ func TestTheAction(t *testing.T) {
 		{"PowerShell", map[string]any{"command": "Get-Date"}, "pwsh", "Get-Date", ""},
 		{"Edit", map[string]any{"file_path": "/work/proj/docs/a.md", "old_string": "a"}, "Edit", "", "/work/proj/docs/a.md"},
 		{"Glob", map[string]any{"pattern": "*.go", "path": "/work/proj"}, "Glob", "", "/work/proj"},
-		{"mcp__gh__issue_write", map[string]any{"state": "closed", "status": nil, "body": "a text", "issue_number": 7}, "mcp__gh__issue_write", "state=closed", ""},
+		{"mcp__gh__issue_write", map[string]any{"state": "closed", "status": nil, "body": "a text", "issue_number": 7}, "mcp__gh__issue_write", "state=closed|text body=a text|text state=closed", ""},
 		{"mcp__gh__issue_write", map[string]any{"state": 7}, "mcp__gh__issue_write", "", ""},
-		{"mcp__x__push_files", map[string]any{"branch": "main", "ref": "", "message": "a text"}, "mcp__x__push_files", "branch=main", ""},
+		{"mcp__x__push_files", map[string]any{"branch": "main", "ref": "", "message": "a text"}, "mcp__x__push_files", "branch=main|text branch=main|text message=a text|text ref=", ""},
 		{"mcp__se__se_ping", map[string]any{}, "mcp__se__se_ping", "", ""},
 	} {
 		a, ok := Action(pre(t, c.tool, c.in))
