@@ -95,13 +95,20 @@ func (t *checkRun) graph() *graph {
 		}
 	}
 	var all []Node
+	of := map[string][]Node{}
 	for _, p := range t.tree() {
 		if !hasNodes(p) {
 			continue
 		}
 		if b, err := t.read(p); err == nil {
-			all = append(all, nodesOf(p, b, t.needs())...)
+			of[p] = nodesOf(p, b, t.needs())
+			t.texts[p] = b
 		}
+	}
+	t.lookFor(of)
+	for p, ns := range of {
+		t.marks(p, t.texts[p], ns)
+		all = append(all, ns...)
 	}
 	return newGraph(all)
 }
@@ -744,6 +751,13 @@ func Trace(x sio.IO, args []string) cli.Answer {
 	if t.broken != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
 	}
+	if g.inBacklog(args[0]) {
+		says := args[0] + " is in the backlog, and out of the trace"
+		if with := g.hangs[args[0]]; len(with) > 0 {
+			says += "; with it: " + strings.Join(with, ", ")
+		}
+		return cli.Result(says)
+	}
 	i, part, near := g.named(args[0])
 	if i < 0 {
 		if len(near) == 0 {
@@ -1214,7 +1228,13 @@ func lookFindings(now, was []Look) []Finding {
 			out = append(out, api.Closed(lookRule, l.At.Path))
 		}
 	}
-	for _, l := range now {
+	return append(out, lookFound(now)...)
+}
+
+// lookFound gives the finding of each look.
+func lookFound(ls []Look) []Finding {
+	out := []Finding{}
+	for _, l := range ls {
 		out = append(out, l.finding())
 	}
 	return out

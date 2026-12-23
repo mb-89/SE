@@ -48,5 +48,8 @@ func start(m *Module, top string, h sio.Hub) func() {
 	if err != nil {
 		stop = func() {} // next/get still answers: each ask reads anew
 	}
-	return func() { stop(); end() }
+	return func() {
+		stop()
+		end()
+	}
 }

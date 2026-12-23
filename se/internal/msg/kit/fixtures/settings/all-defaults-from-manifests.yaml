@@ -55,6 +55,12 @@
   v: 1
   value: "off"
 - by: se
+  key: guard.git.flow-new
+  source: default
+  type: settings
+  v: 1
+  value: "off"
+- by: se
   key: guard.git.force-push
   source: default
   type: settings
@@ -630,6 +636,18 @@
   type: settings
   v: 1
   value: error
+- by: se
+  key: rule.chk-110.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.chk-111.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
 - by: se
   key: rule.doc-101.level
   source: default

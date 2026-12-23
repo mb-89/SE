@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -61,6 +62,10 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 			return cli.Refuse(errid.LandApart, remote+"/"+work+" has commits that "+work+" lacks", "git merge "+remote+"/"+work+", then se push")
 		}
 	}
+	moves, err := checks.BacklogMoves(x, to.from, work)
+	if err != nil {
+		return cli.Fail(errid.VcGit, "cannot read what "+work+" does to the backlog ("+vcs.Line(err)+")", "se push again")
+	}
 	return saysVersion(number, aside(x, work, to.base, func(untracked []string) cli.Answer {
 		a, id := merged(x, schema, work, to, theirs, untracked)
 		if a.Kind != cli.Done {
@@ -70,6 +75,9 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 			return *no
 		}
 		a.Result = fmt.Sprintf("pushed %.6s to %s", head.ID, work) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, to.main))
+		if len(moves) > 0 { // the person sees it before the hand-in, also when the issue is about something else (F53.a)
+			a.Result += "\nthe backlog changes: " + strings.Join(moves, "; ") + "; say so in the hand-in, and ask the person there"
+		}
 		return a
 	}))
 }

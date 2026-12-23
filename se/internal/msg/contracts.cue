@@ -200,7 +200,8 @@ package msg
 	#Stamp...
 	type:     "trace"
 	links:    {[string]: [...#Text]} @go(,type=map[string][]string)
-	orphans:  [...#Text]             @go(,type=[]string)
+	orphans:  [...#Text]             @go(,type=[]string) // what no requirement needs any more
+	bare?:    [...#Text]             @go(,type=[]string) // the files that trace to nothing
 	suspects: {[string]: [...#Text]} @go(,type=map[string][]string)
 	clipped:  [...#Text]             @go(,type=[]string)
 }
@@ -461,7 +462,7 @@ package msg
 
 #values: "trace/current": {
 	type:      "trace"
-	holds:     "the trace derived from what exists: links, orphans, suspects, clipped branches, per requirement"
+	holds:     "the trace derived from what exists: links, orphans, files that trace to nothing, suspects, clipped branches, per requirement"
 	invariant: #Trace
 	default:   #Unknown
 }
@@ -747,9 +748,9 @@ package msg
 #requests: "retro/decide": {
 	asks:    "request"
 	answers: "answer"
-	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none (F22.e)"
+	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none; without se-flow the words come from the chat (F22.e)"
 	wait:    600 // it builds the page again
-	assume: args: close({issue: int & >0})
+	assume: args: close({issue: int & >0} | {words: #Text})
 	guarantee: #Answer
 }
 
@@ -819,26 +820,6 @@ package msg
 	answers: "answer"
 	does:    "sends a design input or an output back with the person's words"
 	assume: args: close({package: #Text, part: "input" | "output", note: #Text})
-	guarantee: #Answer
-}
-
-#requests: "work/backlog": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "moves an item to the backlog with a reason"
-	reserved: true
-	act:      {}
-	assume: args: close({item: #Text, reason: #Text})
-	guarantee: #Verdict
-}
-
-#requests: "work/unbacklog": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "takes an item out of the backlog into the plan (F53)"
-	reserved: true
-	act:      {}
-	assume: args: close({item: #Text})
 	guarantee: #Answer
 }
 

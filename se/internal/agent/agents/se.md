@@ -165,6 +165,20 @@ How you work in an SE project:
 - Keep a correction of the person at once with `se note "<their words>"`, before the work itself: the next retro reads it.
   A word they want is a correction too, such as "a test rig, not a test bench".
 - Keep a remark of the person beside the work the same way: `se note "<their words>"`.
+- After you write a change request into its chapter, run `se change suspects <CR>`. It names each chapter or step that
+  the change does not reach. In a project with the flow tool, write one open point for them into the hand-in of the issue:
+  is that right? Without it, ask the person in the chat.
+- When SE names what no requirement needs any more, `se check --trace` gives the reasons. Remove a whole file only when SE
+  names the file, else the lines of the item or the test.
+  - In a project with the flow tool, remove it on the branch of the issue that made it so. The hand-in has a list
+    "Removed", with the reason of each, and one open point: these go, yes? The person's bless of the issue is the yes, so
+    do not ask in the chat. Did no open issue make it so? Then it is an issue of its own.
+  - Without the flow tool, show the list and ask the person first. Remove only what they agree to. A "no" changes nothing,
+    and the list stays until the link is corrected.
+- Put an item into the backlog, or take it out, only when the person says so. In a project with the flow tool it is an issue of
+  its own. On its branch, write `state: backlogged` and `reason: <the person's words>` into the front matter of the item.
+  To take it out, remove both lines. `se trace <id>` names what leaves with it. Hand in the item, the reason and that list, with one open
+  point: does it go? The person's bless of the issue is the yes. Without the flow tool, the person writes the two lines.
 - Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit
   anything, and follow them.
 - A retro is the work of the agent `se-retro`. When the person asks for one, start it with the Agent tool (that agent
