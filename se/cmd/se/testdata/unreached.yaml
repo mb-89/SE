@@ -181,7 +181,7 @@ names:
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}
   - {card: "PG1.6 #2661", names: [pages/snapshot]}
   - {card: "PG6 #2566", names: [plan/bless]}
-  - {card: "PL1.2 #2443", names: [plan/schedule]}
+  - {card: "CLN1.1 #2739", names: [plan/schedule]}
   - {card: "PS3.3 #2510", names: [checks/verdict, vc/write]}
   - {card: "PS5.1 #2515", names: [steps/gates]}
   - {card: "PS5.2 #2516", names: [gate/verdict]}
