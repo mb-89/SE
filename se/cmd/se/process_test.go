@@ -12,7 +12,8 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/process"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
+	wstate "se/internal/work/state"
 )
 
 // T5 (PS1.5): the steps part writes the steps of a project's model at open, and again after items/changed names a
@@ -25,7 +26,7 @@ func TestProcessPartWritesSteps(t *testing.T) {
 		}
 	}
 	seed(sampleModel("a"))
-	h := fakehub.New(t, process.ModuleName)
+	h := hubkit.New(t, process.ModuleName)
 	stop := startSteps(tree, nil, h.Hub())
 	defer stop()
 	ids := func() []string {
@@ -49,6 +50,26 @@ func TestProcessPartWritesSteps(t *testing.T) {
 	t.Errorf("steps after the change %v; want the step b", ids())
 }
 
+// F37.b: a new change request stands at its step as soon as its file is there.
+func TestTheStepsNameANewChangeRequest(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	_ = tree.Seed("process/model.cue", []byte(sampleModel("a")))
+	h := hubkit.New(t, process.ModuleName)
+	defer startSteps(tree, nil, h.Hub())()
+	at := func() []string { return h.Read("steps/resolved").Messages[0].(*msg.Step).Changes }
+	if got := at(); got != nil {
+		t.Fatalf("at open: %v", got)
+	}
+	r := wstate.Request{ID: "CR-4", Enters: "a", State: "open", Idea: "an idea"}
+	_ = tree.Seed(r.Path(), r.Text())
+	h.GivenMessages("items/changed", &msg.Item{Type: "item", V: msg.Version("item"), Path: r.Path(), Hash: "h", Fields: map[string]any{}})
+	for end := time.Now().Add(3 * time.Second); len(at()) == 0 && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	}
+	if got := at(); !slices.Equal(got, []string{"CR-4"}) {
+		t.Errorf("the step has %v", got)
+	}
+}
+
 // PS1.4, C42: the size of the process changes while the daemon runs, and the steps are then those of the new size: the
 // chapters come with full, and go with small. A setting of a session, and one of another key, change nothing.
 func TestTheStepsFollowTheSize(t *testing.T) {
@@ -58,7 +79,7 @@ func TestTheStepsFollowTheSize(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := fakehub.New(t, process.ModuleName)
+	h := hubkit.New(t, process.ModuleName)
 	tell := func(source, value string) {
 		h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.SizeKey,
 			Value: value, Source: source, By: "se", Why: "a test"})
@@ -111,7 +132,7 @@ func TestTheStepsFollowASizeThatIsTheDefault(t *testing.T) {
 	if _, err := g.Commit("a step", sio.Trailers{{Key: "SE-Step", Value: "6.4"}}, []string{"se.yaml", "ch6/work-packages/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	h := fakehub.New(t, process.ModuleName)
+	h := hubkit.New(t, process.ModuleName)
 	tell := func(source string) {
 		h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.SizeKey,
 			Value: "small", Source: source, By: "se", Why: "a test"})
@@ -138,7 +159,7 @@ func TestTheStepsFollowASizeThatIsTheDefault(t *testing.T) {
 // A model that does not load has no steps, and findings/process says why: the steps of the last good model do not stay.
 func TestABrokenModelHasNoSteps(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
-	h := fakehub.New(t, process.ModuleName)
+	h := hubkit.New(t, process.ModuleName)
 	for _, c := range []struct {
 		src           string
 		steps, faults int

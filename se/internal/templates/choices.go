@@ -1,0 +1,47 @@
+package templates
+
+import (
+	"slices"
+
+	"cuelang.org/go/cue"
+)
+
+// Choices are the values that a template lists for one field, for an editor that offers them (CK6.2).
+type Choices struct {
+	Values []string // in the order of the template
+	Bool   bool     // the field is true or false
+	List   bool     // the field is a list, and each of its elements has one of the values
+	Doc    string   // what the template says of the field
+}
+
+// ChoicesOf gives the choices of the field at the path below the template value v. ok is false for a field that the
+// template does not have, or whose values it does not list, such as a free text.
+func ChoicesOf(v cue.Value, path []string) (c Choices, ok bool) {
+	if len(path) == 0 {
+		return c, false
+	}
+	for _, name := range path {
+		if v = field(v, cue.Str(name)); !v.Exists() {
+			return c, false
+		}
+	}
+	c.Doc = docOf(v)
+	if v = v.Eval(); v.IncompleteKind() == cue.ListKind {
+		c.List = true
+		v = v.LookupPath(cue.MakePath(cue.AnyIndex)).Eval()
+	}
+	if v.IncompleteKind() == cue.BoolKind && !v.IsConcrete() {
+		c.Values, c.Bool = []string{"true", "false"}, true
+		return c, true
+	}
+	each := []cue.Value{v}
+	if op, args := v.Expr(); op == cue.OrOp {
+		each = args
+	}
+	for _, a := range each {
+		if s, err := a.String(); err == nil && !slices.Contains(c.Values, s) { // a default stands there twice
+			c.Values = append(c.Values, s)
+		}
+	}
+	return c, len(c.Values) > 0
+}

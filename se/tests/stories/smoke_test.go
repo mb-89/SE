@@ -19,26 +19,43 @@ const pugh = `{"title":"Which pump?"}`
 // fails the test: whoever adds a command says how it answers.
 func shellSmoke() map[string][]string {
 	return map[string][]string{
+		"bench":      {},
 		"cfg get":    {"process.size"},
 		"cfg renew":  {},
 		"cfg set":    {"tests.quiet", "6", "--project"},
+		"change":     {"add", "a quieter pump", "--enters", "need"},
+		"check":      {"--all"},
 		"cockpit":    {},
+		"config":     {"show", "process.size"},
 		"doc create": {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
 		"doc get":    {"docs/pump.md"},
 		"doc patch":  {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},
 		"doc render": {"docs/pump.md"},
+		"findings":   {"--open"},
+		"fits":       {"R1", "--why", "the pump is the same"},
 		"form":       {"docs/pump.md"},
 		"help":       {"step"},
 		"id":         {"REQ"},
+		"mode":       {},
 		"new":        {}, // in a repository with no name: the files that an SE project lacks
 		"next":       {},
 		"note":       {"the pump is loud"},
+		"pre-push":   {},
 		"push":       {},
+		"raid":       {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},
 		"retro":      {},
 		"release":    {},
+		"showcase":   {},
+		"state":      {},
+		"services":   {},
 		"snapshot":   {"form-requirement"},
 		"status":     {},
+		"step":       {"done", "need", "--reason", "it is written elsewhere"},
+		"test":       {},
+		"trace":      {"R1"},
 		"trust":      {"acme@v1.0.0"},
+		"update":     {"now"}, // refused: a real one takes the new version in the clone that this test runs from
+		"version":    {},
 	}
 }
 
@@ -64,17 +81,20 @@ func toolSmoke() map[string]map[string]any {
 		"se_push":         {},
 		"se_retro":        {},
 		"se_release":      {},
+		"se_services":     {},
 		"se_snapshot":     {"page": "form-requirement"},
-		"se_retro_answer": {"answers": "yes"},
+		"se_retro_answer": {"issue": 1},
 	}
 }
 
 // refusals are the refusals that are the right answer here, by command or tool. A release takes no warning, and the
-// documents of this test trace to nothing; and they are no forms.
+// documents of this test trace to nothing; and they are no forms. Nothing changed that rests on something, and the test works on main.
 func refusals() map[string]string {
 	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
 		"form": "is no form of SE", "se_form": "is no form of SE",
-		"se_retro_answer": "a JSON list"}
+		"se_retro_answer": "no copy of the issues",
+		"update":          "takes no arguments",
+		"fits":            "R1 has no open look", "step": "switch to a work branch"}
 }
 
 // dead says that nobody answers.
@@ -147,7 +167,7 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 	for _, s := range found {
 		skills = append(skills, filepath.Base(s))
 	}
-	if !slices.Equal(skills, []string{"cfg", "cockpit", "help", "new", "next", "note", "release", "retro", "status"}) {
+	if !slices.Equal(skills, []string{"cfg", "cockpit", "help", "new", "next", "note", "release", "retro", "services", "status"}) {
 		t.Errorf("the plugin offers /se: %v; each of them is a command that answers", skills)
 	}
 }

@@ -59,7 +59,7 @@ type Service struct {
 	regSrc    string
 }
 
-// Serve makes the service the responder of the four requests on p, and gives the stop.
+// Serve makes the service the responder of the requests on p, and gives the stop.
 func (s *Service) Serve(p sio.HubPort) (func(), error) {
 	var stops []func()
 	stop := func() {
@@ -68,7 +68,7 @@ func (s *Service) Serve(p sio.HubPort) (func(), error) {
 		}
 	}
 	for name, fn := range map[string]func(*msg.Request) (*msg.Answer, error){
-		CreateName: s.Create, PatchName: s.Patch, GetName: s.Get, RenderName: s.Render, TrustName: s.Trust} {
+		CreateName: s.Create, PatchName: s.Patch, GetName: s.Get, RenderName: s.Render, TrustName: s.Trust, MoveName: s.Move} {
 		st, err := p.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
@@ -181,24 +181,25 @@ func (s *Service) registry() (*Registry, error) {
 // check refuses a reference to another version of t.
 func check(t *Template, ref string) error {
 	if _, v, ok := strings.Cut(ref, "@"); ok && v != t.Version {
-		return refuse(errid.DocTemplate, "the document needs "+ref+"; SE has "+t.Ref(),
-			"a document names a version of its template that SE has", "update SE, or create the document again")
+		return otherVersion(ref, t.Version, "update SE: the document is of a newer one")
 	}
 	return nil
 }
 
 // docArgs are the arguments of the four requests; each request reads the ones it takes.
 type docArgs struct {
-	Template string `json:"template"`
-	Path     string `json:"path"`
-	State    string `json:"state"`
-	Instance any    `json:"instance"`
-	Patch    any    `json:"patch"`
-	From     string `json:"from"`
-	Out      string `json:"out"`
-	Adapter  string `json:"adapter"`
-	Module   string `json:"module"`
-	Version  string `json:"version"`
+	Template string   `json:"template"`
+	Path     string   `json:"path"`
+	State    string   `json:"state"`
+	Instance any      `json:"instance"`
+	Patch    any      `json:"patch"`
+	From     string   `json:"from"`
+	Out      string   `json:"out"`
+	Adapter  string   `json:"adapter"`
+	Module   string   `json:"module"`
+	Version  string   `json:"version"`
+	Paths    []string `json:"paths"`
+	Write    bool     `json:"write"`
 }
 
 // args reads the request's arguments.

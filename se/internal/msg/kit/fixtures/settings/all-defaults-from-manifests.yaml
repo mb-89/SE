@@ -223,7 +223,19 @@
   v: 1
   value: small
 - by: se
+  key: process.with-person
+  source: default
+  type: settings
+  v: 1
+  value: 4
+- by: se
   key: project.name
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: project.se
   source: default
   type: settings
   v: 1
@@ -613,6 +625,12 @@
   v: 1
   value: error
 - by: se
+  key: rule.chk-106.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
   key: rule.doc-101.level
   source: default
   type: settings
@@ -632,6 +650,12 @@
   value: error
 - by: se
   key: rule.doc-104.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.doc-120.level
   source: default
   type: settings
   v: 1

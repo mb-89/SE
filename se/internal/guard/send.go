@@ -69,7 +69,8 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		}
 		return check(github, texts)
 	}
-	if a.Tool != "bash" || len(a.Args) == 0 {
+	text, isLine := lineOf(a)
+	if !isLine {
 		return nil
 	}
 	repo := func(r line.Ran) sio.VersionControl {
@@ -79,7 +80,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return at.Repo(at.Path(cmpDot(r.Dir)))
 	}
 	made := false
-	for _, r := range line.Read(a.Args[0], at.Env, func(string) (string, bool) { return "", false }, nil, nil).Ran {
+	for _, r := range line.Read(text, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Ran {
 		if r.Makes() {
 			made = true
 		}

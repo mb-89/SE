@@ -11,6 +11,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
+	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -67,51 +68,10 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	params := map[string]Param{}
-	for _, p := range l.params {
-		params[p.Key] = p
-	}
 	var done, left []string
 	err = o.Files.Update(ProjectFile, ModuleName, func(b []byte) ([]byte, error) {
-		done, left = nil, nil
-		set := maps.Clone(l.project)
-		doc, top := tree(b)
-		for _, key := range slices.Sorted(maps.Keys(l.project)) {
-			at := l.project[key].Module
-			p, known := params[key]
-			if known && placed(p, l.project[key], map[string]bool{at: true}) == nil {
-				continue
-			}
-			names, module := []string{key}, p.Module
-			if !known {
-				_, names, _ = renamed(l.es, key)
-				module = ""
-			} else if p.Core {
-				module = ""
-			}
-			if len(names) == 0 {
-				left = append(left, key+" stays: SE has no key for it")
-				continue
-			}
-			if i := slices.IndexFunc(names, func(now string) bool { _, twice := set[now]; return now != key && twice }); i >= 0 {
-				left = append(left, key+" stays: "+names[i]+" is set too; keep one of the two")
-				continue
-			}
-			value := move(top, at, key, module, names[0])
-			for _, now := range names[1:] { // several rules of now had this one key
-				m, _, i := lookup(top, names[0])
-				mm, rest, _ := lookup(top, now)
-				mm.Content = append(mm.Content, scalarNode(rest), m.Content[i+1])
-			}
-			for i, now := range names {
-				set[now], names[i] = l.project[key], where(module, now)
-			}
-			done = append(done, fmt.Sprintf("%s is %s now, with the value %s", key, strings.Join(names, " and "), value))
-		}
-		if len(done) == 0 {
-			return b, nil
-		}
-		return encode(doc), nil
+		b, done, left = l.renewed(b)
+		return b, nil
 	})
 	if err != nil {
 		return nil, err
@@ -120,6 +80,77 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 		return nil, err
 	}
 	return &msg.Answer{Text: fmt.Sprintf("renewed %d of %d old keys in %s", len(done), len(done)+len(left), ProjectFile), Lines: append(done, left...)}, nil
+}
+
+// Renewed gives the settings file b with each old key as SE names it now, from the manifests built into SE: what se cfg renew
+// writes. done says each key that moved with its value, and left each one that a person has to decide. A key that SE does not
+// know is not named: it can be one of a component.
+func Renewed(b []byte) (out []byte, done, left []string, err error) {
+	if _, probs := parse(ProjectFile, b); len(probs) > 0 {
+		return b, nil, nil, nil // what does not read is a finding, and nothing moves in it
+	}
+	o := &Service{Port: noHub{}}
+	l, err := o.layers([]file{{path: ProjectFile, data: b}})
+	if err != nil {
+		return b, nil, nil, err
+	}
+	out, done, left = l.renewed(b)
+	return out, done, slices.DeleteFunc(left, func(s string) bool { return strings.HasSuffix(s, noKey) }), nil
+}
+
+// noHub is a port on which nobody writes: every value is its default.
+type noHub struct{ sio.HubPort }
+
+func (noHub) Read(name string, _ ...string) (sio.Value, error) { return sio.Value{Name: name}, nil }
+
+// noKey ends the line of an old key that has none of now.
+const noKey = " stays: SE has no key for it"
+
+// renewed gives the project's settings file b, which the layers were read from, with its old keys renewed. done and left are the
+// lines of the keys that moved and of those that stay.
+func (l layers) renewed(b []byte) (out []byte, done, left []string) {
+	params := map[string]Param{}
+	for _, p := range l.params {
+		params[p.Key] = p
+	}
+	set := maps.Clone(l.project)
+	doc, top := tree(b)
+	for _, key := range slices.Sorted(maps.Keys(l.project)) {
+		at := l.project[key].Module
+		p, known := params[key]
+		if known && placed(p, l.project[key], map[string]bool{at: true}) == nil {
+			continue
+		}
+		names, module := []string{key}, p.Module
+		if !known {
+			_, names, _ = renamed(l.es, key)
+			module = ""
+		} else if p.Core {
+			module = ""
+		}
+		if len(names) == 0 {
+			left = append(left, key+noKey)
+			continue
+		}
+		if i := slices.IndexFunc(names, func(now string) bool { _, twice := set[now]; return now != key && twice }); i >= 0 {
+			left = append(left, key+" stays: "+names[i]+" is set too; keep one of the two")
+			continue
+		}
+		value := move(top, at, key, module, names[0])
+		for _, now := range names[1:] { // several rules of now had this one key
+			m, _, i := lookup(top, names[0])
+			mm, rest, _ := lookup(top, now)
+			mm.Content = append(mm.Content, scalarNode(rest), m.Content[i+1])
+		}
+		for i, now := range names {
+			set[now], names[i] = l.project[key], where(module, now)
+		}
+		done = append(done, fmt.Sprintf("%s is %s now, with the value %s", key, strings.Join(names, " and "), value))
+	}
+	if len(done) == 0 {
+		return b, nil, left
+	}
+	return encode(doc), done, left
 }
 
 // where gives the place of the key of module in se.yaml.

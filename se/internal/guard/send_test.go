@@ -85,6 +85,9 @@ func TestForeignPushToPublicHostRefused(t *testing.T) {
 		commit(t, tree, g, "notes/a.md", "one\ntwo Jane Roe\n", "a note")
 		for _, line := range []string{"git push origin work", "git push", "git push -u origin HEAD", "git push origin work:refs/heads/x", "git push --all origin",
 			"git -C /w/proj push origin work", "cd /w/proj && git push origin work", "git push origin \"$(git branch --show-current)\"", "git push " + public + " work", "git push git@github.com:o/other.git work"} {
+			if mark && strings.Contains(line, "--all") {
+				continue // in an SE project git.push-dev refuses it first: it writes the default branch
+			}
 			refusedSend(t, fmt.Sprintf("SE project %v, %s", mark, line), call(t, x, line), "github.com", "notes/a.md line 2 column 5: private-term")
 		}
 		for _, line := range []string{"git push origin main", "git push origin --delete work", "git push --dry-run origin work", "git status", "git fetch origin", "git push origin :old"} {

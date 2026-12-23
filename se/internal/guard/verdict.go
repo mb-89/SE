@@ -46,16 +46,16 @@ type Element struct {
 	writes   []line.Entry
 	rules    map[string]resolve.Rule
 	follow   func() error
-	does     map[string]resolve.Command // the command that does the act which the rule refuses by hand (ByHand), or its step of tools.replaced
+	does     map[string][]resolve.Command // the commands that do the act which the rule refuses by hand (ByHand), or its step of tools.replaced
 	unless   func(s Step, at Place) string
 	place    func(a *msg.Action) (Place, func())
 }
 
-// Step is an act by hand that a rule is about to refuse: the entry that it meets, and the command that does the act
-// (none: a rule of no command).
+// Step is an act by hand that a rule is about to refuse: the entry that it meets, and the commands that do the act,
+// each of them alone (none: a rule of no command).
 type Step struct {
 	line.Entry
-	Does *resolve.Command
+	Does []resolve.Command
 }
 
 // Unless gives the element a question it asks before a rule refuses: why the act by hand is the way in this workspace now,
@@ -71,8 +71,8 @@ type Place struct {
 	sio.IO
 	// Release gives the release branch; nil: none.
 	Release func() string
-	// Adds gives the private files that a commit now adds: a handover (HND1), a retro (F57.h).
-	Adds func() []line.Entry
+	// Adds gives the private files that the commit of the shell line rd adds: a handover (HND1), a retro (F57.h).
+	Adds func(rd line.Reading) []line.Entry
 	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "".
 	Home func(rd line.Reading) (cause, remedy string)
 	// Document says whether the file of the project is a document of SE that se doc patch can change; nil: none is.
@@ -152,16 +152,16 @@ func New(port sio.HubPort, session string) (*Element, error) {
 // NewFrom gives the sentinel on port with the sentinel rules of the manifests ms.
 func NewFrom(port sio.HubPort, session string, ms []*resolve.Manifest) *Element {
 	rules, commands, writes := Join(ms)
-	does := map[string]resolve.Command{}
+	does := map[string][]resolve.Command{}
 	for _, m := range ms {
 		for _, c := range m.Commands {
 			if c.ByHand != nil {
 				for _, r := range c.ByHand.RefusedBy {
-					does[r] = c
+					does[r] = append(does[r], c)
 				}
 			}
 			for _, step := range c.Replaces { // one rule for the steps of every command
-				does[replaced+" "+step] = c
+				does[replaced+" "+step] = append(does[replaced+" "+step], c)
 			}
 		}
 	}
@@ -252,6 +252,9 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 // value that is no level is block (fail closed, DEC-7d).
 func (e *Element) level(name string, sw map[string]*msg.Settings, at Place) (string, *msg.Settings) {
 	s := sw["guard."+name]
+	if was := sw["guard."+e.rules[name].PartOf]; was != nil && was.Source != settings.FromDefault && (s == nil || s.Source == settings.FromDefault) {
+		s = was
+	}
 	if f := e.rules[name].Flow; f != nil && f.Level != "" && (s == nil || s.Source == settings.FromDefault) && at.flow() {
 		return f.Level, nil
 	}
@@ -323,13 +326,7 @@ func (e *Element) free(x line.Entry, a *msg.Action, at Place) bool {
 	if e.unless == nil {
 		return false
 	}
-	s := Step{Entry: x}
-	for _, k := range []string{x.Rule, x.Rule + " " + x.Match} {
-		if c, ok := e.does[k]; ok {
-			s.Does = &c
-		}
-	}
-	why := e.unless(s, at)
+	why := e.unless(Step{Entry: x, Does: append(slices.Clone(e.does[x.Rule]), e.does[x.Rule+" "+x.Match]...)}, at)
 	if why != "" {
 		e.log("override", x.Rule, " ("+x.Match+": "+why+")", a)
 	}

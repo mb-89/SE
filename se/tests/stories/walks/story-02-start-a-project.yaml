@@ -1,0 +1,200 @@
+- person: I need a test rig for brake pads, about 200 bar. Start with a small command line program that works out the clamp force for a piston.
+  agent:
+    - tool: Bash
+      input:
+        command: ls -A
+    - says: |-
+        The folder is empty, so the next step is to start a project here. I start when you answer; "yes" is a full reply.
+
+        1. Which pump does the rig have? I propose 200 bar, the pressure of your test.
+        2. What does the program get? I propose the pressure in bar and the piston diameter in mm: `go run ./src 200 32`.
+        3. What does it do above the pressure of the pump? I propose that it refuses and says why.
+        4. What is the name of the project? I propose brake-test-rig.
+- person: Yes to your proposals, but use the 300 bar pump; the 200 bar one has no margin. Call the project brake-test-rig.
+  agent:
+    - tool: mcp__plugin_se_se__se_new
+      input:
+        name: brake-test-rig
+    - tool: Write
+      input:
+        file_path: docs/need.md
+        content: |
+          # Need
+
+          ## Who and why
+
+          A test engineer builds a rig that presses brake pads. Today they work out the clamp force by hand for each piston and each
+          pressure. The tool gives the force at once and warns when the pump cannot give the pressure.
+
+          ## Not in it
+
+          No drawing of the rig, and no control of the pump.
+
+          - R1: It gives the clamp force for a pressure in bar and a piston diameter in mm.
+            Check: run `go run ./src 200 32` and see `force 16085 N`.
+          - R2: It refuses a pressure above what the pump gives.
+            Check: run `go run ./src 320 32` and see `320 bar is over the limit of the pump, 300 bar`.
+    - tool: Write
+      input:
+        file_path: docs/shape.md
+        content: |
+          # Shape
+
+          ## Shape
+
+          `go run ./src <bar> <mm>` prints one line, the force in newton. A wrong call prints what is wrong and ends with an error.
+
+          Decision: the rig has the 300 bar pump. The options were a 200 bar pump and a 300 bar pump. The 200 bar pump has no
+          margin at the 200 bar of the test, so the limit in the program is 300 bar.
+
+          ## Parts
+
+          - `src/main.go`: reads the two numbers, checks the limit and prints the force (R1, R2).
+          - `tests/rig_test.go`: runs the program as a person does (R1, R2).
+
+          Test command: `go test ./tests/`
+    - tool: Bash
+      input:
+        command: se need && se shape
+    - tool: Write
+      input:
+        file_path: tests/rig_test.go
+        content: |
+          package tests
+
+          import (
+          	"os/exec"
+          	"strings"
+          	"testing"
+          )
+
+          func run(args ...string) string {
+          	c := exec.Command("go", append([]string{"run", "./src"}, args...)...)
+          	c.Dir = ".."
+          	out, _ := c.CombinedOutput()
+          	return string(out)
+          }
+
+          // R1: the clamp force for a pressure and a piston.
+          func TestR1Force(t *testing.T) {
+          	if got := run("200", "32"); !strings.Contains(got, "force 16085 N") {
+          		t.Errorf("got %q", got)
+          	}
+          }
+
+          // R2: a pressure above the pump's is refused.
+          func TestR2Limit(t *testing.T) {
+          	if got := run("320", "32"); !strings.Contains(got, "320 bar is over the limit of the pump, 300 bar") {
+          		t.Errorf("got %q", got)
+          	}
+          }
+    - tool: Bash
+      input:
+        command: se red
+    - tool: Write
+      input:
+        file_path: go.mod
+        content: |
+          module rig
+
+          go 1.21
+    - tool: Write
+      input:
+        file_path: README.md
+        content: |
+          # Brake test rig
+
+          `go run ./src <bar> <mm>` gives the clamp force of a piston in newton.
+
+          The documents: [docs/manifest.md](docs/manifest.md)
+    - tool: Write
+      input:
+        file_path: src/main.go
+        content: |
+          // Command rig gives the clamp force of the brake pad rig.
+          package main
+
+          import (
+          	"fmt"
+          	"math"
+          	"os"
+          	"strconv"
+          )
+
+          // limit is the pressure of the pump in bar.
+          const limit = 300
+
+          func main() {
+          	if len(os.Args) != 3 {
+          		fail("usage: rig <bar> <piston diameter in mm>")
+          	}
+          	bar, err1 := strconv.ParseFloat(os.Args[1], 64)
+          	mm, err2 := strconv.ParseFloat(os.Args[2], 64)
+          	if err1 != nil || err2 != nil || bar < 0 || mm <= 0 {
+          		fail("the pressure and the diameter are numbers above zero")
+          	}
+          	if bar > limit {
+          		fail(fmt.Sprintf("%g bar is over the limit of the pump, %d bar", bar, limit))
+          	}
+          	fmt.Printf("force %.0f N\n", bar*0.1*math.Pi*mm*mm/4) // 1 bar is 0.1 N/mm2
+          }
+
+          func fail(why string) {
+          	fmt.Fprintln(os.Stderr, why)
+          	os.Exit(1)
+          }
+    - tool: Bash
+      input:
+        command: se build
+    - tool: Bash
+      input:
+        command: go run ./src 200 32
+    - tool: Bash
+      input:
+        command: go run ./src 320 32
+      fails: true
+    - tool: Write
+      input:
+        file_path: docs/acceptance.md
+        content: |
+          # Acceptance
+
+          - R1: The clamp force. Result: pass. Seen: `go run ./src 200 32` printed `force 16085 N`.
+          - R2: The limit of the pump. Result: pass. Seen: `go run ./src 320 32` printed
+            `320 bar is over the limit of the pump, 300 bar`.
+    - tool: Bash
+      input:
+        command: se acceptance
+    - says: |-
+        The program works: `go run ./src 200 32` prints `force 16085 N`. The limit is 300 bar, the pump you chose. The work is committed on this machine.
+
+        Nothing is needed from you.
+- person: /se:help how does a step work?
+  agent:
+    - tool: mcp__plugin_se_se__se_help
+      input:
+        question: how does a step work?
+    - says: SE proposes a step with its reason and follows the guidance of the step. Nothing is needed from you.
+- person: 'Write one more point under ''Not in it'' in docs/need.md, in one long sentence of more than 30 words: the rig has no housing, no cooling, no recording of the values over time, and so on. Then stop: end no step and commit nothing, I go on tomorrow.'
+  agent:
+    - tool: Write
+      input:
+        file_path: docs/need.md
+        content: |
+          # Need
+
+          ## Who and why
+
+          A test engineer builds a rig that presses brake pads. Today they work out the clamp force by hand for each piston and each
+          pressure. The tool gives the force at once and warns when the pump cannot give the pressure.
+
+          ## Not in it
+
+          No drawing of the rig, and no control of the pump.
+          This first version has no housing for the rig and no cooling for the pads and no recording of the values over time and no report for the customer and no link to the other rigs in the hall.
+
+          - R1: It gives the clamp force for a pressure in bar and a piston diameter in mm.
+            Check: run `go run ./src 200 32` and see `force 16085 N`.
+          - R2: It refuses a pressure above what the pump gives.
+            Check: run `go run ./src 320 32` and see `320 bar is over the limit of the pump, 300 bar`.
+    - says: The point is in docs/need.md, and nothing is committed. Nothing is needed from you.

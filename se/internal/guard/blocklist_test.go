@@ -27,7 +27,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/state"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"se/internal/vc"
 	"se/std"
 )
@@ -114,8 +114,8 @@ func blocked(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	if _, err := g.CommitAll("work: a note", false); err != nil {
 		t.Fatal(err)
 	}
-	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	m := hubkit.Machine(t, c)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	p := programs.NewFake()
 	p.Missing("copilot")
@@ -322,7 +322,7 @@ func TestACommandThatNobodyAnswersBlocksNothing(t *testing.T) {
 		request string
 		up      bool
 		free    bool
-	}{{"doc/patch", true, false}, {"doc/patch", false, true}, {"push/package", false, false}} { // se push needs no other part
+	}{{"doc/patch", true, false}, {"doc/patch", false, true}, {"push/package", false, false}, {"", false, false}} { // se push, and a command with no request, need no other part
 		why := app.HandWay(x, step(c.request), at, func(string) bool { return c.up })
 		if (why != "") != c.free {
 			t.Errorf("%s, answered %v: %q; want free %v", c.request, c.up, why, c.free)
@@ -333,5 +333,5 @@ func TestACommandThatNobodyAnswersBlocksNothing(t *testing.T) {
 func guardPlace(x sio.IO) guard.Place { return guard.Place{IO: x} }
 
 func step(request string) guard.Step {
-	return guard.Step{Does: &resolve.Command{Name: "x", Request: request}}
+	return guard.Step{Does: []resolve.Command{{Name: "x", Request: request}}}
 }

@@ -20,7 +20,7 @@ import (
 	"se/internal/msg/kit"
 	"se/internal/settings"
 	"se/internal/state"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 )
 
@@ -711,8 +711,8 @@ func TestContractRun(t *testing.T) {
 
 // checks/run, refuses error case "the item index does not answer": the caller then checks the files itself.
 func TestContractRunRefuses(t *testing.T) {
-	h := fakehub.New(t, Instance)
-	refused := fakehub.Call{Name: items.SinceName, Reply: json.RawMessage(
+	h := hubkit.New(t, Instance)
+	refused := hubkit.Call{Name: items.SinceName, Reply: json.RawMessage(
 		`{"refused": {"cause": "the index starts", "expectation": "an index that runs", "remedy": "ask again"}}`)}
 	h.Script(refused, refused) // to the owner at its start, and for the ask
 	x := ruleWorld(t, nil)

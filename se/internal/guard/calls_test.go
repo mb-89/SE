@@ -511,9 +511,11 @@ func guardPushDev(t *testing.T, line, on string, set ...string) (string, cli.Ans
 }
 
 // guardProject answers the line on the branch on of a project with the settings toml and a remote; flow: se-flow manages it.
+// The folder /tmp/se/missing is not there, nor is gone in the project.
 func guardProject(t *testing.T, line, on, toml string, flow bool) cli.Answer {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree.Missing = []string{"/tmp/se/missing", "/w/proj/gone"}
 	_ = tree.Seed("se.yaml", []byte(toml))
 	if flow {
 		_ = tree.Seed(state.FlowTool, []byte("the tool"))
@@ -669,7 +671,10 @@ func TestRawPushRefused(t *testing.T) {
 		{"git push origin work", "work", nil, "allow"},
 		{push, "work", []string{"git.push-dev", "warn"}, "warn"},
 		{push, "work", []string{"git.push-dev", "off"}, "allow"},
-		{push, "work", []string{"git.dev-branch", "off"}, "refuse"}, // the rule of the other commands is one of its own
+		// The push was a pattern of git.dev-branch before: a project that set that rule keeps its level for the push.
+		{push, "work", []string{"git.dev-branch", "off"}, "allow"},
+		{push, "work", []string{"git.dev-branch", "warn"}, "warn"},
+		{push, "work", []string{"git.dev-branch", "off", "git.push-dev", "block"}, "refuse"},
 	} {
 		got, a := guardPushDev(t, c.line, c.on, c.set...)
 		if got != c.want {
@@ -849,8 +854,8 @@ func TestGuardPushTag(t *testing.T) {
 		{"git -C /tmp/se/other push origin v0.1.0", ""}, // another repository
 	} {
 		for _, lvl := range []string{"block", "warn"} {
-			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-			_ = tree.Seed("se.yaml", []byte(level("git.push-release", lvl, "git.push-dev", "off", "private.send", "off", "git.force-push", "off", "git.dev-branch", "off", "shell.nested", "off")))
+			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+			_ = tree.Seed("se.yaml", []byte(level("git.push-release", lvl, "git.force-push", "off", "git.dev-branch", "off", "git.push-dev", "off", "private.send", "off", "shell.nested", "off")))
 			g := vcs.NewFake(tree)
 			g.Init("main")
 			if _, err := g.CommitAll("first", true); err != nil {
@@ -907,6 +912,16 @@ func TestGuardRefusesACommitThatAddsAPrivateFile(t *testing.T) {
 	if a := commit(); a.Kind == cli.Refusal {
 		t.Fatalf("no private file added: %+v", a)
 	}
+	for _, l := range []string{"git add notes/a.md && git commit -m x", "git commit -m x notes/a.md", "git commit -am x"} { // a draft that no commit takes
+		_ = tree.Seed("retro.md", []byte("mine\n"))
+		_ = tree.Seed("handover.md", []byte("mine\n"))
+		args, _ := json.Marshal(map[string]string{"command": l})
+		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)}); a.Kind == cli.Refusal {
+			t.Errorf("%s: %+v; the line does not take the private files", l, a)
+		}
+	}
+	tree.Delete("retro.md")
+	tree.Delete("handover.md")
 	for p, what := range map[string]string{"docs/handover.md": "a handover", "handover.md": "a handover", "notes/HANDOVER.md": "a handover",
 		"docs/retros/retro-1.md": "a retro", "ch8/retro.md": "a retro"} {
 		_ = tree.Seed(p, []byte("x\n"))

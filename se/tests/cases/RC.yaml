@@ -1,0 +1,296 @@
+- id: C6.v
+  source: C6.v
+  text: 'Inspection of the suite; test: a suite-only test never runs during work'
+  serves: [C6.v, C19.u5]
+  claims:
+    - 'C6.v: a suite-only test never runs during work: se test leaves it for the release suite and says so'
+    - 'C6: a test that cannot meet the work rules is marked suite-only (the line se: suite-only)'
+  level: system
+  reqs: [C6]
+  needs: [E7]
+  kind: cli
+  setup:
+    - se_project: {}
+    - go:
+        fail: [TestEndToEnd]
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: calc/calc.go
+        text: |
+          package calc
+
+          func Add(a, b int) int { return a + b }
+    - file:
+        path: calc/calc_test.go
+        text: |
+          package calc
+
+          import "testing"
+
+          func TestAdd(t *testing.T) {
+          	if Add(1, 2) != 3 {
+          		t.Fatal("1+2")
+          	}
+          }
+    - file:
+        path: calc/e2e_test.go
+        text: |
+          // se: suite-only
+          package calc
+
+          import "testing"
+
+          func TestEndToEnd(t *testing.T) {
+          	t.Fatal("a suite-only test ran during work")
+          }
+    - commit: calc with a suite-only test
+  run:
+    steps:
+      - file:
+          path: go.mod
+          text: |
+            module demo
+
+            go 1.22
+
+            // changed: touches every package (CK3.1)
+      - cmd: se test --all
+  want:
+    exit: 0
+    stdout_contains:
+      - 1 passed
+      - 1 suite-only test left for the release suite
+    stdout_not_contains: [TestEndToEnd, failed]
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). If the suite-only test ran, se test would list it (e2e_test.go::TestEndToEnd: fail) and say 1 failed; "1 passed" alone does not show that (CR-13 #840). That the push to release runs it is F15.vd (CR-13 part 2 #22).'
+  wave: 3
+- id: C7.v
+  source: C7.v
+  text: 'Test: a push to the dev branch without network access to CI'
+  serves: [C7.v]
+  claims:
+    - 'C7.v: a push to the dev branch works with no hosted CI: the remote is a local bare repository, no network'
+    - 'C7: the checks that gate the push run on the local machine, before the push (the answer names them), and the remote then has the work'
+  level: system
+  reqs: [C7]
+  needs: [E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - sh: git checkout -q -b work
+    - file:
+        path: notes/a.md
+        text: |
+          A note.
+    - commit: 'work: add a note'
+  run:
+    steps:
+      - cmd: se check --all
+      - cmd: se push
+  want:
+    exit: 0
+    stdout_contains: ['pushed ', ' to main', checks 0 error]
+    remote:
+      origin/main: ['work: add a note', 'SE-Push-Dev: ']
+    unchanged: [refs/heads/main, refs/remotes/origin/main, origin/main, HEAD, .se, '{hub}/findings/checks']
+  status: ready
+  wave: 3
+- id: C7.vb
+  source: C7.v
+  text: 'Test: a push to the dev branch without network access to CI'
+  serves: [C7.v]
+  claims:
+    - 'C7: the checks run before the push: an error stops it before anything reaches the remote'
+  level: system
+  reqs: [C7]
+  needs: [E6, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - sh: git checkout -q -b work
+    - file:
+        path: ch6/contracts.json
+        text: |
+          {
+           "contracts": {
+            "C12": {
+             "name": "Machine performance factor",
+             "owner": "E1 Installer",
+             "users": [],
+             "uses": [],
+             "errors": []
+            }
+           }
+          }
+    - commit: contracts
+  run:
+    steps:
+      - cmd: se check --all
+      - cmd: se push
+  want:
+    exit: 2
+    stderr_contains: [chk-029]
+    remedy: ""
+    remote:
+      origin/main: null
+    unchanged: [.se, '{hub}/findings/checks']
+  status: ready
+  note: The remedy is the finding's own; its text is not fixed, so only its presence is checked.
+  wave: 3
+- id: C7.vc
+  source: C7.v
+  text: 'Test: a push to the dev branch without network access to CI'
+  serves: [C7.v]
+  claims:
+    - 'C7: the same for the release branch: the checks run locally before the push; a warning stops it, and the remote gets no release branch'
+  level: system
+  reqs: [C7]
+  needs: [E6, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - file:
+        path: docs/a.md
+        text: |
+          # A
+
+          See [the plan](plan.md).
+    - commit: 'docs: a with a broken link'
+  run:
+    cmd: se release
+    stdin: |
+      y
+  want:
+    exit: 2
+    stderr_contains: [chk-030]
+    remedy: ""
+    remote:
+      origin/release: null
+    tags:
+      v0.1.0: null
+    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+  status: ready
+  note: chk-030 is a warning (C05); a warning stops a push to release (F16).
+  wave: 3
+- id: C9.v
+  source: C9.v
+  text: 'Inspection of the suites; test: with the network and git cut off, every test outside the I/O modules'' suites passes'
+  serves: [C9.v, C19.u6]
+  claims:
+    - 'C9.v: with git and the network cut off, every test outside the I/O modules'' suites runs (passes when it uses the fakes)'
+    - 'C9: a test reaches a real outside thing only in the suite of its I/O module: a test outside that reaches git fails, the I/O module''s suite may reach it'
+  level: system
+  reqs: [C9]
+  needs: [E7]
+  kind: cli
+  setup:
+    - se_project: {}
+    - go:
+        reach_git: [TestLeaksToGit, TestRealGit]
+    - file:
+        path: go.mod
+        text: |
+          module demo
+
+          go 1.22
+    - file:
+        path: modules.yaml
+        text: |
+          format: modules/1
+          module:
+            - name: gitio
+              folder: gitio
+              io: true
+              suite: gitio/gitio_test.go
+              blocks: ["exec.Command(\"git\""]
+            - name: state
+              folder: state
+              io: false
+              suite: state/state_test.go
+              blocks: []
+    - file:
+        path: gitio/gitio.go
+        text: |
+          package gitio
+
+          import "os/exec"
+
+          func Version() error { return exec.Command("git", "--version").Run() }
+    - file:
+        path: gitio/gitio_test.go
+        text: |
+          package gitio
+
+          import "testing"
+
+          func TestRealGit(t *testing.T) {
+          	if err := Version(); err != nil {
+          		t.Fatal(err)
+          	}
+          }
+    - file:
+        path: state/state.go
+        text: |
+          package state
+
+          func Next(done []string) string {
+          	if len(done) == 0 {
+          		return "kickoff"
+          	}
+          	return "next"
+          }
+    - file:
+        path: state/state_test.go
+        text: |
+          package state
+
+          import "testing"
+
+          func TestNext(t *testing.T) {
+          	if Next(nil) != "kickoff" {
+          		t.Fatal("next")
+          	}
+          }
+    - file:
+        path: state/leak_test.go
+        text: |
+          package state
+
+          import (
+          	"os/exec"
+          	"testing"
+          )
+
+          func TestLeaksToGit(t *testing.T) {
+          	if err := exec.Command("git", "--version").Run(); err != nil {
+          		t.Fatal(err)
+          	}
+          }
+    - commit: two modules
+  run:
+    steps:
+      - file:
+          path: go.mod
+          text: |
+            module demo
+
+            go 1.22
+
+            // changed: touches every package (CK3.1)
+      - cmd: se test --all
+  want:
+    exit: 1
+    stdout_contains: [2 passed]
+    files:
+      '{hub}/findings/checks': TestLeaksToGit
+  status: ready
+  note: 'The programs fake answers as go does (the go step, CR-13 #836). TestLeaksToGit fails with git cut off; TestNext passes on its own; TestRealGit is the I/O module''s suite and reaches git. C19.u6 is CR-13 part 2 #23. Exit 1: a test failed. It is a result, not a refusal (C43.u1).'
+  wave: 3

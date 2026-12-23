@@ -55,6 +55,9 @@ func main() {
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
 		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self())))
 	}
+	if isLSP(os.Args[1:]) { // the editor starts it, and it stays as long as the editor
+		os.Exit(serveLSP(env))
+	}
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
 	}
@@ -190,6 +193,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})
 				startSteps(disk(mem, env, top), gitOf(mem, top), b)
+				_, _ = hub.ServeServices(b, releases.This())
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range app.Answerers() {
 					startAnswers(mem, env, top, b, a)
@@ -256,6 +260,7 @@ func serveHub(env map[string]string) int {
 	doors := hubDoors()
 	doors.Runs, doors.Env = runs, env
 	doors.Left = left
+	doors.Version = releases.This()
 	doors.Store = hubStore(env)
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }

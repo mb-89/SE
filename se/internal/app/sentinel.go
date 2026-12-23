@@ -44,12 +44,13 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				branch, _ := v.Value.(string)
 				return branch
 			},
-			Adds: func() (out []line.Entry) {
+			Adds: func(rd line.Reading) (out []line.Entry) {
 				o, err := uncommitted()
 				if err != nil {
 					return nil
 				}
-				all := slices.Concat(o.untracked, o.changed)
+				// what the commit can take: a file that Git does not track only when the line adds it; the others are staged or known
+				all := slices.Concat(slices.DeleteFunc(slices.Clone(o.untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), o.changed)
 				if ps, err := checks.Handovers(x, all, "HEAD"); err == nil && len(ps) > 0 {
 					cause, _ := checks.HandoverRefusal(ps)
 					out = append(out, line.Entry{Rule: checks.GuardHandover, Cause: cause})
@@ -80,16 +81,22 @@ func HandWay(x sio.IO, s guard.Step, at guard.Place, answered func(request strin
 	if s.Rule == "tests.direct" {
 		return testsel.ByHand(x, s.Match)
 	}
-	if s.Does == nil {
-		return ""
+	why := ""
+	for _, c := range s.Does {
+		_, own := here(x, "")[c.Request]
+		switch {
+		case c.Request != "" && !own && !answered(c.Request):
+			why = "no part of SE answers " + c.Request + " now, so se " + c.Name + " does not work"
+		case c.Request == "push/package":
+			why = land.Beyond(at.VCS, s.Line)
+		default:
+			return ""
+		}
+		if why == "" { // one that works is enough
+			return ""
+		}
 	}
-	if _, own := here(x, "")[s.Does.Request]; !own && !answered(s.Does.Request) {
-		return "no part of SE answers " + s.Does.Request + " now, so se " + s.Does.Name + " does not work"
-	}
-	if s.Does.Request == "push/package" {
-		return land.Beyond(at.VCS, s.Line)
-	}
-	return ""
+	return why
 }
 
 // repo gives the Git door of the repository at a folder: that of x for the folder of the call.

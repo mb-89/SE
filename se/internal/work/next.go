@@ -32,6 +32,10 @@ type Answer struct {
 	Below string
 	// Handover is the handover note when it is newer than the last checkpoint: the agent reads it first (AB5.7).
 	Handover string
+	// Due is the line on the change requests that waited for a gate that is open now, or passed; "" for none (F37.b).
+	Due string
+	// Need is the one decision that waits for the person: the last line of each answer (F7.e).
+	Need Need
 }
 
 // Next gives the answer for the derived states st of the steps (N1). It is computed each time and changes nothing
@@ -99,6 +103,32 @@ func reason(st state.States, id string) string {
 	return "its inputs or its definition changed"
 }
 
+// due names the change requests that waited for their gate, in the order of the process: "waits for gate-6: CR-4 (enters at
+// 3.1), CR-5 (enters at 4.2); write them in now, from 3.1 on". "" for none.
+func due(st state.States, rs []state.Request, steps []state.Step) string {
+	rs = st.Due(rs, steps)
+	if len(rs) == 0 {
+		return ""
+	}
+	var gates []string
+	of := map[string][]string{}
+	for _, r := range rs {
+		if of[r.When] == nil {
+			gates = append(gates, r.When)
+		}
+		of[r.When] = append(of[r.When], r.ID+" (enters at "+r.Enters+")")
+	}
+	var parts []string
+	for _, g := range gates {
+		parts = append(parts, "waits for "+g+": "+strings.Join(of[g], ", "))
+	}
+	them := "it"
+	if len(rs) > 1 {
+		them = "them"
+	}
+	return fmt.Sprintf("%s; write %s in now, from %s on: se change enter %s now", strings.Join(parts, "; "), them, rs[0].Enters, rs[0].ID)
+}
+
 // readersOf gives the steps that read from id, directly or through other steps.
 func readersOf(steps []state.Step, id string) map[string]bool {
 	out := map[string]bool{}
@@ -158,8 +188,10 @@ func cycle(steps []state.Step) []string {
 }
 
 // Text gives the answer's lines: "next:" and "then:", or "done:", or a "broken:" and "remedy:" pair per fault. In a
-// project that se-flow manages the lines of the flow come first, and no step of SE follows.
-func (a Answer) Text() string {
+// project that se-flow manages the lines of the flow come first, and no step of SE follows. The need ends each answer.
+func (a Answer) Text() string { return strings.Join(append(a.lines(), a.Need.Line()), "\n") }
+
+func (a Answer) lines() []string {
 	var lines []string
 	if a.Flow {
 		lines = append(lines, state.FlowNext, state.FlowRole)
@@ -168,7 +200,10 @@ func (a Answer) Text() string {
 				lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)
 			}
 		}
-		return strings.Join(lines, "\n")
+		if a.Due != "" {
+			lines = append(lines, a.Due)
+		}
+		return lines
 	}
 	switch {
 	case a.Foreign != "" && a.Below != "":
@@ -192,8 +227,11 @@ func (a Answer) Text() string {
 			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
 		}
 	}
+	if a.Due != "" && a.Foreign == "" {
+		lines = append(lines, a.Due)
+	}
 	if a.Handover != "" && a.Foreign == "" {
 		lines = append(lines, "handover: "+a.Handover)
 	}
-	return strings.Join(lines, "\n")
+	return lines
 }

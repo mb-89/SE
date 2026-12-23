@@ -98,7 +98,7 @@ func TestBench(t *testing.T) {
 		{Name: "prose", Limit: 1, Run: func(sio.IO) error { c.Advance(time.Second); return nil }},
 		{Name: "trace", Limit: 2},
 	}
-	a := Bench(x, nil, "", uses)
+	a := Bench(x, nil, "", uses, LiveAsk{})
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result,
 		"overhead per use (limit): hook 0.10 s (0.2), checkpoint 0.00 s (1), prose 2.00 s (1), trace not timed yet (2)\n") {
 		t.Fatalf("%+v", a)
@@ -113,22 +113,22 @@ func TestBench(t *testing.T) {
 	if n, _ := tree.Read(benchRepo + "/" + raidPath); string(n) != "1\n" {
 		t.Errorf("scratch commit: %q", n)
 	}
-	if a := Bench(x, nil, "", uses[1:2]); a.Kind != cli.Done || len(a.Warnings) != 0 {
+	if a := Bench(x, nil, "", uses[1:2], LiveAsk{}); a.Kind != cli.Done || len(a.Warnings) != 0 {
 		t.Errorf("second run: %+v", a)
 	}
 	progs := programs.NewFake()
 	x.Programs = progs
-	if a := Bench(x, []string{"--agent"}, "", uses); a.Kind != cli.Critical || !strings.Contains(a.Note.Cause, "not timed") {
+	if a := Bench(x, []string{"--agent"}, "", uses, LiveAsk{}); a.Kind != cli.Critical || !strings.Contains(a.Note.Cause, "not timed") {
 		t.Errorf("--agent, no harness: %+v", a)
 	}
 	progs.TeachProgram("claude", func(args []string, _ string) sio.Result {
 		c.Sleep(map[bool]time.Duration{true: 3 * time.Second, false: 5 * time.Second}[slices.Contains(args, "--agent")])
 		return sio.Result{}
 	})
-	if a := Bench(x, []string{"--agent"}, "", uses); a.Result != "reference task with SE: 60 % of the plain agent's time (limit 80 %)" {
+	if a := Bench(x, []string{"--agent"}, "", uses, LiveAsk{}); a.Result != "reference task with SE: 60 % of the plain agent's time (limit 80 %)" {
 		t.Errorf("--agent: %+v", a)
 	}
-	if a := Bench(x, nil, "se new <name> starts an SE project", uses); a.Kind != cli.Refusal {
+	if a := Bench(x, nil, "se new <name> starts an SE project", uses, LiveAsk{}); a.Kind != cli.Refusal {
 		t.Errorf("foreign project: %+v", a)
 	}
 }

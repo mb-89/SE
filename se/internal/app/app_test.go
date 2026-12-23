@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"maps"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
 	"se/internal/testkit/fivesteps"
+	"se/internal/testkit/hubkit"
 	"slices"
 	"strings"
 	"sync"
@@ -20,7 +20,9 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/learn"
@@ -44,7 +46,7 @@ func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if se {
-		if err := tree.Seed("se.yaml", []byte("project: {}\n")); err != nil {
+		if err := tree.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n")); err != nil {
 			t.Fatal(err)
 		}
 		if old {
@@ -58,7 +60,7 @@ func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
 	}
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Programs: programs.NewFake(),
-		Clock: c, Env: map[string]string{}, Hub: fakeHub(t, c)}, tree
+		Clock: c, Env: map[string]string{}, Hub: testHub(t, c)}, tree
 }
 
 // findingsOf gives the open findings of x in JSON; "" when there are none.
@@ -71,24 +73,24 @@ func findingsOf(x sio.IO) string {
 	return string(b)
 }
 
-// fakeHub gives a hub on a fake machine. Each command closes it; the next port opens a new bus on the same machine,
+// testHub gives a hub on a local machine. Each command closes it; the next port opens a new bus on the same machine,
 // which keeps the values (HUB1.5), so findings outlive a command (CK1.5).
-func fakeHub(t *testing.T, c *clock.Fake) sio.Hub {
+func testHub(t *testing.T, c *clock.Fake) sio.Hub {
 	t.Helper()
-	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	m := hubkit.Machine(t, c)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	machines.Store(h, machine{m, c})
 	return h
 }
 
-// machine is the fake machine of a test's hub, for the daemon's parts (daemon).
+// machine is the local machine of a test's hub, for the daemon's parts (daemon).
 type machine struct {
-	m *hub.Fake
+	m *hub.Local
 	c *clock.Fake
 }
 
-// machines maps each test hub to its fake machine.
+// machines maps each test hub to its local machine.
 var machines sync.Map
 
 // busOf gives the bus on which a test serves the daemon's parts: x's own hub when it stays open for the test, else, for a
@@ -100,7 +102,7 @@ func busOf(t *testing.T, x sio.IO) sio.Hub {
 		return x.Hub
 	}
 	mc := v.(machine)
-	own, err := hub.Open(mc.m, mc.c, "test", fakehub.Contracts(t), hub.Options{})
+	own, err := mc.m.Own(mc.c, "test", hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +159,7 @@ func daemon(t *testing.T, x sio.IO) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := (&settings.Service{Port: sp, Files: x.Files, Elsewhere: OldSettings()}).Serve(x.Clock)
+	owner, err := (&settings.Service{Port: sp, Files: x.Files, Elsewhere: OwnSettings()}).Serve(x.Clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +339,7 @@ func TestOwnRules(t *testing.T) {
 			t.Fatalf("set %s: %q", kv[0], errs)
 		}
 	}
-	x.Hub = fakeHub(t, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))) // no open findings
+	x.Hub = testHub(t, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))) // no open findings
 	tree.Delete(".se/op.log")
 	_ = tree.Mkdir(".se/op.log")
 	run(x, "", "check", "docs/a.md")
@@ -444,7 +446,7 @@ func TestNewerFormatsRefused(t *testing.T) {
 	if f := findingsOf(x); !strings.Contains(f, "op-log/2 is newer") || !strings.Contains(f, "RUNME --upgrade") {
 		t.Fatalf("findings: %s", f)
 	}
-	if _, err := Call(x, "E9.logged", []byte(`{"path": "se.yaml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {
+	if _, err := api.Call(WithCalls(x), "E9.logged", []byte(`{"path": "se.yaml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {
 		t.Fatalf("logged: %v", err)
 	}
 }
@@ -565,7 +567,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		!strings.Contains(out, "git remote add origin") {
 		t.Fatalf("se new demo in an empty folder: %d %q %q", code, out, errs)
 	}
-	if got := read(tree, "se.yaml"); got != "project:\n  name: demo\n" {
+	if got := read(tree, "se.yaml"); got != "project:\n  name: demo\n  se: "+releases.This()+"\n" {
 		t.Fatalf("se.yaml %q", got)
 	}
 	if code, _, errs := run(x, "", "new", "other"); code != 2 || !strings.Contains(errs, "an SE project already") {
@@ -685,7 +687,6 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		{"push"},
 		{"release"},
 		{"retro"},
-		{"correct", "no tabs"},
 		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
 		{"bench"},
 		{"config", "set", "rule.all.on", "false"},
@@ -789,6 +790,42 @@ func TestShowcaseHandsOverTheTerminal(t *testing.T) {
 	}
 	if len(p.Interactives) != 1 || !strings.HasPrefix(p.Interactives[0], "claude --agent se:se The project: ") {
 		t.Fatalf("interactive runs: %q", p.Interactives)
+	}
+}
+
+// The live tests of an overhaul get a new SE project in the temp folder, with the file of the test in its first commit. With no
+// temp folder they get none, for a project inside the person's would load that one's rules.
+func TestLiveTestsGetAScratchProject(t *testing.T) {
+	x, _ := world(t, true)
+	if ask := liveAsk(x); ask.Scratch != nil || ask.Version != releases.This() || len(ask.Never) != 2 {
+		t.Errorf("no temp folder: %+v", ask)
+	}
+	there, tree := world(t, false)
+	x.Temp, x.OS = "/tmp", osdoor.NewFake("linux")
+	x.At = func(dir string) sio.IO {
+		if dir == "/tmp" {
+			return there
+		}
+		y := there
+		f, err := there.Files.In(strings.TrimPrefix(dir, "/tmp/"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		y.Files = f
+		return y
+	}
+	y, folder, err := liveAsk(x).Scratch("se-live-1", map[string]string{"settings.ini": "retries = 3\n"})
+	if err != nil || folder != "/tmp/se-live-1" {
+		t.Fatalf("%q %v", folder, err)
+	}
+	if b, err := y.Files.Read("settings.ini"); err != nil || string(b) != "retries = 3\n" || !sio.IsProject(y.Files) {
+		t.Errorf("the project: %q %v", b, err)
+	}
+	if read(tree, "se-live-1/settings.ini") == "" {
+		t.Error("the project is not in the temp folder")
+	}
+	if _, _, err := liveAsk(x).Scratch("se-live-1", nil); err == nil {
+		t.Error("a folder that is there is taken again")
 	}
 }
 

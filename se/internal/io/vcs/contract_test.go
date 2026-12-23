@@ -242,6 +242,50 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		_ = start
 	})
+	t.Run("same content: a merge would change nothing, whatever the commits (VC2.8)", func(t *testing.T) {
+		r := make(t)
+		commit := func(path, text string) {
+			t.Helper()
+			r.write(path, text)
+			if _, err := r.g.Commit("write "+path, nil, []string{path}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		same := func(branch string, want bool) {
+			t.Helper()
+			if got, err := r.g.SameContent("main", branch); err != nil || got != want {
+				t.Errorf("%s: %v %v; want %v", branch, got, err, want)
+			}
+		}
+		home := func() {
+			t.Helper()
+			if err := r.g.Checkout("main"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.branch("squashed")
+		commit("a.md", "one\n")
+		commit("a.md", "two\n")
+		home()
+		r.branch("own")
+		commit("own.md", "own\n")
+		home()
+		same("squashed", false)
+		commit("a.md", "two\n") // the squash of both commits
+		commit("b.md", "later\n")
+		before, _ := r.g.Tips()
+		same("squashed", true)
+		same("own", false)
+		same("main", true)
+		commit("a.md", "three\n") // a merge would meet a conflict
+		same("squashed", false)
+		if _, err := r.g.SameContent("main", "no-such-branch"); err == nil {
+			t.Error("a branch that is not there passed")
+		}
+		if after, _ := r.g.Tips(); after["squashed"] != before["squashed"] || after["own"] != before["own"] {
+			t.Errorf("a branch moved: %v; want %v", after, before)
+		}
+	})
 	t.Run("worktree: add, remove (WE1.1 D-1)", func(t *testing.T) {
 		r := make(t)
 		base, err := r.g.Log("HEAD")

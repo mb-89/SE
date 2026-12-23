@@ -1,0 +1,74 @@
+{
+  "title": "Modules of the bike light",
+  "modules": [
+    {
+      "id": "E1",
+      "name": "Sensor",
+      "does": "says if it is dark and if the bike rides",
+      "hides": "which chips",
+      "files": [
+        "src/sensor"
+      ],
+      "carries": [
+        "F1"
+      ]
+    },
+    {
+      "id": "E2",
+      "name": "Brain",
+      "does": "switches the light on and off",
+      "hides": "how long it waits",
+      "files": [
+        "src/brain"
+      ],
+      "carries": [
+        "F1",
+        "F2"
+      ]
+    },
+    {
+      "id": "E3",
+      "name": "Lamp",
+      "does": "gives light, shows the charge",
+      "hides": "the LED",
+      "files": [
+        "src/lamp"
+      ],
+      "carries": [
+        "F1",
+        "F3"
+      ]
+    },
+    {
+      "id": "E4",
+      "name": "Case",
+      "does": "holds it on the bike, keeps water out",
+      "hides": "the mount",
+      "files": [
+        "case/"
+      ],
+      "carries": [
+        "F4",
+        "Q2"
+      ]
+    }
+  ],
+  "walk": [
+    {
+      "what": "Q1 On within 2 seconds",
+      "way": "Sensor 1 s, Brain 0.5 s, Lamp 0.1 s: 1.6 s",
+      "verdict": "fits"
+    },
+    {
+      "what": "Q2 One hour of rain",
+      "way": "Case: the plug is the weak place",
+      "verdict": "at risk",
+      "risk": "R3"
+    },
+    {
+      "what": "A sensor fails",
+      "way": "Brain: no news for 1 s, so it keeps the light on",
+      "verdict": "fits"
+    }
+  ]
+}

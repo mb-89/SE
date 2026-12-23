@@ -8,7 +8,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // manifests gives the built-in manifests.
@@ -139,7 +139,7 @@ sentinel:
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.Given(SettingsName, "settings/a-session-setting.yaml")
 	e := NewFrom(h.Port(), session, append(manifests(t), m))
 	stop, err := e.Serve()
@@ -262,7 +262,7 @@ commands:
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	e := NewFrom(h.Port(), session, append(manifests(t), m))
 	stop, err := e.Serve()
 	if err != nil {
@@ -281,7 +281,7 @@ commands:
 	}
 	h.GivenMessages(SettingsName)
 	e.Unless(func(s Step, _ Place) string {
-		if s.Does != nil && s.Does.Name == "vet-build" {
+		if len(s.Does) == 1 && s.Does[0].Name == "vet-build" {
 			return "nobody answers it"
 		}
 		return ""
@@ -337,19 +337,19 @@ func TestSwitchesThatCannotBeRead(t *testing.T) {
 	push := action("agent", "hook", "git", "push", "--force", "origin", "main")
 	for _, c := range []struct {
 		name   string
-		follow func(h *fakehub.Hub) error
+		follow func(h *hubkit.Hub) error
 		want   func(v *msg.Verdict, err error) bool
 	}{
-		{"an edit", func(h *fakehub.Hub) error {
+		{"an edit", func(h *hubkit.Hub) error {
 			h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "project", By: "project", Why: "a spike"})
 			return nil
 		}, func(v *msg.Verdict, err error) bool { return err == nil && v.Allow }},
-		{"files that do not read", func(*fakehub.Hub) error { return errors.New("se.yaml is locked") },
+		{"files that do not read", func(*hubkit.Hub) error { return errors.New("se.yaml is locked") },
 			func(v *msg.Verdict, err error) bool {
 				return err == nil && !v.Allow && strings.Contains(v.Cause, "se.yaml is locked") && strings.Contains(v.Cause, SettingsName)
 			}},
 	} {
-		h := fakehub.New(t, Instance)
+		h := hubkit.New(t, Instance)
 		h.Given(SettingsName, "settings/all-defaults-from-manifests.yaml")
 		e, err := New(h.Port(), session)
 		if err != nil {

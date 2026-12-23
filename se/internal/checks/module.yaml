@@ -14,6 +14,44 @@ commands:
       tool: runs the release for the agent up to the person's yes
     request: release/start
     needs-agent: true # the run is longer than a hook waits, so the typed /se:release goes to the agent
+  - name: check
+    purpose: check files
+    help: With --trace it says what to look at again, and what each requirement stands at.
+    by-hand: {free: "it reads the files, and keeps what it finds in SE itself"}
+    places:
+      shell: prints the findings of the files, or what a requirement stands at
+    words: '<file or folder> | <rule> [<file or folder>] | --changed | --all | --trace [<requirement>...]'
+    replaces: ["look for faults in the files yourself"]
+  - name: findings
+    purpose: list the open findings
+    by-hand: {free: "it only reads"}
+    places:
+      shell: prints each open finding with its remedy
+    words: '--open'
+    replaces: ["read the output of each check again"]
+  - name: fits
+    purpose: say that what rests on a changed text still fits it, or waits in an issue
+    help: What an agent says waits for the yes of the person, and the look stays open until then. The person says yes with --yes, for all or for the named ones.
+    by-hand: {free: "its record is a line in the message of a commit, and the guard does not judge what a message says"}
+    places:
+      shell: keeps your reason; the word of a person closes the look, the word of an agent prepares it
+    words: '<id> --why "<reason>" [<id> --why "<reason>"]... | <id> --issue <number> | --yes [<id>...]'
+    replaces: ["keep in mind which text you looked at"]
+  - name: test
+    purpose: run the tests
+    help: With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system.
+    by-hand: {refused-by: [tests.direct]}
+    places:
+      shell: runs the tests, and prints what failed and what did not run
+    words: '(what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>]'
+    replaces: ["pick the tests of a change yourself"]
+  - name: trace
+    purpose: tell what an item, a code file or a test rests on, and what a change of it touches
+    by-hand: {free: "it only reads"}
+    places:
+      shell: prints both lists
+    words: '<id>'
+    replaces: ["search the files for an ID"]
 parameters:
   - key: release.branch
     schema: 'string | *"release"'
@@ -244,7 +282,7 @@ errors:
   - id: chk-027
     name: trace.look
     description: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
-    remedy: change what the finding names; when it fits as it is, a person says se fits <id> --why "<reason>"
+    remedy: change what the finding names; when it fits as it is, se fits <id> --why "<reason>"; when a person must decide the new text, put it into an issue, then se fits <id> --issue <number>. The word of an agent waits for the yes of the person, se fits --yes
     level: error
     expects: what rests on a text was looked at after the text changed
     was: trc-002
@@ -348,7 +386,7 @@ errors:
     was: se-006
   - id: chk-042
     name: test.not-run
-    description: A check needed test results, and the tests did not run.
+    description: A check needed test results, and the tests did not run. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it.
     remedy: run se test
     level: warning
     expects: the tests run when a check needs their results
@@ -534,8 +572,8 @@ errors:
     fixed: what the command needs is not there
   - id: chk-073
     name: checks.fits.no-reason
-    description: You say that something still fits, and others need to know why.
-    remedy: add --why and the reason
+    description: Somebody says that a place still fits, and others need to know why. An agent gives each place that rests on the changed text a reason of its own.
+    remedy: add --why and the reason after each place
     level: error
     fixed: the request lacks what SE needs to do it
   - id: chk-074
@@ -728,10 +766,20 @@ errors:
     remedy: raise the version with se push --bump patch, minor or major, then release again
     level: error
     fixed: one version names one release
+  - id: chk-106
+    name: release.record
+    description: The record of each release holds what its template se-std/release allows, so that a later retro can read it.
+    remedy: correct the field that the finding names, or restore the file from Git
+    level: error
+    expects: each release record holds what its template allows
 help:
   - topic: finding
     kind: term
     text: A finding is what a check or a monitor reports - its rule, its severity, its cause, the expectation and the remedy. The severity is information, warning, error or critical.
+    see: [cfg get]
+  - topic: lsp
+    kind: topic
+    text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In an item it is offered the values that the template lists for a field. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
     see: [cfg get]
   - topic: guardrail
     kind: term
@@ -748,11 +796,12 @@ title: "Checks"
 note: "the language server is the one I/O module of Checks; the rest of Checks is pure"
 io: ["editor"]
 outside:
-  editor: {what: "the editor, through SE's language server (8b)", nodoor: "the editor talks to SE's language server, which is not built"}
+  editor: {what: "the editor, through SE's language server (8b)"}
 ports:
   findings: {port: out finding, name: findings/checks}
   open: {port: in finding, name: "findings/*"}
   faults: {port: out finding, name: findings/se}
+  shown: {port: in finding, name: "findings/*"}
   trace: {port: out trace, name: trace/current}
   results: {port: out result, name: results/tests}
   release: {port: out state, name: release/status}
@@ -783,5 +832,5 @@ owns:
   - {path: "modules.yaml", format: modules/1}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/checks, internal/release, internal/testsel, internal/land, internal/testkit, tests]
+code: [internal/checks, internal/lsp, internal/release, internal/testsel, internal/land, internal/testkit, tests]
 part: true

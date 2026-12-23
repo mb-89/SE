@@ -77,8 +77,15 @@ func TestFakeTakesCallsAtTheSameTime(t *testing.T) {
 			_, _, err = f.DefaultBranch()
 			must(err)
 		},
-		"changes":  func(int) { _, _, err := f.Uncommitted(); must(err); _, err = f.Tracked("a.md"); must(err) },
-		"unpushed": func(int) { _, err := f.Unpushed("origin/main", "main"); must(err); _, err = f.Remotes(); must(err) },
+		"changes": func(int) { _, _, err := f.Uncommitted(); must(err); _, err = f.Tracked("a.md"); must(err) },
+		"unpushed": func(int) {
+			_, err := f.Unpushed("origin/main", "main")
+			must(err)
+			_, err = f.Remotes()
+			must(err)
+			_, err = f.SameContent("main", "main")
+			must(err)
+		},
 		"show": func(int) {
 			_, err := f.Show("HEAD", "a.md")
 			must(err)

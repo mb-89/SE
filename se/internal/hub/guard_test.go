@@ -13,7 +13,7 @@ import (
 // host are gone, for then no hook can. It leaves a moment to the module host, or to a hub that hands over, and does not
 // start a hub again and again that does not stay.
 func TestTheGuardStartsAHubThatIsGone(t *testing.T) {
-	f, c := fakeMachine()
+	f, c := localMachine(t)
 	var whys []string
 	may := true
 	g := Guard{Machine: f, Clock: c, Program: func() string { return "100 1" }, Again: func(why string) (Machine, bool) { whys = append(whys, why); return f, may }}
@@ -54,7 +54,7 @@ func TestTheGuardStartsAHubThatIsGone(t *testing.T) {
 
 // A hub that takes no answer holds its lock, so another one would not start.
 func TestTheGuardLeavesAHubThatHangs(t *testing.T) {
-	f, c := fakeMachine()
+	f, c := localMachine(t)
 	if err := f.Spawn(); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func (s steps) After(d time.Duration) <-chan time.Time {
 
 // starter is a machine whose program file starts only when it is whole.
 type starter struct {
-	*Fake
+	*Local
 	whole func() bool
 	tries *int
 }
@@ -101,7 +101,7 @@ func (s starter) Spawn() error {
 	if !s.whole() {
 		return errors.New("exec format error")
 	}
-	return s.Fake.Spawn()
+	return s.Local.Spawn()
 }
 
 // A hub that left for a program file that did not start goes on until the next one stands, however long the install takes:
@@ -134,7 +134,7 @@ func TestALeavingHubBringsTheNextOne(t *testing.T) {
 		{"a person ends it", wholeAt(10*minute, "part"), 5 * time.Second, 0, false, 5*time.Second + guardPause, 0},
 		{"another program starts a hub", wholeAt(10*minute, "part"), 0, 7 * time.Second, true, 7*time.Second + guardPause, 0},
 	} {
-		f, c := fakeMachine()
+		f, c := localMachine(t)
 		begin, tries, done := c.Now(), 0, make(chan struct{})
 		now := func() time.Duration { return c.Now().Sub(begin) }
 		stood := false
@@ -154,7 +154,7 @@ func TestALeavingHubBringsTheNextOne(t *testing.T) {
 			}
 			return true
 		}
-		m := starter{Fake: f, tries: &tries, whole: func() bool {
+		m := starter{Local: f, tries: &tries, whole: func() bool {
 			return x.file(now()) == "whole" || x.what == "the same file, which a scanner holds" && now() > minute
 		}}
 		g := Guard{Machine: m, Clock: steps{c, tick}, Again: func(string) (Machine, bool) { return m, true },
@@ -168,7 +168,7 @@ func TestALeavingHubBringsTheNextOne(t *testing.T) {
 
 // While a hub stands, the guard waits for the end of its connection: it asks no clock, and nothing of the hub.
 func TestTheGuardWaitsForTheEndOfTheConnection(t *testing.T) {
-	f, c := fakeMachine()
+	f, c := localMachine(t)
 	if err := f.Spawn(); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,8 @@ func TestTheGuardWaitsForTheEndOfTheConnection(t *testing.T) {
 		t.Error("the guard waits for the clock while the hub stands")
 	}
 	close(over)
-	<-asked.after // the new connection of the fake machine does not tell its end
+	f.Kill() // its next connection ends too, and then the guard waits by the clock
+	<-asked.after
 	close(done)
 	<-end
 }

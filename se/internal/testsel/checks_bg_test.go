@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // CK3.3 L6: each look says whether the owner of the findings runs, as the project settings say; the tests follow
@@ -26,7 +26,7 @@ func TestChecksStartAtOnce(t *testing.T) {
 	b := NewBackground(x)
 	var said []bool
 	b.Checks = func(on bool) { said = append(said, on) }
-	stop, err := b.Start(fakehub.New(t, instance).Port(), nil)
+	stop, err := b.Start(hubkit.New(t, instance).Port(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

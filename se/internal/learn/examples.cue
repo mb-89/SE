@@ -69,7 +69,6 @@ package msg
 #requests: "retro/decide": {
 	commands: ["retro answer"]
 	examples: "bless decision 2": {
-		from: {story: "story-07-se-learns-from-its-own-work", line: "I answered the retro on its issue"}
 		ask: {args: issue: 41, actor: "agent", session: "s-41"}
 		answer: text: =~"Blessed"
 	}
