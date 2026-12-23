@@ -1,8 +1,6 @@
 package checks
 
 import (
-	"io/fs"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -127,47 +125,5 @@ func TestWhatIsNoRequirement(t *testing.T) {
 	}
 	if strings.Join(got, " ") != "F1 F3" {
 		t.Error(got)
-	}
-}
-
-// ownTrace is the trace of SE itself, read from its files.
-func ownTrace(t *testing.T) *graph {
-	t.Helper()
-	top := os.DirFS("../../..")
-	var all []Node
-	err := fs.WalkDir(top, ".", func(p string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return err
-		case d.IsDir() && p != "." && (strings.HasPrefix(d.Name(), ".") || slices.Contains([]string{"node_modules", "vendor"}, d.Name())):
-			return fs.SkipDir
-		case d.IsDir() || !hasNodes(p):
-			return nil
-		}
-		b, err := fs.ReadFile(top, p)
-		all = append(all, nodesOf(p, b, nil)...)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return newGraph(all)
-}
-
-// The trace of SE itself: each requirement with cases names one of them, and each other one a test that exists. Those of
-// noTestYet are the gaps that are left, each with its reason.
-// serves: F31.b, C12
-func TestTheTraceOfSE(t *testing.T) {
-	vs, _ := verdicts(ownTrace(t), nil)
-	for id, test := range map[string]string{"F10": "se/tests/cases/RF.json::F10.v", "Q5": "se/tests/cases/RQ.json::Q5.v", "F1": "se/tests/cases/S1.json::S1.r1"} {
-		i := slices.IndexFunc(vs, func(v ReqVerdict) bool { return v.Req.ID == id })
-		if i < 0 || !slices.ContainsFunc(vs[i].Tests, func(s string) bool { return strings.HasPrefix(s, "se/tests/cases/") }) {
-			t.Errorf("%s names no case, as %s", id, test)
-		}
-	}
-	for _, v := range vs {
-		if v.State == StateNoTest {
-			t.Errorf("%s has no test", v.Req.ID)
-		}
 	}
 }

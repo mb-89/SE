@@ -43,6 +43,7 @@ func (h *failingHub) Close() {}
 
 // T3 (TL1.1, F62.a): from a folder outside any project, se tool call-listener start and stop both reach their
 // built program with their arguments. The hub fails on any use, and is never used.
+// serves: F62.a
 func TestBothCommandsFromAnyFolder(t *testing.T) {
 	src := files.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
 	for _, name := range []string{"call-listener"} {
@@ -99,6 +100,7 @@ type panicHarness struct{ sio.Harness }
 // E-1 (TL1.2, card, F62.b): a side tool runs with no session and no agent. The environment names no chat, and the
 // harness and the hub fail on any use. se tool call-listener reaches its program with its arguments and passes its
 // exit code.
+// serves: F62.b
 func TestRunsWithNoSessionNoAgent(t *testing.T) {
 	src := files.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
 	_ = src.Seed("tools/call-listener/go.mod", []byte("module call-listener\n"))

@@ -440,6 +440,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 }
 
 // The verdict of a gate is the person's (F61.d): the checkpoint of an agent says that its verdict is a proposal.
+// serves: F61.d
 func TestAgentsVerdictIsAProposal(t *testing.T) {
 	for _, by := range []string{"agent", "person"} {
 		x, tree := worldWith(t, true, false)

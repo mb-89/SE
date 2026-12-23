@@ -64,6 +64,7 @@ func names(ms []retro.Missing, words ...string) bool {
 
 // F57.h, F22.e: a retro writes only its report in the local store: no tracked file changes, no commit is made and no
 // branch goes.
+// serves: F57.h
 func TestRetroChangesNothing(t *testing.T) {
 	x, tree, g, h, _ := retroWorld(t)
 	_ = g.CheckoutNew("done")
@@ -369,6 +370,7 @@ func TestRetroHidesTheHomeFolder(t *testing.T) {
 
 // Q8: no secret and no name of a person reaches the report from a shell line or from what a guard said, also where the
 // report cuts the text.
+// serves: Q8
 func TestRetroHidesSecretsBeforeItCuts(t *testing.T) {
 	x, tree, _, h, _ := retroWorld(t)
 	x.Home = "/root"

@@ -42,6 +42,7 @@ func TestGitKeepsTheStartFileExecutable(t *testing.T) {
 }
 
 // The file keeps its LF line ends on every checkout. The README names no other start file.
+// serves: C14
 func TestTheStartFileIsKept(t *testing.T) {
 	if !regexp.MustCompile(`(?m)^/` + regexp.QuoteMeta(scriptName) + `\s.*\beol=lf\b`).MatchString(read(t, ".gitattributes")) {
 		t.Errorf(".gitattributes does not keep %s at LF", scriptName)
@@ -55,6 +56,7 @@ func TestTheStartFileIsKept(t *testing.T) {
 
 // The README stays as short as the owner wrote it (Q4.a): its headings, an install line that runs as it stands, and the
 // further reading, one link a point.
+// serves: Q4.a
 func TestTheReadmeIsTheOwners(t *testing.T) {
 	const remedy = "the README is the owner's; put it into the documentation, and at most one link here"
 	text := read(t, "README.md")
@@ -77,6 +79,7 @@ func TestTheReadmeIsTheOwners(t *testing.T) {
 
 // The section runme: on a copy of SE with no build (door, SE_REAL=1): RUNME builds SE and hands over the words of the
 // README and of the help. The copy holds only the start file, se.yaml and se/. No word installs anything here.
+// serves: C14
 func TestTheSectionStartsSE(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the real build: set SE_REAL=1")
@@ -155,6 +158,49 @@ func TestTheSectionStartsSE(t *testing.T) {
 	for _, p := range []string{"runme", "se", "se-hook"} {
 		if _, err := os.Stat(filepath.Join(top, ".build", programs.Real{}.File(p))); err != nil {
 			t.Errorf("no build of %s: %v", p, err)
+		}
+	}
+}
+
+// Each address in the code that installs SE is one of an official source: SE's own repositories, or the release channel of
+// uv, which obs needs. All else comes from the package manager of the system, by the names of its packages.
+// serves: Q7
+func TestInstallSourcesAreOfficial(t *testing.T) {
+	address := regexp.MustCompile(`https?://[^\s"'\x60)<>|;]+`)
+	official := func(u string) bool {
+		return strings.HasPrefix(u, "https://github.com/mb-89/") || u == "https://astral.sh/uv/install.sh"
+	}
+	texts := map[string]string{scriptName: read(t, scriptName)}
+	for _, dir := range []string{"install", "runme", "tools"} {
+		files, err := filepath.Glob(filepath.Join("..", dir, "*.go"))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("no code in %s: %v", dir, err)
+		}
+		for _, f := range files {
+			if strings.HasSuffix(f, "_test.go") {
+				continue
+			}
+			b, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			texts[f] = string(b)
+		}
+	}
+	found := 0
+	for name, text := range texts {
+		for _, u := range address.FindAllString(text, -1) {
+			if found++; !official(u) {
+				t.Errorf("%s takes something from %s, which is no official source", name, u)
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no address found: the start file names its own source")
+	}
+	for _, l := range regexp.MustCompile(`winget install [^\n]*`).FindAllString(texts[scriptName], -1) {
+		if !strings.Contains(l, "--source winget") {
+			t.Errorf("%q takes any source of winget", l)
 		}
 	}
 }

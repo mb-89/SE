@@ -221,6 +221,7 @@ func TestGuardUnread(t *testing.T) {
 
 // Finding 6 of the wave 3 review (C29 use 7): each refusal is logged with its rule; a line that only reads the
 // settings is no refusal and logs nothing, so the retro counts no false refusal.
+// serves: F51.a
 func TestGuardLogsRefusalsWithRule(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -873,6 +874,7 @@ func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 
 // PS2.4 (F44.c): a git commit that takes a page which SE derived is refused. A page that Git does not track and that the
 // line does not add stays out of the commit, so it stops none.
+// serves: F44.c
 func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))

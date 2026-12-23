@@ -19,6 +19,7 @@ import (
 // suite in a map file system, scripted outcomes and a fake clock. No test starts a real session.
 
 // B-T1: a release asks and runs nothing without yes (F55.a).
+// serves: F55.a
 func TestAReleaseAsksAndRunsNothingWithoutYes(t *testing.T) {
 	p := newPort()
 	p.waiting()
@@ -33,6 +34,7 @@ func TestAReleaseAsksAndRunsNothingWithoutYes(t *testing.T) {
 }
 
 // B-T2: a new model starts a new baseline (F55.c): two runs with model A, then one with B.
+// serves: F55.c
 func TestANewModelStartsANewBaseline(t *testing.T) {
 	p := newPort()
 	yes := request(RunName, map[string]any{"no_ask": true})
@@ -68,6 +70,7 @@ func TestANewModelStartsANewBaseline(t *testing.T) {
 }
 
 // B-T3: the result is in the history (F55.c, IF7.b): one record with all fields of IF7.b.
+// serves: F55.c, IF7.b
 func TestTheResultIsInTheHistory(t *testing.T) {
 	p := newPort()
 	b, o, s := bench(p, "opus-4")
@@ -111,6 +114,7 @@ func TestTheResultIsInTheHistory(t *testing.T) {
 
 // B-T4: the tasks are unchanged (IF7.a): the record's suite hash is the hash of the files; a task changed during
 // the run gives a refusal and no record.
+// serves: IF7.a
 func TestTheTasksAreUnchanged(t *testing.T) {
 	s := twoTasks()
 	tasks, hash, err := LoadSuite(s)
@@ -152,6 +156,7 @@ func TestTheTasksAreUnchanged(t *testing.T) {
 
 // B-T5: both arms have the same setup (F55.b): the two session/start asks of a task differ only in se, each in its
 // own session.
+// serves: F55.b
 func TestBothArmsHaveTheSameSetup(t *testing.T) {
 	p := newPort()
 	b, o, _ := bench(p, "opus-4")
