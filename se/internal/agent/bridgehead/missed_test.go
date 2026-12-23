@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	sio "se/internal/io"
@@ -99,10 +100,11 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 		worked = append(worked, ev.Args)
 		return sio.Answer{Event: ev.Kind}
 	}
-	var logged []string // each time has its line in the log of the project
+	var mu sync.Mutex
+	var logged []string // each time has its line in the log of the project, in no order
 	b := Bridge{Env: idEnv(""), Missed: m,
 		At: func(string) (Place, bool) {
-			return Place{Hub: failing{}, Files: barWorld(), Work: work, Passed: func(n int, _ string) { logged = append(logged, fmt.Sprint(n)) }}, true
+			return Place{Hub: failing{}, Files: barWorld(), Work: work, Passed: func(n int, _ string) { mu.Lock(); defer mu.Unlock(); logged = append(logged, fmt.Sprint(n)) }}, true
 		}}
 	route := func(event, more string) {
 		got := b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","transcript_path":"/t/s-1.jsonl","hook_event_name":"`+event+`"`+more+`}`),
@@ -129,7 +131,8 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	if want := []int{1, 4, 5, 7}; !slices.Equal(told, want) {
 		t.Errorf("told %v; want %v", told, want)
 	}
-	if want := []string{"1", "3", "1", "2"}; !slices.Equal(logged, want) {
+	slices.Sort(logged)
+	if want := []string{"1", "1", "2", "3"}; !slices.Equal(logged, want) {
 		t.Errorf("in the log: %q; want %q", logged, want)
 	}
 	if want := []int64{0, 100, 180}; !slices.Equal(reads, want) {
