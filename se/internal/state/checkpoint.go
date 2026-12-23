@@ -366,12 +366,16 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	return "", "", false
 }
 
+// GateNotes is the folder of the notes that the preparation of a gate settles (PS5.3), one file per preparation.
+const GateNotes = "docs/gates/"
+
 // elementOnly says whether p is one of the element-owned files outside every step that the checkpoint of the step
-// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, .se/frozen/ and docs/decisions/. Any other
+// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, .se/frozen/, docs/gates/ and docs/decisions/. Any other
 // file outside the step's owned paths stays uncommitted, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
 	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
+		!strings.HasPrefix(p, GateNotes) && // the notes that the preparation of a gate settles (PS5.3)
 		!strings.HasPrefix(p, ".se/frozen/") && // the template versions of the documents (PS2.3)
 		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
 		return false

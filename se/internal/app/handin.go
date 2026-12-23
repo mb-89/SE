@@ -2,9 +2,11 @@ package app
 
 import (
 	"cmp"
+	"slices"
 	"strconv"
 	"strings"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -79,6 +81,13 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if !ownTerminal(x, t) {
 		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own")
 	}
+	items, err := backlogged(x)
+	if err != nil {
+		return cli.Fail(errid.StateRead, "cannot read the backlog ("+err.Error()+")", "se "+s.ID+" again")
+	}
+	for _, it := range items {
+		says += "\nin the backlog, and it stays there: " + strings.TrimSpace(it.ID+" "+it.Title) + ", " + cmp.Or(it.Reason, "no reason given")
+	}
 	if !t.Confirm(says + "\nBless this gate?") {
 		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change")
 	}
@@ -86,13 +95,17 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 }
 
 // issueOf gives the text of the issue id of the gate s, in the form "step" of the flow tool: what the reviewer says, a choice for
-// each open point that has its place.
+// each open point that has its place, and a question for each backlogged item (F53.d).
 func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 	report, err := outputOf(x, s)
 	if err != nil {
 		return "", err
 	}
 	said, _, err := wstate.Proposal(s.Holds, x.Files)
+	if err != nil {
+		return "", err
+	}
+	items, err := backlogged(x)
 	if err != nil {
 		return "", err
 	}
@@ -115,6 +128,12 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 			b.WriteString(row("CH"+strconv.Itoa(i+1), "point "+p.ID+" of the report goes to "+p.Disposition+": "+p.Point, "settle it before this gate", cmp.Or(p.Problem, p.Proposal)))
 		}
 	}
+	if len(items) > 0 {
+		b.WriteString("\n### Open points\n\n| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+		for i, it := range items {
+			b.WriteString(row("OP"+strconv.Itoa(i+1), it.ID+" "+it.Title+" is in the backlog ("+it.Path+")", cmp.Or(it.Reason, "no reason given"), "decision", "`it stays` or `into the work`", "it stays", ""))
+		}
+	}
 	b.WriteString("\nBottom line: the reviewer says " + said.Word + ". " + smallFix + "\n")
 	return b.String(), nil
 }
@@ -122,6 +141,27 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 // smallFix tells the person that a bless with changes is a bless, and a fix that the flow tool brings to another issue. It
 // stands in the bottom line, which the page shows at the top; a chapter is folded there.
 const smallFix = `A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.`
+
+// backlogged gives the items of the project that are in the backlog.
+func backlogged(x sio.IO) ([]state.Item, error) {
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return nil, err
+	}
+	dirs := []string{"docs"}
+	for _, s := range model {
+		dirs = append(dirs, s.Owns...)
+	}
+	all, err := checks.Backlog(wstate.InGit(x.VCS, x.Files), dirs)
+	seen := map[string]bool{}
+	return slices.DeleteFunc(all, func(it state.Item) bool {
+		if seen[it.Path] {
+			return true
+		}
+		seen[it.Path] = true
+		return false
+	}), err
+}
 
 // outputOf gives the text of what the step wrote.
 func outputOf(x sio.IO, s state.Step) (string, error) {

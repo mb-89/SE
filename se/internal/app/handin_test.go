@@ -27,11 +27,12 @@ uses: {
 }
 `
 
-// gates gives a project of twoGates, with the flow tool or not, and the writer of its files.
-func gates(t *testing.T, flow bool) (x sio.IO, write func(p, text string)) {
+// gates gives a project of twoGates with the open notes, with the flow tool or not, and the writer of its files.
+func gates(t *testing.T, open map[string]string, flow bool) (x sio.IO, write func(p, text string)) {
 	t.Helper()
 	x, tree := worldWith(t, true, false)
 	x.Identity = x.VCS.(*vcs.Fake)
+	localNotes(t, x, open)
 	write = func(p, text string) {
 		t.Helper()
 		if err := tree.Seed(p, []byte(text)); err != nil {
@@ -74,11 +75,15 @@ func blesses(t *testing.T, x sio.IO, gate string) {
 	}
 }
 
-// serves: F61.d
-// The text of the issue has all that the person decides on: what the reviewer says, and a choice for each open point with its place.
-// The flow tool takes it (se-flow, template step).
+// serves: F61.d, F53.d
+// The text of the issue has all that the person decides on: what the reviewer says, a choice for each open point with its place,
+// and a question for each backlogged item. The flow tool takes it (se-flow, template step).
 func TestTheIssueOfAGate(t *testing.T) {
-	x, write := gates(t, true)
+	x, write := gates(t, nil, true)
+	write("docs/f12.md", "---\nid: F12\ntitle: Cold start\nstate: backlogged\nreason: no customer asks\n---\nIt starts below zero.\n")
+	if _, err := x.VCS.Commit("items", nil, []string{"docs/f12.md"}); err != nil {
+		t.Fatal(err)
+	}
 	write("ch5/a/a.md", "the text of the chapter")
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
@@ -92,7 +97,7 @@ func TestTheIssueOfAGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the reviewer says passed; the report is in ch5/gate/ |",
-		`| CH1 | point OP1 of the report goes to chapter 6: who pays \| when? | settle it before this gate |`,
+		`| CH1 | point OP1 of the report goes to chapter 6: who pays \| when? | settle it before this gate |`, "| OP1 | F12 Cold start is in the backlog (docs/f12.md) | no customer asks | decision | `it stays` or `into the work` | it stays |  |",
 		"Bottom line: the reviewer says passed. A small fix can wait: bless with the line \"forward to #12: the fix\""} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
@@ -117,7 +122,7 @@ func TestTheIssueOfAGate(t *testing.T) {
 // Without the flow tool there is no issue: the person answers y in a terminal of their own, and the commit says who and when. An
 // agent, a person inside a session, a pipe, a no and a Git with no name pass nothing. A later change opens the gate again.
 func TestAGateWithoutIssues(t *testing.T) {
-	x, write := gates(t, false)
+	x, write := gates(t, nil, false)
 	p, g := programs.NewFake(), x.VCS.(*vcs.Fake)
 	x.Programs = p
 	if err := g.SetIdentity("Kim Lee", "kim@example.com"); err != nil {
@@ -149,7 +154,8 @@ func TestAGateWithoutIssues(t *testing.T) {
 	ends(t, x, "y\n", "gate-5", "the reviewer says passed")
 	gate("a pipe", "open")
 	p.Headless = false
-	ends(t, x, "n\n", "gate-5", "no bless: gate-5 waits")
+	write("docs/f12.md", "---\nid: F12\ntitle: Cold start\nstate: backlogged\n---\nIt starts below zero.\n")
+	ends(t, x, "n\n", "gate-5", "in the backlog, and it stays there: F12 Cold start, no reason given\nBless this gate? [y/N] no bless: gate-5 waits")
 	gate("a no", "open")
 	g.NoIdentity()
 	if code, _, errs := run(x, "y\n", "gate-5"); code != 2 || !strings.Contains(errs, "Git has no name of you") {
