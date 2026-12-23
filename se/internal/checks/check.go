@@ -538,6 +538,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.FormatMissing), reads: func(p string) bool { return formatOf(formats, p) != "" },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
 		{id: string(errid.FileForm), reads: isText, find: otherForm, places: byFile},
+		{id: string(errid.LanguageNew), reads: func(p string) bool { return languageOf(p) != "" }, find: newLanguage, places: byFile},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
 		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
