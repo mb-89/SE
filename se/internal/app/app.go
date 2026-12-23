@@ -476,13 +476,7 @@ type Desk struct{ kept testsel.Kept }
 func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	x = WithCalls(x)
 	out := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
-	switch ev.Kind {
-	case "post-tool":
-	case "session-start":
-		if line := step.SizeNote(x); line != "" { // for the person, and the agent knows it too
-			out.Notice, out.Context = strings.TrimPrefix(out.Notice+"\n"+line, "\n"), strings.TrimPrefix(out.Context+"\n"+line, "\n")
-		}
-	default:
+	if ev.Kind != "post-tool" && ev.Kind != "session-start" {
 		out.Notice, out.Context = strings.Trim(out.Notice+"\n"+out.Context, "\n"), ""
 	}
 	return out

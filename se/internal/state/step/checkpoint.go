@@ -143,16 +143,13 @@ func says(x sio.IO, step state.Step) *cli.Answer {
 		missing = append(missing, points...)
 	}
 	if err != nil {
-		a := cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
-		return &a
+		return no(cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again"))
 	}
 	if len(missing) == 0 {
 		return nil
 	}
-	a := cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+strings.Join(missing, "; "),
-		"write what is missing, then se "+step.ID)
-
-	return &a
+	return no(cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+strings.Join(missing, "; "),
+		"write what is missing, then se "+step.ID))
 }
 
 // testLines is how many lines of a test run's output an answer shows.
@@ -162,8 +159,7 @@ const testLines = 12
 // build must pass. It gives the trailer that records the run, or the refusal.
 func runTests(x sio.IO, step state.Step) (sio.Trailers, *cli.Answer) {
 	refuse := func(cause, remedy string) (sio.Trailers, *cli.Answer) {
-		a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
-		return nil, &a
+		return nil, no(cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID))
 	}
 	want, command, err := wstate.TestCommand(step.Holds, x.Files)
 	switch {
@@ -285,7 +281,7 @@ func trailers(x sio.IO, model []state.Step, s state.Step) (sio.Trailers, error) 
 // stepFor is the start of a checkpoint of the step id (C02): in an SE project, on a work branch, a step of the
 // process model. It gives the model and the step, or the answer to return; again names the command to type again.
 func stepFor(x sio.IO, id, again string) ([]state.Step, state.Step, *cli.Answer) {
-	refuse := func(a cli.Answer) ([]state.Step, state.Step, *cli.Answer) { return nil, state.Step{}, &a }
+	refuse := func(a cli.Answer) ([]state.Step, state.Step, *cli.Answer) { return nil, state.Step{}, no(a) }
 	if state.Mode(x) != "SE" {
 		return refuse(state.Foreign(x, "SE does not commit here", "commit with git"))
 	}
@@ -387,3 +383,6 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	}
 	return cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id))
 }
+
+// no gives the refusal of a part of a command, where nil says that the part has nothing against it.
+func no(a cli.Answer) *cli.Answer { return &a }

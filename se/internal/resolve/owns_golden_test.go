@@ -53,7 +53,6 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 		"docs/manifest.md":   "work",                              // the list of the documents (Story 8)
 		".se/scratch/":       "learn",                             // the one-off scripts of a session (F54.e)
 		"docs/scripts/":      "learn",                             // and where they are kept
-		".se/size.said.txt":  "work",                              // SE told the project's size
 		"skills/.gitkeep":    "process",                           // the folder of a module's skills (PS6.1)
 		".githooks/pre-push": "process", ".gitattributes": "work", // the hook of a push by hand (PS3.3)
 		"review/":      "pages",   // the files of the pages (PG2.3)
@@ -67,7 +66,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 	if !reflect.DeepEqual(got.Owners, want) {
 		t.Errorf("owners\n got  %v\n want %v", got.Owners, want)
 	}
-	old.Local = append(old.Local, ".se/ids.local", ".se/issues/", ".se/modules/", ".se/settled/", ".se/size.said.txt", ".se/scratch/")
+	old.Local = append(old.Local, ".se/ids.local", ".se/issues/", ".se/modules/", ".se/settled/", ".se/scratch/")
 	old.Formats["docs/scripts/"] = "scripts/1"
 	slices.Sort(old.Local)
 	if !slices.Equal(got.Local, old.Local) {

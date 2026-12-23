@@ -519,7 +519,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 }
 
 // A project that worked in the full process before there were sizes sets none: its commits say it, so it does not start
-// again at the first step of the small one. The first start says so once, with the name of the setting.
+// again at the first step of the small one.
 func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
 	for _, c := range []struct{ name, step, output, yaml, want string }{
 		{"a step of the full process", "6.4", "ch6/work-packages/a.md", "project: {}\n", process.Full},
@@ -538,18 +538,6 @@ func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
 			st, err := state.ReadStatus(x)
 			if err != nil || st.Size != c.want || (len(st.Model) > 50) != (c.want == process.Full) {
 				t.Errorf("size %q with %d steps, %v; want %s", st.Size, len(st.Model), err, c.want)
-			}
-			said := 0
-			for range 2 {
-				a := new(Desk).Answer(x, sio.Event{Kind: "session-start", Dialect: "claude", Chat: "c1", Raw: []byte(`{"source":"startup"}`)})
-				if n := strings.Count(a.Notice, process.SizeKey); n != strings.Count(a.Context, process.SizeKey) {
-					t.Errorf("the person reads %q, the agent %q", a.Notice, a.Context)
-				} else {
-					said += n
-				}
-			}
-			if want := map[string]int{process.Full: 1}[c.want]; said != want {
-				t.Errorf("two starts say it %d times; want %d", said, want)
 			}
 		})
 	}

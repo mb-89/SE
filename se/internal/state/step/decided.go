@@ -89,14 +89,12 @@ func decidedThis(x sio.IO, s state.Step) (bool, error) {
 func yes(s state.Step, with Ending) *cli.Answer {
 	switch {
 	case s.End != process.EndYes && len(with.Said) > 0:
-		a := cli.Refuse(errid.CliUsage, "step "+s.ID+" does not end with a yes in the chat; nothing committed", "se "+s.ID)
-		return &a
+		return no(cli.Refuse(errid.CliUsage, "step "+s.ID+" does not end with a yes in the chat; nothing committed", "se "+s.ID))
 	case s.End != process.EndYes, with.Own, len(with.Said) > 0:
 		return nil
 	}
-	a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" waits for the yes of the person; nothing committed",
-		"show them the output and name what they decide; then "+state.YesForm(s))
-	return &a
+	return no(cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" waits for the yes of the person; nothing committed",
+		"show them the output and name what they decide; then "+state.YesForm(s)))
 }
 
 // decide adds the decisions to the file of the step and gives its path; "" for a step that the person does not end. undo puts the
