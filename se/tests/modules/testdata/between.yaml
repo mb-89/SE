@@ -1,0 +1,114 @@
+# The packages of other modules that the code of each module of SE imports today. A module moves to a folder that builds
+# alone (MOD2 #2863) once it has none: what it needs of another module it asks over the hub, and what is no behaviour goes
+# to the kit (se/internal/module, msg, io). TestTheImportsBetweenModulesOnlyShrink holds the list to the code.
+
+# The number of them. It only goes down.
+most: 93
+
+imports:
+  agent:
+    - internal/cli
+    - internal/guard
+    - internal/install
+    - internal/learn
+    - internal/process/guards/line
+    - internal/settings
+    - internal/state
+    - internal/work
+    - internal/work/state
+  benchmark:
+    - internal/agent/bridgehead
+    - internal/log
+    - internal/settings
+  checks:
+    - internal/agent/bridgehead
+    - internal/app
+    - internal/cli
+    - internal/guard
+    - internal/items
+    - internal/learn
+    - internal/log
+    - internal/pages/frame
+    - internal/process/guards/line
+    - internal/process/part
+    - internal/settings
+    - internal/state
+    - internal/templates
+    - internal/vc
+    - internal/work/state
+  help:
+    - internal/cli
+    - internal/settings
+    - internal/templates
+  install:
+    - internal/agent/plugin
+    - internal/agent/statusbar
+    - internal/app
+    - internal/cli
+  items:
+    - internal/sedoc
+    - internal/templates
+    - internal/vc
+    - std
+  learn:
+    - internal/cli
+    - internal/install
+    - internal/private
+  pages:
+    - internal/issues
+    - internal/items
+  process:
+    - internal/checks
+    - internal/cli
+    - internal/land
+    - internal/release
+    - internal/settings
+    - internal/state
+    - internal/testsel
+    - internal/vc
+    - internal/work/state
+  sedoc:
+    - internal/process
+    - internal/settings
+    - process/templates
+  settings:
+    - internal/cli
+    - internal/install
+    - internal/items/filter
+    - internal/learn
+    - internal/process
+    - internal/process/foreign
+    - internal/templates
+    - internal/vc
+    - internal/work/state
+  shell:
+    - internal/agent/part
+    - internal/checks
+    - internal/delegate
+    - internal/guidance
+    - internal/help
+    - internal/install
+    - internal/items
+    - internal/items/filter
+    - internal/land
+    - internal/learn
+    - internal/log
+    - internal/mcp
+    - internal/pages
+    - internal/pages/data
+    - internal/process
+    - internal/process/part
+    - internal/release
+    - internal/sedoc
+    - internal/settings
+    - internal/state
+    - internal/testsel
+    - internal/testsel/part
+    - internal/vc
+    - internal/work
+    - internal/work/state
+  work:
+    - internal/checks
+    - internal/process
+    - internal/state
+    - internal/vc

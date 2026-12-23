@@ -19,10 +19,6 @@ import (
 	"se/internal/work"
 )
 
-// hostCommand is the command of the module host: `se modules <module>...` runs the parts of the modules named
-// (MOD1.9.2 P2). The hub starts it; it is no tool of the registry.
-const hostCommand = "modules"
-
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name. door is the socket
 // of the local door that the hub holds.
 func hostParts(door *localdoor.Socket) map[string]module.Part {

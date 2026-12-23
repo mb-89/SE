@@ -77,7 +77,7 @@ func TestRealProgramStarts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	se := real.Build(t, bin, "se", "se/cmd/se")
+	se := real.BuildSE(t, bin)
 	real.Build(t, bin, "se-hook", "se/cmd/se-hook")
 	env := slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")

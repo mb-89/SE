@@ -495,7 +495,7 @@ type Releases interface {
 	SE() ([]string, error)
 	// Package gives the newest version of the package on offer: the version an SE release requires.
 	Package(name string) (string, error)
-	// Program gives a program of the release on offer: se (CR-13 #812) or se-hook (AB1.2).
+	// Program gives a program of the release on offer: se (CR-13 #812), se-hub (MOD2) or se-hook (AB1.2).
 	Program(name string) ([]byte, error)
 }
 

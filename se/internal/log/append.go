@@ -43,11 +43,6 @@ func OpenStream(conn hub.Conn, workspace string) (hub.Stream, error) {
 	return conn.Stream(StreamName(workspace), []string{"log.>"}, hub.StreamLimits{MaxBytes: StreamLimit})
 }
 
-// OpenNotes opens the notes bucket of workspace on the connection conn, or makes it: on disk (LOG1.4 L4).
-func OpenNotes(conn hub.Conn, workspace string) (hub.Bucket, error) {
-	return conn.Bucket(NotesBucket(workspace), hub.File)
-}
-
 // flat keeps one entry on one line: a tab or a line break in a field is written as its escape (ported from
 // learn/oplog.go, op-log/1). A backslash is escaped too, so a read gives back the text it was given (LOG1.2).
 var flat = strings.NewReplacer(`\`, `\\`, "\t", `\t`, "\n", `\n`, "\r", `\r`)
