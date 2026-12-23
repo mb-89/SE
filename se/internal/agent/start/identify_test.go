@@ -222,6 +222,18 @@ func TestTheBarIsTheSignOfSEAsStory1Says(t *testing.T) {
 	}
 }
 
+// Q4.b: the first session opens in the folder where the person typed the install line, mostly the home folder. It is no
+// repository and it is not empty: the walk of the newcomer got a loose script there, and no project.
+func TestTheHomeFolderIsAPlaceForANewProject(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "A folder in no Git repository, such as the home folder, counts as an empty folder, also with files in it") {
+		t.Error("the agent file does not say what a task in the home folder is")
+	}
+}
+
 // F8.h, story 3: SE gets to the point. The person reads the point first, then what they need to act on it.
 func TestTheAgentLeadsWithThePoint(t *testing.T) {
 	b, err := os.ReadFile("../agents/se.md")

@@ -14,10 +14,10 @@ This page is for a developer who is new to SE: first a running session, then two
 1. **What you need.** Git, and Claude Code with an account that works. The setup installs what else SE needs.
 2. **Install SE.** Copy the line under "Install" on [the front page](../README.md) into your shell. The first time takes some
    minutes. You see "installed for claude", and your agent opens with SE's line at the bottom of the screen. If it does not
-   open, type `claude --agent se`.
+   open, type `claude --agent se:se`.
 3. **Say what you want to build,** in your own words. SE asks you something, or proposes a name and the next step. On your yes
    it makes the project in a folder of its own.
-4. **Come back later.** Go into the folder of the project and type `claude`.
+4. **Come back later.** Go into the folder of the project and type `claude`. From then on SE's line shows the step you are at.
 
 You are there when your agent is open, SE's line is at the bottom, and SE has proposed or asked for the next step.
 
