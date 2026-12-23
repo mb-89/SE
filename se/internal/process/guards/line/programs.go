@@ -17,6 +17,7 @@ type effect struct {
 	writes []string    // the files it writes or removes
 	trees  []tree      // the folders it may empty
 	links  [][2]string // each link it makes and the file it leads to
+	gone   []string    // the files of writes that it takes away: removed, or moved to another name
 }
 
 // effects gives what the simple command args does to files.
@@ -37,7 +38,7 @@ func effects(args []string) effect {
 	case "tee", "truncate", "touch", "mkdir", "rmdir", "shred":
 		ef.writes = c.plain
 	case "rm":
-		ef.writes, ef.trees = c.plain, folders(nil, false, c.plain...)
+		ef.writes, ef.trees, ef.gone = c.plain, folders(nil, false, c.plain...), c.plain
 	case "chmod", "chown", "chgrp":
 		if len(c.plain) > 0 {
 			ef.writes = c.plain[1:] // the mode or the owner
@@ -101,7 +102,7 @@ func copied(prog string, c command) effect {
 	}
 	switch prog {
 	case "mv":
-		ef.writes, ef.trees = append(ef.writes, sources...), folders(nil, false, sources...)
+		ef.writes, ef.trees, ef.gone = append(ef.writes, sources...), folders(nil, false, sources...), sources
 	case "rsync":
 		if c.has("remove-source-files") {
 			ef.trees = folders(nil, false, sources...)

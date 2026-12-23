@@ -12,7 +12,7 @@ import (
 )
 
 // notKnown is the need of an answer when SE has no queue.
-const notKnown = "need: not known: SE has no queue of se-flow for this repository"
+const notKnown = "need: none known, for this repository has no cards of se-flow"
 
 // packages gives the value work/packages with one package for each state, WP-1 first.
 func packages(states ...string) sio.Value {

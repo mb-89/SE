@@ -1483,7 +1483,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   and then somebody will have to fix this. Not grandfathering in." And: "the worker just can't send something back
   that hasn't the right shape. This shouldn't happen."
 - **Plan:** CP1.3 adds the problem and the writer check. CS1 brings every existing card into shape.
-- **Applies to:** DEC-U50, DEC-U52, DEC-U66, the cockpit, every writer of issues, the worker brief.
+- **Applies to:** DEC-U50, DEC-U52, DEC-U66, CP1 (the cockpit), every writer of issues, the worker brief.
 
 ### DEC-U69 The cockpit's queue heads carry numbers only
 
@@ -1731,7 +1731,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, at CP1.7: "we don't need to call something accepted and the other thing blessed. Just call
   them all blessed." At the bless: "It's sufficient if it doesn't have to rewrite old stuff... just from now on, use
   bless."
-- **Applies to:** the cockpit, `check.cjs`, `tools/cards.py`, SE's issue writer, the design output check, the worker
+- **Applies to:** CP1 (the cockpit), `check.cjs`, `tools/cards.py`, SE's issue writer, the design output check, the worker
   brief, `HANDOVER.md`, the integrator.
 
 ### DEC-U90 SE serves no page

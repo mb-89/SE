@@ -23,8 +23,8 @@ const docsDir = "docs/"
 // listed is a line of the manifest that lists a document.
 var listed = regexp.MustCompile(`^\s*- \[\[([^\]|#]+)`)
 
-// bare is a line as SE writes it, now or before: it holds no word of the person.
-var bare = regexp.MustCompile(`^- \[\[[^\]]*\]\]( \(\[[^\]]*\]\(\S*\)\))?$`)
+// bare is a line as SE writes it, now or before, with the title behind the bar: it holds no word of the person.
+var bare = regexp.MustCompile(`^- \[\[[^\]|]*\|[^\]]*\]\]( \(\[[^\]]*\]\(\S*\)\))?$`)
 
 // list writes the manifest anew at the end of the step, when the step has a document in docs/, and gives its path; "" when
 // there is nothing to change. A line of the person stays; a document that is not listed comes at the end, those of the
@@ -71,9 +71,13 @@ func list(x sio.IO, model []Step, step Step, later []string) (string, error) {
 	}
 	eol := keep.EOL(string(old))
 	var out []string
+	fence := false // in a block of code, which shows a list and is none
 	for _, line := range strings.SplitAfter(string(old), "\n") {
 		l := strings.TrimRight(line, "\r\n")
-		if m := listed.FindStringSubmatch(l); m != nil {
+		if strings.HasPrefix(strings.TrimSpace(l), "```") {
+			fence = !fence
+		}
+		if m := listed.FindStringSubmatch(l); m != nil && !fence {
 			if _, there := docs[m[1]]; !there && !strings.Contains(m[1], "/") && bare.MatchString(l) {
 				continue
 			}

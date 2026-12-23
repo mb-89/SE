@@ -12,12 +12,16 @@ import (
 // folder ends in "/"), with the rule and the cause and the remedy of its verdict.
 type Entry struct {
 	Rule, Match, Cause, Remedy string
-	Hint                       string // what the remedy says beside: how to write the line plainly
+	// Path is the file that a write names, relative to the repository. Line is the git command that writes the branch or
+	// the tag of the match. "" for any other entry.
+	Path, Line string
+	Edits      bool   // a path that is guarded against an edit alone (resolve.Pattern)
+	Hint       string // what the remedy says beside: how to write the line plainly
 }
 
 // At gives the entry of a guarded path for a write to the path p that it names.
 func (e Entry) At(p string) Entry {
-	e.Cause = "a write to " + p + ": " + e.Cause
+	e.Cause, e.Path = "a write to "+p+": "+e.Cause, p
 	return e
 }
 
@@ -33,6 +37,7 @@ type Hit struct {
 	made   []string
 	on     string
 	moved  bool
+	Taken  string // the path that the command takes away, with the guarded path in it; "": it writes the guarded path
 }
 
 // The placeholders of a match for the branches a git command writes: the dev branch (the default branch) and the

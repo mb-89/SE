@@ -65,7 +65,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		}
 		return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
 	}
-	if a := says(x, step); a != nil {
+	if a := says(x, model, step); a != nil {
 		return *a
 	}
 	if a := lead(x, step); a != nil {
@@ -159,12 +159,17 @@ func notMine(model []Step, left []string) string {
 
 // says refuses the end of a step whose output does not say what the step must hold: the refusal names each thing that
 // is missing. nil: the output says it.
-func says(x sio.IO, step Step) *cli.Answer {
+func says(x sio.IO, model []Step, step Step) *cli.Answer {
 	missing, err := wstate.Missing(step.Holds, x.Files)
 	if err == nil {
 		var points []string
 		points, err = wstate.PointFaults(step.Holds, x.Files)
 		missing = append(missing, points...)
+	}
+	if err == nil {
+		var left []string
+		left, err = dropped(x, model, step)
+		missing = append(missing, left...)
 	}
 	if err != nil {
 		a := cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
@@ -214,7 +219,7 @@ func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
 		return refuse("the tests fail: "+command+tail, "repair the code")
 	case want == "fail" && r.Exit == 0:
 		if st, err := ReadStatus(x); err == nil && st.Inputs[step.ID] != "" { // red before: the code is there now
-			return append(trailer, sio.Trailer{Key: "SE-Reason", Value: "the tests changed after the build and pass"}), nil
+			return append(trailer, sio.Trailer{Key: trailerReason, Value: "the tests changed after the build and pass"}), nil
 		}
 		return refuse("the tests pass before the build, so they show nothing: "+command,
 			"make each test check what the program does, with no code in place of the build")
@@ -265,7 +270,7 @@ func after(x sio.IO) []string {
 		out = append(out, g)
 	}
 	if st.Next == nil {
-		return append(out, "every step is green: the work is done"+changeLine(st))
+		return append(out, "every step is green: the work is done", shipLine+changeLine(st))
 	}
 	if w := st.Waits[st.Next.ID]; w != "" {
 		return append(out, "next: "+st.Next.Label()+": "+w)
@@ -275,6 +280,9 @@ func after(x sio.IO) []string {
 	}
 	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID+WithYou(*st.Next)), HoldLines(*st.Next)...)
 }
+
+// shipLine says how finished work leaves the machine.
+const shipLine = "to bring it to the others: se push; to make a version of it, with the yes of the person in a terminal: se release"
 
 // changeLine says where a change of finished work comes in: at the first step it touches.
 func changeLine(st Status) string {
@@ -428,8 +436,12 @@ func elementOnly(model []Step, p string) bool {
 	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })
 }
 
-// Step is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
-// removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there.
+// trailerReason holds why a person or an agent set something by hand.
+const trailerReason = "SE-Reason"
+
+// StepCmd is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
+// removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there. It gives no word of
+// the person: it takes no gate, and a step with their yes only while its output is the one that they said yes to.
 func StepCmd(x sio.IO, args []string) cli.Answer {
 	if len(args) != 4 || args[0] != "done" || args[2] != "--reason" || strings.TrimSpace(args[3]) == "" {
 		return cli.Refuse(errid.CliUsage, "se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
@@ -439,7 +451,10 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if refused != nil {
 		return *refused
 	}
-	if a := says(x, step); a != nil {
+	if step.Judged() {
+		return cli.Refuse(errid.ProcessPersonOnly, "only the person passes "+id+"; nothing committed", "se "+id+": it says what the gate waits for")
+	}
+	if a := says(x, model, step); a != nil {
 		return *a
 	}
 	if want, _, err := wstate.TestCommand(step.Holds, x.Files); err != nil || want == "pass" { // the word of a person makes no test green
@@ -456,7 +471,11 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}
 	if step.End == process.EndYes {
-		if ds, err := Decided(x, step); err != nil || len(ds) == 0 {
+		ok, err := decidedThis(x, step)
+		if err != nil {
+			return cli.Fail(errid.StateRead, "cannot read what the person decided with step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+		}
+		if !ok {
 			return *yes(step, Ending{})
 		}
 	}
@@ -464,7 +483,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the files of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(ts, sio.Trailer{Key: "SE-Reason", Value: args[3]}))
+	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(ts, sio.Trailer{Key: trailerReason, Value: args[3]}))
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}

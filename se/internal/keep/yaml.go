@@ -21,6 +21,13 @@ func YAML(old []byte, to *yaml.Node) ([]byte, error) {
 	if to.Kind == yaml.DocumentNode {
 		to = to.Content[0]
 	}
+	if rest, ok := bytes.CutPrefix(old, []byte(BOM)); ok {
+		b, err := YAML(rest, to)
+		if err != nil {
+			return nil, err
+		}
+		return append([]byte(BOM), b...), nil
+	}
 	want, err := canon(to)
 	if err != nil {
 		return nil, err
@@ -206,6 +213,8 @@ func (t *text) block(lines []string, at int, n, to *yaml.Node) ([]string, error)
 		}
 		end := t.end(at+e.from, at+e.to, e.val) - at
 		switch w := was[i]; {
+		case w == nil && e.key != nil && e.key.Tag == "!!merge": // it gives values that stand elsewhere: nobody asked to take it out
+			return nil, Lost{Lines: []Line{numbered(at+e.from, t.lines[at+e.from])}, Cause: "the change is one of values that this line takes from another place"}
 		case w == nil: // gone
 			t.touch(at+e.from, at+end)
 			out = append(out, t.left(at+e.from, at+end, col)...)
@@ -266,7 +275,7 @@ func (t *text) entries(lines []string, at int, n *yaml.Node) (es []entry, col in
 				return nil, 0, no(0)
 			}
 			lead := cut(lines[l], col)
-			if k.Kind != yaml.ScalarNode || k.Tag == "!!merge" || k.Anchor != "" || k.Column-1 != col || i > 0 && strings.TrimSpace(lead) != "" ||
+			if k.Kind != yaml.ScalarNode || k.Anchor != "" || k.Column-1 != col || i > 0 && strings.TrimSpace(lead) != "" ||
 				strings.Trim(lead, " \t-") != "" || len(es) > 0 && l <= es[len(es)-1].from {
 				return nil, 0, no(l)
 			}

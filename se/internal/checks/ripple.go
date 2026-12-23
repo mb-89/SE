@@ -414,10 +414,11 @@ func (h *past) step(g *graph, on, from int, done map[int]bool) (open []Look, fit
 		}
 	}
 	switch {
-	case !tested || kept && !followed:
-		open = append(open, code...)
-	case !followed:
+	case followed:
+	case len(tests) > 0: // the word about one test says nothing of the others
 		open = append(open, tests...)
+	case !tested || kept:
+		open = append(open, code...)
 	}
 	return open, fit, nil
 }
@@ -597,7 +598,7 @@ func (h *past) said(at, on Node, n int) (lookSaid, error) {
 			if w.what == "" {
 				continue
 			}
-			if c.Trailers.Get(SaidBy) != "agent" {
+			if c.Trailers.Get(SaidBy) == "person" { // only a record that says so is the person's
 				return w, nil
 			}
 			if agents.what == "" {
