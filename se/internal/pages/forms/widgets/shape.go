@@ -162,7 +162,9 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 		n.unfit = n.has && !isList
 		entry := func(i any) *node {
 			e := r.node(append(slices.Clone(p), i), "", v.LookupPath(cue.MakePath(cue.AnyIndex)))
-			e.Help = ""
+			if e.Help = ""; e.Kind == Nothing { // its options come from an empty part of the document
+				e.Kind, e.kind = Choice, Choice
+			}
 			return e
 		}
 		for i := range list {
@@ -351,13 +353,13 @@ func kindOf(v cue.Value) (Kind, []any) {
 		return Group, nil
 	case cue.ListKind:
 		e := v.LookupPath(cue.MakePath(cue.AnyIndex))
-		if !e.Exists() {
-			return Nothing, nil
-		}
 		switch k, _ := kindOf(e); k {
 		case Group:
 			return Items, nil
 		case List, Items, Nothing:
+			if f, _ := v.Source().(ast.Node); f != nil && picks(valueOf(f)) {
+				return List, nil
+			}
 			return Nothing, nil
 		}
 		return List, nil
@@ -371,6 +373,28 @@ func open(v cue.Value) bool {
 	const name = "\x00"
 	odd := v.Context().CompileString("{\"\\u0000\": _}")
 	return v.Unify(odd).Validate() == nil && v.Allows(cue.Str(name))
+}
+
+// picks says whether the list that n writes takes its entries from other fields: [...or(x)].
+func picks(n ast.Node) bool {
+	switch x := n.(type) {
+	case *ast.BinaryExpr:
+		return picks(x.X) || picks(x.Y)
+	case *ast.ListLit:
+		return slices.ContainsFunc(x.Elts, func(e ast.Expr) bool {
+			l, ok := e.(*ast.Ellipsis)
+			if !ok {
+				return false
+			}
+			c, ok := l.Type.(*ast.CallExpr)
+			if !ok {
+				return false
+			}
+			f, ok := c.Fun.(*ast.Ident)
+			return ok && f.Name == "or"
+		})
+	}
+	return false
 }
 
 // valueOf gives the expression of a field, or n itself.

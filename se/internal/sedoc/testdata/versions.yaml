@@ -1,5 +1,6 @@
 # Each version of each template of se-std, with the hash of its files (TestAChangedTemplateHasANewVersion).
 # A row never changes: a changed template gets a new version.
+se-std/form@1.0.0: d69d98cda45dd70a
 se-std/item/card@1.0.0: 5ee55bf80871484c
 se-std/item@1.0.0: fb99e6f71fff31d2
 se-std/pugh@1.0.0: 01c18c3b4a5efbec

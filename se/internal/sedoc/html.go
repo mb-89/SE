@@ -26,7 +26,8 @@ func (t *Template) Render(d Doc) ([]byte, []Coverage, error) {
 
 // htmlAdapter is the HTML adapter: the layout vocabulary natively, the field table, and one standalone page.
 func htmlAdapter() *Adapter {
-	return &Adapter{Native: map[string]Draw{"se-std/structure/*": drawStructure}, Table: htmlTable, Page: htmlPage}
+	return &Adapter{Native: map[string]Draw{"se-std/structure/*": drawStructure, "se-std/form": drawForm, "se-std/form/context": drawContext,
+		"se-std/form/applicability-matrix": drawApplies, "se-std/form/options": drawOptions}, Table: htmlTable, Page: htmlPage}
 }
 
 // htmlPage writes the page: metas, inline CSS with the tokens, the body, the coverage report in the footer, and the
@@ -77,6 +78,27 @@ table.pugh-matrix th:first-child, table.pugh-matrix td:first-child { text-align:
 table.se-fields { border-collapse: collapse; margin: var(--size-space) 0; }
 table.se-fields td, table.se-fields th { border: 1px solid var(--color-border); padding: 0.25rem 0.5rem; text-align: left; }
 footer.se-coverage { margin-top: 2rem; color: var(--color-muted); font-size: 0.875rem; }
+dl.se-form { display: grid; grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr); gap: 0.375rem 1.25rem; }
+dl.se-form dd { margin: 0; color: var(--color-text); overflow-wrap: anywhere; }
+table.se-form { border-collapse: collapse; margin: var(--size-space) auto; overflow-wrap: break-word; }
+.se-form ul { margin: 0; padding-left: 1.125rem; }
+.se-form th, .se-form td { border: 1px solid var(--color-border); padding: 0.375rem 0.625rem; text-align: left; vertical-align: top; }
+.se-form th { background: var(--color-surface); }
+table.se-grid { border-collapse: collapse; margin: var(--size-space) auto; }
+.se-grid th, .se-grid td { border: 1px solid var(--color-border); padding: 0.25rem 0.375rem; vertical-align: top; }
+.se-marks td + td { text-align: center; color: var(--color-accent); }
+.se-key { text-align: center; color: var(--color-muted); font-size: 0.875rem; } .se-grid small { color: var(--color-muted); font-size: 0.875rem; }
+svg.se-picture { display: block; width: 100%; max-width: 30rem; margin: var(--size-space) auto; }
+.se-picture rect { fill: var(--color-background); stroke: var(--color-muted); } .se-picture .se-us { fill: var(--color-surface); stroke: var(--color-accent); }
+.se-picture path { stroke: var(--color-muted); fill: none; } .se-picture marker path { fill: var(--color-muted); }
+.se-picture text { font: 14px var(--font-body); text-anchor: middle; fill: var(--color-text); }
+@media (max-width: 45rem) {
+  .se-form thead, .se-form .se-none { display: none; }
+  table.se-form, .se-form tbody, .se-form tr { display: block; }
+  .se-form tr { border: 1px solid var(--color-border); border-radius: var(--size-radius); padding: var(--size-space); margin: 0 0 var(--size-space); }
+  .se-form td { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0.5rem; border: 0; overflow-wrap: anywhere; padding: 0.125rem 0; }
+  .se-form td::before { content: attr(data-label); color: var(--color-muted); }
+}
 dt { font-weight: 600; } dd { margin: 0 0 var(--size-space) 1rem; color: var(--color-muted); }
 `
 

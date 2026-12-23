@@ -131,6 +131,8 @@ const (
 	DocPullPushonly known = "doc-116"
 	// DocRefused: The document does not say everything that its form asks for, or says it in a wrong way.
 	DocRefused known = "doc-105"
+	// DocRule: Each field of the document is right, but two of them do not fit together.
+	DocRule known = "doc-120"
 	// DocState: The state of a document is draft or complete.
 	DocState known = "doc-104"
 	// DocTemplate: SE cannot use the form that the document names.
@@ -901,6 +903,7 @@ func Rules() []Entry {
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
 		{ID: DocState, Name: "doc.state", Level: "error"},
+		{ID: DocRule, Name: "doc.rule", Level: "error"},
 		{ID: HubPartPanic, Name: "hub.part.panic", Level: "critical"},
 		{ID: HubPartStuck, Name: "hub.part.stuck", Level: "critical"},
 		{ID: HubModuleDown, Name: "hub.module.down", Level: "critical"},

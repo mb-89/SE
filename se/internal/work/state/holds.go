@@ -238,7 +238,11 @@ func textOf(f sio.Files, p string) (string, error) {
 		if slices.Contains(b, 0) {
 			return "", nil // no text
 		}
-		return strings.ReplaceAll(string(b), "\r\n", "\n"), nil
+		text := strings.ReplaceAll(string(b), "\r\n", "\n")
+		if form, ok := formText(text); ok {
+			return form, nil
+		}
+		return text, nil
 	}
 	names, lerr := f.List(strings.TrimSuffix(p, "/"))
 	if lerr != nil {

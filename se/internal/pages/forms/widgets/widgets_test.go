@@ -55,8 +55,11 @@ func shipped(t *testing.T) map[string]example {
 				decls = append(decls, x)
 			}
 		}
-		base := path.Base(name)
-		v := cuecontext.New().BuildFile(&ast.File{Decls: decls}).LookupPath(cue.ParsePath("#" + strings.ToUpper(base[:1]) + base[1:]))
+		def := ""
+		for _, w := range strings.Split(path.Base(name), "-") {
+			def += strings.ToUpper(w[:1]) + w[1:]
+		}
+		v := cuecontext.New().BuildFile(&ast.File{Decls: decls}).LookupPath(cue.ParsePath("#" + def))
 		e := example{schema: v, docs: map[string]any{}}
 		files, _ := fs.Glob(std.FS, name+"/examples/valid/*.json")
 		for _, f := range files {
