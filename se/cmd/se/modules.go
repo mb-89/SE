@@ -10,6 +10,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/vcs"
+	"se/internal/items"
 	"se/internal/learn"
 	"se/internal/log"
 	"se/internal/module"
@@ -36,7 +37,7 @@ func hostParts(door *localdoor.Socket) map[string]module.Part {
 
 // agentCommands gives the hook door the commands of the command line that answer the events of a session.
 func agentCommands() agentpart.Commands {
-	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Foreign: processpart.Foreign,
+	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Foreign: processpart.Foreign, Mark: items.Mark,
 		IO: func(mem *files.Memory, env map[string]string, top string) sio.IO {
 			return modules(top, env, new([]*vcs.Real), nil, mem, time.Time{})
 		}}
