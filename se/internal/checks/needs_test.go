@@ -15,7 +15,7 @@ const (
 )
 
 func smallProject(size string) map[string]string {
-	return map[string]string{"se.yaml": "project:\n  name: fees\nprocess:\n  size: " + size + "\n", "docs/need.md": smallNeed, "tests/test_fee.py": smallTest,
+	return map[string]string{"se.yaml": "project:\n  name: fees\ncomponents: {se: {config: {process: {process.size: " + size + "}}}}\n", "docs/need.md": smallNeed, "tests/test_fee.py": smallTest,
 		"docs/acceptance.md": "# Acceptance\n\n- R1: Result: pass. Seen: 15.\n"}
 }
 
@@ -44,7 +44,7 @@ func TestTheNeedHoldsTheRequirements(t *testing.T) {
 // The full process keeps them in another place. The answer for a project with none names the place of its process.
 func TestNoRequirementNamesThePlaceOfTheProcess(t *testing.T) {
 	for size, place := range map[string]string{"small": "docs/need.md", "full": "ch3/functional-requirements/"} {
-		x := ruleWorld(t, map[string]string{"se.yaml": "project:\n  name: fees\nprocess:\n  size: " + size + "\n", "docs/notes.md": "- R1: a mark\n"})
+		x := ruleWorld(t, map[string]string{"se.yaml": "project:\n  name: fees\ncomponents: {se: {config: {process: {process.size: " + size + "}}}}\n", "docs/notes.md": "- R1: a mark\n"})
 		if got := Check(x, []string{"--trace"}).Result; !strings.HasPrefix(got, "no requirement found: ") || !strings.Contains(got, place) {
 			t.Errorf("%s: %q; want the place %s", size, got, place)
 		}
@@ -57,7 +57,7 @@ func TestOwnerReadsTheRequirementsOfTheNeed(t *testing.T) {
 	if g := newRun(w.x).graph(); g.kindOf("R1") != "requirement" {
 		t.Errorf("the small process: R1 is %q; want a requirement", g.kindOf("R1"))
 	}
-	w.edit("se.yaml", "project:\n  name: fees\nprocess:\n  size: full\n")
+	w.edit("se.yaml", "project:\n  name: fees\ncomponents: {se: {config: {process: {process.size: full}}}}\n")
 	if g := newRun(w.x).graph(); g.kindOf("R1") != "" {
 		t.Errorf("the full process: R1 of docs/need.md is %q; want nothing", g.kindOf("R1"))
 	}

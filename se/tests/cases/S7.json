@@ -209,7 +209,7 @@
  {
   "id": "S7.r3",
   "source": "S7.r3",
-  "text": "you: Accept a proposal | SE: Builds the tool and runs that step through it from then on",
+  "text": "you: Bless a proposal | SE: Writes one issue of it, which waits for your bless. Then it builds the tool and runs that step through it from then on",
   "serves": [
    "S7.r3",
    "UC9.main",
@@ -278,13 +278,13 @@
    }
   },
   "status": "ready",
-  "todo": "LN2: the retro writes its report and asks nothing. The package that builds retro/accept (LN2.4, PG12) ports this case.",
+  "todo": "LN2: the retro writes its report and asks nothing. The answers come from the chat (se_retro_answer, PG12); a run with a real agent ports this case.",
   "wave": 2
  },
  {
   "id": "S7.r3b",
   "source": "S7.r3",
-  "text": "you: Accept a proposal | SE: Builds the tool and runs that step through it from then on",
+  "text": "you: Bless a proposal | SE: Writes one issue of it, which waits for your bless. Then it builds the tool and runs that step through it from then on",
   "serves": [
    "S7.r3",
    "UC9.main",
@@ -350,7 +350,7 @@
  {
   "id": "S7.r3c",
   "source": "S7.r3",
-  "text": "you: Accept a proposal | SE: Builds the tool and runs that step through it from then on",
+  "text": "you: Bless a proposal | SE: Writes one issue of it, which waits for your bless. Then it builds the tool and runs that step through it from then on",
   "serves": [
    "S7.r3",
    "C28.u6",

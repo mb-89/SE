@@ -383,8 +383,14 @@ const (
 	LearnRaidUnknown known = "lrn-014"
 	// LearnReportIncomplete: The report on the notes still has empty fields, so the retro cannot use it.
 	LearnReportIncomplete known = "lrn-001"
+	// LearnRetroAnswer: The answer does not fit the decision, so SE did not write it.
+	LearnRetroAnswer known = "lrn-019"
+	// LearnRetroDecision: The newest retro has no decision of this number.
+	LearnRetroDecision known = "lrn-018"
 	// LearnRetroFailed: The retro could not finish.
 	LearnRetroFailed known = "lrn-016"
+	// LearnRetroNone: There is no retro on this machine, so there is no decision to answer.
+	LearnRetroNone known = "lrn-017"
 	// LinkBroken: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises.
 	LinkBroken known = "chk-030"
 	// LinksMissing: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has.
@@ -481,12 +487,16 @@ const (
 	PagesFormChanged known = "pag-009"
 	// PagesFormFile: The form is for something new, and nobody named the file that it goes into.
 	PagesFormFile known = "pag-010"
-	// PagesFormGone: The document or item that the form was made for is not there.
+	// PagesFormGone: The document or item of the form is not there.
 	PagesFormGone known = "pag-011"
 	// PagesFormNone: The file is no form of SE, or its answers cannot be read.
 	PagesFormNone known = "pag-007"
+	// PagesFormOther: The document or item has another template than the form that you asked for.
+	PagesFormOther known = "pag-013"
 	// PagesFormTemplate: SE does not have the template that the form was made from, or has a newer one.
 	PagesFormTemplate known = "pag-008"
+	// PagesFormTwice: Two templates give a form of the same name, so SE makes no form.
+	PagesFormTwice known = "pag-014"
 	// PagesSnapshotBroken: The file is not the copy of the page that SE made.
 	PagesSnapshotBroken known = "pag-005"
 	// PagesSnapshotLoads: The copy of the page would load something from the network, and a copy must work without it.
@@ -1245,6 +1255,9 @@ func Errors() []Entry {
 		{ID: LearnRaidUnknown, Name: "learn.raid.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRaidClosed, Name: "learn.raid.closed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroFailed, Name: "learn.retro.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LearnRetroNone, Name: "learn.retro.none", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: LearnRetroDecision, Name: "learn.retro.decision", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: LearnRetroAnswer, Name: "learn.retro.answer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesUnknown, Name: "pages.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesCopies, Name: "pages.copies", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1257,6 +1270,8 @@ func Errors() []Entry {
 		{ID: PagesFormFile, Name: "pages.form.file", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesFormGone, Name: "pages.form.gone", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "SE took every other answer, and this one stays as it was"},
+		{ID: PagesFormOther, Name: "pages.form.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesFormTwice, Name: "pages.form.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessPersonOnly, Name: "process.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

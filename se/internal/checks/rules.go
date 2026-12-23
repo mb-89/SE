@@ -104,10 +104,16 @@ func itemOf(b []byte) (item, bool) {
 	}
 	s, _, ok = strings.Cut(s, "\n---")
 	var it item
+	top := "" // the last key with no indent
 	for _, l := range strings.Split(s, "\n") {
 		k, v, _ := strings.Cut(l, ":")
 		v = strings.TrimSpace(v)
-		switch strings.TrimRight(k, " ") { // an indented line is about a part of the item, such as a facet
+		if k = strings.TrimRight(k, " "); strings.TrimLeft(k, " ") == k {
+			top = k
+		} else if top == "se" { // a document of SE has its own fields there; any other indented line is about a part, such as a facet
+			k = strings.TrimLeft(k, " ")
+		}
+		switch k {
 		case "id":
 			it.id = v
 		case "kind":

@@ -28,6 +28,7 @@ var suiteDirs = map[string]string{
 	"cli": "../cli", // the answer form of C43 (its stand-in answer), not an I/O module
 	// the rules on SE's own code, which no command runs: the import check and the contract cases (IT29, IT28)
 	"boundary": "../checks/boundary", "contracts": "../../tests/contracts",
+	"forms": "../pages/forms", // a form filled in a real browser and read back (IT24)
 }
 
 type suiteCase struct {
