@@ -48,7 +48,15 @@ type Element struct {
 	rules    map[string]resolve.Rule
 	follow   func() error
 	unless   func(rule, match string) string
+	instead  func(rule string, words []string, at Place) string
 	place    func(a *msg.Action) (Place, func())
+}
+
+// Instead gives the element the line of SE that does what a refused command does, ready to copy, or "". It stands in the remedy of the
+// refusal. words are the simple command.
+func (e *Element) Instead(f func(rule string, words []string, at Place) string) *Element {
+	e.instead = f
+	return e
 }
 
 // Unless gives the element a question it asks before a pattern of a rule refuses: why the pattern does not hold in this
@@ -316,6 +324,11 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 				if why := e.unless(c.Rule, c.Match); why != "" {
 					e.log("override", c.Rule, " ("+c.Match+": "+why+")", a)
 					ok = false
+				}
+			}
+			if ok && e.instead != nil {
+				if l := e.instead(c.Rule, r.Words, at); l != "" {
+					x.Remedy = l
 				}
 			}
 			if ok {

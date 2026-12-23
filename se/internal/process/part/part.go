@@ -54,11 +54,24 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	tests := x // what se test needs to say whether it can run the tests here
 	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
 	stop, err := e.WithSettings(func() error { return settings.Look(p) }).
-		Unless(func(rule, match string) string { return byHand(tests, rule, match) }).Serve()
+		Unless(func(rule, match string) string { return byHand(tests, rule, match) }).
+		Instead(func(rule string, words []string, at guard.Place) string { return instead(tests, rule, words, at) }).Serve()
 	if err != nil {
 		return func() {}
 	}
 	return func() { stop(); _ = g.Close() }
+}
+
+// instead gives the line of se test for a test command by hand, which the call at runs in its folder.
+func instead(x sio.IO, rule string, words []string, at guard.Place) string {
+	if rule != "tests.direct" || at.Files == nil {
+		return ""
+	}
+	dir, err := at.Files.Rel(at.Path("."))
+	if err != nil {
+		return "" // a folder outside the project
+	}
+	return testsel.Instead(x, dir, words)
 }
 
 // byHand gives why a test command by hand passes in the workspace of x now, for the rule tests.direct; "" for any other

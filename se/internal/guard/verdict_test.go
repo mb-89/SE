@@ -355,3 +355,24 @@ func TestSwitchesThatCannotBeRead(t *testing.T) {
 		}
 	}
 }
+
+// The refusal of a command that SE does better names the line of SE that does the same, where the program knows it. Else the remedy of
+// the rule stands.
+// serves: F29.a
+func TestTheRefusalNamesTheLineOfSE(t *testing.T) {
+	e := NewFrom(served(t, "").Port(), Instance, manifests(t)).Instead(func(rule string, words []string, _ Place) string {
+		if rule == "tests.direct" && slices.Contains(words, "-race") {
+			return "se test a -- -race"
+		}
+		return ""
+	})
+	for line, want := range map[string]string{"go test -race ./a": "se test a -- -race", "ls; go test -race ./a": "se test a -- -race", "go test ./a": "se test", "git push -f origin work": "push without force"} {
+		ms, err := e.Check(action("agent", "hook", "bash", line))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v := ms[0].(*msg.Verdict); v.Allow || want != "push without force" && v.Remedy != want || strings.HasPrefix(v.Remedy, "se test") != strings.HasPrefix(want, "se test") {
+			t.Errorf("%q: %+v; want the remedy %q", line, v, want)
+		}
+	}
+}
