@@ -5,6 +5,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/learn"
 	"se/internal/module"
+	"se/internal/pages/forms"
 	"se/internal/sedoc"
 	"se/internal/testsel/part"
 	"se/internal/work"
@@ -17,5 +18,5 @@ const hostCommand = "modules"
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name.
 func hostParts() map[string]module.Part {
 	keeps := remembers(files.NewMemory())
-	return map[string]module.Part{"checks": keeps(part.Run), "work": keeps(work.Run), "sedoc": keeps(sedoc.Run), "learn": keeps(learn.Run), "clock": clockpart.Run}
+	return map[string]module.Part{"checks": keeps(part.Run), "work": keeps(work.Run), "sedoc": keeps(sedoc.Run), "learn": keeps(learn.Run), "pages": keeps(forms.Run), "clock": clockpart.Run}
 }

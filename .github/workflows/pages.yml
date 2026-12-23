@@ -36,11 +36,10 @@ jobs:
           go-version-file: se/go.mod
           cache-dependency-path: se/go.sum
       - name: The documentation, at / and at /dev/
-        env:
-          SE_HUB_OFF: "1"
         run: |
           (cd se && go build -o "$RUNNER_TEMP/se" ./cmd/se)
-          "$RUNNER_TEMP/se" snapshot docs
+          # The first call starts SE in the background; its pages are there a moment later.
+          for _ in $(seq 30); do "$RUNNER_TEMP/se" snapshot docs && break; sleep 2; done
           mkdir -p site/dev
           cp review/docs-*.html site/index.html
           cp site/index.html site/dev/index.html

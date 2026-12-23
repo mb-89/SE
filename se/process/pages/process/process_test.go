@@ -43,7 +43,6 @@ func shows(t *testing.T, values map[string]any) (Model, sheet.Page) {
 	t.Helper()
 	h := fakehub.New(t, "pages")
 	h.GivenMessages(stepsName, process()...)
-	h.GivenMessages(gatesName, gate("gate-1", "", 1), gate("gate-2", "", 2)) // as it is while nobody writes it
 	if values != nil {
 		h.GivenMessages(stateName, states(values))
 	}
@@ -108,7 +107,7 @@ func TestStatesOnThePage(t *testing.T) {
 func TestUnknownIsNeverGreen(t *testing.T) {
 	_, p := shows(t, nil)
 	for id, r := range shown(p) {
-		if want := map[bool]string{true: "not ready", false: "?"}[strings.HasPrefix(id, "gate")]; r.State != want {
+		if r.State != "?" {
 			t.Errorf("no state is known, and %s is %q", id, r.State)
 		}
 	}
@@ -139,7 +138,6 @@ func TestTitleNamesTheOneThing(t *testing.T) {
 		"Every step is green":                  with(all),
 		"The issues lead this project":         with(func(_, _, v map[string]any) { v["flow"] = true }),
 		"Gate 2 waits for your bless":          with(func(s, g, _ map[string]any) { s["2.1"], s["2.2"], g["gate-2"] = "green", "green", "open" }),
-		"Gate 2 failed":                        with(func(s, g, _ map[string]any) { s["2.1"], s["2.2"], g["gate-2"] = "green", "green", "failed" }),
 	} {
 		if _, p := shows(t, v); p.Title != want {
 			t.Errorf("the title is %q; want %q", p.Title, want)
@@ -152,7 +150,7 @@ func TestTitleNamesTheOneThing(t *testing.T) {
 
 // The page only shows: nothing on it acts. An open gate names where the person blesses it.
 func TestThePageOnlyShows(t *testing.T) {
-	for _, state := range []string{"not ready", "open", "passed", "failed"} {
+	for _, state := range []string{"not ready", "open", "passed"} {
 		for _, flow := range []bool{false, true} {
 			v := late()
 			v["gates"].(map[string]any)["gate-2"] = state
@@ -171,27 +169,6 @@ func TestThePageOnlyShows(t *testing.T) {
 				t.Errorf("a gate that is %s, flow %v: %q", state, flow, body)
 			}
 		}
-	}
-}
-
-// What only the report of a gate says comes from steps/gates: its open points and its fixes.
-func TestPointsAndFixesOfAGate(t *testing.T) {
-	h := fakehub.New(t, "pages")
-	h.GivenMessages(stepsName, process()...)
-	v := late()
-	v["gates"].(map[string]any)["gate-2"] = "open"
-	h.GivenMessages(stateName, states(v))
-	one, two := gate("gate-1", "", 1), gate("gate-2", "", 2)
-	n := 3
-	one.State, one.Fixes, two.State, two.OpenPoints = "passed", []string{"name <the> buyer"}, "open", &n
-	h.GivenMessages(gatesName, one, two)
-	m, err := Read(h.Port())
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows := shown(Content(m))
-	if !strings.Contains(rows["gate-1"].Body, "name &lt;the&gt; buyer") || !strings.Contains(rows["gate-2"].Body, "Open points</span> 3<") {
-		t.Errorf("gate-1: %q, gate-2: %q", rows["gate-1"].Body, rows["gate-2"].Body)
 	}
 }
 

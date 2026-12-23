@@ -868,7 +868,7 @@ package msg
 #requests: "pages/open": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "gives the link of a page, the cockpit by default, and starts its server if needed"
+	does:     "gives the link of the cockpit"
 	assume: args: close({page?: #Text})
 	guarantee: #Answer & {link: #Text}
 }
@@ -876,9 +876,17 @@ package msg
 #requests: "pages/snapshot": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "makes a static snapshot of a page into the review folder; the page's own rule decides what it holds (DEC-U54)"
+	does:     "makes a page as one file in the review folder, such as the form of a template; the page's own rule decides what it holds (DEC-U54)"
 	assume: args: close({page: #Text, choices?: #Text})
 	guarantee: #Answer
+}
+
+#requests: "pages/form": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "takes the answers of a returned form page: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that changed since the form went out is refused (PG2.2)"
+	assume: args: close({file: #Text, to?: #DocPath})
+	guarantee: #Answer & {text: =~"^Saved "}
 }
 
 #requests: "pages/import": {

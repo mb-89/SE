@@ -243,6 +243,10 @@
         name:
           - findings/*
         port: in finding
+      form:
+        name:
+          - pages/form
+        port: call request answer
       guard:
         name:
           - guard/check
@@ -344,7 +348,7 @@
     sentinel: []
     short: agt
     title: Agent binding
-  hash: 3b048b5d54d1
+  hash: e4ed962567af
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -1975,6 +1979,10 @@
         name:
           - findings/*
         port: in finding
+      form:
+        name:
+          - pages/form
+        port: call request answer
       guard:
         name:
           - guard/check
@@ -2043,7 +2051,7 @@
     sentinel: []
     short: cli
     title: Command line
-  hash: e476a2f98b36
+  hash: 2cb5f8562b30
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -4341,22 +4349,38 @@
           tool: gives the agent the link of the cockpit
         purpose: open the cockpit
         request: pages/open
-      - help: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. The page process shows the state of each step and each gate. In a session the agent shows you the file. An unknown name lists the pages.
+      - help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
         inputs:
-          - help: the page, docs or process
+          - help: the page, docs, process or form-<template>, for example form-requirement
             name: page
             positional: true
             required: true
             type: text
-          - help: the answers to the questions of the page, as key=value
+          - help: the answers to what it asks, for example item=new or item=F12
             name: choices
             type: text
         name: snapshot
         places:
-          shell: writes the file and prints its path
-          tool: writes the file and gives its path, for you to show it to the person
+          shell: writes the file and prints its path, or what it needs to know first
+          tool: writes the file and gives its path for the person, or what to ask them
         purpose: make a page of SE as one file
         request: pages/snapshot
+      - help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
+        inputs:
+          - help: the form page that came back
+            name: file
+            positional: true
+            required: true
+            type: text
+          - help: the Markdown file of a new document or item, for example docs/store.md
+            name: to
+            type: text
+        name: form
+        places:
+          shell: saves the good answers and prints a line for each bad one
+          tool: saves the good answers and names each bad one
+        purpose: take the answers of a form that came back
+        request: pages/form
     element: pages
     errors:
       - description: SE has no page of this name.
@@ -4395,9 +4419,57 @@
         level: error
         name: pages.snapshot.loads
         remedy: report the line as a fault of SE
+      - description: The file is no form of SE, or its answers cannot be read.
+        fixed: SE cannot read what it needs
+        id: pag-007
+        level: error
+        name: pages.form.none
+        remedy: open the form in a browser, press Save, and give the file that it saved
+      - description: SE does not have the template that the form was made from, or has a newer one.
+        fixed: what the command needs is not there
+        id: pag-008
+        level: error
+        name: pages.form.template
+        remedy: make a new form, and fill it again
+      - description: The document or item changed since the form went out, so SE wrote none of the answers.
+        fixed: the command stopped here, and nothing after it ran
+        id: pag-009
+        level: error
+        name: pages.form.changed
+        remedy: make a new form of it, and copy the answers over
+      - description: The form is for something new, and nobody named the file that it goes into.
+        fixed: what the command needs is not there
+        id: pag-010
+        level: error
+        name: pages.form.file
+        remedy: name the file with --to, for example --to docs/store.md
+      - description: The document or item of the form is not there.
+        fixed: what the command needs is not there
+        id: pag-011
+        level: error
+        name: pages.form.gone
+        remedy: check its ID, and whether its file was moved; then make a new form
+      - description: An answer of a returned form is missing, or the template does not allow it. SE took the other answers and left this one out.
+        fixed: SE took every other answer, and this one stays as it was
+        id: pag-012
+        level: error
+        name: pages.form.answer
+        remedy: read what the line allows, correct the answer in the form, and give the form back
+      - description: The document or item has another template than the form that you asked for.
+        fixed: the command stopped here, and nothing after it ran
+        id: pag-013
+        level: error
+        name: pages.form.other
+        remedy: make the form of its own template, which the line names
+      - description: Two templates give a form of the same name, so SE makes no form.
+        fixed: the command stopped here, and nothing after it ran
+        id: pag-014
+        level: error
+        name: pages.form.twice
+        remedy: rename one of the two templates that the line names
       - description: Two topics of the help have the same address on the page of the documentation.
         fixed: the command stopped here, and nothing after it ran
-        id: pag-007
+        id: pag-015
         level: error
         name: pages.topics
         remedy: give one of the two topics another name in the module that brings it
@@ -4406,8 +4478,11 @@
         text: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         topic: cockpit
       - kind: command
-        text: Writes a page of SE as one HTML file into the folder review, which Git ignores. The file opens with no network, also on a phone. The page docs is the documentation of SE. The page process shows the state of each step and each gate. In a session the agent shows you the file. An unknown name lists the pages.
+        text: Writes a page of SE as one HTML file, which opens without a network, also on a phone. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
         topic: snapshot
+      - kind: command
+        text: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
+        topic: form
       - kind: error
         text: 'SE has no page of this name. Remedy: choose one of the pages that the line names; for the main one run se cockpit.'
         topic: pag-001
@@ -4439,8 +4514,48 @@
         was:
           - pages.snapshot.loads
       - kind: error
-        text: 'Two topics of the help have the same address on the page of the documentation. Remedy: give one of the two topics another name in the module that brings it.'
+        text: 'The file is no form of SE, or its answers cannot be read. Remedy: open the form in a browser, press Save, and give the file that it saved.'
         topic: pag-007
+        was:
+          - pages.form.none
+      - kind: error
+        text: 'SE does not have the template that the form was made from, or has a newer one. Remedy: make a new form, and fill it again.'
+        topic: pag-008
+        was:
+          - pages.form.template
+      - kind: error
+        text: 'The document or item changed since the form went out, so SE wrote none of the answers. Remedy: make a new form of it, and copy the answers over.'
+        topic: pag-009
+        was:
+          - pages.form.changed
+      - kind: error
+        text: 'The form is for something new, and nobody named the file that it goes into. Remedy: name the file with --to, for example --to docs/store.md.'
+        topic: pag-010
+        was:
+          - pages.form.file
+      - kind: error
+        text: 'The document or item of the form is not there. Remedy: check its ID, and whether its file was moved; then make a new form.'
+        topic: pag-011
+        was:
+          - pages.form.gone
+      - kind: error
+        text: 'An answer of a returned form is missing, or the template does not allow it. SE took the other answers and left this one out. Remedy: read what the line allows, correct the answer in the form, and give the form back.'
+        topic: pag-012
+        was:
+          - pages.form.answer
+      - kind: error
+        text: 'The document or item has another template than the form that you asked for. Remedy: make the form of its own template, which the line names.'
+        topic: pag-013
+        was:
+          - pages.form.other
+      - kind: error
+        text: 'Two templates give a form of the same name, so SE makes no form. Remedy: rename one of the two templates that the line names.'
+        topic: pag-014
+        was:
+          - pages.form.twice
+      - kind: error
+        text: 'Two topics of the help have the same address on the page of the documentation. Remedy: give one of the two topics another name in the module that brings it.'
+        topic: pag-015
         was:
           - pages.topics
       - kind: term
@@ -4455,10 +4570,11 @@
       browser:
         what: the browser and its File System Access
       obs:
-        what: obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)
+        what: obs, obs-html and obs-html-style-generic (DEP6)
     owns:
       - path: review/
     parameters: []
+    part: true
     ports:
       accept:
         name:
@@ -4488,6 +4604,18 @@
         name:
           - release/confirm
         port: call request verdict
+      doc-create:
+        name:
+          - doc/create
+        port: call request answer
+      doc-get:
+        name:
+          - doc/get
+        port: call request answer
+      doc-patch:
+        name:
+          - doc/patch
+        port: call request answer
       findings:
         name:
           - findings/*
@@ -4499,6 +4627,10 @@
           - expectation
           - remedy
           - link
+      form:
+        name:
+          - pages/form
+        port: answer request answer
       gates:
         name:
           - steps/gates
@@ -4600,7 +4732,7 @@
     sentinel: []
     short: pag
     title: Pages
-  hash: 01802e7af13f
+  hash: 4567b3ef9431
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

@@ -73,7 +73,7 @@ func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string)
 			return Result{}, err
 		}
 		m.ID = id(m.Made, b)
-		return keep(d, m, after(b, "</h1", `<p class="marker">`+html.EscapeString(m.Line())+"</p>"))
+		return keep(d, m, before(b, "</main", `<p class="marker">`+html.EscapeString(m.Line())+"</p>\n"))
 	}
 	content, err := p.Content(ask)
 	if err != nil {
@@ -95,9 +95,9 @@ func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string)
 	return keep(d, m, b)
 }
 
-// keep checks the page b of the snapshot m and writes it into the review folder, out of Git.
+// keep checks the page b of the snapshot m and writes it, with its dictation, into the review folder, out of Git.
 func keep(d Doors, m Marker, b []byte) (Result, error) {
-	name, page := m.Page, stamp(m, b)
+	name, page := m.Page, Dictate(stamp(m, b))
 	if loads := frame.Offline(page); len(loads) > 0 {
 		return Result{}, msg.Refuse(errid.PagesSnapshotLoads, "the snapshot of "+name+" loads from outside its file: "+
 			strings.Join(loads, "; "), "a snapshot opens offline",

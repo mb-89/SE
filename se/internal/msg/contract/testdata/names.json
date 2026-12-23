@@ -205,6 +205,11 @@
       "unknown": true
     }
   },
+  "pages/form": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "pages/import": {
     "Kind": "request",
     "Type": "request",

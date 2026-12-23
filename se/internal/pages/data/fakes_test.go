@@ -2,7 +2,6 @@ package data
 
 import (
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -16,35 +15,6 @@ import (
 // now is the fake clock's time in every test.
 var now = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 
-// fakeServers is the programs module's detached start in memory.
-type fakeServers struct {
-	starts []string // "vault <manifest>"
-	dead   map[Server]bool
-	next   int
-}
-
-func (f *fakeServers) StartVault(manifest string) (Server, error) {
-	f.starts = append(f.starts, "vault "+manifest)
-	f.next++
-	return Server{Port: 40000 + f.next, Token: fmt.Sprintf("t%d", f.next)}, nil
-}
-
-func (f *fakeServers) Alive(s Server) bool { return !f.dead[s] }
-
-// fakeSidecar is the hub's memory of Pages' private state; it outlives a restart of Pages.
-type fakeSidecar map[string]Server
-
-func (f fakeSidecar) Get(k string) (Server, bool)  { s, ok := f[k]; return s, ok }
-func (f fakeSidecar) Put(k string, s Server) error { f[k] = s; return nil }
-
-type fakeClaims []string
-
-func (f *fakeClaims) Claim(r string) error { *f = append(*f, r); return nil }
-
-type fakeBrowser []string
-
-func (f *fakeBrowser) Open(u string) error { *f = append(*f, u); return nil }
-
 // fakeGit is .git/info/exclude in memory.
 type fakeGit struct{ lines []string }
 
@@ -57,25 +27,15 @@ func (g *fakeGit) Exclude(p string) error {
 
 // world is one workspace's doors in memory.
 type world struct {
-	list    *List
-	servers *fakeServers
-	sidecar fakeSidecar
-	claims  *fakeClaims
-	browser *fakeBrowser
-	vaults  map[string]map[string]string // dir -> files
-	files   map[string][]byte            // the files door: written outputs and readable files
-	git     *fakeGit
-	clock   *clock.Fake
-	cloud   bool
-	tokens  int
+	list  *List
+	files map[string][]byte // the files door: written outputs and readable files
+	git   *fakeGit
+	clock *clock.Fake
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	w := &world{list: &List{}, servers: &fakeServers{dead: map[Server]bool{}}, sidecar: fakeSidecar{},
-		claims: &fakeClaims{}, browser: &fakeBrowser{}, vaults: map[string]map[string]string{},
-		files: map[string][]byte{}, git: &fakeGit{},
-		clock: clock.NewFake(now)}
+	w := &world{list: &List{}, files: map[string][]byte{}, git: &fakeGit{}, clock: clock.NewFake(now)}
 	must(t, w.list.Register(Page{Name: "status", Kind: Vault, Content: threeNotes, Rule: HoldsAll{}}))
 	return w
 }
@@ -95,13 +55,6 @@ func threeNotes(Ask) (frame.Page, error) {
 			{Slug: "wp-12", Title: "WP-12", Fields: map[string]any{"state": "blessed"}, Body: "Twelve."},
 			{Slug: "wp-14", Title: "WP-14", Fields: map[string]any{"state": "open"}, Body: "Fourteen."},
 		}}}}, nil
-}
-
-func (w *world) open() OpenDoors {
-	return OpenDoors{Servers: w.servers, Sidecar: w.sidecar, Claims: w.claims, Browser: w.browser,
-		WriteVault: func(dir string, files map[string]string) error { w.vaults[dir] = files; return nil },
-		State:      "/state", Cloud: w.cloud,
-		Token: func() string { w.tokens++; return fmt.Sprintf("k%d", w.tokens) }}
 }
 
 func (w *world) doors() Doors {

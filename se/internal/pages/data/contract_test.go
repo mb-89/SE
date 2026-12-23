@@ -17,10 +17,13 @@ func served(t *testing.T) (*fakehub.Hub, *world) {
 	h := fakehub.New(t, instance)
 	w := newWorld(t)
 	must(t, w.list.Register(Page{Name: "plan", Kind: Vault, Content: threeNotes}))
-	m := &Module{List: w.list, Workspace: "ws", Repo: "acme/app", Open: w.open(), Snap: w.doors()}
-	stop, err := m.Serve(h.Port())
-	must(t, err)
-	t.Cleanup(stop)
+	m := &Module{List: w.list, Workspace: "ws", Snap: w.doors()}
+	for name, answer := range map[string]func(msg.Message) ([]msg.Message, error){SnapshotName: m.Snapshot,
+		OpenName: func(ask msg.Message) ([]msg.Message, error) { return AnswerOpen("acme/app", ask) }} {
+		stop, err := h.Port().Answer(name, answer)
+		must(t, err)
+		t.Cleanup(stop)
+	}
 	return h, w
 }
 
@@ -41,7 +44,7 @@ func answer(t *testing.T, ms []msg.Message, err error) *msg.Answer {
 // pages/open: "se cockpit" and "/se:cockpit" are answered with se-flow's link; no server starts and the element
 // makes no call.
 func TestContractOpenAnswersTheExamples(t *testing.T) {
-	h, w := served(t)
+	h, _ := served(t)
 	for _, session := range []string{"", "s-41"} {
 		ask := &msg.Request{Kind: OpenName, Args: map[string]any{}, Actor: "person", Proof: "typed command", Session: session}
 		ms, err := h.Ask(OpenName, ask)
@@ -50,13 +53,23 @@ func TestContractOpenAnswersTheExamples(t *testing.T) {
 			t.Errorf("session %q: %+v; want se-flow's link %s", session, a, want)
 		}
 	}
-	if len(w.servers.starts) != 0 || len(*w.browser) != 0 {
-		t.Errorf("starts %v, browser %v; want none", w.servers.starts, *w.browser)
-	}
 	h.Done()
 	if len(h.Made()) != 0 {
 		t.Errorf("calls %v; want none", h.Made())
 	}
+}
+
+// SE serves no page: pages/open refuses each name but the cockpit's.
+func TestAnotherPageIsRefused(t *testing.T) {
+	h, _ := served(t)
+	ask := &msg.Request{Kind: OpenName, Args: map[string]any{"page": "cockpit"}, Actor: "person", Proof: "typed command"}
+	ms, err := h.Ask(OpenName, ask)
+	if a := answer(t, ms, err); a.Link == "" {
+		t.Errorf("%+v; want the link of the cockpit", a)
+	}
+	ask.Args["page"] = "status"
+	_, err = h.Ask(OpenName, ask)
+	refusal(t, err, "no page status")
 }
 
 // pages/snapshot: "se snapshot status" is answered with a link into review/.

@@ -25,7 +25,6 @@ const Name = steps.ModuleName
 // The values of the hub that the page reads.
 const (
 	stepsName = "steps/resolved"
-	gatesName = "steps/gates"
 	stateName = "work/state"
 )
 
@@ -38,7 +37,6 @@ const (
 	notReady  = "not ready"
 	open      = "open"
 	passed    = "passed"
-	failed    = "failed"
 	unread    = "?"
 )
 
@@ -53,12 +51,11 @@ type Model struct {
 // Step is one step or gate.
 type Step struct {
 	ID, Name, State string
-	Gate, Now       bool     // Now: the step in work
+	Now             bool     // the step in work
 	Chapter         string   // "" for a step of no chapter
 	Waits           []string // the inputs that hold it up
 	Writes          []string // the files that it owns
-	Points          int      // the open points of a gate
-	Fixes, Changes  []string
+	Changes         []string // the change requests placed in it
 }
 
 // Page gives the entry of the page list.
@@ -75,7 +72,7 @@ func Page(p sio.HubPort) data.Page {
 
 // Read joins the definitions of the steps with their states.
 func Read(p sio.HubPort) (Model, error) {
-	defs, err := read(p, stepsName)
+	defs, err := definitions(p)
 	if err != nil {
 		return Model{}, err
 	}
@@ -86,23 +83,20 @@ func Read(p sio.HubPort) (Model, error) {
 	m := Model{Foreign: text(of["foreign"]), Flow: of["flow"] == true}
 	states := texts(of["steps"])
 	m.Known = len(states) > 0
-	gate, err := gates(p, of)
-	if err != nil {
-		return Model{}, err
-	}
-	at := map[string]string{} // the state that a reader of the step sees
+	gate := texts(of["gates"]) // the Work queue derives the state of a gate too
+	at := map[string]string{}  // the state that a reader of the step sees
 	for _, d := range defs {
 		s := cmp.Or(states[d.ID], unread)
 		if s == unread && d.Repeatable && m.Known {
 			s = asNeeded
 		}
 		if d.Kind == "gate" {
-			s = cmp.Or(gate[d.ID].State, unread)
+			s = cmp.Or(gate[d.ID], unread)
 		}
 		at[d.ID] = s
 	}
 	for _, d := range defs {
-		s := Step{ID: d.ID, Name: d.Name, State: at[d.ID], Gate: d.Kind == "gate", Now: !m.Flow && d.ID == text(of["step"]),
+		s := Step{ID: d.ID, Name: d.Name, State: at[d.ID], Now: !m.Flow && d.ID == text(of["step"]),
 			Chapter: chapter(d), Writes: d.Owns, Changes: d.Changes}
 		if s.State == unknown || s.State == notReady {
 			for _, in := range d.Inputs {
@@ -111,58 +105,21 @@ func Read(p sio.HubPort) (Model, error) {
 				}
 			}
 		}
-		if g, ok := gate[d.ID]; ok && s.Gate {
-			s.Fixes = g.Fixes
-			if g.OpenPoints != nil {
-				s.Points = *g.OpenPoints
-			}
-		}
 		m.Steps = append(m.Steps, s)
 	}
 	return m, nil
 }
 
-// gates gives each gate with its state, its open points and its fixes. The state is the one that the Work queue derived; the
-// value steps/gates adds what only the gate's own report says. No other code of the page reads a gate.
-func gates(p sio.HubPort, of map[string]any) (map[string]msg.Step, error) {
-	out := map[string]msg.Step{}
-	v, err := p.Read(gatesName)
+func definitions(p sio.HubPort) ([]*msg.Step, error) {
+	v, err := p.Read(stepsName)
 	if err != nil {
 		return nil, err
 	}
-	if v.Provided {
-		ms, err := stepsOf(v, gatesName)
-		if err != nil {
-			return nil, err
-		}
-		for _, g := range ms {
-			out[g.ID] = *g
-		}
-	}
-	for id, s := range texts(of["gates"]) {
-		g := out[id]
-		if g.State != failed || s == passed { // a failed gate is open for the one who only knows its steps
-			g.State = s
-		}
-		out[id] = g
-	}
-	return out, nil
-}
-
-func read(p sio.HubPort, name string) ([]*msg.Step, error) {
-	v, err := p.Read(name)
-	if err != nil {
-		return nil, err
-	}
-	return stepsOf(v, name)
-}
-
-func stepsOf(v sio.Value, name string) ([]*msg.Step, error) {
 	var out []*msg.Step
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Step)
 		if !ok {
-			return nil, wrong(name, m, "steps")
+			return nil, wrong(stepsName, m, "steps")
 		}
 		out = append(out, s)
 	}
@@ -257,9 +214,6 @@ func (m Model) head() (title, id string) {
 	if s, ok := m.first(is(open)); ok {
 		return s.label() + " waits for your bless", s.ID
 	}
-	if s, ok := m.first(is(failed)); ok {
-		return s.label() + " failed", s.ID
-	}
 	if m.Flow {
 		return "The issues lead this project", ""
 	}
@@ -313,7 +267,7 @@ func Content(m Model) sheet.Page {
 				done++
 			}
 			// The chapter of the title is open, and one with a step that asks for something.
-			part.Open = part.Open || s.ID == about || s.Now || s.State == open || s.State == failed
+			part.Open = part.Open || s.ID == about || s.Now || s.State == open
 			part.Rows = append(part.Rows, m.row(s))
 		}
 		part.Count = fmt.Sprintf("%d/%d", done, len(ss))
@@ -324,7 +278,7 @@ func Content(m Model) sheet.Page {
 
 // row gives the row of one step.
 func (m Model) row(s Step) sheet.Row {
-	tones := map[string]string{green: sheet.OK, passed: sheet.OK, outOfDate: sheet.Warn, open: sheet.Now, failed: sheet.Bad}
+	tones := map[string]string{green: sheet.OK, passed: sheet.OK, outOfDate: sheet.Warn, open: sheet.Now}
 	r := sheet.Row{Slug: "step-" + s.ID, Name: s.label(), Text: s.held(), State: s.State, Tone: tones[s.State]}
 	if s.Now {
 		r.Mark = "in work"
@@ -341,9 +295,6 @@ func (m Model) row(s Step) sheet.Row {
 		b.WriteString("<p><span class=\"how\">" + name + "</span> " + strings.Join(out, ", ") + "</p>\n")
 	}
 	if s.State == open {
-		if s.Points > 0 {
-			fact("Open points", []string{strconv.Itoa(s.Points)}, sheet.Text)
-		}
 		if m.Flow {
 			fact("Bless it in", []string{"cockpit"}, func(string) string { return "<a href=\"" + api.Cockpit + "\">the cockpit</a>" })
 		} else {
@@ -351,7 +302,6 @@ func (m Model) row(s Step) sheet.Row {
 		}
 	}
 	fact("Waits for", s.Waits, func(id string) string { return "<a href=\"#step-" + sheet.Text(id) + "\">" + sheet.Text(id) + "</a>" })
-	fact("Fixes", s.Fixes, sheet.Text)
 	fact("Changes", s.Changes, sheet.Text)
 	fact("Writes", s.Writes, code)
 	r.Body = b.String()
