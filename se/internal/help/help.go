@@ -126,7 +126,7 @@ func Ask(p sio.HubPort, ts Templates, ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	ss, err := SettingsOf(sv)
+	ss, err := SettingsOf(sv, r.Session)
 	if err != nil {
 		return nil, err
 	}

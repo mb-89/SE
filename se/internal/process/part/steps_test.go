@@ -51,6 +51,22 @@ func TestProcessPartWritesSteps(t *testing.T) {
 	t.Errorf("steps after the change %v; want the step b", ids())
 }
 
+// Q21: the settings that come after the start of the part set no other size, so it does not work the steps out again. A model that
+// changed with no word of the index shows it: its steps are not there.
+func TestTheFirstSettingsWriteNoStepsAgain(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	_ = tree.Seed("se.yaml", []byte("project:\n  name: p\n"))
+	_ = tree.Seed("process/model.cue", []byte(sampleModel("a")))
+	h := hubkit.New(t, process.ModuleName)
+	defer Steps(tree, nil, h.Hub())()
+	_ = tree.Seed("process/model.cue", []byte(sampleModel("b")))
+	h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.SizeKey,
+		Value: "small", Source: "default", By: "se", Why: "a test"})
+	if got := h.Read("steps/resolved").Messages[0].(*msg.Step).ID; got != "a" {
+		t.Errorf("the steps were worked out again: %s", got)
+	}
+}
+
 // F37.b: a new change request stands at its step as soon as its file is there.
 func TestTheStepsNameANewChangeRequest(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})

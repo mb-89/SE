@@ -63,7 +63,10 @@ func TestSubfolder(t *testing.T) {
 // One value more, by its name: what is worked out once from an embedded file can change as little as the file. No name joins it:
 // once SE can declare a value as pure and computed once, this one is declared so, and the exception goes.
 func TestNoGlobalState(t *testing.T) {
-	workedOut := map[string]bool{"../../internal/resolve/manifest.go builtin": true} // the manifests of SE: to decode them again took half the time of the case tables
+	workedOut := map[string]bool{
+		"../../internal/resolve/manifest.go builtin": true, // the manifests of SE: to decode them again took half the time of the case tables
+		"../../internal/process/model.go builtin":    true, // the full process of SE: to load it again took 26 ms at each command, and half the time of the tests of app
+	}
 	fset := token.NewFileSet()
 	for _, dir := range []string{"../../internal", "."} {
 		err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {

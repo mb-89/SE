@@ -43,6 +43,19 @@ package msg
 	}
 }
 
+#requests: "notes/done": {
+	commands: ["note done"]
+	examples: "a comment is worked in": {
+		calls: [
+			{name: "notes/local", ask: {op: "list"}, reply: answer: {id: "n-1", session: "s-41"}},
+			{name: "notes/local", ask: {op: "return", id: "n-1"}, reply: answer: {id: "n-1", session: "s-41", text: "say that it was lent already"}},
+			{name: "notes/local", ask: {op: "delete", id: "n-1"}, reply: answer: {id: "n-1", session: "s-41"}},
+		]
+		ask:    {args: {ids: "n-1", why: "the design says it now"}, actor: "agent", session: "s-41"}
+		answer: text: =~"done"
+	}
+}
+
 #requests: "notes/collect": {
 	examples: "a worker finishes WP-12": {
 		calls: [

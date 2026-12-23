@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/api"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/msg"
@@ -40,14 +41,24 @@ func blocks(p frame.Page) ([]byte, error) {
 // commented is the copy as a reader without SE sends it back, with a comment on the block that has the words at.
 func commented(t *testing.T, page, at, author, text string) string {
 	t.Helper()
-	m := regexp.MustCompile(`data-node-id="(n\w+)">` + at).FindStringSubmatch(page)
+	m := regexp.MustCompile(`data-node-id="(n\w+)">(` + at + `[^<]*)`).FindStringSubmatch(page)
 	if m == nil {
 		t.Fatalf("the copy has no block %q:\n%s", at, page)
 	}
 	island := fmt.Sprintf(`<script id="obs-comments" type="application/json" data-comment-island>{"version":1,"files":["manifest.md"],"comments":[{"id":"c-%s","author":%q,`+
-		`"created":"2026-12-22T10:00:00Z","state":"open","body":{"mediaType":"text/plain","text":%q},"target":{"chapter":"shape","node":%q}}],"decisions":[]}</script>`,
-		strings.ToLower(author), author, text, m[1])
+		`"created":"2026-12-22T10:00:00Z","state":"open","body":{"mediaType":"text/plain","text":%q},"target":{"chapter":"shape","node":%q,"quote":%q}}],"decisions":[]}</script>`,
+		strings.ToLower(author), author, text, m[1], m[2])
 	return strings.Replace(page, "</body>", island+"</body>", 1)
+}
+
+// annComment gives the comment in the island of the copy.
+func annComment(t *testing.T, page string) string {
+	t.Helper()
+	m := regexp.MustCompile(`"comments":\[(\{.*?\}\})\],"decisions"`).FindStringSubmatch(page)
+	if m == nil {
+		t.Fatal("no comment in the copy")
+	}
+	return m[1]
 }
 
 // Story 15 with obs itself (SE_REAL=1): a comment that a reader saved into the copy comes back at its paragraph, obs builds the next
@@ -111,7 +122,7 @@ func TestRealReviewCopyComesBack(t *testing.T) {
 // silent takes each note.
 type silent struct{}
 
-func (silent) Add(string) error { return nil }
+func (silent) Add(string) (string, error) { return "", nil }
 
 // Story 15: a document goes out as one file, two readers without SE comment on it, and each comment comes back at its place: as a note
 // with the words that it is on, and in the next copy. A comment whose block is gone goes to the nearest one, and is named. No
@@ -157,7 +168,7 @@ func TestADocumentGoesOutAndItsCommentsComeBack(t *testing.T) {
 	if len(notes) != 2 || !strings.HasSuffix(notes[0], `Ann on docs/shape.md, at "The store keeps the notes.": What does it hide?`) || !strings.Contains(strings.Join(ann.Lines, "\n"), "What does it hide?") {
 		t.Errorf("%q\n%q", notes, ann.Lines)
 	}
-	if s := strings.Join(ben.Lines, "\n"); !strings.Contains(s, "place gone c-ben of Ben") {
+	if s := strings.Join(ben.Lines, "\n"); !strings.Contains(s, "place gone, of the comment of Ben") {
 		t.Errorf("a comment whose block is gone: %s", s)
 	}
 	if again := ask(Name, map[string]any{"file": "back/ben.html"}); len(notes) != 2 || !strings.Contains(strings.Join(again.Lines, " "), "added 0") {
@@ -166,6 +177,31 @@ func TestADocumentGoesOutAndItsCommentsComeBack(t *testing.T) {
 	b, _ = w.tree.Read(ask(data.SnapshotName, map[string]any{"page": "docs/shape.md"}).Link)
 	if !strings.Contains(string(b), "What does it hide?") || !strings.Contains(string(b), "Reads whom?") {
 		t.Errorf("the next copy lacks the comments:\n%s", b)
+	}
+	// the second round: Kim resolves the comment of Ann, and Ben's is closed here; the copies after it come in all the same
+	open := func(ids ...string) {
+		var ms []msg.Message
+		for _, id := range ids {
+			ms = append(ms, &msg.Note{ID: id, Session: "s-1"})
+		}
+		if err := w.learn.Write("notes/open", ms...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open(api.NoteID("s-1", notes[0]))
+	b, _ = w.tree.Read(ask(data.SnapshotName, map[string]any{"page": "docs/shape.md"}).Link)
+	if s := string(b); !regexp.MustCompile(`(?s)"id": "c-ann".*?"state": "open"`).MatchString(s) || !regexp.MustCompile(`(?s)"id": "c-ben".*?"state": "resolved"`).MatchString(s) {
+		t.Errorf("the state of the comments in the next copy:\n%s", s)
+	}
+	kim := strings.Replace(commented(t, page, "The store", "Kim", "Fine."), `"decisions":[]`, `"decisions":[],"states":[{"id":"s-kim","author":"Kim","created":"2026-12-22T11:00:00Z","state":"resolved","target":"c-ann"}]`, 1)
+	kim = strings.Replace(kim, `"comments":[`, `"comments":[`+annComment(t, commented(t, page, "The store", "Ann", "What does it hide?"))+",", 1)
+	_ = w.tree.Seed("back/kim.html", []byte(kim))
+	if s := strings.Join(ask(Name, map[string]any{"file": "back/kim.html"}).Lines, "\n"); !strings.Contains(s, `Kim resolved a comment on docs/shape.md, at "The store keeps the notes.": What does it hide?`) || len(notes) != 3 {
+		t.Errorf("Kim resolves a comment, and has one of their own: %q %q", s, notes)
+	}
+	_ = w.tree.Seed("back/lee.html", []byte(commented(t, page, "The store", "Lee", "And now?")))
+	if s := strings.Join(ask(Name, map[string]any{"file": "back/lee.html"}).Lines, "\n"); !strings.Contains(s, "And now?") {
+		t.Errorf("a copy after a resolve: %q", s)
 	}
 	if b, _ = w.tree.Read("docs/shape.md"); string(b) != changed {
 		t.Errorf("the document changed:\n%s", b)

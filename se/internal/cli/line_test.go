@@ -825,6 +825,22 @@ func (h *heardHub) Call(_ string, ask msg.Message) ([]msg.Message, error) {
 	return []msg.Message{&msg.Answer{Text: "ok"}}, nil
 }
 
+// F11: se status says how many guards the person switched off for the chat that asks.
+//
+// serves: F11
+func TestStatusNamesTheGuardsThatAreOff(t *testing.T) {
+	h := hubkit.New(t, "shell")
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0}})
+	h.GivenMessages("settings/effective", &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "session", By: "person", Session: "s-1"},
+		&msg.Settings{Key: "guard.git.push-dev", Value: "warn", Source: "session", By: "person", Session: "s-1"})
+	for chat, want := range map[string]bool{"s-1": true, "s-2": false, "": false} {
+		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Caller: func() sio.Caller { return sio.Caller{Chat: chat} }}
+		if _, out, _ := run(l, "status"); strings.Contains(out, "(1 guard off for this chat)") != want {
+			t.Errorf("the chat %q: %q", chat, out)
+		}
+	}
+}
+
 // F11: se status counts and lists the findings at the levels of the chat that asks; another chat and the shell have those of the
 // project.
 //
