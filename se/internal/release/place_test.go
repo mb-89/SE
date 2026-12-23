@@ -24,6 +24,7 @@ func content(t *testing.T, f sio.Files) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	delete(fs, ListFile)
 	return listed(fs)
 }
 
@@ -31,11 +32,14 @@ func content(t *testing.T, f sio.Files) string {
 // that no release brought.
 func TestAFolderGetsTheRelease(t *testing.T) {
 	at := fakeFolder()
-	for p, b := range map[string]string{"dev/old/x.html": "x", "v0.1.0/index.html": "1", "mine.txt": "mine"} {
+	for p, b := range map[string]string{"v0.1.0/index.html": "1", "mine.txt": "mine"} {
 		_ = at.Seed(p, []byte(b))
 	}
 	f, err := OpenFolder("../down", at)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Put(DevPages, Files{"old/x.html": []byte("x")}); err != nil { // of the release before
 		t.Fatal(err)
 	}
 	if there, err := f.Has("v0.2.0"); there || err != nil {
@@ -92,7 +96,7 @@ func reads(t *testing.T, g *vcs.Fake, url string) string {
 // lacks is made. The same release again makes no commit.
 func TestABranchGetsTheRelease(t *testing.T) {
 	const url = "/far.git"
-	for _, old := range [][]string{nil, {"v0.1.0/index.html", "dev/gone.html"}} {
+	for _, old := range [][]string{nil, {"v0.1.0/index.html", "a.html"}} {
 		g, bare := far(t, url, old...)
 		was := bare.Refs["pages"]
 		tip := ""
@@ -119,6 +123,7 @@ func TestABranchGetsTheRelease(t *testing.T) {
 		want := whole
 		if old != nil {
 			want = strings.Replace(whole, " v0.2.0/a", " v0.1.0/index.html=old v0.2.0/a", 1)
+			want = "a.html=old " + want
 		}
 		if got := reads(t, g, url); got != want {
 			t.Errorf("the branch has\n %s\nwant\n %s", got, want)
@@ -243,7 +248,7 @@ func TestRealPlaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	for p := range got {
-		if strings.HasPrefix(p, ".git/") {
+		if strings.HasPrefix(p, ".git/") || p == ListFile {
 			delete(got, p)
 		}
 	}

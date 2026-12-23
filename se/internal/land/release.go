@@ -121,7 +121,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	last, since := lastTag(tags, log)
 	if last != "" && len(since) == 0 {
-		if a := publishAgain(x, schema, t, last, log, tags, dev.ID, log[0].ID, way); a != nil { // a place lacks it
+		if a := publishAgain(x, schema, t, remote, last, log, tags, dev.ID, log[0].ID, way); a != nil { // a place lacks it
 			return *a
 		}
 		fix := "se push, then se release"
@@ -221,6 +221,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return a
 	}
 	if out != nil {
+		out.agent = t.In == nil
 		defer out.close()
 		if no := out.open(places); no != nil {
 			return *no

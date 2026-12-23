@@ -226,7 +226,7 @@ func TestEachBadAnswerIsNamed(t *testing.T) {
 	if got := places(r); !slices.Equal(got, want) {
 		t.Errorf("all together: %v; want %v", got, want)
 	}
-	if a := r.Answer(); len(a.Lines) != 6 || a.Lines[5] != "the next form: se snapshot form-se-std-pugh --choices item=decisions/store.md" || !strings.HasPrefix(a.Text, "Saved ") || !strings.HasPrefix(a.Lines[0], errid.PagesFormAnswer.String()+" title: ") {
+	if a := r.Answer(); len(a.Lines) != 5 || !strings.HasPrefix(a.Text, "Saved ") || !strings.HasPrefix(a.Lines[0], errid.PagesFormAnswer.String()+" title: ") {
 		t.Errorf("the answer: %+v", a)
 	}
 	for name, c := range map[string]struct {
@@ -306,6 +306,7 @@ func TestAnItemTakesItsAnswers(t *testing.T) {
 		strings.Contains(s, "adds:") || !strings.Contains(s, "## A chapter\n\nText.") {
 		t.Errorf("%+v\n%s", r, s)
 	}
+	now["title"] = "Another" // neither what the page showed nor what the file holds: somebody else could have written it
 	w.refused(w.filled(w.Items.Get("requirement").Version, "docs/req/f1.md", was, now), "", errid.PagesFormChanged)
 	w.read(w.filled(w.Items.Get("requirement").Version, "", map[string]any{}, aRequirement("F2")), "docs/new.md")
 	if b, _ := w.tree.Read("docs/new.md"); !strings.Contains(string(b), "id: F2") {
