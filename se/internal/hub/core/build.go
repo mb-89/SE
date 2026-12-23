@@ -6,13 +6,11 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
@@ -93,7 +91,7 @@ func (b Build) doors(env map[string]string) hub.Doors {
 	d := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
 		Modules: hub.ModulesIn(world.ModulesDir(env), world.Modules(env), programs.Real{}.File, programs.StampOf),
-		Runs:    stamp(b.stamps), ID: b.id, Try: b.try,
+		Runs:    stamp(b.stamps), ID: b.id,
 		Program: func() string { return stamp(stampsOf(b.SE)) },
 		Gone:    func() bool { return files.Gone(b.SE) }}
 	if statedir.IsInstalled(env, b.SE) {
@@ -102,23 +100,6 @@ func (b Build) doors(env map[string]string) hub.Doors {
 		d.Stops = programs.Process{}.Stop
 	}
 	return d
-}
-
-// tryWait is how long the hub of new program files may take in a try, and tryIdle how long it stands idle, where nothing ends it
-// before.
-const (
-	tryWait = 30 * time.Second
-	tryIdle = "15s"
-)
-
-// try starts the hub of the program files beside this one, in a new runtime folder of its own, until its door answers there and
-// each of its programs serves (hub.Serves). So a build whose sentinel does not start gets no place either. Each build of SE knows both variables.
-func (b Build) try() error {
-	exe, args := programs.HubOf(b.SE)
-	env := func(dir string) []string {
-		return append(osdoor.Real{}.Environ(), hub.DirEnv+"="+dir, IdleEnv+"="+tryIdle)
-	}
-	return programs.Process{}.Try(exe, args, env, func(dir string) bool { return hub.Doors{Files: files.Private}.Serves(dir) && localdoor.Serves(dir) }, tryWait)
 }
 
 // next starts the hub that takes the place of this one: of the program files, else of the program that runs. Then hooks are

@@ -513,7 +513,7 @@ errors:
     fixed: the part that answers cannot go on
   - id: hub-084
     name: hub.program.stays
-    description: The program file of SE is gone, or its hub does not start. The hub goes on with the build that it runs and checks each tool call as before.
+    description: The program file of SE is gone. The hub goes on with the build that it runs and checks each tool call as before.
     remedy: run RUNME setup install
     level: warning
     fixed: what the hub needs is not there

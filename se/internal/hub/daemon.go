@@ -151,12 +151,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 				Program: d.ModuleHost[0], Args: []string{d.ModuleHost[1], x.Name}, Hub: true, Enabled: true, parts: []string{x.Module}})
 		}
 	}
-	serves := serving{left: map[string]bool{}, done: func() { _ = files.Write(servesFile, []byte("{}\n"), owner) }}
-	for _, x := range rec.Components {
-		if len(x.parts) > 0 {
-			serves.left[x.Name] = true
-		}
-	}
 	rec.Components = append(rec.Components, installed...)
 	var fwd forwards // the programs that run parts
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
@@ -170,7 +164,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		Down: ph.down,
 		Up: func(name string) {
 			ph.up(name)
-			serves.up(name)
 			if name == module.HostName {
 				ph.stands() // a new process knows nothing yet
 			}
@@ -235,7 +228,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	pw := newProgramWatch(d, func(why string) { // a new install replaces the program: this daemon stops (HUB1.10)
 		f := faultFinding(string(errid.HubProgramStays), ModuleName, "warning", why+"; the hub goes on with the build that it runs")
-		f.Expectation, f.Remedy = "the program file of SE starts its hub", "run RUNME setup install"
+		f.Expectation, f.Remedy = "the program file of SE is there", "run RUNME setup install"
 		if why == "" {
 			ph.clear(f.ID)
 		} else {
@@ -321,10 +314,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		select {
 		case <-done:
 			return nil
-		case <-pw.tried:
-			if stop, err := pw.check(); stop {
-				return err
-			}
 		case s := <-ph.again:
 			broken = append(broken, s)
 		case <-c.After(tick):

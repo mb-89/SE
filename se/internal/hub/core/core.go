@@ -48,9 +48,8 @@ func Machine(b Build, dir string, env map[string]string) (hub.Real, error) {
 // it, detached, on first use.
 func Serve(p Program) int {
 	env, start, done := p.Env, p.SE, p.Done
-	held := programs.Hold(start)                                                                        // before an install takes it: it is of the build of this hub
-	b, handle, _ := programs.Process{}.Left()                                                           // what the daemon left whose place this one takes (hub.HandsOver)
-	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: held.WithDoor, // the module host serves it
+	b, handle, _ := programs.Process{}.Left()                                                               // what the daemon left whose place this one takes (hub.HandsOver)
+	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the module host serves it
 		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, handle)
 	left := hub.LeftOf(b, env)
 	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again

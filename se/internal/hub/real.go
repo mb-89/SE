@@ -49,8 +49,6 @@ type Doors struct {
 	// Removed says of a program file that is gone whether SE was removed, so that the daemon ends. false: it goes on, for
 	// the hooks still ask it. nil: SE was removed.
 	Removed func() bool
-	// Try starts the hub of the program file once, beside this one, and gives why it did not stand. nil: each one starts.
-	Try func() error
 	// Runs is the stamp of the build that this process runs (programs.Process.Stamp): the file can be a newer one from the
 	// first moment on. "": the process stands for no build (Ours).
 	Runs string
@@ -126,7 +124,7 @@ func (d Doors) installed() (Contracts, []Component, error) {
 
 // files gives the files module of the runtime folder dir; the hub owns its files.
 func (d Doors) files(dir string) sio.Files {
-	return d.Files(dir, map[string]string{folderMark: owner, standingFile: owner, claimFile: owner, bookFile: owner, servesFile: owner,
+	return d.Files(dir, map[string]string{folderMark: owner, standingFile: owner, claimFile: owner, bookFile: owner,
 		jsFolder + "/": owner})
 }
 
@@ -152,7 +150,6 @@ const (
 	standingFile = "hub.json"
 	claimFile    = "hub.starting"
 	bookFile     = "workspaces.json"
-	servesFile   = "hub.serves"
 	owner        = ModuleName
 	// jsFolder is the JetStream store folder of a hub that has no Doors.Store.
 	jsFolder = "jetstream"

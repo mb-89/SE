@@ -5,10 +5,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"se/internal/errid"
-	"se/internal/io/clock"
 	"se/internal/msg"
 )
 
@@ -53,116 +51,67 @@ func TestTheDaemonFollowsItsProgram(t *testing.T) {
 	}
 }
 
-// watched is a watch of a file that the test changes, with a try that ends when the test says so.
+// watched is a watch of a file that the test changes.
 type watched struct {
 	*programWatch
-	clock *clock.Fake
-	file  string
-	tries int
-	fails error
-	told  []string
+	file string
+	told []string
 }
 
-func watch(removed *bool) *watched {
-	r := &watched{clock: clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)), file: "1"}
-	r.programWatch = newProgramWatch(Doors{Clock: r.clock, Process: localProcess{pid: 7}, Runs: "1", Program: func() string { return r.file },
-		Removed: func() bool { return *removed }, Try: func() error { r.tries++; return r.fails }},
-		func(why string) { r.told = append(r.told, why) })
+func watch(removed bool) *watched {
+	r := &watched{file: "1"}
+	r.programWatch = newProgramWatch(Doors{Process: localProcess{pid: 7}, Runs: "1", Program: func() string { return r.file },
+		Removed: func() bool { return removed }}, func(why string) { r.told = append(r.told, why) })
 	return r
 }
 
-// looks does n looks, a second apart, and waits for a try that one of them began.
-func (r *watched) looks(t *testing.T, n int) (stop bool, err error) {
-	t.Helper()
+// looks does n looks, or fewer when the daemon stops.
+func (r *watched) looks(n int) (stop bool, err error) {
 	for range n {
-		r.clock.Sleep(time.Second)
 		if stop, err = r.check(); stop {
-			return stop, err
-		}
-		r.mu.Lock()
-		busy := r.trying
-		r.mu.Unlock()
-		if busy {
-			<-r.tried
+			break
 		}
 	}
-	return false, nil
+	return stop, err
 }
 
-// HUB1.10: the daemon stays while the file is gone by accident or its hub does not start, and says it once: with no daemon no
-// hook is checked. It tries such a file again after a minute, then after two, and not at each look.
-func TestTheDaemonStaysWhileNoOtherOneStarts(t *testing.T) {
-	removed := false
-	r := watch(&removed)
+// HUB1.10: the daemon stays while the file is gone by accident, and says it once: with no daemon no hook is checked.
+func TestTheDaemonStaysWhileItsFileIsGone(t *testing.T) {
+	r := watch(false)
 	r.file = ""
-	if stop, _ := r.looks(t, 30); stop || len(r.told) != 1 {
+	if stop, _ := r.looks(30); stop || len(r.told) != 1 {
 		t.Errorf("the file is gone: stop %v, told %q; want it to stay and to say it once", stop, r.told)
 	}
-	r.file, r.fails = "2", errors.New("no hub")
-	if stop, _ := r.looks(t, 50); stop || r.tries != 1 || len(r.told) != 2 {
-		t.Errorf("a hub that does not start: stop %v, %d tries, told %q; want one try, said once", stop, r.tries, r.told)
-	}
-	if r.looks(t, 30); r.tries != 2 {
-		t.Errorf("after a minute: %d tries; want 2", r.tries)
-	}
-	if r.looks(t, 100); r.tries != 2 {
-		t.Errorf("before two more minutes: %d tries; want 2", r.tries)
-	}
-	r.file = "3"
-	if stop, _ := r.looks(t, 3); stop || r.tries != 3 {
-		t.Errorf("another file that does not start: stop %v, %d tries; want a try at once", stop, r.tries)
-	}
-	r.file, r.fails = "4", nil
-	if stop, err := r.looks(t, 3); !stop || !errors.Is(err, ErrReplaced) {
-		t.Errorf("a file whose hub starts: stop %v, %v; want the handover", stop, err)
-	}
-	r = watch(&removed)
-	r.file, removed = "", true
-	if stop, err := r.looks(t, 3); !stop || err != nil {
-		t.Errorf("SE was removed: stop %v, %v; want the end", stop, err)
-	}
-	r = watch(&removed)
-	r.file, removed = "", false
-	r.looks(t, 3)
 	r.file = "1"
-	if r.looks(t, 3); len(r.told) != 2 || r.told[1] != "" {
+	if r.looks(3); len(r.told) != 2 || r.told[1] != "" {
 		t.Errorf("the file is back: told %q; want the word that it is over", r.told)
+	}
+	r = watch(true)
+	r.file = ""
+	if stop, err := r.looks(3); !stop || err != nil {
+		t.Errorf("SE was removed: stop %v, %v; want the end", stop, err)
 	}
 }
 
-// HUB1.10: only the file at the path of the daemon gets its place. A program at another path, an older one and one whose hub
-// does not start get a refusal, and the daemon tries nothing for the first two.
+// HUB1.10: only the file at the path of the daemon gets its place. A program at another path and an older one get a refusal.
 func TestWhoGetsThePlaceOfTheDaemon(t *testing.T) {
-	removed := false
 	for _, x := range []struct {
 		what, file, asks string
-		fails            error
 		gets             bool
-		tries            int
 	}{
-		{"the new file", "2", "2", nil, true, 1},
-		{"a program at another path", "1", "9", nil, false, 0},
-		{"a program at another path, after an install", "2", "9", nil, false, 0},
-		{"the build of before", "2", "1", nil, false, 0},
-		{"no build", "2", "", nil, false, 0},
-		{"a build whose hub does not start", "2", "2", errors.New("no hub"), false, 1},
+		{"the new file", "2", "2", true},
+		{"a program at another path", "1", "9", false},
+		{"a program at another path, after an install", "2", "9", false},
+		{"the build of before", "2", "1", false},
+		{"no build", "2", "", false},
 	} {
-		r := watch(&removed)
-		r.file, r.fails = x.file, x.fails
+		r := watch(false)
+		r.file = x.file
 		var last msg.Reply
-		for range 3 { // a client asks until the next hub stands
-			last = msg.Reply{}
-			_ = json.Unmarshal(r.asked(mustJSON(Build{Stamp: x.asks})), &last)
-			r.mu.Lock()
-			busy := r.trying
-			r.mu.Unlock()
-			if busy {
-				<-r.tried
-			}
-		}
+		_ = json.Unmarshal(r.asked(mustJSON(Build{Stamp: x.asks})), &last)
 		stop, _ := r.check()
-		if (last.Refused == nil) != x.gets || stop != x.gets || r.tries != x.tries {
-			t.Errorf("%s: refused %v, leaves %v, %d tries; want the place %v and %d tries", x.what, last.Refused, stop, r.tries, x.gets, x.tries)
+		if (last.Refused == nil) != x.gets || stop != x.gets {
+			t.Errorf("%s: refused %v, leaves at the next look %v; want the place %v", x.what, last.Refused, stop, x.gets)
 		}
 		if last.Refused != nil && last.Refused.ID != errid.HubBuildOther {
 			t.Errorf("%s: %v", x.what, last.Refused)

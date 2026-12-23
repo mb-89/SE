@@ -180,37 +180,6 @@ func TestRealTheFirstCommandAfterAnInstall(t *testing.T) {
 	r.guarded("after the install", r.pid())
 }
 
-// HUB1.10: an installed build whose hub or whose guard does not start does not get the place. The hub of before goes on and judges,
-// and tries that build no second time in this test. The guard of before starts again after a crash, though its file is another one.
-func TestRealABuildThatDoesNotStart(t *testing.T) {
-	for i, what := range []string{"the guard", "the hub"} {
-		r := newFaultRig(t)
-		if filepath.Ext(r.se) != "" {
-			t.Skip("the build of this test is a shell script")
-		}
-		installed, tries := r.pid(), filepath.Join(t.TempDir(), "tries")
-		other := r.anotherBuild()
-		b := r.built(other)
-		b[1-i] = []byte("#!/bin/sh\necho a start >> '" + tries + "'\nexit 1\n")
-		if i == 0 { // the rest of the build works
-			b[1] = []byte("#!/bin/sh\n[ \"$2\" != sentinel ] && exec '" + other + "' \"$@\"\necho a start >> '" + tries + "'\nexit 1\n")
-		}
-		r.take(b)
-		if i == 0 {
-			time.Sleep(3 * time.Second) // the try has begun
-			kill(t, real.ChildWith(r.pid(), "se", "sentinel"))
-			r.until("the sentinel of before stands again", 5*time.Second, func() bool { return r.hook() == "deny" })
-		}
-		for range 8 {
-			r.guarded(what+" does not start", installed)
-			time.Sleep(time.Second)
-		}
-		if b, _ := os.ReadFile(tries); i == 1 && string(b) != "a start\n" || len(b) == 0 {
-			t.Errorf("the starts of %s of the new build: %q; want one try", what, b)
-		}
-	}
-}
-
 // An installed se that is a link to a build elsewhere is the installed one: the hooks run it.
 func TestRealALinkIsTheInstalledSE(t *testing.T) {
 	r := newFaultRig(t)

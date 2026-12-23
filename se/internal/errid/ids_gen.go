@@ -233,7 +233,7 @@ const (
 	HubPortNone known = "hub-049"
 	// HubPortTaken: The hooks of SE reach it on one port of this machine. Another program holds the port, so the hooks do not run and SE does not check your work.
 	HubPortTaken known = "hub-048"
-	// HubProgramStays: The program file of SE is gone, or its hub does not start. The hub goes on with the build that it runs and checks each tool call as before.
+	// HubProgramStays: The program file of SE is gone. The hub goes on with the build that it runs and checks each tool call as before.
 	HubProgramStays known = "hub-084"
 	// HubRegister: The hub gave no token for this workspace.
 	HubRegister known = "hub-011"

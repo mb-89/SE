@@ -257,16 +257,6 @@ func alive(url string) error {
 	return res.Body.Close()
 }
 
-// Serves says whether a door answers for the hub whose runtime folder is dir, a hub of its own (SE_HUB_DIR).
-func Serves(dir string) bool {
-	b, err := os.ReadFile(ConfigPath(map[string]string{HubDirEnv: dir}, runtime.GOOS, ""))
-	if err != nil {
-		return false
-	}
-	c, err := Decode(b)
-	return err == nil && alive("http://127.0.0.1:"+strconv.Itoa(c.Port)+"/hook/claude") == nil
-}
-
 // RealWorld gives the forwarder's world on this machine for the harness, with the environment env, spawn, which
 // starts the hub daemon, direct, which runs the hook in a program of its own, and shell, which puts se on the PATH of the
 // agent's shell.
