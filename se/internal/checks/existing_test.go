@@ -2,6 +2,9 @@ package checks
 
 import (
 	"fmt"
+	"maps"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -48,6 +51,45 @@ func TestTheFirstCheckOfAnOldProject(t *testing.T) {
 	}
 	if o, err := Open(x); err != nil || len(o.Findings) != 63 {
 		t.Errorf("%d open findings, %v; want all 63", len(o.Findings), err)
+	}
+}
+
+// The answer names commands to go on with. Each of them runs, and lists as many findings as the answer said: also of the rules that
+// need the whole trace.
+func TestTheCommandsOfTheReportTellTheSame(t *testing.T) {
+	x, write, _ := chain(t)
+	reqs := map[string]string{"docs/requirements.md": chainReq, "docs/a-requirements.md": "# More\n\n", "docs/more/requirements.md": "# More\n\n"}
+	for i := range 60 { // each of them rests on the use case that changes
+		p := slices.Sorted(maps.Keys(reqs))[i%3]
+		reqs[p] += fmt.Sprintf("- R%d: the fee of hour %d is two euros\n  serves: UC1\n", i+10, i+10)
+	}
+	for p, text := range reqs {
+		write(p, text)
+	}
+	if _, err := x.VCS.Commit("more", nil, []string{"."}); err != nil {
+		t.Fatal(err)
+	}
+	pushed(t, x)
+	write("docs/use-cases.md", strings.ReplaceAll(useCases, "15", "20"))
+	whole := Check(x, []string{"--all"}).Result
+	counts := regexp.MustCompile(`(?m)^(\d+) (\S+) (?:error|warning|info)\b.*\n(?:  .*\n)*?  where: (.*)$`).FindAllStringSubmatch(whole, -1)
+	looks := false
+	for _, c := range counts {
+		looks = looks || c[2] == lookRule
+		for _, place := range strings.Split(c[3], ", ") {
+			at, n, _ := strings.Cut(place, " ")
+			if a := Check(x, []string{c[2], at}); !strings.Contains(": "+a.Result, ": "+n+" finding") {
+				t.Errorf("se check %s %s: %.120s; the report said %s", c[2], at, a.Result, n)
+			}
+		}
+	}
+	if !looks {
+		t.Fatalf("no open look with its places in:\n%s", whole)
+	}
+	_, next, _ := strings.Cut(whole, "for example: se check ")
+	next, _, _ = strings.Cut(next, "\n")
+	if a := Check(x, strings.Fields(next)); a.Kind != cli.Done || strings.Contains(": "+a.Result, ": 0 findings") {
+		t.Errorf("se check %s: %+v", next, a)
 	}
 }
 
