@@ -1,7 +1,6 @@
 package step
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -17,17 +16,6 @@ func TestIsHandoverFile(t *testing.T) {
 		if got := state.IsHandoverFile(p); got != want {
 			t.Errorf("%s: %v, want %v", p, got, want)
 		}
-	}
-}
-
-// C42 use 2: the gates are the steps with gate = true, in model order.
-func TestGates(t *testing.T) {
-	model := []state.Step{{ID: "G1", Gate: true}, {ID: "S1"}, {ID: "G2", Gate: true}}
-	if got := state.Gates(model); !slices.Equal(got, []string{"G1", "G2"}) {
-		t.Fatalf("%v", got)
-	}
-	if got := state.Gates(nil); got == nil || len(got) != 0 {
-		t.Fatalf("no gates: %#v", got)
 	}
 }
 

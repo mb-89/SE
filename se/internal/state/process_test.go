@@ -1,13 +1,11 @@
 package state
 
 import (
-	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
 
 	"se/internal/api"
-	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -50,10 +48,6 @@ func TestProjectProcessCUE(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("steps\n got %+v\nwant %+v", got, want)
-	}
-	step, err := StepCall(sio.IO{Files: tree}, json.RawMessage(`{"id": "plan"}`))
-	if b, _ := json.Marshal(step); err != nil || !strings.Contains(string(b), `"inputs":[]`) {
-		t.Errorf("E2.step: %s %v", b, err)
 	}
 
 	_ = tree.Seed("process/steps.cue", []byte(strings.Replace(projectSteps, `repeatable: true`, `repeatable: true, colour: "red"`, 1)))

@@ -189,8 +189,6 @@ func calls() sio.Calls {
 		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
 			return state.SettingCall(x, schema(), args)
 		},
-		"E2.step":        state.StepCall,
-		"E2.gates":       state.GatesCall,
 		"E5.delegate":    delegate.DelegateCall,
 		"E7.results_for": testsel.ResultsCall,
 		"E7.io_stale":    testsel.IOStaleCall,
@@ -209,7 +207,7 @@ func calls() sio.Calls {
 
 // WithCalls gives x with the calls of the elements beside those that the program handed in.
 func WithCalls(x sio.IO) sio.IO {
-	if _, has := x.Calls["E2.step"]; !has {
+	if _, has := x.Calls["E2.setting"]; !has {
 		c := calls()
 		maps.Copy(c, x.Calls)
 		x.Calls = c

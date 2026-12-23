@@ -2,12 +2,13 @@ package keep
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
@@ -48,19 +49,18 @@ func YAML(old []byte, to *yaml.Node) ([]byte, error) {
 	}
 	var out []string
 	switch {
-	case from == nil:
-		add, err := lines(to, 0, t.eol)
+	case from == nil || from.Kind == yaml.MappingNode && len(from.Content) == 0:
+		out, err = lines(to, 0, t.eol)
 		if err != nil {
 			return nil, err
 		}
-		out = append(slices.Clone(t.lines), add...)
-	case from.Kind == yaml.MappingNode && len(from.Content) == 0: // {}: as an empty file
-		add, err := lines(to, 0, t.eol)
-		if err != nil {
-			return nil, err
+		if old := t.lines; from != nil { // {}: as an empty file
+			at := from.Line - 1
+			old = slices.Concat(old[:at], t.left(at, at+1, 0), old[at+1:])
+			out = append(old, out...)
+		} else {
+			out = append(slices.Clone(old), out...)
 		}
-		at := from.Line - 1
-		out = slices.Concat(t.lines[:at], t.left(at, at+1, 0), t.lines[at+1:], add)
 	case !deep(from) || from.Kind != yaml.MappingNode || to.Kind != yaml.MappingNode:
 		return nil, Lost{Cause: "the text is no YAML map with a line for each key"}
 	default:
@@ -109,52 +109,46 @@ func (t *text) parse(s string) (*yaml.Node, error) {
 	if len(doc.Content) == 0 {
 		return nil, nil
 	}
-	if n := doc.Content[0]; n.Kind != yaml.ScalarNode || n.Value != "" {
-		return n, nil
+	n := doc.Content[0]
+	if n.Kind == yaml.ScalarNode && n.Value == "" {
+		return nil, nil
 	}
-	return nil, nil
+	return n, nil
 }
 
-// canon gives the values of n as one text, the same for the same values: that of their JSON. A nil n and an empty map are
-// the same: an empty file.
+// canon gives the values of n as one text, the same for the same values. A nil n and an empty map are the same: an empty file.
 func canon(n *yaml.Node) (string, error) {
-	if n == nil {
-		return "{}", nil
+	var v any = map[string]any{}
+	if n != nil {
+		if err := n.Decode(&v); err != nil {
+			return "", err
+		}
 	}
-	var v any
-	if err := n.Decode(&v); err != nil {
-		return "", err
-	}
-	v = jsonable(v)
-	b, err := json.Marshal(v)
-	if err != nil { // .inf and .nan have no JSON
-		return fmt.Sprintf("%#v", v), nil
-	}
-	var again any
-	if err := json.Unmarshal(b, &again); err != nil {
-		return "", err
-	}
-	b, err = json.Marshal(again)
-	return string(b), err
+	return fmt.Sprintf("%#v", plain(v)), nil // Go prints a map in the order of its keys
 }
 
-// jsonable gives a map of any keys as JSON has it.
-func jsonable(v any) any {
+// plain gives a value without what YAML alone tells apart: the type of a key, of a number and of a time.
+func plain(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
 		for k, e := range x {
-			x[k] = jsonable(e)
+			x[k] = plain(e)
 		}
 	case map[any]any:
 		out := make(map[string]any, len(x))
 		for k, e := range x {
-			out[fmt.Sprint(k)] = jsonable(e)
+			out[fmt.Sprint(k)] = plain(e)
 		}
 		return out
 	case []any:
 		for i, e := range x {
-			x[i] = jsonable(e)
+			x[i] = plain(e)
 		}
+	case int, int64, uint64:
+		f, _ := strconv.ParseFloat(fmt.Sprint(x), 64)
+		return f
+	case time.Time:
+		return x.Format(time.RFC3339Nano)
 	}
 	return v
 }
@@ -414,7 +408,7 @@ func render(key, val *yaml.Node, col int, eol string) ([]string, error) {
 
 // lines gives a value as YAML lines at the column col.
 func lines(n *yaml.Node, col int, eol string) ([]string, error) {
-	s, err := Text(unsaid(n))
+	s, err := Text(n)
 	if err != nil {
 		return nil, err
 	}
@@ -428,19 +422,6 @@ func lines(n *yaml.Node, col int, eol string) ([]string, error) {
 	return out, nil
 }
 
-// unsaid gives n without the comments of the nodes that were read from a text: they stand there already.
-func unsaid(n *yaml.Node) *yaml.Node {
-	c := *n
-	if n.Line > 0 {
-		c.HeadComment, c.LineComment, c.FootComment = "", "", ""
-	}
-	c.Content = make([]*yaml.Node, len(n.Content))
-	for i, e := range n.Content {
-		c.Content[i] = unsaid(e)
-	}
-	return &c
-}
-
 // Text gives a value as YAML with an indent of two. It reads as the same value: a text of several lines that begins with a
 // blank is in quotes, since the library writes it in a list so that nobody can read it, and so is one with a rare end of line.
 func Text(n *yaml.Node) (string, error) {
@@ -451,8 +432,12 @@ func Text(n *yaml.Node) (string, error) {
 	return b.String(), err
 }
 
+// quoted gives n so, and without the comments of the nodes that were read from a text: they stand there already.
 func quoted(n *yaml.Node) *yaml.Node {
 	c := *n
+	if n.Line > 0 {
+		c.HeadComment, c.LineComment, c.FootComment = "", "", ""
+	}
 	if n.Kind == yaml.ScalarNode && (strings.Contains(n.Value, "\n") && strings.TrimLeft(n.Value, " \t\r\n") != n.Value || strings.ContainsAny(n.Value, "\r\u0085\u2028\u2029")) {
 		c.Style = yaml.DoubleQuotedStyle
 	}
