@@ -124,14 +124,7 @@ func (t *Template) Over(old []byte, was, d Doc) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	from := b.data
-	if strings.TrimSpace(from) == "{}" { // SE wrote it for a document with no answer yet: it holds no text of a person
-		from = ""
-	}
-	data, err := keep.YAML([]byte(from), node)
-	if from == "" {
-		data = []byte(strings.ReplaceAll(string(data), "\n", keep.EOL(string(old))))
-	}
+	data, err := keep.YAML([]byte(b.data), node)
 	if err != nil {
 		return nil, below(err, above+b.before+b.fence)
 	}
@@ -200,19 +193,20 @@ type block struct {
 func cutBlock(body, name string) (block, error) {
 	fence := "```se:" + name
 	lines := strings.SplitAfter(body, "\n")
-	var at []int
-	for i, l := range lines {
-		if strings.TrimSpace(l) == fence {
-			at = append(at, i)
-		}
-	}
-	if len(at) == 0 {
+	opens := func(l string) bool { return strings.TrimSpace(l) == fence }
+	i := slices.IndexFunc(lines, opens)
+	if i < 0 {
 		return block{}, fmt.Errorf("the home has no block %s", fence)
 	}
-	i := at[0]
 	in := len(lines[i]) - len(strings.TrimLeft(lines[i], " "))
 	for j := i + 1; j < len(lines); j++ {
 		if e := lines[j]; strings.HasPrefix(strings.TrimLeft(e, " "), "```") && len(e)-len(strings.TrimLeft(e, " ")) <= in {
+			at := []int{i}
+			for k, l := range lines[j:] {
+				if opens(l) {
+					at = append(at, j+k)
+				}
+			}
 			return block{strings.Join(lines[:i], ""), lines[i], strings.Join(lines[i+1:j], ""), strings.Join(lines[j:], ""), at}, nil
 		}
 	}

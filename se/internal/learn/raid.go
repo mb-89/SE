@@ -153,22 +153,24 @@ func source(x sio.IO) string {
 	return x.Harness.Caller(x.Env).Said()
 }
 
-// uncoded gives the lines with an empty one for each of a block of code: what stands there is quoted, and no entry.
-func uncoded(lines []string) []string {
-	out := slices.Clone(lines)
+// uncoded gives the lines with an empty one for each of a block of code: what stands there is quoted, and no entry. open is the line, from 1,
+// of a block that never ends; 0: none.
+func uncoded(lines []string) (out []string, open int) {
+	out = slices.Clone(lines)
 	var fence keep.Fence
 	for i, l := range lines {
 		if fence.In(l) {
 			out[i] = ""
 		}
 	}
-	return out
+	return out, fence.Open()
 }
 
 // insertRow puts the row after the last line of the table, so a list of closed entries below it stays below.
 func insertRow(b []byte, row string) []byte {
 	lines := strings.SplitAfter(string(b), "\n")
-	at, read := len(lines), uncoded(lines)
+	at := len(lines)
+	read, _ := uncoded(lines)
 	for i := len(lines) - 1; i >= 0; i-- {
 		if n := len(cellsOf(read[i])); n == len(entry{}) || n == len(entry{})-1 {
 			at = i + 1
@@ -194,7 +196,7 @@ func insert(lines []string, at int, l string) []byte {
 // of the file when there is none.
 func insertClosed(b []byte, l string) []byte {
 	lines := strings.SplitAfter(string(b), "\n")
-	read := uncoded(lines)
+	read, _ := uncoded(lines)
 	at := slices.IndexFunc(read, func(l string) bool { return strings.TrimSpace(l) == closedHead })
 	if at < 0 {
 		for at = len(lines); at > 0 && strings.TrimSpace(lines[at-1]) == ""; at-- {
@@ -289,9 +291,13 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 	if err := api.Format(raidPath, format, raidFormat); err != nil {
 		return nil, nil, err
 	}
+	read, open := uncoded(lines)
+	if open > 0 { // it would hide each entry below it
+		return nil, nil, fmt.Errorf("the block of code that begins at line %d has no end: %s", open, strings.TrimSpace(lines[open-1]))
+	}
 	var rows []entry
 	closed, inClosed := map[string]bool{}, false
-	for _, l := range uncoded(lines) {
+	for _, l := range read {
 		if strings.HasPrefix(l, "## ") {
 			inClosed = strings.TrimSpace(l) == closedHead
 		}

@@ -44,7 +44,7 @@ func (m *Maker) of(pieces []string) string {
 func markdown() []string {
 	return []string{
 		"Words @.\n", "Words @.  \nMore @.\n", "\n", "\n\n", "## Part @\n", "### Part @\n", "## Twice\n", "# Top @\n",
-		"- a @\n  - b @\n", "- ```sh\n  run @\n  ```\n", "- a @\n\n  ```\n  code @\n  ```\n", "1. ~~~\n   run @\n   ~~~\n",
+		"- a @\n  - b @\n", "- ```sh\n  run @\n  ```\n", "- ```sh\n  no end @\n", "- a @\n\n  ```\n  code @\n  ```\n", "1. ~~~\n   run @\n   ~~~\n",
 		"```go\n## no part @\n```\n", "````md\n```\n## quoted @\n```\n````\n", "~~~\n```\n@\n~~~\n", "```go test``` runs @\n",
 		"| a | b |\n|---|---|\n| @ | |\n", "> ## quote @\n", "    ## code @\n", "\ttab @\n", "---\n", "<!-- @ -->\n", "@: a word: another\n", "* * *\n",
 	}
