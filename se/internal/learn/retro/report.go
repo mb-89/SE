@@ -28,6 +28,7 @@ type Report struct {
 	MissedTests []string
 	SwitchedOff []string
 	Leftover    []string
+	Scripts     []Script  // the ad hoc scripts that came since the last retro
 	Overhaul    *Overhaul // nil: this retro is no overhaul
 }
 

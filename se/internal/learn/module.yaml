@@ -19,7 +19,7 @@ commands:
         required: true
   - name: retro
     purpose: run the retro, and the overhaul first when one is due
-    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+    help: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. It proposes for each one-off script since then whether it becomes a tool, stays as evidence or goes. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
     places:
       shell: writes the report and prints its bottom line and its place
       session: runs the retro and gives the link to the report
@@ -141,6 +141,10 @@ help:
     kind: term
     text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
     see: [retro]
+  - topic: scratch
+    kind: term
+    text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. A push commits what is in it under docs/scripts/, so that you can find later what made a result. A file with private data stays where it is, and the push names it. The next retro proposes for each one whether it becomes a tool, stays as evidence or goes. It waits for your yes.
+    see: [push]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -171,6 +175,8 @@ owns:
   - {path: ".se/op.log", format: op-log/1, local: true}
   - {path: "docs/raid.md", format: raid/1}
   - {path: ".se/retros/", format: retro/1, local: true}
+  - {path: ".se/scratch/", local: true}
+  - {path: "docs/scripts/", format: scripts/1}
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
   - {path: "docs/retro/", items: true}
 

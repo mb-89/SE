@@ -15,6 +15,9 @@ type Class struct {
 	Findings []Finding
 }
 
+// scriptsClass is the class of the ad hoc scripts. Nothing happens to one before the person says yes.
+const scriptsClass = "Ad hoc scripts"
+
 // The limits of the proposals (LN2.3).
 const (
 	TopSteps  = 3    // the costliest kinds of work that get a proposal
@@ -105,6 +108,12 @@ func Classes(r Report) []Class {
 		fs = append(fs, Finding{code(s), "switched off in this project", "fix the rule, or remove it"})
 	}
 	add("Rules that are switched off", fs)
+
+	fs = nil
+	for _, d := range Dispositions(r.Scripts) {
+		fs = append(fs, Finding{code(d.Path), d.Reason, d.action()})
+	}
+	add(scriptsClass, fs)
 
 	fs = nil
 	for _, b := range r.Leftover {

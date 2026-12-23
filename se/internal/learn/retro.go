@@ -199,6 +199,9 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 			Why: "no log read here names them: they ran on other machines or in the cloud", Remedy: "run se retro there before the session ends"})
 	}
 	readProject(x, ask, &r)
+	if r.Scripts, err = committedScripts(x.VCS, log); err != nil {
+		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the ad hoc scripts", Why: err.Error(), Remedy: "make a first commit"})
+	}
 	if why := overhaulWhy(ask, since, r.Ops); why != "" {
 		r.Overhaul = overhaul(x, ask, why, now, &r)
 	}
@@ -759,15 +762,7 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 // cleaner gives the function that takes the private data out of a text: the home folder, and all that the private
 // check finds. A text that is cut later goes through it before the cut, as no list knows half a token.
 func cleaner(x sio.IO) (func(string) string, error) {
-	at, _ := setting(x, private.KeyList)
-	where, _ := at.(string)
-	list, err := private.Load(private.Config{List: where}, x.Home, func(p string) ([]byte, error) {
-		b, err := x.Files.Read(p)
-		if errors.Is(err, sio.ErrNotFound) {
-			return nil, fs.ErrNotExist
-		}
-		return b, err
-	})
+	list, err := privateList(x)
 	if err != nil {
 		return nil, err
 	}
@@ -780,6 +775,19 @@ func cleaner(x sio.IO) (func(string) string, error) {
 		out, _ := list.Scrub(home(text))
 		return out
 	}, nil
+}
+
+// privateList gives the list of the private check, with the terms of the person.
+func privateList(x sio.IO) (*private.List, error) {
+	at, _ := setting(x, private.KeyList)
+	where, _ := at.(string)
+	return private.Load(private.Config{List: where}, x.Home, func(p string) ([]byte, error) {
+		b, err := x.Files.Read(p)
+		if errors.Is(err, sio.ErrNotFound) {
+			return nil, fs.ErrNotExist
+		}
+		return b, err
+	})
 }
 
 // The files that obs makes of the vault.
