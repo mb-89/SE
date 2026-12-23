@@ -419,7 +419,7 @@ const (
 	LearnRetroFinding known = "lrn-021"
 	// LearnRetroNone: There is no retro on this machine, so there is no decision to answer.
 	LearnRetroNone known = "lrn-017"
-	// LearnRetroUnanswered: The person did not answer the decisions of the retro on this issue yet. An answer that an agent writes is none.
+	// LearnRetroUnanswered: The person did not answer the decisions of the retro yet. An answer that an agent writes is none.
 	LearnRetroUnanswered known = "lrn-020"
 	// LinkBroken: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises.
 	LinkBroken known = "chk-030"

@@ -67,8 +67,11 @@ func asking(x sio.IO) []string {
 		return nil // the report of this run says what is broken
 	}
 	lines := []string{"Show the report to the person, as a file or beside the chat."}
-	if len(ds) < 2 {
-		return lines // only the last question: nothing to decide
+	if len(ds) < 2 { // only the last question
+		if state.Flow(x.VCS) {
+			return lines
+		}
+		return append(lines, "Nothing waits for a decision. Ask the person whether they want to say something about it; then call se_retro_answer with their own words.")
 	}
 	if !state.Flow(x.VCS) {
 		return append(lines, "Ask the person in the chat, and answer nothing for them:", retrospect.Questions(ds),

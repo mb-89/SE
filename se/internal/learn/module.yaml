@@ -191,8 +191,8 @@ errors:
     fixed: the command stopped here, and nothing after it ran
   - id: lrn-020
     name: learn.retro.unanswered
-    description: The person did not answer the decisions of the retro on this issue yet. An answer that an agent writes is none.
-    remedy: answer on the issue, in the cockpit or with a comment of your own
+    description: The person did not answer the decisions of the retro yet. An answer that an agent writes is none.
+    remedy: answer on the issue, in the cockpit or with a comment of your own; in a project without se-flow, say it to the agent in the chat
     level: error
     fixed: what the command needs is not there
   - id: lrn-021

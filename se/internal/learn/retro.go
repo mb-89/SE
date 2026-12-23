@@ -903,6 +903,14 @@ func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page s
 		body = retro.Asks(n, last.Decisions)
 	}
 	replies := retro.Answers(n, last.Decisions, body, said)
+	if by == retro.BySession && len(last.Decisions) == 1 { // nothing to decide: what the person says answers the last question, all of it
+		for _, s := range said {
+			if text := strings.TrimSpace(s.Body); text != "" {
+				d := last.Decisions[0]
+				replies = []retro.Reply{{ID: d.ID, Answer: retro.Answer{Text: text, At: s.At, Version: d.Version(n)}}}
+			}
+		}
+	}
 	if len(replies) == 0 && by == retro.BySession {
 		return nil, "", msg.Refuse(errid.LearnRetroUnanswered, "there are no words of the person", "the words of the person, a line for each decision, such as 1 yes", "ask the person in the chat, and give their words")
 	}

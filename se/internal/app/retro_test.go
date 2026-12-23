@@ -278,6 +278,35 @@ func TestAnswersInTheChatWithoutTheFlow(t *testing.T) {
 	}
 }
 
+// The way that lrn-020 names can be walked to its end, also after a retro with nothing to decide: the agent is told what to ask, and
+// each word of the person is taken as it is, marked as brought by the session.
+func TestWordsAfterARetroWithNothingToDecide(t *testing.T) {
+	x := hubWorld(t)
+	p := programs.NewFake()
+	p.Missing("copilot")
+	p.Missing("obs-document")
+	x.Programs, x.Env = p, harness.WithChat(x.Env, "s-41")
+	noted := notesOf(t, x)
+	text, isErr := callTool(t, x, "se_retro", `{}`)
+	if _, ds, err := learn.Decisions(x.Files); err != nil || len(ds) != 1 {
+		t.Fatalf("the retro has something to decide: %+v %v", ds, err)
+	}
+	if isErr || !strings.Contains(text, "Nothing waits for a decision") || !strings.Contains(text, "se_retro_answer") {
+		t.Errorf("se_retro says nothing of the last question: %v %q", isErr, text)
+	}
+	if text, isErr = callTool(t, x, "se_retro_answer", `{"words": " "}`); !isErr {
+		t.Errorf("no words: %q", text)
+	}
+	text, isErr = callTool(t, x, "se_retro_answer", `{"words": "yes, look at the tea time\nDrop coffee."}`)
+	if isErr || len(*noted) != 1 {
+		t.Fatalf("%v %q %+v", isErr, text, *noted)
+	}
+	_, ds, _ := learn.Decisions(x.Files)
+	if a := ds[0].Answer; a == nil || a.By != "session" || a.Text != "yes, look at the tea time\nDrop coffee." {
+		t.Errorf("the record: %+v", a)
+	}
+}
+
 // Nobody has a command for it in a shell: the answers come from the issue.
 func TestRetroAnswerIsNoShellCommand(t *testing.T) {
 	x := hubWorld(t)
