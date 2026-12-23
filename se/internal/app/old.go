@@ -3,6 +3,8 @@ package app
 import (
 	"slices"
 	"strings"
+
+	"se/internal/state"
 )
 
 // The old commands of iteration 1 (RG1.2 L9). The command line comes from the manifests now (internal/cli, Line);
@@ -17,7 +19,7 @@ type oldTool struct{ Name, Help string }
 func oldHelp() map[string]string {
 	return map[string]string{
 		"bench":       "time SE's overhead per use against its limits: se bench [--agent]",
-		"change":      `record a change of the requirements: se change add "<idea>" --enters <step> | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"`,
+		"change":      "keep an idea for an earlier step as a change request: " + state.ChangeUse,
 		"check":       "check files: se check <file or folder> | <rule> [<file or folder>] | --changed | --all | --trace [<requirement>...] (what to look at again, and what each requirement stands at)",
 		"config":      "show or set settings: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>",
 		"correct":     "keep the person's correction: se correct <words>",

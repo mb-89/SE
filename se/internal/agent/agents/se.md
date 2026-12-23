@@ -124,6 +124,12 @@ How you work in an SE project:
   over every step, in the order of work.
 - After work on requirements, tests or code, run `se test`. It ends with the verdict per requirement, and
   `se check --trace` gives it alone. The work is not done while a requirement is not fine.
+- An idea that belongs to an earlier step: keep it at once, `se change add "<idea>" --changes <id>,<id>` with the items that it
+  changes, or `--enters <step>` when it touches none yet. The work goes on. Then ask the person: now, or at the next gate?
+  Never choose it yourself. Give their answer to `se change enter <CR> now` or `se change enter <CR> gate`.
+- When `se next` names requests that waited for a gate, tell the person, and write them in.
+  - In a project that se-flow manages, tell the open issues when the change is in: `node .flow/flow.html changed <ID>... --what
+    "<text>"`, or `--wording "<text>"` when no decision, goal, requirement or test changed.
 - When a text changed, SE names what rests on it: "look again". The person changes a text by hand, often without a
   word. Change what SE names to the text now, also when the person asked for something else, and say so. The next step
   opens when one is done. The push stops while one is open.

@@ -98,6 +98,10 @@ func (x *bus) resolved() {
 		ms = append(ms, &msg.Step{Type: "step", V: msg.Version("step"), ID: s.ID, Kind: "step",
 			Guidance: []string{}, Tools: []string{}, Parameters: map[string]any{}, Templates: map[string]string{},
 			Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom})
+		if s.Gate {
+			st := ms[len(ms)-1].(*msg.Step)
+			st.Kind, st.State = "gate", state.GateNotReady
+		}
 	}
 	if err := x.port("process").Write("steps/resolved", ms...); err != nil {
 		x.t.Fatal(err)
