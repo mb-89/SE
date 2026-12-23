@@ -45,7 +45,7 @@ The status bar under the prompt shows that SE runs; there is no start report. Fr
 - `[?]` at the right border of the second line, under `[+]`: a link that shows `/se:help <question>` and the link to the documentation.
 
 A session with several repositories starts in the folder above them. There the counts are the sum over the projects one
-folder down, and the state names its project and goes to the next one every 10 seconds.
+folder down. The state names its project, and goes to the next one every 10 seconds.
 
 The bar may take two lines when it holds many counts. The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
 
