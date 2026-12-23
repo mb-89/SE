@@ -62,6 +62,7 @@ func Shell(tool string) bool { return dialect(tool) != "" }
 // alone, as nothing else can be read then. A call that is no shell, or a line with no risky form, gives none.
 func (r Rules) CheckAll(a *msg.Action) []*msg.Verdict {
 	d := dialect(a.Tool)
+	k, _ := KindOf(a.Tool)
 	switch {
 	case d == "":
 		return nil
@@ -86,13 +87,13 @@ func (r Rules) CheckAll(a *msg.Action) []*msg.Verdict {
 	if d == "ps" && l.heredoc {
 		add(refuse("wrong-shell", "a bash here-document (<<) in PowerShell"))
 	}
-	runs, err := Runs(line, d == "ps", r.Env)
+	runs, err := Runs(line, k, r.Env)
 	for _, x := range runs {
-		for _, v := range r.command(x.c, d == "ps") {
+		for _, v := range r.command(x.c, x.ps) {
 			add(v)
 		}
 		add(r.cardWrite(x.c, x.Line))
-		if what := x.Unread(d == "ps"); what != "" {
+		if what := x.Unread(); what != "" {
 			add(refuse("unparsed", "the guard cannot see what "+what+" runs"))
 		}
 	}

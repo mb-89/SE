@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/process/guards/shell"
 )
 
 // The git commands the guard reads (E6 principle: git subcommands, git -C): the subcommands it knows, the folder a
@@ -57,6 +58,11 @@ func gitOf(args []string) gitCall {
 			g.configs = append(g.configs, v)
 		case !strings.HasPrefix(a, "-"):
 			g.sub, g.rest = a, args[i+1:]
+			for _, c := range g.configs { // -c alias.p=push p
+				if n, v, _ := strings.Cut(c, "="); strings.EqualFold(n, "alias."+a) && len(strings.Fields(v)) > 0 {
+					g.sub, g.rest = strings.Fields(v)[0], append(strings.Fields(v)[1:], g.rest...)
+				}
+			}
 			return g
 		}
 	}
@@ -71,7 +77,7 @@ func gitSub(args []string) (sub string, rest, configs []string) {
 
 // gitFolder gives the folder a git command works in: at, moved by each `git -C <dir>`; moved says it was.
 func gitFolder(at string, args []string) (dir string, moved bool) {
-	if len(args) == 0 || path.Base(args[0]) != "git" {
+	if len(args) == 0 || shell.Program(args[0]) != "git" {
 		return at, false
 	}
 	g := gitOf(args[1:])
@@ -130,43 +136,27 @@ func gitTargets(args []string, vars map[string]string) []string {
 
 // isPush says whether the command is git push.
 func isPush(args []string) bool {
-	if len(args) == 0 || path.Base(args[0]) != "git" {
+	if len(args) == 0 || shell.Program(args[0]) != "git" {
 		return false
 	}
 	sub, _, _ := gitSub(args[1:])
 	return sub == "push"
 }
 
-// makes gives the folders that a command makes, taken from the folder it works in; writes are the files it writes.
-func makes(args, writes []string) []string {
-	if len(args) == 0 {
-		return nil
-	}
-	switch prog := path.Base(args[0]); {
-	case prog == "git":
-		if f := gitMakes(args); f != "" {
-			return []string{f}
-		}
-	case oneOf("mkdir cp mv ln rsync install", prog):
-		return writes
-	}
-	return nil
-}
-
-// gitMakes gives the folder that git clone, git init or git worktree add makes, taken from the folder git works in, or "".
-func gitMakes(args []string) string {
+// gitMakes gives the folder that git clone, git init or git worktree add makes, taken from the folder git works in, or "", and whether it fills it.
+func gitMakes(args []string) (dir string, full bool) {
 	sub, rest, _ := gitSub(args[1:])
 	g := grammar{short: "bcoju", long: "branch origin depth config jobs template reference upload-pack filter object-format initial-branch reason orphan"}
 	plain := g.read(rest).plain
 	switch {
 	case sub == "init" && len(plain) > 0:
-		return plain[0]
+		return plain[0], false
 	case (sub == "clone" || sub == "worktree" && len(plain) > 0 && plain[0] == "add") && len(plain) > 1:
-		return plain[1]
+		return plain[1], true
 	case sub == "clone" && len(plain) == 1:
-		return strings.TrimSuffix(path.Base(clean(plain[0])), ".git")
+		return strings.TrimSuffix(path.Base(clean(plain[0])), ".git"), true
 	}
-	return ""
+	return "", false
 }
 
 // gitWritesIn says whether a git command may write in the folder it works in: any subcommand but those that only
@@ -247,7 +237,7 @@ func configWrites(rest []string) bool {
 // --cached) and git mv. A ref's change of the whole tree (switch, merge, pull, reset) is not a write of SE's
 // settings outside se config (C04: a pull of a committed se.yaml is not flagged).
 func gitWrites(args []string) []string {
-	if len(args) == 0 || path.Base(args[0]) != "git" {
+	if len(args) == 0 || shell.Program(args[0]) != "git" {
 		return nil
 	}
 	sub, rest, _ := gitSub(args[1:])

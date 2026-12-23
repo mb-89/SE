@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"path"
 	"strings"
+
+	"se/internal/process/guards/shell"
 )
 
 // The writing programs the guard reads (C04 error 3; E6 principle: -C, -d, -o, -t, find -delete, ln; finding 10 of
@@ -22,7 +24,7 @@ func effects(args []string) effect {
 	if len(args) == 0 {
 		return effect{}
 	}
-	prog := path.Base(args[0])
+	prog := shell.Program(args[0])
 	g := grammars()[prog]
 	if prog == "tar" {
 		args = append(args[:1:1], unbundled(args[1:], g.short)...)
