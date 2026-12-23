@@ -1,8 +1,10 @@
 package testsel
 
 import (
+	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -39,13 +41,15 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var moved []string // what the index names after a mark
-	answer := items.Changes{Mark: "s1.4"}
+	start, moved := "s1", [][]string{nil} // the index: this start of it, and what each change names
 	stop, err := port.Answer(items.SinceName, func(m msg.Message) ([]msg.Message, error) {
-		c := answer
+		c := items.Changes{Mark: fmt.Sprintf("%s.%d", start, len(moved))}
 		mark, _ := m.(*msg.Request).Args[items.FieldMark].(string)
-		if c.New = c.Mark != mark; !c.New {
-			c.Paths, moved = moved, nil // each change once, as after the mark of the last ask
+		from, n, _ := strings.Cut(mark, ".")
+		if at, err := strconv.Atoi(n); err != nil || from != start {
+			c.New = true
+		} else {
+			c.Paths = slices.Concat(moved[at:]...)
 		}
 		return items.Record(items.SinceName, c)
 	})
@@ -61,7 +65,7 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := starts
-		moved = also
+		moved = append(moved, also)
 		pending(kept, x, file)
 		kept.saving.Wait()
 		if starts-before != starting {
@@ -97,7 +101,7 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	edit("the file is back", "c/c.go", "package c\n", 0)
 	edit("a change of the module file that the index names", "a/a.go", "package a\n", 1, "go.mod")
 	edit("a change of a text that the index names", "a/a.go", "package a\n", 0, "docs/a.md")
-	answer.Mark, moved = "s2.1", nil
+	start, moved = "s2", [][]string{nil}
 	edit("another start of SE", "a/a.go", "package a\n", 0) // the listing stayed on the disk, and Git says what changed
 	kept = new(Kept)
 	edit("another start, and a file came meanwhile", "c/new.go", "package c\n", 1)
@@ -169,4 +173,50 @@ func TestAnEditWithNoGoSaysSo(t *testing.T) {
 func pending(k *Kept, x sio.IO, p string) []api.Finding {
 	found, _ := k.pending(x, p)
 	return found
+}
+
+// The answer of go list stands for the next command too, as long as the tree is the same: se push after se test starts no go
+// for it. A changed file, a Go file that Git ignores, another setting of go and a day are each a new question; and so is
+// each run of a module that builds from a folder outside.
+func TestTheNextCommandTakesTheGoList(t *testing.T) {
+	x, tree, _, clk := goWorld(t)
+	starts := 0
+	p := programs.NewFake()
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if programs.Line("go", args) == programs.Line("go", goListArgs()) {
+			starts++
+			return sio.Result{Stdout: goList}
+		}
+		return sio.Result{}
+	})
+	x.Programs = p
+	run := func(what string, want int) {
+		t.Helper()
+		before := starts
+		if _, err := goTests(x, selection{changed: []string{"a/a.go"}, work: true}); err != nil {
+			t.Fatal(err)
+		}
+		if starts-before != want {
+			t.Errorf("%s: %d starts of go list; want %d", what, starts-before, want)
+		}
+	}
+	put := func(p, text string) {
+		t.Helper()
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("the first command", 1)
+	run("the next one", 0)
+	put("a/a.go", "package a\n\nfunc G() {}\n")
+	run("a changed file", 1)
+	run("the same tree again", 0)
+	x.Env = map[string]string{"GOFLAGS": "-tags=x"}
+	run("another setting of go", 1)
+	run("the same setting", 0)
+	clk.Advance(goListFor)
+	run("a day later", 1)
+	put("go.mod", "module m\n\nreplace other => ../other\n")
+	run("a module outside", 1)
+	run("a module outside, again", 1)
 }
