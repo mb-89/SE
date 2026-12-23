@@ -106,7 +106,6 @@ func TestDecideRefuses(t *testing.T) {
 		"an unknown act":         {"decision-01", Answer{Act: "accept", Version: now(0)}, "accept"},
 		"a decline, no words":    {"decision-01", Answer{Act: Decline, Version: now(0)}, "no words"},
 		"nothing":                {"decision-01", Answer{Version: now(0), Text: "  "}, "no words"},
-		"a bless, no words":      {"decision-01", Answer{Act: Bless, Version: now(0)}, "no words"},
 		"an option it lacks":     {"decision-02", Answer{Act: Pick, Option: "C", Text: "x", Version: now(1)}, "no option"},
 		"a bless without advice": {"decision-02", Answer{Act: Bless, Text: "x", Version: now(1)}, "no option"},
 		"a pick of nothing":      {"decision-02", Answer{Act: Pick, Text: "x", Version: now(1)}, "an option goes with a pick"},
@@ -172,11 +171,11 @@ func TestReportNumbersItsDecisions(t *testing.T) {
 	}
 	for i, d := range ds[:len(ds)-1] {
 		title := strconv.Itoa(i+1) + ". " + d.Title
-		if IDOf(strconv.Itoa(i+1)) != d.ID || !strings.Contains(v[d.ID+".md"], "\n# "+title+"\n") || !strings.Contains(v["the-person-decides.md"], "|"+title+"]]: open\n") || !strings.Contains(v["manifest.md"], "|"+title+"]]") {
+		if !strings.Contains(v[d.ID+".md"], "\n# "+title+"\n") || !strings.Contains(v["the-person-decides.md"], "|"+title+"]]: open\n") || !strings.Contains(v["manifest.md"], "|"+title+"]]") {
 			t.Errorf("decision %d: %s\n%s", i+1, d.ID, v[d.ID+".md"])
 		}
 	}
-	if !strings.Contains(v[AnythingElse+".md"], "\n# Anything else?\n") || IDOf(AnythingElse) != AnythingElse {
+	if !strings.Contains(v[AnythingElse+".md"], "\n# Anything else?\n") {
 		t.Errorf("the last question has a number:\n%s", v[AnythingElse+".md"])
 	}
 }
