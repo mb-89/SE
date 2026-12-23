@@ -27,6 +27,7 @@ const maxDepth = 8
 // Reading is what the guard reads in one shell line.
 type Reading struct {
 	Targets []string    // the files the line writes: absolute, or relative to the call's folder
+	Gone    []string    // those of Targets that the line removes or moves away, by rm or mv
 	Folders []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
 	Links   [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
 	Hits    []Hit       // the entries the line meets
@@ -68,7 +69,8 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 		}
 		if h.branch == anyTag {
 			if i := slices.IndexFunc(h.names, func(n string) bool { return writesTag(g, n, h.made) }); i >= 0 {
-				h.Cause += ": " + shown(strings.Join(h.words, " ")) + " writes " + tagText(h.names[i])
+				h.Line = strings.Join(h.words, " ")
+				h.Cause += ": " + shown(h.Line) + " writes " + tagText(h.names[i])
 				out = append(out, h)
 			}
 			continue
@@ -92,6 +94,7 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 			// a pattern (--all, --mirror, a glob) writes the release branch only when it is there
 			return writesBranch(n, rel, on) && (!strings.ContainsAny(n, "*?[") || hasBranch(g, rel))
 		}):
+			h.Line = strings.Join(h.words, " ")
 			h.Cause += ": " + cmd + " writes " + rel + ", the release branch"
 			out = append(out, h)
 		case h.branch == devBranch:
@@ -99,6 +102,7 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 				return slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) })
 			})
 			if i >= 0 {
+				h.Line = strings.Join(h.words, " ")
 				h.Cause += ": " + cmd + " writes " + defs[i] + ", the default branch"
 				out = append(out, h)
 			}
@@ -224,6 +228,11 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		add(at, ef.writes)
 		var trees []tree
 		if at != unknownDir {
+			for _, t := range ef.gone {
+				if isKnown(t) {
+					rd.Gone = append(rd.Gone, join(at, t))
+				}
+			}
 			for _, l := range ef.links {
 				if !isKnown(l[0] + l[1]) {
 					continue
@@ -543,12 +552,17 @@ func inside(e Entry) string {
 	return path.Clean(e.Match)
 }
 
-// matches says whether the path p, which may hold the patterns of the shell (* ? [ ]), names the path q.
+// matches says whether the path p, which may hold the patterns of the shell (* ? [ ]), names the path q, or the match q of
+// an entry with a * names p.
 func matches(p, q string) bool {
 	if p == q {
 		return true
 	}
 	ok, _ := path.Match(p, q)
+	if !ok && strings.Contains(q, "*") {
+		ok, _ = path.Match(q, p)
+		return ok
+	}
 	return ok && strings.ContainsAny(p, "*?[")
 }
 
@@ -586,7 +600,7 @@ func (rd *Reading) guarded(written, astray []string, trees []tree) {
 	add := func(e Entry, p string) { rd.Hits = append(rd.Hits, Hit{Entry: e.At(p)}) }
 	for _, t := range written {
 		if p, ok := rd.rel(t); ok {
-			if e := Named(rd.paths, path.Clean(p)); e != nil {
+			if e := Named(rd.paths, path.Clean(p)); e != nil && !(strings.Contains(e.Match, "*") && slices.Contains(rd.Gone, t)) {
 				add(*e, p)
 			}
 		}
@@ -609,6 +623,9 @@ func (rd *Reading) guarded(written, astray []string, trees []tree) {
 		for _, e := range rd.paths {
 			in := inside(e)
 			folder := strings.HasSuffix(e.Match, "/")
+			if strings.Contains(e.Match, "*") { // it guards what stands in the files, and a removal is no edit
+				continue
+			}
 			if reaches(p, in) && tr.takes(path.Base(in)) && (folder || !tr.untracked) {
 				add(e, e.Match)
 			}

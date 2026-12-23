@@ -28,6 +28,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.docs.by-hand",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.files.link-outside",
   "Value": "block",
   "Source": "default",
@@ -105,6 +112,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.ids.ledger",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.no-example",
   "Value": "warn",
   "Source": "project",
@@ -113,6 +127,20 @@
  },
  {
   "Key": "guard.private.send",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.release.record",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.retro.report",
   "Value": "block",
   "Source": "default",
   "By": "se",
@@ -204,7 +232,7 @@
  },
  {
   "Key": "guard.tools.replaced",
-  "Value": "warn",
+  "Value": "block",
   "Source": "default",
   "By": "se",
   "Why": ""

@@ -7,6 +7,7 @@ commands:
     purpose: start a release - run every check at full strictness, then ask to release
     replaces: ["merge into the release branch, tag and push by hand"]
     help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags. Where the flow tool is, an agent gets the text of an issue instead. Your bless of it is the yes, and the next se release of the same content pushes and tags. When release.places names a place, it builds the files and the pages first, and sends them there after the tag.
+    by-hand: {refused-by: [git.push-release, release.record]}
     places:
       shell: runs the release; it is refused while anything fails, then asks y/N
       session: runs the release and lists what passes and what fails
@@ -48,6 +49,19 @@ parameters:
     schema: '*"off" | "on"'
     help: whether the exit code tells also that tests did not run, for a CI job. off - se test ends with 1 for a failed test only, and se check --trace with 0 and a warning. on - se test ends with 5 for tests that did not run, and se check --trace with 1 for a requirement that is not fine
 sentinel:
+  - name: git.push-release
+    help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
+    match:
+      - {pattern: "git push {release}", cause: push to release by hand}
+      - {pattern: "git push {tag}", cause: push of a tag by hand}
+    expectation: the release branch and the tags move only through se release
+    remedy: se release
+  - name: release.record
+    help: The records in .se/releases/ say what a release checked and what the person confirmed. Only se release writes them.
+    writes:
+      - {pattern: ".se/releases/*.yaml", cause: only se release writes the record of a release}
+    expectation: the record of a release comes from the release
+    remedy: se release
   - name: no-example
     help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
     expectation: each requirement has an example before a push

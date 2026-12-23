@@ -49,6 +49,14 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 			out = append(out, line.Entry{Rule: home, Cause: cause, Remedy: remedy})
 		}
 	}
+	if at.Document != nil {
+		for _, t := range rd.Targets { // a document that goes, or gets another name, keeps its data
+			if p, in := rel(t); in && !slices.Contains(rd.Gone, t) && at.Document(p) {
+				x := line.Entry{Rule: document, Match: p, Cause: "se doc patch changes the data of a document of SE", Remedy: "se doc patch " + p + " --patch <JSON Patch>; se doc get " + p + " gives its data now"}
+				out = append(out, x.At(p))
+			}
+		}
+	}
 	for _, t := range slices.Concat(rd.Targets, rd.Folders) { // git's own changes in the repository stay allowed
 		if x := e.outside(at, at.Path(t)); x != nil {
 			out = append(out, *x)

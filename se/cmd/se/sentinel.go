@@ -12,7 +12,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
-	"se/internal/testsel"
 )
 
 // sentinel is the part of the daemon that starts the owner of the settings and then the sentinel (PS3.1), the
@@ -23,7 +22,9 @@ func sentinel(env map[string]string) hub.Part {
 		h.Each(func(top string, hb sio.Hub) func() {
 			follow, stopSettings := startSettings(disk(h.Memory, env, top), hb, clock.Real{})
 			x := sync.OnceValue(func() sio.IO { return modules(top, env, new([]*vcs.Real), nil, h.Memory, time.Time{}) })
-			stop := startSentinel(h.Memory, env, top, hb, follow, func(rule, match string) string { return byHand(x, rule, match) })
+			stop := startSentinel(h.Memory, env, top, hb, follow, func(s guard.Step, at guard.Place) string {
+				return app.HandWay(x(), s, at, func(request string) bool { return hub.Answers(hb, request) })
+			})
 			return func() { stop(); stopSettings() }
 		})
 		return func() {}, nil
@@ -34,7 +35,7 @@ func sentinel(env map[string]string) hub.Part {
 // gives its stop. follow is the owner of the settings, nil for none; unless says why a
 // pattern does not hold now, nil for always. A sentinel that cannot start leaves guard/check
 // with no responder: each call passes, its answer says that it was not checked, and SE counts it (DEC-U84, PS3.7 S11).
-func startSentinel(mem *files.Memory, env map[string]string, top string, h sio.Hub, follow func() error, unless func(rule, match string) string) func() {
+func startSentinel(mem *files.Memory, env map[string]string, top string, h sio.Hub, follow func() error, unless func(s guard.Step, at guard.Place) string) func() {
 	p, err := h.Port(guard.Instance)
 	if err != nil {
 		return func() {}
@@ -55,13 +56,4 @@ func startSentinel(mem *files.Memory, env map[string]string, top string, h sio.H
 		return func() {}
 	}
 	return func() { stop(); _ = g.Close() }
-}
-
-// byHand gives why a test command by hand passes in the workspace of x now, for the rule tests.direct; "" for any other
-// rule, and where se test can run the language.
-func byHand(x func() sio.IO, rule, match string) string {
-	if rule != "tests.direct" {
-		return ""
-	}
-	return testsel.ByHand(x(), match)
 }

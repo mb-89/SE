@@ -10,11 +10,16 @@ import (
 
 // Entry is one thing a sentinel rule watches for: a command (Match gives the form), or a path of the repository (a
 // folder ends in "/"), with the rule and the cause and the remedy of its verdict.
-type Entry struct{ Rule, Match, Cause, Remedy string }
+type Entry struct {
+	Rule, Match, Cause, Remedy string
+	// Path is the file that a write names, relative to the repository. Line is the git command that writes the branch or
+	// the tag of the match. "" for any other entry.
+	Path, Line string
+}
 
 // At gives the entry of a guarded path for a write to the path p that it names.
 func (e Entry) At(p string) Entry {
-	e.Cause = "a write to " + p + ": " + e.Cause
+	e.Cause, e.Path = "a write to "+p+": "+e.Cause, p
 	return e
 }
 

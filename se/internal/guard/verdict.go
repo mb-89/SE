@@ -46,13 +46,21 @@ type Element struct {
 	writes   []line.Entry
 	rules    map[string]resolve.Rule
 	follow   func() error
-	unless   func(rule, match string) string
+	does     map[string]resolve.Command // the command that does the act which the rule refuses by hand (ByHand), or its step of tools.replaced
+	unless   func(s Step, at Place) string
 	place    func(a *msg.Action) (Place, func())
 }
 
-// Unless gives the element a question it asks before a pattern of a rule refuses: why the pattern does not hold in this
-// workspace now, or "". The program answers it for the test runners (tests.direct): se test may not run the language.
-func (e *Element) Unless(f func(rule, match string) string) *Element {
+// Step is an act by hand that a rule is about to refuse: the entry that it meets, and the command that does the act
+// (none: a rule of no command).
+type Step struct {
+	line.Entry
+	Does *resolve.Command
+}
+
+// Unless gives the element a question it asks before a rule refuses: why the act by hand is the way in this workspace now,
+// or "". A command that SE cannot run here does not do the act, and a refusal would leave the agent with no way.
+func (e *Element) Unless(f func(s Step, at Place) string) *Element {
 	e.unless = f
 	return e
 }
@@ -67,6 +75,8 @@ type Place struct {
 	Adds func() []line.Entry
 	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "".
 	Home func(rd line.Reading) (cause, remedy string)
+	// Document says whether the file of the project is a document of SE that se doc patch can change; nil: none is.
+	Document func(p string) bool
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
 	// Private gives the list of the private check, and Repo the Git door of the repository at an absolute folder; nil: what
@@ -95,6 +105,7 @@ const (
 	Outside  = "files.outside"
 	link     = "files.link-outside"
 	home     = "templates.home"
+	document = "docs.by-hand"
 	replaced = "tools.replaced"
 )
 
@@ -141,7 +152,20 @@ func New(port sio.HubPort, session string) (*Element, error) {
 // NewFrom gives the sentinel on port with the sentinel rules of the manifests ms.
 func NewFrom(port sio.HubPort, session string, ms []*resolve.Manifest) *Element {
 	rules, commands, writes := Join(ms)
-	return &Element{port: port, session: session, commands: commands, writes: writes, rules: rules}
+	does := map[string]resolve.Command{}
+	for _, m := range ms {
+		for _, c := range m.Commands {
+			if c.ByHand != nil {
+				for _, r := range c.ByHand.RefusedBy {
+					does[r] = c
+				}
+			}
+			for _, step := range c.Replaces { // one rule for the steps of every command
+				does[replaced+" "+step] = c
+			}
+		}
+	}
+	return &Element{port: port, session: session, commands: commands, writes: writes, rules: rules, does: does}
 }
 
 // Serve makes the element the responder of guard/check.
@@ -266,7 +290,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	var out []*msg.Verdict
 	seen := map[string]bool{}
 	add := func(x line.Entry) {
-		if !seen[x.Rule] {
+		if !seen[x.Rule] && !e.free(x, a, at) {
 			seen[x.Rule] = true
 			out = append(out, e.refusal(x, at))
 		}
@@ -280,14 +304,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	}
 	for _, r := range runs {
 		for _, c := range e.commands {
-			x, ok := c.Meets(r.Words, r.Vars)
-			if ok && e.unless != nil {
-				if why := e.unless(c.Rule, c.Match); why != "" {
-					e.log("override", c.Rule, " ("+c.Match+": "+why+")", a)
-					ok = false
-				}
-			}
-			if ok {
+			if x, ok := c.Meets(r.Words, r.Vars); ok {
 				add(x)
 			}
 		}
@@ -299,6 +316,24 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		add(*x)
 	}
 	return out
+}
+
+// free says whether the act that meets the entry x is the way here: SE cannot do it (Unless). The log says why.
+func (e *Element) free(x line.Entry, a *msg.Action, at Place) bool {
+	if e.unless == nil {
+		return false
+	}
+	s := Step{Entry: x}
+	for _, k := range []string{x.Rule, x.Rule + " " + x.Match} {
+		if c, ok := e.does[k]; ok {
+			s.Does = &c
+		}
+	}
+	why := e.unless(s, at)
+	if why != "" {
+		e.log("override", x.Rule, " ("+x.Match+": "+why+")", a)
+	}
+	return why != ""
 }
 
 // shellRules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the

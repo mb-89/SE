@@ -8,6 +8,7 @@ commands:
     purpose: show settings with their value and source
     replaces: ["read se.yaml and the defaults of the code"]
     help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
+    by-hand: {free: "it only reads"}
     places:
       shell: prints the project's settings and their sources
       session: prints the settings of this chat and their sources
@@ -22,6 +23,7 @@ commands:
   - name: cfg set
     purpose: change a setting for the chat or the project
     help: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
+    by-hand: {refused-by: [settings.files]}
     places:
       shell: changes a project setting; the shell has no chat
       session: changes a setting for this chat, or for the project when the person typed it
@@ -56,6 +58,7 @@ commands:
   - name: cfg renew
     purpose: write the old keys of se.yaml as SE names them now
     help: An older SE wrote some settings under another name or at another place. This writes each of them as SE names it now, with its value and its reason. A key that SE does not know stays, and the answer names it.
+    by-hand: {refused-by: [settings.files]}
     places:
       shell: renews the keys and prints each one
     request: cfg/renew

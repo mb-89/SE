@@ -69,6 +69,7 @@ import (
 	request?:  #Request @remedy("write request as a standard name of contracts.cue, like cfg/set; a session command that runs without the agent gives the request it sends, or sets needs-agent: true when it needs the agent")
 	inputs?:   [...#Input]
 	replaces?: [...string]
+	"by-hand"?: close({"refused-by"!: [#Key, ...#Key]}) | close({free!: #Text}) @remedy("give by-hand the sentinel rules that refuse the act (refused-by), or say why none is refused (free)")
 	needs?:    [...string]
 	// A reserved condition names only inputs the command declares, and at least one.
 	reserved?:                   [...struct.MinFields(1) & {for i in *inputs | [] {(i.name)?: string}}] @remedy("name the inputs the command declares and the values that make the command a reserved act")

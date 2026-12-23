@@ -7,6 +7,7 @@ commands:
     purpose: make a new SE project
     replaces: ["run git init, and write se.yaml by hand"]
     help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
+    by-hand: {free: "the folder is no project of SE before, so no module is live there"}
     places:
       shell: makes the project here, or in a new folder
       session: makes the project here, or in a new folder
@@ -58,24 +59,6 @@ sentinel:
     expectation: git runs the tracked hooks of the project
     remedy: leave core.hooksPath as the setup sets it, and call se push
     flow: {expectation: git runs the tracked hooks of the project, remedy: *flow}
-  - name: git.push-release
-    help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
-    match:
-      - {pattern: "git push {release}", cause: push to release by hand}
-      - {pattern: "git push {tag}", cause: push of a tag by hand}
-    expectation: the release branch and the tags move only through se release
-    remedy: se release
-  - name: git.push-dev
-    help: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
-    level: block
-    match:
-      - {pattern: "git push {dev}", cause: push to dev by hand}
-    expectation: the default branch moves only through se push
-    remedy: se push
-    flow: # there git.flow-merge refuses the same push, so one rule decides
-      level: off
-      expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow"
-      remedy: *flow
   - name: git.dev-branch
     help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
     level: warn
@@ -116,8 +99,8 @@ sentinel:
     expectation: a commit adds no handover file
     remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
   - name: tools.replaced
-    help: A tool of SE does this step. The step by hand passes with a warning that names the tool (C28).
-    level: warn
+    help: A tool of SE does this step, so the step by hand is refused, and the refusal names the tool (C28).
+    level: block
     expectation: a step that a tool replaces runs through the tool
     remedy: use the tool that the cause names
   - name: shell.nested

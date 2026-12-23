@@ -150,13 +150,22 @@ type Command struct {
 	Request  string            `yaml:"request,omitempty" json:"request,omitempty"`
 	Inputs   []Input           `yaml:"inputs,omitempty" json:"inputs,omitempty"`
 	Replaces []string          `yaml:"replaces,omitempty" json:"replaces,omitempty"`
-	Needs    []string          `yaml:"needs,omitempty" json:"needs,omitempty"`
+	// ByHand says what an agent may not do by hand because this command does it: the block list of the module.
+	ByHand *ByHand  `yaml:"by-hand,omitempty" json:"by_hand,omitempty"`
+	Needs  []string `yaml:"needs,omitempty" json:"needs,omitempty"`
 	// Reserved holds the conditions under which the command is a reserved act (F64, RG1.6): each maps an input to a
 	// value, or to a prefix that ends in *. One condition met is enough.
 	Reserved []map[string]string `yaml:"reserved,omitempty" json:"reserved,omitempty"`
 	// NeedsAgent says that the typed /se:<name> needs the agent, its judgement or its context (AB6 T1). Commands
 	// that need the agent go through the agent; others don't: they run before and without a model turn.
 	NeedsAgent bool `yaml:"needs-agent,omitempty" json:"needs_agent,omitempty"`
+}
+
+// ByHand is a command's part of the block list: the sentinel rules of its module that refuse the act by hand and name the
+// command, or why no act is refused. While the command cannot do the work (guard.Unless), its rules refuse nothing.
+type ByHand struct {
+	RefusedBy []string `yaml:"refused-by,omitempty" json:"refused_by,omitempty"`
+	Free      string   `yaml:"free,omitempty" json:"free,omitempty"`
 }
 
 // Input is one input of a command: a flag, or a positional argument.

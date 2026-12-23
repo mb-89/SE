@@ -455,6 +455,18 @@ func Kept(b *Bus) sio.Hub { return keptBus{b} }
 func (k keptBus) Port(instance string) (sio.HubPort, error) { return k.b.Port(instance) }
 func (keptBus) Close()                                      {}
 
+// Answers says whether a part answers the request name on the hub h of the daemon now. It asks nobody. true for a hub of
+// another process, which cannot know.
+func Answers(h sio.Hub, name string) bool {
+	k, ok := h.(keptBus)
+	if !ok {
+		return true
+	}
+	k.b.mu.Lock()
+	defer k.b.mu.Unlock()
+	return k.b.answering[name] != nil
+}
+
 // Conn gives the daemon's connection to the workspace, for a part that keeps records on disk (the Log's notes, LOG1.4).
 // The module host has none: its hub is forwarded.
 func (k keptBus) Conn() Conn { return k.b.conn }

@@ -10,12 +10,16 @@ import (
 	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/process/guards/line"
 	"se/internal/release"
+	"se/internal/sedoc"
 	"se/internal/state"
+	"se/internal/testsel"
+	"se/std"
 )
 
 // Sentinel gives the sentinel (PS3.1) on port, the one guard of a tool call. at gives the I/O parts of the project of a
@@ -65,8 +69,27 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				return cause, remedy
 			},
 			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
-			Flow: sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
+			Document: (&sedoc.Service{Files: x.Files, Std: std.FS}).Patches,
+			Flow:     sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil
+}
+
+// HandWay says why the act by hand is the way in the project of x now: SE cannot run the command that does it. "" where it
+// can, so the rule refuses the act. answered says whether a part of SE answers the request on the hub now.
+func HandWay(x sio.IO, s guard.Step, at guard.Place, answered func(request string) bool) string {
+	if s.Rule == "tests.direct" {
+		return testsel.ByHand(x, s.Match)
+	}
+	if s.Does == nil {
+		return ""
+	}
+	if _, own := here(x, "")[s.Does.Request]; !own && !answered(s.Does.Request) {
+		return "no part of SE answers " + s.Does.Request + " now, so se " + s.Does.Name + " does not work"
+	}
+	if s.Does.Request == "push/package" {
+		return land.Beyond(at.VCS, s.Line)
+	}
+	return ""
 }
 
 // repo gives the Git door of the repository at a folder: that of x for the folder of the call.
