@@ -5,6 +5,7 @@ package toolcall
 import (
 	"encoding/json"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,9 @@ import (
 	"se/internal/state"
 )
 
+// contracts reads the contracts of SE once, as a daemon does: a table of a hundred calls then costs a hundred verdicts.
+var contracts = sync.OnceValues(hub.Embedded)
+
 // bus is one bus as the hub of a workspace.
 type bus struct{ b *hub.Bus }
 
@@ -34,7 +38,7 @@ func (h bus) Close()                             {}
 // and the lines of the sentinel's log (its kind and its text).
 func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log []string) {
 	t.Helper()
-	c, err := hub.Embedded()
+	c, err := contracts()
 	if err != nil {
 		t.Fatal(err)
 	}

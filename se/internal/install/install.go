@@ -139,7 +139,8 @@ func owned(x sio.IO, name string) []string {
 		for _, n := range programNames() {
 			out = append(out, Program(x, n))
 		}
-		out = append(out, sideTools(x)...)
+		tools, _ := sideTools(x) // put says why the clone cannot be read
+		out = append(out, tools...)
 	}
 	return out
 }
@@ -149,24 +150,31 @@ func owned(x sio.IO, name string) []string {
 const toolsDir = "tools/"
 
 // sideTools gives the source files of the side tools in the clone whose RUNME.cmd runs: each folder of tools/ with a go.mod.
-func sideTools(x sio.IO) []string {
+// A clone with no tools/ has none.
+func sideTools(x sio.IO) ([]string, error) {
 	here := x.Env["here"]
 	if here == "" {
-		return nil
+		return nil, nil
 	}
-	names, _ := x.Files.List(here + "/" + toolsDir)
+	names, err := x.Files.List(here + "/" + toolsDir)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return nil, err
+	}
 	var out []string
 	for _, n := range names {
 		dir := toolsDir + strings.TrimSuffix(n, "/") + "/"
 		if _, err := x.Files.Read(here + "/" + dir + "go.mod"); err != nil {
 			continue
 		}
-		ps, _ := below(x, here+"/"+dir)
+		ps, err := below(x, here+"/"+dir)
+		if err != nil {
+			return nil, err
+		}
 		for _, p := range ps {
 			out = append(out, dir+p)
 		}
 	}
-	return out
+	return out, nil
 }
 
 // binaries are the programs in the installation: se (CR-13 #812), the hub se-hub (MOD2) and the hook client se-hook
@@ -218,6 +226,9 @@ func write(x sio.IO, p string) ([]byte, error) {
 func put(x sio.IO, l *lock, name string) error {
 	ps := owned(x, name)
 	if name == "se" { // a file that a side tool has no more would be built with it
+		if _, err := sideTools(x); err != nil {
+			return err
+		}
 		if err := dropTools(x, l, ps); err != nil {
 			return err
 		}
