@@ -21,7 +21,7 @@ import (
 
 // Bucket is one key-value bucket of the hub. Each key holds its last entry only.
 type Bucket interface {
-	// Get gives the entry of key and its revision; ErrNoKey when the bucket holds no such key.
+	// Get gives the entry of key and its revision; sio.ErrNoKey when the bucket holds no such key.
 	Get(key string) (data []byte, revision uint64, err error)
 	// Put writes the entry of key and gives its revision.
 	Put(key string, data []byte) (revision uint64, err error)
@@ -38,9 +38,6 @@ type Bucket interface {
 	// Watch calls fn with each entry put on key after the call, once and in order. A delete is not delivered.
 	Watch(key string, fn func(data []byte)) (stop func(), err error)
 }
-
-// ErrNoKey is the error of Bucket.Get for a key the bucket does not hold.
-var ErrNoKey = sio.ErrNoKey
 
 // ErrMoved is the error of Bucket.Swap when the entry has another revision.
 var ErrMoved = errors.New("another writer wrote the key")
@@ -90,7 +87,7 @@ func written(data []byte) bool {
 // (V6), deletes the keys that are no value, and writes the seed last.
 func seed(bk Bucket, contracts string, defaults map[string]json.RawMessage) error {
 	b, _, err := bk.Get(seedKey)
-	if err != nil && !errors.Is(err, ErrNoKey) {
+	if err != nil && !errors.Is(err, sio.ErrNoKey) {
 		return err
 	}
 	was, now := string(b), seedOf(defaults, contracts)
@@ -174,7 +171,7 @@ func (v memView) Get(key string) ([]byte, uint64, error) {
 	defer v.b.mu.Unlock()
 	e, ok := v.b.entries[key]
 	if !ok {
-		return nil, 0, ErrNoKey
+		return nil, 0, sio.ErrNoKey
 	}
 	return slices.Clone(e.data), e.rev, nil
 }

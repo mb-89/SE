@@ -359,7 +359,7 @@ func (b jsBucket) Get(key string) ([]byte, uint64, error) {
 	defer cancel()
 	e, err := b.kv.Get(c, key)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
-		return nil, 0, ErrNoKey
+		return nil, 0, sio.ErrNoKey
 	}
 	if err != nil {
 		return nil, 0, closed(err)

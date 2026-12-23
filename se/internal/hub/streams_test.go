@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
 )
 
@@ -121,7 +122,7 @@ func recordSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if d, _, err := values.Get("v"); !errors.Is(err, ErrNoKey) {
+		if d, _, err := values.Get("v"); !errors.Is(err, sio.ErrNoKey) {
 			t.Errorf("a value of memory after the restart: %q %v; want none", d, err)
 		}
 	})

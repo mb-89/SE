@@ -59,7 +59,7 @@ func (f *forward) record(ws string, o module.Op, h sio.Hub) (module.OpReply, err
 		case module.RecordKeys:
 			r.Keys, err = b.Keys()
 		}
-		if errors.Is(err, ErrNoKey) {
+		if errors.Is(err, sio.ErrNoKey) {
 			return module.OpReply{None: true}, nil
 		}
 		return r, err
