@@ -13,8 +13,8 @@ import (
 
 // BlessStep records the bless of the person on the step id in a project without issues: a commit with the lines that the merge
 // of a blessed issue has, so that the state of a gate reads one form (wstate.BlessIn). The caller asked the person in a terminal
-// of their own. Who is the name that Git commits with, and when is SE's clock.
-func BlessStep(x sio.IO, id string) cli.Answer {
+// of their own. Who is the name that Git commits with, and when is SE's clock. more are further lines of the bless.
+func BlessStep(x sio.IO, id string, more sio.Trailers) cli.Answer {
 	model, step, refused := stepFor(x, id, "se "+id)
 	if refused != nil {
 		return *refused
@@ -37,7 +37,7 @@ func BlessStep(x sio.IO, id string) cli.Answer {
 	for _, k := range []string{vc.TrailerStep, vc.TrailerInputs, vc.TrailerOutput} {
 		lines = append(lines, sio.Trailer{Key: k, Value: ts.Get(k)})
 	}
-	c, err := x.VCS.CommitEmpty(id+" is blessed", lines)
+	c, err := x.VCS.CommitEmpty(id+" is blessed", append(lines, more...))
 	if err != nil {
 		return cli.Fail(errid.VcGit, "the commit of the bless failed ("+err.Error()+")", "run se "+id+" again")
 	}

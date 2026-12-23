@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
+	"se/internal/vc"
 )
 
 // twoGates is a process of two chapters, each a step with its gate preparation and its gate.
@@ -158,8 +160,7 @@ func TestAGateWithoutIssues(t *testing.T) {
 	ends(t, x, "y\n", "gate-5", "the reviewer says passed")
 	gate("a pipe", "open")
 	p.Headless = false
-	write("docs/f12.md", "---\nid: F12\ntitle: Cold start\nstate: backlogged\n---\nIt starts below zero.\n")
-	ends(t, x, "n\n", "gate-5", "in the backlog, and it stays there: F12 Cold start, no reason given\nBless this gate? [y/N] no bless: gate-5 waits")
+	ends(t, x, "n\n", "gate-5", "the report is in ch5/gate/\nBless this gate? [y/N] no bless: gate-5 waits")
 	gate("a no", "open")
 	g.NoIdentity()
 	if code, _, errs := run(x, "y\n", "gate-5"); code != 2 || !strings.Contains(errs, "Git has no name of you") {
@@ -178,6 +179,66 @@ func TestAGateWithoutIssues(t *testing.T) {
 	gate("a second report", "open")
 	ends(t, x, "y\n", "gate-5", "gate-5 is blessed by Kim Lee")
 	gate("a second yes", "passed")
+}
+
+// serves: F53.d
+// In a terminal SE asks for each item in the backlog whether it stays. It shows each answer before the last question, keeps
+// them with the bless, and records none while an item has no answer: another word and an empty line are none.
+func TestEachBackloggedItemGetsAnAnswer(t *testing.T) {
+	x, write := gates(t, nil, false)
+	x.Programs = programs.NewFake()
+	g := x.VCS.(*vcs.Fake)
+	if err := g.SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	const (
+		f12 = "---\nid: F12\ntitle: Cold start\nstate: backlogged\nreason: no customer asks\n---\nIt starts below zero.\n"
+		f13 = "---\nid: F13\ntitle: Hot start\nstate: backlogged\n---\nIt starts in the sun.\n"
+	)
+	write("docs/f12.md", f12)
+	write("docs/f13.md", f13)
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "the chapter is handed over")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", review("passed"))
+	ends(t, x, "", "gate-5", "committed") // the report; the next runs have only the questions
+	const (
+		one  = "the report is in ch5/gate/\nF12 Cold start, reason: no customer asks. Keep it backlogged, or work on it? [k/w] "
+		two  = "F13 Hot start, no reason given. Keep it backlogged, or work on it? [k/w] "
+		last = "F12 Cold start: keep it backlogged\nF13 Hot start: work on it\nBless this gate? [y/N] "
+	)
+	for _, c := range []struct{ in, out string }{
+		{"", one + two + "no bless: gate-5 waits, and F12, F13 have no answer"},
+		{"\nw\ny\n", one + two + "no bless: gate-5 waits, and F12 has no answer"},
+		{"k\ny\ny\n", one + two + "no bless: gate-5 waits, and F13 has no answer"},
+		{"k\nw\nn\n", one + two + last + "no bless: gate-5 waits"},
+	} {
+		ends(t, x, c.in, "gate-5", c.out)
+		if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" {
+			t.Errorf("after %q the gate is %q, %v; want open", c.in, st.Gate["gate-5"], err)
+		}
+	}
+	ends(t, x, "k\nW\ny\n", "gate-5", "\nto work on F13, take the lines state: backlogged and reason: out of docs/f13.md; SE does not change it")
+	cs, _, err := g.Trailed("HEAD", vc.TrailerBlessed)
+	if err != nil || len(cs) != 1 {
+		t.Fatalf("the blesses are %v, %v; want one", cs, err)
+	}
+	var kept []string
+	for _, l := range vc.Marks(cs)[0].Trailers { // as the state of the gate reads the bless
+		if l.Key == vc.TrailerBacklog {
+			kept = append(kept, l.Value)
+		}
+	}
+	if !slices.Equal(kept, []string{"F12 keep", "F13 work"}) {
+		t.Errorf("the bless keeps the answers %q", kept)
+	}
+	if b, err := x.Files.Read("docs/f13.md"); err != nil || string(b) != f13 {
+		t.Errorf("SE changed the item: %q, %v", b, err)
+	}
+	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "passed" {
+		t.Errorf("the gate is %q, %v; want passed", st.Gate["gate-5"], err)
+	}
 }
 
 // review gives the report of a gate that proposes the verdict word, with the open points: each a text and where it goes.

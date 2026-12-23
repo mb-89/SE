@@ -24,6 +24,9 @@ const (
 const (
 	TrailerIssue   = "SE-Issue"   // owner/name#n
 	TrailerBlessed = "SE-Blessed" // "<login> <time>"
+	// TrailerBacklog is one line for each item in the backlog at a bless that the person gave in a terminal: "F12 keep" or
+	// "F12 work" (F53.d).
+	TrailerBacklog = "SE-Backlog"
 )
 
 // Marks gives each checkpoint and each bless of commits as a commit of its own, newest first, with the ID of the commit that

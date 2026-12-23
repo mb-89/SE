@@ -76,7 +76,7 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 }
 
 // blessHere asks the person for their bless of the gate s, in a terminal of their own. The yes writes the lines that the merge of
-// a blessed issue has. An agent, and a person who types inside a session, get the answer that the gate waits.
+// a blessed issue has, with the answer for each item in the backlog (F53.d). An agent, and a person who types inside a session, get the answer that the gate waits.
 func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	said, _, err := wstate.Proposal(s.Holds, x.Files)
 	if err != nil {
@@ -97,13 +97,52 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	for _, d := range ds {
 		says += "\ndecided with " + d.step + ": " + d.What + `, "` + d.Words + `" (` + d.By + ")"
 	}
-	for _, it := range items {
-		says += "\nin the backlog, and it stays there: " + strings.TrimSpace(it.ID+" "+it.Title) + ", " + cmp.Or(it.Reason, "no reason given")
+	says += "\n"
+	kept, shown, open := askBacklog(t, items, says)
+	if len(items) > 0 {
+		says = shown // the first question showed the rest
 	}
-	if !t.Confirm(says + "\nBless this gate?") {
+	if len(open) > 0 {
+		have := " has"
+		if len(open) > 1 {
+			have = " have"
+		}
+		return cli.Result("no bless: " + s.ID + " waits, and " + strings.Join(open, ", ") + have + " no answer; type se " + s.ID + " again, and answer k or w for each")
+	}
+	if !t.Confirm(says + "Bless this gate?") {
 		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change")
 	}
-	return state.BlessStep(x, s.ID)
+	a := state.BlessStep(x, s.ID, kept)
+	for i, it := range items {
+		if a.Kind == cli.Done && kept[i].Value == it.ID+" work" {
+			a.Result += "\nto work on " + it.ID + ", take the lines state: backlogged and reason: out of " + it.Path + "; SE does not change it"
+		}
+	}
+	return a
+}
+
+// askBacklog asks the person for each item in the backlog whether it stays (F53.d); says stands before the first question. It
+// gives the answers as lines of the bless, the same for the person to read, and the items with no answer: only k and w are one.
+func askBacklog(t cli.Term, items []state.Item, says string) (kept sio.Trailers, shown string, open []string) {
+	for _, it := range items {
+		name, reason := strings.TrimSpace(it.ID+" "+it.Title), ", no reason given"
+		if it.Reason != "" {
+			reason = ", reason: " + strings.TrimRight(it.Reason, ".")
+		}
+		answer := t.Ask(says + name + reason + ". Keep it backlogged, or work on it? [k/w]")
+		says = ""
+		switch strings.ToLower(answer) {
+		case "k":
+			kept = append(kept, sio.Trailer{Key: vc.TrailerBacklog, Value: it.ID + " keep"})
+			shown += name + ": keep it backlogged\n"
+		case "w":
+			kept = append(kept, sio.Trailer{Key: vc.TrailerBacklog, Value: it.ID + " work"})
+			shown += name + ": work on it\n"
+		default:
+			open = append(open, it.ID)
+		}
+	}
+	return kept, shown, open
 }
 
 // issueOf gives the text of the issue id of the step s, in the form "step" of the flow tool. That of a gate has what the reviewer
