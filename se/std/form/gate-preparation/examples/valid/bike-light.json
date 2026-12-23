@@ -1,0 +1,38 @@
+{
+  "title": "Preparation of gate 5",
+  "passes_when": [
+    {
+      "item": "Each choice has a record.",
+      "output": "ch5/decision-record/DR-1.md"
+    },
+    {
+      "item": "Each part fits its budget.",
+      "output": "ch5/allocation-and-fit/AL1.md"
+    }
+  ],
+  "pruning": [
+    {
+      "item": "DR-1",
+      "without": "nobody knows why the store is local",
+      "done": "stays"
+    },
+    {
+      "item": "the second table of budgets",
+      "without": "nothing, it says what the first one says",
+      "done": "removed"
+    }
+  ],
+  "points_from_earlier_chapters": [
+    {
+      "point": "gate-4 OP2",
+      "state": "done",
+      "seen": "ch5/decision-record/DR-1.md"
+    }
+  ],
+  "handover": {
+    "start": "DR-1, then AL1",
+    "stays_open": [
+      "n-12: is the page fast enough on an old phone?"
+    ]
+  }
+}

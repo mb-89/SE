@@ -3,6 +3,8 @@
 package model
 
 uses: [=~"^5\\."]: tags: "chapter-5": true
+// asks: the person has a real choice in these steps, so each one waits for their bless (process.with-person).
+uses: ["5.1" | "5.2" | "5.5"]: tags: asks: true
 
 uses: {
 	"5.0": #Kickoff & {with: chapter: 5}

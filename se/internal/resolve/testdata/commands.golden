@@ -1,6 +1,6 @@
 checks|check|check files|shell=prints the findings of the files, or what a requirement stands at
 checks|findings|list the open findings|shell=prints each open finding with its remedy
-checks|fits|say that what rests on a changed text still fits it, or waits in an issue|shell=keeps your reason, and the look at the text is no longer open
+checks|fits|say that what rests on a changed text still fits it, or waits in an issue|shell=keeps your reason; the word of a person closes the look, the word of an agent prepares it
 checks|release|start a release - run every check at full strictness, then ask to release|session=runs the release and lists what passes and what fails;shell=runs the release; it is refused while anything fails, then asks y/N;tool=runs the release for the agent up to the person's yes
 checks|test|run the tests|shell=runs the tests, and prints what failed and what did not run
 checks|trace|tell what an item, a code file or a test rests on, and what a change of it touches|shell=prints both lists
