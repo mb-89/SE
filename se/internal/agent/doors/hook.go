@@ -1,12 +1,14 @@
 package doors
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strings"
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/private"
 )
 
 // The pre-tool door (AB4.1, DEC-U84): the action that the hook route asks the hub about before each tool call.
@@ -36,13 +38,21 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 	if sh, ok := shells()[ev.Name]; ok {
 		a.Tool, a.Args = sh, []string{in.Command}
 	}
-	if strings.HasPrefix(ev.Name, "mcp__") { // what the call makes of an item; its texts stay out of the action, which the log holds
+	if strings.HasPrefix(ev.Name, "mcp__") { // what the call makes of an item; its texts are marked, for the log holds the action
 		for n, v := range map[string]any{"state": in.State, "status": in.Status} {
 			if s, ok := v.(string); ok && s != "" {
 				a.Args = append(a.Args, n+"="+s)
 			}
 		}
 		slices.Sort(a.Args)
+		if private.SendsTexts(ev.Name) { // the private check reads them, and the log does not keep them (WQ4.4)
+			a.Args = append(a.Args, private.Texts(json.RawMessage(ev.Args))...)
+			var file struct {
+				File string `json:"file"`
+			}
+			_ = json.Unmarshal([]byte(ev.Args), &file)
+			in.File = cmp.Or(in.File, file.File)
+		}
 	}
 	for _, p := range []string{in.File, in.Path, in.Notebook} {
 		if p != "" {

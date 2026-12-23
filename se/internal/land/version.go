@@ -88,8 +88,8 @@ func raise(x sio.IO, schema state.Schema, work, base, word string) (string, *cli
 	return format(next), nil
 }
 
-// told adds the number of a raise to the answer of the push. A push that stops keeps the commit of the raise.
-func told(number string, a cli.Answer) cli.Answer {
+// saysVersion adds the number of a raise to the answer of the push. A push that stops keeps the commit of the raise.
+func saysVersion(number string, a cli.Answer) cli.Answer {
 	switch {
 	case number == "":
 	case a.Kind == cli.Done:

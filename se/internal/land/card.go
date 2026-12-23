@@ -61,7 +61,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cl
 			return cli.Refuse(errid.LandApart, remote+"/"+work+" has commits that "+work+" lacks", "git merge "+remote+"/"+work+", then se push")
 		}
 	}
-	return told(number, aside(x, work, to.base, func(untracked []string) cli.Answer {
+	return saysVersion(number, aside(x, work, to.base, func(untracked []string) cli.Answer {
 		a, id := merged(x, schema, work, to, theirs, untracked)
 		if a.Kind != cli.Done {
 			return a

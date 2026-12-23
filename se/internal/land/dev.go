@@ -81,7 +81,7 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if no != nil {
 		return *no
 	}
-	return told(number, aside(x, work, base, func(untracked []string) cli.Answer { return pushDev(x, schema, work, to, onMain, untracked) }))
+	return saysVersion(number, aside(x, work, base, func(untracked []string) cli.Answer { return pushDev(x, schema, work, to, onMain, untracked) }))
 }
 
 // leave gives the commits of the dev branch at to.base, and sets to.from to the commit where work leaves them. none: work
@@ -141,6 +141,9 @@ type target struct{ main, remote, far, base, from, version string }
 
 // publish pushes the commit id to the remote's dev branch, or answers why it is not there.
 func (to target) publish(x sio.IO, id string) *cli.Answer {
+	if no := kept(x, to.remote, id, "se push"); no != nil {
+		return no
+	}
 	cause, moved := publish(x.VCS, to.remote, to.main, id, to.far)
 	if cause == "" {
 		return nil
