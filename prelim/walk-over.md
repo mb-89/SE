@@ -60,6 +60,11 @@ Or one yes is enough; then Story 7 and the program change.
 Now: you can "add, remove or reorder" them; the test says that they have no order.  
 **Would be**: "add or remove", or a sentence that says what order means.
 
+**4. Requirements that no test can check** (F58, Q1, Q22, IF8)  
+Now: streams, "clearly lower cost", lean code and "speech that people can understand" have no number.  
+**Would be**: sentences with a number, or the backlog.  
+Yours to say: streams or backlog (the flow tool shows their end already, not blessed yet)? Clear win at 80 % of the tokens, clear failure at 150 % (both guessed)? A fixed number of lines for each package? A range of tones beside the speech?
+
 ## What you will see
 
 - **Cockpit and status bar** (46): a change comes back as "does it still hold?"; steps stand in the list before they are done; the Plan has streams.
