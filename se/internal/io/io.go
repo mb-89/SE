@@ -637,8 +637,8 @@ type IO struct {
 	// the tool cache .build/tools/. "" and nil where the caller hands none.
 	Copy      string
 	CopyFiles Files
-	// GitHub reads the issue that holds a yes of the person (a release); nil where the caller hands none.
-	GitHub Asker
+	// Forge reads the issue that holds a yes of the person (a release); nil where the caller hands none.
+	Forge Asker
 	// Hub is the machine's hub (HUB1.2): each element instance opens its port on it. nil where the caller hands none.
 	Hub Hub
 	// Answers says whether something listens on a loopback port (the local door's port choice, AB1.5). nil: no
