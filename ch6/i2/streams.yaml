@@ -1,27 +1,42 @@
 # 6.7 step 1 (agent): the streams. Each element belongs to one stream; a stream is a line of work packages that
 # runs in parallel with the others inside chapter 7 (F58.a). The hand-offs between streams are the contracts of
 # 6.3; a sync point is a package that waits on a package of another stream (F58.c). Grouped by the dependencies of
-# the cut: elements that hand each other many packages share a stream. plan67.py reads this file.
+# the cut: elements that hand each other many packages share a stream. plan67.py reads this file, and so does the command
+# streams of the flow tool (flow.yaml): after the elements of the cut stand those
+# that only the issues name. The tool reads a list on one line.
 
 streams:
   S1:
     title: Base
-    elements: [Hub, Log, Clock, Programs, Version control, Items, Settings]
+    elements: [Hub, Log, Clock, Programs, Version control, Items, Settings, Modules, Module, Resolver, Registry, Messages, Errors, Engine, I/O doors, Documents, App, Code base, Repository, Tests, "Documents, issues sync, log", Notes and log, Requirements, Forge]
   S2:
     title: Process and checks
-    elements: [Process steps, Checks, Help, Command line]
+    elements: [Process steps, Checks, Help, Command line, Process, Templates, Language server, LSP, Filter language, Release, Book]
   S3:
     title: Agent and learning
-    elements: [Agent binding, Learn, Benchmark]
+    elements: [Agent binding, Learn, Benchmark, Agent, SE agent, Learn and Agent, Guidance, Guard, Guards, Sentinel]
   S4:
     title: Flow
-    elements: [Work queue]
+    elements: [Work queue, Work, Flow, Plan]
   S5:
     title: Pages
-    elements: [Pages]
+    elements: [Pages, Cockpit, Board]
   S6:
     title: Installation and side tools
-    elements: [Installation, Undo, Call listener]
+    elements: [Installation, Undo, Call listener, Install, Installer, Tools]
+
+# The green points (F58.b): a story runs once the last issue that it needs is done. From the table of plan.md, the stories that still
+# need an open issue. The progress map of the cockpit shows them.
+points:
+  - { name: "Story 1: first run", needs: [AB1.1, AB1.3, AB5, EX1.1, IN1.1, IN1.2, IN1.3, IN1.5, RG1.5, RG1.6] }
+  - { name: "Story 3.2: feed forward a late idea", needs: [AB5, AB6, CK2.1, LN1.1, PG5, PG8, PG9, PS5.1, WQ1.2] }
+  - { name: "Story 5: deliver", needs: [AB6, CK5.1, CK5.4, PG14, PG5, PS3.2, RG1.6] }
+  - { name: "Story 7: SE learns from its own work", needs: [AB5, AB6, LN1.1, LN2.2, LN2.4, PG12, PG5, PS3.2] }
+  - { name: "Story 9: develop and release SE", needs: [AB5, AB6, BM1.2, CK5.1, RG1.6, ST1.7] }
+  - { name: "Story 10: bless a work item", needs: [CP1, IT1.3, PG11, PG5, WQ5.2, WQ5.4] }
+  - { name: "Story 11: build your product on two fronts", needs: [CP1, IT1.3, PG11, PG5, PG6, PG7, PL1.2, WQ5.2, WQ7.1] }
+  - { name: "Story 12: run the build in streams", needs: [AB6, IT1.3, PG1.2, PG5, PG7, PG8, PL1.2, PS5.1, PS5.2, ST1.2, WQ7.4] }
+  - { name: "Story 15: share for review and discuss in a call", needs: [PG3.3, TL1.2, TL2.3, UN1] }
 
 # Page actions in the stories reach their page package by the page's words (IF4.c, packages.yaml `pages`).
 page_words:

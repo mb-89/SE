@@ -2,14 +2,15 @@
 # builds all of it: each part is one step that writes its folder into site/.
 # The cockpit moved to se-flow (the person, 21 Dec): https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE. The old
 # address, https://mb-89.github.io/SE/cockpit/, only forwards there, so a saved link keeps working.
-# The documentation can join later as its own step, at / and /dev/. A deploy replaces the whole site.
-# It runs on a push to main that changes this file, and by hand. Pages' source is "GitHub Actions".
+# The documentation is the page docs that SE makes itself (se snapshot docs), at / and at /dev/. Both are the page of main
+# until a release of SE has one. A deploy replaces the whole site.
+# It runs on a push to main that changes what the site shows, and by hand. Pages' source is "GitHub Actions".
 name: pages
 
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/pages.yml]
+    paths: [.github/workflows/pages.yml, stories/README.md, "se/**/module.yaml", "se/process/templates/**", "se/process/pages/docs/**", "se/internal/pages/frame/**"]
   workflow_dispatch:
 
 permissions:
@@ -29,6 +30,24 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: se/go.mod
+          cache-dependency-path: se/go.sum
+      - name: The documentation, at / and at /dev/
+        run: |
+          (cd se && go build -o "$RUNNER_TEMP/se" ./cmd/se)
+          # What makes a page of notes, as se snapshot names it where it is missing.
+          pipx install uv
+          uv tool install "git+https://github.com/mb-89/obs-html@claude/se-ui-provisional" --with-executables-from obs
+          git clone -q -b claude/se-ui-provisional https://github.com/mb-89/obs-html-style-generic ~/.se/obs-style
+          export PATH="$HOME/.local/bin:$PATH"
+          # The first call starts SE in the background; its pages are there a moment later.
+          for _ in $(seq 30); do "$RUNNER_TEMP/se" snapshot docs && break; sleep 2; done
+          mkdir -p site/dev
+          cp review/docs-*.html site/index.html
+          cp site/index.html site/dev/index.html
       - name: The old cockpit address forwards to se-flow
         run: |
           mkdir -p site/cockpit

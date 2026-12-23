@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 355
+most: 343
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -119,8 +119,6 @@ waiting:
   # A page with a field needs dictation (PG16 #2923): the frame has no script for it, and se-flow serves one.
   - card: "PG2.3 #2560"
     parts:
-      - internal/pages/data.HoldsAll.Questions
-      - internal/pages/frame.Frame.Build
   # The comments of a returned copy become notes: open point 1 of #2988, which has no issue of its own yet.
   - {card: "none yet: OP1 of #2988", parts: [internal/pages/data.ReadBack]}
   - card: "PG5 #2564" # the view of an item list, for the pages that obs draws
@@ -190,7 +188,7 @@ names:
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}
   - {card: "PG6 #2566", names: [plan/bless]}
-  - {card: "PL1.2 #2443", names: [plan/schedule]}
+  - {card: "CLN1.1 #2739", names: [plan/schedule]}
   - {card: "PS3.3 #2510", names: [vc/write]}
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}

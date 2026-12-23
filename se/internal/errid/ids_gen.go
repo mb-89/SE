@@ -39,6 +39,8 @@ const (
 	BenchmarkBadAsk known = "bmk-001"
 	// BenchmarkEmptySuite: The benchmark has no tasks.
 	BenchmarkEmptySuite known = "bmk-003"
+	// BenchmarkHarnessFault: The same fault of the agent hit three jobs of the benchmark, so SE stopped the run. The fault is not in the tasks.
+	BenchmarkHarnessFault known = "bmk-009"
 	// BenchmarkNoOutcomes: This copy of SE cannot tell whether a task was solved.
 	BenchmarkNoOutcomes known = "bmk-005"
 	// BenchmarkNoSession: The benchmark could not start a session of the agent.
@@ -515,6 +517,8 @@ const (
 	PagesFormTemplate known = "pag-008"
 	// PagesFormTwice: Two templates give a form of the same name, so SE makes no form.
 	PagesFormTwice known = "pag-014"
+	// PagesObs: This page needs obs and obs-html, which are not on this machine.
+	PagesObs known = "pag-015"
 	// PagesSnapshotBroken: The file is not the copy of the page that SE made.
 	PagesSnapshotBroken known = "pag-005"
 	// PagesSnapshotLoads: The copy of the page would load something from the network, and a copy must work without it.
@@ -1025,6 +1029,7 @@ func Errors() []Entry {
 		{ID: BenchmarkNoSession, Name: "benchmark.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: BenchmarkRecording, Name: "benchmark.recording", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: BenchmarkReplay, Name: "benchmark.replay", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: BenchmarkHarnessFault, Name: "benchmark.harness-fault", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoProject, Name: "settings.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoChat, Name: "settings.no-chat", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},
@@ -1304,6 +1309,7 @@ func Errors() []Entry {
 		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "the value from before stays, and the first line says how many answers SE took"},
 		{ID: PagesFormOther, Name: "pages.form.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesFormTwice, Name: "pages.form.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesObs, Name: "pages.obs", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessPersonOnly, Name: "process.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
