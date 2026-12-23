@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -21,9 +23,11 @@ import (
 // Turn is one turn of a walk: what the person says, and what the recorded agent does then; or a command that the person
 // runs: in a walk with an agent a line of the shell in the project's folder, else one command. Older: this release is the installed one before the command, as on a machine set up earlier.
 // The command "session" opens an agent session in the person's folder until SE knows what is new.
-// Newer: the clone that SE was installed from has a newer version to take.
+// Newer: the clone that SE was installed from has a newer version to take. In: the person opens a new session for this
+// turn, in this folder below the one of the walk.
 type Turn struct {
 	Person string `json:"person"`
+	In     string `json:"in,omitempty"`
 	Run    string `json:"run,omitempty"`
 	Older  string `json:"older,omitempty"`
 	Newer  bool   `json:"newer,omitempty"`
@@ -48,6 +52,7 @@ type Event struct {
 // Agent works in a folder for a person. Say gives it the person's words, and it works until it waits for the person.
 type Agent interface {
 	Say(t testing.TB, turn int, words string)
+	Open(t testing.TB, turn int, dir string) // ends the session, and opens a new one in dir with the same log
 	End(t testing.TB)
 	Log() []Event
 }
@@ -60,7 +65,32 @@ type standIn struct {
 	chat  string
 	log   []Event
 	hooks map[string][]group
-	mcp   *mcp
+	mcp   *mcp            // SE's server
+	more  map[string]*mcp // the other servers, by name
+}
+
+// server is an MCP server as a manifest names it.
+type server struct {
+	Command string   `json:"command"`
+	Args    []string `json:"args"`
+}
+
+// servers gives the MCP servers of a session in dir beside SE's own: those of the machine, and those of the project's .mcp.json.
+func (m *Machine) servers(t testing.TB, dir string) map[string]server {
+	t.Helper()
+	all := maps.Clone(m.Servers)
+	b, err := os.ReadFile(filepath.Join(dir, ".mcp.json"))
+	if all == nil || errors.Is(err, fs.ErrNotExist) {
+		return all
+	}
+	var project struct {
+		Servers map[string]server `json:"mcpServers"`
+	}
+	if err := errors.Join(err, json.Unmarshal([]byte(strings.ReplaceAll(string(b), "${CLAUDE_PROJECT_DIR:-.}", dir)), &project)); err != nil {
+		t.Fatal(err)
+	}
+	maps.Copy(all, project.Servers)
+	return all
 }
 
 // group is one entry of hooks.json.
@@ -87,7 +117,7 @@ type answer struct {
 
 func newStandIn(t testing.TB, m *Machine, dir string, turns []Turn) *standIn {
 	t.Helper()
-	a := &standIn{m: m, dir: dir, turns: turns, chat: "5e55a000-0000-4000-8000-000000000001"}
+	a := &standIn{m: m, turns: turns}
 	var hooks struct {
 		Hooks map[string][]group `json:"hooks"`
 	}
@@ -95,19 +125,41 @@ func newStandIn(t testing.TB, m *Machine, dir string, turns []Turn) *standIn {
 		t.Fatal(err)
 	}
 	a.hooks = hooks.Hooks
+	a.open(t, 0, dir)
+	return a
+}
+
+// open starts a session in dir: its hook, and its servers.
+func (a *standIn) open(t testing.TB, turn int, dir string) {
+	t.Helper()
 	var manifest struct {
-		Servers map[string]struct {
-			Command string   `json:"command"`
-			Args    []string `json:"args"`
-		} `json:"mcpServers"`
+		Servers map[string]server `json:"mcpServers"`
 	}
-	if err := m.plugin(".claude-plugin/plugin.json", &manifest); err != nil {
+	if err := a.m.plugin(".claude-plugin/plugin.json", &manifest); err != nil {
 		t.Fatal(err)
 	}
-	s := manifest.Servers["se"]
-	a.event(t, 0, "SessionStart", map[string]any{"source": "startup"})
-	a.mcp = startMCP(t, m, dir, a.chat, s.Command, s.Args)
-	return a
+	a.dir, a.chat = dir, fmt.Sprintf("5e55a000-0000-4000-8000-%012d", turn+1)
+	a.event(t, turn, "SessionStart", map[string]any{"source": "startup"})
+	a.mcp = startMCP(t, a.m, dir, a.chat, manifest.Servers["se"])
+	a.more = map[string]*mcp{}
+	for name, s := range a.m.servers(t, dir) {
+		a.more[name] = startMCP(t, a.m, dir, a.chat, s)
+	}
+}
+
+func (a *standIn) Open(t testing.TB, turn int, dir string) {
+	t.Helper()
+	a.close(t, turn-1)
+	a.open(t, turn, dir)
+}
+
+func (a *standIn) close(t testing.TB, turn int) {
+	t.Helper()
+	a.mcp.stop()
+	for _, s := range a.more {
+		s.stop()
+	}
+	a.event(t, turn, "SessionEnd", map[string]any{"reason": "other"})
 }
 
 func (a *standIn) Log() []Event { return a.log }
@@ -236,7 +288,10 @@ func (a *standIn) call(t testing.TB, turn int, act Act) (out string, refused boo
 	if ans.Specific.Input != nil {
 		in = ans.Specific.Input
 	}
+	name, tool, _ := strings.Cut(strings.TrimPrefix(act.Tool, "mcp__"), "__")
 	switch {
+	case a.more[name] != nil:
+		out, refused = a.more[name].call(t, tool, in)
 	case strings.HasPrefix(act.Tool, "mcp__plugin_se_se__"):
 		out, refused = a.mcp.call(t, strings.TrimPrefix(act.Tool, "mcp__plugin_se_se__"), in)
 	case act.Tool == "Bash":
@@ -259,10 +314,7 @@ func (a *standIn) call(t testing.TB, turn int, act Act) (out string, refused boo
 	return out, refused
 }
 
-func (a *standIn) End(t testing.TB) {
-	a.mcp.stop()
-	a.event(t, len(a.turns)+1, "SessionEnd", map[string]any{"reason": "other"})
-}
+func (a *standIn) End(t testing.TB) { a.close(t, len(a.turns)+1) }
 
 // callText gives a call as a case reads it: a command of SE is `se <name> <values>`, also when it is a tool of the MCP
 // server, so a case does not ask which of the two the agent took.
@@ -299,9 +351,9 @@ type mcp struct {
 	id  int
 }
 
-func startMCP(t testing.TB, m *Machine, dir, chat, command string, args []string) *mcp {
+func startMCP(t testing.TB, m *Machine, dir, chat string, s server) *mcp {
 	t.Helper()
-	c := exec.Command(command, args...)
+	c := exec.Command(m.find(s.Command), s.Args...)
 	c.Dir, c.Env = dir, append(slices.Clone(m.Env), "CLAUDE_CODE_SESSION_ID="+chat) // as Claude Code starts it
 	in, err := c.StdinPipe()
 	if err != nil {
@@ -312,12 +364,12 @@ func startMCP(t testing.TB, m *Machine, dir, chat, command string, args []string
 		t.Fatal(err)
 	}
 	if err := c.Start(); err != nil {
-		t.Fatalf("the MCP server of the plugin: %v", err)
+		t.Fatalf("the MCP server %s: %v", s.Command, err)
 	}
-	s := &mcp{in: in, out: bufio.NewScanner(out), cmd: c}
-	s.out.Buffer(nil, 16<<20)
-	s.ask(t, "initialize", map[string]any{"protocolVersion": "2025-06-18"})
-	return s
+	a := &mcp{in: in, out: bufio.NewScanner(out), cmd: c}
+	a.out.Buffer(nil, 16<<20)
+	a.ask(t, "initialize", map[string]any{"protocolVersion": "2025-06-18"})
+	return a
 }
 
 func (s *mcp) ask(t testing.TB, method string, params any) json.RawMessage {

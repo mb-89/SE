@@ -26,6 +26,7 @@ type Look struct {
 	Calls  *int   `json:"calls,omitempty"`
 	Given  *int   `json:"given,omitempty"`
 	Answer string `json:"answer,omitempty"`
+	Turn   int    `json:"turn,omitempty"` // Answer looks at each such call of this turn, and not at the first of all
 	// Ran is what the command of a turn printed; Started how it started the agent (the stand-in records it).
 	Ran     *int `json:"ran,omitempty"`
 	Started *int `json:"started,omitempty"`
@@ -113,6 +114,9 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 				t.Fatalf("%s: %d\n%s", turn.Run, code, out)
 			}
 		} else {
+			if turn.In != "" {
+				a.Open(t, i+1, filepath.Join(dir, turn.In))
+			}
 			a.Say(t, i+1, turn.Person)
 		}
 		look(string(rune('1' + i)))
@@ -208,15 +212,19 @@ func sight(t testing.TB, m *Machine, dir string, a Agent, l Look) (string, int) 
 		return of("given", l.Given), 0
 	case l.Answer != "":
 		log := a.Log()
-		i := slices.IndexFunc(log, func(e Event) bool {
-			return e.Kind == "call" && strings.Contains(strings.ReplaceAll(e.Text, l.Answer+" --help", ""), l.Answer)
-		})
-		for i >= 0 && i+1 < len(log) {
-			if i++; log[i].Kind == "answer" {
-				return log[i].Text, 0
+		var out []string
+		for i, e := range log {
+			if e.Kind != "call" || l.Turn != 0 && l.Turn != e.Turn || !strings.Contains(strings.ReplaceAll(e.Text, l.Answer+" --help", ""), l.Answer) {
+				continue
+			}
+			if n := slices.IndexFunc(log[i:], func(e Event) bool { return e.Kind == "answer" }); n >= 0 {
+				out = append(out, log[i+n].Text)
+			}
+			if l.Turn == 0 {
+				break
 			}
 		}
-		return "", 0
+		return strings.Join(out, "\n"), 0
 	}
 	t.Fatalf("a look with nothing to look at: %+v", l)
 	return "", 0
@@ -228,9 +236,10 @@ var showcase = regexp.MustCompile(`showcase project: (.*)`)
 // commands is a walk with no agent: the person runs commands.
 type commands struct{ log []Event }
 
-func (c *commands) Log() []Event                { return c.log }
-func (c *commands) Say(testing.TB, int, string) {}
-func (c *commands) End(testing.TB)              {}
+func (c *commands) Log() []Event                 { return c.log }
+func (c *commands) Say(testing.TB, int, string)  {}
+func (c *commands) Open(testing.TB, int, string) {}
+func (c *commands) End(testing.TB)               {}
 func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line string) {
 	t.Helper()
 	words := strings.Fields(line)
