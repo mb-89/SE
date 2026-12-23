@@ -31,6 +31,17 @@ se tool call-listener start --mic headset --call headset --into "cable input"
 - With Stereo Mix, the speaker of the computer plays the call aloud. `start` says what to do.
 - A stop, a crash or a killed process leaves nothing to repair, for the tool changes no default device and no level.
 
+## From VS Code
+
+`se tool call-listener tasks` prints three tasks: start, stop and check. Open the command "Tasks: Open User Tasks" of the
+editor and put them in. Then "Tasks: Run Task" runs them from any folder.
+
+## After the call
+
+`se tool call-listener map <items.json> <transcript.txt>` gives each open comment what was said of it, and a draft of the
+answer. The items are a list such as `[{"id": "RC1", "text": "Why a queue?"}]`. The transcript is what the dictation app
+wrote. This word runs on every system. An agent words the answers from it, and works in only those that you confirm.
+
 ## Try it on your computer
 
 The tests run in memory on every system. Two of them need a Windows computer with sound, and a way that is ready. In a
