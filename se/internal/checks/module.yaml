@@ -55,43 +55,54 @@ commands:
 parameters:
   - key: release.branch
     schema: 'string | *"release"'
-    help: the branch se release merges the default branch into; only the project's value counts, never a chat's
+    project: true
+    help: the branch se release merges the default branch into
   - key: release.build
     schema: 'string | *""'
-    help: the command that makes the files and the pages of a release, such as npm run build; se release runs it only when release.places names a place; only the project's value counts
+    project: true
+    help: the command that makes the files and the pages of a release, such as npm run build; se release runs it only when release.places names a place
   - key: release.artifacts
     schema: 'string | *""'
-    help: the folder with the finished files of a release, such as dist; empty for none; only the project's value counts
+    project: true
+    help: the folder with the finished files of a release, such as dist; empty for none
   - key: release.pages
     schema: 'string | *""'
-    help: the folder with the documentation pages, such as site; empty for none; only the project's value counts
+    project: true
+    help: the folder with the documentation pages, such as site; empty for none
   - key: release.places
     schema: 'string | *""'
-    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; SE changes and removes there only the files of its own list se-published.yaml; empty for nowhere; only the project's value counts
+    project: true
+    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; SE changes and removes there only the files of its own list se-published.yaml; empty for nowhere
   - key: release.version-file
     schema: 'string | *""'
-    help: the file that holds the version of your project, such as VERSION, with the number and nothing else. se push --bump raises it, and a release tags it. Empty means that a release counts the number from the commits (a project setting)
+    project: true
+    help: the file that holds the version of your project, such as VERSION, with the number and nothing else. se push --bump raises it, and a release tags it. Empty means that a release counts the number from the commits
   - key: checks.background
     schema: '"off" | *"on"'
-    help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
+    project: true
+    help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings
   - key: checks.languages
     schema: 'string | *""'
-    help: the languages that the project is written in, such as go, python. A file of another language is then an error until a person adds it here. Empty asks for no check (a project setting)
+    project: true
+    help: the languages that the project is written in, such as go, python. A file of another language is then an error until a person adds it here. Empty asks for no check
   - key: tests.background
     schema: '*"off" | "on"'
-    help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
+    project: true
+    help: whether SE runs the open tests by itself in the background once their inputs are quiet
   - key: tests.quiet
     schema: int & >=1 & <=120 | *5
     help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
   - key: tests.command
     schema: 'string | *""'
-    help: the command that runs the project's own tests, in any language, such as npm test. se push runs it on the merged tree and refuses while it fails or cannot run; the same code that passed does not run twice (a project setting)
+    project: true
+    help: the command that runs the project's own tests, in any language, such as npm test. se push runs it on the merged tree and refuses while it fails or cannot run; the same code that passed does not run twice
   - key: tests.exit
     schema: '*"off" | "on"'
     help: whether the exit code tells also that tests did not run, for a CI job. off - se test ends with 1 for a failed test only, and se check --trace with 0 and a warning. on - se test ends with 5 for tests that did not run, and se check --trace with 1 for a requirement that is not fine
   - key: tests.baseline
     schema: '*"off" | "on"'
-    help: whether passed tests travel with the history, so a new checkout runs only what changed. on - se push writes them as Git notes (refs/notes/se-results) beside the pushed commit, and se test reads the notes of its history (a project setting)
+    project: true
+    help: whether passed tests travel with the history, so a new checkout runs only what changed. on - se push writes them as Git notes (refs/notes/se-results) beside the pushed commit, and se test reads the notes of its history
 sentinel:
   - name: git.push-release
     help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
@@ -128,7 +139,7 @@ sentinel:
     remedy: copy the file into the repository, or leave it where it is
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-gone: [112]
+gone: [24, 112]
 errors:
   - id: chk-001
     name: requirement.example
@@ -266,12 +277,6 @@ errors:
     level: error
     expects: each error of SE has an ID that a manifest declares, and a remedy
     was: err.shape
-  - id: chk-024
-    name: prose.vale
-    description: SE checks prose with Vale and SE's style (DEC-8c).
-    remedy: install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH
-    level: critical
-    fixed: no program checks this rule yet
   - id: chk-025
     name: id.twice
     description: Each ID names one item, so that a trace and a link reach the item they mean. Two branches can draw one ID while they are apart; the finding shows when their work meets, on the newer file.
@@ -866,8 +871,9 @@ help:
 # changes it with components.se.connect.<element>.<port>.
 title: "Checks"
 note: "the language server is the one I/O module of Checks; the rest of Checks is pure"
-io: ["editor"]
+io: ["editor", "go", "project-files read-only"]
 outside:
+  go: {what: "the Go tool: tests, builds"}
   editor: {what: "the editor, through SE's language server (8b)"}
 ports:
   findings: {port: out finding, name: findings/checks}
@@ -877,7 +883,6 @@ ports:
   trace: {port: out trace, name: trace/current}
   results: {port: out result, name: results/tests}
   release: {port: out state, name: release/status}
-  phase: {port: in state, name: release/status}
   compared: {port: out state, name: joins/compared}
   whole: {port: in state, name: joins/compared}
   items: {port: in item, name: items/changed}
@@ -893,7 +898,6 @@ ports:
   ids: {port: call request item, name: items/ids}
   vc-read: {port: call request item, name: vc/read}
   vc-write: {port: call request answer, name: vc/write}
-  run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

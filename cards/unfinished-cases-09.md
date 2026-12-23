@@ -4,6 +4,8 @@ One of ten cases runs now (S9.u1.e1, editable SE). Eight wait for one build, and
 
 ## SE starts its own benchmark (S9.u2.e1, S9.u3.e1 to e4, S9.u4.e1 to e3)
 
+**No issue yet.** The owner decides first whether the benchmark stays.
+
 **What:** a new card. No program starts the benchmark, so `se benchmark` is an unknown command. The package
 `se/tools/benchmark/run` can ask, run, advise and list the history, but only its tests call it. Its manifest says why
 it has no command.
@@ -31,6 +33,8 @@ If yes, make two cards. The first has points 1 and 4 to 8, with a stand-in for t
 second has points 2 and 3. If no, the package, its contracts and rows 2 to 4 of story 9 go together.
 
 ## The status bar in SE's own repository (S9.u1.e2)
+
+**Issue:** Story 9 says what the status bar shows in the repository of SE (#3015)
 
 **What:** the line wants the project "se" and the step in work in the status bar. SE's repository has the flow tool, so
 the bar says "the flow has the next step" and shows no step. That is intended (`se/internal/agent/statusbar/statusbar.go`).

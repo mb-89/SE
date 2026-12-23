@@ -18,7 +18,7 @@ const keepAsk = "note/keep-a-note-locally.yaml"
 func notesOn(t *testing.T, bucket hub.Bucket) *hubkit.Hub {
 	t.Helper()
 	h := hubkit.New(t, "log")
-	stop, err := NewNotes(bucket).Serve(h.Port())
+	stop, err := h.Port().Answer(NotesName, NewNotes(bucket).Local)
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
 	}

@@ -266,7 +266,7 @@ func TestAnswersInTheChatWithoutTheFlow(t *testing.T) {
 		}
 	}
 	text, isErr = callTool(t, x, "se_retro_answer", `{"words": "1 - yes, with a short name\nThe report is long."}`)
-	if isErr || !strings.Contains(text, ds[0].Title+": Blessed.") || strings.Contains(text, ".flow/") || len(*noted) != 1 || !strings.Contains(text, "It is a private note, too.") {
+	if isErr || !strings.Contains(text, ds[0].Title+": Blessed.") || strings.Contains(text, ".flow/") || len(*noted) != 0 || !strings.Contains(text, "Do now what they ask for") {
 		t.Errorf("%v %q %+v", isErr, text, *noted)
 	}
 	_, ds, _ = learn.Decisions(x.Files)
@@ -275,6 +275,42 @@ func TestAnswersInTheChatWithoutTheFlow(t *testing.T) {
 	}
 	if b, _ := x.Files.Read(".se/retros/retro-1/decision-01.md"); !strings.Contains(string(b), "through the session") {
 		t.Errorf("the report: %s", b)
+	}
+}
+
+// The way that lrn-020 names can be walked to its end, also after a retro with nothing to decide: the agent is told what to ask, and
+// each word of the person is taken as it is, marked as brought by the session.
+func TestWordsAfterARetroWithNothingToDecide(t *testing.T) {
+	x := hubWorld(t)
+	p := programs.NewFake()
+	p.Missing("copilot")
+	p.Missing("obs-document")
+	x.Programs, x.Env = p, harness.WithChat(x.Env, "s-41")
+	noted := notesOf(t, x)
+	text, isErr := callTool(t, x, "se_retro", `{}`)
+	if _, ds, err := learn.Decisions(x.Files); err != nil || len(ds) != 1 {
+		t.Fatalf("the retro has something to decide: %+v %v", ds, err)
+	}
+	if isErr || !strings.Contains(text, "Nothing waits for a decision") || !strings.Contains(text, "se_retro_answer") {
+		t.Errorf("se_retro says nothing of the last question: %v %q", isErr, text)
+	}
+	if text, isErr = callTool(t, x, "se_retro_answer", `{"words": " "}`); !isErr {
+		t.Errorf("no words: %q", text)
+	}
+	text, isErr = callTool(t, x, "se_retro_answer", `{"words": "yes, look at the tea time\nDrop coffee."}`)
+	if isErr || len(*noted) != 0 { // a note of the answer would only come back in the next retro
+		t.Fatalf("%v %q %+v", isErr, text, *noted)
+	}
+	_, ds, _ := learn.Decisions(x.Files)
+	if a := ds[0].Answer; a == nil || a.By != "session" || a.Text != "yes, look at the tea time\nDrop coffee." {
+		t.Errorf("the record: %+v", a)
+	}
+	for range 2 { // a word that comes later joins the first ones, once
+		callTool(t, x, "se_retro_answer", `{"words": "And buy cups."}`)
+	}
+	_, ds, _ = learn.Decisions(x.Files)
+	if a := ds[0].Answer; a == nil || a.Text != "yes, look at the tea time\nDrop coffee.\nAnd buy cups." || len(*noted) != 0 {
+		t.Errorf("a second word: %+v and %d notes; want both words, and no note", a, len(*noted))
 	}
 }
 

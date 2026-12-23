@@ -51,8 +51,8 @@ type rig struct {
 	// worktree gives the branch and the commit the working tree in dir is on; ok is false when dir holds no
 	// working tree of the repository
 	worktree func(dir string) (branch, head string, ok bool)
-	// occupy makes the folder dir, with one file in it, not through the module
-	occupy func(dir string)
+	// beside makes the branch at main with a working tree in the folder dir, not through the module
+	beside func(dir, branch string)
 	// tagElsewhere is another worker's tag on the remote's main, pushed there not through the module
 	tagElsewhere func(remote, name string)
 	// clone is a new machine: a clone of the remote's repository (git clone), as a module of its own
@@ -284,50 +284,6 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if after, _ := r.g.Tips(); after["squashed"] != before["squashed"] || after["own"] != before["own"] {
 			t.Errorf("a branch moved: %v; want %v", after, before)
-		}
-	})
-	t.Run("worktree: add, remove (WE1.1 D-1)", func(t *testing.T) {
-		r := make(t)
-		base, err := r.g.Log("HEAD")
-		if err != nil {
-			t.Fatal(err)
-		}
-		dir := r.spare()
-		if err := r.g.AddWorktree(dir, "work/one", "main"); err != nil {
-			t.Fatalf("AddWorktree: %v", err)
-		}
-		branch, head, ok := r.worktree(dir)
-		if !ok || branch != "work/one" || head != base[0].ID {
-			t.Fatalf("worktree %q at %q (there %v); want work/one at %s", branch, head, ok, base[0].ID)
-		}
-		if bs, _ := r.g.Branches(); !slices.Contains(bs, "work/one") {
-			t.Fatalf("branches %v", bs)
-		}
-		if b, _ := r.g.Branch(); b != "main" {
-			t.Fatalf("the main checkout moved to %q", b)
-		}
-		if err := r.g.AddWorktree(r.spare(), "work/one", "main"); err == nil {
-			t.Fatal("a branch that is there already: no error")
-		}
-		taken := r.spare()
-		r.occupy(taken)
-		if err := r.g.AddWorktree(taken, "work/two", "main"); err == nil {
-			t.Fatal("a folder that is there already: no error")
-		}
-		if bs, _ := r.g.Branches(); slices.Contains(bs, "work/two") {
-			t.Fatalf("a refused worktree left its branch: %v", bs)
-		}
-		if err := r.g.RemoveWorktree(dir); err != nil {
-			t.Fatalf("RemoveWorktree: %v", err)
-		}
-		if _, _, ok := r.worktree(dir); ok {
-			t.Fatal("the working tree is still there")
-		}
-		if err := r.g.BranchDelete("work/one"); err != nil {
-			t.Fatalf("the branch after removal: %v", err)
-		}
-		if err := r.g.RemoveWorktree(dir); err == nil {
-			t.Fatal("a second removal: no error")
 		}
 	})
 	t.Run("commit with trailers, then log", func(t *testing.T) {
@@ -1399,9 +1355,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	t.Run("fast-forward of a branch that another working tree has checked out moves that tree too", func(t *testing.T) {
 		r := make(t)
 		dir := r.spare()
-		if err := r.g.AddWorktree(dir, "dev", "main"); err != nil {
-			t.Fatal(err)
-		}
+		r.beside(dir, "dev")
 		r.write("a.md", "a\n")
 		id, err := r.g.Commit("two", nil, []string{"a.md"})
 		if err != nil {
@@ -1729,7 +1683,11 @@ func TestFake(t *testing.T) {
 				branch, ok := f.Worktree(dir)
 				return branch, f.refs["refs/heads/"+branch], ok
 			},
-			occupy: f.Occupy,
+			beside: func(dir, branch string) {
+				if err := f.AddWorktree(dir, branch, "main"); err != nil {
+					t.Fatal(err)
+				}
+			},
 			tagElsewhere: func(remote, name string) {
 				url, _ := f.RemoteURL(remote)
 				b := f.Bare(url)
@@ -1887,14 +1845,7 @@ func realSuite(t *testing.T, env []string) {
 				head := strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD"))
 				return branch, head, true
 			},
-			occupy: func(dir string) {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(filepath.Join(dir, "mine.txt"), []byte("mine\n"), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			},
+			beside: func(at, branch string) { sh(dir, "worktree", "add", "-q", "-b", branch, at, "main") },
 			tagElsewhere: func(remote, name string) {
 				w := filepath.Join(t.TempDir(), "w")
 				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)

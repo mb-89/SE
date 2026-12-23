@@ -14,6 +14,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
 
@@ -41,6 +42,7 @@ type Status struct {
 	Size      string            // the size of the installed process: small or full
 	Next      *Step             // the earliest out-of-date step; nil: the work is done
 	Local     string            // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
+	Behind    string            // what the remote's default branch had more at the last fetch; "" for nothing
 	Flow      bool              // se-flow manages the project: it has the next step (wstate.HasFlow)
 	Found     []api.Finding     // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
@@ -84,6 +86,11 @@ func ReadStatus(x sio.IO) (Status, error) {
 		}
 	}
 	st.Local = unpushed(x.VCS)
+	if !st.Flow { // a card's branch joins the newest state when it is handed in
+		if st.Behind, err = vc.Behind(x.VCS); err != nil {
+			return st, err
+		}
+	}
 	if u, ok, _ := ReadUnderWay(x.Files); ok {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
@@ -245,6 +252,9 @@ func (st Status) Lines() []string {
 		lines = append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	default:
 		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+changeLine(st)), "; ")}, st.Early...)
+	}
+	if st.Behind != "" {
+		lines = append(lines, st.Behind)
 	}
 	if st.Local != "" {
 		lines = append(lines, st.Local)

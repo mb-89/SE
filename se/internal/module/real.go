@@ -1,6 +1,7 @@
 package module
 
 import (
+	"errors"
 	"strings"
 	"time"
 
@@ -42,12 +43,21 @@ func Dial(url, token, service, version string, o ...nats.Option) (Endpoints, err
 	if err != nil {
 		return nil, err
 	}
-	srv, err := micro.AddService(nc, micro.Config{Name: service, Version: version})
+	srv, err := AddService(nc, micro.Config{Name: service, Version: version})
 	if err != nil {
 		nc.Close()
 		return nil, err
 	}
 	return &natsEnds{nc: nc, srv: srv, closed: closed}, nil
+}
+
+// AddService adds the micro service c to nc. When the connection ends in the middle of it, the library cleans up a subscription that it never
+// had and panics (nats.go v1.45.0, service.Stop): here that is an error, as any other end of the connection.
+func AddService(nc *nats.Conn, c micro.Config) (srv micro.Service, err error) {
+	if broke := Caught(func() { srv, err = micro.AddService(nc, c) }); broke != nil {
+		return nil, errors.Join(nats.ErrConnectionClosed, broke)
+	}
+	return srv, err
 }
 
 // natsEnds is Endpoints over a NATS connection and its micro service.

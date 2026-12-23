@@ -50,6 +50,12 @@ func New(x sio.IO, t cli.Term, yes bool, args []string, starters ...Starter) cli
 		return cli.Refuse(errid.CliUsage, "se new takes one name", "se new <name>")
 	}
 	inRepo := InRepo(x.VCS)
+	if sentence(args[0]) {
+		if inRepo || !empty(x.Files) {
+			return cli.Refuse(errid.StateNewName, "this says what the project is for, and is no name: "+args[0], "se new <a short name>; then say to the agent what you want to build")
+		}
+		return create(x, projectName(x), true, args[0], starters)
+	}
 	mark, err := x.Files.Read(sio.ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return cli.Fail(errid.StateRead, "cannot tell whether this folder is an SE project ("+err.Error()+")", "se new "+args[0]+" again")
@@ -60,8 +66,16 @@ func New(x sio.IO, t cli.Term, yes bool, args []string, starters ...Starter) cli
 	return Make(x, args[0], !inRepo && empty(x.Files), starters...)
 }
 
+// sentence says whether the person said what they want where a name goes: more words than a name has.
+func sentence(name string) bool { return len(strings.Fields(name)) > 3 }
+
 // Make is New for the project name: here, in the folder of the call, or in the new folder name.
 func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
+	return create(x, name, here, "", starters)
+}
+
+// create is Make with the goal of the project in the words of the person, "" for none: the first commit keeps it.
+func create(x sio.IO, name string, here bool, goal string, starters []Starter) cli.Answer {
 	if strings.ContainsAny(name, `/\`) || name == "." || name == ".." || strings.TrimSpace(name) == "" {
 		return cli.Refuse(errid.StateNewName, name+" is not a folder name", "se new <name>, with a name and no path")
 	}
@@ -106,7 +120,12 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write the files of "+name+" ("+err.Error()+")", "se new, which writes what is missing")
 	}
-	id, err := g.Commit("se new "+name, sio.Trailers{{Key: "SE-Version", Value: releases.This()}, {Key: LookLine, Value: Here}}, paths)
+	message, says := "se new "+name, ""
+	if goal != "" {
+		message += "\n\nThe goal: " + goal
+		says = "\nThe goal: " + goal + ". It goes into the need."
+	}
+	id, err := g.Commit(message, sio.Trailers{{Key: "SE-Version", Value: releases.This()}, {Key: LookLine, Value: Here}}, paths)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot commit the files of "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", "))
 	}
@@ -115,7 +134,7 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 		where, next = "in the new folder "+name, "; next: cd "+name
 	}
 	a := cli.Result("new SE project " + name + " " + where + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
-		next + "\n" + Choice(fs, g) + "\nThe work stays on this machine; " + RemoteOffer)
+		next + says + "\n" + Choice(fs, g) + "\nThe work stays on this machine; " + RemoteOffer)
 	if !here && InRepo(x.VCS) {
 		a = a.Warn(name+" is a repository inside this one, which does not hold its files", "add "+name+"/ to .gitignore here, or move it out")
 	}

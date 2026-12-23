@@ -207,6 +207,11 @@ func Brief(retro int, d Decision) string {
 		helps += ", and F22.e, for it builds a tool"
 		s.WriteString("\nThe tool names this step under `replaces:` in its manifest.")
 	}
+	if d.Answer.By == BySession { // a project with no se-flow has no issues that SE knows of
+		fmt.Fprintf(&s, "\nDo it in this project. A change of what the project does starts with its requirement, and the later steps follow."+
+			"\nThe commit that builds it ends with the trailer %s: %s", Trailer, Name(retro, d.ID))
+		return s.String()
+	}
 	fmt.Fprintf(&s, "\nWrite one issue for all of it. It names %s. "+
 		"It says: find and fix all of them, and any further one. No measured time goes into it."+
 		"\nThe commit that builds it ends with the trailer %s: %s", helps, Trailer, Name(retro, d.ID))

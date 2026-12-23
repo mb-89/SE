@@ -1,6 +1,8 @@
 package api
 
 import (
+	"strings"
+
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -23,6 +25,21 @@ func Leveled(fs []msg.Finding, settings sio.Value) []msg.Finding {
 		}
 		f.Severity = level
 		out = append(out, f)
+	}
+	return out
+}
+
+// ChatLevels gives the levels that the person set in the chat, by the key of the level; none for a chat with none of its own.
+func ChatLevels(settings sio.Value, chat string) map[string]string {
+	out := map[string]string{}
+	for _, m := range settings.Messages {
+		s, ok := m.(*msg.Settings)
+		if !ok || chat == "" || s.Session != chat || !strings.HasPrefix(s.Key, "rule.") {
+			continue
+		}
+		if l, ok := s.Value.(string); ok {
+			out[s.Key] = l
+		}
 	}
 	return out
 }

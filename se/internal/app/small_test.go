@@ -118,8 +118,8 @@ func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
 	}
 }
 
-// A dropped requirement leaves nothing behind: each later step waits until its part, test, code and result are gone. Another name
-// of the same form, such as a resistor R12, stops nothing.
+// A dropped requirement leaves nothing behind: its test and its result stop their steps. Where only its name stands, SE names the
+// place and stops nothing: it can be a resistor R2, or the reason why it went. A resistor R12 is not even named.
 func TestADroppedRequirementLeavesNothingBehind(t *testing.T) {
 	x, write, tests := small(t)
 	end := func(id, p, text, want string) {
@@ -136,7 +136,14 @@ func TestADroppedRequirementLeavesNothingBehind(t *testing.T) {
 			t.Fatalf("se %s: %d %q %q; want %q", id, code, out, errs, want)
 		}
 	}
-	const code = goodCode + "\n# R2: opens files only to read; R12 is a resistor\n"
+	named := func(id, p, text, want string) { // the step ends, and its answer names the place
+		t.Helper()
+		write(p, text)
+		if code, out, errs := run(x, "", id); code != 0 || !strings.Contains(out+errs, want) || strings.Contains(out+errs, "R12") {
+			t.Fatalf("se %s: %d %q %q; want the warning %q", id, code, out, errs, want)
+		}
+	}
+	const code = goodCode + "\n# the divider R2 = 4.7 kOhm sets the pump; R12 is a resistor too\n"
 	end("need", "docs/need.md", goodNeed, "")
 	end("shape", "docs/shape.md", goodShape, "")
 	end("red", "tests/test_dupes.py", goodTest, "")
@@ -151,14 +158,13 @@ func TestADroppedRequirementLeavesNothingBehind(t *testing.T) {
 		}
 		return strings.Join(keep, "\n")
 	}
-	const left = " still has R2, which docs/need.md dropped"
+	const left, names = " still has R2, which docs/need.md dropped", " still names R2, which docs/need.md dropped"
 	end("need", "docs/need.md", r2(goodNeed), "")
-	end("shape", "docs/shape.md", goodShape+"\n", "docs/shape.md"+left)
-	end("shape", "docs/shape.md", strings.Replace(goodShape, " (R2)", "", 1), "")
+	named("shape", "docs/shape.md", strings.Replace(goodShape, " (R2)", "", 1)+"\nR2, no change of a file, was dropped: the folder is a copy.\n", "docs/shape.md"+names)
 	end("red", "tests/test_dupes.py", goodTest+"\n", "tests/"+left)
 	end("red", "tests/test_dupes.py", r2(goodTest), "")
-	end("build", "src/dupes.py", code+"\n", "src/"+left)
-	end("build", "src/dupes.py", goodCode+"\n# R12 is a resistor\n", "")
+	tests(0, "Ran 1 test in 0.001s\nOK")
+	named("build", "src/dupes.py", code+"\n", "src/"+names)
 	end("acceptance", "docs/acceptance.md", goodAcceptance+"\n", "docs/acceptance.md"+left)
 	end("acceptance", "docs/acceptance.md", r2(goodAcceptance), "")
 }

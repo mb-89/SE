@@ -208,16 +208,16 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 71 {
-		t.Errorf("%d names, want 20 values (one the family findings/*) and 51 requests", len(names))
+	if len(names) != 70 {
+		t.Errorf("%d names, want 20 values (one the family findings/*) and 50 requests", len(names))
 	}
 	plan, errs := resolve.BuiltinPlan(names) // MOD1.2: the wiring of the built-in modules
 	if len(errs) > 0 {
 		t.Fatal(&resolve.Refused{Errors: errs})
 	}
 	w := plan.Wiring
-	if got := len(w.Instances()); got != 19 {
-		t.Errorf("%d instances, want 19", got)
+	if got := len(w.Instances()); got != 18 {
+		t.Errorf("%d instances, want 18", got)
 	}
 	for n := range names {
 		if msg.IsFamily(n) {

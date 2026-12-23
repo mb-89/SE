@@ -20,7 +20,6 @@ import (
 	"se/internal/hub"
 	"se/internal/install"
 	"se/internal/io/clock"
-	"se/internal/io/programs"
 	"se/internal/items"
 	"se/internal/learn"
 	selog "se/internal/log"
@@ -289,8 +288,8 @@ func TestNameIsDeclared(t *testing.T) {
 		"internal/agent/module.yaml": agent.ModuleName, "internal/checks/module.yaml": checks.ModuleName,
 		"internal/cli/module.yaml": cli.ModuleName, "internal/help/module.yaml": help.ModuleName,
 		"internal/hub/module.yaml": hub.ModuleName, "internal/install/module.yaml": install.ModuleName,
-		"internal/io/clock/module.yaml": clock.ModuleName, "internal/io/programs/module.yaml": programs.ModuleName,
-		"internal/items/module.yaml": items.ModuleName, "internal/learn/module.yaml": learn.ModuleName,
+		"internal/io/clock/module.yaml": clock.ModuleName,
+		"internal/items/module.yaml":    items.ModuleName, "internal/learn/module.yaml": learn.ModuleName,
 		"internal/log/module.yaml": selog.ModuleName, "internal/pages/module.yaml": pages.ModuleName,
 		"internal/process/module.yaml": process.ModuleName, "internal/settings/module.yaml": settings.ModuleName,
 		"internal/sedoc/module.yaml":    sedoc.ModuleName,
