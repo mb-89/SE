@@ -51,8 +51,8 @@ func waitingIn(data []byte) Waiting {
 }
 
 // originOf gives owner/name of the GitHub origin of the repository at top; "" for none.
-func originOf(top string) (string, error) {
-	g := &vcs.Real{Dir: top}
+func originOf(mem *files.Memory, top string) (string, error) {
+	g := &vcs.Real{Dir: top, Memory: mem}
 	defer func() { _ = g.Close() }()
 	return issues.Origin(g)
 }
@@ -62,6 +62,11 @@ func originOf(top string) (string, error) {
 func gitSettings(top string) string {
 	dir, _ := vcs.Common(top, files.ReadWhole)
 	return programs.StampOf(filepath.Join(dir, "config"))
+}
+
+// SavedQueue gives the reader of the queue of the repository at top. Keep it: it asks git only when an origin can be new.
+func SavedQueue(mem *files.Memory, env map[string]string, top string) func() Waiting {
+	return savedQueue(env, func() string { return gitSettings(top) }, func() (string, error) { return originOf(mem, top) })
 }
 
 // savedQueue gives the reader of the queue of the repository that origin names. A repository with no GitHub origin, and

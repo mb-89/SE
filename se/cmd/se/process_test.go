@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestProcessPartWritesSteps(t *testing.T) {
 	}
 	seed(sampleModel("a"))
 	h := fakehub.New(t, process.ModuleName)
-	stop := startSteps(tree, h.Hub())
+	stop := startSteps(tree, nil, h.Hub())
 	defer stop()
 	ids := func() []string {
 		var out []string
@@ -45,6 +46,40 @@ func TestProcessPartWritesSteps(t *testing.T) {
 	t.Errorf("steps after the change %v; want the step b", ids())
 }
 
+// PS1.4, C42: the size of the process changes while the daemon runs, and the steps are then those of the new size: the
+// chapters come with full, and go with small. A setting of a session, and one of another key, change nothing.
+func TestTheStepsFollowTheSize(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	size := func(s string) {
+		if err := tree.Seed("se.yaml", []byte("project:\n  name: p\ncomponents: {se: {config: {process: {process.size: "+s+"}}}}\n")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := fakehub.New(t, process.ModuleName)
+	tell := func(source, value string) {
+		h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.SizeKey,
+			Value: value, Source: source, By: "se", Why: "a test"})
+	}
+	size("small")
+	tell("project", "small")
+	defer startSteps(tree, nil, h.Hub())()
+	has := func(id string) bool {
+		return slices.ContainsFunc(h.Read("steps/resolved").Messages, func(m msg.Message) bool { return m.(*msg.Step).ID == id })
+	}
+	if !has("need") || has("5.1") {
+		t.Fatal("the small process has the step need, and no step 5.1")
+	}
+	for _, c := range []struct{ size, step, gone string }{{"full", "5.1", "need"}, {"small", "need", "7.4"}} {
+		size(c.size)
+		tell("project", c.size)
+		for end := time.Now().Add(5 * time.Second); !(has(c.step) && !has(c.gone)) && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		}
+		if !has(c.step) || has(c.gone) {
+			t.Errorf("size %s: step %s is there: %t, step %s: %t; want the first only", c.size, c.step, has(c.step), c.gone, has(c.gone))
+		}
+	}
+}
+
 // A model that does not load has no steps, and findings/process says why: the steps of the last good model do not stay.
 func TestABrokenModelHasNoSteps(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
@@ -56,7 +91,7 @@ func TestABrokenModelHasNoSteps(t *testing.T) {
 		if err := tree.Seed("process/model.cue", []byte(c.src)); err != nil {
 			t.Fatal(err)
 		}
-		startSteps(tree, h.Hub())()
+		startSteps(tree, nil, h.Hub())()
 		steps, faults := h.Read("steps/resolved"), h.Read("findings/process")
 		if len(steps.Messages) != c.steps || len(faults.Messages) != c.faults {
 			t.Errorf("%.8q: %d steps, %d findings; want %d, %d", c.src, len(steps.Messages), len(faults.Messages), c.steps, c.faults)

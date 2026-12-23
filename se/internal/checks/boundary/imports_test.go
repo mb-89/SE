@@ -49,7 +49,7 @@ func f() ([]byte, error) { return os.ReadFile("x") }
 // I-1, the card: a module outside the doors that imports os gets one error with its path and line.
 func TestPlantedOsImportIsError(t *testing.T) {
 	f := one(t, imports(t, map[string]string{"internal/plant/p.go": osPlant}), "internal/plant/p.go", 3)
-	if f.ID != "boundary.import@internal/plant/p.go:3" || f.Link != "se help boundary.import" {
+	if f.ID != "chk-005@internal/plant/p.go:3" || f.Link != "se help chk-005" {
 		t.Errorf("id %q, link %q", f.ID, f.Link)
 	}
 	if !strings.Contains(f.Cause, `"os"`) || !strings.Contains(f.Remedy, "sio.Files") {
@@ -254,10 +254,10 @@ func TestTodaysTree(t *testing.T) {
 	}
 }
 
-// The rule has its help entry (Interfaces: se help boundary.import).
+// The rule has its help entry (Interfaces: se help chk-005).
 func TestImportRuleHasHelp(t *testing.T) {
 	b, err := os.ReadFile(module(t) + "/internal/checks/module.yaml")
-	if err != nil || !strings.Contains(string(b), "topic: "+ImportRule+"\n    kind: rule") {
-		t.Errorf("no help entry of kind rule for %s in checks.yaml: %v", ImportRule, err)
+	if err != nil || !strings.Contains(string(b), "id: "+ImportRule+"\n") {
+		t.Errorf("no entry %s in the register of checks: %v", ImportRule, err)
 	}
 }

@@ -139,7 +139,7 @@ func TestPromptAppliesATypedSetting(t *testing.T) {
 		{"/se-config set learn.retro_every 7", "set for this chat; logged"},
 		{"/se-config show learn.retro_every", "learn.retro_every = 7 (chat)"},
 		{"/se-config set learn.retro_every often", "se: refused: "},
-		{"/se-config", "se: refused: no verb"},
+		{"/se-config", "se: refused: cli-005: no verb"},
 	} {
 		if got, ok := Prompt(open, "s", c.prompt); !ok || !strings.HasPrefix(got, c.want) {
 			t.Errorf("%s: %q %v; want %q", c.prompt, got, ok, c.want)
@@ -253,7 +253,7 @@ func project(t *testing.T, size int) sio.IO {
 	var found []checks.Finding
 	entries := []string{`{"type":"user","version":"2.1.3","message":{"content":"/se-config set learn.retro_every 9"}}`}
 	for i := range size {
-		found = append(found, checks.Finding{Rule: "doc-003", Path: fmt.Sprintf("docs/%d.md", i), Severity: "warning", Cause: "c", Remedy: "r"})
+		found = append(found, checks.Finding{Rule: "chk-031", Path: fmt.Sprintf("docs/%d.md", i), Severity: "warning", Cause: "c", Remedy: "r"})
 		entries = append(entries, `{"type":"assistant","version":"2.1.3"}`)
 		if err := x.Files.Append(".se/op.log", "a line of the log", "learn"); err != nil {
 			t.Fatal(err)

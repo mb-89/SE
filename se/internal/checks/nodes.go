@@ -134,14 +134,14 @@ func kindName(kind string) string {
 	return kind
 }
 
-// nodesOf gives the nodes of the file p.
-func nodesOf(p string, b []byte) []Node {
+// nodesOf gives the nodes of the file p. needs are the places of the requirements (checkRun.needs).
+func nodesOf(p string, b []byte, needs []string) []Node {
 	if items.Planted(p) {
 		return nil
 	}
 	if path.Ext(p) == ".md" {
 		var out []Node
-		for _, r := range items.Definitions(p, b) {
+		for _, r := range items.Definitions(p, b, needs...) {
 			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own}
 			for _, id := range r.On {
 				n.rests(id, "serves")
@@ -229,7 +229,7 @@ type edge struct {
 
 // newGraph gives the graph of the nodes. An ID that stands at two places is the one whose place says what it is, then the
 // first by its path. A link to a facet that is no node of its own (R1.a) reaches the whole; one that reaches nothing is
-// left out: trc-001 tells it.
+// left out: chk-028 tells it.
 func newGraph(all []Node) *graph {
 	all = slices.Clone(all)
 	slices.SortStableFunc(all, func(a, b Node) int { return cmp.Or(strings.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line)) })

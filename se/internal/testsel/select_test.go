@@ -106,7 +106,7 @@ not an event
 }
 
 // C19 use 2: --all runs every touched test with no pass kept for its inputs (CK3.1: the ask "all" AND the touched
-// set; a go.mod change touches all); a test that fails is named and is the error finding tst-001 (F27); a package
+// set; a go.mod change touches all); a test that fails is named and is the error finding chk-034 (F27); a package
 // that does not build fails its tests; each test runs once (CR-13 #827).
 func TestGoAll(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
@@ -199,6 +199,27 @@ func TestJest(t *testing.T) {
 	if err != nil || r.total != 3 || len(r.tests) != 3 || r.tests[1] != (Result{ID: "src/a.test.js::a subtracts", Result: "fail"}) ||
 		r.tests[2].Result != "skip" || r.skipped["src/a.test.js::a later"] != "todo in its file" {
 		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+// Jest of the project runs through node: npm puts it on no PATH, and what it puts there on Windows is a batch file. With
+// no node, the jest of the PATH runs.
+func TestJestOfTheProject(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	_ = tree.Seed("node_modules/jest/bin/jest.js", []byte("#!/usr/bin/env node\n"))
+	const report = `{"numTotalTests": 1, "testResults": [{"name": "/r/a.test.js", "assertionResults": [{"fullName": "a", "status": "passed"}]}]}`
+	const args = " --ci --json --passWithNoTests --changedSince=HEAD"
+	p.Missing("jest")
+	p.Teach("node node_modules/jest/bin/jest.js"+args, sio.Result{Stdout: report})
+	if r, err := jestTests(x, selection{base: "HEAD"}); err != nil || len(r.tests) != 1 {
+		t.Errorf("through node: %+v %v", r, err)
+	}
+	p = programs.NewFake()
+	p.Missing("node")
+	p.Teach("jest"+args, sio.Result{Stdout: report})
+	x.Programs = p
+	if r, err := jestTests(x, selection{base: "HEAD"}); err != nil || len(r.tests) != 1 {
+		t.Errorf("with no node: %+v %v", r, err)
 	}
 }
 

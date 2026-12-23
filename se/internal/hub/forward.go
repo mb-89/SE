@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module"
 	"se/internal/msg"
@@ -267,7 +268,7 @@ func (f *forward) ask(subject string, b []byte, limit time.Duration, gone chan s
 	case r := <-got:
 		return r.b, r.err
 	case <-gone:
-		return nil, refused("the module stopped while it answered; ask again", "a module answers each ask it takes",
+		return nil, refused(errid.HubModuleStopped, "the module stopped while it answered; ask again", "a module answers each ask it takes",
 			"ask again; the hub starts the module again")
 	}
 }

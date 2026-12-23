@@ -114,7 +114,7 @@ func TestRead(t *testing.T) {
 		{"sort -t o x", "allow"},
 		{"uniq -f 1 x", "allow"},
 		// Finding 1 of the wave 2 review: an agent's `se config set` in a wrapped form.
-		{`sh -c "se config set rule.des-004.on false --project --reason x"`, "refuse settings.agent-change"},
+		{`sh -c "se config set rule.chk-029.on false --project --reason x"`, "refuse settings.agent-change"},
 		{`bash -lc 'cd sub && se config set rule.x off'`, "refuse settings.agent-change"},
 		{`bash -o pipefail -c "se config set rule.x off"`, "refuse settings.agent-change"},
 		{`eval "se config set rule.x off"`, "refuse settings.agent-change"},

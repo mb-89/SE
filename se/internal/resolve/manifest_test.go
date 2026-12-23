@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"se/internal/errid"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
 	"slices"
@@ -18,6 +19,7 @@ import (
 // minimal is the smallest manifest that loads. The tests change it to break one rule at a time.
 const minimal = `template: manifest/1
 element: sample
+short: smp
 commands:
   - name: sample run
     purpose: run the sample
@@ -194,6 +196,40 @@ func TestClashIsRefused(t *testing.T) {
 	}
 }
 
+// ER1.7: an entry of the register has the short name of its module and a number, a name, both texts and a level. Load refuses an
+// entry that two manifests declare, and a short name that two modules have; it names both.
+func TestManifestErrors(t *testing.T) {
+	const whole = "errors:\n  - {id: smp-001, name: sample.a, description: d, remedy: r, level: error, fixed: f}\n"
+	if _, err := resolve.Parse("x.yaml", []byte(minimal+whole+"gone: [2]\n")); err != nil {
+		t.Errorf("a whole entry: %v", err)
+	}
+	for name, c := range map[string]struct{ old, new, want string }{
+		"the prefix of another module": {"smp-001", "vlv-001", "vlv-001"},
+		"no number":                    {"smp-001", "smp.a", "errors[0].id"},
+		"no name":                      {"name: sample.a, ", "", "errors[0].name"},
+		"a capital":                    {"sample.a", "sample.Bad", "sample.Bad"},
+		"no description":               {"description: d", `description: ""`, "errors[0].description"},
+		"no remedy":                    {"remedy: r", `remedy: ""`, "errors[0].remedy"},
+		"no level":                     {"level: error, ", "", "errors[0].level"},
+		"another level":                {"level: error", "level: loud", "errors[0].level"},
+		"an ID twice":                  {"fixed: f}\n", "fixed: f}\n  - {id: smp-001, name: sample.b, description: d, remedy: r, level: info}\n", "error IDs"},
+		"a name twice":                 {"fixed: f}\n", "fixed: f}\n  - {id: smp-002, name: sample.a, description: d, remedy: r, level: info}\n", "error names"},
+	} {
+		_, err := resolve.Parse("x.yaml", []byte(minimal+strings.Replace(whole, c.old, c.new, 1)))
+		refusal(t, name, err, c.want)
+	}
+	for name, short := range map[string]string{"no short name": "", "one letter": "short: s\n", "six letters": "short: sample\n", "a digit": "short: s1\n"} {
+		_, err := resolve.Parse("x.yaml", []byte(strings.Replace(minimal, "short: smp\n", short, 1)))
+		refusal(t, name, err, "short")
+	}
+	two := func(b string) error {
+		_, err := resolve.Load(fstest.MapFS{"a.yaml": {Data: []byte(minimal + whole)}, "b.yaml": {Data: []byte("template: manifest/1\nelement: tank\n" + b)}}, "root")
+		return err
+	}
+	refusal(t, "a short name twice", two("short: smp\n"), "smp", "root/a.yaml", "root/b.yaml")
+	refusal(t, "an entry twice", two("short: tnk\n"+whole), "smp-001", "root/a.yaml")
+}
+
 // M5: the item of a manifest carries its path, template, hash and fields, and one help entry per command,
 // parameter and guard before the extra entries.
 func TestItemCarriesTheManifest(t *testing.T) {
@@ -240,7 +276,7 @@ func TestItemCarriesTheManifest(t *testing.T) {
 		}
 	}
 	want := []string{"command sample run", "command sample list", "parameter sample.cap", "parameter sample.mode",
-		"guard guard.sample.no-delete", "term sample", "topic running samples"}
+		"guard guard.sample.no-delete", "rule smp-001", "error smp-003", "term sample", "topic running samples"}
 	if !slices.Equal(got, want) {
 		t.Errorf("help entries %v, want %v", got, want)
 	}
@@ -309,9 +345,12 @@ func TestReservedIsReadStrictly(t *testing.T) {
 
 // ST1.8 T1 and T2: the refusal of a schema carries the ID of its rule.
 func TestParameterSchemaRefusalIDs(t *testing.T) {
-	for _, c := range []struct{ schema, id string }{
-		{"int & >=1", resolve.IDParamNoDefault},
-		{"'int & >= | *1'", resolve.IDParamSchema},
+	for _, c := range []struct {
+		schema string
+		id     errid.ID
+	}{
+		{"int & >=1", errid.SettingsParamNoDefault},
+		{"'int & >= | *1'", errid.SettingsParamSchema},
 	} {
 		_, err := resolve.Parse("x.yaml", []byte(minimal+"parameters:\n  - {key: sample.cap, schema: "+c.schema+", help: h}\n"))
 		var r *msg.Refusal

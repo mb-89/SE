@@ -85,7 +85,7 @@ func TestContractFindingsItemsBadYAML(t *testing.T) {
 	w.commit()
 	r := findingRig(t, w)
 	fs, ok := r.findings()
-	id := "items.unreadable@docs/requirements/F12.md"
+	id := "itm-003@docs/requirements/F12.md"
 	if !ok || !slices.Equal(ids(fs), []string{id}) {
 		t.Fatalf("findings/items: provided %v, %v; want %s", ok, ids(fs), id)
 	}
@@ -113,6 +113,34 @@ func TestContractFindingsItemsDefault(t *testing.T) {
 	r := watchWith(t, w, x, NewReporter(w.port))
 	if fs, ok := r.findings(); !ok || len(fs) != 0 {
 		t.Errorf("findings/items of a clean project: provided %v, %v; want the empty set", ok, ids(fs))
+	}
+}
+
+// A link in code is an example of a link: it reaches no item, and it is no finding. The text around it is read.
+func TestNoLinkInCode(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/a.md", item("A", "A", strings.Join([]string{"The form is `[[one]]`, or ``[[two]]`` [[gone]].", "", "```json",
+		`{"cause": "link [[three]] names no item"}`, "```", "", "~~~~", "[[four]]", "~~~", "[[five]]", "~~~~", "", "> ```", "> [[six]]", "> ```",
+		"", "[[also-gone]]"}, "\n")))
+	w.commit()
+	r := findingRig(t, w)
+	fs, _ := r.findings()
+	if want := []string{"itm-001@docs/a.md#also-gone", "itm-001@docs/a.md#gone"}; !slices.Equal(ids(fs), want) {
+		t.Errorf("findings/items: %v; want %v", ids(fs), want)
+	}
+}
+
+// A tool reads the front matter in its own folder by its own rule: Claude Code takes a description with a colon.
+func TestTheFrontMatterOfATool(t *testing.T) {
+	const head = "---\nname: a\ndescription: The agent: it keeps the loop running.\n---\nBody.\n"
+	w := newWorld(t)
+	w.seed(".claude/agents/a.md", head)
+	w.seed("docs/a.md", head)
+	w.commit()
+	r := findingRig(t, w)
+	fs, _ := r.findings()
+	if want := []string{"itm-003@docs/a.md"}; !slices.Equal(ids(fs), want) {
+		t.Errorf("findings/items: %v; want %v", ids(fs), want)
 	}
 }
 
@@ -150,7 +178,7 @@ func TestLinkToADeletedItem(t *testing.T) {
 	r.src.Remove("docs/F13.md")
 	r.burst()
 	fs, _ := r.findings()
-	want := []string{"items.link-missing@docs/F12.md#F13", "items.link-missing@docs/F14.md#docs/F13"}
+	want := []string{"itm-001@docs/F12.md#F13", "itm-001@docs/F14.md#docs/F13"}
 	if !slices.Equal(ids(fs), want) {
 		t.Fatalf("findings/items after the delete: %v; want %v", ids(fs), want)
 	}
@@ -177,9 +205,9 @@ func TestAmbiguousLink(t *testing.T) {
 	w.commit()
 	r := findingRig(t, w)
 	fs, _ := r.findings()
-	f := fs["items.link-ambiguous@docs/a.md#c"]
+	f := fs["itm-002@docs/a.md#c"]
 	if f == nil {
-		t.Fatalf("findings/items: %v; want items.link-ambiguous@docs/a.md#c", ids(fs))
+		t.Fatalf("findings/items: %v; want itm-002@docs/a.md#c", ids(fs))
 	}
 	if f.Rule != RuleLinkAmbiguous || !strings.Contains(f.Cause, "docs/c.md") || !strings.Contains(f.Cause, "docs/sub/c.md") {
 		t.Errorf("the finding: %+v; want the rule and both files in the cause", f)
@@ -203,7 +231,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	r := watchWith(t, w, x, rep)
 	s := NewServer(x, w.tree)
 	s.Report(rep)
-	missing := "items.link-missing@docs/review/gate-6.md#F99"
+	missing := "itm-001@docs/review/gate-6.md#F99"
 	put := func(answer string) {
 		t.Helper()
 		ask := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/review/gate-6.md", "template": "review",
@@ -215,7 +243,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	}
 	put("maybe")
 	fs, _ := r.findings()
-	if want := []string{"items.field-value@docs/review/gate-6.md#F12", missing}; !slices.Equal(ids(fs), want) {
+	if want := []string{missing, "itm-005@docs/review/gate-6.md#F12"}; !slices.Equal(ids(fs), want) {
 		t.Errorf("after a put that the template does not allow: %v; want %v", ids(fs), want)
 	}
 	// A burst (a delete) keeps the put finding.
@@ -223,14 +251,14 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	r.src.Remove("docs/F13.md")
 	r.burst()
 	fs, _ = r.findings()
-	want := []string{"items.field-value@docs/review/gate-6.md#F12", "items.link-missing@docs/F12.md#F13", missing}
+	want := []string{"itm-001@docs/F12.md#F13", missing, "itm-005@docs/review/gate-6.md#F12"}
 	if !slices.Equal(ids(fs), want) {
 		t.Errorf("after a delete: %v; want %v", ids(fs), want)
 	}
 	// An allowed answer clears the put finding and keeps the link findings.
 	put("yes")
 	fs, _ = r.findings()
-	if want := want[1:]; !slices.Equal(ids(fs), want) {
+	if want := want[:2]; !slices.Equal(ids(fs), want) {
 		t.Errorf("after an allowed answer: %v; want %v", ids(fs), want)
 	}
 }
@@ -258,7 +286,7 @@ func TestReportOncePerChange(t *testing.T) {
 	if rep.Writes() != writes {
 		t.Errorf("a second report with no change: %d writes; want none", rep.Writes()-writes)
 	}
-	if got := IndexFindings(x); len(got) != 1 || got[0].ID != "items.link-missing@docs/F12.md#gone" {
+	if got := IndexFindings(x); len(got) != 1 || got[0].ID != "itm-001@docs/F12.md#gone" {
 		t.Errorf("IndexFindings: %+v", got)
 	}
 }

@@ -32,8 +32,9 @@ func TestAGitThatHangsIsEnded(t *testing.T) {
 		"rev-parse": func(r *Real) error { _, err := r.where(); return err },
 		"config":    func(r *Real) error { _, err := r.Remotes(); return err },
 		"cat-file":  func(r *Real) error { _, err := r.Show("HEAD", "a.md"); return err },
-		"diff":      func(r *Real) error { _, err := r.Changed("HEAD"); return err },
-		"ls-files":  func(r *Real) error { _, err := r.Changed("HEAD"); return err },
+		"status":    func(r *Real) error { _, err := r.Changed("HEAD"); return err },
+		"diff":      func(r *Real) error { _, err := r.Changed("HEAD^{commit}"); return err }, // git alone reads this name
+		"ls-files":  func(r *Real) error { _, err := r.Changed("HEAD^{commit}"); return err },
 		"log":       func(r *Real) error { _, err := r.Log("HEAD"); return err },
 	} {
 		q := real(t, &Real{Dir: r.Dir, Env: r.Env, limit: 500 * time.Millisecond})

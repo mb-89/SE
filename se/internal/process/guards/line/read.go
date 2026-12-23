@@ -29,13 +29,17 @@ type Reading struct {
 	Folders []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
 	Links   [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
 	Hits    []Hit       // the entries the line meets
+	Places  []string    // the folder that each command works in, cd left out, as targets are given; "" is the call's own
 	Commits bool        // the line runs git commit in this repository
+	Adds    []string    // what git add of the line takes, as paths or patterns of the repository; "." for all of it
+	Updates []string    // the same of git add -u, git commit -a and the paths of git commit: only files that Git tracks
 
 	paths    []Entry // the paths of the repository a rule guards
 	commands []Entry // the commands the rules match
 	chats    []int   // where each se of the line ends (in runes): WithChat puts the chat ID after it
 	branch   string  // the branch the line switched to (moved), for the git commands after it
 	moved    bool
+	made     []string // the tags that the line made, for the pushes after it
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
 }
@@ -50,7 +54,7 @@ func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
 // Standing gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git
 // command writes that branch: the default branch, found as se push finds it (C29 use 10), or the release branch
 // rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
-// stands: se push refuses then. In a project that se-flow manages (flow) each usual name of one stands for it.
+// stands: se push refuses then. An entry with {tag} stands when the command writes a tag of the remote (writesTag). In a project that se-flow manages (flow) each usual name of one stands for it.
 func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
 	var out []Hit
 	var defs []string
@@ -58,6 +62,13 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 	for _, h := range rd.Hits {
 		if h.branch == "" {
 			out = append(out, h)
+			continue
+		}
+		if h.branch == anyTag {
+			if i := slices.IndexFunc(h.names, func(n string) bool { return writesTag(g, n, h.made) }); i >= 0 {
+				h.Cause += ": " + shown(strings.Join(h.words, " ")) + " writes " + tagText(h.names[i])
+				out = append(out, h)
+			}
 			continue
 		}
 		if !read {
@@ -234,6 +245,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			_, in := rd.rel(gitAt)
 			if elsewhere := gitAt == unknownDir && at != unknownDir; in && !elsewhere { // a git command in this repository
 				rd.git(args, vars)
+				rd.adds(gitAt, args)
 			}
 			if at != unknownDir && gitEmpties(args) { // the untracked files git stash --all and git clean -dx take
 				trees = append(trees, tree{dir: gitAt, untracked: true})
@@ -256,6 +268,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		if args[0] == "cd" {
 			dir = cd(dir, args[1:], vars["HOME"])
 			continue
+		}
+		if gitAt != unknownDir && !slices.Contains(rd.Places, gitAt) {
+			rd.Places = append(rd.Places, gitAt)
 		}
 		if args[0] == "export" {
 			for _, a := range args[1:] {
@@ -330,22 +345,79 @@ func WithChat(line string, env map[string]string, chat string) string {
 	return string(rs)
 }
 
-// git reads a git command in the repository: the entries with {dev} or {release} it matches, with the branches it
-// writes, and the branch it switches to.
+// git reads a git command in the repository: the entries with {dev}, {release} or {tag} it matches, with the branches
+// or the tags it writes, the branch it switches to, and the tag it makes.
 func (rd *Reading) git(args []string, vars map[string]string) {
 	sub, rest, _ := gitSub(args[1:])
 	names := landed(sub, rest)
 	for _, e := range rd.commands {
-		if ok, branch, _ := Match(e.Match, args, vars); ok && branch != "" && len(names) > 0 {
-			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, branch: branch, names: names, on: rd.branch, moved: rd.moved})
+		ok, branch, _ := Match(e.Match, args, vars)
+		if !ok || branch == "" {
+			continue
+		}
+		writes := names
+		if branch == anyTag {
+			writes = tagged(sub, rest)
+		}
+		if len(writes) > 0 {
+			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, branch: branch, names: writes, made: slices.Clone(rd.made), on: rd.branch, moved: rd.moved})
 		}
 	}
 	if sub == "commit" {
 		rd.Commits = true
 	}
+	if sub == "tag" && gitWritesIn(args) {
+		if c := landGrammar(sub).read(rest); len(c.plain) > 0 && !c.has("d", "delete") {
+			rd.made = append(rd.made, c.plain[0])
+		}
+	}
 	if b, ok := switched(sub, rest); ok {
 		rd.branch, rd.moved = b, true
 	}
+}
+
+// adds keeps what a git add or a git commit takes beside what is staged already: the paths it names, from the folder at,
+// or all with --all and no path. A path that the guard cannot read is left out.
+func (rd *Reading) adds(at string, args []string) {
+	sub, rest, _ := gitSub(args[1:])
+	to, g, all := &rd.Adds, grammar{long: "chmod pathspec-from-file"}, []string{"A", "all"}
+	switch sub {
+	case "add":
+		if g.read(rest).has("u", "update") {
+			to, all = &rd.Updates, []string{"u", "update"}
+		}
+	case "commit":
+		to, g, all = &rd.Updates, landGrammar(sub), []string{"a", "all"}
+	default:
+		return
+	}
+	c := g.read(rest)
+	if len(c.plain) == 0 && c.has(all...) {
+		*to = append(*to, ".")
+	}
+	for _, p := range c.plain {
+		if !isKnown(p) {
+			continue
+		}
+		if q, ok := rd.rel(join(at, p)); ok {
+			*to = append(*to, q)
+		}
+	}
+}
+
+// Takes says whether one of the paths or patterns of Adds or Updates takes the path p of the repository.
+func Takes(adds []string, p string) bool {
+	return slices.ContainsFunc(adds, func(a string) bool {
+		if a == "." {
+			return true
+		}
+		for q := p; q != "."; q = path.Dir(q) {
+			if ok, _ := path.Match(a, q); ok || a == q {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // strip removes the prefixes (env, timeout, xargs, exec, sudo and the like) with their options,

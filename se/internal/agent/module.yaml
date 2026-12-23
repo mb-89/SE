@@ -1,6 +1,95 @@
 # The manifest of the element Agent binding (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: agent
+short: agt # the prefix of all that the module registers
+
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
+errors:
+  - id: agt-001
+    name: agent.command.place
+    description: The command cannot be typed in a session.
+    remedy: run it in the shell with se, or ask the agent
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: agt-002
+    name: agent.command.group
+    description: The word names a group of commands, not one command.
+    remedy: type one of the commands that the line names; add -h for its usage
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: agt-003
+    name: agent.workspace.closed
+    description: The hub does not open the project of the session, so SE checks no call of the agent there.
+    remedy: run se status in the project; it starts or joins the hub
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: agt-004
+    name: agent.verdict.none
+    description: The check of a tool call gave no verdict, so the call passed unchecked.
+    remedy: run RUNME setup install, which starts a new hub
+    level: error
+    fixed: what the command needs is not there
+  - id: agt-005
+    name: agent.hook.invalid
+    description: An entry of SE's hook table is none that the harness takes, so SE writes no hooks.
+    remedy: fix the hook table of the plugin, or run RUNME setup install --new-port
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: agt-006
+    name: agent.status.newer
+    description: The status is of a newer SE than the one that reads it.
+    remedy: update se
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: agt-007
+    name: agent.transcript.harness
+    description: SE reads the transcripts of Claude Code only.
+    remedy: read the tokens of another harness from its usage stream
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: agt-008
+    name: agent.artifact.none
+    description: The session has no artifact tools, so it cannot keep notes in an artifact.
+    remedy: keep the note on this machine
+    level: error
+    fixed: what the command needs is not there
+  - id: agt-009
+    name: agent.artifact.ask
+    description: The request for the notes artifact lacks a part, or asks for something that is not there.
+    remedy: send what the line names
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: agt-010
+    name: agent.artifact.unseen
+    description: The session did not yet write or read the note in the notes artifact.
+    remedy: keep the local copy; the note is written or read on a later step
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: agt-011
+    name: agent.artifact.unread
+    description: SE deletes a note only after it read it in the notes artifact.
+    remedy: ask for a fresh read of the notes artifact, then delete
+    level: error
+    fixed: SE cannot read what it needs
+  - id: agt-012
+    name: agent.artifact.changed
+    description: The note changed in the notes artifact since SE read it.
+    remedy: read the notes artifact again, check the note, then delete it
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: agt-013
+    name: mcp.args.invalid
+    description: The arguments of the tool do not fit its schema.
+    remedy: call the tool with the arguments that its schema lists
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: agt-014
+    name: mcp.failed
+    description: The connection between your agent and SE stopped with an error.
+    remedy: restart the agent; it starts the connection again
+    level: error
+    fixed: the part that answers cannot go on
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Agent binding"

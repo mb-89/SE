@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"se/internal/agent/statusbar"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -34,7 +35,7 @@ func input(t *testing.T) Input {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Input{Tools: reg.Tools(), Version: "7.2.0", Install: "/h/.se", Door: Door{Port: 27190, Token: token}, Hooks: resolve.BuiltinTable().Hooks,
+	return Input{Tools: reg.Tools(), Version: "7.4.0", Install: "/h/.se", Updates: "/h/.se/updates", Folders: "/h/.se/folders.json", Door: Door{Port: 27190, Token: token}, Hooks: resolve.BuiltinTable().Hooks,
 		Agents: map[string][]byte{"se.md": []byte("---\nname: se\n---\nthe agent\n"), "se-prose-review.md": []byte("---\nname: se-prose-review\n---\nx\n")}}
 }
 
@@ -64,7 +65,7 @@ func TestThePluginIsGeneratedFromTheRegistry(t *testing.T) {
 	if err := json.Unmarshal(out[".claude-plugin/plugin.json"], &manifest); err != nil {
 		t.Fatalf("plugin.json: %v: %s", err, out[".claude-plugin/plugin.json"])
 	}
-	if manifest.Name != "se" || manifest.Version != "7.2.0" || manifest.Description == "" {
+	if manifest.Name != "se" || manifest.Version != "7.4.0" || manifest.Description == "" {
 		t.Errorf("plugin.json: %+v", manifest)
 	}
 	if s := manifest.MCPServers["se"]; s.Command != "/h/.se/bin/se" || !slices.Equal(s.Args, []string{"mcp"}) {
@@ -153,7 +154,7 @@ func TestTheHookTable(t *testing.T) {
 	}
 }
 
-// H-8 (card): each bad entry is refused with plugin.hook.invalid, and no file is given to write.
+// H-8 (card): each bad entry is refused with agent.hook.invalid, and no file is given to write.
 func TestHooksFileChecked(t *testing.T) {
 	good := Door{Port: 27190, Token: token}
 	for _, c := range []struct {
@@ -173,8 +174,8 @@ func TestHooksFileChecked(t *testing.T) {
 		{"a bad matcher", []Hook{{Event: "PreToolUse", Matcher: "(", HTTP: true}}, good},
 	} {
 		b, err := HooksFile(c.rows, c.door)
-		if err == nil || b != nil || !strings.Contains(err.Error(), IDInvalid) {
-			t.Errorf("%s: %q, %v; want no file and the error %s", c.what, b, err, IDInvalid)
+		if err == nil || b != nil || !strings.Contains(err.Error(), errid.AgentHookInvalid.String()) {
+			t.Errorf("%s: %q, %v; want no file and the error %s", c.what, b, err, errid.AgentHookInvalid)
 		}
 	}
 	in := input(t)
@@ -241,7 +242,7 @@ func TestThePluginCarriesTheBand(t *testing.T) {
 		want, err := fs.ReadFile(m, p)
 		if err != nil || len(want) == 0 || string(out[p]) != strings.NewReplacer("const VERSION = ''", "const VERSION = '"+input(t).Version+"'",
 			"const NO_MARKER = ''", "const NO_MARKER = '"+msg.NoMarker+"'",
-			"const MARKER = ''", "const MARKER = '"+sio.MarkLine+"'").Replace(string(want)) {
+			"const MARKER = ''", "const MARKER = '"+sio.MarkLine+"'", "const UPDATES = ''", "const UPDATES = '"+input(t).Updates+"'", "const FOLDERS = ''", "const FOLDERS = '"+input(t).Folders+"'").Replace(string(want)) {
 			t.Errorf("%s: %d bytes; want the embedded mod's file with SE's version (%v)", p, len(out[p]), err)
 		}
 	}

@@ -11,6 +11,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
@@ -24,7 +25,7 @@ import (
 // texts were, and a person's "it still fits" is a commit.
 
 // lookRule is the rule of an open look.
-const lookRule = "trc-002"
+const lookRule = string(errid.TraceLook)
 
 // FitsTrailer is the commit trailer of a node that still fits a changed text: "<node> <what it rests on> <hash of the
 // text>". The message of the commit gives the reason.
@@ -71,7 +72,7 @@ func looksIn(x sio.IO) (*graph, []Look, error) {
 	if t.broken != nil {
 		return nil, nil, t.broken
 	}
-	ls, _, err := looks(x, g)
+	ls, _, err := looks(t, g)
 	return g, ls, err
 }
 
@@ -89,7 +90,7 @@ func (t *checkRun) graph() *graph {
 			continue
 		}
 		if b, err := t.read(p); err == nil {
-			all = append(all, nodesOf(p, b)...)
+			all = append(all, nodesOf(p, b, t.needs())...)
 		}
 	}
 	return newGraph(all)
@@ -98,6 +99,7 @@ func (t *checkRun) graph() *graph {
 // past reads what the project was: at the base, the state of the last push, and at each commit since.
 type past struct {
 	x       sio.IO
+	needs   func() []string // the places of the requirements, as the process of today has them (checkRun.needs)
 	base    string
 	changed []string // the files that differ from the base now
 	log     []sio.Commit
@@ -109,42 +111,53 @@ type past struct {
 
 // lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
 // the remote or, without one, here. On the dev branch itself with no remote it is the last merge of se push, else the
-// commit that made the repository an SE project. "" with no commit.
-func lastPush(g sio.VersionControl) (string, error) {
-	head, err := g.Head("HEAD")
+// commit that made the repository an SE project. "" with no commit. A remote with no dev branch yet got no push: the dev
+// branch here counts then, and not the merge that se push is about to send. sure is false where Git did not answer on the way:
+// the commit can then be too new.
+func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
+	head, err := g.Tip("HEAD")
 	if errors.Is(err, sio.ErrNotFound) {
-		return "", nil
+		return "", true, nil
 	}
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	branch, _ := g.Branch()
-	main, remote, err := g.DefaultBranch()
-	dev := ""
-	if err == nil && remote != "" {
-		dev = "refs/remotes/" + remote + "/" + main
-	} else if err == nil && branch != main {
-		dev = "refs/heads/" + main
+	branch, noBranch := g.Branch()
+	main, remote, noMain := g.DefaultBranch()
+	sure = noMain == nil
+	var devs []string
+	if noMain == nil && remote != "" {
+		devs = append(devs, "refs/remotes/"+remote+"/"+main)
 	}
-	if dev != "" {
-		if far, err := g.Head(dev); err == nil {
-			_, from, err := g.Trailed(far.ID+"..HEAD", FitsTrailer)
-			if err != nil {
-				return "", err
-			}
-			if len(from) == 0 {
-				return head.ID, nil // the dev branch has it all
-			}
-			return newest(g, from)
+	if noMain == nil && branch != main {
+		devs = append(devs, "refs/heads/"+main)
+	}
+	for _, dev := range devs {
+		far, err := g.Tip(dev)
+		if err != nil {
+			sure = sure && errors.Is(err, sio.ErrNotFound)
+			continue
 		}
+		if noBranch != nil && far == head && dev == "refs/heads/"+main {
+			sure = false // no branch is checked out, as while se push checks its merge, or this is the dev branch and Git did not say so
+		}
+		_, from, err := g.Trailed(far+"..HEAD", FitsTrailer)
+		if err != nil {
+			return "", false, err
+		}
+		if len(from) == 0 {
+			return head, sure, nil // the dev branch has it all
+		}
+		id, err := newest(g, from)
+		return id, sure, err
 	}
 	log, err := g.Log("HEAD")
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	for i, c := range log {
 		if c.Trailers.Get("SE-Push-Dev") != "" {
-			return c.ID, nil
+			return c.ID, sure, nil
 		}
 		if !slices.Contains(c.Files, sio.ProjectFile) {
 			continue
@@ -155,10 +168,10 @@ func lastPush(g sio.VersionControl) (string, error) {
 			was, err = had(g, log[i+1].ID)
 		}
 		if err != nil || is && !was {
-			return c.ID, err
+			return c.ID, sure, err
 		}
 	}
-	return head.ID, nil // se.yaml is not committed yet
+	return head, sure, nil // se.yaml is not committed yet
 }
 
 // newest gives the commit of ids that has the others behind it: where a branch began, and what it merged since.
@@ -200,21 +213,24 @@ func Line(x sio.IO) (id string, recorded bool, err error) {
 	if b, err := x.Files.Read(lineFile); err == nil {
 		return strings.TrimSpace(string(b)), false, nil
 	}
-	head, err := x.VCS.Head("HEAD")
+	head, err := x.VCS.Tip("HEAD")
 	if err != nil {
 		return "", false, err
 	}
-	return head.ID, false, x.Files.Write(lineFile, []byte(head.ID+"\n"), owner)
+	return head, false, x.Files.Write(lineFile, []byte(head+"\n"), owner)
 }
 
 // settled gives the commit up to which nothing is open: the last push, or the line where that is newer. "" with no commit.
 func settled(x sio.IO) (string, error) {
-	base, err := lastPush(x.VCS)
-	if err != nil || base == "" {
+	if _, err := x.VCS.Tip("HEAD"); errors.Is(err, sio.ErrNotFound) {
+		return "", nil
+	}
+	line, _, err := Line(x) // first: it reads the whole history, which then tells where the work leaves the dev branch
+	if err != nil {
 		return "", err
 	}
-	line, _, err := Line(x)
-	if err != nil || line == base {
+	base, _, err := lastPush(x.VCS)
+	if err != nil || base == "" || line == base {
 		return base, err
 	}
 	since, err := x.VCS.Log(base + "..HEAD")
@@ -235,10 +251,11 @@ func had(g sio.VersionControl, rev string) (bool, error) {
 
 // looks gives the open looks of the graph g. still says that no text of the graph is another one than before: then no
 // change of a test or of code can open a look. Where nothing has a text, it asks Git only for the line, and that once.
-func looks(x sio.IO, g *graph) (open []Look, still bool, err error) {
+func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
+	x := t.x
 	if !slices.ContainsFunc(g.nodes, Node.wants) {
 		if _, err := x.Files.Read(lineFile); err != nil {
-			if _, err := x.VCS.Head("HEAD"); err != nil { // no commit yet
+			if _, err := x.VCS.Tip("HEAD"); err != nil { // no commit yet
 				return nil, false, nil
 			}
 			if _, _, err := Line(x); err != nil {
@@ -251,7 +268,7 @@ func looks(x sio.IO, g *graph) (open []Look, still bool, err error) {
 	if err != nil || base == "" {
 		return nil, false, err
 	}
-	h := &past{x: x, base: base, files: map[string][]Node{}, place: map[string]string{}}
+	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{}}
 	if h.changed, err = x.VCS.Changed(base); err != nil {
 		return nil, false, err
 	}
@@ -398,7 +415,7 @@ func (h *past) at(rev, p string) []Node {
 	ns, ok := h.files[k]
 	if !ok {
 		if b, err := h.x.VCS.Show(rev, p); err == nil {
-			ns = nodesOf(p, b)
+			ns = nodesOf(p, b, h.needs())
 		}
 		h.files[k] = ns
 	}
@@ -616,19 +633,19 @@ func (l Look) finding() Finding {
 // the chain. A question before a change. The change itself opens the looks (Looks).
 func Trace(x sio.IO, args []string) cli.Answer {
 	if len(args) != 1 {
-		return cli.Refuse("name one item, code file or test", "se trace <id>")
+		return cli.Refuse(errid.CliUsage, "name one item, code file or test", "se trace <id>")
 	}
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {
-		return cli.Fail("cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
+		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
 	}
 	i, near := g.named(args[0])
 	if i < 0 {
 		if len(near) == 0 {
-			return cli.Refuse("nothing has the ID "+args[0], fmt.Sprintf("give the item its ID: a line of its own (- %[1]s: <text>), or the front matter of a Markdown file (id: %[1]s)", args[0]))
+			return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], fmt.Sprintf("give the item its ID: a line of its own (- %[1]s: <text>), or the front matter of a Markdown file (id: %[1]s)", args[0]))
 		}
-		return cli.Refuse("nothing has the ID "+args[0], "se trace "+strings.Join(near, " or se trace "))
+		return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], "se trace "+strings.Join(near, " or se trace "))
 	}
 	return cli.Result(g.told(i))
 }
@@ -793,7 +810,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 			i++
 			why = strings.Join(strings.Fields(args[i]), " ")
 		case strings.HasPrefix(a, "-"):
-			return cli.Refuse("unknown option "+a, usage)
+			return cli.Refuse(errid.CliUsage, "unknown option "+a, usage)
 		default:
 			names = append(names, strings.TrimSuffix(a, ","))
 		}
@@ -802,14 +819,14 @@ func Fits(x sio.IO, args []string) cli.Answer {
 		return state.Foreign(x, "SE keeps no trace here", "")
 	}
 	if len(names) == 0 {
-		return cli.Refuse("se fits names nothing", usage)
+		return cli.Refuse(errid.CliUsage, "se fits names nothing", usage)
 	}
 	open, err := Looks(x)
 	if err != nil {
-		return cli.Fail("cannot read the open looks ("+err.Error()+")", usage)
+		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", usage)
 	}
 	if why == "" {
-		return cli.Refuse("no reason", usage+": why it still fits the text that changed")
+		return cli.Refuse(errid.ChecksFitsNoReason, "no reason", usage+": why it still fits the text that changed")
 	}
 	var tr sio.Trailers
 	var said []string
@@ -831,7 +848,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 			}
 		}
 		if len(on) == 0 {
-			return cli.Refuse(n+" has no open look", "se check --trace names the open ones")
+			return cli.Refuse(errid.ChecksFitsNothingOpen, n+" has no open look", "se check --trace names the open ones")
 		}
 		if word == " still fits " {
 			word += strings.Join(on, ", ")
@@ -841,14 +858,14 @@ func Fits(x sio.IO, args []string) cli.Answer {
 	tr = append(tr, sio.Trailer{Key: SaidBy, Value: x.Harness.Caller(x.Env).Said()})
 	what := strings.Join(said, ", ")
 	if _, err := x.VCS.CommitEmpty(what+"\n\n"+why, tr); err != nil {
-		return cli.Fail("cannot commit it ("+err.Error()+")", usage)
+		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", usage)
 	}
 	g, left, err := looksIn(x)
 	if err == nil {
 		err = publishTrace(x, g, left) // the status counts them: a commit with no file wakes nobody
 	}
 	if err != nil {
-		return cli.Fail("cannot read the open looks ("+err.Error()+")", "se check --trace")
+		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")
 	}
 	closed := len(slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
 		return slices.ContainsFunc(left, func(l Look) bool { return l.At.ID == o.At.ID && l.On.ID == o.On.ID })

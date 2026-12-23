@@ -7,8 +7,10 @@ import (
 	"strings"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	wstate "se/internal/work/state"
 )
 
 // Mode is the project mode (C13): "SE" in a Git repository whose se.yaml marks an SE project (sio.MarkOf), else
@@ -31,17 +33,17 @@ func InRepo(g sio.VersionControl) bool {
 func Theirs(x sio.IO) bool { return Mode(x) != "SE" && InRepo(x.VCS) && !empty(x.Files) }
 
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the jobs on GitHub run it.
-const FlowTool = ".flow/flow.html"
+const FlowTool = wstate.FlowTool
 
 // Flow says whether se-flow manages the project. Then the work of a card is on the branch work/<id>, and it goes into the
 // default branch only by the merge of the flow, after the person's yes. The commit that is checked out has the tool, or the
 // default branch has it, here or on the remote: a branch from before the flow lacks it.
 func Flow(g sio.VersionControl) bool {
-	refs := []string{"HEAD"}
+	var refs []string
 	if main, remote, err := g.DefaultBranch(); err == nil {
 		refs = append(refs, "refs/heads/"+main, "refs/remotes/"+remote+"/"+main)
 	}
-	return slices.ContainsFunc(refs, func(ref string) bool {
+	return slices.ContainsFunc(append(refs, "HEAD"), func(ref string) bool {
 		ps, err := g.Files(ref + ":" + FlowTool)
 		return err == nil && len(ps) > 0
 	})
@@ -72,5 +74,5 @@ func Foreign(x sio.IO, cause, instead string) cli.Answer {
 	if instead != "" {
 		remedy = instead + "; " + remedy
 	}
-	return cli.Refuse("foreign project: "+cause, remedy)
+	return cli.Refuse(errid.StateForeign, "foreign project: "+cause, remedy)
 }

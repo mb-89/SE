@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"se/internal/agent/statusbar"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/localdoor"
 	"se/internal/msg"
@@ -30,6 +31,8 @@ type Input struct {
 	Tools   []resolve.Tool    // the registry's tools
 	Version string            // SE's version
 	Install string            // SE's installed folder
+	Updates string            // the file with what RUNME would take now (install.UpdatesFile)
+	Folders string            // the file with the feed of each folder above projects (statusbar.FoldersFile)
 	Agents  map[string][]byte // the modules' agent files, by file name (MOD1.7)
 	Door    Door              // the local door the HTTP hooks post to (AB1.5)
 	Hooks   []resolve.Hook    // the rows of the hook table: the modules' hooks: (MOD1.7)
@@ -48,9 +51,6 @@ type Hook struct {
 	Event, Matcher, Command string
 	HTTP                    bool
 }
-
-// IDInvalid is the ID of the error of a hook entry that fails the check (H13, DEC-U81).
-const IDInvalid = "plugin.hook.invalid"
 
 // Hooks gives the hook table H (AB1.1, AB1.5) from the rows of the modules' hooks: (MOD1.7), with {install} the
 // installation folder. An installed program {install}/bin/<name> gets the suffix exe (CI1.2). A row with door posts
@@ -90,7 +90,8 @@ func Generate(in Input) (map[string][]byte, error) {
 		if err == nil && !d.IsDir() {
 			b, _ := fs.ReadFile(statusbar.Mod(), p)
 			// the band names SE's version, and says that there is no marker, also in a folder with no feed
-			for name, v := range map[string]string{"VERSION": in.Version, "NO_MARKER": msg.NoMarker, "MARKER": sio.MarkLine} {
+			for name, v := range map[string]string{"VERSION": in.Version, "NO_MARKER": msg.NoMarker, "MARKER": sio.MarkLine,
+				"UPDATES": in.Updates, "FOLDERS": in.Folders} {
 				b = bytes.Replace(b, []byte("const "+name+" = ''"), []byte("const "+name+" = '"+v+"'"), 1)
 			}
 			out[p] = b
@@ -137,15 +138,16 @@ type entry struct {
 
 // HooksFile gives hooks.json of the table: per event, one entry per row, in the table's order. Each entry is built
 // from a Go struct and checked before it is given (H13): a known event; for HTTP, an event that takes it, the
-// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout (localdoor.Wait); for a command, a command. A failed check gives the error IDInvalid and no file. The band's mod is the hooks module (AB5).
+// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout (localdoor.Wait); for a command, a command. A failed check gives the error errid.AgentHookInvalid and no file. The band's mod is the hooks module (AB5).
 func HooksFile(table []Hook, d Door) ([]byte, error) {
 	type group struct {
 		Matcher string  `json:"matcher,omitempty"`
 		Hooks   []entry `json:"hooks"`
 	}
 	bad := func(h Hook, why string) error {
-		return fmt.Errorf("%s: the hook entry %s %q is refused: %s; remedy: fix the hook table of the plugin "+
-			"(se/internal/agent/plugin) or run RUNME setup install --new-port", IDInvalid, h.Event, h.Matcher, why)
+		return msg.Refuse(errid.AgentHookInvalid, fmt.Sprintf("the hook entry %s %q is refused: %s", h.Event, h.Matcher, why),
+			"each hook entry of the plugin is one that the harness takes",
+			"fix the hook table of the plugin (se/internal/agent/plugin) or run RUNME setup install --new-port")
 	}
 	out := map[string][]group{}
 	for _, h := range table {

@@ -138,9 +138,15 @@ type VersionControl interface {
 	// LogSince is Log for the commits made at since or later: the read stops at the first older one, whatever the
 	// length of the history. The zero time gives them all.
 	LogSince(ref string, since time.Time) ([]Commit, error)
+	// Newest gives the newest n commits of ref, newest first, with no files: git reads n commits, whatever the length
+	// of the history. A ref with no commit gives ErrNotFound.
+	Newest(ref string, n int) ([]Commit, error)
 	// Head gives the newest commit of ref, with no files: one commit, whatever the length of the history (VC1.5). A
 	// ref with no commit gives ErrNotFound.
 	Head(ref string) (Commit, error)
+	// Tip gives the ID alone of the commit that Head gives: for a branch or HEAD, Git's own files tell it. A ref with no
+	// commit gives ErrNotFound.
+	Tip(ref string) (id string, err error)
 	// Trailed gives the commits of ref and its ancestors that have a trailer with the key, newest first, each with its ID,
 	// its date and its trailers only: no file list is read. ref may be a range "a..b", the commits of b that a lacks. from says
 	// where the commits begin: for a range the commits outside it that it builds on, and each commit of the range with
@@ -154,10 +160,15 @@ type VersionControl interface {
 	// Changed gives the paths where the working tree differs from base, untracked files included. For a base "a..b" it
 	// gives the paths where the commit b differs from the commit a, and does not look at the working tree.
 	Changed(base string) ([]string, error)
-	// Untracked gives the files of the working tree that Git does not track.
+	// Untracked gives the files of the working tree that Git does not track; with no commit on HEAD, every file that Git
+	// would track, the added ones too.
 	Untracked() ([]string, error)
+	// Staged gives the paths whose staged state differs from HEAD: what a git commit with no path takes.
+	Staged() ([]string, error)
 	// Unmerged gives the files of a merge that Git could not join and that nobody has added since.
 	Unmerged() ([]string, error)
+	// Uncommitted gives what is not committed: the files that Git does not track, and the others that differ from HEAD.
+	Uncommitted() (untracked, changed []string, err error)
 	// Unpushed gives the ids of the commits of branch that base does not hold, oldest first: a commit base holds,
 	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
 	Unpushed(base, branch string) ([]string, error)
@@ -536,9 +547,6 @@ func WingetID(pkg string) string {
 	}
 	return pkg
 }
-
-// Unanswered is the ID of the refusal of a call that got no answer: nobody answers the request, or not in time.
-const Unanswered = "hub.unanswered"
 
 // The variables that tie a program to a person's hub.
 const (

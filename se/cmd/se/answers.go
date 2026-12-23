@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"se/internal/app"
+	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -29,7 +30,7 @@ func startAnswers(mem *files.Memory, env map[string]string, top string, h sio.Hu
 	x.Hub = h
 	stop, err := a.Serve(x)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "se hub: the answers of %s do not start in %s: %v\n", a.Module, top, err)
+		fmt.Fprintf(os.Stderr, "se hub: the answers of %s do not start in %s\n%s\n", a.Module, top, cli.RefusedLine(err))
 		stop = func() {}
 	}
 	return func() {

@@ -47,9 +47,10 @@ func TestDueWhenEachNeedIsMerged(t *testing.T) {
 }
 
 // Every generated case can turn red one day: the plan knows its story or test, and packages.yaml plans each package it
-// waits for. A story in unplanned has no package yet: when the plan gets its row, it goes from the list.
+// waits for. A story in unplanned has no package: when the plan gets its row, it goes from the list.
 func TestEachNeedCanBeMet(t *testing.T) {
 	unplanned := map[string]string{
+		"story-03.3-let-the-flow-go-on":          "no package made it: each of its cases runs",
 		"story-16-use-a-tool-with-or-without-se": "no package of packages.yaml serves F65 to F67 yet",
 	}
 	disk := files.Real{Root: "../../../.."}

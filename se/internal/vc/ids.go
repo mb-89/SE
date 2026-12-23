@@ -2,7 +2,7 @@ package vc
 
 // The ID service (VC2.5, DEC-U85): unique IDs for a known prefix, atomic and offline. An ID is the prefix, a dash
 // and a random body in Crockford base32. It is checked against every ID the machine knows: the working tree and
-// all local branches. Two machines that never met can draw one ID; the check ids-001 finds it when they merge.
+// all local branches. Two machines that never met can draw one ID; the check chk-025 finds it when they merge.
 
 import (
 	"crypto/rand"
@@ -20,6 +20,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -31,7 +32,7 @@ const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 const MaxTake = 100
 
 // Ledger is the file of the IDs that Take gave on this machine (VC2.6 I5): one ID per line, machine-local. The rule
-// ids-002 finds an item ID of a known prefix that it does not hold.
+// chk-026 finds an item ID of a known prefix that it does not hold.
 const Ledger = ".se/ids.local"
 
 // ledgerHead is the first line of the ledger.
@@ -69,11 +70,11 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	prefix = strings.ToUpper(strings.TrimSpace(prefix))
 	description = strings.TrimSpace(description)
 	if !prefixForm(prefix) {
-		return nil, refuse("the prefix "+strconv.Quote(prefix)+" has the wrong form",
+		return nil, refuse(errid.VcIdPrefix, "the prefix "+strconv.Quote(prefix)+" has the wrong form",
 			"a prefix is 1 to 4 letters", "use a prefix such as REQ or D")
 	}
 	if n < 1 || n > MaxTake {
-		return nil, refuse("a take of "+strconv.Itoa(n)+" IDs", "a take gives 1 to "+strconv.Itoa(MaxTake)+" IDs",
+		return nil, refuse(errid.VcIdCount, "a take of "+strconv.Itoa(n)+" IDs", "a take gives 1 to "+strconv.Itoa(MaxTake)+" IDs",
 			"ask for 1 to "+strconv.Itoa(MaxTake)+" IDs")
 	}
 	t := w.IDs
@@ -88,7 +89,7 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	}
 	if _, ok := prefixes[prefix]; !ok {
 		if description == "" {
-			return nil, refuse("the prefix "+prefix+" is not known", "a new prefix comes with a description",
+			return nil, refuse(errid.VcIdNew, "the prefix "+prefix+" is not known", "a new prefix comes with a description",
 				"give a description of what "+prefix+" names, or use one of "+strings.Join(slices.Sorted(maps.Keys(prefixes)), ", "))
 		}
 		if err := addPrefix(w, prefix, description); err != nil {
@@ -100,7 +101,7 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 		return nil, err
 	}
 	if git && w.Used == nil {
-		return nil, refuse("this take has no item index", "the item index says the IDs that the working tree uses",
+		return nil, refuse(errid.VcIdIndex, "this take has no item index", "the item index says the IDs that the working tree uses",
 			"take IDs with se id")
 	}
 	count := 0
@@ -120,7 +121,7 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 		for len(draws) < n-len(out) {
 			body, err := draw(src, size)
 			if err != nil {
-				return nil, refuse("no random source: "+firstLine(err), "an ID is drawn at random", "check the system")
+				return nil, refuse(errid.VcIdRandom, "no random source: "+firstLine(err), "an ID is drawn at random", "check the system")
 			}
 			if id := prefix + "-" + body; !seen[id] && !t.given[id] && !slices.Contains(draws, id) {
 				draws = append(draws, id)
@@ -147,7 +148,7 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 		err = w.Files.Append(Ledger, out[i], ModuleName)
 	}
 	if err != nil {
-		return nil, refuse("the ledger "+Ledger+" cannot be written: "+firstLine(err), "Take records each ID it gives",
+		return nil, refuse(errid.VcIdLedger, "the ledger "+Ledger+" cannot be written: "+firstLine(err), "Take records each ID it gives",
 			"check the folder .se of the project")
 	}
 	return out, nil
@@ -160,7 +161,7 @@ func Taken(f sio.Files) (map[string]bool, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, refuse("the ledger "+Ledger+" cannot be read: "+firstLine(err), "it holds the IDs that se id gave on this machine",
+		return nil, refuse(errid.VcIdLedger, "the ledger "+Ledger+" cannot be read: "+firstLine(err), "it holds the IDs that se id gave on this machine",
 			"check the folder .se of the project")
 	}
 	out := map[string]bool{}
@@ -222,12 +223,12 @@ func projectPrefixes(f sio.Files) (map[string]string, error) {
 		return out, nil
 	}
 	if err != nil {
-		return nil, refuse(settingsFile+" cannot be read: "+firstLine(err), "the project's prefixes are in "+settingsFile,
+		return nil, refuse(errid.SettingsFileUnreadable, settingsFile+" cannot be read: "+firstLine(err), "the project's prefixes are in "+settingsFile,
 			"check "+settingsFile)
 	}
 	var doc map[string]any
 	if err := yaml.Unmarshal(b, &doc); err != nil {
-		return nil, refuse(settingsFile+" is no YAML: "+firstLine(err), "the project's prefixes are in "+settingsFile,
+		return nil, refuse(errid.SettingsFileForm, settingsFile+" is no YAML: "+firstLine(err), "the project's prefixes are in "+settingsFile,
 			"fix "+settingsFile)
 	}
 	flat := map[string]any{}
@@ -258,7 +259,7 @@ func flatten(at string, v any, out map[string]any) {
 // addPrefix adds the dotted key ids.prefixes.<prefix> to the end of se.yaml (U7). The calling step commits it.
 func addPrefix(w Workspace, prefix, description string) error {
 	if !sio.IsProject(w.Files) { // SE writes nothing into the se.yaml of another tool (C13)
-		return refuse("the prefix "+prefix+" is new, and this repository is no SE project", "an SE project keeps its new prefixes in "+settingsFile,
+		return refuse(errid.VcIdNew, "the prefix "+prefix+" is new, and this repository is no SE project", "an SE project keeps its new prefixes in "+settingsFile,
 			"run se new to make it one, or use a prefix of SE")
 	}
 	v, err := yaml.Marshal(description)
@@ -270,7 +271,7 @@ func addPrefix(w Workspace, prefix, description string) error {
 		return sio.AddKeys(old, line)
 	})
 	if err != nil {
-		return refuse("the prefix "+prefix+" cannot be added to "+settingsFile+": "+firstLine(err),
+		return refuse(errid.StateWrite, "the prefix "+prefix+" cannot be added to "+settingsFile+": "+firstLine(err),
 			"a new prefix is kept in "+settingsFile, "call with the owner of "+settingsFile+", or add the prefix there")
 	}
 	return nil
@@ -302,7 +303,7 @@ func known(w Workspace) (ids map[string]bool, git bool, err error) {
 		if _, err := w.VCS.Untracked(); err != nil {
 			return out, false, nil
 		}
-		return nil, true, refuse("the branches cannot be read: "+firstLine(err), "an ID is unique in every local branch",
+		return nil, true, refuse(errid.VcGit, "the branches cannot be read: "+firstLine(err), "an ID is unique in every local branch",
 			"check the repository with git branch")
 	}
 	b := w.Branches
@@ -333,7 +334,7 @@ func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
 		}
 		ps, err := w.VCS.Files(tip)
 		if err != nil {
-			return refuse("the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
+			return refuse(errid.VcGit, "the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
 				"check the branch with git log "+br)
 		}
 		for _, p := range ps {
@@ -343,7 +344,7 @@ func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
 			if path.Ext(p) == ".md" && !here[p] {
 				text, err := w.VCS.Show(tip, p)
 				if err != nil && !errors.Is(err, sio.ErrNotFound) {
-					return refuse(p+" of the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
+					return refuse(errid.VcGit, p+" of the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
 						"check the branch with git log "+br)
 				}
 				if id := frontID(text); id != "" {
@@ -366,7 +367,7 @@ func workingTree(w Workspace) (map[string]bool, error) {
 	ch, err := w.VCS.Changed("HEAD")
 	if err != nil {
 		if ch, err = w.VCS.Untracked(); err != nil {
-			return nil, refuse("the working tree cannot be read: "+firstLine(err), "Git says which files changed",
+			return nil, refuse(errid.VcGit, "the working tree cannot be read: "+firstLine(err), "Git says which files changed",
 				"check the repository with git status")
 		}
 	}
@@ -510,7 +511,7 @@ func rank(age map[string]int, p string) int {
 func TakeAsk(w Workspace, ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, refuse("ids/take got no request", "a request message", "send a request")
+		return nil, refuse(errid.MsgType, "ids/take got no request", "a request message", "send a request")
 	}
 	prefix, _ := r.Args["prefix"].(string)
 	n := 1

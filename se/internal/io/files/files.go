@@ -27,14 +27,18 @@ func IsLocal(local []string, p string) bool {
 	return false
 }
 
-// tempMark is in the name of each temp file that a write of this door makes: .<file>.tmp-<number>.
-const tempMark = ".tmp-"
+// TempMark is in the name of each temp file that a write of this door makes: .<file>.tmp-<number>. Git never adds a file
+// with such a name (exclude).
+const TempMark = ".tmp-"
+
+// tempNames is the pattern of these names for Git.
+const tempNames = ".*" + TempMark + "[0-9]*"
 
 // IsTemp says whether p is the name of a temp file of a write of this door. It lives for the write only.
 func IsTemp(p string) bool {
 	name := path.Base(p)
-	i := strings.LastIndex(name, tempMark)
-	return i > 0 && name[0] == '.' && strings.Trim(name[i+len(tempMark):], "0123456789") == ""
+	i := strings.LastIndex(name, TempMark)
+	return i > 0 && name[0] == '.' && strings.Trim(name[i+len(TempMark):], "0123456789") == ""
 }
 
 // Installer is the one module that writes the installation (C01).

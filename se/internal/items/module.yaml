@@ -1,53 +1,140 @@
 # The manifest of the element Items (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: items
-help:
-  - topic: items.link-missing
-    kind: rule
-    text: Every link names an item that exists, so that a reader and the trace reach what the link promises. Correct the link, or add the item.
-  - topic: items.link-ambiguous
-    kind: rule
-    text: Every link names exactly one item. The finding names the files that share the name. Write the link with the folder.
-  - topic: items.unreadable
-    kind: rule
-    text: The front matter of every item is YAML; SE cannot read the fields of an item that breaks it. Correct the front matter. A text with a colon needs quotes.
-  - topic: items.template-unknown
-    kind: rule
-    text: Every item names a template that the project has, so that SE can check its fields. Correct the field template, or add the template.
-  - topic: items.field-value
-    kind: rule
-    text: Every field of an item holds a value that its template allows. The finding names the values. se help and the name of the template, such as se help requirement template, lists the fields.
-  - topic: items.field-unknown
-    kind: rule
-    text: An item has only the fields of its template, so that a wrong field name does not go unseen. Correct the name that the finding gives, or take the field out.
-  - topic: items.field-missing
-    kind: rule
-    text: Every item has the fields that its template requires. Add the field that the finding names.
-  - topic: items.template-old
-    kind: rule
-    text: An item stays on the version of its template that it started with, also when the template changes. To move it, write the version that the finding names into the field template.
-  - topic: items.template-version-missing
-    kind: rule
-    text: SE has the version of the template that an item names, in SE or in the folder .se/frozen, so that it can check the item. Write the version that the finding names into the field template.
-  - topic: templates.frozen-edited
-    kind: rule
-    text: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed. Restore the folder from Git.
-  - topic: values.missing
-    kind: rule
-    text: A text that shows a named value links to a value that exists. Correct the name, or define the value in the item.
-  - topic: values.clash
-    kind: rule
-    text: A name stands for one value in an item. Give one of the two values another name.
-  - topic: values.bad
-    kind: rule
-    text: A named value has the form that SE reads - a number with its unit, or a text. The finding says what is wrong with it.
-  - topic: values.flow
-    kind: rule
-    text: A derived value only calculates with other values. Take out what the finding names.
-  - topic: values.derive
-    kind: rule
-    text: A derived value can be calculated. The finding says what stops it - a missing input, units that do not fit, a division by zero, or a value that uses itself.
+short: itm # the prefix of all that the module registers
 
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
+errors:
+  - id: itm-001
+    name: items.link-missing
+    description: Every link names an item that exists, so that a reader and the trace reach what the link promises.
+    remedy: correct the link, or add the item
+    level: error
+  - id: itm-002
+    name: items.link-ambiguous
+    description: Every link names exactly one item. The finding names the files that share the name.
+    remedy: write the link with the folder
+    level: error
+  - id: itm-003
+    name: items.unreadable
+    description: The front matter of every item is YAML; SE cannot read the fields of an item that breaks it.
+    remedy: correct the front matter. A text with a colon needs quotes
+    level: error
+  - id: itm-004
+    name: items.template-unknown
+    description: Every item names a template that the project has, so that SE can check its fields.
+    remedy: correct the field template, or add the template
+    level: error
+  - id: itm-005
+    name: items.field-value
+    description: Every field of an item holds a value that its template allows. The finding names the values. se help and the name of the template, such as se help requirement template, lists the fields.
+    remedy: write a value that the template allows
+    level: error
+  - id: itm-006
+    name: items.field-unknown
+    description: An item has only the fields of its template, so that a wrong field name does not go unseen.
+    remedy: correct the name that the finding gives, or take the field out
+    level: error
+  - id: itm-007
+    name: items.field-missing
+    description: Every item has the fields that its template requires.
+    remedy: add the field that the finding names
+    level: error
+  - id: itm-008
+    name: items.template-old
+    description: An item stays on the version of its template that it started with, also when the template changes.
+    remedy: write the version that the finding names into the field template
+    level: warning
+  - id: itm-009
+    name: items.template-version-missing
+    description: SE has the version of the template that an item names, in SE or in the folder .se/frozen, so that it can check the item.
+    remedy: write the version that the finding names into the field template
+    level: error
+  - id: itm-010
+    name: templates.frozen-edited
+    description: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed.
+    remedy: restore the folder from Git
+    level: error
+  - id: itm-011
+    name: values.missing
+    description: A text that shows a named value links to a value that exists.
+    remedy: correct the name, or define the value in the item
+    level: error
+  - id: itm-012
+    name: values.clash
+    description: A name stands for one value in an item.
+    remedy: give one of the two values another name
+    level: error
+  - id: itm-013
+    name: values.bad
+    description: A named value has the form that SE reads - a number with its unit, or a text. The finding says what is wrong with it.
+    remedy: write the value as the finding says
+    level: error
+  - id: itm-014
+    name: values.flow
+    description: A derived value only calculates with other values.
+    remedy: take out what the finding names
+    level: error
+  - id: itm-015
+    name: values.derive
+    description: A derived value can be calculated. The finding says what stops it - a missing input, units that do not fit, a division by zero, or a value that uses itself.
+    remedy: correct what the finding names
+    level: error
+  - id: itm-016
+    name: items.ask
+    description: A part of SE asked for documents of the project in a form that does not work.
+    remedy: run RUNME setup install, so that all parts of SE have one version
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: itm-017
+    name: items.unknown
+    description: SE does not know a document at this path.
+    remedy: check the path; a document has a head between two lines ---
+    level: error
+    fixed: what the command needs is not there
+  - id: itm-018
+    name: items.path
+    description: A document of the project is a .md file inside the project.
+    remedy: give the path from the top of the project, ending in .md
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: itm-019
+    name: items.owner
+    description: This document belongs to another part of SE, so it was not changed.
+    remedy: change it with the command that the line names
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: itm-020
+    name: items.form
+    description: You can answer on a page only in a form that SE made for it.
+    remedy: open the page again, and answer there
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: itm-021
+    name: items.front-matter
+    description: The head of the document, between the two lines ---, is damaged.
+    remedy: "correct it as the line says; each line is name: value"
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: itm-022
+    name: items.filter
+    description: SE cannot read what you search for.
+    remedy: close every quote and every bracket; the line shows the place
+    level: error
+    fixed: SE cannot read what it needs
+  - id: itm-023
+    name: items.starting
+    description: SE reads the documents of the project for the first time. In a large project this takes a while.
+    remedy: wait a moment, then run the command again
+    level: error
+    fixed: what the command needs is not there
+  - id: itm-024
+    name: items.index
+    description: SE could not read the documents of the project.
+    remedy: do what the line says, then run the command again
+    level: error
+    fixed: SE cannot read what it needs
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Items"
@@ -67,6 +154,7 @@ ports:
   vc-read: {port: call request item, name: vc/read}
   log: {port: call log answer, name: log/append}
   steps: {port: in step, name: steps/resolved}
+  settings: {port: in settings, name: settings/effective}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/items]

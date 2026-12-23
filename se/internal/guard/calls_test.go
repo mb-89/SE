@@ -3,6 +3,7 @@ package guard_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/state"
+	"se/internal/templates"
 	"se/internal/testkit/toolcall"
 )
 
@@ -478,7 +480,7 @@ func TestGuardForeignNew(t *testing.T) {
 // the answer: "refuse", "warn" (a warning naming se push) or "allow"; and gives the answer.
 func guardPushDev(t *testing.T, line, on string, set ...string) (string, cli.Answer) {
 	t.Helper()
-	set = append(set, "git.force-push", "off", "shell.nested", "off") // they refuse their lines first
+	set = append(set, "git.force-push", "off", "git.push-release", "off", "shell.nested", "off") // they refuse their lines first
 	a := guardProject(t, line, on, level("process", set...), false)
 	switch {
 	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push"):
@@ -552,8 +554,6 @@ func devLines() []devLine {
 		{"git push", "work", false},
 		{"git push origin HEAD:refs/heads/mainline", "work", false},
 		{"git push origin main:work", "work", false},
-		{"git push origin --tags", "main", false},
-		{"git push origin HEAD:refs/tags/main", "work", false},
 		// a commit, merge or branch move of the default branch while it is checked out
 		{"git commit -m x", "main", true},
 		{"git commit --no-verify -am x", "main", true},
@@ -563,6 +563,8 @@ func devLines() []devLine {
 		{"git rebase work", "main", true},
 		{"git rebase work main", "work", true},
 		{"git rebase main work", "work", false},
+		{"git push origin --tags", "main", false}, // a tag is no branch: TestGuardPushTag
+		{"git push origin HEAD:refs/tags/main", "work", false},
 		{"git push origin HEAD:refs/for/refs/heads/main", "work", false},
 		{"git cherry-pick abc123", "main", true},
 		{"git revert HEAD", "main", true},
@@ -789,6 +791,79 @@ func TestGuardPushRelease(t *testing.T) {
 	}
 }
 
+// VC2.7 (F26.e): an agent's push of a tag, in each form of a push, is refused naming se release: a tag is a release. A
+// push of a branch passes, also of one that has the name of a version.
+func TestGuardPushTag(t *testing.T) {
+	const tag, all = "writes the tag v0.1.0", "writes tags"
+	for _, c := range []struct{ line, want string }{
+		{"git push origin v0.1.0", tag},
+		{"git push origin tag v0.1.0", tag},
+		{"git push origin refs/tags/v0.1.0", tag},
+		{"git push origin tags/v0.1.0", tag}, // git reads the short ref as the tag
+		{"git push origin HEAD:refs/tags/v0.1.0", tag},
+		{"git push origin HEAD:v0.1.0", tag},
+		{"git push origin work v0.1.0", tag},
+		{"git push -f origin +v0.1.0", tag},
+		{"git push origin :v0.1.0", tag}, // a delete changes the tag of the remote too
+		{"git push origin --delete v0.1.0", tag},
+		{"git push origin tag v9", "writes the tag v9"},
+		{"git push --repo=origin v0.1.0", tag},
+		{"sh -c 'git push origin v0.1.0'", tag},
+		{"git push --tags", all},
+		{"git push origin --tags", all},
+		{"git push --tag", all}, // git takes the start of an option
+		{"git push --follow-tags", all},
+		{"git push --mirror", all},
+		{"git push origin 'refs/tags/*'", all},
+		{"git push origin 'refs/*:refs/*'", all},
+		{"git tag v0.3.0 && git push origin v0.3.0", "writes the tag v0.3.0"},
+		{"git tag -a -m 'the third' v0.3.0; git push origin v0.3.0", "writes the tag v0.3.0"},
+		{"git push origin work", ""},
+		{"git push", ""},
+		{"git push origin HEAD", ""},
+		{"git push origin v0.2.0", ""}, // only a branch
+		{"git push origin HEAD:refs/heads/v0.1.0", ""},
+		{"git push origin 'refs/heads/*'", ""},
+		{"git push origin v0.3.0", ""}, // no tag: git refuses it
+		{"git tag -l v0.3.0; git push origin v0.3.0", ""},
+		{"git push --force-if-includes origin work", ""},
+		{"git push -o v0.1.0 origin work", ""},
+		{"git tag v0.3.0", ""},
+		{"git -C /tmp/se/other push origin v0.1.0", ""}, // another repository
+	} {
+		for _, lvl := range []string{"block", "warn"} {
+			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+			_ = tree.Seed("se.yaml", []byte(level("process", "git.push-release", lvl, "git.force-push", "off", "git.push-dev", "off", "git.dev-branch", "off", "shell.nested", "off")))
+			g := vcs.NewFake(tree)
+			g.Init("main")
+			if _, err := g.CommitAll("first", true); err != nil {
+				t.Fatal(err)
+			}
+			if err := g.Tag("v0.1.0", "the first"); err != nil {
+				t.Fatal(err)
+			}
+			_, _ = g.CheckoutNew("v0.2.0"), g.CheckoutNew("work")
+			x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+				Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+			args, _ := json.Marshal(map[string]string{"command": c.line})
+			a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+			var told []cli.Note
+			if a.Kind == cli.Refusal {
+				told = append(told, a.Note)
+			}
+			told = append(told, a.Warnings...)
+			ok := c.want == "" && a.Kind == cli.Done && len(told) == 0
+			if c.want != "" {
+				ok = (a.Kind == cli.Refusal) == (lvl == "block") && len(told) == 1 && told[0].Remedy == "se release" &&
+					strings.Contains(told[0].Cause, "push of a tag by hand: ") && strings.Contains(told[0].Cause, c.want)
+			}
+			if !ok {
+				t.Errorf("%s at %s: want %q: %+v", c.line, lvl, c.want, a)
+			}
+		}
+	}
+}
+
 // HND1 (the person's decision of 20 Dec): a git commit that would add a handover file is refused: docs/handover.md,
 // HANDOVER.md or handover.md in any folder. A change to a handover file the last commit holds, SE's local note in
 // .se/, and a commit with no handover in it pass.
@@ -823,6 +898,80 @@ func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 		}
 		_ = tree.Remove(p, "")
 	}
+}
+
+// PS2.4 (F44.c): a git commit that takes a page which SE derived is refused. A page that Git does not track and that the
+// line does not add stays out of the commit, so it stops none.
+func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("old.html", []byte("<html><head></head></html>"))
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+	refused := func(line string, want bool) {
+		t.Helper()
+		in, _ := json.Marshal(map[string]string{"command": line})
+		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(in)})
+		if got := a.Kind == cli.Refusal; got != want || got && (!strings.Contains(a.Note.Cause, "(from docs/a.md)") ||
+			!strings.Contains(a.Note.Remedy, "git rm --cached")) {
+			t.Errorf("%s: %+v; want refused %v", line, a, want)
+		}
+	}
+	page := templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>"))
+	_ = tree.Seed("docs/a.md", []byte("---\nid: A1\n---\n"))
+	refused("git add -A && git commit -m wip", false)
+	_ = tree.Seed("docs/a page.html", page)
+	for line, want := range map[string]bool{
+		"git add -A && git commit -m wip":                  true,
+		"git add . && git commit -m wip":                   true,
+		"git add docs && git commit -m wip":                true,
+		"cd docs && git add '*.html' && git commit -m wip": true,
+		"git add 'docs/a page.html' && git commit -m wip":  true,
+		"git add docs/a.md && git commit -m wip":           false,
+		"git add -u && git commit -m wip":                  false,
+		"git commit -am wip":                               false,
+		"git commit -m wip":                                false,
+		"git add -A":                                       false,
+		"git status":                                       false,
+	} {
+		refused(line, want)
+	}
+	for i := range 30 { // more files than the guard reads before it asks Git
+		_ = tree.Seed(fmt.Sprintf("data/%d.json", i), []byte("{}"))
+	}
+	refused("git commit -m wip", false)
+	refused("git add docs && git commit -m wip", true)
+	_ = tree.Remove("docs/a page.html", "")
+	refused("git add -A && git commit -m wip", false)
+	g.Stage("docs/a page.html")
+	_ = tree.Seed("docs/a page.html", page)
+	refused("git commit -m wip", true)
+	_ = tree.Remove("docs/a page.html", "")
+
+	// A page that Git holds and that was rendered again stops only the commit that takes it.
+	_ = tree.Seed("old.html", page)
+	for line, want := range map[string]bool{
+		"git commit -m wip":                      false,
+		"git add docs/a.md && git commit -m wip": false,
+		"git commit -m wip docs/a.md":            false,
+		"git add -u docs && git commit -m wip":   false,
+		"git commit -am wip":                     true,
+		"git commit -m wip old.html":             true,
+		"git add -u && git commit -m wip":        true,
+		"git add old.html && git commit -m wip":  true,
+		"git add -A && git commit -m wip":        true,
+	} {
+		refused(line, want)
+	}
+	g.Stage("old.html")
+	refused("git commit -m wip", true)
+	_ = tree.Remove("old.html", "")
+	refused("git commit -am wip", false)
 }
 
 // C29 use 1, CR-13 #815: an allowed shell call of the agent comes back with the chat ID after each se in it (`se

@@ -119,6 +119,7 @@ func TestSwitchedOffGuardLetsThrough(t *testing.T) {
 func TestNewModuleRuleJoins(t *testing.T) {
 	m, err := resolve.Parse("mod/sample.yaml", []byte(`template: manifest/1
 element: sample
+short: sam
 sentinel:
   - name: sample.no-delete
     help: The sample never deletes an item.
@@ -247,6 +248,7 @@ func TestAPatternThatDoesNotHold(t *testing.T) {
 func TestReplacedStepNamesTheTool(t *testing.T) {
 	m, err := resolve.Parse("mod/sample.yaml", []byte(`template: manifest/1
 element: sample
+short: sam
 commands:
   - name: vet-build
     purpose: vet and build the code

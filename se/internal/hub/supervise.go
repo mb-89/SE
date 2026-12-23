@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module"
 	"se/internal/msg"
@@ -113,7 +114,17 @@ const (
 	faultWindow  = time.Minute            // three faults within it make a module broken
 	brokenFor    = time.Minute            // a broken module waits this long before the next start
 	maxFaults    = 3
+	heldMost     = 10 * time.Second // the longest wait before the next start of a copy that another one holds out
 )
+
+// heldWait gives the wait after held starts in a row that found another copy: each try starts a process, which costs a
+// laptop with a virus scanner much, and the other copy may stay for long.
+func heldWait(held int) time.Duration {
+	if held <= 1 {
+		return 0
+	}
+	return min(time.Second<<min(held-1, 8), heldMost)
+}
 
 // Supervisor runs the module processes of one hub.
 type Supervisor struct {
@@ -135,7 +146,9 @@ type mod struct {
 	broken    time.Time    // broken until this time; zero when it is not broken
 	lastExit  string       // the exit text of the last fault
 	refusal   *msg.Refusal // a failed handshake or start: no restart until the installer repairs it
-	retry     bool         // a held copy: start again at the next Tick
+	retry     bool         // a held copy: start again at the first Tick from next on
+	held      int          // how many starts in a row found another copy
+	next      time.Time
 	lastStart time.Duration
 }
 
@@ -206,7 +219,7 @@ func (s *Supervisor) start(m *mod) {
 	p, err := s.c.Procs.Start(m.comp.Program, m.comp.Args, env, func(code int, text string) { s.exited(m, r, code, text) })
 	if err != nil {
 		m.run = nil
-		m.refusal = refused(m.comp.Name+" "+m.comp.Version+" does not start: "+err.Error(),
+		m.refusal = refused(errid.HubModuleStart, m.comp.Name+" "+m.comp.Version+" does not start: "+err.Error(),
 			"the program of each installed module runs", "run the installer again to repair "+m.comp.Name)
 		r.close()
 		close(r.gone)
@@ -250,7 +263,7 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 		if err != nil {
 			said = "a hello the hub cannot read (" + err.Error() + ")"
 		}
-		m.refusal = refused(fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the install "+
+		m.refusal = refused(errid.HubModuleHello, fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the install "+
 			"record names %s", m.comp.Name, m.comp.Version, said, module.Protocol, strings.Join(want, ", ")),
 			"a module program says the protocol of the hub and the names of its entry in "+RecordFile,
 			"run the installer again to repair "+m.comp.Name)
@@ -264,7 +277,7 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 		}
 		return
 	}
-	r.hello = true
+	r.hello, m.held = true, 0
 	m.lastStart = s.c.Clock.Now().Sub(r.started)
 	r.close()
 	s.mu.Unlock()
@@ -303,7 +316,8 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 		s.c.Gone(m.comp.Name)
 	}
 	if code == module.ExitHeld {
-		m.retry = true
+		m.held++
+		m.retry, m.next = true, s.c.Clock.Now().Add(heldWait(m.held))
 		return nil
 	}
 	now := s.c.Clock.Now()
@@ -372,13 +386,13 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 	if modules != "" {
 		b, err := s.c.Read(filepath.Join(modules, RecordFile))
 		if err != nil {
-			return refused("the workspace's module folder "+modules+" has no "+RecordFile+": "+err.Error(),
+			return refused(errid.HubModulesNone, "the workspace's module folder "+modules+" has no "+RecordFile+": "+err.Error(),
 				"a workspace in editable mode names a folder with the install record of its own builds",
 				"build the workspace's modules into "+modules+", or register without a module folder")
 		}
 		own, err := ReadRecord(b)
 		if err != nil {
-			return refused("the record of "+modules+" is broken: "+err.Error(),
+			return refused(errid.HubModulesBroken, "the record of "+modules+" is broken: "+err.Error(),
 				"an install record as the installer writes it", "build the workspace's modules again")
 		}
 		for _, c := range own.Components {
@@ -429,7 +443,7 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 // module is disabled, starting, broken, or stopped while it answered (S5, S11, S12, S13).
 func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask []byte) []byte {
 	if m == nil {
-		return refusedReply(refused(comp.Name+" is disabled", "an installed, enabled module answers its names",
+		return refusedReply(refused(errid.HubModuleDisabled, comp.Name+" is disabled", "an installed, enabled module answers its names",
 			"enable "+comp.Name+", or install it"))
 	}
 	s.mu.Lock()
@@ -475,7 +489,7 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 		b, err := m.conn.Request(module.Subject(workspace, name), ask, most)
 		res <- result{b, err}
 	}()
-	stopped := refused(comp.Name+" stopped while it answered; ask again",
+	stopped := refused(errid.HubModuleStopped, comp.Name+" stopped while it answered; ask again",
 		"a module answers each ask it takes", "ask again; the hub starts "+comp.Name+" again")
 	select {
 	case x := <-res:
@@ -499,7 +513,7 @@ func (s *Supervisor) starting(m *mod) *msg.Refusal {
 	n := int(math.Ceil(m.lastStart.Seconds()))
 	s.mu.Unlock()
 	n = max(n, 1)
-	return refused(fmt.Sprintf("%s is starting, ask again in %d s", m.comp.Name, n),
+	return refused(errid.HubModuleStarting, fmt.Sprintf("%s is starting, ask again in %d s", m.comp.Name, n),
 		"the hub answers at once; a module answers once it has said hello", fmt.Sprintf("ask again in %d s", n))
 }
 
@@ -507,7 +521,7 @@ func (s *Supervisor) starting(m *mod) *msg.Refusal {
 func (s *Supervisor) brokenRefusal(m *mod) *msg.Refusal {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return refused(fmt.Sprintf("%s is broken: it failed %d times within a minute; last exit: %s", m.comp.Name,
+	return refused(errid.HubModuleBroken, fmt.Sprintf("%s is broken: it failed %d times within a minute; last exit: %s", m.comp.Name,
 		len(m.faults), m.lastExit), "a module runs until the hub stops it",
 		"ask again in a minute; if it fails again, run the installer again to repair "+m.comp.Name)
 }
@@ -525,7 +539,9 @@ func (s *Supervisor) Tick() {
 			continue
 		}
 		if m.retry {
-			s.start(m)
+			if !now.Before(m.next) {
+				s.start(m)
+			}
 		} else if !m.broken.IsZero() && !now.Before(m.broken) {
 			m.broken, m.faults = time.Time{}, nil
 			s.start(m)

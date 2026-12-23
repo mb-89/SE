@@ -123,7 +123,7 @@ func TestSameVerdicts(t *testing.T) {
 	log := logOf(
 		[4]string{"2026-12-14T09:12:03.120Z", "agent", "operation", "session start"},
 		[4]string{"2026-12-14T09:12:05.000Z", "process", "finding", refusedToolSearch},
-		[4]string{"2026-12-14T09:12:06.000Z", "settings", "finding", "links.missing"},
+		[4]string{"2026-12-14T09:12:06.000Z", "settings", "finding", "chk-002"},
 	)
 	o, store := options(guard("guard.test", "ToolSearch"))
 	r := replay(t, recording(t, log), o)

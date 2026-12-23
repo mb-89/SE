@@ -6,14 +6,15 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/osdoor"
 )
 
 // OSRule is SE's rule of the OS door's suite on an operating system the installed release was not tested on (C05).
-const OSRule = "se-009"
+const OSRule = string(errid.TestOs)
 
-// OSSuite is `se test --suite os` (C19): it runs the OS door's suite against x.OS and gives the finding se-009:
+// OSSuite is `se test --suite os` (C19): it runs the OS door's suite against x.OS and gives the finding chk-044:
 // info when every case passes, a warning that names each failed case (F40). testedOn are the operating systems
 // the installed release was tested on.
 func OSSuite(x sio.IO, testedOn []string) (api.Finding, error) {
