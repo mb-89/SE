@@ -74,9 +74,10 @@ type ran struct {
 	tests         []Result
 	suiteOnly     []string
 	left, skipped map[string]string
-	built         []string // the folders of the packages that were only compiled, and build
-	asked         []string // what again asked for
-	overTime      []string // each package that go stopped at its time limit, with the tests that had not finished
+	built         []string  // the folders of the packages that were only compiled, and build
+	asked         []string  // what again asked for
+	listed        []listing // what go list said of each Go module
+	overTime      []string  // each package that go stopped at its time limit, with the tests that had not finished
 }
 
 // add adds what another adapter ran.
@@ -84,6 +85,7 @@ func (r *ran) add(o ran) {
 	r.total, r.reused = r.total+o.total, r.reused+o.reused
 	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
 	r.asked, r.overTime = append(r.asked, o.asked...), append(r.overTime, o.overTime...)
+	r.listed = append(r.listed, o.listed...)
 	if r.left == nil {
 		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
@@ -125,10 +127,11 @@ type Outcome struct {
 	Output string
 	// Skips names the tests that skipped themselves, in one line; "" for none.
 	Skips  string
-	failed []skip   // the languages whose tool did not run
-	none   []string // the languages that SE has no runner for
-	built  []string // the folders of the packages that were only compiled, and build
-	asked  []string // the tests and files that ran for their open finding
+	failed []skip    // the languages whose tool did not run
+	none   []string  // the languages that SE has no runner for
+	built  []string  // the folders of the packages that were only compiled, and build
+	asked  []string  // the tests and files that ran for their open finding
+	listed []listing // what go list said of each Go module, when the run asked it
 	// skipped holds the reason of each test, or case of one, that skipped itself.
 	skipped map[string]string
 }
@@ -281,7 +284,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		all.add(r)
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked, o.skipped, o.OverTime = all.built, all.asked, all.skipped, all.overTime
+	o.built, o.asked, o.skipped, o.OverTime, o.listed = all.built, all.asked, all.skipped, all.overTime, all.listed
 	o.Selected = len(o.Tests)
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)

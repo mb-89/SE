@@ -255,6 +255,13 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	}
 	if x.Files != nil {
 		line.ReadFile = func(p string) ([]byte, error) { return x.Files.Read(x.Path(p)) }
+		line.Path = func(p string) string {
+			at := x.Path(strings.ReplaceAll(p, `\`, "/"))
+			if in, err := x.Files.Rel(at); err == nil {
+				return in
+			}
+			return at
+		}
 	}
 	if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
 		return code

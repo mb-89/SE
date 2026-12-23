@@ -154,34 +154,15 @@ func TestTheTasksAreUnchanged(t *testing.T) {
 	}
 }
 
-// B-T5: both arms have the same setup (F55.b): the two session/start asks of a task differ only in se, each in its
-// own session.
+// B-T5: both arms have the same setup (F55.b): the start gets the same task and only the arm differs, each in its own
+// session.
 // serves: F55.b
 func TestBothArmsHaveTheSameSetup(t *testing.T) {
 	p := newPort()
 	b, o, _ := bench(p, "opus-4")
 	answer(t, b.Run, request(RunName, map[string]any{"no_ask": true}))
-	starts := p.asks("session/start")
-	if len(starts) != 4 {
-		t.Fatalf("session/start asks %d; want two tasks times two arms", len(starts))
-	}
-	for i := 0; i < 4; i += 2 {
-		on, off := starts[i].Args, starts[i+1].Args
-		if on["se"] != "on" || off["se"] != "off" {
-			t.Errorf("the arms %v and %v; want se on, then se off", on["se"], off["se"])
-		}
-		strip := func(m map[string]any) map[string]any {
-			c := map[string]any{}
-			for k, v := range m {
-				if k != "se" {
-					c[k] = v
-				}
-			}
-			return c
-		}
-		if !reflect.DeepEqual(strip(on), strip(off)) || on["role"] != "worker" {
-			t.Errorf("the asks %v and %v differ in more than se", on, off)
-		}
+	if want := []string{"t1-fix-the-typo/on", "t1-fix-the-typo/off", "t2-add-a-flag/on", "t2-add-a-flag/off"}; !reflect.DeepEqual(o.starts, want) {
+		t.Errorf("the sessions asked for %v; want %v", o.starts, want)
 	}
 	if want := []string{"t1-fix-the-typo/on/b-1", "t1-fix-the-typo/off/b-2", "t2-add-a-flag/on/b-3",
 		"t2-add-a-flag/off/b-4"}; !reflect.DeepEqual(o.seen, want) {

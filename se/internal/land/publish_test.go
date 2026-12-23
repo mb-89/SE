@@ -39,7 +39,7 @@ func newShop(t *testing.T, places string) *shop {
 	tree.Rules.Local, tree.Rules.Temp = append(slices.Clone(tree.Rules.Local), "dist/", "site/", ".se/private.local"), "/tmp" // .gitignore names them
 	s.x.Dir, s.x.Temp = "/w/proj", "/tmp"
 	s.x.Folder = func(dir string) sio.Files {
-		if filepath.ToSlash(dir) == "/w/down" {
+		if d := filepath.ToSlash(dir); d == "/w/down" || d == "/w" {
 			return s.down
 		}
 		return s.work(dir)
@@ -178,6 +178,8 @@ func TestReleaseStopsBeforeTheQuestion(t *testing.T) {
 		"the build fails":             {"../down", "npm run build: it ended with exit 1: no such module", func(s *shop) { s.broken = true }},
 		"the build leaves a file":     {"../down", "changed files that Git takes: made.txt", func(s *shop) { s.litter = true }},
 		"a place in the project":      {"down", "the place down: the folder is in the project", nil},
+		"a parent of the project":     {"..", "the place ..: the folder holds the project itself", func(s *shop) { s.down.Rules.Repo = "/w" }},
+		"a folder dev/ of a person":   {"../down", "the folder dev/ there is not one that SE wrote (it holds thesis.md)", func(s *shop) { _ = s.down.Seed("dev/thesis.md", []byte("x")) }},
 		"a remote that is not there":  {"far#pages", "the project has no such remote", nil},
 		"the default branch":          {"origin#main", "the branch main holds the work of the project", nil},
 		"the release branch":          {"../down, origin#release", "the branch release holds the work of the project", nil},
@@ -220,6 +222,15 @@ func TestReleasePublishesTheLastTagAgain(t *testing.T) {
 	}
 	s.down.Rules.Owners = files.Owners{files.Root: pub.Owner}
 	pages := s.bare.Refs["pages"]
+	if a, _ := byAgent(s.x); a.Kind != cli.Refusal || a.Note.Cause != "v0.1.0 is released, but not published to ../down" || a.Note.Remedy != "a person runs se release in a terminal" {
+		t.Errorf("an agent: %+v", a)
+	}
+	tag := s.bare.Tags["v0.1.0"]
+	delete(s.bare.Tags, "v0.1.0") // as after a push of the tag that failed
+	if a, _ := s.release("y\n"); a.Kind != cli.Refusal || a.Note.Cause != "nothing published: origin does not have the tag v0.1.0" || !strings.Contains(a.Note.Remedy, "git push origin v0.1.0") || s.at("dev/index.html") != "" {
+		t.Errorf("no tag at the remote: %+v", a)
+	}
+	s.bare.Tags["v0.1.0"] = tag
 	a, out := s.release("n\n")
 	if a.Kind != cli.Done || a.Result != "nothing published" || !strings.Contains(out, "v0.1.0 is released; publishes: 1 file, pages v0.1.0 and dev, to ../down\nPublish it? ") || s.at("dev/index.html") != "" {
 		t.Fatalf("a no: %+v %q", a, out)

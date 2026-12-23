@@ -200,7 +200,7 @@ func args(r *msg.Request, texts, others []string) error {
 
 // put answers items/put: the owner check, the write through the files port, the index, the template check.
 func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
-	if err := args(r, []string{"path", "template"}, []string{"fields", "body"}); err != nil {
+	if err := args(r, []string{"path", "template"}, []string{"fields", "body", "was"}); err != nil {
 		return nil, err
 	}
 	fields, ok := r.Args["fields"].(map[string]any)
@@ -221,6 +221,11 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 				"give the body as a text")
 		}
 	}
+	was, hasWas := r.Args["was"].(string)
+	if !hasWas && (r.Args["was"] != nil || r.Source == "pages") {
+		return nil, refuse(errid.ItemsAsk, "items/put has no text was", "was is the hash of the file that the caller read, and \"\" for none; "+
+			"pages always gives it", "give was as items/get gave the hash")
+	}
 	p, template, source := r.Args["path"].(string), r.Args["template"].(string), r.Source
 	if err := clean(p); err != nil {
 		return nil, err
@@ -234,6 +239,9 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 	defer s.mu.Unlock()
 	var written []byte
 	err = s.tree.Update(p, by, func(old []byte) ([]byte, error) {
+		if hasWas && was != hashOf(old) {
+			return nil, refuse(errid.ItemsChanged, p+" is not as the caller read it", "a file that nobody else wrote in between", "read "+p+" again, then put")
+		}
 		b, err := merge(p, old, source, template, fields, body, hasBody)
 		written = b
 		return b, err

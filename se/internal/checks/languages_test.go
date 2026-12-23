@@ -20,7 +20,7 @@ func TestTheLanguagesOfAProject(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, f := range res.Found {
-			if f.Rule == "chk-108" {
+			if f.Rule == "chk-109" {
 				return f.Cause
 			}
 		}
