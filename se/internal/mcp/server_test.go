@@ -345,9 +345,13 @@ func TestAgentCallsTheContractExamples(t *testing.T) {
 				h := hubkit.New(t, mcp.Instance)
 				reply, show := sample(t, r.Answers)
 				h.Script(hubkit.Call{Name: req, Reply: reply})
-				s := mcp.Server{Tools: reg, Hub: h.Hub(), Session: ask.Session}
+				var used []string
+				s := mcp.Server{Tools: reg, Hub: h.Hub(), Session: ask.Session, Used: func(name string) { used = append(used, name) }}
 				got, out := serve(t, s, call(1, tl.AgentName(), ask.Args))
 				h.Done()
+				if len(used) != 1 || used[0] != tl.Name { // F22.g
+					t.Errorf("used: %q; want %s", used, tl.Name)
+				}
 				if len(got) != 1 || !strings.Contains(text(got[0]), show) {
 					t.Fatalf("%s; want %q", out, show)
 				}

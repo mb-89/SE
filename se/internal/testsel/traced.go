@@ -38,12 +38,13 @@ func runs(f sio.Files) []Results {
 // code.
 type sight struct {
 	texts, tests map[string]string
+	serves       map[string][]string // the requirements of each of these tests
 	code         string
 }
 
 // sees gives what a run on the files as they are now sees. code is the hash of the code; "": it is read here.
 func sees(x sio.IO, code string) (s sight, err error) {
-	if s.texts, s.tests, err = checks.Served(x); err == nil && code == "" && s.texts != nil {
+	if s.texts, s.tests, s.serves, err = checks.Serving(x); err == nil && code == "" && s.texts != nil {
 		code, err = Code(x)
 	}
 	s.code = code
@@ -253,6 +254,59 @@ func held(x sio.IO, now []Result) []string {
 		}
 	}
 	slices.Sort(out)
+	return out
+}
+
+// servedLines gives what a run of named tests tells of the requirements that these tests serve: whether they passed here, and which of them
+// have more tests, so that the run does not say where they stand. The look at every requirement takes longer than such a run: se check
+// --trace has it, and a run with no name.
+func (o Outcome) servedLines() []string {
+	of := map[string][]string{} // requirement -> its tests
+	for id, rs := range o.serves {
+		for _, r := range rs {
+			of[r] = append(of[r], id)
+		}
+	}
+	result := map[string]string{}
+	for _, t := range o.Tests {
+		result[t.ID] = t.Result
+	}
+	var passed, failed, open []string
+	for _, r := range slices.Sorted(maps.Keys(of)) {
+		ran, pass, fail := 0, 0, 0
+		for _, id := range of[r] {
+			switch result[id] {
+			case "pass":
+				ran, pass = ran+1, pass+1
+			case "fail":
+				ran, fail = ran+1, fail+1
+			case "":
+			default:
+				ran++
+			}
+		}
+		switch {
+		case ran == 0:
+		case fail > 0:
+			failed = append(failed, r)
+		case pass == len(of[r]):
+			passed = append(passed, r)
+		default:
+			open = append(open, fmt.Sprintf("%s (%d of %d passed here)", r, pass, len(of[r])))
+		}
+	}
+	var out []string
+	for _, l := range []struct {
+		says string
+		ids  []string
+	}{{"requirements that failed: ", failed}, {"requirements with every test passed: ", passed}, {"requirements with more tests: ", open}} {
+		if len(l.ids) > 0 {
+			out = append(out, l.says+Brief(l.ids))
+		}
+	}
+	if len(open) > 0 {
+		out[len(out)-1] += "; se check --trace names where each stands"
+	}
 	return out
 }
 

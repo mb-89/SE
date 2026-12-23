@@ -63,46 +63,9 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 	return &NoRunner{Why: why, Remedy: remedy}
 }
 
-// alone gives the flags of each test command that ask for what se test does not do: a benchmark, a race check, a fuzzing, a
-// profile, a coverage, more than one run of a test, a debugger. A run with one of them passes by hand.
-func alone() map[string][]string {
-	return map[string][]string{
-		"go test": {"bench", "race", "msan", "asan", "fuzz", "count", "cpu", "shuffle", "cover", "covermode", "coverpkg", "coverprofile",
-			"cpuprofile", "memprofile", "blockprofile", "mutexprofile", "trace", "c", "exec"},
-		"pytest":   {"pdb", "trace", "cov", "durations", "profile"},
-		"npx jest": {"coverage", "detectOpenHandles"},
-	}
-}
-
-// beyond gives the flag of the test command line that se test has no form of, or "". One run of each test (-count=1) is what
-// se test does.
-func beyond(match, line string) string {
-	words := strings.Fields(line)
-	for i, w := range words {
-		if w == "--" || w == "-args" {
-			return ""
-		}
-		flag, dashed := strings.CutPrefix(w, "-")
-		if !dashed {
-			continue
-		}
-		flag, value, has := strings.Cut(strings.TrimPrefix(flag, "-"), "=")
-		if !has && i+1 < len(words) {
-			value = words[i+1]
-		}
-		if slices.Contains(alone()[match], strings.TrimPrefix(flag, "test.")) && (flag != "count" || value != "1") {
-			return w
-		}
-	}
-	return ""
-}
-
-// ByHand gives why the test command match passes by hand in this project now, as line has it, or "": for the sentinel rule
+// ByHand gives why the test command match passes by hand in this project now, or "": for the sentinel rule
 // tests.direct.
-func ByHand(x sio.IO, match, line string) string {
-	if flag := beyond(match, line); flag != "" {
-		return "se test has no " + flag
-	}
+func ByHand(x sio.IO, match string) string {
 	if lang := runners()[match]; lang != "" {
 		if no := CanRun(x, lang); no != nil {
 			return "se test cannot run the " + lang + " tests here (" + no.Why + ")"

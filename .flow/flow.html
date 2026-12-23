@@ -793,9 +793,31 @@ button.t-box { cursor: pointer; }
   dialog { padding: 14px 14px; width: calc(100% - 16px); }
   #menu .menu-body { min-width: 0; width: min(300px, calc(100vw - 24px)); }
 }
+#statistics { max-width: 720px; margin: 0 auto; }
+#statistics .names:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 8px 0; }
+#statistics button { font: inherit; font-size: 14px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); cursor: pointer; overflow-wrap: anywhere; }
+#statistics .names button[aria-pressed="true"] { border-color: var(--accent); }
+#statistics button:disabled { opacity: .5; cursor: default; }
+#statistics .bar { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 8px 0; color: var(--muted); font-size: 14px; }
+#statistics .when { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.chart { --s1: var(--accent); --s2: var(--ok); margin: 24px 0; text-align: center; }
+.chart figcaption { font-weight: 600; }
+.chart-read { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; margin: 2px 0 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.chart-day { color: var(--muted); }
+.chart .key { display: inline-block; width: 14px; height: 0; margin-right: 6px; border-top: 3px solid var(--s1); vertical-align: middle; }
+.chart .key.s2 { border-color: var(--s2); }
+.chart svg { display: block; touch-action: pan-y; }
+.chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.chart text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .cross { stroke: var(--muted); stroke-width: 1; }
+.chart path { fill: none; stroke: var(--s1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart path.s2 { stroke: var(--s2); }
+.chart circle { fill: var(--s1); stroke: var(--bg); stroke-width: 2; }
+.chart circle.s2 { fill: var(--s2); }
 </style>
-<meta name="flow-built" content="2026-12-23T16:13:20Z">
-<script type="application/json" id="flow-manifest">{"name":"se-flow","version":"0.1.0","build":"e946c17f4e","loader":1,"serve":{"run":["node","\u003cfile>","serve"],"protocol":"json-lines","request":{"id":"any","cmd":"string","args":["string"],"stdin":"string, optional"},"answer":{"id":"the request's","ok":"boolean","exit":"number","answer":"the --json answer","text":"the text answer","error":"the refusal"}},"commands":[{"name":"how","usage":"how \u003crole>","who":"everyone","says":"The role's steps, from this definition: what the dispatcher, the integrator, a worker or the person does.","json":true},{"name":"template","usage":"template \u003ckind>","who":"person, agent","says":"The template to fill, before any writing.","json":true},{"name":"new","usage":"new \u003ckind> \u003cfile>","who":"person, agent","says":"Checks it like the page form; refused with every missing field at once. With attach, puts a find on an open issue that it fits instead.","json":true},{"name":"pull","usage":"pull --as \u003crole>","who":"person, agent, runner","says":"The next issue for that role and the chapters to deliver, or why there is none. For a review: its questions to the person first, then the choices the worker made.","json":true},{"name":"waiting","usage":"waiting","who":"person, dispatcher, integrator","says":"What waits for the person, most valuable first: each issue's questions, then the choices the worker made. It only lists; the answers are the person's.","json":true},{"name":"streams","usage":"streams","who":"person, dispatcher","says":"Will we make it? For each stream: how many issues are left, the day on which it probably ends by the time that the issues of the last 14 days took, and the days to spare before the deadline; what waits for another stream, and what is held or refused, with why.","json":true},{"name":"claim","usage":"claim \u003cissue>","who":"agent","says":"A worker session claims its issue once it runs: the act pull, as the runner's claim makes it. One that loses its claim ends.","json":true},{"name":"release","usage":"release \u003cissue>","who":"agent, integrator, person","says":"Ends a claim the tool cannot judge: your own when you stop, or with --owner that of a session you know has ended. A claim of a run that lives stays.","json":true},{"name":"end-dead-claims","usage":"end-dead-claims","who":"integrator, person","says":"One look at the claims: ends those of runs that GitHub says have ended, so their issues go back to the queue, and names those it cannot judge, such as a session's.","json":true},{"name":"provisional","usage":"provisional","who":"integrator","says":"For the integrator: brings the shared branch of provisional work up to date. The base comes in, work that waits for the person joins, what they sent back goes out, and the decisions in a merge commit made by hand go to its issue. It names what must go into the base first.","json":true},{"name":"round","usage":"round","who":"integrator","says":"One round of the integrator: ends the claims of runs and sessions that have ended, starts the merge of blessed outputs, decides for each ready issue between a run, the batch and a session, starts the runs, and answers with what only a session can do: the workers to start, the sessions to look at, and what to tell the person.","json":true},{"name":"calls","usage":"calls","who":"person, agent","says":"Which door of this machine (the commands, the server of an agent, a job) asked GitHub how often in the last hour, how many of the calls cost nothing, and what is left of GitHub's hour.","json":true},{"name":"propose","usage":"propose","who":"integrator","says":"What to start now: for each issue a worker may pull, a session (it may need a person), the batch (a design that is not urgent) or either box, and the starts that follow. Above review_ceiling it holds the new designs back, says so in review.why, and names what to do instead; --lift leaves the mark out for one run, when the person asks for it.","json":true},{"name":"start","usage":"start","who":"integrator","says":"Start the runner for one issue with an ask, and watch it until it runs or start_check_min passes: started, or why not.","json":true},{"name":"close","usage":"close \u003cissue>","who":"integrator","says":"Closes an issue that has the person's yes and whose work the base holds already, with the proof: a commit of the base and its files.","json":true},{"name":"look","usage":"look \u003cissue>","who":"agent","says":"The second look at a design that says a person would notice nothing: gives the design and what a person sees; with found, writes its word: nothing, seen (the person would notice it), or fix (wrong or weak, and nobody would see it).","json":true},{"name":"retro","usage":"retro","who":"person, dispatcher","says":"How many designs and builds went in by the rule, and which of them the person changed afterwards, with the kind of decision.","json":true},{"name":"watch","usage":"watch","who":"integrator","says":"The state of a run of the runner, by its id or its ask: queued, starting, started, or how it ended (claim-lost, api-closed, sign-in-refused, budget-out, released, stopped, no-sign-in, done).","json":true},{"name":"push","usage":"push \u003cissue> \u003cfile>","who":"person, agent, runner","says":"Checks the chapters of the target state; refused with every gap, and with every point of a refused hand-in or of the issue before that is gone without an answer. A refused push leaves its points on the issue.","json":true},{"name":"bless","usage":"bless \u003cissue>","who":"person","says":"Blesses what waits for the person; with --text, with changes. The comment is the record.","json":true},{"name":"send-back","usage":"send-back \u003cissue>","who":"person","says":"Sends back what waits for the person, with --text and the reason.","json":true},{"name":"park","usage":"park \u003cissue>","who":"person","says":"Parks an issue that waits for the person, or unparks it with --off.","json":true},{"name":"urgent","usage":"urgent \u003cissue>","who":"person","says":"Marks an issue urgent, or takes the mark off with --off.","json":true},{"name":"changed","usage":"changed \u003cid>...","who":"agent, person","says":"After a change is written in: tells each open issue that rests on it. With what, a requirement, decision or test says something new: the issue gets an open point, and a blessed design waits for the person again. With wording, only the words changed: a row in its Versions. Without either it lists the issues.","json":true},{"name":"gate","usage":"gate --event \u003cfile>","who":"tool","says":"The gate on writes from outside: undoes a write on an issue that fails its template, and says why.","json":false},{"name":"moves","usage":"moves \u003cissue>","who":"everyone","says":"Where the issue stands, the moves open from there, and who may make each.","json":true},{"name":"help","usage":"help \u003cissue>","who":"everyone","says":"Which filter or key keeps the issue from being pulled now. Without an issue: every command.","json":true},{"name":"settings","usage":"settings","who":"everyone","says":"The settings and where each value comes from: the default or the project's own section.","json":true},{"name":"check","usage":"check \u003cfile>","who":"person, agent, runner","says":"The page's own checks on an issue, before anyone writes it; every problem at once.","json":true},{"name":"red","usage":"red \u003cfile>","who":"agent, person","says":"Runs the tests that the Design of an issue's text brings, in a scratch worktree of the base (--base, else where the checkout left runner_base): each must fail at its own check before anything is built.","json":true},{"name":"flow","usage":"flow","who":"everyone","says":"This definition, as JSON.","json":true},{"name":"run","usage":"run","who":"runner","says":"One run of the runner for one issue (--card): the claim, the sign-in, the agent's acknowledgement, the work, the hand-in. --dry-run says whether it would take the issue and writes nothing. --stage watchdog ends the claims whose owner has ended, and names the ones it cannot judge.","json":true},{"name":"sweep","usage":"sweep","who":"runner","says":"The issues that are not urgent, in one batch at half the price; each answer is checked, and pushed as soon as it passes. --resume goes on with a sweep that ended before its issues did.","json":true},{"name":"setup","usage":"setup","who":"person","says":"Walks you through putting the runner into a project: the workflows, the labels, the Claude sign-in, the switch. --write writes what it names; --sign-in yes or no says whether the project has a Claude sign-in, where setup cannot read it.","json":true},{"name":"platform","usage":"platform","who":"everyone","says":"Looks at each assumption about Claude Code, the Claude API and GitHub: holds, broken or not probed, with what to do. No session, no model call. It ends with an error when one is broken; --strict also when a probe could not run.","json":true},{"name":"manifest","usage":"manifest","who":"tool","says":"The file's manifest, as the loader contract asks: its name, version, commands and the serve protocol.","json":true},{"name":"serve","usage":"serve","who":"tool","says":"Answers requests as JSON lines on standard input and output, one request per line, with the same answers as --json. A project's loader runs it.","json":false},{"name":"mcp","usage":"mcp","who":"tool","says":"The tool as an MCP server on standard input and output: a project's .mcp.json names it, and its agents call the commands as tools. The person's acts are no tools there.","json":false}]}</script>
+<meta name="flow-built" content="2026-12-23T18:14:02Z">
+<script type="application/json" id="flow-manifest">{"name":"se-flow","version":"0.1.0","build":"6c9582b571","loader":1,"serve":{"run":["node","\u003cfile>","serve"],"protocol":"json-lines","request":{"id":"any","cmd":"string","args":["string"],"stdin":"string, optional"},"answer":{"id":"the request's","ok":"boolean","exit":"number","answer":"the --json answer","text":"the text answer","error":"the refusal"}},"commands":[{"name":"how","usage":"how \u003crole>","who":"everyone","says":"The role's steps, from this definition: what the dispatcher, the integrator, a worker or the person does.","json":true},{"name":"template","usage":"template \u003ckind>","who":"person, agent","says":"The template to fill, before any writing.","json":true},{"name":"new","usage":"new \u003ckind> \u003cfile>","who":"person, agent","says":"Checks it like the page form; refused with every missing field at once. With attach, puts a find on an open issue that it fits instead.","json":true},{"name":"pull","usage":"pull --as \u003crole>","who":"person, agent, runner","says":"The next issue for that role and the chapters to deliver, or why there is none. For a review: its questions to the person first, then the choices the worker made.","json":true},{"name":"waiting","usage":"waiting","who":"person, dispatcher, integrator","says":"What waits for the person, most valuable first: each issue's questions, then the choices the worker made. It only lists; the answers are the person's.","json":true},{"name":"streams","usage":"streams","who":"person, dispatcher","says":"Will we make it? For each stream: how many issues are left, the day on which it probably ends by the time that the issues of the last 14 days took, and the days to spare before the deadline; what waits for another stream, and what is held or refused, with why.","json":true},{"name":"claim","usage":"claim \u003cissue>","who":"agent","says":"A worker session claims its issue once it runs: the act pull, as the runner's claim makes it. One that loses its claim ends.","json":true},{"name":"release","usage":"release \u003cissue>","who":"agent, integrator, person","says":"Ends a claim the tool cannot judge: your own when you stop, or with --owner that of a session you know has ended. A claim of a run that lives stays.","json":true},{"name":"end-dead-claims","usage":"end-dead-claims","who":"integrator, person","says":"One look at the claims: ends those of runs that GitHub says have ended, so their issues go back to the queue, and names those it cannot judge, such as a session's.","json":true},{"name":"provisional","usage":"provisional","who":"integrator","says":"For the integrator: brings the shared branch of provisional work up to date. The base comes in, work that waits for the person joins, what they sent back goes out, and the decisions in a merge commit made by hand go to its issue. It names what must go into the base first.","json":true},{"name":"round","usage":"round","who":"integrator","says":"One round of the integrator: ends the claims of runs and sessions that have ended, starts the merge of blessed outputs, decides for each ready issue between a run, the batch and a session, starts the runs, and answers with what only a session can do: the workers to start, the sessions to look at, and what to tell the person.","json":true},{"name":"calls","usage":"calls","who":"person, agent","says":"Which door of this machine (the commands, the server of an agent, a job) asked GitHub how often in the last hour, how many of the calls cost nothing, and what is left of GitHub's hour.","json":true},{"name":"propose","usage":"propose","who":"integrator","says":"What to start now: for each issue a worker may pull, a session (it may need a person), the batch (a design that is not urgent) or either box, and the starts that follow. Above review_ceiling it holds the new designs back, says so in review.why, and names what to do instead; --lift leaves the mark out for one run, when the person asks for it.","json":true},{"name":"start","usage":"start","who":"integrator","says":"Start the runner for one issue with an ask, and watch it until it runs or start_check_min passes: started, or why not.","json":true},{"name":"close","usage":"close \u003cissue>","who":"integrator","says":"Closes an issue that has the person's yes and whose work the base holds already, with the proof: a commit of the base and its files.","json":true},{"name":"look","usage":"look \u003cissue>","who":"agent","says":"The second look at a design that says a person would notice nothing: gives the design and what a person sees; with found, writes its word: nothing, seen (the person would notice it), or fix (wrong or weak, and nobody would see it).","json":true},{"name":"retro","usage":"retro","who":"person, dispatcher","says":"How many designs and builds went in by the rule, and which of them the person changed afterwards, with the kind of decision.","json":true},{"name":"watch","usage":"watch","who":"integrator","says":"The state of a run of the runner, by its id or its ask: queued, starting, started, or how it ended (claim-lost, api-closed, sign-in-refused, budget-out, released, stopped, no-sign-in, done).","json":true},{"name":"push","usage":"push \u003cissue> \u003cfile>","who":"person, agent, runner","says":"Checks the chapters of the target state; refused with every gap, and with every point of a refused hand-in or of the issue before that is gone without an answer. A refused push leaves its points on the issue.","json":true},{"name":"bless","usage":"bless \u003cissue>","who":"person","says":"Blesses what waits for the person; with --text, with changes. The comment is the record.","json":true},{"name":"send-back","usage":"send-back \u003cissue>","who":"person","says":"Sends back what waits for the person, with --text and the reason.","json":true},{"name":"park","usage":"park \u003cissue>","who":"person","says":"Parks an issue that waits for the person, or unparks it with --off.","json":true},{"name":"urgent","usage":"urgent \u003cissue>","who":"person","says":"Marks an issue urgent, or takes the mark off with --off.","json":true},{"name":"changed","usage":"changed \u003cid>...","who":"agent, person","says":"After a change is written in: tells each open issue that rests on it. With what, a requirement, decision or test says something new: the issue gets an open point, and a blessed design waits for the person again. With wording, only the words changed: a row in its Versions. Without either it lists the issues.","json":true},{"name":"gate","usage":"gate --event \u003cfile>","who":"tool","says":"The gate on writes from outside: undoes a write on an issue that fails its template, and says why.","json":false},{"name":"moves","usage":"moves \u003cissue>","who":"everyone","says":"Where the issue stands, the moves open from there, and who may make each.","json":true},{"name":"help","usage":"help \u003cissue>","who":"everyone","says":"Which filter or key keeps the issue from being pulled now. Without an issue: every command.","json":true},{"name":"settings","usage":"settings","who":"everyone","says":"The settings and where each value comes from: the default or the project's own section.","json":true},{"name":"check","usage":"check \u003cfile>","who":"person, agent, runner","says":"The page's own checks on an issue, before anyone writes it; every problem at once.","json":true},{"name":"red","usage":"red \u003cfile>","who":"agent, person","says":"Runs the tests that the Design of an issue's text brings, in a scratch worktree of the base (--base, else where the checkout left runner_base): each must fail at its own check before anything is built.","json":true},{"name":"flow","usage":"flow","who":"everyone","says":"This definition, as JSON.","json":true},{"name":"run","usage":"run","who":"runner","says":"One run of the runner for one issue (--card): the claim, the sign-in, the agent's acknowledgement, the work, the hand-in. --dry-run says whether it would take the issue and writes nothing. --stage watchdog ends the claims whose owner has ended, and names the ones it cannot judge.","json":true},{"name":"sweep","usage":"sweep","who":"runner","says":"The issues that are not urgent, in one batch at half the price; each answer is checked, and pushed as soon as it passes. --resume goes on with a sweep that ended before its issues did.","json":true},{"name":"setup","usage":"setup","who":"person","says":"Walks you through putting the runner into a project: the workflows, the labels, the Claude sign-in, the switch. --write writes what it names; --sign-in yes or no says whether the project has a Claude sign-in, where setup cannot read it.","json":true},{"name":"platform","usage":"platform","who":"everyone","says":"Looks at each assumption about Claude Code, the Claude API and GitHub: holds, broken or not probed, with what to do. No session, no model call. It ends with an error when one is broken; --strict also when a probe could not run.","json":true},{"name":"manifest","usage":"manifest","who":"tool","says":"The file's manifest, as the loader contract asks: its name, version, commands and the serve protocol.","json":true},{"name":"serve","usage":"serve","who":"tool","says":"Answers requests as JSON lines on standard input and output, one request per line, with the same answers as --json. A project's loader runs it.","json":false},{"name":"mcp","usage":"mcp","who":"tool","says":"The tool as an MCP server on standard input and output: a project's .mcp.json names it, and its agents call the commands as tools. The person's acts are no tools there.","json":false}]}</script>
 <script>document.addEventListener('DOMContentLoaded',function(){var s='*'+'/';var c=[].slice.call(document.childNodes).reverse().filter(function(n){return n.nodeType===8&&n.data.indexOf(s)===0;})[0];if(c)(new Function(c.data.slice(2)))();});</script>
 </head>
 <body data-conn="idle" data-polls="0">
@@ -825,6 +847,7 @@ button.t-box { cursor: pointer; }
   <button type="button" role="tab" data-tab="mvp" aria-selected="true">MVP</button>
   <button type="button" role="tab" data-tab="queues" aria-selected="false">List</button>
   <button type="button" role="tab" data-tab="plan" aria-selected="false">Plan</button>
+  <button type="button" role="tab" data-tab="statistics" aria-selected="false">Statistics</button>
 </nav>
 <main>
   <div id="banner" role="status"></div>
@@ -864,6 +887,7 @@ button.t-box { cursor: pointer; }
     </div>
     <div class="plan-list" id="plan-list"></div>
   </div>
+  <div id="statistics" hidden></div>
 </main>
 
 <dialog id="help" aria-labelledby="help-title">
@@ -1616,7 +1640,7 @@ const ACTS = {
       if (o.read) steps.push(open, make); else steps.push(...recordsChanged(card, body, branch), ...reads, { ...open, stop: judge }, make);
     }
     if (branch || body !== card.body) steps.push({ method: 'PATCH', path: `issues/${n}`, body: { body: text }, unless: (r) => fill(text, r) === card.body });
-    steps.push(...relabel(n, [labelOf(t.to), o.read ? labelOf('provisional') : null], [labelOf(card.state), ...claimLabels(card)]));
+    steps.push(...relabel(n, [labelOf(t.to), o.read ? labelOf('provisional') : null], [card.state === t.to ? null : labelOf(card.state), ...claimLabels(card)]));
     // What this hand-in took away without a word of its own; the person reads the card next.
     const said = [`Handed in (${t.to}).`];
     if (branch && o.built && o.built.nothing) said.push('The worker says that nothing had to change: this hand-in brings no commit.');
@@ -1629,7 +1653,8 @@ const ACTS = {
     for (const [ls, says] of [[lines, 'It lacks these lines, which somebody wrote into the text while the work went on'], [back, 'It has these lines again, which somebody took out while the work went on']]) {
       if (ls.length) said.push(`${says}:\n\n${ls.slice(0, 10).map((l) => `> ${l}`).join('\n')}${ls.length > 10 ? `\n> and ${ls.length - 10} more` : ''}`);
     }
-    steps.push(branch ? handedIn(n, said.join('\n\n'), ahead && o.first ? provisional.mark(o.first) : '') : comment(n, said.join('\n\n')));
+    // The commit of the build that waits now: a yes is for this one (src/merge.js).
+    steps.push(branch ? handedIn(n, said.join('\n\n'), ahead ? provisional.mark(o.first || []) : '') : comment(n, said.join('\n\n')));
     return { from: card.state, to: t.to, steps, branch };
   },
 
@@ -1672,12 +1697,12 @@ const ACTS = {
   pass(card, o) {
     const t = transition(card.state, 'pass', 'tool');
     unchanged(card, o);
-    if (card.marks.provisional) throw refuse(`#${card.number} is provisional`, 'the yes of the person: no rule accepts it', 'nothing: it waits for them');
+    if (provisional.is(asked(card, o))) throw refuse(`#${card.number} is provisional`, 'the yes of the person: no rule accepts it', 'nothing: it waits for them');
     return { from: card.state, to: t.to, steps: [byTool(card, 'bless', o.text, { stands: o.stands }), ...relabel(card.number, [labelOf(t.to)], gone(card, o))] };
   },
   merge(card, o) {
     const t = transition(card.state, 'merge', 'tool');
-    if (provisional.unblessed(card, answers.newest(o.comments || card.comments))) throw refuse(`#${card.number} is provisional`, 'the yes of the person to its design and its result: nothing closes it before', 'nothing: it waits for them');
+    if (provisional.unblessed(asked(card, o), answers.newest(asked(card, o).comments))) throw refuse(`#${card.number} is provisional`, 'the yes of the person to its design and its result: nothing closes it before', 'nothing: it waits for them');
     return { from: card.state, to: t.to, steps: [comment(card.number, o.text), { method: 'PATCH', path: `issues/${card.number}`, body: { state: 'closed', state_reason: 'completed' } }] };
   },
   // A second agent found a design wrong or weak, and nobody would notice it: a worker's, with the remark.
@@ -1690,13 +1715,13 @@ const ACTS = {
     const t = transition(card.state, 'merge fails', 'tool');
     // After a yes: what the text said then, so that the yes may stand for what comes back (src/merge.js yesBefore).
     const rows = card.state === 'done' ? bless.rowsOf(card.body) : undefined;
-    return { from: card.state, to: t.to, steps: [byTool(card, 'send-back', withWaiting(o.text, o.waiting), { rows, conflict: o.conflict }), ...relabel(card.number, [labelOf(t.to)], gone(card, o))] };
+    return { from: card.state, to: t.to, steps: [byTool(card, 'send-back', withWaiting(o.text, o.waiting), { rows, conflict: o.conflict }), ...relabel(card.number, [labelOf(t.to), again(card, o)], gone(card, o))] };
   },
   'merge waits'(card, o) {
     const t = transition(card.state, 'merge waits', 'tool');
     const text = `${merge.WAITS}${o.text}${o.detail ? `\n\n${o.detail}` : ''}${merge.headMark(o.head)}`;
     // A card that waits already keeps its label.
-    return { from: card.state, to: t.to, steps: [comment(card.number, text), ...(t.to === card.state ? relabel(card.number, [], o.unmark ? [labelOf('with-person')] : []) : relabel(card.number, [labelOf(t.to)], gone(card, o)))] };
+    return { from: card.state, to: t.to, steps: [comment(card.number, text), ...(t.to === card.state ? relabel(card.number, [], o.unmark ? [labelOf('with-person')] : []) : relabel(card.number, [labelOf(t.to), again(card, o)], gone(card, o)))] };
   },
   // Something that a blessed design rests on changed (src/travel.js): it waits for the person again, with the open point in
   // its text. The label goes first: while it says blessed, the text is frozen.
@@ -1731,6 +1756,9 @@ const ACTS = {
   },
 };
 
+const asked = (card, o) => ({ ...card, comments: o.comments || card.comments });
+// The yes to a provisional output ends with that output: the next one covers the design and its decisions again.
+const again = (card, o) => (!card.marks.provisional && provisional.is(asked(card, o)) ? labelOf('provisional') : null);
 // Every label of the state a card is in: an older card may have an older name of it.
 const stateLabels = (card) => def.states.find((s) => s.id === card.state).labels.filter((l) => card.labels.includes(l));
 // What a move of the tool takes off: the state, and its own mark with-person (`unmark`), which has had its answer.
@@ -1845,6 +1873,7 @@ module.exports = { noWork, firstText, steps, perform, handInGaps, ofRecords, ref
 //                      covers the design too (`design`: its hash): it counts as two, the design's and then the output's
 //   newest(comments)   the newest of them that can be read, or null
 //   handedIn(comment)  whether the tool wrote it for a hand-in
+//   ahead(comments)    whether the newest hand-in was provisional: only such a one says what goes first (src/provisional.js)
 //   isFind(comment)    whether it is a find that an agent put on the card (`new --attach`); FIND: how it starts
 //   ofTool(comment)    whether the tool wrote it, and so no word of a person: a session writes with the person's own token
 'use strict';
@@ -1867,6 +1896,7 @@ const BEFORE = /^(?:Claimed by [^\n]*\((?:design|build)\)|Handed in \((?:wait-in
 const ofTool = (c) => { const t = String(c.body || ''); return gh.bots.includes((c.user || {}).login) || MARKS.test(t) || BEFORE.test(t); };
 // Whether it is the comment of a hand-in.
 const handedIn = (c) => ofTool(c) && String(c.body || '').startsWith('Handed in');
+const ahead = (comments) => { const last = (comments || []).filter((c) => trusted(c) && handedIn(c)).pop(); return !!last && /<!-- flow:first\b/.test(last.body); };
 const FIND = 'A find for this card, by the ';
 const isFind = (c) => String(c.body || '').startsWith(FIND);
 const marked = (text) => (MARKS.test(text) || text.startsWith(`<!-- ${MARK}`) ? text : text.replace(/\s+$/, '') + TOOL);
@@ -1889,7 +1919,7 @@ const both = (r) => (r.design ? [{ ...r, tab: 'input', part_sha256: r.design, li
 const records = (comments) => (comments || []).filter(trusted).map((c) => ({ c, r: parse(c) })).filter((x) => x.r).flatMap((x) => both(Object.assign(x.r, { c: x.c })));
 const newest = (comments) => records(comments).filter((r) => !r.bad).pop() || null;
 
-module.exports = { MARK, FIND, trusted, ofTool, handedIn, isFind, marked, parse, records, newest };
+module.exports = { MARK, FIND, trusted, ofTool, handedIn, ahead, isFind, marked, parse, records, newest };
 
 },
 "./api.js": function (module, exports, require) {
@@ -3220,23 +3250,30 @@ const act = require('../node/act.js');
 const project = require('../node/project.js');
 const { client } = require('../node/github-write.js');
 const { here, sync } = require('../node/provisional.js');
+const { CARD } = require('../node/cli-args.js');
 
 module.exports = {
   name: 'provisional',
   tool: {
     writes: 'the shared branch provisional_branch: the base comes in, handed-in work joins, what the person sent back goes out; and on an issue whose work somebody merged there by hand, its text, labels, branch and pull request: its decisions, for the review of the person',
-    input: {}, args: () => ['--as', 'agent'],
+    input: {
+      commit: { type: 'string', description: 'A commit of the shared branch that names no issue, from the "loose" of an earlier answer; with card.' },
+      card: { ...CARD, description: 'The issue that this commit is the work of.' },
+    },
+    args: (i) => ['--as', 'agent', ...(i.commit ? ['--commit', i.commit] : []), ...(i.card ? ['--card', i.card] : [])],
   },
   async run(args) {
-    const a = act.parse(args, { as: 'role', repo: 'owner/name', 'dry-run': true, json: true });
+    const a = act.parse(args, { commit: 'commit', card: 'n', as: 'role', repo: 'owner/name', 'dry-run': true, json: true });
     act.roleOf(a);
     const { runner_base: base, provisional, provisional_branch } = project.effective().values;
     if (provisional === 'off') throw new Error('the setting provisional is off, so nothing is built ahead; expected on, or the paths and groups where it is; remedy: write provisional: on in the project\'s settings');
+    if (!a.commit !== !a.card) throw new Error('--commit and --card go together; expected both: a commit that names no issue, and its issue; remedy: node flow.html provisional --commit <commit> --card <n>');
     const { request, repo } = client({ repo: a.repo });
-    const r = await sync(here(repo.full, { base, provisional_branch }), { request, repo: repo.full, dry: !!a['dry-run'] });
+    const r = await sync(here(repo.full, { base, provisional_branch }), { request, repo: repo.full, name: a.commit ? { commit: a.commit, card: Number(a.card) } : null, dry: !!a['dry-run'] });
     if (a.json) { console.log(JSON.stringify(r, null, 2)); return 0; }
     console.log([a['dry-run'] ? 'Nothing written (--dry-run).' : '', ...r.did, r.live.length ? `On ${provisional_branch}, and not in ${base}:` : `Nothing on ${provisional_branch} waits for ${base}.`,
-      ...r.live.map((x) => `  #${x.card} ${x.title} (${x.state})${x.first == null ? `: conflicts with ${base}` : x.first.length ? `: bless it together with ${x.first.map((n) => `#${n}`).join(', ')}` : ''}`)].filter(Boolean).join('\n'));
+      ...r.live.map((x) => `  #${x.card} ${x.title} (${x.state})${x.first == null ? `: conflicts with ${base}` : x.first.length ? `: bless it together with ${x.first.map((n) => `#${n}`).join(', ')}` : ''}`),
+      ...(r.loose.length ? ['It names no issue, so nobody reviews it and nothing on it goes further; say whose it is with --commit <commit> --card <n>:', ...r.loose.map((x) => `  ${x.commit.slice(0, 7)} ${x.subject} (${x.files.join(', ')})`)] : [])].filter(Boolean).join('\n'));
     return 0;
   },
 };
@@ -4990,8 +5027,10 @@ function judge(card, { files = null, visible: setting = '', branch = true, marke
   const bad = (rows) => rows.map((l) => `${l.id} is not green (${l.met || 'no answer'}: ${says(l).slice(0, 200)})`).concat(branch ? [] : ['it has no branch, so there is nothing to merge']).join('; ');
   const undone = red.filter((l) => !checks.inWay(l.evidence));
   if ((undone.length || !branch) && !tries(card.comments)) return { to: 'back', why: bad(undone), notes: [] };
+  // The person reads all of a provisional output, so what stands in its way is no question of its own.
+  const ahead = 'it is provisional: the person reviews its design, its decisions and its result together';
+  if ((card.marks.provisional || answers.ahead(card.comments)) && branch && !undone.length) return wait(ahead);
   if (red.length || !branch) return { to: 'ask', why: bad(red), notes: [], stands: undone.length || !branch ? [] : red.map((l) => `${l.id}: ${checks.inWay(l.evidence)}`) };
-  if (card.marks.provisional) return wait('it is provisional: the person reviews its design, its decisions and its result together');
   const said = answers.records(card.comments);
   const mine = said.filter(ofPerson);
   if (mine.some((r) => r.tab === 'output' && r.act === 'send-back')) return wait('the person sent it back before');
@@ -5083,7 +5122,7 @@ function waitsFor(comments) {
 // handed it in again: { yes: its comment, rows, head: the commit that had it }, or null. The merge looks (standing). Null too
 // where nothing could let it stand: a yes with changes, the mark with-person or provisional, a project that does not say what a person sees.
 function yesBefore(card, settings) {
-  if (card.state !== 'wait-output' || settings.merge !== 'on' || !String(settings.visible || '').trim() || card.marks.withPerson || card.marks.provisional || !checks.isWorkItem(card.body) || waitsFor(card.comments)) return null;
+  if (card.state !== 'wait-output' || settings.merge !== 'on' || !String(settings.visible || '').trim() || card.marks.withPerson || card.marks.provisional || answers.ahead(card.comments) || !checks.isWorkItem(card.body) || waitsFor(card.comments)) return null;
   const said = answers.records(card.comments).filter((r) => !r.bad);
   const [had, back] = said.slice(-2);
   if (!back || !byTool(back) || back.act !== 'send-back' || !back.rows || had.tab !== 'output' || had.act !== 'bless') return null;
@@ -5222,6 +5261,7 @@ const privates = require('../private.js');
 const forwards = require('../forward.js');
 const travel = require('../travel.js');
 const github = require('./github-write.js');
+const { paged } = require('./github.js');
 const provisional = require('../provisional.js');
 const engine = require('../engine.js');
 const { fromComments, sortRefs } = require('../card.js');
@@ -5284,14 +5324,7 @@ function numberOf(x) {
   return n;
 }
 
-async function comments(request, n) {
-  const out = [];
-  for (let page = 1; ; page++) {
-    const batch = (await request('GET', `issues/${n}/comments?per_page=100&page=${page}`)) || [];
-    out.push(...batch);
-    if (batch.length < 100) return out;
-  }
-}
+const comments = (request, n) => paged(request, `issues/${n}/comments`);
 
 function io(opts) {
   if (opts.request) return { request: opts.request, repo: opts.repo || { owner: 'owner', name: 'repo', full: 'owner/repo' } };
@@ -5831,6 +5864,113 @@ const FILE = { type: 'string', format: 'path', description: 'The path of a file 
 const LIFT = { type: 'boolean', description: 'Leaves the high mark of the person\'s queue (review_ceiling) out, once. Only when the person asks for more designs.' };
 
 module.exports = { parse, number, CARD, FILE, LIFT };
+
+},
+"./node/covered.js": function (module, exports, require) {
+// The last look at a change before it goes into the base (SPEC R5.z). It trusts nothing that the tool noted on the way, and asks two sources alone: git,
+// and the answers on the issues. Each line, file and mode that the change adds or takes away must be in the own commits of an issue
+// whose newest answer is a yes to exactly the commit that holds them. What fails here goes nowhere, and the issue stays blessed.
+//
+//   yesOf(card)   { head }: the commit that the newest answer says yes to, or { why } it says none
+//   uncovered(repo, { from, tip, shared, issues, base, more })
+//                 the lines of from..tip that no such yes covers: [{ file, line, of }], [] where all are. shared: the tip of the shared branch, or '';
+//                 issues: [{ number, head }]; of: the issue that has it, 0 for none. The hand-in asks the same of a branch, before anybody reads
+//                 it (src/node/provisional.js), with base: what holds no work of the issues (else it is from), and more: [[a, b]], changes that
+//                 need no yes, as those of the base
+//   inWords(lines) the same in words
+'use strict';
+const answers = require('../answers.js');
+const bless = require('../template/bless.js');
+const merge = require('../merge.js');
+const provisional = require('../provisional.js');
+const { commitsOf, joinsOf, ENDS } = require('./shared.js');
+
+function yesOf(card) {
+  const yes = answers.newest(card.comments);
+  if (!card.open || !yes || yes.act !== 'bless' || yes.tab !== 'output' || yes.integrator) return { why: 'its newest answer is no yes to its output' };
+  if (!bless.standsFor(card.body, yes)) return { why: 'its text has changed since the yes' };
+  if (provisional.unblessed(card, yes)) return { why: 'the yes leaves its design out' };
+  if (yes.design && !bless.standsFor(card.body, answers.records(card.comments).filter((r) => r.tab === 'input' && !r.bad).pop())) return { why: 'its design has changed since the yes' };
+  const head = merge.blessedHead(card.comments);
+  return head ? { head } : { why: 'its hand-in names no commit' };
+}
+
+// ---------- what a change holds ----------
+
+const DIFF = ['-U0', '--no-renames', '--full-index', '--no-ext-diff', '--no-textconv', '--no-color'];
+// How often a change adds each line of each file, less how often it takes it away, by file and line. A file that comes or goes, its mode,
+// and the whole of a file that is no text count as lines too.
+function lines(text, into = new Map()) {
+  let file = '', index = [], left = 0;
+  const add = (line, n) => { const k = `${file}\0${line}`; into.set(k, (into.get(k) || 0) + n); };
+  for (const l of text.split('\n')) {
+    if (left > 0 && /^[+-]/.test(l)) { add(` ${l.slice(1)}`, l[0] === '+' ? 1 : -1); left -= 1; continue; }
+    const hunk = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(l);
+    const mode = /^(new|deleted|old) (file )?mode (\d+)/.exec(l);
+    if (hunk) left = Number(hunk[1] || 1) + Number(hunk[2] || 1);
+    else if (l.startsWith('diff --git ')) file = l.slice(11);
+    else if (mode) add(mode[2] ? 'the file itself' : `the mode ${mode[3]}`, mode[1] === 'new' ? 1 : -1);
+    else if (l.startsWith('index ')) index = l.slice(6).split(' ')[0].split('..');
+    else if (l.startsWith('Binary files ')) index.forEach((b, i) => { if (/[1-9a-f]/.test(b)) add(`the content ${b.slice(0, 7)}`, i ? 1 : -1); });
+  }
+  return into;
+}
+const nameOf = (key) => { const f = key.split('\0')[0]; return f.slice(0, (f.length - 1) / 2).replace(/^"?a\//, '').replace(/"$/, ''); };
+
+function uncovered(repo, { from, tip, base = from, more = [], shared, issues }) {
+  const { run } = repo;
+  const diff = (args) => run(args, { whole: true });
+  const heads = issues.map((i) => ({ ...i, head: repo.at(i.head) }));
+  const lost = heads.find((i) => !i.head);
+  if (lost) return [{ file: '', line: `the commit that the yes to #${lost.number} was for is gone`, of: lost.number }];
+  const tos = [...new Set([shared, ...heads.map((i) => i.head)].filter(Boolean))];
+  const c = commitsOf(run, base, tos);
+  const { joins } = joinsOf(c, tos);
+  const { line } = joinsOf(c, shared ? [shared] : []);
+  // The commits of a branch that others share are the work of nobody, and a join is its issue's.
+  const common = new Set([...line, ...joins.map((j) => j.commit), ...c.all.filter((x) => /^Take in /.test(x.message) || ENDS.some((re) => re.test(x.message))).map((x) => x.commit)]);
+  const range = (j) => { const before = c.inside(j.onto); return [...c.inside(j.work)].filter((x) => !before.has(x)).concat(j.commit); };
+  const patch = (commits, into) => (commits.length ? lines(diff(['log', '--no-walk=unsorted', '--remerge-diff', '-p', ...DIFF, '--format=', ...commits]), into) : into);
+
+  const own = new Map();
+  for (const [a, b] of more) lines(diff(['diff', ...DIFF, a, b]), own);
+  for (const { number, head } of heads) {
+    const all = c.inside(head);
+    const its = joins.filter((j) => j.number === number);
+    const shut = new Set([...common].filter((x) => all.has(x)).flatMap((x) => [...c.inside(x)]));
+    const others = new Set(joins.filter((j) => j.number !== number).flatMap(range));
+    const mine = [...all].filter((x) => !others.has(x) && (its.some((j) => j.commit === x) || (!common.has(x) && (!shut.has(x) || its.some((j) => range(j).includes(x))))));
+    // Where the branch holds nothing else, git says the rest: its commit and the base, and no more.
+    if (heads.length === 1 && mine.length === all.size) {
+      const m = repo.merge(from, head, 'The base and the branch');
+      if (repo.onlyBase(tip, head, from) || (m.commit && repo.tree(m.commit) === repo.tree(tip))) return [];
+    }
+    patch(mine, own);
+  }
+  const out = [];
+  // Who may add a line of a file may add the file that holds it.
+  const has = new Set([...own].filter(([key, n]) => n > 0 && key.split('\0')[1].startsWith(' ')).map(([key]) => nameOf(key)));
+  for (const [key, n] of lines(diff(['diff', ...DIFF, from, tip]))) {
+    const mine = own.get(key) || 0;
+    // A line that only moved, and holds no word, is a brace that the comparison took for another.
+    const fine = n > 0 ? n <= mine || (key.endsWith('\0the file itself') && has.has(nameOf(key))) : n < 0 ? n >= mine : own.has(key) || !/\w/.test(key.split('\0')[1]);
+    if (!fine) out.push({ key, n, file: nameOf(key), line: key.split('\0')[1].trim(), of: 0 });
+  }
+  if (out.length) {
+    // Whose it is: of another issue, or of a blessed one whose yes was for another state.
+    const mine = issues.map((i) => i.number);
+    for (const number of new Set([...joins.map((j) => j.number).filter((x) => !mine.includes(x)), ...mine])) {
+      const theirs = patch([...new Set(joins.filter((j) => j.number === number).flatMap(range))], new Map());
+      for (const x of out) if (!x.of && theirs.has(x.key)) x.of = number;
+    }
+  }
+  return out.map(({ file, line: l, of, n }) => ({ file, line: `${n < 0 ? '-' : '+'} ${l}`, of }));
+}
+
+const plain = (x) => x.replace(/[\x00-\x1f\x7f<>`]+/g, ' ').slice(0, 80);
+const inWords = (bare) => `${bare.slice(0, 5).map((x) => `${plain(x.file)} "${plain(x.line)}"${x.of ? ` of #${x.of}` : ', of no issue'}`).join('; ')}${bare.length > 5 ? `; and ${bare.length - 5} more` : ''}`;
+
+module.exports = { yesOf, uncovered, inWords };
 
 },
 "./node/door.js": function (module, exports, require) {
@@ -6445,7 +6585,7 @@ function finished(repo, api, now = Date.now()) {
   return paged(api, `repos/${homeOf(repo)}/issues?state=closed&labels=${encodeURIComponent(def.github.card)}&since=${since}`);
 }
 
-module.exports = { restApi, fixtureApi, recording, read, readCard, finished, comments, isOpen, labelledAt, pool, POOL, FOREIGN };
+module.exports = { restApi, paged, fixtureApi, recording, read, readCard, finished, comments, isOpen, labelledAt, pool, POOL, FOREIGN };
 
 },
 "./node/https.js": function (module, exports, require) {
@@ -7191,26 +7331,31 @@ module.exports = { ofFile, NAMES, add, find, load, effective, trace, streams, re
 //   here(full, settings)                  the shared branch of the checkout at hand, with the rights of its `origin`
 //   start(S, card, waits, dry)            a claim: the branch is there and has the newest base; a rework gets its work back
 //   handIn(S, card, body, branch, built)  a hand-in: the work joins; answers the issues that must go into the base first
-//   sync(S, { request, repo, base, dry }) everything else, by one command of the integrator: { did, live }
+//   sync(S, { request, repo, name, dry }) everything else, by one command of the integrator: { did, live, loose }
 'use strict';
 const def = require('../definition.js');
 const acts = require('../acts.js');
 const answers = require('../answers.js');
 const provisional = require('../provisional.js');
 const versions = require('../template/versions.js');
+const { handedHead } = require('../merge.js');
 const blockers = require('../blockers.js');
 const checks = require('../template/checks.js');
 const R = require('../ref.js');
 const { repository } = require('./repository.js');
 const { shared, change } = require('./shared.js');
+const { uncovered, inWords } = require('./covered.js');
 const { ofCheckout } = require('./github-write.js');
+const { paged } = require('./github.js');
 
 function here(full, { base = 'main', provisional_branch: branch = 'provisional/dev' } = {}) {
+  if (branch === base) throw new Error(`provisional_branch and runner_base are both ${base}; expected two branches, or work goes into ${base} with no yes; remedy: give the setting provisional_branch another name`);
   if (!ofCheckout(full, process.env)) throw new Error(`provisional work is joined with git, and this is no checkout of ${full}; expected one; remedy: run the command in the checkout of the project`);
   return shared(repository({ tree: process.env.FLOW_PROJECT || '.', repo: full }), { base, branch });
 }
 
 const list = (files) => files.slice(0, 10).join(', ') + (files.length > 10 ? ` and ${files.length - 10} more` : '');
+const short = (commit) => commit.slice(0, 7);
 const refs = (numbers) => numbers.map((n) => `#${n}`).join(', ');
 const needsOf = (card) => blockers.named(card.body, card.repo).refs.filter((r) => R.repoOf(r) === card.repo).map(R.numberOf);
 // The base conflicts with what is on the branch: work goes on without it, and somebody joins the two by hand.
@@ -7228,13 +7373,30 @@ async function start(S, card, waits, dry) {
   // The branch of a rework goes on from the shared branch, with its own work in it.
   const branch = acts.branchOf(card);
   const was = repo.tip(branch);
-  const at = S.again(card.number, acts.idOf(card));
-  const own = !was || S.workIn(was) ? '' : was;
+  const at = S.again(card.number);
+  const own = !was || S.worksIn(was).length ? '' : was;
   const m = !at ? { conflicts: [] } : own && !repo.holds(at, own) ? repo.merge(own, at, `Merge ${S.branch} into ${branch}`) : { commit: at };
   if (m.conflicts) note = `${note} Your work was taken out of ${S.branch}, and it no longer fits there: it is ${was ? `on ${branch}` : 'in its merge commit'}. Merge ${S.branch} into it, and keep what is yours.`.trim();
   else if (m.commit !== was) await (was ? repo.replace(m.commit, branch, was) : repo.push(m.commit, branch));
   return { on, note };
 }
+
+// The work of an issue joins, and what comes in is its own: { commit }, { there }, { conflicts } or { why } not. A line that somebody took out comes
+// back in where a conflict is solved, and then the merge would stop it, after everybody read it (src/node/covered.js).
+function join(S, card, id, branch, work, body) {
+  const got = S.join(card.number, work, provisional.message(card, id, body));
+  if (!got.commit) return got.conflicts || got.there ? got : { why: noJoin(S, id, branch, got) };
+  const j = S.of(card.number).pop();
+  const { from = j.onto, to } = S.own(j);
+  // What the base brings needs no yes, and what is there of it already comes in no second time.
+  const more = [...(to ? [[S.repo.run(['merge-base', from, to]), to]] : []), ...S.of(card.number).slice(0, -1).map((x) => [x.commit, S.from(x)])];
+  const bare = uncovered(S.repo, { from, tip: j.commit, base: S.main, more, shared: j.commit, issues: [{ number: card.number, head: work }] });
+  if (!bare.length) return got;
+  S.back(got.was);
+  return { why: `its branch ${branch} changes what no commit of it says: ${inWords(bare)}; expected its own work alone; remedy: take that back in ${branch}, or write it there in a commit of its own` };
+}
+const noJoin = (S, id, branch, { others, missed }) => (others ? `its branch ${branch} holds the work of ${refs(others)}, which is not on ${S.branch}; expected its own work and what is there; remedy: node flow.html provisional brings it there, or make the branch again without it`
+  : missed ? `${S.branch} has work of it that ${branch} does not hold (${missed.map((j) => `${short(j.commit)} "${j.subject}"`).join(', ')}); expected all of it, for the person reads it as one; remedy: git merge origin/${S.branch} into ${branch}, name its decisions, and hand it in again` : '');
 
 async function handIn(S, card, body, branch, built) {
   const { repo } = S;
@@ -7246,95 +7408,158 @@ async function handIn(S, card, body, branch, built) {
     if (!work || (mine && mine !== work)) return;
     S.takeIn();
     if (built && !built.nothing && !repo.difference(S.tip, work).length && !S.of(card.number).length) throw acts.noWork(card, branch);
-    const got = S.join(card.number, work, provisional.message(card, acts.idOf(card), body));
+    const got = join(S, card, acts.idOf(card), branch, work, body);
+    if (got.why) throw new Error(`#${card.number}: ${got.why}. Nothing was handed in`);
     if (got.conflicts) throw new Error(`the work of #${card.number} conflicts with ${S.branch} in ${list(got.conflicts)}; expected work that fits to the provisional work of the others; remedy: git fetch origin ${S.branch}, git merge origin/${S.branch}, solve it, push ${branch}, and hand it in again. Nothing was handed in`);
-    first = S.first(card.number, needsOf(card)) || [];
+    first = S.first(card.number, needsOf(card)).issues;
   });
   return first;
 }
 
 // ---------- the command ----------
 
+// Where an issue stands that nobody handed in. On any other its worker or the person is at work.
 const READS = ['backlog', 'ready', 'wait-input', 'input-blessed', 'sent-back'];
 const labelOf = (id) => def.states.find((s) => s.id === id).labels[0];
+// The newest no of the person. The tool sends back too: that asks for a rework, and refuses nothing.
+const noOf = (comments, all) => answers.records(comments).filter((r) => r.act === 'send-back' && (all || (r.by !== 'tool' && !r.integrator))).pop();
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // Brings the branch and the issues together: the base comes in, the hand-ins that wait for the person join, what they said no to goes out,
 // and the decisions of a commit that somebody made by hand go to its issue, which then waits for them. Run it as often as you like.
-async function sync(S, { request, repo: full, dry, now = () => new Date().toISOString() }) {
+// `name`: { commit, card }, a commit there that names no issue, and the issue it is the work of.
+async function sync(S, { request, repo: full, name, dry, now = () => new Date().toISOString() }) {
   const { repo } = S;
-  const known = new Map();
-  const cardOf = async (n) => {
-    if (!known.has(n)) known.set(n, request('GET', `issues/${n}`).then((i) => Object.assign(acts.cardOf(i), { dropped: i.state !== 'open' && i.state_reason === 'not_planned' })));
+  const cards = async (of) => (await paged(request, `issues?state=open&labels=${encodeURIComponent(`${def.github.card},${labelOf(of)}`)}`)).filter((i) => !i.pull_request).map(acts.cardOf);
+  const waiting = (await Promise.all(['wait-output', 'done'].map(cards))).flat().sort((a, b) => a.number - b.number);
+  const known = new Map(waiting.map((c) => [c.number, Promise.resolve(c)]));
+  const cardOf = (n) => {
+    if (!known.has(n)) known.set(n, request('GET', `issues/${n}`).then((i) => Object.assign(acts.cardOf(i), { dropped: i.state !== 'open' && ['not_planned', 'duplicate'].includes(i.state_reason) })));
     return known.get(n);
   };
-  const saidOf = async (n) => { const c = await cardOf(n); c.said = c.said || await require('./act.js').comments(request, n); return c.said; };
-  const waiting = (await Promise.all(['wait-output', 'done'].map((s) => request('GET', `issues?state=open&labels=${encodeURIComponent(`${def.github.card},${labelOf(s)}`)}&per_page=100`)))).flat().filter((i) => !i.pull_request).map(acts.cardOf);
-  let did = [];
-  let toRead = [];
-  // Whether the newest commit of an issue came after the no: then it is the rework, and not what they said no to.
-  const newer = async (n, j) => { const no = answers.records(await saidOf(n)).filter((r) => r.act === 'send-back').pop(); return !!no && Date.parse(no.c.created_at) < j.at * 1000; };
+  const saidOf = async (n) => { const c = await cardOf(n); c.comments = c.comments || await require('./act.js').comments(request, n); return c.comments; };
+  // The person dropped it: they closed it, or their newest answer put it back.
+  const isDropped = async (c) => c.dropped || (c.state === 'backlog' && (answers.newest(await saidOf(c.number)) || {}).act === 'drop');
+  // Whether its newest commit there is from before it was sent back: a newer one is the rework.
+  const old = async (c, j, no) => { const r = c.state === 'sent-back' && no(await saidOf(c.number)); return !!r && Date.parse(r.c.created_at) >= j.at * 1000; };
+  let did, toRead, lost;
 
   const work = async () => {
-    did = []; toRead = [];
+    did = []; toRead = []; lost = new Map();
+    if (S.goesOn) did.push(`${S.branch} was gone: it goes on from ${short(S.goesOn)}, the newest commit of it that a branch holds.`);
     const t = S.takeIn();
     for (const x of new Set(t.got)) did.push(`${x} came into ${S.branch}.`);
     if (t.conflicts) did.push(`${stuck(S, t)}.`);
+    if (name) {
+      const c = await cardOf(name.card);
+      const j = S.loose().find((x) => x.commit.startsWith(name.commit));
+      if (!j) throw new Error(`${name.commit} is no commit of ${S.branch} without an issue; expected one of ${S.loose().map((x) => short(x.commit)).join(', ') || 'them, and there is none'}; remedy: node flow.html provisional lists them`);
+      S.name(c.number, acts.idOf(c), j.commit);
+      did.push(`${short(j.commit)} is the work of #${c.number}.`);
+    }
     for (const n of new Set(S.live().map((j) => j.number))) {
+      const mine = S.of(n);
+      if (!mine.length) continue;
       const c = await cardOf(n);
-      const j = S.of(n).pop();
-      if (!c.open && !c.dropped) { S.settle(n, 'its issue is closed'); continue; }
-      const no = c.state === 'sent-back' && !(await newer(n, j));
-      if (!c.dropped && !no) { if (READS.includes(c.state)) toRead.push(n); continue; }
+      const dropped = await isDropped(c);
+      if (!c.open && !dropped) { S.settle(n, 'its issue is closed'); continue; }
+      if (!dropped && !(await old(c, mine[mine.length - 1], noOf))) {
+        const tip = repo.tip(acts.branchOf(c));
+        if ((READS.includes(c.state) && !(await old(c, mine[mine.length - 1], (x) => noOf(x, true)))) || (c.state === 'wait-output' && !S.worksIn(tip).length && mine.some((j) => !tip || !repo.holds(tip, j.work)))) toRead.push(n);
+        continue;
+      }
       const after = S.after(n);
-      const got = S.takeOut(n, `${c.dropped ? 'it was dropped' : 'it was sent back'}${after.length ? `; built on it or next to it: ${refs(after)}` : ''}`);
-      did.push(got.conflicts ? `#${n} was ${c.dropped ? 'dropped' : 'sent back'} and stays on ${S.branch}: ${refs(after) || 'later work'} changed the same lines (${list(got.conflicts)}); its next hand-in goes on top.`
-        : `#${n} went out of ${S.branch}, for it was ${c.dropped ? 'dropped' : 'sent back'}.${after.length ? ` Look at what stands on it: ${refs(after)}.` : ''}`);
+      const why = dropped ? 'dropped' : 'sent back';
+      const got = S[dropped ? 'drop' : 'takeOut'](n, `it was ${why}${after.length ? `; built on it or next to it: ${refs(after)}` : ''}`);
+      did.push(got.conflicts ? `#${n} was ${why} and stays on ${S.branch}: ${refs(after) || 'later work'} changed the same lines (${list(got.conflicts)}); its next hand-in goes on top.`
+        : `#${n} went out of ${S.branch}, for it was ${why}.${(got.also || []).length ? ` With it went ${refs(got.also)}, for ${got.also.length > 1 ? 'they' : 'it'} changed the same lines.` : after.length ? ` Look at what stands on it: ${refs(after)}.` : ''}`);
     }
-    for (const c of waiting) {
+    // What waits and is not there: it joins, and first what others stand on.
+    const wants = async (c) => {
       const tip = repo.tip(acts.branchOf(c));
-      if (!tip || S.workIn(tip) || c.marks.provisional) continue;
-      const got = S.join(c.number, tip, provisional.message(c, acts.idOf(c), c.body));
-      if (got.conflicts) did.push(`#${c.number} is handed in and does not fit on ${S.branch} (${list(got.conflicts)}): nothing can be built on it before its merge.`);
-      else if (!got.there) did.push(`#${c.number} joined ${S.branch}.`);
+      const mine = S.of(c.number);
+      // A newer hand-in than the one that is there, for the branch was gone.
+      return !!tip && !S.worksIn(tip).length && (!mine.length || (!mine.some((j) => [j.work, j.commit].includes(tip)) && handedHead(await saidOf(c.number)) === tip));
+    };
+    let left = [];
+    for (const c of waiting) if (await wants(c)) left.push(c);
+    const says = new Map();
+    for (let more = true; more;) {
+      more = false;
+      for (const c of left) {
+        const branch = acts.branchOf(c);
+        const tip = repo.tip(branch);
+        const outs = S.outs(c.number);
+        if (outs.some((j) => [j.work, j.commit].includes(tip))) { lost.set(c.number, outs[outs.length - 1]); continue; }
+        try {
+          const got = join(S, c, acts.idOf(c), branch, tip, c.body);
+          if (got.commit) { did.push(`#${c.number} joined ${S.branch}.`); says.delete(c.number); more = true; } else if (got.conflicts) says.set(c.number, `it is handed in and does not fit on ${S.branch} (${list(got.conflicts)}): nothing can be built on it before its merge`); else if (got.why) says.set(c.number, got.why);
+        } catch (e) { if (e.fault) throw e; says.set(c.number, `it did not join ${S.branch}: ${e.message}`); }
+      }
+      left = left.filter((c) => !S.of(c.number).some((j) => j.work === repo.tip(acts.branchOf(c))));
     }
+    for (const [n, why] of says) did.push(`#${n}: ${why}.`);
   };
   if (dry) { await S.open(); await work(); } else await change(S, work);
 
-  for (const n of toRead) {
+  const io = { repo: { full, owner: full.split('/')[0], name: full.split('/')[1] } };
+  const state = {};
+  for (const [n, j] of lost) {
     const card = await cardOf(n);
+    const why = OUT_WHY.exec(j.why) || [];
+    const text = `Its work went out of \`${S.branch}\`${why[1] ? `: #${why[1]} was dropped, and this output changed the same lines` : ''}. Build it again without what is gone, and hand it in again.`;
+    if (!dry) await acts.perform(acts.steps(card, 'merge fails', { text, comments: await saidOf(n) }).steps, request, io);
+    state[n] = 'sent-back';
+    did.push(`#${n} ${dry ? 'would go' : 'goes'} back to a worker: ${why[1] ? `it changed the lines of #${why[1]}, which went out` : `its work went out of ${S.branch}`}.`);
+  }
+  for (const n of toRead) {
     try {
-      did.push(await readIn(S, card, await saidOf(n), { request, full, dry, now }));
-    } catch (e) { did.push(`#${n}: its work is on ${S.branch}, and its issue does not show it yet: ${e.message}`); }
+      did.push(await readIn(S, await cardOf(n), await saidOf(n), { request, io, dry, now }));
+      if (!dry) state[n] = 'wait-output';
+    } catch (e) { if (e.fault) throw e; did.push(`#${n}: its work is on ${S.branch}, and its issue does not show it: ${e.message}`); }
   }
   const live = [];
   for (const n of new Set(S.live().map((j) => j.number))) {
     const c = await cardOf(n);
-    live.push({ card: n, title: c.title, state: toRead.includes(n) && !dry ? 'wait-output' : c.state, first: S.first(n, needsOf(c)) });
+    const first = S.first(n, needsOf(c));
+    live.push({ card: n, title: c.title, state: state[n] || c.state, first: first.conflicts ? null : first.issues });
   }
-  return { did, live };
+  return { did, live, loose: S.loose().map((j) => ({ commit: j.commit, subject: j.subject, files: S.files(j) })) };
 }
+const OUT_WHY = /^Take out [^\n]*: #(\d+) goes out/;
 
-// The work of a commit that somebody made by hand, on its issue: the text gets what the commit says, and the person reviews it like every other.
-async function readIn(S, card, comments, { request, full, dry, now }) {
+// The work of commits that somebody made by hand, on its issue: the text gets what they say, and the person reviews it like every other. What
+// the person or a worker does with the issue in the same moment stands: then the next run reads it.
+async function readIn(S, card, comments, { request, io, dry, now }) {
   const { repo } = S;
   const n = card.number;
   const mine = S.of(n);
   const last = mine[mine.length - 1];
+  const its = ['parked', 'withPerson'].find((m) => card.marks[m]);
+  if (its) throw new Error(`it has the mark ${its === 'parked' ? 'parked' : 'with-person'}, which is the person's; expected none; remedy: they take it off, or say no to it`);
   if (!checks.isWorkItem(card.body) || checks.isStep(card.body)) throw new Error(`the text of #${n} is no work item; expected one; remedy: write it with the template (node flow.html template work-item)`);
-  // Where the merge says nothing of decisions, the commits that it brought may.
-  const texts = [last.message, ...repo.run(['log', '--first-parent', '--format=%B%x1e', `${last.onto}..${last.work}`]).split('\x1e')];
-  const said = provisional.read(texts.find((x) => provisional.read(x).decisions.length) || last.message);
-  const body = versions.stamp(card.body, provisional.chapter(card.body, said, { commit: last.commit, branch: S.branch }), { date: now().slice(0, 10), event: 'Implementation', by: 'the tool', what: `Its provisional work and decisions, read from ${last.commit.slice(0, 7)}.` });
+  // Where a merge says nothing of decisions, the commits that it brought may.
+  const said = mine.map((j) => {
+    const texts = [j.message, ...repo.run(['log', '--first-parent', '--format=%B%x1e', `${j.onto}..${j.work}`]).split('\x1e')];
+    return provisional.read(texts.find((x) => provisional.read(x).decisions.length) || j.message);
+  });
+  const all = { sees: said.map((x) => x.sees).filter(Boolean).pop() || '', decisions: said.flatMap((x) => x.decisions) };
+  const lines = Object.entries((noOf(comments) || {}).lines || {}).filter(([, act]) => act === 'send-back').map(([id]) => id);
+  const text = provisional.chapter(card.body, all, { commit: last.commit, branch: S.branch, refused: card.state === 'sent-back' ? lines : [] });
+  const body = versions.stamp(card.body, text, { date: now().slice(0, 10), event: 'Implementation', by: 'the tool', what: `Its provisional work and decisions, read from ${mine.map((j) => short(j.commit)).join(', ')}.` });
   const branch = acts.branchOf(card);
   const was = repo.tip(branch);
-  if (was && was !== last.work && !repo.holds(last.work, was) && !S.workIn(was)) throw new Error(`the branch ${branch} holds other work; expected the work of ${last.commit.slice(0, 7)} there, or no branch; remedy: look at it, then delete it or merge it`);
-  const first = S.first(n, needsOf(card)) || [];
-  const plan = acts.steps(card, 'read in', { read: last.commit.slice(0, 7), body, comments, base: S.base, branch: S.branch, first });
+  if (was && was !== last.commit && !repo.holds(last.commit, was) && !S.worksIn(was).length) throw new Error(`the branch ${branch} holds other work; expected the work of ${short(last.commit)} there, or no branch; remedy: look at it, then delete it or merge it`);
+  const first = S.first(n, needsOf(card)).issues;
+  const plan = acts.steps(card, 'read in', { read: short(last.commit), body, comments, base: S.base, branch: S.branch, first });
   if (!dry) {
-    if (was !== last.work) await (was ? repo.replace(last.work, branch, was) : repo.push(last.work, branch));
-    await acts.perform(plan.steps, request, { repo: { full, owner: full.split('/')[0], name: full.split('/')[1] } });
+    // The branch is at the merge itself: what somebody repaired in it is what the person reads, too.
+    if (was !== last.commit) await (was ? repo.replace(last.commit, branch, was) : repo.push(last.commit, branch));
+    const fresh = acts.cardOf(await request('GET', `issues/${n}`));
+    if (fresh.body !== card.body || !fresh.open || String([...fresh.labels].sort()) !== String([...card.labels].sort())) throw new Error('somebody changed it in the same moment; expected it as it was read; remedy: node flow.html provisional once more');
+    await acts.perform(plan.steps, request, io);
   }
-  return `#${n} ${dry ? 'would wait' : 'waits'} for the person, provisional, with ${said.decisions.length} decision${said.decisions.length === 1 ? '' : 's'} from its commit.${first.length ? ` ${refs(first)} must go first.` : ''}`;
+  return `#${n} ${dry ? 'would wait' : 'waits'} for the person, provisional, with ${plural(all.decisions.length, 'decision')} from ${plural(mine.length, 'commit')}.${first.length ? ` ${refs(first)} must go first.` : ''}`;
 }
 
 module.exports = { here, start, handIn, sync };
@@ -7649,9 +7874,13 @@ function repository(ctx) {
     try { return run(args, { env }); } catch (e) { throw /rejected/.test(e.message) ? e : Object.assign(e, { fault: 'platform', passing: true }); }
   }, { wait: ctx.wait });
   const at = (ref) => { try { return run(['rev-parse', '-q', '--verify', `${ref}^{commit}`]); } catch (e) { if (e.fault) throw e; return ''; } };
-  const commit = (tree, parents, message) => run([...who, 'commit-tree', tree, ...parents.flatMap((p) => ['-p', p]), '-m', message]);
-  const trees = (args) => {
-    try { return { tree: run(['merge-tree', '--write-tree', '--name-only', '--no-messages', ...args]) }; } catch (e) {
+  // The tree of a commit never changes, so git is asked once.
+  const known = new Map();
+  const treeOf = (c) => { if (!known.has(c)) known.set(c, run(['rev-parse', `${c}^{tree}`])); return known.get(c); };
+  const commit = (tree, parents, message) => { const c = run([...who, 'commit-tree', tree, ...parents.flatMap((p) => ['-p', p]), '-m', message]); known.set(c, tree); return c; };
+  // `favour`: 'ours' or 'theirs' decides each conflict of lines; one of whole files stays.
+  const trees = (args, favour) => {
+    try { return { tree: run(['merge-tree', '--write-tree', '--name-only', '--no-messages', ...(favour ? ['-X', favour] : []), ...args]) }; } catch (e) {
       if (e.status !== 1) throw e;
       return { conflicts: [...new Set(e.out.split('\n').slice(1).filter(Boolean))] };
     }
@@ -7666,14 +7895,16 @@ function repository(ctx) {
     return names.map((file) => ({ file, text: changed(from, to, file), whole: `${show(from, file)}\n${show(to, file)}` }));
   };
   return {
-    fetch: () => remote(['fetch', '-q', '--prune', '--no-tags', target, '+refs/heads/*:refs/remotes/origin/*']),
+    // A cloud session's checkout may hold the newest commits alone, and a merge needs the point where two branches parted.
+    fetch: () => remote(['fetch', '-q', '--prune', '--no-tags', ...(run(['rev-parse', '--is-shallow-repository']) === 'true' ? ['--unshallow'] : []), target, '+refs/heads/*:refs/remotes/origin/*']),
     tip: (branch) => at(`refs/remotes/origin/${branch}`),
     holds: (commit, inside) => { try { run(['merge-base', '--is-ancestor', inside, commit]); return true; } catch (e) { if (e.fault) throw e; return false; } },
     // `into` with `from` merged into it: { commit } or { conflicts: [files] }.
-    merge: (into, from, message) => { const t = trees([into, from]); return t.conflicts ? t : { commit: commit(t.tree, [into, from], message) }; },
+    merge: (into, from, message, favour) => { const t = trees([into, from], favour); return t.conflicts ? t : { commit: commit(t.tree, [into, from], message) }; },
     // `ours` with what changed from `base` to `theirs`: { tree } or { conflicts: [files] }.
-    three: (base, ours, theirs) => trees([`--merge-base=${base}`, ours, theirs]),
+    three: (base, ours, theirs, favour) => trees([`--merge-base=${base}`, ours, theirs], favour),
     commit,
+    at,
     push: (commit, branch) => remote(['-c', 'core.hooksPath=/dev/null', 'push', '-q', target, `${commit}:refs/heads/${branch}`]),
     // Another history in place of the commit `was`, and of nothing newer.
     replace: (commit, branch, was) => remote(['-c', 'core.hooksPath=/dev/null', 'push', '-q', `--force-with-lease=refs/heads/${branch}:${was}`, target, `${commit}:refs/heads/${branch}`]),
@@ -7681,7 +7912,7 @@ function repository(ctx) {
     authors: (base, commit) => run(['log', '--format=%(trailers:key=Co-authored-by,valueonly)', `${base}..${commit}`]).split('\n').map((l) => l.trim()).filter(Boolean),
     // The checkpoints of the process on a branch, which SE writes into its commits.
     steps: (base, commit) => checkpoints(run(['log', '--format=%(trailers:only,unfold)%x1e', `${base}..${commit}`])),
-    tree: (commit) => at(commit) && run(['rev-parse', `${commit}^{tree}`]),
+    tree: (commit) => { try { return treeOf(commit); } catch (e) { if (e.fault) throw e; return ''; } },
     run,
     // Whether `tip` is `head` with nothing but the base merged in since, each time as git merges it.
     onlyBase: (tip, head, base) => {
@@ -7692,7 +7923,7 @@ function repository(ctx) {
         try { run(['merge-base', '--is-ancestor', from, base]); } catch (e) { if (e.fault) throw e; return false; }
         let tree;
         try { tree = run(['merge-tree', '--write-tree', '--no-messages', into, from]); } catch (e) { if (e.fault) throw e; return false; }
-        if (tree !== run(['rev-parse', `${c}^{tree}`])) return false;
+        if (tree !== treeOf(c)) return false;
         c = into;
       }
       return c.startsWith(head);
@@ -9174,18 +9405,19 @@ module.exports = { IDENTITY, applyVars, inputsOf, hasSignIn, signIn, installAgen
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const cp = require('child_process');
 const { again } = require('../door.js');
 
 const BOT = 'github-actions[bot]';
 const BOT_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com';
 
-function git(args, { cwd, env } = {}) {
-  const r = spawnSync('git', args, { cwd, env: env || process.env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+function git(args, { cwd, env, whole = false } = {}) {
+  const r = cp.spawnSync('git', args, { cwd, env: env || process.env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const long = r.error && r.error.code === 'ENOBUFS';
   if (r.error && !long) throw Object.assign(new Error(`git did not start (${r.error.message}); expected git on this machine; remedy: install it`), { fault: 'platform' });
   if (long || r.status !== 0) throw Object.assign(new Error(`git ${args.slice(0, 3).join(' ')}: ${long ? 'its answer is over 64 MB' : (r.stderr || r.stdout || '').trim()}`), { status: r.status, out: r.stdout });
-  return r.stdout.trim();
+  // `whole`: its last lines may be empty ones that count.
+  return whole ? r.stdout : r.stdout.trim();
 }
 
 // The work folder is inside the checkout, so the agent may write there; git is told to leave it out.
@@ -9500,7 +9732,7 @@ module.exports = { branch, landed, named };
 //   0. an output with no yes gets the tool's, where the one rule accepts it (src/merge.js judge), or goes back to a worker: the rule reads the difference;
 //   1. the newest base is merged into the card's branch here, by git;
 //   2. the check (runner_check) runs on exactly that commit;
-//   3. green: its pull request is merged, for that commit alone. Where the base has moved, it starts again at 1. A rule of
+//   3. green, and every line of the change has the yes of its issue (src/node/covered.js): its pull request is merged, for that commit alone. Where the base has moved, it starts again at 1. A rule of
 //      the base that asks for a pull request or for the check holds for the tool as for everybody. Then the card closes;
 //   4. a yes with changes goes back for the changes. A conflict or a red check: the card goes back for rework with the reason, at most TRIES times; then it waits for
 //      the person (src/merge.js).
@@ -9526,6 +9758,7 @@ const { FILE } = require('../../manifest.js');
 const { causeIn } = require('./cause.js');
 const { repository, MOST_FILES } = require('../repository.js');
 const { shared, WORK } = require('../shared.js');
+const { yesOf, uncovered, inWords } = require('../covered.js');
 const { ways, refusesWay } = require('./ways.js');
 
 const state = (id) => def.states.find((s) => s.id === id);
@@ -9654,9 +9887,10 @@ async function overJoin(ctx, card, branch) {
   if (!tip || ((await inBase(ctx, card, branch, tip)) || {}).held) return '';
   const head = merge.handedHead(card.comments);
   // On the shared branch of provisional work it stands beside that of others, and its merge makes a commit of its own: no comparison
-  // with git's merge says what is new.
+  // with git's merge says what is new. And where its join brought the provisional work of another issue along, no yes stands for that.
   const S = shared(repo, { base, branch: settings.provisional_branch });
-  const beside = repo.tip(S.branch) ? (await S.open(), S.of(n).length > 0) : false;
+  S.look();
+  const beside = S.of(n).length > 0 || S.foreign(repo.tip(base), tip, n).length > 0;
   const byHand = !beside && head && tip.startsWith(head) && before.head ? repo.byHand(before.head, tip, repo.tip(base)) : null;
   const got = merge.standing(card, before, byHand, { visible: settings.visible, base, narrow: (files) => narrowed(settings.by_rule, files, groupOf(card)) });
   ctx.say(`#${n}: ${ctx.dryRun ? 'a real look would say: ' : ''}${got.text}`);
@@ -9736,6 +9970,7 @@ async function one(ctx, n) {
   if (!yes || yes.integrator) return waits('Bless its output if it is good: nobody but an integrator has said yes to it, and the tool merges by your yes.');
   if (provisional.unblessed(card, yes)) return waits('Bless it with its design: it is provisional, and your yes was not for both.');
   if (yes.tab !== 'output' || !bless.standsFor(card.body, yes)) return waits('Read its output again and bless it: its text has changed since your yes.');
+  if (yes.design && yes.act === 'bless' && yesOf(card).why) return waits(`Read it again and bless it: ${yesOf(card).why}.`);
 
   // A yes of the tool that goes on with one of the person is theirs, and Git names them.
   const said = (yes.stands && answers.records(card.comments).find((r) => r.c.id === yes.stands)) || yes;
@@ -9743,10 +9978,10 @@ async function one(ctx, n) {
   const head = merge.blessedHead(card.comments);
   // Provisional work (SPEC R5.z): its branch may hold the work of others, so its own goes alone, as the shared branch has it.
   const S = shared(repo, { base, branch: settings.provisional_branch });
-  const alone = repo.tip(S.branch) ? (await S.open(), S.of(n)) : [];
+  S.look();
   const was = start;
-  if (alone.length) start = S.workIn(start) || start;
-  const own = alone.length > 0 && S.carries(n);
+  const own = S.of(n).length > 0;
+  if (own) start = S.worksIn(start).find((w) => S.of(n).some((j) => [j.work, j.commit].includes(w)) && w === head) || start;
   const close = async (text) => {
     say(`#${n}: ${text}`);
     if (!ctx.dryRun) await act(ctx, card, 'merge', { text });
@@ -9754,7 +9989,7 @@ async function one(ctx, n) {
   };
   const same = start && head && repo.onlyBase(start, head, repo.tip(base));
   const known = start ? (same ? start : '') : head;
-  const there = known || !start ? await inBase(ctx, card, branch, known) : null;
+  const there = head && S.moved(head) ? { sure: true, held: true, why: `a commit there names \`${short(head)}\`` } : known || !start ? await inBase(ctx, card, branch, known) : null;
   if (there && there.out) { say(`#${n}: ${merge.UNPROVEN}: ${there.why}`); return false; }
   if (there && there.sure && yes.act !== 'bless-with-changes') return close(`Its work is in \`${base}\` already: ${there.why}.`);
   // Nothing to merge is no question to the person, who said yes already. The card stays done, so the integrator finds it in the
@@ -9773,14 +10008,21 @@ async function one(ctx, n) {
     if (!ctx.dryRun && String(first) !== String(provisional.firstOf(card.comments))) await ctx.request('POST', `issues/${n}/comments`, { body: answers.marked(`${acts.firstText(first, base)}${provisional.mark(first)}`) });
     return false;
   };
-  if (own) {
-    if (alone[alone.length - 1].work !== start) { say(`#${n}: its newest hand-in is not on ${S.branch}; remedy: node flow.html provisional`); return false; }
-    const early = provisional.firstOf(card.comments).filter((x) => S.of(x).length);
-    if (early.length) return group(early, `its own work does not go alone`);
-  }
-  // Nothing of another provisional issue goes in with this one.
-  const others = own || !start || !S.tip ? [] : [...new Set(S.live().filter((j) => j.number !== n && repo.holds(start, j.work)).map((j) => j.number))];
-  if (others.length) { say(`#${n}: its branch holds the work of ${others.map((x) => `#${x}`).join(', ')}, which is not in ${base}, and ${S.branch} does not have its own; remedy: node flow.html provisional`); return false; }
+  // Why the shared branch does not hold exactly what the yes of a card was for, or ''.
+  const apart = (x, at) => {
+    const mine = S.of(x);
+    const newest = mine[mine.length - 1];
+    if (!mine.length) return `its own work is not on ${S.branch}`;
+    if (![newest.work, newest.commit].includes(at) && !mine.every((j) => repo.holds(at, j.work))) return `${S.branch} has work of it that the yes was not for (${mine.filter((j) => !repo.holds(at, j.work)).map((j) => `${short(j.commit)} "${plainer(j.subject)}"`).join(', ')})`;
+    return mine.some((j) => [j.work, j.commit].includes(at)) ? '' : `its newest hand-in is not on ${S.branch}`;
+  };
+  const REMEDY = 'remedy: node flow.html provisional';
+  const more = own && apart(n, start);
+  if (/the yes was not for/.test(more)) return waits(`Read it once more and bless it: ${more}. \`node flow.html provisional\` puts the decisions of that work on the issue.`, { head: start });
+  if (more || (!own && yes.design)) { say(`#${n}: ${more || apart(n, start)}; ${REMEDY}`); return false; }
+  // Nothing of another issue goes in with this one.
+  const others = own ? [] : S.foreign(repo.tip(base), start, n);
+  if (others.length) { say(`#${n}: its branch holds the work of ${others.map((x) => `#${x}`).join(', ')}, which is not in ${base}, and ${S.branch} does not have its own; ${REMEDY}`); return false; }
   if (!settings.runner_check) return waits('Merge its pull request yourself: the project names no check (the setting runner_check), and the tool merges nothing unchecked.', { head: start });
   const pull = ((await gh.api('GET', `repos/${ctx.repo}/pulls?state=open&base=${encodeURIComponent(base)}&head=${encodeURIComponent(`${ctx.repo.split('/')[0]}:${branch}`)}`)) || [])[0];
   if (!pull) return waits(`Open a pull request from ${branch} into ${base}, then bless it once more: it has none, and the tool merges by it.`, { head: start });
@@ -9795,21 +10037,35 @@ async function one(ctx, n) {
   const failed = async (what, detail, conflict) => {
     if (merge.tries(card.comments) >= merge.TRIES) return waits(`The tool had it reworked ${merge.TRIES} times, and it still ${what}. Send it back with a word on how to go on, or bless it to let the tool try once more.`, { detail, head: tip });
     say(`#${n}: ${what}; back for rework.`);
-    if (!ctx.dryRun) await act(ctx, card, 'merge fails', { text: `The merge into \`${base}\` did not go: it ${what}. Bring the branch up to date with \`${own ? S.branch : base}\`, keep what the card asks for, and hand it in again.\n\n${detail}\n\nWrite the join into the table Versions. A row of Deviations is only for what the result now does in another way. The yes of the person stands where the join changes nothing that they see and brings no new choice; else they read the output once more.`, conflict });
+    const rest = own ? 'The yes of the person ends with this: they read the output once more and bless it again. So write down what differs from what they blessed, as a row of Deviations.'
+      : 'Write the join into the table Versions. A row of Deviations is only for what the result now does in another way. The yes of the person stands where the join changes nothing that they see and brings no new choice; else they read the output once more.';
+    if (!ctx.dryRun) await act(ctx, card, 'merge fails', { text: `The merge into \`${base}\` did not go: it ${what}. Bring the branch up to date with \`${base}\`, keep what the card asks for, and hand it in again.\n\n${detail}\n\n${rest}`, conflict });
     return true;
   };
   const byHand = (e, detail = '') => waits(`Merge its pull request yourself (${pull.html_url || `#${pull.number}`}): GitHub does not let the tool do it.`, { detail: `GitHub says: ${plain(e.message)}\n\n${detail}\`node flow.html setup\` says what the merge needs.`, head: tip });
 
   for (let i = 0; i < MOVES; i += 1) {
+    if (own) await S.open();
     const from = repo.tip(base);
     if (!from) throw new Error(`the repository has no branch ${base}; expected the integration branch runner_base; remedy: fix runner_base in the project's section`);
+    // What goes in: this card, and with it those that need it as it needs them.
+    let cards = [{ card, head: start }];
+    let works = [];
     if (own) {
-      await S.open();
-      const m = S.alone(n, acts.idOf(card));
-      if (m.conflicts) {
-        const first = S.first(n);
-        return first ? group(first, `it conflicts with ${base} alone`) : failed(`conflicts with ${base}`, `In conflict: ${m.conflicts.slice(0, 20).map((f) => `\`${plain(f)}\``).join(', ')}. \`${base}\` was at \`${short(from)}\`.`);
+      if (apart(n, start)) { say(`#${n}: ${apart(n, start)}; a later look says more.`); return false; }
+      const first = S.first(n, provisional.firstOf(card.comments));
+      if (first.loose.length) { say(`#${n}: it stands on the commit ${first.loose.map((x) => `${short(x.commit)} of ${S.branch} ("${plainer(x.subject)}")`).join(', ')}, which names no issue; ${REMEDY} --commit ${short(first.loose[0].commit)} --card <n>`); return false; }
+      if (!first.conflicts && first.issues.length) {
+        const need = await Promise.all(first.issues.map(async (x) => ({ x, card: await read(ctx, x) })));
+        const closed = need.filter((x) => !x.card.open).map((x) => `#${x.x}`);
+        if (closed.length) { say(`#${n}: it stands on ${closed.join(', ')}, which is closed; ${REMEDY}`); return false; }
+        const both = need.map((x) => ({ ...x, yes: yesOf(x.card), first: S.first(x.x, provisional.firstOf(x.card.comments)) }));
+        if (!both.every((x) => !x.first.conflicts && x.first.issues.includes(n) && !x.first.loose.length && x.yes.head && !apart(x.x, x.yes.head))) return group(first.issues, 'its own work does not go alone');
+        cards = [...cards, ...both.map((x) => ({ card: x.card, head: x.yes.head }))];
       }
+      const m = first.conflicts ? first : S.alone(cards.map((x) => x.card.number), cards.map((x) => x.head));
+      if (m.conflicts) return failed(`conflicts with ${base}`, `In conflict: ${m.conflicts.slice(0, 20).map((f) => `\`${plain(f)}\``).join(', ')}. \`${base}\` was at \`${short(from)}\`.`);
+      works = m.works;
       if (!ctx.dryRun) {
         try { await repo.replace(m.commit, branch, tip); } catch (e) { if (e.fault) throw e; return byHand(e); }
         tip = m.commit;
@@ -9831,15 +10087,21 @@ async function one(ctx, n) {
     }
     if (c.green === null) { say(`#${n}: the check gave no verdict (${c.said}) ${c.url}; a later look tries again.`); return false; }
     if (!c.green && own) {
-      const first = S.before(n);
+      const first = S.before(n).filter((x) => !cards.some((y) => y.card.number === x));
       if (first.length) return group(first, `its check is red with ${base} alone (${c.url})`);
     }
     if (!c.green) return failed('fails its check', `The check with \`${base}\` at \`${short(from)}\` merged in is red: ${c.url}\n\n${c.failed.map((f) => `- ${f}`).join('\n')}${c.cause}`);
     await repo.fetch();
     if (repo.tip(base) !== from) { say(`#${n}: ${base} moved while the check ran; again with the newest.`); continue; }
     // The person may have written, or the branch moved, while the check ran.
-    const now = await read(ctx, n);
-    if (!now.open || now.state !== 'done' || ((answers.newest(now.comments) || {}).c || {}).id !== yes.c.id || repo.tip(branch) !== tip) { say(`#${n}: it has changed while the check ran; left as it is.`); return false; }
+    const now = await Promise.all(cards.map((x) => read(ctx, x.card.number)));
+    const heads = now.map(yesOf);
+    if (now[0].state !== 'done' || ((answers.newest(now[0].comments) || {}).c || {}).id !== yes.c.id || repo.tip(branch) !== tip || heads.some((x, k) => !x.head || !cards[k].head.startsWith(x.head))) { say(`#${n}: it has changed while the check ran; left as it is.`); return false; }
+    const bare = uncovered(repo, { from, tip, shared: repo.tip(S.branch), issues: cards.map((x) => ({ number: x.card.number, head: x.head })) });
+    if (bare.length) {
+      say(`#${n}: nothing goes into ${base}: the change holds what no yes covers: ${inWords(bare)}. It stays blessed; ${REMEDY}, or merge what is right by hand`);
+      return false;
+    }
     let done;
     try {
       // GitHub does not count the check of a run that was started by hand toward a rule of the branch: its page asks to
@@ -9848,9 +10110,9 @@ async function one(ctx, n) {
       // A title may hold words that would close another issue.
       for (const way of [...ctx.ways.ways]) {
         // A merge commit keeps the commits of the branch with their authors; after a squash only the message names them, and holds the checkpoints.
-        const tail = trailers({ body: card.body, id: acts.idOf(card), seen: merge.visible(repo.difference(from, tip), settings.visible).length > 0, authors: way === 'merge' ? [] : repo.authors(from, tip), yes: said, issue: `${ctx.repo}#${n}`, steps: repo.steps(from, tip), squash: way === 'squash' });
+        const tail = cards.map((x, k) => trailers({ body: x.card.body, id: acts.idOf(x.card), seen: merge.visible(repo.difference(from, tip), settings.visible).length > 0, authors: way === 'merge' || k ? [] : repo.authors(from, tip), yes: k ? answers.newest(x.card.comments) : said, issue: `${ctx.repo}#${x.card.number}`, steps: k ? [] : repo.steps(from, tip), squash: way === 'squash' })).reverse().filter(Boolean).join('\n');
         try {
-          done = await gh.api('PUT', `repos/${ctx.repo}/pulls/${pull.number}/merge`, { sha: tip, merge_method: way, commit_title: `Merge ${branch}: ${card.title.replace(/#|GH-|\/issues\//gi, ' ')}`, commit_message: `The output of the card ${n}, ${yes.by === 'tool' && !yes.stands ? `accepted by the rule: ${byTheRule(card)}` : 'blessed by the person'}.${tail || own ? `\n\n${[tail, own && `${WORK}: ${start}`].filter(Boolean).join('\n')}` : ''}` });
+          done = await gh.api('PUT', `repos/${ctx.repo}/pulls/${pull.number}/merge`, { sha: tip, merge_method: way, commit_title: `Merge ${branch}: ${card.title.replace(/#|GH-|\/issues\//gi, ' ')}`, commit_message: `The output of the card ${cards.map((x) => x.card.number).join(' and ')}, ${yes.by === 'tool' && !yes.stands ? `accepted by the rule: ${byTheRule(card)}` : 'blessed by the person'}.${tail || own ? `\n\n${[...works.map((w) => `${WORK}: ${w}`), tail].filter(Boolean).join('\n')}` : ''}` });
           break;
         } catch (e) {
           if (!refusesWay(e)) throw e;
@@ -9876,6 +10138,8 @@ async function one(ctx, n) {
       late = ` \`${base}\` moved in the same moment, so the check runs once more on \`${base}\`.`;
       await gh.dispatch(settings.runner_check, base, {}).catch((e) => say(`the check of ${base} did not start (${e.message.split(';')[0]}).`));
     }
+    // Those that went in with it close first: a look that ends here finds this one again.
+    for (const x of cards.slice(1)) { say(`#${x.card.number}: merged into ${base} with #${n}.`); await act(ctx, x.card, 'merge', { text: `Merged into \`${base}\` as \`${short(done.sha)}\`, together with #${n}: neither goes without the other.` }); }
     await close(`Merged into \`${base}\` as \`${short(done.sha)}\`. The check was green with the newest \`${base}\` merged in: ${c.url}${c.spare.length ? ` Red, and not required (runner_check_jobs): ${c.spare.join('; ')}.` : ''}${meeting.length ? ` ${meeting.join('; ')}: its merge takes the new \`${base}\` first.` : ''}${late}`);
     for (const wf of String(settings.after_merge || '').split(/[\s,]+/).filter(Boolean)) {
       await gh.dispatch(wf, base).catch((e) => say(`${wf} did not start after the merge (${e.message.split(';')[0]}).`));
@@ -12240,136 +12504,270 @@ module.exports = { look, lookAtModel, allow, deny, agentFile, files, DRAFT, HEAD
 // having to redo stuff"). It holds the base and, on top, one merge commit for each hand-in; no push to it is forced. An issue's own
 // work is what its merge commit changed there, so git can apply it elsewhere, or take it out, without the work it stands next to.
 //
-//   Provisional <ID> #<n>   an issue's work came in (src/provisional.js writes and reads its decisions)
-//   Take out <ID> #<n>      it went out again, after a no
-//   Take in <ID> #<n>       it is in the base now
+//   Provisional <ID> #<n>       an issue's work came in (src/provisional.js writes and reads its decisions)
+//   Take out <ID> #<n>          it went out again, after a no, or for its rework, which comes in one commit with it
+//   Take in <ID> #<n>           it needs no way into the base any more
+//   Take up <ID> #<n> again     what went out comes back, as the start of its rework
+//   Name <ID> #<n>: <commit>    a commit that somebody made by hand, with other words, is the work of this issue
 //
-// `repo` is the git of src/node/repository.js. Nothing here asks GitHub about an issue: src/node/provisional.js does.
+// `repo` is the git of src/node/repository.js. Nothing here asks GitHub about an issue: src/node/provisional.js does. That nothing goes into the
+// base without a yes does not hang on this file: src/node/covered.js looks at each change once more, by git alone.
 'use strict';
 
 const JOINED = /^Provisional (?:(\S+) )?#(\d+)/;
 const OUT = /^Take out (?:\S+ )?#(\d+)/;
 const IN = /^Take in (?:\S+ )?#(\d+)/;
+const NAMED = /^Name (?:(\S+) )?#(\d+): ([0-9a-f]{40})/;
+const NOTE = /^(?:Take up|Name) (?:\S+ )?#\d+/;
+const ENDS = [OUT, IN, NOTE];
 // In the commit that brings an issue's own work into the base: the commit of its branch that the work is from.
 const WORK = 'Provisional-Work';
 
+// Every commit of `tos` that `from` does not hold, oldest first, and by its hash. `inside`: the commits that one of them holds, with itself.
+function commitsOf(run, from, tos) {
+  const all = run(['log', '--topo-order', '--reverse', '--format=%H%x1f%P%x1f%ct%x1f%B%x1e', ...tos, `^${from}`]).split('\x1e').map((x) => x.trim()).filter(Boolean)
+    .map((x) => { const [commit, parents, time, message] = x.split('\x1f'); return { commit, parents: parents.split(' ').filter(Boolean), at: Number(time), message: message || '', subject: (message || '').split('\n')[0] }; });
+  const by = new Map(all.map((c) => [c.commit, c]));
+  const inside = (commit) => { const seen = new Set(), next = [commit]; while (next.length) { const x = next.pop(); if (seen.has(x) || !by.has(x)) continue; seen.add(x); next.push(...by.get(x).parents); } return seen; };
+  return { all, by, inside };
+}
+// The merge commits among them that brought the work of an issue in, by their words or by a commit that names them: { commit, onto, work, number, id, .. }.
+function joinsOf({ all, by }, tos) {
+  const line = new Set();
+  for (const to of tos) for (let c = by.get(to); c && !line.has(c.commit); c = by.get(c.parents[0])) line.add(c.commit);
+  const named = new Map(all.map((c) => NAMED.exec(c.message)).filter(Boolean).map((m) => [m[3], m]));
+  const joins = all.flatMap((c) => {
+    const m = named.get(c.commit) || JOINED.exec(c.message);
+    const [onto, work = c.commit] = c.parents;
+    // Work that came in with no branch of its own is its commit, on the branch's own line.
+    return m && (work !== c.commit || line.has(c.commit)) ? [{ ...c, onto, work, number: Number(m[2]), id: m[1] || m[2] }] : [];
+  });
+  return { joins, line };
+}
+
 function shared(repo, { base, branch }) {
   const { run } = repo;
-  let tip = '';
+  let tip = '', top = '';
+  // What git said of a commit stays true, so it is asked once.
+  const said = new Map();
+  const once = (key, ask) => { if (!said.has(key)) said.set(key, ask()); return said.get(key); };
+  // The base as the last look found it.
+  const main = () => top;
+  // The work that went into the base alone, by the commits on the base's own line.
+  const moved = () => once(`moved ${main()}`, () => new Set(run(['log', '--first-parent', `--format=%(trailers:key=${WORK},valueonly)`, main()]).split('\n').map((x) => x.trim()).filter(Boolean)));
+  // All that came in, up to `to`, oldest first. `out`: the commit that took it out, and `why`. `settled`: its issue is closed. `number` 0: no issue is named.
+  const came = (to) => once(`${main()}..${to}`, () => {
+    const c = commitsOf(run, main(), [to]);
+    const { joins, line } = joinsOf(c, [to]);
+    const is = new Map(joins.map((j) => [j.commit, j]));
+    const list = [];
+    for (const x of c.all) {
+      const [onto, work = x.commit] = x.parents;
+      const ends = OUT.exec(x.message) || IN.exec(x.message);
+      if (is.has(x.commit)) list.push(is.get(x.commit));
+      else if (ends) {
+        const held = c.inside(x.commit);
+        for (const j of list) if (j.number === Number(ends[1]) && held.has(j.commit) && !j.out && !j.settled) Object.assign(j, { [OUT.test(x.message) ? 'out' : 'settled']: x.commit, why: x.subject });
+      }
+      // A merge of the base, or of the shared branch into a copy of it, brings nothing of its own.
+      else if (line.has(x.commit) && !NOTE.test(x.message) && c.by.has(work) && (work === x.commit || !joins.some((j) => !line.has(j.commit) && c.inside(work).has(j.commit)))) list.push({ ...x, onto, work, number: 0, id: '' });
+    }
+    return list.map((j) => ({ ...j, there: !c.by.has(j.work) || moved().has(j.work) }));
+  });
+  const keyOf = (j) => (j.number && !j.settled ? j.number : j.commit);
+
   const S = {
     base, branch, repo,
     get tip() { return tip; },
-    // The newest of both branches: a shared branch that is not there yet starts at the base.
-    async open() {
-      await repo.fetch();
+    get main() { return top; },
+    // The newest of both branches. A shared branch that is not there yet starts at the base. Where somebody took it away, the branches that were made
+    // from it still hold it: it goes on from the newest commit of it that one of them has (`S.goesOn`, or '').
+    look() {
+      top = repo.tip(base);
+      if (!top) throw new Error(`the repository has no branch ${base}; expected the integration branch runner_base; remedy: fix runner_base in the project's settings`);
       tip = repo.tip(branch);
-      const began = !tip;
-      if (began) tip = repo.tip(base);
-      if (!tip) throw new Error(`the repository has no branch ${base}; expected the integration branch runner_base; remedy: fix runner_base in the project's settings`);
-      return began;
+      S.began = !tip;
+      S.goesOn = '';
+      if (tip) return false;
+      const c = commitsOf(run, top, ['--remotes=origin']);
+      const its = new Map(c.all.filter((x) => (JOINED.test(x.message) && x.parents.length > 1) || OUT.test(x.message) || IN.test(x.message)).map((x) => [x.commit, c.inside(x.commit).size]));
+      S.goesOn = [...its.keys()].sort((a, b) => its.get(b) - its.get(a))[0] || '';
+      tip = S.goesOn || top;
+      return true;
     },
-    // What came in and has not gone out, oldest first: { commit, onto, work, at, number, id, message }.
-    live() {
-      const out = [];
-      const all = run(['log', '--first-parent', '--reverse', '--format=%H%x1f%P%x1f%ct%x1f%B%x1e', `${repo.tip(base)}..${tip}`]).split('\x1e').map((x) => x.trim()).filter(Boolean);
-      for (const [commit, parents, time, message] of all.map((x) => x.split('\x1f'))) {
-        // Work that came in with no branch of its own is its commit.
-        const [onto, work = commit] = parents.split(' ');
-        const m = JOINED.exec(message);
-        if (m) out.push({ commit, onto, work, at: Number(time), number: Number(m[2]), id: m[1] || m[2], message });
-        const gone = OUT.exec(message) || IN.exec(message);
-        if (gone) for (const j of out) if (j.number === Number(gone[1]) && !j.gone) j.gone = OUT.test(message) ? commit : 'base';
-      }
-      S.gone = out.filter((j) => j.gone && j.gone !== 'base');
-      return out.filter((j) => !j.gone && !repo.holds(repo.tip(base), j.work));
-    },
+    async open() { await repo.fetch(); return S.look(); },
+    // What is there and not in the base, oldest first. `loose`: the part of it that no open issue answers for.
+    live: () => came(tip).filter((j) => j.number && !j.out && !j.settled && !j.there),
+    loose: () => once(`loose ${main()}..${tip}`, () => came(tip).filter((j) => !j.out && !j.there && (!j.number || j.settled) && S.files(j).length
+      && !(j.settled && [S.on(main(), [j])].some((t) => t.conflicts || t.tree === repo.tree(main()))))),
+    outs: (n) => came(tip).filter((j) => j.number === n && j.out),
     of: (n) => S.live().filter((j) => j.number === n),
-    files: (j) => run(['diff', '--name-only', '--no-renames', '-z', j.onto, j.commit]).split('\0').filter(Boolean),
-    // What was taken out comes back before a branch that still holds it is merged: git takes such work for merged, and would drop it.
-    revive(ours, head) {
-      S.live();
-      let at = ours;
-      for (const j of S.gone.filter((x) => repo.holds(head, x.work) && !repo.holds(head, x.gone) && repo.holds(ours, x.gone))) {
-        const t = repo.three(j.onto, at, j.commit);
-        if (t.conflicts) return t;
-        at = repo.commit(t.tree, [at], `Take up ${j.id} #${j.number} again`);
+    // Where the own work of a commit starts: { from }: where it came in, with all of the base that it brought along. { conflicts, to }: the two conflict
+    // in these files, so its merge solved the conflict of others too, and nobody can tell its own work from theirs.
+    own: (j) => once(`own ${j.commit} ${main()}`, () => {
+      let at = j.onto;
+      for (const b of j.work === j.commit ? [] : run(['merge-base', '--all', main(), j.work]).split('\n').filter(Boolean)) {
+        if (repo.holds(at, b)) continue;
+        const m = repo.merge(at, b, `Take in ${base}`);
+        if (m.conflicts) return { ...m, to: b };
+        at = m.commit;
       }
-      return { commit: at };
+      return { from: at };
+    }),
+    from: (j) => S.own(j).from || j.onto,
+    files: (j) => once(`files ${S.from(j)} ${j.commit}`, () => run(['diff', '--name-only', '--no-renames', '-z', S.from(j), j.commit]).split('\0').filter(Boolean)),
+    // The other issues whose work `work` holds, and `from` does not: with it, theirs would come along.
+    foreign: (from, work, n) => [...new Set(came(work).filter((j) => j.number && j.number !== n && !j.out && !j.there && !repo.holds(from, j.work)).map((j) => j.number))],
+    // The own work of one commit on top of another, and out of it again: { tree } or { conflicts }.
+    put: (at, j) => (S.own(j).from ? repo.three(S.from(j), at, j.commit) : S.own(j)),
+    undo: (at, j, favour) => (S.own(j).from ? repo.three(j.commit, at, S.from(j), favour) : S.own(j)),
+    // The own work of these commits on top of `onto`: { tree } or { conflicts, at }.
+    on(onto, joins) {
+      let at = onto;
+      for (const j of joins) {
+        const t = once(`${j.commit} on ${at} ${main()}`, () => {
+          const got = S.put(at, j);
+          return got.conflicts ? { ...got, at: j } : { commit: repo.commit(got.tree, [at], `Take up ${j.id} #${j.number} again`) };
+        });
+        if (t.conflicts) return t;
+        at = t.commit;
+      }
+      return { tree: repo.tree(at), commit: at };
     },
-    // `head` merged into the shared branch as `message`: { conflicts } where git cannot.
-    bring(head, message) {
-      const with_ = S.revive(tip, head);
-      if (with_.conflicts) return with_;
-      const m = repo.merge(with_.commit, head, message);
-      if (m.conflicts) return m;
-      tip = repo.commit(repo.tree(m.commit), [tip, head], message);
-      return { commit: tip };
-    },
+    // What was taken out last of an issue.
+    last: (n) => { const all = S.outs(n), end = all[all.length - 1]; return all.filter((j) => j.out === end.out); },
+    // The work of an issue joins: { conflicts }, { others } whose work it would bring along, { missed }: work of its own that the shared
+    // branch has and `work` does not, or { there }.
     join(n, work, message) {
-      if (S.of(n).some((j) => j.work === work)) return { there: true };
-      if (repo.holds(repo.tip(base), work)) return { there: true };
-      return S.bring(work, message);
+      const mine = S.of(n);
+      if (mine.some((j) => [j.work, j.commit].includes(work)) || repo.holds(main(), work)) return { there: true };
+      const others = S.foreign(tip, work, n);
+      if (others.length) return { others };
+      const missed = mine.filter((j) => !repo.holds(work, j.work));
+      if (missed.length) return { missed };
+      // What was taken out of this issue comes back first: git takes such work for merged, and would drop it.
+      const old = mine.length || !S.outs(n).length ? [] : S.last(n);
+      const back = old.length && repo.holds(work, old[old.length - 1].work) && !repo.holds(work, old[0].out) ? S.on(tip, old) : { commit: tip };
+      if (back.conflicts) return back;
+      const m = repo.merge(back.commit, work, message);
+      if (m.conflicts) return m;
+      // A rework comes in one commit with what was there, unless later work changed the same lines: then it goes on top.
+      const was = tip;
+      if (mine.length) S.takeOut(n, 'its rework comes');
+      tip = repo.commit(repo.tree(m.commit), [tip, work], message);
+      return { commit: tip, was };
     },
+    // As it was before a join (`was`) that may not stay.
+    back(was) { tip = was; },
     // The base, wherever it moved. The work of an issue that went there alone is here already: only its commit is noted.
     takeIn() {
       const got = [];
-      const to = repo.tip(base);
-      const commits = run(['log', '--first-parent', '--reverse', `--format=%H%x1f%(trailers:key=${WORK},valueonly)%x1e`, `${tip}..${to}`]).split('\x1e').map((x) => x.trim()).filter(Boolean).map((x) => x.split('\x1f'));
       const plain = (head) => {
         if (!head || repo.holds(tip, head)) return null;
         if (repo.holds(head, tip)) { tip = head; return null; }
-        const m = S.bring(head, `Take in ${base}`);
-        if (!m.conflicts) got.push(base);
-        return m.conflicts ? m : null;
+        // Work that went out here and into the base with its branch comes back.
+        const back = [...new Set(came(tip).filter((j) => j.out && repo.holds(head, j.work) && !S.of(j.number).length).map((j) => j.number))].flatMap(S.last).filter((j) => !repo.holds(head, j.out));
+        const with_ = S.on(tip, back);
+        const m = with_.conflicts ? with_ : repo.merge(with_.commit, head, `Take in ${base}`);
+        if (m.conflicts) return m;
+        tip = repo.commit(repo.tree(m.commit), [tip, head], `Take in ${base}`);
+        got.push(base);
+        return null;
       };
+      const commits = run(['log', '--first-parent', '--reverse', `--format=%H%x1f%(trailers:key=${WORK},valueonly)%x1e`, main(), `^${tip}`]).split('\x1e').map((x) => x.trim()).filter(Boolean).map((x) => x.split('\x1f'));
       let last = '';
-      for (const [commit, work] of commits) {
-        const j = work && S.live().find((x) => x.work === work.trim());
-        if (!j) { last = commit; continue; }
+      for (const [commit, works = ''] of commits) {
+        const mine = came(tip).filter((j) => j.number && !j.out && !j.settled && works.split('\n').some((w) => w.trim() === j.work));
+        if (!mine.length) { last = commit; continue; }
         const bad = plain(last);
         if (bad) return { got, ...bad };
         last = '';
-        tip = repo.commit(repo.tree(tip), [tip, commit], `Take in ${j.id} #${j.number}: it is in ${base}`);
-        got.push(`#${j.number}`);
+        for (const j of mine) { tip = repo.commit(repo.tree(tip), [tip, commit], `Take in ${j.id} #${j.number}: it is in ${base}`); got.push(`#${j.number}`); }
       }
       const bad = plain(last);
       return bad ? { got, ...bad } : { got };
     },
-    // Takes the work of an issue out again: { conflicts } where later work changed the same lines.
+    // Takes the work of an issue out again: { conflicts } where later work changed the same lines. Where the base did, its lines stay.
     takeOut(n, why) {
       const mine = S.of(n);
+      const later = [...S.live(), ...S.loose()].filter((j) => keyOf(j) !== n && !repo.holds(mine[0].commit, j.commit));
       let at = tip;
       for (const j of [...mine].reverse()) {
-        const t = repo.three(j.commit, at, j.onto);
+        const clean = S.undo(at, j);
+        const t = clean.conflicts && !later.some((x) => S.files(x).some((f) => clean.conflicts.includes(f))) ? S.undo(at, j, 'ours') : clean;
         if (t.conflicts) return t;
         at = repo.commit(t.tree, [tip], `Take out ${j.id} #${n}: ${why}`);
       }
       tip = at;
       return { commit: tip };
     },
+    // Takes it out in any case: what later changed the same lines goes out before it (`also`, by number).
+    drop(n, why) {
+      const was = tip, also = [];
+      let got = S.takeOut(n, why);
+      for (const x of got.conflicts ? S.after(n).reverse() : []) if (S.takeOut(x, `#${n} goes out, and it changed the same lines`).commit) also.push(x);
+      if (also.length) got = S.takeOut(n, why);
+      if (got.conflicts) tip = was;
+      return got.conflicts ? got : { ...got, also };
+    },
     // It needs no way to the base any more.
     settle(n, why) { tip = repo.commit(repo.tree(tip), [tip], `Take in #${n}: ${why}`); },
-    // The own work of some issues, in the order it came in, on top of `onto`: { tree } or { conflicts, at }.
-    on(onto, numbers) {
-      let at = onto;
-      for (const j of S.live().filter((x) => numbers.includes(x.number))) {
-        const t = repo.three(j.onto, at, j.commit);
-        if (t.conflicts) return { ...t, at: j };
-        at = repo.commit(t.tree, [at], j.id);
-      }
-      return { tree: repo.tree(at) };
+    name(n, id, commit) { tip = repo.commit(repo.tree(tip), [tip], `Name ${id} #${n}: ${commit}`); },
+    // The shared branch with the newest base, and without the work of all others: { tree } or { conflicts, at }. So work goes to the base whose
+    // conflict with it a later issue solved.
+    without(keys) {
+      const was = tip;
+      try {
+        const t = S.takeIn();
+        if (t.conflicts) return t;
+        const [live, loose] = [S.live(), S.loose()];
+        const all = came(tip).filter((j) => live.includes(j) || loose.includes(j)).reverse();
+        let at = tip;
+        for (const j of all) {
+          if (keys.includes(keyOf(j))) continue;
+          // What a later merge solved there is no longer the work of this one alone.
+          const solved = all.find((x) => all.indexOf(x) < all.indexOf(j) && (S.own(x).conflicts || []).some((f) => S.files(j).includes(f)));
+          const u = solved ? { conflicts: S.own(solved).conflicts } : S.undo(at, j);
+          if (u.conflicts) return { ...u, at: j };
+          at = repo.commit(u.tree, [at], 'Without it');
+        }
+        return { tree: repo.tree(at) };
+      } finally { tip = was; }
     },
-    // The issues whose work must be in the base before that of `n` can go there: `needs`, those it names, and those whose lines it changes.
-    // null where even all of them do not help: then it conflicts with the base itself.
+    // What must be in the base before the work of `n` can go there: { issues, loose }. That is `needs`, the issues it names, those whose lines it
+    // changes, and those whose lines it takes away: alone, such a removal would do nothing there, and be lost. `conflicts`: the files where it conflicts with the base itself.
     first(n, needs = []) {
-      const all = S.live();
-      const set = [...new Set(needs.filter((x) => x !== n && all.some((j) => j.number === x)))];
+      const loose = S.loose(), live = S.live();
+      const all = came(tip).filter((j) => live.includes(j) || loose.includes(j));
+      const mine = all.filter((j) => keyOf(j) === n);
+      const set = new Set(needs.filter((x) => x !== n && all.some((j) => keyOf(j) === x)));
+      const pick = (...keys) => all.filter((j) => keys.includes(keyOf(j)));
+      // Whether the base gets the same with the work of `n` before that of these as after it.
+      const apart = (keys) => {
+        const [one, two] = [S.on(main(), pick(...set, ...keys, n)), S.on(main(), [...pick(...set, n), ...pick(...keys)])];
+        return !one.conflicts && !two.conflicts && one.tree === two.tree;
+      };
+      const files = new Set(mine.flatMap(S.files));
+      const before = mine.length ? all.slice(0, all.indexOf(mine[mine.length - 1])).reverse().filter((j) => keyOf(j) !== n) : [];
+      let conflicts = null;
       for (;;) {
-        const t = S.on(repo.tip(base), [...set, n]);
-        if (!t.conflicts) return set.sort((a, b) => a - b);
-        const next = all.slice(0, all.findIndex((j) => j.commit === t.at.commit)).reverse().find((j) => j.number !== n && !set.includes(j.number) && S.files(j).some((f) => t.conflicts.includes(f)));
-        if (!next) return null;
-        set.push(next.number);
+        const t = S.on(main(), pick(...set, n));
+        const left = before.filter((j) => !set.has(keyOf(j)));
+        // What conflicts with the base by itself says nothing of `n`.
+        const near = t.conflicts ? [] : left.filter((j) => S.files(j).some((f) => files.has(f)) && !S.on(main(), pick(...set, keyOf(j))).conflicts);
+        const next = t.conflicts ? left.find((j) => S.files(j).some((f) => t.conflicts.includes(f)))
+          : near.length && !apart([...new Set(near.map(keyOf))]) && near.find((j) => !apart([keyOf(j)]));
+        if (!next && t.conflicts) {
+          // It does not fit there one after the other: then all that it is tied to, as they stand together on the shared branch.
+          const tied = new Set([...set, n]);
+          let u = S.without([...tied]);
+          while (u.at) { tied.add(keyOf(u.at)); u = S.without([...tied]); }
+          if (!u.conflicts) tied.forEach((k) => set.add(k));
+          else if (keyOf(t.at) === n) conflicts = t.conflicts;
+          set.delete(n);
+        }
+        if (!next) return { conflicts, issues: [...set].filter((x) => typeof x === 'number').sort((a, b) => a - b), loose: loose.filter((j) => set.has(keyOf(j))) };
+        set.add(keyOf(next));
       }
     },
     // The live work that came in before that of `n`, and the later work that changes the same files.
@@ -12380,32 +12778,22 @@ function shared(repo, { base, branch }) {
       const files = mine.flatMap(S.files);
       return mine.length ? [...new Set(all.slice(all.indexOf(mine[0])).filter((j) => j.number !== n && S.files(j).some((f) => files.includes(f))).map((j) => j.number))] : [];
     },
-    // Whether a branch of `n` would bring the unmerged work of others along.
-    carries: (n) => S.of(n).some((j) => !repo.holds(repo.tip(base), run(['merge-base', j.onto, j.work]))),
-    // The own work of `n` alone, as one commit on the newest base: { commit } or { conflicts }.
-    alone(n, id) {
-      const mine = S.of(n);
-      const from = repo.tip(base);
-      const t = S.on(from, [n]);
-      if (t.conflicts) return t;
-      const work = mine[mine.length - 1].work;
-      const authors = [...new Set(mine.flatMap((j) => repo.authors(j.onto, j.work)))].map((a) => `\nCo-authored-by: ${a}`).join('');
-      return { commit: repo.commit(t.tree, [from], `${id}: its own work, from ${branch}\n\n${WORK}: ${work}${authors}`) };
+    // The own work of some issues alone, as one commit on the newest base: { commit, works } or { conflicts }. `heads`: the commits of their branches.
+    alone(numbers, heads) {
+      const mine = S.live().filter((j) => numbers.includes(j.number));
+      const each = S.on(main(), mine);
+      const t = each.conflicts ? S.without(numbers) : each;
+      if (t.conflicts) return each;
+      const works = [...new Set([...heads, ...mine.map((j) => j.work)])];
+      const authors = [...new Set(mine.flatMap((j) => repo.authors(S.from(j), j.work)))].map((a) => `\nCo-authored-by: ${a}`).join('');
+      const ids = [...new Set(mine.map((j) => j.id))].join(', ');
+      return { commit: repo.commit(t.tree, [main()], `${ids}: ${numbers.length > 1 ? 'their' : 'its'} own work, from ${branch}\n${works.map((w) => `\n${WORK}: ${w}`).join('')}${authors}`), works };
     },
-    // The commit of the branch that such a commit is from; '' for any other.
-    workIn: (commit) => (commit ? run(['log', '-1', `--format=%(trailers:key=${WORK},valueonly)`, commit]).trim() : ''),
+    // The commits of the branches that such a commit is from; [] for any other.
+    worksIn: (commit) => (commit ? run(['log', '-1', `--format=%(trailers:key=${WORK},valueonly)`, commit]).split('\n').map((x) => x.trim()).filter(Boolean) : []),
+    moved: (work) => moved().has(work),
     // The start of a rework: the shared branch as it is, and on it the work that was taken out. '' where it no longer fits there.
-    again(n, id) {
-      if (S.of(n).length) return tip;
-      const last = S.gone.filter((j) => j.number === n).pop();
-      let at = tip;
-      for (const j of S.gone.filter((x) => last && x.number === n && x.gone === last.gone)) {
-        const t = repo.three(j.onto, at, j.commit);
-        if (t.conflicts) return '';
-        at = repo.commit(t.tree, [tip], `Take up ${id} #${n} again`);
-      }
-      return at;
-    },
+    again: (n) => (S.of(n).length || !S.outs(n).length ? tip : S.on(tip, S.last(n)).commit || ''),
     push: () => repo.push(tip, branch),
   };
   return S;
@@ -12422,7 +12810,7 @@ async function change(S, work) {
   }
 }
 
-module.exports = { shared, change, WORK };
+module.exports = { shared, change, commitsOf, joinsOf, WORK, ENDS };
 
 },
 "./node/token.js": function (module, exports, require) {
@@ -13050,6 +13438,75 @@ function boot() {
 module.exports = { boot };
 
 },
+"./page/chart.js": function (module, exports, require) {
+// A chart of numbers over days, as SVG in the page's own colours (SPEC R5.e). It has the width of its box, so its text is never scaled.
+// Under the title stand the numbers of the last day that has some, and where the days go on after it, that they end there. Under a finger,
+// the mouse or the arrow keys stand those of that day.
+'use strict';
+const HEIGHT = 200, TOP = 8, BOTTOM = 24, LEFT = 48, RIGHT = 10;
+
+// The steps of the axis of numbers, from 0 to the first one at or over `max`: three to five clean ones, and whole numbers.
+function ticks(max) {
+  const raw = Math.max(max, 1) / 4, ten = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].map((n) => n * ten).find((n) => n >= raw && Number.isInteger(n)) || 1);
+  return Array.from({ length: Math.ceil(Math.max(max, 1) / step) + 1 }, (_, i) => i * step);
+}
+const short = (n, top) => (top < 10000 || !n ? n.toLocaleString() : n >= 1e6 ? n / 1e6 + 'M' : n / 1000 + 'K');
+const dayText = (day) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
+
+// o: { el, title, series: [{ key, name }], points: [{ day, <key>: number or undefined }], none: what stands there without a point }. Gives the figure; draw() draws it
+// in the width that it has now.
+function chart({ el, title, series, points, none }) {
+  const svg = (tag, attrs, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
+  const read = el('p', { class: 'chart-read' });
+  const box = el('div', { class: 'chart-box' });
+  const fig = el('figure', { class: 'chart' }, el('figcaption', { text: title }), read, box);
+  if (!points.length) { read.textContent = none; return { fig, draw() {} }; }
+  const lastAt = points.length - 1, end = points.findLastIndex((p) => series.some((s) => p[s.key] != null));
+  let at = end, show = () => {};
+  const text = (p, key) => p[key].toLocaleString();
+  const has = (p, s) => p[s.key] != null;
+  function say(i) {
+    const p = points[i];
+    read.replaceChildren(...series.filter((s) => has(p, s)).map((s, n) => el('span', {}, s.name ? el('i', { class: 'key s' + (n + 1), 'aria-hidden': 'true' }) : null, s.name ? s.name + ' ' : '', el('b', { text: text(p, s.key) }))), el('span', { class: 'chart-day', text: (i === end && end < lastAt ? 'Last updated ' : '') + dayText(p.day) }));
+  }
+  function draw() {
+    const width = Math.floor(box.clientWidth);
+    if (!width) return;
+    const steps = ticks(Math.max(...points.flatMap((p) => series.map((s) => p[s.key] || 0)))), top = steps[steps.length - 1];
+    const left = LEFT;
+    const x = (i) => (lastAt ? left + i * (width - left - RIGHT) / lastAt : (left + width - RIGHT) / 2), y = (n) => TOP + (HEIGHT - TOP - BOTTOM) * (1 - n / top);
+    const g = svg('svg', { width, height: HEIGHT, viewBox: `0 0 ${width} ${HEIGHT}`, tabindex: '0', role: 'img', 'aria-label': `${title}, ${dayText(points[0].day)} to ${dayText(points[lastAt].day)}: ${series.filter((s) => has(points[end], s)).map((s) => `${s.name || ''} ${text(points[end], s.key)}`.trim()).join(', ')}` });
+    for (const n of steps) g.append(svg('line', { class: 'grid', x1: left, x2: width - RIGHT, y1: y(n), y2: y(n) }), svg('text', { x: left - 6, y: y(n) + 4, 'text-anchor': 'end' }, short(n, top)));
+    // The days stand at even steps, back from the last one.
+    const by = Math.max(1, Math.ceil(points.length / (width < 480 ? 4 : 7)));
+    for (let i = lastAt; i >= 0; i -= by) g.append(svg('text', { x: x(i), y: HEIGHT - 6, 'text-anchor': i === lastAt && lastAt ? 'end' : 'middle' }, dayText(points[i].day)));
+    series.forEach((s, n) => g.append(svg('path', { class: 's' + (n + 1), d: points.map((p, i) => (has(p, s) ? `${points.slice(0, i).some((q) => has(q, s)) ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p[s.key]).toFixed(1)}` : '')).join('') })));
+    const line = svg('line', { class: 'cross', y1: TOP, y2: HEIGHT - BOTTOM });
+    const dots = series.map((s, n) => svg('circle', { class: 's' + (n + 1), r: 4.5 }));
+    g.append(line, ...dots);
+    show = (i) => {
+      at = Math.min(lastAt, Math.max(0, i));
+      line.setAttribute('x1', x(at)); line.setAttribute('x2', x(at));
+      line.style.display = at === end ? 'none' : '';
+      dots.forEach((d, n) => { const there = has(points[at], series[n]); d.style.display = there ? '' : 'none'; if (there) { d.setAttribute('cx', x(at)); d.setAttribute('cy', y(points[at][series[n].key])); } });
+      say(at);
+    };
+    const under = (ev) => show(Math.round((ev.clientX - g.getBoundingClientRect().left - left) / Math.max(1, width - left - RIGHT) * lastAt));
+    g.addEventListener('pointerdown', under);
+    g.addEventListener('pointermove', under);
+    g.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') show(end); });
+    g.addEventListener('blur', () => show(end));
+    g.addEventListener('keydown', (ev) => { const by = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (by) { ev.preventDefault(); show(at + by); } });
+    box.replaceChildren(g);
+    show(at);
+  }
+  return { fig, draw };
+}
+
+module.exports = { chart, ticks };
+
+},
 "./page/cockpit.js": function (module, exports, require) {
 // The page (SPEC R5.d): SE's cockpit, moved into flow.html. It shows the person's queues from the GitHub issues of one
 // or more repositories and writes the person's answers back. The markup and the styles are in src/page/index.html.
@@ -13071,6 +13528,7 @@ const VERSION_ORDER = require('../version-order.js');
 const FINISHED = require('./done.js');
 const { fitTable } = require('./table.js');
 const { firstWords } = require('../template/versions.js');
+const { statistics } = require('./statistics.js');
 const OUTBOX = require('./outbox.js');
 const sha256 = require('../sha256.js');
 const SETTINGS = require('../settings.js');
@@ -13168,7 +13626,7 @@ function startCockpit() {
   }
   const linkNote = () => (LINK_BAD.length ? 'The link names ' + LINK_BAD.join(', ') + ', which is no owner/name; it is left out. Fix the link: #repos=owner/name,owner/name.' : '');
   // The view to open: MVP, unless the address names another (#view=queues or #view=plan).
-  const START_VIEW = ['mvp', 'queues', 'plan'].includes(hash.get('view')) ? hash.get('view') : 'mvp';
+  const START_VIEW = ['mvp', 'queues', 'plan', 'statistics'].includes(hash.get('view')) ? hash.get('view') : 'mvp';
   let api = DEFAULT_API;
   let apiRefused = false;
   let pollFloorMs = 2000;
@@ -13263,16 +13721,24 @@ function startCockpit() {
   // a token cannot see, so while searching, a 404 tries the next token too. No token fits: the last refusal, with
   // noToken set. A call outside a repository (/user) takes the first token GitHub lets in. A file of a repository
   // (/contents/, or with `once`) needs a permission the cockpit's token need not have: it is read with the repository's token (or
-  // the first one) alone, and its refusal never changes which token serves the repository.
+  // the first one) alone, and its refusal never changes which token serves the repository. With `any` the other tokens are asked too, and
+  // still none is remembered; `of` names the repository where the path does not (GraphQL), and `good` throws where the answer is a refusal.
   const refused = new Set();       // the tokens GitHub knows no more (401)
   async function gh(path, o = {}) {
     if (apiRefused) throw new HttpError(0, 'API address refused');
     if (o.anon) return ghWith(path, o, null);
     const list = tokens();
     const m = /^\/repos\/([^/]+\/[^/?]+)/.exec(path);
-    const repo = m ? decodeURIComponent(m[1]) : null;
+    const repo = m ? decodeURIComponent(m[1]) : o.of || null;
     const map = tokenMap();
     const known = repo && list.includes(map[repo]) ? map[repo] : null;
+    if (repo && o.any) {
+      let last = null;
+      for (const t of [...new Set([known, ...list])].filter(Boolean)) {
+        try { const a = await ghWith(path, o, t); if (o.good) o.good(a.data); return a; } catch (e) { if (rateLimited(e) || ![401, 403, 404].includes(e.status)) throw e; if (!last || e.status === 403) last = e; }
+      }
+      throw last || new HttpError(401, 'this browser has no token');
+    }
     if (repo && (o.once || /^\/repos\/[^/]+\/[^/]+\/contents\//.test(path))) return ghWith(path, o, known || list[0] || null);
     if (known) {
       try { return await ghWith(path, o, known); } catch (e) {
@@ -13586,7 +14052,7 @@ function startCockpit() {
   // true on a change.
   const LIST_MS = pollFloorMs < 2000 && hash.has('list') ? Number(hash.get('list')) : 5 * 60 * 1000;
   // MVP shows a card with no open blocker first, which moves when a blocker closes: then the list is asked soon, else seldom.
-  const listDue = (st) => Date.now() - (st.listAt || 0) >= (st.left ? LIST_MS / 5 : swipeOn() ? LIST_MS * 6 : LIST_MS);
+  const listDue = (st) => Date.now() - (st.listAt || 0) >= (st.left ? LIST_MS / 5 : readsFew() ? LIST_MS * 6 : LIST_MS);
   async function openList(repo, full) {
     const st = rs(repo);
     const old = st.pages || [];
@@ -13804,10 +14270,17 @@ function startCockpit() {
   let nextKey = null;
   const HUMAN_WORDS = 'for a human: in a session';
   // Built ahead of the bless of its design (SPEC R5.y): one review takes design, decisions and result. `goesAfter`: the issues whose work must
-  // go into the base first (R5.z). `builtOn`: the issues that stand on one, as far as links and comments are read: a change of it may change them.
+  // go into the base first (R5.z). `builtOn`: the issues that stand on one: a change of it may change them. null until all links and comments that
+  // may name one are read: a part of the list is none.
   const isProvisional = (i) => labelsOf(i).includes(PROVISIONAL);
   const goesAfter = (i) => (isProvisional(i) ? firstOf((ccache.get(i._key) || {}).comments) : []).map((n) => keyOf(i._repo, n)).filter((k) => (issues.get(k) || {}).state === 'open');
-  const builtOn = (k) => [...issues.values()].filter((i) => i.state === 'open' && (isProvisional(i) || labelsOf(i).includes(LABEL.done)) && (openBlockers.get(i._key) || []).concat(goesAfter(i)).includes(k)).map((i) => (k.startsWith(keyOf(i._repo, '')) ? '' : i._repo) + '#' + i.number).sort();
+  const mayStandOn = (k) => { const at = issues.get(k); return at && isProvisional(at) ? [...issues.values()].filter((i) => i.state === 'open' && i !== at && i._repo === at._repo && isProvisional(i)) : []; };
+  const builtOn = (k) => {
+    if ((LINKS.count(issues.get(k) || {}, 'out') > 0 && !outs.has(k)) || mayStandOn(k).some((i) => (ccache.get(i._key) || {}).updated !== i.updated_at)) return null;
+    const linked = ((outs.get(k) || {}).waiting || []).map((x) => x.key);
+    return [...issues.values()].filter((i) => i.state === 'open' && (isProvisional(i) || labelsOf(i).includes(LABEL.done)) && (linked.includes(i._key) || (openBlockers.get(i._key) || []).concat(goesAfter(i)).includes(k)))
+      .map((i) => (k.startsWith(keyOf(i._repo, '')) ? '' : i._repo) + '#' + i.number).sort();
+  };
   const STATE_WORD = { [LABEL['wait-input']]: 'design input', [LABEL['wait-output']]: 'design output', [LABEL['input-blessed']]: 'blessed' };
   function drawAttrs(d) {
     const i = issues.get(d.dataset.key);
@@ -13825,7 +14298,7 @@ function startCockpit() {
       ['Issue', el('a', { class: 'num', href: i.html_url || 'https://github.com/' + i._repo + '/issues/' + i.number, target: '_blank', rel: 'noopener noreferrer', text: '#' + i.number })],
       ['Repository', i._repo], ['Time', m != null && fmtMin(m)], ['Buffer', orUnread(f.buf)], ['Dependencies', orUnread(f.dep)],
       ['Bless together with', goesAfter(i).map((k) => '#' + issues.get(k).number).join(', ')],
-      ['Built on it', builtOn(i._key).join(', ')],
+      ['Built on it', (builtOn(i._key) || []).join(', ')],
       ['Last change', new Date(i.updated_at).toLocaleString()]];
     // Drawn again only when a text changes, so a poll never takes the focus from the link.
     const has = rows.filter(([, v]) => v), box = $('.attrs', d), sig = JSON.stringify(has.map(([k, v]) => [k, v.href || v]));
@@ -13916,6 +14389,7 @@ function startCockpit() {
     drawSwipe();
     drawDone();
     info();
+    if (view === 'statistics') stats.listed();
   }
   // How many issues the agents finished in the last hour (SPEC R5.s), beside the count of the buffer: 0 says that the loop
   // stands. Only a number that GitHub confirmed a moment ago shows; it goes down by the clock alone.
@@ -14800,6 +15274,7 @@ function startCockpit() {
     if (changed) saveSoon();
   }
   async function clearCache() {
+    stats.forget();
     store(OLD_KEY, null);
     savedCards.clear();
     try { await stateDo('readwrite', (st) => st.clear()); } catch (e) { /* not there */ }
@@ -15067,7 +15542,7 @@ function startCockpit() {
       const r = rank(i);
       // Swipe (CP1.13) reads comments only for the card on screen and the next one, and no dependency links (but see pathTasks):
       // a phone spends little of the rate limit. The list reads the rest when it opens.
-      const sw = swipeOn();
+      const sw = readsFew();
       if (needsComments(i) && (!sw || swKeys.includes(i._key))) tasks.push({ r, key: i._key, what: 'comments', run: () => commentTask(i, force) });
     }
     // A stable sort: in plan order inside each rank, so the rows fill from the top.
@@ -15110,7 +15585,7 @@ function startCockpit() {
     const asked = new Set();
     linksMissed = false;
     try {
-      await inPool(detailTasks(force).concat(swipeOn() ? pathTasks(asked) : repos().filter((repo) => rs(repo).read && !rs(repo).error).map((repo) => () => readMilestones(repo))), swipeOn() ? undefined : linkTasks());
+      await inPool(detailTasks(force).concat(readsFew() ? pathTasks(asked) : repos().filter((repo) => rs(repo).read && !rs(repo).error).map((repo) => () => readMilestones(repo))), readsFew() ? undefined : linkTasks());
       // The links just read may name one more card on the path.
       for (let more; (more = pathTasks(asked)).length;) await inPool(more);
     } catch (e) { partial = true; throw e; } finally { computeFlow(); } // whoever asked: the next poll reads the rest
@@ -15375,7 +15850,7 @@ function startCockpit() {
     const next = d0 && !d0.hidden ? rows[rows.indexOf(d0) + 1] : null;
     if (d0) { d0.open = false; closeBubble(d0, false); }
     // The item moves at once to the queue of its new state; the outbox writes the answer, or puts it back.
-    const going = enqueue({ k, repo: o.repo, number: n, act: act === 'send-back' ? act : 'bless', text, lines: la.lines, notes: la.notes, built: act === 'send-back' && tab === 'output' ? builtOn(k) : [], tab, sha: sha256(o.issue.body) }, o.issue.title);
+    const going = enqueue({ k, repo: o.repo, number: n, act: act === 'send-back' ? act : 'bless', text, lines: la.lines, notes: la.notes, built: act === 'send-back' && tab === 'output' ? builtOn(k) || [] : [], tab, sha: sha256(o.issue.body) }, o.issue.title);
     msg.textContent = '';
     ta.value = '';
     if (swTop === k) swGo(null);
@@ -15430,6 +15905,8 @@ function startCockpit() {
   // page (the person, after a scroll parked a card). Comment opens a speech bubble over the card; a second tap closes it.
   let view = 'mvp';                // the first tab: the one card that matters now (CP1.16)
   const swipeOn = () => view === 'mvp';
+  // Statistics shows no issue, so the polls read as little beside it as beside MVP.
+  const readsFew = () => swipeOn() || view === 'statistics';
   let swShown = null;              // the card the page last scrolled to the top for
   let swDeck = [];                 // the waiting items in swipe order (render)
   let swKeys = [];                 // the keys of the card on screen and the next one: the only comments Swipe reads
@@ -15486,7 +15963,7 @@ function startCockpit() {
     const wi = SEChecks.isWorkItem((o ? o.issue : i).body);
     if (!stays) {
       // What stands on it is known once the comments of the others are read, and the text on screen does not move for it.
-      const built = tab === 'output' ? builtOn(swTop) : [];
+      const built = (tab === 'output' && builtOn(swTop)) || [];
       const group = goesAfter(i).map((x) => '#' + issues.get(x).number);
       $('#sw-meta').textContent = i._repo + ' #' + i.number + ' · ' + (wi ? (tab === 'output' ? (isProvisional(i) ? 'Provisional: bless design, decisions and result' : 'Implementation: bless the result') : 'Design: bless the plan') : (tab === 'output' ? 'Design output: bless the result' : 'Design input: bless the plan')) + (forHuman(labelsOf(i)) ? ' · ' + HUMAN_WORDS : '') + (parked ? ' · parked' : '') + (group.length ? ' · bless with ' + group.join(', ') : '') + (built.length ? ' · built on it: ' + built.join(', ') : '');
     }
@@ -15535,6 +16012,12 @@ function startCockpit() {
         if (needsComments(i)) await commentTask(i, false);
         drawSwipe();
       }
+      // What stands on a provisional output is in its links, and in the comments of the other provisional ones.
+      const i = issues.get(swTop);
+      if (!i || !isProvisional(i) || builtOn(swTop)) return;
+      if (LINKS.count(i, 'out') > 0 && !outs.has(swTop)) await depTask(i, 'out');
+      for (const x of mayStandOn(swTop)) await commentTask(x, false);
+      drawSwipe();
     } catch (e) { handleError(e); }
   }
   const swUi = {
@@ -15786,13 +16269,16 @@ function startCockpit() {
     for (const [k, d] of itemEls) { const text = $('.answer-text', d).value; if (text.trim()) rows.push([k, text, !$('.bubble', d).hidden]); }
     store(KEY.typed, lines.length || notes.length || rows.length ? JSON.stringify({ notes, lines, rows }) : null);
   }
-  // The views: MVP, the list and Plan.
+  // The views: MVP, the list, Plan and Statistics.
+  const stats = statistics({ $, el, gh, repoPath, nextLink, repos });
   function showView(name) {
     view = name;
     for (const x of $('#tabs').children) x.setAttribute('aria-selected', String(x.dataset.tab === name));
     $('#view-queues').hidden = name !== 'queues';
     $('#swipe').hidden = name !== 'mvp';
     $('#plan').hidden = name !== 'plan';
+    $('#statistics').hidden = name !== 'statistics';
+    if (name === 'statistics') stats.show();
     document.body.dataset.swipe = swipeOn() ? '1' : '';
     if (swipeOn()) { swDrawn = ''; swReadFor = ''; swShown = null; drawSwipe(); }
     renderPlan();
@@ -16009,10 +16495,10 @@ function startCockpit() {
   $('#tabs').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-tab]');
     if (!b) return;
-    const was = swipeOn();
+    const was = readsFew();
     showView(b.dataset.tab);
     // MVP read the comments of two cards only: the list and Plan read the rest now, with ETags.
-    if (was && !swipeOn()) fillDetails(false).then(() => { render(); saveSoon(); }, handleError);
+    if (was && !readsFew()) fillDetails(false).then(() => { render(); saveSoon(); }, handleError);
   });
   $('#plan-filters').addEventListener('change', () => renderPlan());
 
@@ -17906,6 +18392,7 @@ module.exports = { repoList, parseRepos, repoName, REPO_RE };
 // names the steps in their order, each with its link. What the project needs itself stands in src/parts.js, as for
 // `setup`. Pure: look() gets the function that asks GitHub; the cockpit draws the steps.
 'use strict';
+const def = require('../definition.js');
 const parts = require('../parts.js');
 const { FILE } = require('../manifest.js');
 
@@ -17928,7 +18415,8 @@ async function look(ask, waits = () => false) {
     found: true, hidden: !!repo.private, issues: repo.has_issues !== false, base: repo.default_branch,
     files: flows && FILES.filter((f) => !names(flows).includes(f)),
     tool: tool && names(tool).includes(FILE.split('/')[1]),
-    labels: have && parts.labelsOf().filter((l) => !have.includes(l.name.toLowerCase())),
+    // The mark of provisional work is missing nowhere: GitHub makes a label at its first use, and most projects never use this one.
+    labels: have && parts.labelsOf().filter((l) => !have.includes(l.name.toLowerCase()) && l.name !== def.marks.provisional.label),
     rules: rules && rules.map((r) => r.type),
   };
 }
@@ -17996,6 +18484,289 @@ function steps(repo, f, know = {}) {
 }
 
 module.exports = { look, missing, steps, tokenUrl, TOKENS_URL };
+
+},
+"./page/statistics.js": function (module, exports, require) {
+// The tab Statistics (SPEC R5.e): the burn-down, the lines of code and the tests of a repository over time (src/statistics.js). It
+// asks GitHub only when the person clicks Update, and keeps the last numbers on the device.
+//
+// A click asks GraphQL for what the charts need and nothing else: of the issues the times (later only of those that changed, for some days);
+// the commits of the main branch back to the last known one; for the last commit of each new day the folders that no other day and no
+// click before had, each file with its number of lines; and the texts of the tests of the newest day that were not counted yet, for only a
+// text tells how many tests it has. Only numbers are kept. GraphQL answers many objects at once, in ten seconds or not at all, and at times in
+// part: what does not come is asked again in smaller parts.
+'use strict';
+const N = require('../statistics.js');
+const STORE = require('./store.js');
+const { chart } = require('./chart.js');
+const { PACKAGE } = require('./labels.js');
+
+const SHAPE = 5;                  // of what is kept
+const ANEW_MS = 3 * 86400000;     // after so long the issues are read as a whole again
+const WAIT_MS = 60000;            // for one answer
+const DAYS = 40;                  // the most days that one click counts
+const PAGES = 200;                // the most pages of 100 commits
+const AT_ONCE = { folders: 60, texts: 100 }; // the most objects of one question
+const CALLS = 400;                // the most questions of one click
+const BYTES = 1500000;            // the most text of one question
+const SINGLE = 50;                // the most texts that one click asks one by one: the calls of the hour are for the polls and the answers too
+// A question that was too much for GitHub, whichever way it says so.
+const tooMuch = (e) => [500, 502, 503, 504].includes(e.status) || /RESOURCE_LIMITS|NODE_LIMIT|timed? ?out|something went wrong|too (large|complex|many)/i.test(`${e.type || ''} ${e.message}`);
+const refusal = (list) => { const [e] = list; const type = e.type || (e.extensions || {}).code || ''; return Object.assign(new Error(e.message || type || 'an error without a word'), { type, status: { NOT_FOUND: 404, FORBIDDEN: 403, INSUFFICIENT_SCOPES: 403, RATE_LIMITED: 429 }[type] || 200 }); };
+
+// p: { $, el, gh, repoPath, nextLink, repos() }
+function statistics(p) {
+  const { $, el, gh } = p;
+  const root = $('#statistics');
+  const db = STORE.open('se-flow-statistics');
+  const button = el('button', { type: 'button', 'data-act': 'update-statistics', text: 'Update' });
+  const when = el('span', { class: 'when', role: 'status' });
+  const names = el('div', { class: 'names', role: 'group', 'aria-label': 'Repository' });
+  const charts = el('div', { class: 'charts' });
+  root.append(names, el('p', { class: 'bar' }, when, button), charts);
+  const kept = new Map();         // repository -> what is saved of it, or null
+  const failed = new Map();       // repository -> why its last update did not end
+  let repo = '', going = null, figures = [], times = 0, drawn = '';
+  const keyOf = (r) => r.toLowerCase();
+
+  async function load(r) {
+    if (kept.has(keyOf(r))) return;
+    let was = null;
+    try { was = await db.stateDo('readonly', (st) => st.get(keyOf(r))); } catch (e) { /* no saved numbers */ }
+    if (!kept.has(keyOf(r))) kept.set(keyOf(r), was && was.shape === SHAPE ? was : null);
+  }
+
+  // ---------- The read ----------
+  async function read(r, was) {
+    const said = going;
+    const ask = async (path, o) => {
+      if (said.done >= CALLS) throw new Error(`this click asked ${CALLS} questions, and there are more`);
+      let timer = null;
+      const late = new Promise((ok, no) => { timer = setTimeout(() => no(new Error('GitHub gave no answer in a minute')), WAIT_MS); });
+      try { return await Promise.race([gh(path, o), late]); } finally { clearTimeout(timer); said.done += 1; tell(); }
+    };
+    const more = (n) => { said.all += n; tell(); };
+    const at = p.repoPath(r), [owner, name] = r.split('/').map((x) => JSON.stringify(x));
+    // One question: the answer's repository, with null for each object that did not come, and {} for one of another kind.
+    const graph = async (what, inner, whole) => {
+      const good = (x) => { if (!(x && x.data && x.data.repository)) throw refusal((x && x.errors) || [{ message: 'an answer without data' }]); };
+      try { const x = (await ask('/graphql', { method: 'POST', body: { query: `query{repository(owner:${owner},name:${name}){${inner}}}` }, any: true, of: r, good })).data; if (whole && x.errors) throw refusal(x.errors); return x.data.repository; } catch (e) { e.message = `GraphQL, ${what}: ${e.message}`; throw e; }
+    };
+    // A list by its pages: inner(the arguments) is the question, listOf(repository) its list or null for none. take(nodes, all) says true when it has enough.
+    const list = async (what, inner, listOf, take) => {
+      for (let after = '', n = 0, first = 100; n < PAGES; n += 1) {
+        more(1);
+        let x;
+        try { x = listOf(await graph(what, inner(`first:${first}${after && `,after:${JSON.stringify(after)}`}`), true)); } catch (e) { if (!tooMuch(e) || first < 20) throw e; first = Math.floor(first / 2); continue; }
+        if (x && (x.nodes || [null]).includes(null)) throw new Error(`GraphQL, ${what}: one came empty`);
+        if (!x || take(x.nodes) || !x.pageInfo.hasNextPage) return;
+        after = x.pageInfo.endCursor;
+      }
+    };
+
+    // The issues: those of the flow, or, since the last click, each that changed, for one may have lost its label.
+    const fresh = !was || !was.since || Date.now() - was.anew > ANEW_MS;
+    const start = () => ({ issues: fresh ? {} : { ...was.issues }, since: fresh ? '' : was.since });
+    const flow = JSON.stringify(PACKAGE);
+    const byGraph = async () => {
+      const out = start();
+      let since = '';
+      await list('the issues', (args) => `${since ? '' : 'last:issues(first:1,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{updatedAt}} '}issues(${args},orderBy:{field:CREATED_AT,direction:ASC},filterBy:{${fresh ? `labels:[${flow}]` : `since:${JSON.stringify(out.since)}`}}){pageInfo{hasNextPage endCursor} nodes{number createdAt closedAt stateReason${fresh ? '' : ' labels(first:50){nodes{name}}'}}}`,
+        (x) => { if (x.last) since = ((x.last.nodes || [])[0] || {}).updatedAt || out.since; return x.issues; },
+        (nodes) => { for (const i of nodes) if (fresh || ((i.labels || {}).nodes || []).some((l) => l && l.name === PACKAGE)) out.issues[i.number] = N.issueOf(i.createdAt, i.closedAt, i.stateReason); else delete out.issues[i.number]; });
+      return { ...out, since };
+    };
+    const byRest = async () => {
+      const out = start();
+      for (let path = at + '/issues?state=all&sort=created&direction=asc&per_page=100' + (fresh ? '&labels=' + encodeURIComponent(PACKAGE) : '&since=' + encodeURIComponent(out.since)); path;) {
+        more(1);
+        const a = await ask(path);
+        for (const i of a.data) {
+          if (!i.pull_request && i.labels.some((l) => (l.name || l) === PACKAGE)) out.issues[i.number] = N.issueOf(i.created_at, i.closed_at, i.state_reason); else delete out.issues[i.number];
+          if (i.updated_at > out.since) out.since = i.updated_at;
+        }
+        path = p.nextLink(a.link);
+      }
+      return out;
+    };
+    // Nobody has seen GraphQL give the issues to this page: until then REST, which sends them whole, stands behind it.
+    let long = null;
+    const got = await byGraph().catch((e) => { long = e; return byRest(); });
+    const now = { shape: SHAPE, at: Date.now(), ...got, anew: fresh ? Date.now() : was.anew };
+    // The lines and the tests need more of GitHub than the issues: without them the burn-down stands alone. What was counted stays counted.
+    const code = { points: [], folders: {}, tests: {}, last: undefined, extra: null };
+    if (was) for (const k of Object.keys(code)) code[k] = was[k];
+    code.tests = { ...code.tests };
+    try { await count(code, { ask, more, graph, list, at }); } catch (e) { return { ...now, ...code, ends: true, why: ['Lines and tests not updated', e] }; }
+    return { ...now, ...code, ...(long && { why: ['Issues read whole', long] }) };
+  }
+
+  // Counts the days after code.last into `code`.
+  async function count(code, { ask, more, graph, list, at }) {
+    // Asks for each of these objects, as many at once as come back. take(object, of) gets each, and says false where it is not whole; the
+    // ones that do not come alone either are the answer.
+    const objects = async (what, wanted, most, fields, weigh, take) => {
+      const lost = [], failed = new Set();
+      let rest = wanted, size = most, alone = 0; // lost.why: what GitHub said last
+      for (let asked = 0; rest.length;) {
+        let n = 1;
+        for (let sum = weigh(rest[0]); n < Math.min(size, rest.length) && (sum += weigh(rest[n])) <= BYTES;) n += 1;
+        const part = rest.slice(0, n);
+        const left = Math.ceil((rest.length - n) / n);
+        if (left + 1 > asked) { more(left + 1 - asked); asked = left + 1; }
+        asked -= 1;
+        let got = {};
+        try { got = await graph(what, part.map((x, i) => `o${i}:object(oid:"${x.sha}"){${fields}}`).join(' ')); } catch (e) { if (!tooMuch(e) || alone > 3) throw e; lost.why = e; }
+        const missing = part.filter((x, i) => { const o = got[`o${i}`]; return !Object.keys(o || {}).length || take(o, x) === false; });
+        // One by one, and still none comes: then GitHub is down, and the question is not too big.
+        alone = missing.length && n === 1 ? alone + 1 : 0;
+        if (alone) lost.push(...missing);
+        rest = (n === 1 ? [] : missing).concat(rest.slice(n));
+        if (lost.length >= SINGLE) { lost.push(...rest); return lost; }
+        const half = Math.max(1, Math.floor(n / 2));
+        // A size that failed twice is not tried again.
+        if (missing.length && failed.has(n)) most = half;
+        if (missing.length) failed.add(n);
+        size = missing.length ? half : Math.min(most, size * 2);
+      }
+      return lost;
+    };
+
+    // The commits.
+    const commits = [];
+    let way = { way: [], met: false, whole: true };
+    await list('the commits', (args) => `defaultBranchRef{target{... on Commit{history(${args}){pageInfo{hasNextPage endCursor} nodes{oid committedDate parents(first:1){nodes{oid}}}}}}}`, (x) => {
+      if (!x.defaultBranchRef) return null;
+      const h = (x.defaultBranchRef.target || {}).history;
+      if (!h) throw new Error('GraphQL, the commits: the main branch came without its history');
+      return h;
+    }, (nodes) => {
+      commits.push(...nodes.map((c) => ({ sha: c.oid, date: c.committedDate, parent: (c.parents.nodes[0] || {}).oid })));
+      way = N.mainWay(commits, code.last);
+      return way.met;
+    });
+    if (!commits.length) return;
+    // A history that was written anew begins again.
+    if (!way.met) {
+      if (!way.whole) throw new Error(`the main branch has more than ${PAGES * 100} commits, and this page reads no more`);
+      code.points = [];
+    }
+    const { points } = code, days = N.spread(N.daysOf(way.way, points.length ? points[points.length - 1].day : undefined), DAYS);
+    if (!days.length) return;
+
+    // The folders, from the top down. One that is known already, from another day or from the last click, is not asked, nor what is below it.
+    const entries = new Map(), ENTRIES = 'oid entries{name type oid size lineCount}';
+    const come = async (what, wanted, fields, of) => {
+      const lost = await objects(what, wanted, AT_ONCE.folders, fields, () => 0, (o, x) => { const tree = of(o); if (!tree || !tree.entries) return false; x.top = tree.oid; entries.set(tree.oid, tree.entries); return true; });
+      if (lost.length) throw lost.why || new Error(`GraphQL, ${what}: ${lost.length} of the folders did not come`);
+    };
+    await come('the lines', days, `... on Commit{tree{${ENTRIES}}}`, (o) => o.tree);
+    const newest = days[days.length - 1], seenAt = new Set();
+    for (let next = days.map((d) => ['', d.top]); next.length;) {
+      const ask_ = new Map(next.filter(([, sha]) => !entries.has(sha)).map(([, sha]) => [sha, { sha }]));
+      await come('the lines', [...ask_.values()], `... on Tree{${ENTRIES}}`, (o) => o);
+      next = next.flatMap(([path, sha]) => N.foldersIn(path, entries.get(sha))).filter(([path, sha]) => { const k = N.keyOf(path, sha); if (code.folders[k] || seenAt.has(k)) return false; seenAt.add(k); return true; });
+    }
+
+    // The texts: of the tests of the newest day, and of what holds something and has no line, GitHub says, or no number of them.
+    const need = N.needs(days.map((d) => d.top), newest.top, entries, code);
+    if (need.blank.length > SINGLE) throw new Error(`GitHub does not say how many lines ${need.blank.length} of the files have`);
+    const own = new Map(), seen = [];
+    let single = 0;
+    const take = (text, f) => {
+      if (!f.lineCount) own.set(f.oid, N.linesOf(text));
+      if (N.hasTests(f.path)) code.tests[N.keyOf(f.path, f.oid)] = [N.testsOf(f.path, text), N.linesOf(text)];
+      if (f.lineCount) seen.push([f.lineCount, text]);
+    };
+    const texts = async (files) => {
+      const odd = [], by = files.map((f) => ({ ...f, sha: f.oid }));
+      const lost = await objects('the texts', by, AT_ONCE.texts, '... on Blob{isBinary isTruncated text}', (f) => f.size || 0, (o, f) => {
+        if (o.isBinary) take('', f); else if (o.text == null || o.isTruncated) odd.push(f); else take(o.text, f);
+      });
+      // A text that is too big for GraphQL comes by itself.
+      for (const f of odd.concat(lost)) {
+        if (single >= SINGLE) throw new Error(`GraphQL, the texts: more than ${SINGLE} did not come; the next click goes on`);
+        single += 1; more(1);
+        take((await ask(`${at}/git/blobs/${f.sha}`, { raw: true, any: true })).data, f);
+      }
+    };
+    await texts(need.tests.concat(need.blank));
+    // How GitHub counts, the texts of the tests tell; where there are few, for one may be odd, some others do. null: nobody knows yet.
+    if (seen.length < 5 && code.extra == null) await texts(need.some);
+    if (seen.length >= 5 || code.extra == null) code.extra = N.surplus(seen);
+
+    const sums = N.sums(entries, { known: code.folders, tests: code.tests, own, extra: code.extra || 0 });
+    const now = days.map((d) => { const { lines, testLines, tests } = sums.of('', d.top); return { day: d.day, lines, testLines, ...(d === newest && { tests }) }; });
+    code.points = points.filter((x) => x.day < now[0].day).concat(now);
+    code.last = newest.sha;
+    // Only what the newest day has may come again.
+    ({ folders: code.folders, tests: code.tests } = sums.kept(newest.top));
+  }
+
+  async function update() {
+    if (going || !repo) return;
+    const r = repo, k = keyOf(r), time = times;
+    const because = (e) => String(e && e.status === 403 && !/rate limit/i.test(e.message) ? 'the token may not read Contents' : (e && e.message) || e).replace(/\.+$/, '') + '.';
+    going = { repo: r, done: 0, all: 0 };
+    failed.delete(k);
+    tell();
+    try {
+      await load(r);
+      const now = await read(r, kept.get(k));
+      if (now.why) now.why = now.why[0] + ': ' + because(now.why[1]);
+      // "Forget tokens" or "Clear cache" came in between: nothing comes back.
+      if (time === times) {
+        kept.set(k, now);
+        try { await db.stateDo('readwrite', (st) => st.put(now, k)); } catch (e) { /* full or blocked: the numbers stand until the page closes */ }
+        if (time !== times) await forget();
+      }
+    } catch (e) { if (time === times) failed.set(k, 'Not updated: ' + because(e)); }
+    going = null;
+    draw();
+  }
+
+  // ---------- What the tab shows ----------
+  function tell() {
+    const was = kept.get(keyOf(repo)), mine = going && going.repo === repo;
+    button.disabled = !!going || !repo;
+    when.textContent = mine ? 'Reading ' + going.done + ' of ' + Math.max(going.all, going.done) : failed.get(keyOf(repo)) || (was && was.why) || (was ? 'Last updated ' + new Date(was.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Not updated yet');
+  }
+  function draw() {
+    const list = p.repos();
+    drawn = list.join();
+    if (!list.includes(repo)) repo = list[0] || '';
+    names.hidden = list.length < 2;
+    names.replaceChildren(...list.map((r) => {
+      const b = el('button', { type: 'button', 'aria-pressed': String(r === repo), text: r });
+      b.addEventListener('click', () => { repo = r; show(); });
+      return b;
+    }));
+    tell();
+    const s = kept.get(keyOf(repo));
+    figures = [];
+    if (s) {
+      // The same days in each chart, so that they can be read together.
+      const today = N.dayOf(s.at), [burn, code] = N.sameDays(N.burnDown(s.issues, today), N.everyDay(s.points, s.ends ? null : today));
+      if (burn.length) figures.push(chart({ el, title: 'Burn-down', series: [{ key: 'open', name: 'Open' }, { key: 'finished', name: 'Finished' }], points: burn }));
+      for (const [title, series] of [['Lines of code', [{ key: 'lines', name: 'Code' }, { key: 'testLines', name: 'Tests' }]], ['Number of tests', [{ key: 'tests' }]]]) figures.push(chart({ el, title, series, points: code, none: 'Not counted yet' }));
+    }
+    charts.replaceChildren(...figures.map((f) => f.fig));
+    for (const f of figures) f.draw();
+  }
+  // The tab opens, or another repository: what the device has shows, and GitHub is not asked.
+  async function show() { draw(); await load(repo); if (!root.hidden) draw(); }
+  // The list of the repositories may be another one.
+  const listed = () => { if (p.repos().join() !== drawn) show(); };
+  // "Clear cache" and "Forget tokens" take these numbers too.
+  async function forget() { times += 1; kept.clear(); failed.clear(); try { await db.stateDo('readwrite', (st) => st.clear()); } catch (e) { /* none there */ } if (!root.hidden) draw(); }
+
+  button.addEventListener('click', update);
+  let width = 0;
+  new ResizeObserver(() => { if (charts.clientWidth && charts.clientWidth !== width) { width = charts.clientWidth; for (const f of figures) f.draw(); } }).observe(charts);
+  return { show, listed, forget };
+}
+
+module.exports = { statistics };
 
 },
 "./page/store.js": function (module, exports, require) {
@@ -18769,9 +19540,10 @@ module.exports = { privateIn, gaps, clean };
 //   onto(card, blockers, setting)    whether a build of the card may stand on its open blockers (cards)
 //   gaps(body)                       the open points of the design that its worker left undecided
 //   says(card, on, branch)           what the comment of the claim says, and what its worker reads first; on: the blockers it stands on
+//   is(card)                         whether the output that waits, or has its yes, was handed in as provisional: its mark, or the words of the tool
 //   unblessed(card, yes)             whether the newest yes to an output leaves its design out
 //   message(card, body)              the message of its commit on the shared branch, with its decisions
-//   read(message), chapter(body, r)  the same decisions from a message, and the Implementation chapter that shows them
+//   read(message), chapter(body, r)  the same decisions from messages, and the body with the chapters that show them
 //   mark(first), firstOf(comments)   the issues that must go into the base before this one, in the newest comment that says so
 'use strict';
 const answers = require('./answers.js');
@@ -18803,7 +19575,8 @@ function says(card, on, branch) {
 }
 const TELL = 'This build is provisional. Leave the Design as it stands. Decide each of its open points yourself: a row of ### Choices in the Implementation, like "OP1: <what you chose>", with the other option and why. The person keeps or changes each row.';
 
-const unblessed = (card, yes) => card.marks.provisional && !(yes && yes.design);
+const is = (card) => !!card.marks.provisional || answers.ahead(card.comments);
+const unblessed = (card, yes) => is(card) && !(yes && yes.design);
 
 const HEAD = 'Provisional decisions:';
 const SEES = 'What the person sees:';
@@ -18843,29 +19616,64 @@ function read(text) {
   };
 }
 
-// The body of an issue that was built outside this tool, with the chapters that its hand-in would have brought: what its commit says, and
-// where that says nothing, just that.
-function chapter(body, { sees, decisions }, { commit, branch }) {
+// The body of an issue that was built outside this tool, with the chapters that its hand-in would have brought: what its commits say, and
+// where they say nothing, just that. What stands there already stays: of a chapter that somebody wrote, only the decisions change. A newer
+// one for the same open point takes the place of the older, and one that the person sent back (`refused`: their IDs) goes.
+function chapter(body, { sees, decisions }, { commit, branch, refused = [] }) {
   const T = checks.TEMPLATE;
   const cell = (x) => String(x).replace(/\\?\|/g, '\\|');
-  const table = (shape, rows) => [T.heads[shape], T.heads[shape].map(() => '---'), ...rows].map((r) => `| ${r.map(cell).join(' | ')} |`).join('\n');
+  const table = (shape, rows) => [T.heads[shape], T.heads[shape].map(() => '---'), ...rows].map((r) => `| ${r.map(cell).join(' | ')} |`);
   const of = (name) => T.chapters.find((c) => c.name === name);
   const at = `\`${commit.slice(0, 7)}\` on \`${branch}\``;
   const w = checks.workItem(body);
-  let last = Math.max(0, ...choicesOf(w, 'Design').concat(choicesOf(w, 'Implementation')).map((p) => Number(p.id.replace(/\D+/, '')) || 0));
-  const [met, missing] = T.partly;
-  const rows = of('Implementation').questions.map((q) => [q.id, q.question, 'partly', '', `${met} the work is ${at}. ${missing} its commit names no run that shows it.`]);
-  // A rework: the decisions that stand there stay, and its commit brings the new ones.
   const old = choicesOf(w, 'Implementation').map((p) => p.cells);
-  const fresh = decisions.filter((d) => !old.some((c) => c[1] === d.choice)).map((d) => [`CH${last += 1}`, d.choice, d.instead, d.why]);
-  const lines = B.lines(B.withoutFooter(body));
-  const from = lines.findIndex((l) => l.level === 2 && B.same(l.name, 'Implementation'));
-  const before = lines.slice(0, from < 0 ? undefined : from).map((l) => l.text).join('\n');
-  const made = [['## Implementation', `The tool read this from the message of ${at}.`, table('checklist', rows),
-    ...(old.length + fresh.length ? ['### Choices', table('choices', [...old, ...fresh])] : []),
-    `Bottom line: ${sees || 'its commit does not say what the person sees'}.`],
-  ['## Field report', table('field report', of('Field report').questions.map((q) => [q.id, q.question, '', 'Its commit does not say it.'])), 'Bottom line: none was written.']];
-  return `${before.trimEnd()}\n\n${made.flat().join('\n\n')}\n`;
+  let last = Math.max(0, ...choicesOf(w, 'Design').map((p) => p.cells).concat(old).map(([id]) => Number(id.replace(/\D+/, '')) || 0));
+  const point = (choice) => (/^(OP\d+)\b/.exec(choice) || [])[1];
+  const rows = old.filter((c) => !refused.includes(c[0]));
+  for (const d of decisions) {
+    if (rows.some((c) => c[1] === d.choice)) continue;
+    const row = [`CH${last += 1}`, d.choice, d.instead, d.why];
+    const i = point(d.choice) ? rows.findIndex((c) => point(c[1]) === point(d.choice)) : -1;
+    if (i < 0) rows.push(row); else rows[i] = row;
+  }
+  const choices = rows.length ? table('choices', rows) : [];
+  const [met, missing] = T.partly;
+  const made = {
+    Implementation: [`The tool read this from ${at}.`, '', ...table('checklist', of('Implementation').questions.map((q) => [q.id, q.question, 'partly', '', `${met} the work is ${at}. ${missing} its commit names no run that shows it. ${T.in_way} it was built outside the flow.`])),
+      '', ...(choices.length ? ['### Choices', '', ...choices, ''] : []), `Bottom line: ${sees || 'its commit does not say what the person sees'}.`],
+    'Field report': [...table('field report', of('Field report').questions.map((q) => [q.id, q.question, '', 'Its commit does not say it.'])), '', 'Bottom line: none was written.'],
+  };
+  let out = B.lines(B.withoutFooter(body)).map((l) => l.text);
+  const places = () => B.lines(out.join('\n'));
+  // From the heading of a chapter or a list to the next one of its level.
+  const part = (level, name, from = 0, to = Infinity) => {
+    const all = places();
+    const i = all.findIndex((l, k) => k >= from && k < to && l.level === level && B.same(l.name, name));
+    if (i < 0) return null;
+    const end = all.findIndex((l, k) => k > i && l.level && l.level <= level);
+    return [i, end < 0 ? all.length : end];
+  };
+  const put = (from, to, text) => { out = [...out.slice(0, from), ...text, ...out.slice(to)]; };
+  const blank = (name) => { const c = w.chapters[name]; return c && !c.points.length && !c.text.length && c.rows.every((r) => !r.evidence.trim()); };
+  let after = part(2, 'Design') || [0, out.length];
+  for (const name of ['Implementation', 'Field report']) {
+    const there = part(2, name);
+    if (!there || blank(name)) put(there ? there[0] : after[1], there ? there[1] : after[1], [...(there ? [] : ['']), `## ${name}`, '', ...made[name], '']);
+    else if (name === 'Implementation' && choices.length) {
+      const list = part(3, 'Choices', ...there);
+      const all = places();
+      const grid = list && all.findIndex((l, k) => k > list[0] && k < list[1] && l.row);
+      if (list && grid >= 0) { let end = grid; while (end < list[1] && all[end].row) end += 1; put(grid, end, choices); }
+      else {
+        const sub = all.findIndex((l, k) => k > there[0] && k < there[1] && l.level === 3);
+        const bottom = all.findIndex((l, k) => k > there[0] && k < there[1] && /^Bottom line:/.test(l.text));
+        const to = sub >= 0 ? sub : bottom >= 0 ? bottom : there[1];
+        put(list ? list[0] : to, list ? list[1] : to, ['### Choices', '', ...choices, '']);
+      }
+    }
+    after = part(2, name);
+  }
+  return `${out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd()}\n`;
 }
 
 // ---------- what goes first ----------
@@ -18875,7 +19683,7 @@ const mark = (first) => `\n\n<!-- ${MARK} ${JSON.stringify(first)} --` + '>';
 const FIRST = new RegExp(`<!-- ${MARK} (\\[[\\d,]*\\]) --` + '>');
 const firstOf = (comments) => (comments || []).filter(answers.trusted).map((c) => FIRST.exec(c.body || '')).filter(Boolean).map((m) => JSON.parse(m[1])).pop() || [];
 
-module.exports = { off, onto, gaps, says, TELL, unblessed, message, read, chapter, mark, firstOf };
+module.exports = { off, onto, gaps, says, TELL, is, unblessed, message, read, chapter, mark, firstOf };
 
 },
 "./pull.js": function (module, exports, require) {
@@ -19000,7 +19808,7 @@ function freed(c, ctx) {
 
 // Why the high mark holds a design back, and the work there is instead.
 const aboveCeiling = (l) => `no more new designs start: ${l.waiting} card(s) wait for the person, ${l.underWay} are under way${l.starting ? ` and ${l.starting} start first` : ''}, and review_ceiling is ${l.ceiling}; `
-  + 'remedy: build the blessed inputs, fix what was sent back, or let sessions build ahead (the setting provisional); --lift leaves the mark out for one run, when the person asks for it';
+  + 'remedy: build the blessed inputs, fix what was sent back; --lift leaves the mark out for one run, when the person asks for it';
 
 // Each tier of flow.json's order: (card, ctx) -> a number; `best` in flow.json says whether high or low goes first.
 const tiers = {
@@ -19663,7 +20471,7 @@ module.exports = { sameFiles };
 },
 "./settings.js": function (module, exports, require) {
 // The settings (SPEC R9.c, R8.a): the defaults of flow.json, the runner's and the project's own, overridden by the
-// project's section. The section is `components.flow` of `se.yaml`, else the whole of `flow.yaml`, else none
+// project's section. The section is `components.flow` of `se.yaml` where it holds a setting, else the whole of `flow.yaml`, else none
 // (src/node/project.js reads them). The person writes the project's values there, from the phone too; a repository
 // variable is only an override (the runner's FLOW_<NAME>). Shared: runs in node and in the browser.
 const def = require('./definition.js');
@@ -19785,13 +20593,14 @@ function resolve(section, from) {
   return { values, source, from, retired };
 }
 
-// The project's section from the texts of its files: se.yaml's `components.flow`, else flow.yaml, else none.
+// The project's section from the texts of its files: se.yaml's `components.flow`, else flow.yaml, else none. An entry that only pins
+// the tool holds no settings, so it hides no flow.yaml.
+const PIN = ['source', 'channel', 'version', 'sha256'];
 function section(se, files) {
-  const sec = se && se.components && se.components.flow;
-  if (sec != null) {
-    // SE names the tool in the same section (PLAN.md, B2): source, channel, version and sha256 are no settings.
-    const own = Object.assign({}, sec);
-    for (const k of ['source', 'channel', 'version', 'sha256']) delete own[k];
+  // SE names the tool in the same section (PLAN.md, B2): the pin is no setting.
+  const own = Object.assign({}, se && se.components && se.components.flow);
+  for (const k of PIN) delete own[k];
+  if (Object.keys(own).length) {
     const inner = own.settings && typeof own.settings === 'object' ? own.settings : own;
     return resolve(inner, 'se.yaml components.flow');
   }
@@ -19898,6 +20707,174 @@ function stands(card, settings, now = Date.now()) {
 }
 
 module.exports = { stands };
+
+},
+"./statistics.js": function (module, exports, require) {
+// The numbers of a repository over time (SPEC R5.e): open and finished issues, lines of code, tests, one point for each day. The page
+// takes them from GitHub (src/page/statistics.js): the issues, and from Git the folders at the last commit of each day. Shared: runs in node
+// and in the browser. A day is one of UTC.
+'use strict';
+
+const LANGUAGE = /\.(go|[cm]?js|jsx|[cm]?ts|tsx|vue|svelte|py|rb|php|pl|lua|r|jl|ex|exs|erl|hs|ml|clj|scala|kt|kts|java|cs|fs|swift|dart|rs|zig|c|h|cc|cpp|hpp|m|mm|s|asm|sh|bash|ps1|cmd|bat|sql|css|scss|less|cue|proto|tf)$/i;
+// What a tool wrote or somebody else did; and what tests only read. HTML is left out as a language: pages are texts, or are built.
+const NOT_OURS = /(^|\/)(vendor|node_modules|third_party|dist|build|out|testdata|fixtures|__snapshots__)\/|[._-](gen|generated|min|pb)\.\w+$/i;
+const TEST = /(^|\/)(tests?|__tests__|spec)\/|_test\.\w+$|\.(test|spec)\.\w+$|(^|\/)test_[^/]*\.py$/i;
+// The line that begins a test, by the language of its file.
+const BEGINS = [[/\.go$/i, /^func (?:Test|Fuzz)\w*\(/], [/\.([cm]?[jt]sx?|vue|svelte)$/i, /^\s*(?:test|it)(?:\.\w+)*\(/], [/\.py$/i, /^\s*(?:async )?def test_?\w*\(/], [/\.rs$/i, /^\s*#\[(?:\w+::)*test\b/],
+  [/\.(java|kts?|scala)$/i, /^\s*@(?:Test|ParameterizedTest)\b/], [/\.(cs|fs)$/i, /^\s*\[<?(?:Fact|Theory|Test|TestMethod|TestCase)\b/], [/\.(rb|exs?)$/i, /^\s*(?:it|test)[ (]/], [/\.(php|swift)$/i, /^\s*(?:\w+ )*func(?:tion)? test\w*\(/i]];
+
+// 'code', 'test' or null for the path of a file.
+const kindOf = (path) => (!LANGUAGE.test(path) || NOT_OURS.test(path) ? null : TEST.test(path) ? 'test' : 'code');
+
+// The day of a time: 2026-12-23.
+const dayOf = (time) => new Date(time).toISOString().slice(0, 10);
+// The lines of a text; a last one without an end is one too. And the tests in it, by the language of its file.
+const linesOf = (text) => (text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0);
+const beginOf = (path) => (BEGINS.find(([file]) => file.test(path)) || [])[1];
+function testsOf(path, text) {
+  const begin = beginOf(path);
+  return begin ? text.split('\n').filter((l) => begin.test(l)).length : 0;
+}
+
+// The end of a day in ms.
+const endOf = (day) => Date.parse(day) + 86400000;
+// Each day from one to the other.
+function daysBetween(from, to) {
+  const out = [];
+  for (let d = from; d <= to; d = dayOf(endOf(d))) out.push(d);
+  return out;
+}
+
+// The way of the main branch back from its newest commit along the first parents: the others are the commits of a branch that was merged.
+// commits: [{ sha, date, parent }], newest first; until: the commit that ends it. { way, met: whether it ended there, whole: whether it ended }.
+function mainWay(commits, until) {
+  const by = new Map(commits.map((c) => [c.sha, c]));
+  const way = [];
+  let sha = commits.length ? commits[0].sha : null;
+  for (; sha && sha !== until && by.has(sha); sha = by.get(sha).parent) way.push(by.get(sha));
+  return { way, met: !!until && sha === until, whole: !sha };
+}
+// The state at the end of each day: [{ day, sha }], oldest first. A clock that ran ahead on an older commit moves no day back,
+// and one that says a day before `floor` (else the day of the oldest commit) says nothing.
+function daysOf(way, floor = way.length ? dayOf(way[way.length - 1].date) : '') {
+  const out = [];
+  let day = '';
+  for (const c of way) {
+    const its = dayOf(c.date);
+    if (its >= floor && (!day || its < day)) day = its;
+    // The newest state is that of the newest commit, whatever its clock says.
+    if (day && (!out.length || out[0].day !== day)) out.unshift({ day, sha: out.length ? c.sha : way[0].sha });
+  }
+  return out.length || !way.length ? out : [{ day: floor, sha: way[0].sha }];
+}
+
+// At most `max` of them, evenly spread, and always the last one.
+const spread = (list, max) => (list.length <= max ? list : Array.from({ length: max }, (_, i) => list[Math.round((i + 1) * list.length / max) - 1]));
+
+// The empty text has no line, whoever counts.
+const EMPTY = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391';
+// Whether a text of this file is read for the number of its tests.
+const hasTests = (path) => kindOf(path) === 'test' && !!beginOf(path);
+const under = (path, name) => (path ? `${path}/${name}` : name);
+// What a folder or a text counts hangs on its content and its place.
+const keyOf = (path, sha) => `${sha} ${path}`;
+
+// A folder as GitHub gives it: entries, a Map of its ID -> [{ name, type, oid, size, lineCount }]. The folders in one that can hold code: [[path, id]].
+const foldersIn = (path, list) => list.filter((e) => e.type === 'tree' && kindOf(under(path, e.name) + '/a.js')).map((e) => [under(path, e.name), e.oid]);
+const filesIn = (path, list) => list.filter((e) => e.type === 'blob' && e.oid !== EMPTY && kindOf(under(path, e.name))).map((e) => ({ ...e, path: under(path, e.name) }));
+// The texts to read, for the folders at the top of the days: { tests: those of the newest day that known.tests does not have, blank: files
+// that hold something and have no number of lines, some: five others, of the newest day where it has them }.
+function needs(tops, newest, entries, known) {
+  const out = { tests: [], blank: [], some: [] }, seen = new Set();
+  const walk = (path, sha, isNewest) => {
+    const key = keyOf(path, sha);
+    if (known.folders[key] || seen.has(key)) return;
+    seen.add(key);
+    for (const f of filesIn(path, entries.get(sha))) {
+      if (!f.lineCount && f.size !== 0) out.blank.push(f);
+      if (isNewest && hasTests(f.path) && known.tests[keyOf(f.path, f.oid)] == null) out.tests.push(f);
+      if (f.lineCount && !hasTests(f.path) && out.some.length < 5 && !out.some.some((x) => x.oid === f.oid)) out.some.push(f);
+    }
+    for (const [p, id] of foldersIn(path, entries.get(sha))) walk(p, id, isNewest);
+  };
+  walk('', newest, true);
+  for (const top of tops) walk('', top, false);
+  return out;
+}
+// The sums of folders: of(path, id) gives { lines, testLines, tests }, `tests` only where all its texts were read. o: { known: the sums of folders from before, by
+// keyOf, tests: [tests, lines] of each text that was read, by keyOf too, own: Map of the lines of the texts without a lineCount, extra }. kept(top) gives what the next click needs.
+function sums(entries, { known, tests, own, extra }) {
+  const made = new Map();
+  const linesIn = (f) => { const read = tests[keyOf(f.path, f.oid)]; return read ? read[1] : f.lineCount ? Math.max(0, f.lineCount - extra) : own.get(f.oid) || 0; };
+  function of(path, sha) {
+    const key = keyOf(path, sha);
+    if (!made.has(key) && known[key]) made.set(key, known[key]);
+    if (!made.has(key)) {
+      const sum = [0, 0, 0];
+      for (const f of filesIn(path, entries.get(sha))) { const test = kindOf(f.path) === 'test'; sum[test ? 1 : 0] += linesIn(f); if (hasTests(f.path)) sum[2] += (tests[keyOf(f.path, f.oid)] || [])[0]; }
+      for (const [p, id] of foldersIn(path, entries.get(sha))) { const { lines, testLines, tests: n } = of(p, id); sum[0] += lines; sum[1] += testLines; sum[2] += n; }
+      made.set(key, sum);
+    }
+    const [lines, testLines, n] = made.get(key);
+    return { lines, testLines, tests: n };
+  }
+  function kept(top) {
+    const out = { folders: {}, tests: {} };
+    // What stood below a folder that is as it was stands there still.
+    const same = (from, to, path) => { for (const [key, v] of Object.entries(from)) if (key.startsWith(path && path + '/', key.indexOf(' ') + 1)) to[key] = v; };
+    const walk = (path, sha) => {
+      const key = keyOf(path, sha);
+      of(path, sha);
+      out.folders[key] = made.get(key);
+      const list = entries.get(sha);
+      if (!list) { same(known, out.folders, path); same(tests, out.tests, path); return; }
+      for (const f of filesIn(path, list)) if (hasTests(f.path)) out.tests[keyOf(f.path, f.oid)] = tests[keyOf(f.path, f.oid)];
+      for (const [p, id] of foldersIn(path, list)) walk(p, id);
+    };
+    walk('', top);
+    return out;
+  }
+  return { of, kept };
+}
+// GitHub's lineCount may count one more line in a text that ends with a line end. How much, most of the texts that were read tell: seen:
+// [[lineCount, text]]. null where none tells it; it throws where most tell anything else, for then the count means something else.
+function surplus(seen) {
+  const by = new Map();
+  for (const [count, text] of seen) if (text.endsWith('\n')) by.set(count - linesOf(text), (by.get(count - linesOf(text)) || 0) + 1);
+  if (!by.size) return null;
+  const [most] = [...by].sort((a, b) => b[1] - a[1])[0];
+  if (most !== 0 && most !== 1) throw new Error(`GitHub counts lines in another way (${most} more than there are)`);
+  return most;
+}
+
+// What is kept of an issue: [created, closed or null, whether it is finished]. One that was dropped is neither open nor finished.
+const issueOf = (created, closed, reason) => [Date.parse(created), closed ? Date.parse(closed) : null, !!closed && !/^(not_planned|duplicate)$/i.test(reason || '')];
+// The open and the finished ones at the end of each day.
+function burnDown(issues, today) {
+  const all = Object.values(issues);
+  if (!all.length) return [];
+  return daysBetween(dayOf(Math.min(...all.map(([created]) => created))), today).map((day) => {
+    const end = endOf(day), there = all.filter(([created]) => created < end), shut = there.filter(([, closed]) => closed != null && closed < end);
+    return { day, open: there.length - shut.length, finished: shut.filter(([, , done]) => done).length };
+  });
+}
+// A point for each day: one with no commit has the numbers of the day before, up to `today`, or up to the last point without it.
+function everyDay(points, today) {
+  if (!points.length) return [];
+  const by = new Map(points.map((p) => [p.day, p])), end = points[points.length - 1].day;
+  let last = null;
+  return daysBetween(points[0].day, today && today > end ? today : end).map((day) => { last = by.get(day) || last; return { ...last, day }; });
+}
+// The lists with the same days, from the first to the last one of all: a day that a list does not have has no number there. An empty one
+// stays empty.
+function sameDays(...lists) {
+  const there = lists.filter((l) => l.length);
+  if (!there.length) return lists;
+  const from = there.map((l) => l[0].day).sort()[0], to = there.map((l) => l[l.length - 1].day).sort().pop();
+  return lists.map((l) => { const by = new Map(l.map((p) => [p.day, p])); return l.length ? daysBetween(from, to).map((day) => by.get(day) || { day }) : l; });
+}
+
+module.exports = { EMPTY, kindOf, linesOf, testsOf, dayOf, mainWay, daysOf, spread, hasTests, keyOf, foldersIn, needs, sums, surplus, issueOf, burnDown, everyDay, sameDays };
 
 },
 "./steps.js": function (module, exports, require) {
@@ -22746,7 +23723,8 @@ module.exports = {
         "ready",
         "wait-input",
         "input-blessed",
-        "sent-back"
+        "sent-back",
+        "wait-output"
       ],
       "to": "wait-output",
       "act": "read in",
@@ -24197,7 +25175,7 @@ module.exports = {
 };
 },
 "./version.js": function (module, exports, require) {
-module.exports = {"name":"se-flow","version":"0.1.0","build":"e946c17f4e"};
+module.exports = {"name":"se-flow","version":"0.1.0","build":"6c9582b571"};
 }
 }, typeof require === 'function' ? require : (n) => { throw new Error('flow: ' + n + ' is only there in node'); });
 //-->
