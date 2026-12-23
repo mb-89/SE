@@ -384,7 +384,10 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("docs/use-cases.md", []byte("- UC1: a day costs at most 15 euros\n"))
 	_ = tree.Seed("docs/requirements.md", []byte("- R1: the fee stops at 15 euros (serves UC1)\n"))
-	if _, err := g.CommitAll("work: a use case", false); err != nil {
+	if _, err := g.CommitAll("a use case", false); err != nil {
+		t.Fatal(err)
+	}
+	if head, err := g.Tip("HEAD"); err != nil || g.FastForward("main", head) != nil { // pushed before: what is new in the same work opens nothing
 		t.Fatal(err)
 	}
 	_ = tree.Seed("docs/use-cases.md", []byte("- UC1: a day costs at most 20 euros\n"))

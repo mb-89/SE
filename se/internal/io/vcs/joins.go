@@ -30,9 +30,8 @@ func (r *Real) Joins(ref, remote string) ([]sio.Join, error) {
 	for _, rec := range strings.Split(out, "\x1e")[1:] {
 		f := strings.SplitN(rec, "\x1f", 3)
 		j := sio.Join{ID: f[0], Parents: strings.Fields(f[1]), Message: strings.TrimSpace(f[2])}
-		// git ends with an error where there is no common commit
-		if bases, err := r.git("", append([]string{"merge-base", "--all"}, j.Parents...)...); err == nil {
-			j.Bases = strings.Fields(bases)
+		if j.Bases, err = r.bases(j.Parents...); err != nil {
+			return nil, err
 		}
 		if len(cuts) > 0 {
 			between, err := r.git("", append(append([]string{"rev-list"}, j.Parents...), append([]string{"--not"}, j.Bases...)...)...)

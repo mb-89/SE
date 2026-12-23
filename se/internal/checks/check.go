@@ -122,7 +122,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	}
 	var nw state.Newer
 	switch {
-	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
+	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && !changed && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()
 	case errors.As(err, &nw):
 		id, cause, remedy := nw.Refusal()
