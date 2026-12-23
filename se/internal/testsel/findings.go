@@ -36,8 +36,12 @@ func Waits(rule string) bool { return rule == TestRule || rule == AffectedRule }
 // Judged says whether a run of the tests judges the findings of the rule.
 func Judged(rule string) bool { return Waits(rule) || rule == FlakyRule }
 
-// AllPass closes the findings that wait for a pass: the test command of the project ran, and the tests passed.
+// AllPass closes the findings that wait for a pass, and keeps the pass for the trace: the test command of the project ran,
+// and the tests passed.
 func AllPass(x sio.IO) error {
+	if err := holdAll(x); err != nil {
+		return err
+	}
 	open, err := checks.Open(x)
 	if err != nil {
 		return err
@@ -52,6 +56,56 @@ func AllPass(x sio.IO) error {
 		return nil
 	}
 	return checks.Apply(x, closed)
+}
+
+// holdAll keeps for the files as they are now that each test which serves a requirement passed and did not run here: SE sees
+// no single test of the command. A test that se test saw fail on the same code stays failed.
+func holdAll(x sio.IO) error {
+	if state.Mode(x) != "SE" {
+		return nil
+	}
+	_, serving, err := checks.Served(x)
+	if err != nil || len(serving) == 0 {
+		return err
+	}
+	changed, err := x.VCS.Changed("HEAD")
+	if err != nil {
+		return err
+	}
+	tree, err := treeOf(x, changed)
+	if err != nil {
+		return err
+	}
+	code, err := codeHash(x)
+	if err != nil {
+		return err
+	}
+	r, err := ResultsFor(x.Files, tree)
+	if err != nil {
+		r = Results{Tree: tree}
+	}
+	known := map[string]bool{} // the tests with a result on this code: the newest counts
+	for _, k := range runs(x.Files) {
+		if k.Code != code {
+			continue
+		}
+		for _, t := range k.Tests {
+			if !known[t.ID] && t.Result == "fail" {
+				delete(serving, t.ID)
+				if !slices.ContainsFunc(r.Tests, func(o Result) bool { return o.ID == t.ID }) {
+					r.Tests = append(r.Tests, t)
+				}
+			}
+			known[t.ID] = true
+		}
+	}
+	for id := range serving {
+		if !slices.Contains(r.Held, id) {
+			r.Held = append(r.Held, id)
+		}
+	}
+	slices.Sort(r.Held)
+	return keepResults(x, r)
 }
 
 // findings gives the findings of the tests that ran: the three rules closed on each test file, then the findings of each
