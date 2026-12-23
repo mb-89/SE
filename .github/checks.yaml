@@ -1,0 +1,51 @@
+# Every check of the job "work" (.github/workflows/check.yml), in its order. This is the one list: the job runs it with
+# se test --checks, se test runs the entries with: change whose files changed and names the others, and se push runs those with: push
+# too. A new check of the job goes here, never into the workflow.
+#
+#   run      the command, from the top of the repository; green is exit 0
+#   touches  what it reads: a name with *, a path, or a folder that ends in /. With none, each change touches it
+#   with     change: se test runs it, so it takes less than two seconds. push: se push runs it. None: the job alone
+#   can      ends with 0 where the command can run; elsewhere se test and se push name the check, and the job says that it is red
+#   suite    the tests of the code, which se test selects itself
+#   within   the check that holds this one: the job does not run it twice, and se test can name it
+#   tests    test files that read the code of other packages: se test runs them with each change that touches the check
+format: checks/1
+checks:
+  - name: format
+    run: 'cd se && out=$(gofmt -l .) && { [ -z "$out" ] || { echo "gofmt -w $out"; exit 1; }; }'
+    touches: ["*.go"]
+    with: change
+  - name: vet
+    run: cd se && go vet ./...
+    touches: ["*.go", go.mod]
+    with: push
+  - name: vet for Windows
+    run: cd se && GOOS=windows go vet ./...
+    touches: ["*.go", go.mod]
+    with: push
+  # A test runs the same with no network, so this step also fetches each module that go mod tidy reads.
+  - name: tidy
+    run: cd se && go mod tidy -diff
+    touches: [go.mod, go.sum]
+    with: change
+  - name: tests
+    run: cd se && go test -count=1 ./...
+    suite: true
+    tests: [se/tests/modules/core_test.go, se/tests/walltime_test.go]
+    touches: ["*.go"]
+  - name: walks
+    run: cd se && go test -count=1 ./tests/stories/
+    touches: ["*.go", module.yaml, se/tests/cases/, stories/, .flow/]
+    within: tests
+  - name: offers
+    run: cd se && SE_REAL=1 go test -count=1 -run TestRealOffersAnswer ./cmd/se/
+    touches: ["*.go", module.yaml]
+  # The plan check writes the trace and its report: one that it changes was not current.
+  - name: plan
+    run: >-
+      made="ch6/i2/trace65.json ch6/i2/verification.md"; before=$(git hash-object $made); out=$(python3 ch6/i2/verify65.py | tail -1); echo "$out";
+      case "$out" in *"errors 0") ;; *) exit 1 ;; esac;
+      [ "$before" = "$(git hash-object $made)" ] || { echo "$made were not current; commit them"; exit 1; }
+    touches: [ch6/i2/, ch5/i2/fit/, board-export/, use-cases/, stories/, raid/, requirements/, module.yaml, "*.cue"]
+    can: python3 -c "import yaml"
+    with: push

@@ -1,6 +1,5 @@
 # The check that main requires (the ruleset of main names the status check "check").
-# The job "work" runs the same gate as each merge: gofmt, go vet on Linux and Windows, the full go test, and the
-# plan check verify65.py. The job "real" runs the tests that meet the real modules (SE_REAL=1) on Linux, and on Windows
+# The job "work" runs the same gate as each merge: every check of .github/checks.yaml, the one list, which se test reads too. The job "real" runs the tests that meet the real modules (SE_REAL=1) on Linux, and on Windows
 # when the job "select" says that the change reaches them (CI1.6).
 # The job "check" passes only when "work" and the Linux part of "real" ran and passed.
 # It runs on each push to main, on each pull request and by hand.
@@ -30,30 +29,12 @@ jobs:
           python-version: '3.12'
       - name: Git identity for the tests' repositories
         run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
-      - name: Format
-        working-directory: se
-        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-      - name: Vet on Linux and Windows
-        working-directory: se
-        run: go vet ./... && GOOS=windows go vet ./...
-      # A test runs the same with no network, so this step also fetches each module that go mod tidy reads.
-      - name: go mod tidy changes nothing
-        working-directory: se
-        run: go mod tidy -diff
-      - name: Tests
-        working-directory: se
-        run: go test -count=1 ./...
-      - name: Each offer of the built se with its daemon has an answer
-        working-directory: se
-        env:
-          SE_REAL: "1"
-        run: go test -count=1 -run TestRealOffersAnswer ./cmd/se/
-      - name: CUE for the plan check
-        run: go install cuelang.org/go/cmd/cue@v0.18.1
-      - name: Plan check
-        run: pip install -q pyyaml && python3 ch6/i2/verify65.py | tail -1 | tee /dev/stderr | grep -q "errors 0"
-      - name: The trace is current (remedy - run ch6/i2/verify65.py and commit ch6/i2/trace65.json)
-        run: git diff --exit-code ch6/i2/trace65.json
+      # The checks stand in .github/checks.yaml, and se test reads the same list: a new one goes there. A red one hides none after it.
+      - name: The checks of .github/checks.yaml
+        run: |
+          pip install -q pyyaml
+          (cd se && go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub)
+          "$RUNNER_TEMP/se" test --checks || { tail -n +1 .se/results/check.*.output.txt; exit 1; }
 
   # SE says whether the change reaches the tests of the real modules on Windows. Linux always runs: main asks for it.
   select:

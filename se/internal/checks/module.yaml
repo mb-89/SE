@@ -35,10 +35,10 @@ commands:
     replaces: ["keep in mind which text you looked at"]
   - name: test
     purpose: run the tests
-    help: With --dry-run it names the tests that would run, and runs none. With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system. -v shows what the tests print. The flags after -- reach go test, pytest or Jest as they are, such as -race. A run with flags other than -v and -count proves nothing, so SE keeps no pass of it.
+    help: With --dry-run it names the tests that would run, and runs none. With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system. -v shows what the tests print. --checks runs the checks of the project beyond its tests, which .github/checks.yaml lists; a run for a change runs the quick ones that it touches, and names the others. The flags after -- reach go test, pytest or Jest as they are, such as -race. A run with flags other than -v and -count proves nothing, so SE keeps no pass of it.
     places:
       shell: runs the tests, and prints what failed and what did not run
-    words: '(what the change touches) | --all | <test, file, folder or name of a Go test>... [-v] [-- <flags of the runner>] | --dry-run | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>]'
+    words: '(what the change touches) | --all | <test, file, folder or name of a Go test>... [-v] [-- <flags of the runner>] | --dry-run | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>] | --checks [<name>...]'
     replaces: ["pick the tests of a change yourself"]
   - name: trace
     purpose: tell what an item, a code file or a test rests on, and what a change of it touches
