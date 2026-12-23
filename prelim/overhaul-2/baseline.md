@@ -3,6 +3,9 @@
 **In one line:** SE has 289,529 lines that a contest can cut, and more than half are tests. One full run of the tests takes 18
 minutes here and 39 on GitHub. All features that are not the core are only 30 % of the lines.
 
+**The goals stand in `debt.md`.** Its lines of code (128,979) and of tests (122,064) are counted as the tab Statistics does. This file
+counts more: data, settings and texts too, and where all of it lies.
+
 Measured at `provisional/dev` 406f75125 of SE and d571d7b of the flow tool, on 23 December. The numbers
 move with the branch. The scripts here make them again.
 
@@ -14,7 +17,7 @@ move with the branch. The scripts here make them again.
 | Program | 117,452 | 22,989 |
 | Process, templates, manifests | 11,416 | 2,173 |
 | Settings | 8,863 | 769 |
-| **Counted in contest 1** | **289,529** | **49,456** |
+| **All four together** | **289,529** | **49,456** |
 | Texts | 21,305 | 992 |
 | Written by a program | 46,321 | 0 |
 
@@ -66,7 +69,7 @@ Another session counted 2,625 commits of 6 to 23 December. The three days of the
 - **Why `app.go`:** a module names its command in its own manifest, but `app.go` names by hand which function answers. A table for
   each module, joined in one loop, would have spared up to 26 of 58 commits. The issues #2863 and #2760 move the commands anyway.
 - **Two commands for settings:** `se config` and `se cfg` do the same thing, so a rule on settings is made twice. That is one way in
-  place of two, for step B of contest 1. First every setting must stand in a manifest, and `reset` needs a counterpart.
+  place of two, for step B of the contest on code. First every setting must stand in a manifest, and `reset` needs a counterpart.
 
 These are places to look at, and no verdict.
 
@@ -82,7 +85,7 @@ These are places to look at, and no verdict.
 | 4: most would | 3 | 18,290 | 6 % |
 | 5: the core | 14 | 184,145 | 64 % |
 
-**What it means for contest 1:** half cannot come from features alone. Levels 1 to 3 together give 30 %. The rest must come from
+**What it means for the contest on code:** half cannot come from features alone. Levels 1 to 3 together give 30 %. The rest must come from
 the core: fewer lines for the same thing, and fewer tests for the same proof.
 
 How far to trust it:

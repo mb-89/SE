@@ -1,27 +1,33 @@
-# The three contests of the overhaul
+# The contests of the overhaul
 
-**In one line:** each contest has a number to reach, a few entries that do not see each other, one measure for all, and a list
-of what nobody may cut without the owner.
+**In one line:** one contest for each measure of `debt.md`, each with half as its goal, one after the other, under one rule for the
+judge. A last one gives a new look. Nothing starts before the owner says so.
 
-## Rules for all three
+## Rules for all
 
-1. **Same start.** Each entry begins at the commit that step 1 names, on a branch of its own: `overhaul/<contest>-<entry>`.
+1. **Same start.** Each entry begins at the commit that the judge names, on a branch of its own: `overhaul/<contest>-<entry>`.
 2. **Nobody looks at the others** until every entry is handed in or its time is over. The judge gives no hints in between.
-3. **One measure.** The scripts beside this file measure every entry, on the same machine. A number that an entry measured itself
-   does not count.
-4. **One review, then the proof.** The judge lists what is wrong. The entry repairs it and shows the proof for each point, or
+3. **One measure.** `debt.py` and `times.py` measure every entry, on the same machine. A number that an entry measured itself does
+   not count.
+4. **One judge that took no part.** It wrote no entry and gave no advice. It is the same for all contests of an overhaul.
+5. **The referee's rule.** An entry counts only when all three hold:
+   - Nothing that the owner uses is lost without being named.
+   - Every test that stays is green, and the planted faults are still found.
+   - No other measure of the list is more than 3 % worse than at the start of this contest, nor worse than at the start of
+     the overhaul. So nothing wins by moving debt from one measure to another.
+6. **Every cut has a line:** what goes, its lines, the time of its tests, who loses what, and how it comes back.
+7. **No trick counts.** `debt.md` names the known ones for each measure. The judge reads 20 changes of each entry, takes tricks out
+   of the number, and names new ones for the list.
+8. **One review, then the proof.** The judge lists what is wrong. The entry repairs it and shows the proof for each point, or
    says why not. There is no second round. What is still wrong then counts against the entry.
-5. **Every cut has a line:** what goes, its lines, the time of its tests, who loses what, and how it comes back.
-6. **No trick counts.** Long lines, joined files, code moved into data, a library in place of code, or a test that only no
-   longer looks: the judge takes such lines out of the number.
-7. **Pure functions count, in contests 1 and 2.** `reach.go.txt` counts the functions outside the I/O modules that are not pure by
-   themselves. At the start there are 652, with 17,479 lines.
-   - An entry that ends with more of them cannot win.
-   - Of two entries that are close, less than 3 % apart, the one with fewer wins.
-   - A door that moves into a caller helps only when one place asks it and the rest computes. The same work spread over more
-     functions is a trick by rule 6.
-8. **The winner is a base, not the end.** The judge takes the best entry and adds single ideas of the others, each tested by itself.
-9. **An entry ends** at its number, at its time, at its cost, or when two tries in a row bring less than 1 %.
+9. **The winner is a base, not the end.** The judge adds single ideas of the others, each tested by itself. The next contest starts
+   there.
+10. **An entry ends** at half, at its time, at its cost, or when two tries in a row bring less than 1 %. Less than half can still
+    win: the goal is meant to be hard. The report says how far it came and what stood in the way.
+
+**The planted faults.** Before the first contest the judge plants 60 faults with `se test --mutate`, spread over the packages by
+their lines, and notes which the tests find today. The entries know that there are planted faults, not where. The same faults serve all
+contests. A fault in code that was cut falls away, and the judge plants another one in its place.
 
 ## What nobody may cut without the owner
 
@@ -30,49 +36,112 @@ of what nobody may cut without the owner.
   the undo of what SE wrote.
 - **The stops they rely on:** no force push, no push of an agent straight to the main branch, no write outside the project, red
   tests stop a push.
+- **The history of Git.** Nobody writes it anew.
 - The requirements that they blessed, and the words of a user story.
 - A module of the hub may shrink, but none is loaded twice. The owner still answers how long it runs (Q17.f, in the walk-over).
 
 An entry that wants to cut one of these writes it on a list for the owner and leaves it in.
 
-## 1. Half the lines
+## The order
 
-- **Number:** `lines` of program, tests, process and settings together, by `count.py`. Generated files and texts count apart.
-  At the start: 289,529 lines
-  in SE and 49,456 in the flow tool.
-- **Entries:** three, each for both repositories. Each goes through the same steps and hands in after each one:
+| # | Contest | Starts at | Why here | Entries | Where |
+|---|---|---|---|---|---|
+| 1 | Unfinished | the still commit | What goes here needs no shortening, no test and no speed later | 2 | SE |
+| 2 | Code | winner of 1 | Nobody makes order in code that goes | 3 | SE, flow tool |
+| 3 | Reach | winner of 2 | Structure before purity: it says where the doors stand | 2 | SE, flow tool |
+| 4 | Not pure | winner of 3 | A pure function needs a smaller test, and its answer can be kept | 2 | SE, flow tool |
+| 5 | Tests | winner of 4 | Only now it is clear which code stays and how it is tested | 2 | SE, flow tool |
+| 6 | Check time | winner of 5 | Nobody makes a test fast that goes | 2 | SE, flow tool |
+| 7 | Size | beside 1 to 6 | It touches other files: pictures, recordings, old records | 1, and the judge | SE |
+| 8 | A new look | beside 1 to 6 | It touches only the look | 4 | all pages |
+
+- **When it takes too long:** 1, 2, 5 and 6 are the ones the owner asked for by name. 3 and 4 can wait for the next overhaul. Then 5 is harder.
+- **obs and obs-html** have their own overhaul. Their contests are 2, 3, 4 and 5, and for obs-html also 6 and 7. obs needs no contest on time:
+  all its tests take 15 seconds.
+- A measure that is small needs no contest. The judge says so in one line.
+
+## 1. Half of what is unfinished
+
+- **Number:** `unfinished.all`. At the start 489 in SE.
+- **Three ways to close an entry:** connect it so that somebody can use it, delete it with its tests, or write the acceptance case so
+  that it runs. Each has one line that says which way and why.
+- **An open card stands behind most entries.** Deleting its part does not close the card. The entry names the cards, and the owner
+  decides on them in the one issue of the retro.
+- **Wins:** the most entries closed. Of two that are close, the one with fewer lines of code after it.
+- **Limit:** half a day.
+
+## 2. Half the lines of code
+
+- **Number:** `code`. At the start 128,979 in SE and 22,749 in the flow tool. `count.py` shows beside it what is data.
+- **Each entry goes through the same steps** and hands in after each one:
 
 | Step | Goal | What is allowed |
 |---|---|---|
-| A | -10 % | Nothing that a user could notice: copies, dead code, old plans, tests that prove the same again |
-| B | -25 % | One way in place of several: one table for many small rules, one page maker, one kit for tests |
-| C | -40 % | Features of level 1 and 2 in `features.yaml` go, each with its cost and its loss. They are 15 % |
-| D | -50 % and more | Features of level 3 go too, another 15 %; for each one the owner decides later |
+| A | -10 % | Nothing that a user could notice: dead code, old plans, things kept twice (`debt.md`) |
+| B | -25 % | One way in place of several: one table for many small rules, one page maker, one command for the settings |
+| C | -40 % | Features of level 1 and 2 in `features.yaml` go, each with its cost and its loss |
+| D | -50 % and more | Features of level 3 go too; for each one the owner decides later |
 
-- **Features alone do not reach it:** more than half of the lines are tests, and 64 % belong to the core. `baseline.md` has the
-  numbers.
-- **Judged by:** all kept tests are green; the cases of the user stories that are left pass; the build of each step stands by
-  itself, so the owner can take A and B and leave C.
+- **Features alone do not reach it.** Levels 1 to 3 are 30 % of all lines, tests included. `baseline.md` has the numbers.
+- **Judged by:** the cases of the user stories that are left pass, and each step can be built by itself, so the owner can
+  take A and B and leave C.
 - **Wins:** the most lines away at the same loss. Of two that are equal, the one that a new reader understands sooner: two
   fresh agents each get the same small task in it, and the time and the errors count.
-- **Limit:** one day and a cost that the owner names.
+- **Limit:** one day.
 
-## 2. Half the time of the tests
+## 3. Half the reach of a change
 
-- **Number:** the time of one full run without kept results, here with 4 cores, and the longest job on GitHub. At the start:
-  18 minutes here, and 39 on GitHub. The requirement Q11.a asks for 2.
-- **Entries:** two. They start at the winner of contest 1.
-- **No proof may get lost.** Before the start the judge plants 60 faults with `se test --mutate`, spread over the packages by their lines, and notes which
-  the tests find today. The entries know that there are planted faults, not where. Each fault that was found must be found again.
-- **Allowed:** what runs at the same time, what is started once in place of often, memory in place of a real program, one proof in
-  place of three, a real run only when its door changed, and a pure function whose answer is kept, so nothing is worked out twice. **Not allowed:** a test that is switched off, a longer time limit, a
-  kept result in place of a run.
-- **A kept answer needs its key:** all that the function reads. The judge changes each input once and looks whether the answer
-  follows. Kept answers start empty in the measured run.
+- **Number:** `reach_pct`, over the 200 commits before the start. The list stays the same for all entries. At the start 40 in SE,
+  37 in the flow tool.
+- **Allowed:** cut an import that is not needed, turn one round, split what changes often from what everybody needs, join two
+  modules that always change together.
+- **Not allowed:** a call by a text that hides the import, one module that hands everything to everybody, code that leaves the
+  repository.
+- **Wins:** the lowest number. 3 of 10 changes from the history are done again in each entry by a fresh agent: the files that it touches
+  and its time decide between two that are close.
+- **Limit:** one day.
+
+## 4. Half the functions that are not pure
+
+- **Number:** `not_pure`, in SE by `reach.go.txt`. At the start 663 functions with 17,813 lines in SE, and 385 in the flow tool. The lines
+  must fall too.
+- **A door that moves into a caller helps** only when one place asks it and the rest computes.
+- **The flow tool names no layer for I/O yet.** Of its 385 functions 177 stand in `src/node`, 112 in the page and 53 in the commands. The
+  judge first names the files that are that layer, the same for all entries, and counts again without them. That number is the start.
+- **A function whose answer is kept** needs its key: all that it reads. The judge changes each input once and looks whether the answer
+  follows.
+- **Limit:** one day.
+
+## 5. Half the lines of tests
+
+- **Number:** `tests`. At the start 122,064 in SE and 21,309 in the flow tool.
+- **Allowed:** one table in place of many tests, one kit, one proof in place of three, a test in memory in place of a set-up, old
+  test data that nothing needs. The table of 9,725 lines that compares with a program that is gone goes first.
+- **Not allowed:** a sentence of a requirement that loses its last test.
+- **Wins:** the fewest lines with every planted fault found.
+- **Limit:** one day.
+
+## 6. Half the time of the check
+
+- **Number:** the median time on GitHub, and one full run without kept results here with 4 cores. At the start 32 and 18 minutes in SE,
+  5.5 and 8.6 in the flow tool. The requirement Q11.a asks for 2 minutes, so half is a first step.
+- **Allowed:** what runs at the same time, what is started once in place of often, memory in place of a real program, a real run only
+  when its door changed, a pure function whose answer is kept within the run.
+- **Not allowed:** a test that is switched off, a longer time limit, a result of an earlier run, a bigger machine.
 - **Wins:** the shortest run with every planted fault found. A run that fails by chance in ten runs is out.
 - **Limit:** one day.
 
-## 3. A new look
+## 7. Half the size
+
+- **Number:** `size_mb`. At the start 15.8 in SE and 55.7 in obs-html. `clone_mb` may not grow by more than the commits of the overhaul.
+- **For obs-html** the question is which recordings a test needs: one for each thing that it proves, and not one for each width and
+  each page. The way itself stays, for the owner asked for it: one real browser, and all other tests against its answers.
+- **The history** is no contest. One question goes to the owner: write SE's history anew without the compiled program, or leave it?
+  It would save 21.7 of 58 MB. It costs a force push, new names for all commits, and new clones for everybody. My advice: leave
+  it, and let agents clone only the newest state (6 MB).
+- **Limit:** half a day.
+
+## 8. A new look
 
 - **Number:** none. The owner sees and chooses.
 - **Entries:** four, each with a direction in one sentence that differs from the others. One of them keeps today's look and only

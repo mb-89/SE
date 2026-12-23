@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+# traces: F22.g
+"""Counts what a repository owes: the measures of debt of debt.md, for one checkout, the same way each time.
+
+Usage: debt.py --flow <checkout of se-flow> [--places] <checkout>... > debt.yaml
+It reads the commit that is checked out (HEAD), and changes nothing. --places adds where to look first.
+  code, tests   the lines, by the functions of the tab Statistics (src/statistics.js of se-flow), so there is one count
+  size_mb       all files that Git holds at HEAD; clone_mb: what the history of HEAD brings, packed
+  reach_pct     for each of the last 200 commits without merges: the share of the lines of program in the modules that it touched and
+                in all that import them, directly or not; then the mean. A module is a Go package, or a file of JavaScript or Python
+  not_pure      functions of program that name something outside by themselves: files, programs, net, clock, chance, page, output
+  unfinished    what the repository itself lists as begun: parts that no program reaches, commands not moved, names that nobody
+                answers, known faults, requirements without a test, and acceptance cases that run nothing
+The time of the check is no part of this: times.py and the tab Statistics have it.
+
+It does not see: imports made by name at run time, and what the page shares by attributes and events (reach); a function of Go, for which
+reach.go.txt counts not_pure with the calls that it follows; what nobody wrote into a list (unfinished)."""
+import ast, collections, json, os, re, subprocess, sys, yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import count
+
+FOREIGN = re.compile(r'/vendor/|^maths/|\.min\.js$')
+
+
+def run(*a, cwd=None, stdin=None):
+    return subprocess.run(a, cwd=cwd, input=stdin, capture_output=True, text=True, check=True, errors='replace').stdout
+
+
+def program(d):
+    """path -> text of each file of program that the project wrote."""
+    out = {}
+    for p in count.git(d, 'ls-files').decode().splitlines():
+        if count.PROGRAM.search(p) and not FOREIGN.search(p):
+            text = open(os.path.join(d, p), encoding='utf-8', errors='replace').read()
+            if count.kind(p, text) == 'program':
+                out[p] = text
+    return out
+
+
+def module(p):
+    return os.path.dirname(p) if p.endswith('.go') else p
+
+
+def imports(files):
+    """module -> the modules that it imports."""
+    top = 'se/' if any(p == 'se/cmd/se/main.go' for p in files) else 'src/'
+    inside = {p for p in files if p.startswith(top) and re.search(r'\.go$' if top == 'se/' else r'\.(c?js|mjs|py)$', p)}
+    pyname = {re.sub(r'\.__init__$', '', re.sub(r'^src/', '', p)[:-3].replace('/', '.')): p for p in files if p.endswith('.py')}
+    sets = collections.defaultdict(set)   # the scripts of a page find each other by a name on window
+    for p in inside:
+        if p.endswith('js'):
+            for n in re.findall(r'\b(?:globalThis|window)\.(\w+)\s*=[^=]', files[p]):
+                sets[n].add(p)
+    g = {module(p): set() for p in inside}
+    for p in sorted(inside):
+        me, t = module(p), files[p]
+        if p.endswith('.go'):
+            head = re.split(r'\n(?:func|type|var|const)\b', t)[0]
+            to = re.findall(r'^(?:import)?\s*(?:[\w.]+\s+)?"(se/[^"]+)"', head, re.M)
+        elif p.endswith('.py'):
+            to = []
+            for n in ast.walk(ast.parse(t)):
+                if isinstance(n, ast.Import):
+                    to += [pyname.get(a.name) for a in n.names]
+                if isinstance(n, ast.ImportFrom):
+                    m = n.module or ''
+                    if n.level:
+                        base = re.sub(r'^src/', '', os.path.dirname(p)).split('/')
+                        m = '.'.join(base[:len(base) - n.level + 1] + ([m] if m else []))
+                    to += [pyname.get(f'{m}.{a.name}') or pyname.get(m) for a in n.names]
+        else:
+            to = [os.path.normpath(os.path.join(os.path.dirname(p), i)) for i in re.findall(r'''(?:require\(|from\s+|import\s+)['"](\.[^'"]+)''', t)]
+            to += [q for n in set(re.findall(r'\bobs[A-Z]\w*', t)) for q in sets.get(n, ())]
+        g[me] |= {x for x in to if x in g or x in inside} - {me}
+    return g
+
+
+def reach(d, files):
+    g = imports(files)
+    users = collections.defaultdict(set)
+    for n in g:
+        seen, todo = {n}, [n]
+        while todo:
+            for m in g[todo.pop()] - seen:
+                seen.add(m)
+                todo.append(m)
+        for m in seen:
+            users[m].add(n)
+    lines = collections.Counter()
+    for p, t in files.items():
+        if module(p) in g:
+            lines[module(p)] += count.code(p, t)
+    every, share, hits = sum(lines.values()), [], collections.Counter()
+    log = count.git(d, 'log', '--no-merges', '-200', '--name-only', '--no-renames', '--format=%x01').decode('utf-8', 'replace').split('\x01')[1:]
+    for c in log:
+        t = {module(p) for p in c.split('\n') if p in files and module(p) in g}
+        if t:
+            hits.update(t)
+            share.append(sum(lines[x] for x in set().union(*(users[m] for m in t))) / every)
+    far = {m: round(100 * sum(lines[x] for x in users[m]) / every) for m in g}
+    places = [f'{m}: {hits[m]} commits, {far[m]} %' for m in sorted(g, key=lambda m: (-hits[m] * far[m], m))[:8]]
+    return round(100 * sum(share) / len(share), 1), places
+
+
+OUT_NAMES = re.compile(r'^(os|subprocess|shutil|socket|ssl|urllib\.request|http|tempfile|time|random|secrets|sys|glob|webbrowser|playwright|ftplib|smtplib|select|signal)(\.|$)')
+OUT_CALLS = {'read_text', 'write_text', 'read_bytes', 'write_bytes', 'mkdir', 'unlink', 'exists', 'is_file', 'is_dir', 'iterdir', 'rglob', 'glob', 'stat', 'resolve', 'touch', 'rmdir', 'cwd', 'home',
+             'now', 'today', 'utcnow', 'urlopen'}
+HARMLESS = {'path', 'sep', 'linesep', 'fspath', 'PathLike', 'version_info', 'platform', 'maxsize', 'intern', 'gmtime', 'strftime', 'strptime'}
+
+
+def python(text):
+    tree, doors, fns = ast.parse(text), set(), []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            doors |= {(a.asname or a.name).split('.')[0] for a in n.names if OUT_NAMES.search(a.name) and a.name != 'os.path'}
+        if isinstance(n, ast.ImportFrom) and OUT_NAMES.search(n.module or '') and n.module != 'os.path':
+            doors |= {a.asname or a.name for a in n.names if a.name not in HARMLESS}
+
+    def walk(n, me):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            me = {'start': n.lineno, 'end': n.end_lineno, 'name': getattr(n, 'name', 'lambda'), 'out': False}
+            fns.append(me)
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in doors:
+            if me and n.attr not in HARMLESS:
+                me['out'] = me['out'] or f'{n.value.id}.{n.attr}'
+            return
+        if me and isinstance(n, ast.Name) and n.id in doors:
+            me['out'] = me['out'] or n.id
+        if me and isinstance(n, ast.Call):
+            f = n.func
+            if (isinstance(f, ast.Name) and f.id in ('open', 'print', 'input')) or (isinstance(f, ast.Attribute) and f.attr in OUT_CALLS):
+                me['out'] = me['out'] or getattr(f, 'id', None) or f.attr
+        for c in ast.iter_child_nodes(n):
+            walk(c, me)
+    walk(tree, None)
+    return fns
+
+
+def not_pure(d, files):
+    fns = [(p, f) for p in sorted(files) if p.endswith('.py') for f in python(files[p])]
+    js = [p for p in sorted(files) if re.search(r'\.(c?js|mjs)$', p)]
+    if js:
+        out = run('node', '--expose-internals', os.path.join(HERE, 'debt.js'), 'outside', '\n'.join(os.path.join(d, p) for p in js))
+        fns += [(os.path.relpath(o['file'], d), f) for o in map(json.loads, out.splitlines()) for f in o['fns']]
+    by = collections.Counter(p for p, f in fns if f['out'])
+    return {'functions': len(fns), 'not_pure': sum(1 for _, f in fns if f['out'])}, [f'{p}: {n}' for p, n in sorted(by.items(), key=lambda x: (-x[1], x[0]))[:8]], fns
+
+
+def unfinished(d):
+    read = lambda p: open(os.path.join(d, p), encoding='utf-8').read()
+    if not os.path.exists(os.path.join(d, 'se/cmd/se/testdata/unreached.yaml')):
+        return {'all': 0}, []
+    parts = [l.split() for l in read('se/cmd/se/testdata/unreached.counts').splitlines() if l.strip()]
+    y = yaml.safe_load(read('se/cmd/se/testdata/unreached.yaml'))
+    cases = collections.Counter()
+    for p in count.git(d, 'ls-files', 'se/tests/cases').decode().splitlines():
+        for c in (yaml.safe_load(read(p)) or []) if p.endswith('.yaml') else []:
+            if isinstance(c, dict):
+                cases['all'] += 1
+                cases['idle'] += bool(c.get('todo') or (c.get('run') or {}).get('call') == 'pending')
+    own = read('se/internal/checks/own_test.go')
+    out = {'functions_that_no_program_reaches': sum(int(n) for _, n in parts),
+           'names_that_nobody_answers': sum(len(g['names']) for g in y['names']),
+           'commands_not_on_the_hub': sum(len(g['commands']) for g in yaml.safe_load(read('se/internal/app/testdata/pending.yaml'))['pending']),
+           'known_faults_of_contracts': sum(1 for l in read('se/tests/contracts/known.txt').splitlines() if l and l[0] != '#'),
+           'requirements_without_a_test': len(re.findall(r'(?m)^\t\t"', own.split('func noTestYet()')[1].split('\n}')[0])),
+           'cases_that_run_nothing': cases['idle']}
+    return {'all': sum(out.values()), **out, 'of_cases': cases['all']}, [f'{p}: {n}' for p, n in sorted(parts, key=lambda x: (-int(x[1]), x[0]))[:8]]
+
+
+def size(d):
+    now = sum(int(l.split()[3]) for l in count.git(d, 'ls-tree', '-r', '-l', 'HEAD').decode().splitlines() if l.split()[1] == 'blob')
+    big = collections.Counter()
+    for l in count.git(d, 'ls-tree', '-r', '-l', 'HEAD').decode().splitlines():
+        big[os.path.dirname(l.split('\t')[1]) or '(top)'] += int(l.split()[3]) if l.split()[1] == 'blob' else 0
+    ids = count.git(d, 'rev-list', '--objects', '--no-object-names', 'HEAD')
+    packed = subprocess.run(['git', '-C', d, 'cat-file', '--batch-check=%(objectsize:disk)'], input=ids, capture_output=True, check=True).stdout
+    return round(now / 1e6, 1), round(sum(map(int, packed.split())) / 1e6, 1), [f'{p}: {n / 1e6:.1f} MB' for p, n in big.most_common(5)]
+
+
+def main(a):
+    flow = os.path.abspath(a[a.index('--flow') + 1])
+    dirs = [x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] != '--flow')]
+    out = {}
+    for d in map(os.path.abspath, dirs):
+        files = program(d)
+        lines = json.loads(run('node', os.path.join(HERE, 'debt.js'), 'lines', flow, d))
+        now, clone, big = size(d)
+        far, touched = reach(d, files)
+        pure, where, _ = ('counted by reach.go.txt', [], 0) if any(p.endswith('.go') for p in files) else not_pure(d, files)
+        open_, parts = unfinished(d)
+        r = {'commit': count.git(d, 'rev-parse', '--short=9', 'HEAD').decode().strip(), **lines, 'size_mb': now, 'clone_mb': clone, 'reach_pct': far, 'not_pure': pure, 'unfinished': open_}
+        if '--places' in a:
+            r['places'] = {'size': big, 'reach': touched, 'not_pure': where, 'unfinished': parts}
+        out[os.path.basename(d)] = r
+    print('# What each repository owes. debt.py writes this file; its head says how it counts.')
+    yaml.safe_dump(out, sys.stdout, sort_keys=False, width=150)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
