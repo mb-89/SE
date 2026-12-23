@@ -16,11 +16,11 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/module"
-	projects "se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/pages"
 	"se/internal/pages/data"
 	"se/internal/pages/frame"
+	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/templates"
 	"se/process/pages/form"
@@ -33,7 +33,7 @@ const Name = "pages/form"
 // Run is the part of the module pages (PG2.2, PG2.3): in each workspace that the hub opens, it makes the pages as files and
 // takes the forms that come back.
 func Run(h module.Host) (func(), error) {
-	owned, home := projects.Table(h.Memory), sio.Home(h.Env)
+	owned, home := resolve.BuiltinTable(), sio.Home(h.Env)
 	h.Each(func(top string, hb sio.Hub) func() {
 		p, err := hb.Port(pages.ModuleName)
 		if err != nil {

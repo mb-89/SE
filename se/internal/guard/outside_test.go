@@ -21,7 +21,7 @@ import (
 // /w/flow, a second SE project /w/other and the working folder /w/doc of the session (#2943).
 func outsideWorld(t *testing.T, project string) (sio.IO, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Home: "/home/p",
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Home: "/home/p",
 		Repo: "/w/proj", Temp: "/tmp/se"})
 	tree.Repos = map[string]bool{"/w/flow": false, "/w/other": true}
 	if err := tree.Seed("se.yaml", []byte(project)); err != nil {
