@@ -1,7 +1,7 @@
 # 6.7 step 1 (agent): the streams. Each element belongs to one stream; a stream is a line of work packages that
 # runs in parallel with the others inside chapter 7 (F58.a). The hand-offs between streams are the contracts of
 # 6.3; a sync point is a package that waits on a package of another stream (F58.c). Grouped by the dependencies of
-# the cut: elements that hand each other many packages share a stream. plan67.py reads this file, and so does the command
+# the cut: elements that hand each other many packages share a stream. This file is read by the command
 # streams of the flow tool (flow.yaml): after the elements of the cut stand those
 # that only the issues name. The tool reads a list on one line.
 
