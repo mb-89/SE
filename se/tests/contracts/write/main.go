@@ -32,6 +32,10 @@ func run(disk files.Real) error {
 	}
 	cs := contracts.Generate(s)
 	b, err := contracts.Table(cs, old)
+	if err != nil && len(old) > 0 { // a join of two branches keeps the lines of both, and no table reads that
+		fmt.Printf("%s: written from nothing, for it cannot be read: %v\n", contracts.TablePath, err)
+		b, err = contracts.Table(cs, nil)
+	}
 	if err != nil {
 		return err
 	}

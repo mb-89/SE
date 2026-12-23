@@ -2,3 +2,11 @@
 * text=auto eol=lf
 # IN1.1: the one RUNME file keeps LF line ends on every checkout; sh breaks on a CR.
 /RUNME.cmd text eol=lf
+# What a program writes from the module manifests, one line per thing: a join of two branches keeps the lines of both and never
+# stops. A test compares each file with its source, and se test --update <the test> writes it again.
+/se/internal/errid/ids_gen.go merge=union
+# go run ./tests/contracts/write in se/ writes this one.
+/se/tests/contracts/cases.json merge=union
+/se/cmd/se/testdata/unreached.counts merge=union
+/se/internal/resolve/testdata/*.golden merge=union
+/se/internal/resolve/testdata/*.golden.json merge=union
