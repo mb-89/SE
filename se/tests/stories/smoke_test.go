@@ -36,6 +36,7 @@ func shellSmoke() map[string][]string {
 		"push":       {},
 		"retro":      {},
 		"release":    {},
+		"snapshot":   {"form-requirement"},
 		"status":     {},
 		"trust":      {"acme@v1.0.0"},
 	}
@@ -47,22 +48,24 @@ func person() []string { return []string{"cfg set", "cfg renew", "trust"} }
 // toolSmoke gives the same for each tool of the agent. The agent changes no setting: that refusal is the answer.
 func toolSmoke() map[string]map[string]any {
 	return map[string]map[string]any{
-		"se_cfg_get":    {"query": "process.size"},
-		"se_cfg_set":    {"key": "tests.quiet", "value": "6"},
-		"se_cockpit":    {},
-		"se_doc_create": {"template": "pugh", "path": "docs/tool.md", "instance": pugh},
-		"se_doc_get":    {"path": "docs/tool.md"},
-		"se_doc_patch":  {"path": "docs/tool.md", "patch": `[{"op":"replace","path":"/title","value":"Which tool?"}]`},
-		"se_doc_render": {"path": "docs/tool.md"},
-		"se_form":       {"file": "docs/tool.md"},
-		"se_help":       {"question": "step"},
-		"se_id":         {"prefix": "RSK"},
-		"se_new":        {},
-		"se_next":       {},
-		"se_note":       {"text": "the pump is loud"},
-		"se_push":       {},
-		"se_retro":      {},
-		"se_release":    {},
+		"se_cfg_get":      {"query": "process.size"},
+		"se_cfg_set":      {"key": "tests.quiet", "value": "6"},
+		"se_cockpit":      {},
+		"se_doc_create":   {"template": "pugh", "path": "docs/tool.md", "instance": pugh},
+		"se_doc_get":      {"path": "docs/tool.md"},
+		"se_doc_patch":    {"path": "docs/tool.md", "patch": `[{"op":"replace","path":"/title","value":"Which tool?"}]`},
+		"se_doc_render":   {"path": "docs/tool.md"},
+		"se_form":         {"file": "docs/tool.md"},
+		"se_help":         {"question": "step"},
+		"se_id":           {"prefix": "RSK"},
+		"se_new":          {},
+		"se_next":         {},
+		"se_note":         {"text": "the pump is loud"},
+		"se_push":         {},
+		"se_retro":        {},
+		"se_release":      {},
+		"se_snapshot":     {"page": "form-requirement"},
+		"se_retro_answer": {"answers": "yes"},
 	}
 }
 
@@ -70,7 +73,8 @@ func toolSmoke() map[string]map[string]any {
 // documents of this test trace to nothing; and they are no forms.
 func refusals() map[string]string {
 	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
-		"form": "is no form of SE", "se_form": "is no form of SE"}
+		"form": "is no form of SE", "se_form": "is no form of SE",
+		"se_retro_answer": "a JSON list"}
 }
 
 // dead says that nobody answers.

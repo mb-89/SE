@@ -14,6 +14,7 @@ commands:
     request: pages/open
   - name: snapshot
     purpose: make the form of a template as one file
+    replaces: ["write a form with its fields and rules by hand"]
     help: Writes the form of a template as one HTML file, such as form-requirement. Whoever gets it opens it in a browser, fills it without SE and without a network, and presses Save. It asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
     places:
       shell: writes the file and prints its path, or what it needs to know first
