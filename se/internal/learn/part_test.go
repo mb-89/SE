@@ -10,7 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // partHub is a workspace's hub on the bus b.
@@ -27,7 +27,7 @@ func TestLearnPartStarts(t *testing.T) {
 		project bool
 	}{{"an SE workspace", true}, {"a foreign workspace", false}} {
 		c := clock.NewFake(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC))
-		b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+		b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", hubkit.Contracts(t), hub.Options{Wait: time.Second})
 		if err != nil {
 			t.Fatal(err)
 		}

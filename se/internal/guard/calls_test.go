@@ -495,9 +495,11 @@ func guardPushDev(t *testing.T, line, on string, set ...string) (string, cli.Ans
 }
 
 // guardProject answers the line on the branch on of a project with the settings toml and a remote; flow: se-flow manages it.
+// The folder /tmp/se/missing is not there, nor is gone in the project.
 func guardProject(t *testing.T, line, on, toml string, flow bool) cli.Answer {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
+	tree.Missing = []string{"/tmp/se/missing", "/w/proj/gone"}
 	_ = tree.Seed("se.yaml", []byte(toml))
 	if flow {
 		_ = tree.Seed(state.FlowTool, []byte("the tool"))

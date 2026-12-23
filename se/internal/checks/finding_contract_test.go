@@ -6,7 +6,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The contract tests of findings/checks for its writer, the instance checks (verification.md, CK1.1).
@@ -22,7 +22,7 @@ func publish(p sio.HubPort, fs []msg.Finding) error {
 
 // C1: writes example "a link that names no item": the value holds a message that meets then and the invariant.
 func TestContractWritesExampleALinkThatNamesNoItem(t *testing.T) {
-	h := fakehub.New(t, "checks")
+	h := hubkit.New(t, "checks")
 	f := New("chk-002", "error", "docs/plan.md", 14, "", "link [[F99]] names no item",
 		"every link names an existing item", "fix the link or add F99")
 	if err := publish(h.Port(), []msg.Finding{f}); err != nil {
@@ -48,7 +48,7 @@ func TestContractWritesWithinTheInvariant(t *testing.T) {
 	for _, fs := range everyFinding(t) {
 		all = append(all, fs...)
 	}
-	h := fakehub.New(t, "checks")
+	h := hubkit.New(t, "checks")
 	if err := publish(h.Port(), all); err != nil {
 		t.Fatalf("write: %v", err)
 	}

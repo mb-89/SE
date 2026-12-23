@@ -41,6 +41,8 @@ func (e *ends) Publish(subject string, data []byte) error {
 
 func (e *ends) Closed() <-chan struct{} { return e.closed }
 
+func (e *ends) Close() {}
+
 func echo(workspace, name string, ask []byte) []byte {
 	return []byte(`{"answer":"` + workspace + " " + name + " " + string(ask) + `"}`)
 }

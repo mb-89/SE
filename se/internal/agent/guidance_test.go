@@ -7,7 +7,7 @@ import (
 
 	"se/internal/agent"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // steps gives steps/resolved with the steps 6.1 and 4.1, each with its step model and the texts of its notes.
@@ -26,15 +26,15 @@ func steps() []msg.Message {
 }
 
 // at gives a hub whose work/state names the step and whose steps/resolved holds 6.1 and 4.1.
-func at(t *testing.T, step string) *fakehub.Hub {
-	h := fakehub.New(t, agent.ModuleName)
+func at(t *testing.T, step string) *hubkit.Hub {
+	h := hubkit.New(t, agent.ModuleName)
 	given(h, step)
 	h.GivenMessages(agent.StepsName, steps()...)
 	return h
 }
 
 // given makes work/state name the step; "" for none.
-func given(h *fakehub.Hub, step string) {
+func given(h *hubkit.Hub, step string) {
 	v := map[string]any{"Q": 0}
 	if step != "" {
 		v["step"] = step
@@ -65,11 +65,11 @@ func TestStepContextOnlyItsStep(t *testing.T) {
 
 // No step in work, no steps/resolved, or the step not in it: no lines and no error.
 func TestStepContextNoStep(t *testing.T) {
-	cases := map[string]*fakehub.Hub{"no step": at(t, ""), "step not in steps/resolved": at(t, "9.9")}
-	h := fakehub.New(t, agent.ModuleName)
+	cases := map[string]*hubkit.Hub{"no step": at(t, ""), "step not in steps/resolved": at(t, "9.9")}
+	h := hubkit.New(t, agent.ModuleName)
 	given(h, "6.1")
 	cases["no steps/resolved"] = h
-	cases["no work/state"] = fakehub.New(t, agent.ModuleName)
+	cases["no work/state"] = hubkit.New(t, agent.ModuleName)
 	for name, h := range cases {
 		if _, lines, err := agent.StepContext(h.Port()); err != nil || len(lines) != 0 {
 			t.Errorf("%s: lines %q, err %v; want none", name, lines, err)

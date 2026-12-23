@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/nats-io/nats-server/v2/server"
-	"github.com/nats-io/nats.go"
 
 	"se/internal/api"
 	"se/internal/errid"
@@ -311,14 +310,13 @@ func (p *partHost) late(top string, ready <-chan struct{}, limit <-chan time.Tim
 
 // dial opens the daemon's own bus into the account of the workspace ws, on the in-process server.
 func (p *partHost) dial(ws string) (*Bus, error) {
-	nc, err := nats.Connect(p.s.ClientURL(), nats.UserInfo(hubUser+accountOf(ws), p.a.admin), nats.Name(hubUser),
-		nats.InProcessServer(p.s))
+	conn, err := into(p.s, p.a, accountOf(ws))
 	if err != nil {
 		return nil, err
 	}
-	b, err := NewBus(natsConn{nc: nc}, clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws)})
+	b, err := NewBus(conn, clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws)})
 	if err != nil {
-		nc.Close()
+		conn.Close()
 		return nil, err
 	}
 	return b, nil

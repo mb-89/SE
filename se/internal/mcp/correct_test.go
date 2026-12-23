@@ -8,16 +8,16 @@ import (
 	"se/internal/mcp"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // T5 of RG1.4 (card): the agent's near-miss argument name and value are corrected, and the tool's text starts with
 // the corrections; a two-way miss is a tool error that names both readings.
 func TestAgentArgsAreCorrected(t *testing.T) {
 	reg := tools(t)
-	h := fakehub.New(t, mcp.Instance)
+	h := hubkit.New(t, mcp.Instance)
 	reply, _ := sample(t, "settings")
-	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: reply})
 	s := mcp.Server{Tools: reg, Hub: h.Hub()}
 	got, out := serve(t, s, call(1, "se_cfg_set", map[string]any{"key": "a", "value": "b", "scope": "sesion", "btach": true}))
 	h.Done()

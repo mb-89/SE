@@ -10,7 +10,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // recorded reads the recorded session log of testdata.
@@ -116,7 +116,7 @@ func TestNoTokenLineTokensUnknown(t *testing.T) {
 }
 
 // logRead is the scripted log/read of session, answered with lines.
-func logRead(t *testing.T, session string, lines []*msg.Log) fakehub.Call {
+func logRead(t *testing.T, session string, lines []*msg.Log) hubkit.Call {
 	t.Helper()
 	ask, _ := json.Marshal(map[string]any{"args": map[string]any{"session": session}})
 	var ans []json.RawMessage
@@ -125,13 +125,13 @@ func logRead(t *testing.T, session string, lines []*msg.Log) fakehub.Call {
 		ans = append(ans, b)
 	}
 	reply, _ := json.Marshal(map[string]any{"answer": ans})
-	return fakehub.Call{Name: "log/read", Ask: ask, Reply: reply}
+	return hubkit.Call{Name: "log/read", Ask: ask, Reply: reply}
 }
 
 // M-T4: sessions since a time. Of two ended sessions, the one whose log ends before the time is not measured; a
 // session that has not ended is not read.
 func TestSessionsSinceATime(t *testing.T) {
-	h := fakehub.New(t, "learn")
+	h := hubkit.New(t, "learn")
 	h.GivenMessages("session/events",
 		&msg.Session{Event: "end", Session: "s-40", Role: "main", Harness: "claude-code"},
 		&msg.Session{Event: "end", Session: "s-41", Role: "main", Harness: "claude-code"},

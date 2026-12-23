@@ -124,6 +124,82 @@ func TestRealFormKit(t *testing.T) {
 	}
 }
 
+// PG2.3 (IF4.c): on a phone, with a finger and with the keyboard open, no form scrolls to the side, each control is at least 44
+// pixels, and the bar with Save covers no field that has the keyboard.
+func TestRealFormOnAPhone(t *testing.T) {
+	needNode(t)
+	w := newWorld(t, map[string]string{"docs/req/f1.md": requirement})
+	ps, err := form.Pages(w.pages.in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := []string{w.file("form-requirement", "docs/req/f1.md")}
+	for _, page := range ps {
+		files = append(files, w.file(page.Name, "new"))
+	}
+	onPhones(t, files)
+}
+
+// PG2.3 (IF4.c): the page of a document reads on a phone without SE and without a server, also a wide matrix, a long word and a
+// document that is drawn as the table of its fields.
+func TestRealDocumentOnAPhone(t *testing.T) {
+	needNode(t)
+	in, err := Shipped()
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("Donaudampfschiff", 5)
+	var files []string
+	draw := func(tp *sedoc.Template, name string, doc any) {
+		page, _, err := tp.Render(sedoc.Doc{Template: tp.Ref(), ID: "x", State: sedoc.Draft, Instance: doc})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(t.TempDir(), name+".html")
+		if err := os.WriteFile(p, page, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, p)
+	}
+	for _, tp := range in.Docs {
+		for name, doc := range tp.Valid {
+			draw(tp, strings.ReplaceAll(tp.Name, "/", "-")+"-"+strings.TrimSuffix(name, ".json"), doc)
+		}
+		if tp.Name != "pugh" {
+			continue
+		}
+		wide := set(t, pugh(t), "/title", long)
+		for i := range 7 {
+			c, _ := sedoc.At(wide, "/candidates/1")
+			more := set(t, set(t, c, "/key", "more-"+string(rune('a'+i))), "/label", long[:16]+string(rune('a'+i)))
+			wide = set(t, wide, "/candidates/-", more)
+		}
+		draw(tp, "wide-matrix", wide)
+	}
+	onPhones(t, files)
+}
+
+// onPhones opens the pages on two phones and fails for each thing that a person would trip over.
+func onPhones(t *testing.T, files []string) {
+	t.Helper()
+	b, _ := json.Marshal(files)
+	list := filepath.Join(t.TempDir(), "pages.json")
+	if err := os.WriteFile(list, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("node", filepath.Join("testdata", "phone.cjs"), list)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	b, err := cmd.Output()
+	var faults []string
+	if err != nil || json.Unmarshal(b, &faults) != nil {
+		t.Fatalf("%v\n%s", err, stderr.String())
+	}
+	for _, f := range faults {
+		t.Error(f)
+	}
+}
+
 // theRest gives the steps that fill the form of a requirement, but for its ID.
 func theRest() []step {
 	add := func(name, entry, what string) []step {

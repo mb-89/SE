@@ -10,7 +10,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/process"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 const missingFixture = "finding/an-output-of-step-6.3-is-missing.yaml"
@@ -33,7 +33,7 @@ func outputIDs(fs []msg.Finding) []string {
 }
 
 // processValue gives findings/process as a reader gets it.
-func processValue(t *testing.T, h *fakehub.Hub) ([]*msg.Finding, bool) {
+func processValue(t *testing.T, h *hubkit.Hub) ([]*msg.Finding, bool) {
 	t.Helper()
 	v := h.Read(ProcessFindings)
 	var out []*msg.Finding
@@ -53,7 +53,7 @@ func TestContractFindingsProcessOutputMissing(t *testing.T) {
 	items := map[string]string{given.Path: NameOf(given.Template), "ch6/goals.md": "none",
 		"ch6/contracts.json": "", "ch6/designs/a.md": "none"}
 	states := map[string]string{"kickoff": "green", "6.1": "green", "6.2": "green", "6.3": "green"}
-	h := fakehub.New(t, "process")
+	h := hubkit.New(t, "process")
 	r := NewProcessReporter(h.Port())
 	if err := r.Set("outputs", Outputs(installed(t), states, items)); err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestContractFindingsProcessOutputMissing(t *testing.T) {
 
 // K-12: contract findings/process "Writes the default": nothing before the first report.
 func TestContractFindingsProcessDefault(t *testing.T) {
-	h := fakehub.New(t, "process")
+	h := hubkit.New(t, "process")
 	_ = NewProcessReporter(h.Port())
 	if v := h.Read(ProcessFindings); v.Provided || !v.Unknown {
 		t.Errorf("before a report: provided %v, unknown %v; want the default #Unknown", v.Provided, v.Unknown)
@@ -101,7 +101,7 @@ func TestContractFindingsProcessInvariant(t *testing.T) {
 		{ID: "r", Kind: "step", Owns: []string{"docs/req/"}, Template: "Requirement"},
 	}
 	items := map[string]string{"docs/req/F1.md": "risk", "docs/req/F2.md": "risk@1234abcd"}
-	h := fakehub.New(t, "process")
+	h := hubkit.New(t, "process")
 	r := NewProcessReporter(h.Port())
 	if err := r.Set("outputs", Outputs(uses, map[string]string{"a": "green", "r": "green"}, items)); err != nil {
 		t.Fatal(err)
