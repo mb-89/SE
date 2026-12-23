@@ -116,7 +116,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	}
 	var nw state.Newer
 	switch {
-	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
+	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && !changed && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()
 	case errors.As(err, &nw):
 		id, cause, remedy := nw.Refusal()
@@ -231,16 +231,21 @@ func exists(f sio.Files, p string) bool {
 	return !errors.Is(err, sio.ErrNotFound)
 }
 
-// sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer
-// (C02), else the first commit.
+// sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer (C02). With none,
+// it gives those changed since the last push.
 func sinceCheckpoint(g sio.VersionControl) ([]string, error) {
-	log, err := g.Log("HEAD")
+	cs, err := sio.WithTrailer(g, "HEAD", "SE-Step", 1)
 	if err != nil {
 		return nil, err
 	}
-	base := log[len(log)-1].ID
-	if i := slices.IndexFunc(log, func(c sio.Commit) bool { return c.Trailers.Get("SE-Step") != "" }); i >= 0 {
-		base = log[i].ID
+	base := ""
+	if len(cs) > 0 {
+		base = cs[0].ID
+	} else if base, _, err = lastPush(g); err != nil {
+		return nil, err
+	}
+	if base == "" { // no commit yet
+		return Tree(g)
 	}
 	return g.Changed(base)
 }

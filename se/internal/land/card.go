@@ -35,8 +35,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 	if onMain != "" {
 		to.main = remote + "/" + main // main here may be behind it
 	}
-	theirs, _, no := to.leave(x.VCS, work)
-	if no != nil {
+	if _, no := to.leave(x.VCS, work); no != nil {
 		return *no
 	}
 	head, err := x.VCS.Head("refs/heads/" + work)
@@ -58,7 +57,7 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 		}
 	}
 	return aside(x, work, to.base, func(untracked []string) cli.Answer {
-		a, id := merged(x, schema, work, to, theirs, untracked)
+		a, id := merged(x, schema, work, to, untracked)
 		if a.Kind != cli.Done {
 			return a
 		}

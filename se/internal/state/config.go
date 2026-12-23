@@ -504,7 +504,7 @@ func OffDefault(x sio.IO, schema Schema) ([]string, []api.Finding) {
 // changedSettings gives each entry with the date and the reason of the commit that set it (C37 log), or with its
 // default when no commit of se config set it.
 func changedSettings(x sio.IO, es []entry) []string {
-	log, _ := x.VCS.Log("HEAD")
+	log, _ := sio.WithTrailer(x.VCS, "HEAD", "SE-Setting", 0)
 	var items []string
 	for _, e := range es {
 		note := e.note

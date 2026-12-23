@@ -26,6 +26,11 @@ func TestCheckForms(t *testing.T) {
 	}
 	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
 		Env: map[string]string{"SE_CHAT": "c1"}}
+	_ = tree.Seed("notes.txt", []byte("one line\n"))
+	if a := Check(x, []string{"--changed"}); a.Kind != cli.Done || a.Result != "checked 0 files: 0 findings" {
+		t.Errorf("one changed file that no check reads: %+v", a)
+	}
+	tree.Delete("notes.txt")
 	_ = tree.Seed("b/contracts.json", []byte(`{"contracts": {"C2": {"users": []}}}`))
 	if a := Check(x, []string{"--changed"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "checked 1 files: 1 finding\nb/contracts.json") {
 		t.Fatalf("since the first commit: %+v", a)

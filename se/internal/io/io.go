@@ -152,6 +152,13 @@ type VersionControl interface {
 	// where the commits begin: for a range the commits outside it that it builds on, and each commit of the range with
 	// no parent, so from is a alone when b goes on from a and no commit of the range is older; else the oldest commit.
 	Trailed(ref, key string) (cs []Commit, from []string, err error)
+	// Search gives the commits of ref and its ancestors with a line of the message that matches the extended regular expression,
+	// newest first, with no files: Git searches, and only what it finds comes back. ref may be a range. most is how many are
+	// wanted, 0 for all.
+	Search(ref, line string, most int) ([]Commit, error)
+	// Meet gives the newest commit that both a and b go on from, or ErrNotFound: they share none, also where a shallow clone
+	// is cut before it.
+	Meet(a, b string) (id string, err error)
 	// Show gives the bytes of a file as committed at ref, or ErrNotFound (also for a ref that does not exist).
 	Show(ref, path string) ([]byte, error)
 	// Files gives the paths of the files committed at ref (the release tree), sorted. A ref "<commit>:<path>" gives

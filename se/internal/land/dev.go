@@ -65,42 +65,41 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 		return stuck(main, err, "se push")
 	}
 	to := target{main: main, remote: remote, far: far, base: base}
-	onMain, none, no := to.leave(x.VCS, work)
-	// merges of an earlier se push, checked then, that the remote does not have: the remote is new
-	if none && remote != "" && far != base && onMain[0].Trailers.Get("SE-Push-Dev") != "" {
-		if no := to.publish(x, base); no != nil {
-			return *no
+	none, no := to.leave(x.VCS, work)
+	if none && remote != "" && far != base {
+		if tip, err := x.VCS.Head(base); err != nil {
+			return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se push again")
+		} else if tip.Trailers.Get("SE-Push-Dev") != "" { // merges of an earlier se push, checked then: the remote is new
+			if no := to.publish(x, base); no != nil {
+				return *no
+			}
+			return cli.Result(fmt.Sprintf("pushed %.6s to %s: checked and merged by an earlier se push", base, main))
 		}
-		return cli.Result(fmt.Sprintf("pushed %.6s to %s: checked and merged by an earlier se push", base, main))
 	}
 	if no != nil {
 		return *no
 	}
-	return aside(x, work, base, func(untracked []string) cli.Answer { return pushDev(x, schema, work, to, onMain, untracked) })
+	return aside(x, work, base, func(untracked []string) cli.Answer { return pushDev(x, schema, work, to, untracked) })
 }
 
-// leave gives the commits of the dev branch at to.base, and sets to.from to the commit where work leaves them. none: work
-// has no commit of its own, which refuses the push.
-func (to *target) leave(g sio.VersionControl, work string) (onMain []sio.Commit, none bool, no *cli.Answer) {
-	stop := func(a cli.Answer) ([]sio.Commit, bool, *cli.Answer) { return onMain, none, &a }
-	onMain, err := g.Log(to.base)
-	if err != nil {
-		return stop(cli.Fail(errid.VcGit, "cannot read "+to.main+" ("+vcs.Line(err)+")", "se push again"))
+// leave sets to.from to the commit where work leaves the dev branch at to.base, "" where they share none, and where work has no
+// commit of its own (none), which refuses the push.
+func (to *target) leave(g sio.VersionControl, work string) (none bool, no *cli.Answer) {
+	tip, err := g.Tip(work)
+	at := ""
+	if err == nil {
+		at, err = g.Meet(to.base, tip)
 	}
-	mine, err := g.Log(work)
-	if err != nil {
-		return stop(cli.Fail(errid.VcGit, "cannot read "+work+" ("+vcs.Line(err)+")", "se push again"))
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		a := cli.Fail(errid.VcGit, "cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
+		return false, &a
 	}
-	from := slices.IndexFunc(mine, func(c sio.Commit) bool {
-		return slices.ContainsFunc(onMain, func(m sio.Commit) bool { return m.ID == c.ID })
-	})
-	if none = from == 0; none {
-		return stop(cli.Refuse(errid.LandNothing, "nothing to push: "+work+" has no commit that "+to.main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push"))
+	if at == "" || at != tip {
+		to.from = at
+		return false, nil
 	}
-	if from > 0 {
-		to.from = mine[from].ID
-	}
-	return onMain, false, nil
+	a := cli.Refuse(errid.LandNothing, "nothing to push: "+work+" has no commit that "+to.main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push")
+	return true, &a
 }
 
 // aside runs do, which merges work onto the commit base, with the tracked changes that are not committed put aside: the
@@ -169,8 +168,12 @@ func stuck(branch string, err error, again string) cli.Answer {
 // merged merges the committed work branch onto the dev branch and checks the merge, with a working tree that holds no
 // tracked change. It answers the push's answer and the merge commit, and leaves that commit checked out: inTree puts the
 // work branch back.
-func merged(x sio.IO, schema state.Schema, work string, to target, onMain []sio.Commit, untracked []string) (cli.Answer, string) {
-	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(onMain))}}
+func merged(x sio.IO, schema state.Schema, work string, to target, untracked []string) (cli.Answer, string) {
+	pushes, err := sio.WithTrailer(x.VCS, to.base, "SE-Push-Dev", 0)
+	if err != nil {
+		return cli.Fail(errid.VcGit, "cannot read the pushes to "+to.main+" ("+vcs.Line(err)+")", "se push again"), ""
+	}
+	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(pushes))}}
 	chat, found, err := state.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)
 	if e := checks.Apply(x, found); e != nil { // before the checks: a critical finding of the chat layer blocks
 		return cli.Fail(errid.ChecksFindings, "cannot keep the findings of the chat settings ("+e.Error()+")", "se push again"), ""
@@ -195,8 +198,8 @@ func merged(x sio.IO, schema state.Schema, work string, to target, onMain []sio.
 }
 
 // pushDev pushes the checked merge of the work branch to the dev branch.
-func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio.Commit, untracked []string) cli.Answer {
-	a, id := merged(x, schema, work, to, onMain, untracked)
+func pushDev(x sio.IO, schema state.Schema, work string, to target, untracked []string) cli.Answer {
+	a, id := merged(x, schema, work, to, untracked)
 	if a.Kind != cli.Done {
 		return a
 	}
@@ -427,9 +430,9 @@ func at(f checks.Finding) string {
 }
 
 // number is the number of the next push to dev: one more than the last `SE-Push-Dev:` trailer on main (E9 counts them).
-func number(onMain []sio.Commit) int {
+func number(pushes []sio.Commit) int {
 	n := 0
-	for _, c := range onMain {
+	for _, c := range pushes {
 		if v, err := strconv.Atoi(c.Trailers.Get("SE-Push-Dev")); err == nil && v > n {
 			n = v
 		}
