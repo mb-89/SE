@@ -17,10 +17,8 @@ import (
 	"se/internal/private"
 	"se/internal/process/guards/line"
 	"se/internal/release"
-	"se/internal/sedoc"
 	"se/internal/state"
 	"se/internal/testsel"
-	"se/std"
 )
 
 // Sentinel gives the sentinel (PS3.1) on port, the one guard of a tool call. at gives the I/O parts of the project of a
@@ -83,7 +81,7 @@ func documents(x sio.IO) func(top, p string) bool {
 		if top != "" {
 			f = files.Real{Root: top}
 		}
-		return (&sedoc.Service{Files: f, Std: std.FS}).Patches(p)
+		return checks.Patched(f, p)
 	}
 }
 
