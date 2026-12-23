@@ -3962,7 +3962,7 @@
         text: Measures the sessions since the last retro and writes the report. The report says what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         topic: retro
       - kind: parameter
-        text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+        text: the path of your private list - one term per line, matched before anything leaves for a public host; a line off:<label> allows a kind of finding, and a line host:<expression> names a host that is not public; keep it outside every repository
         topic: private.list
       - kind: rule
         text: 'The report on the notes still has empty fields, so the retro cannot use it. Remedy: fill the fields that the finding names.'
@@ -4073,7 +4073,7 @@
       - items: true
         path: docs/retro/
     parameters:
-      - help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+      - help: the path of your private list - one term per line, matched before anything leaves for a public host; a line off:<label> allows a kind of finding, and a line host:<expression> names a host that is not public; keep it outside every repository
         key: private.list
         schema: string | *"~/.se/private.local"
     part: true
@@ -4149,7 +4149,7 @@
     sentinel: []
     short: lrn
     title: Learn
-  hash: 541c653fde56
+  hash: 0e87d7b6b568
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -4747,6 +4747,9 @@
         text: 'A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1).'
         topic: guard.card.direct-write
       - kind: guard
+        text: 'Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment.'
+        topic: guard.private.send
+      - kind: guard
         text: The guard cannot see what the line runs.
         topic: guard.shell.unparsed
       - kind: rule
@@ -5150,6 +5153,12 @@
         match: []
         name: card.direct-write
         remedy: 'write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from https://mb-89.github.io/se-flow/dev/'
+      - expectation: nothing private leaves this computer for a host that everybody can read (F54.d)
+        help: 'Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment.'
+        level: block
+        match: []
+        name: private.send
+        remedy: take it out, or write a neutral example such as user or example.org, then send it again
       - expectation: a command line the guard can read (DEC-U28 rule 5)
         help: The guard cannot see what the line runs.
         level: block
@@ -5158,7 +5167,7 @@
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     short: prc
     title: Process steps
-  hash: aa57a866db65
+  hash: dc6fddf8abfa
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -6548,6 +6557,12 @@
         level: error
         name: private.note
         remedy: write what matters in the report of the session, and send that
+      - description: A text with something private in it was about to go to a host that everybody can read. SE stopped it.
+        fixed: the command stopped here, and nothing after it ran
+        id: vc-035
+        level: error
+        name: private.send
+        remedy: take it out, or write a neutral example such as user or example.org
     help:
       - kind: command
         text: Gives new IDs such as REQ-7K3MQ, unique on this machine and its branches, with no network. se id REQ 3 gives three. A new prefix needs --for, what it names; SE adds it to se.yaml. Take an ID here for every new item; an ID made by hand shows as a finding.
@@ -6728,6 +6743,11 @@
         topic: vc-034
         was:
           - private.note
+      - kind: error
+        text: 'A text with something private in it was about to go to a host that everybody can read. SE stopped it. Remedy: take it out, or write a neutral example such as user or example.org.'
+        topic: vc-035
+        was:
+          - private.send
     io:
       - vcs
       - forge
@@ -6768,7 +6788,7 @@
     sentinel: []
     short: vc
     title: Version control
-  hash: bab1220d3080
+  hash: eb868eab68de
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item

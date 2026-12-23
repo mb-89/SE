@@ -33,6 +33,7 @@ type Reading struct {
 	Commits bool        // the line runs git commit in this repository
 	Adds    []string    // what git add of the line takes, as paths or patterns of the repository; "." for all of it
 	Updates []string    // the same of git add -u, git commit -a and the paths of git commit: only files that Git tracks
+	Ran     []Ran       // the commands that can send something to another computer, in their order (send.go)
 
 	paths    []Entry // the paths of the repository a rule guards
 	commands []Entry // the commands the rules match
@@ -231,6 +232,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		gitAt, moved := gitFolder(at, args)
+		if len(args) > 1 && oneOf("git gh node", path.Base(args[0])) {
+			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir, Host: vars["GH_HOST"], Line: line})
+		}
 		if len(args) > 0 && path.Base(args[0]) == "git" {
 			writesIn := gitWritesIn(args)
 			if moved && gitAt != unknownDir && writesIn {
