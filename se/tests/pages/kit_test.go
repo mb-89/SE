@@ -30,7 +30,7 @@ func fault(t *testing.T, marker, text string) []byte {
 	return []byte(strings.Replace(page, m, text, 1))
 }
 
-// avail is the fake hub's answer for the fixture: work/start is refused.
+// avail is the test hub's answer for the fixture: work/start is refused.
 func avail(request string) (bool, string) {
 	if request == "work/start" {
 		return false, "No package is ready."

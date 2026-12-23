@@ -14,11 +14,12 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
+	"se/internal/testkit/hubkit"
 	"se/internal/vc"
 	"se/internal/work/state"
 )
 
-// bus is a rig on an in-memory hub: the vc element answers vc/read over the rig's Git, process writes
+// bus is a rig on a hub in this process: the vc element answers vc/read over the rig's Git, process writes
 // steps/resolved, items writes items/changed, and the Work module runs on the port of work.
 type bus struct {
 	*rig
@@ -41,7 +42,7 @@ func newBus(t *testing.T, r *rig) *bus {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := hub.Open(hub.NewFake(c), c, "test", contracts, hub.Options{Wait: time.Second})
+	b, err := hubkit.Machine(t, c).Own(c, "test", contracts, hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,6 +91,18 @@ func (x *bus) port(instance string) sio.HubPort {
 	return p
 }
 
+// write writes the value name as instance and waits until the module has done what it does with it.
+func (x *bus) write(instance, name string, ms ...msg.Message) {
+	x.t.Helper()
+	err := x.port(instance).Write(name, ms...)
+	if err == nil {
+		err = x.b.Settle()
+	}
+	if err != nil {
+		x.t.Fatal(err)
+	}
+}
+
 // resolved writes steps/resolved from the rig's steps, as Process steps does.
 func (x *bus) resolved() {
 	x.t.Helper()
@@ -99,9 +112,7 @@ func (x *bus) resolved() {
 			Guidance: []string{}, Tools: []string{}, Parameters: map[string]any{}, Templates: map[string]string{},
 			Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom})
 	}
-	if err := x.port("process").Write("steps/resolved", ms...); err != nil {
-		x.t.Fatal(err)
-	}
+	x.write("process", "steps/resolved", ms...)
 }
 
 // changed writes items/changed with the item at p, as the items watcher does.
@@ -110,9 +121,7 @@ func (x *bus) changed(p string) {
 	x.n++
 	it := &msg.Item{Type: "item", V: msg.Version("item"), Path: p, Template: "doc", Hash: fmt.Sprintf("%012x", x.n),
 		Fields: map[string]any{}}
-	if err := x.port("items").Write("items/changed", it); err != nil {
-		x.t.Fatal(err)
-	}
+	x.write("items", "items/changed", it)
 }
 
 // minute writes the next clock/minute.
@@ -121,9 +130,7 @@ func (x *bus) minute() {
 	x.n++
 	m := &msg.State{Type: "state", V: msg.Version("state"), Kind: "clock",
 		Values: map[string]any{"minute": fmt.Sprintf("2026-12-14T09:%02dZ", x.n)}}
-	if err := x.port("clock").Write("clock/minute", m); err != nil {
-		x.t.Fatal(err)
-	}
+	x.write("clock", "clock/minute", m)
 }
 
 // start runs the module: its writer and its answer.
@@ -537,6 +544,9 @@ func TestTheStatusSaysWhatItsFindingsLack(t *testing.T) {
 	}
 	x.start()
 	part := func() any {
+		if err := x.b.Settle(); err != nil {
+			t.Fatal(err)
+		}
 		v, err := x.shell.Read(state.Name)
 		if err != nil {
 			t.Fatal(err)

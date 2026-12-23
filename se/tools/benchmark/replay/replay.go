@@ -65,7 +65,7 @@ type Options struct {
 	// Responders run on the bus beside the Log; the program gives Responders().
 	Responders []Responder
 	// Port, when set, is the port the replay reads the log and appends its line through, in place of the bus's
-	// port of the instance benchmark (the contract tests give the fake hub's).
+	// port of the instance benchmark (the contract tests give the test hub's).
 	Port sio.HubPort
 }
 

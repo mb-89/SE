@@ -69,7 +69,7 @@ package msg
 #requests: "retro/decide": {
 	commands: ["retro answer"]
 	examples: "bless decision 2": {
-		ask: {args: answers: #"[{"decision": "2", "version": "1f2e3d4c5b6a7988", "act": "bless", "text": "with the short name"}]"#, actor: "agent", session: "s-41"}
+		ask: {args: issue: 41, actor: "agent", session: "s-41"}
 		answer: text: =~"Blessed"
 	}
 }

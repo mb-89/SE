@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 10 warnings. 25 values, 48 requests, 15 types, 18 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 11 warnings. 25 values, 49 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 116 examples, 25 error cases, 726 generated tests (177 responder, 275 caller, 54 writer, 220 reader), and 135 checks that are always on.
+Counts: 117 examples, 25 error cases, 730 generated tests (179 responder, 277 caller, 54 writer, 220 reader), and 137 checks that are always on.
 
 ## Check
 
@@ -20,6 +20,7 @@ A known error stood there before this page read the contracts that SE runs. A ne
 - warning: the command "form" (pages/form) is in no story
 - warning: the command "id" (ids/take) is in no story
 - warning: the command "retro answer" (retro/decide) is in no story
+- warning: the command "services" (hub/services) is in no story
 - warning: the command "snapshot" (pages/snapshot) is in no story
 - warning: the command "trust" (doc/trust) is in no story
 - known error: benchmark/history example "the history": from "se benchmark history" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
@@ -101,6 +102,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 2 | 2 |
 | `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
 | `host/issues` | request | request → item | vc | learn, work | 3 | 1 |
+| `hub/services` | request | request → answer | hub | agent, shell | 1 | 0 |
 | `ids/take` | request | request → answer | vc | agent, shell | 1 | 1 |
 | `install/record` | value | item | install | agent, process, settings | 1 | 0 |
 | `items/changed` | value | item | items | checks, pages, process, work | 1 | 0 |
@@ -152,7 +154,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 107 tests
+### agent (Agent binding): 108 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -221,6 +223,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "what is DSM, in the shell": the fake responder gives it; the caller does not fail
   - Takes the answer of example "gate has no exact entry": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what do we do next": the fake responder gives it; the caller does not fail
+- `hub/services`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "se services": the fake responder gives it; the caller does not fail
 - `ids/take`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "two requirement IDs": the fake responder gives it; the caller does not fail
@@ -433,7 +438,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 89 tests
+### shell (Command line): 90 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -515,6 +520,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "what is DSM, in the shell": the fake responder gives it; the caller does not fail
   - Takes the answer of example "gate has no exact entry": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what do we do next": the fake responder gives it; the caller does not fail
+- `hub/services`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "se services": the fake responder gives it; the caller does not fail
 - `ids/take`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "two requirement IDs": the fake responder gives it; the caller does not fail
@@ -602,12 +610,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### hub (Hub): 5 tests
+### hub (Hub): 7 tests
 
 - `findings/hub`
   - Writes example "the port of the local door is taken": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
+- `hub/services`
+  - Answers example "se services": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `settings/effective`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
@@ -1359,6 +1370,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Checks | release/start |
 | Agent binding | Documents | doc/create, doc/get, doc/patch, doc/render |
 | Agent binding | Help | help/ask |
+| Agent binding | Hub | hub/services |
 | Agent binding | Learn | notes/add, notes/artifact (answer), notes/list, notes/mirror, person/ask (answer), retro/decide, retro/run, session/events |
 | Agent binding | Log | log/append |
 | Agent binding | Pages | pages/form, pages/import, pages/open, pages/snapshot |
@@ -1387,6 +1399,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Command line | Checks | checks/run, release/confirm, release/start |
 | Command line | Documents | doc/create, doc/get, doc/patch, doc/render, doc/trust |
 | Command line | Help | help/ask |
+| Command line | Hub | hub/services |
 | Command line | Learn | notes/add, retro/run |
 | Command line | Pages | pages/form, pages/import, pages/open, pages/snapshot |
 | Command line | Process steps | guard/check, project/new |
@@ -1400,9 +1413,9 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Help | Agent binding | help/ask (answer) |
 | Help | Command line | help/ask (answer) |
 | Help | Items | items/query |
-| Hub | Agent binding | findings/hub |
+| Hub | Agent binding | findings/hub, hub/services (answer) |
 | Hub | Checks | findings/hub |
-| Hub | Command line | findings/hub |
+| Hub | Command line | findings/hub, hub/services (answer) |
 | Hub | Pages | findings/hub |
 | Hub | Work queue | findings/hub |
 | Installation | Agent binding | findings/install, install/record |
@@ -1498,13 +1511,13 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Process steps | guard/check |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
-New against 5.5 (63), from each element to the elements listed:
+New against 5.5 (65), from each element to the elements listed:
 
-- Agent binding to Documents
+- Agent binding to Documents, Hub
 - Benchmark to Command line, Items
 - Checks to Benchmark, Command line, Log, Programs
 - Clock to Checks, Work queue
-- Command line to Benchmark, Checks, Documents, Help, Learn, Pages, Process steps, Settings, Version control, Work queue
+- Command line to Benchmark, Checks, Documents, Help, Hub, Learn, Pages, Process steps, Settings, Version control, Work queue
 - Documents to Agent binding, Command line, Pages, Version control
 - Help to Command line, Items
 - Hub to Agent binding, Checks, Command line, Pages, Work queue

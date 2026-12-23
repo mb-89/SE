@@ -12,7 +12,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/process"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // T5 (PS1.5): the steps part writes the steps of a project's model at open, and again after items/changed names a
@@ -25,7 +25,7 @@ func TestProcessPartWritesSteps(t *testing.T) {
 		}
 	}
 	seed(sampleModel("a"))
-	h := fakehub.New(t, process.ModuleName)
+	h := hubkit.New(t, process.ModuleName)
 	stop := startSteps(tree, nil, h.Hub())
 	defer stop()
 	ids := func() []string {
@@ -58,7 +58,7 @@ func TestTheStepsFollowTheSize(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := fakehub.New(t, process.ModuleName)
+	h := hubkit.New(t, process.ModuleName)
 	tell := func(source, value string) {
 		h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.SizeKey,
 			Value: value, Source: source, By: "se", Why: "a test"})
@@ -111,7 +111,7 @@ func TestTheStepsFollowASizeThatIsTheDefault(t *testing.T) {
 	if _, err := g.Commit("a step", sio.Trailers{{Key: "SE-Step", Value: "6.4"}}, []string{"se.yaml", "ch6/work-packages/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	h := fakehub.New(t, process.ModuleName)
+	h := hubkit.New(t, process.ModuleName)
 	tell := func(source string) {
 		h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.SizeKey,
 			Value: "small", Source: source, By: "se", Why: "a test"})
@@ -138,7 +138,7 @@ func TestTheStepsFollowASizeThatIsTheDefault(t *testing.T) {
 // A model that does not load has no steps, and findings/process says why: the steps of the last good model do not stay.
 func TestABrokenModelHasNoSteps(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
-	h := fakehub.New(t, process.ModuleName)
+	h := hubkit.New(t, process.ModuleName)
 	for _, c := range []struct {
 		src           string
 		steps, faults int

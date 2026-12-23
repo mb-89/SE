@@ -481,10 +481,10 @@ func TestRetroCountsACopiedEntryOnce(t *testing.T) {
 
 // serves: F22.d, F22.e
 // Judged findings join the newest retro: no other retro starts, and no file outside its folder changes.
-// What the person said in the chat stands in the document of the newest retro and in its report, with their words, the time and
-// the session, never as the person. The next retro names what is blessed and
+// What the person said on the issue stands in the document of the newest retro and in its report, with their words, the time and
+// the address of their comment. The next retro names what is blessed and
 // not built, until a commit names it in its trailer.
-func TestAnAnswerFromTheChat(t *testing.T) {
+func TestAnAnswerFromTheIssue(t *testing.T) {
 	x, tree, g, h, c := retroWorld(t)
 	x.Home = "/root"
 	if _, _, err := Decisions(x.Files); err == nil || !strings.Contains(err.Error(), "there is no retro") {
@@ -525,21 +525,19 @@ func TestAnAnswerFromTheChat(t *testing.T) {
 	if err != nil || n != 1 || len(ds) != 2 || ds[0].Suggest != "B" {
 		t.Fatalf("%d %+v %v", n, ds, err)
 	}
-	bless := Reply{ds[0].ID, retro.Answer{Act: retro.Bless, Version: ds[0].Version(1), Text: "Yes, in " + "/root/a"}}
-	silent := bless
-	silent.Text = " "
-	if out, page, err := Decide(x, "s-41", []Reply{silent}); err != nil || page != "" || out[0].Refusal == nil || !strings.Contains(out[0].Refusal.Cause, "no words") {
-		t.Errorf("an answer without words: %+v %q %v", out, page, err)
+	body, said := retro.Rows(1, ds), []retro.Said{{URL: "https://x/1", Body: "1 yes, in " + "/root/a", At: c.Now()}}
+	if out, page, err := Decide(x, body, nil); err == nil || !strings.Contains(err.Error(), "no answer of the person") || page != "" || len(out) != 0 {
+		t.Errorf("nobody answered: %+v %q %v", out, page, err)
 	}
-	out, page, err := Decide(x, "s-41", []Reply{bless, {"decision-77", retro.Answer{Act: retro.Bless}}})
-	if err != nil || len(out) != 2 || out[0].Text != "Blessed." || out[0].Refusal != nil || out[1].Refusal == nil || page == "" {
-		t.Fatalf("one good and one bad answer: %+v %v", out, err)
+	out, page, err := Decide(x, body, said)
+	if err != nil || len(out) != 1 || out[0].Text != "Blessed." || out[0].Refusal != nil || page == "" {
+		t.Fatalf("an answer: %+v %v", out, err)
 	}
-	if _, ds, _ = Decisions(x.Files); ds[0].Answer == nil || ds[0].Answer.By != "session:s-41" || !ds[0].Answer.At.Equal(c.Now()) || ds[0].Answer.Text != "Yes, in ~/a" {
+	if _, ds, _ = Decisions(x.Files); ds[0].Answer == nil || ds[0].Answer.Source != "https://x/1" || !ds[0].Answer.At.Equal(c.Now()) || ds[0].Answer.Text != "yes, in ~/a" {
 		t.Errorf("the document: %+v", ds[0].Answer)
 	}
-	if s := read("decision-01.md"); !strings.Contains(s, "**Blessed.** “Yes, in ~/a”") {
-		t.Errorf("the chapter:\n%s", s)
+	if b, _ := tree.Read(r.Dir + "/" + ds[0].ID + ".md"); !strings.Contains(string(b), "**Blessed.** “yes, in ~/a” ([on the issue](https://x/1))") {
+		t.Errorf("the chapter:\n%s", b)
 	}
 	if after, _ := g.Changed("HEAD"); !slices.Equal(before, after) {
 		t.Errorf("Git sees changes: %v, before %v", after, before)
@@ -548,7 +546,7 @@ func TestAnAnswerFromTheChat(t *testing.T) {
 	if r := mustRetro(t, x, Ask{}); r.Report.Number != 2 || !strings.Contains(r.Text, "blessed: retro-1/decision-01, the texts\nthe chosen option: Two: none") {
 		t.Errorf("the next retro: %d %q", r.Report.Number, r.Text)
 	}
-	if out, _, err := Decide(x, "s-41", []Reply{bless}); err != nil || out[0].Refusal == nil {
+	if out, _, err := Decide(x, body, said); err == nil {
 		t.Errorf("an answer to the older retro: %+v %v", out, err)
 	}
 	if _, err := g.CommitEmpty("build it", sio.Trailers{{Key: retro.Trailer, Value: "retro-1/decision-01"}}); err != nil {

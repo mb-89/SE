@@ -9,7 +9,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/private"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // files is the project files the collector reads in the tests: path to text.
@@ -23,11 +23,11 @@ func (f files) read(p string) ([]byte, error) {
 	return []byte(s), nil
 }
 
-// collectorOn gives a fake hub with the note capture and the collectors served, the open notes saved, and the
+// collectorOn gives a test hub with the note capture and the collectors served, the open notes saved, and the
 // project files f.
-func collectorOn(t *testing.T, f files, saved ...msg.Message) (*fakehub.Hub, *Learn) {
+func collectorOn(t *testing.T, f files, saved ...msg.Message) (*hubkit.Hub, *Learn) {
 	t.Helper()
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	l := NewWith(h.Port(), Local{Port: h.Port()}, saved)
 	stop, err := l.Serve()
 	if err != nil {
@@ -56,25 +56,25 @@ func collectAsk(at, pkg, session string) *msg.Request {
 }
 
 // putAt is the scripted items/put of path, with the reply of the Items element.
-func putAt(t *testing.T, path, template string) fakehub.Call {
+func putAt(t *testing.T, path, template string) hubkit.Call {
 	t.Helper()
 	ask, _ := json.Marshal(map[string]any{"args": map[string]any{"path": path, "template": template}})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "item", "v": 1, "path": path,
 		"template": template, "hash": "b1", "fields": map[string]any{}, "body": ""}})
-	return fakehub.Call{Name: "items/put", Ask: ask, Reply: reply}
+	return hubkit.Call{Name: "items/put", Ask: ask, Reply: reply}
 }
 
 // deletesOf are the scripted deletes of the note id of session from both stores.
-func deletesOf(t *testing.T, id, session string) []fakehub.Call {
+func deletesOf(t *testing.T, id, session string) []hubkit.Call {
 	t.Helper()
 	ask, _ := json.Marshal(map[string]any{"op": "delete", "id": id, "session": session})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": id,
 		"session": session}})
-	return []fakehub.Call{{Name: "notes/artifact", Ask: ask, Reply: reply}, {Name: "notes/local", Ask: ask, Reply: reply}}
+	return []hubkit.Call{{Name: "notes/artifact", Ask: ask, Reply: reply}, {Name: "notes/local", Ask: ask, Reply: reply}}
 }
 
 // collected asks notes/collect as caller and gives the text of the one answer.
-func collected(t *testing.T, h *fakehub.Hub, caller string, ask *msg.Request) string {
+func collected(t *testing.T, h *hubkit.Hub, caller string, ask *msg.Request) string {
 	t.Helper()
 	a, err := h.AskAs(caller, CollectName, ask)
 	return textAnswer(t, a, err)
@@ -212,7 +212,7 @@ func TestListGivesTextOnlyToPerson(t *testing.T) {
 	ask, _ := json.Marshal(map[string]any{"op": "return", "id": "n-1"})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": "n-1",
 		"session": "s-41", "text": "check whether the cold start test needs a climate chamber"}})
-	h.Script(fakehub.Call{Name: "notes/artifact", Ask: ask, Reply: reply})
+	h.Script(hubkit.Call{Name: "notes/artifact", Ask: ask, Reply: reply})
 	a, err := h.AskAs("pages", ListName, &msg.Request{Kind: ListName, Args: map[string]any{}, Actor: "person",
 		Proof: "page button"})
 	if err != nil || len(a) != 1 {
@@ -232,8 +232,8 @@ func TestListFallsBackToLocal(t *testing.T) {
 		"expectation": "the harness has artifact tools", "remedy": "keep the note with notes/local"}})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": "n-1",
 		"session": "s-41", "text": "the local text"}})
-	h.Script(fakehub.Call{Name: "notes/artifact", Ask: ask, Reply: refused},
-		fakehub.Call{Name: "notes/local", Ask: ask, Reply: reply})
+	h.Script(hubkit.Call{Name: "notes/artifact", Ask: ask, Reply: refused},
+		hubkit.Call{Name: "notes/local", Ask: ask, Reply: reply})
 	a, err := h.AskAs("pages", ListName, &msg.Request{Kind: ListName, Args: map[string]any{}, Actor: "person",
 		Proof: "page button"})
 	if err != nil || len(a) != 1 || a[0].(*msg.Note).Text != "the local text" {
@@ -261,7 +261,7 @@ func TestPackageCollectIsFieldReport(t *testing.T) {
 			"fields": map[string]any{"number": 11, "title": "WP-11 Other"}},
 		{"type": "item", "v": 1, "path": "issues/12", "template": "issue", "hash": "a1", "body": "the package",
 			"fields": map[string]any{"number": 12, "title": "WP-12 Rig"}}}})
-	h.Script(fakehub.Call{Name: "host/issues", Ask: list, Reply: issues}, putAt(t, r.Path(), "finding"),
+	h.Script(hubkit.Call{Name: "host/issues", Ask: list, Reply: issues}, putAt(t, r.Path(), "finding"),
 		issueRead(t, "the package"), issueWrite(t))
 	h.Script(deletesOf(t, "n-3", "w-12")...)
 	collected(t, h, "work", collectAsk("", "WP-12", "w-12"))
@@ -300,7 +300,7 @@ func TestContractCollectWorkerFinishes(t *testing.T) {
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "item", "v": 1,
 		"path": "docs/findings/field-report-WP-12.md", "template": "finding", "hash": "b1", "fields": map[string]any{},
 		"body": ""}})
-	h.Script(fakehub.Call{Name: "items/put", Ask: ask, Reply: reply})
+	h.Script(hubkit.Call{Name: "items/put", Ask: ask, Reply: reply})
 	a, err := h.AskAs("work", CollectName, &msg.Request{Kind: CollectName, Args: map[string]any{"package": "WP-12"},
 		Actor: "worker", Session: "w-12"})
 	if text := textAnswer(t, a, err); !strings.Contains(text, "to fill") {

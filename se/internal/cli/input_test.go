@@ -11,7 +11,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The tests of RG1.7: every text input of a shell command takes @<file> or - (stdin) (DEC-U28).
@@ -128,9 +128,9 @@ func TestFileAndStdinRules(t *testing.T) {
 // I3: the shell sends the text of the file, and of stdin.
 func TestShellSendsTheFileText(t *testing.T) {
 	for _, w := range []string{"@note.md", "-"} {
-		h := fakehub.New(t, "shell")
+		h := hubkit.New(t, "shell")
 		reply, _ := sample(t, "answer")
-		h.Script(fakehub.Call{Name: "notes/add", Reply: reply})
+		h.Script(hubkit.Call{Name: "notes/add", Reply: reply})
 		l := cli.Line{Tools: tools(t), Hub: h.Hub(),
 			Stdin: strings.NewReader(longText + "\n"), ReadFile: disk(map[string]string{"note.md": longText + "\n"})}
 		code, out, errs := run(l, "note", w)

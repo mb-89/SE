@@ -9,7 +9,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // project is a se.yaml with a value that somebody writes at |.
@@ -33,7 +33,7 @@ func place(text string) (string, position) {
 // names gives the catalog of SE as it is.
 func names(t *testing.T) func() (msg.Names, []*resolve.Manifest, error) {
 	return func() (msg.Names, []*resolve.Manifest, error) {
-		names, err := fakehub.Contracts(t).Checker.Names()
+		names, err := hubkit.Contracts(t).Checker.Names()
 		if err != nil {
 			return nil, nil, err
 		}

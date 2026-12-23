@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -43,14 +42,15 @@ type Criterion struct {
 	Weight int    `yaml:"weight"`
 }
 
-// Answer is what the person said in a session to one version of a decision. By names the session: the answer is never an
-// act of the person, for their bless of the issue is the proof (PG12). With no act it is a comment alone.
+// Answer is what the person said to one version of a decision, on the issue that asks it (PG12). Source is the address of
+// their comment. With no act it is a comment alone.
 type Answer struct {
 	Act     string    `yaml:"act,omitempty"`
 	Option  string    `yaml:"option,omitempty"`
 	Text    string    `yaml:"text,omitempty"`
 	Version string    `yaml:"version"`
 	By      string    `yaml:"by"`
+	Source  string    `yaml:"source"`
 	At      time.Time `yaml:"at"`
 }
 
@@ -61,14 +61,6 @@ const (
 	AskBack = "ask"
 	Pick    = "pick"
 )
-
-// IDOf gives the ID of the decision that a person knows by its number: "decision-02" for "2".
-func IDOf(number string) string {
-	if n, err := strconv.Atoi(number); err == nil {
-		return fmt.Sprintf(idForm, n)
-	}
-	return number
-}
 
 const idForm = "decision-%02d"
 
@@ -145,16 +137,16 @@ func Decide(retro int, ds []Decision, id string, a Answer) (string, error) {
 	case d.Decided():
 		return no("it is decided already: "+d.Answer.said(), "one answer to each decision", "change the issue that came of it; the next retro asks again when it finds it again")
 	case !slices.Contains([]string{"", Bless, Decline, AskBack, Pick}, a.Act), d.ID == AnythingElse && a.Act != "":
-		return no("the answer "+a.Act+" is not one of it", "bless, decline, ask or pick; words alone on the last question", "give one of them")
-	case a.Text == "":
-		return no("the answer has no words", "the words of the person", "ask the person, and give their words with it")
+		return no("the answer "+a.Act+" is not one of it", "bless, decline, ask or pick; words alone on the last question", "the person answers on the issue")
+	case a.Text == "" && (a.Act == "" || a.Act == Decline || a.Act == AskBack):
+		return no("the answer has no words", "words with a no, a question or a comment", "the person writes them on the issue")
 	case (a.Act == Pick) != (a.Option != ""):
-		return no("an option goes with a pick", "a pick that names one option", "pick one option")
+		return no("an option goes with a pick", "a pick that names one option", "the person names the option on the issue")
 	}
 	next := *d
 	next.Answer = &a
 	if _, ok := next.Chosen(); !ok && (a.Act == Pick || a.Act == Bless && len(d.Options) > 0) {
-		return no("no option is chosen", "one of its options", "pick one option")
+		return no("no option is chosen", "one of its options", "the person names the option on the issue")
 	}
 	*d = next
 	return a.said(), nil
@@ -241,6 +233,9 @@ func decide(retro int, ds []Decision) []note {
 			s.WriteString("\n**" + state + "**")
 			if a.Text != "" {
 				s.WriteString(" “" + a.Text + "”")
+			}
+			if a.Source != "" {
+				s.WriteString(" ([on the issue](" + a.Source + "))")
 			}
 			s.WriteString("\n")
 		}

@@ -40,4 +40,4 @@ The findings are a YAML list:
 - Only the person decides. A decision that they answered stays as it is.
 
 Answer with the link to the report, its bottom line, the classes with findings that have no issue yet, and the notes that
-need no finding. Add each decision that waits for the person, with its number and version. You file no issue: the session does.
+need no finding. Add each decision that waits for the person, with its number. You file no issue: the session does.

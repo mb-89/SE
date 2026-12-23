@@ -52,6 +52,12 @@ errors:
     remedy: run RUNME setup install, so that all parts of SE have one version
     level: error
     fixed: the request lacks what SE needs to do it
+  - id: wrk-002
+    name: work.issue
+    description: SE cannot find the issue with its comments in the copy that se-flow keeps on this machine.
+    remedy: run node .flow/flow.html waiting, which reads the open issues from GitHub, then call again
+    level: error
+    fixed: what the command needs is not there
 help:
   - topic: status bar
     kind: term
