@@ -5,6 +5,7 @@ package forms
 import (
 	"encoding/json"
 	"io/fs"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"se/internal/pages/forms/widgets"
 	"se/internal/sedoc"
 	"se/internal/templates"
+	"se/process/pages/form"
 )
 
 // Module reads returned forms in one workspace.
@@ -24,12 +26,18 @@ type Module struct {
 	Items *templates.Set                                              // the item templates of the process
 }
 
+// What a returned page may hold: more is no form that a person filled.
+const (
+	maxPage  = 4 << 20 // bytes
+	maxNew   = 1000    // values that the document does not have yet
+	maxShown = 50      // problems that the answer names
+)
+
 // Result is what became of a returned form.
 type Result struct {
 	Item     string            // the file that got the answers; "" when nothing was written
 	Saved    int               // how many answers were taken
 	Problems []widgets.Problem // each bad answer with its place, in the order of the form
-	Template string            // the template of the form
 }
 
 // Text gives the result in one line for the person.
@@ -60,6 +68,9 @@ type bad struct {
 // Read takes the answers of the returned form page. to is the file for a new document or item; "" takes the file that the
 // page names.
 func (m *Module) Read(page []byte, to string) (Result, error) {
+	if len(page) > maxPage {
+		return Result{}, msg.Refuse(errid.PagesFormNone, "the file is larger than any form of SE", "a form page that SE made, as it came back", "ask for the file again")
+	}
 	d, err := sedoc.Pull(page)
 	if err != nil {
 		return Result{}, msg.Refuse(errid.PagesFormNone, "the file is no form of SE: "+err.Error(), "a form page that SE made, as it came back",
@@ -71,53 +82,115 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 		return Result{}, err
 	}
 	home := sedoc.Meta(page, sedoc.HomeMeta)
+	for _, s := range []string{home, d.Template} {
+		if shown(s) != s {
+			return Result{}, msg.Refuse(errid.PagesFormNone, "the file is no form of SE: it names "+shown(s), "a form page that SE made, as it came back", "send a new form")
+		}
+	}
 	k, err := m.kind(d.Template)
 	if err != nil {
 		return Result{}, err
 	}
-	switch {
-	case home == "" && to == "":
-		return Result{}, msg.Refuse(errid.PagesFormFile, "the form is for a new "+k.name+", and no file is named for it", "a new document or item gets a file in the project",
-			"name the file with --to, such as --to docs/"+k.name+".md")
-	case home != "":
-		if err := k.same(m, home, d); err != nil {
-			return Result{}, err
-		}
-	default:
-		home = to
+	home, now, err := m.target(k, d, home, to, was, answers)
+	if err != nil {
+		return Result{}, err
 	}
-	isNew := sedoc.Meta(page, sedoc.HomeMeta) == ""
+	if n := size(answers) - size(now.Instance); n > maxNew {
+		return Result{}, msg.Refuse(errid.PagesFormNone, "the file brings "+strconv.Itoa(n)+" new answers", "at most "+strconv.Itoa(maxNew)+" in one form", "fill the form in parts")
+	}
 
 	found := k.check(answers)
-	keep, wrong := answers, false
-	for _, p := range slices.Backward(slices.SortedFunc(slices.Values(found), func(a, b bad) int { return byPlace(a.Pointer, b.Pointer) })) {
-		if p.wrong { // the last place first: a removed entry of a list moves those behind it
-			keep = back(keep, was, p.Pointer)
-		}
+	if !now.isNew {
+		found = append(keeps(now.Instance, answers), slices.DeleteFunc(found, func(p bad) bool { return slices.Contains(form.Fixed, p.Pointer) })...)
 	}
-	open := false
-	for _, p := range k.check(keep) {
-		wrong, open = wrong || p.wrong, open || !p.wrong
-	}
-	res := Result{Template: d.Template}
-	order := func(ps string) []int { return nil }
+	order := func(string) []int { return nil }
 	if fields, err := widgets.Fields(k.schema, answers); err == nil {
-		order = func(p string) []int { return rank(fields, strings.Split(strings.TrimPrefix(p, "/"), "/")) }
+		order = func(p string) []int { return rank(fields, tokens(p)) }
 	}
 	slices.SortStableFunc(found, func(a, b bad) int { return slices.Compare(order(a.Pointer), order(b.Pointer)) })
+	res, keep, wrong := Result{}, answers, 0
 	for _, p := range found {
 		res.Problems = append(res.Problems, p.Problem)
-	}
-	if !wrong {
-		saved := changed(was, keep)
-		if saved > 0 || isNew {
-			if err := k.write(m, home, d, was, keep, isNew, open); err != nil {
-				return Result{}, err
-			}
+		if p.wrong {
+			wrong++
+			keep, _ = back(keep, now.Instance, tokens(p.Pointer)).(map[string]any)
 		}
-		res.Item, res.Saved = home, saved
+	}
+	if wrong > maxShown { // no person did that, and each further check costs time
+		return res, nil
+	}
+	left := found
+	if wrong > 0 {
+		left = k.check(keep)
+	}
+	open, stops := false, false
+	var before []bad
+	for i, p := range left {
+		if p.wrong && before == nil && !now.isNew { // a fault that stood there before stops nothing
+			before = k.check(now.Instance)
+		}
+		open, stops = open || !p.wrong, stops || p.wrong && !slices.Contains(before, left[i])
+	}
+	if stops {
+		return res, nil
+	}
+	res.Item, res.Saved = home, changed(now.Instance, keep)
+	if res.Saved > 0 || now.isNew {
+		if err := k.write(m, home, d.Template, now, keep, open); err != nil {
+			return Result{}, err
+		}
 	}
 	return res, nil
+}
+
+// target gives the file that the answers go into, and what it holds now. home is the file that the page names, and to the
+// one that the person names.
+func (m *Module) target(k kind, d sedoc.Doc, home, to string, was, answers map[string]any) (string, stored, error) {
+	if to = strings.ReplaceAll(to, `\`, "/"); to != "" {
+		to = path.Clean(to)
+	}
+	switch {
+	case home == "" && to == "":
+		return "", stored{}, msg.Refuse(errid.PagesFormFile, "the form is for a new "+k.name+", and no file is named for it", "a new document or item gets a file in the project",
+			"name the file with --to, such as --to docs/"+k.name+".md")
+	case home != "" && to != "" && to != home:
+		return "", stored{}, msg.Refuse(errid.PagesFormFile, "the form is for "+home+", not for "+to, "the answers go into the file that the form was made for", "leave out --to")
+	case home != "":
+		now, err := k.now(m, home)
+		if err == nil && (!k.fits(now.Template, d.Template) || !follows(now.Instance, was, answers)) {
+			err = stale(home)
+		}
+		return home, now, err
+	}
+	now, err := k.now(m, to)
+	if err != nil { // nothing is there; a file that SE cannot read is refused at the write
+		return to, stored{isNew: true, Instance: map[string]any{}}, nil
+	}
+	if !k.fits(now.Template, d.Template) || !follows(now.Instance, map[string]any{}, answers) {
+		return "", stored{}, msg.Refuse(errid.PagesFormFile, to+" is there already, and the form is for something new", "a file that is not there yet",
+			"name another file with --to, or make the form of "+to)
+	}
+	return to, now, nil
+}
+
+// keeps gives a problem for each value that the form shows and nobody changes in it, when the answers bring another one.
+func keeps(now, answers map[string]any) []bad {
+	var out []bad
+	for _, p := range form.Fixed {
+		k := strings.TrimPrefix(p, "/")
+		if old := under(now, k); old != any(none{}) && !alike(old, under(answers, k)) {
+			s, _ := old.(string)
+			out = append(out, bad{widgets.Problem{Pointer: p, Text: "It stays " + shown(s) + ": SE gave it, and other files name it."}, true})
+		}
+	}
+	return out
+}
+
+func tokens(p string) []string {
+	if p == "" {
+		return nil
+	}
+	return strings.Split(p[1:], "/")
 }
 
 var answersBlock = regexp.MustCompile(`(?s)<script type="application/json" id="se-answers">(.*?)</script>`)
@@ -137,45 +210,6 @@ func answersOf(page []byte, was map[string]any) (map[string]any, error) {
 	return out, nil
 }
 
-// back gives answers with the value at the pointer p as it was before, or without it. Below a list, the value before counts
-// only when the rest of its item is the same: a row can be another one now.
-func back(answers, was map[string]any, p string) map[string]any {
-	before, had := value(was, p)
-	if i := strings.LastIndex(p, "/"); had && i > 0 {
-		a, _ := value(answers, p[:i])
-		b, _ := value(was, p[:i])
-		am, ok1 := a.(map[string]any)
-		bm, ok2 := b.(map[string]any)
-		had = ok1 && ok2 && sedoc.Hash(less(am, p[i+1:])) == sedoc.Hash(less(bm, p[i+1:]))
-	}
-	op := sedoc.Op{Op: "remove", Path: p}
-	if had {
-		op = sedoc.Op{Op: "replace", Path: p, Value: before}
-	}
-	if out, err := sedoc.Apply(answers, []sedoc.Op{op}, ""); err == nil {
-		if m, ok := out.(map[string]any); ok {
-			return m
-		}
-	}
-	return answers
-}
-
-// value gives the value at the pointer p of v.
-func value(v any, p string) (any, bool) {
-	x, err := sedoc.At(v, p)
-	return x, err == nil
-}
-
-func less(m map[string]any, key string) map[string]any {
-	out := map[string]any{}
-	for k, v := range m {
-		if k != key {
-			out[k] = v
-		}
-	}
-	return out
-}
-
 // changed counts the answers that differ from the document as it went out.
 func changed(was, now map[string]any) int {
 	before, n := map[string]string{}, 0
@@ -189,18 +223,6 @@ func changed(was, now map[string]any) int {
 		delete(before, r.Pointer)
 	}
 	return n + len(before)
-}
-
-// byPlace compares two pointers so that an index counts as a number.
-func byPlace(a, b string) int {
-	return slices.CompareFunc(strings.Split(a, "/"), strings.Split(b, "/"), func(x, y string) int {
-		i, err1 := strconv.Atoi(x)
-		j, err2 := strconv.Atoi(y)
-		if err1 == nil && err2 == nil {
-			return i - j
-		}
-		return strings.Compare(x, y)
-	})
 }
 
 // rank gives the place of the tokens of a pointer in the order of the form: the number of the field at each level, or the

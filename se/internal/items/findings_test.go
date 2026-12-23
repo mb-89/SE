@@ -234,8 +234,9 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	missing := "itm-001@docs/review/gate-6.md#F99"
 	put := func(answer string) {
 		t.Helper()
+		was, _ := x.Hash("docs/review/gate-6.md")
 		ask := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/review/gate-6.md", "template": "review",
-			"fields": map[string]any{"F12": answer}}, Actor: "person", Proof: "page button", Session: "s-41"}
+			"fields": map[string]any{"F12": answer}, "was": was}, Actor: "person", Proof: "page button", Session: "s-41"}
 		ask.Source = "pages"
 		if _, err := s.Ask(ask); err != nil {
 			t.Fatalf("put: %v", err)
