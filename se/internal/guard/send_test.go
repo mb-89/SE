@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -197,6 +198,11 @@ func TestCommitAndPushInOneLine(t *testing.T) {
 	commit(t, tree, g, "a.md", "fine\n", "Fix")
 	refusedSend(t, "commit and push", call(t, x, "git commit -qam more && git push origin work"), "second call")
 	refusedSend(t, "merge and push", call(t, x, "git merge other; git push"), "second call")
+	far := ""
+	for i := range 10 + 1 {
+		far += "git -C /w/r" + strconv.Itoa(i) + " push origin work; "
+	}
+	refusedSend(t, "many folders", call(t, x, far), "fewer folders")
 	refusedSend(t, "a variable", call(t, x, `git push "$REMOTE" work`), "with no variable")
 	refusedSend(t, "a folder", call(t, x, `cd "$(mktemp -d)" && git push origin work`), "git -C")
 	refusedSend(t, "an address of the call", call(t, x, "git -c remote.origin.pushurl=https://github.com/o/r push origin work"), "no setting of an address")
