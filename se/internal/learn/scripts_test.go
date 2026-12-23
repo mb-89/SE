@@ -317,3 +317,20 @@ func TestIgnoredFileStays(t *testing.T) {
 		t.Error("a copy that no commit has is left")
 	}
 }
+
+// The list of the scripts is a page that a person can write in: a new entry stands on a line of its own, and all else stays.
+func TestTheListKeepsTheTextOfAPerson(t *testing.T) {
+	const index = "docs/scripts/work-LN-9/scripts.md"
+	for old, want := range map[string]string{
+		"# Mine\n\nNo end of line":   "# Mine\n\nNo end of line\n- `a.sh`\n",
+		"# Mine\r\n\r\n- `b.sh`\r\n": "# Mine\r\n\r\n- `b.sh`\r\n- `a.sh`\r\n",
+		"- `a.sh`\r\nMine.\r\n":      "- `a.sh`\r\nMine.\r\n",
+	} {
+		x, tree := scripted(t, map[string]string{"a.sh": "ls\n"})
+		_ = tree.Seed(index, []byte(old))
+		recorded(t, x)
+		if b, _ := tree.Read(index); string(b) != want {
+			t.Errorf("%q gives %q; want %q", old, b, want)
+		}
+	}
+}

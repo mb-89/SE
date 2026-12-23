@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/learn"
 	"se/internal/learn/notes"
 	"se/internal/msg"
@@ -43,18 +44,18 @@ func chapterOf(g state.Step) string {
 // notesPath is the report of the notes that the preparation prep settles.
 func notesPath(prep string) string { return state.GateNotes + "notes-" + prep + ".md" }
 
-// settled gives the report of the notes at the preparation prep; an empty one when there is none.
-func settled(x sio.IO, prep string) (notes.Report, error) {
+// settled gives the report of the notes at the preparation prep, with its file; an empty one when there is none.
+func settled(x sio.IO, prep string) (notes.Report, []byte, error) {
 	b, err := x.Files.Read(notesPath(prep))
 	if errors.Is(err, sio.ErrNotFound) {
-		return notes.Report{At: prep}, nil
+		return notes.Report{At: prep}, nil, nil
 	}
 	if err != nil {
-		return notes.Report{}, err
+		return notes.Report{}, nil, err
 	}
 	r, err := notes.Parse(string(b))
 	r.At = prep
-	return r, err
+	return r, b, err
 }
 
 // questions gives the notes of the report that stay an open question.
@@ -102,7 +103,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	if err != nil {
 		return refuse("the open notes cannot be read ("+err.Error()+")", "se status starts SE")
 	}
-	r, err := settled(x, s.ID)
+	r, file, err := settled(x, s.ID)
 	if err != nil {
 		return refuse(notesPath(s.ID)+" cannot be read: "+why(err), "write it as SE drafted it")
 	}
@@ -113,13 +114,17 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		list = append(list, &msg.Note{ID: n.ID, Session: n.Session})
 		i := slices.IndexFunc(r.Entries, func(e notes.Entry) bool { return e.Note == n.ID })
 		if i < 0 {
-			r.Entries, blank = append(r.Entries, notes.Entry{Note: n.ID}), append(blank, n.ID)
+			blank = append(blank, n.ID)
 			continue
 		}
 		now.Entries = append(now.Entries, r.Entries[i])
 	}
 	if len(blank) > 0 {
-		if err := x.Files.Write(notesPath(s.ID), []byte(r.Render()), process.ModuleName); err != nil {
+		b, err := r.With(file, blank)
+		if err == nil {
+			err = keep.Replace(x.Files, notesPath(s.ID), process.ModuleName, file, b)
+		}
+		if err != nil {
 			return refuse("cannot write "+notesPath(s.ID)+" ("+err.Error()+")", "check the folder")
 		}
 		remedy := "the person types se " + s.ID + " in a terminal of their own and reads the texts there; fill " + notesPath(s.ID) + " with them"
@@ -221,7 +226,7 @@ func unsettled(x sio.IO, g state.Step) *cli.Answer {
 	}
 	var lack []string
 	for _, in := range g.Inputs {
-		r, err := settled(x, in)
+		r, _, err := settled(x, in)
 		if err != nil {
 			return refuse(notesPath(in)+" cannot be read: "+why(err), "write it as SE drafted it")
 		}

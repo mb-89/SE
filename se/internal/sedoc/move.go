@@ -2,10 +2,12 @@ package sedoc
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
 	"se/internal/errid"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 
@@ -17,7 +19,7 @@ const MoveName = "doc/move"
 const (
 	MoveWhole = "whole" // every answer fits the template of now
 	MoveDraft = "draft" // the template asks something that nobody answered: the document becomes a draft
-	MoveStays = "stays" // an answer that is there does not fit any more: a person decides, and the document stays as it is
+	MoveStays = "stays" // an answer that is there does not fit any more, or a text of a person cannot stay: a person decides
 )
 
 // Move is a document whose template SE has in another form now.
@@ -30,7 +32,7 @@ type Move struct {
 }
 
 // Move answers doc/move {paths, write}: the documents among the paths that are not on the template that SE has. With write, each
-// one that can move moves, and the text that it had stays in its history. A file that is no document is left alone.
+// one that can move moves, and the answers that it had stay in its history. The text that a person wrote around the answers stays byte for byte. A file that is no document is left alone.
 func (s *Service) Move(r *msg.Request) (*msg.Answer, error) {
 	a, err := args(r)
 	if err != nil {
@@ -100,10 +102,21 @@ func (s *Service) move(p string, write bool, actor string) (*Move, error) {
 		}
 		next.State = Draft
 	}
-	if !write || m.Result == MoveStays {
+	if m.Result == MoveStays {
 		return m, nil
 	}
-	if edited { // the history has each text that a write takes away
+	over, err := t.Over(b, Doc{Template: d.Template, ID: d.ID, State: d.State, Instance: d.Instance}, next)
+	if errors.As(err, &keep.Lost{}) { // what a person wrote around the answers cannot stay
+		m.Result, m.Why = MoveStays, err.Error()
+		return m, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !write {
+		return m, nil
+	}
+	if edited { // the history has the answers before each write
 		parent := ""
 		if last != nil {
 			parent = last.Hash
@@ -112,7 +125,7 @@ func (s *Service) move(p string, write bool, actor string) (*Move, error) {
 			return nil, err
 		}
 	}
-	if _, err := s.write(t, p, &next, was, actor, "move"); err != nil {
+	if _, err := s.write(t, p, b, over, &next, was, actor, "move"); err != nil {
 		return nil, err
 	}
 	m.Why += next.note
