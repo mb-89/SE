@@ -589,6 +589,12 @@
   v: 1
   value: info
 - by: se
+  key: rule.hub-081.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
   key: rule.itm-001.level
   source: default
   type: settings
