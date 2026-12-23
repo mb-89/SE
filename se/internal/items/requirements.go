@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/templates"
 	"se/internal/vc"
 )
 
@@ -165,7 +166,12 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 		for at+1 < len(lines) && strings.TrimSpace(lines[at]) == "" {
 			at++
 		}
-		add(id, at, "")
+		head, _, _ := fenced(string(b))
+		said := saidOf(head)
+		if said != "" {
+			at = 1 // its text is in the front matter
+		}
+		add(id, at, said)
 		item = 0
 		out[0].Kind, out[0].Title, out[0].Own, out[0].On = kind, title, true, on
 		out[0].Listed = kind == KindRequirement || kind == KindUseCase || kind == KindStory
@@ -313,11 +319,14 @@ func headKind(title string) string {
 	return ""
 }
 
+// IsRaid says whether the reference of an item to its template names the one of an entry of a RAID register.
+func IsRaid(ref string) bool { return templates.NameOf(ref) == "se-std/item/raid" }
+
 // itemHead gives the ID, the kind, the state and the title that the front matter of a page names, and the IDs that it
 // serves or traces to. The kind is that of the template when the item names none.
 func itemHead(b []byte) (id, kind, state, title string, on []string) {
 	head, _, _ := fenced(string(b))
-	template := ""
+	template, entry, from, raid := "", "", "", false
 	for l := range strings.Lines(head) {
 		k, v, _ := strings.Cut(l, ":")
 		switch v = strings.Trim(strings.TrimSpace(v), `"'`); k {
@@ -327,11 +336,25 @@ func itemHead(b []byte) (id, kind, state, title string, on []string) {
 			state = v
 		case "title":
 			title = v
+		case "type":
+			entry = v
 		case "template":
+			raid = IsRaid(v)
 			template, _, _ = strings.Cut(v, "/")
+			if isRequirement(template) {
+				template = KindRequirement
+			}
+		case "from":
+			from = v
 		case "serves", "traces":
 			on = append(on, restsOn(v)...)
 		}
 	}
-	return vc.ItemID(b), cmp.Or(kind, template), state, title, on
+	if raid { // its type says what it is, and from where it comes
+		kind, on = entry, append(on, restsOn(from)...)
+	}
+	if template == KindRequirement { // its field kind says which kind of requirement it is
+		kind = ""
+	}
+	return vc.ItemID(b), cmp.Or(kind, template), state, title, append(on, tracedOf(head)...)
 }

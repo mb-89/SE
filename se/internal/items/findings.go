@@ -250,7 +250,7 @@ func checkItem(docs *sedoc.Service, e Entry, name string, t *templates.Template)
 		}
 		return e.Lines[top]
 	}
-	return templates.Findings(e.Path, t.Name, templates.Check(t, templates.ItemOf(t, e.Fields, e.Body)), line)
+	return append(templates.Findings(e.Path, t.Name, templates.Check(t, templates.ItemOf(t, e.Fields, e.Body)), line), facetFindings(e)...)
 }
 
 // Report makes the server write the findings of the index through r after each put.

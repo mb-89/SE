@@ -18,20 +18,6 @@ package templates
 	tags?: [...string]
 }
 
-// #Requirement is an item that states what SE must do.
-#Requirement: {
-	@extends(Item)
-
-	// A requirement ID starts with F, Q, C or IF.
-	id: =~"^(F|Q|C|IF)[0-9]+"
-	// How the requirement is verified.
-	verification!: "test" | "inspection" | "demonstration" | "analysis"
-	// Why the requirement exists.
-	rationale?: string
-	// Requirements are never in draft once they have a verification.
-	status: "review" | "done"
-}
-
 // #SIPOC is a nested template: it appears inside a step.
 #SIPOC: {
 	// Who supplies the inputs.

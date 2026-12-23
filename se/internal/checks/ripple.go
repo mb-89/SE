@@ -640,21 +640,24 @@ func Trace(x sio.IO, args []string) cli.Answer {
 	if t.broken != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
 	}
-	i, near := g.named(args[0])
+	i, part, near := g.named(args[0])
 	if i < 0 {
 		if len(near) == 0 {
 			return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], fmt.Sprintf("give the item its ID: a line of its own (- %[1]s: <text>), or the front matter of a Markdown file (id: %[1]s)", args[0]))
 		}
 		return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], "se trace "+strings.Join(near, " or se trace "))
 	}
-	return cli.Result(g.told(i))
+	if n := g.nodes[i]; part != "" && !hasFacet(n.Text, part) {
+		return cli.Refuse(errid.ChecksTraceUnknown, n.ID+" has no facet "+part, "se trace "+n.ID)
+	}
+	return cli.Result(g.told(i, part))
 }
 
-// named gives the node that a person means: by its ID, by its path, or by the name of a test. near are the IDs that are
-// close when there is none.
-func (g *graph) named(id string) (i int, near []string) {
-	if i, _, ok := g.find(id); ok {
-		return i, nil
+// named gives the node that a person means: by its ID, by its path, or by the name of a test, and the letter of the facet
+// where the ID is one (F31.a). near are the IDs that are close when there is none.
+func (g *graph) named(id string) (i int, part string, near []string) {
+	if i, part, ok := g.find(id); ok {
+		return i, part, nil
 	}
 	var all, tests []string
 	for _, n := range g.nodes {
@@ -664,22 +667,28 @@ func (g *graph) named(id string) (i int, near []string) {
 		}
 	}
 	if len(tests) == 1 {
-		return g.at[tests[0]], nil
+		return g.at[tests[0]], "", nil
 	}
 	if len(tests) > 1 {
-		return -1, tests[:min(len(tests), 3)]
+		return -1, "", tests[:min(len(tests), 3)]
 	}
-	return -1, cli.Closest(id, all)
+	return -1, "", cli.Closest(id, all)
 }
 
-// told is the answer about the node i.
-func (g *graph) told(i int) string {
+// told is the answer about the node i, or about its facet part: what names another facet of it does not hang on this one.
+func (g *graph) told(i int, part string) string {
 	n := g.nodes[i]
 	head := n.label()
 	if n.ID == n.Path || n.Kind == kindTest {
 		head += " (" + kindName(n.Kind) + ")"
 	} else {
 		head = strings.Replace(head, "("+n.Path, "("+kindName(n.Kind)+", "+n.Path, 1)
+	}
+	below := g.below
+	if part != "" {
+		head = n.ID + "." + part + " of " + head
+		below = slices.Clone(below)
+		below[i] = slices.DeleteFunc(slices.Clone(below[i]), func(e edge) bool { return e.part != "" && !strings.Contains(e.part, part) })
 	}
 	lines := []string{head}
 	up := g.reach(i, g.above)
@@ -700,7 +709,7 @@ func (g *graph) told(i int) string {
 			lines = append(lines, g.row(u)+": "+g.because(g.below[u], in, u, true))
 		}
 	}
-	down := g.reach(i, g.below)
+	down := g.reach(i, below)
 	if len(down) == 0 {
 		gap := ""
 		if n.Kind == items.KindRequirement || n.Kind == items.KindUseCase || n.Kind == items.KindStory {
@@ -726,6 +735,7 @@ func (g *graph) told(i int) string {
 		down = down[n:]
 	}
 	switch alone := g.alone(i, in[:len(in)-1]); {
+	case part != "": // the other facets stay
 	case len(alone) == len(in)-1:
 		lines = append(lines, "without "+g.short(i)+" nothing needs them")
 	case len(alone) > 0:

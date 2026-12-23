@@ -102,8 +102,12 @@ func (e *Element) held(h sio.Holder) *line.Entry {
 func Where(a *msg.Action, env map[string]string) []string {
 	var out []string
 	switch {
-	case a.Tool == "bash" && len(a.Args) > 0:
-		rd := line.Read(a.Args[0], env, func(string) (string, bool) { return "", false }, nil, nil)
+	case (a.Tool == "bash" || a.Tool == "pwsh") && len(a.Args) > 0:
+		text := a.Args[0]
+		if a.Tool == "pwsh" {
+			text = line.FromPwsh(text)
+		}
+		rd := line.Read(text, env, func(string) (string, bool) { return "", false }, nil, nil)
 		out = slices.Concat(rd.Places, rd.Targets, rd.Folders)
 	case slices.Contains(writeTools(), a.Tool):
 		out = slices.Clone(a.Paths)

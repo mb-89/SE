@@ -219,3 +219,54 @@ func TestCheckTextIsTheReportersCheck(t *testing.T) {
 		t.Errorf("the texts have %d findings, the reporter %d", n, len(fs))
 	}
 }
+
+// OP1 of PS2.7: the rules between the facets of a requirement, with the template that SE carries.
+func TestFacetsOfARequirement(t *testing.T) {
+	set, found := templates.Load(templates.Default())
+	if len(found) > 0 {
+		t.Fatal(found)
+	}
+	facet := func(letter, name, text string) string {
+		s := "  - verification: {methods: [test], pass: p}\n"
+		for k, v := range map[string]string{"letter": letter, "name": name, "text": text} {
+			if v != "" {
+				s += "    " + k + ": " + v + "\n"
+			}
+		}
+		return s
+	}
+	const one = "facets.1"
+	for what, c := range map[string]struct {
+		facets string
+		at     string // the facet that the finding names; "" for none
+	}{
+		"right":                 {facet("a", "A", "x") + facet("c", "C", "y"), ""},
+		"one sentence":          {facet("", "", ""), ""},
+		"a letter twice":        {facet("a", "A", "x") + facet("a", "B", "y"), one},
+		"letters out of order":  {facet("b", "A", "x") + facet("a", "B", "y"), one},
+		"no text":               {facet("a", "A", "x") + facet("b", "B", ""), one},
+		"no letter beside some": {facet("a", "A", "x") + facet("", "", ""), one},
+	} {
+		w := newWorld(t)
+		w.seed("docs/F1.md", "---\nid: F1\ntitle: One\ntemplate: requirement\nstatus: review\nstatement: s\nkind: functional\nphases: [\"5a\"]\nfacets:\n"+
+			c.facets+"why: w\ntraces: [UC1]\n---\n")
+		w.commit()
+		x, _ := w.start()
+		rep := NewReporter(w.port)
+		rep.Templates(set)
+		fs, _ := watchWith(t, w, x, rep).findings()
+		var want []string
+		if c.at != "" {
+			want = []string{RuleFacet + "@docs/F1.md#" + c.at}
+		}
+		if !slices.Equal(ids(fs), want) {
+			t.Errorf("%s: %v; want %v", what, ids(fs), want)
+		}
+		for _, f := range fs {
+			q5(t, f)
+			if f.Line != 9 {
+				t.Errorf("%s: line %d; want that of the facets", what, f.Line)
+			}
+		}
+	}
+}

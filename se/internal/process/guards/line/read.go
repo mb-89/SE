@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -123,6 +124,9 @@ func Read(line string, env map[string]string, rel func(string) (string, bool), p
 	if vars == nil {
 		vars = map[string]string{}
 	}
+	if h := sio.HomeOn("", vars); h != "" { // bash sets HOME where the daemon's environment has none
+		vars["HOME"] = h
+	}
 	rd.line(line, vars, "", 0)
 	return rd
 }
@@ -142,6 +146,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		dir  string
 		vars map[string]string
 	}
+	var left []string     // the folders that pushd left
 	var subshells []frame // the folder and the variables before each open subshell: they come back at its end
 	for _, c := range turned(cmds) {
 		if n := len(subshells); c.Sub > 0 {
@@ -201,13 +206,13 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				switch {
 				case !isKnown(t) || t == "{}": // the file that find or xargs puts there
 					continue
-				case path.IsAbs(t):
-					t = path.Clean(t)
+				case isAbs(t):
+					t = clean(t)
 				case base == unknownDir:
 					astray = append(astray, t)
 					continue
 				default:
-					t = path.Join(base, t)
+					t = join(base, t)
 				}
 				rd.Targets = append(rd.Targets, t)
 				written = append(written, t)
@@ -241,7 +246,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				rd.Folders = append(rd.Folders, gitAt)
 			}
 			for _, p := range gitPlaces(args, vars) {
-				if writesIn && isKnown(p) && (path.IsAbs(p) || gitAt != unknownDir) {
+				if writesIn && isKnown(p) && (isAbs(p) || gitAt != unknownDir) {
 					rd.Folders = append(rd.Folders, join(gitAt, p))
 				}
 			}
@@ -269,8 +274,8 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		if len(args) == 0 {
 			continue
 		}
-		if args[0] == "cd" {
-			dir = cd(dir, args[1:], vars["HOME"])
+		if moves(args[0]) {
+			dir, left = enter(dir, left, args, vars["HOME"])
 			continue
 		}
 		if gitAt != unknownDir && !slices.Contains(rd.Places, gitAt) {
@@ -321,7 +326,7 @@ func turned(cmds []shell.Simple) []shell.Simple {
 				}
 			}
 		}
-		if name == "" || slices.Contains(c.Words, "cd") {
+		if name == "" || slices.ContainsFunc(c.Words, moves) {
 			out = append(out, c)
 			continue
 		}
@@ -479,20 +484,55 @@ const unknownDir = "?"
 
 // cd gives the folder after `cd args` from dir; home is HOME, where cd with no folder goes ("" unknown).
 func cd(dir string, args []string, home string) string {
-	for len(args) > 0 && (args[0] == "-P" || args[0] == "-L" || args[0] == "-e" || args[0] == "--") {
+	for len(args) > 0 && slices.Contains([]string{"-P", "-L", "-e", "--", "-path", "-literalpath"}, args[0]) {
 		args = args[1:]
 	}
 	if len(args) == 0 {
 		args = []string{cmp.Or(home, "-")}
 	}
 	switch {
-	case args[0] == "-" || !isKnown(args[0]) || dir == unknownDir && !path.IsAbs(args[0]):
+	case args[0] == "-" || !isKnown(args[0]):
 		return unknownDir
-	case path.IsAbs(args[0]):
-		return path.Clean(args[0])
+	case len(args[0]) > 2 && args[0][1] == ':' && !isAbs(args[0]):
+		return dir // C:Usersme: bash took the backslashes of a path with no quotes, so this cd fails
+	case dir == unknownDir && !isAbs(args[0]):
+		return unknownDir
 	}
-	return path.Join(dir, args[0])
+	return join(dir, args[0])
 }
+
+// turn is the argument of pushd that turns its list of folders.
+var turn = regexp.MustCompile(`^[+-]\d+$`)
+
+// moves says whether the command w changes the folder of the shell.
+func moves(w string) bool { return slices.Contains([]string{"cd", "pushd", "popd"}, w) }
+
+// enter gives the folder after a command that moves, and the folders that pushd left, the last one at the end.
+func enter(dir string, left, args []string, home string) (string, []string) {
+	n := len(left)
+	switch args[0] {
+	case "cd":
+		return cd(dir, args[1:], home), left
+	case "pushd":
+		if len(args) > 1 && !turn.MatchString(args[1]) {
+			return cd(dir, args[1:], home), append(slices.Clone(left), dir)
+		}
+		if len(args) == 1 && n > 0 { // the two change places
+			return left[n-1], append(slices.Clone(left[:n-1]), dir)
+		}
+	case "popd":
+		if len(args) == 1 && n > 0 {
+			return left[n-1], left[:n-1]
+		}
+	}
+	return unknownDir, left
+}
+
+// isAbs says whether the path p of a command is absolute, on any system.
+func isAbs(p string) bool { return path.IsAbs(p) || sio.Drive(p) }
+
+// clean cleans a path of a command; Windows takes both slashes.
+func clean(p string) string { return path.Clean(strings.ReplaceAll(p, `\`, "/")) }
 
 // inside gives a file the entry e names: its file, or a file in its folder. A file in a folder entry stands as
 // chat.yaml, as the chat layers in .se/sessions/ are named (C04).
