@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -130,16 +131,20 @@ const noAnswer = "no answer"
 // harnessWait is how long the harness waits for the answer to a tool call (localdoor.HookWait).
 const harnessWait = 2 * time.Second
 
-// post posts an event of a session in the folder cwd, as the harness does. When no answer comes it says why, and after how long: a
-// closed door ends at once, and a hub that is late takes the whole wait.
+// post posts an event of a session in the folder cwd, as the harness does. When no answer comes it says why, and when: a hub that
+// is late took the whole wait, and a closed door ended before it.
 func (r *faultRig) post(cwd, event, tool string, input map[string]any) string {
 	ev, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": cwd, "hook_event_name": event, "tool_name": tool, "tool_input": input})
 	q, _ := http.NewRequest(http.MethodPost, r.url, bytes.NewReader(ev))
 	q.Header.Set("Authorization", "Bearer "+r.token)
 	q.Header.Set("Content-Type", "application/json")
-	began := time.Now()
 	none := func(why error) string {
-		r.last = fmt.Sprintf("%s to %s after %d ms, at %s: %v", noAnswer, event, time.Since(began).Milliseconds(), time.Now().UTC().Format("15:04:05.000"), why)
+		after := "before the limit of " + harnessWait.String()
+		var late net.Error
+		if errors.As(why, &late) && late.Timeout() {
+			after = "within " + harnessWait.String()
+		}
+		r.last = fmt.Sprintf("%s to %s %s, at %s: %v", noAnswer, event, after, time.Now().UTC().Format("15:04:05.000"), why)
 		return r.last
 	}
 	res, err := (&http.Client{Timeout: harnessWait, Transport: &http.Transport{DisableKeepAlives: true}}).Do(q)
@@ -176,8 +181,17 @@ func TestRealAHookWithNoAnswerSaysWhy(t *testing.T) {
 	if got := r.hook(); !strings.HasPrefix(got, noAnswer) || !strings.Contains(got, "401") {
 		t.Errorf("a refused hook: %q", got)
 	}
+	hold := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-hold }))
+	r.url = slow.URL
+	if got := r.hook(); !strings.HasPrefix(got, noAnswer+" to PreToolUse within 2s, at ") {
+		t.Errorf("a hub that is late: %q", got)
+	}
+	close(hold)
+	slow.Close()
 	s.Close()
-	if got := r.hook(); !strings.HasPrefix(got, noAnswer+" to PreToolUse after ") || !strings.Contains(got, "connect") {
+	r.url = s.URL
+	if got := r.hook(); !strings.HasPrefix(got, noAnswer+" to PreToolUse before the limit of 2s, at ") || !strings.Contains(got, "connect") {
 		t.Errorf("a closed door: %q", got)
 	}
 }
