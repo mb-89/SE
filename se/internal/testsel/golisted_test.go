@@ -44,8 +44,8 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	stop, err := port.Answer(items.SinceName, func(m msg.Message) ([]msg.Message, error) {
 		c := answer
 		mark, _ := m.(*msg.Request).Args[items.FieldMark].(string)
-		if c.New = mark != "s1.4" || c.Mark != mark; !c.New {
-			c.Paths = moved
+		if c.New = c.Mark != mark; !c.New {
+			c.Paths, moved = moved, nil // each change once, as after the mark of the last ask
 		}
 		return items.Record(items.SinceName, c)
 	})
@@ -63,6 +63,7 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 		before := starts
 		moved = also
 		pending(kept, x, file)
+		kept.saving.Wait()
 		if starts-before != starting {
 			t.Errorf("%s: %d starts of go; want %d", what, starts-before, starting)
 		}
@@ -97,7 +98,11 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	edit("a change of the module file that the index names", "a/a.go", "package a\n", 1, "go.mod")
 	edit("a change of a text that the index names", "a/a.go", "package a\n", 0, "docs/a.md")
 	answer.Mark, moved = "s2.1", nil
-	edit("another start of the index", "a/a.go", "package a\n", 1)
+	edit("another start of SE", "a/a.go", "package a\n", 0) // the listing stayed on the disk, and Git says what changed
+	kept = new(Kept)
+	edit("another start, and a file came meanwhile", "c/new.go", "package c\n", 1)
+	kept, x.Env = new(Kept), map[string]string{"GOFLAGS": "-tags=x"}
+	edit("another start, and other settings of go", "a/a.go", "package a\n", 1)
 	if !slices.Contains(goListArgs(), "-buildvcs=false") {
 		t.Error("go list asks git for the state of the repository, which nothing here reads")
 	}

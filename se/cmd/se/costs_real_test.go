@@ -37,7 +37,7 @@ func TestRealCostOfADay(t *testing.T) {
 		"the first prompt":                     {0, 5, 2, 110},
 		"the first shell call":                 {0, 3, 2, 55},
 		"the first edit of a text":             {0, 6, 2, 235},
-		"the first edit of a Go file":          {3, 900, 6, 14500},
+		"the first edit of a Go file":          {4, 960, 7, 15500},
 		"the first se status":                  {2, 13, 2, 75},
 		"the first se check of a file":         {2, 15, 3, 95},
 		"the first se check --all":             {5, 500, 4, 2200},
@@ -53,6 +53,7 @@ func TestRealCostOfADay(t *testing.T) {
 		"the second git commit":                {10, 200, 10, 2000},
 		"the second se push":                   {50, 1650, 70, 28500},
 		"a session start, no hub":              {12, 240, 20, 4700},
+		"the first edit of a Go file after it": {3, 55, 4, 2400},
 	})
 }
 
@@ -239,4 +240,5 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 	time.Sleep(6 * time.Second) // SE keeps what it knows once it is quiet: the next hub reads only what this one did not keep
 	real.StopHub(r.pid())
 	act("a session start, no hub", session("s-3"))
+	act("the first edit of a Go file after it", edit(code, "\n// More, after a start.\n"))
 }
