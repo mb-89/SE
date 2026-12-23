@@ -24,16 +24,18 @@ var reportName = regexp.MustCompile(`^retro(-\d+)?\.md$`)
 
 // Report is all that one retro read and measured. Vault writes it; nothing in it is a model's judgement.
 type Report struct {
-	Number  int
-	Since   time.Time // the last retro; zero: none
-	Window  int       // the days of history read when there is no last retro
-	Chats   []Chat
-	Ops     []OpLine
-	OpLog   bool // the operation log was there
-	Steps   []StepMeasure
-	Commits int
-	Notes   int     // the open notes; -1: not known
-	Noted   []Noted // the open notes that this report takes
+	Number int
+	Since  time.Time // the last retro; zero: none
+	// NoIssues says that the project has no issues that SE knows of: no finding waits for one.
+	NoIssues bool
+	Window   int // the days of history read when there is no last retro
+	Chats    []Chat
+	Ops      []OpLine
+	OpLog    bool // the operation log was there
+	Steps    []StepMeasure
+	Commits  int
+	Notes    int     // the open notes; -1: not known
+	Noted    []Noted // the open notes that this report takes
 
 	Missing     []Missing
 	NotChecked  []Missing
@@ -105,7 +107,7 @@ func (n note) file() string {
 // with the actions first and the record last, and the whole of each cut table as a file in rows/.
 func Vault(r Report) map[string]string {
 	files := map[string]string{}
-	b := &book{files: files}
+	b := &book{files: files, issues: !r.NoIssues}
 	notes := []note{b.actions(Facts(r), Classes(r))}
 	if r.Overhaul != nil {
 		notes = append(notes, b.overhaul(*r.Overhaul)...)
@@ -136,9 +138,9 @@ func Settled(ns []Noted) map[string]string {
 }
 
 // Renewed gives the files of a vault that change with judged findings: the first chapter, the last ones, and the manifest.
-func Renewed(manifest, facts string, retro int, cs []Class, ds []Decision) map[string]string {
+func Renewed(manifest, facts string, retro int, cs []Class, ds []Decision, issues bool) map[string]string {
 	files := Answered(retro, ds)
-	first := (&book{files: files}).actions(facts, cs)
+	first := (&book{files: files, issues: issues}).actions(facts, cs)
 	files[first.slug+".md"] = first.file()
 	head, _, _ := strings.Cut(manifest, "- [["+decideSlug+"|")
 	for _, n := range decide(retro, ds) {
@@ -149,7 +151,10 @@ func Renewed(manifest, facts string, retro int, cs []Class, ds []Decision) map[s
 }
 
 // book writes the chapters; files takes the whole of each cut table.
-type book struct{ files map[string]string }
+type book struct {
+	files  map[string]string
+	issues bool // the project has issues, so a finding without one says so
+}
 
 func bluf(first string, more ...string) string {
 	out := "> [!bluf]\n> " + first + "\n"
@@ -160,13 +165,15 @@ func bluf(first string, more ...string) string {
 }
 
 // BottomLine gives the sentences that open the report: what went badly, and what changes.
-func BottomLine(r Report) string { return withCount(Facts(r), Classes(r)) }
+func BottomLine(r Report) string { return withCount(Facts(r), Classes(r), !r.NoIssues) }
 
 // withCount gives the facts and how many findings the classes hold.
-func withCount(facts string, cs []Class) string { return strings.TrimSpace(facts + " " + Count(cs)) }
+func withCount(facts string, cs []Class, issues bool) string {
+	return strings.TrimSpace(facts + " " + Count(cs, issues))
+}
 
-// Count says how many findings the classes hold; "" for none.
-func Count(cs []Class) string {
+// Count says how many findings the classes hold, and with issues how many of them wait for one; "" for none.
+func Count(cs []Class, issues bool) string {
 	n, open := 0, 0
 	for _, c := range cs {
 		n += len(c.Findings)
@@ -188,7 +195,7 @@ func Count(cs []Class) string {
 	default:
 		of += ". " + sentenceStart(count(open, "is a decision", "are decisions")) + " of yours."
 	}
-	if left := Unfiled(cs); left > 0 {
+	if left := Unfiled(cs); left > 0 && issues {
 		of += " " + count(left, "has", "have") + " no issue yet."
 	}
 	return of
@@ -284,24 +291,24 @@ func (b *book) live(ts []live.Test) note {
 func (b *book) noted(ns []Noted) note {
 	var rows [][]string
 	open := 0
-	for _, n := range ns {
+	for i, n := range ns {
 		if n.Became == "" {
 			open++
 		}
 		flat := strings.NewReplacer("|", "\\|", "\n", "<br>")
-		rows = append(rows, []string{flat.Replace(strings.TrimSpace(n.Text)), cmp.Or(flat.Replace(n.Became), "open: nothing says it yet"), code(n.Session), n.ID})
+		rows = append(rows, []string{fmt.Sprint(i + 1), flat.Replace(strings.TrimSpace(n.Text)), cmp.Or(flat.Replace(n.Became), "open: nothing says it yet"), code(n.Session), n.ID})
 	}
 	says := " here, and each has its answer."
 	if open > 0 {
 		says = fmt.Sprintf(" here. %d stay open until a finding says what became of them.", open)
 	}
 	return note{slug: "notes", title: "Your notes", body: bluf(sentenceStart(count(len(rows), "note is", "notes are"))+says) +
-		b.table("", []string{"Note", "What became of it", "Session", "ID"}, rows)}
+		b.table("", []string{"No.", "Note", "What became of it", "Session", "ID"}, rows)}
 }
 
 func (b *book) actions(facts string, cs []Class) note {
 	var s strings.Builder
-	s.WriteString(bluf(withCount(facts, cs)))
+	s.WriteString(bluf(withCount(facts, cs, b.issues)))
 	if len(cs) == 0 {
 		s.WriteString("There is nothing to change.\n")
 		return note{slug: "what-we-change", title: "What we change", body: s.String()}

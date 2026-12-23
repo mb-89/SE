@@ -6,6 +6,7 @@ import (
 	"html"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"se/internal/errid"
@@ -163,14 +164,17 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 	lines = append(lines, fmt.Sprintf("added %d, changed %d, same %d", rep.Added, rep.Changed, rep.Same))
 	lines = append(lines, rep.Said...)
 	for _, p := range rep.Moved {
-		lines = append(lines, fmt.Sprintf("moved %s of %s: %q from %s to %s", p.ID, p.Author, p.Quote, p.From, p.To))
+		lines = append(lines, fmt.Sprintf("moved, the comment of %s on %q: it stands now at %q", p.Author, p.Quote, p.Near))
 	}
 	for _, p := range rep.Gone {
 		near := "the top of the page"
-		if p.To != "" {
-			near = p.To
+		if p.Near != "" {
+			near = strconv.Quote(p.Near)
 		}
-		lines = append(lines, fmt.Sprintf("place gone %s of %s: %q was at %s; nearest place is %s", p.ID, p.Author, p.Quote, p.From, near))
+		lines = append(lines, fmt.Sprintf("place gone, of the comment of %s on %q; the nearest place is %s", p.Author, p.Quote, near))
+	}
+	if len(rep.Said) > 0 {
+		lines = append(lines, `Each number is an open note. Work the comment in, with the person's word where it needs one; then: se note done <number> --why "<what became of it>". The next copy shows it as resolved.`)
 	}
 	text := fmt.Sprintf("took %d of %d copies of %s; authors: %s", took, len(all), name, strings.Join(authors, ", "))
 	return []msg.Message{&msg.Answer{Text: text, Lines: lines}}, nil

@@ -56,7 +56,7 @@ func snapshot(t *testing.T, style string) string {
 	if _, err := in.Take(review.Page{Name: "queue"}, b); err != nil {
 		t.Fatal(err)
 	}
-	files, err := review.Feed(in.Store)
+	files, err := in.Shown(review.Page{}, func(string) bool { return true })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func (m memStore) List() ([]string, error) {
 
 type noNotes struct{}
 
-func (noNotes) Add(string) error { return nil }
+func (noNotes) Add(string) (string, error) { return "", nil }
 
 // scene is one browser run: the page to open, the reader, what they do, how the page saves, and where.
 type scene struct {

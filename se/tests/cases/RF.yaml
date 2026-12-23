@@ -483,7 +483,7 @@
     cmd: se state
   want:
     exit: 0
-    stdout_contains: ['out of date: a', 'next: a']
+    stdout_contains: ['to do: a', 'next: a']
     unchanged: [.se]
   status: ready
   wave: 3

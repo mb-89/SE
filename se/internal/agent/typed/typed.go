@@ -142,6 +142,9 @@ func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string,
 			out = append(out, s)
 		}
 	}
+	if len(ms) == 0 { // a list with nothing in it, as in the shell
+		return "none", warnings, nil
+	}
 	if len(out) == 0 {
 		return "done", warnings, nil
 	}
