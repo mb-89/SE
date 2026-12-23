@@ -30,7 +30,7 @@ func newCloud(t *testing.T, runme string) *cloud {
 	if strings.HasSuffix(os.Args[0], ".exe") {
 		t.Skip("the cloud setup script runs on Linux")
 	}
-	for _, p := range []string{"sh", "git", "tar"} {
+	for _, p := range []string{"sh", "git"} {
 		if _, err := exec.LookPath(p); err != nil {
 			t.Skipf("no %s on this machine", p)
 		}
@@ -119,7 +119,7 @@ func script(t *testing.T) string {
 }
 
 // noted is a start file that writes down its words. It reads its input too, as a program that asks does.
-const noted = "cat >/dev/null; echo \"$*\" >\"$HOME/ran\"\n"
+const noted = "cat >/dev/null; echo \"$*\" >\"$HOME/ran\"; pwd >\"$HOME/in\"\n"
 
 func (c *cloud) ran() string {
 	b, _ := os.ReadFile(filepath.Join(c.home, "ran"))
@@ -134,12 +134,25 @@ func TestCloudSetupInstallsFromBranch(t *testing.T) {
 	if out := c.setup("sh", script(t), "SE"); c.ran() != "setup install" || !strings.Contains(out, "is installed") {
 		t.Errorf("RUNME.cmd got %q\n%s", c.ran(), out)
 	}
+	// The session's clone is new each time and stands on a work branch, so SE keeps its own: se update takes main there.
+	src := filepath.Join(c.home, ".se", "src")
+	if have, want := c.git(src, "rev-parse", "HEAD"), c.main(); have != want {
+		t.Errorf("SE's own clone is at %s; want main at %s", have, want)
+	}
+	if up := c.git(src, "rev-parse", "--abbrev-ref", "@{upstream}"); up != "origin/main" {
+		t.Errorf("SE's own clone follows %q", up)
+	}
+	if in, _ := os.ReadFile(filepath.Join(c.home, "in")); strings.TrimSpace(string(in)) != src {
+		t.Errorf("the install ran in %q; want %q", in, src)
+	}
 	if b, s, h := c.git(clone, "branch", "--show-current"), c.git(clone, "status", "--porcelain"), c.git(clone, "rev-parse", "HEAD"); b != "work" || s != "" || h != head {
 		t.Errorf("the clone is on %s at %s with %q", b, h, s)
 	}
-	if base, err := c.run(clone, "git", "merge-base", "HEAD", "FETCH_HEAD"); err != nil || strings.TrimSpace(base) != head {
-		t.Errorf("the clone's branch and main have no common commit: %q %v", base, err)
-	}
+}
+
+// main is the newest commit of main in the repository that the clone comes from.
+func (c *cloud) main() string {
+	return c.git(filepath.Join(filepath.Dir(c.dir), "origin.git"), "rev-parse", "main")
 }
 
 // CS.b: every failure is one line and exit 0, so the session starts.
@@ -147,13 +160,17 @@ func TestCloudSetupNeverFails(t *testing.T) {
 	for name, k := range map[string]struct{ runme, checkout, branch, want string }{
 		"no clone":            {noted, "other", "main", "no clone of SE in other"},
 		"no branch":           {noted, "SE", "gone", "cannot fetch gone"},
-		"no start file":       {"", "SE", "main", "cannot unpack main"},
+		"no start file":       {"", "SE", "main", "no RUNME.cmd in main"},
 		"the install refuses": {"exit 1\n", "SE", "main", "the install of SE from main failed"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := newCloud(t, k.runme)
 			t.Setenv("SE_BRANCH", k.branch)
-			if out := c.setup("sh", script(t), k.checkout); strings.Count(out, "se cloud setup: ") != 1 || !strings.Contains(out, k.want) || c.ran() != "" {
+			out := c.setup("sh", script(t), k.checkout)
+			if _, err := os.Stat(filepath.Join(c.home, ".se", "src")); err == nil {
+				t.Error("a clone of SE is left, and no SE")
+			}
+			if strings.Count(out, "se cloud setup: ") != 1 || !strings.Contains(out, k.want) || c.ran() != "" {
 				t.Errorf("%q, RUNME.cmd got %q; want one line with %q", out, c.ran(), k.want)
 			}
 		})
@@ -168,5 +185,10 @@ func TestCloudSetupEnvironmentLine(t *testing.T) {
 	}
 	if out := c.setup("sh", "-c", environmentLine); c.ran() != "setup install" {
 		t.Errorf("RUNME.cmd got %q\n%s", c.ran(), out)
+	}
+	clone := filepath.Join(c.dir, "SE")
+	head := c.git(clone, "rev-parse", "HEAD")
+	if base, err := c.run(clone, "git", "merge-base", "HEAD", "FETCH_HEAD"); err != nil || strings.TrimSpace(base) != head {
+		t.Errorf("the clone's branch and main have no common commit: %q %v", base, err)
 	}
 }

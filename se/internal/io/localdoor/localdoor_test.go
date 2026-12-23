@@ -8,11 +8,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -76,6 +78,32 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
+// The band asks the door whether SE runs (AB5.4): a GET with no token gets an empty 204, from the door's own Host only.
+// It is no use of SE, so it does not touch the idle timer: a session that stands open would keep the hub up for ever.
+func TestTheDoorSaysThatSERuns(t *testing.T) {
+	d, touched := door(t), false
+	d.Touch(func() { touched = true })
+	for _, c := range []struct {
+		method, host string
+		code         int
+	}{
+		{http.MethodGet, "127.0.0.1:27190", 204},
+		{http.MethodGet, "evil.example:27190", 405},
+		{http.MethodPost, "127.0.0.1:27190", 401},
+	} {
+		r := httptest.NewRequest(c.method, Alive, nil)
+		r.Host = c.host
+		w := httptest.NewRecorder()
+		d.ServeHTTP(w, r)
+		if w.Code != c.code || c.code == 204 && w.Body.Len() > 0 {
+			t.Errorf("%s from %s: HTTP %d %q; want %d", c.method, c.host, w.Code, w.Body, c.code)
+		}
+	}
+	if touched {
+		t.Error("the question touched the idle timer")
+	}
+}
+
 // H-5: the start in the range comes from the user name; the walk goes round the range; a full range gives
 // hub.port.none.
 func TestPortChoice(t *testing.T) {
@@ -103,8 +131,8 @@ func TestPortChoice(t *testing.T) {
 	}
 	_, err := Choose("alice", func(int) bool { return true })
 	var r *msg.Refusal
-	if !errors.As(err, &r) || r.ID != IDNone || r.Remedy == "" {
-		t.Errorf("a full range: %v; want the refusal %s with a remedy", err, IDNone)
+	if !errors.As(err, &r) || r.ID != errid.HubPortNone || r.Remedy == "" {
+		t.Errorf("a full range: %v; want the refusal %s with a remedy", err, errid.HubPortNone)
 	}
 	if Last-First+1 != 32 || First != 27183 {
 		t.Errorf("the range %d..%d", First, Last)
@@ -156,8 +184,8 @@ func TestPortTaken(t *testing.T) {
 	if addr != "127.0.0.1:27190" {
 		t.Errorf("listened on %q; want the loopback address and the port of hook.json", addr)
 	}
-	if len(got) != 1 || got[0].ID != IDTaken || !strings.Contains(got[0].Remedy, "RUNME setup install --new-port") {
-		t.Errorf("refusals %+v; want one %s with the remedy RUNME setup install --new-port", got, IDTaken)
+	if len(got) != 1 || got[0].ID != errid.HubPortTaken || !strings.Contains(got[0].Remedy, "RUNME setup install --new-port") {
+		t.Errorf("refusals %+v; want one %s with the remedy RUNME setup install --new-port", got, errid.HubPortTaken)
 	}
 }
 
@@ -209,11 +237,11 @@ func TestConfigPath(t *testing.T) {
 // A broken hook.json is an error with an ID; a good one reads back.
 func TestDecode(t *testing.T) {
 	var r *msg.Refusal
-	if _, err := Decode([]byte(`{"port":"x"}`)); !errors.As(err, &r) || r.ID != IDConfig {
-		t.Errorf("broken: %v; want %s", err, IDConfig)
+	if _, err := Decode([]byte(`{"port":"x"}`)); !errors.As(err, &r) || r.ID != errid.HubPortConfig {
+		t.Errorf("broken: %v; want %s", err, errid.HubPortConfig)
 	}
-	if _, err := Decode([]byte(`{"port":27190}`)); !errors.As(err, &r) || r.ID != IDConfig {
-		t.Errorf("no token: %v; want %s", err, IDConfig)
+	if _, err := Decode([]byte(`{"port":27190}`)); !errors.As(err, &r) || r.ID != errid.HubPortConfig {
+		t.Errorf("no token: %v; want %s", err, errid.HubPortConfig)
 	}
 	c := Config{Port: 27190, Token: "t"}
 	if got, err := Decode(c.Bytes()); err != nil || got != c {
@@ -260,11 +288,32 @@ func TestTheSocketPassesOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer next.Close()
-	got, err := next.Accept()
-	if err != nil {
-		t.Fatal(err)
+	got := make(chan error, 1)
+	go func() {
+		c, err := next.Accept()
+		if err == nil {
+			_ = c.Close()
+		}
+		got <- err
+	}()
+	select {
+	case err := <-got:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		_ = c.SetReadDeadline(time.Now().Add(time.Second))
+		_, lost := c.Read(make([]byte, 1)) // reset: the socket is a new one; a time limit: the system still holds the caller
+		if d, err := net.DialTimeout("tcp", a, time.Second); err == nil {
+			defer d.Close()
+		}
+		select {
+		case err := <-got:
+			t.Fatalf("the caller between two daemons never came to the second one (%v), which took the next caller (%v)", lost, err)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("the caller between two daemons never came to the second one (%v), nor did the next caller", lost)
+		}
 	}
-	_ = got.Close()
 	_ = next.Close()
 	if second.File == nil {
 		t.Fatal("the second daemon has no socket for a third one")
@@ -278,6 +327,57 @@ func TestTheSocketPassesOn(t *testing.T) {
 		t.Error("the old port again; want the one that was asked for")
 	}
 	_ = second.File.Close()
+}
+
+// A system that does not give the handed socket at the first try gives it at the next one: a new socket on the same port
+// would drop the callers that wait in this one.
+func TestASocketThatIsNotFreeYetKeepsItsCallers(t *testing.T) {
+	first := &Socket{}
+	ln, err := first.listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := ln.Addr().String()
+	_ = ln.Close()
+	c, err := net.DialTimeout("tcp", a, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	tries := 0
+	second := &Socket{File: first.File, open: func(f *os.File) (net.Listener, error) {
+		if tries++; tries < 3 {
+			return nil, errors.New("an operation on the socket is still at work")
+		}
+		return net.FileListener(f)
+	}}
+	next, err := second.listen(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = next.(*kept).SetDeadline(time.Now().Add(5 * time.Second)) // hang safety: the caller is gone
+	got, err := next.Accept()
+	if err != nil {
+		t.Fatalf("the caller that waited in the socket is lost: %v", err)
+	}
+	_ = got.Close()
+	_ = next.Close()
+	_ = second.File.Close()
+}
+
+// A handle that never becomes a listener does not hold the door: it opens on a socket of its own.
+func TestAHandleThatIsNoSocketOpensANewOne(t *testing.T) {
+	f, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Socket{File: f}
+	ln, err := s.listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = ln.Close()
+	_ = s.File.Close()
 }
 
 // The door of a real socket ends, also when no caller came: a daemon that waits for it forever never stops.

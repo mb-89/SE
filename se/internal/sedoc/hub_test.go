@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"se/internal/msg"
+	"se/internal/templates"
 	"se/internal/testkit/fakehub"
 )
 
@@ -62,6 +63,9 @@ func requestsOnTheHub(t *testing.T, forwarded bool) {
 	page, err := fs.Read("docs/transport.html")
 	if err != nil || !strings.Contains(string(page), `id="se-instance"`) {
 		t.Fatalf("the page: %v", err)
+	}
+	if from, ok := templates.Derived("docs/transport.html", page); !ok || from != "docs/transport.md" { // PS2.4
+		t.Errorf("the page says that it comes from %q", from)
 	}
 	back, err := ask(GetName, map[string]any{"from": "docs/transport.html"})
 	if err != nil || back.Lines[0] != g.Lines[0] {

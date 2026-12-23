@@ -7,10 +7,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	pstate "se/internal/state"
 	"se/internal/vc"
 	"se/internal/work/state"
 )
@@ -38,6 +41,8 @@ type Module struct {
 	Folder string
 	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).
 	Queue func() Waiting
+	// Merges knows whether se push has a commit of its own checked out; nil: it never has.
+	Merges Merges
 	// Base is the branch the push merges into the package; "" means main.
 	Base string
 
@@ -51,7 +56,31 @@ type Module struct {
 	fault  *Fault         // why the last derivation failed; nil: it did not
 	past   readGit        // what is known of the history
 	at     tip            // the history that the last derivation read
+	late   atomic.Bool    // a derivation waits for the end of a se push
 }
+
+// Merges says whether se push has a commit of its own checked out. It hears of each file that changes (state.Merges).
+type Merges interface {
+	Heard(p string)
+	Now() bool
+}
+
+// heard tells Merges the files of v; a write with none says that any file may have changed.
+func (m *Module) heard(v sio.Value) {
+	if m.Merges == nil {
+		return
+	}
+	if len(v.Messages) == 0 {
+		m.Merges.Heard(pstate.UnderWayPath)
+	}
+	for _, x := range v.Messages {
+		if it, ok := x.(*msg.Item); ok {
+			m.Merges.Heard(it.Path)
+		}
+	}
+}
+
+func (m *Module) merging() bool { return m.Merges != nil && m.Merges.Now() }
 
 // Serve answers next/get on the port until stop.
 func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextName, m.Ask) }
@@ -59,19 +88,25 @@ func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextNam
 // Run writes work/state now and again after each change: a write of steps/resolved, or one of items/changed that names
 // a file that a step owns, derives the step states again; a write of a counted value writes its counts, from what the
 // watch brought; each minute of clock/minute checks the head commit, and a new one derives the states again. So does a
-// minute after a derivation that failed. The start and each minute also take the person's queue. It runs until stop.
+// minute after a derivation that failed. While se push has its merge checked out, the derivation waits for the end of the
+// push. The start and each minute also take the person's queue. It runs until stop.
 func (m *Module) Run() (stop func(), err error) {
-	derive := func(sio.Value) { _ = m.Refresh(true) }
+	derive := func(sio.Value) {
+		if m.late.Store(m.merging()); !m.late.Load() {
+			_ = m.Refresh(true)
+		}
+	}
 	watches := map[string]func(sio.Value){stepsName: derive,
 		itemsName: func(v sio.Value) {
-			if m.touched(v) {
+			m.heard(v)
+			if m.late.Load() || m.touched(v) {
 				derive(v)
 			}
 		},
 		settingsName: func(sio.Value) { _ = m.Refresh(false) },
 		minuteName: func(v sio.Value) {
 			m.takeQueue()
-			if m.moved() {
+			if m.late.Load() || m.merging() || m.moved() {
 				derive(v)
 			}
 		}}
@@ -201,7 +236,7 @@ func (m *Module) refresh(derive bool) error {
 			return err
 		}
 	}
-	w.Project = m.project()
+	w.Project, w.Flow = m.project(), m.flow()
 	var err error
 	if w.Part, err = state.Part(m.Port, m.counts); err != nil {
 		return err
@@ -218,6 +253,9 @@ func (m *Module) refresh(derive bool) error {
 func (m *Module) foreign() bool {
 	return m.Files != nil && !sio.IsProject(m.Files)
 }
+
+// flow says whether se-flow manages the project: then it has the next step, and SE proposes none.
+func (m *Module) flow() bool { return m.Files != nil && state.HasFlow(m.Files) }
 
 // project gives the project's name from settings/effective (project.name); "" when no writer provided it or it is
 // not set. SE names no iteration (WQ1.8).
@@ -382,18 +420,19 @@ func (m *Module) Raw(ask []byte) ([]msg.Message, error) {
 func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	req, ok := ask.(*msg.Request)
 	if !ok || req.Kind != NextName {
-		return nil, &msg.Refusal{Cause: "the ask is not a request of next/get",
-			Expectation: "the Work queue answers next/get here", Remedy: "ask the element that answers it"}
+		return nil, msg.Refuse(errid.MsgType, "the ask is not a request of next/get",
+			"the Work queue answers next/get here", "ask the element that answers it")
 	}
 	for k := range req.Args {
-		return nil, &msg.Refusal{Cause: "next/get takes no arg " + k, Expectation: "the contract of next/get takes no args",
-			Remedy: "leave out " + k}
+		return nil, msg.Refuse(errid.WorkAsk, "next/get takes no arg "+k, "the contract of next/get takes no args",
+			"leave out "+k)
 	}
 	a, err := m.answer()
 	if err != nil {
 		return nil, err
 	}
-	if a.Foreign == "" {
+	a.Flow = a.Foreign == "" && m.flow()
+	if a.Foreign == "" && !a.Flow {
 		a.Handover = m.handover()
 	}
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text()}}, nil
@@ -402,14 +441,14 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 // answer gives the answer from the step definitions and the states.
 func (m *Module) answer() (Answer, error) {
 	if m.foreign() { // no state to answer from (WQ1.7)
-		return Answer{Foreign: cmp.Or(m.Folder, "this repository")}, nil
+		return Answer{Foreign: cmp.Or(m.Folder, "this repository"), Below: state.FlowBelow(m.Files)}, nil
 	}
 	steps, known, err := m.steps()
 	if err != nil {
 		return Answer{}, err
 	}
 	if !known {
-		return Answer{Broken: []Fault{{Cause: stepsUnknown,
+		return Answer{Broken: []Fault{{wait: true, Cause: stepsUnknown,
 			Remedy: "start the Process element, which writes steps/resolved, then ask again"}}}, nil
 	}
 	if len(steps) == 0 {
@@ -435,7 +474,7 @@ func (m *Module) answer() (Answer, error) {
 	}
 	st, ok := fromValue(v, steps)
 	if !ok {
-		return Answer{Broken: []Fault{{Cause: notDerived, Remedy: waitDerived}}}, nil
+		return Answer{Broken: []Fault{{wait: true, Cause: notDerived, Remedy: waitDerived}}}, nil
 	}
 	return Next(st, steps), nil
 }

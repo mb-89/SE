@@ -9,12 +9,12 @@ package hub
 import (
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"slices"
 	"sort"
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -73,11 +73,11 @@ func countOf(c countAnswer) counted { return counted{CountSubject(c.Resource), m
 func (t *tally) answer(subject string, data []byte, holder string) (reply []byte, changed *counted) {
 	var a claimAsk
 	if err := json.Unmarshal(data, &a); err != nil || a.Resource == "" {
-		return mustJSON(msg.Reply{Refused: refused("the ask on "+subject+" names no resource",
+		return mustJSON(msg.Reply{Refused: refused(errid.HubAskInvalid, "the ask on "+subject+" names no resource",
 			`an ask {"resource": "<the resource>", "by": "<the instance>"}`, "send the resource that you use")}), nil
 	}
 	if holder == "" {
-		return mustJSON(msg.Reply{Refused: refused("the hub cannot tell who asks on "+subject,
+		return mustJSON(msg.Reply{Refused: refused(errid.HubClaimUnknown, "the hub cannot tell who asks on "+subject,
 			"a claim comes from a workspace connection, which the hub knows", "claim from a workspace connection")}), nil
 	}
 	t.mu.Lock()
@@ -134,7 +134,7 @@ type Claims struct {
 	held map[string]bool
 }
 
-// reconnecting is a Conn that reports each reconnect to a new hub (Real with Follow).
+// reconnecting is a Conn that reports each change to a next hub (lasting).
 type reconnecting interface {
 	onReconnect(fn func())
 }
@@ -218,7 +218,7 @@ func (c *Claims) again() {
 func (c *Claims) ask(subject, resource string) (int, error) {
 	data, err := c.conn.Request(subject, mustJSON(claimAsk{Resource: resource, By: c.by}), c.wait)
 	if err != nil {
-		return 0, refused("the hub did not answer "+subject+" for "+resource+": "+err.Error(),
+		return 0, refused(errid.HubClaimUnanswered, "the hub did not answer "+subject+" for "+resource+": "+err.Error(),
 			"the machine's hub counts the users of each resource while se runs", "run the command again: se starts a new hub")
 	}
 	var r struct {
@@ -226,7 +226,7 @@ func (c *Claims) ask(subject, resource string) (int, error) {
 		Refused *msg.Refusal `json:"refused"`
 	}
 	if err := json.Unmarshal(data, &r); err != nil {
-		return 0, fmt.Errorf("the hub's reply to %s: %w", subject, err)
+		return 0, brokenReply(subject, err)
 	}
 	if r.Refused != nil {
 		return 0, r.Refused

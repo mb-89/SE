@@ -9,6 +9,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
@@ -35,6 +36,7 @@ type Status struct {
 	Size      string              // the size of the installed process: small or full
 	Next      *Step               // the earliest out-of-date step; nil: the work is done
 	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
+	Flow      bool                // se-flow manages the project: it has the next step (wstate.HasFlow)
 	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
@@ -49,7 +51,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	st := Status{Model: model, Changed: map[string][]string{}, Inputs: map[string]string{}}
 	var g sio.VersionControl
 	if Mode(x) == "SE" {
-		g = x.VCS
+		g, st.Flow = x.VCS, wstate.HasFlow(x.Files)
 	}
 	ws, err := wstate.Read(workSteps(model), g, x.Files)
 	if err != nil {
@@ -57,7 +59,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	}
 	st.Done, st.Green, st.OutOfDate, st.Unknown, st.Open = ws.Done, ws.Green, ws.OutOfDate, ws.Unknown, ws.Open
 	st.Changed, st.Inputs = ws.Changed, ws.Inputs
-	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 {
+	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 && !st.Flow {
 		st.Next = &st.Model[i]
 	}
 	st.Missing = ws.Missing
@@ -202,7 +204,7 @@ func Grown(f sio.Files, st Status) string {
 
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
 // Designs", then the steps done before an input, then the changed files of each open step (the resume point after
-// a crash).
+// a crash). In a project that se-flow manages the lines of the flow come first, and no step of SE is next.
 func (st Status) Lines() []string {
 	var parts []string
 	if len(st.Done) == 0 {
@@ -219,14 +221,15 @@ func (st Status) Lines() []string {
 	if len(st.Open) > 0 {
 		parts = append(parts, "open: "+strings.Join(st.Open, ", "))
 	}
-	next := "next: none, the work is done"
-	if st.Next == nil {
-		next += changeLine(st)
+	var lines []string
+	switch {
+	case st.Flow:
+		lines = []string{wstate.FlowNext, wstate.FlowRole, strings.Join(parts, "; ")}
+	case st.Next != nil:
+		lines = append([]string{strings.Join(append(parts, "next: "+st.Next.Label()), "; ")}, st.Early...)
+	default:
+		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+changeLine(st)), "; ")}, st.Early...)
 	}
-	if st.Next != nil {
-		next = "next: " + st.Next.Label()
-	}
-	lines := append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	if st.Local != "" {
 		lines = append(lines, st.Local)
 	}
@@ -272,15 +275,18 @@ func (st Status) ranges(ids []string) string {
 	return strings.Join(out, ", ")
 }
 
+// mayJoin is what SE still recommends in a project that is not its own: the choice of the person, and no next step.
+const mayJoin = "se new makes it an SE project, when the person wants that"
+
 // State is `se state` (C03); with --json the state as JSON. SE's own failures (E6's open critical findings, such
 // as "op-log not written since <time>", C06 error 1) come as warnings.
 func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
-		return cli.Refuse("se state takes no arguments but --json", "se state")
+		return cli.Refuse(errid.CliUsage, "se state takes no arguments but --json", "se state")
 	}
 	if len(args) == 0 && Theirs(x) { // no next step: it would steer the agent away from the project's own rules (F13)
 		return cli.Result(msg.NoMarker + ". Follow its own rules; SE keeps no steps here and refuses nothing\n" +
-			"se check --all gives advice; se new makes it an SE project, when the person wants that")
+			"se check --all gives advice; " + mayJoin)
 	}
 	st, err := ReadStatus(x)
 	if err != nil {
@@ -298,6 +304,9 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 		}
 		if st.Next != nil {
 			v["next"] = st.Next.ID
+		}
+		if st.Flow {
+			v["flow"] = true
 		}
 		b, _ := json.Marshal(v)
 		a = cli.Result(string(b))

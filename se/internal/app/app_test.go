@@ -685,7 +685,6 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		{"push"},
 		{"release"},
 		{"retro"},
-		{"house-rules"},
 		{"correct", "no tabs"},
 		{"raid", "add", "risk", "late", "--p", "1", "--i", "1"},
 		{"bench"},
@@ -701,7 +700,7 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		x, tree := places(t)[name]()
 		before := tree.Snapshot()
 		check := func(what string, code int, errs string) {
-			if code != 2 || !strings.HasPrefix(errs, "se: refused: foreign project: ") || !strings.Contains(errs, "; remedy: ") ||
+			if code != 2 || !strings.HasPrefix(errs, "se: refused: state.foreign: foreign project: ") || !strings.Contains(errs, "; remedy: ") ||
 				!strings.HasSuffix(errs, want+"\n") {
 				t.Errorf("%s, %s: %d %q", name, what, code, errs)
 			}

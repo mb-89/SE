@@ -40,11 +40,12 @@ se/RUNME setup install --version 0.2.0
 se/RUNME setup -h
 # expect: prints the help of setup and its commands
 ```
-When a newer release exists:
+When a newer version exists:
 ```session
-# expect: the status bar shows "SE 0*"; a click lists what is out of date and names `se/RUNME setup upgrade`
+# expect: the status bar shows "SE 0*"; a click lists what is new
+> please update SE
+# expect: SE builds and installs the new version, and this session works with it; the star goes
 ```
-SE only tells. The upgrade runs when the person runs it, never the agent.
-
-The clone has two parts to renew. `se/RUNME --runme update` takes the newest commits of its branch and builds them, and it
-says when the installed SE is another build. Then `se/RUNME setup upgrade` installs that build.
+SE only tells, until the person asks. Then the agent runs `se update`, which calls the RUNME that installed SE. In a shell,
+`se/RUNME update` does the same, and `se/RUNME update --dry-run` only says what is new. New is what the clone's branch has:
+the clone of a release looks at the releases. In a cloud session SE has a clone of its own for this, on main.

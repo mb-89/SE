@@ -224,6 +224,30 @@ help:
     text: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions. Read what the calls changed; se status starts SE when it is down.
     see: [status]
 
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: process.refused
+    description: SE does not let this through. The line says why.
+    remedy: do what the line says, then try again
+  - id: process.person-only
+    description: Only a person may do this, never an agent.
+    remedy: press the button on the page, or run the command yourself in a terminal
+  - id: process.act
+    description: A part of SE asked for the yes of a person for something that needs none.
+    remedy: report the line as a fault of SE
+  - id: process.gate
+    description: The process has no gate of this name.
+    remedy: se state lists the steps and the gates
+  - id: process.module.name
+    description: The name does not work for a module.
+    remedy: use small letters, digits and -, and start with a letter, such as my-module
+  - id: guidance.broken
+    description: SE cannot read the guidance that came with it.
+    remedy: run RUNME setup repair
+  - id: guidance.no-step
+    description: No step is open, so there is no guidance to explain.
+    remedy: start the next step with se next, then run se explain
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Process steps"

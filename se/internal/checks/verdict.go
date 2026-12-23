@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -138,9 +139,9 @@ func askOf(ask msg.Message) (tree, target string, err error) {
 }
 
 func outsideAsk(cause string) *msg.Refusal {
-	return &msg.Refusal{Cause: cause,
-		Expectation: "checks/verdict takes the arguments tree (a commit id) and target (dev or release)",
-		Remedy:      "ask with args {tree: <commit id>, target: dev} or target release"}
+	return msg.Refuse(errid.ChecksAsk, cause,
+		"checks/verdict takes the arguments tree (a commit id) and target (dev or release)",
+		"ask with args {tree: <commit id>, target: dev} or target release")
 }
 
 // judge gives the verdict on items under settings: the kept one when the tree, the target, the items and the levels

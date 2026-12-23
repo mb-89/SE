@@ -92,7 +92,8 @@ jobs:
       - name: The tests of the real modules
         run: |
           pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/(real|faults)' . | xargs -n1 dirname | sort -u)
-          go test -count=1 -p 1 -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
+          limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
+          go test -count=1 -p 1 -timeout "$limit" -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
       # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
       - name: No hub is left behind
         if: ${{ !cancelled() }}

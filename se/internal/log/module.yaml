@@ -4,6 +4,48 @@ element: log
 # The ports and the proofs (MOD1.2). Each port names its standard name; se.yaml changes it with
 # components.se.connect.<element>.<port>. The log and the notes are kept by the hub's JetStream (LOG1.4): the module
 # touches no outside thing of its own.
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: notes.op
+    description: A part of SE asked for something that nobody can do with a note.
+    remedy: run RUNME setup install, so that all parts of SE have one version
+  - id: notes.no-content
+    description: A note came without its text or without its session, so SE does not keep it.
+    remedy: write the note again
+  - id: notes.taken
+    description: Another note has the same number already. SE keeps the first one.
+    remedy: write the note again; it gets a new number
+  - id: notes.not-found
+    description: SE keeps no note with this number on this machine. It may be deleted.
+    remedy: check the number; the retro may have taken the note already
+  - id: notes.parse
+    description: A kept note is damaged, and SE cannot read it.
+    remedy: write the note again; the damaged one is of no use
+  - id: notes.write
+    description: SE cannot store or read the notes on this machine.
+    remedy: check that the disk has room, then run the command again; SE starts its background program anew
+  - id: notes.bad-id
+    description: The number of the note holds a character that no number of a note has.
+    remedy: copy the number as SE showed it
+  - id: log.write
+    description: SE could not write a line of its log. The work goes on, and the log has a gap.
+    remedy: check that the disk has room; the next line that SE writes names the gap
+  - id: log.read
+    description: SE cannot read its log.
+    remedy: run the command again; SE starts its background program anew
+  - id: log.no-session
+    description: The request names no session, and SE keeps one log for each.
+    remedy: name the session whose log you want
+  - id: log.not-found
+    description: SE has no log of this session in this project. Old lines go when the log is full.
+    remedy: check the name of the session, and that you are in its project
+  - id: log.bad-session
+    description: The name of the session holds a character that no session has.
+    remedy: copy the name of the session as the harness gives it
+  - id: log.filter
+    description: SE cannot read what you search for in the log.
+    remedy: "write words, or name: value, and join them with and; the line names what you can search for"
+
 title: "Log"
 ports:
   append: {port: answer log answer, name: log/append}

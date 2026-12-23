@@ -29,7 +29,10 @@ type Machine struct {
 	Home string
 	Env  []string
 	Real bool // the agent is the real one
-	path string
+	// Servers are MCP servers that each session gets beside SE's. With them a session is a plain one, as the cloud opens it: the
+	// agent is the default one, and the servers of the project's .mcp.json run too.
+	Servers map[string]server
+	path    string
 }
 
 // NewMachine gives a machine with a clean home. It skips t where Git or Go is missing, as in a sealed run of se test.
@@ -83,7 +86,8 @@ func (m *Machine) environment(t testing.TB) []string {
 		switch {
 		case strings.HasPrefix(k, "SE_"), strings.HasPrefix(k, "XDG_"), strings.HasPrefix(k, "GIT_"), k == "HOME", k == "USERPROFILE",
 			k == "PATH", k == "LOCALAPPDATA", k == "CLAUDE_CONFIG_DIR", k == "CLAUDE_CODE_SESSION_ID", k == "CLAUDE_CODE_ENTRYPOINT",
-			k == "GH_TOKEN", k == "GITHUB_TOKEN", k == "GOPATH", k == "GOCACHE", k == "GOMODCACHE", k == "GOFLAGS", k == "PWD":
+			strings.HasPrefix(k, "GITHUB_"), strings.HasPrefix(k, "ACTIONS_"), strings.HasPrefix(k, "RUNNER_"), // of the job that runs the walk, not of the person
+			k == "CI", k == "GH_TOKEN", k == "GOPATH", k == "GOCACHE", k == "GOMODCACHE", k == "GOFLAGS", k == "PWD":
 			continue
 		}
 		env = append(env, kv)

@@ -397,7 +397,7 @@ func (m *Memory) save(p place, end <-chan struct{}) error {
 func (p place) sweep() {
 	es, _ := os.ReadDir(p.dir)
 	for _, e := range es {
-		if IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+tempMark) {
+		if IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+TempMark) {
 			_ = os.Remove(filepath.Join(p.dir, e.Name()))
 		}
 	}
@@ -502,6 +502,10 @@ func (m *Memory) Keep(dir, name, top string, local []string, c sio.Clock) (stop 
 		l.at, l.brief, l.long = at, within(came, loadWait), within(came, loadLong)
 		go func() {
 			defer close(came)
+			at := p.stamp() // again: another process can have written since
+			m.mu.Lock()
+			l.at = at
+			m.mu.Unlock()
 			if b, err := p.box.Read(name); err == nil {
 				m.load(b, top)
 			}

@@ -2,6 +2,10 @@
 
 package msg
 
+import (
+	"se/internal/errid"
+)
+
 type Stamp struct {
 	Type string `json:"type"`
 
@@ -422,7 +426,7 @@ type Note struct {
 }
 
 type Refusal struct {
-	ID string `json:"id,omitzero"`
+	ID errid.ID `json:"id,omitzero"`
 
 	Cause string `json:"cause"`
 

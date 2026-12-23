@@ -123,31 +123,33 @@ func TestTheSectionStartsSE(t *testing.T) {
 		{"setup list", "no SE component installed", 0},
 		{"setup repair", "SE is not installed; remedy: RUNME setup install", 2},
 		{"setup remove", "SE is not installed; nothing of it is left", 0},
-		{"--runme setup", "no SE component installed", 0},
+		{"update --dry-run", "", 0}, // this copy is no clone
 	} {
 		if out, exit := run(c.args); exit != c.exit || !strings.Contains(out, c.want) {
 			t.Errorf("RUNME %s: exit %d, %q; want exit %d and %q", c.args, exit, out, c.exit, c.want)
 		}
 	}
-	// RUNME's own update ends with --runme setup. The installed SE is then the old build, and the person learns the second
-	// command. A start of SE says nothing of it, and a lockfile that does not read stops no update.
+	// RUNME's install, with which its update ends, installs the SE that it built, over another build too. A start of SE
+	// installs nothing. A lockfile that does not read stops the install: an update then goes back.
 	lock := filepath.Join(home, ".se", "apm.lock")
 	if err := os.MkdirAll(filepath.Dir(lock), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	const upgrade = "RUNME setup upgrade installs them"
-	for _, c := range []struct{ lock, want string }{
-		{`{"format": "apm-lock/1", "se": "` + releases.This + `", "components": {}, "files": {}}`, "-> another build of it; " + upgrade},
-		{`{`, "RUNME setup repair"},
+	for _, c := range []struct {
+		lock, want string
+		exit       int
+	}{
+		{`{"format": "apm-lock/1", "se": "` + releases.This + `", "components": {}, "files": {}}`, "another build; replaced ", 0},
+		{`{`, "RUNME setup repair", 2},
 	} {
 		if err := os.WriteFile(lock, []byte(c.lock), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if out, exit := run("--runme setup"); exit != 0 || !strings.Contains(out, c.want) {
-			t.Errorf("RUNME --runme setup with the lockfile %s: exit %d, %q; want exit 0 and %q", c.lock, exit, out, c.want)
-		}
 		if out, _ := run("--help"); !strings.HasPrefix(out, "usage: se ") {
 			t.Errorf("a start of SE with the lockfile %s: %q", c.lock, out)
+		}
+		if out, exit := run("install"); exit != c.exit || !strings.Contains(out, c.want) {
+			t.Errorf("RUNME install with the lockfile %s: exit %d, %q; want exit %d and %q", c.lock, exit, out, c.exit, c.want)
 		}
 	}
 	for _, p := range []string{"runme", "se", "se-hook"} {

@@ -19,6 +19,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	"se/internal/io/files"
 )
 
@@ -145,7 +146,7 @@ func (r *Registry) Module(name string) (*Mod, error) {
 	}
 	c, ok := r.Components[name]
 	if !ok {
-		return nil, refuse("doc.template", "no module "+name+" in the components of se.yaml",
+		return nil, refuse(errid.DocTemplate, "no module "+name+" in the components of se.yaml",
 			"a template of se-std, or of a module that components names", "add the module to components in se.yaml")
 	}
 	fetch := r.Fetch
@@ -154,25 +155,25 @@ func (r *Registry) Module(name string) (*Mod, error) {
 	}
 	fsys, err := fetch(name, c)
 	if err != nil {
-		return nil, refuse("doc.template", "the module "+name+" cannot be fetched: "+err.Error(),
+		return nil, refuse(errid.DocTemplate, "the module "+name+" cannot be fetched: "+err.Error(),
 			"a module's remote that Git reaches at its version", "check the remote and the version in se.yaml")
 	}
 	m := &Mod{Name: name, Component: c, FS: fsys}
 	b, err := fs.ReadFile(fsys, "module.yaml")
 	if err != nil {
-		return nil, refuse("doc.template", "the module "+name+" has no module.yaml", "a module has a module.yaml (MOD1 D14)",
+		return nil, refuse(errid.DocTemplate, "the module "+name+" has no module.yaml", "a module has a module.yaml (MOD1 D14)",
 			"add module.yaml with a templates: section")
 	}
 	var man struct {
 		Templates Templates `yaml:"templates"`
 	}
 	if err := yaml.Unmarshal(b, &man); err != nil {
-		return nil, refuse("doc.template", name+"/module.yaml: "+err.Error(), "a module.yaml with templates: {data, code}",
+		return nil, refuse(errid.DocTemplate, name+"/module.yaml: "+err.Error(), "a module.yaml with templates: {data, code}",
 			"repair module.yaml")
 	}
 	m.Templates = man.Templates
 	if m.Hash, err = TreeHash(fsys); err != nil {
-		return nil, refuse("doc.template", "the module "+name+": "+err.Error(), "a readable module tree", "check the module's folder")
+		return nil, refuse(errid.DocTemplate, "the module "+name+": "+err.Error(), "a readable module tree", "check the module's folder")
 	}
 	if r.mods == nil {
 		r.mods = map[string]*Mod{}
@@ -197,7 +198,7 @@ func (r *Registry) Code(name string) ([]CodePart, error) {
 		if tr != nil {
 			why = "has a trust record for another version or another content than the module's tree"
 		}
-		return nil, refuse("doc.code.untrusted", "the code of the module "+name+" does not load: its entry in se.yaml "+why,
+		return nil, refuse(errid.DocCodeUntrusted, "the code of the module "+name+" does not load: its entry in se.yaml "+why,
 			"a code part loads only from a module that the person trusts by version and hash",
 			"se trust "+name+"@"+m.Component.Version)
 	}
@@ -220,34 +221,34 @@ func (r *Registry) Template(mod, name, version string) (*Template, error) {
 		return nil, err
 	}
 	if !slices.Contains(m.Templates.Data, name) {
-		return nil, refuse("doc.template", "the module "+mod+" has no template "+name,
+		return nil, refuse(errid.DocTemplate, "the module "+mod+" has no template "+name,
 			"a data path that the templates.data of "+mod+"/module.yaml lists", "name one of "+strings.Join(m.Templates.Data, ", "))
 	}
 	tag := strings.TrimPrefix(m.Component.Version, "v")
 	if version != "" && version != tag {
-		return nil, refuse("doc.template", "the document needs "+mod+"/"+name+"@"+version+"; the module is at "+tag,
+		return nil, refuse(errid.DocTemplate, "the document needs "+mod+"/"+name+"@"+version+"; the module is at "+tag,
 			"a document names the version of its module", "update the module in se.yaml, or create the document again")
 	}
 	var base *Template
 	if ext := extends(m.FS, name); ext != "" {
 		bm, bn, _ := strings.Cut(ext, "/")
 		if bm != Module {
-			return nil, refuse("doc.template", mod+"/"+name+" extends "+ext, "a template extends one of "+Module,
+			return nil, refuse(errid.DocTemplate, mod+"/"+name+" extends "+ext, "a template extends one of "+Module,
 				"extend a template of "+Module)
 		}
 		if base, err = Load(r.Std, bn); err != nil {
-			return nil, refuse("doc.template", "no template "+ext+": "+err.Error(), "an existing template of "+Module, "check template.extends")
+			return nil, refuse(errid.DocTemplate, "no template "+ext+": "+err.Error(), "an existing template of "+Module, "check template.extends")
 		}
 	}
 	t, err := load(r.Std, m.FS, mod, name, base)
 	var ce *ContradictionError
 	if errors.As(err, &ce) {
-		return nil, refuse("doc.template.conflict", mod+"/"+name+" contradicts "+ce.Base+" in "+ce.Company+": "+ce.Err.Error(),
+		return nil, refuse(errid.DocTemplateConflict, mod+"/"+name+" contradicts "+ce.Base+" in "+ce.Company+": "+ce.Err.Error(),
 			"a company template tightens the template it extends and never contradicts it",
 			"make the company rule a tightening, or give the template its own name")
 	}
 	if err != nil {
-		return nil, refuse("doc.template", "no template "+mod+"/"+name+": "+err.Error(), "a template of the module "+mod,
+		return nil, refuse(errid.DocTemplate, "no template "+mod+"/"+name+": "+err.Error(), "a template of the module "+mod,
 			"repair the module's "+name+" folder")
 	}
 	t.Version = tag

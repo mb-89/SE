@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"testing"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -88,7 +89,7 @@ func TestHeadUnknownRef(t *testing.T) {
 	}
 	_, err := Serve(g, headAsk(t, "nowhere"))
 	var r *msg.Refusal
-	if !errors.As(err, &r) || r.ID != "vc.ref.unknown" || r.Remedy == "" {
+	if !errors.As(err, &r) || r.ID != errid.VcRefUnknown || r.Remedy == "" {
 		t.Errorf("head of nowhere: %v; want vc.ref.unknown with a remedy", err)
 	}
 }

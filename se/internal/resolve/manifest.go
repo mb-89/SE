@@ -25,6 +25,7 @@ import (
 
 	"se"
 	"se/internal/api"
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -47,6 +48,8 @@ type Manifest struct {
 	Parameters []Parameter `yaml:"parameters" json:"parameters"`
 	Sentinel   []Rule      `yaml:"sentinel" json:"sentinel"`
 	Help       []Entry     `yaml:"help" json:"help"`
+	// Errors are the errors that the module gives a person or an agent (ER1.0). Each has its help entry.
+	Errors []Error `yaml:"errors,omitempty" json:"errors,omitempty"`
 	// The module's place in the wiring (MOD1.2): its title, its outside things and proofs, and its ports.
 	Title   string             `yaml:"title,omitempty" json:"title,omitempty"`
 	Note    string             `yaml:"note,omitempty" json:"note,omitempty"`
@@ -232,8 +235,15 @@ type Pattern struct {
 	Remedy  string `yaml:"remedy,omitempty" json:"remedy,omitempty"`
 }
 
+// Error is one error of a module: its ID <module>.<what>, what is wrong, and what helps.
+type Error struct {
+	ID          string `yaml:"id" json:"id"`
+	Description string `yaml:"description" json:"description"`
+	Remedy      string `yaml:"remedy" json:"remedy"`
+}
+
 // Entry is one help entry: a glossary term, a guidance topic or the help of a finding's rule (topic: the rule id,
-// EX1.1 H7), or (in the published value) a command, a parameter or a guard.
+// EX1.1 H7), or (in the published value) a command, a parameter, a guard or an error.
 type Entry struct {
 	Topic string   `yaml:"topic" json:"topic"`
 	Kind  string   `yaml:"kind" json:"kind"`
@@ -294,7 +304,7 @@ func decode(path string, data []byte) (*Manifest, error) {
 }
 
 // Load reads every manifest *.yaml at the top of fsys and checks them together: an element, a command, a
-// parameter key or a sentinel rule is declared once over all manifests, and each `see` names a command. root is the folder
+// parameter key, a sentinel rule or an error is declared once over all manifests, and each `see` names a command. root is the folder
 // of fsys in the repository; it starts the path of each manifest.
 //
 // Load is for the manifests built into SE, so it leaves out the rules of #Module: a start of SE does not pay for them.
@@ -307,8 +317,8 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		p := path.Join(root, n)
 		data, err := fs.ReadFile(fsys, n)
 		if err != nil {
-			errs = append(errs, &msg.Refusal{Cause: p + ": " + err.Error(), Expectation: "a readable file",
-				Remedy: "check the file's permissions"})
+			errs = append(errs, msg.Refuse(errid.ResolveManifestUnreadable, p+": "+err.Error(), "a readable file",
+				"check the file's permissions"))
 			continue
 		}
 		m, err := decode(p, data)
@@ -322,11 +332,10 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 	clash := func(m *Manifest, what, name string) {
 		key := what + " " + name
 		if first, ok := owner[key]; ok {
-			errs = append(errs, &msg.Refusal{
-				Cause:       fmt.Sprintf("%s: the %s %q is declared in %s too", m.path, what, name, first),
-				Expectation: "each element, command, parameter and sentinel rule is declared in one manifest",
-				Remedy:      fmt.Sprintf("keep the %s %q in one of the two manifests", what, name),
-			})
+			errs = append(errs, msg.Refuse(errid.ResolveDeclaredTwice,
+				fmt.Sprintf("%s: the %s %q is declared in %s too", m.path, what, name, first),
+				"each element, command, parameter, sentinel rule and error is declared in one manifest",
+				fmt.Sprintf("keep the %s %q in one of the two manifests", what, name)))
 			return
 		}
 		owner[key] = m.path
@@ -342,16 +351,18 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		for _, r := range m.Sentinel {
 			clash(m, "key", "guard."+r.Name)
 		}
+		for _, e := range m.Errors {
+			clash(m, "error", e.ID)
+		}
 	}
 	for _, m := range ms {
 		for _, e := range m.Help {
 			for _, s := range e.See {
 				if _, ok := owner["command "+s]; !ok {
-					errs = append(errs, &msg.Refusal{
-						Cause:       fmt.Sprintf("%s: the help entry %q sees %q, and no manifest declares that command", m.path, e.Topic, s),
-						Expectation: "each command a help entry sees is declared in a manifest",
-						Remedy:      "correct the command's name, or declare the command",
-					})
+					errs = append(errs, msg.Refuse(errid.ResolveHelpSee,
+						fmt.Sprintf("%s: the help entry %q sees %q, and no manifest declares that command", m.path, e.Topic, s),
+						"each command a help entry sees is declared in a manifest",
+						"correct the command's name, or declare the command"))
 				}
 			}
 		}
@@ -363,8 +374,8 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 }
 
 // Items gives the item of each manifest: the value registry/manifests. The fields hold element, commands,
-// parameters, sentinel and help. help holds one entry per command, parameter and sentinel rule, then the manifest's own
-// entries. No list is null.
+// parameters, sentinel and help. help holds one entry per command, parameter, sentinel rule and error, then the manifest's
+// own entries. No list is null.
 func Items(ms []*Manifest) []*msg.Item {
 	var out []*msg.Item
 	for _, m := range ms {
@@ -388,6 +399,9 @@ func Items(ms []*Manifest) []*msg.Item {
 		}
 		for _, r := range m.Sentinel {
 			c.Help = append(c.Help, Entry{Topic: "guard." + r.Name, Kind: "guard", Text: r.Help})
+		}
+		for _, e := range m.Errors {
+			c.Help = append(c.Help, Entry{Topic: e.ID, Kind: "error", Text: e.Description + " Remedy: " + e.Remedy + "."})
 		}
 		c.Help = append(c.Help, m.Help...)
 		b, _ := json.Marshal(c) // plain data; it cannot fail

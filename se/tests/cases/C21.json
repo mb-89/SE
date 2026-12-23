@@ -2,7 +2,7 @@
  {
   "id": "C21.u1b",
   "source": "C21 use 1",
-  "text": "RUNME setup install -> \"SE 7.2.0 installed for claude, copilot\"; then it starts a session of the first harness it registered with the SE agent",
+  "text": "RUNME setup install -> \"SE 7.3.0 installed for claude, copilot\"; then it starts a session of the first harness it registered with the SE agent",
   "serves": [
    "C21.u1",
    "C38.u6"
@@ -163,7 +163,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "refused: the showcase needs an agent"
+    "refused: app.showcase.agent: the showcase needs an agent"
    ],
    "remedy": "install Claude Code or Copilot, then RUNME setup install",
    "unchanged": true

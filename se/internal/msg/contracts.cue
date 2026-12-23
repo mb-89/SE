@@ -277,7 +277,7 @@ package msg
 // The hub reply (open point 1): every request can refuse. The refusal sits on the reply, outside each type (Q5).
 
 #Refusal: {
-	id?:         #Text @go(ID,type=string) // DEC-U81: a fixed text that a search of the code finds
+	id?:         #Text @go(ID,type="se/internal/errid".ID) // the constant of an error that a module registers (ER1.6)
 	cause:       #Text @go(,type=string)
 	expectation: #Text @go(,type=string)
 	remedy:      #Text @go(,type=string)
@@ -726,8 +726,8 @@ package msg
 #requests: "checks/run": {
 	asks:     "request"
 	answers:  "item"
-	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. With trace, nodes holds what each file gives to the trace instead. The session is the chat whose rule levels count"
-	assume: args: close({paths: [#Text, ...#Text]} | {all: true} | {trace: true})
+	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
+	assume: args: close({paths: [#Text, ...#Text], kept?: true} | {all: true} | {trace: true})
 	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _, nodes?: _}}
 }
 

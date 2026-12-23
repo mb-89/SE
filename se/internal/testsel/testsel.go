@@ -17,6 +17,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -69,13 +70,14 @@ type ran struct {
 	left, skipped map[string]string
 	built         []string // the folders of the packages that were only compiled, and build
 	asked         []string // what again asked for
+	overTime      []string // each package that go stopped at its time limit, with the tests that had not finished
 }
 
 // add adds what another adapter ran.
 func (r *ran) add(o ran) {
 	r.total, r.reused = r.total+o.total, r.reused+o.reused
 	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
-	r.asked = append(r.asked, o.asked...)
+	r.asked, r.overTime = append(r.asked, o.asked...), append(r.overTime, o.overTime...)
 	if r.left == nil {
 		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
@@ -103,7 +105,10 @@ type Outcome struct {
 	NotRun []string
 	// Stopped gives each language whose tool is here and stopped, so that its tests did not run, with the cause.
 	Stopped []string
-	Found   []api.Finding
+	// OverTime gives each Go package that reached its time limit, with the tests that had not finished. Nobody knows whether
+	// they pass, so the run is red, but none of them failed.
+	OverTime []string
+	Found    []api.Finding
 	// Reused counts the tests of Tests that did not run: they passed before on the same inputs (F15).
 	Reused int
 	// SuiteOnly names the tests that run only in the release suite (C6, Q2).
@@ -263,7 +268,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		all.add(r)
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked = all.built, all.asked
+	o.built, o.asked, o.OverTime = all.built, all.asked, all.overTime
 	o.Selected = len(o.Tests)
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
@@ -286,8 +291,14 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if o.Output, err = keepOutput(x, o.Results); err != nil {
 		return o, err
 	}
+	for _, cause := range o.OverTime {
+		o.Notes = append(o.Notes, cli.Note{Cause: cause, Remedy: o.Read(OverTimeRemedy)})
+	}
 	return o, keepResults(x, o.Results)
 }
+
+// OverTimeRemedy is what helps after a package reached its time limit.
+const OverTimeRemedy = "run them again when the machine is less busy; GOFLAGS=-timeout=60m gives them more time, and a test that hangs needs a fix"
 
 // Usage names the forms of se test.
 const Usage = "se test, se test --all, se test <test, file or folder>..., se test --update <golden test>..., " +
@@ -316,20 +327,20 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		case a == "--mutate":
 			mutate = true
 		case strings.HasPrefix(a, "-"):
-			return cli.Refuse("unknown option "+a, Usage)
+			return cli.Refuse(errid.CliUsage, "unknown option "+a, Usage)
 		default:
 			ask = Ask{Names: append(ask.Names, strings.ReplaceAll(a, `\`, "/"))} // a Windows shell completes a path with backslashes
 		}
 	}
 	if update && len(ask.Names) == 0 {
-		return cli.Refuse("--update with no test named", "se test --update <golden test>...")
+		return cli.Refuse(errid.CliUsage, "--update with no test named", "se test --update <golden test>...")
 	}
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		if _, none := x.VCS.Tip("HEAD"); errors.Is(none, sio.ErrNotFound) && state.InRepo(x.VCS) {
-			return cli.Refuse("the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
+			return cli.Refuse(errid.TestselNoCommit, "the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
 		}
-		return cli.Refuse(err.Error(), "run se test in a Git repository with a commit")
+		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se test in a Git repository with a commit")
 	}
 	if mutate {
 		return mutateAnswer(x, ask, update, changed, progress)
@@ -339,21 +350,21 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		var renewed []string
 		var r Outcome
 		if renewed, r, changed, err = renew(x, ask, changed); err != nil {
-			return cli.Fail("cannot renew the golden files ("+err.Error()+")", Usage)
+			return cli.Fail(errid.TestselFailed, "cannot renew the golden files ("+err.Error()+")", Usage)
 		}
 		if ids := r.FailedIDs(); len(renewed) == 0 && len(ids) > 0 {
-			return cli.Refuse(fmt.Sprintf("no golden file renewed: %d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)),
+			return cli.Refuse(errid.TestselRed, fmt.Sprintf("no golden file renewed: %d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)),
 				r.Read("fix them, then se test --update again"))
 		}
 		if len(renewed) == 0 {
-			return cli.Refuse("no golden file renewed: "+ask.String()+" wrote no file, or its content is the same",
+			return cli.Refuse(errid.TestselGoldenNone, "no golden file renewed: "+ask.String()+" wrote no file, or its content is the same",
 				"name a golden test: its failure names the command")
 		}
 		lines = append(lines, "renewed: "+strings.Join(renewed, ", "))
 	}
 	tree, err := treeOf(x, changed)
 	if err != nil {
-		return cli.Fail("cannot read the changed files ("+err.Error()+")", "se test")
+		return cli.Fail(errid.VcGit, "cannot read the changed files ("+err.Error()+")", "se test")
 	}
 	var again []string
 	if ask.All { // no hub, no findings: the end says so
@@ -365,7 +376,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
 	case err != nil:
-		return cli.Fail("cannot keep the test results ("+err.Error()+")", "se test")
+		return cli.Fail(errid.TestselResultsUnkept, "cannot keep the test results ("+err.Error()+")", "se test")
 	}
 	if err := KeepFindings(x, o); err != nil { // the report of a long run comes out all the same
 		o.Notes = append(o.Notes, cli.Note{Cause: "the findings of these tests are not kept (" + err.Error() + ")",
@@ -380,7 +391,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	missing := slices.DeleteFunc(slices.Clone(ask.Names), func(n string) bool { return len(o.failed) > 0 || o.knows(n) })
 	if len(missing) > 0 && o.Selected == 0 {
-		return cli.Refuse("no test matches "+strings.Join(missing, " "), "name a test, a test file or a folder by its path from the top of the repository")
+		return cli.Refuse(errid.TestselUnknown, "no test matches "+strings.Join(missing, " "), "name a test, a test file or a folder by its path from the top of the repository")
 	}
 	head := fmt.Sprintf("%d selected", o.Selected)
 	if o.Total > 0 {
@@ -394,13 +405,13 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	traced, err := traceLines(x)
 	if err != nil {
-		return cli.Fail("cannot check the requirements ("+err.Error()+")", "se check --trace")
+		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
 	var own string // the test command of the project
 	var red *cli.Note
 	if ask.Every {
 		if own, red, err = everyTest(x, o); err != nil {
-			return cli.Fail("cannot keep the result of the project's test command ("+err.Error()+")", "se test --all")
+			return cli.Fail(errid.TestselResultsUnkept, "cannot keep the result of the project's test command ("+err.Error()+")", "se test --all")
 		}
 		if own != "" {
 			lines = append(lines, own)
@@ -411,7 +422,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		a = a.Warn(red.Cause, red.Remedy+", then se test --all")
 	}
 	switch {
-	case o.Failed > 0 || red != nil: // a script and a chain with && stop here
+	case o.Failed > 0 || red != nil || len(o.OverTime) > 0: // a script and a chain with && stop here
 		a.Exit = exitFailed
 	case checks.ExitsRed(x):
 		a.Exit = o.exit(x, ask, changed)
@@ -516,7 +527,16 @@ func Line(o Outcome) string {
 	if o.Failed > 0 {
 		s += fmt.Sprintf(", %d failed", o.Failed)
 	}
-	if n := o.Selected - o.Passed - o.Failed; n > 0 {
+	late := 0
+	for _, t := range o.Tests {
+		if t.Result == "stopped" {
+			late++
+		}
+	}
+	if late > 0 {
+		s += fmt.Sprintf(", %d not finished", late)
+	}
+	if n := o.Selected - o.Passed - o.Failed - late; n > 0 {
 		s += fmt.Sprintf(", %d not run", n)
 	}
 	return s + fmt.Sprintf(" in %.0f s", o.Took.Seconds()) + o.silent()

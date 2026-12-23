@@ -130,7 +130,7 @@ func TestSettingsReadOnce(t *testing.T) {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("rule.doc-003.on: false\n"))
-	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
+	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": ["A"]}}}`)) // a finding asks Git what stood there before
 	if _, err := g.CommitAll("settings\n\nSE-Setting: rule.doc-003.on=false", false); err != nil {
 		t.Fatal(err)
 	}
