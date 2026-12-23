@@ -2,6 +2,8 @@ package items
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -268,6 +270,25 @@ func TestFacetsOfARequirement(t *testing.T) {
 			if f.Line != 9 {
 				t.Errorf("%s: line %d; want that of the facets", what, f.Line)
 			}
+		}
+	}
+}
+
+// The rules between the facets hold in each requirement of SE itself.
+//
+// serves: F44.d
+func TestTheFacetsOfSEsRequirements(t *testing.T) {
+	files, _ := filepath.Glob("../../../requirements/*.md")
+	if len(files) == 0 {
+		t.Fatal("no file in requirements/")
+	}
+	for _, p := range files {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range facetFindings(parse(filepath.Base(p), b)) {
+			t.Errorf("%s: %s", filepath.Base(p), f.Cause)
 		}
 	}
 }

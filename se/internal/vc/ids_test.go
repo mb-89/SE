@@ -343,5 +343,8 @@ func TestItemIDOfAPage(t *testing.T) {
 				t.Errorf("%q: %q; want %q", b, got, want)
 			}
 		}
+		if got := ItemID([]byte(strings.ReplaceAll("---\n"+front+"\n---\n# T\n", "\n", "\r\n"))); got != want {
+			t.Errorf("with the line ends of Windows: %q: %q; want %q", front, got, want)
+		}
 	}
 }

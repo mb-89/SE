@@ -10,6 +10,7 @@ import (
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/sedoc"
+	"se/internal/testkit/cost"
 )
 
 const store, f1 = "decisions/store.md", "docs/req/f1.md"
@@ -207,13 +208,19 @@ func TestAPageCannotFloodSE(t *testing.T) {
 		}
 		return out
 	}
-	start := time.Now()
-	w.refused(w.filled(ref(t, "pugh"), "", map[string]any{}, many(4000)), store, errid.PagesFormNone)
-	big := w.filled(ref(t, "pugh"), "", map[string]any{}, set(t, pugh(t), "/title", strings.Repeat("x", maxPage)))
-	w.refused(big, store, errid.PagesFormNone)
-	if d := time.Since(start); d > 20*time.Second {
-		t.Errorf("it took %s", d)
+	tooMany := w.filled(ref(t, "pugh"), "", map[string]any{}, many(4000))
+	tooBig := w.filled(ref(t, "pugh"), "", map[string]any{}, set(t, pugh(t), "/title", strings.Repeat("x", maxPage)))
+	for page, why := range map[string]string{string(tooMany): "new answers", string(tooBig): "larger than any form"} {
+		w.refused([]byte(page), store, errid.PagesFormNone)
+		if _, err := w.Read([]byte(page), store); !strings.Contains(err.Error(), why) {
+			t.Errorf("%v; want the limit that says %q", err, why)
+		}
 	}
+	// Each limit stands before the check of the answers. The dearer refusal takes 63 million instructions, 7 ms; without the
+	// limit it takes minutes.
+	cost.EachAtMost(t, 20*time.Millisecond,
+		cost.Op{Name: "4000 new answers", Run: func() { _, _ = w.Read(tooMany, store) }},
+		cost.Op{Name: "a page over the limit", Run: func() { _, _ = w.Read(tooBig, store) }})
 	r := w.read(w.filled(ref(t, "pugh"), "", map[string]any{}, many(120)), store)
 	if a := r.Answer(); r.Item != "" || len(a.Lines) != maxShown+1 || !strings.Contains(a.Lines[maxShown], "70 more") || !strings.Contains(a.Text, "120 answers need a look") {
 		t.Errorf("%s\n%s", a.Text, strings.Join(a.Lines, "\n"))
