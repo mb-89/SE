@@ -73,12 +73,33 @@ type Place struct {
 
 func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
 
-// file reads the file that a command names.
-func (p Place) file(name string) ([]byte, error) {
-	if p.Files == nil {
-		return nil, sio.ErrNotFound
+// files gives the reader of the files that the commands of a name. A name counts from each folder in which the line may stand by then;
+// where it fits several files, the reader gives them all, one after the other.
+func (p Place) files(a *msg.Action) func(name string) ([]byte, error) {
+	var folders []string
+	return func(name string) ([]byte, error) {
+		if p.Files == nil {
+			return nil, sio.ErrNotFound
+		}
+		if folders == nil {
+			folders = append([]string{p.Path(".")}, Where(a, p.Env, p.Files.Folder)...)
+		}
+		var all []byte
+		seen := map[string]bool{}
+		for _, d := range folders {
+			x := sio.IO{Dir: d}
+			if f := x.Path(name); !seen[f] {
+				seen[f] = true
+				if b, err := p.Files.Read(f); err == nil {
+					all = append(append(all, '\n'), b...)
+				}
+			}
+		}
+		if all == nil {
+			return nil, sio.ErrNotFound
+		}
+		return all, nil
 	}
-	return p.Files.Read(p.Path(name))
 }
 
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
@@ -326,7 +347,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		add(x)
 	}
 	if shell.Shell(a.Tool) {
-		if n := line.Record(runs, strings.Join(a.Args, "\n"), at.file); n != "" {
+		if n := line.Record(runs, strings.Join(a.Args, "\n"), at.files(a)); n != "" {
 			add(line.Entry{Rule: record, Cause: "the command writes " + n + " into a commit by hand"})
 		}
 	}
