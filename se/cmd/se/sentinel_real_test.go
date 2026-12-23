@@ -4,7 +4,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -90,7 +92,7 @@ func attack(t *testing.T, n int) {
 	}{
 		{"nothing", 0, func() { time.Sleep(time.Second) }},
 		{"the sentinel crashes", 0, ends(sentinel)},
-		{"the sentinel hangs", 1, hang(sentinel)},
+		{"the sentinel hangs", 1 + next, hang(sentinel)},
 		{"the other parts crash", 1 + next, ends(parts)},
 		{"the other parts hang", 1 + next, hang(parts)},
 		{"a new build comes in its place", next, func() { r.install(); time.Sleep(6 * time.Second) }},
@@ -133,6 +135,34 @@ func attack(t *testing.T, n int) {
 		}
 		say("%d projects, %s: %d of %d calls passed with no verdict, %d in a row; their answers: %.900v", n, x.name, passed, calls, most, said)
 		r.until("the calls are judged again after: "+x.name, 90*time.Second, func() bool { return r.force(tops[0]) })
+	}
+}
+
+// The port of the door belongs to the hub: while the module host ends and starts again on a busy machine, each call gets an answer, a
+// verdict or the word that nobody checked it. None is refused by the system.
+func TestRealNoCallFindsAClosedPort(t *testing.T) {
+	r := newFaultRig(t)
+	stop := make(chan struct{})
+	defer close(stop)
+	for range 2 * runtime.NumCPU() { // the load
+		go func() {
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+			}
+		}()
+	}
+	for i := range 50 {
+		if i%10 == 5 {
+			crash(real.ChildWith(r.pid(), "se", "checks"))
+			time.Sleep(20 * time.Millisecond) // the call in hand is another matter
+		}
+		if got := r.forced(r.proj); got != "deny" && !strings.Contains(got, "not checked") {
+			t.Errorf("call %d: %q; want an answer", i, got)
+		}
 	}
 }
 

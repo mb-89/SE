@@ -398,14 +398,6 @@ type Socket struct {
 	open func(*os.File) (net.Listener, error) // nil: Listener
 }
 
-// Free lets the socket go.
-func (s *Socket) Free() {
-	if s.File != nil {
-		_ = s.File.Close()
-		s.File = nil
-	}
-}
-
 // News says that something changed that the status bands show: the mark of the door is another one from now on.
 func (s *Socket) News() { s.news.Add(1) }
 

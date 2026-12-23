@@ -12,7 +12,7 @@ import (
 
 // Held is the socket of the door in the program of the hub, while the door runs in a program that the hub starts
 // (MOD1.12). It outlives that program, and the hub gives it to the next hub: a hook that comes while no door runs waits
-// in the queue of the socket. The hub itself takes no hook from it.
+// in the queue of the socket. The hub itself judges no hook: one that nobody takes in its time only hears so.
 type Held struct {
 	Env   map[string]string
 	Write func(path string, b []byte) error // writes a file only the user can read
@@ -28,7 +28,7 @@ type Held struct {
 	watch  func()           // ends the look at the queue of the socket; nil: nobody looks
 	serves *served          // the program that runs the door
 	now    func() time.Time // the time; nil: that of the system
-	after  time.Duration    // in place of hungAfter; 0: that
+	after  time.Duration    // in place of round; 0: that
 }
 
 // time gives the time now.
@@ -53,37 +53,25 @@ func Hold(h *Held, file *os.File) *Held {
 	return h
 }
 
-// awayFor is how long the socket stays open with no program that runs the door. Who posts to it then waits in vain, and
-// a closed port tells the harness at once that nobody checks the call (DEC-3b).
-const awayFor = time.Second
-
 // Start starts a program of the hub (hub.Procs). The one that runs the door gets the socket.
 func (h *Held) Start(program string, args []string, env map[string]string, exited func(code int, text string)) (sio.Proc, error) {
 	if !h.Runs(env) {
 		return h.Modules(nil).Start(program, args, env, exited)
 	}
 	f, n := h.open()
-	free := func() {
-		<-clock.Real{}.After(awayFor)
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		if h.starts == n {
-			h.unlook()
-			h.socket.Free()
-		}
-	}
 	s := &served{from: h.time()}
 	p, err := h.Modules(f).Start(program, args, env, func(code int, text string) {
-		go free()
 		h.mu.Lock()
 		if s.hung {
 			text = "it took no call for a second, so SE ended it"
 		}
+		if h.serves == s {
+			h.serves = nil
+		}
 		h.mu.Unlock()
 		exited(code, text)
 	})
-	if err != nil { // no process ends, so nothing else would free it
-		go free()
+	if err != nil {
 		return p, err
 	}
 	h.mu.Lock()
@@ -94,14 +82,17 @@ func (h *Held) Start(program string, args []string, env map[string]string, exite
 	return p, nil
 }
 
-// stuck ends the program that runs the door, which takes no caller: the hub starts it again, and the callers wait in the socket.
-func (h *Held) stuck() {
+// wait does what a caller needs that waited for rounds in a row. A program that served and takes nobody has hung: it ends, and the hub
+// starts it again. A caller that nobody takes in its time gets a word: the port stays open as long as the hub lives.
+func (h *Held) wait(rounds int) (answered bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if s := h.serves; s != nil && s.proc != nil && !s.hung && (s.took || h.time().Sub(s.from) >= settled) {
+	s := h.serves
+	if rounds >= hungAt && s != nil && s.proc != nil && !s.hung && (s.took || h.time().Sub(s.from) >= settled) {
 		s.hung = true
 		s.proc.Kill()
 	}
+	return rounds >= wordAt && h.socket.File != nil && sayNobody(h.socket.File) == nil
 }
 
 // took notes that the program that runs the door takes callers.
@@ -116,7 +107,7 @@ func (h *Held) took() {
 // look watches the queue of the socket, from the first program that serves it on (h.mu held).
 func (h *Held) look() {
 	if h.watch == nil && h.socket.File != nil {
-		h.watch, _ = watchQueue(h.socket.File, cmp.Or(h.after, hungAfter), h.stuck, h.took) // where the system does not say it, a hang shows by the calls that pass
+		h.watch, _ = watchQueue(h.socket.File, cmp.Or(h.after, round), h.wait, h.took) // where the system does not say it, a hang shows by the calls that pass
 	}
 }
 
@@ -153,6 +144,6 @@ func (h *Held) Take() *os.File {
 	h.unlook()
 	f := h.socket.File
 	h.socket.File = nil
-	h.starts++ // no program that ended frees it any more
+	h.starts++ // the program that runs serves the socket of the next hub
 	return f
 }

@@ -379,9 +379,10 @@ func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
 		kill(t, last)
 	}
 	r.until("se status counts it", 5*time.Second, func() bool { return strings.Contains(r.run("status"), " C 1") })
-	// The door is down with it (MOD1.12). Its port is closed, so a hook ends at once: it does not wait for nobody (DEC-3b).
-	port, _ := strconv.Atoi(strings.TrimSuffix(r.url[strings.LastIndex(r.url, ":")+1:], "/hook/claude"))
-	r.until("the port of the door is closed", 5*time.Second, func() bool { return !localdoor.Answers(port) })
+	// The door is down with it (MOD1.12). The hub holds its port, and a call hears that nobody checked it.
+	if got := r.forced(r.proj); !strings.Contains(got, "not checked") {
+		t.Errorf("a call with no module host: %q; want a word that nobody checked it", got)
+	}
 }
 
 // The parts of the module host answer again after its process ended.
