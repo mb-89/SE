@@ -9,7 +9,7 @@
 # proof: the proofs of a person (F64, DEC-U22) that the instance puts on a request it sends for a reserved act.
 outside:
   harness: {what: 'the agent harness: ACP, hooks, its headless command line (a process), MCP, its artifact tools'}
-  obs: {what: 'obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)'}
+  obs: {what: 'obs, obs-html and obs-html-style-generic (DEP6)'}
   browser: {what: 'the browser and its File System Access'}
   terminal: {what: 'the terminal: arguments, output, exit code, the y/N prompt'}
   editor: {what: 'the editor, through SE''s language server (8b)'}

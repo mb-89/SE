@@ -63,8 +63,8 @@ title: "Pages"
 io: ["obs", "browser"]
 proof: ["page button"]
 outside:
-  obs: {what: "obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)"}
-  browser: {what: "the browser and its File System Access"}
+  obs: {what: "obs, obs-html and obs-html-style-generic (DEP6)"}
+  browser: {what: "the browser and its File System Access", nodoor: "SE starts no browser; a page saves itself"}
 ports:
   settings: {port: in settings, name: settings/effective}
   items: {port: in item, name: items/changed}
