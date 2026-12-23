@@ -39,9 +39,10 @@ const (
 
 // Ask is what one retro is asked for.
 type Ask struct {
-	Overhaul bool     // the person or the agent asks for an overhaul now
-	Rules    []string // the ids of the rules the person may switch off
-	Live     LiveAsk  // for the live tests of an overhaul
+	Overhaul bool      // the person or the agent asks for an overhaul now
+	Rules    []string  // the ids of the rules the person may switch off
+	Commands []Command // the commands that the project can drop
+	Live     LiveAsk   // for the live tests of an overhaul
 }
 
 // Retro is the answer of one retro: its report and what the caller tells the person.
@@ -227,6 +228,10 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the commits", Why: err.Error(), Remedy: "make a first commit"})
 	}
 	r.Commits = len(log)
+	r.Redone = slices.DeleteFunc(retro.RedoneIn(changes(log)), func(d retro.Redone) bool {
+		b, err := x.Files.Read(d.File)
+		return err != nil || retro.Generated(b) // nobody settles a file that is gone, or that a program writes
+	})
 	if ids := elsewhere(log, chats); len(ids) > 0 {
 		r.Missing = append(r.Missing, retro.Missing{What: "the logs of " + count(len(ids), "session", "sessions") + " that the commits name: " + strings.Join(ids, ", "),
 			Why: "no log read here names them: they ran on other machines or in the cloud", Remedy: "run se retro there before the session ends"})
@@ -580,6 +585,11 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
+	unused, early := idle(x, ask.Commands, now)
+	r.Unused = unused
+	if early > 0 {
+		not("whether somebody uses "+count(early, "command", "commands"), fmt.Sprintf("the operation log names their runs, or the project has them, for less than %d days", idleDays), "the next overhaul after that time")
+	}
 	not("the speed of SE and of the agent", "a measurement of time costs tokens, and it is the benchmark's", "se bench")
 	not("the full test suite", "an overhaul runs only the live tests", "se test --all")
 	not("the guidance that nobody loads", "SE keeps only the newest step of a session", "read the guidance of the steps by hand")
@@ -677,7 +687,7 @@ func changes(log []sio.Commit) []retro.Change {
 	var out []retro.Change
 	for _, c := range log {
 		subject, _, _ := strings.Cut(c.Message, "\n")
-		out = append(out, retro.Change{ID: c.ID, Subject: subject, Files: c.Files})
+		out = append(out, retro.Change{ID: c.ID, Subject: subject, Files: c.Files, Texts: c.Texts})
 	}
 	return out
 }

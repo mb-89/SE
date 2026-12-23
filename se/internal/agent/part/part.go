@@ -24,6 +24,8 @@ type Commands struct {
 	// Prompt gives the text that SE adds to a prompt of the person in the chat; false: none. open gives the I/O modules of
 	// the project.
 	Prompt func(open func() sio.IO, chat, prompt string) (string, bool)
+	// Used writes into the op log that the command name came in from source.
+	Used func(x sio.IO, source, name string)
 	// Foreign gives the judge of a call from a folder of no SE project.
 	Foreign func(x sio.IO) func(a *msg.Action) *msg.Verdict
 	// ReleaseDue gives, for one workspace, the question whether a release is due there (F7.e). It keeps what it read.

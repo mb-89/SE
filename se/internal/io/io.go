@@ -119,7 +119,11 @@ type Commit struct {
 	Message  string
 	Trailers Trailers
 	Files    []string
+	Texts    map[string]Text // of LogSince: what the commit did to the text of each file
 }
+
+// Text names the text that a file had before a commit and has after it, by an ID that two equal texts share; "" is no file.
+type Text struct{ Was, Is string }
 
 // Join is a commit that joins its parents. Bases are the newest commits that its parents have in common; none for histories that
 // never met. Cut are the commits at which this clone cuts the history between the parents and Bases (a shallow clone): with any,

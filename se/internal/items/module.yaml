@@ -6,6 +6,7 @@ short: itm # the prefix of all that the module registers
 commands:
   - name: requirements
     purpose: list the requirements that a filter matches, by value, kind or phase
+    by-hand: {free: "it only reads"}
     replaces: ["search the requirement files yourself"]
     help: 'Reads the pages with the template requirement. The filter is the one of se status and the cockpit. The value stands in the field traces, the kind in kind, the phase in phases. An example is se requirements "kind: quality phases: 5a traces: Efficiency". Without a filter it lists all.'
     places:

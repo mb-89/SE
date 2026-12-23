@@ -363,6 +363,20 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err != nil || len(l) == 0 || l[0].ID != id || !slices.Equal(l[0].Files, []string{"a.md"}) {
 			t.Fatalf("since an hour before: %+v %v", l, err)
 		}
+		r.write("a.md", "b\n")
+		_, _ = r.g.Commit("three", nil, []string{"a.md"})
+		r.write("a.md", "a\n")
+		if _, err := r.g.Commit("back", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		l, err = r.g.LogSince("HEAD", date.Add(-time.Hour))
+		if err != nil || len(l) < 3 {
+			t.Fatalf("after two more commits: %+v %v", l, err)
+		}
+		two, three, back := l[2].Texts["a.md"], l[1].Texts["a.md"], l[0].Texts["a.md"]
+		if two.Was != "" || two.Is == "" || three.Was != two.Is || three.Is == two.Is || back.Was != three.Is || back.Is != two.Is {
+			t.Fatalf("the texts of a.md: %v, %v, %v; want one ID for each text", two, three, back)
+		}
 		if l, err = r.g.LogSince("HEAD", date.Add(time.Hour)); err != nil || len(l) != 0 {
 			t.Fatalf("since an hour after: %+v %v; want none", l, err)
 		}
