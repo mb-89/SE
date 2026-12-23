@@ -322,13 +322,11 @@ func merge(p string, old []byte, source, template string, fields map[string]any,
 	}
 	head := f.Head
 	doc := &yaml.Node{Kind: yaml.DocumentNode}
-	if strings.TrimSpace(head) != "" {
-		if err := yaml.Unmarshal([]byte(head), doc); err != nil || len(doc.Content) != 1 ||
-			doc.Content[0].Kind != yaml.MappingNode {
-			return nil, refuse(errid.ItemsFrontMatter, "the front matter of "+p+" is no YAML map", "a put changes an item it can read",
-				"fix the front matter of "+p+", then put again")
-		}
-	} else {
+	if err := yaml.Unmarshal([]byte(head), doc); err != nil || len(doc.Content) > 0 && doc.Content[0].Kind != yaml.MappingNode {
+		return nil, refuse(errid.ItemsFrontMatter, "the front matter of "+p+" is no YAML map", "a put changes an item it can read",
+			"fix the front matter of "+p+", then put again")
+	}
+	if len(doc.Content) == 0 {
 		doc.Content = []*yaml.Node{{Kind: yaml.MappingNode}}
 	}
 	m := doc.Content[0]
@@ -356,7 +354,9 @@ func merge(p string, old []byte, source, template string, fields map[string]any,
 	if err != nil {
 		return nil, err
 	}
-	f.Head = string(h)
+	if f.Head = string(h); head == "" { // it has no line end to go by
+		f.Head = keep.Like(f.Open, f.Head)
+	}
 	if text, given := body.(string); hasBody && given && text != keep.LF(f.Body) {
 		if text != "" && !strings.HasSuffix(text, "\n") {
 			text += "\n"
