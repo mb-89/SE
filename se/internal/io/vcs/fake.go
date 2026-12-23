@@ -117,6 +117,15 @@ func (f *Fake) machine(tree *files.Fake, branch string) *Fake {
 	return g
 }
 
+// Beside gives the port of another folder on this machine, whose files are tree: no repository yet, and the same remotes can be
+// reached.
+func (f *Fake) Beside(tree *files.Fake) *Fake {
+	defer f.lock()()
+	g := f.machine(tree, "main")
+	g.repo, g.bares = false, f.bares
+	return g
+}
+
 // NoIdentity makes the fake a Git with no identity, as on a host where Git was just installed (CR-13 #846). The
 // fake starts with the identity of the real suite (SE Test): a test machine has one.
 func (f *Fake) NoIdentity() {

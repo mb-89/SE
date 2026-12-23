@@ -35,6 +35,7 @@ import (
 	"se/internal/log"
 	"se/internal/mcp"
 	"se/internal/module"
+	"se/internal/release"
 	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/tools"
@@ -146,7 +147,11 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Dir:      dir,
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env, opened, static, mem, until) },
-		Copy:     copyDir,
+		Folder: func(d string) sio.Files {
+			return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: release.Owner}}, Clock: clock.Real{}}
+		},
+		Repository: func(d string) sio.VersionControl { return &vcs.Real{Dir: d} },
+		Copy:       copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
 		Hub:     &fresh{Hub: h, clock: clock.Real{}},

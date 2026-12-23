@@ -216,6 +216,12 @@ errors:
     remedy: take it out, or write a neutral example such as user or example.org
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: vc-036
+    name: private.unread
+    description: SE cannot read what goes to a host that everybody can read, so it stops it.
+    remedy: do what the line says, then send it again
+    level: error
+    fixed: SE cannot read what it needs
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Version control"

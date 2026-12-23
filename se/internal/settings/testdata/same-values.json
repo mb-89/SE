@@ -224,10 +224,38 @@
   "Why": ""
  },
  {
+  "Key": "release.artifacts",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "release.branch",
   "Value": "next",
   "Source": "session",
   "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "release.build",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "release.pages",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "release.places",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
   "Why": ""
  },
  {

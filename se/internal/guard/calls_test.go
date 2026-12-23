@@ -804,7 +804,7 @@ func TestGuardPushTag(t *testing.T) {
 	} {
 		for _, lvl := range []string{"block", "warn"} {
 			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-			_ = tree.Seed("se.yaml", []byte(level("process", "git.push-release", lvl, "git.force-push", "off", "git.dev-branch", "off", "shell.nested", "off")))
+			_ = tree.Seed("se.yaml", []byte(level("process", "git.push-release", lvl, "private.send", "off", "git.force-push", "off", "git.dev-branch", "off", "shell.nested", "off")))
 			g := vcs.NewFake(tree)
 			g.Init("main")
 			if _, err := g.CommitAll("first", true); err != nil {

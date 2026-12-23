@@ -359,7 +359,7 @@
       - internal/testkit
       - tests
     commands:
-      - help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
+      - help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags. When release.places names a place, it builds the files and the pages first, and sends them there after the tag.
         name: release
         needs_agent: true
         places:
@@ -977,13 +977,37 @@
         level: error
         name: datalang.stale
         remedy: take the row off
+      - description: A place in the setting release.places cannot take the release. Nothing was released.
+        fixed: the command stopped here, and nothing after it ran
+        id: chk-100
+        level: error
+        name: land.publish.place
+        remedy: correct the setting release.places, or make the place answer, then run se release again
+      - description: The build of the release failed, or it did not make what the project declares. Nothing was released.
+        fixed: the command stopped here, and nothing after it ran
+        id: chk-101
+        level: error
+        name: land.publish.build
+        remedy: do what the line says, then run se release again
     help:
       - kind: command
-        text: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
+        text: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags. When release.places names a place, it builds the files and the pages first, and sends them there after the tag.
         topic: release
       - kind: parameter
         text: the branch se release merges the default branch into; only the project's value counts, never a chat's
         topic: release.branch
+      - kind: parameter
+        text: the command that makes the files and the pages of a release, such as npm run build; se release runs it only when release.places names a place; only the project's value counts
+        topic: release.build
+      - kind: parameter
+        text: the folder with the finished files of a release, such as dist; empty for none; only the project's value counts
+        topic: release.artifacts
+      - kind: parameter
+        text: the folder with the documentation pages, such as site; empty for none; only the project's value counts
+        topic: release.pages
+      - kind: parameter
+        text: where se release sends the files and the pages after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads; empty for nowhere; only the project's value counts
+        topic: release.places
       - kind: parameter
         text: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
         topic: checks.background
@@ -1536,6 +1560,16 @@
         topic: chk-099
         was:
           - datalang.stale
+      - kind: error
+        text: 'A place in the setting release.places cannot take the release. Nothing was released. Remedy: correct the setting release.places, or make the place answer, then run se release again.'
+        topic: chk-100
+        was:
+          - land.publish.place
+      - kind: error
+        text: 'The build of the release failed, or it did not make what the project declares. Nothing was released. Remedy: do what the line says, then run se release again.'
+        topic: chk-101
+        was:
+          - land.publish.build
       - kind: term
         see:
           - cfg get
@@ -1574,6 +1608,18 @@
       - help: the branch se release merges the default branch into; only the project's value counts, never a chat's
         key: release.branch
         schema: string | *"release"
+      - help: the command that makes the files and the pages of a release, such as npm run build; se release runs it only when release.places names a place; only the project's value counts
+        key: release.build
+        schema: string | *""
+      - help: the folder with the finished files of a release, such as dist; empty for none; only the project's value counts
+        key: release.artifacts
+        schema: string | *""
+      - help: the folder with the documentation pages, such as site; empty for none; only the project's value counts
+        key: release.pages
+        schema: string | *""
+      - help: where se release sends the files and the pages after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads; empty for nowhere; only the project's value counts
+        key: release.places
+        schema: string | *""
       - help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
         key: checks.background
         schema: '"off" | *"on"'
@@ -1716,7 +1762,7 @@
         remedy: copy the file into the repository, or leave it where it is
     short: chk
     title: Checks
-  hash: 4f9d88532ed6
+  hash: 48405766e54f
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -6563,6 +6609,12 @@
         level: error
         name: private.send
         remedy: take it out, or write a neutral example such as user or example.org
+      - description: SE cannot read what goes to a host that everybody can read, so it stops it.
+        fixed: SE cannot read what it needs
+        id: vc-036
+        level: error
+        name: private.unread
+        remedy: do what the line says, then send it again
     help:
       - kind: command
         text: Gives new IDs such as REQ-7K3MQ, unique on this machine and its branches, with no network. se id REQ 3 gives three. A new prefix needs --for, what it names; SE adds it to se.yaml. Take an ID here for every new item; an ID made by hand shows as a finding.
@@ -6748,6 +6800,11 @@
         topic: vc-035
         was:
           - private.send
+      - kind: error
+        text: 'SE cannot read what goes to a host that everybody can read, so it stops it. Remedy: do what the line says, then send it again.'
+        topic: vc-036
+        was:
+          - private.unread
     io:
       - vcs
       - forge
@@ -6788,7 +6845,7 @@
     sentinel: []
     short: vc
     title: Version control
-  hash: eb868eab68de
+  hash: 3ad581899a2a
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item
