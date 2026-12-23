@@ -86,6 +86,7 @@ jobs:
           paths: >-
             ${{ steps.packages.outputs.paths }} se/internal/testkit/real
             .github/workflows/check.yml .github/actions/leg
+            RUNME.cmd se.yaml .gitattributes
       - id: systems
         run: |
           case "${{ steps.leg.outputs.run }}" in

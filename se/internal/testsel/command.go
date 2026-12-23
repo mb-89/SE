@@ -8,6 +8,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/state"
+	wstate "se/internal/work/state"
 )
 
 // The test command of the project (tests.command): the line that a person of the project types to run its tests, in any
@@ -21,39 +22,63 @@ const (
 	commandOutput = resultsDir + "command.output.txt" // what it printed when it failed last
 )
 
-// Command gives the test command that the project declares; "" for none.
+// Command gives the test command that the project declares: the setting, else the line "Test command:" that a step of the
+// process names, once the code of that step is there. "" for none.
 func Command(x sio.IO) string {
 	v, _ := state.Read(x, state.Schema{commandKey: ""}, "").Get(commandKey)
-	if v.Value == nil {
+	if v.Value != nil {
+		if c := strings.TrimSpace(fmt.Sprint(v.Value)); c != "" {
+			return c
+		}
+	}
+	if x.Files == nil || state.Mode(x) != "SE" {
 		return ""
 	}
-	return strings.TrimSpace(fmt.Sprint(v.Value))
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil { // se state says why
+		return ""
+	}
+	for _, s := range model {
+		want, command, err := wstate.TestCommand(s.Holds, x.Files)
+		if err != nil || want != "pass" || command == "" {
+			continue
+		}
+		for _, h := range s.Holds {
+			if text, err := wstate.Text(x.Files, h.In); h.In != "" && err == nil && strings.TrimSpace(text) != "" {
+				return command
+			}
+		}
+	}
+	return ""
 }
 
 // RunCommand runs the test command of the project on the files as they are now, and answers why they are not green: nil
-// for a pass. It runs nothing when the command passed on the same code before: a page of prose is no code.
-func RunCommand(x sio.IO, command string) (ran bool, no *cli.Note, err error) {
-	code, err := codeHash(x)
-	if err != nil {
-		return false, nil, err
+// for a pass. It runs nothing when the command passed on the same code before: a page of prose is no code. code is the hash of
+// the code before the command ran (Code).
+func RunCommand(x sio.IO, command string) (ran bool, code string, no *cli.Note, err error) {
+	if code, err = Code(x); err != nil {
+		return false, "", nil, err
 	}
 	key := greenKey(code, command)
 	if was, err := x.Files.Read(commandGreen); err == nil && slices.Equal(was, key) {
-		return false, nil, nil
+		return false, code, nil, nil
 	}
 	r, why := InShell(x, command)
 	if why != "" {
-		return true, &cli.Note{Cause: "the project's tests cannot run: " + command + ": " + why,
+		return true, code, &cli.Note{Cause: "the project's tests cannot run: " + command + ": " + why,
 			Remedy: "install what the command needs, or correct it: " + SetCommand}, nil
 	}
 	if r.Exit != 0 {
 		if err := x.Files.Write(commandOutput, []byte(r.Stdout+r.Stderr), owner); err != nil {
-			return true, nil, err
+			return true, code, nil, err
 		}
-		return true, &cli.Note{Cause: fmt.Sprintf("the project's tests fail: %s ended with exit %d: %s", command, r.Exit, LastLine(r.Stdout+"\n"+r.Stderr)),
+		return true, code, &cli.Note{Cause: fmt.Sprintf("the project's tests fail: %s ended with exit %d: %s", command, r.Exit, LastLine(r.Stdout+"\n"+r.Stderr)),
 			Remedy: "read " + commandOutput + ", make the tests pass"}, nil
 	}
-	return true, nil, x.Files.Write(commandGreen, key, owner)
+	if now, err := Code(x); err != nil || now != code { // it passed on code that is not here any more
+		return true, code, nil, err
+	}
+	return true, code, nil, x.Files.Write(commandGreen, key, owner)
 }
 
 // InShell runs a command that the project declares, as a person types it. why says why it cannot run at all, "" when it ran. It
@@ -78,30 +103,33 @@ func covered(command string, o Outcome) bool {
 	return slices.Contains(bare, command) && o.Passed > 0 && o.Failed == 0 && len(o.OverTime) == 0 && o.silent() == ""
 }
 
-// everyTest runs the test command after a run of every test, so that the push of the same code need not run it again.
+// everyTest runs the test command after a run of every test, so that the push of the same code need not run it again. Its pass
+// is the pass of the tests that SE has no runner for.
 func everyTest(x sio.IO, o Outcome) (line string, no *cli.Note, err error) {
 	command := Command(x)
 	if command == "" || state.Mode(x) != "SE" {
 		return "", nil, nil
 	}
 	if covered(command, o) {
-		code, err := codeHash(x)
+		code, err := Code(x)
 		if err == nil {
 			err = x.Files.Write(commandGreen, greenKey(code, command), owner)
 		}
 		return "", nil, err
 	}
-	if _, no, err = RunCommand(x, command); no != nil || err != nil {
+	_, code, no, err := RunCommand(x, command)
+	if no != nil || err != nil {
 		return "", no, err
 	}
-	return "the project's tests pass: " + command, nil, nil
+	no, err = AllPass(x, code)
+	return "the project's tests pass: " + command, no, err
 }
 
 // greenKey is what commandGreen holds.
 func greenKey(code, command string) []byte { return []byte(code + " " + command + "\n") }
 
 // SetCommand is the command with which a person declares it.
-const SetCommand = `se config set tests.command "<command>" --project --reason "<why>"`
+const SetCommand = `se cfg set tests.command "<command>" --project --why "<why>"`
 
 // Unproven says why a changed code file has no test run behind it: a tool that did not run, a language that SE has no runner
 // for, or no test at all; the project declares no command that would stand for them. "" when the tests ran, or no code

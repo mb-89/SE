@@ -98,19 +98,30 @@ func TestOpenNotesBlockTheGate(t *testing.T) {
 	ends(t, x, "", "gate-5", "gate-5: ready for the person, as an issue")
 }
 
-// The notes of a second preparation, after a failed gate, join the report; the settled ones stay in it.
+// The notes of a second preparation, after a failed gate, join the report; the settled ones stay in it, and so does each text of a
+// person, byte for byte.
 func TestASecondPreparationKeepsTheFirstNotes(t *testing.T) {
 	open := map[string]string{}
 	x, write := gates(t, open, true)
 	write("ch5/a/a.md", "the text of the chapter")
 	ends(t, x, "", "5.1", "committed")
 	const report, settledOne = "docs/gates/notes-5.2.md", "disposition: applied\nreason: it is in"
+	mine := ""
 	for i, id := range []string{"n-1", "n-2"} {
 		open[id] = "a word"
 		write("ch5/gate-prep/p.md", "handed over, time "+string(rune('1'+i)))
 		refuses(t, x, "", "5.2", "1 note open before gate-5: "+id+": a word")
 		b, _ := x.Files.Read(report)
-		write(report, strings.Replace(string(b), "## "+id+"\n\ndisposition:", "## "+id+"\n\n"+settledOne, 1))
+		if i == 1 && string(b) != strings.Replace(strings.Replace(mine, "- n-1\n", "- n-1\n    - n-2\n", 1), "\n## Open points", "\n## n-2\n\ndisposition:\n\n## Open points", 1) {
+			t.Errorf("the second draft changed the text of the person:\n%s\nit was\n%s", b, mine)
+		}
+		filled := strings.Replace(string(b), "## "+id+"\n\ndisposition:", "## "+id+"\n\n"+settledOne, 1)
+		if i == 0 {
+			filled = strings.Replace(filled, "---\n", "---\n# asked for\nmine: a key\n", 1)
+			filled = strings.Replace(filled, "\nGive each", "\nWords above.  \n\n\nGive each", 1) + "\n## Open points\n\nWords below.\n"
+			mine = filled
+		}
+		write(report, filled)
 		ends(t, x, "", "5.2", "1 note settled")
 	}
 	if b, _ := x.Files.Read(report); strings.Count(string(b), settledOne) != 2 {

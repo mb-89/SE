@@ -1,6 +1,7 @@
 package state
 
 import (
+	"bytes"
 	"errors"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/process"
 )
 
@@ -103,28 +105,46 @@ func decide(x sio.IO, s Step, with Ending) (p string, undo func(), err error) {
 	if len(said) == 0 {
 		by, said = "terminal", []Decision{{What: "the output of the step", Words: "se " + s.ID}}
 	}
-	text := string(was)
-	if text == "" {
-		text = decidedHead
-	}
 	at := x.Clock.Now().UTC().Format(time.RFC3339)
+	var rows []string
 	for _, d := range said {
 		row := []string{d.What, d.Words, by, at}
 		for i, c := range row {
 			row[i] = strings.ReplaceAll(strings.Join(strings.Fields(c), " "), "|", `\|`)
 		}
-		text = strings.TrimRight(text, "\n") + "\n" + decidedRow + strings.Join(row, " | ") + " |\n"
+		rows = append(rows, decidedRow+strings.Join(row, " | ")+" |")
 	}
-	if err := x.Files.Write(p, []byte(text), process.ModuleName); err != nil {
+	now := withRows(was, rows)
+	if err := keep.Replace(x.Files, p, process.ModuleName, was, now); err != nil {
 		return "", undo, err
 	}
-	return p, func() {
-		if was == nil {
+	return p, func() { // where another hand wrote since then, its text stays
+		if was != nil {
+			_ = keep.Replace(x.Files, p, process.ModuleName, now, was)
+		} else if is, err := x.Files.Read(p); err == nil && bytes.Equal(is, now) {
 			_ = x.Files.Remove(p, process.ModuleName)
-			return
 		}
-		_ = x.Files.Write(p, was, process.ModuleName)
 	}, nil
+}
+
+// withRows gives the page of the decisions with the rows behind the last one of its table. What a person wrote around it stays.
+func withRows(page []byte, rows []string) []byte {
+	text := string(page)
+	if text == "" {
+		text = decidedHead
+	}
+	eol := keep.EOL(text)
+	lines := strings.SplitAfter(text, "\n")
+	at := slices.IndexFunc(lines, func(l string) bool { return strings.HasSuffix(strings.TrimRight(l, "\r\n"), "| --- |") })
+	if at < 0 { // the person took the table out
+		lines, at = append(lines, eol, keep.Like(text, decidedHead)), len(lines)+1
+	}
+	for at++; at < len(lines) && strings.HasPrefix(lines[at], "|"); at++ {
+	}
+	if !strings.HasSuffix(lines[at-1], "\n") {
+		lines[at-1] += eol
+	}
+	return []byte(strings.Join(lines[:at], "") + strings.Join(rows, eol) + eol + strings.Join(lines[at:], ""))
 }
 
 // Said reads the pairs --decided "<what>" --yes "<their words>"; false for any other form.
