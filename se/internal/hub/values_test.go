@@ -636,10 +636,10 @@ func standingURL(m Machine) string {
 	return st.URL
 }
 
-func TestValuesFake(t *testing.T) {
+func TestValuesLocal(t *testing.T) {
 	newMachine := func(t *testing.T) machine {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-		return machine{m: f, c: f.clock, kill: f.Kill}
+		f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.Clock, kill: f.Kill}
 	}
 	valueSuite(t, newMachine)
 	restartSuite(t, newMachine, func(machine) string { return "" })

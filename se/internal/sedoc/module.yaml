@@ -228,6 +228,11 @@ errors:
     remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: doc-120
+    name: doc.rule
+    description: Each field of the document is right, but two of them do not fit together.
+    remedy: change the fields that the finding names, so that its rule holds
+    level: error
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"
@@ -243,6 +248,7 @@ ports:
   get: {port: answer request answer, name: doc/get}
   render: {port: answer request answer, name: doc/render}
   trust: {port: answer request answer, name: doc/trust}
+  move: {port: answer request answer, name: doc/move}
   vc-read: {port: call request item, name: vc/read}
 
 # The paths the module owns (MOD1.5): the kept versions of the templates of the project's documents (PS2.3). Git holds them.

@@ -14,7 +14,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // tape is the files port of a test: the rules of the real one (files.Fake) and the writes in their order.
@@ -36,7 +36,7 @@ func newTape() *tape {
 }
 
 // feed refreshes once on h and gives the feed that was written.
-func feed(t *testing.T, h *fakehub.Hub) (Feed, error) {
+func feed(t *testing.T, h *hubkit.Hub) (Feed, error) {
 	t.Helper()
 	fs := newTape()
 	_, err := Refresh(h.Hub(), fs, refreshAt, Notes{})
@@ -58,7 +58,7 @@ func state(values map[string]any) *msg.State {
 // T1 (contract work/state, "Reads example 'se status'"): the example gives the counts, the step words and SE's
 // version.
 func TestFeedFromExample(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.Given("work/state", "state/se-status.yaml") // project brake-test-rig, step 6.3, Q0 N2 S0 I1 W1 E0 C0
 	f, err := feed(t, h)
 	if err != nil {
@@ -72,7 +72,7 @@ func TestFeedFromExample(t *testing.T) {
 
 // A critical finding counts when the writer of work/state has not counted it: the finding can be about that writer.
 func TestACriticalFindingCountsAtOnce(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.Given("work/state", "state/se-status.yaml") // C 0
 	h.GivenMessages("findings/hub", &msg.Finding{ID: "hub-003@modules", Rule: "hub-003", Severity: "critical",
 		Cause: "the parts of modules do not answer now", Expectation: "each part of SE serves", Remedy: "wait a minute",
@@ -85,7 +85,7 @@ func TestACriticalFindingCountsAtOnce(t *testing.T) {
 // T2 (contract work/state, "Reads the default"): no writer answers; every count is not known, so none is in the
 // feed (the band shows ??), and nothing fails.
 func TestDefaultNotProvided(t *testing.T) {
-	f, err := feed(t, fakehub.New(t, Instance))
+	f, err := feed(t, hubkit.New(t, Instance))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestInstallRecord(t *testing.T) {
 // T8 (T9 of the design): two writes of work/state, each followed by a refresh, give two writes of the feed, in
 // order, each with its counts. No clock.
 func TestWriterFollowsState(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	fs := newTape()
 	for _, q := range []int{1, 2} {
 		h.GivenMessages("work/state", state(map[string]any{"Q": q}))
@@ -226,7 +226,7 @@ var refreshAt = time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 // AB5.4: the feed names the local door, and it is written when it is another one than the file holds: not while time
 // goes by, and again when somebody took it away.
 func TestRefreshWritesOnlyAChange(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.GivenMessages("work/state", state(map[string]any{"Q": 1}))
 	fs, at, n := newTape(), refreshAt, Notes{Door: 27190}
 	for _, c := range []struct {
@@ -265,7 +265,7 @@ func TestNoIteration(t *testing.T) {
 // AB5.7 T2: the band's notes. A due retro adds
 // "; retro due" to the state text, and nothing in a foreign project.
 func TestRetroDueOnTheBand(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	fs := newTape()
 	h.GivenMessages("work/state", state(map[string]any{"Q": 1, "step": "3.2"}))
 	if err := (&Writer{Files: fs, Clock: fixed{refreshAt}, Notes: func() Notes { return Notes{RetroDue: true} }}).Refresh(h.Hub()); err != nil {
@@ -293,7 +293,7 @@ func (f fixed) Now() time.Time { return f.t }
 // The band shows one sign when the counts of the findings are not whole.
 func TestPartOnTheBand(t *testing.T) {
 	for want, vs := range map[bool]map[string]any{true: {"W": 3, "part": "2 rules not checked"}, false: {"W": 3}} {
-		h := fakehub.New(t, Instance)
+		h := hubkit.New(t, Instance)
 		h.GivenMessages("work/state", &msg.State{Kind: "status", Values: vs})
 		if f, err := feed(t, h); err != nil || f.Part != want {
 			t.Errorf("%v: part %v %v; want %v", vs, f.Part, err, want)
@@ -304,7 +304,7 @@ func TestPartOnTheBand(t *testing.T) {
 // The band says how old Q is from one hour on.
 func TestAnOldQueueOnTheBand(t *testing.T) {
 	for age, want := range map[time.Duration]string{50 * time.Minute: "3.2", 3 * time.Hour: "3.2; Q is 3 h old"} {
-		h := fakehub.New(t, Instance)
+		h := hubkit.New(t, Instance)
 		h.GivenMessages("work/state", state(map[string]any{"Q": 2, "step": "3.2", "queued": refreshAt.Add(-age).UTC().Format(time.RFC3339)}))
 		if f, err := feed(t, h); err != nil || f.Step != want {
 			t.Errorf("%s old: %q, %v; want %q", age, f.Step, err, want)

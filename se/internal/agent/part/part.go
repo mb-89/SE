@@ -39,9 +39,9 @@ func Run(c Commands, socket *localdoor.Socket) module.Part {
 		x := world.Installation(h.Env)
 		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
-		band(h, socket.Port, above)
 		h.Last(func() (func(), error) {
 			stop, err := c.openDoor(h, socket, above)
+			band(h, socket.Port, above) // after the door: the feed names the one that opened
 			return func() { stop(); socket.Free() }, err // the hub holds the socket; one that this part opened itself is free then
 		})
 		return func() {}, nil

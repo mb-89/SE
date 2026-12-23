@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/nats-io/nats.go/jetstream"
 
@@ -132,6 +133,7 @@ type watcher struct {
 	queue  []jetstream.KeyValueEntry
 	more   chan struct{} // holds a word when the queue got an entry or the watch ended
 	closed bool
+	done   atomic.Uint64 // the revision that the function came back from last, or that the key had at the start
 }
 
 func newWatcher() *watcher { return &watcher{more: make(chan struct{}, 1)} }
@@ -185,6 +187,7 @@ func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
 		b.watches.drop(key, w)
 		return nil, err
 	}
+	w.done.Store(start)
 	go func() {
 		for {
 			es, ok := w.take()
@@ -195,6 +198,7 @@ func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
 				if fresh(start, e.Revision(), e.Operation() == jetstream.KeyValuePut) {
 					fn(e.Value())
 				}
+				w.done.Store(e.Revision())
 			}
 		}
 	}()

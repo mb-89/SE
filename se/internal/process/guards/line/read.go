@@ -44,6 +44,9 @@ type Reading struct {
 	made     []string // the tags that the line made, for the pushes after it
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
+	// there says whether a path, as targets are given, is a folder now; nil: each is
+	there func(t string) bool
+	news  []string // the folders that the line makes
 }
 
 // Written reads a write of the file t by a tool that writes one file, against the entries paths.
@@ -117,9 +120,10 @@ func hasBranch(g sio.VersionControl, b string) bool {
 }
 
 // Read reads a shell line against the entries paths and commands, each simple command with the variables set before
-// it in the line and the known environment env; rel places a path in the repository.
-func Read(line string, env map[string]string, rel func(string) (string, bool), paths, commands []Entry) Reading {
-	rd := Reading{rel: rel, paths: paths, commands: commands}
+// it in the line and the known environment env; rel places a path in the repository, and there says whether one is a
+// folder now (nil: each is).
+func Read(line string, env map[string]string, rel func(string) (string, bool), there func(string) bool, paths, commands []Entry) Reading {
+	rd := Reading{rel: rel, there: there, paths: paths, commands: commands}
 	vars := maps.Clone(env)
 	if vars == nil {
 		vars = map[string]string{}
@@ -127,13 +131,13 @@ func Read(line string, env map[string]string, rel func(string) (string, bool), p
 	if h := sio.HomeOn("", vars); h != "" { // bash sets HOME where the daemon's environment has none
 		vars["HOME"] = h
 	}
-	rd.line(line, vars, "", 0)
+	rd.line(line, vars, "", fall{}, 0)
 	return rd
 }
 
 // line reads a shell line into rd. dir is the folder the line runs in, relative to the call's folder ("" for that
-// folder, unknownDir after a cd the guard cannot follow); depth counts the shells (-c), evals and substitutions around it.
-func (rd *Reading) line(line string, vars map[string]string, dir string, depth int) {
+// folder, unknownDir after a cd the guard cannot follow), fell where else; depth counts the shells (-c), evals and substitutions around it.
+func (rd *Reading) line(line string, vars map[string]string, dir string, fell fall, depth int) {
 	cmds, err := shell.Split(line)
 	if err != nil {
 		return
@@ -145,23 +149,33 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 	type frame struct {
 		dir  string
 		vars map[string]string
+		fell fall
 	}
-	var left []string     // the folders that pushd left
-	var subshells []frame // the folder and the variables before each open subshell: they come back at its end
+	op, strict, tested := "", false, false // strict: set -e, so nothing runs after a cd that fails; tested: test or [ came before
+	first := frame{dir: dir, fell: fell}   // the folder at the start of a list: a & after the list leaves the shell there
+	var left []string                      // the folders that pushd left
+	var subshells []frame                  // the folder and the variables before each open subshell: they come back at its end
 	for _, c := range turned(cmds) {
 		if n := len(subshells); c.Sub > 0 {
-			subshells = append(subshells, frame{dir, maps.Clone(vars)})
+			subshells = append(subshells, frame{dir, maps.Clone(vars), fell})
 			continue
 		} else if c.Sub < 0 {
 			if n > 0 {
-				dir, vars, subshells = subshells[n-1].dir, subshells[n-1].vars, subshells[:n-1]
+				dir, vars, fell, subshells = subshells[n-1].dir, subshells[n-1].vars, subshells[n-1].fell, subshells[:n-1]
 			}
+			op = c.Op
 			continue
 		}
+		fell.after(op, c.Words)
+		if op != "&&" && op != "||" && !strings.HasPrefix(op, "|") {
+			first = frame{dir: dir, fell: fell}
+		}
+		before := op
+		op = c.Op
 		for _, w := range slices.Concat(c.Words, c.Redirects) { // the shell runs their substitutions first
 			for _, in := range shell.Substitutions(w) {
 				if depth < maxDepth {
-					rd.line(in, maps.Clone(vars), dir, depth+1)
+					rd.line(in, maps.Clone(vars), dir, fell, depth+1)
 				}
 			}
 		}
@@ -222,6 +236,14 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		add(dir, targets) // the shell opens a redirect in its own folder
 		add(at, outs)     // time -o
 		add(at, ef.writes)
+		stood := rd.stands(at, fell)
+		for _, k := range stood { // a file that the project guards, where the cd may have failed
+			for _, t := range slices.Concat(targets, outs, ef.writes) {
+				if isKnown(t) && !isAbs(t) {
+					written = append(written, join(k, t))
+				}
+			}
+		}
 		var trees []tree
 		if at != unknownDir {
 			for _, l := range ef.links {
@@ -237,10 +259,19 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		gitAt, moved := gitFolder(at, args)
-		if len(args) > 1 && oneOf("git gh node", path.Base(args[0])) {
-			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir, Host: vars["GH_HOST"], Line: line})
+		var also []string // the other folders in which the command may work
+		for _, k := range stood {
+			if k, _ = gitFolder(k, args); k != unknownDir {
+				also = append(also, k)
+			}
 		}
-		if len(args) > 0 && path.Base(args[0]) == "git" {
+		if gitAt == unknownDir && at != unknownDir && isPush(args) { // git -C $X push: nobody takes a push back
+			also = append(also, at)
+		}
+		if len(args) > 1 && oneOf("git gh node", program(args[0])) {
+			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir || len(also) > 0, Host: vars["GH_HOST"], Line: line})
+		}
+		if len(args) > 0 && program(args[0]) == "git" {
 			writesIn := gitWritesIn(args)
 			if moved && gitAt != unknownDir && writesIn {
 				rd.Folders = append(rd.Folders, gitAt)
@@ -252,7 +283,12 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 			add(gitAt, gitTargets(args, vars))
 			_, in := rd.rel(gitAt)
-			if elsewhere := gitAt == unknownDir && at != unknownDir; in && !elsewhere { // a git command in this repository
+			in = in && (gitAt != unknownDir || at == unknownDir) // a git command in this repository
+			for _, k := range also {
+				_, own := rd.rel(k)
+				in = in || own
+			}
+			if in {
 				rd.git(args, vars)
 				rd.adds(gitAt, args)
 			}
@@ -266,7 +302,12 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		rd.guarded(written, astray, trees)
-		if k := len(c.Words) - len(args); depth == 0 && !split && len(args) > 0 && path.Base(args[0]) == "se" && k >= 0 {
+		if gitAt != unknownDir && len(stood) == 0 {
+			for _, f := range makes(args, ef.writes) {
+				rd.news = append(rd.news, join(gitAt, f))
+			}
+		}
+		if k := len(c.Words) - len(args); depth == 0 && !split && len(args) > 0 && program(args[0]) == "se" && k >= 0 {
 			if v, ok := expand(c.Words[k], lookup); ok && v == args[0] && !slices.Contains(rd.chats, c.Ends[k]) {
 				rd.chats = append(rd.chats, c.Ends[k])
 			}
@@ -275,11 +316,38 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			continue
 		}
 		if moves(args[0]) {
+			if strings.HasPrefix(before, "|") && before != "||" || c.Op == "|" || c.Op == "|&" { // a part of a pipe is a shell of its own
+				continue
+			}
+			stood := rd.stands(dir, fall{from: fell.from, never: fell.never, maybe: fell.maybe})
+			next := fall{from: stood, never: strict && c.Words[0] == args[0], maybe: before == "||" || before == "&&" && tested, waits: before != "||"}
+			for _, k := range stood { // a cd from there
+				if k, _ = enter(k, nil, args, vars["HOME"]); k != unknownDir && !isAbs(args[len(args)-1]) {
+					next.from, next.maybe, next.waits = append(next.from, k), true, false
+				}
+			}
+			if dir != unknownDir {
+				next.from = append(next.from, dir)
+			}
 			dir, left = enter(dir, left, args, vars["HOME"])
+			next.waits = next.waits && dir != unknownDir
+			fell = next
+			if c.Op == "&" {
+				dir, fell = first.dir, first.fell
+			}
 			continue
 		}
-		if gitAt != unknownDir && !slices.Contains(rd.Places, gitAt) {
-			rd.Places = append(rd.Places, gitAt)
+		if c.Op == "&" {
+			dir, fell = first.dir, first.fell
+		}
+		tested = oneOf("test [ [[ false !", args[0])
+		if args[0] == "set" && len(args) > 1 {
+			strict = args[1] == "-o" && slices.Contains(args[2:], "errexit") || errexit.MatchString(args[1])
+		}
+		for _, p := range append(also, gitAt) {
+			if p != unknownDir && !slices.Contains(rd.Places, p) {
+				rd.Places = append(rd.Places, p)
+			}
 		}
 		if args[0] == "export" {
 			for _, a := range args[1:] {
@@ -291,7 +359,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		}
 		if inner, ok := shell.Wrapped(args); ok {
 			if depth < maxDepth {
-				rd.line(inner, maps.Clone(vars), at, depth+1)
+				rd.line(inner, maps.Clone(vars), at, fell, depth+1)
 			}
 			continue
 		}
@@ -302,6 +370,51 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 	}
+}
+
+// fall is where the shell may stand after a cd, beside the folder that the cd names. A cd to a folder that is not there
+// fails, and what follows it after ; or a line break still runs, in the folder before.
+type fall struct {
+	from  []string // the folders before the cd
+	waits bool     // nothing ran yet that runs also when the cd failed: only && came after it
+	never bool     // the line ends when the cd fails
+	maybe bool     // the cd runs only when a command before it fails, or a test holds
+}
+
+// errexit is the option of set with which a line ends at the first command that fails.
+var errexit = regexp.MustCompile(`^-[a-zA-Z]*e`)
+
+// after takes the operator op between the last command and the next one, words.
+func (f *fall) after(op string, words []string) {
+	if len(f.from) == 0 || !f.waits || op == "" {
+		return
+	}
+	if op == "&&" || op == "||" { // set -e lets a command of such a list fail
+		f.never = false
+	}
+	if op == "&&" {
+		return
+	}
+	f.waits = false
+	if op == "||" && len(words) > 0 && oneOf("exit return die", words[0]) { // cd x || exit 1
+		f.never = true
+	}
+}
+
+// stands gives the folders in which a command at dir can run in place of dir. After a cd that the guard cannot follow it is
+// each one before it: an unknown folder never frees an act.
+func (rd *Reading) stands(dir string, f fall) []string {
+	if dir == unknownDir {
+		return slices.Clone(f.from)
+	}
+	if f.waits || f.never && !f.maybe || len(f.from) == 0 || rd.there == nil || rd.there(dir) && !f.maybe {
+		return nil
+	}
+	under := func(a, b string) bool { return a == b || strings.HasPrefix(a, strings.TrimSuffix(b, "/")+"/") }
+	if slices.ContainsFunc(rd.news, func(t string) bool { return under(t, dir) || under(dir, t) }) && !f.maybe {
+		return nil // the line made it
+	}
+	return slices.Clone(f.from)
 }
 
 // maxTurns bounds the turns of a loop that the guard reads.
@@ -346,7 +459,7 @@ func WithChat(line string, env map[string]string, chat string) string {
 	if chat == "" {
 		return line
 	}
-	at := Read(line, env, func(string) (string, bool) { return "", false }, nil, nil).chats
+	at := Read(line, env, func(string) (string, bool) { return "", false }, nil, nil, nil).chats
 	rs := []rune(line)
 	for i := len(at) - 1; i >= 0; i-- {
 		rs = slices.Insert(rs, at[i], []rune(" --chat "+shell.Quote(chat))...)
@@ -435,7 +548,7 @@ func Takes(adds []string, p string) bool {
 // command to, in their order; outs are the files `time -o` (--output) writes.
 func strip(args []string, vars map[string]string) (rest, chdirs, outs []string) {
 	for len(args) > 0 && !shell.Looked(args) {
-		prog := path.Base(args[0])
+		prog := program(args[0])
 		g := grammars()[prog]
 		if !g.prefix {
 			break

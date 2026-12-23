@@ -29,7 +29,8 @@ import (
 	"se/internal/state"
 )
 
-// openDoor runs SE's local door (AB1.5) with the agent's hook route, on socket, and gives its stop.
+// openDoor runs SE's local door (AB1.5) with the agent's hook route and the route of the language server, on socket, and
+// gives its stop.
 func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statusbar.Above) (func(), error) {
 	env := h.Env
 	var mu sync.Mutex
@@ -112,9 +113,14 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 	}
 	b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
-		Holder: world.Disk(h.Memory, env, "").Holder, At: at}
-	return localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
+		Holder: world.Disk(h.Memory, env, "").Holder, Folder: world.Disk(h.Memory, env, "").Folder, At: at}
+	editors := languageServer(h)
+	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, h.Touch,
 		func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
+	return func() { // first the posts that wait for a finding: the door waits for each post in hand
+		editors.Close()
+		stop()
+	}, err
 }
 
 // machineFinding gives the critical machine finding of the door's refusal r (HUB1.9 F7): a taken port or a broken

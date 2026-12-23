@@ -1,0 +1,52 @@
+{
+  "title": "Where it matters",
+  "matrix": [
+    {
+      "what": "UC1 Ride in the dark",
+      "phases": [
+        "5a",
+        "5b"
+      ]
+    },
+    {
+      "what": "UC2 Charge it",
+      "phases": [
+        "5a"
+      ]
+    },
+    {
+      "what": "UC3 Put it on the bike",
+      "phases": [
+        "4",
+        "6"
+      ]
+    },
+    {
+      "what": "Fast enough",
+      "phases": [
+        "5a"
+      ]
+    },
+    {
+      "what": "Reliable",
+      "phases": [
+        "2",
+        "5a",
+        "6"
+      ]
+    },
+    {
+      "what": "Safe",
+      "phases": [
+        "2",
+        "3",
+        "5a",
+        "5b",
+        "8"
+      ]
+    }
+  ],
+  "left_out": [
+    "7"
+  ]
+}

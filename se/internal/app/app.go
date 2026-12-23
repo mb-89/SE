@@ -20,7 +20,6 @@ import (
 	"se/internal/cli"
 	"se/internal/delegate"
 	"se/internal/errid"
-	"se/internal/guidance"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/harness"
@@ -37,19 +36,18 @@ import (
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 
-// commands give the element's function that answers each old command of iteration 1 (old.go).
-// The command line of the manifests (RG1.2) comes first. se mcp serves the agent tools of the manifests (RG1.3).
+// commands give the function that answers each command that reads its words itself. The module.yaml of its element
+// declares it, with its usage.
 func commands() map[string]command {
 	return map[string]command{
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses())
 		},
-		"change":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
-		"mcp":         serveMCP,
-		"release-run": releaseRun,
+		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
 		},
+		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
 		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
@@ -60,10 +58,46 @@ func commands() map[string]command {
 		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
 		"config":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
-		"correct":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
-		"explain":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
 		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
 		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
+	}
+}
+
+// own gives the commands to the command line, each on the modules x.
+func own(x sio.IO) map[string]cli.Own {
+	out := map[string]cli.Own{}
+	for name, run := range commands() {
+		out[name] = func(words []string, t cli.Term) cli.Answer { return ended(x, run, name, words, t, name == "step") }
+	}
+	return out
+}
+
+// ended runs one command with its words: it logs the line, asks for the step states again when the command may have ended
+// a step, and reports the findings.
+func ended(x sio.IO, run command, name string, words []string, t cli.Term, step bool) cli.Answer {
+	a := logged(x, run(x, words, t), "cli", strings.Join(append([]string{name}, words...), " "))
+	if a.Kind == cli.Done && step {
+		derived(x)
+	}
+	return report(x, failed(a, "se "+name))
+}
+
+// internalStart is a start of the program by SE, by the harness or by an editor, never by a person: se -h does not list it.
+type internalStart struct {
+	purpose string
+	run     command
+}
+
+// lspWords answers se lsp with words: the program itself serves the one with none (cmd/se/lsp.go).
+func lspWords(sio.IO, []string, cli.Term) cli.Answer {
+	return cli.Refuse(errid.CliUsage, "se lsp takes no arguments", "se lsp, started by the editor as a language server; se help lsp gives its settings")
+}
+
+func internalStarts() map[string]internalStart {
+	return map[string]internalStart{
+		"lsp":         {"show SE's findings in an editor; the editor starts it as a language server (se help lsp)", lspWords},
+		"mcp":         {"serve the agent tools to the agent over MCP on stdin and stdout; the harness starts it", serveMCP},
+		"release-run": {"merge the default branch into the release branch in the background; se release starts it", releaseRun},
 	}
 }
 
@@ -76,7 +110,7 @@ func here(x sio.IO, source string) map[string]cli.Here {
 			return report(x, failed(logged(x, run(args, t), source, name), "se "+name))
 		}
 	}
-	add(newName, "new", x, func(args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
+	add(newName, "new", x, func(args map[string]any, t cli.Term) cli.Answer { return newProject(x, args, t) })
 	add("push/package", "push", x, func(args map[string]any, _ cli.Term) cli.Answer {
 		bump, _ := args["bump"].(string)
 		return land.PushWork(x, schema(), bump)
@@ -117,15 +151,15 @@ func foreign(x sio.IO) string {
 }
 
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults. The parameters
-// of the built-in manifests come first, so that the old elements' own defaults win where a key is in both (AB5.5).
+// of the built-in manifests come first, so that the defaults of the elements' code win where a key is in both (AB5.5).
 func schema() state.Schema {
 	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
-// OldSettings gives the function that says whether key is a setting with a reader of se.yaml of its own: the old
-// elements, and the project's ID prefixes, which se id writes there. It reads the schema once: a call of the sentinel
+// OwnSettings gives the function that says whether key is a setting with a reader of se.yaml of its own: that of an
+// element, and the project's ID prefixes, which se id writes there. It reads the schema once: a call of the sentinel
 // waits for the answer on each key of each settings file.
-func OldSettings() func(key string) bool {
+func OwnSettings() func(key string) bool {
 	s := schema()
 	return func(key string) bool {
 		_, ok := s[key]
@@ -160,16 +194,15 @@ func calls() sio.Calls {
 			v, found, err := state.SettingCall(x, schema(), args)
 			return v, errors.Join(err, checks.Apply(x, found))
 		},
-		"E2.step":         state.StepCall,
-		"E2.gates":        state.GatesCall,
-		"E3.step_context": guidance.StepContextCall,
-		"E5.delegate":     delegate.DelegateCall,
-		"E7.results_for":  testsel.ResultsCall,
-		"E7.io_stale":     testsel.IOStaleCall,
-		"E7.seen":         testsel.SeenCall,
-		"E7.holds":        testsel.HoldsCall,
-		"E7.os_suite":     testsel.OSSuiteCall,
-		"E9.logged":       learn.LoggedCall,
+		"E2.step":        state.StepCall,
+		"E2.gates":       state.GatesCall,
+		"E5.delegate":    delegate.DelegateCall,
+		"E7.results_for": testsel.ResultsCall,
+		"E7.io_stale":    testsel.IOStaleCall,
+		"E7.seen":        testsel.SeenCall,
+		"E7.holds":       testsel.HoldsCall,
+		"E7.os_suite":    testsel.OSSuiteCall,
+		"E9.logged":      learn.LoggedCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
 			found, err := learn.LogCall(x, args)
 			return nil, errors.Join(err, checks.Apply(x, found))
@@ -179,13 +212,8 @@ func calls() sio.Calls {
 	return c
 }
 
-// Call runs the call name of an element with args, as another element calls it (the tests call it so).
-func Call(x sio.IO, name string, args json.RawMessage) (any, error) {
-	return api.Call(withCalls(x), name, args)
-}
-
-// withCalls gives x with the calls of the elements, when it has none.
-func withCalls(x sio.IO) sio.IO {
+// WithCalls gives x with the calls of the elements, when it has none.
+func WithCalls(x sio.IO) sio.IO {
 	if x.Calls == nil {
 		x.Calls = calls()
 	}
@@ -195,7 +223,7 @@ func withCalls(x sio.IO) sio.IO {
 // Run runs one `se` command and answers its exit code. It reports the findings the command met (C05) and, in an SE
 // project, logs one line for the command (E4, C06), unless the command logged its line itself.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
-	x = withCalls(x)
+	x = WithCalls(x)
 	if x.Hub != nil { // the hub of HUB1.2: the elements open their ports on it; it closes when the command ends
 		defer x.Hub.Close()
 	}
@@ -231,7 +259,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
 		return code
 	}
-	return old(x, args, stdin, stdout, stderr, line)
+	return other(x, args, stdin, stdout, stderr, line)
 }
 
 // registry gives the commands of the project of x: those of SE, and of the installed modules that its se.yaml names.
@@ -250,7 +278,7 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	if err != nil {
 		return cli.Line{}, err
 	}
-	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"),
+	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), Own: own(x),
 		Theirs: func() bool { return state.Theirs(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
 		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
@@ -261,55 +289,44 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	return l, nil
 }
 
-// old runs an old command of iteration 1 (old.go), or a step target of the process model (C42). line is the
+// other runs what no manifest declares: an internal start, or a step target of the process model (C42). line is the
 // command line of the manifests: an unknown name is corrected to, or suggested from, its commands.
-func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, line cli.Line) int {
-	x = withCalls(x)
-	cmd := strings.Join(args, " ")
-	all, corrected := tools(), ""
-	run := commands()[args[0]]
-	if !slices.Contains(all, args[0]) {
-		model, _ := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
-		names := slices.Clone(all)
-		for _, s := range model {
-			names = append(names, s.ID)
+func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, line cli.Line) int {
+	cmd, asks := strings.Join(args, " "), slices.ContainsFunc(args[1:], cli.HelpWord)
+	t := cli.Term{In: stdin, Out: stdout, Err: stderr}
+	if s := internalStarts()[args[0]]; s.run != nil {
+		if asks {
+			return cli.Result("usage: se "+args[0]+"\n"+s.purpose).Write(cmd, stdout, stderr)
 		}
-		if !slices.Contains(names, args[0]) {
-			var shell []string
-			if line.Tools != nil {
-				shell = line.Names()
-			}
-			if fixed, ok := caseFix(args[0], shell); ok { // a command of the manifests in another letter case
-				fmt.Fprintln(stderr, "se: corrected: "+args[0]+" -> "+fixed)
-				code, _ := line.Run(append([]string{fixed}, args[1:]...), stdout, stderr)
-				return code
-			}
-			fixed, ok := caseFix(args[0], names)
-			if !ok {
-				near := cli.Closest(args[0], append(shell, names...))
-				return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(near, " or ")+"; se -h lists the commands").Write(cmd, stdout, stderr)
-			}
-			corrected = "se: corrected: " + args[0] + " -> " + fixed // C43, F33: letter case is a certain reading
-			args = append([]string{fixed}, args[1:]...)
-			cmd = strings.Join(args, " ")
+		return ended(x, s.run, args[0], args[1:], t, false).Write(cmd, stdout, stderr)
+	}
+	model, _ := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
+	var steps []string
+	for _, s := range model {
+		steps = append(steps, s.ID)
+	}
+	at := slices.Index(steps, args[0])
+	if at < 0 { // letter case is a certain reading: it is reported, and the command goes on (C43 use 9, F33)
+		names := append(line.Names(), steps...)
+		fixed, ok := caseFix(args[0], names)
+		if !ok {
+			return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(cli.Closest(args[0], names), " or ")+
+				"; se -h lists the commands").Write(cmd, stdout, stderr)
 		}
-		run = commands()[args[0]]
-		if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == args[0] }); i >= 0 && !slices.Contains(all, args[0]) {
-			s := model[i] // a step target (C42)
-			run = func(x sio.IO, args []string, t cli.Term) cli.Answer { return target(x, s, model, args, t) }
+		fmt.Fprintln(stderr, "se: corrected: "+args[0]+" -> "+fixed)
+		args = append([]string{fixed}, args[1:]...)
+		if at = slices.Index(steps, fixed); at < 0 {
+			code, _ := line.Run(args, stdout, stderr)
+			return code
 		}
+		cmd = strings.Join(args, " ")
 	}
-	if slices.ContainsFunc(args[1:], cli.HelpWord) {
-		run = func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return usage(x, args[0]) }
+	s := model[at]
+	if asks {
+		return cli.Result("usage: se "+s.ID+"\nstep "+s.Label()+": write "+strings.Join(s.Owns, ", ")+", then se "+s.ID).Write(cmd, stdout, stderr)
 	}
-	if corrected != "" {
-		fmt.Fprintln(stderr, corrected) // the correction is reported, and the command goes on (C43 use 9)
-	}
-	a := logged(x, run(x, args[1:], cli.Term{In: stdin, Out: stdout, Err: stderr}), "cli", cmd)
-	if a.Kind == cli.Done && (args[0] == "step" || !slices.Contains(all, args[0])) { // a step may have ended
-		derived(x)
-	}
-	return report(x, failed(a, "se "+args[0])).Write(cmd, stdout, stderr)
+	run := func(x sio.IO, args []string, t cli.Term) cli.Answer { return target(x, s, model, args, t) }
+	return ended(x, run, s.ID, args[1:], t, true).Write(cmd, stdout, stderr)
 }
 
 // caseFix gives the one name of names that is name in another letter case (C43: a tool corrects input only when
@@ -356,32 +373,6 @@ func report(x sio.IO, a cli.Answer) cli.Answer {
 		a = a.Warn("findings not kept ("+err.Error()+")", "run the command again: se starts or joins the hub, which keeps the findings")
 	}
 	return a
-}
-
-// tools are the names of the old commands, sorted.
-func tools() []string {
-	var names []string
-	for _, c := range oldTools() {
-		names = append(names, c.Name)
-	}
-	return names
-}
-
-// usage is `se <name> --help` of an old command or a step: the usage line of name, then what it is for.
-func usage(x sio.IO, name string) cli.Answer {
-	all := oldTools()
-	if i := slices.IndexFunc(all, func(c oldTool) bool { return c.Name == name }); i >= 0 {
-		c := all[i]
-		use := "se " + name
-		if _, u, ok := strings.Cut(c.Help, ": se "); ok {
-			use = "se " + u
-		}
-		return cli.Result("usage: " + use + "\n" + c.purpose())
-	}
-	model, _ := state.Model(x.Files, x.VCS) // old found name in the model
-	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == name })
-	s := model[i]
-	return cli.Result("usage: se " + name + "\nstep " + s.Label() + ": write " + strings.Join(s.Owns, ", ") + ", then se " + name)
 }
 
 // results name the kind of an answer in the op log.
@@ -458,7 +449,7 @@ const deskTurn = 12 * time.Second
 // Answer answers ev on the modules x of its project. The harness takes a text for the agent only at the start of a
 // session and after a tool call; at the other events the warnings go to the person.
 func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
-	x = withCalls(x)
+	x = WithCalls(x)
 	if ev.Kind == "post-tool" {
 		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
 	}
@@ -501,7 +492,7 @@ func Suspects(x sio.IO) string {
 	if state.Mode(x) != "SE" {
 		return ""
 	}
-	return checks.LookText(withCalls(x))
+	return checks.LookText(WithCalls(x))
 }
 
 // Prompt applies the prompt that the person typed in the chat when it is a /se-config command (C33), and gives the
@@ -513,7 +504,7 @@ func Prompt(open func() sio.IO, chat, prompt string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	x := withCalls(open())
+	x := WithCalls(open())
 	done := make(chan string, 1)
 	go func() {
 		a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))

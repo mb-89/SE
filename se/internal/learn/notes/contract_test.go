@@ -7,7 +7,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The contract tests of the instance learn for LN1.1 (verification.md, notes/add C1-C3, notes/local C4-C5,
@@ -21,11 +21,11 @@ const (
 	localAnswer = "note/a-note-kept-locally.yaml"
 )
 
-// learnOn serves notes/add on a fake hub as the instance learn, with the saved notes/open and the local store only
+// learnOn serves notes/add on a test hub as the instance learn, with the saved notes/open and the local store only
 // (the capture tests of LN1.1; the shared store has its own tests, store_test.go).
-func learnOn(t *testing.T, saved ...msg.Message) *fakehub.Hub {
+func learnOn(t *testing.T, saved ...msg.Message) *hubkit.Hub {
 	t.Helper()
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	stop, err := NewWith(h.Port(), Local{Port: h.Port()}, saved).Serve()
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
@@ -39,17 +39,17 @@ func askOf(t *testing.T, fixture string) *msg.Request { return kit.Load(t, fixtu
 func textOf(r *msg.Request) string { s, _ := r.Args["text"].(string); return s }
 
 // keepCall is the scripted notes/local call that keeps text of session, with the reply of LOG1.3 (no text).
-func keepCall(t *testing.T, session, text string) fakehub.Call {
+func keepCall(t *testing.T, session, text string) hubkit.Call {
 	t.Helper()
 	id := ID(session, text)
 	ask, _ := json.Marshal(map[string]any{"op": "keep", "id": id, "session": session, "text": text})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": id,
 		"session": session}})
-	return fakehub.Call{Name: "notes/local", Ask: ask, Reply: reply}
+	return hubkit.Call{Name: "notes/local", Ask: ask, Reply: reply}
 }
 
 // open gives notes/open as a reader reads it, by id.
-func open(t *testing.T, h *fakehub.Hub) map[string]*msg.Note {
+func open(t *testing.T, h *hubkit.Hub) map[string]*msg.Note {
 	t.Helper()
 	v := h.Read("notes/open")
 	out := map[string]*msg.Note{}
@@ -152,7 +152,7 @@ func TestContractLogAppend(t *testing.T) {
 }
 
 // logLine gives the one log/append ask the element made.
-func logLine(t *testing.T, h *fakehub.Hub) *msg.Log {
+func logLine(t *testing.T, h *hubkit.Hub) *msg.Log {
 	t.Helper()
 	var out []*msg.Log
 	for _, c := range h.Made() {

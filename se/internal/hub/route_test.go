@@ -21,22 +21,11 @@ import (
 	"se/internal/resolve"
 )
 
-// openBus gives a bus of workspace "ws-one" on a new machine, with the embedded wiring, and closes it at the end.
+// openBus gives a bus of workspace "ws-one" on a new machine, with the embedded wiring, as the parts of its daemon have it.
 func openBus(t *testing.T, newMachine func(t *testing.T) machine, o Options) (*Bus, machine) {
 	t.Helper()
 	x := newMachine(t)
-	var b *Bus
-	var err error
-	if x.static != nil {
-		b, err = OpenStatic(x.static, x.c, "ws-one", embedded(t), o)
-	} else {
-		b, err = Open(x.m, x.c, "ws-one", embedded(t), o)
-	}
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(b.Close)
-	return b, x
+	return ownBus(t, x, "ws-one", embedded(t), o), x
 }
 
 // portOf gives the port of instance, or fails the test.
@@ -73,11 +62,11 @@ func refusal(t *testing.T, err error, want ...string) *msg.Refusal {
 // silent is the connection of a stopped process: the hub delivers to it, and nothing comes back.
 type silent struct{ Conn }
 
-func (s silent) Answer(subject string, _ func([]byte) []byte) (func(), error) {
-	return s.Conn.Answer(subject, func([]byte) []byte { return nil })
+func (s silent) Answer(e Endpoint, _ func([]byte) []byte) (func(), error) {
+	return s.Conn.Answer(e, func([]byte) []byte { return nil })
 }
 
-// The bus suite, run on the fake machine always and on the real one when SE_REAL=1.
+// The bus suite, run on the local machine always and on the real one when SE_REAL=1.
 func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	// T4 of MOD1.4 (the card): a reader of findings/* gets each writer present; a watch sees each member's write.
 	t.Run("a reader of a family gets each writer present", func(t *testing.T) {
@@ -260,20 +249,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		wait := Options{Wait: 300 * time.Millisecond}
 		stopped, x := openBus(t, newMachine, wait) // its process is stopped: it is connected and answers nothing
 		stopped.conn = silent{stopped.conn}
-		again := func() *Bus {
-			var b *Bus
-			var err error
-			if x.static != nil {
-				b, err = OpenStatic(x.static, x.c, "ws-one", embedded(t), wait)
-			} else {
-				b, err = Open(x.m, x.c, "ws-one", embedded(t), wait)
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(b.Close)
-			return b
-		}
+		again := func() *Bus { return ownBus(t, x, "ws-one", embedded(t), wait) }
 		chat, shell := again(), again()
 		for who, b := range map[string]*Bus{"stopped": stopped, "chat": chat, "shell": shell} {
 			if _, err := portOf(t, b, "pages").Answer("pages/open", func(msg.Message) ([]msg.Message, error) {
@@ -460,10 +436,10 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 }
 
-func TestBusFake(t *testing.T) {
+func TestBusLocal(t *testing.T) {
 	busSuite(t, func(t *testing.T) machine {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-		return machine{m: f, c: f.clock, kill: f.Kill}
+		f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.Clock, kill: f.Kill}
 	})
 }
 
@@ -545,13 +521,13 @@ func TestOpenRefusesBadWiring(t *testing.T) {
 }
 
 func TestLazyHub(t *testing.T) {
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+	f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
 	opens := 0
 	var bus *Bus
 	l := NewLazy(func() (*Bus, error) {
 		opens++
 		var err error
-		bus, err = Open(f, f.clock, "ws-one", embedded(t), Options{})
+		bus, err = Open(f, f.Clock, "ws-one", embedded(t), Options{})
 		return bus, err
 	})
 	if opens != 0 || f.Spawns() != 0 {
@@ -579,9 +555,9 @@ func TestLazyHub(t *testing.T) {
 }
 
 func TestOpenSE(t *testing.T) {
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+	f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
 	top := "/home/p/brake-rig"
-	starter, err := OpenSE(f, f.clock, nil, top, embedded(t), Options{})
+	starter, err := OpenSE(f, f.Clock, nil, top, embedded(t), Options{})
 	if err != nil {
 		t.Fatalf("OpenSE of se: %v", err)
 	}
@@ -589,12 +565,12 @@ func TestOpenSE(t *testing.T) {
 	if starter.Workspace() != Workspace(top) {
 		t.Errorf("the workspace of se in %s: %q", top, starter.Workspace())
 	}
-	_, token, err := Start(f, f.clock, Workspace(top))
+	_, token, err := Start(f, f.Clock, Workspace(top))
 	if err != nil {
 		t.Fatal(err)
 	}
 	env := map[string]string{TokenEnv: token, WorkspaceEnv: Workspace(top)}
-	child, err := OpenSE(f, f.clock, env, "/tmp/worktree-of-wp-12", embedded(t), Options{})
+	child, err := OpenSE(f, f.Clock, env, "/tmp/worktree-of-wp-12", embedded(t), Options{})
 	if err != nil {
 		t.Fatalf("OpenSE of a child: %v", err)
 	}
@@ -608,17 +584,17 @@ func TestOpenSE(t *testing.T) {
 	if v, err := portOf(t, child, "agent").Read("work/state"); err != nil || !v.Provided {
 		t.Errorf("the child reads the starter's value: %+v %v", v, err)
 	}
-	_, err = OpenSE(f, f.clock, map[string]string{TokenEnv: "x" + token[1:], WorkspaceEnv: "a.b"}, top, embedded(t), Options{})
+	_, err = OpenSE(f, f.Clock, map[string]string{TokenEnv: "x" + token[1:], WorkspaceEnv: "a.b"}, top, embedded(t), Options{})
 	refusal(t, err, WorkspaceEnv)
-	_, err = OpenSE(f, f.clock, map[string]string{TokenEnv: newToken()}, top, embedded(t), Options{})
+	_, err = OpenSE(f, f.Clock, map[string]string{TokenEnv: newToken()}, top, embedded(t), Options{})
 	refusal(t, err, TokenEnv)
 }
 
 // T13 of PR1: the bus gives a started program its token and workspace; a lazy hub gives none before its first port.
 func TestBusChildEnv(t *testing.T) {
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+	f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
 	top := "/home/p/brake-rig"
-	b, err := Open(f, f.clock, Workspace(top), embedded(t), Options{})
+	b, err := Open(f, f.Clock, Workspace(top), embedded(t), Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -627,7 +603,7 @@ func TestBusChildEnv(t *testing.T) {
 	if env[TokenEnv] == "" || env[WorkspaceEnv] != Workspace(top) || len(env) != 2 {
 		t.Fatalf("the starter's child env: %v", env)
 	}
-	child, err := OpenSE(f, f.clock, env, "/tmp/worktree-of-wp-12", embedded(t), Options{})
+	child, err := OpenSE(f, f.Clock, env, "/tmp/worktree-of-wp-12", embedded(t), Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -635,7 +611,7 @@ func TestBusChildEnv(t *testing.T) {
 	if got := child.ChildEnv(); got[TokenEnv] != env[TokenEnv] || got[WorkspaceEnv] != env[WorkspaceEnv] {
 		t.Errorf("a child passes on %v; want %v", got, env)
 	}
-	l := NewLazy(func() (*Bus, error) { return Open(f, f.clock, Workspace(top), embedded(t), Options{}) })
+	l := NewLazy(func() (*Bus, error) { return Open(f, f.Clock, Workspace(top), embedded(t), Options{}) })
 	defer l.Close()
 	if got := l.ChildEnv(); got != nil {
 		t.Errorf("a lazy hub before its first port: %v", got)
@@ -651,8 +627,8 @@ func TestBusChildEnv(t *testing.T) {
 // K-8 (MSG1.4): the bus checks each message it receives with the contracts: an answer and an ask that break a
 // rule of their type are refused, with the rule's ID.
 func TestReceiverRefusesABadMessage(t *testing.T) {
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-	b, _ := openBus(t, func(t *testing.T) machine { return machine{m: f, c: f.clock, kill: f.Kill} }, Options{})
+	f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+	b, _ := openBus(t, func(t *testing.T) machine { return machine{m: f, c: f.Clock, kill: f.Kill} }, Options{})
 	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
 		return []msg.Message{&msg.Verdict{Allow: false, Cause: "", Expectation: "e", Remedy: "r"}}, nil
 	})
@@ -699,10 +675,19 @@ func (s *spyConn) Publish(subject string, data []byte) error {
 // T8 of MOD1.2 (MOD1 D15): an answer and a call send no lookup of the service ($SRV.INFO) or of anything but the
 // name's own subject. A responder of the caller's own process is asked with no message at all.
 func TestNoLookup(t *testing.T) {
-	c := embedded(t)
-	spy := &spyConn{Conn: NewStatic(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC))).Conn()}
+	f, c := localMachine(t)
+	joins := func() *spyConn {
+		ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{}) // makes the account
+		conn, err := f.into(accountOf("ws-one"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(conn.Close)
+		return &spyConn{Conn: conn}
+	}
+	spy, other := joins(), joins()
 	opens := func(conn Conn) *Bus {
-		b, err := NewBus(conn, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), "ws-one", c, Options{})
+		b, err := NewBus(conn, c, "ws-one", embedded(t), Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -716,10 +701,6 @@ func TestNoLookup(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	router := spy.Conn.(*memConn).r
-	router.mu.Lock()
-	other := &spyConn{Conn: router.conn("")}
-	router.mu.Unlock()
 	for _, caller := range []*Bus{b, opens(other)} {
 		if _, err := portOf(t, caller, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml")); err != nil {
 			t.Fatal(err)
@@ -769,12 +750,12 @@ func (c waitConn) Request(subject string, data []byte, timeout time.Duration) ([
 // The wait that contracts.cue declares for a request holds on each way it takes: the module host asks the hub, and the
 // hub asks a responder in the module host.
 func TestTheModuleHostWaitsAsTheContractSays(t *testing.T) {
-	b, _ := openBus(t, func(t *testing.T) machine {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-		return machine{m: f, c: f.clock, kill: f.Kill}
+	b, x := openBus(t, func(t *testing.T) machine {
+		f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.Clock, kill: f.Kill}
 	}, Options{})
 	waits := map[string]time.Duration{}
-	hb, stop, err := forwarded("/work/test", keptBus{b}, func(c Conn) Conn { return waitConn{c, waits} }, []string{"learn", "agent"})
+	hb, stop, err := x.m.(*Local).forwarded("/work/test", keptBus{b}, func(c Conn) Conn { return waitConn{c, waits} }, []string{"learn", "agent"})
 	if err != nil {
 		t.Fatal(err)
 	}

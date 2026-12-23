@@ -12,7 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // feeds is a feed's files port that hands each look to the test: the feed that it wrote. It holds none, so each look
@@ -59,7 +59,7 @@ func (h busHub) Close()                             {}
 func bus(t *testing.T) *hub.Bus {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
-	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", hubkit.Contracts(t), hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

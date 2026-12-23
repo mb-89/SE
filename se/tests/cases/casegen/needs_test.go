@@ -1,7 +1,6 @@
 package casegen
 
 import (
-	"encoding/json"
 	"slices"
 	"testing"
 
@@ -94,7 +93,7 @@ func TestEachNeedCanBeMet(t *testing.T) {
 			t.Fatal(err)
 		}
 		var cases []struct{ ID, Source string }
-		if err := json.Unmarshal(b, &cases); err != nil {
+		if err := yaml.Unmarshal(b, &cases); err != nil {
 			t.Fatalf("%s: %v", n, err)
 		}
 		for _, c := range cases {

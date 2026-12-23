@@ -77,6 +77,8 @@ type Bridge struct {
 	At func(cwd string) (Place, bool)
 	// Holder gives the repository that holds a path; nil: each call is of the session's folder.
 	Holder func(abs string) (sio.Holder, bool)
+	// Folder says whether an absolute path is a folder now; nil: each is.
+	Folder func(abs string) bool
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
 	// listens.
 	Session func(id string, open bool)
@@ -278,7 +280,7 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 	var out []Place
 	var tops []string
 	own := false
-	for _, abs := range guard.Where(a, env) {
+	for _, abs := range guard.Where(a, env, b.Folder) {
 		if p.Top != "" && strings.HasPrefix(abs+"/", p.Top+"/") && p.project() { // no look at the disk
 			own = true
 			continue

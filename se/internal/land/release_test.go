@@ -39,7 +39,7 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *programs.Fake)
 	_ = g.Checkout("main")
 	p := programs.NewFake()
 	return sio.IO{Files: tree, VCS: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
-		OS: osdoor.NewFake("linux"), Env: map[string]string{}, Hub: fakeHub(t)}, tree, g, p
+		OS: osdoor.NewFake("linux"), Env: map[string]string{}, Hub: testHub(t)}, tree, g, p
 }
 
 // commit commits a file with the message, as a push to dev brings it.
@@ -103,6 +103,8 @@ func TestReleaseTags(t *testing.T) {
 	if b, err := g.Show("v0.1.0", ".se/releases/0.1.0.yaml"); err != nil || !strings.HasPrefix(string(b), "format: release/1\n") ||
 		!strings.Contains(string(b), "rule.chk-035.level = warning") || !strings.Contains(string(b), "tested on: linux") {
 		t.Fatalf("record %q %v", b, err)
+	} else if bad := checks.ReleaseProblems(".se/releases/0.1.0.yaml", b); len(bad) > 0 { // TPL1.39 (F8.f)
+		t.Fatalf("the record does not fit its template: %+v", bad)
 	}
 	if h, _ := g.Branch(); h != "main" {
 		t.Fatalf("head %s", h)
@@ -390,5 +392,16 @@ func TestSeededWorkRefusedByRelease(t *testing.T) {
 		if tags, _ := g.Tags(); !clean && (len(tags) > 0 || strings.Contains(a.Note.Cause, "Roe") || !strings.HasSuffix(a.Note.Remedy, "then se release")) {
 			t.Errorf("%q: tags %v, %+v", message, tags, a.Note)
 		}
+	}
+}
+
+// TPL1.39 (F44.d): a record that its template does not allow is refused with its cause and a remedy.
+func TestReleaseStopsOnAWrongRecord(t *testing.T) {
+	if p, b, wrong := checkedRecord("0.1.0", "release", []string{"passes: all checks"}); wrong != nil || p != ".se/releases/0.1.0.yaml" || len(b) == 0 {
+		t.Fatalf("a right record: %s %+v", p, wrong)
+	}
+	_, _, wrong := checkedRecord("0.1.0", "release", []string{"passes: all checks", ""})
+	if wrong == nil || wrong.Kind != cli.Refusal || !strings.Contains(wrong.Note.Cause, "/report/1") || wrong.Note.Remedy == "" {
+		t.Fatalf("got %+v", wrong)
 	}
 }

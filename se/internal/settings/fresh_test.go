@@ -12,7 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/settings"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // busHub is a sio.Hub over one bus.
@@ -31,7 +31,7 @@ func TestACommandSeesTheSettingsOfNow(t *testing.T) {
 	}
 	put(1)
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
-	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", hubkit.Contracts(t), hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

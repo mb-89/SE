@@ -2,7 +2,7 @@ package land
 
 import (
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +30,7 @@ const noUsers = `{"contracts": {"C1": {"users": []}}}` + "\n"
 // world is an SE project with a.md and b.md on main and a work branch, checked out, that adds notes/a.md.
 func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/se"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	seed := func(p, s string) {
@@ -52,19 +52,19 @@ func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
-		Hub: fakeHub(t)}
+		Hub: testHub(t)}
 	if _, err := checks.Whole(x, "", nil); err != nil { // the whole tree was checked: the open findings are known
 		t.Fatal(err)
 	}
 	return x, tree, g
 }
 
-// fakeHub gives a hub on a fake machine: the open findings live in it (CK1.5).
-func fakeHub(t *testing.T) sio.Hub {
+// testHub gives a hub on a local machine: the open findings live in it (CK1.5).
+func testHub(t *testing.T) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	m := hubkit.Machine(t, c)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	return h
 }
@@ -366,7 +366,7 @@ func TestPushDevRefusesADerivedPage(t *testing.T) {
 // A push to dev with a hub that knows no findings, such as one that stood idle, checks the whole tree itself.
 func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 	x, _, _ := world(t)
-	x.Hub = fakeHub(t) // the hub started again: it lost the findings
+	x.Hub = testHub(t) // the hub started again: it lost the findings
 	if a := Push(x, schema(), ""); a.Kind != cli.Done {
 		t.Errorf("%+v; want the push", a)
 	}

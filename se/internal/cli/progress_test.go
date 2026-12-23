@@ -9,7 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // slowHub is a hub whose calls take a time of the fake clock.
@@ -36,9 +36,9 @@ func (p slowPort) Call(name string, ask msg.Message) ([]msg.Message, error) {
 
 // P5 of RG1.5: a hub call of two seconds writes a progress line on stderr, then the answer on stdout.
 func TestShellReportsProgress(t *testing.T) {
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	reply, _ := sample(t, "settings")
-	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: reply})
 	c := clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC))
 	l := cli.Line{Tools: tools(t), Hub: slowHub{h.Hub(), c, 2 * time.Second}, Clock: c}
 	code, out, errs := run(l, "cfg", "set", "k", "v")

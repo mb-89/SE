@@ -15,7 +15,7 @@ import (
 // workspace are no records.
 func TestTheRecordsOfAPart(t *testing.T) {
 	h := newHostRig(t)
-	far, end, err := Forwarded(h.top, keptBus{h.bus}, "checks", "agent")
+	far, end, err := newLocal(t, h.c).Forwarded(h.top, keptBus{h.bus}, "checks", "agent")
 	if err != nil {
 		t.Fatal(err)
 	}

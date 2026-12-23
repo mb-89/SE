@@ -6,7 +6,7 @@ commands:
   - name: next
     purpose: propose the next step toward the goal, with its reason
     replaces: ["read the process to find the step that is due"]
-    help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead. In a project that se-flow manages, the flow has the next step, and the answer says how to ask for it.
+    help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead. It ends with the one decision that waits for you, or none. In a project that se-flow manages, the flow has the next step, and the answer says how to ask for it.
     places:
       shell: prints the proposed step and its reason
       session: gives the answer - a yes starts the step it proposes; where the flow has the next step, make the call that the answer names
@@ -69,7 +69,7 @@ help:
     see: [status]
   - topic: handover
     kind: term
-    text: The note that one session leaves for the next, .se/handover.md. It stays on this machine and out of Git. It has three lines, Open step, Done and Next, each with a colon and its text. More text may stand beside them. SE writes it when you clear the chat, and gives it to the agent after a clear or a compaction. When a line is missing, SE says which one.
+    text: The note that one session leaves for the next, .se/handover.md. It stays on this machine and out of Git. It has three lines, Open step, Done and Next, each with a colon and its text. More text may stand beside them. SE writes it at a clear and at a compaction, and then gives it to the agent. A note of your own is kept under it, once. When a line is missing, SE says which one.
     see: [next]
   - topic: foreign project
     kind: term
@@ -114,6 +114,7 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".gitignore"}
+  - {path: ".gitattributes"}
   - {path: "docs/changes/", format: change/1}
   - {path: "docs/manifest.md"}
   - {path: ".se/handover.md", format: handover/1, local: true}
