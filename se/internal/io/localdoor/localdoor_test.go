@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -287,11 +288,32 @@ func TestTheSocketPassesOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer next.Close()
-	got, err := next.Accept()
-	if err != nil {
-		t.Fatal(err)
+	got := make(chan error, 1)
+	go func() {
+		c, err := next.Accept()
+		if err == nil {
+			_ = c.Close()
+		}
+		got <- err
+	}()
+	select {
+	case err := <-got:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		_ = c.SetReadDeadline(time.Now().Add(time.Second))
+		_, lost := c.Read(make([]byte, 1)) // reset: the socket is a new one; a time limit: the system still holds the caller
+		if d, err := net.DialTimeout("tcp", a, time.Second); err == nil {
+			defer d.Close()
+		}
+		select {
+		case err := <-got:
+			t.Fatalf("the caller between two daemons never came to the second one (%v), which took the next caller (%v)", lost, err)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("the caller between two daemons never came to the second one (%v), nor did the next caller", lost)
+		}
 	}
-	_ = got.Close()
 	_ = next.Close()
 	if second.File == nil {
 		t.Fatal("the second daemon has no socket for a third one")
@@ -305,6 +327,57 @@ func TestTheSocketPassesOn(t *testing.T) {
 		t.Error("the old port again; want the one that was asked for")
 	}
 	_ = second.File.Close()
+}
+
+// A system that does not give the handed socket at the first try gives it at the next one: a new socket on the same port
+// would drop the callers that wait in this one.
+func TestASocketThatIsNotFreeYetKeepsItsCallers(t *testing.T) {
+	first := &Socket{}
+	ln, err := first.listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := ln.Addr().String()
+	_ = ln.Close()
+	c, err := net.DialTimeout("tcp", a, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	tries := 0
+	second := &Socket{File: first.File, open: func(f *os.File) (net.Listener, error) {
+		if tries++; tries < 3 {
+			return nil, errors.New("an operation on the socket is still at work")
+		}
+		return net.FileListener(f)
+	}}
+	next, err := second.listen(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = next.(*kept).SetDeadline(time.Now().Add(5 * time.Second)) // hang safety: the caller is gone
+	got, err := next.Accept()
+	if err != nil {
+		t.Fatalf("the caller that waited in the socket is lost: %v", err)
+	}
+	_ = got.Close()
+	_ = next.Close()
+	_ = second.File.Close()
+}
+
+// A handle that never becomes a listener does not hold the door: it opens on a socket of its own.
+func TestAHandleThatIsNoSocketOpensANewOne(t *testing.T) {
+	f, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Socket{File: f}
+	ln, err := s.listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = ln.Close()
+	_ = s.File.Close()
 }
 
 // The door of a real socket ends, also when no caller came: a daemon that waits for it forever never stops.
