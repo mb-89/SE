@@ -112,16 +112,31 @@ func (t *Template) Over(old []byte, was, d Doc) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	above := f.Open + f.Head + f.Close
+	if len(b.at) > 1 { // an example or an older version beside the data: SE does not guess
+		return nil, below(twice("the document holds more than one block of its data", strings.Split(f.Body, "\n"), b.at), above)
+	}
+	text, err := retitle(b.before, heading(was.Instance), heading(d.Instance), keep.EOL(string(old)))
+	if err != nil {
+		return nil, below(err, above)
+	}
 	node, err := t.node(d.Instance, nil, d.Instance)
 	if err != nil {
 		return nil, err
 	}
-	data, err := keep.YAML([]byte(b.data), node)
+	from := b.data
+	if strings.TrimSpace(from) == "{}" { // SE wrote it for a document with no answer yet: it holds no text of a person
+		from = ""
+	}
+	data, err := keep.YAML([]byte(from), node)
+	if from == "" {
+		data = []byte(strings.ReplaceAll(string(data), "\n", keep.EOL(string(old))))
+	}
 	if err != nil {
-		return nil, below(err, f.Open+f.Head+f.Close+b.before+b.fence)
+		return nil, below(err, above+b.before+b.fence)
 	}
 	f.Head = string(h)
-	f.Body = retitle(b.before, heading(was.Instance), heading(d.Instance), keep.EOL(string(old))) + b.fence + string(data) + b.behind
+	f.Body = text + b.fence + string(data) + b.behind
 	return f.Bytes(), nil
 }
 
@@ -134,57 +149,74 @@ func below(err error, before string) error {
 	return err
 }
 
-// retitle puts the new heading in the place of the one SE wrote: the first with those words, outside a block of code. A heading that a
-// person wrote stays as it is.
-func retitle(text, was, now, eol string) string {
+// retitle puts the new heading in the place of the one SE wrote: that with those words, outside a block of code. A heading that a
+// person wrote stays as it is; where two have the words, SE does not guess.
+func retitle(text, was, now, eol string) (string, error) {
 	if was == now {
-		return text
+		return text, nil
 	}
 	if was == "" {
-		return text + now + eol + eol
+		return text + now + eol + eol, nil
 	}
-	lines, fence := strings.SplitAfter(text, "\n"), false
-	for i, line := range lines {
-		l := strings.TrimRight(line, "\r\n")
-		if strings.HasPrefix(strings.TrimSpace(l), "```") || strings.HasPrefix(strings.TrimSpace(l), "~~~") {
-			fence = !fence
+	lines, at := strings.SplitAfter(text, "\n"), []int{}
+	var fence keep.Fence
+	for i, l := range lines {
+		if !fence.In(l) && strings.HasPrefix(l, "#") && strings.Join(strings.Fields(l), " ") == was {
+			at = append(at, i)
 		}
-		if fence || !strings.HasPrefix(l, "#") || strings.Join(strings.Fields(l), " ") != was {
-			continue
-		}
-		lines[i] = now + line[len(l):]
+	}
+	if len(at) > 1 {
+		return "", twice("the document holds its title in more than one heading", lines, at)
+	}
+	for _, i := range at {
+		lines[i] = now + lines[i][len(strings.TrimRight(lines[i], "\r\n")):]
 		if now == "" {
 			lines[i] = ""
 			if i+1 < len(lines) && strings.TrimSpace(lines[i+1]) == "" {
 				lines[i+1] = ""
 			}
 		}
-		break
 	}
-	return strings.Join(lines, "")
+	return strings.Join(lines, ""), nil
 }
 
-// block is the body of a fenced home, cut at its block. The parts together are the body.
-type block struct{ before, fence, data, behind string }
+// twice refuses a change that two lines could take.
+func twice(cause string, lines []string, at []int) error {
+	l := keep.Lost{Cause: cause}
+	for _, i := range at {
+		l.Lines = append(l.Lines, keep.Line{N: i + 1, Text: strings.TrimSpace(lines[i])})
+	}
+	return l
+}
+
+// block is the body of a fenced home, cut at its block. The parts together are the body. at are the lines where a block of the name begins.
+type block struct {
+	before, fence, data, behind string
+	at                          []int
+}
 
 // cutBlock cuts the body of a home at the first block of the template name. The block ends at the first line of ``` that is
 // not indented deeper than its fence: in a field, a line of ``` always is.
 func cutBlock(body, name string) (block, error) {
 	fence := "```se:" + name
 	lines := strings.SplitAfter(body, "\n")
+	var at []int
 	for i, l := range lines {
-		if strings.TrimSpace(l) != fence {
-			continue
+		if strings.TrimSpace(l) == fence {
+			at = append(at, i)
 		}
-		in := len(l) - len(strings.TrimLeft(l, " "))
-		for j := i + 1; j < len(lines); j++ {
-			if e := lines[j]; strings.HasPrefix(strings.TrimLeft(e, " "), "```") && len(e)-len(strings.TrimLeft(e, " ")) <= in {
-				return block{strings.Join(lines[:i], ""), l, strings.Join(lines[i+1:j], ""), strings.Join(lines[j:], "")}, nil
-			}
-		}
-		return block{}, fmt.Errorf("the block %s does not end with ```", fence)
 	}
-	return block{}, fmt.Errorf("the home has no block %s", fence)
+	if len(at) == 0 {
+		return block{}, fmt.Errorf("the home has no block %s", fence)
+	}
+	i := at[0]
+	in := len(lines[i]) - len(strings.TrimLeft(lines[i], " "))
+	for j := i + 1; j < len(lines); j++ {
+		if e := lines[j]; strings.HasPrefix(strings.TrimLeft(e, " "), "```") && len(e)-len(strings.TrimLeft(e, " ")) <= in {
+			return block{strings.Join(lines[:i], ""), lines[i], strings.Join(lines[i+1:j], ""), strings.Join(lines[j:], ""), at}, nil
+		}
+	}
+	return block{}, fmt.Errorf("the block %s does not end with ```", fence)
 }
 
 // node gives v at the path p as a YAML node, the keys of a map in the template's order.

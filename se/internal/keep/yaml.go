@@ -30,15 +30,18 @@ func YAML(old []byte, to *yaml.Node) ([]byte, error) {
 	}
 	want, err := canon(to)
 	if err != nil {
-		return nil, err
+		return nil, Lost{Cause: "SE cannot read the YAML: " + err.Error()}
 	}
-	t := &text{lines: split(string(old), "\r\n", "\n", "\r", "\u0085", "\u2028", "\u2029"), eol: EOL(string(old))}
+	t := &text{lines: split(string(old)), eol: EOL(string(old))}
+	if s := LF(string(old)); strings.ContainsAny(s, "\r\u0085\u2028\u2029") {
+		return nil, Lost{Cause: "the text holds an end of line that is neither that of Linux nor that of Windows"}
+	}
 	from, err := t.parse(string(old))
-	if err != nil {
-		return nil, err
+	if err == nil {
+		t.is, err = canon(from)
 	}
-	if t.is, err = canon(from); err != nil {
-		return nil, err
+	if err != nil {
+		return nil, Lost{Cause: "SE cannot read the YAML: " + err.Error()}
 	}
 	if t.is == want {
 		return old, nil
@@ -51,16 +54,8 @@ func YAML(old []byte, to *yaml.Node) ([]byte, error) {
 			return nil, err
 		}
 		out = append(slices.Clone(t.lines), add...)
-	case from.Kind != yaml.MappingNode || to.Kind != yaml.MappingNode:
-		return nil, Lost{Cause: "the text is no YAML map"}
-	case from.Style&yaml.FlowStyle != 0:
-		end := t.end(0, len(t.lines), from)
-		at := from.Line - 1
-		add, err := lines(to, 0, t.eol)
-		if err != nil {
-			return nil, err
-		}
-		out = slices.Concat(t.lines[:at], add, t.left(at, end, 0), t.lines[end:])
+	case !deep(from) || from.Kind != yaml.MappingNode || to.Kind != yaml.MappingNode:
+		return nil, Lost{Cause: "the text is no YAML map with a line for each key"}
 	default:
 		at := from.Content[0].Line - 1
 		body, err := t.block(t.lines[at:], at, from, to)
@@ -102,7 +97,7 @@ func (t *text) parse(s string) (*yaml.Node, error) {
 		return nil, err
 	}
 	if err := d.Decode(&more); !errors.Is(err, io.EOF) {
-		return nil, Lost{Cause: "the text holds more than one YAML document"}
+		return nil, errors.New("it holds more than one document")
 	}
 	if len(doc.Content) == 0 {
 		return nil, nil
@@ -197,30 +192,27 @@ func (t *text) block(lines []string, at int, n, to *yaml.Node) ([]string, error)
 		return nil, err
 	}
 	for i, e := range es {
-		anew := false
 		if e.name != nil && e.name.Value != e.key.Value {
 			bare := &yaml.Node{Kind: yaml.ScalarNode, Tag: e.name.Tag, Value: e.name.Value, Style: e.name.Style}
 			name, err := Text(&yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{bare, {Kind: yaml.ScalarNode, Tag: "!!int", Value: "0"}}})
 			if err != nil {
 				return nil, err
 			}
-			if rest, ok := strings.CutPrefix(lines[e.from][col:], e.key.Value); ok {
-				lines[e.from] = strings.Repeat(" ", col) + strings.TrimSuffix(name, ": 0\n") + rest
-			} else {
-				anew = true // the old name is in quotes
+			rest, ok := strings.CutPrefix(lines[e.from][col:], e.key.Value)
+			if !ok {
+				return nil, Lost{Lines: []Line{numbered(at+e.from, lines[e.from])}, Cause: "SE cannot give another name to a key in quotes"}
 			}
+			lines[e.from] = strings.Repeat(" ", col) + strings.TrimSuffix(name, ": 0\n") + rest
 			e.key = e.name
 		}
 		end := t.end(at+e.from, at+e.to, e.val) - at
 		switch w := was[i]; {
-		case w == nil && e.key != nil && e.key.Tag == "!!merge": // it gives values that stand elsewhere: nobody asked to take it out
-			return nil, Lost{Lines: []Line{numbered(at+e.from, t.lines[at+e.from])}, Cause: "the change is one of values that this line takes from another place"}
 		case w == nil: // gone
 			t.touch(at+e.from, at+end)
 			out = append(out, t.left(at+e.from, at+end, col)...)
-		case same(e.val, w) && !anew:
+		case same(e.val, w):
 			out = append(out, lines[e.from:end]...)
-		case deep(e.val) && e.val.Kind == w.Kind && len(w.Content) > 0 && !anew:
+		case deep(e.val) && e.val.Kind == w.Kind && len(w.Content) > 0:
 			first := e.val.Content[0].Line - 1 - at
 			if e.val.Kind == yaml.SequenceNode {
 				first = e.val.Line - 1 - at
@@ -275,7 +267,7 @@ func (t *text) entries(lines []string, at int, n *yaml.Node) (es []entry, col in
 				return nil, 0, no(0)
 			}
 			lead := cut(lines[l], col)
-			if k.Kind != yaml.ScalarNode || k.Anchor != "" || k.Column-1 != col || i > 0 && strings.TrimSpace(lead) != "" ||
+			if k.Kind != yaml.ScalarNode || k.Tag == "!!merge" || k.Anchor != "" || k.Column-1 != col || i > 0 && strings.TrimSpace(lead) != "" ||
 				strings.Trim(lead, " \t-") != "" || len(es) > 0 && l <= es[len(es)-1].from {
 				return nil, 0, no(l)
 			}
@@ -394,7 +386,7 @@ func deep(n *yaml.Node) bool {
 // like gives the new value the form of the old one: a list or a map on one line, a text in quotes.
 func like(old, to *yaml.Node) *yaml.Node {
 	n := *to
-	n.HeadComment, n.LineComment, n.FootComment = "", "", "" // they stand in the text already
+	n.HeadComment, n.LineComment, n.FootComment = "", "", "" // those of the old value stay on their lines
 	switch {
 	case old.Kind == to.Kind && (to.Kind == yaml.MappingNode || to.Kind == yaml.SequenceNode) && len(old.Content) > 0 && old.Style&yaml.FlowStyle != 0:
 		n.Style |= yaml.FlowStyle
@@ -417,11 +409,11 @@ func render(key, val *yaml.Node, col int, eol string) ([]string, error) {
 
 // lines gives a value as YAML lines at the column col.
 func lines(n *yaml.Node, col int, eol string) ([]string, error) {
-	s, err := Text(n)
+	s, err := Text(unsaid(n))
 	if err != nil {
 		return nil, err
 	}
-	out := split(s, "\n")
+	out := split(s)
 	for i, l := range out {
 		if l = strings.TrimSuffix(l, "\n"); l != "" {
 			l = strings.Repeat(" ", col) + l
@@ -431,8 +423,21 @@ func lines(n *yaml.Node, col int, eol string) ([]string, error) {
 	return out, nil
 }
 
+// unsaid gives n without the comments of the nodes that were read from a text: they stand there already.
+func unsaid(n *yaml.Node) *yaml.Node {
+	c := *n
+	if n.Line > 0 {
+		c.HeadComment, c.LineComment, c.FootComment = "", "", ""
+	}
+	c.Content = make([]*yaml.Node, len(n.Content))
+	for i, e := range n.Content {
+		c.Content[i] = unsaid(e)
+	}
+	return &c
+}
+
 // Text gives a value as YAML with an indent of two. It reads as the same value: a text of several lines that begins with a
-// blank is in quotes, since the library writes it in a list so that nobody can read it.
+// blank is in quotes, since the library writes it in a list so that nobody can read it, and so is one with a rare end of line.
 func Text(n *yaml.Node) (string, error) {
 	var b bytes.Buffer
 	enc := yaml.NewEncoder(&b)
@@ -443,7 +448,7 @@ func Text(n *yaml.Node) (string, error) {
 
 func quoted(n *yaml.Node) *yaml.Node {
 	c := *n
-	if n.Kind == yaml.ScalarNode && strings.Contains(n.Value, "\n") && strings.TrimLeft(n.Value, " \t\r\n") != n.Value {
+	if n.Kind == yaml.ScalarNode && (strings.Contains(n.Value, "\n") && strings.TrimLeft(n.Value, " \t\r\n") != n.Value || strings.ContainsAny(n.Value, "\r\u0085\u2028\u2029")) {
 		c.Style = yaml.DoubleQuotedStyle
 	}
 	c.Content = make([]*yaml.Node, len(n.Content))
@@ -538,13 +543,13 @@ func cut(l string, col int) string {
 	return l[:i]
 }
 
-func ended(l string) bool { return strings.HasSuffix(l, "\n") || strings.HasSuffix(l, "\r") }
+func ended(l string) bool { return strings.HasSuffix(l, "\n") }
 
 // join gives the text of the lines. A line that a new one follows gets its line end; the last line has none when bare.
 func join(ls []string, eol string, bare bool) string {
 	var b strings.Builder
 	for i, l := range ls {
-		if i < len(ls)-1 && !ended(l) && !strings.HasSuffix(l, "\u0085") && !strings.HasSuffix(l, "\u2028") && !strings.HasSuffix(l, "\u2029") {
+		if i < len(ls)-1 && !ended(l) {
 			l += eol
 		}
 		if i == len(ls)-1 && bare {
