@@ -15,7 +15,7 @@ learn|raid|add or close an entry of the RAID register docs/raid.md|shell=writes 
 learn|retro answer|write the person's answers into the report of the retro|tool=writes the answers of the person into the report, names what is still open, and gives what each new issue must say
 learn|retro|run the retro, and the overhaul first when one is due|session=runs the retro and gives the link to the report;shell=writes the report and prints its bottom line and its place;tool=runs the retro for the agent
 pages|cockpit|open the cockpit|session=gives the link of the cockpit in the chat;shell=prints the link of the cockpit;tool=gives the agent the link of the cockpit
-pages|form|take the answers of a form that came back|shell=saves the good answers and prints a line for each bad one;tool=saves the good answers and names each bad one
+pages|form|take the answers of a form, or the comments of a review copy, that came back|shell=saves the good answers and prints a line for each bad one;tool=saves the good answers and names each bad one
 pages|snapshot|make a page of SE as one file|shell=writes the file and prints its path, or what it needs to know first;tool=writes the file and gives its path for the person, or what to ask them
 process|new|make a new SE project|session=makes the project here, or in a new folder;shell=makes the project here, or in a new folder;tool=makes the project for the agent when you ask for a new one in plain words
 sedoc|doc create|create an SE document from a template, through the write gate|shell=creates the document from JSON and prints its hash, or the wrong fields;tool=creates the document; a wrong value is refused with the allowed values
@@ -25,9 +25,9 @@ sedoc|doc render|write the standalone HTML page of an SE document|shell=writes t
 sedoc|trust|trust the code of a template module, by its version and content hash|shell=prints the version and the hash to record
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
 settings|cfg renew|write the old keys of se.yaml as SE names them now|shell=renews the keys and prints each one
+settings|cfg reset|take a setting back, for the chat or the project|session=takes back a setting of this chat, or of the project when the person typed it;shell=takes a project setting back; the shell has no chat
 settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=refuses the agent, because only the person changes settings, and gives the command that the person types
 settings|change|keep an idea for an earlier step as a change request|shell=writes the change request, or lists what it makes suspect
-settings|config|show or set settings of se.yaml|shell=prints the settings, or changes one
 settings|mode|say whether this is an SE project|shell=prints SE or foreign
 settings|state|show the steps done, open and next|shell=prints the steps
 settings|step|mark a step done without its tool|shell=makes the checkpoint of the step, with your reason

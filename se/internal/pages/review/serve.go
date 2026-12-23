@@ -29,13 +29,13 @@ type Importer struct {
 
 // Serve answers pages/import on the port of the instance pages until stop.
 func (m *Importer) Serve(p sio.HubPort) (stop func(), err error) {
-	return p.Answer(ImportName, m.answer)
+	return p.Answer(ImportName, m.Answer)
 }
 
 var metaPage = regexp.MustCompile(`(?i)<meta\s+name="se-snapshot"\s+content="([^"]*)"`)
 
-// copyPage gives the page a saved copy names in the meta of its snapshot marker (D14), or "".
-func copyPage(b []byte) string {
+// CopyPage gives the page a saved copy names in the meta of its snapshot marker (D14), or "".
+func CopyPage(b []byte) string {
 	m := metaPage.FindSubmatch(b)
 	if m == nil {
 		return ""
@@ -52,8 +52,9 @@ func copyPage(b []byte) string {
 // reader, so that a node id of a copy and of today's page match (I3).
 func TodayNodes(built []byte) []Node { return snapshotNodes(built) }
 
-// answer is the answer of pages/import (I1, I6, I7).
-func (m *Importer) answer(ask msg.Message) ([]msg.Message, error) {
+// Answer is the answer of pages/import (I1, I6, I7), and of pages/form for a copy of a document: that one names its one file in
+// file.
+func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
 		return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("%s got a %s message", ImportName, msg.NameOf(ask)),
@@ -62,6 +63,9 @@ func (m *Importer) answer(ask msg.Message) ([]msg.Message, error) {
 	name, _ := r.Args["page"].(string)
 	files, _ := r.Args["files"].(string)
 	paths := strings.Fields(files)
+	if one, _ := r.Args["file"].(string); one != "" {
+		paths = []string{one} // a name can hold spaces, as a browser writes them
+	}
 	if len(paths) == 0 {
 		return nil, msg.Refuse(errid.PagesCopies, "no copy is given", "one or more saved copies of one page",
 			"name the saved copies of the page")
@@ -82,7 +86,7 @@ func (m *Importer) answer(ask msg.Message) ([]msg.Message, error) {
 			continue
 		}
 		c.data = b
-		if pg := copyPage(b); pg != "" {
+		if pg := CopyPage(b); pg != "" {
 			named[pg] = true
 		}
 	}
@@ -108,7 +112,7 @@ func (m *Importer) answer(ask msg.Message) ([]msg.Message, error) {
 	var taken []*copyFile
 	for _, c := range all {
 		if c.refusal == "" {
-			if pg := copyPage(c.data); pg != "" && pg != name {
+			if pg := CopyPage(c.data); pg != "" && pg != name {
 				c.refusal = "is a copy of " + pg + "; expected a copy of " + name
 			}
 		}
@@ -157,6 +161,7 @@ func (m *Importer) answer(ask msg.Message) ([]msg.Message, error) {
 		}
 	}
 	lines = append(lines, fmt.Sprintf("added %d, changed %d, same %d", rep.Added, rep.Changed, rep.Same))
+	lines = append(lines, rep.Said...)
 	for _, p := range rep.Moved {
 		lines = append(lines, fmt.Sprintf("moved %s of %s: %q from %s to %s", p.ID, p.Author, p.Quote, p.From, p.To))
 	}

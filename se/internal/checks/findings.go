@@ -164,6 +164,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 		if o, err = openAt(x, "", changed...); err != nil {
 			return r, err
 		}
+		o.Findings = InForce(x, o.Findings) // they were kept at the levels of whoever ran the check: here those of this chat count (F11)
 	}
 	stop, err := critical(x)
 	if err != nil {
@@ -205,7 +206,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 			continue
 		}
 		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
-			if err := keep(x, f.Path, nil, nil); err != nil {
+			if err := keepFindings(x, f.Path, nil, nil); err != nil {
 				return r, err
 			}
 			continue
@@ -248,15 +249,8 @@ func InForce(x sio.IO, fs []Finding) []Finding {
 	if len(fs) == 0 {
 		return nil
 	}
-	in := state.Read(x, Settings(), x.Harness.Caller(x.Env).Chat)
-	var out []Finding
-	for _, f := range fs {
-		if severity, on := level(in, f.Rule, f.Severity); on {
-			f.Severity = severity
-			out = append(out, f)
-		}
-	}
-	return out
+	in, _ := split(x, fs)
+	return in
 }
 
 // apply is Apply at the levels in force in the chat ("" for a release: the project settings and the defaults).
@@ -328,6 +322,8 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
 	}
+	in, off := split(x, o.Findings)
+	o.Findings = in
 	head := fmt.Sprintf("%d open", len(o.Findings))
 	if !o.Known { // SE's own faults are known before any check ran
 		n := unknown()
@@ -343,7 +339,54 @@ func Findings(x sio.IO, args []string) cli.Answer {
 		head += " (" + strings.Join(counts, ", ") + ")"
 	}
 	head += leftOut(len(o.Left))
-	return cli.Result(strings.Join(append(append([]string{head}, leftLines(o.Left)...), lines(o.Findings)...), "\n"))
+	said := append(append([]string{head}, leftLines(o.Left)...), lines(o.Findings)...)
+	for _, f := range off {
+		said = append(said, f.Line())
+	}
+	return cli.Result(strings.Join(said, "\n"))
+}
+
+// Off is an open finding of a rule that a setting switched off: it counts nowhere the setting is in force.
+type Off struct {
+	Finding
+	Key            string // the setting
+	Scope, By, Why string // chat or project, with who set it and why
+}
+
+// Line shows the finding as off, with who switched it off and why.
+func (o Off) Line() string {
+	at := o.Path
+	if o.Finding.Line > 0 {
+		at += fmt.Sprintf(":%d", o.Finding.Line)
+	}
+	who := "for the " + o.Scope
+	if o.By != "" {
+		who += ", by the " + o.By
+	}
+	if o.Why != "" {
+		who += ": " + o.Why
+	}
+	return fmt.Sprintf("off: %s in %s (%s off %s)", o.Rule, at, o.Key, who)
+}
+
+// split gives the findings at the levels in force in the chat of the caller, and apart those of a rule that is off there.
+func split(x sio.IO, fs []Finding) (in []Finding, off []Off) {
+	if len(fs) == 0 {
+		return fs, nil
+	}
+	set := state.Read(x, Settings(), x.Harness.Caller(x.Env).Chat)
+	in = []Finding{}
+	for _, f := range fs {
+		if severity, on := level(set, f.Rule, f.Severity); on {
+			f.Severity = severity
+			in = append(in, f)
+			continue
+		}
+		o := Off{Finding: f, Key: api.LevelKey(f.Rule)}
+		o.Scope, o.By, o.Why = set.Who(o.Key)
+		off = append(off, o)
+	}
+	return in, off
 }
 
 // leftLines gives one line per rule that the check of the whole tree left out.
@@ -493,9 +536,9 @@ func critical(x sio.IO) ([]Finding, error) {
 	return out, nil
 }
 
-// keep puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
+// keepFindings puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
 // for every rule.
-func keep(x sio.IO, p string, ids []string, found []Finding) error {
+func keepFindings(x sio.IO, p string, ids []string, found []Finding) error {
 	shaped, err := ShapeAll(found)
 	if err != nil {
 		return err

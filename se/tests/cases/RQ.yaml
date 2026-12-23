@@ -409,16 +409,12 @@
     - file:
         path: se.yaml
         text: |
-          rule.chk-031.on: false
-    - commit: |-
-        settings: rule.chk-031.on = false
-
-        SE-Setting: rule.chk-031.on=false
-        SE-Reason: half-built
+          rule.chk-031.level: {value: "off", why: half-built, by: person}
+    - commit: 'settings: rule.chk-031.level = off'
     - chat:
         id: c1
         set:
-          rule.chk-030.on: "false"
+          rule.chk-030.level: "off"
     - sh: git checkout -q -b work
     - file:
         path: docs/a.md
@@ -439,12 +435,12 @@
   want:
     exit: 2
     stdout_contains:
-      - 'project settings off default: rule.chk-031.on = false'
-      - 'pushes to dev under chat settings since the last tag: 1'
+      - 'project settings off default: rule.chk-031.level = off'
+      - 'pushes to main under chat settings since the last tag: 1'
     stderr_contains: [chk-030]
     remedy: ""
     branch_log:
-      main: ['SE-Chat-Setting: rule.chk-030.on=false']
+      main: ['SE-Chat-Setting: rule.chk-030.level=off']
     tags:
       v0.1.0: null
     remote:

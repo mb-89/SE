@@ -12,7 +12,7 @@ import (
 
 // The forms of the names a declaration uses.
 #ID:      =~"^[a-z][a-z0-9-]*$"
-#Key:     =~"^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$"
+#Key:     =~"^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9_-]*)*$"
 #Command: =~"^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"
 #Request: =~"^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
 #Short:   =~"^[a-z]{2,5}$"
@@ -122,6 +122,8 @@ import (
 	schema!: string               @remedy("give the schema as one CUE expression with a * default, like int & >=1 & <=120 | *5")
 	help!:   #Text                @remedy("give help a text")
 	core?:   bool
+	// It counts for the project only: a chat cannot set it.
+	project?: bool
 }
 
 // #Rule is a sentinel rule. A rule without level has block (manifest.go).

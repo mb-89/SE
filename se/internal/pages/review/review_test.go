@@ -146,7 +146,7 @@ func TestCommentBecomesNote(t *testing.T) {
 	if res != (Result{Added: 1}) {
 		t.Errorf("result %+v; want one added", res)
 	}
-	want := []string{"Outside comment, not checked. Ana Lima on queue: The Bless button does nothing."}
+	want := []string{"Outside comment, not checked. Ana Lima on queue, at \"Bless\": The Bless button does nothing."}
 	if !reflect.DeepEqual(n.texts, want) {
 		t.Errorf("notes %q; want %q", n.texts, want)
 	}
@@ -199,7 +199,7 @@ func TestOwnChangeStoredOtherRefused(t *testing.T) {
 	if res != (Result{Changed: 1}) {
 		t.Errorf("an edit gives %+v; want one changed", res)
 	}
-	if last := n.texts[len(n.texts)-1]; last != "Outside comment, not checked. Ana Lima changed a comment on queue: The Bless button does nothing on a phone." {
+	if last := n.texts[len(n.texts)-1]; last != "Outside comment, not checked. Ana Lima changed a comment on queue, at \"Bless\": The Bless button does nothing on a phone." {
 		t.Errorf("the note of the change is %q", last)
 	}
 	before, writes := len(n.texts), s.writes
@@ -249,7 +249,7 @@ func TestCommentOnItem(t *testing.T) {
 	in, _, n := rig()
 	take(t, in, fixture(t, "ana-all.json"))
 	want := []string{
-		"Outside comment, not checked. Ana Lima on queue: The Bless button does nothing.",
+		"Outside comment, not checked. Ana Lima on queue, at \"Bless\": The Bless button does nothing.",
 		"Outside comment, not checked. Ana Lima on queue, item PG3.1: Is this **really** open?",
 		"Outside comment, not checked. Ana Lima replied on queue, item PG3.1: I meant the second one.",
 		"Outside comment, not checked. Ana Lima on queue, item PG1.2: Wrong estimate.",

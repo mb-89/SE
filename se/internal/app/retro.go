@@ -38,7 +38,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	case judged:
 		r, err = learn.AddFindings(x, findings)
 	default:
-		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x)})
+		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x), IsTest: checks.IsTest})
 	}
 	var refused *msg.Refusal
 	switch {
@@ -68,12 +68,17 @@ func asking(x sio.IO) []string {
 		return nil // the report of this run says what is broken
 	}
 	lines := []string{"Show the report to the person, as a file or beside the chat."}
-	if len(ds) < 2 {
-		return lines // only the last question: nothing to decide
-	}
 	if !state.Flow(x.VCS) {
-		return append(lines, "Ask the person in the chat, and answer nothing for them:", retrospect.Questions(ds),
-			"Then call se_retro_answer with their own words, a line for each decision, such as 1 yes. The report says that they came through the session.")
+		open := retrospect.Questions(ds) + retrospect.NoteQuestions(learn.Noted(x.Files))
+		if open == "" {
+			return append(lines, "Nothing waits for a decision. Ask the person whether they want to say something about it; then call se_retro_answer with their own words.")
+		}
+		return append(lines, "Ask the person in the chat, and answer nothing for them:", open,
+			"They answer as they like. Then call se_retro_answer with their own words, a line for each thing that the words answer: 1 yes for a decision, "+
+				"note 1 <their words> for a note. A note with an answer is closed. The report says that they came through the session.")
+	}
+	if len(ds) < 2 { // only the last question
+		return lines
 	}
 	return append(lines, "The person decides in an issue. Write one, with node .flow/flow.html new work-item <file>. Its open points are these rows, unchanged:",
 		retrospect.Rows(n, ds), "Once the person has answered on it, call se_retro_answer with its number.")
@@ -124,8 +129,12 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 			continue
 		}
 		lines = append(lines, o.Title+": "+o.Text)
-		if o.Words != "" {
+		switch {
+		case o.Words == "":
+		case state.Flow(x.VCS):
 			lines = append(lines, keepNote(x, o.Words))
+		default: // the session heard them, and a note of them would only come back in the next retro
+			lines = append(lines, "They stand in the report. Do now what they ask for; keep what is for later with se_note.")
 		}
 		if o.Brief != "" {
 			lines = append(lines, o.Brief)
@@ -138,6 +147,9 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 		if open := retrospect.Open(ds); len(open) > 0 {
 			lines = append(lines, "Still open: "+strings.Join(open, "; ")+".")
 		}
+	}
+	if left := retrospect.NoteQuestions(learn.Noted(x.Files)); left != "" && !state.Flow(x.VCS) {
+		lines = append(lines, "Notes with no answer yet. Did the words answer one? Then call again with its line, such as note 1 <their words>.", strings.TrimSpace(left))
 	}
 	if page != "" {
 		lines = append(lines, "The report shows the answers: "+page)
@@ -206,10 +218,8 @@ func droppable(x sio.IO) []learn.Command {
 func switchable() []string {
 	var rules []string
 	for k := range checks.Settings() {
-		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") {
-			if id = strings.TrimSuffix(id, ".on"); id != "all" && !checks.OwnFault(id) {
-				rules = append(rules, id)
-			}
+		if id := strings.TrimSuffix(strings.TrimPrefix(k, "rule."), ".level"); !checks.OwnFault(id) {
+			rules = append(rules, id)
 		}
 	}
 	slices.Sort(rules)

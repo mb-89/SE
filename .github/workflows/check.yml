@@ -150,14 +150,14 @@ jobs:
         env:
           MAIN: ${{ github.event.repository.default_branch }}
         run: git remote set-head origin "$MAIN"
-      - name: The browser and Vale of an earlier run
+      - name: The browser of an earlier run
         id: tools
         if: ${{ matrix.part.kind != 'plain' }}
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/tools
-          key: tools-${{ runner.os }}-${{ env.PLAYWRIGHT }}-${{ hashFiles('se/internal/process/vale/vale.go') }}
-      - name: A browser and Vale
+          key: tools-${{ runner.os }}-${{ env.PLAYWRIGHT }}
+      - name: A browser
         if: ${{ matrix.part.kind != 'plain' }}
         env:
           FOUND: ${{ steps.tools.outputs.cache-hit }}
@@ -167,16 +167,13 @@ jobs:
           if [ "$FOUND" != true ]; then
             npm install --no-save --prefix "$tools" "playwright@$PLAYWRIGHT"
             node "$tools/node_modules/playwright/cli.js" install chromium
-            pin() { sed -n "s/^\t$1 *= \"\(.*\)\"$/\1/p" internal/process/vale/vale.go; } # the one place that names the version
-            GOBIN="$tools/bin" go install "$(pin Module)@$(pin Version)"
           fi
           start="require('playwright').chromium.launch().then(b => b.close())"
           node -e "$start" 2> /dev/null || { node "$tools/node_modules/playwright/cli.js" install-deps chromium; node -e "$start"; }
           echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
           echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
-          echo "$tools/bin" >> "$GITHUB_PATH"
       # Kept at once, and not at the end as actions/cache does, which keeps nothing of a red part. The parts of a run save the same: one is enough.
-      - name: Keep the browser and Vale for the next run
+      - name: Keep the browser for the next run
         if: ${{ matrix.part.kind != 'plain' && steps.tools.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v4

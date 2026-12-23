@@ -90,15 +90,6 @@ func refused(t *testing.T, what string, err error, want ...string) {
 	}
 }
 
-// C-1: the embedded obs schema compiles through CUE and gives obs's definitions.
-func TestObsSchemaReadByCUE(t *testing.T) {
-	for _, d := range []string{"#comment", "#decision", "#state", "#target", "#resolved"} {
-		if !chk(t).Defines(d) {
-			t.Errorf("CUE did not give %s from obs's schema", d)
-		}
-	}
-}
-
 // C-2: PG3.1's fixtures pass as Returned, as Overlay with their principal, and joined as an Island.
 func TestFormsAcceptObsFixtures(t *testing.T) {
 	for name, principal := range map[string]string{"ana-all.json": "ana-lima", "ana-one.json": "ana-lima", "ben-one.json": "ben-okafor"} {

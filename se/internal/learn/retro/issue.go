@@ -93,6 +93,70 @@ func (d Decision) ways() []string {
 	return out
 }
 
+// NoteQuestions gives the open notes for a chat, each with the number by which the person answers it. A note keeps its number
+// when another one closes.
+func NoteQuestions(ns []Noted) string {
+	var s strings.Builder
+	for i, n := range ns {
+		if n.Became == "" {
+			fmt.Fprintf(&s, "Note %d (%s): %s\n", i+1, n.ID, strings.Join(strings.Fields(n.Text), " "))
+		}
+	}
+	return s.String()
+}
+
+var noteLine = regexp.MustCompile(`(?i)^\s*(?:[-*]\s+)?(?:note\s+(\d+)|(n-[0-9a-f]+))\s*[:.)–—-]?\s+(\S.*)$`)
+
+// OnNotes takes the lines that answer an open note of ns out of words: it gives, by the id of the note, what the person said of
+// it, and the words that are left. A line that names no open note is left as it is.
+func OnNotes(ns []Noted, words string) (became map[string]string, rest string) {
+	became = map[string]string{}
+	var left []string
+	for _, l := range strings.Split(words, "\n") {
+		i := -1
+		m := noteLine.FindStringSubmatch(l)
+		if m != nil {
+			n, _ := strconv.Atoi(m[1])
+			i = slices.IndexFunc(ns, func(o Noted) bool { return strings.EqualFold(o.ID, m[2]) })
+			if n >= 1 && n <= len(ns) {
+				i = n - 1
+			}
+		}
+		if i < 0 || ns[i].Became != "" {
+			left = append(left, l)
+			continue
+		}
+		became[ns[i].ID] = "you said through the session: " + strings.TrimSpace(m[3])
+	}
+	return became, strings.TrimSpace(strings.Join(left, "\n"))
+}
+
+// Numbered gives words with the number of the one decision of ds that is open, where the person named none and the words begin
+// with an answer to it: yes, no, or one of its options.
+func Numbered(ds []Decision, words string) string {
+	if len(Open(ds)) != 1 || strings.Contains(strings.TrimSpace(words), "\n") || numbers.MatchString(words) {
+		return words
+	}
+	i := slices.IndexFunc(ds, func(d Decision) bool { return d.ID != AnythingElse && !d.Decided() })
+	if ds[i].word(words).Act == AskBack {
+		return words
+	}
+	return fmt.Sprintf("%d %s", i+1, strings.TrimSpace(words))
+}
+
+// Unread says that words are no answer to the decision, and in which form SE reads one.
+func (d Decision) Unread(number int) string {
+	said := []string{fmt.Sprintf("%d yes", number), fmt.Sprintf("%d no", number)}
+	for _, o := range d.Options {
+		said = append(said, fmt.Sprintf("%d %s", number, o.ID))
+	}
+	if len(d.Options) > 0 && d.Suggest == "" {
+		said = said[1:]
+	}
+	return "It stays open, for SE reads no answer in these words. When they are one, give it as " + strings.Join(said, " or ") +
+		", with the words after it; when they are a question, answer it, and ask again."
+}
+
 var (
 	answerMark = regexp.MustCompile(`(?s)<!--\s*se:answer\s*(\{.*?\})\s*-->`)
 	numbers    = regexp.MustCompile(`(?i)^\s*(?:[-*]\s+)?(?:decision\s+|OP)?(\d+)\s*[:.)–—-]?\s+(\S.*)$`)

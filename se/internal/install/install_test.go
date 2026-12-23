@@ -63,8 +63,8 @@ func TestRefusals(t *testing.T) {
 		args          []string
 		cause, remedy string
 	}{
-		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git"},
-		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: " + releases.This()},
+		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup list says what else there is"},
+		{[]string{"install", "--version", "6.0.0"}, "this folder holds SE " + releases.This() + ", not 6.0.0", "take that version in the clone of SE: git switch --detach v6.0.0, then RUNME setup install in a terminal; git switch - goes back"},
 		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup remove removes all of SE"},
 		{[]string{"remove", "git", "se"}, "RUNME setup remove takes one component at most", "RUNME setup remove"},
 		{[]string{"frobnicate"}, "unknown setup command: frobnicate", "RUNME setup install, upgrade, list, repair or remove"},
@@ -386,6 +386,29 @@ func TestInstallOneTakesWhatIsThere(t *testing.T) {
 	o.Fail = nil
 	if a, _ := run(x, "", "install", "git"); a.Kind != cli.Done || a.Result != "installed git 2.43 (apt)" {
 		t.Fatalf("install an older git: %+v", a)
+	}
+}
+
+// Story 3.1: the list says which components there are beside the installed ones, and how each is added or switched. A component that
+// came with SE is not unknown.
+func TestTheListNamesWhatCanBeAdded(t *testing.T) {
+	x, _ := machine(t)
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "came with SE: release-notes (a project switches one: se cfg set component.<name> off --project") ||
+		!strings.Contains(a.Result, "its se.yaml names under components:") || strings.Contains(a.Result, "to add: git") {
+		t.Errorf("the list: %q", a.Result)
+	}
+	run(x, "", "remove", "git")
+	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "to add: git (RUNME setup install git)") {
+		t.Errorf("without git: %q", a.Result)
+	}
+	if a, _ := run(x, "", "install", "release-notes"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "came with SE") {
+		t.Errorf("a component of SE: %+v", a)
+	}
+	if a, _ := run(x, "", "install", "foo"); !strings.Contains(a.Note.Remedy, "RUNME setup list") {
+		t.Errorf("an unknown one: %+v", a)
 	}
 }
 

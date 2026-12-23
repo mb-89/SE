@@ -30,13 +30,18 @@ func AgentFiles() []string {
 	return []string{"AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md"}
 }
 
-// GuideDirs are the folders in which a Git forge looks for a guide of contribution, a file CONTRIBUTING*.
+// GuideDirs are the folders in which a Git forge looks for a guide of contribution (guides).
 func GuideDirs() []string { return []string{".", ".github", "docs"} }
 
 // written says whether the file p holds written rules.
 func written(p string) bool {
 	return slices.Contains(AgentFiles(), p) ||
-		slices.Contains(GuideDirs(), path.Dir(p)) && strings.HasPrefix(strings.ToUpper(path.Base(p)), "CONTRIBUTING")
+		slices.Contains(GuideDirs(), path.Dir(p)) && slices.ContainsFunc(guides(), func(g string) bool { return strings.HasPrefix(strings.ToUpper(path.Base(p)), g) })
+}
+
+// guides are how the names of the files begin in which projects write how to work on them.
+func guides() []string {
+	return []string{"CONTRIBUTING", "HACKING", "DEVELOPING", "DEVELOPMENT", "STYLEGUIDE", "STYLE_GUIDE", "CODING_STYLE", "PULL_REQUEST_TEMPLATE"}
 }
 
 // Rules are the house rules of a project.

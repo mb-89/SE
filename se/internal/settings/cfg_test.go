@@ -103,7 +103,7 @@ func TestContractCfgExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	ran := 0
-	for _, name := range []string{GetName, SetName} {
+	for _, name := range []string{GetName, SetName, ResetName} {
 		var of struct{ Examples, Errors map[string]example }
 		if err := json.Unmarshal(doc.Requests[name], &of); err != nil {
 			t.Fatal(err)
@@ -151,8 +151,8 @@ func TestContractCfgExamples(t *testing.T) {
 			})
 		}
 	}
-	if ran < 11 {
-		t.Errorf("%d examples ran; the contracts hold 11", ran)
+	if ran < 13 {
+		t.Errorf("%d examples ran; the contracts hold 13", ran)
 	}
 }
 
@@ -207,15 +207,12 @@ func TestRefusedSetChangesNothing(t *testing.T) {
 	refused(t, err, "finding.level")
 }
 
-// A setting that an older part of SE reads is no unknown key: the refusal names the command that has it. A key that is
-// like no other gets no guess.
+// A key that is like no other gets no guess.
 func TestRefusalOfAKeyNamesWhatHelps(t *testing.T) {
 	x := owner(t, map[string]string{ProjectFile: ""})
 	x.h.GivenMessages("registry/manifests", types())
-	x.s.Elsewhere = func(key string) bool { return key == "learn.retro_every" }
 	x.serve(t)
-	for key, want := range map[string]string{"learn.retro_every": "run se config show learn.retro_every, or se config set learn.retro_every",
-		"something.else.entirely": "se cfg get '*' lists the keys"} {
+	for key, want := range map[string]string{"something.else.entirely": "se cfg get '*' lists the keys"} {
 		_, err := x.ask("", GetName, map[string]any{"query": key})
 		refused(t, err, want)
 		_, err = x.ask("s-1", SetName, session(key, "5"))
@@ -515,5 +512,47 @@ func TestAProjectWithNoMarkIsAFinding(t *testing.T) {
 	}
 	if len(got) != 1 || !strings.Contains(got[0], "no key project:") || !strings.Contains(got[0], "se new") {
 		t.Errorf("%q; want one line with the remedy se new", got)
+	}
+}
+
+// se cfg reset takes the value out of its layer, so that the one below it holds again: of the chat, then of the project, also where
+// it stands in the entry of its module. What a person wrote beside it stays. It is refused as a set is.
+func TestResetGivesTheLayerBelow(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: "project: {name: rig} # mine\ncomponents:\n  se:\n    config:\n      checks:\n        tests.exit: \"on\"\n",
+		ChatFile("s-1"): "tests.exit: \"off\"\nproject.name: talk\n"})
+	x.serve(t)
+	reset := func(session, actor string, args map[string]any) ([]*msg.Settings, error) {
+		t.Helper()
+		ms, err := x.h.Ask(ResetName, &msg.Request{Kind: ResetName, Args: args, Actor: actor, Proof: "typed command", Session: session})
+		var out []*msg.Settings
+		for _, m := range ms {
+			out = append(out, m.(*msg.Settings))
+		}
+		return out, err
+	}
+	key := "tests.exit"
+	if ss, err := reset("s-1", "person", map[string]any{"key": key, "scope": "session"}); err != nil || len(ss) != 1 || ss[0].Value != "on" || ss[0].Was != "off" || ss[0].Source != FromProject {
+		t.Errorf("of the chat: %+v %v; want the project's", ss, err)
+	}
+	if got := x.file(ChatFile("s-1")); got != "project.name: talk\n" {
+		t.Errorf("the chat holds %q", got)
+	}
+	_, err := reset("", "person", map[string]any{"key": key, "scope": "project"})
+	refused(t, err, "--why")
+	_, err = reset("s-1", "agent", map[string]any{"key": key, "scope": "session"})
+	refused(t, err, "/se:cfg reset "+key)
+	_, err = reset("s-1", "agent", map[string]any{"key": key, "scope": "project", "why": "r"})
+	refused(t, err, "with --project")
+	_, err = reset("", "person", map[string]any{"key": key, "scope": "session"})
+	refused(t, err, "--project")
+	_, err = reset("s-1", "person", map[string]any{"key": "guard.files.outside", "scope": "session"})
+	refused(t, err, "--why")
+	_, err = reset("s-1", "person", map[string]any{"key": "tests.*", "scope": "session"})
+	refused(t, err, "--batch")
+	if ss, err := reset("", "person", map[string]any{"key": key, "scope": "project", "why": "it helps"}); err != nil || ss[0].Value != "off" || ss[0].Source != FromDefault {
+		t.Errorf("of the project: %+v %v; want the default", ss, err)
+	}
+	if got := x.file(ProjectFile); got != "project: {name: rig} # mine\n" {
+		t.Errorf("se.yaml holds %q", got)
 	}
 }

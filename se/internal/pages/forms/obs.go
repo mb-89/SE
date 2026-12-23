@@ -1,8 +1,6 @@
 package forms
 
 import (
-	"path"
-
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -31,7 +29,7 @@ func builder(f frame.Frame, onPath func(program string) bool) func(frame.Page) (
 		if missing != "" {
 			return nil, msg.Refuse(errid.PagesObs, missing, "obs-html and its style make this page", getObs)
 		}
-		out := path.Join(f.Temp, "se-page.html")
+		out := f.Own() + ".html"
 		defer func() { _ = f.Files.Remove(out, "") }()
 		if err := f.Build(p, out); err != nil {
 			return nil, err

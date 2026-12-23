@@ -2,17 +2,14 @@ package release
 
 import (
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/msg"
-	"se/internal/msg/kit"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 )
@@ -167,53 +164,6 @@ func TestConflictFails(t *testing.T) {
 	}
 	if b, _ := tree.Read("app.go"); string(b) != "package main\n" {
 		t.Errorf("the checkout's app.go is %q", b)
-	}
-}
-
-// start answers release/start on a test hub with the programs fake; it gives the hub and the programs.
-func start(t *testing.T) (*hubkit.Hub, *programs.Fake) {
-	t.Helper()
-	h := hubkit.New(t, Instance)
-	p := programs.NewFake()
-	stop, err := Starter{Detach: p.Detach}.Serve(h.Port())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(stop)
-	return h, p
-}
-
-func startAsk() *msg.Request {
-	return &msg.Request{Type: "request", V: 1, Kind: StartName, Args: map[string]any{},
-		Actor: "person", Proof: "typed command"}
-}
-
-// M-5: the start answers at once and detaches the run; a second start while the phase is merged or suite running
-// is refused with the remedy.
-func TestSecondStartRefused(t *testing.T) {
-	h, p := start(t)
-	ms, err := h.Ask(StartName, startAsk())
-	if err != nil || len(ms) != 1 || ms[0].(*msg.Answer).Text != "release started; see release/status" {
-		t.Fatalf("the start: %v %v", ms, err)
-	}
-	if d := p.Detached; len(d) != 1 || !slices.Equal(d[0], []string{RunCommand}) {
-		t.Fatalf("detached %v; want %v once", d, RunCommand)
-	}
-	for _, phase := range []string{"merged", "suite running"} {
-		h.GivenMessages(StatusName, &msg.State{Type: "state", V: 1, Kind: "release",
-			Values: map[string]any{"phase": phase}})
-		_, err := h.Ask(StartName, startAsk())
-		r := kit.Refused(t, err)
-		if r == nil || !strings.Contains(r.Cause, "a release is running") || !strings.Contains(r.Remedy, "release/status") {
-			t.Errorf("phase %s: %v; want the refusal with the remedy", phase, err)
-		}
-	}
-	if d := p.Detached; len(d) != 1 {
-		t.Errorf("detached %d times; want once", len(d))
-	}
-	if _, err := h.Ask(StartName, &msg.Request{Type: "request", V: 1, Kind: StartName,
-		Args: map[string]any{"now": true}, Actor: "person", Proof: "typed command"}); err == nil {
-		t.Errorf("an arg outside assume passed")
 	}
 }
 

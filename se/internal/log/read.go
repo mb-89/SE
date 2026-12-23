@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"se/internal/errid"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 
@@ -104,7 +105,7 @@ func (l *Log) Lines(session string) (Lines, error) {
 // (source log, kind gap) becomes a finding of the Log. "-" is an empty field; escapes are undone.
 func Parse(file string) Lines {
 	var out Lines
-	for _, line := range strings.Split(file, "\n") {
+	for _, line := range strings.Split(keep.LF(file), "\n") {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}

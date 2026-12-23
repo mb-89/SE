@@ -65,6 +65,30 @@ func TestNewWithNoGitIdentity(t *testing.T) {
 	}
 }
 
+// F4: a sentence after se new says what the person wants, and is no name. In an empty folder the project has the name of the folder, and
+// the sentence is kept as its goal; elsewhere SE asks for a short name and keeps nothing.
+//
+// serves: F4
+func TestASentenceIsTheGoalAndNoName(t *testing.T) {
+	const goal = "I want a small tool that prints how long my tea needs"
+	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/tide"})
+	g := vcs.NewFake(fs)
+	x := sio.IO{Files: fs, VCS: g, Dir: "/w/tide"}
+	a := New(x, cli.Term{}, false, []string{goal})
+	if b, _ := fs.Read("se.yaml"); a.Kind != cli.Done || !strings.Contains(string(b), "name: tide") || !strings.Contains(a.Result, "The goal: "+goal) {
+		t.Errorf("%+v\n%s", a, b)
+	}
+	if c, err := g.Head("HEAD"); err != nil || !strings.Contains(c.Message, goal) {
+		t.Errorf("the first commit does not keep the goal: %+v %v", c, err)
+	}
+	y, tree, _ := project(t, "work")
+	tree.Delete("se.yaml")
+	before := len(tree.Snapshot())
+	if a := New(y, cli.Term{}, false, []string{goal}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "short name") || len(tree.Snapshot()) != before {
+		t.Errorf("a sentence as the name of a folder: %+v", a)
+	}
+}
+
 // se new in a repository makes a repository inside it: the answer says that this one does not hold its files.
 func TestNewInsideARepository(t *testing.T) {
 	x, tree, _ := project(t, "work")

@@ -223,6 +223,48 @@
   v: 1
   value: block
 - by: se
+  key: learn.overhaul_cards
+  source: default
+  type: settings
+  v: 1
+  value: 5
+- by: se
+  key: learn.overhaul_copy_pct
+  source: default
+  type: settings
+  v: 1
+  value: 80
+- by: se
+  key: learn.overhaul_days
+  source: default
+  type: settings
+  v: 1
+  value: 30
+- by: se
+  key: learn.overhaul_ignore
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
+  key: learn.overhaul_old_words
+  source: default
+  type: settings
+  v: 1
+  value: old, legacy, v1
+- by: se
+  key: learn.overhaul_reach_pct
+  source: default
+  type: settings
+  v: 1
+  value: 50
+- by: se
+  key: learn.retro_every
+  source: default
+  type: settings
+  v: 1
+  value: 20
+- by: se
   key: plan.deadline
   source: default
   type: settings
@@ -996,3 +1038,9 @@
   type: settings
   v: 1
   value: 5
+- by: se
+  key: work.max_workers
+  source: default
+  type: settings
+  v: 1
+  value: 1
