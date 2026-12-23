@@ -22,48 +22,43 @@ type part struct {
 	named   bool // a file of the call decided it: the paths of the call count from the folder of the call
 }
 
+// acts are the commands that are for one project and are no reading: from a folder above the projects they do nothing, for the
+// guard of a project does not see a call from there. They name the way in.
+func acts(args []string) bool {
+	return slices.Contains([]string{"bench", "change", "config", "fits", "next", "note", "push", "raid", "release", "retro", "snapshot", "state",
+		"step", "trace", "trust"}, args[0]) || args[0] == "cfg" && (len(args) < 2 || args[1] != "get")
+}
+
 // below gives the projects one folder down that answer the command args, in a folder that is no repository: a session with
-// several repositories starts there. A file that the command names decides; se status, and a check of all, are for each
-// project; any other act is for one, and why says why this one. The answer is a refusal when nobody knows which.
-// No parts and no answer: the command works where it stands, as in a project.
-func below(x sio.IO, args []string) (ps []part, why string, asks *cli.Answer) {
-	if x.At == nil || x.Files == nil || cli.Anywhere(args[0]) || slices.Contains([]string{"hook", "hub", "mcp", "release-run"}, args[0]) ||
-		slices.ContainsFunc(args, cli.HelpWord) || state.InRepo(x.VCS) {
-		return nil, "", nil
+// several repositories starts there. se status, and a check of all, are for each project; se check of files is for the
+// projects that hold them. The answer is a refusal for an act, which is for one project. No parts and no answer: the command
+// works where it stands, as in a project.
+func below(x sio.IO, args []string) ([]part, *cli.Answer) {
+	reads := slices.Contains([]string{"status", "check", "findings"}, args[0])
+	if !reads && !acts(args) || x.At == nil || x.Files == nil || slices.ContainsFunc(args, cli.HelpWord) || state.InRepo(x.VCS) {
+		return nil, nil
 	}
 	all := projectsBelow(x.Files)
 	if !slices.ContainsFunc(all, func(c checkout) bool { return c.SE }) {
-		return nil, "", nil // the flow's own word names its checkouts (state.FlowBelow)
-	}
-	if ps = ofFiles(x, args, all); len(ps) == 1 || len(ps) > 1 && args[0] == "check" {
-		return ps, "", nil
-	} else if len(ps) > 1 {
-		all = nil
-		for _, p := range ps {
-			all = append(all, p.project)
-		}
-		return nil, "", which(args[0], "the command names files of the projects ", all)
+		return nil, nil // the flow's own word names its checkouts (state.FlowBelow)
 	}
 	words := slices.ContainsFunc(args[1:], func(a string) bool { return !strings.HasPrefix(a, "-") })
-	if args[0] == "status" || slices.Contains([]string{"check", "findings"}, args[0]) && !words {
-		ps = nil
+	if args[0] == "check" && words {
+		if ps := ofFiles(x, args, all); len(ps) > 0 {
+			return ps, nil
+		}
+	} else if reads && (args[0] == "status" || !words) {
+		var ps []part
 		for _, c := range all {
 			if c.SE || args[0] == "status" {
 				ps = append(ps, part{project: c, args: args})
 			}
 		}
-		return ps, "", nil
+		return ps, nil
 	}
-	if len(all) > 1 {
-		return nil, "", which(args[0], "this folder has the projects ", all)
-	}
-	return []part{{project: all[0], args: args}}, "it is the only project here", nil
-}
-
-// which is the refusal of an act that is for one project, when nobody knows which of ps.
-func which(command, cause string, ps []checkout) *cli.Answer {
-	a := cli.Refuse(errid.CliProjectWhich, cause+names(ps)+", and se "+command+" is for one of them", "cd "+ps[0].Name+" && se "+command+", with the folder of the one you mean")
-	return &a
+	a := cli.Refuse(errid.CliProjectWhich, "this folder has the projects "+names(all)+", and se "+args[0]+" is for one of them",
+		"cd "+all[0].Name+" && se "+args[0]+", with the folder of the one you mean")
+	return nil, &a
 }
 
 // ofFiles gives the projects of ps that hold what args name, each with its own of them and with every other word.
@@ -94,9 +89,10 @@ func ofFiles(x sio.IO, args []string, ps []checkout) []part {
 	return out
 }
 
-// each runs the parts ps, with the name of the project on each line of the answer when there are several, or when the call
-// is for all. It gives the highest exit code.
-func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, alone bool) int {
+// each runs the parts ps, with the name of the project on each line of the answer, but for the files of one. It gives the
+// highest exit code.
+func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
+	alone := len(ps) == 1 && ps[0].named
 	code := 0
 	for _, p := range ps {
 		out, errs := stdout, stderr

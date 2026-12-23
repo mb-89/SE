@@ -50,16 +50,32 @@ func aboveWorld(t *testing.T, without ...string) (x sio.IO, projects map[string]
 	return x, projects, func() []string { out := tops; tops = nil; return out }
 }
 
-// An act that names no project, in a folder above several, names the choices in one line, and opens none of them.
+// An act in a folder above projects names the way into them in one line and does nothing, for the guard of a project does not
+// see a call from there: also when a word of it is the name of a project, and when there is only one.
 func TestAnActAboveProjects(t *testing.T) {
-	for _, args := range [][]string{{"next"}, {"note", "a gap"}, {"cfg", "get", "project.name"}, {"check", "chk-035"}} {
-		x, _, opened := aboveWorld(t)
-		code, out, errs := run(x, "", args...)
-		if code == 0 || out != "" || strings.Count(errs, "\n") != 1 || !strings.Contains(errs, "ant, bee, cat") || !strings.Contains(errs, "cd ant && se "+args[0]) {
-			t.Errorf("se %v: %d %q %q; want one line with the choices", args, code, out, errs)
+	for _, args := range [][]string{{"next"}, {"note", "a gap"}, {"cfg", "set", "process.size", "full"}, {"check", "chk-035"}, {"raid", "add", "issue", "ant/x"},
+		{"config", "set", "guard.git.force-push", "off", "--project", "--reason", "ant"}, {"config", "set", "guard.x", "off", "--reason", "ant/x"}} {
+		for _, without := range [][]string{nil, {"bee", "cat"}} {
+			x, projects, opened := aboveWorld(t, without...)
+			before := read(projects["ant"], "se.yaml")
+			code, out, errs := run(x, "", args...)
+			if code == 0 || out != "" || strings.Count(errs, "\n") != 1 || !strings.Contains(errs, "ant") || !strings.Contains(errs, "cd ant && se "+args[0]) {
+				t.Errorf("se %v: %d %q %q; want one line with the choices", args, code, out, errs)
+			}
+			if got := opened(); len(got) != 0 || read(projects["ant"], "se.yaml") != before {
+				t.Errorf("se %v opened %v", args, got)
+			}
 		}
-		if got := opened(); len(got) != 0 {
-			t.Errorf("se %v opened %v to ask", args, got)
+	}
+}
+
+// What needs no project, and what takes a path from this folder, works where it stands, as a word that is no command does.
+func TestWhatNeedsNoProjectAsksNothing(t *testing.T) {
+	x, _, opened := aboveWorld(t)
+	for _, args := range [][]string{{"cfg", "get", "process.size"}, {"id", "REQ"}, {"mode"}, {"version"}, {"help"}, {"nxt"}, {"next", "--help"},
+		{"doc", "get", "ant/a.md"}, {"doc", "create", "pugh", "ant/docs.md"}, {"test", "ant/a_test.go"}} {
+		if _, _, errs := run(x, "", args...); len(opened()) != 0 || strings.Contains(errs, "this folder has the projects") {
+			t.Errorf("se %v is not as in any folder: %q", args, errs)
 		}
 	}
 }
@@ -81,9 +97,6 @@ func TestAFileAboveProjectsIsOfItsProject(t *testing.T) {
 			t.Errorf("se check %s: %q %q; want the finding of the file", c.args, out, errs)
 		}
 	}
-	if code, _, errs := run(x, "", "form", "ant/a.html", "bee/b.html"); code == 0 || !strings.Contains(errs, "ant, bee") {
-		t.Errorf("a command that is for one project, with files of two: %d %q", code, errs)
-	}
 }
 
 // se status answers for each project, also for one that only se-flow manages.
@@ -97,18 +110,5 @@ func TestTheStatusAboveProjectsHasTheFlow(t *testing.T) {
 	}
 	if strings.Contains(out, "gnu") || strings.Contains(out, "dog") {
 		t.Errorf("a folder that is no project has a line: %q", out)
-	}
-}
-
-// One project is no question, and what needs none works as before.
-func TestOneProjectBelowIsNoQuestion(t *testing.T) {
-	x, _, opened := aboveWorld(t, "bee", "cat")
-	if _, _, errs := run(x, "", "next"); len(opened()) != 1 || !strings.Contains(errs, "in ant: it is the only project here") {
-		t.Errorf("se next: %q", errs)
-	}
-	for _, args := range [][]string{{"version"}, {"help"}, {"next", "--help"}} {
-		if _, _, errs := run(x, "", args...); len(opened()) != 0 || strings.Contains(errs, "ant") {
-			t.Errorf("se %v is of no project: %q", args, errs)
-		}
 	}
 }
