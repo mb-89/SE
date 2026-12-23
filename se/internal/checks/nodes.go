@@ -28,6 +28,7 @@ type Node struct {
 	On    []Link `json:"on,omitempty"`
 	Name  string `json:"name,omitempty"` // of a test: its name in its file
 	List  bool   `json:"list,omitempty"` // its place says what it is: it wins from another place that names its ID
+	Own   bool   `json:"own,omitempty"`  // a file of its own holds it
 	part  string // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
 }
 
@@ -185,7 +186,7 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 			if r.Later {
 				continue // in the backlog: no part of the trace, as an item with state: backlogged
 			}
-			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own}
+			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own, Own: r.Own}
 			for _, id := range r.On {
 				n.rests(id, whyServes)
 			}
@@ -278,8 +279,8 @@ type edge struct {
 	why, part string
 }
 
-// newGraph gives the graph of the nodes. An ID that stands at two places is the one whose place says what it is, then the
-// first by its path. A link to a facet that is no node of its own (R1.a) reaches the whole; one that reaches nothing is
+// newGraph gives the graph of the nodes. An ID that stands at two places is the one with a file of its own, then the one
+// whose place says what it is, then the first by its path. A link to a facet that is no node of its own (R1.a) reaches the whole; one that reaches nothing is
 // left out: chk-028 tells it.
 func newGraph(all []Node) *graph {
 	all = slices.Clone(all)
@@ -290,7 +291,7 @@ func newGraph(all []Node) *graph {
 		switch {
 		case !ok:
 			g.at[n.ID], g.nodes = len(g.nodes), append(g.nodes, n)
-		case n.List && !g.nodes[i].List:
+		case n.List && !g.nodes[i].List, n.Own && !g.nodes[i].Own:
 			g.nodes[i] = n
 		}
 	}

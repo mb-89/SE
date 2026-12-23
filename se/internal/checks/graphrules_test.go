@@ -337,3 +337,12 @@ func TestAModuleIsTheTraceOfItsTests(t *testing.T) {
 		t.Errorf("an ID of two items: %+v; want TestB alone", got)
 	}
 }
+
+// F31.a: an ID that a note names too is the item with a file of its own, whatever the paths are.
+func TestTheItemWithItsOwnFileWins(t *testing.T) {
+	g := graphOf(map[string]string{"a/design/note.md": "---\nid: N1\n---\n\n## Requirements\n\n- C10: JSON only where a protocol requires it\n",
+		"requirements/C10.md": "---\nid: C10\ntemplate: requirement\nkind: constraint\ntitle: One data language\n---\n"})
+	if i, _, ok := g.find("C10"); !ok || g.nodes[i].Path != "requirements/C10.md" {
+		t.Errorf("C10 is at %+v", g.nodes)
+	}
+}
