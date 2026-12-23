@@ -15,8 +15,7 @@
       ],
       "given": "it is dark, the bike stands",
       "when": "the bike rolls",
-      "then": "light within 2 seconds",
-      "red_because": "there is no Brain yet"
+      "then": "light within 2 seconds"
     },
     {
       "id": "IT2",
@@ -30,8 +29,7 @@
       ],
       "given": "the light is on",
       "when": "the bike stands for four minutes",
-      "then": "no light",
-      "red_because": "there is no Brain yet"
+      "then": "no light"
     },
     {
       "id": "IT3",
@@ -46,8 +44,7 @@
       ],
       "given": "the light is on",
       "when": "the sensor cable is cut",
-      "then": "the light stays on",
-      "red_because": "there is no Lamp yet"
+      "then": "the light stays on"
     }
   ]
 }

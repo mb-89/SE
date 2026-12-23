@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 
+	"cuelang.org/go/cue"
+
 	"se/internal/work/state"
 )
 
@@ -107,4 +109,54 @@ func valueHTML(v any) string {
 		return strings.Join(parts, "<br>")
 	}
 	return html.EscapeString(fmt.Sprint(v))
+}
+
+// IsItem says whether a document of t is one item, such as a spike: it has an ID of its own among its fields.
+func (t *Template) IsItem() bool { return slices.Contains(fieldNames(t.schema), "id") }
+
+// Questions gives what the template asks, a line for each field at the top: its name, its question and what may stand there.
+// A step shows them when it makes its file.
+func (t *Template) Questions() []string { return t.questions(t.schema, nil) }
+
+// questions gives the question of each field of the struct v at p, with those below it.
+func (t *Template) questions(v cue.Value, p []any) []string {
+	var out []string
+	it, err := v.Fields(cue.Optional(true))
+	for err == nil && it.Next() {
+		name, field := it.Selector().Unquoted(), it.Value()
+		at := append(slices.Clone(p), any(name))
+		var notes []string
+		if ds := field.Doc(); len(ds) > 0 { // the comment of the template itself stands before one of its base
+			notes = append(notes, strings.Join(strings.Fields(ds[0].Text()), " "))
+		}
+		list := field.IncompleteKind() == cue.ListKind
+		if list {
+			field, at = field.LookupPath(cue.MakePath(cue.AnyIndex)), append(at, 0)
+		}
+		may := allowedOf(field)
+		if op, _ := field.Eval().Expr(); op == cue.OrOp {
+			notes = append(notes, "One of "+may+".")
+		} else if x := t.example(at); x != "" && !strings.Contains(strings.Join(notes, " "), strings.Trim(x, `"`)) && (strings.Contains(may, `=~"^`) || strings.HasPrefix(x, "{") && len(fieldNames(field)) == 0) {
+			notes = append(notes, "Such as "+x+".") // a pattern says nothing to a reader: an example does
+		}
+		if it.Selector().ConstraintType() == cue.OptionalConstraint {
+			notes = append(notes, "May be left out.")
+		}
+		q := name
+		if list {
+			q += ", a list"
+		}
+		if len(notes) > 0 {
+			q += " (" + strings.Join(notes, " ") + ")"
+		}
+		if below := t.questions(field, at); len(below) > 0 {
+			q += ": " + strings.Join(below, "; ")
+		}
+		if name == "title" && len(p) == 0 { // it stands first in every document
+			out = slices.Insert(out, 0, q)
+			continue
+		}
+		out = append(out, q)
+	}
+	return out
 }

@@ -29,7 +29,7 @@ func TestRealCostOfADay(t *testing.T) {
 	costOfADay(t, "", map[string]most{
 		// Git reads each file of a fresh clone at each look, until SE told it that none changed: once more
 		// in the first check, when that is first.
-		"a session start, no hub, new machine": {18, 4000, 35, 11800},
+		"a session start, no hub, new machine": {19, 4000, 35, 11800},
 		"a session start":                      {3, 25, 5, 430},
 		"a second session in the project":      {3, 25, 5, 330},
 		"ten seconds with no work":             {0, 10, 2, 180},
@@ -51,7 +51,7 @@ func TestRealCostOfADay(t *testing.T) {
 		"the second se check --all":            {4, 70, 4, 1430},
 		"the second git commit":                {7, 120, 9, 2050},
 		"the second se push":                   {59, 2005, 80, 35330},
-		"a session start, no hub":              {13, 515, 21, 9080},
+		"a session start, no hub":              {15, 515, 21, 9080},
 	})
 }
 

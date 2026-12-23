@@ -5,12 +5,10 @@ package program
 import (
 	"se/internal/agent/door"
 	"se/internal/hub/revive"
-	sio "se/internal/io"
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
 	"se/internal/module"
 	"se/internal/module/kept"
-	"se/internal/msg"
 	"se/internal/process/sentinel"
 	"se/internal/vc"
 )
@@ -24,5 +22,5 @@ func Main(names []string, se string) int {
 // hub holds.
 func Parts(socket *localdoor.Socket) map[string]module.Part {
 	return kept.Parts(kept.Memory(kept.Environ()), "guard-"+kept.File, map[string]module.Part{"process": sentinel.Judge,
-		"agent": door.Door(door.Judge{Foreign: func(x sio.IO) func(*msg.Action) *msg.Verdict { return sentinel.Foreign(nil, x) }, Mark: vc.Mark}, socket)})
+		"agent": door.Door(door.Judge{Foreign: sentinel.Foreign, Mark: vc.Mark}, socket)})
 }

@@ -443,16 +443,29 @@ func allowedOf(f cue.Value) string {
 	case cue.StructKind:
 		return "an object with " + strings.Join(fieldNames(e), ", ")
 	case cue.ListKind:
-		if e.LookupPath(cue.MakePath(cue.Index(0))).Exists() {
+		n := 0
+		for e.LookupPath(cue.MakePath(cue.Index(n))).Exists() {
+			n++
+		}
+		switch n {
+		case 0:
+			return "a list"
+		case 1:
 			return "a list with at least one entry"
 		}
-		return "a list"
+		return fmt.Sprintf("a list with at least %d entries", n)
 	}
 	return oneLine(e)
 }
 
+// formText is what CUE prints for a text of a form (se-std/form, #Text).
+const formText = `!="" & !~"<[a-z][^<>]*>"`
+
 func oneLine(v cue.Value) string {
 	s := strings.Join(strings.Fields(fmt.Sprint(v)), " ")
+	if s == formText { // the #Text of the forms, in words
+		return "a text that is not empty and holds no <placeholder>"
+	}
 	if len(s) > 160 {
 		s = s[:157] + "..."
 	}
