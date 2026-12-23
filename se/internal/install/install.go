@@ -727,7 +727,7 @@ func (s *setup) addable() []string {
 		}
 	}
 	if own, err := shipped(); err == nil && len(own) > 0 {
-		out = append(out, "came with SE: "+strings.Join(own, ", ")+" (se cfg set component.<name> off or on)")
+		out = append(out, "came with SE: "+strings.Join(own, ", ")+" (a project switches one: se cfg set component.<name> off --project --why \"<why>\"; on brings it back)")
 	}
 	return append(out, "of a project: each one that its se.yaml names under components:, with its version")
 }

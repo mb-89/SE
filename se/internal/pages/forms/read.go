@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"path"
 	"regexp"
@@ -85,7 +86,7 @@ func (m *Module) Read(page []byte, to string) (Result, error) {
 			no.Cause += "; the file also has a comment of " + who + ", which is not kept yet"
 			return res, &no
 		}
-		return res, err
+		return res, fmt.Errorf("%w; the file also has a comment of %s, which is not kept yet", err, who)
 	}
 	res.Comment = "Comment of " + who + `: "` + cut(says, maxComment) + `".`
 	if _, err := m.Call(notesAdd, map[string]any{"text": cmp.Or(res.Item, sedoc.Meta(page, sedoc.HomeMeta), "a form") + ": comment of " + who + ": " + says}); err != nil {

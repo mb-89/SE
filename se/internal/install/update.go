@@ -64,7 +64,7 @@ func Updates(x sio.IO) []string {
 func Removal(x sio.IO) string {
 	const again = "clone SE's repository again, then run RUNME.cmd setup remove in it"
 	if here := x.Env["here"]; here != "" { // RUNME.cmd runs this and says its folder
-		return "run in a terminal: \"" + here + "/RUNME.cmd\" setup remove"
+		return "run in a terminal: " + inShell(here+"/RUNME.cmd") + " setup remove"
 	}
 	l, err := readLock(x)
 	if err != nil || l.From == "" || x.Folder == nil {
@@ -73,7 +73,16 @@ func Removal(x sio.IO) string {
 	if _, err := x.Folder(l.From).Read("RUNME.cmd"); err != nil {
 		return again + "; it is no longer in " + l.From
 	}
-	return "run in a terminal: \"" + l.From + "/RUNME.cmd\" setup remove"
+	return "run in a terminal: " + inShell(l.From+"/RUNME.cmd") + " setup remove"
+}
+
+// inShell gives the program p as cmd, PowerShell and sh all start it. With a blank in it no one form does: cmd and sh take it
+// in quotes, and PowerShell takes that for a text, unless & stands before it.
+func inShell(p string) string {
+	if !strings.Contains(p, " ") {
+		return p
+	}
+	return "(in PowerShell with & before it) \"" + p + "\""
 }
 
 // Update is `se update`: it calls RUNME's update, which builds the new version and installs it, or goes back. A session
