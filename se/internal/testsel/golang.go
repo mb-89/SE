@@ -19,6 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"se/internal/atonce"
 	"se/internal/checks"
 	sio "se/internal/io"
 )
@@ -119,8 +120,22 @@ func goTests(x sio.IO, s selection) (ran, error) {
 			}
 		}()
 	}
-	for _, m := range goModules(x, s.changed) {
-		r, err := goModuleTests(x, s, m)
+	mods := goModules(x, s.changed)
+	lists := make([]func() (listing, error), len(mods))
+	if s.kept == nil { // go lists every module at the same time
+		atonce.Each(len(mods), func(i int) {
+			plain, mains, dirs, err := goPackages(x, mods[i])
+			lists[i] = func() (listing, error) { return listing{plain: plain, mains: mains, dirs: dirs}, err }
+		})
+	}
+	for i, m := range mods {
+		if s.kept != nil {
+			lists[i] = func() (listing, error) {
+				plain, mains, dirs, err := s.kept.packages(x, m, s.changed)
+				return listing{plain: plain, mains: mains, dirs: dirs}, err
+			}
+		}
+		r, err := goModuleTests(x, s, m, lists[i])
 		x.Files = sio.Still(x.Files) // the tests of the module ran meanwhile
 		out.add(r)
 		if err != nil {
@@ -237,17 +252,12 @@ func goneFiles(x sio.IO, changed []string, dirs map[string]string) map[string]st
 // run first: a user of the module builds from its suite's result in place of its code (F29: a change that keeps
 // the suite's result leaves the users closed). A suite that does not run in this call holds by its kept results
 // (CK3.2, keptContracts).
-func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
-	list := goPackages
-	if s.kept != nil {
-		list = func(x sio.IO, m string) (_, _ map[string]goPackage, _ map[string]string, _ error) {
-			return s.kept.packages(x, m, s.changed)
-		}
-	}
-	plain, mains, dirs, err := list(x, m)
+func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)) (ran, error) {
+	l, err := list()
 	if err != nil {
 		return ran{}, err
 	}
+	plain, mains, dirs := l.plain, l.mains, l.dirs
 	every := s.all || slices.ContainsFunc(s.changed, func(c string) bool {
 		return slices.Contains(moduleFiles(m), c)
 	})
@@ -267,10 +277,19 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	rest := map[string]string{}    // per package with tests: the hash of what its tests can read beside those files
 	leaving := map[string]bool{}   // per package that only a test builds from: whether its code leaves the folder
 	var build []string             // the packages to compile, because no test does
-	for _, ip := range slices.Sorted(maps.Keys(plain)) {
-		p := plain[ip]
-		tests, leaves, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles), s.extra.kinds()...)
-		if err != nil {
+	ips := slices.Sorted(maps.Keys(plain))
+	names := make([]struct {
+		tests  []goTest
+		leaves bool
+		err    error
+	}, len(ips))
+	atonce.Each(len(ips), func(i int) {
+		p, n := plain[ips[i]], &names[i]
+		n.tests, n.leaves, n.err = goTestNames(x, ips[i], dirs[ips[i]], slices.Concat(p.TestGoFiles, p.XTestGoFiles), s.extra.kinds()...)
+	})
+	for i, ip := range ips {
+		p, tests, leaves := plain[ip], names[i].tests, names[i].leaves
+		if err := names[i].err; err != nil {
 			return ran{}, err
 		}
 		deps := goDeps(plain, mains, ip)

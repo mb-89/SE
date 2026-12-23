@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"se/internal/api"
+	"se/internal/atonce"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -96,13 +97,16 @@ func (t *checkRun) graph() *graph {
 	}
 	var all []Node
 	of := map[string][]Node{}
-	for _, p := range t.tree() {
-		if !hasNodes(p) {
-			continue
+	ps := slices.DeleteFunc(slices.Clone(t.tree()), func(p string) bool { return !hasNodes(p) })
+	needs, texts, nodes := t.needs(), make([][]byte, len(ps)), make([][]Node, len(ps))
+	atonce.Each(len(ps), func(i int) {
+		if b, err := t.read(ps[i]); err == nil {
+			texts[i], nodes[i] = b, nodesOf(ps[i], b, needs)
 		}
-		if b, err := t.read(p); err == nil {
-			of[p] = nodesOf(p, b, t.needs())
-			t.texts[p] = b
+	})
+	for i, p := range ps {
+		if texts[i] != nil {
+			t.texts[p], of[p] = texts[i], nodes[i]
 		}
 	}
 	t.lookFor(of)
@@ -125,9 +129,12 @@ type past struct {
 	files   map[string][]Node // "<commit>:<file>" -> its nodes then
 	place   map[string]string // an ID -> the page that changed since and held it at the base
 
-	versions map[[2]string]string   // the answers of version, by commit and file
-	holders  map[[2]string][]string // the answers of places, by file and, for a text, its ID
-	births   map[[3]string]int      // the answers of born, by ID, file and hash
+	places  map[string]int               // the place of each commit in the log
+	touched map[string][]int             // the places of the commits that name a file, the newest first
+	classes []map[class]bool             // for each commit of the log, the classes of the changed files that it names
+	known   map[string]class             // the class of a file, worked out once
+	moved   map[string]map[trait][2]Node // the answers of elsewhere, by commit
+	births  map[[3]string]int            // the answers of born, by ID, file and hash
 }
 
 // lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
@@ -290,7 +297,7 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 		return nil, false, err
 	}
 	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{},
-		versions: map[[2]string]string{}, holders: map[[2]string][]string{}, births: map[[3]string]int{}}
+		known: map[string]class{}, moved: map[string]map[trait][2]Node{}, births: map[[3]string]int{}}
 	if h.changed, err = x.VCS.Changed(base); err != nil {
 		return nil, false, err
 	}
@@ -455,18 +462,91 @@ func (h *past) at(rev, p string) []Node {
 	return ns
 }
 
+// class is the kind of a file: a test or a piece of code moves only to another file of its class.
+type class struct {
+	ext  string
+	test bool
+}
+
+func (h *past) classOf(p string) class {
+	c, ok := h.known[p]
+	if !ok {
+		c = class{path.Ext(p), IsTest(p)}
+		h.known[p] = c
+	}
+	return c
+}
+
+// trait is what a test or a piece of code keeps when it moves to another file: the name of the test, or the hash of the code.
+type trait struct {
+	class class
+	kind  string
+	is    string
+}
+
+func (h *past) traitOf(n Node) trait {
+	if n.Kind == kindTest {
+		return trait{h.classOf(n.Path), kindTest, n.Name}
+	}
+	return trait{h.classOf(n.Path), kindCode, n.Hash}
+}
+
+// follows says whether the node is a test or code: it is looked for in other files too.
+func (n Node) follows() bool { return n.Kind == kindTest || n.Kind == kindCode }
+
 // then gives the node n as it was at the commit rev: on its file of today, or on another that changed since the base.
 // exact reads its file of today at rev itself, for a commit that two lines of work can disagree on.
 func (h *past) then(rev string, n Node, exact bool) (Node, bool) {
-	for i, p := range h.places(n) {
-		rev := rev
-		if !exact || i > 0 {
-			rev = h.version(rev, p)
+	own := rev
+	if !exact {
+		own = h.version(rev, n.Path)
+	}
+	is := func(o Node) bool {
+		return o.ID == n.ID || n.Kind == kindTest && o.Kind == kindTest && o.Name == n.Name || n.Kind == kindCode && o.Kind == kindCode && o.Hash == n.Hash
+	}
+	ns := h.at(own, n.Path)
+	if i := slices.IndexFunc(ns, is); i >= 0 {
+		return ns[i], true
+	}
+	if n.follows() {
+		return h.elsewhere(rev, n)
+	}
+	if p := h.place[n.ID]; p != "" && p != n.Path && h.classOf(p) == h.classOf(n.Path) {
+		ns := h.at(h.version(rev, p), p)
+		if i := slices.IndexFunc(ns, is); i >= 0 {
+			return ns[i], true
 		}
-		for _, o := range h.at(rev, p) {
-			if o.ID == n.ID || n.Kind == kindTest && o.Kind == kindTest && o.Name == n.Name || n.Kind == kindCode && o.Kind == kindCode && o.Hash == n.Hash {
-				return o, true
+	}
+	return Node{}, false
+}
+
+// elsewhere gives the test or the code n as another file that changed since the base held it at the commit rev: the first one. The
+// files of a commit are read once for all that is looked for there.
+func (h *past) elsewhere(rev string, n Node) (Node, bool) {
+	all, ok := h.moved[rev]
+	if !ok {
+		all = map[trait][2]Node{}
+		for _, p := range h.changed {
+			for _, o := range h.at(h.version(rev, p), p) {
+				if !o.follows() {
+					continue
+				}
+				k := h.traitOf(o)
+				two := all[k] // the second is for a node whose own file has the first
+				switch {
+				case two[0].ID == "":
+					two[0] = o
+				case two[1].ID == "" && two[0].Path != p:
+					two[1] = o
+				}
+				all[k] = two
 			}
+		}
+		h.moved[rev] = all
+	}
+	for _, o := range all[h.traitOf(n)] {
+		if o.ID != "" && o.Path != n.Path {
+			return o, true
 		}
 	}
 	return Node{}, false
@@ -474,53 +554,52 @@ func (h *past) then(rev string, n Node, exact bool) (Node, bool) {
 
 // version gives the commit that made the file p what it is at rev, so that one version of a file is read once.
 func (h *past) version(rev, p string) string {
-	k := [2]string{rev, p}
-	v, ok := h.versions[k]
+	from, ok := h.places[rev]
 	if !ok {
-		v = h.lastChange(rev, p)
-		h.versions[k] = v
-	}
-	return v
-}
-
-func (h *past) lastChange(rev, p string) string {
-	i := slices.IndexFunc(h.log, func(c sio.Commit) bool { return c.ID == rev })
-	if i < 0 {
 		return rev
 	}
-	for _, c := range h.log[i:] {
-		if slices.Contains(c.Files, p) {
-			return c.ID
-		}
+	at := h.touched[p]
+	if i, _ := slices.BinarySearch(at, from); i < len(at) {
+		return h.log[at[i]].ID
 	}
 	return h.base
 }
 
-// places gives the files that can hold the node n at a commit since the base, its file of today first.
-func (h *past) places(n Node) []string {
-	k, more := [2]string{n.Path, n.ID}, []string{h.place[n.ID]}
-	if n.Kind == kindTest || n.Kind == kindCode {
-		k[1], more = "", h.changed // the same for all of its file
+// names says whether the commit at the place i of the log names a file that can hold the node n.
+func (h *past) names(i int, n Node) bool {
+	if n.follows() && h.classes[i][h.classOf(n.Path)] {
+		return true
 	}
-	if ps, ok := h.holders[k]; ok {
-		return ps
-	}
-	ps := []string{n.Path}
-	for _, p := range more {
-		if p != "" && p != n.Path && path.Ext(p) == path.Ext(n.Path) && IsTest(p) == IsTest(n.Path) {
-			ps = append(ps, p)
+	for _, p := range h.log[i].Files {
+		if p == n.Path || !n.follows() && p == h.place[n.ID] && h.classOf(p) == h.classOf(n.Path) {
+			return true
 		}
 	}
-	h.holders[k] = ps
-	return ps
+	return false
 }
 
-// commits gives the commits since the base, the newest first, read once.
+// commits gives the commits since the base, the newest first, read once, and notes where each file stands in them.
 func (h *past) commits() ([]sio.Commit, error) {
 	if !h.logRead {
 		var err error
 		if h.log, err = h.x.VCS.Log(h.base + "..HEAD"); err != nil {
 			return nil, err
+		}
+		changed := map[string]bool{}
+		for _, p := range h.changed {
+			changed[p] = true
+		}
+		h.places, h.touched, h.classes = make(map[string]int, len(h.log)), map[string][]int{}, make([]map[class]bool, len(h.log))
+		for i, c := range h.log {
+			h.places[c.ID], h.classes[i] = i, map[class]bool{}
+			for _, p := range c.Files {
+				if at := h.touched[p]; len(at) == 0 || at[len(at)-1] != i {
+					h.touched[p] = append(at, i)
+				}
+				if changed[p] {
+					h.classes[i][h.classOf(p)] = true
+				}
+			}
 		}
 		h.logRead = true
 	}
@@ -647,11 +726,11 @@ func (h *past) birth(n Node, log []sio.Commit) int {
 	if now, ok := h.then(head, n, true); !ok || now.Hash != n.Hash {
 		return -1
 	}
-	ps, born := h.places(n), -1
+	born := -1
 	for i := 0; i <= len(log); i++ {
 		rev := h.base
 		if i < len(log) {
-			if rev = log[i].ID; !slices.ContainsFunc(log[i].Files, func(p string) bool { return slices.Contains(ps, p) }) {
+			if rev = log[i].ID; !h.names(i, n) {
 				continue
 			}
 		}

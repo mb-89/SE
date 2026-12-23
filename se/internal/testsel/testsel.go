@@ -133,11 +133,11 @@ type Outcome struct {
 	// Printed is all that the runners printed, for a run whose caller wants it.
 	Printed string
 	serves  map[string][]string // the requirements of each test that serves one (sight)
-	failed  []skip    // the languages whose tool did not run
-	none    []string  // the languages that SE has no runner for
-	built   []string  // the folders of the packages that were only compiled, and build
-	asked   []string  // the tests and files that ran for their open finding
-	listed  []listing // what go list said of each Go module, when the run asked it
+	failed  []skip              // the languages whose tool did not run
+	none    []string            // the languages that SE has no runner for
+	built   []string            // the folders of the packages that were only compiled, and build
+	asked   []string            // the tests and files that ran for their open finding
+	listed  []listing           // what go list said of each Go module, when the run asked it
 	// skipped holds the reason of each test, or case of one, that skipped itself.
 	skipped map[string]string
 }
@@ -441,6 +441,11 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		again = openIDs(open.Findings)
 	}
 	more.partly = len(ask.Cases) > 0
+	if x.Hub != nil && more.proves() { // it starts while the tests run, for what comes after them needs it
+		up := make(chan bool)
+		go func() { defer close(up); _, _ = x.Hub.Port(checks.ModuleName) }()
+		defer func() { <-up }()
+	}
 	o, err := selectTests(x, ask, "HEAD", changed, again, tree, progress, more)
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
