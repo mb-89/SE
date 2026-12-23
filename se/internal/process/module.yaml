@@ -240,12 +240,6 @@ errors:
   - id: process.module.name
     description: The name does not work for a module.
     remedy: use small letters, digits and -, and start with a letter, such as my-module
-  - id: guidance.broken
-    description: SE cannot read the guidance that came with it.
-    remedy: run RUNME setup repair
-  - id: guidance.no-step
-    description: No step is open, so there is no guidance to explain.
-    remedy: start the next step with se next, then run se explain
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -273,7 +267,6 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
-  - {path: ".se/load-ledger", format: ledger/1, local: true}
   - {path: "AGENTS.md"}
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
@@ -281,7 +274,7 @@ owns:
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/ and docs/retro/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/process, internal/guard, internal/guidance, process]
+code: [internal/process, internal/guard, process]
 
 # Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:

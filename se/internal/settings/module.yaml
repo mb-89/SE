@@ -51,6 +51,34 @@ commands:
     reserved: # F64.a: a project setting and a guard override; the act of cfg/set in contracts.cue
       - scope: project
       - key: guard.*
+  - name: change
+    purpose: record a change of the requirements
+    places:
+      shell: writes the change request, or lists what it makes suspect
+    words: 'add "<idea>" --enters <step> | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"'
+  - name: config
+    purpose: show or set settings of se.yaml
+    places:
+      shell: prints the settings, or changes one
+    words: 'show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>'
+  - name: mode
+    purpose: say whether this is an SE project
+    places:
+      shell: prints SE or foreign
+  - name: state
+    purpose: show the steps done, open and next
+    places:
+      shell: prints the steps
+    words: '[--json]'
+  - name: step
+    purpose: mark a step done without its tool
+    places:
+      shell: makes the checkpoint of the step, with your reason
+    words: 'done <id> --reason <why>'
+  - name: version
+    purpose: show the version of SE
+    places:
+      shell: prints the version
 parameters:
   - key: project.name
     core: true

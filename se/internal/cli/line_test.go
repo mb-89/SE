@@ -734,3 +734,31 @@ func TestShowNamesTheSetterItKnows(t *testing.T) {
 		}
 	}
 }
+
+// IF4.b: a command with words of its own gets them as they are, a flag and @ too, and writes its answer. Its -h shows them,
+// and it is no command of a session or of the agent.
+func TestWordsCommandTakesItsWords(t *testing.T) {
+	reg, err := resolve.New([]*resolve.Manifest{{Element: "work", Commands: []resolve.Command{{Name: "step",
+		Purpose: "mark a step done", Words: "done <id> --reason <why>", Places: map[string]string{resolve.PlaceShell: "makes the checkpoint"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	l := cli.Line{Tools: reg, Stdin: strings.NewReader("in"), Own: map[string]cli.Own{"step": func(words []string, at cli.Term) cli.Answer {
+		b, _ := io.ReadAll(at.In)
+		got = append(words, string(b))
+		return cli.Refuse(errid.CliUsage, "no", "try again")
+	}}}
+	code, out, errs := run(l, "step", "done", "3.2", "--reason", "@why it is so", "--resaon")
+	if want := []string{"done", "3.2", "--reason", "@why it is so", "--resaon", "in"}; !slices.Equal(got, want) {
+		t.Errorf("it got %q; want %q", got, want)
+	}
+	if code != 2 || out != "" || !strings.HasPrefix(errs, "se: refused: cli.usage: no; remedy: try again") {
+		t.Errorf("%d %q %q", code, out, errs)
+	}
+	got = nil
+	if code, out, _ := run(l, "step", "done", "-h"); code != 0 || got != nil ||
+		!strings.HasPrefix(out, "usage: se step done <id> --reason <why>\nmark a step done\nin the shell: makes the checkpoint\n") {
+		t.Errorf("-h: %d %q, it ran with %q", code, out, got)
+	}
+}

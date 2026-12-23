@@ -29,6 +29,16 @@ commands:
         type: bool
         help: run an overhaul now, due or not
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
+  - name: bench
+    purpose: time SE's overhead per use against its limits
+    places:
+      shell: prints each time beside its limit
+    words: '[--agent]'
+  - name: raid
+    purpose: add or close an entry of the RAID register docs/raid.md
+    places:
+      shell: writes the entry
+    words: 'add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>'
 parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'

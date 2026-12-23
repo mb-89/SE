@@ -297,6 +297,33 @@
           tool: runs the release for the agent up to the person's yes
         purpose: start a release - run every check at full strictness, then ask to release
         request: release/start
+      - help: With --trace it says what to look at again, and what each requirement stands at.
+        name: check
+        places:
+          shell: prints the findings of the files, or what a requirement stands at
+        purpose: check files
+        words: <file or folder> | <rule> [<file or folder>] | --changed | --all | --trace [<requirement>...]
+      - name: findings
+        places:
+          shell: prints each open finding with its remedy
+        purpose: list the open findings
+        words: --open
+      - name: fits
+        places:
+          shell: keeps your reason, and the look at the text is no longer open
+        purpose: say that what rests on a changed text still fits it
+        words: <id>... --why "<reason>"
+      - help: With --mutate it says which faults no test sees.
+        name: test
+        places:
+          shell: runs the tests, and prints what failed and what did not run
+        purpose: run the tests
+        words: (what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...]
+      - name: trace
+        places:
+          shell: prints both lists
+        purpose: tell what an item, a code file or a test rests on, and what a change of it touches
+        words: <id>
     element: checks
     errors:
       - description: More than one error stops the push. Nothing was pushed.
@@ -453,6 +480,21 @@
       - kind: command
         text: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
         topic: release
+      - kind: command
+        text: With --trace it says what to look at again, and what each requirement stands at.
+        topic: check
+      - kind: command
+        text: list the open findings
+        topic: findings
+      - kind: command
+        text: say that what rests on a changed text still fits it
+        topic: fits
+      - kind: command
+        text: With --mutate it says which faults no test sees.
+        topic: test
+      - kind: command
+        text: tell what an item, a code file or a test rests on, and what a change of it touches
+        topic: trace
       - kind: parameter
         text: the level of the finding that a requirement has no example (an input and the output you expect)
         topic: finding.no-example
@@ -1097,7 +1139,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 8cde0be259ab
+  hash: 8a877c8c7001
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1109,7 +1151,11 @@
       - cmd/se
       - internal/app
       - internal/tools
-    commands: []
+    commands:
+      - name: showcase
+        places:
+          shell: makes the project and starts your agent in it
+        purpose: show SE at work - a scratch project in the temp folder, and your agent with the SE agent on a small goal
     element: shell
     errors:
       - description: SE met an error that no part of it names.
@@ -1161,6 +1207,9 @@
         id: app.showcase.folder
         remedy: check that the temp folder of your machine has room, then run se showcase again
     help:
+      - kind: command
+        text: show SE at work - a scratch project in the temp folder, and your agent with the SE agent on a small goal
+        topic: showcase
       - kind: error
         text: 'SE met an error that no part of it names. Remedy: report it with the line of the error.'
         topic: se.unexpected
@@ -1339,7 +1388,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: bcad59602bdd
+  hash: e5dada8d50d4
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -2465,6 +2514,16 @@
           tool: runs the retro for the agent
         purpose: run the retro, and the overhaul first when one is due
         request: retro/run
+      - name: bench
+        places:
+          shell: prints each time beside its limit
+        purpose: time SE's overhead per use against its limits
+        words: '[--agent]'
+      - name: raid
+        places:
+          shell: writes the entry
+        purpose: add or close an entry of the RAID register docs/raid.md
+        words: add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>
     element: learn
     errors:
       - description: The note is empty.
@@ -2519,6 +2578,12 @@
       - kind: command
         text: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         topic: retro
+      - kind: command
+        text: time SE's overhead per use against its limits
+        topic: bench
+      - kind: command
+        text: add or close an entry of the RAID register docs/raid.md
+        topic: raid
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         topic: private.list
@@ -2671,7 +2736,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 6776e75bc8b0
+  hash: f54a599215e3
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -3004,7 +3069,6 @@
     code:
       - internal/process
       - internal/guard
-      - internal/guidance
       - process
     commands:
       - help: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
@@ -3044,12 +3108,6 @@
       - description: The name does not work for a module.
         id: process.module.name
         remedy: use small letters, digits and -, and start with a letter, such as my-module
-      - description: SE cannot read the guidance that came with it.
-        id: guidance.broken
-        remedy: run RUNME setup repair
-      - description: No step is open, so there is no guidance to explain.
-        id: guidance.no-step
-        remedy: start the next step with se next, then run se explain
     help:
       - kind: command
         text: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
@@ -3126,12 +3184,6 @@
       - kind: error
         text: 'The name does not work for a module. Remedy: use small letters, digits and -, and start with a letter, such as my-module.'
         topic: process.module.name
-      - kind: error
-        text: 'SE cannot read the guidance that came with it. Remedy: run RUNME setup repair.'
-        topic: guidance.broken
-      - kind: error
-        text: 'No step is open, so there is no guidance to explain. Remedy: start the next step with se next, then run se explain.'
-        topic: guidance.no-step
       - kind: term
         see:
           - next
@@ -3226,9 +3278,6 @@
     owns:
       - format: corrections/1
         path: .se/corrections.yaml
-      - format: ledger/1
-        local: true
-        path: .se/load-ledger
       - path: AGENTS.md
       - path: skills/.gitkeep
       - format: madr/4
@@ -3492,7 +3541,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 2ae21dae5f01
+  hash: 8ed1942e7980
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -3827,6 +3876,34 @@
         reserved:
           - scope: project
           - key: guard.*
+      - name: change
+        places:
+          shell: writes the change request, or lists what it makes suspect
+        purpose: record a change of the requirements
+        words: add "<idea>" --enters <step> | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"
+      - name: config
+        places:
+          shell: prints the settings, or changes one
+        purpose: show or set settings of se.yaml
+        words: show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>
+      - name: mode
+        places:
+          shell: prints SE or foreign
+        purpose: say whether this is an SE project
+      - name: state
+        places:
+          shell: prints the steps
+        purpose: show the steps done, open and next
+        words: '[--json]'
+      - name: step
+        places:
+          shell: makes the checkpoint of the step, with your reason
+        purpose: mark a step done without its tool
+        words: done <id> --reason <why>
+      - name: version
+        places:
+          shell: prints the version
+        purpose: show the version of SE
     element: settings
     errors:
       - description: The file se.yaml has no key project:, the mark of an SE project. Without it, the file can belong to another tool.
@@ -3986,6 +4063,24 @@
       - kind: command
         text: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
         topic: cfg set
+      - kind: command
+        text: record a change of the requirements
+        topic: change
+      - kind: command
+        text: show or set settings of se.yaml
+        topic: config
+      - kind: command
+        text: say whether this is an SE project
+        topic: mode
+      - kind: command
+        text: show the steps done, open and next
+        topic: state
+      - kind: command
+        text: mark a step done without its tool
+        topic: step
+      - kind: command
+        text: show the version of SE
+        topic: version
       - kind: parameter
         text: the project's name, as the status bar and se status show it; empty shows no name
         topic: project.name
@@ -4251,7 +4346,7 @@
         name: settings.agent-change
         remedy: tell the person to type /se-config
     title: Settings
-  hash: 2d35b120e3a0
+  hash: aa700c6b2d54
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item

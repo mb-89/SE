@@ -1,7 +1,11 @@
-# The manifest of the element Command line (manifest/1, MF1.2). It offers no command of its own: SE's copy holds no side
-# tool yet. A side tool declares its commands here, as tool <name> <words>, once its source is in tools/<name>/.
+# The manifest of the element Command line (manifest/1, MF1.2). SE's copy holds no side tool yet. A side tool declares its commands here, as tool <name> <words>, once its source is in tools/<name>/.
 template: manifest/1
 element: shell
+commands:
+  - name: showcase
+    purpose: show SE at work - a scratch project in the temp folder, and your agent with the SE agent on a small goal
+    places:
+      shell: makes the project and starts your agent in it
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

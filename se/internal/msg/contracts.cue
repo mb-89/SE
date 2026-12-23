@@ -1009,7 +1009,7 @@ package msg
 // Not commands: words of the stories that look like commands and reach no name.
 
 not_commands: {
-	check: "the start report and se check stay only if spike SP6 fails (DEC-U4); no request until then"
+	check: "se check runs in the process of the caller: it reads the files of the folder it is called in (RG1.8)"
 	tool:  "side tools run standalone, without a session and outside the hub (F62.b); se tool builds and runs them and sends no request"
 }
 

@@ -123,10 +123,6 @@ const (
 	DocTrust known = "doc.trust"
 	// DocWrite: SE cannot write the document or its history.
 	DocWrite known = "doc.write"
-	// GuidanceBroken: SE cannot read the guidance that came with it.
-	GuidanceBroken known = "guidance.broken"
-	// GuidanceNoStep: No step is open, so there is no guidance to explain.
-	GuidanceNoStep known = "guidance.no-step"
 	// HelpQuestion: SE takes one question at a time.
 	HelpQuestion known = "help.question"
 	// HelpTemplates: SE cannot read the forms of its documents, so it cannot explain their fields.

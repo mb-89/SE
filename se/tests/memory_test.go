@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/api"
 	"se/internal/app"
 	"se/internal/checks"
 	"se/internal/hub"
@@ -396,7 +397,7 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 				return result{}
 			})
 		}
-		v, err := app.Call(m.io(c, vars), r.Call, r.Args)
+		v, err := api.Call(app.WithCalls(m.io(c, vars)), r.Call, r.Args)
 		return result{Value: v, Err: err}
 	case r.Agent != "":
 		t.Skip("agent run: real mode only")
