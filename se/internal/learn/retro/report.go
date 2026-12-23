@@ -365,7 +365,7 @@ func (b *book) overhaul(o Overhaul) []note {
 		line = fmt.Sprintf("%s is broken most: %s without a written reason.", most.Name, count(most.Open(), "place", "places"))
 	}
 	out = append(out, note{slug: "principles", title: "Design principles", body: bluf(line) +
-		"The principles are those of `PRINCIPLES.md`, in its order. Each one has its own table. A place may be right as it is: then " +
+		"The principles are those of `PRINCIPLES.md`, in its order; a project that has none is measured by those of SE. Each one has its own table. A place may be right as it is: then " +
 		"the code states the reason, and the table shows it.\n\n" +
 		b.table("", []string{"Principle", "Places", "With a written reason"}, sum)})
 	return append(out, under...)
@@ -618,7 +618,7 @@ func anything(r Report) string {
 	for _, m := range r.Missing {
 		s += " Missing: " + m.What + "."
 	}
-	return s + "\n\nThe answer is **Nothing else**, unless you write more on the issue."
+	return s + "\n\nThe answer is **Nothing else**, unless you write more."
 }
 
 // sources names what the run read, with its counts. A source with count 0 is left out.

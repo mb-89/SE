@@ -158,7 +158,7 @@ func (h *Hub) Forwarded() sio.HubPort {
 	if m == nil { // the bus is off, and the subjects of the module host still need a hub
 		m = Machine(h.t, h.clock)
 	}
-	hb, stop, err := m.Forwarded("/work/test", hub.Kept(h.bus))
+	hb, stop, err := m.Forwarded("/work/test", hub.Kept(h.bus), h.instance)
 	if err != nil {
 		h.t.Fatalf("hubkit: %v", err)
 	}

@@ -2,10 +2,16 @@
   "title": "Tests across modules",
   "tests": [
     {
-      "id": "T1",
+      "id": "IT1",
       "shows": [
         "F1",
         "Q1"
+      ],
+      "test": "tests/ride_test.go::TestLightWhenItRolls",
+      "needs": [
+        "W1",
+        "W2",
+        "W3"
       ],
       "given": "it is dark, the bike stands",
       "when": "the bike rolls",
@@ -13,9 +19,14 @@
       "red_because": "there is no Brain yet"
     },
     {
-      "id": "T2",
+      "id": "IT2",
       "shows": [
         "F2"
+      ],
+      "test": "tests/ride_test.go::TestLightGoesOut",
+      "needs": [
+        "W2",
+        "W3"
       ],
       "given": "the light is on",
       "when": "the bike stands for four minutes",
@@ -23,9 +34,15 @@
       "red_because": "there is no Brain yet"
     },
     {
-      "id": "T3",
+      "id": "IT3",
       "shows": [
         "UC1"
+      ],
+      "test": "tests/ride_test.go::TestCutSensor",
+      "needs": [
+        "W1",
+        "W2",
+        "W3"
       ],
       "given": "the light is on",
       "when": "the sensor cable is cut",

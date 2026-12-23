@@ -7,6 +7,12 @@
   v: 1
   value: "on"
 - by: se
+  key: checks.languages
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: component.release-notes
   source: default
   type: settings
@@ -44,6 +50,12 @@
   value: warn
 - by: se
   key: guard.git.flow-merge
+  source: default
+  type: settings
+  v: 1
+  value: "off"
+- by: se
+  key: guard.git.flow-new
   source: default
   type: settings
   v: 1
@@ -198,6 +210,12 @@
   type: settings
   v: 1
   value: small
+- by: se
+  key: process.with-person
+  source: default
+  type: settings
+  v: 1
+  value: 4
 - by: se
   key: project.name
   source: default
@@ -605,9 +623,27 @@
   source: default
   type: settings
   v: 1
-  value: info
+  value: error
 - by: se
   key: rule.chk-108.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-109.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-110.level
+  source: default
+  type: settings
+  v: 1
+  value: info
+- by: se
+  key: rule.chk-111.level
   source: default
   type: settings
   v: 1
@@ -672,6 +708,12 @@
   type: settings
   v: 1
   value: info
+- by: se
+  key: rule.hub-081.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
 - by: se
   key: rule.itm-001.level
   source: default

@@ -2,8 +2,8 @@
 template: manifest/1
 element: benchmark
 short: bmk # the prefix of all that the module registers
-# No command yet: a run needs session/start and items/put, and nothing answers them. The commands of story 9 come back
-# with their answerers.
+# No command yet: no program gives the benchmark its suite and the start of its sessions. The commands of story 9 come back
+# with them.
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -55,6 +55,12 @@ errors:
     remedy: do what the line says; the replay needs no network
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: bmk-009
+    name: benchmark.harness-fault
+    description: The same fault of the agent hit three jobs of the benchmark, so SE stopped the run. The fault is not in the tasks.
+    remedy: fix the fault that the line names, then run the benchmark again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: benchmark
     kind: term
@@ -70,7 +76,6 @@ ports:
   release: {port: in state, name: release/status}
   run: {port: answer request answer, name: benchmark/run}
   history: {port: answer request answer, name: benchmark/history}
-  start: {port: call request session, name: session/start}
   read-log: {port: call request log, name: log/read}
   query: {port: call request item, name: items/query}
   put: {port: call request item, name: items/put}

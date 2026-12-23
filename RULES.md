@@ -11,6 +11,9 @@ session and each worker. To add or change a rule, edit it here: there is no seco
 - **The README is the front page.** No inside baseball: no Go, no build talk. The person owns its text.
 - **Agents use MCP, people use the CLI** (from iteration 2, reverses CR-13 #814). Both are generated from the one registry, never by hand. Short, speaking tool names; descriptions load on demand. A spike first: how `se mcp` learns its chat.
 - **No special treatment** for single commands (such as `se push release`).
+- **Derive, do not store.** What can be derived from a source is never kept by hand in a file under version control.
+  A tool writes such a file, or a function works it out. The function may keep its result outside version control. It
+  then keeps a cheap key of the source beside it, such as a hash or an ETag. When the key changed, it works the result out again.
 - **A missing version is the latest.** Whatever wants an old version declares it.
 - **No card without a trace.** Every card serves requirement facets that have a 6.5 sentence. A card that
   fails a check never leaves the box. It is written only through se-flow (`node flow.html new` or `push`, TR1). The plan places a
@@ -43,6 +46,12 @@ session and each worker. To add or change a rule, edit it here: there is no seco
   Warnings are allowed on dev, nothing on the release branch. Dev is the exception. Anything else public that
   keeps an error needs its reason written down. So a card with a known defect is refused before it reaches GitHub,
   as code with an error is refused at the push (TR1).
+- **One review, then the person.** A review lists what to fix. The author applies each fix and logs it, done with its proof
+  or not done with the reason. No second review follows: the person's comes next.
+- **A finding is no fact until it is checked.** A claim about another repository is checked in the code of that repository, and
+  a sub-agent's finding in its source. What was not checked says so.
+- **All input first.** Read every message that waits, the newest correction too, before you act. A remark of the person is a
+  note, no order, until they say to act on it.
 - **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
   that happened once is accepted, not ruled against.
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).

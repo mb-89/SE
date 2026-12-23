@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"se/internal/errid"
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -24,13 +23,13 @@ const NoNote = "*"
 // Notes is the Log element's local notes (LOG1.3), in a bucket of the hub: Learn's fallback where the harness has
 // no artifact tools.
 type Notes struct {
-	bucket hub.Bucket
+	bucket sio.Bucket
 	told   func(n int) // learns how many notes are kept; nil: nobody asks
 	mu     sync.Mutex  // one ask at a time, so a keep cannot race another keep of the same id
 }
 
 // NewNotes gives the notes on the notes bucket of the workspace (OpenNotes).
-func NewNotes(bucket hub.Bucket) *Notes { return &Notes{bucket: bucket} }
+func NewNotes(bucket sio.Bucket) *Notes { return &Notes{bucket: bucket} }
 
 // count tells how many notes are kept (n.mu held, or before the first ask).
 func (n *Notes) count() {
@@ -147,7 +146,7 @@ func (n *Notes) get(id string) (*msg.Note, error) {
 // load reads the kept note id, without its op; nil when there is none.
 func (n *Notes) load(id string) (*msg.Note, error) {
 	data, _, err := n.bucket.Get(noteKey(id))
-	if errors.Is(err, hub.ErrNoKey) {
+	if errors.Is(err, sio.ErrNoKey) {
 		return nil, nil
 	}
 	if err != nil {

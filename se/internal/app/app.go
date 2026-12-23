@@ -255,6 +255,13 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	}
 	if x.Files != nil {
 		line.ReadFile = func(p string) ([]byte, error) { return x.Files.Read(x.Path(p)) }
+		line.Path = func(p string) string {
+			at := x.Path(strings.ReplaceAll(p, `\`, "/"))
+			if in, err := x.Files.Rel(at); err == nil {
+				return in
+			}
+			return at
+		}
 	}
 	if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
 		return code
@@ -262,10 +269,19 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	return other(x, args, stdin, stdout, stderr, line)
 }
 
+// registry gives the commands of the project of x: those of SE, and of the installed modules that its se.yaml names.
+func registry(x sio.IO) (*resolve.Registry, error) {
+	var project []byte
+	if x.Files != nil && x.Modules != nil {
+		project, _ = x.Files.Read(sio.ProjectFile) // none: SE's own
+	}
+	return resolve.RegistryOf(x.Modules, project)
+}
+
 // commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that this
 // process answers. The hub knows who answers the others.
 func commandLine(x sio.IO) (cli.Line, error) {
-	reg, err := resolve.Default()
+	reg, err := registry(x)
 	if err != nil {
 		return cli.Line{}, err
 	}
@@ -465,6 +481,16 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	out := a.Event(ev.Kind)
 	out.Notice, out.Context = strings.Trim(out.Notice+"\n"+out.Context, "\n"), ""
 	return out
+}
+
+// PromptText gives what SE adds to a prompt that the person typed in the chat (agent/part.Commands): the answer of a
+// /se-config command (Prompt), else the open looks (Suspects); false: nothing.
+func PromptText(open func() sio.IO, chat, prompt string) (string, bool) {
+	if text, ok := Prompt(open, chat, prompt); ok {
+		return text, true
+	}
+	text := Suspects(open())
+	return text, text != ""
 }
 
 // Suspects tells the agent the open looks with the person's prompt (chk-027): the person changed a text by hand, and asks

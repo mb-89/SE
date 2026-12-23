@@ -22,6 +22,8 @@ func (f *fakeTarget) Has(version string) (bool, error) {
 	return ok, nil
 }
 
+func (f *fakeTarget) Takes(Release) error { return nil }
+
 func (f *fakeTarget) step(name string) error {
 	if f.steps = append(f.steps, name); len(f.steps) == f.fail {
 		return errors.New("the disk is full")

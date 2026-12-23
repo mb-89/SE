@@ -74,9 +74,10 @@ type ran struct {
 	tests         []Result
 	suiteOnly     []string
 	left, skipped map[string]string
-	built         []string // the folders of the packages that were only compiled, and build
-	asked         []string // what again asked for
-	overTime      []string // each package that go stopped at its time limit, with the tests that had not finished
+	built         []string  // the folders of the packages that were only compiled, and build
+	asked         []string  // what again asked for
+	listed        []listing // what go list said of each Go module
+	overTime      []string  // each package that go stopped at its time limit, with the tests that had not finished
 }
 
 // add adds what another adapter ran.
@@ -84,6 +85,7 @@ func (r *ran) add(o ran) {
 	r.total, r.reused = r.total+o.total, r.reused+o.reused
 	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
 	r.asked, r.overTime = append(r.asked, o.asked...), append(r.overTime, o.overTime...)
+	r.listed = append(r.listed, o.listed...)
 	if r.left == nil {
 		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
@@ -125,10 +127,11 @@ type Outcome struct {
 	Output string
 	// Skips names the tests that skipped themselves, in one line; "" for none.
 	Skips  string
-	failed []skip   // the languages whose tool did not run
-	none   []string // the languages that SE has no runner for
-	built  []string // the folders of the packages that were only compiled, and build
-	asked  []string // the tests and files that ran for their open finding
+	failed []skip    // the languages whose tool did not run
+	none   []string  // the languages that SE has no runner for
+	built  []string  // the folders of the packages that were only compiled, and build
+	asked  []string  // the tests and files that ran for their open finding
+	listed []listing // what go list said of each Go module, when the run asked it
 	// skipped holds the reason of each test, or case of one, that skipped itself.
 	skipped map[string]string
 }
@@ -286,7 +289,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		all.add(r)
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked, o.skipped, o.OverTime = all.built, all.asked, all.skipped, all.overTime
+	o.built, o.asked, o.skipped, o.OverTime, o.listed = all.built, all.asked, all.skipped, all.overTime, all.listed
 	o.Selected = len(o.Tests)
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
@@ -319,7 +322,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 const OverTimeRemedy = "run them again when the machine is less busy; GOFLAGS=-timeout=60m gives them more time, and a test that hangs needs a fix"
 
 // Usage names the forms of se test.
-const Usage = "se test, se test --all, se test <test, file or folder>..., se test --update <golden test>..., " +
+const Usage = "se test, se test --all, se test <test, file or folder>..., each also with --dry-run, se test --update <golden test>..., " +
 	"se test --mutate [<file, folder or file::Func>...], or se test --leg <path>... [--since <commit>]"
 
 // listed is the number of passed tests up to which se test names each.
@@ -334,9 +337,10 @@ const listed = 50
 // test that had none since a change; a test with two results on the same inputs is the note chk-004. The exit
 // code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
 // in place of that: which of them no test sees (mutaterun.go). --leg runs nothing: it says whether the change since
-// --since (HEAD) reaches a platform leg of the named paths (leg.go).
+// --since (HEAD) reaches a platform leg of the named paths (leg.go). --dry-run names the tests that would run, and runs
+// none (preview.go).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
-	ask, update, mutate, asLeg, since := AskAll(), false, false, false, ""
+	ask, update, mutate, asLeg, dry, since := AskAll(), false, false, false, false, ""
 	for i, a := range args {
 		switch {
 		case i > 0 && args[i-1] == "--since":
@@ -350,6 +354,8 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			update = true
 		case a == "--mutate":
 			mutate = true
+		case a == "--dry-run":
+			dry = true
 		case strings.HasPrefix(a, "-"):
 			return cli.Refuse(errid.CliUsage, "unknown option "+a, Usage)
 		default:
@@ -361,6 +367,8 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		return cli.Refuse(errid.CliUsage, "--leg takes the paths of the leg, and --since goes with it", "se test --leg <path>... [--since <commit>]")
 	case asLeg:
 		return leg(x, ask.Names, cmp.Or(since, "HEAD"))
+	case dry && (update || mutate):
+		return cli.Refuse(errid.CliUsage, "--dry-run runs nothing, so it does not go with --update or --mutate", Usage)
 	}
 	if update && len(ask.Names) == 0 {
 		return cli.Refuse(errid.CliUsage, "--update with no test named", "se test --update <golden test>...")
@@ -371,6 +379,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			return cli.Refuse(errid.TestselNoCommit, "the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
 		}
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se test in a Git repository with a commit")
+	}
+	if dry {
+		return preview(x, ask, changed)
 	}
 	if mutate {
 		return mutateAnswer(x, ask, update, changed, progress)
@@ -429,6 +440,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	lines = append(lines, o.ranNothing(x, ask, changed)+head+" ("+scope+")"+Line(o)+o.stillPassed())
 	lines = append(lines, testLines(o)...)
+	lines = append(lines, slowLine(o)...)
 	lines = append(lines, leftLines(o.Left)...)
 	if left := o.suiteLeft(); left != "" {
 		lines = append(lines, left)

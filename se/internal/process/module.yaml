@@ -29,6 +29,9 @@ parameters:
   - key: process.size
     schema: '*"small" | "full"'
     help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+  - key: process.with-person
+    schema: "*4 | (int & >=0 & <=7)"
+    help: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the agent asks only at a gate and at a real choice
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
@@ -115,6 +118,20 @@ sentinel:
       level: block
       expectation: "only the merge of the flow writes the default branch, after the person's yes"
       remedy: *flow
+  - name: git.flow-new
+    help: In a project that se-flow manages, an issue and a pull request come only from the tool of the flow, which checks them first. Work past it has no plan, and nobody picks it up. The rule is off in any other project.
+    level: off
+    match:
+      - {pattern: gh issue create, cause: gh issue create files an issue past the checks of the flow}
+      - {pattern: mcp__github__create_issue, cause: the tool files an issue past the checks of the flow}
+      - {pattern: gh pr create, cause: "gh pr create opens a pull request past the flow, so no issue has it"}
+      - {pattern: mcp__github__create_pull_request, cause: "the tool opens a pull request past the flow, so no issue has it"}
+    expectation: a project without se-flow files its issues and pull requests as it wants
+    remedy: go on
+    flow:
+      level: block
+      expectation: "an issue comes from the flow's new, and a pull request from the flow's push"
+      remedy: "for an issue, fill the template and call the flow's new (mcp__flow__new); for a pull request, hand the card in with the flow's push (mcp__flow__push), which opens it"
   - name: git.handover
     help: A handover is private. In version control it is a leak (HND1).
     expectation: a commit adds no handover file
@@ -314,6 +331,7 @@ ports:
   query: {port: call request item, name: items/query}
   put: {port: call request item, name: items/put}
   vc-write: {port: call request answer, name: vc/write}
+  cfg-get: {port: call request settings, name: cfg/get}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
@@ -331,6 +349,7 @@ owns:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/process, internal/guard, process]
+part: true
 
 # Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:

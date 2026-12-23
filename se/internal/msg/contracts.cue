@@ -128,6 +128,7 @@ package msg
 	type: "step"
 	id:   #Text @go(ID,type=string)
 	kind: "step" | "gate"
+	name?: #Text @go(,type=string) // what a person calls it, such as "User stories" (PG8)
 	// A step carries no state, and SE writes none for a gate: the Work queue derives both (WQ1.1, DEC-6c, PS5.1) and writes
 	// them in work/state. The rule per kind is in #types.
 	state?:       "not ready" | "open" | "passed"
@@ -746,9 +747,9 @@ package msg
 #requests: "retro/decide": {
 	asks:    "request"
 	answers: "answer"
-	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none (F22.e)"
+	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none; without se-flow the words come from the chat (F22.e)"
 	wait:    600 // it builds the page again
-	assume: args: close({issue: int & >0})
+	assume: args: close({issue: int & >0} | {words: #Text})
 	guarantee: #Answer
 }
 
@@ -855,8 +856,7 @@ package msg
 	asks:    "request"
 	answers: "session"
 	does:    "starts an agent session through the best adapter (ACP, headless command line, a ticket for a person)"
-	// se: the benchmark's arm (BM1.2): "off" starts a plain agent with SE switched off, the same harness and settings
-	assume: args: close({role: "main" | "worker", package?: #Text, se?: "on" | "off"})
+	assume: args: close({role: "main" | "worker", package?: #Text})
 	guarantee: #Session & {event: "start"}
 }
 
@@ -895,7 +895,7 @@ package msg
 #requests: "pages/form": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "takes the answers of a returned form page: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that changed since the form went out is refused (PG2.2)"
+	does:     "takes the answers of a returned form page: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that somebody else changed since the form went out is refused (PG2.2)"
 	assume: args: close({file: #Text, to?: #DocPath})
 	guarantee: #Answer & {text: =~"^Saved "}
 }
@@ -945,12 +945,13 @@ package msg
 	does:    "writes an item in a path the caller owns, or the answer fields of a returned form, checked against the template (PG2)"
 	assume: {
 		source: "learn" | "pages" | "process" | "benchmark"
-		args:   close({path: #Text, template: #Text, fields: {...}, body?: string})
+		// was: the hash of the file that the caller read, "" for no file; a file that is another one now is refused
+		args: close({path: #Text, template: #Text, fields: {...}, body?: string, was?: string})
 		// the owners of the paths (packages.yaml `where`, LN1, BM1.2, PG2)
 		if source == "learn" {args: path: =~"^(docs/findings|[.]se/retros)/"}
 		if source == "benchmark" {args: path: =~"^tools/benchmark/history/"}
 		if source == "process" {args: path: =~"^docs/" & !~"^docs/findings/"}
-		if source == "pages" {args: body?: _|_} // only the answer fields of a returned form
+		if source == "pages" {args: {was: string, body?: _|_}} // only the answer fields of a returned form
 	}
 	guarantee: #Item
 }

@@ -256,7 +256,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	if !s.dry { // the hook after an edit opens no test of a user
 		contracts = contractsOf(x.Files, modules, s.changed)
 	}
-	out := ran{left: map[string]string{}, skipped: map[string]string{}}
+	out := ran{left: map[string]string{}, skipped: map[string]string{}, listed: []listing{{plain: plain, dirs: dirs}}}
 	var todo []goPkg
 	built := map[string][]string{} // per package with tests: the files of the repository its test binary builds from
 	known := map[string][]goTest{} // per package with tests: its tests

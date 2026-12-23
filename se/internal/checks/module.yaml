@@ -35,10 +35,10 @@ commands:
     replaces: ["keep in mind which text you looked at"]
   - name: test
     purpose: run the tests
-    help: With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system.
+    help: With --dry-run it names the tests that would run, and runs none. With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system.
     places:
       shell: runs the tests, and prints what failed and what did not run
-    words: '(what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>]'
+    words: '(what the change touches) | --all | <test, file or folder>... | --dry-run | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>]'
     replaces: ["pick the tests of a change yourself"]
   - name: trace
     purpose: tell what an item, a code file or a test rests on, and what a change of it touches
@@ -61,13 +61,16 @@ parameters:
     help: the folder with the documentation pages, such as site; empty for none; only the project's value counts
   - key: release.places
     schema: 'string | *""'
-    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; empty for nowhere; only the project's value counts
+    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; SE changes and removes there only the files of its own list se-published.yaml; empty for nowhere; only the project's value counts
   - key: release.version-file
     schema: 'string | *""'
     help: the file that holds the version of your project, such as VERSION, with the number and nothing else. se push --bump raises it, and a release tags it. Empty means that a release counts the number from the commits (a project setting)
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
+  - key: checks.languages
+    schema: 'string | *""'
+    help: the languages that the project is written in, such as go, python. A file of another language is then an error until a person adds it here. Empty asks for no check (a project setting)
   - key: tests.background
     schema: '*"off" | "on"'
     help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
@@ -757,12 +760,30 @@ errors:
     level: error
     expects: each release record holds what its template allows
   - id: chk-107
+    name: build.departs
+    description: The program stays the one that was designed. When an integration test passes, a push compares the code with the elements of step 5.5. A finding names a use that the elements do not allow, or code that belongs to no element.
+    remedy: change the code, or change the elements and run the step again
+    level: error
+    expects: the build has the structure of step 5.5 (F57.f)
+  - id: chk-108
+    name: file.form
+    description: A text file is UTF-8 with no byte order mark, and has one kind of line end. A file in another form looks the same to a reader, and breaks each tool that compares its bytes.
+    remedy: write the file again in this form
+    level: error
+    expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"
+  - id: chk-109
+    name: language.new
+    description: A file is in a language that the project names in checks.languages. A new language brings a compiler or a runtime to each machine that builds the project, so a person decides it.
+    remedy: write it in a language of the project, or let the person add the language to checks.languages
+    level: error
+    expects: "each file is in a language that the project names"
+  - id: chk-110
     name: test.budget
     description: A test that counts the cost of an operation passes also when the operation runs over its budget. The note names the test, what it counted and the budget. A budget advises, and it stops no push and no release. The overhaul lists the open notes.
     remedy: make the operation cheaper, or change the budget of the test and say why
     level: info
     expects: each operation with a budget of cost stays within it
-  - id: chk-108
+  - id: chk-111
     name: report.answer
     description: A research report answers first and asks after it. A report is a document with template research in its front matter. The finding names a report whose first paragraph is a question, or one that asks more than three questions in its sections of questions.
     remedy: open with the answer that the evidence gives; keep at most three questions that stop the work, and answer the others yourself

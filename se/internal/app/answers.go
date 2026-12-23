@@ -3,42 +3,37 @@ package app
 import (
 	"se/internal/checks"
 	"se/internal/cli"
-	"se/internal/help"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/pages"
 	"se/internal/process"
-	"se/internal/work"
 )
 
-// Answerer is one element's answers that the daemon gives, once per workspace: the module that must be installed, and
+// Answerer is one element's answers, given once per workspace: the module that must be installed, and
 // Serve, which answers on the hub of x until its stop. With the hub off the process of the call runs them.
 type Answerer struct {
 	Module string
 	Serve  func(x sio.IO) (stop func(), err error)
 }
 
-// Answerers gives the answers of the daemon that need the elements of this package. What needs the folder, the chat or
-// the terminal of the caller, the caller's own process answers (here).
+// Answerers gives the answers that need the commands of this package: the part of the command line. What needs the folder, the chat or
+// the terminal of the caller, the caller's own process answers (here). The program that runs the parts adds the answers
+// of the other modules: the command line names no module that only answers requests (MOD1.9.3).
 func Answerers() []Answerer {
-	on := func(module string, serve func(p sio.HubPort, x sio.IO) (func(), error)) Answerer {
-		return Answerer{module, func(x sio.IO) (func(), error) {
-			if x.Hub == nil {
-				return func() {}, nil
-			}
-			p, err := x.Hub.Port(module)
-			if err != nil {
-				return nil, err
-			}
-			return serve(p, x)
-		}}
-	}
-	return []Answerer{
-		on(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return ServeCockpit(p, x.VCS) }),
-		on(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) }),
-		on(process.ModuleName, serveNew),
-		{checks.ModuleName, serveFirst},
-	}
+	return []Answerer{On(process.ModuleName, serveNew), {checks.ModuleName, serveFirst}}
+}
+
+// On gives the answers of module that serve gives on the module's port. A run with no hub has none.
+func On(module string, serve func(p sio.HubPort, x sio.IO) (func(), error)) Answerer {
+	return Answerer{module, func(x sio.IO) (func(), error) {
+		if x.Hub == nil {
+			return func() {}, nil
+		}
+		p, err := x.Hub.Port(module)
+		if err != nil {
+			return nil, err
+		}
+		return serve(p, x)
+	}}
 }
 
 // serveFirst checks a small project once when its workspace opens, beside the other work: a new hub knows no findings.
@@ -49,6 +44,9 @@ func serveFirst(x sio.IO) (stop func(), err error) {
 	return func() {}, nil
 }
 
+// nextName is the request of se next, which the Work module answers.
+const nextName = "next/get"
+
 // derived asks the Work queue to derive the step states again, after a command that ended a step or made a project: the
 // status bar then shows them at once. An answer that does not come changes nothing: the queue looks each minute.
 func derived(x sio.IO) {
@@ -56,6 +54,6 @@ func derived(x sio.IO) {
 		return
 	}
 	if p, err := x.Hub.Port(cli.ModuleName); err == nil {
-		_, _ = p.Call(work.NextName, &msg.Request{Kind: work.NextName, Actor: "person"})
+		_, _ = p.Call(nextName, &msg.Request{Kind: nextName, Actor: "person"})
 	}
 }

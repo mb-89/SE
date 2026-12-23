@@ -1,36 +1,34 @@
 package main
 
 import (
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/items"
+	"se/internal/module"
+	"se/internal/module/world"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/vc"
 )
 
-// vcPart is the part of the daemon that answers vc/read in each workspace it opens, over the workspace's Git
-// (PS1.5): the Work module reads the history through it, with no command line in between. It also answers ids/take
-// (VC2.6), with one set of given IDs for the daemon, so two takers never get one ID. MOD1.12 moves it into the vc
-// module program.
-func vcPart(env map[string]string) hub.Part {
-	return func(h hub.Host) (func(), error) {
-		ids := vc.NewIDs()
-		h.Each(func(top string, hb sio.Hub) func() {
-			g := gitOf(h.Memory, top)
-			go state.Flow(g) // the guard of a push needs what it asks, and a tool call waits 1.8 s: git tells it before
-			return startVCRead(g, h.Memory, env, top, hb, ids)
-		})
-		return func() {}, nil
-	}
+// vcPart is the part of the module vc: it answers vc/read in each workspace, over the workspace's Git (PS1.5): the Work
+// module reads the history through it, with no command line in between. It also answers ids/take (VC2.6), with one set of
+// given IDs for the process, so two takers never get one ID.
+func vcPart(h module.Host) (func(), error) {
+	ids := vc.NewIDs()
+	h.Each(func(top string, hb sio.Hub) func() {
+		g := gitOf(h.Memory, top)
+		go state.Flow(g) // the guard of a push needs what it asks, and a tool call waits 1.8 s: git tells it before
+		return startVCRead(g, h.Memory, h.Env, top, hb, ids)
+	})
+	return func() {}, nil
 }
 
 // gitOf gives the Git that answers vc/read for the workspace at top.
 func gitOf(mem *files.Memory, top string) *vcs.Real {
-	return &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local, Memory: mem}
+	return world.Git(mem, top)
 }
 
 // startVCRead answers vc/read and ids/take on h over the Git g and the files of the workspace at top, and gives the

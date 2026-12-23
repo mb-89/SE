@@ -89,6 +89,7 @@ func ownPaths() map[string]string {
 		"se/internal/resolve/manifest.go":         "the name of a built-in file in an error",
 		"se/internal/resolve/module.go":           "the name of a built-in file in an error",
 		"se/internal/state/model.go":              "the name of a built-in file in an error",
+		"se/internal/testkit/real/build.go":       "a test tool, which builds the programs of SE",
 		"se/internal/testsel/canrun.go":           "it asks whether the project is SE",
 	}
 }
