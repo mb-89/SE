@@ -940,7 +940,13 @@ func lookFindings(now, was []Look) []Finding {
 			out = append(out, api.Closed(lookRule, l.At.Path))
 		}
 	}
-	for _, l := range now {
+	return append(out, lookFound(now)...)
+}
+
+// lookFound gives the finding of each look.
+func lookFound(ls []Look) []Finding {
+	out := []Finding{}
+	for _, l := range ls {
 		out = append(out, l.finding())
 	}
 	return out

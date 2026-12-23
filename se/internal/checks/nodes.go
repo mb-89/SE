@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"se/internal/items"
 )
 
@@ -107,13 +109,42 @@ func plain(text string) string {
 // Link names what a node rests on, and why.
 type Link struct {
 	ID  string `json:"id"`
-	Why string `json:"why"` // "serves": it says so; "stands under": the section it is in
+	Why string `json:"why"` // whyServes: it says so; "stands under": the section it is in
 }
 
 const (
 	kindCode = "code"
 	kindTest = "test"
+	kindPlan = "plan"
 )
+
+// planFile is the name of a plan of work packages. Its list cross_cutting names the requirements that every package meets, so
+// no single one names them.
+const planFile = "packages.yaml"
+
+// hasNodes says whether the file p can give nodes to the trace.
+func hasNodes(p string) bool {
+	return path.Ext(p) == ".md" || isCode(p) || holdsCases(p) || path.Base(p) == planFile
+}
+
+// planOf gives the plan at p as a node that serves the requirements that every package meets; none for a file with no such
+// list, or one that is no YAML.
+func planOf(p string, b []byte) []Node {
+	var plan struct {
+		Every []string `yaml:"cross_cutting"`
+	}
+	if yaml.Unmarshal(b, &plan) != nil || len(plan.Every) == 0 {
+		return nil
+	}
+	n := Node{ID: p, Kind: kindPlan, Path: p, Line: lineOf(b, "cross_cutting:"), Title: "every package", Hash: hashOf(strings.Join(plan.Every, ","))}
+	for _, id := range plan.Every {
+		n.rests(id, whyServes)
+	}
+	return []Node{n}
+}
+
+// whyServes is the Why of a link that the node itself names.
+const whyServes = "serves"
 
 // stage is the place of a kind in the order of work: what a person wants first, then what says how, then what does it.
 func stage(kind string) int {
@@ -143,9 +174,6 @@ func kindName(kind string) string {
 	return kind
 }
 
-// hasNodes says whether the file p can give nodes to the trace.
-func hasNodes(p string) bool { return path.Ext(p) == ".md" || isCode(p) || holdsCases(p) }
-
 // nodesOf gives the nodes of the file p. needs are the places of the requirements (checkRun.needs).
 func nodesOf(p string, b []byte, needs []string) []Node {
 	if items.Planted(p) {
@@ -159,7 +187,7 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 			}
 			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own}
 			for _, id := range r.On {
-				n.rests(id, "serves")
+				n.rests(id, whyServes)
 			}
 			n.rests(r.Under, "stands under")
 			n.Hash = hashOf(plain(r.Text) + "\n" + strings.Join(r.On, ","))
@@ -169,6 +197,9 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 	}
 	if holdsCases(p) {
 		return casesIn(p, b)
+	}
+	if path.Base(p) == planFile {
+		return planOf(p, b)
 	}
 	if !isCode(p) {
 		return nil
@@ -182,9 +213,9 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 		for _, s := range testsIn(p, b) {
 			n := Node{ID: s.ID, Kind: kindTest, Path: p, Line: s.Line, Hash: s.Hash, Name: s.Name}
 			for _, id := range s.Serves {
-				n.rests(id, "serves")
+				n.rests(id, whyServes)
 			}
-			if len(n.On) > 0 {
+			if len(n.On) > 0 || n.Name != "" || testAt(p) == nil { // a file with no test in it, such as a helper, is none
 				out = append(out, n)
 			}
 		}
@@ -193,7 +224,7 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 	for _, l := range named {
 		for _, id := range ids(l) {
 			if !slices.ContainsFunc(out, func(t Node) bool { return slices.ContainsFunc(t.On, func(l Link) bool { return l.ID == id }) }) {
-				n.rests(id, "serves")
+				n.rests(id, whyServes)
 			}
 		}
 	}

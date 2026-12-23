@@ -172,11 +172,15 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if code && to == nil {
 		return bare()
 	}
-	if slices.ContainsFunc(t.modules(""), func(m Module) bool { return slices.Contains(to, m.Name) }) {
+	module := slices.ContainsFunc(t.modules(""), func(m Module) bool { return slices.Contains(to, m.Name) })
+	if module && !slices.ContainsFunc(to, vc.ItemForm) {
 		return nil
 	}
-	if one, ok := t.holds(string(errid.TraceNothing), traceIDs(to)); one || !ok {
+	switch one, ok := t.holds(string(errid.TraceNothing), traceIDs(to)); {
+	case !ok:
 		return nil
+	case one || module:
+		return t.unknown(p, to)
 	}
 	if code && len(comments(b, "traces")) == 0 && inModule() { // it names a use of a contract, and its module is its trace
 		return nil
@@ -197,6 +201,61 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		cause += " (no item " + strings.Join(to, ", ") + ")"
 	}
 	return []Finding{{Cause: cause, Remedy: remedy}}
+}
+
+// noItemHas is in the cause of chk-028 for a file that serves something, and names what nobody has beside it.
+const noItemHas = ", and no item has the ID"
+
+// unknown is the part of chk-028 for a file that serves something: the IDs of its line to that no item has. A part of an
+// item without parts is the item (R1.a). An ID is silent while the project holds none of its kind, for nothing tells then
+// that it is wrong; and so is the use of a contract, which chk-035 reads.
+func (t *checkRun) unknown(p string, to []string) []Finding {
+	var maybe, out []string
+	for _, id := range to {
+		if vc.ItemForm(id) && !contractUse.MatchString(id) && !slices.Contains(maybe, id) &&
+			!slices.ContainsFunc(traceIDs([]string{id}), func(id string) bool { return t.known[id] }) {
+			maybe = append(maybe, id)
+		}
+	}
+	if len(maybe) == 0 {
+		return nil
+	}
+	wholes := wholeIDs(maybe)
+	t.rests.ids = append(t.rests.ids, wholes...)
+	t.look(append(wholes, maybe...))
+	for _, id := range maybe {
+		t.rests.kinds = append(t.rests.kinds, items.Letters(id))
+		w := wholeIDs([]string{id})
+		if t.kinds[items.Letters(id)] && !(len(w) > 0 && t.known[w[0]] && !t.known[w[1]]) {
+			out = append(out, id)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	word := " traces to "
+	if path.Ext(p) != ".md" {
+		word = " serves "
+	}
+	s := ""
+	if len(out) > 1 {
+		s = "s"
+	}
+	list := strings.Join(out, ", ")
+	return []Finding{{Cause: p + ":" + word + list + noItemHas + s + " " + list,
+		Remedy: "write the ID of the item it serves; or drop the link"}}
+}
+
+// wholeIDs gives for each of to that is a part of an item (R1.b) the ID of the item, and of its first part, which says
+// whether the item has parts.
+func wholeIDs(to []string) []string {
+	var out []string
+	for _, id := range to {
+		if m := facetOf.FindStringSubmatch(id); m != nil {
+			out = append(out, m[1], m[1]+".a")
+		}
+	}
+	return out
 }
 
 // shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
