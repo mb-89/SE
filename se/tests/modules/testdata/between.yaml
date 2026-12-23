@@ -3,14 +3,13 @@
 # to the kit (se/internal/module, msg, io). TestTheImportsBetweenModulesOnlyShrink holds the list to the code.
 
 # The number of them. It only goes down.
-most: 118
+most: 117
 
 imports:
   agent:
     - internal/cli
     - internal/guard
     - internal/install
-    - internal/items
     - internal/learn
     - internal/lsp
     - internal/private
