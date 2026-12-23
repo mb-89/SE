@@ -47,6 +47,7 @@ func heavy() map[string]string {
 		"groups":                           many(3000, "{ ") + "ls; " + many(3000, "}; "),
 		"conditions":                       many(3000, "if ls; then ") + "ls; " + many(3000, "fi; "),
 		"a variable that grows":            "A=xxxxxxxxxx\n" + many(12, "A=$A$A$A$A$A$A$A$A$A$A\n") + "echo $A",
+		"variables that hold variables":    "a='" + many(1000, "$b ") + "'; b='" + many(1000, "$c ") + "'; c='" + many(1000, "$a ") + "'; $a",
 		"words":                            "echo " + many(50000, "x "),
 		"a test":                           "[[ " + many(20000, "a | "),
 		"commands of find":                 "find . " + many(3000, `-exec ls {} \; `),

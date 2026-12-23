@@ -190,10 +190,14 @@ func wordsAs(ts []string) command {
 }
 
 // valued gives the words of c with the value of each word that is only a variable. The parts of a value without quotes
-// are words of their own.
+// are words of their own. A command that gets too many words ends the reading.
 func (rd *reader) valued(c command, vars map[string]string) command {
 	var out command
 	for _, w := range c {
+		if len(out) > maxWords { // variables that hold variables can grow with each turn
+			rd.left, rd.err = -1, errLong
+			return nil
+		}
 		v, ok := rd.lookup(varName(w.text), vars)
 		switch {
 		case !ok:
