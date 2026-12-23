@@ -307,7 +307,17 @@
      "cmd": "RUNME setup install"
     },
     {
-     "agent": "What do we do next? Go ahead with it. The project: a tool that renames photos by the date they were taken.",
+     "agent": "What do we do next? The project: a tool that renames photos by the date they were taken.",
+     "max_turns": 20,
+     "allow": [
+      "Write",
+      "Edit",
+      "Bash(se:*)"
+     ]
+    },
+    {
+     "agent": "Yes to all, go ahead.",
+     "goes_on": true,
      "max_turns": 20,
      "allow": [
       "Write",
@@ -325,7 +335,7 @@
    }
   },
   "status": "ready",
-  "note": "Release suite. The next step of a new project is need (se/process/small/small.cue).",
+  "note": "Release suite. The next step of a new project is need (se/process/small/small.cue). SE asks one round of questions before a new project and then waits, so the person agrees in a second message.",
   "wave": 2
  },
  {
