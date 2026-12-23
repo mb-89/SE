@@ -251,6 +251,38 @@ func TestGoModuleInASubfolder(t *testing.T) {
 	}
 }
 
+// Two Go modules joined by a go.work: `go list -deps` of the second also gives the packages of the first that it builds
+// from. Each test runs once, in its own module.
+func TestEachTestRunsInItsOwnModule(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	test := "\n\nimport \"testing\"\n\n"
+	for p, s := range map[string]string{"se.yaml": "{}\n", "se/go.mod": "module m\n\ngo 1.24\n", "se/inst/go.mod": "module m/inst\n\ngo 1.24\n",
+		"se/a/a.go": "package a\n", "se/a/a_test.go": "package a" + test + "func TestA(t *testing.T) {}\n",
+		"se/inst/i.go": "package inst\n", "se/inst/i_test.go": "package inst" + test + "func TestI(t *testing.T) {}\n"} {
+		_ = tree.Seed(p, []byte(s))
+	}
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	a := `{"ImportPath": "m/a", "Dir": "/r/se/a", "GoFiles": ["a.go"], "TestGoFiles": ["a_test.go"]}` + "\n"
+	p := programs.NewFake()
+	p.Teach(programs.Line("go", append([]string{"-C", "se"}, goListArgs()...)), sio.Result{Stdout: a +
+		`{"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a [m/a.test]", "testing"]}` + "\n"})
+	p.Teach(programs.Line("go", append([]string{"-C", "se/inst"}, goListArgs()...)), sio.Result{Stdout: a +
+		`{"ImportPath": "m/inst", "Dir": "/r/se/inst", "GoFiles": ["i.go"], "TestGoFiles": ["i_test.go"]}` + "\n" +
+		`{"ImportPath": "m/inst.test", "Dir": "/tmp/go-build", "Deps": ["m/a", "m/inst [m/inst.test]", "testing"]}` + "\n"})
+	p.Teach("go -C se test -json -count=1 m/a", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}` + "\n"})
+	p.Teach("go -C se/inst test -json -count=1 m/inst", sio.Result{Stdout: `{"Action":"pass","Package":"m/inst","Test":"TestI"}` + "\n"})
+	x := sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
+	r, err := goTests(x, selection{changed: []string{"se/a/a.go"}}) // the second module builds from the changed file
+	if err != nil || r.total != 2 || len(r.tests) != 2 || r.tests[0].ID != "se/a/a_test.go::TestA" ||
+		r.tests[1].ID != "se/inst/i_test.go::TestI" || r.tests[1].Result != "pass" {
+		t.Fatalf("%+v %v; want TestA and TestI once each", r, err)
+	}
+}
+
 // C43 use 8, Q15 (CR-13 #825): a run longer than 1 s prints a progress line on stderr at least once a minute.
 func TestProgress(t *testing.T) {
 	x, tree, p, c := goWorld(t)
