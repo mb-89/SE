@@ -19,6 +19,7 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/module"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // filters is the filter table (H8, DEC-U84): the hook events the agent module catches. Any other event passes at
@@ -53,6 +54,8 @@ type Place struct {
 	Foreign func(a *msg.Action) *msg.Verdict
 
 	Prompt func(chat, prompt string) (string, bool)
+	// Tools gives the commands that a person can type in the project; nil: those of SE alone.
+	Tools func() (*resolve.Registry, error)
 	// Work does what the elements do at the start and the end of a session, before a compaction and after an edit, and
 	// gives their answer; env is the environment of the event. nil: they do nothing.
 	Work func(ev sio.Event, env map[string]string) sio.Answer

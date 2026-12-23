@@ -57,6 +57,15 @@ func taker() {
 			_ = os.WriteFile(to, []byte(Process{}.Stamp()), 0o600)
 			os.Exit(0)
 		}
+		if door := (Process{}).Door(); door != nil { // a module program: it says whether the handle is the socket
+			ln, err := net.FileListener(door)
+			said := fmt.Sprint(err)
+			if err == nil {
+				said = ln.Addr().String()
+			}
+			_ = os.WriteFile(to, []byte(said+" "+os.Getenv(doorEnv)), 0o600)
+			os.Exit(0)
+		}
 		left, door, ok := Process{}.Left()
 		if ok && door != nil {
 			ln, err := net.FileListener(door)
@@ -163,5 +172,33 @@ func TestAStoppedProgramGetsNoSuccessor(t *testing.T) {
 	}
 	if _, err := os.Stat(to); err == nil {
 		t.Error("a program that a person ended started a successor")
+	}
+}
+
+// MOD1.12: a module program gets a handle on the socket of the door, at each start; the hub's own stays open.
+func TestAModuleProgramGetsTheDoor(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	door, err := ln.(*net.TCPListener).File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer door.Close()
+	for i := range 2 {
+		to, end := filepath.Join(t.TempDir(), "said"), make(chan int, 1)
+		if _, err := (Modules{Door: door}).Start(os.Args[0], nil, map[string]string{takerEnv: to}, func(code int, _ string) { end <- code }); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-end:
+		case <-time.After(20 * time.Second): // a hang guard only
+			t.Fatal("the module program does not end")
+		}
+		if got, _ := os.ReadFile(to); string(got) != ln.Addr().String()+" " {
+			t.Errorf("start %d: the program has the socket %q; want %s, and no variable that a child would read", i+1, got, ln.Addr())
+		}
 	}
 }

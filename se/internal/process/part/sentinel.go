@@ -1,4 +1,4 @@
-package app
+package part
 
 import (
 	"path"
@@ -9,6 +9,7 @@ import (
 	"se/internal/checks"
 	"se/internal/guard"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/land"
 	"se/internal/learn"
@@ -30,7 +31,7 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 	if err != nil {
 		return nil, err
 	}
-	keys := schema()
+	keys := state.NewSchema(land.Settings())
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
 		type open struct{ untracked, changed []string }
@@ -70,10 +71,24 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				return cause, remedy
 			},
 			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
-			Document: (&sedoc.Service{Files: x.Files, Std: std.FS}).Patches,
+			Document: documents(x),
 			Flow:     sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil
 }
+
+// documents gives guard.Place.Document over the files of x, and over the disk for another project.
+func documents(x sio.IO) func(top, p string) bool {
+	return func(top, p string) bool {
+		f := x.Files
+		if top != "" {
+			f = files.Real{Root: top}
+		}
+		return (&sedoc.Service{Files: f, Std: std.FS}).Patches(p)
+	}
+}
+
+// Callers are the requests of the block lists that the process of the caller answers itself, so they need no other part.
+func Callers() []string { return []string{"push/package", "release/start", "retro/decide"} }
 
 // HandWay says why the act by hand is the way in the project of x now: SE cannot run the command that does it. "" where it
 // can, so the rule refuses the act. answered says whether a part of SE answers the request on the hub now.
@@ -83,9 +98,8 @@ func HandWay(x sio.IO, s guard.Step, at guard.Place, answered func(request strin
 	}
 	why := ""
 	for _, c := range s.Does {
-		_, own := here(x, "")[c.Request]
 		switch {
-		case c.Request != "" && !own && !answered(c.Request):
+		case c.Request != "" && !slices.Contains(Callers(), c.Request) && !answered(c.Request):
 			why = "no part of SE answers " + c.Request + " now, so se " + c.Name + " does not work"
 		case c.Request == "push/package":
 			why = land.Beyond(at.VCS, s.Line)
@@ -120,7 +134,7 @@ func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
 	return func(a *msg.Action) *msg.Verdict {
 		y := x
 		y.Dir = a.Cwd
-		return e.Foreign(a, guard.Place{IO: y, Repo: repo(y), Private: func() (*private.List, error) {
+		return e.Foreign(a, guard.Place{IO: y, Repo: repo(y), Document: documents(y), Private: func() (*private.List, error) {
 			return private.LoadFrom(y, private.Config{}) // the person's own list: a project that is not SE's names none
 		}})
 	}

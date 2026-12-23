@@ -34,7 +34,7 @@ func TestRealBackgroundLive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	se, hook := real.Build(t, bin, "se", "se/cmd/se"), real.Build(t, bin, "se-hook", "se/cmd/se-hook")
+	se, hook := real.BuildSE(t, bin), real.Build(t, bin, "se-hook", "se/cmd/se-hook")
 	env := append(os.Environ(), hub.DirEnv+"="+run)
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}

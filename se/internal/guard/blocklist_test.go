@@ -2,8 +2,10 @@ package guard_test
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -25,6 +27,7 @@ import (
 	"se/internal/learn"
 	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
+	processpart "se/internal/process/part"
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/state"
@@ -214,7 +217,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			if err != nil || len(ds) == 0 {
 				t.Fatalf("no decision: %v", err)
 			}
-			if _, _, err := learn.Decide(x, retrospect.Rows(1, ds), []retrospect.Said{{URL: "https://example.org/1", Body: "1 yes, with a short name", At: x.Clock.Now()}}); err != nil {
+			if _, _, err := learn.Decide(x, retrospect.ByPerson, retrospect.Rows(1, ds), []retrospect.Said{{URL: "https://example.org/1", Body: "1 yes, with a short name", At: x.Clock.Now()}}); err != nil {
 				t.Fatal(err)
 			}
 			holds(t, x, report, "with a short name")
@@ -315,8 +318,22 @@ func TestWhatTheToolCannotDoIsFree(t *testing.T) {
 	for _, line := range []string{"cat " + matrix, "grep pump " + matrix, "cat se.yaml .se/ids.local", "git log origin/main", "git fetch origin", "ls .se/releases .se/retros"} {
 		free("a read", bash(t, x, line))
 	}
+	for _, line := range []string{"Remove-Item " + matrix, "Move-Item " + matrix + " docs/b.md", "Rename-Item " + matrix + " b.md", "Remove-Item -Recurse .se/retros/retro-1"} {
+		free("PowerShell", byAgent(t, x, "PowerShell", map[string]any{"command": line}))
+	}
+	for _, line := range []string{"git checkout main -- .se/releases/0.1.0.yaml", "rm .se/ids.local", "rm -rf .se/retros"} {
+		free("no command of SE does it", bash(t, x, line))
+	}
+	for _, line := range []string{"rm " + matrix + "; cat a.txt > " + matrix, "mv " + matrix + " /tmp/se/t; sed s/a/b/ /tmp/se/t > " + matrix} {
+		if a := bash(t, x, line); a.Kind != cli.Refusal {
+			t.Errorf("%s: %+v; want it refused: the file is written again", line, a)
+		}
+	}
 	free("a read", byAgent(t, x, "Read", map[string]any{"file_path": "/w/proj/" + matrix}))
+	whole, _ := tree.Read(matrix)
 	for name, text := range map[string]string{
+		"a text of the person":  string(whole) + "\n## Notes\n\nAsk the supplier.\n",
+		"a comment in the data": strings.Replace(string(whole), "title:", "# the short one\ntitle:", 1),
 		"a merge that is open":  "<<<<<<< HEAD\n---\nse:\n",
 		"a wrong value":         "---\nse:\n  template: se-std/pugh@1.0.0\n  id: DO-AAAAA\n  state: complete\n---\n\n```se:pugh\ntitle: 3\n```\n",
 		"a template of nobody":  "---\nse:\n  template: acme/x@1.0.0\n  id: DO-AAAAA\n  state: draft\n---\n\n```se:x\ntitle: a\n```\n",
@@ -337,7 +354,7 @@ func TestACommandThatNobodyAnswersBlocksNothing(t *testing.T) {
 		up      bool
 		free    bool
 	}{{"doc/patch", true, false}, {"doc/patch", false, true}, {"push/package", false, false}, {"", false, false}} { // se push, and a command with no request, need no other part
-		why := app.HandWay(x, step(c.request), at, func(string) bool { return c.up })
+		why := processpart.HandWay(x, step(c.request), at, func(string) bool { return c.up })
 		if (why != "") != c.free {
 			t.Errorf("%s, answered %v: %q; want free %v", c.request, c.up, why, c.free)
 		}
@@ -383,6 +400,25 @@ func TestTheBlockListReadsTheActAndNotTheWords(t *testing.T) {
 	for _, line := range []string{"git.exe push origin work:main", "& git push origin work:main", "Copy-Item a.txt .se/ids.local", "Set-Content " + matrix + " x", "'x' > " + matrix} {
 		if a := byAgent(t, x, "PowerShell", map[string]any{"command": line}); a.Kind != cli.Refusal {
 			t.Errorf("PowerShell: %s: %+v; want it refused", line, a)
+		}
+	}
+}
+
+// Another project of SE judges a write into it by the same list: its document, and what is an edit there.
+func TestTheBlockListOfAnotherProject(t *testing.T) {
+	x, tree, _ := blocked(t)
+	document(t, x)
+	b, _ := tree.Read(matrix)
+	disk := filepath.ToSlash(t.TempDir()) // the documents of another project are read from the disk
+	if err := errors.Join(os.MkdirAll(disk+"/docs", 0o700), os.WriteFile(disk+"/"+matrix, b, 0o600), os.WriteFile(disk+"/docs/a.md", []byte("# A\n"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	tree.Repos = map[string]bool{"/w/other": true, disk: true}
+	for line, refused := range map[string]bool{"sed -i s/a/b/ " + disk + "/" + matrix: true, "rm " + disk + "/" + matrix: false, "sed -i s/a/b/ " + disk + "/docs/a.md": false,
+		"rm -r /w/other/.se/retros/retro-1": false, "rm /w/other/.se/ids.local": false,
+		"echo a > /w/other/.se/retros/retro-1/retro.yaml": true, "echo a >> /w/other/.se/ids.local": true, "cat /w/other/se.yaml": false} {
+		if a := bash(t, x, line); (a.Kind == cli.Refusal) != refused {
+			t.Errorf("%s: %+v; want refused %v", line, a, refused)
 		}
 	}
 }

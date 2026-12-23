@@ -38,6 +38,8 @@ type Component struct {
 	Names        []string `json:"names"`
 	Dependencies []string `json:"dependencies"`
 	Enabled      bool     `json:"enabled"`
+
+	parts []string // the modules whose parts the program runs: the hub forwards their operations (forward)
 }
 
 // Record is the install record components.json.
@@ -77,12 +79,8 @@ func ModuleAccount(module, version string) string {
 // Proc is a started module process.
 type Proc = sio.Proc
 
-// Procs is the port that starts module programs (S17): os/exec in the door, goroutines in the fake.
-type Procs interface {
-	// Start runs program with the variables env. exited is called once, when the process ends, with its exit
-	// code and the last lines it wrote to its error stream.
-	Start(program string, args []string, env map[string]string, exited func(code int, text string)) (Proc, error)
-}
+// Procs is the port that starts module programs.
+type Procs = sio.Procs
 
 // SuperviseConfig is what the supervisor needs of the hub.
 type SuperviseConfig struct {

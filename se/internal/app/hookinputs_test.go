@@ -18,6 +18,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	processpart "se/internal/process/part"
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testkit/itemindex"
@@ -221,7 +222,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := Sentinel(p, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := processpart.Sentinel(p, func(string) (sio.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}

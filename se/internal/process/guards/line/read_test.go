@@ -354,7 +354,7 @@ func entries() (paths, commands []Entry) {
 				commands = append(commands, Entry{Rule: r.Name, Match: p.Pattern, Cause: p.Cause, Remedy: cmp.Or(p.Remedy, r.Remedy)})
 			}
 			for _, p := range r.Writes {
-				paths = append(paths, Entry{Rule: r.Name, Match: p.Pattern, Cause: p.Cause, Remedy: cmp.Or(p.Remedy, r.Remedy)})
+				paths = append(paths, Entry{Rule: r.Name, Match: p.Pattern, Cause: p.Cause, Remedy: cmp.Or(p.Remedy, r.Remedy), Edits: p.Edits})
 			}
 		}
 	}

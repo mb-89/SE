@@ -14,9 +14,9 @@ commands:
       tool: gives the agent the link of the cockpit
     request: pages/open
   - name: snapshot
-    purpose: make the form of a template as one file
+    purpose: make a page of SE as one file
     replaces: ["write a form with its fields and rules by hand"]
-    help: Writes the form of a template as one HTML file, such as form-requirement. Whoever gets it opens it in a browser, fills it without SE and without a network, and presses Save. It asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
+    help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
     by-hand: {free: "a page by hand is a file like any other, so the guard cannot tell it"}
     places:
       shell: writes the file and prints its path, or what it needs to know first
@@ -25,7 +25,7 @@ commands:
     inputs:
       - name: page
         type: text
-        help: the page, form-<template>, for example form-requirement
+        help: the page, docs, process or form-<template>, for example form-requirement
         positional: true
         required: true
       - name: choices
@@ -34,7 +34,7 @@ commands:
   - name: form
     purpose: take the answers of a form that came back
     replaces: ["copy the answers of a form into the document"]
-    help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
+    help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When somebody else changed the file since the form went out, nothing is written. The same form can come back with its answers corrected.
     by-hand: {free: "an answer goes into a file that the agent may also write for another reason"}
     places:
       shell: saves the good answers and prints a line for each bad one
@@ -44,11 +44,13 @@ commands:
       - name: file
         type: text
         help: the form page that came back
+        path: true
         positional: true
         required: true
       - name: to
         type: text
         help: the Markdown file of a new document or item, for example docs/store.md
+        path: true
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -102,14 +104,14 @@ errors:
     fixed: what the command needs is not there
   - id: pag-009
     name: pages.form.changed
-    description: The document or item changed since the form went out, so SE wrote none of the answers.
+    description: Somebody else changed the document or item since the form went out, so SE wrote none of the answers.
     remedy: make a new form of it, and copy the answers over
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: pag-010
     name: pages.form.file
-    description: The form is for something new, and nobody named the file that it goes into.
-    remedy: name the file with --to, for example --to docs/store.md
+    description: SE does not know the file for the answers. Nobody named one for something new, or the named one holds something else.
+    remedy: name a new file with --to, for example --to docs/store.md; for something that is there already, leave --to out
     level: error
     fixed: what the command needs is not there
   - id: pag-011
@@ -120,10 +122,10 @@ errors:
     fixed: what the command needs is not there
   - id: pag-012
     name: pages.form.answer
-    description: An answer of a returned form is missing, or the template does not allow it. SE took the other answers and left this one out.
-    remedy: read what the line allows, correct the answer in the form, and give the form back
+    description: An answer of a returned form is missing, or the template does not allow it. SE left it out, and the value from before stays.
+    remedy: read what the line allows, correct the answer in the form, and give the same form back
     level: error
-    fixed: SE took every other answer, and this one stays as it was
+    fixed: the value from before stays, and the first line says how many answers SE took
   - id: pag-013
     name: pages.form.other
     description: The document or item has another template than the form that you asked for.
@@ -136,6 +138,12 @@ errors:
     remedy: rename one of the two templates that the line names
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: pag-015
+    name: pages.obs
+    description: This page needs obs and obs-html, which are not on this machine.
+    remedy: install both, and the style of the pages, with the commands that the line gives
+    level: error
+    fixed: what the command needs is not there
 help:
   - topic: cockpit
     kind: term

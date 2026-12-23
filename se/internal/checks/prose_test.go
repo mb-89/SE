@@ -47,7 +47,7 @@ func TestProseFindings(t *testing.T) {
 		t.Fatalf("open: %+v", open)
 	}
 	_ = x.Files.(*files.Fake).Seed("docs/a.md", []byte("# A\n\nThis text uses the tool.\n"+strings.TrimPrefix(longSentence, "One ")+"\n"))
-	if a := Check(x, []string{"--all"}); a.Kind != cli.Done || a.Result != "checked 1 files: 0 findings" {
+	if a := Check(x, []string{"--all"}); a.Kind != cli.Done || a.Result != "checked 2 files: 0 findings" {
 		t.Fatalf("fixed: %+v", a)
 	}
 	if open := openOf(x); len(open) != 0 {

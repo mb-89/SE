@@ -79,6 +79,29 @@ func TestGuardFlow(t *testing.T) {
 	check("work", "git push origin HEAD:main", "warn", level("git.flow-merge", "warn"))
 }
 
+// In a project that se-flow manages, an issue and a pull request come from the flow, which checks them. Reading and a comment
+// stay free, and in any other project all of them do.
+func TestGuardRawFiling(t *testing.T) {
+	for line, tool := range map[string]string{"gh issue create --title a --body b": "mcp__flow__new", "gh pr create --fill": "mcp__flow__push"} {
+		if a := guardProject(t, line, "work", "{}\n", true); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, tool) {
+			t.Errorf("%s: %+v; want a refusal that names %s", line, a, tool)
+		}
+		if a := guardProject(t, line, "work", "{}\n", false); a.Kind != cli.Done || len(a.Warnings) > 0 {
+			t.Errorf("%s with no flow: %+v", line, a)
+		}
+	}
+	for _, line := range []string{"gh issue list", "gh issue comment 7 --body a", "gh pr view 12", "node .flow/flow.html new work-item card.md"} {
+		if a := guardProject(t, line, "work", "{}\n", true); a.Kind != cli.Done || len(a.Warnings) > 0 {
+			t.Errorf("%s: %+v", line, a)
+		}
+	}
+	for tool, want := range map[string]cli.Kind{"mcp__github__create_issue": cli.Refusal, "mcp__github__create_pull_request": cli.Refusal, "mcp__github__add_issue_comment": cli.Done} {
+		if a := Guard(t, alone(t), sio.Event{Kind: "pre-tool", Name: tool, Cwd: "/w/proj", Args: `{"title": "a"}`}); a.Kind != want {
+			t.Errorf("%s: %+v", tool, a)
+		}
+	}
+}
+
 // A clone that holds the card's branch only does not know the default branch. The flow's rule then takes both names of it.
 func TestGuardFlowWithNoDefaultBranch(t *testing.T) {
 	for line, want := range map[string]string{"git push origin HEAD:main": "refuse", "git push origin HEAD:master": "refuse",

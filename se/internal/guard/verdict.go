@@ -75,8 +75,9 @@ type Place struct {
 	Adds func(rd line.Reading) []line.Entry
 	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "".
 	Home func(rd line.Reading) (cause, remedy string)
-	// Document says whether the file of the project is a document of SE that se doc patch can change; nil: none is.
-	Document func(p string) bool
+	// Document says whether the file p of the SE project at top ("": the project of the call) is a document of SE that se doc
+	// patch can change; nil: none is.
+	Document func(top, p string) bool
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
 	// Private gives the list of the private check, and Repo the Git door of the repository at an absolute folder; nil: what
@@ -115,7 +116,7 @@ const (
 func Join(ms []*resolve.Manifest) (rules map[string]resolve.Rule, commands, writes []line.Entry) {
 	rules = map[string]resolve.Rule{}
 	entry := func(r resolve.Rule, p resolve.Pattern) line.Entry {
-		return line.Entry{Rule: r.Name, Match: p.Pattern, Cause: p.Cause, Remedy: cmp.Or(p.Remedy, r.Remedy)}
+		return line.Entry{Rule: r.Name, Match: p.Pattern, Cause: p.Cause, Remedy: cmp.Or(p.Remedy, r.Remedy), Edits: p.Edits}
 	}
 	for _, m := range ms {
 		for _, r := range m.Sentinel {
@@ -166,6 +167,12 @@ func NewFrom(port sio.HubPort, session string, ms []*resolve.Manifest) *Element 
 		}
 	}
 	return &Element{port: port, session: session, commands: commands, writes: writes, rules: rules, does: does}
+}
+
+// Of gives the element the sentinel rules of the manifests ms: those of the project.
+func (e *Element) Of(ms []*resolve.Manifest) *Element {
+	e.rules, e.commands, e.writes = Join(ms)
+	return e
 }
 
 // Serve makes the element the responder of guard/check.

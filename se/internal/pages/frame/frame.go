@@ -64,7 +64,7 @@ type Frame struct {
 	// Files is the files door: it reads the style folder and the page, and writes the temporary vault in Temp.
 	Files sio.Files
 	Clock Clock
-	Style string // a style folder: a checkout of obs-html-style-generic (DEC-U40)
+	Style string // a style folder: a checkout of obs-html-style-generic (DEC-U40); "" is the style that obs-html has
 	Temp  string // the folder for the temporary vault: an absolute path in the temp folder of Files
 }
 
@@ -227,8 +227,12 @@ func CheckStyle(files sio.Files, dir string) error {
 // runs obs-document and obs-html sealed with the clock's time as the build time, and refuses a page that loads
 // from outside its file (F4 to F11). On a failure no page stays at out.
 func (f Frame) Build(p Page, out string) (err error) {
-	if err := CheckStyle(f.Files, f.Style); err != nil {
-		return err
+	args := []string{}
+	if f.Style != "" {
+		if err := CheckStyle(f.Files, f.Style); err != nil {
+			return err
+		}
+		args = []string{"--style", f.Style}
 	}
 	files, err := Vault(p)
 	if err != nil {
@@ -259,7 +263,7 @@ func (f Frame) Build(p Page, out string) (err error) {
 	if err := run(r, "obs-document", "--source", filepath.Join(root, "manifest.md"), "--document", doc); err != nil {
 		return err
 	}
-	if err := run(r, "obs-html", doc, out, "--style", f.Style); err != nil {
+	if err := run(r, "obs-html", append([]string{doc, out}, args...)...); err != nil {
 		return err
 	}
 	b, err := f.Files.Read(out)

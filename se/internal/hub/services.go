@@ -205,7 +205,14 @@ func ServeServices(b *Bus, version string) (stop func(), err error) {
 		return nil, err
 	}
 	return p.Answer(ServicesName, func(msg.Message) ([]msg.Message, error) {
-		return []msg.Message{&msg.Answer{Text: servicesText(b.Services(), version)}}, nil
+		ss := b.Services()
+		var now []string // for a part that has to know whether a request has an answer
+		for _, s := range ss {
+			if s.Now {
+				now = append(now, s.Name)
+			}
+		}
+		return []msg.Message{&msg.Answer{Text: servicesText(ss, version), Lines: now}}, nil
 	})
 }
 

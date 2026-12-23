@@ -252,7 +252,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err != nil || v.Provided || len(v.Messages) != 1 || v.Messages[0].(*msg.State).Values["Q"] != 0.0 {
 			t.Fatalf("work/state after a contract change: %+v %v; want the new default, not provided", v, err)
 		}
-		if _, _, err := bucketOf(t, newer).Get("old-name"); !errors.Is(err, ErrNoKey) {
+		if _, _, err := bucketOf(t, newer).Get("old-name"); !errors.Is(err, sio.ErrNoKey) {
 			t.Errorf("a key that is no standard name stays after the reset: %v", err)
 		}
 	})

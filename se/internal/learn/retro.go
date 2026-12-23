@@ -367,13 +367,13 @@ func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
-	if _, err := x.Files.Read(raidPath); errors.Is(err, sio.ErrNotFound) {
-		not("the risks that came true", "there is no "+raidPath, "se raid add makes it")
+	if rows, _, err := loadRaid(x.Files); err == nil && rows == nil {
+		not("the risks that came true", "there is no entry in "+raidPath+" or "+raidFolder+"/", "se raid add makes one")
 	} else {
 		came, err := cameTrue(x)
 		r.CameTrue = came
 		if err != nil {
-			not("some risks of "+raidPath, err.Error(), "fix the check of the entry")
+			not("some risks of the RAID register", err.Error(), "fix the check of the entry")
 		}
 	}
 	r.MissedTests = missed(x)
@@ -609,6 +609,9 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	}
 	o.Hotspots = retro.Hotspots(t, o.Limits)
 	src := principleSource(t.Files)
+	if len(principles.Names(src.Principles)) == 0 {
+		src.Principles = principles.Own
+	}
 	for _, h := range o.Hotspots {
 		if h.Kind != retro.Old {
 			f := h.Finding
@@ -620,9 +623,6 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	}
 	tables, broken := principles.Check(src)
 	o.Principles = tables
-	if tables == nil {
-		not("the design principles", "there is no PRINCIPLES.md with principles", "write one: - **<Name>.** <what holds>")
-	}
 	for _, p := range broken {
 		not("the principles in "+p, "the file does not parse", "fix the file")
 	}
@@ -848,6 +848,7 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 // or the refusal.
 type Outcome struct {
 	ID, Title, Text, Brief string
+	Words                  string // what the person wrote beside the decisions, the first time that SE reads it
 	Refusal                *msg.Refusal
 }
 
@@ -858,10 +859,11 @@ func Decisions(f sio.Files) (int, []retro.Decision, error) {
 }
 
 // Decide writes what the person said on the issue into the document of the newest retro (LN2.4, PG12, F22.e): body is the
-// text of the issue, and said are the comments of the person there. Each answer stands in the document with its source. With no
+// text of the issue, and said are the comments of the person there. by is retro.ByPerson; it is retro.BySession for words that a
+// session brings from its chat, which need no body. Each answer stands in the document with its source. With no
 // answer of the person nothing is written: nobody answers for them. The chapters of the decisions and the page follow
 // the document. page is the report to show again.
-func Decide(x sio.IO, body string, said []retro.Said) (out []Outcome, page string, err error) {
+func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page string, err error) {
 	n, last, err := newest(x.Files)
 	if err != nil {
 		return nil, "", err
@@ -870,19 +872,28 @@ func Decide(x sio.IO, body string, said []retro.Said) (out []Outcome, page strin
 	if err != nil {
 		return nil, "", err
 	}
+	if by == retro.BySession {
+		body = retro.Asks(n, last.Decisions)
+	}
 	replies := retro.Answers(n, last.Decisions, body, said)
+	if len(replies) == 0 && by == retro.BySession {
+		return nil, "", msg.Refuse(errid.LearnRetroUnanswered, "there are no words of the person", "the words of the person, a line for each decision, such as 1 yes", "ask the person in the chat, and give their words")
+	}
 	if len(replies) == 0 {
 		return nil, "", msg.Refuse(errid.LearnRetroUnanswered, fmt.Sprintf("the issue has no answer of the person to a decision of retro #%d", n),
 			"a key that the person pressed on the issue, or a comment that they wrote there", "the person answers on the issue in the cockpit; nobody answers for them")
 	}
 	wrote := false
 	for _, r := range replies {
-		r.By, r.Text = "person", clean(r.Text)
-		o := Outcome{ID: r.ID}
+		r.By, r.Text = by, clean(r.Text)
+		o, before := Outcome{ID: r.ID}, answerOf(last.Decisions, r.ID)
 		if o.Text, err = retro.Decide(n, last.Decisions, r.ID, r.Answer); err != nil && !errors.As(err, &o.Refusal) {
 			return nil, "", err
 		}
 		wrote = wrote || o.Refusal == nil
+		if now := answerOf(last.Decisions, r.ID); r.ID == retro.AnythingElse && now != before {
+			o.Words = now.Text
+		}
 		if i := slices.IndexFunc(last.Decisions, func(d retro.Decision) bool { return d.ID == r.ID }); i >= 0 && o.Refusal == nil {
 			o.Title, o.Brief = last.Decisions[i].Title, retro.Brief(n, last.Decisions[i])
 		}
@@ -954,6 +965,13 @@ func unfiled(f sio.Files, n int) (out []string) {
 		}
 	}
 	return out
+}
+
+func answerOf(ds []retro.Decision, id string) *retro.Answer {
+	if i := slices.IndexFunc(ds, func(d retro.Decision) bool { return d.ID == id }); i >= 0 {
+		return ds[i].Answer
+	}
+	return nil
 }
 
 func writeRecord(f sio.Files, dir string, r record) error {

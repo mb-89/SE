@@ -62,7 +62,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		}
 		return ad.Answer(unfinished("UserPromptSubmit", noHub, stdin))
 	}
-	if a, ok := typedAnswer(ev, h, p.Notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
+	if a, ok := typedAnswer(ev, p); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
 		if ev.Kind == "prompt" {
 			a.Context = join(a.Context, guide(ev, h, p.Guide))
 		}
@@ -174,16 +174,20 @@ func unchecked(event, cause string, missed func()) sio.Answer {
 
 // typedAnswer answers the events of AB6: a typed /se: command that does not need the agent, the agent's note on
 // the next prompt, and a sender's call with a /se: line, which is refused before guard/check. false: none of them.
-func typedAnswer(ev sio.Event, h sio.Hub, notes typed.Notes) (sio.Answer, bool) {
+func typedAnswer(ev sio.Event, p Place) (sio.Answer, bool) {
 	switch ev.Kind {
 	case "typed-command":
-		tools, err := resolve.Default()
+		of := p.Tools
+		if of == nil {
+			of = resolve.Default
+		}
+		tools, err := of()
 		if err != nil {
 			return sio.Answer{Event: ev.Kind, Block: true, Reason: cli.RefusedLine(err)}, true
 		}
-		return typed.Hook{Tools: tools, Hub: h, Notes: notes}.Typed(ev)
+		return typed.Hook{Tools: tools, Hub: p.Hub, Notes: p.Notes}.Typed(ev)
 	case "prompt":
-		return typed.Hook{Notes: notes}.Prompt(ev)
+		return typed.Hook{Notes: p.Notes}.Prompt(ev)
 	case "pre-tool":
 		return typed.Sender(ev)
 	}

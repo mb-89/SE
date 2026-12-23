@@ -234,6 +234,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, fell fa
 					t = join(base, t)
 				}
 				rd.Targets = append(rd.Targets, t)
+				rd.Gone = slices.DeleteFunc(rd.Gone, func(g string) bool { return g == t }) // it is written again
 				written = append(written, t)
 			}
 		}
@@ -307,12 +308,12 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, fell fa
 				trees = append(trees, tree{dir: gitAt, untracked: true})
 			}
 		}
+		rd.guarded(written, astray, trees)
 		for _, t := range gitWrites(args) { // the settings check only: git's own changes elsewhere stay allowed
 			if gitAt != unknownDir {
-				written = append(written, join(gitAt, t))
+				rd.gits(join(gitAt, t))
 			}
 		}
-		rd.guarded(written, astray, trees)
 		if gitAt != unknownDir && len(stood) == 0 {
 			for _, f := range makes(args, ef.writes) {
 				rd.news = append(rd.news, join(gitAt, f))
@@ -706,6 +707,16 @@ func reaches(p, q string) bool {
 	return false
 }
 
+// gits adds the entry of the guarded path t that git writes itself, such as git checkout -- t: it brings back what was
+// committed, which is no edit.
+func (rd *Reading) gits(t string) {
+	n := len(rd.Hits)
+	rd.guarded([]string{t}, nil, nil)
+	if len(rd.Hits) > n && rd.Hits[n].Edits {
+		rd.Hits = rd.Hits[:n]
+	}
+}
+
 // guarded adds the entry of a guarded path that the command writes (C04 error 3): one of the files written (as
 // targets are given, with the shell's patterns); of the files written after a cd the guard cannot follow, whose folder
 // may be the root (any such path there); of the files a removal of whole folders may take (rm, mv, find -delete and the
@@ -715,7 +726,7 @@ func (rd *Reading) guarded(written, astray []string, trees []tree) {
 	add := func(e Entry, p string) { rd.Hits = append(rd.Hits, Hit{Entry: e.At(p)}) }
 	for _, t := range written {
 		if p, ok := rd.rel(t); ok {
-			if e := Named(rd.paths, path.Clean(p)); e != nil && !(strings.Contains(e.Match, "*") && slices.Contains(rd.Gone, t)) {
+			if e := Named(rd.paths, path.Clean(p)); e != nil && !(e.Edits && slices.Contains(rd.Gone, t)) {
 				add(*e, p)
 			}
 		}
@@ -738,7 +749,7 @@ func (rd *Reading) guarded(written, astray []string, trees []tree) {
 		for _, e := range rd.paths {
 			in := inside(e)
 			folder := strings.HasSuffix(e.Match, "/")
-			if strings.Contains(e.Match, "*") { // it guards what stands in the files, and a removal is no edit
+			if e.Edits { // a removal is no edit
 				continue
 			}
 			if reaches(p, in) && tr.takes(path.Base(in)) && (folder || !tr.untracked) {

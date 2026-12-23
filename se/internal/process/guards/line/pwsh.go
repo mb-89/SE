@@ -93,6 +93,7 @@ func cmdlet(prog string, args []string) (ef effect, ok bool) {
 		ef.writes = first()
 	case "remove-item":
 		ef.writes = append(from, plain...)
+		ef.gone = ef.writes
 		ef.trees = folders(nil, false, ef.writes...)
 	case "copy-item", "move-item", "rename-item":
 		first()
@@ -112,7 +113,7 @@ func cmdlet(prog string, args []string) (ef effect, ok bool) {
 			}
 		}
 		if prog != "copy-item" {
-			ef.writes, ef.trees = append(ef.writes, from...), folders(nil, false, from...)
+			ef.writes, ef.trees, ef.gone = append(ef.writes, from...), folders(nil, false, from...), from
 		}
 	case "new-item":
 		at := first()

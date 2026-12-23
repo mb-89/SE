@@ -7,7 +7,7 @@ sentinel:
   - name: ids.ledger
     help: The file .se/ids.local names the IDs that SE gave on this machine, so that no ID comes twice. Only se id writes it.
     writes:
-      - {pattern: .se/ids.local, cause: only se id writes the list of the IDs that it gave}
+      - {pattern: .se/ids.local, edits: true, cause: only se id writes the list of the IDs that it gave}
     expectation: a new ID comes from se id, which gives none twice
     remedy: se id <prefix>
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
@@ -293,3 +293,4 @@ owns:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/vc, internal/private]
+part: true

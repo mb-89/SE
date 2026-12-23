@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -275,7 +276,34 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return answer(fmt.Sprintf("created %s: %s, id %s, state %s, hash %s", p, d.Template, d.ID, d.State, h), d, h), nil
+	return answer(fmt.Sprintf("created %s: %s, id %s, state %s, hash %s", p, d.Template, d.ID, d.State, h)+t.next(d), d, h), nil
+}
+
+// next gives the end of the answer to a write of a draft: the first field that a complete document still needs, with what the
+// template allows there and an example, so that the one who fills it in tries nothing out. "" for a complete document.
+func (t *Template) next(d Doc) string {
+	if d.State != Draft {
+		return ""
+	}
+	open := slices.DeleteFunc(t.Check(clone(d.Instance), Complete), func(e Error) bool { return e.Rule != RuleMissing })
+	if len(open) == 0 {
+		return "; nothing is open: doc/patch with the state complete ends it"
+	}
+	order := fieldNames(t.schema) // a field can rest on one that the template has before it
+	top := func(e Error) int {
+		name, _, _ := strings.Cut(strings.TrimPrefix(e.Path, "/"), "/")
+		return slices.Index(order, name)
+	}
+	slices.SortStableFunc(open, func(a, b Error) int { return top(a) - top(b) })
+	e := open[0]
+	text := "; next: " + e.Path + ", which takes " + e.Allowed
+	if e.Example != "" {
+		text += ", such as " + e.Example
+	}
+	if n := len(open) - 1; n > 0 {
+		text += fmt.Sprintf("; %d more open after it", n)
+	}
+	return text
 }
 
 // Patch applies a JSON Patch through the gate, all or nothing: doc/patch {path, patch, state}. A test of /_hash
@@ -318,7 +346,7 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return answer(fmt.Sprintf("patched %s: state %s, hash %s", p, d.State, h), d, h), nil
+	return answer(fmt.Sprintf("patched %s: state %s, hash %s", p, d.State, h)+t.next(d), d, h), nil
 }
 
 // Get gives a document: doc/get {path} or {from: page.html}. A home that a person edited is read through the
@@ -419,11 +447,15 @@ func (s *Service) adapterOf(p string) *Adapter {
 	return nil
 }
 
-// Patches says whether doc/patch can change the file p: a document with its data in one block, which holds good values. Any
-// other file, and a document with a wrong value, changes by an edit alone. It writes nothing.
+// Patches says whether doc/patch can change the file p and lose nothing of it: a document with its data in one block, which
+// holds good values, and with nothing beside what SE writes there. Any other file changes by an edit alone: doc/patch
+// writes the file new, so a text of the person outside the block, or a comment in it, would be gone. It writes nothing.
 func (s *Service) Patches(p string) bool {
+	if !strings.HasSuffix(p, ".md") { // before the read: a log can be long
+		return false
+	}
 	b, err := s.Files.Read(p)
-	if err != nil || !strings.HasSuffix(p, ".md") || !bytes.Contains(b, []byte("\n```se:")) {
+	if err != nil || !bytes.Contains(b, []byte("\n```se:")) {
 		return false
 	}
 	d, err := ReadHome(b)
@@ -431,7 +463,11 @@ func (s *Service) Patches(p string) bool {
 		return false
 	}
 	t, err := s.template(d.Template)
-	return err == nil && t.HomeForm != HomeFrontMatter && len(t.Check(d.Instance, d.State)) == 0
+	if err != nil || t.HomeForm == HomeFrontMatter || len(t.Check(d.Instance, d.State)) > 0 {
+		return false
+	}
+	home, err := t.Home(d)
+	return err == nil && bytes.Equal(home, bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")))
 }
 
 // read reads the home at the path given through the gate, and gives its path in the project. An edit that a

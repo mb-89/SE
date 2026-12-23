@@ -129,10 +129,11 @@ L = ['# 6.7 Work plan', '',
 if errors:
     L += ['## Errors', ''] + [f'- {e}' for e in errors] + ['']
 L += ['## Streams', '', '| Stream | Elements | Packages | First round | Last round | Waits on |', '|---|---|---|---|---|---|']
+used = {p['element'] for p in P.values()}  # streams.yaml has elements too that only the issues of the flow name
 for sid, s in S['streams'].items():
     ps = [p for p in P if stream.get(p) == sid]
     waits = sorted({stream[i] for p, i in sync if stream[p] == sid})
-    L.append(f"| {sid} {s['title']} | {', '.join(s['elements'])} | {len(ps)} | {min(rnd[p] for p in ps)} | "
+    L.append(f"| {sid} {s['title']} | {', '.join(e for e in s['elements'] if e in used)} | {len(ps)} | {min(rnd[p] for p in ps)} | "
              f"{max(rnd[p] for p in ps)} | {', '.join(waits) or '-'} |")
 L += ['## Green points', '', '| Kind | Test | Green point | Round | Needs |', '|---|---|---|---|---|']
 for kind, tid, needs, gp in sorted(green, key=lambda g: (rnd.get(g[3], 0), g[1])):
