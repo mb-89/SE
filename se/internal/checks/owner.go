@@ -38,6 +38,7 @@ const TraceName = "trace/current"
 const (
 	passBatch = 32                     // the files that the owner checks before it lets an ask in
 	allWait   = 500 * time.Millisecond // the time that an ask for every file takes before the next ask gets in
+	lookWait  = 100 * time.Millisecond // the time that an ask for the open looks takes at most to check files: a prompt waits for it
 )
 
 // Owner computes the findings of one workspace, once (IT1.6). It follows no file itself: it asks the item index what
@@ -74,6 +75,7 @@ type Owner struct {
 	besides sync.Mutex   // guards theirs
 	theirs  []string     // the files whose findings a run beside the owner kept
 	heard   atomic.Value // the mark that files/changed told last
+	begun   atomic.Bool  // the owner checked every file once, and knows the open looks
 	wake    chan struct{}
 }
 
@@ -201,7 +203,9 @@ func (o *Owner) step(news bool) (more bool, err error) {
 	if len(batch) > 0 {
 		err = o.check(batch)
 	} else {
-		err = cmp.Or(o.leave(), o.look())
+		if err = cmp.Or(o.leave(), o.look()); err == nil {
+			o.begun.Store(true)
+		}
 	}
 	o.tell(cmp.Or(err, o.failure()))
 	if len(batch) == 0 && news && o.told != nil {
@@ -710,8 +714,20 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.ChecksAsk, "the ask names no file", "paths: at least one path of the repository",
 			"name the files to check")
 	}
+	wait := allWait
+	if open {
+		if !o.begun.Load() { // a prompt does not wait for the first check of the project
+			return items.Record(RunName, Result{Due: 1})
+		}
+		wait = lookWait
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if !all && !trace { // a hook waits, after an edit or with a prompt
+		fs := o.x.Files
+		o.x.Files = files.Hurried(fs)
+		defer func() { o.x.Files = fs }()
+	}
 	o.after()
 	if err := o.pull(); err != nil { // what changed before the ask counts
 		return nil, err
@@ -722,7 +738,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		}
 	}()
 	if all || trace || open {
-		until := o.x.Clock.Now().Add(allWait)
+		until := o.x.Clock.Now().Add(wait)
 		for len(o.due) > 0 {
 			if !o.x.Clock.Now().Before(until) {
 				return items.Record(RunName, Result{Due: len(o.due)})
@@ -743,6 +759,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		if err := o.look(); err != nil {
 			return nil, err
 		}
+		o.begun.Store(true)
 		if open {
 			return items.Record(RunName, Result{Looks: o.open})
 		}

@@ -65,8 +65,18 @@ func TestRealCostOfADayElsewhere(t *testing.T) {
 	costOfADay(t, from, nil)
 }
 
-// costOfADay runs a day of work on a new machine and holds each act against its budget; nil: it only measures.
-func costOfADay(t *testing.T, from string, budget map[string]most) {
+// day is a project on a new machine, with a remote and the branch work: 200 texts and 200 packages, or a clone.
+type day struct {
+	*faultRig
+	tmp, code, text string // the folder of all; a Go file and a text of the project
+	in              func(p string) string
+	put             func(full, s string)
+	git             func(args ...string)
+}
+
+// newDay makes the project; from "": of 200 texts and 200 packages; else a clone of that repository.
+func newDay(t *testing.T, from string) day {
+	t.Helper()
 	r := newFaultRig(t)
 	real.Build(t, filepath.Dir(r.se), "se-hook", "se/cmd/se-hook")
 	real.StopHub(r.pid())
@@ -135,7 +145,13 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 	git("remote", "add", "origin", far)
 	git("push", "-q", "-u", "origin", "main")
 	git("checkout", "-qb", "work")
+	return day{r, tmp, code, text, in, put, git}
+}
 
+// costOfADay runs a day of work on a new machine and holds each act against its budget; nil: it only measures.
+func costOfADay(t *testing.T, from string, budget map[string]most) {
+	d := newDay(t, from)
+	r, tmp, in, put, git, code, text := d.faultRig, d.tmp, d.in, d.put, d.git, d.code, d.text
 	a := real.NewActs(t, r.proj, filepath.Join(tmp, "xdg"), filepath.Join(tmp, "cfg"), filepath.Join(tmp, "home"), tmp)
 	out, err := os.Create(filepath.Join(max(os.Getenv("SE_COST_OUT"), t.TempDir()), t.Name()+".txt"))
 	if err != nil {
