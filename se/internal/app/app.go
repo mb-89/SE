@@ -78,6 +78,7 @@ func here(x sio.IO, source string) map[string]cli.Here {
 	add(newName, "new", x, func(args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
 	add("push/package", "push", x, func(map[string]any, cli.Term) cli.Answer { return land.PushWork(x, schema()) })
 	add("retro/run", "retro", x, func(args map[string]any, t cli.Term) cli.Answer { return retro(x, args, t) })
+	add("retro/decide", "retro answer", x, func(args map[string]any, _ cli.Term) cli.Answer { return retroAnswer(x, args) })
 	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
 	add("release/start", "release", y, func(_ map[string]any, t cli.Term) cli.Answer { return land.Release(y, schema(), t) })
 	return out

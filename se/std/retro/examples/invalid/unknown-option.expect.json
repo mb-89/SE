@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/decisions/0/suggest",
+    "rule": "doc-101",
+    "observed": "\"B\"",
+    "allowed": "\"A\""
+  }
+]
