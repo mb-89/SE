@@ -8,6 +8,19 @@ issues:
 - id: AB5.6
   issue: 2734
   title: Writers for the band's counts Q, N and S
+  sees: S in the status line goes up by one for each item or code file that names nothing it serves, and down when it does.
+  decisions:
+  - is: Only S is built
+    instead_of: new writers for Q, N and S in se mcp
+    visible: true
+    owner: '"Everything in a UI needs to earn its place. If it''s not actionable, don''t show it."'
+  - is: Q stays "?" where se-flow never read the cards on this machine
+    instead_of: a question to GitHub
+    visible: true
+    owner: '"Everything in a UI needs to earn its place. If it''s not actionable, don''t show it."'
+  - is: S counts the open findings of the rule chk-028, so such an item is in W and in S
+    instead_of: in W alone
+    visible: true
   tried:
     tree: f642f2209bce
     build: ok
@@ -16,169 +29,487 @@ issues:
   commits: 1
   applies: alone
   needs: []
+  place: 38
 - id: BD1.1
   issue: 2635
   title: Requirements as items
+  sees: each requirement is a file in requirements/, such as requirements/F31.md, and se trace F31.a shows what serves that one part.
+  decisions:
+  - is: The files have the form of the requirement template on work/PS2.7, which you have not blessed
+    instead_of: 'the headings that #2635 describes'
+    owner: '"if we haven''t defined the template, it makes no sense to port all of this"'
+  - is: 'The template got two things: a part can name its own sources, and a requirement or a part can be marked as backlogged'
+    instead_of: losing this
+  - is: Where one sentence verifies all parts of a requirement, each part has that sentence
+    instead_of: one sentence for all
+  - is: The files are in requirements/ at the top
+    instead_of: docs/requirements/
+    visible: true
+  - is: F33 names use case 4 as well
+    instead_of: only the two value propositions
+  - is: Three parts of Q2 and one of F32 got a short name
+    instead_of: none
+  - is: The conversion was checked with the cockpit's trace file, which came out the same
+    instead_of: a converter in Go that is committed and deleted again
+  - is: 65 notes say that the moved requirements mean what they did
+    instead_of: 302 open looks
+  tried:
+    tree: fbd360e0e4f7
+    build: ok
+    pass: 278
+    fail:
+    - se/tests/requirements_test.go::TestTheBoardHoldsNoRequirements
   commits: 1
-  applies: alone
+  applies: by hand
   needs: []
+  conflicts:
+  - board-export/work.md
+  - se/internal/items/facets.go
+  - se/internal/items/requirements.go
+  - se/internal/items/requirements_test.go
+  - se/process/templates/requirement/requirement.cue
+  place: 65
 - id: BD1.2
   issue: 2636
   title: RAID as items
   names:
   - 2636-documents
   - 2636b
+  sees: a document that you make with se doc create, and that serves nothing, is named again before a release.
+  decisions:
+  - is: Se raid add still writes a row in docs/raid.md
+    instead_of: a file in raid/
+    visible: true
+  - is: Se raid close on a file names the line to write
+    instead_of: writing it
+    visible: true
+  - is: 'Only the keys below se: count beside those with no indent'
+    instead_of: each indented key, as before BD1.2
+    visible: true
+  - is: The files use the entry template of PS2.8, which you have not blessed
+    instead_of: waiting
+    owner: '"template system first"'
+  - is: The board's table goes now
+    instead_of: a table that stays and a test that compares
+    owner: '"once we have requirements as items, you copy stuff over, you delete the board. We''re not doing this where we have two."'
+  - is: Tools/raid.py goes, and a Go test has its rules
+    instead_of: a Go function that only a test calls
+  - is: The heat map is not kept
+    instead_of: a table made by hand
+    visible: true
+    owner: '"once we have requirements as items, you copy stuff over, you delete the board. We''re not doing this where we have two."'
+  - is: Each file has its ID as a field too
+    instead_of: only in the name
+  - is: R1 and R2 have a tripwire that I wrote
+    instead_of: none
+  - is: An entry without a link to a requirement gives no warning
+    instead_of: 86 warnings
+    visible: true
+  tried:
+    tree: dcd3e71027da
+    build: ok
+    pass: 416
+    fail:
+    - se/tests/items_test.go::TestTheBoardHoldsNoItems
   commits: 3
-  applies: after others
+  applies: by hand, after others
   needs:
-  - BD1.1
+  - '2573'
+  at_most: true
+  conflicts:
+  - board-export/work.md
+  - ch6/i2/test_verify65.py
+  - ch6/i2/verify65.py
+  - tools/export_board.py
+  place: 103
+  stack: S4
 - id: BD1.3
   issue: 2637
   title: Board views covered
   names:
   - 2637b
+  sees: 'ch7/board-retirement.md names 105 views of the board with their homes; two have none and wait for a decision: the reviews of the gates,
+    and the heat map.'
+  decisions:
+  - is: A run without the board marks what only the export shows as "not checked"
+    instead_of: covered
+  - is: The list is made from the real board
+    instead_of: from its export
+  - is: The board was read and not changed, and none of its texts went into this repository
+    instead_of: an export of the nine
+  - is: A file or a folder of an older commit counts as a home
+    instead_of: the working tree alone
+  - is: The heat map counts as covered by raid/
+    if_no: a tool must draw it
+  - is: The tripwires of R1 and R2 stay as I proposed them
+    if_no: write your own
+  - is: The list was made from the board's export in this repository
+    instead_of: the board itself
+  - is: The step models have the process files of SE as their home
+    instead_of: the export
+  - is: The chapters and the cards of the methods page stay in board-export/
+    instead_of: pages
+    owner: '"once we have requirements as items, you copy stuff over, you delete the board. We''re not doing this where we have two."'
+  - is: The reviews of the gates are open
+    instead_of: the cockpit's records
+    visible: true
+  tried:
+    tree: c909d1e41df2
+    build: ok
+    pass: 0
+    fail: []
   commits: 3
   applies: alone
   needs: []
+  place: 20
 - id: BM1.3
   issue: 2632
   title: Fault stop and hub off
+  sees: nothing yet, for no program starts a benchmark. Once one does, a run stops at the third job that the same fault hits and names it, and
+    a run with the hub off says which tasks need the hub.
+  decisions:
+  - is: Only the fault stop is built
+    instead_of: the run with the hub off too (F55.e)
+    visible: true
+    owner: '"its literally two things. also: why is th ehub off with workers"'
+  - is: The program gives the benchmark the start of its sessions
+    instead_of: the request session/start on the hub
+  - is: The request session/start stays, without its field for the benchmark
+    instead_of: taking it out
+  - is: A stopped run writes no record
+    instead_of: a record with the word "stopped"
+    visible: true
+  - is: A fault below three jobs is a row that did not pass, with the name of the fault
+    instead_of: trying the job again
+    visible: true
+  - is: Both parts are built, each in a commit and a file of its own
+    instead_of: 'the fault stop only, as #2986 (OP7) recommends'
+    visible: true
+    owner: '"its literally two things. also: why is th ehub off with workers"'
+  against:
+  - Its own first decision (only the fault stop) and its last one (both parts). The run with the hub off was built and taken back.
+  tried:
+    tree: 3a75ab1d8d2c
+    build: ok
+    pass: 57
+    fail: []
   commits: 3
   applies: alone
   needs: []
+  place: 44
 - id: CK2.6
   issue: 2528
   title: Late ideas into chapters
-  commits: 1
-  applies: alone
-  needs: []
+  sees: 'you say an idea in plain words, SE names the chapter and asks "now, or at the next gate?", and at that gate the next step says "waits
+    for gate-6: CR-4 (enters at 3.1)".'
+  decisions:
+  - is: Built on main, not on work/CK2.5-issue
+    instead_of: a join
+  - is: The next step also names waiting requests in a project of the flow
+    instead_of: no line of SE there
+    visible: true
+  - is: A request stays open after it went in, and "se change drop CR-4 --reason ..." ends it
+    instead_of: a new word "done"
+    visible: true
+  - is: A decision that only a gate report holds has no chapter, so SE asks for the step
+    instead_of: '"enters at the gate"'
+    visible: true
+  - is: Each new request asks "now, or at the next gate?", also one with --enters
+    instead_of: only one with --changes
+    visible: true
+    owner: 'F37.b: "now or at the next gate, as the person says"'
+  - is: An issue that rests on a change is named by an open question to you
+    instead_of: a note for the agent
+    visible: true
   tried:
     tree: 4646304a2632
     build: ok
     pass: 466
     fail: []
+  commits: 1
+  applies: alone
+  needs: []
+  place: 48
 - id: CK3.5
   issue: 2915
   title: Rules and gates cost less than they save
-  commits: 2
-  applies: alone
-  needs: []
+  sees: se check --cost lists the time of each rule, the retro names each guard that costs more than it saves, a test over its budget gives a
+    note and stops nothing, and the status bar says "release due".
+  decisions:
+  - is: The measurement comes first, and only what it proves is taken out
+    instead_of: the six cards of the design
+  - is: 'The retro judges a guard by its refusals: it costs more than it saves when half of the refused calls, three or more, ran later in the
+      same words'
+    instead_of: a count of refusals
+    visible: true
+  - is: A guard that costs too much is named with the advice to narrow it, never switched off
+    instead_of: a switch
+    visible: true
+  - is: A test over its budget of cost passes and gives the note chk-100, level info
+    instead_of: a warning
+    visible: true
+    owner: '"A module whose own code and contract are unchanged is not tested again, and that includes the Windows platform leg."'
+  - is: The passed tests travel as Git notes, refs/notes/se-results
+    instead_of: files in the tree or a server
+    visible: true
+    owner: '"A module whose own code and contract are unchanged is not tested again, and that includes the Windows platform leg."'
+  - is: 'The notes are off by default (tests.baseline: "on" switches them on), and this repository does not have them on yet'
+    instead_of: 'on'
+    visible: true
+  - is: The toolchain stands in the note, not in the hash of each test
+    instead_of: a changed hash
+    owner: '"A module whose own code and contract are unchanged is not tested again, and that includes the Windows platform leg."'
+  - is: A release is due when the last one is a week old and a breaking change waits; the status bar says so beside "retro due"
+    instead_of: waiting for the one thing of se next
+    visible: true
+  - is: 'A research report is a document with template: research, and rule chk-101 is a warning'
+    instead_of: all reports
+    visible: true
+  - is: 'Left out: the override of every guard for some minutes, since it switches guards off; and the linters on changed files, since each one
+      starts a program at each edit. A yes makes each a card of its own'
+  against:
+  - '2903, CK5.6: each takes the number chk-100, CK3.5 and CK5.6 also chk-101.'
   tried:
     tree: c059542a8d0b
     build: ok
     pass: 566
     fail: []
+  commits: 2
+  applies: alone
+  needs: []
+  place: 52
 - id: CK5.6
   issue: 2541
   title: Publish
+  sees: a folder of yours at a place of a release stays as it is; SE stops before the question and names what is in the way.
+  decisions:
+  - is: Nothing that SE did not write is deleted or written over at a place; the list se-published.yaml there names the files of SE with their
+      hashes
+    instead_of: making the folder equal to the pages, which deleted a person's ~/dev
+    visible: true
+  - is: A folder dev/ or of a version that holds files and none of SE stops the release before the question, and so does a new page over a file
+      of a person; a page of SE that a person changed stays
+    instead_of: a question for each file
+    visible: true
+  - is: A folder that holds the project itself is refused as a place, so ~/ is refused when the project is in it; name a folder of its own, such
+      as ~/downloads
+    if_no: takes one condition out
+    visible: true
+  - is: A file that a .gitignore or a .gitattributes of the branch leaves out or changes stops the release before the question, and SE names it
+    instead_of: adding it by force
+    visible: true
+  - is: A version is published again only when the remote has its tag, and only by a person in a terminal; an agent is told so
+    if_no: would publish files of a tag that nobody can fetch
+    visible: true
+  - is: SE itself writes nothing to GitHub but with Git; the open point of the design keeps its proposal, and the answer names the command gh
+      release create; a yes adds one more kind of place
+    visible: true
+  - is: This branch joins work/WQ4.4 (the private check before a send) with the newest main
+    instead_of: a stand-in for it
+  - is: The private check reads every file and page before the question
+    instead_of: at the push
+    visible: true
+  - is: The notes come last at each place and mark a release as whole
+    instead_of: a record of its own
+    visible: true
+  - is: A folder inside the project is refused as a place, also when Git ignores it
+    instead_of: asking Git
+    visible: true
+  - is: The files of a release are held in memory between the build and the send
+    instead_of: a copy in the temp folder
+  - is: One step of the target puts a folder, for files and pages alike
+    instead_of: two
+  - is: With places set, an agent's se release builds nothing; the build comes just before the question, which only a person gets
+    if_no: moves it up
+    visible: true
+  - is: The default branch and the release branch of the project's own remote are refused as a place; the design does not name this; else the
+      files of a release go past the checks and the merge of the flow
+    if_no: takes one condition out
+    visible: true
+  - is: The commit at a Git place has the identity that Git has in the project
+    instead_of: the one of the machine alone
+  against:
+  - 'CK3.5: the numbers chk-100 and chk-101.'
   commits: 3
   applies: by hand, after others
   needs:
-  - CK6.2
+  - block-lists
+  at_most: true
   conflicts:
   - se/internal/guard/send.go
   - se/internal/land/send.go
   - se/internal/private/send.go
+  place: 100
+  stack: S1
 - id: CK5.7
   issue: 2904
   title: A one-file change reaches dev within 5 minutes
+  sees: the release suite times how a one-value change reaches dev, and fails above 5 minutes.
+  tried:
+    tree: a69356118951
+    build: ok
+    pass: 48
+    fail: []
   commits: 2
   applies: alone
   needs: []
+  place: 2
 - id: CK5.8
   issue: 2997
   title: 'The release case Q2.vb fails: the answer has no "kickoff"'
-  commits: 1
-  applies: alone
-  needs: []
+  sees: nothing in SE changes; the release test for "what do we do next?" is green again with a real agent.
+  decisions:
+  - is: 'The case was wrong, not the answer: the first step of a new project is now need, and was kickoff before'
+    instead_of: a change to the agent
+  - is: The case takes any of eight wordings that name the step
+    instead_of: one exact text
+  - is: F19.v and S3.r3 asked for kickoff too and are repaired with it
+    instead_of: cards of their own
   tried:
     tree: 976b69149b7b
     build: ok
     pass: 0
     fail: []
-- id: CK6.1
-  issue: 2542
-  title: Language server
   commits: 1
   applies: alone
   needs: []
+  place: 14
+  stack: S2
+- id: CK6.1
+  issue: 2542
+  title: Language server
+  sees: your editor shows the findings of SE while you type, and offers the values of a field and of a port of connect:. It starts se lsp.
+  decisions:
+  - is: 'This join holds #2762 (MOD1.14) as well'
+    instead_of: a merge of its own
+  - is: A file of another tool with broken front matter gets no finding in the editor
+    instead_of: one
+    visible: true
+  note: It stands in work/CK6.1 too, with the result for the owner.
+  tried:
+    tree: b17a6ea3d4ad
+    build: ok
+    pass: 415
+    fail:
+    - se/cmd/se/reached_test.go::TestEveryPartIsReached
+    - se/internal/app/requests_test.go::TestPendingOnlyShrinks
+    - se/internal/lsp/server_test.go::TestBadItemShowsFindingBeforeSave
+    - se/internal/lsp/server_test.go::TestTextReplacesSavedItemFindings
+    - se/tests/contracts/gen_test.go::TestTableIsCurrent
+  commits: 1
+  applies: alone
+  needs: []
+  place: 63
 - id: CK6.2
   issue: 2543
   title: Completion per field
   names:
   - CK6.2-clean
+  sees: 'in an editor with SE''s language server, the cursor behind "kind: " in an item shows the values that the template allows, and a list
+    field shows only those that it does not have yet.'
+  decisions:
+  - is: Lists over several lines ("- value") and fields below another field get offers too
+    instead_of: 'only "key: value" and "[a, b]"'
+    visible: true
+  - is: An offer replaces the whole value at the cursor
+    instead_of: only the text before the cursor, as the design says
+    visible: true
+  - is: The first value of a list that nobody began comes in brackets, "[work agent]"
+    instead_of: a bare value, which the check would refuse
+    visible: true
+  - is: A value that YAML would read as a number or a yes/no comes in quotes
+    instead_of: always without quotes
+    visible: true
+  - is: IDs of other items are not offered; the open question of the design keeps its narrow answer; a yes to them is an issue of its own
+    visible: true
+  - is: Typing "[" asks for offers as well as a space; without it a list shows nothing until the next key
+    if_no: takes out one character
+    visible: true
   commits: 2
   applies: by hand, after others
   needs:
   - block-lists
+  at_most: true
   conflicts:
   - se/tests/stories/smoke_test.go
+  place: 90
 - id: CP1.14
   issue: 2917
   title: A red run on main reaches the person
+  sees: a measurement that did not run stays as a warning, with what it lacks, until it ran.
+  decisions:
+  - is: 'The build goes in before the owner blessed the design of #2917'
+    instead_of: waiting
+  tried:
+    tree: 2bbe268785d9
+    build: ok
+    pass: 283
+    fail: []
   commits: 1
   applies: alone
   needs: []
+  place: 5
 - id: CI1.6
   issue: 2918
   title: A platform leg runs only when its module or contract changed
+  sees: a Windows run on GitHub starts only when the change reaches what it tests; se test --leg says run or skip, and why.
+  tried:
+    tree: 3084a623811a
+    build: ok
+    pass: 219
+    fail: []
   commits: 1
   applies: alone
   needs: []
+  place: 1
 - id: DOC1.2
   issue: 2634
   title: Learning path
-  commits: 3
-  applies: alone
-  needs: []
+  sees: the help begins with a learning path "Start here", and SE says in an empty folder that no project is here yet.
+  decisions:
+  - is: 'The build goes in before the owner blessed the design of #2634'
+    instead_of: waiting
+  - is: In a folder above several projects SE still points to those projects first
+    instead_of: always to se new
+    visible: true
   tried:
     tree: 793401fe6d5a
     build: ok
     pass: 87
     fail: []
+  commits: 3
+  applies: alone
+  needs: []
+  place: 17
 - id: HUB1.6
   issue: 2651
   title: Modules as micro services
+  sees: se services lists every module that answers, also one that is a program of its own.
+  decisions:
+  - is: The error handler of micro is not used
+    instead_of: making a stopped service again
+  - is: Only the hub's own connections answer, from now on
+    instead_of: waiting for MOD1.9
+  - is: A client's bus knows by itself that it may not answer
+    instead_of: asking the server and waiting for its refusal
+  - is: SE counts the asks itself and gives the counts to micro as its data
+    instead_of: micro's counts alone
+  - is: The list comes from the hub's own bus with no gathering
+    instead_of: asking every service and waiting up to 200 ms
+    visible: true
+  - is: An endpoint whose module stopped stays and says that nobody answers; micro cannot take one endpoint away
+    if_no: a service for each request
+    visible: true
+  - is: The new command se services
+    instead_of: functions that nobody calls
+    visible: true
+  - is: No refusal for a module built for other contracts; every module comes from the same program today
+    if_no: compare the hash when modules of others come
   commits: 2
   applies: by hand, after others
   needs:
-  - '2573'
-  - '2819'
-  - '2903'
-  - '2979'
-  - '2988'
-  - '2989'
-  - '2990'
-  - '2991'
-  - '2992'
-  - '2993'
-  - '2994'
-  - '3002'
-  - AB5.6
-  - BD1.1
-  - BD1.2
-  - BD1.3
-  - CK5.6
-  - CK5.8
-  - HUB1.8
-  - LN2.4
-  - MSG2.1
-  - PG12
-  - PG2.1
-  - PG2.2
-  - PG2.3
-  - PG5
-  - PS2.7
-  - PS3.4
-  - PS3.8
-  - PS5.1
-  - PS5.2
-  - PS5.3
-  - PS5.4
-  - PS5.5
-  - S3.r3
-  - WQ4.4
-  - live-settings
+  - block-lists
+  at_most: true
   conflicts:
   - se/internal/app/app_test.go
   - se/internal/app/release_test.go
@@ -196,9 +527,20 @@ issues:
   - se/internal/testsel/traced_test.go
   - se/internal/work/module_test.go
   - se/tests/memory_test.go
+  place: 113
 - id: HUB1.8
   issue: 2653
   title: Real NATS in tests
+  sees: nothing changes in use, but a log line is no longer refused in the moment when a new hub takes over.
+  decisions:
+  - is: Each test has a server of its own
+    instead_of: one server for each test program
+  - is: The kit runs the whole daemon
+    instead_of: a server with a copy of its account setup (hub.ServerConfig)
+  - is: The static router stays, cut down to what "hub off" needs
+    instead_of: deleting it too
+  - is: A test waits for the watchers with Bus.Settle
+    instead_of: watchers that answer inside the write
   commits: 2
   applies: by hand
   needs: []
@@ -209,110 +551,367 @@ issues:
   - se/internal/hub/route_test.go
   - se/internal/io/clock/part/part_test.go
   - se/internal/testkit/hubkit/hubkit.go
+  place: 59
+  stack: S3
 - id: IN1.6
   issue: 2622
   title: Project version and replay
+  sees: the first session after an update says that the project is behind; se new lists what changes in documents and settings, asks once, and
+    then writes them and the new version line in se.yaml.
+  decisions:
+  - is: Settings at an old place are part of the one question
+    instead_of: moving with no question, as the design says
+    visible: true
+    owner: '"We are bootstrapping. We''re not building machinery for stuff that is maybe used twice ever. If we need something old upgraded, we
+      just tell the agent."'
+  - is: Se new uses the code of se cfg renew for them
+    instead_of: a second way to move a key
+    owner: '"We are bootstrapping. We''re not building machinery for stuff that is maybe used twice ever. If we need something old upgraded, we
+      just tell the agent."'
+  - is: A document that a newer SE wrote stays as it is while its template version lies in .se/frozen
+    instead_of: moving back
+    visible: true
+  - is: A template that changed with no new version counts only for a document that nobody edited since
+    instead_of: for each document that fails
+    visible: true
+    owner: '"We are bootstrapping. We''re not building machinery for stuff that is maybe used twice ever. If we need something old upgraded, we
+      just tell the agent."'
+  - is: A document that cannot move keeps the project on its old version line, with a warning at each se new
+    if_no: writes the line all the same
+    visible: true
+    owner: '"We are bootstrapping. We''re not building machinery for stuff that is maybe used twice ever. If we need something old upgraded, we
+      just tell the agent."'
+  - is: After a no to the question nothing is written, the missing lines of .gitignore included
+    if_no: to the question nothing is written, the missing lines of .gitignore included; a no writes those at once
+    visible: true
+  - is: The request doc/move takes paths and write
+    instead_of: two forms by name
+  - is: A project with no line gets the word at each session start until se new ran once; so this repository says it too
+    if_no: keeps silent when the line is missing
+    visible: true
+  against:
+  - 'The record DEC-U66 (no machinery for old formats): IN1.6 moves documents and settings of an older SE.'
+  tried:
+    tree: a82754b3c2d8
+    build: ok
+    pass: 406
+    fail: []
   commits: 3
   applies: alone
   needs: []
+  place: 51
 - id: LN1.5
   issue: 2610
   title: Scripts committed
-  commits: 2
-  applies: alone
-  needs: []
+  sees: put a one-off script into .se/scratch/; se push commits it with its output. A file with private data stays on the machine, and a warning
+    names it.
+  decisions:
+  - is: 'The build goes in before the owner blessed the design of #2610'
+    instead_of: waiting
+  note: As tested here, se push follows a link in the scratch folder and removes the originals. It may go in only with provisional/LN1.5 b2068cf6e
+    or newer.
   tried:
     tree: 438adef8f321
     build: ok
     pass: 714
     fail:
     - se/internal/app/remedies_test.go::TestTheCommandsOfTheTextsExist
+  commits: 2
+  applies: alone
+  needs: []
+  place: 58
+  stack: S11
 - id: LN2.4
   issue: 2614
   title: Bless and build
   names:
   - LN2.4-rebuilt
-  commits: 6
-  applies: alone
-  needs: []
+  way: joins
+  sees: a retro ends with its decisions; you answer each one, and SE makes the issue or notes why not.
+  against:
+  - 'PG12: here the person answers in the document of the retro with keys; there on an issue.'
+  - 'LN2.11: here each class of findings is a decision; there only a finding with two good ways.'
+  - '2988: the keys need a page that SE serves, and SE serves none any more.'
+  needless: 'In part: the answer in the document and its page go with PG12 and 2988. What stays is the retro as a document with decisions.'
   tried:
     tree: edb5fda75415
     build: 'internal/learn/retro/decisions.go:120:31: undefined: errid.LearnRetroDecision; internal/learn/retro/decisions.go:125:31: undefined:
       errid.LearnRetroAnswer; internal/learn/retro/decisions.go:120:31: undefined: errid.LearnRetroDecision'
     pass: 0
     fail: []
+  commits: 6
+  applies: by hand
+  needs: []
+  conflicts:
+  - ch6/i2/contracts.md
+  - se/internal/learn/retro/findings.go
+  place: 53
 - id: LN2.7
   issue: 2617
   title: Scripts at the retro
-  commits: 0
-  applies: after others
-  needs:
-  - LN1.5
-  at_most: true
+  sees: 'the report of a retro has a class "Ad hoc scripts", with one line for each script: it becomes a tool, it stays as evidence, or it goes,
+    each on your yes.'
+  decisions:
+  - is: Promote a script that two pieces of work ran, freeze one with its output beside it, drop one with no output
+    instead_of: '"drop what did not run since the last retro"'
+    visible: true
+  - is: '"Two pieces of work" means that two folders of docs/scripts have a script of the same name'
+    instead_of: the logs of the sessions
+    visible: true
+  - is: Your yes or no goes into the issue of the class, as for every other finding
+    instead_of: a list of decisions in the code
+    visible: true
+  - is: Each script stands in one retro only
+    instead_of: a kept "frozen" mark
+    visible: true
+  - is: Built on work/LN1.5, which still waits for your bless
+    instead_of: waiting
   tried:
     tree: 2cd6bbccf8a4
     build: ok
     pass: 0
     fail: []
+  commits: 0
+  applies: after others
+  needs:
+  - LN1.5
+  at_most: true
+  place: 80
 - id: LN2.11
   issue: 2913
   title: A retro changes nothing and asks only contested findings
+  sees: 'a retro only looks: an agent of its own runs it, and it asks you only where there are two good ways. Each other finding names its issue.'
+  decisions:
+  - is: 'The build goes in before the owner blessed the design of #2913'
+    instead_of: waiting
+  - is: Only the three commits of LN2.11 itself are taken, on a new branch provisional/LN2.11
+    instead_of: work/LN2.11
+  - is: The report always has the chapter of what the person decides
+    instead_of: hiding it until the page takes answers (#2572)
+    visible: true
+    owner: '22 December, as the issue tells it: a plan is no question'
+  against:
+  - 'LN2.4: what a decision of a retro is, see there. LN2.11 is newer.'
+  tried:
+    tree: 2fea9071fc56
+    build: 'internal/learn/retro/decisions.go:120:31: undefined: errid.LearnRetroDecision; internal/learn/retro/decisions.go:125:31: undefined:
+      errid.LearnRetroAnswer; internal/learn/retro/decisions.go:120:31: undefined: errid.LearnRetroDecision'
+    pass: 0
+    fail: []
   commits: 6
-  applies: after others
+  applies: by hand, after others
   needs:
-  - LN2.4
-  - VC2.8
+  - block-lists
+  at_most: true
+  conflicts:
+  - se/internal/app/retro_test.go
+  - se/internal/learn/retro.go
+  - se/internal/learn/retro/decisions.go
+  - se/internal/learn/retro/decisions_test.go
+  - se/internal/learn/retro/findings.go
+  - se/internal/learn/retro/report.go
+  - se/internal/learn/retro_test.go
+  - se/std/retro/content.cue
+  - se/std/retro/examples/valid/answered.json
+  - se/std/retro/layout.cue
+  place: 111
 - id: LN2.13
   issue: 2906
   title: The overhaul runs the live tests
+  sees: 'the report of each overhaul has a chapter "Live tests": Clean start and Small change, each with pass, fail or not run, its time and its
+    limit.'
+  decisions:
+  - is: The recorded streams come from real headless runs of Claude Code with SE's plugin, with a small stand-in on the machine in place of the
+      model
+    instead_of: paid runs
+  - is: The variable CLAUDE_CODE_ENTRYPOINT goes too, beside the two of the design
+    instead_of: only those
+  - is: The agent may also use ToolSearch in test 1
+    instead_of: se_help alone
+  - is: A hook that ends with an error fails the test
+    instead_of: only a missing or slow answer
+    visible: true
+  - is: '"Nothing old" means the words "retro due" and "SE does not answer yet"'
+    instead_of: a list of all old states
+    visible: true
+  - is: With no temp folder the tests do not run
+    instead_of: a project inside yours
+    visible: true
+  tried:
+    tree: 81ab7ffbc627
+    build: ok
+    pass: 239
+    fail: []
   commits: 2
   applies: alone
   needs: []
+  place: 36
 - id: MOD1.9
   issue: 2757
   title: Command line as a module
   names:
   - MOD1.9.3
+  sees: nothing new; each command of the stories still answers, and a mistake in one module reaches fewer others.
+  decisions:
+  - is: MOD1.12 waits for the module host only
+    instead_of: the whole group MOD1.9 (OP1)
+  - is: The group card gets no code of its own but this fix
+    instead_of: a program of its own for the command line
+  - is: Sio.Below holds the list of folders
+    instead_of: a longer list of exceptions for the command line
+  - is: The refusal of the guard has the number hub-080
+    instead_of: its old ID hub.module.other
+  tried:
+    tree: c148150aad6c
+    build: ok
+    pass: 310
+    fail: []
   commits: 3
   applies: alone
   needs: []
+  place: 15
 - id: MOD1.12
   issue: 2760
   title: Hook door as a module
+  sees: nothing new; when a part breaks, SE starts only the parts again, and a hook that comes in that moment waits and is still checked.
+  decisions:
+  - is: The hub holds the socket of the door
+    instead_of: the door opening it itself
+  - is: With no module host for a second the hub closes the port
+    instead_of: leaving it open
+    visible: true
+  - is: The door opens after all parts and closes before them (Host.Last), and the hub that ends waits for that
+    instead_of: the order of the names
+  - is: The sentinel asks cfg/get for a look at the settings
+    instead_of: sharing memory with their owner
+  - is: The command line has a part in the module host (answers of se new)
+    instead_of: the daemon
+    owner: '"the code in the hooks is really just a bridgehead. And the content of the bridgehead is always on the other side of the bridge."'
+  - is: The steps moved along with the sentinel
+    instead_of: staying in the daemon
+  - is: The hub makes a finding when a part asks as a module that does not run there
+    instead_of: only refusing
+  - is: A hook takes about 1 ms more, and 6 ms more where a rule refuses; accepted
+    instead_of: a shorter way
+    visible: true
+  - is: 'Not tried on Windows: the handle of the socket goes to the module host as it went to the next hub until now'
+  tried:
+    tree: fed2e22f101b
+    build: ok
+    pass: 558
+    fail: []
   commits: 5
   applies: alone
   needs: []
+  place: 31
+  stack: S8
 - id: MOD1.15
   issue: 2794
   title: The echo test module and the acceptance tests
+  sees: a new module needs one folder and one line in se.yaml; nothing else of SE changes, and a broken module stops only itself.
+  decisions:
+  - is: The echo folder brings its own contract.cue
+    instead_of: a catalog of the test
+  - is: The folder of installed modules is the only record of them
+    instead_of: the file components.json
+    owner: '"I want to be able to register a new module and all its functionalities just from the module itself. I don''t want to have to put
+      stuff in 5 places."'
+  - is: 'A project names a module as components: {echo: {}}, and its settings stay under components.se.config.<module>'
+    instead_of: components.echo.config
+    visible: true
+    owner: '"I want to be able to register a new module and all its functionalities just from the module itself. I don''t want to have to put
+      stuff in 5 places."'
+  - is: When a module comes, goes or changes, the hub starts again with a handover, as after an install of SE
+    instead_of: changing one program inside a running hub
+    visible: true
+  - is: Each program knows the contracts of every installed module, and a project sees only the ones it names
+    instead_of: other contracts per project
+    visible: true
+    owner: '"I want to be able to register a new module and all its functionalities just from the module itself. I don''t want to have to put
+      stuff in 5 places."'
+  - is: 'Shows: in a module.yaml lets the command line and the agent ask the request of any command'
+    instead_of: a line per command there
+    owner: '"I want to be able to register a new module and all its functionalities just from the module itself. I don''t want to have to put
+      stuff in 5 places."'
+  - is: 'The setup does not install a module from another repository yet: that stays with MOD1.11'
+    visible: true
+  tried:
+    tree: 88d995cbb985
+    build: ok
+    pass: 456
+    fail: []
   commits: 4
   applies: after others
   needs:
   - MOD1.12
+  place: 72
+  stack: S8
 - id: MOD1.17
   issue: 2899
   title: A component's skills reach the agent on every host
-  commits: 1
-  applies: alone
-  needs: []
+  sees: a skill that an installed component brings works in the agent as /se:<name>, and RUNME setup list names it.
+  decisions:
+  - is: 'The build goes in before the owner blessed the design of #2899'
+    instead_of: waiting
   tried:
     tree: 0c4e99f30efb
     build: ok
     pass: 39
     fail: []
+  commits: 1
+  applies: alone
+  needs: []
+  place: 6
 - id: MOD2
   issue: 2863
   title: A bare core; every module builds and runs on its own
   names:
   - MOD2-commands
+  sees: nothing new in daily use; the task list shows se-hub beside se, and an error in a module cannot stop the hub.
+  decisions:
+  - is: The kit stays where it is (module, msg and io in se/internal)
+    instead_of: a new folder se/sdk with a go.mod and a go.work
+  - is: SE's own modules stay in one process se modules
+    instead_of: a process for each now
+    visible: true
+    owner: '22 December, as the issue tells it: each module starts once and stays running'
+  - is: A copy of SE with no se-hub beside se runs the hub in se
+    instead_of: refusing
+    visible: true
+    owner: '22 December, as the issue tells it: each module starts once and stays running'
+  - is: A new version of a module comes in with a handover of the hub
+    instead_of: a swap inside the running hub
+    visible: true
+    owner: '22 December, as the issue tells it: each module starts once and stays running'
+  - is: The log asks the hub for its records on disk
+    instead_of: staying in the hub
+  - is: 'The first own program was measured with echo: 10 MB while idle, below your limit of 20 MB'
+    instead_of: moving the clock first
+    visible: true
+  - is: 'Left out: the issues for the steps, for GitHub is yours; and the older way of a module to answer names as endpoints (module.Run) is still
+      there, used by tests alone'
+  - is: Not tried on Windows
+  note: provisional/MOD2-commands is not finished and not in provisional/dev; it does not count here.
+  tried:
+    tree: 50600dd54f7a
+    build: ok
+    pass: 819
+    fail: []
   commits: 7
   applies: after others
   needs:
   - MOD1.12
   - MOD1.15
+  place: 77
+  stack: S8
 - id: MSG2
   issue: 2862
   title: One source for the contracts
+  sees: the contracts between the parts of SE stand in one file, and SE writes their page from it.
+  decisions:
+  - is: Ch6/i2/contracts/ goes, as its text about RUNME update was the last change there
+    instead_of: keeping both
+    owner: 'as the issue tells it: the contracts are code, they exist once'
   commits: 3
   applies: by hand
   needs: []
@@ -320,42 +919,137 @@ issues:
   - ch6/i2/contracts.md
   - ch6/i2/contracts/contracts.cue
   - ch6/i2/verification.md
+  place: 60
 - id: MSG2.1
   issue: 3000
   title: No example of a finding that no writer writes
-  commits: 1
-  applies: alone
-  needs: []
+  sees: nothing in SE changes; the contracts no longer show a finding of the work queue that nothing writes.
+  decisions:
+  - is: A test now refuses an example whose writer is gone
+    instead_of: only the removal of this one
+  - is: Ch6/i2/contracts.md stays as it is
+    instead_of: a page written anew
+  against:
+  - 'MSG2: here contracts.md stays as it is, there SE writes it anew.'
+  needless: 'In part: once MSG2 is in, its choice on contracts.md is empty.'
   tried:
     tree: c0a73042272e
     build: ok
     pass: 74
     fail: []
+  commits: 1
+  applies: alone
+  needs: []
+  place: 11
 - id: PG2.1
   issue: 2558
   title: Widgets per field type
+  decisions:
+  - is: 'They stand here before the bless of #2558'
+    instead_of: waiting for it, for the forms need them
+  - is: The document of their test is YAML
+    instead_of: JSON, for main wants data as YAML now
+  tried:
+    tree: c053c0a05d7e
+    build: ok
+    pass: 8
+    fail: []
   commits: 5
   applies: alone
   needs: []
+  place: 12
+  stack: S6
 - id: PG2.2
   issue: 2559
   title: Returned form checked
+  sees: you give a filled form back in the chat, or type se form <file>; SE takes the good answers and names each wrong one.
+  decisions:
+  - is: 'The build stands on the fields of #2558, from work/PG2.1 e110c0d0b'
+    instead_of: waiting for its bless
+  - is: A wrong answer is named in words, such as "one of test, inspection"
+    instead_of: the raw rule of the template
+    visible: true
+  - is: A field with a fixed form and no help text shows no raw pattern
+    instead_of: 'the pattern that the design of #2558 (W11) shows'
+    visible: true
+  - is: The person gives the file in the chat and the agent runs the tool
+    instead_of: a command /se:form as well
+    visible: true
+  - is: The five refusals and the wrong answer have numbers pag-007 to pag-012
+    instead_of: the names form/
+  - is: The daemon may now write the items under docs/, and SE reads a form from the home or the temp folder
+    instead_of: leaving that to another issue
+    visible: true
+  - is: A corrected form comes back as it is, also one for something new
+    instead_of: a new form each time
+    visible: true
+  - is: Where a wrong answer lies in a list and its row is not certain, the whole old list stays
+    instead_of: a guess
+    visible: true
+  - is: A write names the file as it was read, and a file that somebody else wrote since then is refused
+    instead_of: a lock
+    visible: true
+  - is: A form brings at most 1000 new answers and 4 MB, and an answer names at most 50 problems
+    instead_of: no limit
+    visible: true
+  - is: A manifest marks an input that names a file, and a command takes it from its folder
+    instead_of: a rule for se form alone
   commits: 11
   applies: by hand, after others
   needs:
-  - PG2.3
+  - block-lists
+  at_most: true
   conflicts:
   - se/internal/pages/forms/widgets/draw.go
   - se/internal/pages/forms/widgets/shape.go
   - se/internal/pages/forms/widgets/widgets.go
   - se/internal/pages/forms/widgets/widgets_test.go
+  place: 105
+  stack: S5
 - id: PG2.3
   issue: 2560
   title: Template form page
+  sees: the agent shows a template as a form in one file; you fill it, press Save and give the file back, also on a phone and without a network.
+  decisions:
+  - is: 'The page says one sentence: "Fill each field of a requirement. Then press Save and give the file back."'
+    instead_of: the longer text of the design
+    visible: true
+  - is: A form is asked for by the ID of the item or by its file
+    instead_of: the ID only
+    visible: true
+  - is: The ID of an item that exists is shown and cannot be changed; no other field is locked. Other files name the ID
+    if_no: one word in form.go
+    visible: true
+  - is: After a wrong answer SE names the next form to make, for the first one is old then
+    instead_of: taking the same file twice
+    visible: true
+  - is: 'The code that opened pages in a browser went with #2988; what was left of it goes here'
+    if_no: it comes back from Git
+  - is: The files of the forms lie in review/, and a .gitignore there keeps them out of Git
+    instead_of: a line in .git/info/exclude
+    visible: true
+  - is: 'The form has the templates that are in main today: those of SE and of the process; the other branches bring theirs by themselves. The
+      names of the work item stay out: its answers stand in its body'
+  - is: The pages stay light when the phone is dark. A dark look is a choice of colours, and that is yours
+    visible: true
+    owner: '"Everything in a UI needs to earn its place. If it''s not actionable, don''t show it."'
+  - is: The pages that obs-html draws (retro, lists) have keys of 10 to 38 px, and need 12 to 16 seconds on slow 3G (600 to 800 KB). Both are
+      obs-html's
+    visible: true
+    owner: '"use the tables as we have it", "the system that we have in OBS", "Don''t reinvent this stuff"'
+  - is: A document opened on GitHub shows its data as code, not its table; GitHub shows an HTML file as text, too. Somebody without SE needs the
+      file from se doc render
+    visible: true
+  - is: The page of a comparison leaves out why each mark was given
+    visible: true
+  - is: No real phone was used
+  against:
+  - 'PG15: the same choice against obs-html, see there.'
   commits: 4
   applies: by hand, after others
   needs:
   - '2573'
+  at_most: true
   conflicts:
   - se/cmd/se/offers_test.go
   - se/internal/pages/data/cockpit.go
@@ -366,26 +1060,98 @@ issues:
   - se/internal/pages/forms/widgets/widgets.css
   - se/internal/pages/forms/widgets/widgets.go
   - se/internal/pages/module.yaml
+  place: 110
 - id: PG5
   issue: 2564
   title: Cockpit frame
-  commits: 1
-  applies: alone
-  needs: []
+  sees: the same filter words find the same things in the shell, in a session and on a page; se help filter says which words there are.
+  decisions:
+  - is: One table of 50 cases runs through both filters, and both pass it
+    instead_of: a copy of SE's filter in the browser
+  - is: An item on a page shows its own values only
+    instead_of: the help texts of its template and "(empty)" beside each field
+    visible: true
+  - is: The table is YAML and lies with its reader in internal/testkit/filtertable
+    instead_of: JSON in the folder of the filter
+  - is: The filter is that of the item list ("Filter table")
+    instead_of: the filter bar of the page, which picks chapters
+    visible: true
+    owner: '"Everything in a UI needs to earn its place. If it''s not actionable, don''t show it."'
+  - is: 'Three words of the page itself still find every item on a page: "fields", "text" and "bottom line", which are headings. That needs a
+      change in obs-html'
+    visible: true
+  - is: The word field of the cockpit takes plain words only. That is an issue in se-flow, "The list takes the filter language", with this table;
+      I wrote no issue
+    visible: true
   tried:
     tree: 21093cab174c
     build: ok
     pass: 85
     fail: []
-- id: PG7
-  issue: 2567
-  title: Progress map
   commits: 1
   applies: alone
   needs: []
+  place: 43
+- id: PG7
+  issue: 2567
+  title: Progress map
+  decisions:
+  - is: The code is on a branch of se-flow, and SE has its data and the built tool
+    instead_of: code in SE
+  - is: Only the stories are green points
+    instead_of: the 37 integration tests too
+    visible: true
+  - is: No deadline is set
+    instead_of: a guess
+    visible: true
+  - is: This branch holds work/PL1.4, whose result still waits for you
+    instead_of: waiting for it
+  tried:
+    tree: 201c897f5ed5
+    build: ok
+    pass: 0
+    fail: []
+  commits: 1
+  applies: alone
+  needs: []
+  place: 27
 - id: PG8
   issue: 2568
   title: Process view
+  sees: 'se snapshot process, or asking the agent for it, gives one page that says "Next: 1.0 Kickoff" and shows each step with its state.'
+  decisions:
+  - is: The page has no button for a verdict
+    instead_of: Bless, Fail and Bless with fixes
+    visible: true
+    owner: '"You can remove the web server."'
+  - is: SE makes this page as a file
+    instead_of: no page at all
+    visible: true
+    owner: '"everything is served first and has a snapshot function"'
+  - is: The bless of the whole plan and the list of the backlog are not on it
+    instead_of: both
+    visible: true
+  - is: The first tab has the title, the chapter of the next step and how far each chapter is, and each chapter has a tab
+    instead_of: one long list
+    visible: true
+  - is: A table has two columns, the step and its state with what it waits for
+    instead_of: three
+    visible: true
+  - is: A project that the flow leads says "The issues lead this project"
+    instead_of: a next step
+    visible: true
+  - is: The state of a gate comes from work/state alone
+    instead_of: steps/gates too
+  - is: It stands on provisional/PG15
+    instead_of: alone
+    visible: true
+  - is: The case S12.u7.e1 stays pending
+    instead_of: green
+  - is: Only the chapter with the next step is open
+    instead_of: each chapter that is not green
+    visible: true
+  against:
+  - 'PG15: the same choice against obs-html, see there.'
   commits: 2
   applies: by hand, after others
   needs:
@@ -431,28 +1197,114 @@ issues:
   - cd-guard
   - live-settings
   - review-1
+  at_most: true
   conflicts:
   - se/internal/msg/msg_test.go
   - se/internal/pages/forms/part_test.go
   - se/internal/pages/forms/views.go
   - se/internal/pages/module.yaml
+  place: 107
 - id: PG12
   issue: 2572
   title: Retro report page
+  sees: the agent shows the report of the retro and writes one issue with its decisions; you answer there, and the report then says "Blessed."
+    with your words and a link to them.
+  decisions:
+  - is: 'A decision of a retro is yours: SE takes an answer only from the issue, where you pressed a key or wrote a comment. The agent gives the
+      number of the issue and no answer; an answer of its own is refused. This replaces "answers in the chat"'
+    if_no: nothing is written without the issue
+    visible: true
+    owner: '22 December, as the issue tells it: no command to accept; the retro is a document from a template with decisions, and the person blesses
+      decisions'
+  - is: 'SE tells your comment from one of an agent by what GitHub says: an agent writes through the app claude, and its texts are marked. If
+      an agent wrote with a token of yours and no mark, SE could not tell'
+    if_no: GitHub needs a second account for agents
+    visible: true
+  - is: SE reads the issue from the copy that se-flow keeps, and asks GitHub nothing
+    instead_of: reading GitHub itself, which a test of SE forbids
+  - is: In a comment you can write "1 yes", "2 no" "2 - no" or "2 B", and "yes to all" or "no to all" for every one without an own answer; any
+      other word leaves the decision open and goes to the session
+    if_no: one function in issue.go
+    visible: true
+  - is: In a project without se-flow the agent brings your words from the chat, and the report says "through the session"
+    instead_of: no answer at all
+    visible: true
+    owner: '22 December, as the issue tells it: no command to accept; the retro is a document from a template with decisions, and the person blesses
+      decisions'
+  - is: What you write beside the decisions also becomes a private note, once
+    instead_of: standing in the report alone
+    visible: true
+  - is: After each answer the agent names what is still open
+    if_no: one line
+    visible: true
+  - is: The issue holds no numbers that were measured; they stay in the report on the machine
+    if_no: one line in issue.go
+    visible: true
+  - is: A decision that is taken stays taken; a change goes into its issue
+    if_no: one condition in decisions.go goes
+    visible: true
+  - is: The row on field reports says to read the last chapter of each issue
+    instead_of: 'naming #2834'
+    visible: true
+  - is: Story 7 says it in these words now. Whether UC9, A16, A19 and R18 still fit it is open for you. An agent had recorded that they do; with
+      the new words that record does not count any more
+    visible: true
+  - is: 'This branch holds #2614 too (work/LN2.4-rebuilt), which you have not seen'
+    if_no: both wait
+  against:
+  - 'LN2.4: the place of the answer, see there. PG12 is newer and holds it.'
   commits: 4
   applies: by hand, after others
   needs:
-  - RG1.8
+  - PG2.2
   conflicts:
   - ch6/i2/contracts.md
+  place: 106
+  stack: S5
 - id: PG15
   issue: 2575
   title: Documentation pages
+  sees: se snapshot docs, or asking the agent for the documentation, gives one page with every help entry; after the merge both documentation
+    links of the README open it.
+  decisions:
+  - is: Obs, obs-html and the style are not installed with SE; where they are missing, se snapshot says the two commands that get them
+    instead_of: installing them with each SE
+    visible: true
+    owner: '"are also components, even though they don''t attach to the bus. You would install them the same way."'
+  - is: The learning path is stories/README.md
+    instead_of: a new file book/learning-path.md
+    visible: true
+  - is: Rules and errors are a chapter of their own
+    instead_of: part of the glossary
+    visible: true
+  - is: No chapter for the concept book
+    instead_of: a link
+    visible: true
+    owner: '"no more than one page. the further reading reads to the full docu that is hosted as htm in the pages"'
+  - is: / and /dev/ show the same page of main
+    instead_of: a page for each release
+    visible: true
+  - is: The site is built after each merge (after_merge in flow.yaml)
+    instead_of: by hand
+    visible: true
+  - is: Docs.Resolve is not built
+    instead_of: a call that finds the nearest topic
+    visible: true
+  - is: SE draws the page itself, in the look of the cockpit
+    instead_of: obs-html
+    visible: true
+    owner: 'RULES.md: "Use what they provide; do not build a page by hand."'
+  - is: The command se snapshot <page> comes with this page
+    instead_of: waiting for the form page (#2560)
+    visible: true
+  against:
+  - PG15, PG8 and PG2.3 draw their pages in SE; the rule in RULES.md says to use obs-html.
   commits: 1
   applies: by hand
   needs: []
   conflicts:
   - se/internal/app/answers.go
+  place: 69
 - id: PL1.4
   issue: 2445
   title: Projection
@@ -461,43 +1313,114 @@ issues:
   needs: []
   conflicts:
   - .flow/flow.html
+  place: 54
 - id: PS2.7
   issue: 2643
   title: Requirement template
-  commits: 2
-  applies: alone
-  needs: []
+  sees: a requirement is one file with its facets in it, each facet says how it is verified, and SE names each wrong or missing field with its
+    place.
+  decisions:
+  - is: The template stays in se/process/templates/requirement/
+    instead_of: 'waiting for #2768, which moves all item templates to se/std/item/'
+    owner: '"We only use one mechanism for everything. Templates are the same as style."'
+  - is: 'SE knows a facet such as F31.a from the front matter, and checks its letters, name and text: the open point OP1 is built'
+    instead_of: an issue of its own
+  - is: A requirement of one sentence has one facet with no letter
+    instead_of: the verification on the requirement itself
+    visible: true
+  - is: No requirement moves into the new form here
+    instead_of: turning today's table into files
   tried:
     tree: e9f87c0f70fc
     build: ok
     pass: 176
     fail: []
-- id: PS2.12
-  issue: 2816
-  title: Every open point has a criticality and a disposition
-  commits: 1
-  applies: alone
-  needs: []
-- id: PS2.14
-  issue: 2975
-  title: The last JSON files that people edit become YAML
   commits: 2
   applies: alone
   needs: []
+  place: 18
+- id: PS2.12
+  issue: 2816
+  title: Every open point has a criticality and a disposition
+  sees: the notes report and the review of a gate end with the table of open points you know from the issues, and a gate does not pass while a
+    point has no place to go.
+  decisions:
+  - is: The newer builds of the gates (PS5.1 to PS5.5) hold this build already, so the join takes their state of every file
+    instead_of: this branch's verdict in a terminal
+  - is: An open point may go to the backlog
+    instead_of: only an issue, a later chapter or you
+    visible: true
+  - is: The old word "decision" in a notes report is refused, with "write open point"
+    instead_of: taking both for a while
+    visible: true
+  - is: The findings of a retro keep their own shape
+    instead_of: the same table there
+  - is: 'This branch holds the builds of the gate steps too (#2515, #2516, #2517)'
+    instead_of: the open points alone
+  - is: A review that has its verdict is not checked again
+    instead_of: every old gate out of date once
+    visible: true
+  against:
+  - 'PS5.2: here a gate passes by a verdict in the terminal, there by the bless of an issue. The join took PS5.2.'
+  needless: 'In part: the gate steps in it are older than PS5.1 to PS5.3, which replace them. What stays is the table of open points.'
+  tried:
+    tree: c148150aad6c
+    build: ok
+    pass: 319
+    fail: []
+  commits: 1
+  applies: alone
+  needs: []
+  place: 37
+- id: PS2.14
+  issue: 2975
+  title: The last JSON files that people edit become YAML
+  sees: nothing in a session; in the repository each file that a person edits as data is YAML, and a test case can hold comments.
+  decisions:
+  - is: The JSON inputs of chapters 4 and 5 become YAML too
+    instead_of: 'leaving them for #2739, which removes their scripts'
+    visible: true
+    owner: '"One data format. Yeah, sure."'
+  - is: The table of the contract cases, cases.json, becomes YAML although a program writes it
+    instead_of: keeping it as JSON
+    owner: '"One data format. Yeah, sure."'
+  - is: A run and an event inside a case are still given to SE as JSON
+    instead_of: YAML there too
+    owner: '"One data format. Yeah, sure."'
+  tried:
+    tree: af1f944045bd
+    build: ok
+    pass: 338
+    fail: []
+  commits: 2
+  applies: alone
+  needs: []
+  place: 21
 - id: PS3.3
   issue: 2510
   title: Tracked pre-push hook
+  sees: se pre-push --on switches on a hook; then a git push by hand to the default branch gets the checks of se push.
+  decisions:
+  - is: 'The build goes in before the owner blessed the design of #2510'
+    instead_of: waiting
+  - is: Flow/flow.html stays the newest tool of main
+    instead_of: the older one of the branch
+  - is: 'This merge also gives the refusals of #2902 their numbers (vc-036 to vc-038), and git push --all in an SE project is refused by git.push-dev
+      first'
+    instead_of: a commit of its own
+    visible: true
   commits: 3
   applies: by hand
   needs: []
   conflicts:
   - se/internal/state/config.go
+  place: 64
 - id: PS3.4
   issue: 2511
   title: Tools first
-  commits: 1
-  applies: alone
-  needs: []
+  sees: a push of an agent straight to the default branch is refused, and the refusal names se push.
+  against:
+  - '2993: what "replaces" may say, see there.'
   tried:
     tree: 56066866c4c0
     build: ok
@@ -505,103 +1428,308 @@ issues:
     fail:
     - se/internal/guard/calls_test.go::TestGuardPushTag
     - se/internal/guard/verdict_test.go::TestEachHandStepIsReal
+  commits: 1
+  applies: alone
+  needs: []
+  place: 55
+  stack: S11
 - id: PS3.8
   issue: 2730
   title: Port the old guard to the sentinel and remove pre.sh
   names:
   - guard-finds
+  sees: 'nothing new in the daily work, except the join of #2511: an agent''s raw push to the default branch is now refused, and the refusal names
+    se push.'
+  decisions:
+  - is: 'Almost all of this issue stood on main already: the shell hook, the old guard and its lists were gone, and their duties are rules of
+      the sentinel'
+    instead_of: building them once more
+  - is: The working folder reaches the sentinel as the field cwd, as main has it; that is the contract change of the design
+    if_no: would take the rules on files outside the repository away
+  - is: A real test asks a live daemon for each duty at once (R1)
+    instead_of: a session with a model
+  - is: The rule tests.direct says which setting makes it strict now (guard.tests.direct); its text named a setting that is gone
+    if_no: brings the old text back
+    visible: true
+  - is: A step in the manifests that begins with no program of a guard is plain help text and passes
+    instead_of: 'the rule of #2511 that each step is a command'
+    visible: true
+  - is: Each rule reads a PowerShell line as it reads one of bash, with the cmdlets that write files
+    instead_of: a reader of its own for PowerShell
+    visible: true
+  - is: Git.push-dev takes the level of git.dev-branch where the project set that one alone (part-of in the manifest)
+    instead_of: a new setting that each project must learn
+    visible: true
+  tried:
+    tree: 125da6e8923e
+    build: ok
+    pass: 388
+    fail:
+    - se/cmd/se/reached_test.go::TestEveryPartIsReached
+    - se/internal/guard/calls_test.go::TestGuardPushTag
+    - se/internal/guard/send_test.go::TestForeignPushToPublicHostRefused
+    - se/internal/guard/verdict_test.go::TestEachHandStepIsReal
   commits: 2
   applies: after others
   needs:
   - LN1.5
   - PS3.4
   - WQ4.4
+  place: 79
+  stack: S11
 - id: PS5.1
   issue: 2515
   title: Gate steps
+  way: as it stands
+  sees: '`se gate-6` tells the agent to start a reviewer with a fresh context, and gives it the exact text for it.'
+  decisions:
+  - is: Steps/gates holds no state
+    instead_of: a state in two places
+  - is: The brief names files and gives no file texts
+    instead_of: texts cut by the backlog (#2526)
+    visible: true
+  - is: SE starts no reviewer by itself, the agent does
+    instead_of: a session that SE starts
+    visible: true
+  tried:
+    tree: 381fecaba65b
+    build: ok
+    pass: 177
+    fail: []
   commits: 3
   applies: alone
   needs: []
+  place: 24
+  stack: S13
 - id: PS5.2
   issue: 2516
   title: Gate verdict
+  sees: 'a gate comes as one small issue in the cockpit; your bless passes it, and a line "Verdict: passed" in a report no longer does.'
+  decisions:
+  - is: The bless of an issue is the verdict
+    instead_of: a verdict of its own with a request and buttons
+    visible: true
+    owner: '22 December, as the issue tells it: every process step goes through the issues'
+  - is: You see a gate only when its reviewer says "passed"
+    instead_of: each review
+    visible: true
+  - is: Without the flow tool you type y in your own terminal
+    instead_of: no gate without GitHub
+    visible: true
+    owner: '22 December, as the issue tells it: every process step goes through the issues'
+  - is: '"Passed with fixes" is a bless with "forward to #12: the fix"'
+    instead_of: a list of fixes on the gate
+    visible: true
+  - is: A gate that passed by its line before asks once for your bless
+    instead_of: taking the old line
+    visible: true
+  against:
+  - 'PS2.12: how a gate passes, see there.'
+  tried:
+    tree: 3701e89feeac
+    build: ok
+    pass: 588
+    fail:
+    - se/internal/app/requests_test.go::TestOnlyPendingCommandsImportModules
   commits: 3
   applies: after others
   needs:
   - PS5.1
   at_most: true
+  place: 84
+  stack: S13
 - id: PS5.3
   issue: 2517
   title: Notes before a gate
+  sees: before a gate the agent goes through every open note with you; the issue of the gate asks for each backlogged item whether it stays.
+  decisions:
+  - is: The end of the preparation settles the notes
+    instead_of: a call that opens a gate
+    visible: true
+  - is: An agent sees only the names of the notes, you see the texts in your own terminal
+    instead_of: giving the agent the texts
+    visible: true
+  - is: The gate reads the notes as the retro does
+    instead_of: starting the collector notes/collect
+  - is: '"Into the work" for a backlogged item is a line "forward to #12: ..." with your bless'
+    instead_of: a file with your answers
+    visible: true
+  tried:
+    tree: b5cc78a1a629
+    build: ok
+    pass: 572
+    fail:
+    - se/internal/app/requests_test.go::TestOnlyPendingCommandsImportModules
   commits: 2
   applies: after others
   needs:
   - PS5.1
   - PS5.2
+  place: 85
+  stack: S13
 - id: PS5.4
   issue: 2518
   title: Delta reviews
+  sees: a small late change brings a small review; when it touches no requirement, interface, budget or decision, no new bless is asked.
+  decisions:
+  - is: The base is the last review, also one that you have not blessed yet
+    instead_of: the last blessed text
+    visible: true
+  - is: '"Checks only" keeps your bless with no question'
+    instead_of: a new issue
+    visible: true
+    owner: '"Anything that had no deviations and completely went to plan, I shouldn''t bless. The more dependencies it has, or the more deviations
+      or open points, we should know."'
+  - is: A file of no known form counts as touched
+    instead_of: being ignored
+    visible: true
+  - is: Story 3.2 says that the delta review at each gate is there, no longer "parked"
+    if_no: the word comes back
+  tried:
+    tree: 3e65414ac1ac
+    build: ok
+    pass: 412
+    fail:
+    - se/internal/app/requests_test.go::TestOnlyPendingCommandsImportModules
   commits: 1
   applies: after others
   needs:
   - PS5.1
   - PS5.2
   - PS5.3
+  place: 87
+  stack: S13
 - id: PS5.5
   issue: 2519
   title: Pruning and process followed
+  also_needs:
+  - PS5.4
+  sees: a gate comes to you only when no step of its chapter is missing, and its preparation says what was thrown out and why the rest stays.
+  decisions:
+  - is: The section "Pruning" of the preparation holds the answer
+    instead_of: 'one line "Pruning: none" in the chapter'
+    visible: true
+  - is: 'A step is left out with its own line "Skipped: <why>"'
+    instead_of: a list of pruned steps in the chapter
+    visible: true
+  - is: When SE cannot read the trace it warns and goes on
+    instead_of: a refusal
+    visible: true
+  tried:
+    tree: ee2285e9f398
+    build: ok
+    pass: 169
+    fail:
+    - se/internal/app/requests_test.go::TestOnlyPendingCommandsImportModules
   commits: 1
   applies: after others
   needs:
   - PS5.1
   - PS5.2
   - PS5.3
+  - PS5.4
+  place: 88
+  stack: S13
 - id: PS7
   issue: 2521
   title: Ask and lead with the point
-  commits: 2
-  applies: alone
-  needs: []
+  sees: SE leads with the point, explains nothing that nobody asked for, and puts its question last.
+  decisions:
+  - is: The rules stand in se.md, the one text for how the agent talks
+    instead_of: 'two notes in se/process/guidance/chat/ as #2521 says'
   tried:
     tree: ae849aae46ef
     build: ok
     pass: 10
     fail: []
-- id: PS7.1
-  issue: 2914
-  title: SE does its own work and owns its output
   commits: 2
   applies: alone
   needs: []
+  place: 7
+- id: PS7.1
+  issue: 2914
+  title: SE does its own work and owns its output
+  sees: SE answers a question first, does with its tools what they can do, starts nothing nobody asked for, and names the cause when something
+    fails.
   tried:
     tree: f6f6aa54068e
     build: ok
     pass: 11
     fail: []
+  commits: 2
+  applies: alone
+  needs: []
+  place: 3
 - id: RG1.8
   issue: 2864
   title: Nothing old in the code
+  sees: se -h lists every command, se update too; se correct and se explain are gone.
+  decisions:
+  - is: 'The build goes in before the owner blessed the design of #2864'
+    instead_of: waiting
+  - is: Se version and se mode stay and are listed
+    instead_of: going, as the newest design says
+    visible: true
+    owner: '"we dont grandfather in. once the system works, port over and remove the old."'
+  - is: Se update and se pre-push are declared with their usage; se lsp counts as an internal start, as the editor starts it
+    if_no: it gets a row like the others
+    visible: true
+  - is: The numbers prc-014 and prc-015 stand in gone:, as their commands went
+    if_no: nothing
   commits: 2
   applies: by hand, after others
   needs:
   - block-lists
+  at_most: true
   conflicts:
   - se/internal/app/app.go
   - se/internal/app/old.go
+  place: 96
 - id: ST1.7
   issue: 2500
   title: Editable mode
-  commits: 2
-  applies: alone
-  needs: []
+  sees: RUNME setup install --editable <folder> lets this project alone use the component of that folder; RUNME setup list says "editable, from
+    <folder>"; after a change there you run RUNME setup install again, and RUNME setup install <name> brings the project back.
+  decisions:
+  - is: SE calls the component's RUNME.cmd install, as se update already does
+    instead_of: the words --runme setup of the design
+    visible: true
+  - is: SE starts RUNME.cmd through the sh that Git brings, also on Windows
+    instead_of: a new call for batch files
+  - is: The hub finds the project's own record by itself, below the folder that each project names
+    instead_of: a new field from each program
+  - is: Only the editable components are looked up, and no remote is asked
+    instead_of: the whole plan of components
+    visible: true
+  - is: The record is .se/modules/components.json, as the hub reads it today
+    instead_of: the folders that the installer issue plans
+  - is: RUNME setup install in an older folder of SE asks first and does nothing without a yes
+    instead_of: going back silently, as it did
+    visible: true
+  - is: Git stays when apt says that another program needs it now, and SE names both; winget keeps no such list, so there it is as before
+    if_no: removes the question to apt
+    visible: true
+  - is: An entry named se in the components of se.yaml is SE's own part, and the fields of template modules are allowed there
+    instead_of: an error
+    visible: true
+  - is: The story now says that SE builds at the setup, never in a session, and how to go back to a release
+    instead_of: '"rebuilds when its source changes"'
+    visible: true
+  - is: 'Left out: the removal of all of SE as a test on a real Windows (Story 6); the walk of that story skips itself on Windows and nobody has
+      tried it there. A yes needs a session with Windows'
   tried:
     tree: d3d3ff3ac960
     build: ok
     pass: 392
     fail: []
+  commits: 2
+  applies: alone
+  needs: []
+  place: 50
 - id: TF2
   issue: 2936
   title: 'Tool files as modules: one wrapper'
+  note: Its commit lists no decisions yet.
   commits: 1
   applies: by hand, after others
   needs:
@@ -693,6 +1821,7 @@ issues:
   - hub-rig
   - live-settings
   - review-1
+  at_most: true
   conflicts:
   - ch6/i2/contracts.md
   - se/cmd/se/modules.go
@@ -701,32 +1830,103 @@ issues:
   - se/internal/hub/real.go
   - se/internal/hub/route.go
   - se/internal/hub/supervise.go
+  place: 109
 - id: TL2.1
   issue: 2626
   title: Call listener as a side tool
-  commits: 3
-  applies: alone
-  needs: []
+  sees: se tool call-listener check says which way your Windows computer has to bring the sound of a call into one recording device, and what
+    to do for each of the others; on another system it says that it is for Windows only.
+  decisions:
+  - is: The tool reads the devices from the sound interface of Windows (Core Audio)
+    instead_of: PowerShell
+    visible: true
+  - is: The tool is written new, with Go's own packages alone
+    instead_of: waiting for call-listener.zip or taking a library
+  - is: The error IDs have a dot, call-listener.unsupported-system
+    instead_of: the hyphen in the design
+  - is: RUNME setup puts the source of the side tools into the installation, and Go builds a tool at its first call
+    instead_of: only from a clone of SE
+    visible: true
+    owner: '"are also components, even though they don''t attach to the bus. You would install them the same way."'
+  - is: 'IF8.a, a test call that people understand, is shown with #2627'
+    instead_of: here
   tried:
     tree: e564b94004c3
     build: ok
     pass: 98
     fail: []
+  commits: 3
+  applies: alone
+  needs: []
+  place: 30
+  stack: S10
 - id: TL2.2
   issue: 2627
   title: Call microphone
+  sees: se tool call-listener start names one recording device; select it as the microphone in your dictation app, and it hears you and the others;
+    stop or Ctrl+C ends it, status says whether it runs, and no audio setting of the computer changes.
+  decisions:
+  - is: The sound part is written new on the Core Audio interface of Windows, with Go's own packages alone
+    instead_of: call-listener.zip or the library go-wca
+  - is: The tool makes no device the default one
+    instead_of: the plan that says "restore every default"
+    visible: true
+  - is: A side that gets ahead of the other plays a hundredth faster or slower
+    instead_of: dropping a part of the sound
+    visible: true
+  - is: What waits for more than 200 ms goes, and 60 ms wait in the device
+    instead_of: less
+    visible: true
+  - is: A call on the card of Stereo Mix works with a warning that you hear your own voice
+    instead_of: a refusal
+    visible: true
+  - is: The story says that start and stop exist, so SE's list of missing commands lost its line for the call listener
+    instead_of: keeping it
+  tried:
+    tree: bd5275274e5a
+    build: ok
+    pass: 98
+    fail: []
   commits: 1
   applies: after others
   needs:
   - TL2.1
+  place: 71
+  stack: S10
 - id: TL2.3
   issue: 2628
   title: Control and work-in
+  sees: VS Code starts, stops and checks the call listener with three tasks, which se tool call-listener tasks prints; and after a call, se tool
+    call-listener map gives each open comment what was said of it, with a draft of the answer.
+  decisions:
+  - is: Map and tasks run on every system
+    instead_of: on Windows only
+    visible: true
+  - is: The word tasks prints the tasks
+    instead_of: a path that you must find in the installation
+    visible: true
+  - is: The draft of an answer is the last passage of the item that is no question and has three words or more
+    instead_of: the very last one
+    visible: true
+  - is: An ID counts as a name only with a letter and a digit, or with four letters
+    instead_of: any ID
+    visible: true
+  - is: The agent's steps after the call stand in the help of map
+    instead_of: a skill of its own
+    visible: true
+  tried:
+    tree: f77468a248ef
+    build: ok
+    pass: 44
+    fail:
+    - se/internal/checks/datalang/datalang_test.go::TestTodaysTree
   commits: 1
   applies: after others
   needs:
   - TL2.1
   - TL2.2
+  place: 78
+  stack: S10
 - id: TPL1
   issue: 2718
   title: Every template written
@@ -771,57 +1971,343 @@ issues:
   - TPL1.38
   - TPL1.39
   - TPL1.40
+  sees: '- 17 new forms with the bike light as their example, each with its page: the 16 of the review page and the change request. - The Pugh
+    matrix also shows what a criterion is judged by, combinations, the winner and each reason, also on the phone. - se check reads each release
+    record, and se release checks its own record before it asks. - Nothing else changes yet: no step of the process asks for a for'
+  decisions:
+  - is: A kickoff holds only the goals
+    instead_of: inputs, outputs, steps and risks
+    visible: true
+  - is: Vision, bet and today are one page
+    instead_of: three
+    visible: true
+  - is: The bet is a fixed part
+    instead_of: optional
+    visible: true
+  - is: Prior art says where we looked
+    instead_of: only what we found
+    visible: true
+  - is: A value says for whom it is
+    instead_of: leaving it to the need
+    visible: true
+  - is: A value names no proof
+    instead_of: a second table
+    visible: true
+  - is: Risks and decisions get no form here
+    instead_of: pages of their own
+    visible: true
+  - is: The words "Sign" and "Answer" are not in; instead the register keeps "tripwire" and "fallback"; its template came from another session
+      today; on your yes to 5.2 its two fields get new names
+    visible: true
+  - is: '"Later" is a list of its own'
+    instead_of: a line of a non-goal
+    visible: true
+  - is: The pitch and its hard questions are one page
+    instead_of: two
+    visible: true
+  - is: The writer picks the questions
+    instead_of: eight fixed ones
+    visible: true
+  - is: The usage stands in the story
+    instead_of: a page of its own
+    visible: true
+  - is: A story has no list of acceptance criteria
+    instead_of: a second table
+    visible: true
+  - is: SE draws the picture of the context from the table
+    instead_of: the agent by hand
+    visible: true
+  - is: The context lists no limits
+    instead_of: a list with sources
+    visible: true
+  - is: Variations are a fixed part, and "none" is allowed
+    instead_of: only path and failures
+    visible: true
+  - is: No rows for actor, start and end
+    instead_of: three more rows
+    visible: true
+  - is: The applicability matrix has your nine phases, and a project strikes some
+    instead_of: all nine always
+    visible: true
+  - is: A quality gets no form of its own
+    instead_of: a scenario with six parts
+    visible: true
+  - is: The options and the box are one page
+    instead_of: two
+    visible: true
+  - is: Where we searched is one line
+    instead_of: a table of functions and ways to search
+    visible: true
+  - is: '"Judged by" and a combination stand in the Pugh matrix'
+    instead_of: forms for steps 4.2 and 5.3
+    visible: true
+  - is: The reasons stand below the matrix
+    instead_of: only under the mouse
+    visible: true
+  - is: A contract in the code is a link
+    instead_of: a copy on the page
+    visible: true
+  - is: One table holds the tests and why each is red
+    instead_of: a page for each red test
+    visible: true
+  - is: No form for the consistency check, the package verification, the work plan, being stuck and the gate preparation
+    instead_of: five forms
+    visible: true
+    owner: '"We only use one mechanism for everything. Templates are the same as style."'
+  - is: Options are numbered O1, O2
+    instead_of: 1a, 1b of the page
+    visible: true
+  - is: The 13 merged designs change no step
+    instead_of: steps that share a file
+    owner: '"We only use one mechanism for everything. Templates are the same as style."'
+  - is: A change request has five parts and no table of questions or versions
+    instead_of: the draft
+    visible: true
+  - is: The Pugh matrix keeps its weights
+    instead_of: the draft without them
+    visible: true
+  - is: The check of release records is a rule of its own, chk-106
+    instead_of: 'a line in the rule of #2644, which is not built'
+    visible: true
+  tried:
+    tree: a8305e1bf39f
+    build: ok
+    pass: 324
+    fail: []
   commits: 21
   applies: after others
   needs:
   - PG2.1
+  place: 73
+  stack: S6
 - id: TPL1.34
   issue: 2712
   title: Gate preparation template
+  also_needs:
+  - PS5.2
+  sees: the agent fills one checked form at the end of a chapter; the form asks for each item what is lost without it.
+  decisions:
+  - is: The gate preparation is a form beside the 17 others
+    instead_of: a base of its own
+    visible: true
+  - is: The template lives in se-std/step, not in se/process/templates/ as the issue says
+    if_no: the folder moves
+  - is: The form covers all seven gate preparations
+    instead_of: 5.7, 6.9 and 7.5 alone
+    visible: true
+  - is: A plain Markdown page with the same headings is still taken
+    instead_of: the template only
+    visible: true
+  tried:
+    tree: c94daf580f2b
+    build: ok
+    pass: 94
+    fail:
+    - se/process/gate_template_test.go::TestTheTemplateHasTheSectionsOfAGatePreparation
   commits: 1
-  applies: alone
-  needs: []
+  applies: after others
+  needs:
+  - PS5.1
+  - PS5.2
+  place: 86
+  stack: S13
 - id: VC2.8
   issue: 2911
   title: No pushed fix goes without a pull request
-  commits: 1
-  applies: alone
-  needs: []
+  sees: the page of each branch cleanup first names pushed work that has no pull request and no issue.
+  decisions:
+  - is: 'The build goes in before the owner blessed the design of #2911'
+    instead_of: waiting
   tried:
     tree: 24fea9d75c75
     build: ok
     pass: 98
     fail: []
-- id: WQ1.4
-  issue: 2579
-  title: The one thing
   commits: 1
   applies: alone
   needs: []
+  place: 8
+- id: WQ1.4
+  issue: 2579
+  title: The one thing
+  sees: 'each answer of se next ends with a line "need:": the one decision that waits for you, or none.'
+  decisions:
+  - is: 'The build goes in before the owner blessed the design of #2579'
+    instead_of: waiting
   tried:
     tree: 51121f2d18f3
     build: ok
     pass: 58
     fail: []
+  commits: 1
+  applies: alone
+  needs: []
+  place: 9
 - id: WQ4.4
   issue: 2902
   title: A push to a public host is always checked
+  sees: each push, issue and comment to a public host is read first; one with private data is refused, and the refusal says where it stands.
+  decisions:
+  - is: 'The build goes in before the owner blessed the design of #2902'
+    instead_of: waiting
+  tried:
+    tree: 009d3c327932
+    build: ok
+    pass: 387
+    fail:
+    - se/cmd/se/reached_test.go::TestEveryPartIsReached
+    - se/internal/app/remedies_test.go::TestTheCommandsOfTheTextsExist
+    - se/internal/app/requests_test.go::TestOnlyPendingCommandsImportModules
+    - se/internal/guard/calls_test.go::TestGuardPushTag
   commits: 7
   applies: after others
   needs:
   - LN1.5
+  place: 75
+  stack: S11
 - id: WQ7.2
   issue: 2601
   title: Green points
+  also_needs:
+  - '2994'
+  - PS5.4
+  sees: 'when a test over several parts passes, se push compares the code with step 5.5 and stops at each difference by name: "forbidden dependency:
+    src/report imports src/billing (E2 may not use E5)".'
+  decisions:
+  - is: 'SE takes over the steps of chapters 5 to 7 (open point OP1): yes'
+    instead_of: closing the issue
+    visible: true
+    owner: '22 December, as the issue tells it: every process step goes through the issues'
+  - is: An element whose Files name nothing that exists is named only when some code belongs to no element
+    instead_of: always
+    visible: true
+  - is: A folder is named once only when two or more code files in it belong to no element
+    instead_of: also for one file
+    visible: true
+  - is: For other languages SE says once per version, on each machine, that only Go is compared for its uses
+    instead_of: at each push
+    visible: true
+  - is: A departure is told at the push and not kept as an open finding
+    instead_of: a finding in se findings
+    visible: true
+  against:
+  - 'red-tests: one test repaired twice.'
+  tried:
+    tree: 7482b8741517
+    build: 'internal/testsel/green.go:203:71: invalid operation: cannot call releases.This (untyped string constant "7.4.0"): untyped string is
+      not a function; internal/testsel/green.go:206:47: invalid operation: cannot call releases.This (untyped string constant "7.4.0"): untyped
+      string is not a function; internal/testsel/green.go:203:71: invalid operation: cannot call releases.This (untyped string constant "7.4.0"):
+      untyped string is not a function'
+    pass: 0
+    fail: []
   commits: 5
-  applies: after others
+  applies: by hand, after others
   needs:
+  - '1668'
+  - '1823'
+  - '1833'
+  - '1990'
+  - '2024'
+  - '2031'
+  - '2356'
+  - '2359'
+  - '2368'
+  - '2382'
+  - '2573'
+  - '2819'
+  - '2903'
+  - '2960'
+  - '2979'
+  - '2985'
+  - '2988'
+  - '2989'
+  - '2990'
+  - '2991'
+  - '2992'
+  - '2993'
+  - '2994'
+  - '2996'
+  - '3002'
+  - AB5.6
+  - BD1.1
+  - BD1.2
+  - BD1.3
+  - BM1.3
   - CI1.6
+  - CK2.1
+  - CK2.6
+  - CK5.6
+  - CK5.7
+  - CK5.8
+  - CK6.1
+  - CK6.2
   - CP1.14
+  - DOC1.2
+  - HUB1.6
+  - HUB1.8
   - IN1.6
+  - LN1.5
+  - LN2.11
+  - LN2.13
+  - LN2.4
+  - MOD1.12
+  - MOD1.15
+  - MOD1.17
+  - MOD1.9
+  - MOD2
+  - MSG2
+  - MSG2.1
+  - PG12
+  - PG15
+  - PG2.1
+  - PG2.2
+  - PG2.3
+  - PG5
+  - PG7
+  - PG8
+  - PL1.4
+  - PS2.12
+  - PS2.14
+  - PS2.7
+  - PS3.3
+  - PS3.4
+  - PS3.8
+  - PS5.1
+  - PS5.2
+  - PS5.3
+  - PS5.4
+  - PS5.5
+  - PS7
+  - PS7.1
+  - RG1.8
+  - S3.r3
+  - TPL1
+  - TPL1.34
+  - VC2.8
+  - WQ1.4
+  - WQ4.4
+  - cd-guard
+  - hub-rig
+  - live-settings
+  - review-1
+  at_most: true
+  conflicts:
+  - se/internal/testsel/golang.go
+  - se/internal/testsel/testsel.go
+  place: 98
 - id: '1668'
   issue: 1668
   title: verdict-names-only-the-choice
+  sees: 'below a decision matrix stands "Suggestion: Train", and no longer "(+2 against the datum Car)".'
+  decisions:
+  - is: The sum of the marks goes from the line too
+    instead_of: '"(+2)"'
+    visible: true
+    owner: '"Remove the proposed-winner section. Preselect, star, and expand the winner by default."'
+  - is: '"Keep Car: nothing beats it" stays'
+    instead_of: a new sentence
+    visible: true
+    owner: '"Remove the proposed-winner section. Preselect, star, and expand the winner by default."'
   tried:
     tree: 7285725e7d08
     build: ok
@@ -830,54 +2316,208 @@ issues:
   commits: 1
   applies: alone
   needs: []
+  place: 32
 - id: '1823'
   issue: 1823
   title: raw-filing-blocked-by-hook
+  sees: an agent that runs gh issue create or gh pr create in such a project is stopped, and the line names the step of the flow. In any other
+    project nothing changes.
+  decisions:
+  - is: The rule blocks
+    instead_of: a warning
+    visible: true
+  - is: It holds only where se-flow manages the project
+    instead_of: everywhere
+    visible: true
+  - is: A pull request that you ask for by hand is stopped too
+    instead_of: an exception
+    visible: true
+  - is: Only the GitHub tools with the server name github are read
+    instead_of: every server
+  tried:
+    tree: 22d9b09ffc08
+    build: ok
+    pass: 109
+    fail: []
   commits: 2
   applies: alone
   needs: []
+  place: 33
 - id: '1833'
   issue: 1833
   title: template-fill-guides-each-field
+  sees: an agent that fills a document gets the next open field with each answer, with what the template allows there, so it writes the document
+    right the first time.
+  decisions:
+  - is: The answers of doc create and doc patch carry it
+    instead_of: a separate guided mode
+    visible: true
+  - is: The rules come from the check itself
+    instead_of: a text beside it
+  - is: The fields come in the order of the template
+    if_no: another order needs a mark in the template
+    visible: true
+  - is: Issues are not filled this way
+    if_no: that is work in se-flow
+  tried:
+    tree: af79f58b9961
+    build: ok
+    pass: 46
+    fail: []
   commits: 1
   applies: alone
   needs: []
+  place: 26
 - id: '1990'
   issue: 1990
   title: lists-derived-not-stored
+  sees: RULES.md says "Derive, do not store", with your word on caching.
+  decisions:
+  - is: The rule stands in the rules of this repository only
+    instead_of: the principles for all projects
+    owner: '"All rules that apply to SE obviously apply to all the other things that is written by SE, right?"'
+  tried:
+    tree: 2214a1720229
+    build: ok
+    pass: 0
+    fail: []
   commits: 3
   applies: alone
   needs: []
+  place: 16
 - id: '2024'
   issue: 2024
   title: testable-code-patterns
+  sees: se retro --overhaul in any project shows where its code breaks "pure functions", "batch by default" and the other three. Until now it
+    said only that PRINCIPLES.md is missing.
+  decisions:
+  - is: SE brings the names of its five measured principles
+    instead_of: a new file in each project that se new makes
+    visible: true
+    owner: '"All rules that apply to SE obviously apply to all the other things that is written by SE, right?"'
+  - is: A project with a PRINCIPLES.md keeps its own list
+    if_no: both lists count
+    visible: true
+    owner: '"All rules that apply to SE obviously apply to all the other things that is written by SE, right?"'
+  - is: The measures read Go code alone, and a table says so where a project has none
+    if_no: each language needs a reader
+    visible: true
+    owner: '"as much of the software as possible should be as pure as possible"'
+  tried:
+    tree: 3ba952d87e81
+    build: ok
+    pass: 64
+    fail: []
   commits: 1
   applies: alone
   needs: []
+  place: 41
 - id: '2031'
   issue: 2031
   title: obs-environment-rest
+  sees: the check on GitHub fails on Linux or Windows when a test writes into the checkout, and names the files.
+  decisions:
+  - is: A red step on Windows holds up no merge, as today
+    instead_of: a rule for both
+  - is: 'The rest of the issue is done: the old scripts are gone, and .gitattributes fixes the line ends'
+    if_no: name what is missing
+  tried:
+    tree: 77b2df6b1cb8
+    build: ok
+    pass: 0
+    fail: []
   commits: 1
   applies: alone
   needs: []
+  place: 10
 - id: '2356'
   issue: 2356
   title: canonical-form-for-writers
+  sees: se check names a text file that is UTF-16, starts with an invisible byte order mark, or mixes two kinds of line ends, with the way to
+    repair it.
+  decisions:
+  - is: A file with CRLF in every line passes
+    instead_of: LF only
+    visible: true
+  - is: C#, PowerShell and CSV files may have the mark
+    instead_of: a rule for all
+    visible: true
+    owner: '"In PowerShell 5.1 that writes a BOM; the canonical writer and a BOM check replace the advice."'
+  - is: It is an error, but what stood there at the last push is only a warning
+    instead_of: an error at once
+    visible: true
+    owner: '"In PowerShell 5.1 that writes a BOM; the canonical writer and a BOM check replace the advice."'
+  - is: Se check names the repair and does not do it
+    instead_of: a rewrite of the file
+    visible: true
+    owner: '"In PowerShell 5.1 that writes a BOM; the canonical writer and a BOM check replace the advice."'
+  - is: The count "checked N files" is higher, for yaml, json and other texts are read now
+    if_no: the count needs a rule of its own
+    visible: true
+  tried:
+    tree: 4ee392e0c70f
+    build: ok
+    pass: 183
+    fail: []
   commits: 1
   applies: alone
   needs: []
+  place: 49
 - id: '2359'
   issue: 2359
   title: suite-options-for-workers
+  also_needs:
+  - '2979'
+  sees: se test --dry-run names the tests of a change in about a second and runs none; a run of 10 seconds or more ends with its three slowest
+    tests.
+  decisions:
+  - is: Above 50 tests the preview counts them by folder
+    instead_of: a list of hundreds
+    visible: true
+  - is: Only Go tests are previewed
+    instead_of: every language
+    visible: true
+  - is: Failed tests alone need no option
+    if_no: add --failed-only
+    visible: true
+  tried:
+    tree: 21160cbce583
+    build: ok
+    pass: 221
+    fail: []
   commits: 1
-  applies: alone
-  needs: []
+  applies: after others
+  needs:
+  - '2979'
+  - '2990'
+  - '2993'
+  place: 92
+  stack: S12
 - id: '2368'
   issue: 2368
   title: refuse-unplanned-toolchain
+  sees: a project that names its languages in the setting checks.languages gets an error for a file of another one, for a build file of another
+    tool, and for a Go file that needs a C compiler.
+  decisions:
+  - is: The setting is empty at first, so nothing is checked
+    instead_of: a list that SE guesses
+    visible: true
+  - is: SE's own project does not have it yet
+    if_no: nothing
+    visible: true
+  - is: The remedy asks for a recorded decision, and SE does not look for the record
+    if_no: it needs a form
+    visible: true
+  tried:
+    tree: fe0f8fa699cb
+    build: ok
+    pass: 157
+    fail:
+    - se/internal/errid/errid_test.go::TestNoNumberIsGivenTwice
   commits: 1
   applies: alone
   needs: []
+  place: 66
 - id: '2382'
   issue: 2382
   title: work-after-design-agreement
@@ -890,15 +2530,61 @@ issues:
   - '#2373'
   - '#2383'
   - '#2384'
+  sees: 'RULES.md, PRINCIPLES.md and the agent of SE say: read all input first; a remark is a note; a finding is no fact until it is checked;
+    one review, then you; a check that knows its fix applies it.'
+  decisions:
+  - is: One branch for five issues
+    instead_of: five
+  - is: The rules on input, remarks and claims hold in every project
+    instead_of: only in SE's own
+    visible: true
+    owner: '"always do that, add it as a rule: digest all input first, then do you work"'
+  - is: A remark waits until you say to act on it, but a plain task is still done at once
+    instead_of: a question each time
+    visible: true
+    owner: '"always do that, add it as a rule: digest all input first, then do you work"'
+  - is: The preparation of a gate has one fresh review and no second one
+    instead_of: rounds until nothing is found
+    visible: true
+  - is: The new principle has no measure yet, and the overhaul says so
+    instead_of: a count
+  tried:
+    tree: 96ddfe786385
+    build: ok
+    pass: 15
+    fail: []
   commits: 1
   applies: alone
   needs: []
+  place: 40
 - id: '2573'
   issue: 2573
   title: PG13 Benchmark ask page
   names:
   - '2574'
   - '#2574'
+  sees: a release comes to you as a small issue "Release 1.2.0" with its report; your bless is the yes, and the next se release pushes and tags.
+    No page and no button.
+  decisions:
+  - is: An issue in place of both pages
+    instead_of: 'the pages with a button of #2574 and #2573'
+    visible: true
+    owner: '22 December, as the issue tells it: every process step goes through the issues'
+  - is: 'The bless counts for the content that was checked: a file that changed since brings a new issue'
+    instead_of: a bless for the version
+    visible: true
+  - is: In a terminal of your own you can still answer y
+    instead_of: the issue only
+    visible: true
+  - is: After the bless an agent runs se release
+    instead_of: a job that does it by itself
+    visible: true
+    owner: '"in general, i dont want steps to push. commit: ok push: no. gates push"'
+  - is: The issue has the form "step" of the flow tool, which stands on work/step-issue of se-flow and is not in .flow/flow.html yet; as for the
+      gates; until then the hand-in is refused, and the terminal stays the way
+  - is: A benchmark is asked for in an issue of its own
+    instead_of: a line in the release issue
+    visible: true
   commits: 1
   applies: by hand, after others
   needs:
@@ -923,34 +2609,127 @@ issues:
   - PS5.3
   - PS5.4
   - PS5.5
+  at_most: true
   conflicts:
   - ch6/i2/contracts.md
   - ch6/i2/verification.md
-  - se/internal/app/small_test.go
   - se/internal/checks/module.yaml
+  place: 99
 - id: '2819'
   issue: 2819
   title: HND1 Handovers stay local, and standing rules load into the prompt
+  decisions:
+  - is: CLAUDE.md loads the two files
+    instead_of: one note per rule with a generated RULES.md
+  - is: The rules hold for this repository only
+    instead_of: going to each project that installs SE
+    visible: true
+    owner: '"All rules that apply to SE obviously apply to all the other things that is written by SE, right?"'
+  - is: The check of Auto mode also reads CLAUDE.md as the word of the owner, so RULES.md counts there now
+    instead_of: a file that this check does not read
+  - is: 'RULES.md got one rule for workers, from the closed issue #2447'
+    instead_of: a setting of se-flow for it
+  - is: A handover with a missing line is still given to the agent, with a warning
+    instead_of: a refusal
+    visible: true
+  tried:
+    tree: 4f2fdf42f1c7
+    build: ok
+    pass: 144
+    fail: []
   commits: 1
   applies: alone
   needs: []
+  place: 29
 - id: '2903'
   issue: 2903
   title: LN2.12 Retros stay out of version control
+  sees: a commit that adds a retro is refused, with the way to take it out; ch7/i2/night1/retro.md is gone from the files.
+  decisions:
+  - is: A retro is kept on this machine only
+    instead_of: a private page too
+    visible: true
+    owner: '"Retros and timeline information never go into version control."'
+  - is: The history keeps the old retro
+    instead_of: a new history without it
+    owner: '"Retros and timeline information never go into version control."'
+  - is: Issue numbers in commit messages stay allowed
+    instead_of: a new check
+    visible: true
+  - is: An old retro that a project already holds is a warning
+    instead_of: an error
+    visible: true
+    owner: '"Retros and timeline information never go into version control."'
+  - is: SE does not move reports that an old SE wrote into docs/retros/; no known project has one
+    if_no: the next retro moves them
+    visible: true
+    owner: '"Retros and timeline information never go into version control."'
+  against:
+  - 'CK3.5: the number chk-100.'
+  tried:
+    tree: 8602e6b20ae0
+    build: ok
+    pass: 580
+    fail: []
   commits: 3
   applies: alone
   needs: []
+  place: 46
 - id: '2960'
   issue: 2960
   title: MOD1.18 The command line reads the installed modules
+  sees: nothing to review here. Please review MOD1.15 (#2794) in place of this branch.
+  decisions:
+  - is: This branch does not go into provisional/dev
+    instead_of: joining it
+  - is: Only settings and help
+    instead_of: everything in the issue
+    visible: true
+  - is: The folder is ~/.se/modules/<name>/
+    instead_of: ~/.se/components/
+    visible: true
+  - is: A module with a broken manifest, or with something that SE has already, adds nothing and gives an error
+    instead_of: a stop of SE
+    visible: true
+  - is: A name under components with no such folder says nothing
+    instead_of: a warning
+    visible: true
+  - is: The old se config does not know these settings, only se cfg does
+    if_no: it must read the same value
+    visible: true
+  needless: MOD1.15 reads the same folder and more; its own newest commit says so.
+  tried:
+    tree: 456735fc1ead
+    build: ok
+    pass: 202
+    fail: []
   commits: 1
   applies: alone
   needs: []
 - id: '2962'
   issue: 2962
   title: The requirements of the flow name what se-flow does
+  sees: the 16 places below, each with the words that must change.
+  decisions:
+  - is: The places are only listed
+    instead_of: changing the old plan
+  - is: A sent back output names the issues that wait for it, and these stay where they are
+    instead_of: going back too
+  - is: The form that a colleague fills in by hand is named as not built
+    instead_of: a promise, or of dropping it
+  - is: What nobody would notice goes in by a rule
+    instead_of: a mark "trivial" in the plan
+  - is: 'Q17.f has the text that #2863 drafts'
+    instead_of: the start on demand
+  - is: Assumption A4 and decision DEC11 follow the new texts
+    instead_of: the old roles and marks
+  tried:
+    tree: 3253a07c87d6
+    build: ok
+    pass: 0
+    fail: []
   commits: 1
-  applies: after others
+  applies: by hand, after others
   needs:
   - AB5.6
   - BD1.1
@@ -958,18 +2737,89 @@ issues:
   - BD1.3
   - PS2.7
   at_most: true
+  conflicts:
+  - ch6/i2/trace65.json
+  - raid/A4.md
+  - raid/DEC11.md
+  - requirements/C1.md
+  - requirements/F26.md
+  - requirements/F56.md
+  - requirements/F57.md
+  - requirements/F58.md
+  - requirements/IF1.md
+  - requirements/IF5.md
+  - requirements/IF6.md
+  - requirements/Q1.md
+  - requirements/Q17.md
+  place: 112
 - id: '2979'
   issue: 2979
   title: PS2.5a A new file selects the tests that read the whole tree
+  sees: after a new file, plain se test runs the tests that read its folder; a planted a/b.toml makes TestTodaysTree run and fail, in 4 seconds.
+  decisions:
+  - is: 'SE reads from the code of a test which folder it walks: a call that walks, and a path that climbs out of its folder'
+    instead_of: a mark that people write above the test
+  - is: Only a file that came or went counts
+    instead_of: each changed file too
+  - is: Only the test file that walks runs
+    instead_of: its whole package
+  - is: A test that opens the tree through files.Real is not chosen, such as the case runner
+    instead_of: running it for 3 minutes at each new file
+  - is: Only Go tests
+    instead_of: Python and JavaScript too
+  - is: The hook after an edit and the background runs do not ask for these tests
+    instead_of: an error finding at each new file
+  - is: The branch stands on provisional/2990
+    instead_of: on main alone
+  tried:
+    tree: 844fd60f0c58
+    build: ok
+    pass: 127
+    fail: []
   commits: 2
   applies: after others
   needs:
   - '2990'
   - '2993'
   at_most: true
+  place: 91
+  stack: S12
 - id: '2985'
   issue: 2985
   title: Every process step goes through an issue
+  sees: in the first four chapters the agent does one step at a time with you and ends it with your words; you bless once, at the gate, and its
+    issue lists all that you decided.
+  decisions:
+  - is: Your words stand in docs/gates/decided-<step>.md
+    instead_of: a file in the folder of the output
+    visible: true
+  - is: After chapter 4 only gates, kickoffs and the five steps with a real choice are issues
+    instead_of: one issue for each step
+    visible: true
+    owner: '22 December, as the issue tells it: every process step goes through the issues'
+  - is: The steps that need no bless come in with the branch of the next blessed issue
+    if_no: see the line above
+    visible: true
+    owner: '22 December, as the issue tells it: every process step goes through the issues'
+  - is: When you type `se 1.1` in your own terminal, that is your yes
+    instead_of: a second question
+    visible: true
+    owner: '22 December, as the issue tells it: every process step goes through the issues'
+  - is: Without the flow tool the five steps with a choice end with your yes in the chat, and a gate in your terminal
+    if_no: they end when their checks are green
+    visible: true
+    owner: '22 December, as the issue tells it: every process step goes through the issues'
+  - is: The issue of a chapter does not stand in the cockpit from its start
+    if_no: this waits for the change in se-flow
+    visible: true
+  - is: The draft texts of work/process-in-issues and work/gate-issue stay on their branches
+    if_no: both folders come in
+  tried:
+    tree: f3bad8fc33b5
+    build: ok
+    pass: 217
+    fail:
+    - se/internal/app/requests_test.go::TestOnlyPendingCommandsImportModules
   commits: 2
   applies: after others
   needs:
@@ -977,40 +2827,114 @@ issues:
   - PS5.2
   - PS5.3
   - PS5.4
+  place: 89
+  stack: S13
 - id: '2988'
   issue: 2988
   title: SE has no web server
+  decisions:
+  - is: A new record, DEC-U90, says that SE serves no page
+    instead_of: a rewrite of DEC-U54
+    owner: '"You can remove the web server."'
+  - is: The comments of a returned copy still reach no command
+    instead_of: connecting them here
+    owner: '"You can remove the web server."'
+  - is: The word "browser" stays in the list of outside things, with the reason why no door leads to it
+    instead_of: removing it
+    owner: '"You can remove the web server."'
+  against:
+  - The record DEC-U54 (each page is served first); 2988 writes DEC-U90 for it.
   commits: 1
   applies: by hand
   needs: []
   conflicts:
   - se/internal/pages/data/cockpit.go
+  place: 62
 - id: '2989'
   issue: 2989
   title: The status bar shows a new project at once
+  sees: when the agent makes a project in a subfolder, the status bar shows it within seconds, without a new message.
+  decisions:
+  - is: Claude Code now tells SE also when a shell call or the tool se_new ends
+    instead_of: only when a file edit ends
+    visible: true
+  - is: Each shell call costs one more short message to SE on this machine
+    instead_of: a list of the commands that can make a project
+  - is: A second project shows at once only when the shell goes into it and it is a project of SE
+    instead_of: a look after every call
+    visible: true
+  - is: A project made from above in a folder that had files already shows at the next message, or when the shell goes into it
+    instead_of: a look into every folder at every call
+    visible: true
+  against:
+  - 'PS3.8, block-lists: all three change the table of the hooks or the rules of a call; the order of the joins matters.'
+  tried:
+    tree: 746b244d4c22
+    build: ok
+    pass: 104
+    fail: []
   commits: 2
   applies: alone
   needs: []
+  place: 34
 - id: '2990'
   issue: 2990
   title: The tests of se build count for the trace
+  sees: right after se build with passed tests, se check --trace says that the requirements are fine, and nobody runs the tests a second time.
+  decisions:
+  - is: The branch stands on provisional/2993
+    instead_of: on main alone
+  - is: A pass that holds stays when se test runs later on the same files
+    instead_of: going away with that run, as a test showed
+    visible: true
+  - is: A test that se test saw fail stays failed for the same code, also when only a page changed since
+    instead_of: for the same files only
+    visible: true
+  - is: The pass counts for every test that serves a requirement, also for one that the command leaves out
+    if_no: SE must read what each test tool prints
+    visible: true
+  tried:
+    tree: c3bfa90b529c
+    build: ok
+    pass: 285
+    fail: []
   commits: 1
   applies: alone
   needs: []
+  place: 35
+  stack: S12
 - id: '2991'
   issue: 2991
   title: Remove the request that nobody answers
-  commits: 1
-  applies: alone
-  needs: []
+  decisions:
+  - is: The rule chk-002 (a link names an item) stays in the register
+    instead_of: removing it too
+  - is: Contracts.md of chapter 6 is corrected by hand
+    instead_of: running its script
+  - is: DEC-U24 gets one line that says what the push asks now
+    instead_of: a new record
+  against:
+  - 'MSG2: here contracts.md is corrected by hand, there SE writes it.'
   tried:
     tree: 0da402a3a8ae
     build: ok
     pass: 439
     fail: []
+  commits: 1
+  applies: alone
+  needs: []
+  place: 13
 - id: '2992'
   issue: 2992
   title: showcase -h shows its help and installs nothing
+  sees: RUNME.cmd showcase -h, or --help, prints the help of showcase, and nothing is installed.
+  decisions:
+  - is: A help word anywhere after showcase skips the install
+    instead_of: only as the word next to it
+    visible: true
+  - is: A wrong word after showcase still installs SE first
+    instead_of: a refusal before it
+    visible: true
   tried:
     tree: 79442f18614f
     build: ok
@@ -1019,21 +2943,95 @@ issues:
   commits: 1
   applies: alone
   needs: []
+  place: 22
 - id: '2993'
   issue: 2993
   title: The trace finds the tests that SE has
   names:
   - 2993-gaps
   - 2993-valgrind
+  sees: a skipped count says to use SE_REAL=1; before, it said that valgrind is missing, also where it is installed.
+  decisions:
+  - is: Only the message changes
+    instead_of: giving valgrind to the sealed runs
+    visible: true
+  - is: A project whose modules have a module.yaml each needs no modules.yaml
+    instead_of: writing that list for SE
+    visible: true
+  - is: The rules chk-033 and chk-036 find nothing in such a project
+    instead_of: reading block lists from the manifests
+    visible: true
+  - is: The flow tool counts as the tool file of F65 and F67, though it is written in its own repository
+    instead_of: 'waiting for the modules of #2936'
+  - is: A case whose run still calls "pending" is no test
+    instead_of: counting it as "not run"
+  - is: The missing tests are written in this build
+    instead_of: leaving 19 open as the design says
+  - is: 31 other requirements got a serves line above a Go test that already checked them
+    instead_of: a second test
+  - is: A requirement counts as tested when a test names one part of it
+    instead_of: asking for each part
+    visible: true
+  - is: The table that compares options, titles of decisions and rows that begin with "Backlogged:" are no requirements; taken word for word from
+      work/CK2.2
+    instead_of: joining that branch
+  - is: For a case that did not run, the remedy is se test --all
+    instead_of: the file of the case
+    visible: true
+  - is: TestTheTraceOfSE fails when a requirement has no test and no reason in its list
+    instead_of: only showing it
+  - is: C12 is broken in one place, se/internal/testsel/canrun.go, which asks whether the project is SE; the test names it
+    instead_of: a repair here
+  - is: When work/CK2.2 comes, its new warning can name tests in files that got a serves line here; not handled here, because that rule is not
+      in main
+    if_no: the rule needs an exception for modules
+  against:
+  - 'PS3.4: there each word in "replaces" is a real command, here plain words are allowed. The join took 2993.'
+  tried:
+    tree: a90a9a6153b6
+    build: ok
+    pass: 1392
+    fail: []
   commits: 7
   applies: alone
   needs: []
+  place: 47
+  stack: S12
 - id: '2994'
   issue: 2994
   title: The version number stands in one place, and a push raises it
+  sees: se push --bump patch, minor or major raises the version of the project, and se release tags that number.
+  decisions:
+  - is: The count starts before the first raise that the branch made, else where it left main
+    instead_of: always where it left main
+    owner: '"if two agents pushed to the same number, it just gets that number"'
+  - is: A raise never lowers a number
+    instead_of: a new count after a conflict was solved by hand
+    visible: true
+    owner: '"if two agents pushed to the same number, it just gets that number"'
+  - is: On the default branch --bump is refused
+    instead_of: a commit there
+    visible: true
+  - is: A push that a check stops keeps the commit of the raise, and the answer says so
+    instead_of: taking it back
+    visible: true
+    owner: '"if two agents pushed to the same number, it just gets that number"'
+  - is: A made-up older version in the tests stays 7.1.0, and a newer one is 99.0.0
+    instead_of: 0.1.0 for the older
+  - is: The contracts get the word bump, and no new example
+    instead_of: an example of it
+  - is: A typed change stops the raise
+    instead_of: a raise on top of it
+    visible: true
+  tried:
+    tree: 20c4369d4713
+    build: ok
+    pass: 757
+    fail: []
   commits: 3
   applies: alone
   needs: []
+  place: 45
 - id: '2996'
   issue: 2996
   title: An agent does the look, you see only what does not fit
@@ -1044,50 +3042,151 @@ issues:
   - 8a57cf997
   - 5ebafc113
   - 8e0b36b29
+  sees: 'se check --trace lists what an agent says of each place, with its reason. The look stays open until you say yes: se fits --yes takes
+    all of them, se fits --yes C12 takes one.'
+  decisions:
+  - is: A prepared look is an information, and it does not stop the push of a card
+    instead_of: an error
+    visible: true
+  - is: A push straight to the dev branch stops until your yes
+    instead_of: a warning
+    visible: true
+  - is: What rests on a prepared use case opens at once
+    instead_of: after your yes
+    visible: true
+  - is: An issue for a misfit prepares its look too
+    instead_of: 'closing it, as in #2996'
+    visible: true
+  - is: Your word counts before the one of an agent, whichever is newer
+    if_no: the newest word counts
+    visible: true
+  - is: A call inside a session of an agent counts as the agent's, as before; so you say yes in a terminal of your own, or with the bless
+    if_no: a typed command in the session needs a proof
+    visible: true
+  - is: An agent may say that a place still fits, with a reason for each place
+    instead_of: only you
+    visible: true
+    owner: '"Anything that had no deviations and completely went to plan, I shouldn''t bless. The more dependencies it has, or the more deviations
+      or open points, we should know."'
+  - is: The agent changes a text that is yours only when your words already say how, else it goes into the issue
+    instead_of: always changing it as before
+    visible: true
+  - is: A test that waits in an issue closes only its own look, and its code is not opened
+    instead_of: counting as "the test follows"
+  - is: The check on GitHub also sets the default branch (git remote set-head)
+    instead_of: the full clone alone
+  - is: The remedy in a finding names only the reason, not the issue
+    instead_of: both
+    visible: true
+  against:
+  - 'Its own two branches: provisional/2996 lets an agent close a look, fits-by-agent lets only the person close it. The newest word is one mechanism
+    in which the look of an agent closes.'
+  tried:
+    tree: 01b7551375b7
+    build: ok
+    pass: 325
+    fail:
+    - se/internal/app/remedies_test.go::TestEachCommandOfARemedyRuns
   commits: 6
   applies: alone
   needs: []
+  place: 68
 - id: '3002'
   issue: 3002
   title: A full test run passes on an empty Go module cache
-  commits: 1
-  applies: alone
-  needs: []
+  sees: a new cloud session runs all tests of SE at once; no test fails or is left out for a missing Go module.
+  decisions:
+  - is: The cloud setup fetches the modules, and a test that still lacks one is not run and says why
+    instead_of: a skip only, or a failure
+    visible: true
+  - is: A fetch that fails is one line, and SE stays installed
+    instead_of: a failed setup
+    visible: true
   tried:
     tree: 26ef8cf684ec
     build: ok
     pass: 46
     fail: []
+  commits: 1
+  applies: alone
+  needs: []
+  place: 23
 - id: CK2.1
   title: One maker of the trace on the hub
   names:
   - find-5
+  sees: nothing changes; se status counts the suspects and the orphans as before.
+  decisions:
+  - is: The owner of the findings (checks/owner.go) is the only maker of trace/current
+    instead_of: a second one in checks/trace, which no program called
+  - is: The rest of checks/trace stays for the card CK2.2, which is to use it
+    instead_of: removing the package
   commits: 1
   applies: by hand, after others
   needs:
-  - HUB1.8
+  - block-lists
+  at_most: true
   conflicts:
   - se/internal/checks/trace/contract_test.go
+  place: 82
 - id: S3.r3
   title: 'The case S3.r3: the person agrees in a second message'
+  sees: nothing in SE changes; the release test in which a person agrees to the next step is green with a real agent.
+  decisions:
+  - is: 'The case was wrong, not the skill: SE asks one round of questions before a new project and then waits, as its text says'
+    instead_of: a skill that goes on without an answer
+  - is: The case has a second message, "Yes to all, go ahead.", in the same session, by the new key goes_on
+    instead_of: a longer first message with every answer
+  tried:
+    tree: cf2dc5a1aba4
+    build: ok
+    pass: 29
+    fail: []
   commits: 1
   applies: after others
   needs:
   - CK5.8
+  place: 70
+  stack: S2
 - id: live-settings
   title: A running SE and a new one take the same size of the process
+  sees: process.size at a wrong place in se.yaml has no effect anywhere, as SE's warning says; a size that a person sets takes effect at once,
+    also when it is the default.
+  decisions:
+  - is: A size at the wrong place does not count
+    instead_of: counting it everywhere
+    visible: true
+    owner: '"We are bootstrapping. We''re not building machinery for stuff that is maybe used twice ever. If we need something old upgraded, we
+      just tell the agent."'
+  - is: 'Components.se.connect stays as it is: the daemon never reads it, so a project that uses it has no status'
+    instead_of: a repair here
+    visible: true
+  tried:
+    tree: aebb4a3f1aa3
+    build: ok
+    pass: 308
+    fail: []
   commits: 1
   applies: alone
   needs: []
+  place: 28
 - id: review-1
   title: 'Repairs from a review of #2991, #2988, #2819 and #2903'
   takes:
   - 95d2ca5c6
   - da7c3b50c
+  sees: your own note in .se/handover.md is no longer lost at a clear.
+  decisions:
+  - is: The text by hand is kept for one clear only
+    instead_of: for ever
+    visible: true
+  - is: A committed retro still stops se release, as each open warning does
+    instead_of: a rule of its own
+    visible: true
   commits: 2
   applies: by hand, after others
   needs:
-  - '2573'
+  - BD1.2
   conflicts:
   - ch6/i2/verification.md
   - se/internal/app/sentinel.go
@@ -1097,8 +3196,33 @@ issues:
   - se/internal/guard/verdict.go
   - se/internal/state/handover_test.go
   - se/internal/work/module.yaml
+  place: 104
+  stack: S4
 - id: block-lists
   title: What a module does, no agent does by hand
+  sees: while SE can do an act, an agent that does it by hand is refused, and the refusal names the command of SE.
+  decisions:
+  - is: The block list is the guard rules that exist, named by the command that does the act
+    instead_of: a list of its own
+  - is: Two rules of the push moved into the modules that push and release
+    instead_of: the process module
+  - is: 'An act is free while the command cannot do it: no part of SE answers it, the push goes to a remote that se push does not serve, or se
+      doc patch cannot read the document'
+    instead_of: a refusal with no way
+    visible: true
+  - is: A step that a command replaces is refused, not warned (tools.replaced)
+    instead_of: a warning
+    visible: true
+  - is: A document may still be moved or deleted by hand, and so may a retro and a release record
+    instead_of: a refusal
+    visible: true
+  - is: Commit, merge and others on the default branch keep their warning
+    instead_of: a refusal
+    visible: true
+  - is: 'Twelve commands and more refuse nothing, each with its reason: they only read, or the guard cannot tell the act from other work, such
+      as a note in a file'
+    if_no: name the act that must stop
+    visible: true
   commits: 1
   applies: by hand, after others
   needs:
@@ -1167,14 +3291,26 @@ issues:
   - cd-guard
   - live-settings
   - review-1
+  at_most: true
   conflicts:
   - se/internal/app/sentinel.go
   - se/internal/guard/calls_test.go
   - se/internal/guard/forms_test.go
   - se/internal/guard/send_test.go
   - se/internal/process/module.yaml
+  place: 108
 - id: red-tests
   title: 'Two red tests: the number of SE in a recording, and the wall clock in a normal test'
+  sees: nothing; two red tests of provisional/dev are green for the right reason.
+  decisions:
+  - is: The recording names SE 9.8.7
+    instead_of: releases.This() put in at the test
+  - is: The limit is 20 ms in instructions
+    instead_of: 20 s of the clock
+  against:
+  - WQ7.2 and c5ec18899 repair the same test of the version in another way.
+  needless: 'In part: provisional/dev has another repair of the test of the version already; the repair of the wall clock is still needed. Both
+    tests come with PG2.2 and LN2.13, so on main alone there is nothing to repair.'
   commits: 1
   applies: by hand, after others
   needs:
@@ -1244,50 +3380,114 @@ issues:
   - cd-guard
   - live-settings
   - review-1
+  at_most: true
   conflicts:
   - se/internal/learn/live/live_test.go
   - se/internal/learn/live/testdata/start.jsonl
   - se/internal/learn/livetests_test.go
   - se/internal/pages/forms/again_test.go
+  place: 102
 - id: stories
   title: What a new user met in the stories
+  sees: '`se release` says when your newest work is not in it; `se push` runs the test command of your project; a question to `se help` gives
+    at most twelve entries, the best first.'
+  decisions:
+  - is: A release from a work branch whose commits are not on the default branch is refused
+    instead_of: a line in the report
+    visible: true
+  - is: '`se push` and `se test` run the line "Test command:" of the step, once there is code'
+    instead_of: only the setting tests.command
+    visible: true
+  - is: A reason of several words with no quotes is refused
+    instead_of: guessing where it ends
+    visible: true
+  - is: '`se new` with no name makes the project in an empty folder'
+    instead_of: a refusal
+    visible: true
+  - is: Three remedies name /se:cfg in place of /se-config
+    if_no: the old name stays
+    visible: true
+  - is: '`se step done build` runs the tests first'
+    instead_of: taking the word
+    visible: true
+  - is: An untracked draft is named in the report of a release and stops nothing
+    if_no: it stops the release
+    visible: true
   commits: 3
   applies: by hand, after others
   needs:
   - CK5.6
   conflicts:
   - se/internal/land/release.go
+  place: 101
+  stack: S1
 - id: cd-guard
   title: A cd that fails frees no command after it
   takes:
   - 23667a61a
-  commits: 1
-  applies: alone
-  needs: []
   tried:
     tree: 855f1432f69e
     build: ok
     pass: 180
     fail: []
+  commits: 1
+  applies: alone
+  needs: []
+  place: 4
 - id: hub-rig
   title: The test rig of the hub starts its hub first
   takes:
   - 77718b4ee
+  also_needs:
+  - HUB1.8
+  needless: 'In part: alone it has no use, for it repairs a test rig that HUB1.8 brings.'
+  tried:
+    tree: cf2ace55bd41
+    build: 'internal/hub/parts_test.go:108:12: undefined: m'
+    pass: 0
+    fail: []
   commits: 1
-  applies: alone
-  needs: []
+  applies: by hand, after others
+  needs:
+  - HUB1.8
+  conflicts:
+  - 'HUB1.8: se/internal/hub/daemon.go'
+  - 'HUB1.8: se/internal/hub/forward_test.go'
+  - 'HUB1.8: se/internal/hub/forwarded.go'
+  - 'HUB1.8: se/internal/hub/route_test.go'
+  - 'HUB1.8: se/internal/io/clock/part/part_test.go'
+  - 'HUB1.8: se/internal/testkit/hubkit/hubkit.go'
+  place: 74
+  stack: S3
 - id: flow-47
   repo: mb-89/se-flow
   title: Rows of a table on one line
   names:
   - '47'
   - '#47'
+  sees: nothing; an issue with old, longer rows opens and is handed in as before.
+  decisions:
+  - is: The limit of six words holds for a row that an agent writes now
+    instead_of: every row of the table
+    visible: true
+  - is: A run's own longer row is cut to six words
+    instead_of: a refusal
+    visible: true
+  - is: On a phone a folded row is one line of its first cells, like "O2 Which checks show it is done?..."
+    instead_of: a thin strip for each column
+    visible: true
+    owner: '"use the tables as we have it", "the system that we have in OBS", "Don''t reinvent this stuff"'
+  - is: The six words hold for a new issue too, not only for a hand-in
+    instead_of: old issues alone
+    visible: true
   commits: 3
   applies: by hand, after others
   needs:
   - flow-1817
   conflicts:
   - src/acts.js
+  place: 94
+  stack: S9
 - id: flow-51
   repo: mb-89/se-flow
   title: A step of the process stands before its result
@@ -1298,6 +3498,25 @@ issues:
   - e650fde58
   - e3312e6af
   - b1d3c9c43
+  sees: a step of the process stands in the list before it is done; one for you says "for a session or you", and the agent you talk to names it
+    and works it with you; one that needs no bless goes in when it is green.
+  decisions:
+  - is: 'In the chapters 1 to 4 each step is with you, whatever its text says (the setting person_chapters: 4)'
+    instead_of: a mark that SE writes into each
+    visible: true
+  - is: The chapter is the first number in the name of the step (3 of 3.2 and of gate-3)
+    instead_of: a key of its own
+  - is: The agent you talk to may claim such a step and no other issue, and the tool holds it to that
+    instead_of: a session of its own
+    visible: true
+  - is: '`waiting` names the steps that are ready for you; the design had no place for it; else nobody would tell you'
+    if_no: one field goes
+    visible: true
+  - is: 'A step with `bless: no` waits for you all the same where it changes the tool''s file or a workflow'
+    instead_of: never
+    visible: true
+  - is: This branch holds work/step-issue too (the form of a step, and who blessed what in Git)
+    instead_of: waiting for it
   commits: 5
   applies: by hand, after others
   needs:
@@ -1305,17 +3524,44 @@ issues:
   - flow-52
   - flow-PS2.11
   - flow-WQ5.6
+  at_most: true
   conflicts:
   - src/template/checks.js
+  place: 83
 - id: flow-52
   repo: mb-89/se-flow
   title: A yes stands over a join that changes nothing
   names:
   - '52'
   - '#52'
+  sees: a yes to a result stands when a join with main changed nothing they see; one line on the issue says so, and only something new asks for
+    a second yes, in one sentence that names the file or the row.
+  decisions:
+  - is: Your yes stands also when a worker solved a conflict in code (OP1)
+    instead_of: asking again
+    visible: true
+    owner: '"Anything that had no deviations and completely went to plan, I shouldn''t bless. The more dependencies it has, or the more deviations
+      or open points, we should know."'
+  - is: A red check counts as a rework, also when the yes stands
+    instead_of: starting the count again, as the design says
+    owner: '"Anything that had no deviations and completely went to plan, I shouldn''t bless. The more dependencies it has, or the more deviations
+      or open points, we should know."'
+  - is: A project that does not say what a person sees (visible) asks as before
+    instead_of: comparing the lines alone
+    visible: true
+  - is: A step or issue with the mark with-person always asks
+    instead_of: the same rule
+    visible: true
+  tried:
+    tree: b57cbe06a112
+    build: ok
+    pass: 117
+    fail: []
   commits: 2
   applies: alone
   needs: []
+  place: 39
+  stack: S7
 - id: flow-CK2.6
   repo: mb-89/se-flow
   issue: 2528
@@ -1324,13 +3570,33 @@ issues:
   - CK2.6
   takes:
   - 36263c0a0
+  sees: after a late change, each open issue that rests on it asks you "does it still hold?", and a blessed design comes back to you when what
+    it rests on changed.
+  decisions:
+  - is: The open point is a decision for you
+    instead_of: a note for the agent
+    visible: true
+  - is: Issues that wait for a result you send back are named and keep waiting
+    instead_of: going back too (OP1, F57.i, IT18)
+    visible: true
+  - is: F37.b also reaches an issue that names F37 whole
+    instead_of: only the other way round
+    visible: true
+  - is: An issue with no design gets the change in "inherited", and nothing forces an answer
+    instead_of: a check
+    visible: true
+  - is: When GitHub does not give the list of waiting issues, a send back goes out without it
+    instead_of: a refusal
+    visible: true
   commits: 2
   applies: by hand, after others
   needs:
   - flow-WQ5.6
+  at_most: true
   conflicts:
   - src/acts.js
   - src/forward.js
+  place: 97
 - id: flow-PG7
   repo: mb-89/se-flow
   issue: 2567
@@ -1338,94 +3604,213 @@ issues:
   names:
   - PG7
   - PL1.4
+  decisions:
+  - is: The streams are a table with a bar under each name
+    instead_of: a sentence for each stream
+    visible: true
+  - is: The way to set a deadline stands in the help
+    instead_of: a sentence on the map
+    visible: true
+  - is: The green points are a table below
+    instead_of: marks on the bars
+    visible: true
+  - is: A reached point is green or red by the workflow that runner_check names
+    instead_of: its own test
+    visible: true
+  - is: The finished issues are asked again only after five minutes, while the Plan is open
+    instead_of: at each look
+    visible: true
+  tried:
+    tree: 7dd2a0345677
+    build: ok
+    pass: 98
+    fail: []
   commits: 3
   applies: after others
   needs:
   - flow-2917
   at_most: true
+  place: 81
 - id: flow-PS2.11
   repo: mb-89/se-flow
   issue: 2815
   title: PS2.11 The engine checks the chapters of a work item
   names:
   - PS2.11
+  sees: a design brings its tests as code, shown closed; a result starts with the list of its changes; and the tool refuses a build that left
+    its design without a deviation that says why.
+  decisions:
+  - is: The checks stand in the flow tool
+    instead_of: in SE
+  - is: The run of the tests before the build is off until a project turns it on (`red_tests`)
+    instead_of: on for all
+    visible: true
+  - is: SE's flow.yaml does not turn it on yet
+    instead_of: in the same step
+  - is: This branch holds the forward of a fix to a later issue too (mb-89/SE#2597)
+    instead_of: this issue alone
+  - is: It does not wait for the list of decision records (mb-89/SE#2866)
+    instead_of: that issue first
+    visible: true
+  - is: Two builds of one file are named, and the second one starts a round later
+    instead_of: holding it until the first one is merged
+    visible: true
   commits: 5
   applies: by hand
   needs: []
   conflicts:
   - test/page/run.cjs
+  place: 67
 - id: flow-1817
   repo: mb-89/se-flow
   issue: 1817
   title: filing-checks-named-references
   names:
   - SE-1817
+  sees: nothing; an agent that names a file that is not there hears it before the issue exists.
+  decisions:
+  - is: Only `where` is checked
+    instead_of: each path, heading and flag in the text
+    visible: true
+  - is: A file that the work makes says "(new)", as your issues do already
+    instead_of: a guess
+    visible: true
   commits: 1
   applies: by hand, after others
   needs:
   - flow-51
+  at_most: true
   conflicts:
   - src/acts.js
   - src/commands/new.js
+  place: 93
+  stack: S9
 - id: flow-1820
   repo: mb-89/se-flow
   issue: 1820
   title: integrate-flags-overlapping-prs
   names:
   - SE-1820
+  sees: the comment of a merge names each other result that changes the same file and goes in after it.
+  decisions:
+  - is: The tool names them by what the branches really change
+    instead_of: the plan alone, which the round compares already (R6.h)
+    visible: true
+  - is: The order of the merges stays as it is
+    instead_of: an order by overlap
+    visible: true
+  tried:
+    tree: 4ee9ab8ee9c6
+    build: ok
+    pass: 58
+    fail:
+    - 'R5.o: before a merge the tool names each other output that changes the same file, and the comment of the merge says it; shared_files are
+      no news'
   commits: 1
   applies: after others
   needs:
   - flow-52
+  place: 76
+  stack: S7
 - id: flow-2172
   repo: mb-89/se-flow
   issue: 2172
   title: failed-verdict-shows-its-cause
   names:
   - SE-2172
+  sees: the comment of a red check quotes the test that failed, or the end of the step that failed.
+  decisions:
+  - is: The words of the first failed test
+    instead_of: the last lines of the log
+    visible: true
+  - is: The last 25 lines before the error and at most 20 names
+    instead_of: the whole log
+    visible: true
+  - is: The log is read with the rights the merge job has already
+    instead_of: a new right
+  tried:
+    tree: 6e60c6454fc9
+    build: ok
+    pass: 347
+    fail: []
   commits: 4
   applies: alone
   needs: []
+  place: 25
 - id: flow-2357
   repo: mb-89/se-flow
   issue: 2357
   title: draft-carries-checker-rules
   names:
   - SE-2357
-  commits: 1
-  applies: alone
-  needs: []
+  sees: nothing; an agent finds every rule of the check at the top of the template.
+  decisions:
+  - is: The rules stand in a comment that the agent takes out
+    instead_of: a text of their own
+    owner: '"The template needs to contain all the information the agent needs to fill it out correctly."'
   tried:
     tree: cebdf10b4d50
     build: ok
     pass: 15
     fail:
     - 'R2.a: the template states what its check asks, from the same data, and a new card filled by it passes'
+  commits: 1
+  applies: alone
+  needs: []
+  place: 61
 - id: flow-T97
   repo: mb-89/se-flow
   title: Page tests that wait for what happens
   names:
   - T97
+  sees: nothing; the checks no longer fail by chance.
+  decisions:
+  - is: The page tests open the page on a small local site
+    instead_of: file://
+  - is: Where another tab emptied the saved state, the page writes every card again
+    instead_of: only what changed
+    visible: true
   commits: 1
   applies: by hand, after others
   needs:
   - flow-47
   conflicts:
   - test/page/run.cjs
+  place: 95
+  stack: S9
 - id: flow-WQ5.2
   repo: mb-89/se-flow
   issue: 2593
   title: WQ5.2 Input bless
   names:
   - WQ5.2
-  commits: 1
-  applies: alone
-  needs: []
+  sees: what you blessed stays word for word, and when you change a text while an agent works on it, the hand-in says which of your lines it lacks.
+  decisions:
+  - is: Built here, not in the Go code of SE (OP1)
+    if_no: nothing of SE's code would ever see such a write
+  - is: An issue that you send back from its result keeps its design frozen
+    instead_of: open in every "sent back"
+    visible: true
+  - is: 'Your own edit of a blessed design on the web is undone too, with the way out: send it back'
+    instead_of: letting it through
+    visible: true
+  - is: Changes that you write at a bless stand in the first commit and are built, and the design text stays
+    instead_of: the agent writing them into the design
+    visible: true
+  - is: Your change of a text during the work is shown in the hand-in, at most 10 lines
+    instead_of: a refusal
+    visible: true
+  - is: SE's own request work/bless stays as it is (OP2)
+    instead_of: forwarding it
   tried:
     tree: a72f325ea103
     build: ok
     pass: 111
     fail: []
+  commits: 1
+  applies: alone
+  needs: []
+  place: 42
 - id: flow-WQ5.6
   repo: mb-89/se-flow
   issue: 2597
@@ -1439,6 +3824,7 @@ issues:
   - src/page/cockpit.js
   - src/template/checks.js
   - test/page/run.cjs
+  place: 57
 - id: flow-2917
   repo: mb-89/se-flow
   issue: 2917
@@ -1451,11 +3837,459 @@ issues:
   conflicts:
   - src/page/repo-setup.js
   - test/copy.test.js
+  place: 56
 - id: flow-mechanism
   repo: mb-89/se-flow
   title: Build before the bless, on one shared branch
   names:
   - mechanism
+  sees: the drawings of the flow page fit in every font.
+  decisions:
+  - is: Its rules are R5.x and R5.y
+    instead_of: R5.v and R5.w
+  - is: A build is held to its design before its work joins the shared branch
+    instead_of: after
+  - is: 'A yes never stands for work on the shared branch after a conflict: it asks again'
+    instead_of: 'the standing yes of #51'
+    visible: true
+    owner: '23 December, as the task for this file tells it: a design goes fully into main or not at all, no blessing of parts'
+  - is: The check for overlapping work (mb-89/SE#1820) skips an issue's own work on the shared branch
+    instead_of: naming it
+  against:
+  - 'The rule that a design goes in whole: the tool gives each decision a Keep and a Change of its own.'
+  - 'flow-51: there a standing yes counts after a conflict, here it asks again.'
+  tried:
+    tree: bc17b8017e82
+    build: ok
+    pass: 9
+    fail: []
   commits: 1
   applies: alone
   needs: []
+  place: 19
+joins:
+- is: The tests of the project version (IN1.6) read the version of the template pugh, and the live tests have a made-up version
+  instead_of: the numbers of today, which each new version breaks
+- is: The one decision of the retro that waits has two good ways (#2913), and you answer it on the issue (#2572)
+  if_no: see both joins
+- is: The bless of the issue is the one act on a gate
+  instead_of: '"gate verdict" in the list of reserved acts'
+- is: The words "replaces" of a command may be plain words, such as "edit se.yaml by hand"
+  instead_of: 'real commands only, as #2511 wanted'
+- is: The looks at what rests on R1 and R2 are closed
+  instead_of: 8 open looks
+- is: The page and the test table of the contracts are made new from se/internal/msg/contracts.cue
+  instead_of: the changes in ch6/i2/contracts/
+- is: The rules of provisional work are R5.y and R5.z
+  instead_of: R5.x and R5.y
+- is: A design that was built before the yes is not frozen
+  instead_of: refusing a change of it
+heads:
+  mb-89/SE:
+    provisional:
+      '1668': cf07bb71fc4fdbc1d60bbd9efea67c27789caa29
+      '1823': 2c3d82b1b577a9452817a036fbbf5f331ab6ab2d
+      '1833': de9638fdd79663c43d31ca3e2d0568918e1045da
+      '1990': 40868cfb2df42d708983ac91d04ea5e102a7b491
+      '2024': 0c4cd076d4b5b3a2b060701753e742a4d160548b
+      '2031': 99f8b2ef5cd0773fadb36103a7aa7b95fdce7072
+      '2356': 51bdb34c2415e43d971a930a1ee13a593ea6d676
+      '2359': a184b29586cbd1e9b5a147b395db98c04441f99d
+      '2368': 7574a2105725f7ad2e0f52e8fcaa54e8c52016d1
+      '2382': 2c68e7ca0ee3a05c79c7ae1714db8e5f2f23f149
+      '2573': 8d0542e4ae5468fc386a693dde9b9247b387aa8c
+      '2574': 8d0542e4ae5468fc386a693dde9b9247b387aa8c
+      2636-documents: 3c82b02d5bc7e10398b0948c95cd775ec2886a85
+      2636b: 15504db6d37df4f35b31d20ddcd01f98475708d7
+      2637b: e2965935dcc4d0ec95799c7b4b9f34fad578b980
+      '2819': 15f0ea6564857c6b2300bc6f3a76a27b69f16641
+      '2903': 42985fb10f07d85ceaa562b2a2609ca8c063a640
+      '2960': 66ab86e627f176e968c29f2a5fb52eb5c149ae4b
+      '2962': 5ffd3f3f715030224f7e0b6c2430de65506fae60
+      '2979': 60c71db5c754a8ab9c0a6e122ec0707091d1eb6a
+      '2985': 494d0347ff4913184f2e8132e60fc12bf81af7d0
+      '2988': 6c8591a97963cc1ca1c129ca31dbdc393a7f604a
+      '2989': 9df2fdfbfb87595080901e32159e7523d50393dc
+      '2990': 5a0cdcfa4252e27c626c1ebcea8e38978be739ad
+      '2991': 4ea238114d2257f4b35636aa29d12e807c40e11b
+      '2992': 0f1a3fcb17d4e3119b0bf77ad7f5de74b601c64b
+      '2993': 4c585ba10030c36e0729be07448dc891162def66
+      2993-gaps: 377aacf330b5981dccad35ad371a35cc2e832654
+      2993-valgrind: 47dde5593ae0a0906a6968d1759bd409cd863883
+      '2994': e32f8c91ad669bd87c699c46fe2fb4bc16cc2c2c
+      '2996': 3c9300838dc54418a4682f107108f258c3efd597
+      '3002': 403c9a70eb277165ca7f4a2a9b6ef926cd8c89fa
+      AB5.6: 3fc6b0c77789be41e853e594cb991efbfaaffc77
+      BD1.1: 2a99566aadc8335dd6bcdaff1719f81d61605c0b
+      BD1.2: 12e48ab4a58fa1aa9dc4fab72cebe778ea9425ea
+      BD1.3: fe9bf0a5d30f26f4e42f1ab75ae6ed865a36d8ca
+      BM1.3: 7abf6f702bd553595dfefb7913c084766f8fd5a4
+      CK2.6: 7ce87a9827e461ec7c0a5089df9671960241b78e
+      CK3.5: f5cec8bc6cc4d18ea145c5d3af441c10e2b2415c
+      CK5.6: 0cfdb6bdd5618459aede8ef34d9bd48319d199a1
+      CK5.8: 5d3081ace7e5043789948c27c56acc4d8acea3b1
+      CK6.1: 2cb814918130cf68851d762fddb54ace6570118e
+      CK6.2: 069d74754fa57526a54f3e0dc5fc81fdf4738bc5
+      CK6.2-clean: a825b8771d0c57edac347ae3d3a91c80f58b8817
+      HUB1.6: 4cd285cbea23f06aaa07cd3b0aa66524529d3094
+      HUB1.8: 576996711c2d5d3c934d2a8269a7e0fa88ccc5ca
+      IN1.6: fb48dc62dd0d82f6b3396024ac566f82f6e3b4c1
+      LN2.11: a574374bfef43773e50ecc4825b7eb7d6421f456
+      LN2.13: 8ddbe91db706a3bda26ea2a49822997ad86c7a65
+      LN2.7: 3cb94de78c83c52eaa834010a80cf4ba1910c19d
+      MOD1.12: ad4e05149fc835fa5c2ca07d9e7e3276004315be
+      MOD1.15: 9883c1862090e021aef4a71a338fcc30c98848e0
+      MOD1.9: 26fe252041244127fb2925b7f09c17857d8e3496
+      MOD2: efe5a694cf0f9ece712330b9c1dfb6659ca1326a
+      MOD2-commands: 6fcf5178ed6c44233858b13d875ddf0cfdc902a5
+      MSG2.1: 4f5333ad6810e717abe605ffc2143b4f83c51294
+      PG12: b8e37dc0c33f45a5003c4ec7c32049c3de6c0d9e
+      PG15: b16dcb0319b3112c55c6158317e5309cdd8a434c
+      PG2.2: 44716eb4150fcdbe1bdd7575b660c6e730b7eb86
+      PG2.3: e4afc61fd8ac1f7028e3c0797eb91a26a8dfb442
+      PG5: 38fd0a262247f13ef0d6f0aac838ddf453c43e5b
+      PG7: 1ce3d43ae0bc4d51c5399ea69f4dc215f600c088
+      PG8: 4af5ba92ca4249dde54df3a7cf34dba46567ad09
+      PS2.12: 3ae9e8fc76932c8ffaf3fdf5c1543a9fbfafe89a
+      PS2.14: 262f61d49071c18b3420e3c153fa85f4a07d5736
+      PS2.7: 18ae832098ad4e549405507bcd7fe281b0b131a4
+      PS3.8: 27a9af078932478d0a1648d59126c711cacd514b
+      PS5.1: 8fec1750c4e20e98d8c4d52ca694c6c5f2a9812b
+      PS5.2: 323771384db881b078e6801985c2aa44e2bb74ee
+      PS5.3: dbca046e606206766acfa7aed661f2fe11c16188
+      PS5.4: ce7a1873f19184d5508a92c9b74903626fc7c2a5
+      PS5.5: d2e130f1bbf2db526f8d79bd83123cb5dbf9719d
+      S3.r3: b17b4ef3ccfbf77296537b4cade02663c011ce83
+      ST1.7: 069337506a50c4e83f77e9fed9346aa75453f573
+      TF2: 2a713ca45a820a49b294d22e36eadff9bad9a86c
+      TL2.1: 9debad07993af5862266612b7575f234239e13c3
+      TL2.2: 530225aa190f2b3f4b4d67a0954d571af8fccf7d
+      TL2.3: af49656c46e35afd2c712907b121014aea32d05a
+      TPL1: 8d9f19b26f7b957c4b4fa16c75b9b5d3c8b97433
+      TPL1.34: 64681e66c73d23f578d591e5be465e557ca4f01c
+      WQ7.2: 050709ac1d54ff7bc34cf9cba64ea980966d5ec2
+      block-lists: 3ccd76189be07ea7cecce4175c36995c39022136
+      dev: f309fb6dee0442e4f2f7cf94256722ae50af4961
+      find-5: 12dcbff7ebd38f9080563dbbfe0f516c0c54848c
+      fits-by-agent: 5ebafc1136c81e0bde4768d23bf709932a53812a
+      guard-finds: 27a9af078932478d0a1648d59126c711cacd514b
+      live-settings: 5b6ecac2a50d23be066f39adce654015253288ff
+      red-tests: 96dde76c5b2834501c38c5da66c83945ec698d6b
+      review-1: 95d2ca5c60f40ebbc1f5fb828bbf2a06a826f190
+      stories: 2df319a2f0660bf9a37decda54c1b9aefd3b54a6
+    work:
+      CI1.6: ebb8af4b8b28474724233897f0b05f0e355ab5b6
+      CK5.7: 2bf870301dab8129cc808dece00c7eabd956cea4
+      CK6.1: c99d8f0c6503c5709cfc937ebeb5efc2ee5dae03
+      CP1.14: 5a1fbb62c3b1a2abffcf7941fedd3623a39e93aa
+      DOC1.2: edd966ef8d9eb0cd69c310a7273396720f809bdb
+      LN1.5: 6db9d3b8cd5f5bc3681b976b51d21e216ccda5c4
+      LN2.11: b548631ca853fbecaa8fdf84781097099081abde
+      LN2.4: 26df4c48fe63a4c178cc6d7018f01d049c5006ac
+      LN2.4-rebuilt: 1ecf00b6ba85ad385f73f789875584352867552e
+      MOD1.17: 10d721785eeee4f87907985d42309951011cd3e1
+      MOD1.9: d2f290632dd00684620c7b269fc2b82523a092dd
+      MOD1.9.3: 6a7befbb48d4907c07744b68a5135c8c6d3df6eb
+      MSG2: 00c243bae9e75993a495e28b0141e3a47a96ed02
+      PG12: bfeb99c40abca9cb4a667e149f66ca1be2abb2c2
+      PG2.1: e110c0d0b128231198b4b20666659865fa9e92f9
+      PG2.2: 3504dd34259756fe422afcfdb6aef393e70d270a
+      PG2.3: 821319818e4305bcfa518110ec196e5d01ebbbe9
+      PL1.4: bde9a13394ffcbfe8a10c965d238536e000e0c67
+      PS2.12: 1780c833dd1fe13550da8f63167121b76f7b5570
+      PS2.7: 94aa6069be2666fca75413e89c7a4bbdf1803dda
+      PS3.3: ce9ced2d3d540a62eda6dd61bd8a29771a162029
+      PS3.4: f6e7b7cb07ffad0c78061c88c9e82fea15f44d0b
+      PS5.1: e9abcbe40b7227c5fb097ad1e2e8c854641a13f5
+      PS5.2: 3354359e004bdc95a80e29bc67e75780598cd191
+      PS5.3: 19e7df72bae27491a6aee8fdcaa50b1242234dff
+      PS5.4: 18db67c47000580cc67216c42e576833df7ff3f2
+      PS5.5: acee45c62210b3dd122c18779b8b6b6c2d35991f
+      PS7: 0b3caa6227673938a0a96273cb196b91f7d77574
+      PS7.1: ebe2f88f2d913026a7ad88588d6e808f51447d0f
+      RG1.8: 315782c8dc2b0d207563ca8c8c400dd7ef6efe32
+      TPL1-spike: f655a9fd7ec8b4d9cbde5545994972d49068fcff
+      VC2.8: b26b71171e69ea489e10f3c2185fad924dcb63c1
+      WQ1.4: 1741041eae9d81ada0e281c47619e4661130f5f8
+      WQ4.4: b02aaf7b807e4ced0c74240acf1a734de6263abf
+      WQ7.2: 413a36086b57f516edab63bf2b8ba382cea38830
+  mb-89/se-flow:
+    provisional:
+      '47': 2539e5bed819bb5a675344717df2fadbab38cfad
+      '51': 42f339f1c525585b99d2c5b1d028d998ed386419
+      '52': dda8a23d385c681655f79d8f05fe61773d13cd76
+      CK2.6: e67cfa2eb5f0ed65fbf99b4304195ab4490a3398
+      PG7: 080a0fda4b485bd86783fd714ae7aac7ac9ea6b6
+      PS2.11: 5ef2c17d9f182538c7f13d8ef4c55569d490db42
+      SE-1817: 7a1c148f492c9f934076998346f6934d0525b9b7
+      SE-1820: 1469b35b221cf7396933ba691aaefc3de22ebc50
+      SE-2172: dcbfa7c4a74f753f4d064ed0bb859301f68d3682
+      SE-2357: 5bd70a30f76646487907339a48e0359d2be1531c
+      T97: 2af7b36516d6b5e1cffcaf865ee354aad6dac6a0
+      WQ5.2: 8068d8325c535ae0d05a56886b5dfe15cc6ed659
+      dev: b26a6b6f47841dcca9d40c9cecf60c4d86b2443f
+      mechanism: 4dfc25fa6ddea9836d4fe1cdda0a2cf071cd4271
+      steady-tests: 97eb526d9a9df2260e2989e6c8fb2f37051c4278
+      store-and-tests: ffd2e6a4e2ff936f6bd2fe698b64f897064940da
+      store-repair: 2ef4f296e2a013a228738f46088f43b96178048a
+    work:
+      '2917': a9e1bf9ab6581c09616aff7a9c15acb051f9a67b
+      PL1.4: 5eef11929721e19f373f02c7c5489498ebba18cd
+      PS2.11: 37f8b7d39a108a7df6298b828b839edc1687245d
+      WQ5.6: 4f26ab44081393aec24be5e99bf70def43245188
+since:
+  mb-89/SE:
+    new branches:
+    - 2574-bless
+    - 2574-source
+    - 2635b
+    - 2993-review
+    - 2996-looks
+    - 2996-tests
+    - LN1.5
+    - LN2.9
+    - PS2.8
+    - SET1.5
+    - above-main
+    - above-projects
+    - cost-tests-count
+    - crlf-main
+    - dev-green
+    - dev-tested
+    - doc-patch-text
+    - fast-band
+    - fast-counts
+    - fast-git
+    - fast-reads
+    - fewer-imports
+    - gates-review
+    - guard-any-github
+    - guard-inplace
+    - handover-keeps
+    - help-words
+    - hub-of-the-same-build
+    - lost-in-a-join
+    - lost-tests
+    - main-bundle
+    - main-bundle-2
+    - main-bundle-3
+    - main-bundle-4
+    - old-plan-scripts
+    - record-folder
+    - red-tests-tpl
+    - red-walks
+    - review-c
+    - review2-1
+    - review2-2
+    - settings-main
+    - steady-hub-main
+    - steady-hub-tests
+    - stories-main
+    - test-flags
+    - way-to-main
+    - win-finds
+    branches that moved:
+    - '2962'
+    - HUB1.6
+    - IN1.6
+    - MOD2
+    - PG2.2
+    - TF2
+    - block-lists
+    - dev
+    - red-tests
+    - stories
+  mb-89/se-flow:
+    new branches:
+    - LN1.7
+    - LN2.9
+    - SE-2574
+    - TF2
+    - runme
+    - statistics
+    - statistics-shots
+    - stories
+    branches that moved:
+    - dev
+    - mechanism
+stacks:
+  S1:
+  - CK5.6
+  - stories
+  S2:
+  - CK5.8
+  - S3.r3
+  S3:
+  - HUB1.8
+  - hub-rig
+  S4:
+  - BD1.2
+  - review-1
+  S5:
+  - PG2.2
+  - PG12
+  S6:
+  - PG2.1
+  - TPL1
+  S7:
+  - flow-52
+  - flow-1820
+  S8:
+  - MOD1.12
+  - MOD1.15
+  - MOD2
+  S9:
+  - flow-1817
+  - flow-47
+  - flow-T97
+  S10:
+  - TL2.1
+  - TL2.2
+  - TL2.3
+  S11:
+  - PS3.4
+  - LN1.5
+  - WQ4.4
+  - PS3.8
+  S12:
+  - '2990'
+  - '2993'
+  - '2979'
+  - '2359'
+  S13:
+  - PS5.1
+  - PS5.2
+  - PS5.3
+  - TPL1.34
+  - PS5.4
+  - PS5.5
+  - '2985'
+order:
+- CI1.6
+- CK5.7
+- PS7.1
+- cd-guard
+- CP1.14
+- MOD1.17
+- PS7
+- VC2.8
+- WQ1.4
+- '2031'
+- MSG2.1
+- PG2.1
+- '2991'
+- CK5.8
+- MOD1.9
+- '1990'
+- DOC1.2
+- PS2.7
+- flow-mechanism
+- BD1.3
+- PS2.14
+- '2992'
+- '3002'
+- PS5.1
+- flow-2172
+- '1833'
+- PG7
+- live-settings
+- '2819'
+- TL2.1
+- MOD1.12
+- '1668'
+- '1823'
+- '2989'
+- '2990'
+- LN2.13
+- PS2.12
+- AB5.6
+- flow-52
+- '2382'
+- '2024'
+- flow-WQ5.2
+- PG5
+- BM1.3
+- '2994'
+- '2903'
+- '2993'
+- CK2.6
+- '2356'
+- ST1.7
+- IN1.6
+- CK3.5
+- LN2.4
+- PL1.4
+- PS3.4
+- flow-2917
+- flow-WQ5.6
+- LN1.5
+- HUB1.8
+- MSG2
+- flow-2357
+- '2988'
+- CK6.1
+- PS3.3
+- BD1.1
+- '2368'
+- flow-PS2.11
+- '2996'
+- PG15
+- S3.r3
+- TL2.2
+- MOD1.15
+- TPL1
+- hub-rig
+- WQ4.4
+- flow-1820
+- MOD2
+- TL2.3
+- PS3.8
+- LN2.7
+- flow-PG7
+- CK2.1
+- flow-51
+- PS5.2
+- PS5.3
+- TPL1.34
+- PS5.4
+- PS5.5
+- '2985'
+- CK6.2
+- '2979'
+- '2359'
+- flow-1817
+- flow-47
+- flow-T97
+- RG1.8
+- flow-CK2.6
+- WQ7.2
+- '2573'
+- CK5.6
+- stories
+- red-tests
+- BD1.2
+- review-1
+- PG2.2
+- PG12
+- PG8
+- block-lists
+- TF2
+- PG2.3
+- LN2.11
+- '2962'
+- HUB1.6
+numbers:
+  issues: 114
+  alone, built and tested: 53
+  alone, but red: 6
+  after others, built and tested: 9
+  after others, but red: 10
+  a conflict to solve by hand: 36
+  'of these, with files in conflict: at most three': 22
+  where only an upper bound of the needs is known: 23
+  stacks: 13
+  issues in the biggest stack: 7
+  decisions: 528
+  decisions that somebody sees: 331
+  decisions that touch a word of the owner: 84
+  without any use: 1
