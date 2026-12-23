@@ -891,8 +891,8 @@ func AgentFits(x sio.IO) (string, error) {
 	n := 0
 	var out []string
 	for _, c := range slices.Backward(log) {
-		if c.Trailers.Get(SaidBy) != "agent" {
-			continue
+		if c.Trailers.Get(SaidBy) == "person" {
+			continue // only a record that says so is the person's
 		}
 		for _, t := range c.Trailers {
 			if t.Key == FitsTrailer {
