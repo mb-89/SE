@@ -209,7 +209,7 @@
  {
   "id": "S7.r3",
   "source": "S7.r3",
-  "text": "you: Bless a proposal | SE: Writes one issue of it, which waits for your bless. Then it builds the tool and runs that step through it from then on",
+  "text": "you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on",
   "serves": [
    "S7.r3",
    "UC9.main",
@@ -284,7 +284,7 @@
  {
   "id": "S7.r3b",
   "source": "S7.r3",
-  "text": "you: Bless a proposal | SE: Writes one issue of it, which waits for your bless. Then it builds the tool and runs that step through it from then on",
+  "text": "you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on",
   "serves": [
    "S7.r3",
    "UC9.main",
@@ -350,7 +350,7 @@
  {
   "id": "S7.r3c",
   "source": "S7.r3",
-  "text": "you: Bless a proposal | SE: Writes one issue of it, which waits for your bless. Then it builds the tool and runs that step through it from then on",
+  "text": "you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on",
   "serves": [
    "S7.r3",
    "C28.u6",
