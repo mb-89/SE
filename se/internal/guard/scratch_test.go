@@ -10,7 +10,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
-	"se/internal/resolve"
 )
 
 // An agent can clean up what it made in its scratch folder, also a whole project of SE: in a project of the temp folder
@@ -29,7 +28,7 @@ func TestAScratchProjectCanBeRemoved(t *testing.T) {
 		{"/tmp/se/made", "/tmp/se/made/docs", "rm -rf ..", "refuse C04"},
 		{"/w/other", "/w/proj", "rm -rf /w/other", "refuse C04"},
 	} {
-		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local,
+		tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local,
 			Repo: c.top, Temp: "/tmp/se", Home: "/home/p"})
 		if err := tree.Seed("se.yaml", nested()); err != nil {
 			t.Fatal(err)

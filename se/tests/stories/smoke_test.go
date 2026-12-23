@@ -44,6 +44,7 @@ func shellSmoke() map[string][]string {
 		"pre-push":                  {},
 		"push":                      {},
 		"raid":                      {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},
+		"requirements":              {"kind: functional"},
 		"retro":                     {},
 		"release":                   {},
 		"showcase":                  {},
@@ -59,7 +60,6 @@ func shellSmoke() map[string][]string {
 		"tool call-listener status": {},
 		"tool call-listener stop":   {},
 		"tool call-listener tasks":  {},
-		"requirements":              {},
 		"trace":                     {"R1"},
 		"trust":                     {"acme@v1.0.0"},
 		"update":                    {"now"}, // refused: a real one takes the new version in the clone that this test runs from

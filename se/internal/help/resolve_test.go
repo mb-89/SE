@@ -1,15 +1,15 @@
 package help
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
-	"testing/fstest"
 
+	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/internal/testkit/hubkit"
 	"se/std"
 )
@@ -77,7 +77,7 @@ func TestNamesCommandRunsNone(t *testing.T) {
 	}
 	h := hubkit.New(t, instance)
 	h.GivenMessages(SettingsName, toMessages(effective())...)
-	stop, err := Serve(h.Port())
+	stop, err := Serve(h.Port(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestSameAnswersAfterRestart(t *testing.T) {
 		if ss != nil {
 			h.GivenMessages(SettingsName, toMessages(ss)...)
 		}
-		stop, err := Serve(h.Port())
+		stop, err := Serve(h.Port(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -142,18 +142,30 @@ func toMessages(ss []*msg.Settings) []msg.Message {
 	return out
 }
 
-// set gives the template set of the one template loader, as help gets it.
-func set(t *testing.T) *templates.Set {
+// set gives the templates that an item can name, as help gets them.
+func set(t *testing.T) Templates {
 	t.Helper()
-	s, err := Templates()
-	if err != nil || s == nil {
-		t.Fatalf("Templates: %v %v", s, err)
+	return of(t, nil)
+}
+
+// of gives the templates of se-std with those of the project that has the files tree (path -> text).
+func of(t *testing.T, tree map[string]string) Templates {
+	t.Helper()
+	f := files.NewFake(files.Rules{})
+	for p, text := range tree {
+		if err := f.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	return s
+	ts := (&sedoc.Service{Std: std.FS, Files: f}).ItemTemplates()
+	if len(ts) < 7 {
+		t.Fatalf("%d templates: %v", len(ts), Templates(ts).Names())
+	}
+	return ts
 }
 
 // resolved asks Resolve and fails the test when it gives no answer.
-func resolved(t *testing.T, ts *templates.Set, q string) *msg.Answer {
+func resolved(t *testing.T, ts Templates, q string) *msg.Answer {
 	t.Helper()
 	a, ok := Resolve(effective(), sample(t), ts, q)
 	if !ok || a == nil {
@@ -201,8 +213,8 @@ func TestTemplateEntryIsFound(t *testing.T) {
 		tm := ts.Get(n)
 		q := strings.ToLower(n) + " template"
 		a := Answer(es, q)
-		if a.Link != "se help "+q || !strings.Contains(a.Text, tm.Version) || !strings.Contains(a.Text, "Fields:") {
-			t.Errorf("se help %s: %+v; want its entry with the version %s and the fields", q, a, tm.Version)
+		if a.Link != "se help "+q || !strings.Contains(a.Text, tm.Ref()) || !strings.Contains(a.Text, "Fields:") {
+			t.Errorf("se help %s: %+v; want its entry with the version %s and the fields", q, a, tm.Ref())
 		}
 	}
 	a := Answer(es, "requirement template")
@@ -210,6 +222,46 @@ func TestTemplateEntryIsFound(t *testing.T) {
 		if !strings.Contains(a.Text, w) {
 			t.Errorf("se help requirement template: %q; want %q", a.Text, w)
 		}
+	}
+}
+
+// SET1.5 (F44.d): the help reads the templates of the gate: each one that moved to se-std has the text, the parents and
+// the fields with their sources that it had before, and the version of its template. The card has its entry again.
+func TestHelpReadsTheGate(t *testing.T) {
+	es := TemplateEntries(set(t))
+	const item = "id%s, title (from Item), status%s, template (from Item), tags (from Item), "
+	for name, c := range map[string][2]string{
+		"item":         {"is the base template. Each item a person reviews has these fields.", "id, title, status, template, tags"},
+		"requirement":  {"is an item that states what SE must do: one file per requirement (F44.c). Parents: Item.", fmt.Sprintf(item, "", "") + "statement, kind, qualities, phases, facets, why, traces, state, adds"},
+		"stepitem":     {"is an item that describes a step, with a SIPOC nested in it. Parents: Item.", fmt.Sprintf(item, "", " (from Item)") + "sipoc, role"},
+		"sipoc":        {"is a nested template: it appears inside a step.", "suppliers, inputs, process, outputs, customers"},
+		"part":         {"is a piece of a Markdown body: the text before its first heading, its headings in order, and one part per\nheading.", "lead, outline, sections"},
+		"designinput":  {"is the design input of a work package, with its design output once it is built. Parents: Item.", fmt.Sprintf(item, " (from Item)", " (from Item)") + "group, serves, in, where, estimate_min, body"},
+		"designoutput": {"is the design output part of a work package, written after the build.", "lead, outline, sections"},
+	} {
+		i := slices.IndexFunc(es, func(e Entry) bool { return e.Topic == name+" template" })
+		if i < 0 {
+			t.Errorf("no entry %s template", name)
+			continue
+		}
+		ref := "se-std/item/" + name + "@1.0.0"
+		if name == "item" {
+			ref = "se-std/item@1.0.1"
+		}
+		text := es[i].Text
+		says, parents, _ := strings.Cut(c[0], " Parents: ")
+		if parents != "" {
+			parents = " Parents: " + parents
+		}
+		if !strings.HasPrefix(text, "The template ") || !strings.Contains(text, " "+says) || !strings.Contains(text, " A step, a command or a form of SE makes such an item; se doc create makes documents only."+parents) || !strings.Contains(text, "Version: "+ref+". Fields: "+c[1]+". ") {
+			t.Errorf("%s: %q\nwant %q\nand the version %s\nand the fields %s", name, text, c[0], ref, c[1])
+		}
+	}
+	if a := Answer(es, "raid template"); !strings.Contains(a.Text, "Fields: type, id, template, body, probability, ") {
+		t.Errorf("se help raid template: %q", a.Text) // it closes its fields, and it has rules between them
+	}
+	if a := Answer(append(sample(t), es...), "card template"); !strings.Contains(a.Text, "estimate_min") || !strings.Contains(a.Text, "Parents: Item.") {
+		t.Errorf("se help card template: %q", a.Text)
 	}
 }
 
@@ -252,10 +304,12 @@ func TestNestedFieldTakesOuterSource(t *testing.T) {
 // E-5: a first part that names a template makes a field, also when a setting key starts with it. An exact setting
 // key stays a setting.
 func TestTemplateBeatsSettingFirstPart(t *testing.T) {
-	ts, fs := templates.Load(fstest.MapFS{"g.cue": {Data: []byte("package templates\n\n// A guard item.\n" +
-		"#Guard: {\n\t// Its level.\n\tlevel: \"on\" | \"off\"\n}\n")}})
-	if len(fs) != 0 || ts.Get("guard") == nil {
-		t.Fatalf("the test set: %v", fs)
+	ts := of(t, map[string]string{"templates/module.yaml": "templates:\n  data: [guard]\n",
+		"templates/guard/content.cue": "template: {name: \"guard\", version: \"1.0.0\", ancestry: []}\n\n// A guard item.\n" +
+			"#Guard: {\n\t// Its level.\n\tlevel: \"on\" | \"off\"\n}\n",
+		"templates/guard/layout.cue": "layout: #Document & {node: \"document\", title: \"/level\", children: []}\n"})
+	if ts.Get("guard") == nil {
+		t.Fatalf("the test set: %v", ts.Names())
 	}
 	if a := resolved(t, ts, "guard.level"); a.Text != `guard.level: "on" | "off", source: template` {
 		t.Errorf("guard.level: %q; want the field", a.Text)
@@ -275,5 +329,21 @@ func TestBareNameResolves(t *testing.T) {
 	if a.Text != "workers.cap: 2, source: se.yaml" || a.Link != "se help workers.cap" ||
 		!slices.ContainsFunc(a.Lines, func(l string) bool { return strings.Contains(l, "the most workers") }) {
 		t.Errorf("se help workers.cap: %+v; want the value line and the entry text", a)
+	}
+}
+
+// SET1.5 (Q17.a): the help shows the project's own requirement: its new field with its source, and the narrower value.
+func TestHelpShowsTheProjectsTemplate(t *testing.T) {
+	ts := of(t, map[string]string{"templates/module.yaml": "templates:\n  data: [requirement]\n",
+		"templates/requirement/content.cue": "template: {name: \"requirement\", version: \"1.0.0\", extends: \"se-std/item/requirement\"}\n\n" +
+			"#Requirement: open & {\n\tkind: \"functional\"\n\t// Who answers for it.\n\towner!: string\n}\n"})
+	if a := resolved(t, ts, "requirement.kind"); a.Text != `requirement.kind: "functional", source: template` {
+		t.Errorf("requirement.kind: %q", a.Text)
+	}
+	a := Answer(TemplateEntries(ts), "requirement template")
+	for _, w := range []string{"Version: project/requirement@1.0.0.", "Parents: Requirement, Item.", "title (from Item)", "owner"} {
+		if !strings.Contains(a.Text, w) {
+			t.Errorf("se help requirement template: %q; want %q", a.Text, w)
+		}
 	}
 }

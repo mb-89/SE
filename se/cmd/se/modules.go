@@ -16,6 +16,7 @@ import (
 	"se/internal/learn"
 	"se/internal/log"
 	"se/internal/module"
+	"se/internal/msg"
 	"se/internal/pages/forms"
 	processpart "se/internal/process/part"
 	"se/internal/sedoc"
@@ -41,9 +42,12 @@ func hostParts(door *localdoor.Socket) map[string]module.Part {
 
 // agentCommands gives the hook door the commands of the command line that answer the events of a session.
 func agentCommands() agentpart.Commands {
-	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Used: app.Used, Foreign: processpart.Foreign, Mark: items.Mark,
+	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Used: app.Used, Foreign: foreign, Mark: items.Mark,
 		ReleaseDue: func() func(x sio.IO) (bool, error) { return new(land.Waiting).ReleaseDue },
 		IO: func(mem *files.Memory, env map[string]string, top string) sio.IO {
 			return modules(top, env, new([]*vcs.Real), nil, mem, time.Time{})
 		}}
 }
+
+// foreign judges a call from a folder of no SE project with SE's own rules.
+func foreign(x sio.IO) func(*msg.Action) *msg.Verdict { return processpart.Foreign(nil, x) }

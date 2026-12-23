@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/templates"
 )
 
 // The plain questions of new users lead to one entry that answers them, and to no list of rules.
@@ -13,8 +12,7 @@ func TestPlainQuestionsHaveAnAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts, _ := templates.Load(templates.Default())
-	es := append(append(ms, DocumentEntries()...), TemplateEntries(ts)...)
+	es := append(append(ms, DocumentEntries()...), TemplateEntries(set(t))...)
 	for q, topic := range map[string]string{
 		"how does SE work":                        "SE works",
 		"how do I add a requirement?":             "add requirement",

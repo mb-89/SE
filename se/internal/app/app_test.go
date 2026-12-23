@@ -126,7 +126,7 @@ func answering(t *testing.T, x sio.IO) (stop func()) {
 	var stops []func()
 	for _, a := range append(Answerers(), // and those that the daemon adds
 		On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
-		On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })) {
+		On(help.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })) {
 		s, err := a.Serve(x)
 		if err != nil {
 			t.Fatalf("the answers of %s: %v", a.Module, err)
@@ -145,7 +145,7 @@ func answering(t *testing.T, x sio.IO) (stop func()) {
 func daemon(t *testing.T, x sio.IO) {
 	t.Helper()
 	b := busOf(t, x)
-	steps, fs := process.ProjectSteps(x.Files, x.VCS)
+	steps, _, fs := process.ProjectSteps(x.Files, x.VCS)
 	if steps == nil {
 		t.Fatalf("no steps: %v", fs)
 	}
@@ -801,6 +801,9 @@ func TestShowcaseHandsOverTheTerminal(t *testing.T) {
 	}
 	if len(p.Interactives) != 1 || !strings.HasPrefix(p.Interactives[0], "claude --agent se:se The project: ") {
 		t.Fatalf("interactive runs: %q", p.Interactives)
+	}
+	if code, out, errs := run(x, "", "showcase"); code != 5 || !strings.HasPrefix(out, "showcase project: se-showcase-20261208-000000-2\n") {
+		t.Errorf("another one in the same second: %d %q %q", code, out, errs)
 	}
 }
 

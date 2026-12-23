@@ -267,6 +267,12 @@ func (s *Service) now(mod, name string) string {
 		}
 		return ""
 	}
+	if mod == ProjectSet {
+		if t, err := s.ownTemplate(name); err == nil {
+			return t.Version
+		}
+		return ""
+	}
 	if s.Files == nil {
 		return ""
 	}

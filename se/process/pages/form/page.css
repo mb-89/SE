@@ -11,3 +11,4 @@ main .act { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: w
 main .act button { font: 600 1rem var(--font-body); background: var(--color-accent); color: var(--color-background); border: 0; border-radius: var(--size-radius); padding: 0.75rem 1.375rem; min-height: 2.75rem; cursor: pointer; }
 main button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 main .act span { flex: 1; min-width: 10rem; font-size: 0.9375rem; color: var(--color-muted); overflow-wrap: anywhere; }
+.se-beside textarea, .se-beside input { box-sizing: border-box; width: 100%; min-height: 44px; font: inherit; font-size: max(16px, 1em); }
