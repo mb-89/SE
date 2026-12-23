@@ -214,7 +214,7 @@ func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub
 	}
 	x := installed(env)
 	above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port,
-		Date: func() string { return install.Date(x) }}
+		Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
 	parts = append(parts, localDoor(env, socket, above), band(env, socket.Port, above)) // the band names the door that opened
 	for i, p := range parts {
 		parts[i] = keeps(p)

@@ -40,6 +40,12 @@ func Look(x sio.IO) error {
 	return x.Files.Write(x.Install+"/"+UpdatesFile, []byte(said), files.Installer)
 }
 
+// Installed says whether this machine has an installed SE.
+func Installed(x sio.IO) bool {
+	l, _ := readLock(x)
+	return l.SE != ""
+}
+
 // Date gives the day (UTC) of the commit that the installed SE is of; "" where it is not known.
 func Date(x sio.IO) string {
 	l, _ := readLock(x)

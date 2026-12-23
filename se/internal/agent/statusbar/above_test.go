@@ -13,8 +13,9 @@ import (
 // of each project. A project that SE has not read yet does not make a count unknown.
 func TestTheFeedOfAFolderAboveProjects(t *testing.T) {
 	fs := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h"})
+	on := false
 	above := func() *Above {
-		return &Above{Files: fs, Path: "/h/.se/" + FoldersFile, Date: func() string { return "2026-12-23" }, Door: func() int { return 27190 }}
+		return &Above{Files: fs, Path: "/h/.se/" + FoldersFile, Date: func() string { return "2026-12-23" }, Door: func() int { return 27190 }, On: func() bool { return on }}
 	}
 	read := func() map[string]Feed {
 		t.Helper()
@@ -25,6 +26,13 @@ func TestTheFeedOfAFolderAboveProjects(t *testing.T) {
 		}
 		return out
 	}
+	if err := above().Start(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fs.Read("/h/.se/" + FoldersFile); err == nil {
+		t.Error("a build that is not installed wrote in the folder of the installation")
+	}
+	on = true
 	a := above()
 	if err := a.Start(); err != nil {
 		t.Fatal(err)
