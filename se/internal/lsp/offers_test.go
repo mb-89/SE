@@ -89,7 +89,10 @@ func TestTheEditorIsOfferedTheValuesOfThePort(t *testing.T) {
 	if r := items[0].TextEdit.Range; r != (span{position{6, 19}, position{6, 24}}) {
 		t.Errorf("the value replaces %+v; want the text work/", r)
 	}
-	link := offered(t, "file:///w/demo/se.yaml", strings.Replace(project, "work.status: work/|", "agent.state: |", 1))
+	link := offered(t, "file:///w/demo/se.yaml", strings.Replace(project, "work.status: work/|", "agent.status: |", 1))
+	if got := labels(link); !slices.Contains(got, "work/state") || !slices.ContainsFunc(got, func(l string) bool { return !strings.Contains(l, "/") }) {
+		t.Errorf("a port that reads a state is offered %v; want a name and a link", got)
+	}
 	for _, i := range link {
 		if want := map[bool]string{true: "a standard name", false: "a direct link to the port of another module"}[strings.Contains(i.Label, "/")]; i.Detail != want {
 			t.Errorf("%s is told as %q", i.Label, i.Detail)
