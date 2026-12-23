@@ -442,11 +442,8 @@ func (r *Real) Meet(a, b string) (string, error) {
 		return "", err
 	}
 	y, err := r.Tip(b)
-	if err != nil || x == y || r.childOf(y, x) {
+	if err != nil || x == y {
 		return x, err
-	}
-	if r.childOf(x, y) {
-		return y, nil
 	}
 	ids, err := r.bases(x, y)
 	if err == nil && len(ids) == 0 {
@@ -465,8 +462,8 @@ func (r *Real) childOf(id, up string) bool {
 	return err == nil && slices.Contains(strings.Split(head, "\n"), "parent "+up)
 }
 
-// bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept: it
-// changes only with where the history is cut.
+// bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept, so
+// that the next act of a day reads no commit again: it changes only with where the history is cut.
 func (r *Real) bases(ids ...string) ([]string, error) {
 	cut, err := r.Cut()
 	if err != nil {
@@ -480,9 +477,18 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 		return strings.Fields(said), nil
 	}
 	return shared(r, asked, func() ([]string, error) {
-		said, err := r.git("", append([]string{"merge-base", "--all"}, ids...)...)
-		if e := (*exec.ExitError)(nil); err != nil && !(errors.As(err, &e) && e.ExitCode() == 1) {
-			return nil, err
+		var said string
+		switch {
+		case len(ids) == 2 && r.childOf(ids[1], ids[0]):
+			said = ids[0]
+		case len(ids) == 2 && r.childOf(ids[0], ids[1]):
+			said = ids[1]
+		default:
+			var err error
+			said, err = r.git("", append([]string{"merge-base", "--all"}, ids...)...)
+			if e := (*exec.ExitError)(nil); err != nil && !(errors.As(err, &e) && e.ExitCode() == 1) {
+				return nil, err
+			}
 		}
 		k.mu.Lock()
 		defer k.mu.Unlock()
