@@ -319,9 +319,6 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, line cli.Line) int {
 	cmd, asks := strings.Join(args, " "), slices.ContainsFunc(args[1:], cli.HelpWord)
 	t := cli.Term{In: stdin, Out: stdout, Err: stderr}
-	if args[0] == "config" {
-		return cli.Refuse(errid.CliCommandUnknown, "config is no command of SE", "it "+oldConfig).Write(cmd, stdout, stderr)
-	}
 	if s := internalStarts()[args[0]]; s.run != nil {
 		if asks {
 			return cli.Result("usage: se "+args[0]+"\n"+s.purpose).Write(cmd, stdout, stderr)
@@ -548,15 +545,14 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	return out
 }
 
-// oldConfig is what SE says to se config and /se-config, the settings command of before.
-const oldConfig = "is se cfg now: se cfg get '*' shows the settings, se cfg set <key> <value> and se cfg reset <key> change one; " +
-	"in a chat, /se:cfg in place of se cfg"
-
 // PromptText gives what SE adds to a prompt that the person typed in the chat (agent/part.Commands): where the settings command of
 // before went, else the open looks (Suspects); false: nothing.
 func PromptText(open func() sio.IO, _, prompt string) (string, bool) {
-	if name, _, _ := strings.Cut(prompt, " "); name == "/se-config" {
-		return "/se-config " + oldConfig, true
+	name, _, _ := strings.Cut(prompt, " ")
+	for _, g := range cli.Gone() {
+		if name == "/se-"+g.Name {
+			return name + " is gone; " + g.Do, true
+		}
 	}
 	text := Suspects(open())
 	return text, text != ""
