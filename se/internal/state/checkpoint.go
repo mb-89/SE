@@ -9,12 +9,12 @@ import (
 	"strings"
 
 	"se/internal/cli"
+	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/process"
-	"se/internal/templates"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -29,6 +29,9 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {
 		return *refused
+	}
+	if a := formFaults(x, step); a != nil { // before all: it writes in the files of the step
+		return *a
 	}
 	var end Ending
 	if len(with) > 0 {
@@ -48,7 +51,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		}
 	}
 	changed = mine
-	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4
+	if cause, remedy := derived.Home(x.Files, changed); cause != "" { // PS2.4
 		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
 	}
 	if !slices.ContainsFunc(changed, step.owned) {
@@ -271,6 +274,9 @@ func after(x sio.IO) []string {
 	}
 	if w := st.Waits[st.Next.ID]; w != "" {
 		return append(out, "next: "+st.Next.Label()+": "+w)
+	}
+	if ToForm(x.Files, *st.Next) {
+		return append(out, "next: "+st.Next.Label()+": se "+st.Next.ID+" makes its file from the form "+st.Next.Form)
 	}
 	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID+WithYou(*st.Next)), HoldLines(*st.Next)...)
 }

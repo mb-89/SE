@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"se/internal/keep"
-	"se/internal/templates"
+	"se/internal/sedoc"
 	"se/internal/vc"
 )
 
@@ -399,7 +399,7 @@ func headKind(title string) string {
 }
 
 // IsRaid says whether the reference of an item to its template names the one of an entry of a RAID register.
-func IsRaid(ref string) bool { return templates.NameOf(ref) == "se-std/item/raid" }
+func IsRaid(ref string) bool { name, _ := sedoc.ItemName(ref); return name == "raid" }
 
 // headOf gives the front matter of a page, or "".
 func headOf(b []byte) string {

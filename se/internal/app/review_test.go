@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 )
@@ -64,6 +65,11 @@ func pass(t *testing.T, x sio.IO, write func(p, text string), chapter, prep stri
 // F37.e: what the change touches decides the size of the review, and no line of the steps with decisions, budgets and
 // contracts is too small for one.
 func TestSizeOfAReview(t *testing.T) {
+	x, write := threePassed(t) // one project for all cases: each takes its change back
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct{ name, gate, path, text, want string }{
 		{"a new layout", "gate-3", "ch3/reqs/r.md", "# Requirements\r\n\r\n\r\n- F1: It counts\r\n  the photos.\r\n- F2: It opens the   exit.\r\n", "checks only, the text of the chapter is the one of the last review"},
 		{"a text with no item", "gate-3", "ch3/notes/n.md", "How we all work on it.\n", "checks only, no requirement, interface, budget or decision was touched"},
@@ -77,12 +83,8 @@ func TestSizeOfAReview(t *testing.T) {
 		{"a contract", "gate-6", "ch6/contracts/c.md", "It takes a folder and gives a number.\n", "review of the change only, ch6/contracts/c.md changed since the last review"},
 		{"another chapter", "gate-6", "ch5/fit/f.md", "It starts in 3 seconds.\n", "checks only, the text of the chapter is the one of the last review"},
 	} {
-		x, write := threePassed(t)
+		was, no := x.Files.Read(c.path)
 		write(c.path, c.text)
-		model, err := state.Model(x.Files, x.VCS)
-		if err != nil {
-			t.Fatal(err)
-		}
 		for _, g := range model {
 			if g.ID != c.gate {
 				continue
@@ -92,10 +94,15 @@ func TestSizeOfAReview(t *testing.T) {
 				t.Errorf("%s: %q %v %v; want %q", c.name, r.Says(), ok, err, c.want)
 			}
 		}
+		if no != nil {
+			x.Files.(*files.Fake).Delete(c.path)
+		} else {
+			write(c.path, string(was))
+		}
 	}
-	x, write := gates(t, nil, true) // a gate that was never reviewed has no smaller review
+	x, write = gates(t, nil, true) // a gate that was never reviewed has no smaller review
 	write("ch5/a/a.md", "the text of the chapter")
-	model, _ := state.Model(x.Files, x.VCS)
+	model, _ = state.Model(x.Files, x.VCS)
 	for _, g := range model {
 		if _, ok, err := reviewOf(x, g); ok || err != nil {
 			t.Errorf("%s was never reviewed: %v %v", g.ID, ok, err)

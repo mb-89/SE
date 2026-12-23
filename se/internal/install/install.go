@@ -139,7 +139,8 @@ func owned(x sio.IO, name string) []string {
 		for _, n := range programNames() {
 			out = append(out, Program(x, n))
 		}
-		out = append(out, sideTools(x)...)
+		tools, _ := sideTools(x) // put says why the clone cannot be read
+		out = append(out, tools...)
 	}
 	return out
 }
@@ -148,16 +149,32 @@ func owned(x sio.IO, name string) []string {
 // its first call.
 const toolsDir = "tools/"
 
-// sideTools gives the source files of the side tools of the release on offer.
-func sideTools(x sio.IO) []string {
-	if x.Releases == nil {
-		return nil
+// sideTools gives the source files of the side tools in the clone whose RUNME.cmd runs: each folder of tools/ with a go.mod.
+// A clone with no tools/ has none.
+func sideTools(x sio.IO) ([]string, error) {
+	here := x.Env["here"]
+	if here == "" {
+		return nil, nil
 	}
-	ps, _ := x.Releases.Tools()
-	for i := range ps {
-		ps[i] = toolsDir + ps[i]
+	names, err := x.Files.List(here + "/" + toolsDir)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return nil, err
 	}
-	return ps
+	var out []string
+	for _, n := range names {
+		dir := toolsDir + strings.TrimSuffix(n, "/") + "/"
+		if _, err := x.Files.Read(here + "/" + dir + "go.mod"); err != nil {
+			continue
+		}
+		ps, err := below(x, here+"/"+dir)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range ps {
+			out = append(out, dir+p)
+		}
+	}
+	return out, nil
 }
 
 // binaries are the programs in the installation: se (CR-13 #812), the hub se-hub (MOD2) and the hook client se-hook
@@ -187,8 +204,8 @@ func content(x sio.IO, p string) ([]byte, error) {
 	if n, ok := binaries(x)[p]; ok {
 		return x.Releases.Program(n)
 	}
-	if t, ok := strings.CutPrefix(p, toolsDir); ok {
-		return x.Releases.Tool(t)
+	if strings.HasPrefix(p, toolsDir) {
+		return x.Files.Read(x.Env["here"] + "/" + p)
 	}
 	return release.ReadFile("release/" + p)
 }
@@ -209,6 +226,9 @@ func write(x sio.IO, p string) ([]byte, error) {
 func put(x sio.IO, l *lock, name string) error {
 	ps := owned(x, name)
 	if name == "se" { // a file that a side tool has no more would be built with it
+		if _, err := sideTools(x); err != nil {
+			return err
+		}
 		if err := dropTools(x, l, ps); err != nil {
 			return err
 		}

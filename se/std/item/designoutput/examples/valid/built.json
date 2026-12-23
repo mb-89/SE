@@ -1,0 +1,16 @@
+{
+  "lead": "Outcome: the part is built.",
+  "outline": "For the person\nTime",
+  "sections": {
+    "For the person": {
+      "lead": "It works.",
+      "outline": "",
+      "sections": {}
+    },
+    "Time": {
+      "lead": "**Work:** 60 min. **Overhead:** 20 min. **Lost:** 5 min.",
+      "outline": "",
+      "sections": {}
+    }
+  }
+}

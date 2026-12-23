@@ -47,6 +47,7 @@ type Use struct {
 	RenamedFrom []string       `json:"renamed_from"`
 	Template    string         `json:"template"`
 	Holds       []msg.Hold     `json:"holds,omitempty"`   // what its output must say
+	Form        string         `json:"form,omitempty"`    // the form that it makes its file from (TPL1)
 	Chapter     int            `json:"chapter,omitempty"` // of its tag chapter-<n>; 0 for none
 	DefHash     string         `json:"def_hash"`          // the expanded definition: out of date follows it (F43)
 	ResHash     string         `json:"res_hash"`          // the use's concrete values: whether they changed
@@ -227,6 +228,7 @@ func load(files []file) (*Model, []msg.Finding) {
 		} else {
 			u.DefHash = u.ResHash // a use of no definition: its own values are its definition
 		}
+		u.Form, _ = root.LookupPath(cue.MakePath(cue.Str("forms"), cue.Str(s.id))).String() // none for most steps
 		m.uses = append(m.uses, u)
 	}
 	inChapters(m.uses)
@@ -244,6 +246,24 @@ func resolveAgain(f *ast.File) {
 		return true
 	}, nil)
 	astutil.Resolve(f, func(token.Pos, string, ...any) {})
+}
+
+// ids gives the ids of the uses that the .cue files of fsys write, in their order. It resolves none of them, which is most
+// of the work of a Load.
+func ids(fsys fs.FS) (out []string) {
+	files, _ := read(fsys)
+	for _, f := range files {
+		af, err := parser.ParseFile(f.name, f.src)
+		if err != nil {
+			continue
+		}
+		for _, s := range usesOf(af) {
+			if !slices.Contains(out, s.id) {
+				out = append(out, s.id)
+			}
+		}
+	}
+	return out
 }
 
 // usesOf gives the uses a file writes under `uses:`, in the file's order.

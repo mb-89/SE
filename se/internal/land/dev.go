@@ -11,11 +11,11 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/state"
-	"se/internal/templates"
 	"se/internal/testsel"
 )
 
@@ -270,7 +270,7 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 		cause, remedy := checks.HandoverRefusal(ps)
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + ", commit, then se push"})
 	}
-	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no guard saw
+	if cause, remedy := derived.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no guard saw
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + "; commit, then se push"})
 	}
 	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})
@@ -412,6 +412,16 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 		return stop(cli.Refuse(errid.TestselStopped, strings.Join(run.OverTime, "; ")+" (on the merged tree)", run.Read(testsel.OverTimeRemedy+"; then se push")))
 	}
 	passed := command != "" && len(own.stop) == 0
+	listed, err := testsel.Checks(x, changed, testsel.WithChange, testsel.WithPush)
+	if err != nil {
+		return stop(cli.Refuse(errid.TestselFailed, "cannot run the checks of the project ("+err.Error()+")", "correct "+testsel.ListPath+", then se push"))
+	}
+	if l := listed.Line(); l != "" {
+		said += ", " + l
+	}
+	for _, n := range listed.Red {
+		own.stop = append(own.stop, cli.Note{Cause: n.Cause, Remedy: n.Remedy + ", commit, then se push"})
+	}
 	green, told, err := testsel.GreenPoint(x, run, changed, passed)
 	if err != nil {
 		return stop(cli.Fail(errid.TestselFailed, "cannot compare the code with the elements ("+err.Error()+")", "make go list ./... run in each Go module, then se push"))

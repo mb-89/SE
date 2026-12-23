@@ -67,26 +67,3 @@ func TestProgram(t *testing.T) {
 		t.Fatalf("fake %q %v", b, err)
 	}
 }
-
-// The side tools come from the clone that the running program was built in, wherever it stands; a folder with no go.mod is
-// none. The test program stands in <clone>/<folder>/.
-func TestToolsOfTheClone(t *testing.T) {
-	top, err := tools()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for p, text := range map[string]string{"demo/go.mod": "module demo\n", "demo/sub/a.go": "package sub\n", "notes/a.txt": "no tool\n"} {
-		f := filepath.Join(top, filepath.FromSlash(p))
-		if err := errors.Join(os.MkdirAll(filepath.Dir(f), 0o700), os.WriteFile(f, []byte(text), 0o600)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(top) })
-	ps, err := Real{}.Tools()
-	if err != nil || !slices.Equal(ps, []string{"demo/go.mod", "demo/sub/a.go"}) {
-		t.Errorf("the tools are %q, %v", ps, err)
-	}
-	if b, err := (Real{}).Tool("demo/sub/a.go"); err != nil || string(b) != "package sub\n" {
-		t.Errorf("the file is %q, %v", b, err)
-	}
-}

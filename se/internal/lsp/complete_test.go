@@ -5,15 +5,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/fstest"
 
-	"se/internal/items"
+	"se/internal/io/files"
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/std"
 )
 
-const workItem = `package templates
+const workItem = `template: {name: "work", version: "1.0.0", home: "front-matter"}
 
 #Work: {
 	id!: string
@@ -26,13 +24,18 @@ const workItem = `package templates
 }
 `
 
-func workTemplates(t *testing.T) *templates.Set {
+// projectTemplates gives the files of a project whose own set of templates has the kinds of item pump and work.
+func projectTemplates(t *testing.T) *files.Fake {
 	t.Helper()
-	set, found := templates.Load(fstest.MapFS{"work.cue": {Data: []byte(workItem)}})
-	if len(found) > 0 {
-		t.Fatal(found)
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	layout := "layout: #Document & {node: \"document\", title: \"/id\", children: []}\n"
+	for p, text := range map[string]string{"module.yaml": "templates:\n  data: [pump, work]\n", "work/content.cue": workItem, "work/layout.cue": layout,
+		"pump/content.cue": pumpItem, "pump/layout.cue": layout} {
+		if err := tree.Seed(sedoc.ProjectDir+"/"+p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	return set
+	return tree
 }
 
 // written gives the lines of front matter as an item of the template work; the mark | is the cursor.
@@ -51,8 +54,7 @@ func put(text string, i item) string {
 
 // F44.e, T1 to T7 of CK6.2: what is offered at the cursor, and the line after the first offer is taken.
 func TestAFieldIsOfferedTheValuesOfItsTemplate(t *testing.T) {
-	set := workTemplates(t)
-	ask := func(name string, path []string) (templates.Choices, bool) { return items.Choices(name, path, set, nil) }
+	ask := (&sedoc.Service{Std: std.FS, Files: projectTemplates(t)}).Choices
 	for _, c := range []struct{ in, want, line string }{
 		{written("kind: |"), "spike feature port", "kind: spike"},
 		{written("kind:   | # why"), "spike feature port", "kind:   spike # why"},
@@ -113,8 +115,7 @@ func TestAFieldIsOfferedTheValuesOfItsTemplate(t *testing.T) {
 
 // The editor shows what the template says of the field, keeps the order of the template, and compares a quoted text.
 func TestHowAnOfferLooks(t *testing.T) {
-	set := workTemplates(t)
-	ask := func(name string, path []string) (templates.Choices, bool) { return items.Choices(name, path, set, nil) }
+	ask := (&sedoc.Service{Std: std.FS, Files: projectTemplates(t)}).Choices
 	look := func(in string) string {
 		text, at := place(written(in))
 		i := completeField(text, at, ask)[0]
@@ -136,20 +137,17 @@ func TestHowAnOfferLooks(t *testing.T) {
 func TestATemplateOfSEsModuleIsOffered(t *testing.T) {
 	docs := &sedoc.Service{Std: std.FS}
 	for in, want := range map[string]string{
-		"kind: s|":   "spike",
-		"status: |":  "draft review done",
-		"trivial: |": "true false",
-		"do: |":      "",
+		"kind: s|":  "spike",
+		"status: |": "draft review done",
+		"do: |":     "",
 	} {
 		text, at := place("---\ntemplate: se-std/item/card\n" + in + "\n---\n")
-		got := completeField(text, at, func(name string, path []string) (templates.Choices, bool) {
-			return items.Choices(name, path, nil, docs)
-		})
+		got := completeField(text, at, docs.Choices)
 		if s := strings.Join(labels(got), " "); s != want {
 			t.Errorf("%s: offered %q; want %q", in, s, want)
 		}
 	}
-	if _, ok := items.Choices("se-std/ghost", []string{"kind"}, nil, docs); ok {
+	if _, ok := docs.Choices("se-std/ghost", []string{"kind"}); ok {
 		t.Error("a template that is not there has values")
 	}
 }
@@ -157,7 +155,6 @@ func TestATemplateOfSEsModuleIsOffered(t *testing.T) {
 // T8 of CK6.2 (F44.e): the values reach an editor through the protocol, only for an item of an SE project.
 func TestTheEditorIsOfferedTheValuesOfAField(t *testing.T) {
 	w := newWorld(t, "/w")
-	w.set = workTemplates(t)
 	e, _ := w.open("a", "file:///w")
 	ask := func(uri string) []string {
 		s, at := place(written("kind: |"))

@@ -594,10 +594,6 @@ type Releases interface {
 	Package(name string) (string, error)
 	// Program gives a program of the release on offer: se (CR-13 #812), se-hub (MOD2) or se-hook (AB1.2).
 	Program(name string) ([]byte, error)
-	// Tools gives the source files of the side tools of that release, sorted: <tool>/<path>. None is no error.
-	Tools() ([]string, error)
-	// Tool gives one of these files.
-	Tool(p string) ([]byte, error)
 }
 
 // IO is what `se` main hands each element: the real modules in use, the fakes in a test.

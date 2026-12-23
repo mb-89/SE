@@ -80,7 +80,7 @@ func TestWritesExampleCR4AtChapter3(t *testing.T) {
 	request("CR-6", "9.9", "open")
 	seed("docs/changes/CR-7.md", "---\nid: CR-7\nchapter: 3.2\nstate: open\n---\n\nof another tool\n")
 	seed("docs/changes/README.md", "# Changes\n")
-	steps, fs := ProjectSteps(tree, nil)
+	steps, _, fs := ProjectSteps(tree, nil)
 	if len(fs) > 0 || len(steps) != 2 {
 		t.Fatal(steps, fs)
 	}
