@@ -61,13 +61,15 @@ sentinel:
     flow: {expectation: git runs the tracked hooks of the project, remedy: *flow}
   - name: git.push-release
     help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
+    match:
+      - {pattern: "git push {release}", cause: push to release by hand}
     expectation: the release branch and the tags move only through se release
     remedy: se release
   - name: git.dev-branch
     help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
     level: warn
     match:
-      - {pattern: "git push {dev}", cause: a push to the default branch by hand}
+      - {pattern: "git push {dev}", cause: push to dev by hand}
     expectation: the default branch moves only through se push
     remedy: se push
     flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}

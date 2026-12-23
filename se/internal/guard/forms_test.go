@@ -86,6 +86,7 @@ func guarded() map[string][]string {
 		"git.force-push":        {"git push --force"},
 		"git.no-verify":         {"git push --no-verify"},
 		"git.hooks-path":        {"git config core.hooksPath x"},
+		"git.push-release":      {"git push origin HEAD:release"},
 		"git.dev-branch":        {"git push origin HEAD:main"},
 		"git.flow-merge":        {"gh pr merge 12 --squash"},
 		"acts.flow":             {"node .flow/flow.html bless", "npx se-flow send-back 12"},
@@ -152,7 +153,7 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 // the table above, but for those that judge no command of bash.
 func TestEachGuardHasASettingAndEachRuleACase(t *testing.T) {
 	rules, _, _ := Join(manifests(t))
-	other := []string{"no-example", "git.handover", "git.record", "git.push-release", "templates.home", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
+	other := []string{"no-example", "git.handover", "git.record", "templates.home", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
 	for name := range guarded() {
 		if _, ok := rules[name]; !ok {
 			t.Errorf("%s has no setting: no manifest brings the sentinel rule", name)

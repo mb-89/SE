@@ -371,7 +371,7 @@ func met(line string, env map[string]string) []Hit {
 		}
 	}
 	for _, h := range read(line, env).Hits {
-		if !h.target {
+		if h.target == "" {
 			out = append(out, h)
 		}
 	}

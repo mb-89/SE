@@ -676,6 +676,43 @@ func guardAnswer(t *testing.T, line string) cli.Answer {
 	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 }
 
+// F28, C29 use 1 (guard.git.push-release, default block): a hand push of the release branch (release.branch)
+// is refused naming se release; at warn, it is a warning. Another branch is not the release branch.
+func TestGuardPushRelease(t *testing.T) {
+	for _, c := range []struct{ line, toml, want string }{
+		{"git push origin release", "", "refuse"},
+		{"git push origin HEAD:release", "", "refuse"},
+		{"git push origin stable", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "refuse"},
+		{"git push origin release", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "allow"},
+		{"git push origin release", level("process", "git.push-release", "warn"), "warn"},
+	} {
+		tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+		_ = tree.Seed("se.yaml", []byte(c.toml))
+		g := vcs.NewFake(tree)
+		g.Init("main")
+		if _, err := g.CommitAll("first", true); err != nil {
+			t.Fatal(err)
+		}
+		_ = g.CheckoutNew("work")
+		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+		args, _ := json.Marshal(map[string]string{"command": c.line})
+		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		got := "allow"
+		switch {
+		case a.Kind == cli.Refusal && a.Note.Remedy == "se release" && strings.HasPrefix(a.Note.Cause, "git.push-release: push to release by hand"):
+			got = "refuse"
+		case slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Remedy == "se release" }):
+			got = "warn"
+		case a.Kind != cli.Done:
+			got = "other"
+		}
+		if got != c.want {
+			t.Errorf("%q %q: %s, want %s: %+v", c.line, c.toml, got, c.want, a)
+		}
+	}
+}
+
 // HND1 (the person's decision of 20 Dec): a git commit that would add a handover file is refused: docs/handover.md,
 // HANDOVER.md or handover.md in any folder. A change to a handover file the last commit holds, SE's local note in
 // .se/, and a commit with no handover in it pass.

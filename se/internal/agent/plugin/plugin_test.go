@@ -120,7 +120,7 @@ func TestTheHookTable(t *testing.T) {
 		"UserPromptExpansion": {"|http " + url},
 		"UserPromptSubmit":    {"|http " + url},
 		"PreToolUse":          {"|http " + url}, // T4 (PS3.7): every tool posts
-		"PostToolUse":         {"Bash|PowerShell|Monitor|http " + url, "Write|Edit|MultiEdit|http " + url},
+		"PostToolUse":         {"Write|Edit|MultiEdit|http " + url, "Bash|PowerShell|Monitor|http " + url},
 		"PostToolUseFailure":  {"Bash|PowerShell|Monitor|http " + url}, // a line that gives an error did its work all the same
 		"PreCompact":          {"|http " + url},
 		"SessionEnd":          {"|http " + url},

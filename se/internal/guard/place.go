@@ -37,7 +37,11 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if rd.Unread {
 		out = append(out, line.Entry{Rule: unparsed, Cause: "the line has too much to read", Remedy: plainer})
 	}
-	for _, h := range rd.Standing(at.VCS, at.flow) {
+	release := ""
+	if len(rd.Hits) > 0 && at.Release != nil {
+		release = at.Release()
+	}
+	for _, h := range rd.Standing(at.VCS, release, at.flow) {
 		out = append(out, h.Entry)
 	}
 	if rd.Commits && at.Handover != nil { // HND1: a commit adds no handover file

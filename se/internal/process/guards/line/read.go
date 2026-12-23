@@ -38,7 +38,7 @@ type Reading struct {
 	Unread bool // the line has too much to read
 
 	paths    []Entry // the paths of the repository a rule guards
-	commands []Entry // the commands the rules match: here those of {dev}, which count the folder
+	commands []Entry // the commands the rules match: here those with a target, which count the folder
 	chats    []int   // where each se of the line ends (in runes): WithChat puts the chat ID after it
 	left     int     // the text that the guard still puts into the line
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
@@ -52,24 +52,27 @@ func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
 	return rd
 }
 
-// Standing gives the hits that stand. One of {dev} stands when the push names the default branch as its target. In a project that
-// se-flow manages (flow) each usual name of one stands for it. A push that names no branch, and a commit, are judged where they
+// Standing gives the hits that stand. One of {dev} or {release} stands when the push names the default branch, or the release branch
+// rel, as its target. In a project that se-flow manages (flow) each usual name of a default branch stands for it. A push that names no branch, and a commit, are judged where they
 // happen, by the hooks of Git.
-func (rd Reading) Standing(g sio.VersionControl, flow func() bool) []Hit {
+func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
 	var out []Hit
 	for _, h := range rd.Hits {
-		if h.target {
-			var defs []string
-			if d, _, err := g.DefaultBranch(); err == nil {
-				defs = []string{d}
-			} else if flow() {
-				defs = []string{"main", "master"}
+		if h.target != "" {
+			defs, what := []string{rel}, "the release branch"
+			if h.target == devBranch {
+				defs, what = nil, "the default branch"
+				if d, _, err := g.DefaultBranch(); err == nil {
+					defs = []string{d}
+				} else if flow() {
+					defs = []string{"main", "master"}
+				}
 			}
 			i := slices.IndexFunc(defs, func(d string) bool { return slices.ContainsFunc(h.words, func(w string) bool { return pushes(w, d) }) })
 			if i < 0 {
 				continue
 			}
-			h.Cause += ": " + shown(strings.Join(h.words, " ")) + " writes " + defs[i] + ", the default branch"
+			h.Cause += ": " + shown(strings.Join(h.words, " ")) + " writes " + defs[i] + ", " + what
 		}
 		out = append(out, h)
 	}
@@ -82,7 +85,7 @@ func pushes(w, b string) bool {
 	if !ok {
 		to = strings.TrimPrefix(w, "+")
 	}
-	return strings.TrimPrefix(to, "refs/heads/") == b
+	return b != "" && strings.TrimPrefix(to, "refs/heads/") == b
 }
 
 // shown gives a text for a person: an ellipsis stands for what the guard cannot read.
@@ -338,11 +341,11 @@ func WithChat(line string, env map[string]string, chat string) string {
 	return string(rs)
 }
 
-// git reads a git command in the repository: the entries with {dev} it matches, and whether it commits.
+// git reads a git command in the repository: the entries with {dev} or {release} it matches, and whether it commits.
 func (rd *Reading) git(args []string, vars map[string]string) {
 	for _, e := range rd.commands {
-		if ok, target, _ := Match(e.Match, args, vars); ok && target {
-			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, target: true})
+		if ok, target, _ := Match(e.Match, args, vars); ok && target != "" {
+			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, target: target})
 		}
 	}
 	sub, _, _ := gitSub(args[1:])

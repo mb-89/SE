@@ -7,6 +7,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"se/internal/testkit/real"
 )
 
 // SE_REAL=1: the daemon, the hooks of Git and a session together. The first call of a session brings the hooks into the project. An
@@ -86,5 +89,19 @@ func TestRealTheLookAfterACall(t *testing.T) {
 		if b, _ := os.ReadFile(p); string(b) != string(was) || !strings.Contains(got, "settings.files") || !strings.Contains(got, event) || !strings.Contains(got, ".se/refused/se.yaml") {
 			t.Errorf("%s: %s; se.yaml: %s", event, got, b)
 		}
+	}
+	o := real.NewOpens(t, r.proj) // a call that names the file and changes nothing opens it no more: its size and time are enough
+	in := map[string]any{"command": "python3 read.py se.yaml"}
+	old := time.Now().Add(-time.Hour) // a file that is written just now is read once more (files.Memory)
+	if err := os.Chtimes(p, old, old); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second)
+	r.post(r.proj, "PreToolUse", "Bash", in)
+	o.Take()
+	r.post(r.proj, "PreToolUse", "Bash", in)
+	r.post(r.proj, "PostToolUse", "Bash", in)
+	if n := o.Take()["se.yaml"]; n > 0 {
+		t.Errorf("%d opens of se.yaml for a call that changed nothing", n)
 	}
 }

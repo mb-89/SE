@@ -18,26 +18,29 @@ func (e Entry) At(p string) Entry {
 	return e
 }
 
-// Hit is an entry a line meets; words are the command. An entry with {dev} (target) stands only when the push names the
-// default branch as its target.
+// Hit is an entry a line meets; words are the command. An entry with a target, {dev} or {release}, stands only when the push
+// names that branch.
 type Hit struct {
 	Entry
 	words  []string
-	target bool
+	target string
 }
 
-// devBranch stands in a match for the default branch as the target of a git push.
-const devBranch = "{dev}"
+// The placeholders of a match for the branch that a git push names as its target: the default branch and the release branch.
+const (
+	devBranch = "{dev}"
+	relBranch = "{release}"
+)
 
 // Match says whether the simple command args, with the variables vars in force, is the command m names: the program,
 // then the first word as the first argument that is no option (git's subcommand after git's own options), then each
 // later word in order anywhere after it. A program * is each one that does more than show its words (shows). `-c <key>` after git is a
-// setting git gets for the command, and `NAME=` after git a variable that the line empties for it. target says that m has {dev}; whether the command writes that is for Standing to find. rest are the arguments
+// setting git gets for the command, and `NAME=` after git a variable that the line empties for it. target is the {dev} or {release} of m; whether the command writes that is for Standing to find. rest are the arguments
 // after the last word of m: {args} in a cause or a remedy.
-func Match(m string, args []string, vars map[string]string) (ok, target bool, rest []string) {
+func Match(m string, args []string, vars map[string]string) (ok bool, target string, rest []string) {
 	words := strings.Fields(m)
 	if len(words) == 0 || len(args) == 0 || shell.Program(args[0]) != words[0] && (words[0] != "*" || shows(args)) {
-		return false, false, nil
+		return false, "", nil
 	}
 	rest, words = args[1:], words[1:]
 	if shell.Program(args[0]) == "se" && len(rest) > 1 && rest[0] == "--chat" { // se's own option before the command
@@ -47,16 +50,16 @@ func Match(m string, args []string, vars map[string]string) (ok, target bool, re
 		sub, after, configs := gitSub(rest)
 		for len(words) > 1 && words[0] == "-c" {
 			if !configured(words[1], configs, vars) {
-				return false, false, nil
+				return false, "", nil
 			}
 			words = words[2:]
 		}
 		if len(words) == 0 {
-			return true, false, rest
+			return true, "", rest
 		}
 		if n, ok := strings.CutSuffix(words[0], "="); ok { // a variable that the line takes away from git
 			v, set := vars[n]
-			return set && v == "", false, rest
+			return set && v == "", "", rest
 		}
 		rest = after
 		if sub != "" {
@@ -66,18 +69,18 @@ func Match(m string, args []string, vars map[string]string) (ok, target bool, re
 	if len(words) > 0 && !special(words[0]) {
 		i := slices.IndexFunc(rest, func(a string) bool { return !strings.HasPrefix(a, "-") })
 		if i < 0 || !strings.EqualFold(rest[i], words[0]) {
-			return false, false, nil
+			return false, "", nil
 		}
 		rest, words = rest[i+1:], words[1:]
 	}
 	for _, w := range words {
-		if w == devBranch {
-			target = true
+		if w == devBranch || w == relBranch {
+			target = w
 			continue
 		}
 		i := slices.IndexFunc(rest, func(a string) bool { return wordIs(w, a) })
 		if i < 0 {
-			return false, false, nil
+			return false, "", nil
 		}
 		rest = rest[i+1:]
 	}
@@ -89,7 +92,7 @@ func Match(m string, args []string, vars map[string]string) (ok, target bool, re
 // no command by itself: Standing finds whether the push names it.
 func (e Entry) Meets(args []string, vars map[string]string) (Entry, bool) {
 	ok, target, rest := Match(e.Match, args, vars)
-	if !ok || target {
+	if !ok || target != "" {
 		return e, false
 	}
 	r := strings.NewReplacer("{args}", cli.Join(rest))
@@ -112,7 +115,7 @@ func Harmless(args []string) bool {
 
 // special says whether a word of a match is no plain word: an option, `*`, `+*` or a branch.
 func special(w string) bool {
-	return strings.HasPrefix(w, "-") || w == "*" || w == "+*" || w == devBranch
+	return strings.HasPrefix(w, "-") || w == "*" || w == "+*" || w == devBranch || w == relBranch
 }
 
 // wordIs says whether the argument a is the word w of a match: `*` is any argument that is no option, `+*` one that
