@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -471,11 +472,11 @@ func (r *resolver) tagsNotMet() {
 }
 
 func (r *resolver) abs(written string) string {
-	p := filepath.FromSlash(written)
-	if !filepath.IsAbs(p) {
-		p = filepath.Join(filepath.FromSlash(r.root), p)
+	p := filepath.ToSlash(written)
+	if !path.IsAbs(p) && !sio.Drive(p) {
+		p = path.Join(filepath.ToSlash(r.root), p)
 	}
-	return filepath.ToSlash(filepath.Clean(p))
+	return path.Clean(p)
 }
 
 // find looks for the component on each remote's owner, origin first; the first owner with a marked release that

@@ -840,7 +840,7 @@ func principleSource(files map[string][]byte) principles.Source {
 	return s
 }
 
-var mainPackage = regexp.MustCompile(`(?m)^package main$`)
+var mainPackage = regexp.MustCompile(`(?m)^package main\r?$`)
 
 // aside says whether p is test data or test support, which meets the world on purpose.
 func aside(p string) bool {

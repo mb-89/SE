@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -17,7 +18,12 @@ import (
 	"se/internal/testkit/cost"
 )
 
-const copyDir = "/opt/se"
+func copyDir() string {
+	if runtime.GOOS == "windows" { // there a path with no drive names no fixed place, and the programs door refuses it
+		return "C:/opt/se"
+	}
+	return "/opt/se"
+}
 
 // rig is SE's copy in memory: the source of the tools demo and call-listener, a fake go and the fake Programs door.
 type rig struct {
@@ -44,14 +50,14 @@ func newRig(t *testing.T) *rig {
 		}
 	}
 	r.programs = programs.NewFake()
-	r.programs.Tools = copyDir + "/.build/tools"
+	r.programs.Tools = copyDir() + "/.build/tools"
 	r.programs.TeachProgram("go", r.goProgram)
 	for _, name := range []string{"demo", "call-listener"} {
 		r.programs.TeachTool(name, func(args []string, _ string) sio.Result {
 			return sio.Result{Exit: r.exit, Stdout: name + ":" + strings.Join(args, "|")}
 		})
 	}
-	r.l = Launcher{Copy: copyDir, Files: r.files, Programs: r.programs}
+	r.l = Launcher{Copy: copyDir(), Files: r.files, Programs: r.programs}
 	return r
 }
 
@@ -59,7 +65,7 @@ func newRig(t *testing.T) *rig {
 func (r *rig) goProgram(args []string, _ string) sio.Result {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if len(args) < 3 || args[0] != "-C" || !strings.HasPrefix(args[1], copyDir+"/tools/") {
+	if len(args) < 3 || args[0] != "-C" || !strings.HasPrefix(args[1], copyDir()+"/tools/") {
 		return sio.Result{Exit: 2, Stderr: "fake go: unexpected " + strings.Join(args, " ")}
 	}
 	switch args[2] {
@@ -324,8 +330,8 @@ func TestCacheInsideInstallation(t *testing.T) {
 	}
 	for _, b := range r.builds {
 		dir, file := path.Split(b)
-		if !strings.HasPrefix(dir, copyDir+"/.build/tools/demo/") || file != "demo" || strings.Count(dir, "/") != 7 {
-			t.Errorf("built to %q; want %s/.build/tools/demo/<key>/demo", b, copyDir)
+		if !strings.HasPrefix(dir, copyDir()+"/.build/tools/demo/") || file != "demo" || strings.Count(dir, "/") != 7 {
+			t.Errorf("built to %q; want %s/.build/tools/demo/<key>/demo", b, copyDir())
 		}
 	}
 }
