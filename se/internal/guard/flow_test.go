@@ -75,9 +75,17 @@ func TestGuardFlow(t *testing.T) {
 	if a := Guard(t, tree, sio.Event{Kind: "pre-tool", Name: "mcp__github__merge_pull_request", Cwd: "/w/proj", Args: `{"pullNumber": 12}`}); a.Kind != cli.Refusal {
 		t.Errorf("the merge tool of GitHub: %+v", a)
 	}
+	// Each harness names the server of GitHub as it likes: a cloud session of claude.ai gives it a UUID.
+	for _, server := range servers {
+		if a := Guard(t, tree, sio.Event{Kind: "pre-tool", Name: "mcp__" + server + "__merge_pull_request", Cwd: "/w/proj", Args: `{"pullNumber": 12}`}); a.Kind != cli.Refusal {
+			t.Errorf("the merge tool of the server %s: %+v", server, a)
+		}
+	}
 	// A setting of the person for the project holds, as for every rule (DEC-U6).
 	check("work", "git push origin HEAD:main", "warn", level("process", "git.flow-merge", "warn"))
 }
+
+var servers = []string{"b6be2f0a-1533-41f3-8991-00692028c4db", "plugin_github_github", "claude_ai_GitHub"}
 
 // A clone that holds the card's branch only does not know the default branch. The flow's rule then takes both names of it.
 func TestGuardFlowWithNoDefaultBranch(t *testing.T) {
