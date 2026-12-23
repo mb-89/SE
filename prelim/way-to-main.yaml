@@ -122,7 +122,7 @@ issues:
   - ch6/i2/verify65.py
   - tools/export_board.py
   place: 103
-  stack: S4
+  stack: S1
 - id: BD1.3
   issue: 2637
   title: Board views covered
@@ -340,7 +340,7 @@ issues:
   - se/internal/land/send.go
   - se/internal/private/send.go
   place: 100
-  stack: S1
+  stack: S2
 - id: CK5.7
   issue: 2904
   title: A one-file change reaches dev within 5 minutes
@@ -374,7 +374,7 @@ issues:
   applies: alone
   needs: []
   place: 14
-  stack: S2
+  stack: S3
 - id: CK6.1
   issue: 2542
   title: Language server
@@ -552,7 +552,7 @@ issues:
   - se/internal/io/clock/part/part_test.go
   - se/internal/testkit/hubkit/hubkit.go
   place: 59
-  stack: S3
+  stack: S4
 - id: IN1.6
   issue: 2622
   title: Project version and replay
@@ -620,7 +620,7 @@ issues:
   applies: alone
   needs: []
   place: 58
-  stack: S11
+  stack: S12
 - id: LN2.4
   issue: 2614
   title: Bless and build
@@ -958,7 +958,7 @@ issues:
   applies: alone
   needs: []
   place: 12
-  stack: S6
+  stack: S5
 - id: PG2.2
   issue: 2559
   title: Returned form checked
@@ -1005,7 +1005,7 @@ issues:
   - se/internal/pages/forms/widgets/widgets.go
   - se/internal/pages/forms/widgets/widgets_test.go
   place: 105
-  stack: S5
+  stack: S6
 - id: PG2.3
   issue: 2560
   title: Template form page
@@ -1260,7 +1260,7 @@ issues:
   conflicts:
   - ch6/i2/contracts.md
   place: 106
-  stack: S5
+  stack: S6
 - id: PG15
   issue: 2575
   title: Documentation pages
@@ -1432,7 +1432,7 @@ issues:
   applies: alone
   needs: []
   place: 55
-  stack: S11
+  stack: S12
 - id: PS3.8
   issue: 2730
   title: Port the old guard to the sentinel and remove pre.sh
@@ -1476,7 +1476,7 @@ issues:
   - PS3.4
   - WQ4.4
   place: 79
-  stack: S11
+  stack: S12
 - id: PS5.1
   issue: 2515
   title: Gate steps
@@ -1859,7 +1859,7 @@ issues:
   applies: alone
   needs: []
   place: 30
-  stack: S10
+  stack: S9
 - id: TL2.2
   issue: 2627
   title: Call microphone
@@ -1892,7 +1892,7 @@ issues:
   needs:
   - TL2.1
   place: 71
-  stack: S10
+  stack: S9
 - id: TL2.3
   issue: 2628
   title: Control and work-in
@@ -1926,7 +1926,7 @@ issues:
   - TL2.1
   - TL2.2
   place: 78
-  stack: S10
+  stack: S9
 - id: TPL1
   issue: 2718
   title: Every template written
@@ -2079,7 +2079,7 @@ issues:
   needs:
   - PG2.1
   place: 73
-  stack: S6
+  stack: S5
 - id: TPL1.34
   issue: 2712
   title: Gate preparation template
@@ -2164,7 +2164,7 @@ issues:
   needs:
   - LN1.5
   place: 75
-  stack: S11
+  stack: S12
 - id: WQ7.2
   issue: 2601
   title: Green points
@@ -2492,7 +2492,7 @@ issues:
   - '2990'
   - '2993'
   place: 92
-  stack: S12
+  stack: S11
 - id: '2368'
   issue: 2368
   title: refuse-unplanned-toolchain
@@ -2783,7 +2783,7 @@ issues:
   - '2993'
   at_most: true
   place: 91
-  stack: S12
+  stack: S11
 - id: '2985'
   issue: 2985
   title: Every process step goes through an issue
@@ -2902,7 +2902,7 @@ issues:
   applies: alone
   needs: []
   place: 35
-  stack: S12
+  stack: S11
 - id: '2991'
   issue: 2991
   title: Remove the request that nobody answers
@@ -2996,7 +2996,7 @@ issues:
   applies: alone
   needs: []
   place: 47
-  stack: S12
+  stack: S11
 - id: '2994'
   issue: 2994
   title: The version number stands in one place, and a push raises it
@@ -3147,7 +3147,7 @@ issues:
   needs:
   - CK5.8
   place: 70
-  stack: S2
+  stack: S3
 - id: live-settings
   title: A running SE and a new one take the same size of the process
   sees: process.size at a wrong place in se.yaml has no effect anywhere, as SE's warning says; a size that a person sets takes effect at once,
@@ -3197,7 +3197,7 @@ issues:
   - se/internal/state/handover_test.go
   - se/internal/work/module.yaml
   place: 104
-  stack: S4
+  stack: S1
 - id: block-lists
   title: What a module does, no agent does by hand
   sees: while SE can do an act, an agent that does it by hand is refused, and the refusal names the command of SE.
@@ -3420,7 +3420,7 @@ issues:
   conflicts:
   - se/internal/land/release.go
   place: 101
-  stack: S1
+  stack: S2
 - id: cd-guard
   title: A cd that fails frees no command after it
   takes:
@@ -3458,7 +3458,7 @@ issues:
   - 'HUB1.8: se/internal/io/clock/part/part_test.go'
   - 'HUB1.8: se/internal/testkit/hubkit/hubkit.go'
   place: 74
-  stack: S3
+  stack: S4
 - id: flow-47
   repo: mb-89/se-flow
   title: Rows of a table on one line
@@ -3487,7 +3487,7 @@ issues:
   conflicts:
   - src/acts.js
   place: 94
-  stack: S9
+  stack: S10
 - id: flow-51
   repo: mb-89/se-flow
   title: A step of the process stands before its result
@@ -3684,7 +3684,7 @@ issues:
   - src/acts.js
   - src/commands/new.js
   place: 93
-  stack: S9
+  stack: S10
 - id: flow-1820
   repo: mb-89/se-flow
   issue: 1820
@@ -3777,7 +3777,7 @@ issues:
   conflicts:
   - test/page/run.cjs
   place: 95
-  stack: S9
+  stack: S10
 - id: flow-WQ5.2
   repo: mb-89/se-flow
   issue: 2593
@@ -4114,23 +4114,23 @@ since:
     - mechanism
 stacks:
   S1:
-  - CK5.6
-  - stories
-  S2:
-  - CK5.8
-  - S3.r3
-  S3:
-  - HUB1.8
-  - hub-rig
-  S4:
   - BD1.2
   - review-1
+  S2:
+  - CK5.6
+  - stories
+  S3:
+  - CK5.8
+  - S3.r3
+  S4:
+  - HUB1.8
+  - hub-rig
   S5:
-  - PG2.2
-  - PG12
-  S6:
   - PG2.1
   - TPL1
+  S6:
+  - PG2.2
+  - PG12
   S7:
   - flow-52
   - flow-1820
@@ -4139,23 +4139,23 @@ stacks:
   - MOD1.15
   - MOD2
   S9:
-  - flow-1817
-  - flow-47
-  - flow-T97
-  S10:
   - TL2.1
   - TL2.2
   - TL2.3
+  S10:
+  - flow-1817
+  - flow-47
+  - flow-T97
   S11:
-  - PS3.4
-  - LN1.5
-  - WQ4.4
-  - PS3.8
-  S12:
   - '2990'
   - '2993'
   - '2979'
   - '2359'
+  S12:
+  - PS3.4
+  - LN1.5
+  - WQ4.4
+  - PS3.8
   S13:
   - PS5.1
   - PS5.2

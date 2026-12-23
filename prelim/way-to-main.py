@@ -460,7 +460,7 @@ def order(d):
                 both = group[n] | group[i]
                 for x in both:
                     group[x] = both
-    stacks = sorted({tuple(sorted(g, key=lambda x: done.index(x) if x in done else 999)) for g in group.values() if len(g) > 1}, key=len)
+    stacks = sorted({tuple(sorted(g, key=lambda x: done.index(x) if x in done else 999)) for g in group.values() if len(g) > 1}, key=lambda g: (len(g), g))
     for n, i in enumerate(done, 1):
         es[i]['place'] = n
     d['stacks'] = {f'S{n}': list(g) for n, g in enumerate(stacks, 1)}
