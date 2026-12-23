@@ -585,5 +585,126 @@
   },
   "status": "ready",
   "note": "How far the work is depends on the agent; the three commands answer with no agent."
+ },
+ {
+  "id": "S3.u10.e1",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "shell: se 1.1 # expect: with the vision written: refused, step 1.1 waits for your yes; no commit",
+  "serves": [
+   "S3.r10"
+  ],
+  "level": "system",
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: \"1.1\": #Step & {name: \"Vision\", tags: \"chapter-1\": true, owns: [\"ch1/vision/\"]}\n"
+    }
+   },
+   {
+    "commit": "the process"
+   },
+   {
+    "file": {
+     "path": "ch1/vision/v.md",
+     "text": "# Vision\n\nA rig that tests the brakes of a train.\n"
+    }
+   },
+   {
+    "env": {
+     "SE_CHAT": "c1"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se 1.1"
+  },
+  "want": {
+   "exit": 2,
+   "stderr_contains": [
+    "step 1.1 waits for the yes of the person",
+    "--decided"
+   ],
+   "branch_log": {
+    "work": [
+     "the process"
+    ]
+   }
+  },
+  "status": "ready",
+  "reqs": [
+   "F8"
+  ]
+ },
+ {
+  "id": "S3.u10.e2",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "shell: se 1.1 --decided \"the vision\" --yes \"good, take it\" # expect: ends step 1.1, and keeps your words with the time and the session",
+  "serves": [
+   "S3.r10"
+  ],
+  "level": "system",
+  "kind": "cli",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: \"1.1\": #Step & {name: \"Vision\", tags: \"chapter-1\": true, owns: [\"ch1/vision/\"]}\n"
+    }
+   },
+   {
+    "commit": "the process"
+   },
+   {
+    "file": {
+     "path": "ch1/vision/v.md",
+     "text": "# Vision\n\nA rig that tests the brakes of a train.\n"
+    }
+   },
+   {
+    "env": {
+     "SE_CHAT": "c1"
+    }
+   }
+  ],
+  "run": {
+   "cmd": "se 1.1 --decided \"the vision\" --yes \"good, take it\""
+  },
+  "want": {
+   "exit": 0,
+   "stdout_contains": [
+    "committed",
+    "step 1.1"
+   ],
+   "commit_files": {
+    "HEAD": {
+     "ch1/vision/v.md": true,
+     "docs/gates/decided-1.1.md": true
+    }
+   },
+   "files": {
+    "docs/gates/decided-1.1.md": [
+     "| the vision | good, take it |",
+     "session:"
+    ]
+   }
+  },
+  "status": "ready",
+  "reqs": [
+   "F8"
+  ]
  }
 ]

@@ -4691,6 +4691,9 @@
       - kind: parameter
         text: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
         topic: process.size
+      - kind: parameter
+        text: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the agent asks only at a gate and at a real choice
+        topic: process.with-person
       - kind: guard
         text: A force push is refused so that no worker loses another's work.
         topic: guard.git.force-push
@@ -4903,6 +4906,9 @@
       - help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
         key: process.size
         schema: '*"small" | "full"'
+      - help: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the agent asks only at a gate and at a real choice
+        key: process.with-person
+        schema: '*4 | (int & >=0 & <=7)'
     ports:
       checks:
         name:
@@ -5154,7 +5160,7 @@
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     short: prc
     title: Process steps
-  hash: 70c1110e236e
+  hash: 8fca48dfcdf0
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
