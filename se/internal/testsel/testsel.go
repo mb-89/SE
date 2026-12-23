@@ -306,7 +306,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 const OverTimeRemedy = "run them again when the machine is less busy; GOFLAGS=-timeout=60m gives them more time, and a test that hangs needs a fix"
 
 // Usage names the forms of se test.
-const Usage = "se test, se test --all, se test <test, file or folder>..., se test --update <golden test>..., " +
+const Usage = "se test, se test --all, se test <test, file or folder>..., each also with --dry-run, se test --update <golden test>..., " +
 	"or se test --mutate [<file, folder or file::Func>...]"
 
 // listed is the number of passed tests up to which se test names each.
@@ -320,9 +320,9 @@ const listed = 50
 // Each test that ran reports to E6 (C05, F27): a failed test is the error finding chk-034; a pass closes it, and chk-003 of a
 // test that had none since a change; a test with two results on the same inputs is the note chk-004. The exit
 // code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
-// in place of that: which of them no test sees (mutaterun.go).
+// in place of that: which of them no test sees (mutaterun.go). --dry-run names the tests that would run, and runs none (preview.go).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
-	ask, update, mutate := AskAll(), false, false
+	ask, update, mutate, dry := AskAll(), false, false, false
 	for _, a := range args {
 		switch {
 		case a == "--all":
@@ -331,11 +331,16 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			update = true
 		case a == "--mutate":
 			mutate = true
+		case a == "--dry-run":
+			dry = true
 		case strings.HasPrefix(a, "-"):
 			return cli.Refuse(errid.CliUsage, "unknown option "+a, Usage)
 		default:
 			ask = Ask{Names: append(ask.Names, strings.ReplaceAll(a, `\`, "/"))} // a Windows shell completes a path with backslashes
 		}
+	}
+	if dry && (update || mutate) {
+		return cli.Refuse(errid.CliUsage, "--dry-run runs nothing, so it does not go with --update or --mutate", Usage)
 	}
 	if update && len(ask.Names) == 0 {
 		return cli.Refuse(errid.CliUsage, "--update with no test named", "se test --update <golden test>...")
@@ -346,6 +351,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			return cli.Refuse(errid.TestselNoCommit, "the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
 		}
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se test in a Git repository with a commit")
+	}
+	if dry {
+		return preview(x, ask, changed)
 	}
 	if mutate {
 		return mutateAnswer(x, ask, update, changed, progress)
@@ -404,6 +412,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	lines = append(lines, o.ranNothing(x, ask, changed)+head+" ("+scope+")"+Line(o)+o.stillPassed())
 	lines = append(lines, testLines(o)...)
+	lines = append(lines, slowLine(o)...)
 	lines = append(lines, leftLines(o.Left)...)
 	if left := o.suiteLeft(); left != "" {
 		lines = append(lines, left)
