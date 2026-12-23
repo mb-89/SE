@@ -236,9 +236,14 @@ func TestRealAnActAboveProjects(t *testing.T) {
 	}
 	const names, off = "proj, rig, theirs", "se config set guard.git.force-push off --project --reason "
 	r.post(folder, "PreToolUse", "Bash", map[string]any{"command": "cd other && ls"}) // the rig worked in proj; other is no project
-	for what, got := range map[string]string{"se next": bash("se next"), "the tool se_next": tool(), off: bash(off + "proj")} {
-		if !strings.Contains(got, names) {
-			t.Errorf("%s with no project known: %s; want the choices", what, got)
+	for what, got := range map[string]string{"se next": bash("se next"), "the tool se_next": tool()} {
+		if !strings.Contains(got, "se-flow manages these checkouts in this folder: theirs") {
+			t.Errorf("%s with no project known: %s; want the word of the flow", what, got)
+		}
+	}
+	for _, line := range []string{off + "proj", "se note a gap"} {
+		if got := bash(line); !strings.Contains(got, names) {
+			t.Errorf("%s with no project known: %s; want the choices", line, got)
 		}
 	}
 	bash("cd rig && ls")
