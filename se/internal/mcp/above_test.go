@@ -56,7 +56,7 @@ func TestAToolAboveProjects(t *testing.T) {
 		}
 	}
 	s.Project = nil // in a project, as before
-	s.Stands = "ant"
+	s.Stands, s.Hub = "ant", h.Hub()
 	h.Script(hubkit.Call{Name: "notes/add", Reply: reply})
 	got, _ = serve(t, s, call(6, "se_note", map[string]any{"text": "x", "project": "ant"}), call(7, "se_note", map[string]any{"text": "x", "project": "bee"}))
 	if got[0].Result.IsError || !got[1].Result.IsError {

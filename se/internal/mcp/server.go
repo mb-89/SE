@@ -72,7 +72,7 @@ func (s Server) above(t resolve.Tool, given map[string]any) (Server, map[string]
 		return s, given, "", nil
 	}
 	name, _ := given[projectKey].(string)
-	if s.Project == nil && name != s.Stands {
+	if s.Project == nil && (name == "" || name != s.Stands) {
 		return s, given, "", nil // Args refuses the word
 	}
 	given = maps.Clone(given)
