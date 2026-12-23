@@ -747,7 +747,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "records a note with its source in the notes store and returns at once"
-	assume: args: close({text: #Text})
+	assume: args: close({text: #Text, path?: #Text}) // path: the file that the note is on, such as the document of a review
 	guarantee: #Answer
 }
 

@@ -781,7 +781,7 @@ const (
 	TestFlaky known = "chk-004"
 	// TestMissing: A test names each contract use and each error of the project, so that no promise is untested.
 	TestMissing known = "chk-035"
-	// TestNotRun: A check needed test results, and the tests did not run. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it.
+	// TestNotRun: A check needed test results, and the tests did not run. A test that measures says here, as an information, what it lacks on this machine; no release waits for that one. The finding closes when the test ran and measured.
 	TestNotRun known = "chk-042"
 	// TestOs: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects.
 	TestOs known = "chk-044"

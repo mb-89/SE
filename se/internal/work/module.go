@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -447,6 +448,14 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	}
 	if a.Foreign == "" {
 		a.Due = m.due()
+		v, _ := m.Port.Read("notes/open") // while nobody knows the notes, none is named
+		var open []*msg.Note
+		for _, x := range v.Messages {
+			if n, ok := x.(*msg.Note); ok {
+				open = append(open, n)
+			}
+		}
+		a.Comments = api.CommentsWait(open)
 	}
 	a.Need = m.need()
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil

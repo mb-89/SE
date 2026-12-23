@@ -90,7 +90,7 @@ const echoList = "  echo: {version: \"^1.0\"}\n"
 // F11.j: the entry of the record comes from the folder: its program with the words of run:, the requests of its module.yaml,
 // its needs, and a version of its content. The list shows the folder.
 func TestEntryFromTheFolder(t *testing.T) {
-	p := editableWorld(t, echoList+"  tool: {version: \"^1.0\"}\n")
+	p := editableWorld(t, echoList+"  tool: {version: \"^1.0\"}\n  page: {source: tools/page.html, version: 1.0.0, sha256: ab}\n") // a tool file is no missing component
 	p.write("/h/echo/se.yaml", "components:\n  tool: {version: \"^1.0\"}\n  lint: {version: \"^1.0\", dev: true}\nrunme:\n  need: go\n  run: $here/.build/echo serve $here/data\n")
 	a := p.done("install", "--editable", "../h/echo")
 	r := p.record()
@@ -102,7 +102,7 @@ func TestEntryFromTheFolder(t *testing.T) {
 		!slices.Equal(c.Names, []string{"echo/ask"}) || !slices.Equal(c.Dependencies, []string{"tool"}) || !strings.HasPrefix(c.Version, "editable+") || len(c.Version) != len("editable+")+8 {
 		t.Errorf("the entry: %+v", c)
 	}
-	if !warned(a, "tool is missing", "this project and echo needs it", "--editable") {
+	if !warned(a, "tool is missing", "this project and echo needs it", "--editable") || warned(a, "page is missing") {
 		t.Errorf("what is missing is not named with both: %+v", a.Warnings)
 	}
 	if a := p.done("list"); !strings.Contains(a.Result, "echo editable, from ../h/echo ("+c.Version+")") {
