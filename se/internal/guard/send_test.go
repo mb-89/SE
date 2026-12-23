@@ -201,7 +201,7 @@ func TestCommitAndPushInOneLine(t *testing.T) {
 	refusedSend(t, "a variable", call(t, x, `git push "$REMOTE" work`), "with no variable")
 	refusedSend(t, "a folder", call(t, x, `cd "$(mktemp -d)" && git push origin work`), "git -C")
 	refusedSend(t, "an address of the call", call(t, x, "git -c remote.origin.pushurl=https://github.com/o/r push origin work"), "no setting of an address")
-	commit(t, tree, g, "big.md", strings.Repeat("a line of text\n", 80000), "big")
+	commit(t, tree, g, "big.md", strings.Repeat(strings.Repeat("a line of text ", 100)+"\n", 800), "big")
 	refusedSend(t, "a big push", call(t, x, "git push origin work"), "more than 1 MB", "se push")
 
 	x, _, _ = sending(t, "/w/far.git", false)

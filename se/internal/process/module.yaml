@@ -308,6 +308,7 @@ ports:
   items: {port: in item, name: items/changed}
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
+  states: {port: in state, name: work/state}
   guard: {port: answer action verdict, name: guard/check}
   new: {port: answer request answer, name: project/new}
   collect: {port: call request answer, name: notes/collect}

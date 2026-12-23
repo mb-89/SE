@@ -11,7 +11,6 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/sedoc"
-	"se/internal/templates"
 	"se/std"
 )
 
@@ -64,14 +63,17 @@ func requirements(t *testing.T) (items map[string]map[string]any, ids map[string
 //
 // Serves: F31.a, F44.c, F44.d
 func TestTheRequirementsAreItems(t *testing.T) {
-	set, _ := templates.Load(templates.Default())
-	tmpl := set.Get("requirement")
+	docs := &sedoc.Service{Std: std.FS}
+	tmpl, err := docs.ItemTemplate("requirement")
+	if err != nil {
+		t.Fatal(err)
+	}
 	items, _ := requirements(t)
 	for name, m := range items {
 		if m["template"] != "requirement" {
 			t.Errorf("requirements/%s.md: template %v", name, m["template"])
 		}
-		for _, p := range templates.Check(tmpl, templates.ItemOf(tmpl, m, "")) {
+		for _, p := range docs.CheckItem(tmpl, m, "") {
 			t.Errorf("requirements/%s.md: %+v", name, p)
 		}
 	}
