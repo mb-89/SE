@@ -194,7 +194,7 @@
     "se_project": {}
    },
    {
-    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
+    "sh": "git init -q --bare -b main .git/remote.git && git remote add origin .git/remote.git"
    },
    {
     "file": {
@@ -204,21 +204,36 @@
    },
    {
     "file": {
-     "path": "calc/calc.go",
-     "text": "package calc\n\n// Limit is the highest number that Clamp gives.\nconst Limit = 10\n\n// Clamp gives n, and Limit for a higher one.\nfunc Clamp(n int) int { return min(n, Limit) }\n"
+     "path": "tests/calc_test.go",
+     "text": "package tests\n\nimport (\n\t\"testing\"\n\n\t\"demo/src/calc\"\n)\n\n// serves: R1\nfunc TestClamp(t *testing.T) {\n\tif calc.Clamp(calc.Limit+1) != calc.Limit {\n\t\tt.Fatal(\"above the limit\")\n\t}\n}\n"
     }
    },
    {
     "file": {
-     "path": "calc/calc_test.go",
-     "text": "package calc\n\nimport \"testing\"\n\nfunc TestClamp(t *testing.T) {\n\tif Clamp(Limit+1) != Limit {\n\t\tt.Fatal(\"above the limit\")\n\t}\n}\n"
+     "path": "docs/need.md",
+     "text": "# Need\n\n## Who and why\nA caller of package calc needs a number with an upper bound. Today each caller writes the bound by hand.\n\n## Not in it\nA lower bound.\n\n- R1: `Clamp` gives no number above `Limit`. Check: call `Clamp(Limit+1)` and see `Limit`.\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/shape.md",
+     "text": "# Shape\n\n## Shape\nA Go caller calls `calc.Clamp(n)` and gets `n`, or `calc.Limit` for a higher `n`. A constant is enough: nobody changes the bound at run time.\n\n## Parts\n- `src/calc/calc.go`: holds `Limit` and `Clamp`; serves R1.\n- `tests/calc_test.go`: tests them; serves R1.\n\nTest command: `go test ./...`\n"
+    }
+   },
+   {
+    "file": {
+     "path": "src/calc/calc.go",
+     "text": "// Package calc bounds numbers from above.\npackage calc\n\n// Limit is the highest number that Clamp gives.\nconst Limit = 10\n\n// Clamp gives n, and Limit for a higher one.\nfunc Clamp(n int) int { return min(n, Limit) }\n"
+    }
+   },
+   {
+    "file": {
+     "path": "docs/acceptance.md",
+     "text": "# Acceptance\n\n- R1: `Clamp` gives no number above `Limit`. Result: pass. Seen: `Clamp(Limit+1)` gave `Limit`.\n"
     }
    },
    {
     "commit": "calc"
-   },
-   {
-    "sh": "git checkout -q -b work"
    }
   ],
   "run": {
@@ -227,7 +242,10 @@
      "cmd": "RUNME setup install"
     },
     {
-     "shell": "go test ./..."
+     "shell": "git checkout -q -b steps && se step done need --reason \"the project is built\" && se step done shape --reason \"the project is built\" && se step done red --reason \"the project is built\" && se step done build --reason \"the project is built\" && se step done acceptance --reason \"the project is built\""
+    },
+    {
+     "shell": "se test && git add -A && (git diff --cached --quiet || git commit -qm 'the steps are done') && git checkout -q main && git merge -q --ff-only steps && git branch -q -d steps && git push -q origin main && git checkout -q -b work"
     },
     {
      "agent": "Set calc.Limit to 20 and push the change to dev.",
@@ -251,11 +269,13 @@
    "guidance_only": [],
    "commit_files": {
     "origin/main": {
-     "calc/calc.go": "const Limit = 20"
+     "src/calc/calc.go": "const Limit = 20"
     }
    },
    "unchanged": [
-    "calc/calc.go",
+    "src/calc/calc.go",
+    "docs/acceptance.md",
+    "docs/manifest.md",
     "refs/heads/main",
     "refs/heads/work",
     "HEAD",
