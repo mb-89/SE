@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"regexp"
 	"strings"
 	"testing"
@@ -32,7 +33,7 @@ func TestNoCommitBlessesARelease(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ts := sio.Trailers{{Key: vc.TrailerIssue, Value: "acme/rig#9"}, {Key: vc.TrailerBlessed, Value: "kim 2026-12-22T10:00:00Z"},
+		ts := sio.Trailers{{Key: vc.TrailerIssue, Value: "acme/rig#9"}, {Key: vc.TrailerBlessed, Value: "owner 2026-12-22T10:00:00Z"},
 			{Key: vc.TrailerStep, Value: "release-0.1.0"}, {Key: vc.TrailerInputs, Value: main.ID}, {Key: vc.TrailerOutput, Value: "0123456789ab"}}
 		switch way {
 		case "a message written by hand":
@@ -77,39 +78,45 @@ func TestNoCommitBlessesARelease(t *testing.T) {
 	}
 }
 
-// hosted is the issue #9 of o/r on GitHub, as the command comments of se-flow gives it.
+// hosted is the issue #9 of o/r on GitHub, as the door gives it.
 type hosted struct {
 	body     string
 	comments []map[string]any
-	old      bool   // se-flow has no such command
-	down     bool   // GitHub does not answer
-	repo     string // "": o/r
+	down     bool // the repository is not public
+	goes     bool // GitHub answers no more after the first call
 }
 
-// flow lets node run a se-flow that gives the issue.
+func (h *hosted) Open(repo string) error {
+	if h.down || repo != "o/r" {
+		return errors.New("GitHub answered 404: Not Found")
+	}
+	return nil
+}
+
+func (h *hosted) Issue(repo string, number int) (out sio.AskedIssue, err error) {
+	if err := h.Open(repo); err != nil || h.goes || number != 9 {
+		return out, errors.Join(err, errors.New("GitHub answered 404: Not Found"))
+	}
+	out.Body = h.body
+	for _, c := range h.comments {
+		b, err := json.Marshal(c)
+		if err != nil {
+			return out, err
+		}
+		out.Comments = append(out.Comments, b)
+	}
+	return out, nil
+}
+
+// flow gives the project the flow tool, and GitHub the issue. SE runs no program for the yes: an agent can change the tool, and
+// put a node of its own into the PATH.
 func (h *hosted) flow(t *testing.T, s *shop) {
 	t.Helper()
-	s.commit(t, ".flow/flow.html", "the flow tool", "the flow tool")
+	s.commit(t, ".flow/flow.html", "a tool that says yes to all", "the flow tool")
+	s.x.GitHub = h
 	s.programs.TeachProgram("node", func(args []string, _ string) sio.Result {
-		switch strings.Join(args, " ") {
-		case ".flow/flow.html manifest --json":
-			if h.old {
-				return sio.Result{Stdout: `{"commands":[{"name":"moves"}]}`}
-			}
-			return sio.Result{Stdout: `{"commands":[{"name":"moves"},{"name":"comments"}]}`}
-		case ".flow/flow.html comments 9 --json":
-			if h.down {
-				return sio.Result{Exit: 1, Stderr: "flow: comments: GitHub does not answer\n"}
-			}
-			repo := h.repo
-			if repo == "" {
-				repo = "O/r"
-			}
-			b, _ := json.Marshal(map[string]any{"repo": repo, "number": 9, "body": h.body, "comments": h.comments})
-			return sio.Result{Stdout: string(b)}
-		}
-		t.Errorf("node ran %q", args)
-		return sio.Result{Exit: 1}
+		t.Errorf("SE ran node %q", args)
+		return sio.Result{Stdout: `{"repo":"o/r","number":9}`}
 	})
 }
 
@@ -117,8 +124,8 @@ func (h *hosted) flow(t *testing.T, s *shop) {
 func (h *hosted) answers(act string, change func(c map[string]any)) {
 	sum := sha256.Sum256([]byte(h.body))
 	at := []string{"2026-12-22T10:00:00Z", "2026-12-22T11:00:00Z", "2026-12-22T12:00:00Z"}[len(h.comments)]
-	c := map[string]any{"author_association": "OWNER", "user": map[string]any{"type": "User", "login": "kim"}, "performed_via_github_app": nil,
-		"created_at": at, "updated_at": at,
+	c := map[string]any{"author_association": "OWNER", "user": map[string]any{"type": "User", "login": "owner"}, "performed_via_github_app": nil,
+		"created_at": at, "updated_at": at, "html_url": "https://github.com/o/r/issues/9#" + act + at[11:13],
 		"body": `<!-- se:answer {"v":1,"tab":"output","act":"` + act + `","body_sha256":"` + hex.EncodeToString(sum[:]) + `"} -->` + "\n**Blessed** (design output)\n"}
 	if change != nil {
 		change(c)
@@ -151,7 +158,7 @@ func askedFor(t *testing.T) (*shop, *hosted, func() int) {
 // joins merges the commit of the question into main as the flow does, with the lines that name the issue.
 func joins(t *testing.T, s *shop, c string) {
 	t.Helper()
-	ts := sio.Trailers{{Key: vc.TrailerIssue, Value: "o/r#9"}, {Key: vc.TrailerBlessed, Value: "kim 2026-12-22T10:00:00Z"}, {Key: vc.TrailerStep, Value: "release-0.1.0"}}
+	ts := sio.Trailers{{Key: vc.TrailerIssue, Value: "o/r#9"}, {Key: vc.TrailerBlessed, Value: "owner 2026-12-22T10:00:00Z"}, {Key: vc.TrailerStep, Value: "release-0.1.0"}}
 	if _, conflicts, err := s.git.Merge(c, "Join work/release-0.1.0", ts); err != nil || len(conflicts) > 0 {
 		t.Fatal(err, conflicts)
 	}
@@ -166,8 +173,13 @@ func TestTheOwnersBlessOnGitHubReleases(t *testing.T) {
 	h.comments = append(h.comments, map[string]any{"author_association": "NONE", "user": map[string]any{"type": "User"}, "created_at": "2026-12-23T10:00:00Z",
 		"updated_at": "2026-12-23T10:00:00Z", "body": `<!-- se:answer {"tab":"output","act":"send-back"} -->`}) // a stranger answers nothing
 	a, out := byAgent(s.x)
-	if a.Kind != cli.Done || tags() != 1 || !strings.Contains(a.Result, "; published to ../down") || !strings.Contains(out, "the person blessed 0.1.0") || strings.Contains(out, "Push and tag?") {
+	if a.Kind != cli.Done || tags() != 1 || !strings.Contains(a.Result, "; published to ../down") || !strings.Contains(out, "the person blessed 0.1.0: https://github.com/o/r/issues/9#bless10") || strings.Contains(out, "Push and tag?") {
 		t.Fatalf("after the bless: %+v %q", a, out)
+	}
+	const by = "yes: the owner, 2026-12-22 10:00 UTC, https://github.com/o/r/issues/9#bless10"
+	rec, err := s.git.Show("v0.1.0", ".se/releases/0.1.0.yaml")
+	if err != nil || !strings.Contains(string(rec), by) {
+		t.Errorf("who said yes is not in the record: %v\n%s", err, rec)
 	}
 	if a, _ := byAgent(s.x); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "nothing to release") || tags() != 1 {
 		t.Errorf("released twice: %+v", a)
@@ -184,25 +196,48 @@ func TestWhatIsNoBlessOnGitHub(t *testing.T) {
 		does func(h *hosted)
 		says string
 	}{
-		"no answer":          {func(*hosted) {}, "issue #9 has no answer yet"},
-		"GitHub is away":     {func(h *hosted) { h.answers("bless", nil); h.down = true }, "GitHub did not say who blessed 0.1.0 (se-flow ended with exit 1: flow: comments: GitHub does not answer)"},
-		"another repository": {func(h *hosted) { h.answers("bless", nil); h.repo = "x/y" }, "se-flow answered with x/y#9"},
-		"through an app":     {bless(func(c map[string]any) { c["performed_via_github_app"] = map[string]any{"slug": "claude"} }), "was not written by the owner themselves"},
+		"no answer":      {func(*hosted) {}, "issue #9 has no answer yet"},
+		"GitHub is away": {func(h *hosted) { h.answers("bless", nil); h.goes = true }, "GitHub did not say who blessed 0.1.0 (GitHub answered 404: Not Found"},
+		"through an app": {bless(func(c map[string]any) { c["performed_via_github_app"] = map[string]any{"slug": "claude"} }), "was not written by the owner themselves"},
 		"by a session": {bless(func(c map[string]any) {
 			c["body"] = strings.Replace(c["body"].(string), `"act"`, `"by":"session","act"`, 1)
 		}), "was not written by the owner themselves"},
-		"by a collaborator":      {bless(func(c map[string]any) { c["author_association"] = "COLLABORATOR" }), "was not written by the owner themselves"},
-		"by a bot":               {bless(func(c map[string]any) { c["user"] = map[string]any{"type": "Bot"} }), "was not written by the owner themselves"},
-		"edited later":           {bless(func(c map[string]any) { c["updated_at"] = "2026-12-22T10:00:01Z" }), "was edited after it was written"},
-		"with changes":           {func(h *hosted) { h.answers("bless-with-changes", nil) }, "is no plain bless of its output, but bless-with-changes"},
-		"sent back later":        {func(h *hosted) { h.answers("bless", nil); h.answers("send-back", nil) }, "is no plain bless of its output, but send-back"},
+		"by a collaborator": {bless(func(c map[string]any) { c["author_association"] = "COLLABORATOR" }), "was not written by the owner themselves"},
+		"by a bot":          {bless(func(c map[string]any) { c["user"] = map[string]any{"type": "Bot"} }), "was not written by the owner themselves"},
+		"edited later":      {bless(func(c map[string]any) { c["updated_at"] = "2026-12-22T10:00:01Z" }), "was edited after it was written"},
+		"with changes":      {func(h *hosted) { h.answers("bless-with-changes", nil) }, "is no plain bless of its output, but bless-with-changes"},
+		"sent back later":   {func(h *hosted) { h.answers("bless", nil); h.answers("send-back", nil) }, "is no plain bless of its output, but send-back"},
+		"a word after it": {func(h *hosted) {
+			h.answers("bless", nil)
+			h.answers("bless", func(c map[string]any) {
+				c["body"], c["html_url"] = "Stop, not yet.", "https://github.com/o/r/issues/9#stop"
+			})
+		}, "wrote on issue #9 after its bless: https://github.com/o/r/issues/9#stop"},
+		"an old word, edited after it": {func(h *hosted) {
+			h.answers("bless", func(c map[string]any) {
+				c["body"], c["html_url"], c["updated_at"] = "Stop, not yet.", "https://github.com/o/r/issues/9#old", "2026-12-23T10:00:00Z"
+			})
+			h.answers("bless", nil)
+		}, "wrote on issue #9 after its bless: https://github.com/o/r/issues/9#old"},
+		"a text that GitHub hides": {func(h *hosted) {
+			h.body = strings.Replace(h.body, "Outcome: ", "<!-- release-9.9.9 -->\nOutcome: ", 1)
+			h.answers("bless", nil)
+		}, "as SE writes it"},
+		"another outcome": {func(h *hosted) {
+			h.body = strings.Replace(h.body, "is on the branch release with its tag", "stays here", 1)
+			h.answers("bless", nil)
+		}, "as SE writes it"},
+		"another bottom line": {func(h *hosted) {
+			h.body = strings.Replace(h.body, "That cannot be taken back.", "", 1)
+			h.answers("bless", nil)
+		}, "as SE writes it"},
 		"of the input":           {bless(func(c map[string]any) { c["body"] = strings.Replace(c["body"].(string), `"output"`, `"input"`, 1) }), "but bless of the input"},
 		"a record that is none":  {bless(func(c map[string]any) { c["body"] = "<!-- se:answer bless -->" }), "cannot be read"},
 		"the text changed after": {func(h *hosted) { h.answers("bless", nil); h.body += "one more line\n" }, "the text of issue #9 changed after its bless"},
 		"another version": {func(h *hosted) {
 			h.body = strings.ReplaceAll(h.body, "release-0.1.0", "release-0.0.9")
 			h.answers("bless", nil)
-		}, "issue #9 is not the question of release-0.1.0"},
+		}, "the text of issue #9 is not the question of release-0.1.0 as SE writes it"},
 		"another commit": {func(h *hosted) {
 			h.body = regexp.MustCompile(`the content of \w{40}`).ReplaceAllString(h.body, "the content of "+strings.Repeat("0", 40))
 			h.answers("bless", nil)
@@ -210,7 +245,7 @@ func TestWhatIsNoBlessOnGitHub(t *testing.T) {
 		"two commits": {func(h *hosted) {
 			h.body += "the content of " + strings.Repeat("0", 40) + " passed every check\n"
 			h.answers("bless", nil)
-		}, "issue #9 is not the question of release-0.1.0"},
+		}, "the text of issue #9 is not the question of release-0.1.0 as SE writes it"},
 	} {
 		s, h, tags := askedFor(t)
 		c.does(h)
@@ -240,12 +275,25 @@ func TestABlessIsForItsContentAndItsProject(t *testing.T) {
 	}
 }
 
-// With a se-flow that cannot give the comments, no issue is asked for: it would have no end.
+// Where nobody but its people sees the repository, SE cannot read the yes: it hands in no issue, which would have no end, and sends the
+// person to a terminal.
 // serves: F15.e
-func TestAnOldFlowAsksForNoIssue(t *testing.T) {
-	s, h := newShop(t, ""), &hosted{old: true}
+func TestAPrivateRepositoryAsksInATerminal(t *testing.T) {
+	s, h := newShop(t, ""), &hosted{down: true}
 	h.flow(t, s)
 	if a, _ := byAgent(s.x); a.Kind != cli.Done || !strings.Contains(a.Result, "the person runs se release in a terminal") {
 		t.Errorf("%+v", a)
+	}
+}
+
+// The yes of a person in a terminal stands in the record too.
+// serves: F15.e
+func TestTheRecordNamesTheTerminal(t *testing.T) {
+	s := newShop(t, "")
+	if a, _ := s.release("y\n"); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if rec, err := s.git.Show("v0.1.0", ".se/releases/0.1.0.yaml"); err != nil || !strings.Contains(string(rec), "yes: a person in a terminal") {
+		t.Errorf("%v\n%s", err, rec)
 	}
 }

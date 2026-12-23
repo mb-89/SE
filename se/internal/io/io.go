@@ -625,11 +625,28 @@ type IO struct {
 	// the tool cache .build/tools/. "" and nil where the caller hands none.
 	Copy      string
 	CopyFiles Files
+	// GitHub reads the issue that holds a yes of the person (a release); nil where the caller hands none.
+	GitHub Asker
 	// Hub is the machine's hub (HUB1.2): each element instance opens its port on it. nil where the caller hands none.
 	Hub Hub
 	// Answers says whether something listens on a loopback port (the local door's port choice, AB1.5). nil: no
 	// port answers, as on a test machine.
 	Answers func(port int) bool
+}
+
+// Asker reads an issue as GitHub has it now, with no sign-in, no saved answer and no other program in between: what it gives is
+// what anybody sees there. A repository that is not public answers nothing.
+type Asker interface {
+	// Open gives nil where GitHub answers for the repository "owner/name".
+	Open(repo string) error
+	// Issue gives the issue with all its comments, oldest first.
+	Issue(repo string, number int) (AskedIssue, error)
+}
+
+// AskedIssue is such an issue: its text, and each comment as GitHub gives it (JSON).
+type AskedIssue struct {
+	Body     string
+	Comments []json.RawMessage
 }
 
 // Path gives a path as the call names it: a relative path is taken from the working folder Dir (C17, C29). Where Dir has a

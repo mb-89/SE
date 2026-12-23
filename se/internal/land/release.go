@@ -226,17 +226,18 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return stuck(branch, err, "se release")
 	}
 	out, places := declared(x, schema)
-	yes := false
+	by := ""         // who said yes, for the record: a release cannot be taken back
 	if t.In == nil { // an agent or a pipe: the yes is a person's. In a terminal they get the question.
-		if !asks(x) {
+		repo := repoOf(x, remote)
+		if !asks(x, repo) {
 			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
 			return a
 		}
-		no := (*cli.Answer)(nil)
-		if yes, no = confirmed(x, version, dev.ID); no != nil {
+		yes, no := confirmed(x, version, branch, dev.ID, repo)
+		if no != nil {
 			return *no
 		}
-		if !yes {
+		if yes == nil {
 			more := items
 			if out != nil { // the bless is the yes for the places too
 				more = append(slices.Clone(items), "after the tag, its files and pages go to: "+strings.Join(places, ", "))
@@ -245,7 +246,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			b.Warnings = append(a.Warnings, b.Warnings...)
 			return b
 		}
-		fmt.Fprintln(t.Out, "the person blessed "+version)
+		by = "the owner, " + yes.At.UTC().Format("2006-01-02 15:04") + " UTC, " + yes.URL
+		fmt.Fprintln(t.Out, "the person blessed "+version+": "+yes.URL)
 	}
 	if out != nil {
 		out.agent = t.In == nil
@@ -258,9 +260,16 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 		fmt.Fprintln(t.Out, out.line())
 	}
-	if !yes && !t.Confirm("Push and tag?") {
-		a.Result = "no push, no tag"
-		return a
+	if by == "" {
+		if !t.Confirm("Push and tag?") {
+			a.Result = "no push, no tag"
+			return a
+		}
+		by = "a person in a terminal"
+	}
+	items = append(items, "yes: "+by)
+	if p, rec, wrong = checkedRecord(version, branch, items); wrong != nil {
+		return *wrong
 	}
 	name := "v" + version
 	id := tip

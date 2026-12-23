@@ -9,34 +9,76 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/issues"
 	"se/internal/process"
 	"se/internal/vc"
 	"se/internal/work"
+	wstate "se/internal/work/state"
 )
 
 // Where the flow tool is, the person confirms a release as they bless every other work: on an issue (F15.e, F64). An agent
 // runs se release; the checks pass, and SE writes the text of the issue. After the bless, se release on the same content
 // releases with no other question. A person in a terminal gets the question there, always.
 //
-// The commits only name the issue. Whether the person said yes stands on GitHub, and SE asks there (work.AskIssue): an agent can
-// write each word of a commit.
+// The commits only name the issue. Whether the person said yes stands on GitHub, and SE reads it there (work.AskIssue): an agent
+// can write each word of a commit, and each file here.
 
-// aboutCommit is the commit whose content the issue of a release is about, in the text that ask writes.
+// question gives the lines of the issue on which the person decides, as SE writes them: which version, of which commit, and what the
+// yes does.
+func question(version, branch, dev string) vc.Ask {
+	step := vc.AskRelease + version
+	return vc.Ask{ID: step, Step: step, Name: "Release " + version, Event: "the release tree passed every check",
+		Outcome: version + " is on the branch " + branch + " with its tag, and everybody who updates gets it.",
+		Result:  "the content of " + dev + " passed every check and the release suite",
+		Check:   "`se release` ended with no open finding and no failed test",
+		Bottom: "bless this, and the next `se release` pushes and tags " + version + ". That cannot be taken back. A change of the content after this text brings a new question. " +
+			"Only your own press on the page of the flow counts, with your own sign-in to GitHub. A yes in the chat, or one that Claude writes for you, releases nothing.",
+	}
+}
+
+// aboutCommit is the commit whose content the issue of a release is about.
 var aboutCommit = regexp.MustCompile(`the content of ([0-9a-f]{40}|[0-9a-f]{64}) passed every check`)
 
-// confirmed says whether the owner blessed on GitHub the release of the version, for the content that the dev branch has at the
-// commit dev. The merge of the issue is a commit of its own, so the content counts and not the commit. no is why a named issue
-// is no yes; both empty: no issue is named, or the content is another one now, so the person is asked.
-func confirmed(x sio.IO, version, dev string) (yes bool, no *cli.Answer) {
-	refuse := func(id errid.ID, cause, remedy string) (bool, *cli.Answer) {
-		a := cli.Refuse(id, "no tag: "+cause, remedy)
-		return false, &a
+// questionOf gives the commit that the text of the issue asks about: the text has each line of the question, once and as SE writes it, and
+// nothing that GitHub hides from the reader. false for any other text.
+func questionOf(body, version, branch string) (string, bool) {
+	body = strings.ReplaceAll(body, "\r\n", "\n")
+	about := aboutCommit.FindAllStringSubmatch(body, -1)
+	if len(about) != 1 || strings.Contains(body, "<!--") {
+		return "", false
 	}
+	q := question(version, branch, about[0][1])
+	id, _, _ := strings.Cut(strings.TrimPrefix(body, "---\ntemplate: step\nid: "), "\n")
+	if q.ID = id; id != q.Step && !strings.HasPrefix(id, q.Step+".") {
+		return "", false
+	}
+	have := strings.Split(body, "\n")
+	for _, l := range strings.Split(q.Text(time.Time{}), "\n") {
+		if strings.HasPrefix(l, "| v1 |") || l == "" { // the day; the flow adds its own lines
+			continue
+		}
+		if !slices.Contains(have, l) {
+			return "", false
+		}
+	}
+	return about[0][1], true
+}
+
+// confirmed gives who blessed on GitHub the release of the version, for the content that the dev branch has at the commit dev: the
+// answer of the owner. The merge of the issue is a commit of its own, so the content counts and not the commit. no is why a
+// named issue is no yes; both nil: no issue is named, or the content is another one now, so the person is asked.
+func confirmed(x sio.IO, version, branch, dev, repo string) (yes *work.SavedComment, no *cli.Answer) {
+	refuse := func(id errid.ID, cause, remedy string) (*work.SavedComment, *cli.Answer) {
+		a := cli.Refuse(id, "no tag: "+cause, remedy)
+		return nil, &a
+	}
+	const terminal = "a person runs se release in a terminal"
 	step := vc.AskRelease + version
 	cs, _, err := x.VCS.Trailed(dev, vc.TrailerIssue)
 	if err != nil {
@@ -47,21 +89,20 @@ func confirmed(x sio.IO, version, dev string) (yes bool, no *cli.Answer) {
 		return c.Trailers.Get(vc.TrailerStep) == step && c.Trailers.Get(vc.TrailerIssue) != ""
 	})
 	if i < 0 {
-		return false, nil
+		return nil, nil
 	}
-	issue, err := work.AskIssue(x, marks[i].Trailers.Get(vc.TrailerIssue))
+	issue, err := work.AskIssue(x, repo, marks[i].Trailers.Get(vc.TrailerIssue))
 	if err != nil {
-		return refuse(errid.LandRemoteSilent, "GitHub did not say who blessed "+version+" ("+err.Error()+")", "se release again when it answers, or a person runs se release in a terminal")
+		return refuse(errid.LandRemoteSilent, "GitHub did not say who blessed "+version+" ("+err.Error()+")", "se release again when it answers, or "+terminal)
 	}
-	front, _, _ := strings.Cut(strings.TrimPrefix(strings.ReplaceAll(issue.Body, "\r\n", "\n"), "---\n"), "\n---\n")
-	about := aboutCommit.FindAllStringSubmatch(issue.Body, -1)
-	if !slices.Contains(strings.Split(front, "\n"), "step: "+step) || len(about) != 1 {
-		return refuse(errid.ProcessPersonOnly, fmt.Sprintf("issue #%d is not the question of %s", issue.Number, step), "a person runs se release in a terminal")
+	from, ok := questionOf(issue.Body, version, branch)
+	if !ok {
+		return refuse(errid.ProcessPersonOnly, fmt.Sprintf("the text of issue #%d is not the question of %s as SE writes it", issue.Number, step), terminal)
 	}
-	if err := issue.Blessed(); err != nil {
+	said, err := issue.Blessed()
+	if err != nil {
 		return refuse(errid.ProcessPersonOnly, err.Error(), "the owner blesses the issue on its page, or runs se release in a terminal")
 	}
-	from := about[0][1]
 	if _, err := x.VCS.Head(from); err != nil { // a commit that is not here: nobody knows what the person saw
 		return refuse(errid.ProcessPersonOnly, fmt.Sprintf("issue #%d is about the commit %.7s, which is not here", issue.Number, from), "git fetch, then se release")
 	}
@@ -69,7 +110,10 @@ func confirmed(x sio.IO, version, dev string) (yes bool, no *cli.Answer) {
 	if err != nil {
 		return refuse(errid.VcGit, "cannot compare "+dev+" with what the person saw ("+vcs.Line(err)+")", "se release again")
 	}
-	return len(changed) == 0, nil
+	if len(changed) > 0 {
+		return nil, nil
+	}
+	return &said, nil
 }
 
 // ask brings the release to the person: it writes the text of the issue, and makes the commit that its branch holds. The
@@ -81,13 +125,9 @@ func ask(x sio.IO, version, branch, dev, tip, remote string, items []string) cli
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the issues of "+step+" ("+err.Error()+")", "se release again")
 	}
-	text := vc.Ask{ID: id, Step: step, Name: "Release " + version, Event: "the release tree passed every check",
-		Outcome: version + " is on the branch " + branch + " with its tag, and everybody who updates gets it.",
-		Result:  "the content of " + dev + " passed every check and the release suite",
-		Check:   "`se release` ended with no open finding and no failed test",
-		Lines:   items,
-		Bottom:  "bless this, and the next `se release` pushes and tags " + version + ". That cannot be taken back. A change of the content after this text brings a new question.",
-	}.Text(x.Clock.Now())
+	q := question(version, branch, dev)
+	q.ID, q.Lines = id, items
+	text := q.Text(x.Clock.Now())
 	if err := x.Files.Write(vc.AskPath(id), []byte(text), process.ModuleName); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+vc.AskPath(id)+" ("+err.Error()+")", "se release again")
 	}
@@ -122,5 +162,19 @@ func askID(f sio.Files, step, dev string) (string, error) {
 	}
 }
 
-// asks says whether the project can take the yes of the person from an issue.
-func asks(x sio.IO) bool { return work.GivesComments(x) }
+// asks says whether the project can take the yes of the person from an issue of the repository.
+func asks(x sio.IO, repo string) bool { return wstate.HasFlow(x.Files) && work.CanAsk(x, repo) }
+
+// repoOf gives owner/name on GitHub of the remote that a release goes to; "" for none.
+func repoOf(x sio.IO, remote string) string {
+	rs, err := x.VCS.Remotes()
+	if err != nil {
+		return ""
+	}
+	for _, r := range rs {
+		if repo, ok := issues.RepoOf(r.URL); ok && r.Name == remote {
+			return repo
+		}
+	}
+	return ""
+}
