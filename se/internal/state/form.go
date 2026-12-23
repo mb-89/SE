@@ -12,7 +12,6 @@ import (
 	"se/internal/msg"
 	"se/internal/sedoc"
 	wstate "se/internal/work/state"
-	"se/std"
 )
 
 // This file is the use of a form by its step (TPL1): the step makes its file from the form when it starts, and its end asks
@@ -29,7 +28,7 @@ func ToForm(f sio.Files, s Step) bool {
 
 // MakeForm makes the file of the step s from its form, as a draft. It gives the path and what the form asks, a line each.
 func MakeForm(x sio.IO, s Step) (file string, asks []string, err error) {
-	tp, err := sedoc.Load(std.FS, s.Form)
+	tp, err := sedoc.Standard(s.Form)
 	if err != nil {
 		return "", nil, err
 	}
@@ -106,7 +105,7 @@ func closeForms(x sio.IO, s Step) (refused []string, err error) {
 
 // closeForm makes the document at p complete, when its gate allows it. The gate reads a form that a person edited by hand.
 func closeForm(x sio.IO, p string) error {
-	ms, err := askDocs(x, sedoc.GetName, map[string]any{"path": p})
+	lines, err := askDocs(x, sedoc.GetName, map[string]any{"path": p})
 	if err != nil {
 		return err
 	}
@@ -114,11 +113,9 @@ func closeForm(x sio.IO, p string) error {
 		State string `json:"state"`
 		Hash  string `json:"hash"`
 	}
-	for _, m := range ms {
-		if a, ok := m.(*msg.Answer); ok && len(a.Lines) > 0 {
-			if err := json.Unmarshal([]byte(a.Lines[0]), &d); err != nil {
-				return err
-			}
+	if len(lines) > 0 {
+		if err := json.Unmarshal([]byte(lines[0]), &d); err != nil {
+			return err
 		}
 	}
 	if d.State == sedoc.Complete {

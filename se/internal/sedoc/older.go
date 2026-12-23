@@ -7,7 +7,10 @@ import (
 	"se/std"
 )
 
-// This file reads the earlier versions of the templates of se-std that SE still has (PS2.3).
+// This file reads the templates of se-std that SE ships: those of now, and the earlier versions that it still has (PS2.3).
+
+// Standard gives a template of se-std as SE has it now.
+func Standard(name string) (*Template, error) { return Load(std.FS, name) }
 
 // earlier is se-std as it was when the template name had an older version: that one comes from the folder at in std.Was.
 type earlier struct {

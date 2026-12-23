@@ -158,8 +158,8 @@ func documents(x sio.IO) ([]string, error) {
 	return out, nil
 }
 
-// askDocs sends a request to the documents' part, the one writer of documents, and gives its answers.
-func askDocs(x sio.IO, name string, args map[string]any) ([]msg.Message, error) {
+// askDocs sends a request to the documents' part, the one writer of documents, and gives the lines of its answers.
+func askDocs(x sio.IO, name string, args map[string]any) ([]string, error) {
 	if x.Hub == nil {
 		return nil, errors.New("SE's hub does not run")
 	}
@@ -171,7 +171,19 @@ func askDocs(x sio.IO, name string, args map[string]any) ([]msg.Message, error) 
 	if x.Harness != nil {
 		by = x.Harness.Caller(x.Env).Said()
 	}
-	return p.Call(name, &msg.Request{Kind: name, Actor: by, Args: args})
+	ms, err := p.Call(name, &msg.Request{Kind: name, Actor: by, Args: args})
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, m := range ms {
+		a, ok := m.(*msg.Answer)
+		if !ok {
+			return nil, errors.New("the documents' part gave no answer")
+		}
+		out = append(out, a.Lines...)
+	}
+	return out, nil
 }
 
 // move asks the documents' part which of the paths are on another template than SE has; with write
@@ -180,23 +192,17 @@ func move(x sio.IO, paths []string, write bool) ([]sedoc.Move, error) {
 	if len(paths) == 0 {
 		return nil, nil
 	}
-	ms, err := askDocs(x, sedoc.MoveName, map[string]any{"paths": paths, "write": write})
+	lines, err := askDocs(x, sedoc.MoveName, map[string]any{"paths": paths, "write": write})
 	if err != nil {
 		return nil, err
 	}
 	var out []sedoc.Move
-	for _, m := range ms {
-		a, ok := m.(*msg.Answer)
-		if !ok {
-			return nil, errors.New("the documents' part gave no answer")
+	for _, l := range lines {
+		var d sedoc.Move
+		if err := json.Unmarshal([]byte(l), &d); err != nil {
+			return nil, err
 		}
-		for _, l := range a.Lines {
-			var d sedoc.Move
-			if err := json.Unmarshal([]byte(l), &d); err != nil {
-				return nil, err
-			}
-			out = append(out, d)
-		}
+		out = append(out, d)
 	}
 	return out, nil
 }
