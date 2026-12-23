@@ -2,12 +2,9 @@ package vc
 
 import (
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
-
-	sio "se/internal/io"
 )
 
 // A question to the person is an issue like every other work: SE writes its text, an agent hands it in with the flow tool, and
@@ -82,15 +79,3 @@ var askStep = regexp.MustCompile(`^(?:` + AskRelease + `|` + AskBenchmark + `)\d
 
 // IsAsk says whether the step of a trailer is such a question, and so no step of a process.
 func IsAsk(step string) bool { return askStep.MatchString(step) }
-
-// Blessed gives the newest bless of the step among the commits, with its evidence in the trailers.
-func Blessed(commits []sio.Commit, step string) (sio.Commit, bool) {
-	marks := Marks(commits)
-	i := slices.IndexFunc(marks, func(c sio.Commit) bool {
-		return c.Trailers.Get(TrailerStep) == step && strings.TrimSpace(c.Trailers.Get(TrailerBlessed)) != ""
-	})
-	if i < 0 {
-		return sio.Commit{}, false
-	}
-	return marks[i], true
-}
