@@ -9,6 +9,9 @@ import (
 // The real code follows a link of the disk. /proc/self/cwd is one that Linux keeps itself, so the test makes none
 // (tst-006).
 func TestRealPathFollowsALink(t *testing.T) {
+	if _, err := os.Readlink("/proc/self/cwd"); err != nil {
+		t.Skip("no link that the system keeps itself here")
+	}
 	wd, err := os.Getwd()
 	if err == nil {
 		wd, err = filepath.EvalSymlinks(wd)
