@@ -110,7 +110,7 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	if err != nil || len(marks) == 0 {
 		return false
 	}
-	full, _ := Load(processfiles.Full) // no id of it is one of the small process
+	full, _ := Installed(Full) // no id of it is one of the small process
 	return slices.ContainsFunc(vc.Marks(marks), func(c sio.Commit) bool {
 		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
 		if i < 0 {
