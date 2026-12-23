@@ -206,6 +206,9 @@ type VersionControl interface {
 	// branch already gives its tip. On a conflict nothing changes, and it answers the conflicting paths. It needs Git
 	// 2.38 or later (git merge-tree --write-tree).
 	MergeInto(branch, into, message string, trailers Trailers) (id string, conflicts []string, err error)
+	// SameContent says whether a merge of branch into base would change no file: base has the content of branch, whatever
+	// its commits, as after a merge by squash. A conflict gives false. It changes no branch, and needs Git 2.38 or later.
+	SameContent(base, branch string) (bool, error)
 	// FastForward moves a branch that is not checked out to id, when id descends from it; a missing branch starts at id.
 	FastForward(branch, id string) error
 

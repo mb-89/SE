@@ -110,6 +110,9 @@ func Classes(r Report) []Class {
 	for _, b := range r.Leftover {
 		fs = append(fs, Finding{code(b), "every commit of it is on the default branch", code("git branch -d " + b)})
 	}
+	for _, b := range r.Squashed { // git branch -d refuses it, as its commits are on no other branch
+		fs = append(fs, Finding{code(b), "its content is on the default branch, without its commits", code("git branch -D " + b)})
+	}
 	add("Leftover branches", fs)
 
 	fs = nil
