@@ -85,11 +85,6 @@
       "unknown": true
     }
   },
-  "gate/verdict": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
   "guard/check": {
     "Kind": "request",
     "Type": "action",

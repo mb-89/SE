@@ -356,7 +356,6 @@ The sentences and the generated contract tests each package must pass; they go o
 | PS4.1 | F13.a, IF9 | - |
 | PS4.2 | F13.b, F13.c, F13.d, Q3.b | - |
 | PS5.1 | F61.a, F61.b, F61.c | `steps/gates` 5 |
-| PS5.2 | - | `gate/verdict` 8 |
 | PS5.3 | F53.d, F61.e, F61.g | `notes/collect` 2, `notes/open` 3 |
 | PS5.4 | F37.e, F61.f | - |
 | PS5.5 | F61.h, F61.i | - |
@@ -405,7 +404,7 @@ The sentences and the generated contract tests each package must pass; they go o
 | PG4 | F56.e | `log/append` 2, `settings/effective` 3 |
 | PG6 | - | `plan/bless` 3 |
 | PG7 | F58.b | `plan/schedule` 4 |
-| PG8 | F61.d, F7.b | `gate/verdict` 6, `steps/gates` 5, `work/state` 3 |
+| PG8 | F61.d, F7.b | `steps/gates` 5, `work/state` 3 |
 | PG9 | F31.c | `trace/current` 4 |
 | PG10 | F11.a, F11.f | `cfg/get` 3, `cfg/set` 12, `items/query` 2 |
 | PG11 | F56.d | `findings/work` 3, `work/bless` 6, `work/packages` 4, `work/send-back` 2 |

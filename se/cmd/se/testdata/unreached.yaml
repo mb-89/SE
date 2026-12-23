@@ -181,7 +181,6 @@ names:
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
   - {card: "PS3.3 #2510", names: [vc/write]}
-  - {card: "PS5.2 #2516", names: [gate/verdict]}
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}
   - {card: "WQ7.4 #2603", names: [work/backlog, work/unbacklog]}
