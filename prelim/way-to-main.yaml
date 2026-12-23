@@ -1,0 +1,1461 @@
+# How each provisional issue gets into main. way-to-main.py writes the facts; its head says which fields a person writes.
+main:
+  mb-89/SE: 7a3a7b1f1
+  mb-89/se-flow: ffd2e6a
+replaced:
+- CK6.2
+issues:
+- id: AB5.6
+  issue: 2734
+  title: Writers for the band's counts Q, N and S
+  tried:
+    tree: f642f2209bce
+    build: ok
+    pass: 155
+    fail: []
+  commits: 1
+  applies: alone
+  needs: []
+- id: BD1.1
+  issue: 2635
+  title: Requirements as items
+  commits: 1
+  applies: alone
+  needs: []
+- id: BD1.2
+  issue: 2636
+  title: RAID as items
+  names:
+  - 2636-documents
+  - 2636b
+  commits: 3
+  applies: after others
+  needs:
+  - BD1.1
+- id: BD1.3
+  issue: 2637
+  title: Board views covered
+  names:
+  - 2637b
+  commits: 3
+  applies: alone
+  needs: []
+- id: BM1.3
+  issue: 2632
+  title: Fault stop and hub off
+  commits: 3
+  applies: alone
+  needs: []
+- id: CK2.6
+  issue: 2528
+  title: Late ideas into chapters
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: 4646304a2632
+    build: ok
+    pass: 466
+    fail: []
+- id: CK3.5
+  issue: 2915
+  title: Rules and gates cost less than they save
+  commits: 2
+  applies: alone
+  needs: []
+  tried:
+    tree: c059542a8d0b
+    build: ok
+    pass: 566
+    fail: []
+- id: CK5.6
+  issue: 2541
+  title: Publish
+  commits: 3
+  applies: by hand, after others
+  needs:
+  - CK6.2
+  conflicts:
+  - se/internal/guard/send.go
+  - se/internal/land/send.go
+  - se/internal/private/send.go
+- id: CK5.7
+  issue: 2904
+  title: A one-file change reaches dev within 5 minutes
+  commits: 2
+  applies: alone
+  needs: []
+- id: CK5.8
+  issue: 2997
+  title: 'The release case Q2.vb fails: the answer has no "kickoff"'
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: 976b69149b7b
+    build: ok
+    pass: 0
+    fail: []
+- id: CK6.1
+  issue: 2542
+  title: Language server
+  commits: 1
+  applies: alone
+  needs: []
+- id: CK6.2
+  issue: 2543
+  title: Completion per field
+  names:
+  - CK6.2-clean
+  commits: 2
+  applies: by hand, after others
+  needs:
+  - block-lists
+  conflicts:
+  - se/tests/stories/smoke_test.go
+- id: CP1.14
+  issue: 2917
+  title: A red run on main reaches the person
+  commits: 1
+  applies: alone
+  needs: []
+- id: CI1.6
+  issue: 2918
+  title: A platform leg runs only when its module or contract changed
+  commits: 1
+  applies: alone
+  needs: []
+- id: DOC1.2
+  issue: 2634
+  title: Learning path
+  commits: 3
+  applies: alone
+  needs: []
+  tried:
+    tree: 793401fe6d5a
+    build: ok
+    pass: 87
+    fail: []
+- id: HUB1.6
+  issue: 2651
+  title: Modules as micro services
+  commits: 2
+  applies: by hand, after others
+  needs:
+  - '2573'
+  - '2819'
+  - '2903'
+  - '2979'
+  - '2988'
+  - '2989'
+  - '2990'
+  - '2991'
+  - '2992'
+  - '2993'
+  - '2994'
+  - '3002'
+  - AB5.6
+  - BD1.1
+  - BD1.2
+  - BD1.3
+  - CK5.6
+  - CK5.8
+  - HUB1.8
+  - LN2.4
+  - MSG2.1
+  - PG12
+  - PG2.1
+  - PG2.2
+  - PG2.3
+  - PG5
+  - PS2.7
+  - PS3.4
+  - PS3.8
+  - PS5.1
+  - PS5.2
+  - PS5.3
+  - PS5.4
+  - PS5.5
+  - S3.r3
+  - WQ4.4
+  - live-settings
+  conflicts:
+  - se/internal/app/app_test.go
+  - se/internal/app/release_test.go
+  - se/internal/app/work_test.go
+  - se/internal/checks/findings_kv_test.go
+  - se/internal/hub/daemon.go
+  - se/internal/hub/forward_test.go
+  - se/internal/hub/last_test.go
+  - se/internal/hub/local.go
+  - se/internal/hub/route_test.go
+  - se/internal/items/index_test.go
+  - se/internal/land/dev_test.go
+  - se/internal/testkit/fakehub/fakehub.go
+  - se/internal/testsel/select_test.go
+  - se/internal/testsel/traced_test.go
+  - se/internal/work/module_test.go
+  - se/tests/memory_test.go
+- id: HUB1.8
+  issue: 2653
+  title: Real NATS in tests
+  commits: 2
+  applies: by hand
+  needs: []
+  conflicts:
+  - se/internal/hub/daemon.go
+  - se/internal/hub/forward_test.go
+  - se/internal/hub/forwarded.go
+  - se/internal/hub/route_test.go
+  - se/internal/io/clock/part/part_test.go
+  - se/internal/testkit/hubkit/hubkit.go
+- id: IN1.6
+  issue: 2622
+  title: Project version and replay
+  commits: 3
+  applies: alone
+  needs: []
+- id: LN1.5
+  issue: 2610
+  title: Scripts committed
+  commits: 2
+  applies: alone
+  needs: []
+  tried:
+    tree: 438adef8f321
+    build: ok
+    pass: 714
+    fail:
+    - se/internal/app/remedies_test.go::TestTheCommandsOfTheTextsExist
+- id: LN2.4
+  issue: 2614
+  title: Bless and build
+  names:
+  - LN2.4-rebuilt
+  commits: 6
+  applies: alone
+  needs: []
+  tried:
+    tree: edb5fda75415
+    build: 'internal/learn/retro/decisions.go:120:31: undefined: errid.LearnRetroDecision; internal/learn/retro/decisions.go:125:31: undefined:
+      errid.LearnRetroAnswer; internal/learn/retro/decisions.go:120:31: undefined: errid.LearnRetroDecision'
+    pass: 0
+    fail: []
+- id: LN2.7
+  issue: 2617
+  title: Scripts at the retro
+  commits: 0
+  applies: after others
+  needs:
+  - LN1.5
+  at_most: true
+  tried:
+    tree: 2cd6bbccf8a4
+    build: ok
+    pass: 0
+    fail: []
+- id: LN2.11
+  issue: 2913
+  title: A retro changes nothing and asks only contested findings
+  commits: 6
+  applies: after others
+  needs:
+  - LN2.4
+  - VC2.8
+- id: LN2.13
+  issue: 2906
+  title: The overhaul runs the live tests
+  commits: 2
+  applies: alone
+  needs: []
+- id: MOD1.9
+  issue: 2757
+  title: Command line as a module
+  names:
+  - MOD1.9.3
+  commits: 3
+  applies: alone
+  needs: []
+- id: MOD1.12
+  issue: 2760
+  title: Hook door as a module
+  commits: 5
+  applies: alone
+  needs: []
+- id: MOD1.15
+  issue: 2794
+  title: The echo test module and the acceptance tests
+  commits: 4
+  applies: after others
+  needs:
+  - MOD1.12
+- id: MOD1.17
+  issue: 2899
+  title: A component's skills reach the agent on every host
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: 0c4e99f30efb
+    build: ok
+    pass: 39
+    fail: []
+- id: MOD2
+  issue: 2863
+  title: A bare core; every module builds and runs on its own
+  names:
+  - MOD2-commands
+  commits: 7
+  applies: after others
+  needs:
+  - MOD1.12
+  - MOD1.15
+- id: MSG2
+  issue: 2862
+  title: One source for the contracts
+  commits: 3
+  applies: by hand
+  needs: []
+  conflicts:
+  - ch6/i2/contracts.md
+  - ch6/i2/contracts/contracts.cue
+  - ch6/i2/verification.md
+- id: MSG2.1
+  issue: 3000
+  title: No example of a finding that no writer writes
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: c0a73042272e
+    build: ok
+    pass: 74
+    fail: []
+- id: PG2.1
+  issue: 2558
+  title: Widgets per field type
+  commits: 5
+  applies: alone
+  needs: []
+- id: PG2.2
+  issue: 2559
+  title: Returned form checked
+  commits: 11
+  applies: by hand, after others
+  needs:
+  - PG2.3
+  conflicts:
+  - se/internal/pages/forms/widgets/draw.go
+  - se/internal/pages/forms/widgets/shape.go
+  - se/internal/pages/forms/widgets/widgets.go
+  - se/internal/pages/forms/widgets/widgets_test.go
+- id: PG2.3
+  issue: 2560
+  title: Template form page
+  commits: 4
+  applies: by hand, after others
+  needs:
+  - '2573'
+  conflicts:
+  - se/cmd/se/offers_test.go
+  - se/internal/pages/data/cockpit.go
+  - se/internal/pages/forms/part.go
+  - se/internal/pages/forms/read.go
+  - se/internal/pages/forms/read_test.go
+  - se/internal/pages/forms/widgets/draw.go
+  - se/internal/pages/forms/widgets/widgets.css
+  - se/internal/pages/forms/widgets/widgets.go
+  - se/internal/pages/module.yaml
+- id: PG5
+  issue: 2564
+  title: Cockpit frame
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: 21093cab174c
+    build: ok
+    pass: 85
+    fail: []
+- id: PG7
+  issue: 2567
+  title: Progress map
+  commits: 1
+  applies: alone
+  needs: []
+- id: PG8
+  issue: 2568
+  title: Process view
+  commits: 2
+  applies: by hand, after others
+  needs:
+  - '2573'
+  - '2819'
+  - '2903'
+  - '2979'
+  - '2988'
+  - '2989'
+  - '2990'
+  - '2991'
+  - '2992'
+  - '2993'
+  - '2994'
+  - '3002'
+  - AB5.6
+  - BD1.1
+  - BD1.2
+  - BD1.3
+  - CK5.6
+  - CK5.8
+  - HUB1.6
+  - HUB1.8
+  - LN2.4
+  - MSG2.1
+  - PG12
+  - PG15
+  - PG2.1
+  - PG2.2
+  - PG2.3
+  - PG5
+  - PS2.7
+  - PS3.4
+  - PS3.8
+  - PS5.1
+  - PS5.2
+  - PS5.3
+  - PS5.4
+  - PS5.5
+  - S3.r3
+  - TPL1
+  - WQ4.4
+  - cd-guard
+  - live-settings
+  - review-1
+  conflicts:
+  - se/internal/msg/msg_test.go
+  - se/internal/pages/forms/part_test.go
+  - se/internal/pages/forms/views.go
+  - se/internal/pages/module.yaml
+- id: PG12
+  issue: 2572
+  title: Retro report page
+  commits: 4
+  applies: by hand, after others
+  needs:
+  - RG1.8
+  conflicts:
+  - ch6/i2/contracts.md
+- id: PG15
+  issue: 2575
+  title: Documentation pages
+  commits: 1
+  applies: by hand
+  needs: []
+  conflicts:
+  - se/internal/app/answers.go
+- id: PL1.4
+  issue: 2445
+  title: Projection
+  commits: 1
+  applies: by hand
+  needs: []
+  conflicts:
+  - .flow/flow.html
+- id: PS2.7
+  issue: 2643
+  title: Requirement template
+  commits: 2
+  applies: alone
+  needs: []
+  tried:
+    tree: e9f87c0f70fc
+    build: ok
+    pass: 176
+    fail: []
+- id: PS2.12
+  issue: 2816
+  title: Every open point has a criticality and a disposition
+  commits: 1
+  applies: alone
+  needs: []
+- id: PS2.14
+  issue: 2975
+  title: The last JSON files that people edit become YAML
+  commits: 2
+  applies: alone
+  needs: []
+- id: PS3.3
+  issue: 2510
+  title: Tracked pre-push hook
+  commits: 3
+  applies: by hand
+  needs: []
+  conflicts:
+  - se/internal/state/config.go
+- id: PS3.4
+  issue: 2511
+  title: Tools first
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: 56066866c4c0
+    build: ok
+    pass: 231
+    fail:
+    - se/internal/guard/calls_test.go::TestGuardPushTag
+    - se/internal/guard/verdict_test.go::TestEachHandStepIsReal
+- id: PS3.8
+  issue: 2730
+  title: Port the old guard to the sentinel and remove pre.sh
+  names:
+  - guard-finds
+  commits: 2
+  applies: after others
+  needs:
+  - LN1.5
+  - PS3.4
+  - WQ4.4
+- id: PS5.1
+  issue: 2515
+  title: Gate steps
+  commits: 3
+  applies: alone
+  needs: []
+- id: PS5.2
+  issue: 2516
+  title: Gate verdict
+  commits: 3
+  applies: after others
+  needs:
+  - PS5.1
+  at_most: true
+- id: PS5.3
+  issue: 2517
+  title: Notes before a gate
+  commits: 2
+  applies: after others
+  needs:
+  - PS5.1
+  - PS5.2
+- id: PS5.4
+  issue: 2518
+  title: Delta reviews
+  commits: 1
+  applies: after others
+  needs:
+  - PS5.1
+  - PS5.2
+  - PS5.3
+- id: PS5.5
+  issue: 2519
+  title: Pruning and process followed
+  commits: 1
+  applies: after others
+  needs:
+  - PS5.1
+  - PS5.2
+  - PS5.3
+- id: PS7
+  issue: 2521
+  title: Ask and lead with the point
+  commits: 2
+  applies: alone
+  needs: []
+  tried:
+    tree: ae849aae46ef
+    build: ok
+    pass: 10
+    fail: []
+- id: PS7.1
+  issue: 2914
+  title: SE does its own work and owns its output
+  commits: 2
+  applies: alone
+  needs: []
+  tried:
+    tree: f6f6aa54068e
+    build: ok
+    pass: 11
+    fail: []
+- id: RG1.8
+  issue: 2864
+  title: Nothing old in the code
+  commits: 2
+  applies: by hand, after others
+  needs:
+  - block-lists
+  conflicts:
+  - se/internal/app/app.go
+  - se/internal/app/old.go
+- id: ST1.7
+  issue: 2500
+  title: Editable mode
+  commits: 2
+  applies: alone
+  needs: []
+  tried:
+    tree: d3d3ff3ac960
+    build: ok
+    pass: 392
+    fail: []
+- id: TF2
+  issue: 2936
+  title: 'Tool files as modules: one wrapper'
+  commits: 1
+  applies: by hand, after others
+  needs:
+  - '1668'
+  - '1823'
+  - '1833'
+  - '1990'
+  - '2024'
+  - '2031'
+  - '2356'
+  - '2359'
+  - '2368'
+  - '2382'
+  - '2573'
+  - '2819'
+  - '2903'
+  - '2960'
+  - '2979'
+  - '2985'
+  - '2988'
+  - '2989'
+  - '2990'
+  - '2991'
+  - '2992'
+  - '2993'
+  - '2994'
+  - '2996'
+  - '3002'
+  - AB5.6
+  - BD1.1
+  - BD1.2
+  - BD1.3
+  - BM1.3
+  - CI1.6
+  - CK2.1
+  - CK2.6
+  - CK5.6
+  - CK5.7
+  - CK5.8
+  - CK6.1
+  - CK6.2
+  - CP1.14
+  - DOC1.2
+  - HUB1.6
+  - HUB1.8
+  - IN1.6
+  - LN1.5
+  - LN2.11
+  - LN2.13
+  - LN2.4
+  - MOD1.12
+  - MOD1.15
+  - MOD1.17
+  - MOD1.9
+  - MOD2
+  - MSG2
+  - MSG2.1
+  - PG12
+  - PG15
+  - PG2.1
+  - PG2.2
+  - PG2.3
+  - PG5
+  - PG7
+  - PG8
+  - PL1.4
+  - PS2.12
+  - PS2.14
+  - PS2.7
+  - PS3.3
+  - PS3.4
+  - PS3.8
+  - PS5.1
+  - PS5.2
+  - PS5.3
+  - PS5.4
+  - PS5.5
+  - PS7
+  - PS7.1
+  - RG1.8
+  - S3.r3
+  - TPL1
+  - TPL1.34
+  - VC2.8
+  - WQ1.4
+  - WQ4.4
+  - WQ7.2
+  - cd-guard
+  - hub-rig
+  - live-settings
+  - review-1
+  conflicts:
+  - ch6/i2/contracts.md
+  - se/cmd/se/modules.go
+  - se/internal/hub/daemon.go
+  - se/internal/hub/forward.go
+  - se/internal/hub/real.go
+  - se/internal/hub/route.go
+  - se/internal/hub/supervise.go
+- id: TL2.1
+  issue: 2626
+  title: Call listener as a side tool
+  commits: 3
+  applies: alone
+  needs: []
+  tried:
+    tree: e564b94004c3
+    build: ok
+    pass: 98
+    fail: []
+- id: TL2.2
+  issue: 2627
+  title: Call microphone
+  commits: 1
+  applies: after others
+  needs:
+  - TL2.1
+- id: TL2.3
+  issue: 2628
+  title: Control and work-in
+  commits: 1
+  applies: after others
+  needs:
+  - TL2.1
+  - TL2.2
+- id: TPL1
+  issue: 2718
+  title: Every template written
+  names:
+  - TPL1-spike
+  - TPL1.1
+  - TPL1.2
+  - TPL1.3
+  - TPL1.4
+  - TPL1.5
+  - TPL1.6
+  - TPL1.7
+  - TPL1.8
+  - TPL1.9
+  - TPL1.10
+  - TPL1.11
+  - TPL1.12
+  - TPL1.13
+  - TPL1.14
+  - TPL1.15
+  - TPL1.16
+  - TPL1.17
+  - TPL1.18
+  - TPL1.19
+  - TPL1.20
+  - TPL1.21
+  - TPL1.22
+  - TPL1.23
+  - TPL1.24
+  - TPL1.25
+  - TPL1.26
+  - TPL1.27
+  - TPL1.28
+  - TPL1.29
+  - TPL1.30
+  - TPL1.31
+  - TPL1.32
+  - TPL1.33
+  - TPL1.35
+  - TPL1.36
+  - TPL1.37
+  - TPL1.38
+  - TPL1.39
+  - TPL1.40
+  commits: 21
+  applies: after others
+  needs:
+  - PG2.1
+- id: TPL1.34
+  issue: 2712
+  title: Gate preparation template
+  commits: 1
+  applies: alone
+  needs: []
+- id: VC2.8
+  issue: 2911
+  title: No pushed fix goes without a pull request
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: 24fea9d75c75
+    build: ok
+    pass: 98
+    fail: []
+- id: WQ1.4
+  issue: 2579
+  title: The one thing
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: 51121f2d18f3
+    build: ok
+    pass: 58
+    fail: []
+- id: WQ4.4
+  issue: 2902
+  title: A push to a public host is always checked
+  commits: 7
+  applies: after others
+  needs:
+  - LN1.5
+- id: WQ7.2
+  issue: 2601
+  title: Green points
+  commits: 5
+  applies: after others
+  needs:
+  - CI1.6
+  - CP1.14
+  - IN1.6
+- id: '1668'
+  issue: 1668
+  title: verdict-names-only-the-choice
+  tried:
+    tree: 7285725e7d08
+    build: ok
+    pass: 45
+    fail: []
+  commits: 1
+  applies: alone
+  needs: []
+- id: '1823'
+  issue: 1823
+  title: raw-filing-blocked-by-hook
+  commits: 2
+  applies: alone
+  needs: []
+- id: '1833'
+  issue: 1833
+  title: template-fill-guides-each-field
+  commits: 1
+  applies: alone
+  needs: []
+- id: '1990'
+  issue: 1990
+  title: lists-derived-not-stored
+  commits: 3
+  applies: alone
+  needs: []
+- id: '2024'
+  issue: 2024
+  title: testable-code-patterns
+  commits: 1
+  applies: alone
+  needs: []
+- id: '2031'
+  issue: 2031
+  title: obs-environment-rest
+  commits: 1
+  applies: alone
+  needs: []
+- id: '2356'
+  issue: 2356
+  title: canonical-form-for-writers
+  commits: 1
+  applies: alone
+  needs: []
+- id: '2359'
+  issue: 2359
+  title: suite-options-for-workers
+  commits: 1
+  applies: alone
+  needs: []
+- id: '2368'
+  issue: 2368
+  title: refuse-unplanned-toolchain
+  commits: 1
+  applies: alone
+  needs: []
+- id: '2382'
+  issue: 2382
+  title: work-after-design-agreement
+  names:
+  - '2369'
+  - '2373'
+  - '2383'
+  - '2384'
+  - '#2369'
+  - '#2373'
+  - '#2383'
+  - '#2384'
+  commits: 1
+  applies: alone
+  needs: []
+- id: '2573'
+  issue: 2573
+  title: PG13 Benchmark ask page
+  names:
+  - '2574'
+  - '#2574'
+  commits: 1
+  applies: by hand, after others
+  needs:
+  - '2819'
+  - '2903'
+  - '2979'
+  - '2988'
+  - '2990'
+  - '2991'
+  - '2993'
+  - AB5.6
+  - BD1.1
+  - BD1.2
+  - BD1.3
+  - PG2.1
+  - PG2.2
+  - PS2.7
+  - PS3.4
+  - PS3.8
+  - PS5.1
+  - PS5.2
+  - PS5.3
+  - PS5.4
+  - PS5.5
+  conflicts:
+  - ch6/i2/contracts.md
+  - ch6/i2/verification.md
+  - se/internal/app/small_test.go
+  - se/internal/checks/module.yaml
+- id: '2819'
+  issue: 2819
+  title: HND1 Handovers stay local, and standing rules load into the prompt
+  commits: 1
+  applies: alone
+  needs: []
+- id: '2903'
+  issue: 2903
+  title: LN2.12 Retros stay out of version control
+  commits: 3
+  applies: alone
+  needs: []
+- id: '2960'
+  issue: 2960
+  title: MOD1.18 The command line reads the installed modules
+  commits: 1
+  applies: alone
+  needs: []
+- id: '2962'
+  issue: 2962
+  title: The requirements of the flow name what se-flow does
+  commits: 1
+  applies: after others
+  needs:
+  - AB5.6
+  - BD1.1
+  - BD1.2
+  - BD1.3
+  - PS2.7
+  at_most: true
+- id: '2979'
+  issue: 2979
+  title: PS2.5a A new file selects the tests that read the whole tree
+  commits: 2
+  applies: after others
+  needs:
+  - '2990'
+  - '2993'
+  at_most: true
+- id: '2985'
+  issue: 2985
+  title: Every process step goes through an issue
+  commits: 2
+  applies: after others
+  needs:
+  - PS5.1
+  - PS5.2
+  - PS5.3
+  - PS5.4
+- id: '2988'
+  issue: 2988
+  title: SE has no web server
+  commits: 1
+  applies: by hand
+  needs: []
+  conflicts:
+  - se/internal/pages/data/cockpit.go
+- id: '2989'
+  issue: 2989
+  title: The status bar shows a new project at once
+  commits: 2
+  applies: alone
+  needs: []
+- id: '2990'
+  issue: 2990
+  title: The tests of se build count for the trace
+  commits: 1
+  applies: alone
+  needs: []
+- id: '2991'
+  issue: 2991
+  title: Remove the request that nobody answers
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: 0da402a3a8ae
+    build: ok
+    pass: 439
+    fail: []
+- id: '2992'
+  issue: 2992
+  title: showcase -h shows its help and installs nothing
+  tried:
+    tree: 79442f18614f
+    build: ok
+    pass: 4
+    fail: []
+  commits: 1
+  applies: alone
+  needs: []
+- id: '2993'
+  issue: 2993
+  title: The trace finds the tests that SE has
+  names:
+  - 2993-gaps
+  - 2993-valgrind
+  commits: 7
+  applies: alone
+  needs: []
+- id: '2994'
+  issue: 2994
+  title: The version number stands in one place, and a push raises it
+  commits: 3
+  applies: alone
+  needs: []
+- id: '2996'
+  issue: 2996
+  title: An agent does the look, you see only what does not fit
+  names:
+  - fits-by-agent
+  takes:
+  - 580924a58
+  - 8a57cf997
+  - 5ebafc113
+  - 8e0b36b29
+  commits: 6
+  applies: alone
+  needs: []
+- id: '3002'
+  issue: 3002
+  title: A full test run passes on an empty Go module cache
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: 26ef8cf684ec
+    build: ok
+    pass: 46
+    fail: []
+- id: CK2.1
+  title: One maker of the trace on the hub
+  names:
+  - find-5
+  commits: 1
+  applies: by hand, after others
+  needs:
+  - HUB1.8
+  conflicts:
+  - se/internal/checks/trace/contract_test.go
+- id: S3.r3
+  title: 'The case S3.r3: the person agrees in a second message'
+  commits: 1
+  applies: after others
+  needs:
+  - CK5.8
+- id: live-settings
+  title: A running SE and a new one take the same size of the process
+  commits: 1
+  applies: alone
+  needs: []
+- id: review-1
+  title: 'Repairs from a review of #2991, #2988, #2819 and #2903'
+  takes:
+  - 95d2ca5c6
+  - da7c3b50c
+  commits: 2
+  applies: by hand, after others
+  needs:
+  - '2573'
+  conflicts:
+  - ch6/i2/verification.md
+  - se/internal/app/sentinel.go
+  - se/internal/checks/check.go
+  - se/internal/checks/rules_test.go
+  - se/internal/guard/place.go
+  - se/internal/guard/verdict.go
+  - se/internal/state/handover_test.go
+  - se/internal/work/module.yaml
+- id: block-lists
+  title: What a module does, no agent does by hand
+  commits: 1
+  applies: by hand, after others
+  needs:
+  - '2573'
+  - '2819'
+  - '2903'
+  - '2979'
+  - '2985'
+  - '2988'
+  - '2989'
+  - '2990'
+  - '2991'
+  - '2992'
+  - '2993'
+  - '2994'
+  - '2996'
+  - '3002'
+  - AB5.6
+  - BD1.1
+  - BD1.2
+  - BD1.3
+  - CI1.6
+  - CK2.6
+  - CK5.6
+  - CK5.7
+  - CK5.8
+  - CK6.1
+  - CK6.2
+  - CP1.14
+  - DOC1.2
+  - HUB1.6
+  - HUB1.8
+  - IN1.6
+  - LN1.5
+  - LN2.11
+  - LN2.13
+  - LN2.4
+  - MOD1.17
+  - MSG2
+  - MSG2.1
+  - PG12
+  - PG2.1
+  - PG2.2
+  - PG2.3
+  - PG5
+  - PS2.12
+  - PS2.14
+  - PS2.7
+  - PS3.3
+  - PS3.4
+  - PS3.8
+  - PS5.1
+  - PS5.2
+  - PS5.3
+  - PS5.4
+  - PS5.5
+  - PS7
+  - PS7.1
+  - RG1.8
+  - S3.r3
+  - TPL1
+  - TPL1.34
+  - VC2.8
+  - WQ1.4
+  - WQ4.4
+  - cd-guard
+  - live-settings
+  - review-1
+  conflicts:
+  - se/internal/app/sentinel.go
+  - se/internal/guard/calls_test.go
+  - se/internal/guard/forms_test.go
+  - se/internal/guard/send_test.go
+  - se/internal/process/module.yaml
+- id: red-tests
+  title: 'Two red tests: the number of SE in a recording, and the wall clock in a normal test'
+  commits: 1
+  applies: by hand, after others
+  needs:
+  - '2573'
+  - '2819'
+  - '2903'
+  - '2979'
+  - '2985'
+  - '2988'
+  - '2989'
+  - '2990'
+  - '2991'
+  - '2992'
+  - '2993'
+  - '2994'
+  - '2996'
+  - '3002'
+  - AB5.6
+  - BD1.1
+  - BD1.2
+  - BD1.3
+  - CI1.6
+  - CK2.1
+  - CK2.6
+  - CK5.6
+  - CK5.7
+  - CK5.8
+  - CK6.1
+  - CK6.2
+  - CP1.14
+  - DOC1.2
+  - HUB1.6
+  - HUB1.8
+  - IN1.6
+  - LN1.5
+  - LN2.11
+  - LN2.13
+  - LN2.4
+  - MOD1.17
+  - MSG2
+  - MSG2.1
+  - PG12
+  - PG2.1
+  - PG2.2
+  - PG2.3
+  - PG5
+  - PS2.12
+  - PS2.14
+  - PS2.7
+  - PS3.3
+  - PS3.4
+  - PS3.8
+  - PS5.1
+  - PS5.2
+  - PS5.3
+  - PS5.4
+  - PS5.5
+  - PS7
+  - PS7.1
+  - RG1.8
+  - S3.r3
+  - TPL1
+  - TPL1.34
+  - VC2.8
+  - WQ1.4
+  - WQ4.4
+  - cd-guard
+  - live-settings
+  - review-1
+  conflicts:
+  - se/internal/learn/live/live_test.go
+  - se/internal/learn/live/testdata/start.jsonl
+  - se/internal/learn/livetests_test.go
+  - se/internal/pages/forms/again_test.go
+- id: stories
+  title: What a new user met in the stories
+  commits: 3
+  applies: by hand, after others
+  needs:
+  - CK5.6
+  conflicts:
+  - se/internal/land/release.go
+- id: cd-guard
+  title: A cd that fails frees no command after it
+  takes:
+  - 23667a61a
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: 855f1432f69e
+    build: ok
+    pass: 180
+    fail: []
+- id: hub-rig
+  title: The test rig of the hub starts its hub first
+  takes:
+  - 77718b4ee
+  commits: 1
+  applies: alone
+  needs: []
+- id: flow-47
+  repo: mb-89/se-flow
+  title: Rows of a table on one line
+  names:
+  - '47'
+  - '#47'
+  commits: 3
+  applies: by hand, after others
+  needs:
+  - flow-1817
+  conflicts:
+  - src/acts.js
+- id: flow-51
+  repo: mb-89/se-flow
+  title: A step of the process stands before its result
+  names:
+  - '51'
+  - '#51'
+  takes:
+  - e650fde58
+  - e3312e6af
+  - b1d3c9c43
+  commits: 5
+  applies: by hand, after others
+  needs:
+  - flow-47
+  - flow-52
+  - flow-PS2.11
+  - flow-WQ5.6
+  conflicts:
+  - src/template/checks.js
+- id: flow-52
+  repo: mb-89/se-flow
+  title: A yes stands over a join that changes nothing
+  names:
+  - '52'
+  - '#52'
+  commits: 2
+  applies: alone
+  needs: []
+- id: flow-CK2.6
+  repo: mb-89/se-flow
+  issue: 2528
+  title: CK2.6 Late ideas into chapters
+  names:
+  - CK2.6
+  takes:
+  - 36263c0a0
+  commits: 2
+  applies: by hand, after others
+  needs:
+  - flow-WQ5.6
+  conflicts:
+  - src/acts.js
+  - src/forward.js
+- id: flow-PG7
+  repo: mb-89/se-flow
+  issue: 2567
+  title: PG7 Progress map
+  names:
+  - PG7
+  - PL1.4
+  commits: 3
+  applies: after others
+  needs:
+  - flow-2917
+  at_most: true
+- id: flow-PS2.11
+  repo: mb-89/se-flow
+  issue: 2815
+  title: PS2.11 The engine checks the chapters of a work item
+  names:
+  - PS2.11
+  commits: 5
+  applies: by hand
+  needs: []
+  conflicts:
+  - test/page/run.cjs
+- id: flow-1817
+  repo: mb-89/se-flow
+  issue: 1817
+  title: filing-checks-named-references
+  names:
+  - SE-1817
+  commits: 1
+  applies: by hand, after others
+  needs:
+  - flow-51
+  conflicts:
+  - src/acts.js
+  - src/commands/new.js
+- id: flow-1820
+  repo: mb-89/se-flow
+  issue: 1820
+  title: integrate-flags-overlapping-prs
+  names:
+  - SE-1820
+  commits: 1
+  applies: after others
+  needs:
+  - flow-52
+- id: flow-2172
+  repo: mb-89/se-flow
+  issue: 2172
+  title: failed-verdict-shows-its-cause
+  names:
+  - SE-2172
+  commits: 4
+  applies: alone
+  needs: []
+- id: flow-2357
+  repo: mb-89/se-flow
+  issue: 2357
+  title: draft-carries-checker-rules
+  names:
+  - SE-2357
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: cebdf10b4d50
+    build: ok
+    pass: 15
+    fail:
+    - 'R2.a: the template states what its check asks, from the same data, and a new card filled by it passes'
+- id: flow-T97
+  repo: mb-89/se-flow
+  title: Page tests that wait for what happens
+  names:
+  - T97
+  commits: 1
+  applies: by hand, after others
+  needs:
+  - flow-47
+  conflicts:
+  - test/page/run.cjs
+- id: flow-WQ5.2
+  repo: mb-89/se-flow
+  issue: 2593
+  title: WQ5.2 Input bless
+  names:
+  - WQ5.2
+  commits: 1
+  applies: alone
+  needs: []
+  tried:
+    tree: a72f325ea103
+    build: ok
+    pass: 111
+    fail: []
+- id: flow-WQ5.6
+  repo: mb-89/se-flow
+  issue: 2597
+  title: WQ5.6 Fix to a later package
+  names:
+  - WQ5.6
+  commits: 1
+  applies: by hand
+  needs: []
+  conflicts:
+  - src/page/cockpit.js
+  - src/template/checks.js
+  - test/page/run.cjs
+- id: flow-2917
+  repo: mb-89/se-flow
+  issue: 2917
+  title: CP1.14 A red run on main reaches the person
+  names:
+  - '2917'
+  commits: 1
+  applies: by hand
+  needs: []
+  conflicts:
+  - src/page/repo-setup.js
+  - test/copy.test.js
+- id: flow-mechanism
+  repo: mb-89/se-flow
+  title: Build before the bless, on one shared branch
+  names:
+  - mechanism
+  commits: 1
+  applies: alone
+  needs: []

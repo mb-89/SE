@@ -1,0 +1,517 @@
+#!/usr/bin/env python3
+# traces: F57.d
+"""How the provisional work gets into main: each issue on its own, and the smallest set that has to go first.
+
+Reads way-to-main.yaml next to this file. A person or an agent writes the fields issue, title, names, takes, decisions, against,
+needless and note there. This script writes own, applies, needs, lists, build, tests, group and place, and the numbers.
+
+Usage: way-to-main.py [--flow <checkout of se-flow>] [--try [<jobs>]] [<id>...]
+  without --try: the commits of each issue, and what each stands on, by git alone and in memory
+  --try: also builds each issue on main with what it needs and runs its tests, in worktrees that go again
+"""
+import concurrent.futures as cf, os, re, shutil, subprocess, sys, tempfile, threading, yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FILE = os.path.join(HERE, 'way-to-main.yaml')
+# Files that a command writes: a conflict there is no conflict of the work. The command writes them again.
+MADE = re.compile(r'ids_gen\.go$|\.golden(\.json)?$|manifests-built-into-se\.yaml$|sedoc/testdata/versions\.yaml$|^flow\.html$|cmd/se/testdata/unreached\.yaml$|process/pins\.cue$|^board-export/')
+NAME = re.compile(r'(?<![\w/])([A-Z]{1,3}\d*(?:\.\w+)*|#\d+|\d{4})(?!\w)')
+ENV = {**os.environ, **{f'GIT_{w}_{k}': v for w in ('AUTHOR', 'COMMITTER') for k, v in (('NAME', 'way'), ('EMAIL', 'way@localhost'), ('DATE', '2000-01-01T00:00:00Z'))}}
+
+
+def run(args, cwd=None, env=None, input=None, timeout=None):
+    return subprocess.run(args, cwd=cwd, env=env or ENV, input=input, capture_output=True, text=True, errors='replace', timeout=timeout)
+
+
+class Repo:
+    """One repository: main, the issues that it holds and the commits of each."""
+
+    def __init__(self, path, main, items, old):
+        self.path, self.items, self.old = path, items, old
+        self.also = {i['id']: i['also_needs'] for i in items if i.get('also_needs')}
+        self.main = self.base = self.git('rev-parse', main).strip()
+        self.picks, self.lock = {}, threading.Lock()
+        self.read()
+
+    def git(self, *a, **k):
+        r = run(['git', '-C', self.path, *a], **k)
+        if r.returncode:
+            raise RuntimeError(f"git {' '.join(a)[:300]}: {r.stderr.strip()}")
+        return r.stdout
+
+    def heads(self, kind):
+        out = {}
+        for l in self.git('for-each-ref', '--format=%(refname) %(objectname)', f'refs/remotes/origin/{kind}').splitlines():
+            ref, h = l.split()
+            out[ref.split(f'origin/{kind}/')[1]] = h
+        return out
+
+    def read(self):
+        """Gives each commit that main lacks to one issue: the one that takes it by hand, the one that its first line names, or
+        the one on whose branch alone it is."""
+        tips, work = self.heads('provisional'), self.heads('work')
+        for n in ['way-to-main', *self.old]:
+            tips.pop(n, None)
+        self.tips, self.dev = {n: h for n, h in tips.items() if n != 'dev'}, tips['dev']
+        names = {}
+        for i in self.items:
+            for n in [i['id'], *i.get('names', [])] + ([f"#{i['issue']}", i['issue']] if i.get('issue') else []):
+                names[str(n)] = i['id']
+        every = [l.split('|', 3) for l in self.git('log', '--topo-order', '--reverse', '--no-merges', '--format=%H|%T|%P|%s', *tips.values(), '^' + self.main).splitlines()]
+        trees = dict(zip([e[2] for e in every], self.git('rev-parse', *[e[2] + '^{tree}' for e in every]).split()))
+        inside = {n: set(self.git('rev-list', h, '^' + self.main).split()) for n, h in {**self.tips, **{'work/' + n: h for n, h in work.items()}}.items()}
+        taken = {str(t): i['id'] for i in self.items for t in i.get('takes', [])}
+        self.own, self.subject, self.nobody, self.order = {i['id']: [] for i in self.items}, {}, [], {}
+        for n, (h, tree, up, subject) in enumerate(every):
+            self.subject[h], self.order[h] = subject, n
+            if trees[up] == tree:
+                continue  # words only, such as "C1 means what it did"
+            who = next((taken[t] for t in taken if h.startswith(t)), None) or next((names[m] for m in NAME.findall(subject) if m in names), None)
+            if not who:
+                on = [b for b in inside if h in inside[b]]
+                low = [b.replace('work/', '') for b in on if not any(inside[c] < inside[b] for c in on)]
+                who = next((names[b] for b in low if b in names), None) if len(low) < 3 else None
+            if who:
+                self.own[who].append(h)
+            else:
+                self.nobody.append(h)
+        self.files = {i: set(self.git('show', '--format=', '--name-only', '--no-renames', *hs).split('\n')) - {''} if hs else set() for i, hs in self.own.items()}
+        owner = self.owner = {h: i for i, hs in self.own.items() for h in hs}
+        self.words = {h: subject for h, _t, _p, subject in every}
+        self.of = {}  # the branches of an issue
+        for b, h in {**{'work/' + n: h for n, h in work.items()}, **self.tips}.items():
+            if b.replace('work/', '') in names and (b in self.tips or run(['git', '-C', self.path, 'merge-base', '--is-ancestor', h, self.dev]).returncode == 0):
+                self.of.setdefault(names[b.replace('work/', '')], []).append(h)
+        self.names = names
+        self.below = {i: {owner[h] for h in self.git('rev-list', *hs, '^' + self.main).split() if h in owner} - {i} if hs else set() for i, hs in self.own.items()}
+
+    # -- the ways to take the work of an issue ---------------------------------------------------------------------------------
+    def ways(self, i):
+        """The ways to take the work of the issue i, each a list of (base, theirs, name): its commits one by one; what each of its
+        branches adds to all that is not its own; what its joins added to provisional/dev."""
+        out = []
+        if self.own[i]:
+            out.append(('commits', [(h + '^', h) for h in self.own[i]]))
+        for t in self.of.get(i, []):
+            base = self.rest(i, t)
+            if base:
+                out.append(('branch', [(base, t)]))
+        joins = []
+        for l in self.git('log', '--merges', '--topo-order', '--reverse', '--format=%H|%P|%s', self.dev, '^' + self.main).splitlines():
+            h, up, subject = l.split('|', 2)
+            if subject.startswith('Provisional ') and next((self.names[m] for m in NAME.findall(subject) if m in self.names), None) == i:
+                joins.append((up.split()[0], h))
+        if joins:
+            out.append(('joins', joins))
+        return out
+
+    def rest(self, i, t):
+        """All that is in t and does not stand on the work of i, as one commit; None when that does not join by itself."""
+        rows = [l.split() for l in self.git('rev-list', '--parents', '--topo-order', '--reverse', t, '^' + self.main).splitlines()]
+        mine, free = set(self.own[i]), []
+        if not mine:  # the work stands in the last join itself
+            mine = {t}
+        for h, *up in rows:
+            if h in mine or any(u in mine for u in up):
+                mine.add(h)
+            else:
+                free.append(h)
+        edge = [u for h, *up in rows if h in mine for u in up if u not in mine]
+        heads = self.git('merge-base', '--independent', *dict.fromkeys(edge)).split() if edge else []
+        cur = heads[0] if heads else None
+        for h in heads[1:]:
+            r = run(['git', '-C', self.path, 'merge-tree', '--write-tree', '--no-messages', cur, h])
+            if r.returncode:
+                return None
+            cur = self.git('commit-tree', r.stdout.split()[0], '-p', cur, '-p', h, '-m', 'rest').strip()
+        return cur
+
+    # -- picking in memory -------------------------------------------------------------------------------------------------
+    def pick(self, cur, base, h):
+        """What h adds to base, on cur: (new commit or None, files in conflict, lists that were joined)."""
+        with self.lock:
+            if (cur, base, h) in self.picks:
+                return self.picks[cur, base, h]
+        r = run(['git', '-C', self.path, 'merge-tree', '--write-tree', '--no-messages', '--merge-base=' + base, cur, h])
+        if r.returncode > 1:
+            raise RuntimeError(r.stderr)
+        lines = r.stdout.splitlines()
+        tree, stages = lines[0], {}
+        for l in lines[1:]:
+            m = re.match(r'(\d+) (\w+) ([123])\t(.*)', l)
+            if m:
+                stages.setdefault(m[4], {})[m[3]] = (m[1], m[2])
+        bad, lists, fix = [], [], {}
+        for p, s in stages.items():
+            if MADE.search(p):
+                fix[p] = s.get('2')
+                lists.append(p)
+                continue
+            text = self.join(s) if {'1', '2', '3'} <= set(s) else None
+            if text is None:
+                bad.append(p)
+            else:
+                fix[p] = (s['2'][0], self.git('hash-object', '-w', '--stdin', input=text).strip())
+                lists.append(p)
+        new = None
+        if not bad:
+            if fix:
+                with tempfile.TemporaryDirectory() as d:
+                    env = {**ENV, 'GIT_INDEX_FILE': d + '/index'}
+                    self.git('read-tree', tree, env=env)
+                    self.git('update-index', '--index-info', env=env, input=''.join(f'{v[0]} {v[1]}\t{p}\n' if v else f'0 {"0" * 40}\t{p}\n' for p, v in fix.items()))
+                    tree = self.git('write-tree', env=env).strip()
+            new = self.git('commit-tree', tree, '-p', cur, '-m', 'way: ' + h[:9]).strip()
+        with self.lock:
+            self.picks[cur, base, h] = new, bad, lists
+        return new, bad, lists
+
+    def join(self, s):
+        """Two sides that only add lines at one place, such as two entries at the end of a list: both stay. Else None."""
+        with tempfile.TemporaryDirectory() as d:
+            for n, k in (('ours', '2'), ('base', '1'), ('theirs', '3')):
+                with open(f'{d}/{n}', 'w') as f:
+                    f.write(self.git('cat-file', 'blob', s[k][1]))
+            r = run(['git', 'merge-file', '-p', '--diff3', f'{d}/ours', f'{d}/base', f'{d}/theirs'])
+        out, at, part = [], None, {}
+        for l in r.stdout.splitlines(True):
+            if l.startswith('<<<<<<< '):
+                at, part = 'o', {'o': [], 'b': [], 't': []}
+            elif at and l.startswith('||||||| '):
+                at = 'b'
+            elif at and l.rstrip('\n') == '=======':
+                at = 't'
+            elif at and l.startswith('>>>>>>> '):
+                left, add = list(part['b']), []
+                for x in part['t']:
+                    if left and x == left[0]:
+                        left.pop(0)
+                    else:
+                        add.append(x)
+                if left:  # theirs changes a line that is there: no list
+                    return None
+                out += part['o'] + [x for x in add if x not in part['o'] or not x.strip()]
+                at = None
+            elif at:
+                part[at].append(l)
+            else:
+                out.append(l)
+        return ''.join(out)
+
+    def apply(self, ids, way):
+        """The issues ids on main, each in its way: (commit, None, lists) or (None, (issue, files in conflict), lists)."""
+        cur, lists = self.base, set()
+        inside = {j for i in ids for j in self.whole.get(i, ())}  # they come with a branch that goes as it stands
+        for i in sorted(set(ids) - inside, key=self.place):
+            for base, h in way[i]:
+                new, bad, more = self.pick(cur, base, h)
+                if bad:
+                    return None, (i, bad), lists
+                cur, lists = new, lists | set(more)
+        return cur, None, lists
+
+    def place(self, i):
+        return len(self.below[i]), max((self.order[h] for h in self.own[i]), default=0), i
+
+    # -- what an issue stands on -------------------------------------------------------------------------------------------
+    @staticmethod
+    def full(ids, needs):
+        out = set(ids)
+        while True:
+            more = {n for i in out for n in needs.get(i) or ()} - out
+            if not more:
+                return out
+            out |= more
+
+    def smallest(self, i, needs, way, start=()):
+        """The smallest set that lets i apply, from what is below it: (needs or None, the files that stay in conflict)."""
+        have, bad, tried = set(start), [], set()
+        for _ in range(20):
+            at, no, _l = self.apply(self.full(have | {i}, needs), way)
+            if at:
+                break
+            bad = no[1]
+            if no[0] != i:  # two that i needs do not go together
+                return None, [no[0] + ': ' + b for b in bad]
+            touch = sorted((d for d in self.under[i] if d not in self.full(have, needs) and d not in tried and self.files[d] & set(bad) and needs.get(d) is not None), key=self.place, reverse=True)
+            for d in touch:  # one that is enough, or that helps
+                at, no2, _l = self.apply(self.full(have | {d, i}, needs), way)
+                if at or no2[0] == i and set(no2[1]) < set(bad):
+                    have.add(d)
+                    break
+                tried.add(d)
+            else:  # no single one: all that change these files, as far as they go together
+                more = set()
+                for d in sorted((d for d in self.under[i] if self.files[d] & set(bad) and needs.get(d) is not None), key=self.place):
+                    if d not in have and self.apply(self.full(have | more | {d}, needs), way)[0]:
+                        more.add(d)
+                if not more:
+                    return None, bad
+                have |= more
+        else:
+            return None, bad
+        for d in sorted(have - set(start), key=self.place, reverse=True):  # none too many
+            if self.apply(self.full((have - {d}) | {i}, needs), way)[0]:
+                have.remove(d)
+        return have, []
+
+    def stack(self, base):
+        """For each issue what it needs, by git alone, and the way it is taken; None where nothing below it helps."""
+        self.base = base
+        needs, way, stuck, self.how, self.whole = {}, {}, {}, {}, {}
+        ids = sorted(self.own, key=self.place)
+        self.under = {i: {j for j in ids if self.place(j) < self.place(i)} for i in ids}
+        for i in ids:
+            best = None
+            for how, w in self.ways(i):
+                for b, h in w:
+                    self.files[i] |= set(self.git('diff', '--name-only', '--no-renames', b, h).split('\n')) - {''} if how == 'branch' else set()
+                got, bad = self.smallest(i, needs, {**way, i: w}, self.also.get(i, ()))
+                size = (got is None, len(self.full(got or (), needs)), len(bad))
+                if best is None or size < best[0]:
+                    best = size, how, w, got, bad
+            if best and best[3] is None:  # the branch as it stands, with every issue that is in it
+                for t in self.of.get(i, []):
+                    b = self.git('merge-base', self.base, t).strip()
+                    has = {self.owner[h] for h in self.git('rev-list', t, '^' + self.main).split() if h in self.owner} - {i}
+                    if not self.pick(self.base, b, t)[1] and (best[3] is None or len(has) < len(best[3])):
+                        best = 0, 'as it stands', [(b, t)], has, []
+                        self.whole[i] = has
+                        self.files[i] = set(self.git('diff', '--name-only', '--no-renames', b, t).split('\n')) - {''}
+            if best:
+                _, self.how[i], way[i], needs[i], stuck[i] = best
+        return needs, way, stuck
+
+
+# -- the real test: build, and the tests of what the issue changes ------------------------------------------------------------
+class Tree:
+    """A worktree that goes again."""
+
+    def __init__(self, repo):
+        self.repo, self.dir = repo, os.path.join(tempfile.mkdtemp(prefix='way-'), 'tree')
+        repo.git('worktree', 'add', '-q', '--detach', self.dir, repo.main)
+
+    def to(self, commit):
+        for a in (['reset', '-q', '--hard'], ['checkout', '-q', '--detach', commit], ['clean', '-qfd']):
+            self.repo_run(['git', *a])
+
+    def repo_run(self, args, sub='', timeout=1500):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'CLAUDE'))}
+        try:
+            return run(args, cwd=os.path.join(self.dir, sub), env=env, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return subprocess.CompletedProcess(args, 1, '', 'no end after %d s' % timeout)
+
+    def gone(self):
+        self.repo.git('worktree', 'remove', '--force', self.dir)
+        shutil.rmtree(os.path.dirname(self.dir), ignore_errors=True)
+
+
+def tests_of(tree, files):
+    """The test files that stand beside the changed files, and the changed tests."""
+    out = set()
+    if os.path.exists(os.path.join(tree, 'se', 'go.mod')):
+        for d in {os.path.dirname(f) for f in files if f.startswith('se/')}:
+            at = os.path.join(tree, d)
+            for n in os.listdir(at) if os.path.isdir(at) else ():
+                if n.endswith('_test.go'):
+                    out.add(f'{d}/{n}')
+    else:
+        for f in files:
+            stem = os.path.basename(f).split('.')[0]
+            for t in (f, f'test/{stem}.test.js'):
+                if t.endswith('.test.js') and os.path.exists(os.path.join(tree, t)):
+                    out.add(t)
+        out |= {t for t in ('test/build.test.js', 'test/smoke.test.js') if os.path.exists(os.path.join(tree, t))}
+    return sorted(out)
+
+
+def go_tests(t, files):
+    """(tests that pass, tests that fail). A golden file that its own command writes anew is written once."""
+    r = t.repo_run(['se', 'test', *files])
+    text = r.stdout + r.stderr
+    new = sorted(set(re.findall(r'se test --update (se/\S+?::\w+|se/internal/errid)', text)))
+    if new:
+        for n in new:
+            t.repo_run(['se', 'test', '--update', n])
+        text = (lambda r: r.stdout + r.stderr)(t.repo_run(['se', 'test', *files]))
+    good, bad = (sorted(set(re.findall(r'^(\S+::\S+): ' + w, text, re.M))) for w in ('pass', 'fail'))
+    count = re.search(r'(\d+) passed', text)
+    if not count and not good and not bad:
+        bad = ['no test ran: ' + (text.strip().splitlines() or ['no answer'])[0][:200]]
+    return max(len(good), int(count[1]) if count else 0), bad
+
+
+def try_one(t, commit, files, lists):
+    """Builds the commit and runs the tests: (what stops the build or None, tests that pass, tests that fail)."""
+    t.to(commit)
+    if not os.path.exists(os.path.join(t.dir, 'se', 'go.mod')):
+        r = t.repo_run(['node', 'build.js'])
+        if r.returncode:
+            return (r.stderr or r.stdout).strip()[:400], 0, []
+        r = t.repo_run(['node', 'run-tests.js', *tests_of(t.dir, files)])
+        good = re.search(r'^\D*pass (\d+)', r.stdout, re.M)
+        bad = sorted(set(re.findall(r'^\s*(?:✖|not ok \d+ -) (.+?)(?: \([\d.]+ms\))?$', r.stdout, re.M)) - {'failing tests:'})
+        return None, int(good[1]) if good else 0, bad or (['the run ends with an error: ' + r.stderr.strip()[:200]] if r.returncode else [])
+    if any('ids_gen' in l or l.endswith('module.yaml') for l in lists):
+        t.repo_run(['se', 'test', '--update', 'se/internal/errid'])
+    r = t.repo_run(['go', 'vet', './...'], 'se')
+    if 'undefined: errid.' in r.stderr:  # the register has the entries, the generated file lacks them
+        t.repo_run(['se', 'test', '--update', 'se/internal/errid'])
+        r = t.repo_run(['go', 'vet', './...'], 'se')
+    if r.returncode:
+        return '; '.join(re.sub(r'^vet: ', '', l) for l in r.stderr.splitlines() if not l.startswith('#'))[:600], 0, []
+    tests = tests_of(t.dir, files)
+    return (None, *(go_tests(t, tests) if tests else (0, [])))
+
+
+HAND = ['id', 'repo', 'issue', 'title', 'names', 'takes', 'also_needs', 'sees', 'decisions', 'against', 'needless', 'note']
+
+
+def save(d):
+    for e in d['issues']:
+        old = dict(e)
+        e.clear()
+        e.update({k: old[k] for k in [*HAND, *(k for k in old if k not in HAND)] if k in old})
+    with open(FILE + '.new', 'w', encoding='utf-8') as f:
+        f.write('# How each provisional issue gets into main. way-to-main.py writes the facts; its head says which fields a person writes.\n')
+        yaml.safe_dump(d, f, sort_keys=False, allow_unicode=True, width=140)
+    os.replace(FILE + '.new', FILE)
+
+
+def load():
+    with open(FILE, encoding='utf-8') as f:
+        return yaml.safe_load(f)
+
+
+def repos(d, flow):
+    paths = {'mb-89/SE': os.path.dirname(HERE), 'mb-89/se-flow': flow}
+    return {n: Repo(paths[n], m, [i for i in d['issues'] if i.get('repo', 'mb-89/SE') == n], d.get('replaced', [])) for n, m in d['main'].items() if paths[n]}
+
+
+def facts(d, r):
+    """Writes what git says of each issue of the repository r."""
+    fork = r.git('merge-base', r.main, r.dev).strip()
+    old = r.stack(fork)[0]
+    needs, way, stuck = r.stack(r.main)
+    for e in r.items:
+        i = e['id']
+        for k in ('commits', 'applies', 'needs', 'at_most', 'conflicts'):
+            e.pop(k, None)
+        if i not in way:
+            continue
+        e['commits'] = len(r.own[i])
+        if needs[i] is not None:
+            e['applies'] = 'alone' if not needs[i] else 'after others'
+            e['needs'] = sorted(r.full({i}, needs) - {i})
+            if i in r.whole:
+                e['at_most'] = True  # the branch as it stands; a smaller set can be enough
+        else:
+            alone = r.apply({i}, way)[1]
+            e['applies'] = 'by hand' if not old.get(i) else 'by hand, after others'
+            e['needs'] = sorted(old[i] or ())
+            e['conflicts'] = sorted(alone[1] if alone else stuck[i])
+    return needs, way
+
+
+def order(d):
+    """The order into main: what stands alone and shows nothing first, the big stacks last; and the stacks, the issues that hang
+    together. An issue comes after all that it needs. One that nothing needs any more has no place."""
+    es = {e['id']: e for e in d['issues'] if 'applies' in e}
+    whole = {i for i, e in es.items() if str(e.get('needless', 'In part')).startswith('In part')}
+    needed = {n for i in whole for n in es[i]['needs']}
+    left = {i for i in es if i in whole or i in needed}
+
+    def cost(i):
+        e, ds = es[i], es[i].get('decisions', [])
+        red = 'conflicts' in e or (e.get('tried') or {}).get('build', 'ok') != 'ok' or bool((e.get('tried') or {}).get('fail'))
+        return len(set(e['needs']) & (left | set(done))), red, sum('visible' in x for x in ds), sum('owner' in x for x in ds), len(ds), i
+    done = []
+    while left:
+        free = [i for i in left if not set(es[i]['needs']) & left]
+        if not free:  # they need each other
+            free = [min(left, key=cost)]
+        i = min(free, key=cost)
+        left.remove(i)
+        done.append(i)
+    for e in d['issues']:
+        e.pop('place', None)
+        e.pop('stack', None)
+    group = {}
+    for i in es:
+        group[i] = {i}
+    for i, e in es.items():
+        for n in e['needs']:
+            if n in group and group[n] is not group[i]:
+                both = group[n] | group[i]
+                for x in both:
+                    group[x] = both
+    stacks = sorted({tuple(sorted(g, key=lambda x: done.index(x) if x in done else 999)) for g in group.values() if len(g) > 1}, key=len)
+    for n, i in enumerate(done, 1):
+        es[i]['place'] = n
+    d['stacks'] = {f'S{n}': list(g) for n, g in enumerate(stacks, 1)}
+    for s, g in d['stacks'].items():
+        for i in g:
+            es[i]['stack'] = s
+    d['order'] = done
+    ds = [x for e in d['issues'] for x in e.get('decisions', [])]
+    ok = lambda e: (e.get('tried') or {}).get('build') == 'ok' and not e['tried']['fail']
+    d['numbers'] = {
+        'issues': len(es),
+        'alone, built and tested': sum(e['applies'] == 'alone' and ok(e) for e in es.values()),
+        'alone, but red': sum(e['applies'] == 'alone' and not ok(e) for e in es.values()),
+        'after others, built and tested': sum(e['applies'] == 'after others' and ok(e) for e in es.values()),
+        'after others, but red': sum(e['applies'] == 'after others' and not ok(e) for e in es.values()),
+        'a conflict to solve by hand': sum('conflicts' in e for e in es.values()),
+        'stacks': len(stacks), 'issues in the biggest stack': max(map(len, stacks), default=0),
+        'decisions': len(ds), 'decisions that somebody sees': sum('visible' in x for x in ds), 'decisions that touch a word of the owner': sum('owner' in x for x in ds),
+        'without any use': sum(str(e.get('needless', 'In part')).split()[0] != 'In' for e in es.values())}
+
+
+def main(a):
+    d = load()
+    flow = a[a.index('--flow') + 1] if '--flow' in a else None
+    jobs = int(a[a.index('--try') + 1]) if '--try' in a and a[a.index('--try') + 1:][:1] and a[a.index('--try') + 1].isdigit() else 2
+    only = {x for x in a if x in {e['id'] for e in d['issues']}}
+    lock = threading.Lock()
+    for n, r in repos(d, flow).items():
+        needs, way = facts(d, r)
+        for h in r.nobody:
+            print('of no issue:', h[:9], r.subject[h])
+        order(d)
+        save(d)
+        if '--try' not in a:
+            continue
+        trees, free = [Tree(r) for _ in range(jobs)], threading.Lock()
+        try:
+            def one(e):
+                i = e['id']
+                commit, _no, lists = r.apply(r.full({i}, needs), way)
+                key = r.git('rev-parse', commit + '^{tree}').strip()[:12]
+                if (e.get('tried') or {}).get('tree') == key and not only:
+                    return
+                with free:
+                    t = trees.pop()
+                try:
+                    stop, good, bad = try_one(t, commit, r.files[i], lists)
+                finally:
+                    with free:
+                        trees.append(t)
+                with lock:
+                    e['tried'] = {'tree': key, 'build': stop or 'ok', 'pass': good, 'fail': bad}
+                    save(d)
+                    print(i, 'build', (stop or 'ok')[:150], 'pass', good, 'fail', len(bad), flush=True)
+            todo = [e for e in r.items if needs.get(e['id']) is not None and e['id'] in way and (not only or e['id'] in only)]
+            with cf.ThreadPoolExecutor(jobs) as ex:
+                list(ex.map(one, sorted(todo, key=lambda e: r.place(e['id']))))
+        finally:
+            for t in trees:
+                t.gone()
+        order(d)
+        save(d)
+    for k, v in d['numbers'].items():
+        print(k + ':', v)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
