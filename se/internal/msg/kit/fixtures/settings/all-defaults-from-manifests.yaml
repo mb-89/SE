@@ -55,6 +55,12 @@
   v: 1
   value: "off"
 - by: se
+  key: guard.git.flow-new
+  source: default
+  type: settings
+  v: 1
+  value: "off"
+- by: se
   key: guard.git.force-push
   source: default
   type: settings

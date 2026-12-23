@@ -8,12 +8,14 @@ se-std/form/function-structure@1.0.0: af6df6b96552e74c
 se-std/form/gate-preparation@1.0.0: ea94f3a3c917a1f0
 se-std/form/kickoff@1.0.0: b1aee807cc174b53
 se-std/form/modules@1.0.0: 1b910a171f5f21a4
+se-std/form/modules@1.1.0: 553b24677ca16d5c
 se-std/form/options@1.0.0: 1fcf541a434d4830
 se-std/form/pitch@1.0.0: 3d4a90c1bb3f5c6a
 se-std/form/prior-art@1.0.0: 18b415e502938814
 se-std/form/scope@1.0.0: aab7f7aa9e35239e
 se-std/form/spike@1.0.0: 5ee7c2a1007d6323
 se-std/form/tests@1.0.0: 51b2016b2101ed14
+se-std/form/tests@1.1.0: bcb491632e0a1255
 se-std/form/use-case@1.0.0: a15429b3649ad647
 se-std/form/user-story@1.0.0: 23f988ef7e02cdbb
 se-std/form/value-propositions@1.0.0: 86bde0c1a745d0b3
@@ -27,3 +29,5 @@ se-std/pugh@1.1.0: 70e170f04665ee6e
 se-std/release@1.0.0: 4c77d0c81cfbfe3e
 se-std/retro@1.0.0: 4c32c8b923c0568e
 se-std/retro@1.1.0: f14abfbe86dfb89c
+se-std/retro@1.2.0: fcabd6e185d12c67
+se-std/retro@1.2.1: c4270f8f4b13822e
