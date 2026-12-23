@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"se/internal/checks/errshape"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -48,15 +50,14 @@ type checkRun struct {
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
 // keeps it from run to run, until a file that it is read from changes (restsOn).
 type project struct {
-	mode      string // state.Mode; "" while nobody asked
-	chat      string // the chat of in
-	in        *state.Layers
-	formats   map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	manifests *resolve.Checker                               // checks the module.yaml files that the project brings
-	mods      []Module                                       // the elements with a manifest: a module for each folder of their code
-	errs      map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
-	built     bool                                           // mods and errs are read
-	doors     map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
+	mode    string // state.Mode; "" while nobody asked
+	chat    string // the chat of in
+	in      *state.Layers
+	formats map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	mods    []Module                                       // the elements with a manifest: a module for each folder of their code
+	errs    map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
+	built   bool                                           // mods and errs are read
+	doors   map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
 	// pushed is the commit up to which the project is settled, as seen from the commit pushedAt; "" where nobody knows it
 	pushed   string
 	pushedAt string
@@ -95,7 +96,7 @@ func newRun(x sio.IO) *checkRun {
 }
 
 func newProject() *project {
-	return &project{formats: resolve.BuiltinTable().Formats, manifests: resolve.NewChecker(),
+	return &project{formats: resolve.BuiltinTable().Formats,
 		errs: map[string]bool{}, doors: map[string]map[string]map[string]errshape.Door{}}
 }
 
@@ -347,14 +348,19 @@ const manifestName = "module.yaml"
 
 // element gives the modules of the manifest at p: one for its own folder, and one for each folder of its code:, which
 // counts from the folder that holds the module's own code folder. It notes the errors that the manifest declares. A file that is no
-// manifest gives none.
+// manifest gives none. It reads these fields only: a manifest of a newer SE, with a key that this SE does not know, still
+// owns its code, or each file of the module would be a finding that is not true.
 func (t *checkRun) element(p string) []Module {
 	b, err := t.x.Files.Read(p)
 	if err != nil {
 		return nil
 	}
-	m, err := t.manifests.Parse(p, b)
-	if err != nil {
+	var m struct {
+		Template, Element string
+		Code              []string
+		Errors            []struct{ ID string }
+	}
+	if yaml.Unmarshal(b, &m) != nil || m.Element == "" || !strings.HasPrefix(m.Template, "manifest/") {
 		return nil
 	}
 	for _, e := range m.Errors {
