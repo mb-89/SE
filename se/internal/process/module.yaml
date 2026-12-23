@@ -26,6 +26,9 @@ parameters:
   - key: process.size
     schema: '*"small" | "full"'
     help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+  - key: process.with-person
+    schema: "*4 | (int & >=0 & <=7)"
+    help: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the agent asks only at a gate and at a real choice
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.

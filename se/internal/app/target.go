@@ -21,7 +21,11 @@ import (
 // (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
 // same target to run once they are written. A step never pushes (DEC-U82).
 func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
-	if len(args) > 0 {
+	said, ok := state.Said(args)
+	if !ok {
+		if s.End == process.EndYes {
+			return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes only the yes of the person", state.YesForm(s))
+		}
 		return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes no arguments", "se "+s.ID)
 	}
 	st, err := state.ReadStatus(x)
@@ -47,11 +51,16 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if refused != nil {
 			return *refused
 		}
-		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID, late...))))
+		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID, state.Ending{Late: late, Said: said, Own: ownTerminal(x, t)}))))
 		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
 			v := handIn(x, s, st.Flow, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
 			v.Result = strings.Trim(a.Result+"\n"+v.Result, "\n")
+			return v
+		}
+		if a.Kind == cli.Done && s.End == process.EndBless && !s.Gate {
+			v := handIn(x, s, st.Flow, t)
+			v.Warnings, v.Result = append(a.Warnings, v.Warnings...), a.Result+"\n"+v.Result
 			return v
 		}
 		return a
@@ -90,7 +99,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
 	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
-		", then se " + s.ID + done + holdText(s) + brief(x, s, len(waiting) > 0))
+		", then se " + s.ID + state.WithYou(s) + done + holdText(s) + brief(x, s, len(waiting) > 0))
 }
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate

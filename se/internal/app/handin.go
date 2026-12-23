@@ -65,7 +65,11 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the branch ("+err.Error()+")", "se "+s.ID+" again")
 	}
-	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + issuePath(id) + "\n" +
+	add := ""
+	if !s.Judged() {
+		add = "add a row to its table Choices for each choice, with what stood against it and why\n"
+	}
+	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + issuePath(id) + "\n" + add +
 		"hand it in: git push origin " + branch + ":work/" + id + ", then new step " + issuePath(id) + " with the flow tool\n" +
 		"the bless of the person comes back with the merge of the branch; a send back is work on this branch")
 }
@@ -85,6 +89,13 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the backlog ("+err.Error()+")", "se "+s.ID+" again")
 	}
+	ds, err := decidedIn(x, s)
+	if err != nil {
+		return cli.Fail(errid.StateRead, "cannot read what you decided ("+err.Error()+")", "se "+s.ID+" again")
+	}
+	for _, d := range ds {
+		says += "\ndecided with " + d.step + ": " + d.What + `, "` + d.Words + `" (` + d.By + ")"
+	}
 	for _, it := range items {
 		says += "\nin the backlog, and it stays there: " + strings.TrimSpace(it.ID+" "+it.Title) + ", " + cmp.Or(it.Reason, "no reason given")
 	}
@@ -94,48 +105,102 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	return state.BlessStep(x, s.ID)
 }
 
-// issueOf gives the text of the issue id of the gate s, in the form "step" of the flow tool: what the reviewer says, a choice for
-// each open point that has its place, and a question for each backlogged item (F53.d).
+// issueOf gives the text of the issue id of the step s, in the form "step" of the flow tool. That of a gate has what the reviewer
+// says, a choice for each thing that the person decided in the chapter (F61.d) and for each open point that has its place, and a
+// question for each backlogged item (F53.d). That of another step has its output, and the agent adds its choices.
 func issueOf(x sio.IO, s state.Step, id string) (string, error) {
-	report, err := outputOf(x, s)
-	if err != nil {
-		return "", err
-	}
-	said, _, err := wstate.Proposal(s.Holds, x.Files)
-	if err != nil {
-		return "", err
-	}
-	items, err := backlogged(x)
-	if err != nil {
-		return "", err
-	}
-	points, _ := wstate.Points(report)
 	row := func(cells ...string) string {
 		for i, c := range cells {
 			cells[i] = strings.ReplaceAll(strings.Join(strings.Fields(c), " "), "|", `\|`)
 		}
 		return "| " + strings.Join(cells, " | ") + " |\n"
 	}
-	var b strings.Builder
-	b.WriteString("---\ntemplate: step\nid: " + id + "\nstep: " + s.ID + "\nestimate_min: 15\n---\n# " + id + " " + cmp.Or(s.Name, "The gate of the chapter") + "\n\n## Versions\n\n")
-	b.WriteString("| Version | Date | Event | By | What changed |\n| --- | --- | --- | --- | --- |\n" + row("v1", x.Clock.Now().Format("2006-01-02"), "Card", "", "the report of the reviewer"))
-	b.WriteString("\n## Result\n\nOutcome: " + s.ID + " is passed, and the next chapter may start.\n\n| ID | Question | Met | ! | Evidence |\n| --- | --- | --- | --- | --- |\n")
-	b.WriteString(row("S1", "What is the result?", "yes", "", "the reviewer says "+said.Word+"; the report is in "+state.Places(s)))
-	b.WriteString(row("S2", "Does the step pass its checks?", "yes", "", "`se "+s.ID+"` ended the gate: the preparation is done, and each open point has its place"))
-	if len(points) > 0 {
-		b.WriteString("\n### Choices\n\n| ID | Choice | Instead of | Why |\n| --- | --- | --- | --- |\n")
-		for i, p := range points {
-			b.WriteString(row("CH"+strconv.Itoa(i+1), "point "+p.ID+" of the report goes to "+p.Disposition+": "+p.Point, "settle it before this gate", cmp.Or(p.Problem, p.Proposal)))
-		}
+	outcome, what, passes := s.Label()+" is done, and the next step may start.", "the output is in "+state.Places(s), "`se "+s.ID+"` ended the step: its output says what it must hold"
+	bottom := s.Label() + " is ready. Its output is in " + state.Places(s) + "."
+	var choices, questions []string
+	choice := func(cells ...string) {
+		choices = append(choices, row(append([]string{"CH" + strconv.Itoa(len(choices)+1)}, cells...)...))
 	}
-	if len(items) > 0 {
-		b.WriteString("\n### Open points\n\n| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+	if s.Judged() {
+		report, err := outputOf(x, s)
+		if err != nil {
+			return "", err
+		}
+		said, _, err := wstate.Proposal(s.Holds, x.Files)
+		if err != nil {
+			return "", err
+		}
+		outcome, what = s.ID+" is passed, and the next chapter may start.", "the reviewer says "+said.Word+"; the report is in "+state.Places(s)
+		passes = "`se " + s.ID + "` ended the gate: the preparation is done, and each open point has its place"
+		bottom = "the reviewer says " + said.Word + ". " + smallFix
+		ds, err := decidedIn(x, s)
+		if err != nil {
+			return "", err
+		}
+		for _, d := range ds {
+			choice(d.step+": "+d.What, "another answer: send back, and name it", `"`+d.Words+`" (`+d.By+", "+d.At+")")
+		}
+		points, _ := wstate.Points(report)
+		for _, p := range points {
+			choice("point "+p.ID+" of the report goes to "+p.Disposition+": "+p.Point, "settle it before this gate", cmp.Or(p.Problem, p.Proposal))
+		}
+		items, err := backlogged(x)
+		if err != nil {
+			return "", err
+		}
 		for i, it := range items {
-			b.WriteString(row("OP"+strconv.Itoa(i+1), it.ID+" "+it.Title+" is in the backlog ("+it.Path+")", cmp.Or(it.Reason, "no reason given"), "decision", "`it stays` or `into the work`", "it stays", ""))
+			questions = append(questions, row("OP"+strconv.Itoa(i+1), it.ID+" "+it.Title+" is in the backlog ("+it.Path+")", cmp.Or(it.Reason, "no reason given"), "decision", "`it stays` or `into the work`", "it stays", ""))
 		}
 	}
-	b.WriteString("\nBottom line: the reviewer says " + said.Word + ". " + smallFix + "\n")
+	var b strings.Builder
+	b.WriteString("---\ntemplate: step\nid: " + yamlText(id) + "\nstep: " + yamlText(s.ID) + "\nestimate_min: 15\n---\n# " + id + " " + cmp.Or(s.Name, "The gate of the chapter") + "\n\n## Versions\n\n")
+	b.WriteString("| Version | Date | Event | By | What changed |\n| --- | --- | --- | --- | --- |\n" + row("v1", x.Clock.Now().Format("2006-01-02"), "Card", "", "the result of "+s.ID))
+	b.WriteString("\n## Result\n\nOutcome: " + outcome + "\n\n| ID | Question | Met | ! | Evidence |\n| --- | --- | --- | --- | --- |\n")
+	b.WriteString(row("S1", "What is the result?", "yes", "", what) + row("S2", "Does the step pass its checks?", "yes", "", passes))
+	if len(choices) > 0 {
+		b.WriteString("\n### Choices\n\n| ID | Choice | Instead of | Why |\n| --- | --- | --- | --- |\n" + strings.Join(choices, ""))
+	}
+	if len(questions) > 0 {
+		b.WriteString("\n### Open points\n\n| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n| --- | --- | --- | --- | --- | --- | --- |\n" + strings.Join(questions, ""))
+	}
+	b.WriteString("\nBottom line: " + bottom + "\n")
 	return b.String(), nil
+}
+
+// yamlText gives an ID as YAML reads it as a text: 5.1 is a number without the quotes.
+func yamlText(id string) string {
+	if id[0] >= '0' && id[0] <= '9' {
+		return strconv.Quote(id)
+	}
+	return id
+}
+
+// decision is a decision of the person with the step that it ended.
+type decision struct {
+	state.Decision
+	step string
+}
+
+// decidedIn gives what the person decided in the chapter of the gate g, in the order of the steps.
+func decidedIn(x sio.IO, g state.Step) ([]decision, error) {
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return nil, err
+	}
+	var out []decision
+	for _, s := range model {
+		if s.Gate || !slices.Contains(g.Inputs, s.ID) && !slices.ContainsFunc(state.ChapterSteps(model, g), func(c state.Step) bool { return c.ID == s.ID }) {
+			continue
+		}
+		ds, err := state.Decided(x, s)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range ds {
+			out = append(out, decision{d, s.Label()})
+		}
+	}
+	return out, nil
 }
 
 // smallFix tells the person that a bless with changes is a bless, and a fix that the flow tool brings to another issue. It

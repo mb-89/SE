@@ -229,6 +229,9 @@ func (st Status) Lines() []string {
 	switch {
 	case st.Flow:
 		lines = []string{wstate.FlowNext, wstate.FlowRole, strings.Join(parts, "; ")}
+		if w := st.withYou(); w != "" {
+			lines = append(lines, w)
+		}
 	case st.Next != nil:
 		next := "next: " + st.Next.Label()
 		if w := st.Waits[st.Next.ID]; w != "" {
@@ -250,6 +253,25 @@ func (st Status) Lines() []string {
 		lines = append(lines, fmt.Sprintf("%s changed after its last checkpoint: %s", id, strings.Join(st.Changed[id], ", ")))
 	}
 	return lines
+}
+
+// withYou names the next step of a project of the flow when the person ends it: no worker of the flow takes it. "" for any other,
+// and for a project that did not take the full process.
+func (st Status) withYou() string {
+	if len(st.OutOfDate) == 0 || st.Size != process.Full { // Next is nil in a project of the flow
+		return ""
+	}
+	next, _ := findStep(st.Model, st.OutOfDate[0])
+	if next.End != process.EndYes {
+		return ""
+	}
+	in := ""
+	for _, g := range st.Model {
+		if g.Gate && g.Chapter == next.Chapter {
+			in = ", in the issue of " + g.ID
+		}
+	}
+	return "next, with you: " + next.Label() + in + WithYou(next)
 }
 
 // ranges joins the steps ids; a run of two or more steps next to each other in the model, in one chapter (the id

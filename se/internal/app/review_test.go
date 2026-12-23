@@ -108,10 +108,11 @@ func TestSizeOfAReview(t *testing.T) {
 func TestChecksOnlyLetsTheBlessStand(t *testing.T) {
 	x, write := threePassed(t)
 	x.Env["SE_CHAT"] = "c1" // an agent works: no person is needed
+	write("se.yaml", "project: {}\nprocess.with-person: 0\n")
 	write("ch3/notes/n.md", "How we all work on it.\n")
 	ends(t, x, "", "3.1", "committed")
 	write("ch3/gate-prep/p.md", "The chapter is handed over again.\n")
-	write("se.yaml", "rule.chk-030.level: error\n")
+	write("se.yaml", "project: {}\nprocess.with-person: 0\nrule.chk-030.level: error\n")
 	write("ch3/notes/n.md", "How we all work on [it](gone.md).\n")
 	ends(t, x, "", "3.1", "committed")
 	if code, _, errs := run(x, "", "3.5"); code == 0 || !strings.Contains(errs, "gate-3 needs only SE's checks, and they find: ") {
