@@ -7,7 +7,10 @@
 // "Contract: CT.<instance>.<name>.<n>". Until then the case is pending ("not built yet"). A case claimed twice is
 // an error. A test file that claims a case imports no other element's package and not the real hub (Q11.b).
 //
-//	go run ./tests/contracts/write    writes the table se/tests/contracts/cases.json (run it in se/)
+// Neither the cases nor their list stands in Git: both follow from the contracts, and two branches with a changed contract each
+// would conflict there.
+//
+//	go run ./tests/contracts/list    prints the cases per instance (run it in se/)
 package contracts
 
 import (
@@ -27,11 +30,9 @@ import (
 	"se/tests/cases/casegen"
 )
 
-// The places of the sources and of the table, from the root of the repository. The sources are in se/ (MOD1.4):
+// The places of the sources, from the root of the repository. The sources are in se/ (MOD1.4):
 // the catalog, each module's examples.cue, and the wiring of the hub. ch6/i2/contracts keeps the chapter 6 record.
 const (
-	ContractsMD = "ch6/i2/contracts.md"
-	TablePath   = "se/tests/contracts/cases.json"
 	// ContractsSource is the source each case of the table names: the catalog.
 	ContractsSource = "se/internal/msg/contracts.cue"
 )
@@ -393,7 +394,7 @@ func Relies(s Source) []Case {
 	return out
 }
 
-// Markdown gives the cases as contracts63.py lists them in contracts.md, section "Contract tests per instance".
+// Markdown gives the cases as a list per instance, for a person and for ch6/i2/verify65.py.
 func Markdown(s Source, cs []Case) string {
 	by := map[string][]Case{}
 	for _, c := range cs {
@@ -419,19 +420,4 @@ func Markdown(s Source, cs []Case) string {
 		md = append(md, "")
 	}
 	return strings.Join(md, "\n")
-}
-
-// Table gives the table of the cases (the always-on checks are no cases), merged with the table as it is (nil:
-// none) by AT1.2's rules: a written case whose text is the same is kept; every other case is pending.
-func Table(cs []Case, old []byte) ([]byte, error) {
-	var lines []casegen.Line
-	for _, c := range cs {
-		if c.Always || c.ID == "" {
-			continue
-		}
-		lines = append(lines, casegen.Line{ID: c.ID, Table: "contracts", Source: ContractsSource,
-			Text: c.Instance + " " + c.Name + ": " + c.Text, Serves: []string{"Q11.b"}})
-	}
-	b, _, err := casegen.Merge(lines, old)
-	return b, err
 }

@@ -6,12 +6,12 @@ Step 1 (split): reads the verification column of each requirement (board-export/
 trace, and gives each verification sentence an owner (DEC-U33): the one package that serves it; the last package
 of a chain when the packages that serve it are ordered; 6.6 when they are not. Cross-cutting requirements go to
 every package's design input.
-Step 2 (contracts): gives every generated contract test of contracts.md to one package of its instance's element.
+Step 2 (contracts): gives every generated contract test (go run ./tests/contracts/list) to one package of its instance's element.
 Step 3 (agent): moves a 6.6 sentence that a story acceptance test checks in full out of 6.6 (verify65-stories.yaml).
 Writes ch6/i2/verification.md, and beside it trace65.json: every facet with its sentence (TR1), and the chain from each
 requirement up to its use cases, stories and value propositions (F31), with the one way of each that the cockpit draws
 on a card (ways_of). Usage: python3 -I ch6/i2/verify65.py. Exit 1 on an error; a value that is lost on the way is a warning."""
-import json, os, re, sys
+import json, os, re, subprocess, sys
 from collections import defaultdict
 import yaml
 
@@ -297,6 +297,11 @@ def dump_trace(trace):
     return '{\n' + ',\n'.join(f' {one(k)}: {table(v) if isinstance(v, dict) else one(v)}' for k, v in trace.items()) + '\n}\n'
 
 
+def contract_tests():
+    """The list of the contract tests per instance, as SE's generator gives it now."""
+    return subprocess.run(['go', 'run', './tests/contracts/list'], cwd=os.path.join(R, 'se'), stdout=subprocess.PIPE, check=True, encoding='utf-8').stdout
+
+
 def main():
 
     # requirements: the verification column, split per facet; facets that only name what is backlogged
@@ -371,7 +376,7 @@ def main():
         else:
             rows.append((u, '6.6', ', '.join(sorted(ps)), method(text), text))
 
-    # step 2: every generated contract test to one package (contracts.md, "Contract tests per instance"). A test of an
+    # step 2: every generated contract test to one package (go run ./tests/contracts/list in se/). A test of an
     # instance on a name goes to the package of the instance's element that owns the name; else to the first package
     # of that element that waits on the name's owner; else to the element's first package that is not a spike.
     N = cue_export(os.path.join(D, 'contracts'))
@@ -384,7 +389,7 @@ def main():
     order = list(P)
     contract = defaultdict(list)
     inst = name = None
-    for line in open(os.path.join(D, 'contracts.md')).read().split('## Contract tests per instance')[1].split('\n## ')[0].splitlines():
+    for line in contract_tests().splitlines():
         m = re.match(r'### (\w+) \(', line)
         if m:
             inst = m.group(1)
@@ -443,7 +448,7 @@ def main():
         L += [f'## {title}', '', '| Unit | Owner | Method | Sentence |', '|---|---|---|---|']
         L += [f'| {u} | {o} | {m} | {t} |' for u, _k, o, m, t in sorted(by[k])] + ['']
     L += ['## Per package', '', 'The sentences and the generated contract tests each package must pass; they go on its card. '
-          'The tests are listed in full in `contracts.md`.', '',
+          '`go run ./tests/contracts/list` in `se/` lists the tests in full.', '',
           '| Package | Sentences | Contract tests |', '|---|---|---|']
     for pid in P:
         if pkg[pid] or contract[pid]:

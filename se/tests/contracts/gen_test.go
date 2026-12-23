@@ -1,13 +1,9 @@
 package contracts
 
 import (
-	"bytes"
-	"errors"
-	"sort"
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/contract"
@@ -23,110 +19,6 @@ func load(t *testing.T) Source {
 		t.Fatal(err)
 	}
 	return s
-}
-
-// A-1: the generated list equals the list of contracts63.py, line for line ("Contract tests per instance" of
-// ch6/i2/contracts.md, which the script wrote). MOD1.4: a reader of the family findings/* owes the cases of the
-// family in place of those of its four members; the list compares the rest, and TestFamilyReaderCases those.
-func TestListEqualsContracts63(t *testing.T) {
-	s := load(t)
-	md, err := repo.Read(ContractsMD)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := section(string(md))
-	if want == "" {
-		t.Fatalf("%s has no section %q", ContractsMD, sectionHead)
-	}
-	got := Markdown(s, Generate(s))
-	readers := map[string]bool{}
-	for _, p := range s.Wiring.Followers("findings/*") {
-		readers[p.Instance] = true
-	}
-	// a reader of the family that writes a member keeps that member's lines (work writes findings/work, WQ5.2)
-	want = without(want, func(inst, name string) bool {
-		lead, ok := s.Wiring.Lead(name)
-		return readers[inst] && msg.Family(name) == "findings/*" && !(ok && lead.Instance == inst)
-	})
-	got = without(got, func(inst, name string) bool { return name == "findings/*" })
-	// MOD1.2: the instances come in the order of the modules, not of wiring.yaml: compare them in one order
-	want, got = byInstance(want), byInstance(got)
-	wl, gl := strings.Split(want, "\n"), strings.Split(got, "\n")
-	bad := 0
-	for i := 0; i < len(wl) || i < len(gl); i++ {
-		var w, g string
-		if i < len(wl) {
-			w = wl[i]
-		}
-		if i < len(gl) {
-			g = gl[i]
-		}
-		if w != g {
-			t.Errorf("line %d:\n got  %q\n want %q", i+1, g, w)
-			if bad++; bad == 5 {
-				t.Fatal("more differences follow")
-			}
-		}
-	}
-	n := 0
-	for _, c := range Generate(s) {
-		if !c.Always {
-			n++
-		}
-	}
-	if n < 500 {
-		t.Errorf("%d contract test cases; contracts.md counts 558", n)
-	}
-}
-
-// byInstance gives the list md with its instance blocks sorted by the instance's name.
-func byInstance(md string) string {
-	head, rest, _ := strings.Cut(md, "\n### ")
-	blocks := strings.Split("### "+rest, "\n### ")
-	for i := 1; i < len(blocks); i++ {
-		blocks[i] = "### " + blocks[i]
-	}
-	for i, b := range blocks {
-		blocks[i] = strings.TrimRight(b, "\n")
-	}
-	sort.Strings(blocks)
-	return head + "\n" + strings.Join(blocks, "\n") + "\n"
-}
-
-// without gives the list md without the cases of the names drop selects. An instance that loses cases loses the
-// count in its heading too.
-func without(md string, drop func(inst, name string) bool) string {
-	var out []string
-	inst, skip := "", false
-	heads := map[int]string{} // index in out -> instance, for the headings
-	dropped := map[string]bool{}
-	for _, l := range strings.Split(md, "\n") {
-		switch {
-		case strings.HasPrefix(l, "### "):
-			inst, _, _ = strings.Cut(strings.TrimPrefix(l, "### "), " ")
-			skip = false
-			heads[len(out)] = inst
-		case strings.HasPrefix(l, "- `"):
-			name := strings.TrimSuffix(strings.TrimPrefix(l, "- `"), "`")
-			skip = drop(inst, name)
-			if skip {
-				dropped[inst] = true
-				continue
-			}
-		case strings.HasPrefix(l, "  ") && skip:
-			continue
-		default:
-			skip = false
-		}
-		out = append(out, l)
-	}
-	for i, in := range heads {
-		if dropped[in] {
-			h, _, _ := strings.Cut(out[i], ": ")
-			out[i] = h
-		}
-	}
-	return strings.Join(out, "\n")
 }
 
 // T4 of MOD1.4 (the card, the generator's half): each reader of findings/* owes the family's cases: its default,
@@ -161,16 +53,6 @@ func TestFamilyReaderCases(t *testing.T) {
 			t.Errorf("%s writes findings/%s: %q; want its own example and the default", w, w, g)
 		}
 	}
-}
-
-// section gives the part of contracts.md from "## Contract tests per instance" to the next section.
-func section(md string) string {
-	_, rest, ok := strings.Cut(md, "\n"+sectionHead+"\n")
-	if !ok {
-		return ""
-	}
-	body, _, _ := strings.Cut(rest, "\n## ")
-	return sectionHead + "\n" + body
 }
 
 const sectionHead = "## Contract tests per instance"
@@ -223,6 +105,32 @@ func TestUnmetRelianceFailsOneCase(t *testing.T) {
 	// the real contracts: every relied field is in an example
 	for _, c := range Relies(load(t)) {
 		t.Errorf("%s: %s", c.ID, c.Unmet)
+	}
+}
+
+// A-1: the list names each case under its instance and its name, with the number of the tests; a check that is always on is none.
+func TestTheListOfTheCases(t *testing.T) {
+	s := seed(t, "rule")
+	want := strings.ReplaceAll(`## Contract tests per instance
+
+### items (Items): 3 tests
+
+- 'item/changed'
+  - Writes example "one": the value holds a message that meets then and the invariant
+  - Writes example "two": the value holds a message that meets then and the invariant
+  - Writes the default: with only the inputs of the default, the value equals the default
+  - Writes within the invariant: the kit checks every message the instance writes
+
+### pages (Pages): 4 tests
+
+- 'item/changed'
+  - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
+  - Reads example "one" (MSG1 'Expects')
+  - Reads example "two" (MSG1 'Expects')
+  - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+`, "'", "`")
+	if got := Markdown(s, Generate(s)); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
@@ -312,25 +220,6 @@ func state(rs []Result, id string) Result {
 		}
 	}
 	return Result{ID: id, State: "missing"}
-}
-
-// A-5: the table in se/tests/contracts is what the generator gives from the contracts now.
-func TestTableIsCurrent(t *testing.T) {
-	s := load(t)
-	old, err := repo.Read(TablePath)
-	if errors.Is(err, sio.ErrNotFound) {
-		t.Fatalf("%s: missing; run go run ./tests/contracts/write in se/", TablePath)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := Table(Generate(s), old)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(old, want) {
-		t.Errorf("%s: not current; run go run ./tests/contracts/write in se/", TablePath)
-	}
 }
 
 // A-6: a test file that claims a contract case imports no other element's package and not the real hub; it

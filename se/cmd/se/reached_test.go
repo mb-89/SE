@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/constant"
 	"go/importer"
@@ -21,12 +22,12 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/resolve"
+	"se/internal/testkit/golden"
 )
 
 // unreached is testdata/unreached.yaml: what no program reaches today, each with the card that will connect it.
 type unreached struct {
 	TestTools []string `yaml:"test-tools"` // folders of code that only tests use
-	Most      int      // the functions that no program and no test tool reaches
 	Waiting   []struct {
 		Card  string
 		Parts []string // a package (internal/items) or a function (internal/vc.Commit)
@@ -391,7 +392,8 @@ func (c *code) programs() map[string]bool {
 func (d *decl) fake() bool { return strings.Contains(strings.ToLower(d.name+" "+d.file), "fake") }
 
 // judge gives the faults of the code against the list, and the number of functions that wait.
-func (c *code) judge(l unreached) (faults []string, waiting int) {
+func (c *code) judge(l unreached) (faults []string, waiting map[string]int) {
+	waiting = map[string]int{}
 	parts := c.programs()
 	livePkgs, live := c.reach(parts)
 	for p := range c.pkgs {
@@ -436,7 +438,7 @@ func (c *code) judge(l unreached) (faults []string, waiting int) {
 			continue
 		}
 		if !tools[o] {
-			waiting++
+			waiting[d.pkg]++
 		}
 		if !all[o] && pkgs[d.pkg] {
 			faults = append(faults, d.pkg+"."+d.name+" ("+d.file+") is reached by no program; call it from one or delete it")
@@ -470,10 +472,7 @@ func TestEveryPartIsReached(t *testing.T) {
 	for _, f := range faults {
 		t.Error(f)
 	}
-	if waiting != l.Most {
-		t.Errorf("%d functions have no caller, and most: says %d; call a new one from a program or delete it, "+
-			"and set most: to the number once it is lower", waiting, l.Most)
-	}
+	checkCounts(t, waiting)
 	for _, f := range c.asksGitHub() {
 		t.Error(f)
 	}
@@ -483,6 +482,40 @@ func TestEveryPartIsReached(t *testing.T) {
 	}
 	for _, f := range c.unnamed(reg, l) {
 		t.Error(f)
+	}
+}
+
+// counts is the file with the number of functions that no program and no test tool reaches, per package: one line each, so that
+// two branches that change two packages both keep their line (.gitattributes joins the file by lines).
+const counts = "testdata/unreached.counts"
+
+// checkCounts compares the functions with no caller in each package with the numbers in the file counts.
+func checkCounts(t *testing.T, waiting map[string]int) {
+	t.Helper()
+	var got []string
+	for _, p := range slices.Sorted(maps.Keys(waiting)) {
+		got = append(got, fmt.Sprintf("%s %d", p, waiting[p]))
+	}
+	if golden.Renew() {
+		if err := os.WriteFile(counts, []byte(strings.Join(got, "\n")+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := os.ReadFile(counts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Split(strings.TrimSpace(string(b)), "\n")
+	for _, l := range got {
+		if !slices.Contains(want, l) {
+			t.Errorf("%s: functions with no caller, and %s has another number; call a new one from a program or delete it, and once the number "+
+				"is lower, or after a join of two branches, run %s", l, counts, golden.Remedy(t))
+		}
+	}
+	for _, l := range want {
+		if !slices.Contains(got, l) {
+			t.Errorf("%s: the line of %s is not what the code gives; remedy: %s", l, counts, golden.Remedy(t))
+		}
 	}
 }
 
@@ -631,7 +664,7 @@ func (FakeDoor) Open() int { return 1 }
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if waiting != 7 { // Alone, Orphan, below, Listed, belowListed, B and C
-		t.Errorf("%d functions wait, want 7", waiting)
+	if !maps.Equal(waiting, map[string]int{"a": 5, "b": 1, "c": 1}) { // Alone, Orphan, below, Listed, belowListed; B; C
+		t.Errorf("%v functions wait", waiting)
 	}
 }
