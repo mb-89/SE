@@ -316,6 +316,7 @@ owns:
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}
+  - {path: "docs/gates/"}
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/ and docs/retro/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.

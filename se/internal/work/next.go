@@ -32,6 +32,8 @@ type Answer struct {
 	Below string
 	// Handover is the handover note when it is newer than the last checkpoint: the agent reads it first (AB5.7).
 	Handover string
+	// Work are the backlogged items that the person said to work on, with their gate, until their files leave the backlog.
+	Work []string
 }
 
 // Next gives the answer for the derived states st of the steps (N1). It is computed each time and changes nothing
@@ -85,6 +87,8 @@ func Next(st state.States, steps []state.Step) Answer {
 // reason says why the step is out of date. States read back from work/state carry no reason: "".
 func reason(st state.States, id string) string {
 	switch {
+	case st.Waits[id] != "":
+		return st.Waits[id]
 	case len(st.Missing[id]) > 0:
 		return "its output is not enough: " + strings.Join(st.Missing[id], "; ")
 	case len(st.Changed[id]) > 0:
@@ -189,6 +193,9 @@ func (a Answer) Text() string {
 		if len(a.Then) > 0 {
 			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
 		}
+	}
+	for _, w := range a.Work {
+		lines = append(lines, "work on: "+w)
 	}
 	if a.Handover != "" && a.Foreign == "" {
 		lines = append(lines, "handover: "+a.Handover)

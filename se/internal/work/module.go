@@ -433,9 +433,31 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	}
 	a.Flow = a.Foreign == "" && m.flow()
 	if a.Foreign == "" && !a.Flow {
-		a.Handover = m.handover()
+		a.Handover, a.Work = m.handover(), m.wanted()
 	}
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text()}}, nil
+}
+
+// wanted gives the items that the person said to work on at a gate (F53.d) and that are still in the backlog.
+func (m *Module) wanted() []string {
+	m.mu.Lock()
+	last := m.last
+	m.mu.Unlock()
+	if last == nil || m.Files == nil {
+		return nil
+	}
+	var out []string
+	for _, gate := range slices.Sorted(maps.Keys(last.Verdicts)) {
+		for _, a := range last.Verdicts[gate].Backlog {
+			if !a.Work {
+				continue
+			}
+			if b, err := m.Files.Read(a.Path); err == nil && state.Backlogged(string(b)) {
+				out = append(out, a.Item+" ("+a.Path+"), as the person said at "+gate)
+			}
+		}
+	}
+	return out
 }
 
 // answer gives the answer from the step definitions and the states.

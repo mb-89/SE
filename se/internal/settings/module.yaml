@@ -395,6 +395,18 @@ errors:
     description: The setting would change the level of an error that stops what you asked. There is nothing to turn down, so the setting has no effect.
     remedy: take the setting out; the line says why the level is fixed
     level: warning
+  - id: cfg-053
+    name: state.verdict.closed
+    description: The gate takes no verdict now. It has one already, or its review is not done.
+    remedy: do what the line says comes next
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: cfg-054
+    name: state.gate.unsettled
+    description: The gate cannot pass, because an open point has no place to go or a backlogged item has no answer.
+    remedy: write into the table Open points where each point goes, and answer each backlogged item
+    level: error
+    fixed: only the person decides this
 help:
   - topic: source
     kind: term

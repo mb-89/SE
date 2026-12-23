@@ -4896,6 +4896,7 @@
       - path: skills/.gitkeep
       - format: madr/4
         path: docs/decisions/
+      - path: docs/gates/
       - items: true
         path: docs/
         remedy: write under docs/, outside docs/findings/ and docs/retro/
@@ -5158,7 +5159,7 @@
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     short: prc
     title: Process steps
-  hash: aa57a866db65
+  hash: 99d160b04080
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -5926,6 +5927,18 @@
         level: warning
         name: settings.level.fixed
         remedy: take the setting out; the line says why the level is fixed
+      - description: The gate takes no verdict now. It has one already, or its review is not done.
+        fixed: the command stopped here, and nothing after it ran
+        id: cfg-053
+        level: error
+        name: state.verdict.closed
+        remedy: do what the line says comes next
+      - description: The gate cannot pass, because an open point has no place to go or a backlogged item has no answer.
+        fixed: only the person decides this
+        id: cfg-054
+        level: error
+        name: state.gate.unsettled
+        remedy: write into the table Open points where each point goes, and answer each backlogged item
     help:
       - kind: command
         text: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
@@ -6208,6 +6221,16 @@
         topic: cfg-052
         was:
           - settings.level.fixed
+      - kind: error
+        text: 'The gate takes no verdict now. It has one already, or its review is not done. Remedy: do what the line says comes next.'
+        topic: cfg-053
+        was:
+          - state.verdict.closed
+      - kind: error
+        text: 'The gate cannot pass, because an open point has no place to go or a backlogged item has no answer. Remedy: write into the table Open points where each point goes, and answer each backlogged item.'
+        topic: cfg-054
+        was:
+          - state.gate.unsettled
       - kind: term
         see:
           - cfg get
@@ -6311,7 +6334,7 @@
         remedy: tell the person to type /se-config
     short: cfg
     title: Settings
-  hash: 0db3f66465b5
+  hash: 144ebb91989a
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item

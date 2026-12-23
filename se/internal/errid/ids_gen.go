@@ -659,6 +659,8 @@ const (
 	StateForeign known = "cfg-033"
 	// StateFormat: SE cannot read one of its own files in the project. Somebody may have changed it by hand.
 	StateFormat known = "cfg-035"
+	// StateGateUnsettled: The gate cannot pass, because an open point has no place to go or a backlogged item has no answer.
+	StateGateUnsettled known = "cfg-054"
 	// StateNewAlready: This folder is an SE project already.
 	StateNewAlready known = "cfg-047"
 	// StateNewMark: SE cannot add its mark to the se.yaml that is here.
@@ -687,6 +689,8 @@ const (
 	StateStepTests known = "cfg-043"
 	// StateStepUnknown: The process of this project has no step of this name.
 	StateStepUnknown known = "cfg-039"
+	// StateVerdictClosed: The gate takes no verdict now. It has one already, or its review is not done.
+	StateVerdictClosed known = "cfg-053"
 	// StateWrite: SE cannot write a file of the project.
 	StateWrite known = "cfg-038"
 	// StepHeading: Each output of a step has every heading of the step's template, so that a reviewer finds each part.
@@ -1004,6 +1008,8 @@ func Errors() []Entry {
 		{ID: StateNewTaken, Name: "state.new.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewWho, Name: "state.new.who", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewMark, Name: "state.new.mark", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateVerdictClosed, Name: "state.verdict.closed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateGateUnsettled, Name: "state.gate.unsettled", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProseParagraph, Name: "prose.paragraph", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseGuess, Name: "prose.guess", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseEnumeration, Name: "prose.enumeration", Level: "warning", Fixed: "no program checks this rule yet"},

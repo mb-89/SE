@@ -33,11 +33,15 @@ type Status struct {
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
 	Early     []string            // "5.3 done before its input 5.2"
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
-	Size      string              // the size of the installed process: small or full
-	Next      *Step               // the earliest out-of-date step; nil: the work is done
-	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
-	Flow      bool                // se-flow manages the project: it has the next step (wstate.HasFlow)
-	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
+	Waits     map[string]string   // what a step waits for: the verdict of the person, its fixes or a repair (PS5.2)
+	Judge     []string            // the gates that wait for the verdict of the person
+	Verdicts  map[string]wstate.Verdict
+	Gate      map[string]string // the state of each gate
+	Size      string            // the size of the installed process: small or full
+	Next      *Step             // the earliest out-of-date step; nil: the work is done
+	Local     string            // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
+	Flow      bool              // se-flow manages the project: it has the next step (wstate.HasFlow)
+	Found     []api.Finding     // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
 // ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). The
@@ -62,7 +66,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 && !st.Flow {
 		st.Next = &st.Model[i]
 	}
-	st.Missing = ws.Missing
+	st.Missing, st.Waits, st.Judge, st.Verdicts, st.Gate = ws.Missing, ws.Waits, ws.Judge, ws.Verdicts, ws.Gate
 	st.Size = process.SizeOf(x.Files, x.VCS)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
@@ -226,7 +230,11 @@ func (st Status) Lines() []string {
 	case st.Flow:
 		lines = []string{wstate.FlowNext, wstate.FlowRole, strings.Join(parts, "; ")}
 	case st.Next != nil:
-		lines = append([]string{strings.Join(append(parts, "next: "+st.Next.Label()), "; ")}, st.Early...)
+		next := "next: " + st.Next.Label()
+		if w := st.Waits[st.Next.ID]; w != "" {
+			next += ": " + w
+		}
+		lines = append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	default:
 		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+changeLine(st)), "; ")}, st.Early...)
 	}

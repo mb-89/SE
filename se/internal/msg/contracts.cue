@@ -142,10 +142,24 @@ package msg
 	texts?:       {[string]: #Text}       @go(,type=map[string]string)
 	parameters:   {...}
 	templates:    {[string]: #Text} @go(,type=map[string]string)
-	open_points?: int & >=0         @go(OpenPoints,type=*int)
+	open_points?: [...#OpenPoint]    @go(OpenPoints,type=[]OpenPoint) // of a gate: what its review left open (PS2.12)
 	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: the fixes to make after the gate, with no second review
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
+}
+
+// What a piece of work could not settle, in the one shape of the issues, the notes and the gates (PS2.12). Its table is in
+// openpoint.go.
+#OpenPoint: {
+	id:          =~"^OP[0-9]+$" @go(ID,type=string)
+	point:       #Text          @go(,type=string) // what it is
+	problem:     #Text          @go(,type=string) // why it is a problem, for one who does not know the work
+	needs:       "decision" | "mechanism" | "access" | "design" // a choice, a part that is not there, a right, or a right design
+	why_not:     #Text                     @go(WhyNot,type=string) // who else must act
+	proposal:    #Text                     @go(,type=string)       // what is done on a yes
+	criticality: "high" | "medium" | "low"
+	// Where it goes: an issue, a later chapter, the backlog, or the person, who still has to say it. None: nowhere yet.
+	disposition?: =~"^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person)$" @go(,type=string)
 }
 
 // One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
@@ -156,7 +170,7 @@ package msg
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
 	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output
-	verdict?:  bool                                 // a line "Verdict: passed"; "Verdict: failed" stops the step
+	verdict?:  bool                                 // a line "Verdict: passed", "passed with fixes" or "failed": the proposal of the reviewer (PS5.2)
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
 	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
 }
@@ -265,6 +279,9 @@ package msg
 		kind: _
 		if kind == "step" {state?: _|_}
 		if kind == "gate" {state: "not ready" | "open" | "passed" | "failed"}
+		// A gate that passed has no point without a place to go (PS2.12).
+		state?: _
+		if state != _|_ if state == "passed" {open_points?: [...{disposition!: !="person"}]}
 	}
 	trace:   #Trace
 	result:  #Result
@@ -504,7 +521,7 @@ package msg
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
-		gates?:                                    {[string]: "not ready" | "open" | "passed"}     // each gate's state (PS5.1)
+		gates?:                                    {[string]: "not ready" | "open" | "passed" | "failed"} // each gate's state (PS5.1, PS5.2)
 	}}
 	default: {type: "state", v: 1, kind: "status", values: {Q: "?", N: "?", S: "?", I: "?", W: "?", E: "?", C: "?"}}
 }
