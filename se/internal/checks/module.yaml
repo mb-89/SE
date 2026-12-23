@@ -669,6 +669,12 @@ errors:
     remedy: take the file out with git rm --cached
     level: error
     expects: a retro report and its times stay out of the repository (F57.h)
+  - id: chk-101
+    name: file.form
+    description: A text file is UTF-8 with no byte order mark, and has one kind of line end. A file in another form looks the same to a reader, and breaks each tool that compares its bytes.
+    remedy: write the file again in this form
+    level: error
+    expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"
 help:
   - topic: finding
     kind: term
