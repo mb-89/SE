@@ -7,14 +7,10 @@ package main
 
 import (
 	"cmp"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -25,6 +21,7 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/statedir"
 )
 
 // program is this program as it runs.
@@ -45,39 +42,13 @@ func running(env map[string]string) program {
 		return p
 	}
 	se := filepath.FromSlash(sio.InstalledSE(env)) + filepath.Ext(p.path)
-	if oneFile(p.path, se) {
+	if files.OnePath(p.path, se) {
 		p.path, p.installed = se, sio.InstallDir(env)
 		return p
 	}
-	sum := sha256.Sum256([]byte(p.path))
-	p.own = filepath.Join(hubDir(env), ownFolders, hex.EncodeToString(sum[:8]))
+	p.own = statedir.Own(hubDir(env), p.path)
 	env[hub.DirEnv] = p.own
 	return p
-}
-
-// oneFile says whether two paths lead to one file. A file that is away for a moment is found by its folder.
-func oneFile(a, b string) bool {
-	if a == b {
-		return true
-	}
-	if !strings.EqualFold(filepath.Base(a), filepath.Base(b)) && !link(b) {
-		return false
-	}
-	real := func(p string) string {
-		if r, err := filepath.EvalSymlinks(p); err == nil {
-			return r
-		}
-		if r, err := filepath.EvalSymlinks(filepath.Dir(p)); err == nil {
-			return filepath.Join(r, filepath.Base(p))
-		}
-		return p
-	}
-	return real(a) == real(b)
-}
-
-func link(p string) bool {
-	fi, err := os.Lstat(p)
-	return err == nil && fi.Mode()&os.ModeSymlink != 0
 }
 
 // kept names the build in what it keeps on disk: a copy of the program takes that as its own.
@@ -122,20 +93,11 @@ const tryWait = 30 * time.Second
 // try starts the hub of the program file beside this one, in a new runtime folder of its own, where it stands, is idle and
 // ends. Each build of SE knows both variables.
 func (p program) try() error {
-	dir, err := os.MkdirTemp("", "se-try-")
-	if err != nil {
-		return err
+	env := func(dir string) []string {
+		return append(osdoor.Real{}.Environ(), hub.DirEnv+"="+dir, IdleEnv+"=100ms")
 	}
-	defer os.RemoveAll(dir)
-	run := filepath.Join(dir, "run")
-	env := append(os.Environ(), hub.DirEnv+"="+run, IdleEnv+"=100ms")
-	if err := (programs.Process{}).Ends(p.path, []string{"hub"}, env, tryWait); err != nil {
-		return err
-	}
-	if _, err := os.Stat(localdoor.ConfigPath(map[string]string{hub.DirEnv: run}, "", "")); err != nil {
-		return errors.New("it ended before it stood")
-	}
-	return nil
+	made := filepath.Base(localdoor.ConfigPath(map[string]string{hub.DirEnv: "."}, "", ""))
+	return programs.Process{}.Try(p.path, []string{"hub"}, env, made, tryWait)
 }
 
 // hostProcs starts the programs of the hub. The module host is of the build of the hub, also when the program file is gone
@@ -156,37 +118,24 @@ func (h hostProcs) Start(program string, args []string, env map[string]string, e
 
 // successor starts the hub that takes the place of this one: of the program file, else of the program that runs. Then hooks
 // are checked also while the file is no program.
-func (p program) successor(env []string, left []byte, door *os.File, stop <-chan struct{}) error {
-	err := programs.Process{}.Successor(p.path, []string{"hub"}, env, left, door, stop)
+func (p program) successor(env []string, left []byte, socket *localdoor.Socket, stop <-chan struct{}) error {
+	err := programs.Process{}.Successor(p.path, []string{"hub"}, env, left, socket.File, stop)
 	if again := (programs.Process{}).Running(); err != nil && !errors.Is(err, programs.ErrStopped) && again != "" {
-		err = programs.Process{}.Successor(again, []string{"hub"}, env, left, door, stop)
+		err = programs.Process{}.Successor(again, []string{"hub"}, env, left, socket.File, stop)
 	}
 	return err
 }
 
-// The runtime folders of the programs that are not the installed SE, and in each one the file with the path of its program.
-const (
-	ownFolders = "at"
-	ownFile    = "program"
-)
-
 // claimOwn names this program in the runtime folder of its own, and removes the ones of programs that are gone.
 func (p program) claimOwn() {
-	if p.own == "" {
-		return
-	}
-	_ = files.Private(p.own, map[string]string{ownFile: hub.ModuleName}).Write(ownFile, []byte(p.path), hub.ModuleName)
-	all, _ := filepath.Glob(filepath.Join(filepath.Dir(p.own), "*", ownFile))
-	for _, f := range all {
-		if b, err := os.ReadFile(f); err == nil && files.Gone(string(b)) {
-			_ = os.RemoveAll(filepath.Dir(f))
-		}
+	if p.own != "" {
+		_ = statedir.Claim(p.own, p.path, hub.ModuleName)
 	}
 }
 
 // leaveOwn removes the runtime folder of a program that is gone.
 func (p program) leaveOwn() {
-	if p.own != "" && files.Gone(p.path) {
-		_ = os.RemoveAll(p.own)
+	if p.own != "" {
+		_ = statedir.Leave(p.own, p.path)
 	}
 }

@@ -272,7 +272,7 @@ func serveHub(env map[string]string, me program) int {
 		}
 		b, _ := json.Marshal(left)
 		m := &nextHub{Real: hub.Real{Dir: hubDir(env), Doors: doors}, start: func() error {
-			return me.successor(next, b, socket.File, done)
+			return me.successor(next, b, socket, done)
 		}}
 		file := ""
 		for range 4 { // a file that is still written does not start; the start claim outlasts these tries
@@ -359,7 +359,7 @@ func (n *nextHub) Spawn() error {
 func reviveHub(me program) func(stand []byte) {
 	return func(stand []byte) {
 		if env, ok := hub.AgainEnv(os.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
-			_ = me.successor(env, stand, nil, nil)
+			_ = me.successor(env, stand, &localdoor.Socket{}, nil)
 		}
 	}
 }

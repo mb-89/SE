@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/hub"
 	"se/internal/io/files"
+	"se/internal/testkit/real"
 )
 
 // anotherBuild builds se from changed sources in a folder of their own, and gives its path. Its help,
@@ -71,11 +73,21 @@ func (r *faultRig) owns() []string {
 	return all
 }
 
+// endOwns ends the hubs of the programs that are not the installed SE: Windows deletes no file that they hold.
+func (r *faultRig) endOwns() {
+	for _, dir := range r.owns() {
+		if st, err := (hub.Real{Dir: dir, Doors: r.hub.Doors}).Standing(); err == nil {
+			real.StopHub(st.Pid)
+		}
+	}
+}
+
 // HUB1.10: a build in a worktree has a hub of its own, and each of the two programs its own answers. It takes no place of
 // the installed SE, also when its file is the newer one, and when it is deleted. The hub of the worktree build then ends.
 func TestRealAWorktreeBuildTouchesNoInstalledHub(t *testing.T) {
 	r := newFaultRig(t)
 	other, installed := r.anotherBuild(), r.pid()
+	t.Cleanup(r.endOwns)
 	for i := range 2 {
 		if got := r.by(other, "help"); !changed(got) {
 			t.Errorf("turn %d of the worktree build: %s", i, got[:min(len(got), 300)])
@@ -109,13 +121,14 @@ func TestRealAWorktreeBuildTouchesNoInstalledHub(t *testing.T) {
 func TestRealAGoRunTouchesNoInstalledHub(t *testing.T) {
 	r := newFaultRig(t)
 	installed := r.pid()
+	t.Cleanup(r.endOwns)
 	src, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
 	}
 	c := exec.Command("go", "run", "./cmd/se", "help")
 	c.Dir, c.Env = filepath.Join(src, "..", ".."), append(append(r.env, IdleEnv+"=5s"), goPlaces(t)...)
-	if out, err := c.CombinedOutput(); err != nil || !strings.Contains(string(out), "se help") {
+	if out, err := c.CombinedOutput(); !strings.Contains(string(out), "se help") { // on Windows go run fails to delete a program whose hub runs
 		t.Fatalf("go run: %v %s", err, out[:min(len(out), 500)])
 	}
 	for range 5 {
@@ -210,6 +223,9 @@ func TestRealALinkIsTheInstalledSE(t *testing.T) {
 	}
 }
 
+// touch gives the file p the time of now.
+func touch(p string) { _ = os.Chtimes(p, time.Now(), time.Now()) }
+
 // Random turns of what happens to the programs of SE on a machine: in each step a force push is refused.
 func TestRealTheGuardOutlastsEachTurn(t *testing.T) {
 	r := newFaultRig(t)
@@ -223,6 +239,7 @@ func TestRealTheGuardOutlastsEachTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(r.endOwns)
 	r.env = append(r.env, IdleEnv+"=1s") // only the hub of the worktree build hears it: few hubs run at once
 	other := r.anotherBuild()
 	second, err := os.ReadFile(other)
@@ -238,9 +255,9 @@ func TestRealTheGuardOutlastsEachTurn(t *testing.T) {
 		{"install the second build", func() { r.put(second) }},
 		{"a command of the installed SE", func() { r.run("help") }},
 		{"a command of a worktree build", func() { _ = files.Replace(other, second, 0o700); r.by(other, "help") }},
-		{"a touch of the worktree build", func() { now := time.Now(); _ = os.Chtimes(other, now, now); r.by(other, "status") }},
+		{"a touch of the worktree build", func() { touch(other); r.by(other, "status") }},
 		{"the worktree build is deleted", func() { _ = os.Remove(other) }},
-		{"a touch of the installed SE", func() { now := time.Now(); _ = os.Chtimes(r.se, now, now) }},
+		{"a touch of the installed SE", func() { touch(r.se) }},
 		{"the installed file is deleted", func() {
 			if !windows {
 				_ = os.Remove(r.se)
