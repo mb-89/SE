@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"se/internal/io/files"
 	"time"
 )
 
@@ -108,7 +110,7 @@ func TestSweep(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	Sweep(now)
+	Sweep(files.NewMemory(), now)
 	left, _ := filepath.Glob(filepath.Join(tmp, "*"))
 	if want := []string{filepath.Join(tmp, "other"), filepath.Join(tmp, indexTemp+"2")}; !slices.Equal(left, want) {
 		t.Errorf("left %v; want %v", left, want)

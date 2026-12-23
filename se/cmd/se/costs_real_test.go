@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -93,6 +94,7 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		}
 	}
 	put(filepath.Join(tmp, "home", ".gitconfig"), "[user]\n\tname = t\n\temail = t@example.com\n")
+	r.env = slices.DeleteFunc(r.env, func(kv string) bool { return strings.HasPrefix(kv, "GIT_") }) // of the machine of this test
 	r.env = append(r.env, "GOFLAGS=", "GOTELEMETRY=off")
 	for _, k := range []string{"GOCACHE", "GOMODCACHE"} { // a person's cache is warm
 		r.env = append(r.env, k+"="+strings.TrimSpace(output(t, "go", "env", k)))

@@ -57,7 +57,7 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
 	}
-	mem := files.NewMemory()
+	mem := newMemory(env)
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	x := modules(dir, env, &opened, hub.NewStatic(clock.Real{}), mem, hookEnd(os.Args[1:], clock.Real{}.Now()))
 	code := 0
@@ -78,6 +78,20 @@ func main() {
 		_ = g.Close()
 	}
 	os.Exit(code)
+}
+
+// newMemory gives the memory of this process. It keeps where git said that a repository is, for the next process: in the
+// state folder, or for a test or development hub in the folder of that one.
+func newMemory(env map[string]string) *files.Memory {
+	mem := files.NewMemory()
+	dir, err := filepath.Join(env[hub.DirEnv], "git"), error(nil)
+	if env[hub.DirEnv] == "" {
+		dir, err = statedir.Root(osdoor.Real{}, "git")
+	}
+	if err == nil {
+		vcs.Keep(mem, dir)
+	}
+	return mem
 }
 
 // follow keeps the MCP server of an open session the one of the installed SE (mcp.Follow).
@@ -232,7 +246,6 @@ func serveHub(env map[string]string) int {
 		osdoor.Real{}.Forget(k)
 		delete(env, k)
 	}
-	vcs.Sweep(clock.Real{}.Now())
 	done := make(chan struct{})
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
@@ -249,7 +262,8 @@ func serveHub(env map[string]string) int {
 	doors.Runs, doors.Env = runs, env
 	doors.Left = left
 	doors.Store = hubStore(env)
-	mem := files.NewMemory()
+	mem := newMemory(env)
+	vcs.Sweep(mem, clock.Real{}.Now())
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
 	x := installed(env)
