@@ -113,7 +113,9 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	for _, op := range module.Ops() {
 		serve := f.conn.Subscribe
 		if op == module.OpCall { // a call can take minutes: it does not hold the calls behind it
-			serve = func(subject string, fn func([]byte) []byte) (func(), error) { return answerEach(f.conn, subject, fn) }
+			serve = func(subject string, fn func([]byte) []byte) (func(), error) {
+				return subscribeEach(f.conn, subject, fn)
+			}
 		}
 		stop, err := serve(module.OpSubject(op, ws), f.handler(op, ws, h))
 		if err == nil {

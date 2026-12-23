@@ -55,9 +55,9 @@ type Conn interface {
 	Publish(subject string, data []byte) error
 	// Subscribe calls fn with each message on subject. A request gets fn's result as its answer when it is not nil.
 	Subscribe(subject string, fn func(data []byte) []byte) (stop func(), err error)
-	// Answer is Subscribe for a responder: of all responders of a subject, in this process and in others, one gets
-	// each request. So a request is done once, however many sessions are open.
-	Answer(subject string, fn func(data []byte) []byte) (stop func(), err error)
+	// Answer gives fn the requests on the subject of e, as an endpoint of a service (services.go). Only the hub's own
+	// connections answer: each other one gets errNoServer.
+	Answer(e Endpoint, fn func(data []byte) []byte) (stop func(), err error)
 	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
 	Flush() error
 	Close()

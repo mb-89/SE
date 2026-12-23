@@ -73,10 +73,10 @@ func newMemory(t *testing.T) *memory {
 	m.releases = releases.NewFake(nil, nil)
 	machine := hubkit.Machine(t, m.clock)
 	m.hub = hub.NewLazy(func() (*hub.Bus, error) {
-		return hub.Open(machine, m.clock, "test", hubkit.Contracts(t), hub.Options{})
+		return hubkit.Open(t, machine, m.clock)
 	})
 	t.Cleanup(m.hub.Close)
-	daemon, err := hub.Open(machine, m.clock, "test", hubkit.Contracts(t), hub.Options{})
+	daemon, err := machine.Own(m.clock, "test", hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

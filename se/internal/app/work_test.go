@@ -20,7 +20,7 @@ func hubWorld(t *testing.T) sio.IO {
 	if err := x.VCS.(remoter).AddRemote("origin", "git@github.com:acme/app.git"); err != nil {
 		t.Fatal(err)
 	}
-	b, err := hub.Open(hubkit.Machine(t, x.Clock), x.Clock, "test", hubkit.Contracts(t), hub.Options{Wait: time.Second})
+	b, err := hubkit.Machine(t, x.Clock).Own(x.Clock, "test", hubkit.Contracts(t), hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

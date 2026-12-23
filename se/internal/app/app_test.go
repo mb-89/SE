@@ -76,7 +76,7 @@ func findingsOf(x sio.IO) string {
 func testHub(t *testing.T, c *clock.Fake) sio.Hub {
 	t.Helper()
 	m := hubkit.Machine(t, c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hubkit.Contracts(t), hub.Options{}) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	machines.Store(h, machine{m, c})
 	return h
@@ -100,7 +100,7 @@ func busOf(t *testing.T, x sio.IO) sio.Hub {
 		return x.Hub
 	}
 	mc := v.(machine)
-	own, err := hub.Open(mc.m, mc.c, "test", hubkit.Contracts(t), hub.Options{})
+	own, err := mc.m.Own(mc.c, "test", hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

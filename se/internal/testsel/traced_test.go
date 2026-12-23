@@ -49,7 +49,7 @@ func feeWorld(t *testing.T) (x sio.IO, write func(p, text string), run *string) 
 	p.TeachProgram("pytest", func([]string, string) sio.Result { return sio.Result{Stdout: out} })
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	m := hubkit.Machine(t, c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hubkit.Contracts(t), hub.Options{}) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h,
 		Calls: sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}}, write, &out

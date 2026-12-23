@@ -53,6 +53,8 @@ type Doors struct {
 	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
 	// daemon starts no module host.
 	ModuleHost []string
+	// Version is the version of SE that the daemon belongs to, for its services; "": not installed.
+	Version string
 	// Env is the environment that the daemon gives its parts (Host.Env).
 	Env map[string]string
 	// Store is the absolute JetStream store folder, <state>/se/hub/jetstream (LOG1.4 L5): it holds the log and the
@@ -188,13 +190,15 @@ func dial(url, token string, o ...nats.Option) (Conn, error) {
 		}
 		return nil, fmt.Errorf("dial %s: %w", url, err)
 	}
-	return natsConn{nc, ended}, nil
+	return natsConn{nc: nc, ended: ended}, nil
 }
 
 // natsConn is a Conn over a NATS connection.
 type natsConn struct {
 	nc    *nats.Conn
 	ended chan struct{} // closes with the connection; nil: nobody asked for it (Dial)
+	// services are what the hub answers on this connection of its own; nil: a client's connection, which answers nothing.
+	services *services
 }
 
 // Ended gives a channel that closes when the connection ended for good.
@@ -205,29 +209,30 @@ func (c natsConn) Publish(subject string, data []byte) error {
 }
 
 func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, "", fn, false)
+	return c.subscribe(subject, fn, false)
 }
 
-// answerers is the queue group of the responders: the hub gives each request to one member.
-const answerers = "answer"
-
-func (c natsConn) Answer(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, answerers, fn, false)
+func (c natsConn) Answer(e Endpoint, fn func([]byte) []byte) (func(), error) {
+	if c.services == nil {
+		return nil, errNoServer
+	}
+	stop, err := c.services.answer(c.nc, e, fn)
+	return stop, closed(err)
 }
 
-// answerEach is Answer with each message in a goroutine of its own (the supervisor's forward, S11).
-func (c natsConn) answerEach(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, answerers, fn, true)
+// subscribeEach is Subscribe with each message in a goroutine of its own: one that takes long holds no other.
+func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(subject, fn, true)
 }
 
-// subscribe gives fn the messages on subject; the members of a queue group that is not "" share them.
-func (c natsConn) subscribe(subject, group string, fn func([]byte) []byte, each bool) (func(), error) {
+// subscribe gives fn the messages on subject.
+func (c natsConn) subscribe(subject string, fn func([]byte) []byte, each bool) (func(), error) {
 	answer := func(m *nats.Msg) {
 		if r := fn(m.Data); r != nil && m.Reply != "" {
 			_ = m.Respond(r)
 		}
 	}
-	s, err := c.nc.QueueSubscribe(subject, group, func(m *nats.Msg) {
+	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
 		if each {
 			go answer(m)
 		} else {

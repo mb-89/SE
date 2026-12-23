@@ -102,8 +102,8 @@ func (c *memConn) Subscribe(subject string, fn func([]byte) []byte) (func(), err
 	return c.subscribe(subject, &sub{conn: c, fn: fn})
 }
 
-func (c *memConn) Answer(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, &sub{conn: c, fn: fn, group: true})
+func (c *memConn) Answer(e Endpoint, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(e.Subject, &sub{conn: c, fn: fn, group: true})
 }
 
 func (c *memConn) subscribe(subject string, s *sub) (func(), error) {

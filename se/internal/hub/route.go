@@ -154,6 +154,7 @@ type Bus struct {
 
 	mu        sync.Mutex
 	answering map[string]func([]byte) []byte // the requests this bus answers; nil: its responder is not on the hub yet
+	served    map[string]*Served             // the requests that this bus answered, by name; it keeps those of a stopped responder
 	leaving   bool                           // the daemon leaves its place: no new ask from outside (leave)
 	working   int                            // the asks that the responders have now
 	closing   sync.Once
@@ -227,7 +228,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 		o.Wait = wait
 	}
 	return &Bus{clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
-		checker: c.Checker, o: o, answering: map[string]func([]byte) []byte{}, gone: make(chan struct{})}, nil
+		checker: c.Checker, o: o, answering: map[string]func([]byte) []byte{}, served: map[string]*Served{}, gone: make(chan struct{})}, nil
 }
 
 // connect opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
@@ -697,9 +698,15 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 		}
 	}
 	forget := func() { b.mu.Lock(); delete(b.answering, name); b.mu.Unlock() }
-	stop, err := b.conn.Answer(subject, answer(true))
+	e := Endpoint{Service: p.instance, Name: name, Subject: subject, Stats: func() any { return b.servedOf(name) }}
+	stop, err := b.conn.Answer(e, answer(true))
 	if err != nil {
 		forget()
+		if errors.Is(err, errNoServer) {
+			return nil, refused(errid.HubNameClient, "the hub does not let this connection answer "+name,
+				"the hub answers for the modules that it runs; a command only asks",
+				"answer "+name+" in a part of the module "+p.instance)
+		}
 		return nil, p.lost(err)
 	}
 	b.mu.Lock()
@@ -719,6 +726,8 @@ func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Mess
 	}
 	var out []msg.Message
 	var err error
+	begin := p.b.clock.Now()
+	defer func() { p.b.count(p.instance, name, p.b.clock.Now().Sub(begin), err != nil) }()
 	if broke := p.b.tend(name, n, func() { out, err = fn(ask) }); broke != nil {
 		err = broke
 	}

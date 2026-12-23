@@ -56,7 +56,7 @@ func newWorldWith(t *testing.T, owners files.Owners) *world {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	b, err := hub.Open(hubkit.Machine(t, c), c, "test", hubkit.Contracts(t), hub.Options{Wait: 5 * time.Second})
+	b, err := hubkit.Machine(t, c).Own(c, "test", hubkit.Contracts(t), hub.Options{Wait: 5 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

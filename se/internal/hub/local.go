@@ -222,6 +222,21 @@ func (m *Local) into(account string) (Conn, error) {
 	return into(up.srv, up.acc, account)
 }
 
+// Own gives the bus of workspace as the parts of the daemon have it, on a connection of the hub's own: it answers
+// requests, which a client's bus (Open) does not. It starts the hub when none runs, and it ends with that hub.
+func (m *Local) Own(c sio.Clock, workspace string, k Contracts, o Options) (*Bus, error) {
+	client, _, err := Start(m, c, workspace) // the hub makes the account at the register
+	if err != nil {
+		return nil, err
+	}
+	client.Close()
+	conn, err := m.into(accountOf(workspace))
+	if err != nil {
+		return nil, err
+	}
+	return NewBus(conn, c, workspace, k, o)
+}
+
 // localProcess is the process of a daemon in this process.
 type localProcess struct {
 	sio.Process

@@ -65,7 +65,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	defer unlock()
 	b, _ := files.Read(bookFile)
-	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), imported: map[string]bool{}}
+	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), version: d.Version, imported: map[string]bool{}}
 	// JetStream keeps the values in memory and the records (the log, the local notes) on disk (HUB1.5, LOG1.4 L5). The
 	// store folder is not emptied at a start: it holds the records. d.Store names it; without one it is jsFolder in
 	// the runtime folder.
@@ -187,9 +187,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if why := d.Env[WhyEnv]; why != "" {
 		again(why, known)
 	}
+	ph.starts.each(servicesPart(d.Version))
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
-	if _, err := (natsConn{nc: nc}).answerEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
+	if _, err := (natsConn{nc: nc}).subscribeEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
 		reply := ph.register(ask)
 		if reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
@@ -322,7 +323,7 @@ func into(s *server.Server, a *auth, account string) (Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return natsConn{nc: c}, nil
+	return natsConn{nc: c, services: &services{version: a.version}}, nil
 }
 
 // filled gives the workspaces that have values here, also those that came over and that nobody used since.
@@ -411,6 +412,7 @@ type auth struct {
 	*accounts // its mu also guards imported
 	srv       *server.Server
 	sys       string          // the token of the daemon's own connection to the system account (HUB1.7)
+	version   string          // the version of SE, for the services
 	imported  map[string]bool // the workspace accounts that import the claims
 }
 
@@ -418,18 +420,22 @@ func (a *auth) Check(c server.ClientAuthentication) bool {
 	o := c.GetOpts()
 	t := o.Token
 	acc, ok := a.of(t)
+	var may *server.Permissions
+	if strings.HasPrefix(acc, "ws-") { // a client asks and does not answer: only the hub hears a request (MOD1 D15)
+		may = &server.Permissions{Subscribe: &server.SubjectPermission{Deny: []string{Requests}}}
+	}
 	if t == a.sys && a.sys != "" {
 		c.RegisterUser(&server.User{Username: "se-hub-sys", Account: a.srv.SystemAccount()})
 		return true
 	}
 	if own, found := strings.CutPrefix(o.Username, hubUser); found && o.Password == a.admin && own != "" {
-		acc, ok = own, true
+		acc, ok, may = own, true, nil
 	}
 	if !ok {
 		return false
 	}
 	account, _ := a.srv.LookupOrRegisterAccount(acc)
-	c.RegisterUser(&server.User{Username: acc, Account: account})
+	c.RegisterUser(&server.User{Username: acc, Account: account, Permissions: may})
 	return true
 }
 

@@ -319,6 +319,10 @@
         name:
           - pages/import
         port: call request answer
+      services:
+        name:
+          - hub/services
+        port: call request answer
       settings:
         name:
           - settings/effective
@@ -344,7 +348,7 @@
     sentinel: []
     short: agt
     title: Agent binding
-  hash: 3b048b5d54d1
+  hash: 297d90e11b3c
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -2027,6 +2031,10 @@
         name:
           - pages/import
         port: call request answer
+      services:
+        name:
+          - hub/services
+        port: call request answer
       snapshot:
         name:
           - pages/snapshot
@@ -2043,7 +2051,7 @@
     sentinel: []
     short: cli
     title: Command line
-  hash: e476a2f98b36
+  hash: c89621e14237
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -2132,7 +2140,15 @@
       - internal/module
       - internal/msg
       - internal/resolve
-    commands: []
+    commands:
+      - help: Shows for each module of SE in this project the requests that it answers, how often each was asked since the hub started, how long an answer took on average and how many it refused. It is for the moment when SE is slow or does not answer.
+        name: services
+        places:
+          session: shows the list in the chat
+          shell: prints the list
+          tool: gives the agent the list
+        purpose: list the modules of SE that run, and what each answers
+        request: hub/services
     element: hub
     errors:
       - description: A part of SE broke while it worked on one request. SE refused that request and went on.
@@ -2604,7 +2620,16 @@
         level: error
         name: msg.rule.field
         remedy: run RUNME setup install, so that all parts of SE have one version; if you sent the message yourself, leave out the field
+      - description: A program that is a client of the hub wants to answer a request. Only the modules that the hub runs answer.
+        fixed: the part that answers cannot go on
+        id: hub-080
+        level: error
+        name: hub.name.client
+        remedy: answer the request in a part of the module, which the hub runs
     help:
+      - kind: command
+        text: Shows for each module of SE in this project the requests that it answers, how often each was asked since the hub started, how long an answer took on average and how many it refused. It is for the moment when SE is slow or does not answer.
+        topic: services
       - kind: rule
         text: 'A part of SE broke while it worked on one request. SE refused that request and went on. Remedy: report the text of the finding as a fault of SE.'
         topic: hub-001
@@ -3000,6 +3025,11 @@
         topic: hub-079
         was:
           - msg.rule.field
+      - kind: error
+        text: 'A program that is a client of the hub wants to answer a request. Only the modules that the hub runs answer. Remedy: answer the request in a part of the module, which the hub runs.'
+        topic: hub-080
+        was:
+          - hub.name.client
     io:
       - local-door
     note: the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)
@@ -3012,6 +3042,10 @@
         name:
           - findings/hub
         port: out finding
+      services:
+        name:
+          - hub/services
+        port: answer request answer
       settings:
         name:
           - settings/effective
@@ -3019,7 +3053,7 @@
     sentinel: []
     short: hub
     title: Hub
-  hash: 5767202c6819
+  hash: 2b874da97307
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item

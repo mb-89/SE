@@ -37,6 +37,7 @@ import (
 	"se/internal/module"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/state"
 	"se/internal/tools"
 	"se/internal/vc"
 	"se/internal/work"
@@ -185,6 +186,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})
 				startSteps(disk(mem, env, top), gitOf(mem, top), b)
+				_, _ = hub.ServeServices(b, state.Version)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range app.Answerers() {
 					startAnswers(mem, env, top, b, a)
@@ -251,6 +253,7 @@ func serveHub(env map[string]string) int {
 	doors := hubDoors()
 	doors.Runs, doors.Env = runs, env
 	doors.Left = left
+	doors.Version = state.Version
 	doors.Store = hubStore(env)
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }

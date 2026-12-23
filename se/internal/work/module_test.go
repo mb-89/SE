@@ -42,7 +42,7 @@ func newBus(t *testing.T, r *rig) *bus {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := hub.Open(hubkit.Machine(t, c), c, "test", contracts, hub.Options{Wait: time.Second})
+	b, err := hubkit.Machine(t, c).Own(c, "test", contracts, hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

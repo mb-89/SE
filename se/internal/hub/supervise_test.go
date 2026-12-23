@@ -173,7 +173,7 @@ func ask(t *testing.T, conn Conn, ws, name, body string) (answer string, refusal
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := conn.Request(subject, []byte(body), time.Second)
+	b, err := conn.Request(subject, []byte(body), startWait) // a hang guard only
 	if err != nil {
 		t.Fatalf("ask %s: %v", name, err)
 	}

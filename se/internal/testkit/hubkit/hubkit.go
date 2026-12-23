@@ -41,6 +41,12 @@ func Machine(t T, c sio.Clock) *hub.Local {
 	return m
 }
 
+// Open gives the bus of a command in the workspace "test" of m, which starts the hub when none runs. The command only
+// asks: Local.Own gives the bus of the parts, which answer.
+func Open(t T, m *hub.Local, c sio.Clock) (*hub.Bus, error) {
+	return hub.Open(m, c, "test", Contracts(t), hub.Options{})
+}
+
 // logAppend is the call the kit answers for every caller (contracts.md, "The rules").
 const logAppend = "log/append"
 
@@ -95,7 +101,7 @@ func New(t T, instance string) *Hub {
 		b, err = hub.OpenStatic(hub.NewStatic(clock.Real{}), c, "test", contracts, o)
 	} else {
 		m = Machine(t, c)
-		b, err = hub.Open(m, c, "test", contracts, o)
+		b, err = m.Own(c, "test", contracts, o)
 	}
 	if err != nil {
 		t.Fatalf("hubkit: %v", err)
