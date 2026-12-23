@@ -117,13 +117,13 @@ func Generate(in Input) (map[string][]byte, error) {
 // events gives the hook events of Claude Code that SE may name.
 func events() []string {
 	return []string{"SessionStart", "Setup", "UserPromptExpansion", "UserPromptSubmit", "PreToolUse", "PostToolUse",
-		"PreCompact", "Stop", "SessionEnd"}
+		"PostToolUseFailure", "PreCompact", "Stop", "SessionEnd"}
 }
 
 // httpEvents gives the events that take an HTTP hook (SP13: SessionStart and Setup take only command hooks).
 func httpEvents() []string {
-	return []string{"UserPromptExpansion", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PreCompact", "Stop",
-		"SessionEnd"}
+	return []string{"UserPromptExpansion", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PreCompact",
+		"Stop", "SessionEnd"}
 }
 
 // entry is one hook of hooks.json.

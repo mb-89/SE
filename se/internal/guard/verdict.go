@@ -48,6 +48,7 @@ type Element struct {
 	follow   func() error
 	unless   func(rule, match string) string
 	place    func(a *msg.Action) (Place, func())
+	looks    looks
 }
 
 // Unless gives the element a question it asks before a pattern of a rule refuses: why the pattern does not hold in this
@@ -97,7 +98,7 @@ func (p Place) files(a *msg.Action) func(name string) ([]byte, error) {
 			return nil, sio.ErrNotFound
 		}
 		if folders == nil {
-			folders = append([]string{p.Path(".")}, Where(a, p.Env, p.Files.Folder)...)
+			folders = append([]string{p.Path(".")}, Where(a, p.Env)...)
 		}
 		var all []byte
 		seen := map[string]bool{}
@@ -221,24 +222,39 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		defer done()
 		at = p
 	}
+	if a.Tool == GitTool {
+		var found []*msg.Verdict
+		for _, x := range e.acts(a, at) {
+			found = append(found, e.refusal(x, at))
+		}
+		return e.answer(a, found, at), nil
+	}
+	if a.Act == After {
+		return []msg.Message{e.after(a, at)}, nil
+	}
 	runs := simple(a, at.Env)
 	act, err := reserved(a, runs, at)
 	if err != nil {
 		return nil, err
 	}
 	found := e.verdicts(a, runs, at)
-	if b := standsFor(a); b != nil && at.owns(line.Repository(a.Args)) { // a tool of GitHub meets the rules of the command that does the same
-		for _, v := range e.verdicts(b, simple(b, at.Env), at) {
-			if !slices.ContainsFunc(found, func(o *msg.Verdict) bool { return o.Guard == v.Guard }) {
-				found = append(found, v)
-			}
-		}
+	if words, _ := line.GitHub(a.Tool, a.Args); words != nil && at.owns(line.Repository(a.Args)) { // a tool of GitHub meets the rules of the command that does the same
+		found = append(found, e.standing(a, words, at)...)
 	}
 	if act != nil {
 		found = append([]*msg.Verdict{e.refusal(*act, at)}, found...)
 	}
+	out = e.answer(a, found, at)
+	if v, ok := out[0].(*msg.Verdict); ok && v.Allow {
+		e.before(a, runs, at)
+	}
+	return out, nil
+}
+
+// answer gives the one verdict of the refusals found, each at the level of its rule, and logs them.
+func (e *Element) answer(a *msg.Action, found []*msg.Verdict, at Place) []msg.Message {
 	if len(found) == 0 { // no rule to look up
-		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}, nil
+		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}
 	}
 	sw, unknown := e.switches(a.Session)
 	var blocks, warns, offs []*msg.Verdict
@@ -277,14 +293,14 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 	}
 	switch {
 	case len(blocks) > 0:
-		return []msg.Message{blocks[0]}, nil
+		return []msg.Message{blocks[0]}
 	case len(warns) > 0: // one verdict tells every warning
 		for _, v := range warns[1:] {
 			warns[0].Reason += "\n" + v.Reason
 		}
-		return []msg.Message{warns[0]}, nil
+		return []msg.Message{warns[0]}
 	}
-	return []msg.Message{offs[0]}, nil
+	return []msg.Message{offs[0]}
 }
 
 // level gives the level of the rule name: the setting guard.<name>, else the default of its manifest at the place. A
@@ -309,34 +325,42 @@ func (e *Element) refusal(x line.Entry, at Place) *msg.Verdict {
 	if r.Flow != nil && at.flow() {
 		r.Expectation, r.Remedy, x.Remedy = r.Flow.Expectation, r.Flow.Remedy, ""
 	}
-	remedy := cmp.Or(x.Remedy, r.Remedy)
-	if x.Hint != "" {
-		remedy += "; " + x.Hint
-	}
 	return &msg.Verdict{Allow: false, Cause: x.Cause, Expectation: r.Expectation,
-		Remedy: remedy, Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
+		Remedy: cmp.Or(x.Remedy, r.Remedy), Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
 }
 
-// standsFor gives the action of the command that the tool of a GitHub server stands for, under any name of the server; nil for
-// any other action.
-func standsFor(a *msg.Action) *msg.Action {
-	words, _ := line.GitHub(a.Tool, a.Args)
-	if words == nil {
-		return nil
-	}
+// standing gives the refusals of the command words, for which a tool of a GitHub server stands under any name of the server. A push
+// is the act itself: its targets are facts, as in a hook of Git.
+func (e *Element) standing(a *msg.Action, words []string, at Place) []*msg.Verdict {
 	b := *a
-	b.Tool, b.Args = "bash", []string{cli.Join(words)}
-	return &b
+	if words[0] != "git" {
+		b.Tool, b.Args = "bash", []string{cli.Join(words)}
+		return e.verdicts(&b, simple(&b, at.Env), at)
+	}
+	var out []*msg.Verdict
+	for _, w := range words {
+		ref, ok := strings.CutPrefix(w, "HEAD:")
+		if !ok {
+			continue
+		}
+		if !strings.HasPrefix(ref, "refs/") {
+			ref = "refs/heads/" + ref
+		}
+		b.Tool, b.Args = GitTool, []string{"push", ref}
+		for _, x := range e.acts(&b, at) {
+			out = append(out, e.refusal(x, at))
+		}
+	}
+	return out
 }
 
 // simple gives the simple commands of the action: those of its line for a shell, else the tool with its arguments. A
 // line that cannot be read has none: the rule shell.unparsed refuses it.
 func simple(a *msg.Action, env map[string]string) []shell.Run {
-	k, ok := shell.KindOf(a.Tool)
-	if !ok {
+	if !shell.Shell(a.Tool) {
 		return []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
 	}
-	runs, _ := shell.Runs(strings.Join(a.Args, " "), k, env)
+	runs, _ := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh", env)
 	return runs
 }
 
@@ -378,11 +402,6 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	}
 	for _, x := range e.read(a, at) {
 		add(x)
-	}
-	if shell.Shell(a.Tool) {
-		if n := line.Record(runs, strings.Join(a.Args, "\n"), at.files(a)); n != "" {
-			add(line.Entry{Rule: record, Cause: "the command writes " + n + " into a commit by hand"})
-		}
 	}
 	return out
 }

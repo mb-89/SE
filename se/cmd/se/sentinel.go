@@ -39,7 +39,7 @@ func startSentinel(mem *files.Memory, env map[string]string, top string, h sio.H
 	if err != nil {
 		return func() {}
 	}
-	x := sio.IO{Files: disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env}
+	x := sio.IO{Files: disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env, Install: sio.Home(env) + "/.se"}
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
 	x.VCS = g
 	e, err := app.Sentinel(p, nil, func(cwd string) (sio.IO, func()) {

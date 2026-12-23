@@ -71,8 +71,6 @@ type Files interface {
 	// a path in it, and whether it is an SE project (its se.yaml marks it, C13). ok is false when no repository holds
 	// p. Paths are compared as real paths, as Rel does.
 	Holder(p string) (r Holder, ok bool)
-	// Folder says whether the absolute path p is a folder now, in this repository or not. It tells nothing of what is in it.
-	Folder(p string) bool
 }
 
 // Holder is a Git repository that holds a path outside this repository (Files.Holder).
@@ -186,9 +184,6 @@ type VersionControl interface {
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
-	// Upstream gives what a pull with no words takes into the local branch b: the remote and the branch there; "" and "":
-	// b has none set.
-	Upstream(b string) (remote, branch string, err error)
 	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
 	Shallow() (bool, error)
 	// Cut gives a mark of where a shallow clone is cut, "" for a whole repository. A fetch that brings older commits
@@ -215,6 +210,11 @@ type VersionControl interface {
 	FastForward(branch, id string) error
 
 	// Exchange.
+
+	// SetHook makes script the hook name of Git (githooks(5)) in the repository, for all its working trees. It replaces only a hook
+	// with the same second line, which is one that SE wrote. other is what the repository has in place of it, and SetHook then
+	// changes nothing: a hook of its own, or a folder of hooks that its settings name.
+	SetHook(name, script string) (other string, err error)
 
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)

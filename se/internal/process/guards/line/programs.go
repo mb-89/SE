@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"path"
 	"strings"
-
-	"se/internal/process/guards/shell"
 )
 
 // The writing programs the guard reads (C04 error 3; E6 principle: -C, -d, -o, -t, find -delete, ln; finding 10 of
@@ -24,7 +22,7 @@ func effects(args []string) effect {
 	if len(args) == 0 {
 		return effect{}
 	}
-	prog := shell.Program(args[0])
+	prog := path.Base(args[0])
 	g := grammars()[prog]
 	if prog == "tar" {
 		args = append(args[:1:1], unbundled(args[1:], g.short)...)
@@ -51,8 +49,6 @@ func effects(args []string) effect {
 		}
 	case "sed":
 		ef = sed(c)
-	case "perl", "ruby", "awk", "gawk", "mawk", "nawk", "ed", "ex", "vi", "vim", "nvim", "patch", "sponge", "yq", "dos2unix", "unix2dos":
-		ef.writes = changed(prog, c)
 	case "curl":
 		ef.writes = curl(c)
 	case "wget", "tar", "unzip":
@@ -139,7 +135,7 @@ func copied(prog string, c command) effect {
 func folders(names []string, untracked bool, dirs ...string) []tree {
 	var out []tree
 	for _, d := range dirs {
-		out = append(out, tree{dir: d, names: names, untracked: untracked})
+		out = append(out, tree{d, names, untracked})
 	}
 	return out
 }
@@ -258,7 +254,6 @@ type tree struct {
 	dir       string
 	names     []string // -name and -iname patterns, the -iname ones in lower case
 	untracked bool
-	hint      string // how to write the line plainly
 }
 
 // takes says whether a file of the name n below the folder may go.
