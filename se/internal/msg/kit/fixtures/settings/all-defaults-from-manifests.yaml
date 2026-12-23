@@ -661,6 +661,24 @@
   v: 1
   value: info
 - by: se
+  key: rule.chk-115.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-116.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-117.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
   key: rule.doc-101.level
   source: default
   type: settings
@@ -872,6 +890,12 @@
   value: warning
 - by: se
   key: rule.prc-008.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.tlf-001.level
   source: default
   type: settings
   v: 1

@@ -36,6 +36,7 @@ import (
 	"se/internal/release"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/toolfile"
 	"se/internal/tools"
 	"se/internal/vc"
 	"se/internal/work"
@@ -159,6 +160,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Home:     home,
 		Install:  install,
 		Modules:  world.Modules(env),
+		Calls:    sio.Calls{toolfile.Call: toolfile.Of(seHas)},
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),
@@ -206,7 +208,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})
 				processpart.Steps(disk(mem, env, top), gitOf(mem, top), b)
-				_, _ = hub.ServeServices(b, releases.This())
+				_, _ = hub.ServeServices(b, releases.This(), nil)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range append(app.Answerers(), pagesAnswers(), helpAnswers()) {
 					startAnswers(mem, env, top, b, a)

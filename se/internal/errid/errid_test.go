@@ -7,7 +7,9 @@ import (
 	"go/format"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -121,6 +123,9 @@ func source(es []registered) ([]byte, error) {
 
 // ER1.6: the constants are what the manifests register.
 func TestTheConstantsAreCurrent(t *testing.T) {
+	if *update {
+		renumber(t)
+	}
 	want, err := source(register(t))
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +141,80 @@ func TestTheConstantsAreCurrent(t *testing.T) {
 	}
 }
 
-// The test above can fail: a new entry changes the file, and one ID or one name for two entries is refused.
+// renumber gives a free number to each entry whose number another entry of its manifest has too: two branches took the same one.
+// The entry that origin/main has keeps its number, else the first in the file.
+func renumber(t *testing.T) {
+	top := filepath.Join("..", "..", "..")
+	for p, m := range manifests(t, filepath.Join(top, "se")) {
+		rel, err := filepath.Rel(top, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var on manifest
+		if b, err := exec.Command("git", "-C", top, "show", "origin/main:"+filepath.ToSlash(rel)).Output(); err == nil { // else no clone, or a new module
+			_ = yaml.Unmarshal(b, &on)
+		}
+		old, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if text := renumbered(string(old), m, on); text != string(old) {
+			t.Logf("%s: an entry got a new number, for two had the same one", rel)
+			if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+// renumbered gives the text of the manifest m with one entry per number; on is the manifest of main.
+func renumbered(text string, m, on manifest) string {
+	top := 0
+	for _, n := range m.Gone {
+		top = max(top, n)
+	}
+	keeps := map[string]string{} // a number, and the entry that keeps it
+	for _, e := range slices.Concat(on.Errors, m.Errors) {
+		n, _ := strconv.Atoi(e.ID[strings.LastIndex(e.ID, "-")+1:])
+		top = max(top, n)
+		if _, ok := keeps[e.ID]; !ok && slices.ContainsFunc(m.Errors, func(x registered) bool { return x.ID == e.ID && x.Name == e.Name }) {
+			keeps[e.ID] = e.Name
+		}
+	}
+	for _, e := range m.Errors {
+		if keeps[e.ID] != e.Name {
+			top++
+			is := regexp.MustCompile(`(id: )` + regexp.QuoteMeta(e.ID) + `(,?\s+name: ` + regexp.QuoteMeta(e.Name) + `[\s,}])`)
+			text = is.ReplaceAllString(text, fmt.Sprintf("${1}%s-%03d${2}", m.Short, top))
+		}
+	}
+	return text
+}
+
+// Two branches took the number 2: the entry of main keeps it, and the other one gets the next free number.
+func TestANumberThatTwoBranchesTook(t *testing.T) {
+	read := func(text string) (m manifest) {
+		if err := yaml.Unmarshal([]byte(text), &m); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	const text = "short: hub\ngone: [4]\nerrors:\n  - id: hub-001\n    name: hub.a\n  - id: hub-002\n    name: hub.b\n  - id: hub-002\n    name: hub.b-c\n  - {id: hub-003, name: hub.d}\n"
+	for main, want := range map[string]string{
+		"":                                       strings.Replace(text, "hub-002\n    name: hub.b-c", "hub-005\n    name: hub.b-c", 1),
+		"errors: [{id: hub-002, name: hub.b-c}]": strings.Replace(text, "hub-002\n    name: hub.b\n", "hub-005\n    name: hub.b\n", 1),
+	} {
+		got := renumbered(text, read(text), read(main))
+		if got != want {
+			t.Errorf("with main %q\n%s\nwant\n%s", main, got, want)
+		}
+		if again := renumbered(got, read(got), read(main)); again != got {
+			t.Errorf("it changes a manifest with no number twice:\n%s", again)
+		}
+	}
+}
+
+// TestTheConstantsAreCurrent can fail: a new entry changes the file, and one ID or one name for two entries is refused.
 func TestTheRegister(t *testing.T) {
 	es := []registered{{ID: "chk-002", Name: "land.nothing", Description: "Nothing\n is new.", Level: "error", Fixed: "no", in: "a"},
 		{ID: "hub-001", Name: "hub.key-gone", Description: "No key.", Level: "warning", in: "b"}}
