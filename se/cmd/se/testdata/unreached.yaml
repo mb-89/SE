@@ -179,7 +179,7 @@ names:
   - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run]}
   - {card: "CK5.2 #2537", names: [programs/run]}
   - {card: "CK5.4 #2539", names: [release/confirm]}
-  - {card: "PS5.3 #2517", names: [notes/collect, notes/list]}
+  - {card: "PS5.3 #2517", names: [notes/collect]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
   - {card: "MOD1 #2678", names: [install/record]}
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}

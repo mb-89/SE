@@ -8,8 +8,10 @@ import (
 	"testing/fstest"
 
 	"se/internal/msg"
+	"se/internal/sedoc"
 	"se/internal/templates"
 	"se/internal/testkit/hubkit"
+	"se/std"
 )
 
 // setting is one effective setting as ST1.1 writes it.
@@ -207,6 +209,30 @@ func TestTemplateEntryIsFound(t *testing.T) {
 	for _, w := range []string{"Parents: Item.", "title (from Item)", "facets", "states what SE must do"} {
 		if !strings.Contains(a.Text, w) {
 			t.Errorf("se help requirement template: %q; want %q", a.Text, w)
+		}
+	}
+}
+
+// Story 3.1: a search offers the documents that se doc create makes, each with its command, and no template that it refuses.
+func TestASearchOffersWhatSEMakes(t *testing.T) {
+	docs := DocumentEntries()
+	es := append(slices.Clone(docs), TemplateEntries(set(t))...)
+	a := Answer(es, "where do I write a design with its options")
+	if len(a.Lines) == 0 {
+		t.Fatalf("%+v; want documents", a)
+	}
+	for _, l := range a.Lines {
+		if !strings.Contains(l, "(document)") {
+			t.Errorf("the search offers %s", l)
+		}
+	}
+	if a := Answer(es, "pugh document"); !strings.Contains(a.Text, "se doc create pugh <file.md> --instance '{}'") {
+		t.Errorf("%+v", a)
+	}
+	for _, e := range docs {
+		ref := strings.Fields(e.Text[strings.Index(e.Text, "se doc create ")+len("se doc create "):])[0]
+		if _, err := sedoc.Load(std.FS, ref); err != nil {
+			t.Errorf("%s: %v", e.Topic, err)
 		}
 	}
 }

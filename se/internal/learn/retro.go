@@ -222,9 +222,13 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	if from.IsZero() {
 		from = now.AddDate(0, 0, -windowDays)
 	}
-	log, err := x.VCS.LogSince("HEAD", from)
-	if err != nil {
+	log, whole, remote, err := commitsSince(x.VCS, from)
+	switch {
+	case err != nil:
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the commits", Why: err.Error(), Remedy: "make a first commit"})
+	case !whole.IsZero():
+		r.Missing = append(r.Missing, retro.Missing{What: "commits before " + whole.UTC().Format(time.DateOnly),
+			Why: "this is a shallow clone, so the retro counts the commits only from that day on", Remedy: "git fetch --unshallow " + cmp.Or(remote, "<remote>") + ", then se retro again"})
 	}
 	r.Commits = len(log)
 	r.Redone = slices.DeleteFunc(retro.RedoneIn(changes(log)), func(d retro.Redone) bool {
@@ -247,6 +251,29 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 		return out, err // with no report, each note stays open
 	}
 	return closeNotes(x, out, taken), nil
+}
+
+// commitsSince gives the commits since from. A shallow clone brings what it lacks of them first, as a push does for its joins; whole is
+// the time from which they are all there when the remote does not give them, else zero.
+func commitsSince(g sio.VersionControl, from time.Time) (log []sio.Commit, whole time.Time, remote string, err error) {
+	_, remote, _ = g.DefaultBranch()
+	if rs, _ := g.Remotes(); remote == "" && len(rs) == 1 { // a clone of one branch does not say which the default one is
+		remote = rs[0].Name
+	}
+	err = sio.Deepened(g, remote, func() (cut []string, err error) {
+		log, err = g.LogSince("HEAD", from)
+		whole = time.Time{}
+		for _, c := range log {
+			if c.Cut {
+				cut = append(cut, c.ID)
+				if c.Date.After(whole) {
+					whole = c.Date
+				}
+			}
+		}
+		return cut, err
+	})
+	return log, whole, remote, err
 }
 
 // readLogs reads the sessions' transcripts, the operation log and the step measures since the last retro. Each log
@@ -681,7 +708,7 @@ func changes(log []sio.Commit) []retro.Change {
 	var out []retro.Change
 	for _, c := range log {
 		subject, _, _ := strings.Cut(c.Message, "\n")
-		out = append(out, retro.Change{ID: c.ID, Subject: subject, Files: c.Files, Texts: c.Texts})
+		out = append(out, retro.Change{ID: c.ID, Subject: subject, Files: c.Files, Texts: c.Texts, Cut: c.Cut})
 	}
 	return out
 }

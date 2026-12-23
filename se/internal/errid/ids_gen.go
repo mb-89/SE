@@ -385,8 +385,6 @@ const (
 	LandReleaseFindings known = "chk-064"
 	// LandReleaseNothing: Nothing changed since the last release.
 	LandReleaseNothing known = "chk-062"
-	// LandReleaseUnpushed: The release would not hold your newest work. A release takes what is on the default branch, and this work is not there yet.
-	LandReleaseUnpushed known = "chk-112"
 	// LandRemoteMoved: Somebody else pushed in the meantime, so the release was not pushed.
 	LandRemoteMoved known = "chk-061"
 	// LandRemoteNone: The project has no remote, so your work is on this machine only.
@@ -1196,7 +1194,6 @@ func Errors() []Entry {
 		{ID: LandVersionNone, Name: "land.version.none", Level: "error", Fixed: "nothing says where the new number goes"},
 		{ID: LandVersionUnreadable, Name: "land.version.unreadable", Level: "error", Fixed: "there is no number to count from"},
 		{ID: LandVersionTagged, Name: "land.version.tagged", Level: "error", Fixed: "one version names one release"},
-		{ID: LandReleaseUnpushed, Name: "land.release.unpushed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SeUnexpected, Name: "se.unexpected", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ToolsNotBuilt, Name: "tools.not-built", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ToolsNoGo, Name: "tools.no-go", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

@@ -75,9 +75,14 @@ func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 		if err != nil {
 			stop = func() {}
 		}
+		stopList, err := p.Answer(notes.ListName, func(ask msg.Message) ([]msg.Message, error) { return notes.ListLocal(p, ask) })
+		if err != nil {
+			stopList = func() {}
+		}
 		return func() {
 			unwatch()
 			stop()
+			stopList()
 			close(done)
 			wg.Wait()
 		}

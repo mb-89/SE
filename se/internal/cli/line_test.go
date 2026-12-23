@@ -725,6 +725,11 @@ func TestShellShowsAWarning(t *testing.T) {
 
 // F11.f: a setting shows who set it only when its file says so: a program can write se.yaml too.
 func TestShowNamesTheSetterItKnows(t *testing.T) {
+	for want, n := range map[string]*msg.Note{"n-1: buy a pump": {ID: "n-1", Text: "buy\n a pump"}, "n-2: its text is not on this machine": {ID: "n-2"}} {
+		if got := cli.Show(n); got != want { // se note list
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
 	for want, s := range map[string]*msg.Settings{
 		"guard.a = off (project, person: why)": {Key: "guard.a", Value: "off", Source: "project", By: "person", Why: "why"},
 		"guard.a = off (project: why)":         {Key: "guard.a", Value: "off", Source: "project", By: "project", Why: "why"},

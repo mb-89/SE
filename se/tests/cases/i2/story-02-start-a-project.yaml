@@ -112,7 +112,7 @@
   run:
     story: story-02-start-a-project
     look:
-      - calls: 3
+      - calls: 5
       - answer: se help how does a step work?
   want:
     stdout_contains: [se help, follows the step's guidance, 'See also: ']

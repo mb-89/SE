@@ -71,6 +71,14 @@ func DropEditable(x sio.IO, name string) (bool, *msg.Refusal) {
 // Tags gives the editable tags of the clone: the name of each component, with its folder as the tag writes it.
 func Tags(x sio.IO) (map[string]string, []*msg.Refusal) { return readLocal(x) }
 
+// On says whether the project has the component name switched on: the setting component.<name>.
+func On(x sio.IO, name string) bool {
+	b, _ := x.Files.Read(ProjectFile)
+	es, _ := ParseProject(b)
+	v := es["component."+name].Value
+	return v != "off" && v != false
+}
+
 func unwritten(err error) *msg.Refusal {
 	return msg.Refuse(errid.SettingsFileUnreadable, LocalFile+" cannot be written: "+err.Error(), LocalFile+" at the top of the project can be written",
 		"check the rights of the folder, then the same command again")

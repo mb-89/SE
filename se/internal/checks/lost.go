@@ -37,36 +37,28 @@ func (t thing) String() string { return t.kind + " " + t.name }
 // A join that an earlier push of this machine found whole is not compared again: the hub has the list (WholeName).
 func LostInJoins(x sio.IO, s Span) (found []Finding, left int, err error) {
 	g := x.VCS
-	read := func() ([]sio.Join, error) {
-		if s.New {
-			return g.Joins(s.From+".."+s.To, s.Remote)
+	but := ""
+	if s.New {
+		but = s.Remote
+	}
+	var joins []sio.Join
+	var whole []string
+	err = sio.Deepened(g, s.Remote, func() (cut []string, err error) { // with no way to the remote, the joins that are whole here are compared
+		if joins, err = g.Joins(s.From+".."+s.To, but); err != nil || len(joins) == 0 {
+			return nil, err
 		}
-		return g.Joins(s.From+".."+s.To, "")
-	}
-	joins, err := read()
-	if err != nil || len(joins) == 0 {
-		return nil, 0, err
-	}
-	whole := wholeJoins(x)
-	fresh := func() {
+		if whole == nil {
+			whole = wholeJoins(x)
+		}
 		joins = slices.DeleteFunc(joins, func(j sio.Join) bool { return slices.Contains(whole, j.ID) })
-	}
-	if fresh(); len(joins) == 0 {
-		return nil, 0, nil
-	}
-	for _, by := range deeper() {
-		var cut []string
 		for _, j := range joins {
 			cut = append(cut, j.Cut...)
 		}
 		slices.Sort(cut)
-		if cut = slices.Compact(cut); len(cut) == 0 || s.Remote == "" || g.Deepen(s.Remote, by, cut) != nil {
-			break // with no way to the remote, the joins that are whole here are compared
-		}
-		if joins, err = read(); err != nil {
-			return nil, 0, err
-		}
-		fresh()
+		return slices.Compact(cut), nil
+	})
+	if err != nil || len(joins) == 0 {
+		return nil, 0, err
 	}
 	had := len(whole)
 	r := reader{g, newRun(x).needs(), map[string]held{}, map[string]held{}}
@@ -161,9 +153,6 @@ func keepWhole(x sio.IO, ids []string) {
 	}
 	_ = p.Write(WholeName, &msg.State{Type: "state", V: msg.Version("state"), Kind: "joins", Values: map[string]any{"by": releases.This(), "whole": all}})
 }
-
-// deeper are the commits that each try to deepen a shallow clone brings: few first, for a join is mostly of today.
-func deeper() []int { return []int{100, 400, 1600} }
 
 // NotCompared says how many joins a push did not compare, and what helps.
 func NotCompared(left int, remote string) (cause, remedy string) {

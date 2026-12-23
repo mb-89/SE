@@ -13,6 +13,7 @@ import (
 // A table of cases is data (checks, cases.go), and a test of the project runs it: each case is a sub-test with the ID of the
 // case. Many a sub-test has a common name, such as "empty". So a sub-test counts for a case only where its test reads the table:
 // the table lies in the folder of the test or below it, or the code of the test names it.
+// A limit stays: where two tests of one package can both read the table, a sub-test of the same name in either counts for the case.
 
 // reader reads the code of the tests, each once.
 type reader struct {

@@ -53,6 +53,7 @@ type Change struct {
 	ID, Subject string
 	Files       []string
 	Texts       map[string]sio.Text
+	Cut         bool // a shallow clone lacks what came before, so each file looks new here
 }
 
 // Tree is what the measure reads.

@@ -1,9 +1,9 @@
-package issues_test
+package io_test
 
 import (
 	"testing"
 
-	"se/internal/issues"
+	sio "se/internal/io"
 )
 
 // The SSH and HTTPS forms of a GitHub remote give owner/name, and so does the Git proxy of a cloud session; another remote
@@ -23,7 +23,7 @@ func TestRepoOf(t *testing.T) {
 		"https://github.com/mb-89":                       "",
 		"":                                               "",
 	} {
-		got, ok := issues.RepoOf(url)
+		got, ok := sio.RepoOf(url)
 		if got != want || ok != (want != "") {
 			t.Errorf("%s: %q %v, want %q", url, got, ok, want)
 		}

@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
@@ -118,5 +119,46 @@ func TestAnUpgradeAsksNothingForSE(t *testing.T) {
 	a, out := run(x, "", "upgrade")
 	if l, _ := readLock(x); a.Kind != cli.Done || l.SE != "99.0.0" || strings.Contains(out, "[y/N]") {
 		t.Errorf("upgrade: %+v, SE %s, %q", a, l.SE, out)
+	}
+}
+
+// Story 6: SE names the line that removes it, and a way on when that folder is gone.
+func TestRemovalNamesTheStartFile(t *testing.T) {
+	x, _ := machine(t)
+	if got := Removal(x); !strings.HasPrefix(got, "clone SE's repository again") {
+		t.Errorf("with no record: %q", got)
+	}
+	x.Env = map[string]string{"here": "/h/se"}
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	if got, want := Removal(x), "run in a terminal: /h/se/RUNME.cmd setup remove"; got != want {
+		t.Errorf("from RUNME itself: %q, want %q", got, want)
+	}
+	x.Env = nil
+	there := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	x.Folder = func(string) sio.Files { return there }
+	if got := Removal(x); !strings.HasPrefix(got, "clone SE's repository again") || !strings.HasSuffix(got, "it is no longer in /h/se") {
+		t.Errorf("the clone is gone: %q", got)
+	}
+	_ = there.Seed("RUNME.cmd", []byte("x"))
+	if got, want := Removal(x), "run in a terminal: /h/se/RUNME.cmd setup remove"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// Story 1: the installer says how a person gets se in a terminal whose PATH lacks it, and says nothing where it is there.
+func TestInstallSaysHowToTypeSE(t *testing.T) {
+	for path, want := range map[string]bool{"/usr/bin:/bin": true, "/usr/bin:/h/.se/bin": false, "": false} {
+		x, _ := machine(t)
+		x.Env = map[string]string{"PATH": path}
+		x.Programs.(*programs.Fake).Headless = true
+		if a, _ := run(x, "", "install"); a.Kind != cli.Done || strings.Contains(a.Result, `run there: export PATH="/h/.se/bin:$PATH"`) != want {
+			t.Errorf("PATH %q: %+v", path, a)
+		}
+	}
+	if got, want := offPath(sio.IO{Install: `C:\Users\k\.se`, Env: map[string]string{"PATH": `C:\Windows`}}),
+		`$env:Path = "C:/Users/k/.se/bin;$env:Path"`; !strings.HasSuffix(got, want) {
+		t.Errorf("on Windows: %q", got)
 	}
 }
