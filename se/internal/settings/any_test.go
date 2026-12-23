@@ -43,6 +43,9 @@ func TestAnySettingsKeepTheirText(t *testing.T) {
 			t.Fatalf("text %d: the second gives %v\n%s\nfrom\n%s", i, err, two, one)
 		}
 		none, err := Unset(one, module, "learn.x")
+		if lost := (keep.Lost{}); errors.As(err, &lost) {
+			continue // a comment behind the key would become a line of the text above it: nothing is written
+		}
 		for name, b := range map[string][]byte{"set": one, "unset": none} {
 			if l, lost := wild.Lost(m.Said, string(b)); lost || err != nil {
 				t.Fatalf("text %d, %s: %v\n%s\nbecomes\n%s\nwithout %q", i, name, err, text, b, l)
