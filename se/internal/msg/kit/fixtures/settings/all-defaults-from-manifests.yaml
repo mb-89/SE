@@ -79,6 +79,12 @@
   v: 1
   value: block
 - by: se
+  key: guard.git.record
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.no-example
   source: default
   type: settings

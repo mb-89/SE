@@ -308,6 +308,17 @@ func TestAScriptInASessionIsNoPerson(t *testing.T) {
 	}
 }
 
+// A record that does not say who gave the word is no word of the person: an agent could leave the line out.
+func TestAWordOfNobodyIsNoPerson(t *testing.T) {
+	x, _, _ := chain(t)
+	if _, err := x.VCS.CommitEmpty("a look closed by hand", sio.Trailers{{Key: FitsTrailer, Value: "R1 UC1 4decda102c8f"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := AgentFits(x); err != nil || !strings.Contains(got, "1 look closed by the agent") || !strings.Contains(got, "a look closed by hand") {
+		t.Errorf("%q %v; want it as the word of an agent", got, err)
+	}
+}
+
 // The word of an agent is kept as its own, with the reason, and the person reads it as a group.
 func TestWhoSaidThatItFits(t *testing.T) {
 	x, write, _ := chain(t)
