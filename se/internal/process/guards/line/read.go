@@ -268,10 +268,10 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, fell fa
 		if gitAt == unknownDir && at != unknownDir && isPush(args) { // git -C $X push: nobody takes a push back
 			also = append(also, at)
 		}
-		if len(args) > 1 && oneOf("git gh node", path.Base(args[0])) {
+		if len(args) > 1 && oneOf("git gh node", program(args[0])) {
 			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir || len(also) > 0, Host: vars["GH_HOST"], Line: line})
 		}
-		if len(args) > 0 && path.Base(args[0]) == "git" {
+		if len(args) > 0 && program(args[0]) == "git" {
 			writesIn := gitWritesIn(args)
 			if moved && gitAt != unknownDir && writesIn {
 				rd.Folders = append(rd.Folders, gitAt)
@@ -307,7 +307,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, fell fa
 				rd.news = append(rd.news, join(gitAt, f))
 			}
 		}
-		if k := len(c.Words) - len(args); depth == 0 && !split && len(args) > 0 && path.Base(args[0]) == "se" && k >= 0 {
+		if k := len(c.Words) - len(args); depth == 0 && !split && len(args) > 0 && program(args[0]) == "se" && k >= 0 {
 			if v, ok := expand(c.Words[k], lookup); ok && v == args[0] && !slices.Contains(rd.chats, c.Ends[k]) {
 				rd.chats = append(rd.chats, c.Ends[k])
 			}
@@ -548,7 +548,7 @@ func Takes(adds []string, p string) bool {
 // command to, in their order; outs are the files `time -o` (--output) writes.
 func strip(args []string, vars map[string]string) (rest, chdirs, outs []string) {
 	for len(args) > 0 && !shell.Looked(args) {
-		prog := path.Base(args[0])
+		prog := program(args[0])
 		g := grammars()[prog]
 		if !g.prefix {
 			break

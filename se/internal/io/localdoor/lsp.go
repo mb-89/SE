@@ -34,7 +34,7 @@ const (
 )
 
 // LSPCapabilities are what SE's language server can do: it takes the whole text at each change, and offers values.
-const LSPCapabilities = `{"textDocumentSync":{"openClose":true,"change":1,"save":true},"completionProvider":{"triggerCharacters":[" ","/","."]}}`
+const LSPCapabilities = `{"textDocumentSync":{"openClose":true,"change":1,"save":true},"completionProvider":{"triggerCharacters":[" ","/",".","["]}}`
 
 // lspAnswer is what the forwarder answers to initialize when no daemon does it in time, so that the editor does not hang. It
 // names the same work as the server: the texts are kept here until a daemon comes.

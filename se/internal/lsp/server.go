@@ -203,6 +203,22 @@ func (s *Server) show(ses *session, p Place) *space {
 	return sp
 }
 
+// set gives the template set of the workspace, nil for none.
+func (s *Server) set(sp *space) *templates.Set {
+	if s.o.Templates == nil {
+		return nil
+	}
+	return s.o.Templates(sp.place.Top)
+}
+
+// choices gives what completeField asks: the values that a template lists for a field, from the templates that check the
+// items of the workspace.
+func (s *Server) choices(sp *space) choices {
+	return func(template string, path []string) (templates.Choices, bool) {
+		return items.Choices(template, path, s.set(sp), sp.docs)
+	}
+}
+
 // space is one workspace that a session shows: the findings of the daemon by the path of their file. The sessions that show
 // it share its one watch.
 type space struct {
@@ -497,7 +513,11 @@ func (c *session) request(m message) {
 		err := json.Unmarshal(m.Params, &p)
 		list := []item{}
 		if d := c.docs[p.Doc.URI]; err == nil && d != nil {
-			list, err = c.s.offers.complete(d.uri, d.text, p.Position)
+			if d.space != nil && strings.HasSuffix(d.path, ".md") {
+				list = completeField(d.text, p.Position, c.s.choices(d.space))
+			} else {
+				list, err = c.s.offers.complete(d.uri, d.text, p.Position)
+			}
 		}
 		if err != nil {
 			c.send(message{ID: m.ID, Error: &fault{Code: badParams, Message: m.Method + ": " + err.Error()}})
@@ -634,11 +654,7 @@ func (c *session) publish(sp *space, p string) {
 	fs := sp.of(p)
 	d := c.docs[uri]
 	if d != nil && strings.HasSuffix(p, ".md") && !items.Planted(p) {
-		var set *templates.Set
-		if c.s.o.Templates != nil {
-			set = c.s.o.Templates(sp.place.Top)
-		}
-		own := items.CheckText(p, []byte(d.text), set, sp.docs)
+		own := items.CheckText(p, []byte(d.text), c.s.set(sp), sp.docs)
 		// The set holds SE's own templates. An item can name one that nothing reads yet, and se check does not mark it: the
 		// daemon alone says that a template is unknown.
 		unknown := func(rule string) bool { return rule == items.RuleTemplateUnknown }

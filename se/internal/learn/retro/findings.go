@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"se/internal/learn/live"
 )
 
 // Finding is one thing the retro found, with its evidence and the one planned action (F22.d, LN2.11).
@@ -36,6 +38,9 @@ const (
 // stepsRepeat is the class whose action is a tool.
 const stepsRepeat = "Steps that repeat"
 
+// scriptsClass is the class of the ad hoc scripts. Nothing happens to one before the person says yes.
+const scriptsClass = "Ad hoc scripts"
+
 // The limits of the proposals (LN2.3).
 const (
 	TopSteps  = 3    // the costliest kinds of work that get a proposal
@@ -55,10 +60,17 @@ func Classes(r Report) []Class {
 			out = append(out, Class{name, fs})
 		}
 	}
+	var fs []Finding
+	for _, t := range r.Live {
+		if t.Result == live.Fail {
+			fs = append(fs, plan(t.Name+": "+cell(t.Cause), "limit: "+t.Limit+"; the event stream is "+code(t.Record), "repair what the cause names, then run "+code("se bench --live")))
+		}
+	}
+	add("Live tests that failed", fs)
 	if r.Overhaul != nil { // the overhaul comes first (LN2.6)
 		out = append(out, overhaulClasses(*r.Overhaul)...)
 	}
-	var fs []Finding
+	fs = nil
 	for _, t := range r.CameTrue {
 		fs = append(fs, plan(t, "its check says so", "do its fallback"))
 	}
@@ -126,6 +138,12 @@ func Classes(r Report) []Class {
 		fs = append(fs, plan(code(s), "switched off in this project", "fix the rule, or remove it"))
 	}
 	add("Rules that are switched off", fs)
+
+	fs = nil
+	for _, d := range Dispositions(r.Scripts) {
+		fs = append(fs, plan(code(d.Path), d.Reason, d.action()))
+	}
+	add(scriptsClass, fs)
 
 	fs = nil
 	for _, c := range r.Corrections {

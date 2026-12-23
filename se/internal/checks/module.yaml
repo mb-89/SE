@@ -27,10 +27,11 @@ commands:
     words: '--open'
     replaces: ["read the output of each check again"]
   - name: fits
-    purpose: say that what rests on a changed text still fits it
+    purpose: say that what rests on a changed text still fits it, or waits in an issue
+    help: What an agent says waits for the yes of the person, and the look stays open until then. The person says yes with --yes, for all or for the named ones.
     places:
-      shell: keeps your reason, and the look at the text is no longer open
-    words: '<id>... --why "<reason>"'
+      shell: keeps your reason; the word of a person closes the look, the word of an agent prepares it
+    words: '<id> --why "<reason>" [<id> --why "<reason>"]... | <id> --issue <number> | --yes [<id>...]'
     replaces: ["keep in mind which text you looked at"]
   - name: test
     purpose: run the tests
@@ -759,7 +760,7 @@ help:
     see: [cfg get]
   - topic: lsp
     kind: topic
-    text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
+    text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In an item it is offered the values that the template lists for a field. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
     see: [cfg get]
   - topic: guardrail
     kind: term

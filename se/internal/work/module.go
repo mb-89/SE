@@ -435,8 +435,22 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	if a.Foreign == "" && !a.Flow {
 		a.Handover = m.handover()
 	}
+	if a.Foreign == "" {
+		a.Due = m.due()
+	}
 	a.Need = m.need()
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil
+}
+
+// due gives the line on the change requests whose gate came, from the states of the last derivation; "" before the first.
+func (m *Module) due() string {
+	m.mu.Lock()
+	defs, last := m.defs, m.last
+	m.mu.Unlock()
+	if last == nil || m.Files == nil {
+		return ""
+	}
+	return due(*last, state.OpenRequests(m.Files), defs)
 }
 
 // answer gives the answer from the step definitions and the states.
