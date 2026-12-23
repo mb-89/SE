@@ -259,7 +259,7 @@
   "name doc/trust lead sedoc.trust followers [shell.doc-trust]",
   "name files/changed lead items.files followers [checks.files settings.files]",
   "name files/since lead items.since followers [checks.since]",
-  "name findings/* lead . followers [agent.findings checks.open shell.findings pages.findings work.findings]",
+  "name findings/* lead . followers [agent.findings checks.open checks.shown shell.findings pages.findings work.findings]",
   "name findings/checks lead checks.findings followers []",
   "name findings/hub lead hub.findings followers []",
   "name findings/install lead install.findings followers []",

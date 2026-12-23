@@ -129,7 +129,7 @@ func TestRealTheLanguageServer(t *testing.T) {
 		}
 		say(map[string]any{"method": "textDocument/" + method, "params": p})
 	}
-	const bad = "---\nid: F1\ntitle: 7\ntemplate: requirement\n---\n"
+	const bad = "---\nid: F1\ntitle: 7\ntemplate: item\n---\n"
 
 	say(map[string]any{"id": 1, "method": "initialize", "params": map[string]any{"workspaceFolders": []map[string]string{{"uri": top, "name": "p"}}}})
 	if m := <-heard; m.ID == nil || *m.ID != 1 {
@@ -138,7 +138,7 @@ func TestRealTheLanguageServer(t *testing.T) {
 	say(map[string]any{"method": "initialized", "params": map[string]any{}})
 	until("the finding of a saved file, from no hub", "a.md", "chk-030")
 	doc("didOpen", 1, bad)
-	until("a text that is not saved", "F1.md", "itm-007 itm-007 itm-005")
+	until("a text that is not saved", "F1.md", "itm-005")
 	doc("didChange", 2, "---\nid: [\n---\n")
 	until("a text that is no YAML", "F1.md", "itm-003")
 	// A hub that just started can keep a finding open whose file is repaired within about a second. That is a fault of the

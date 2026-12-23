@@ -8,7 +8,7 @@ import (
 	"se/internal/resolve"
 )
 
-// The offers of the server: the values of a port of components.se.connect in se.yaml (MOD1.14).
+// The offers of the server in se.yaml: the values of a port of components.se.connect in se.yaml (MOD1.14).
 
 // offers holds the catalog, which every editor shares.
 type offers struct {
@@ -28,11 +28,17 @@ type item struct {
 	Label    string `json:"label"`
 	Kind     int    `json:"kind"`
 	Detail   string `json:"detail"`
+	Doc      string `json:"documentation,omitempty"`
+	Sort     string `json:"sortText,omitempty"`   // what an editor sorts by in place of the label
+	Filter   string `json:"filterText,omitempty"` // what an editor compares with the typed text in place of the label
 	TextEdit edit   `json:"textEdit"`
 }
 
-// kindValue is the kind Value of a completion item.
-const kindValue = 12
+// The kinds of a completion item: a value, and one of the values that a list names.
+const (
+	kindValue      = 12
+	kindEnumMember = 20
+)
 
 // projectFile is the file whose connect values the server offers.
 const projectFile = "se.yaml"
