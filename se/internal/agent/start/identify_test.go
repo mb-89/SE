@@ -24,7 +24,7 @@ const (
 func band(cfg string, change map[string]string) map[string]string {
 	dir := cfg + "/skills/se/"
 	out := map[string]string{
-		dir + ".claude-plugin/plugin.json": `{"name":"se","version":"7.2.0","types":"./types/index.d.ts"}`,
+		dir + ".claude-plugin/plugin.json": `{"name":"se","version":"7.3.0","types":"./types/index.d.ts"}`,
 		dir + "hooks/hooks.json":           `{"hooks":{"SessionStart":[]},"modules":["./register.tsx"]}`,
 		dir + "hooks/register.tsx":         "export default function register() {}\n",
 	}
@@ -112,14 +112,14 @@ func TestCopilotHasNoBar(t *testing.T) {
 
 // T5: with no README in the installed folder, the line names /se:help and no path.
 func TestNoReadmeNoPath(t *testing.T) {
-	with := Identify("7.2.0", install, world(t, true, nil))
-	if !strings.Contains(with.Line, readme) || !strings.Contains(with.Line, "/se:help") || !strings.Contains(with.Line, "SE 7.2.0") {
-		t.Errorf("with a README: line %q; want SE 7.2.0, /se:help and %s", with.Line, readme)
+	with := Identify("7.3.0", install, world(t, true, nil))
+	if !strings.Contains(with.Line, readme) || !strings.Contains(with.Line, "/se:help") || !strings.Contains(with.Line, "SE 7.3.0") {
+		t.Errorf("with a README: line %q; want SE 7.3.0, /se:help and %s", with.Line, readme)
 	}
-	without := Identify("7.2.0", install, world(t, false, nil))
+	without := Identify("7.3.0", install, world(t, false, nil))
 	if strings.Contains(without.Line, "README") || strings.Contains(without.Line, "Documentation") ||
-		!strings.Contains(without.Line, "/se:help") || !strings.Contains(without.Line, "SE 7.2.0") {
-		t.Errorf("with no README: line %q; want SE 7.2.0 and /se:help, no path", without.Line)
+		!strings.Contains(without.Line, "/se:help") || !strings.Contains(without.Line, "SE 7.3.0") {
+		t.Errorf("with no README: line %q; want SE 7.3.0 and /se:help, no path", without.Line)
 	}
 	if !strings.Contains(with.Context, with.Line) || !strings.Contains(with.Context, "first answer") {
 		t.Errorf("context %q; want the line and the ask to say it in the first answer", with.Context)
@@ -133,18 +133,18 @@ func TestNoticeIsOneLine(t *testing.T) {
 	if err := f.Seed(long+"/README.md", []byte("# SE\n")); err != nil {
 		t.Fatal(err)
 	}
-	id := Identify("7.2.0", long, f)
+	id := Identify("7.3.0", long, f)
 	n := id.Notice
 	if n == "" || strings.ContainsAny(n, "\r\n") || len([]rune(n)) > 120 {
 		t.Errorf("notice %q (%d characters); want one line of 1 to 120 characters", n, len([]rune(n)))
 	}
-	if !strings.HasPrefix(n, "SE 7.2.0") || !strings.HasSuffix(n, "/.se/README.md") || !strings.Contains(n, "…") {
-		t.Errorf("notice %q; want SE 7.2.0 first, the path cut in the middle with …, README.md last", n)
+	if !strings.HasPrefix(n, "SE 7.3.0") || !strings.HasSuffix(n, "/.se/README.md") || !strings.Contains(n, "…") {
+		t.Errorf("notice %q; want SE 7.3.0 first, the path cut in the middle with …, README.md last", n)
 	}
 	if !strings.Contains(id.Context, long+"/README.md") {
 		t.Errorf("context %q; want the whole path for the agent", id.Context)
 	}
-	short := Identify("7.2.0", install, world(t, true, nil))
+	short := Identify("7.3.0", install, world(t, true, nil))
 	if short.Notice != short.Line {
 		t.Errorf("short notice %q; want the line %q as it is", short.Notice, short.Line)
 	}
@@ -156,9 +156,9 @@ func TestIdentifyCost(t *testing.T) {
 	env := term()
 	cost.AtMost(t, "bar check and identity", time.Millisecond, func() {
 		if !BarShows("claude", env, f) {
-			_ = Identify("7.2.0", install, f)
+			_ = Identify("7.3.0", install, f)
 		}
-		_ = Identify("7.2.0", install, f)
+		_ = Identify("7.3.0", install, f)
 	})
 }
 

@@ -36,7 +36,10 @@ type Above struct {
 }
 
 // Below is a project below a folder: its top folder, and what its band says when SE has no feed of it.
-type Below struct{ Top, Name, Step string }
+type Below struct {
+	Top, Name, Step string
+	Counts          map[string]int
+}
 
 // Holds says whether the folder has a feed, also one of the daemon before; known: this daemon keeps it already.
 func (a *Above) Holds(folder string) (holds, known bool) {
@@ -116,7 +119,7 @@ func (a *Above) sum(ps []Below) Feed {
 	for _, p := range ps {
 		f, ok := a.feeds[p.Top]
 		if !ok {
-			f.Step = p.Step
+			f.Step, f.Counts = p.Step, p.Counts
 		}
 		for k, n := range f.Counts {
 			out.Counts[k] += n

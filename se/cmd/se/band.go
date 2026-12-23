@@ -3,6 +3,7 @@ package main
 import (
 	"path"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"se/internal/agent/statusbar"
@@ -10,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/work"
 	wstate "se/internal/work/state"
 )
 
@@ -41,6 +43,7 @@ func band(env map[string]string, door func() int, above *statusbar.Above) hub.Pa
 // opens each of SE, as if a session worked there. A tool call looks only when this daemon does not know the folder yet.
 func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event, cwd string) {
 	fs := disk(h.Memory, env, "")
+	var queues sync.Map // the reader of the queue of each project that is not of SE, by its top folder
 	return func(event, cwd string) {
 		folder := cwd
 		at, in := fs.Holder(cwd)
@@ -62,7 +65,12 @@ func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event
 			case x.SE:
 				ps, se = append(ps, statusbar.Below{Top: x.Top, Name: n}), append(se, x.Top)
 			case wstate.FlowIn(list, n):
-				ps = append(ps, statusbar.Below{Top: x.Top, Name: n, Step: statusbar.Flow})
+				b := statusbar.Below{Top: x.Top, Name: n, Step: statusbar.Flow}
+				queue, _ := queues.LoadOrStore(x.Top, work.SavedQueue(h.Memory, env, filepath.FromSlash(x.Top)))
+				if q := queue.(func() work.Waiting)(); !q.Read.IsZero() {
+					b.Counts = map[string]int{"Q": len(q.Packages)}
+				}
+				ps = append(ps, b)
 			}
 		}
 		_ = above.Watch(folder, ps)

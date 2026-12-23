@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,17 +37,29 @@ func aboveRig(t *testing.T) (r *faultRig, folder string) {
 // that folder has the projects below it, and SE writes nothing in the folder.
 func TestRealTheBandAboveProjects(t *testing.T) {
 	r, folder := aboveRig(t)
+	for name, n := range map[string]int{"rig": 3, "theirs": 4} { // as the tool of the flow writes it
+		p := filepath.Join(folder, "home", ".cache", "se-flow", "acme__"+name+".waiting.json")
+		cards := strings.TrimSuffix(strings.Repeat(`{"card": "acme/x#1", "state": "wait-output"},`, n), ",")
+		text := fmt.Sprintf(`{"read": %q, "waiting": [%s]}`, time.Now().UTC().Format(time.RFC3339), cards)
+		if out, err := exec.Command("git", "-C", filepath.Join(folder, name), "remote", "add", "origin", "https://github.com/acme/"+name).CombinedOutput(); err != nil {
+			t.Fatalf("git remote add: %v\n%s", err, out)
+		}
+		if err := errors.Join(os.MkdirAll(filepath.Dir(p), 0o700), os.WriteFile(p, []byte(text), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	r.post(folder, "SessionStart", "", nil)
 	var f statusbar.Feed
-	r.until("the feed has both projects", 30*time.Second, func() bool {
+	defer func() { t.Logf("the feed: %+v", f) }()
+	r.until("the feed has the three projects", 30*time.Second, func() bool {
 		b, _ := os.ReadFile(filepath.Join(folder, "home", ".se", statusbar.FoldersFile))
 		all := map[string]statusbar.Feed{}
 		_ = json.Unmarshal(b, &all)
 		f = all[folder]
-		return len(f.Projects) == 3 && len(f.Projects[0].Counts) > 5 && len(f.Projects[2].Counts) == 0 && len(f.Projects[1].Counts) > 5
+		return len(f.Projects) == 3 && len(f.Projects[0].Counts) > 5 && f.Counts["Q"] == 7 && len(f.Projects[1].Counts) > 5
 	})
 	if p := f.Projects; p[0].Name != "proj" || p[1].Name != "rig" || p[2].Name != "theirs" || p[2].Step != statusbar.Flow || f.Counts["I"] != p[0].Counts["I"]+p[1].Counts["I"] {
-		t.Errorf("the feed: %+v", f)
+		t.Error("the feed is not the sum of its projects")
 	}
 	if _, err := os.Stat(filepath.Join(folder, ".se")); err == nil {
 		t.Error("SE wrote in the folder above the projects")

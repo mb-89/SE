@@ -49,7 +49,7 @@ func TestRefusals(t *testing.T) {
 		cause, remedy string
 	}{
 		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git"},
-		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: 7.2.0"},
+		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: 7.3.0"},
 		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup remove removes all of SE"},
 		{[]string{"remove", "git", "se"}, "RUNME setup remove takes one component at most", "RUNME setup remove"},
 		{[]string{"frobnicate"}, "unknown setup command: frobnicate", "RUNME setup install, upgrade, list, repair or remove"},
@@ -114,7 +114,7 @@ func TestListFirstLine(t *testing.T) {
 	run(x, "", "install")
 	a, _ := run(x, "", "list")
 	first, _, _ := strings.Cut(a.Result, "\n")
-	if !strings.HasPrefix(first, "se 7.2.0 (apm.lock ") || !strings.HasSuffix(first, ".; claude); tested on: linux") {
+	if !strings.HasPrefix(first, "se 7.3.0 (apm.lock ") || !strings.HasSuffix(first, ".; claude); tested on: linux") {
 		t.Fatalf("%q", first)
 	}
 }
@@ -275,12 +275,12 @@ func TestNoHarness(t *testing.T) {
 	x, _ := machine(t)
 	x.Programs = programs.NewFake() // claude is not taught: no harness answers --version
 	a, _ := run(x, "", "install")
-	want := "SE 7.2.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, " +
+	want := "SE 7.3.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, " +
 		"then run RUNME setup install again)"
 	if a.Kind != cli.Done || !strings.HasSuffix(a.Result, want) || len(a.Warnings) != 0 {
 		t.Fatalf("%+v", a)
 	}
-	if l, _ := readLock(x); l.SE != "7.2.0" || len(l.Harnesses) != 0 {
+	if l, _ := readLock(x); l.SE != "7.3.0" || len(l.Harnesses) != 0 {
 		t.Fatalf("lock %+v", l)
 	}
 	if _, err := x.Files.Read("/h/.claude/skills/se/.claude-plugin/plugin.json"); err == nil {

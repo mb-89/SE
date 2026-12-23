@@ -17,8 +17,7 @@ import (
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		fs, git := files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, &vcs.Real{Dir: top, Memory: h.Memory}
-		return start(&Module{Files: fs, Queue: savedQueue(h.Env,
-			func() string { return gitSettings(top) }, func() (string, error) { return originOf(h.Memory, top) }),
+		return start(&Module{Files: fs, Queue: SavedQueue(h.Memory, h.Env, top),
 			Merges: &pstate.Merges{Files: fs, Git: git}}, top, hb)
 	})
 	return func() {}, nil

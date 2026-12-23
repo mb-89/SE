@@ -221,7 +221,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.3.0"
      ]
     }
    }
@@ -240,12 +240,12 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "7.1.0 -> 7.2.0",
+    "7.1.0 -> 7.3.0",
     "Go on? [y/N]"
    ]
   },
   "status": "ready",
-  "note": "The fake source offers SE 7.1.0 and 7.2.0 (C22 fake, CR-13 #5). The person answers no.",
+  "note": "The fake source offers SE 7.1.0 and 7.3.0 (C22 fake, CR-13 #5). The person answers no.",
   "wave": 1
  },
  {
@@ -283,7 +283,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.3.0"
      ]
     }
    }
@@ -308,11 +308,11 @@
     "se 7.1.0"
    ],
    "stdout_not_contains": [
-    "se 7.2.0"
+    "se 7.3.0"
    ]
   },
   "status": "ready",
-  "note": "The question and its text are S1.r3b; here the list after the no (lookback-1 #6, lookback-2 B11). A pending upgrade shows as \"upgrades: se 7.1.0 -> 7.2.0\" (C21.u3), which holds \"7.2.0\" but not \"se 7.2.0\".",
+  "note": "The question and its text are S1.r3b; here the list after the no (lookback-1 #6, lookback-2 B11). A pending upgrade shows as \"upgrades: se 7.1.0 -> 7.3.0\" (C21.u3), which holds \"7.3.0\" but not \"se 7.3.0\".",
   "wave": 1
  },
  {
@@ -326,7 +326,7 @@
    "F3.v"
   ],
   "claims": [
-   "S1.r3: on no, the fallback is not applied: SE stays at 7.2.0",
+   "S1.r3: on no, the fallback is not applied: SE stays at 7.3.0",
    "F3.v: a downgrade waits for confirmation: without it nothing moves"
   ],
   "level": "system",
@@ -349,7 +349,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.3.0"
      ]
     }
    }
@@ -371,7 +371,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "se 7.2.0"
+    "se 7.3.0"
    ],
    "stdout_not_contains": [
     "se 7.1.0"
@@ -416,7 +416,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.3.0"
      ]
     }
    }
@@ -438,7 +438,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "se 7.2.0"
+    "se 7.3.0"
    ]
   },
   "status": "ready",
@@ -479,7 +479,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.3.0"
      ]
     }
    }
@@ -541,7 +541,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.3.0"
      ]
     }
    }
@@ -560,7 +560,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "7.1.0 is older than 7.2.0",
+    "7.1.0 is older than 7.3.0",
     "fallback",
     "Go on? [y/N]"
    ]
