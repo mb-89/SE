@@ -475,6 +475,12 @@ errors:
     remedy: run RUNME setup install, so that all parts of SE have one version; if you sent the message yourself, leave out the field
     level: error
     fixed: the request lacks what SE needs to do it
+  - id: hub-080
+    name: hub.module.other
+    description: A part of SE acted as a module that its program does not run.
+    remedy: open the port of a module that the module host runs, or give the module a part of its own
+    level: error
+    fixed: the part that answers cannot go on
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"

@@ -128,7 +128,7 @@ func (h *Hub) Port() sio.HubPort { return h.port }
 // subjects of the module host, in memory, to this hub.
 func (h *Hub) Forwarded() sio.HubPort {
 	h.t.Helper()
-	hb, stop, err := hub.Forwarded("/work/test", hub.Kept(h.bus))
+	hb, stop, err := hub.Forwarded("/work/test", hub.Kept(h.bus), h.instance)
 	if err != nil {
 		h.t.Fatalf("fakehub: %v", err)
 	}

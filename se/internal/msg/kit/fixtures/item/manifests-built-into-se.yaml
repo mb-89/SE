@@ -2604,6 +2604,12 @@
         level: error
         name: msg.rule.field
         remedy: run RUNME setup install, so that all parts of SE have one version; if you sent the message yourself, leave out the field
+      - description: A part of SE acted as a module that its program does not run.
+        fixed: the part that answers cannot go on
+        id: hub-080
+        level: error
+        name: hub.module.other
+        remedy: open the port of a module that the module host runs, or give the module a part of its own
     help:
       - kind: rule
         text: 'A part of SE broke while it worked on one request. SE refused that request and went on. Remedy: report the text of the finding as a fault of SE.'
@@ -3000,6 +3006,11 @@
         topic: hub-079
         was:
           - msg.rule.field
+      - kind: error
+        text: 'A part of SE acted as a module that its program does not run. Remedy: open the port of a module that the module host runs, or give the module a part of its own.'
+        topic: hub-080
+        was:
+          - hub.module.other
     io:
       - local-door
     note: the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)
@@ -3019,7 +3030,7 @@
     sentinel: []
     short: hub
     title: Hub
-  hash: 5767202c6819
+  hash: 46394509d7ec
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item
