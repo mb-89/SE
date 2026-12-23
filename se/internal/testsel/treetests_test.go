@@ -69,7 +69,7 @@ func TestWhichFoldersATestReads(t *testing.T) {
 		"const top = `../..`\nfs.WalkDir(os.DirFS(top), \".\", f)":               "se",
 		`root := filepath.Join("..", "..", "..", "stories"); fs.Glob(x, "*.md")`: "stories",
 		`filepath.Glob("../../../stories/story-*.md")`:                           "stories/story-*.md",
-		`files.Real{Root: "../../.."}`:                                           ".",
+		`files.Real{Root: "../../.."}`:                                           "", // a door names what it reads
 		`filepath.WalkDir("../../../..", f)`:                                     "", // outside the repository
 		`filepath.WalkDir(t.TempDir(), f)`:                                       "",
 		`os.ReadFile("../../../README.md")`:                                      "", // it walks nothing

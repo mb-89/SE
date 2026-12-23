@@ -12,8 +12,9 @@ import (
 // A test that walks a folder outside its own package reads files that no build names, so its result can change when a file
 // comes or goes there. The code of the test says which folder: a path that climbs out of the package.
 
-// walksFolder is a sign in a test's code that it reads whatever a folder holds.
-var walksFolder = regexp.MustCompile(`\bWalkDir\(|\bfilepath\.Walk\(|\bCopyFS\(|\bGlob\(|\bReadDir\(|\bReal\{Root:|"ls-files"`)
+// walksFolder is a sign in a test's code that it reads whatever a folder holds. A door on the tree (files.Real) is none: such a
+// test names the files that it reads, and among them is the longest run of SE.
+var walksFolder = regexp.MustCompile(`\bWalkDir\(|\bfilepath\.Walk\(|\bCopyFS\(|\bGlob\(|\bReadDir\(|"ls-files"`)
 
 // climbs is a path in the code that leads out of its folder: "../../stories", or the parts of a Join: "..", "..", "stories".
 var climbs = regexp.MustCompile("[\"`]\\.\\.(?:/[^\"`\n]*)?[\"`](?:\\s*,\\s*[\"`][^\"`\n]*[\"`])*")
