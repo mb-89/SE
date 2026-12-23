@@ -102,7 +102,7 @@ func (g *pkg) add(p string, b []byte) error {
 			if d.Recv != nil {
 				name = "." + name
 			}
-			x.test = d.Recv == nil && isTest(d)
+			x.test = d.Recv == nil && Runs(d)
 			g.put(name, x)
 		case *ast.GenDecl:
 			for _, s := range d.Specs {
@@ -123,10 +123,14 @@ func (g *pkg) add(p string, b []byte) error {
 
 func (g *pkg) put(name string, x *decl) { g.decls[name] = append(g.decls[name], x) }
 
-// isTest says whether go test runs the function: TestXxx(t *testing.T), and no helper with such a name.
-func isTest(d *ast.FuncDecl) bool {
-	rest, ok := strings.CutPrefix(d.Name.Name, "Test")
-	if !ok || d.Name.Name == "TestMain" || rest != "" && rest[0] >= 'a' && rest[0] <= 'z' || len(d.Type.Params.List) != 1 {
+// Runs says whether go test runs the function: TestXxx(t *testing.T) or FuzzXxx(f *testing.F), and no helper with such a name.
+func Runs(d *ast.FuncDecl) bool {
+	return isA(d, "Test", "T") || isA(d, "Fuzz", "F")
+}
+
+func isA(d *ast.FuncDecl, prefix, of string) bool {
+	rest, ok := strings.CutPrefix(d.Name.Name, prefix)
+	if !ok || rest != "" && rest[0] >= 'a' && rest[0] <= 'z' || len(d.Type.Params.List) != 1 {
 		return false
 	}
 	star, ok := d.Type.Params.List[0].Type.(*ast.StarExpr)
@@ -134,7 +138,7 @@ func isTest(d *ast.FuncDecl) bool {
 		return false
 	}
 	s, ok := star.X.(*ast.SelectorExpr)
-	return ok && s.Sel.Name == "T"
+	return ok && s.Sel.Name == of
 }
 
 // read gives what the code n names.

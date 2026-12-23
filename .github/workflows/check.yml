@@ -1,9 +1,11 @@
 # The check that main requires (the ruleset of main names the status check "check").
-# The job "work" runs the same gate as each merge: gofmt, go vet on Linux and Windows, the full go test, and the
-# plan check verify65.py. The job "real" runs the tests that ask for the real modules (SE_REAL=1) on Linux, and each test
-# of their packages on Windows when the job "select" says that the change reaches them (CI1.6). So on Linux no test runs twice.
-# se/internal/testkit/real/named says which tests these are.
-# The job "check" passes only when "work" and the Linux part of "real" ran and passed.
+# The job "still" looks at the files: gofmt, go vet on Linux and Windows, go mod tidy, the plan check verify65.py and se check --all.
+# The jobs "tests" run the tests, shared out over several machines by the times of the last run (se/internal/testkit/parts):
+#   work     each test with no real program, on Linux
+#   real     each test that asks for the real modules (SE_REAL=1), on Linux
+#   windows  each test of the packages of "real", when the job "select" says that the change reaches them (CI1.6)
+# The job "check" compares the results with the plan: a test that failed, or that has no result, makes it red. A red Windows part holds up
+# no merge (flow.yaml): the check names it.
 # It runs on each push to main, on each pull request and by hand.
 name: check
 
@@ -17,11 +19,13 @@ permissions:
   contents: read
 
 jobs:
-  work:
+  still:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # se check compares each text with the one of main, to see what nobody looked at again
       - uses: actions/setup-go@v5
         with:
           go-version-file: se/go.mod
@@ -29,8 +33,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Git identity for the tests' repositories
-        run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
       - name: Format
         working-directory: se
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
@@ -41,18 +43,32 @@ jobs:
       - name: go mod tidy changes nothing
         working-directory: se
         run: go mod tidy -diff
-      - name: Tests
-        working-directory: se
-        run: |
-          go build -o "$RUNNER_TEMP/real-tests" ./internal/testkit/real/named/cmd
-          skip=$("$RUNNER_TEMP/real-tests" faults) # the job "real" runs all of them, and "check" asks for it
-          go test -count=1 -skip "$skip" ./...
       - name: CUE for the plan check
         run: go install cuelang.org/go/cmd/cue@v0.18.1
       - name: Plan check
         run: pip install -q pyyaml && python3 ch6/i2/verify65.py | tail -1 | tee /dev/stderr | grep -q "errors 0"
       - name: The trace is current (remedy - run ch6/i2/verify65.py and commit ch6/i2/trace65.json)
         run: git diff --exit-code ch6/i2/trace65.json
+      # The checkout does not say which branch is the default one, and se then takes an older state for the last push.
+      - name: Main is the state of the last push
+        env:
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: git remote set-head origin "$MAIN"
+      # This repository has no open critical finding, error or warning: the first one fails the run. The informations are
+      # listed, such as a rule that did not run, and never fail it. The first line of se findings has the count of each kind.
+      - name: No errors and no warnings
+        if: ${{ !cancelled() }}
+        working-directory: se
+        run: |
+          go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub
+          cd ..
+          "$RUNNER_TEMP/se" check --all > "$RUNNER_TEMP/check.txt" 2>&1 || { cat "$RUNNER_TEMP/check.txt"; exit 1; }
+          "$RUNNER_TEMP/se" findings --open | tee "$RUNNER_TEMP/findings.txt"
+          head=$(head -n 1 "$RUNNER_TEMP/findings.txt")
+          if ! grep -qE '^[0-9]+ open' <<< "$head" || grep -qE '[0-9] (critical|error|warning)' <<< "$head"; then
+            echo "::error::$head. Remedy: fix each critical finding, error and warning (se check --all lists them)"
+            exit 1
+          fi
 
   # SE says whether the change reaches the tests of the real modules on Windows. Linux always runs: main asks for it.
   select:
@@ -62,8 +78,7 @@ jobs:
       contents: read
       actions: read
     outputs:
-      systems: ${{ steps.systems.outputs.systems }}
-      packages: ${{ steps.packages.outputs.packages }}
+      parts: ${{ steps.plan.outputs.parts }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,39 +91,51 @@ jobs:
         id: packages
         working-directory: se
         run: |
-          go build -o "$RUNNER_TEMP/real-tests" ./internal/testkit/real/named/cmd
-          # and the package localdoor: its tests need no SE_REAL, but its sockets and locks are the system's own
-          pkgs=$( ("$RUNNER_TEMP/real-tests" | cut -f1; echo ./internal/io/localdoor) | sort -u | tr '\n' ' ')
-          echo "packages=$pkgs" >> "$GITHUB_OUTPUT"
-          echo "paths=$(echo "$pkgs" | sed 's#\./#se/#g')" >> "$GITHUB_OUTPUT"
+          go build -o "$RUNNER_TEMP/parts" ./internal/testkit/parts/cmd
+          paths=$("$RUNNER_TEMP/parts" paths)
+          echo "paths="$paths >> "$GITHUB_OUTPUT"
       - id: leg
         uses: ./.github/actions/leg
         with:
           paths: >-
-            ${{ steps.packages.outputs.paths }} se/internal/testkit/real
+            ${{ steps.packages.outputs.paths }} se/internal/io/localdoor se/internal/testkit/real se/internal/testkit/parts
             .github/workflows/check.yml .github/actions/leg
             RUNME.cmd se.yaml .gitattributes
-      - id: systems
+      # The newest times of any branch: they only balance the parts. With none each test counts the same.
+      - name: The times of the last run
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          case "${{ steps.leg.outputs.run }}" in
-            skip) echo 'systems=["ubuntu-latest"]' >> "$GITHUB_OUTPUT" ;;
-            *) echo 'systems=["ubuntu-latest", "windows-latest"]' >> "$GITHUB_OUTPUT" ;;
-          esac
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=test-times&per_page=1" --jq '.artifacts[0].id // ""') || id=""
+          if [ -n "$id" ] && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/times.zip"; then
+            unzip -o -q "$RUNNER_TEMP/times.zip" times.json -d "$RUNNER_TEMP" || true
+          fi
+      - name: The plan
+        id: plan
+        working-directory: se
+        env:
+          WINDOWS: ${{ steps.leg.outputs.run != 'skip' && 'windows' || '' }}
+        run: |
+          parts=$("$RUNNER_TEMP/parts" plan "$RUNNER_TEMP/plan.json" "$RUNNER_TEMP/times.json" $WINDOWS)
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan.json
+          if-no-files-found: error
+          overwrite: true # the jobs of a run can run again
 
-  # Without SE_REAL=1 these tests skip themselves, so no other job shows that they do not run. A test that skips here,
-  # because the runner has no such tool, is a warning on the run and a line of its summary.
-  real:
+  tests:
+    name: ${{ matrix.part.name }}
     needs: select
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.select.outputs.systems) }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    outputs:
-      linux: ${{ steps.linux.outputs.passed }}
+        part: ${{ fromJSON(needs.select.outputs.parts) }}
+    runs-on: ${{ matrix.part.os }}
+    timeout-minutes: 35 # a package has 30, and then go says which test hangs
     env:
-      SE_REAL: "1"
+      PLAYWRIGHT: 1.66.1
     defaults:
       run:
         shell: bash
@@ -132,29 +159,50 @@ jobs:
         env:
           MAIN: ${{ github.event.repository.default_branch }}
         run: git remote set-head origin "$MAIN"
+      - name: The browser and Vale of an earlier run
+        id: tools
+        if: ${{ matrix.part.kind != 'work' }}
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/tools
+          key: tools-${{ runner.os }}-${{ env.PLAYWRIGHT }}-${{ hashFiles('se/internal/process/vale/vale.go') }}
       - name: A browser and Vale
-        run: |
-          npm install -g playwright && npx playwright install --with-deps chromium
-          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
-          pin() { sed -n "s/^\t$1 *= \"\(.*\)\"$/\1/p" internal/process/vale/vale.go; } # the one place that names the version
-          go install "$(pin Module)@$(pin Version)"
-      - name: The tests of the real modules
+        if: ${{ matrix.part.kind != 'work' }}
         env:
-          PACKAGES: ${{ needs.select.outputs.packages }}
+          FOUND: ${{ steps.tools.outputs.cache-hit }}
         run: |
-          limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
-          if [ "$RUNNER_OS" = Windows ]; then # the only job there, so each test of the packages
-            go test -count=1 -p 1 -timeout "$limit" -v $PACKAGES 2>&1 | tee "$RUNNER_TEMP/real.txt"
-            exit
+          tools="$RUNNER_TEMP/tools"
+          export NODE_PATH="$tools/node_modules" PLAYWRIGHT_BROWSERS_PATH="$tools/browsers"
+          if [ "$FOUND" != true ]; then
+            npm install --no-save --prefix "$tools" "playwright@$PLAYWRIGHT"
+            node "$tools/node_modules/playwright/cli.js" install chromium
+            pin() { sed -n "s/^\t$1 *= \"\(.*\)\"$/\1/p" internal/process/vale/vale.go; } # the one place that names the version
+            GOBIN="$tools/bin" go install "$(pin Module)@$(pin Version)"
           fi
-          go build -o "$RUNNER_TEMP/real-tests" ./internal/testkit/real/named/cmd
-          "$RUNNER_TEMP/real-tests" > "$RUNNER_TEMP/tests.txt"
-          failed=0
-          while IFS=$'\t' read -r package names; do
-            named=(-run "$names")
-            go test -count=1 -timeout "$limit" -v "${named[@]}" "$package" < /dev/null 2>&1 | tee -a "$RUNNER_TEMP/real.txt" || failed=1
-          done < "$RUNNER_TEMP/tests.txt"
-          exit "$failed"
+          start="require('playwright').chromium.launch().then(b => b.close())"
+          node -e "$start" 2> /dev/null || { node "$tools/node_modules/playwright/cli.js" install-deps chromium; node -e "$start"; }
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
+          echo "$tools/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}
+      - name: The tests of this part
+        env:
+          PART: ${{ matrix.part.name }}
+          KIND: ${{ matrix.part.kind }}
+        run: |
+          if [ "$KIND" != work ]; then export SE_REAL=1; fi
+          limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
+          go build -o "$RUNNER_TEMP/parts.exe" ./internal/testkit/parts/cmd
+          "$RUNNER_TEMP/parts.exe" run "$RUNNER_TEMP/plan.json" "$PART" "$RUNNER_TEMP/results.json" "$limit"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results ${{ matrix.part.name }}
+          path: ${{ runner.temp }}/results.json
+          overwrite: true
       # A test that writes into the checkout changes what the next one reads. It happened on Windows only, so both systems look.
       - name: The tests left the checkout as it was
         if: ${{ !cancelled() }}
@@ -164,42 +212,50 @@ jobs:
           if [ -n "$left" ]; then echo "$left"; echo "::error::a test wrote into the checkout. Remedy: give it a folder of its own (t.TempDir)"; exit 1; fi
       # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
       - name: No hub is left behind
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part.kind != 'work' }}
         run: if [ "$RUNNER_OS" = Windows ]; then ! tasklist | grep -iE '^se(-hub)?\.exe'; else ! pgrep -af '( hub|/se-hub)$'; fi
-      - name: What did not run, and why
-        if: ${{ !cancelled() }}
-        run: |
-          awk '/^=== (RUN|CONT|NAME)/ { test = $3 }
-            /^ +[^ ]+\.go:[0-9]+: / { sub(/^ +[^ ]+: /, ""); why[test] = $0 }
-            /--- SKIP: / { print $3 ": " why[$3] }' "$RUNNER_TEMP/real.txt" | sort -u > "$RUNNER_TEMP/skipped.txt"
-          { echo "### Not run on ${{ runner.os }}: $(wc -l < "$RUNNER_TEMP/skipped.txt") tests"; sed 's/^/- /' "$RUNNER_TEMP/skipped.txt"; } | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ -s "$RUNNER_TEMP/skipped.txt" ]; then echo "::warning::$(wc -l < "$RUNNER_TEMP/skipped.txt") real tests not run on ${{ runner.os }}: see the summary"; fi
-          ! grep "SE_REAL=1" "$RUNNER_TEMP/skipped.txt"
-      # This repository has no open critical finding, error or warning: the first one fails the run. The informations are
-      # listed, such as a rule that did not run, and never fail it. The first line of se findings has the count of each kind.
-      - name: No errors and no warnings
-        if: ${{ runner.os == 'Linux' }}
-        run: |
-          go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub
-          cd ..
-          "$RUNNER_TEMP/se" check --all > "$RUNNER_TEMP/check.txt" 2>&1 || { cat "$RUNNER_TEMP/check.txt"; exit 1; }
-          "$RUNNER_TEMP/se" findings --open | tee "$RUNNER_TEMP/findings.txt"
-          head=$(head -n 1 "$RUNNER_TEMP/findings.txt")
-          if ! grep -qE '^[0-9]+ open' <<< "$head" || grep -qE '[0-9] (critical|error|warning)' <<< "$head"; then
-            echo "::error::$head. Remedy: fix each critical finding, error and warning (se check --all lists them)"
-            exit 1
-          fi
+      # The result of the whole job "tests" is red for a Windows part too, so each Linux part says for itself that it passed.
       - name: Linux passed
-        id: linux
-        if: ${{ runner.os == 'Linux' }}
-        run: echo "passed=yes" >> "$GITHUB_OUTPUT"
+        if: ${{ success() && runner.os == 'Linux' }}
+        run: echo passed > "$RUNNER_TEMP/passed"
+      - uses: actions/upload-artifact@v4
+        if: ${{ success() && runner.os == 'Linux' }}
+        with:
+          name: passed ${{ matrix.part.name }}
+          path: ${{ runner.temp }}/passed
+          overwrite: true
 
   # A skipped job counts as passed for a required check, so this job always runs and asks for the results.
   check:
-    needs: [work, real]
+    needs: [still, select, tests]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          echo "work: ${{ needs.work.result }}, real on Linux: ${{ needs.real.outputs.linux || 'not passed' }}, real in all: ${{ needs.real.result }}"
-          test "${{ needs.work.result }}" = success && test "${{ needs.real.outputs.linux }}" = yes
+      - name: Each job ran
+        run: |
+          echo "still: ${{ needs.still.result }}, select: ${{ needs.select.result }}, tests: ${{ needs.tests.result }}"
+          test "${{ needs.still.result }}" = success && test "${{ needs.select.result }}" = success
+      - uses: actions/checkout@v4
+        if: ${{ !cancelled() }}
+      - uses: actions/setup-go@v5
+        if: ${{ !cancelled() }}
+        with:
+          go-version-file: se/go.mod
+          cache-dependency-path: se/go.sum
+      - uses: actions/download-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          path: ${{ runner.temp }}/got
+      - name: Each planned test has a result, and none on Linux is red
+        if: ${{ !cancelled() }}
+        shell: bash # with pipefail
+        working-directory: se
+        run: |
+          go build -o "$RUNNER_TEMP/parts" ./internal/testkit/parts/cmd
+          "$RUNNER_TEMP/parts" judge "$RUNNER_TEMP/got/plan/plan.json" "$RUNNER_TEMP/got" "$RUNNER_TEMP/times.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-times
+          path: ${{ runner.temp }}/times.json
+          overwrite: true

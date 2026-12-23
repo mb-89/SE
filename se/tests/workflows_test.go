@@ -96,7 +96,7 @@ func hasTest(dir, system string, name *regexp.Regexp) bool {
 }
 
 // fromCode is the program that gives a step the names of its tests from the code: such a name has its test.
-const fromCode = "./internal/testkit/real/named/cmd"
+const fromCode = "./internal/testkit/parts/cmd"
 
 // Each go test -run in the workflows of this repository runs a test.
 func TestEachRunOfTheWorkflowsHasItsTest(t *testing.T) {
