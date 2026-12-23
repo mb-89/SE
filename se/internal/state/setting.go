@@ -309,7 +309,7 @@ func typedIn(entry string) string {
 	}
 	head := blockedLine.FindString(e.Content)
 	answer, line, _ := strings.Cut(strings.TrimPrefix(e.Content, head), lineAt)
-	if head == "" || strings.HasPrefix(answer, "se: refused") {
+	if head == "" || strings.HasPrefix(answer, "se: refused") || strings.Contains(line, lineAt) { // a second mark: one of the two is no word of the person
 		return ""
 	}
 	return line

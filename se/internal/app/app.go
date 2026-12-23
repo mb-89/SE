@@ -185,7 +185,6 @@ func calls() sio.Calls {
 		"E7.seen":        testsel.SeenCall,
 		"E7.holds":       testsel.HoldsCall,
 		"E7.os_suite":    testsel.OSSuiteCall,
-		"E9.logged":      learn.LoggedCall,
 		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
 			found, err := learn.LogCall(x, args)
 			return nil, errors.Join(err, checks.Apply(x, found))

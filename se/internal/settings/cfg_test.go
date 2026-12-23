@@ -103,7 +103,7 @@ func TestContractCfgExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	ran := 0
-	for _, name := range []string{GetName, SetName} {
+	for _, name := range []string{GetName, SetName, ResetName} {
 		var of struct{ Examples, Errors map[string]example }
 		if err := json.Unmarshal(doc.Requests[name], &of); err != nil {
 			t.Fatal(err)
@@ -151,8 +151,8 @@ func TestContractCfgExamples(t *testing.T) {
 			})
 		}
 	}
-	if ran < 11 {
-		t.Errorf("%d examples ran; the contracts hold 11", ran)
+	if ran < 13 {
+		t.Errorf("%d examples ran; the contracts hold 13", ran)
 	}
 }
 
@@ -541,6 +541,14 @@ func TestResetGivesTheLayerBelow(t *testing.T) {
 	refused(t, err, "--why")
 	_, err = reset("s-1", "agent", map[string]any{"key": key, "scope": "session"})
 	refused(t, err, "/se:cfg reset "+key)
+	_, err = reset("s-1", "agent", map[string]any{"key": key, "scope": "project", "why": "r"})
+	refused(t, err, "with --project")
+	_, err = reset("", "person", map[string]any{"key": key, "scope": "session"})
+	refused(t, err, "--project")
+	_, err = reset("s-1", "person", map[string]any{"key": "guard.files.outside", "scope": "session"})
+	refused(t, err, "--why")
+	_, err = reset("s-1", "person", map[string]any{"key": "checks.*", "scope": "session"})
+	refused(t, err, "--batch")
 	if ss, err := reset("", "person", map[string]any{"key": key, "scope": "project", "why": "it helps"}); err != nil || ss[0].Value != "on" || ss[0].Source != FromDefault {
 		t.Errorf("of the project: %+v %v; want the default", ss, err)
 	}

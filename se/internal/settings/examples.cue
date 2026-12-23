@@ -91,7 +91,7 @@ package msg
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
 		ask:            {args: {key: "rule.chk-001.level", value: "warning", scope: "project"}, actor: "agent", session: "s-41"}
 		outside_assume: false
-		reply: refused: {cause: "a project setting is set in the shell", expectation: "the person sets a project setting", remedy: "type se cfg set ... --project in the shell"}
+		reply: refused: {cause: "a project setting is set in the shell", expectation: "the person sets a project setting", remedy: "type the command in the shell, with --project"}
 	}
 	errors: "two matches without --batch": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "/se:cfg set rule.*.level warning"}
@@ -120,6 +120,7 @@ package msg
 	}
 	examples: "a project setting": {
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask:  {args: {key: "rule.chk-001.level", scope: "project", why: "the old requirements have their examples"}, actor: "person", proof: "typed command"}
 		acts: true
 		answer: "rule.chk-001.level": {value: "error", source: "default"}

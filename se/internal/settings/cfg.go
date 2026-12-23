@@ -255,7 +255,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	if guards || !project {
+	if guards || !project || verb == "reset" { // a set of the project keeps its reason in se.yaml
 		o.log(r, key, guards)
 	}
 	if err := o.Follow(); err != nil {
@@ -327,7 +327,9 @@ func (o *Service) log(r *msg.Request, key string, guard bool) {
 	}
 	if guard {
 		e.Kind = "override"
-		e.Text += ": " + fmt.Sprint(r.Args["why"])
+	}
+	if why, _ := r.Args["why"].(string); why != "" {
+		e.Text += ": " + why
 	}
 	_, _ = o.Port.Call("log/append", e)
 }

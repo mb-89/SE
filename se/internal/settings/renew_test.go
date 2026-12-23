@@ -103,3 +103,18 @@ func TestRenewTakesTheCommentAlong(t *testing.T) {
 		}
 	}
 }
+
+// The switch of a rule goes for its level: off held over a level beside it, and on says nothing more, in each place of the file.
+func TestRenewTakesTheSwitchOfARule(t *testing.T) {
+	for old, want := range map[string]string{
+		"rule.chk-020.on: false\nrule.chk-020.level: warning\n":                          "rule.chk-020.level: off\n",
+		"rule.chk-020.level: {value: warning, why: w}\nrule.chk-020.on: true\n":          "rule.chk-020.level: {value: warning, why: w}\n",
+		"a: 1\ncomponents: {se: {config: {checks: {rule.chk-020.on: true}}}}\n":          "a: 1\n",
+		"rule:\n  chk-020:\n    on: {value: false, why: w}\n    level: warning # mine\n": "rule:\n  chk-020:\n    level: {value: off, why: w} # mine\n",
+	} {
+		b, done, _, err := Renewed([]byte(old))
+		if err != nil || string(b) != want || len(done) != 1 {
+			t.Errorf("%q becomes %q (%q) %v; want %q", old, b, done, err, want)
+		}
+	}
+}

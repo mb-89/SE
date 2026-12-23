@@ -385,9 +385,6 @@ func TestNewerFormatsRefused(t *testing.T) {
 	if f := findingsOf(x); !strings.Contains(f, "op-log/2 is newer") || !strings.Contains(f, "RUNME --upgrade") {
 		t.Fatalf("findings: %s", f)
 	}
-	if _, err := api.Call(WithCalls(x), "E9.logged", []byte(`{"path": "se.yaml"}`)); err == nil || !strings.Contains(err.Error(), "op-log/2") {
-		t.Fatalf("logged: %v", err)
-	}
 }
 
 // Finding 10 of the wave 3 review (C40, C31 use 3): `se bench` times the reference task and every use by the clock

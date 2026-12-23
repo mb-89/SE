@@ -138,13 +138,22 @@ func (l layers) renewed(b []byte) (out []byte, done, left []string, err error) {
 			left = append(left, key+noKey)
 			continue
 		}
+		if strings.HasSuffix(key, ".on") { // the switch of a rule of an older SE: on says nothing more, and off held over the level
+			if l.project[key].Value == true {
+				if at != "" {
+					key = "components.se.config." + at + "." + key
+				}
+				take(top, key)
+				done = append(done, key+" is gone: a rule is on until its level is off")
+				continue
+			}
+			for _, now := range names {
+				take(top, now)
+				delete(set, now)
+			}
+		}
 		if i := slices.IndexFunc(names, func(now string) bool { _, twice := set[now]; return now != key && twice }); i >= 0 {
 			left = append(left, key+" stays: "+names[i]+" is set too; keep one of the two")
-			continue
-		}
-		if m, _, i := lookup(top, key); strings.HasSuffix(key, ".on") && i >= 0 && plain(m.Content[i+1]).Value == "true" {
-			take(top, key)
-			done = append(done, key+" is gone: a rule is on until its level is off")
 			continue
 		}
 		value := move(&b, top, at, key, module, names[0])
