@@ -4055,6 +4055,11 @@
           - retro
         text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
         topic: retro
+      - kind: term
+        see:
+          - push
+        text: The scratch folder .se/scratch/ is the place for a one-off script and its output. Git ignores it. se push commits what is in it under docs/scripts/, so that you can find later what made a result. A file with private data stays where it is, and se push names it.
+        topic: scratch
     owns:
       - format: bench/1
         local: true
@@ -4067,6 +4072,10 @@
       - format: retro/1
         local: true
         path: .se/retros/
+      - local: true
+        path: .se/scratch/
+      - format: scripts/1
+        path: docs/scripts/
       - items: true
         path: docs/findings/
         remedy: write the field report under docs/findings/
@@ -4149,7 +4158,7 @@
     sentinel: []
     short: lrn
     title: Learn
-  hash: 541c653fde56
+  hash: 2c73fc7e2fa6
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -5101,43 +5110,43 @@
         level: block
         match: []
         name: shell.nested
-        remedy: run the command in this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+        remedy: run the command in this shell, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
       - expectation: no code through a quoted argument (DEC-U28 rule 1)
         help: The shell changes the quotes of code in an argument.
         level: block
         match: []
         name: shell.inline-code
-        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+        remedy: write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
       - expectation: no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)
         help: PowerShell expands $ and the backtick inside double quotes and changes the text.
         level: block
         match: []
         name: shell.ps-expanding
-        remedy: use single quotes for literal text, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+        remedy: use single quotes for literal text, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
       - expectation: no expanding here-string in PowerShell (DEC-U28 rule 5)
         help: An expanding here-string changes every $ and backtick of the text.
         level: block
         match: []
         name: shell.here-string
-        remedy: use a single-quoted here-string (@'...'@), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+        remedy: use a single-quoted here-string (@'...'@), or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
       - expectation: long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)
         help: The shell changes line breaks, code spans and quotes of long text.
         level: block
         match: []
         name: shell.long-text
-        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+        remedy: write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
       - expectation: the syntax of the shell the call runs in (DEC-U28 rule 6)
         help: The other shell's syntax does something else here.
         level: block
         match: []
         name: shell.wrong-shell
-        remedy: use the syntax of this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+        remedy: use the syntax of this shell, or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
       - expectation: PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)
         help: The old shells pass arguments to programs as one string and break quotes and empty arguments.
         level: block
         match: []
         name: shell.old-shell
-        remedy: run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+        remedy: run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
       - expectation: only a person does a reserved act (F64)
         help: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
         level: block
@@ -5155,10 +5164,10 @@
         level: block
         match: []
         name: shell.unparsed
-        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+        remedy: write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     short: prc
     title: Process steps
-  hash: aa57a866db65
+  hash: 60b4dadb8fab
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

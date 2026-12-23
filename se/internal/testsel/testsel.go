@@ -35,8 +35,12 @@ func languages() map[string]string {
 	}
 }
 
-// language gives the language of the file p, or "". go.mod and go.sum are Go's.
+// language gives the language of the file p, or "". go.mod and go.sum are Go's. A one-off script that SE keeps has none: it
+// is no code of the project.
 func language(p string) string {
+	if strings.HasPrefix(p, sio.ScriptsDir) {
+		return ""
+	}
 	if b := path.Base(p); b == "go.mod" || b == "go.sum" {
 		return "go"
 	}
