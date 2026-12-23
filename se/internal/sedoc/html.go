@@ -92,7 +92,9 @@ svg.se-picture { display: block; width: 100%; max-width: 30rem; margin: var(--si
 .se-picture rect { fill: var(--color-background); stroke: var(--color-muted); } .se-picture .se-us { fill: var(--color-surface); stroke: var(--color-accent); }
 .se-picture path { stroke: var(--color-muted); fill: none; } .se-picture marker path { fill: var(--color-muted); }
 .se-picture text { font: 14px var(--font-body); text-anchor: middle; fill: var(--color-text); }
+.pugh-scroll { overflow-x: auto; }
 @media (max-width: 45rem) {
+  table.pugh-matrix th, table.pugh-matrix td { padding: 0.25rem; font-size: 0.875rem; }
   .se-form thead, .se-form .se-none { display: none; }
   table.se-form, .se-form tbody, .se-form tr { display: block; }
   .se-form tr { border: 1px solid var(--color-border); border-radius: var(--size-radius); padding: var(--size-space); margin: 0 0 var(--size-space); }
@@ -178,9 +180,73 @@ func (t *Template) field(b *bytes.Buffer, n Node, inst any) {
 	b.WriteString("</dl>\n")
 }
 
-// matrix writes a decision matrix: a row per criterion with its weight, a column per candidate with its marks and
-// reasons, the totals (weight times mark), and the suggestion: the candidate with the highest total.
+// matrix writes a decision matrix. Below its table stand the choice of the person and the reasons of the marks, for a
+// phone shows no title of a cell.
 func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
+	t.marks(b, n, inst)
+	cols, _ := getAs[[]any](inst, n.Columns)
+	rows, _ := getAs[[]any](inst, n.Rows)
+	labels := map[string]string{}
+	for _, c := range cols {
+		key, _ := getAs[string](c, "/key")
+		labels[key], _ = getAs[string](c, "/label")
+	}
+	if w, err := get(inst, "/winner"); err == nil {
+		key, _ := getAs[string](w, "/candidate")
+		because, _ := getAs[string](w, "/because")
+		changes, _ := getAs[string](w, "/changes_if")
+		formTable(b, []string{"winner", "because", "changes_if"}, []map[string]any{{"winner": labels[key], "because": because, "changes_if": changes}})
+	}
+	var reasons, judged []map[string]any
+	for _, c := range cols {
+		row := map[string]any{}
+		row["candidate"], _ = getAs[string](c, "/label")
+		var of, why []any
+		keys, _ := getAs[[]any](c, "/combines")
+		for _, k := range keys {
+			key, _ := k.(string)
+			of = append(of, labels[key])
+		}
+		for _, r := range rows {
+			key, _ := getAs[string](r, "/key")
+			at := "/marks/" + escapeToken(key)
+			if because, ok := getAs[string](c, at+"/because"); ok {
+				mark, _ := getAs[float64](c, at+"/mark")
+				criterion, _ := getAs[string](r, "/label")
+				why = append(why, signed(mark)+" "+criterion+": "+because)
+			}
+		}
+		for k, v := range map[string][]any{"combines": of, "reasons": why} {
+			if len(v) > 0 {
+				row[k] = v
+			}
+		}
+		if len(row) > 1 {
+			reasons = append(reasons, row)
+		}
+	}
+	for _, r := range rows {
+		row := map[string]any{}
+		for k, at := range map[string]string{"criterion": "/label", "judged_by": "/judged_by", "from": "/from"} {
+			if v, ok := getAs[string](r, at); ok {
+				row[k] = v
+			}
+		}
+		if len(row) > 1 {
+			judged = append(judged, row)
+		}
+	}
+	if len(reasons) > 0 {
+		formTable(b, []string{"candidate", "combines", "reasons"}, reasons)
+	}
+	if len(judged) > 0 {
+		formTable(b, []string{"criterion", "judged_by", "from"}, judged)
+	}
+}
+
+// marks writes the table of the matrix: a row per criterion with its weight, a column per candidate with its marks, the
+// totals (weight times mark), and the suggestion: the candidate with the highest total.
+func (t *Template) marks(b *bytes.Buffer, n Node, inst any) {
 	rows, _ := getAs[[]any](inst, n.Rows)
 	cols, _ := getAs[[]any](inst, n.Columns)
 	datum, _ := getAs[string](inst, n.Datum)

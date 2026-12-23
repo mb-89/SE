@@ -177,3 +177,19 @@ func TestFormPages(t *testing.T) {
 		}
 	}
 }
+
+// TPL1.20 (F8.f): the page of a Pugh matrix shows the reason of each mark, what a candidate combines and the choice of the
+// person, as text and not only under the mouse.
+func TestPughPageShowsItsReasons(t *testing.T) {
+	tp := pugh(t)
+	page, _, err := tp.Render(Doc{Template: tp.Ref(), ID: "D1", State: Complete, Instance: tp.Valid["bike-light.json"]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"-1 Price: two sensors", "<li>Sensor light</li><li>Dynamo light</li>", ">Sensor and screw</div>",
+		">cost of the parts</div>", ">Q4</div>", "falls from 3 to 1", "Suggestion: Sensor and screw (+6"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("the page lacks %s", want)
+		}
+	}
+}
