@@ -182,6 +182,20 @@ func (g git) Tip(ref string) (r0 string, err error) {
 	return g.VersionControl.Tip(ref)
 }
 
+func (g git) Joins(ref string) (r0 []sio.Join, err error) {
+	if err = g.d.fails("Joins"); err != nil {
+		return
+	}
+	return g.VersionControl.Joins(ref)
+}
+
+func (g git) Deepen(remote string, by int, cut []string) (err error) {
+	if err = g.d.fails("Deepen"); err != nil {
+		return
+	}
+	return g.VersionControl.Deepen(remote, by, cut)
+}
+
 func (g git) Outgoing(remote string, ref string, most int, wanted func(string) bool) (r0 []string, r1 []sio.Sent, err error) {
 	if err = g.d.fails("Outgoing"); err != nil {
 		return
@@ -369,6 +383,20 @@ func (g git) PushWithLease(remote string, branch string, expect string) (err err
 		return
 	}
 	return g.VersionControl.PushWithLease(remote, branch, expect)
+}
+
+func (g git) Annotations(remote string, name string, ref string, n int) (r0 []string, err error) {
+	if err = g.d.fails("Annotations"); err != nil {
+		return
+	}
+	return g.VersionControl.Annotations(remote, name, ref, n)
+}
+
+func (g git) Annotate(remote string, name string, id string, text string) (err error) {
+	if err = g.d.fails("Annotate"); err != nil {
+		return
+	}
+	return g.VersionControl.Annotate(remote, name, id, text)
 }
 
 func (g git) Tags() (r0 []sio.Tag, err error) {

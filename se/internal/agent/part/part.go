@@ -3,6 +3,7 @@
 package part
 
 import (
+	"se/internal/agent/doors"
 	"se/internal/agent/statusbar"
 	"se/internal/install"
 	sio "se/internal/io"
@@ -25,6 +26,8 @@ type Commands struct {
 	Prompt func(open func() sio.IO, chat, prompt string) (string, bool)
 	// Foreign gives the judge of a call from a folder of no SE project.
 	Foreign func(x sio.IO) func(a *msg.Action) *msg.Verdict
+	// Mark reads the mark of the backlog on a page (F53.a).
+	Mark doors.Reader
 }
 
 // Desk answers the start and the end of a session, a compaction and an edit in one project.

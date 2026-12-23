@@ -429,8 +429,9 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			case res == "pass" && inputs[t.pkg] == "":
 				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
 			}
-			r := Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()]}
-			if r.Inputs != "" { // else nobody knows which files a case read
+			part := slices.ContainsFunc(slices.Collect(maps.Keys(report.skipped)), func(id string) bool { return strings.HasPrefix(id, t.key()+"/") })
+			r := Result{ID: t.id(), Result: res, Part: part, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()], over: strings.Join(report.over[t.key()], "; ")}
+			if r.Inputs != "" { // else nobody krs which files a case read
 				r.Cases = report.cases[t.key()]
 			}
 			for id, why := range report.skipped {
@@ -810,11 +811,12 @@ type goReport struct {
 	stopped         map[string]string            // each package that go stopped at its time limit -> the limit
 	running         map[string]string            // each test that ran then, by its key -> how long
 	cases           map[string]map[string]string // the key of a test -> the name of each case of it that ended -> its result
+	over            map[string][]string          // the budgets of cost that each test is over, by its key
 }
 
 func newGoReport() goReport {
 	return goReport{map[string]string{}, map[string]string{}, map[string][]string{}, map[string]bool{}, "", map[string]float64{},
-		map[string]string{}, map[string]string{}, map[string]map[string]string{}}
+		map[string]string{}, map[string]string{}, map[string]map[string]string{}, map[string][]string{}}
 }
 
 // read adds the answer r of one run, one event a line. A fail stays a fail. A line that is not an event is left out.
@@ -841,6 +843,10 @@ func (g *goReport) read(r sio.Result) {
 			} else if m := runningTest.FindStringSubmatch(e.Output); m != nil && g.stopped[e.Package] != "" {
 				g.running[e.Package+"."+m[1]] = m[2]
 			}
+			if _, said, ok := strings.Cut(e.Output, overBudget); ok {
+				_, label, _ := strings.Cut(e.Test, "/")
+				g.over[key] = append(g.over[key], strings.TrimPrefix(label+": ", ": ")+strings.TrimSpace(said))
+			}
 			if top != e.Test {
 				g.output[id] = append(g.output[id], e.Output)
 			}
@@ -866,6 +872,9 @@ func (g *goReport) read(r sio.Result) {
 		}
 	}
 }
+
+// overBudget begins the line of a test that ran over its budget of cost (cost.Over, which no program can import).
+const overBudget = "cost: over budget: "
 
 // timeLimit is the line of a test binary that reached its time limit, or of go when it had to end the binary.
 var timeLimit = regexp.MustCompile(`^(?:panic: test timed out after |\*\*\* Test killed .*: ran too long \()([\d.hms]+)`)

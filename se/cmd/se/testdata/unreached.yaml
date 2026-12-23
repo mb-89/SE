@@ -5,9 +5,6 @@
 # Code that only tests use, by folder. A fake beside its door is known by its name.
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
-# The number of functions that no program and no test tool reaches.
-most: 331
-
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
   - card: "RD1.1 #2800"

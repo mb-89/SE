@@ -47,6 +47,15 @@ type checkRun struct {
 	before  *before              // the files of the commit that this run is on; nil: those of now
 	headID  string               // the head commit, once past asked for it
 	listed  []string             // the files of the project (tree)
+	refs    issueRefsOf          // what issuerefs found in the last file
+	costs   *costs               // what each rule costs; nil: nobody asked (se check --cost)
+}
+
+// issueRefsOf is what issuerefs found in the text of one file, for the two rules that read it.
+type issueRefsOf struct {
+	path  string
+	text  []byte
+	found []msg.Finding
 }
 
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
