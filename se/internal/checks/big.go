@@ -22,7 +22,7 @@ const (
 const mostLooked = 1000
 
 // Big gives the cause and the remedy of the git commit of the shell line rd that adds a compiled program, a file over limit
-// bytes, or more than that in all of files that a program wrote; "" for none. untracked and changed are the files that are not
+// bytes, or more than that in all of generated and binary files; "" for none. untracked and changed are the files that are not
 // committed, as VersionControl.Uncommitted gives them. It opens each once, for its size and its start. What HEAD holds is no
 // addition.
 func Big(x sio.IO, untracked, changed []string, rd line.Reading, limit int64) (cause, remedy string) {
@@ -42,7 +42,7 @@ func Big(x sio.IO, untracked, changed []string, rd line.Reading, limit int64) (c
 			big = append(big, file{p, size, ", a compiled program"})
 		case size > limit:
 			big = append(big, file{p, size, ""})
-		case Made(start):
+		case Made(start), bytes.IndexByte(start, 0) >= 0: // a text has no zero byte
 			made = append(made, file{p, size, ""})
 		}
 	}
@@ -70,7 +70,7 @@ func Big(x sio.IO, untracked, changed []string, rd line.Reading, limit int64) (c
 	}
 	first := slices.Concat(big, made)
 	if all := total(made); all > limit {
-		says = append(says, fmt.Sprintf("%s in %d files that a program wrote, the largest %s", Megabytes(all), len(made), made[0].path))
+		says = append(says, fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path))
 	}
 	if len(says) == 0 {
 		return "", ""

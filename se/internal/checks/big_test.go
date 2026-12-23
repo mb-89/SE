@@ -11,7 +11,7 @@ import (
 	"se/internal/process/guards/shell"
 )
 
-// A commit that adds a compiled program, a file over the limit, or more than that in all of files that a program wrote, is named
+// A commit that adds a compiled program, a file over the limit, or more than that in all of generated and binary files, is named
 // with its size and the way out. What HEAD holds, what the line does not add, and any other file is not.
 func TestACommitAddsNoBigFile(t *testing.T) {
 	elf, exe := "\x7fELF\x02rest", "MZ\x90\x00\x03"
@@ -27,7 +27,8 @@ func TestACommitAddsNoBigFile(t *testing.T) {
 		{"a text that starts as one", "git add . && git commit -m x", map[string]string{"a.md": "MZ is a name"}, nil, ""},
 		{"files over the limit, the largest first", "git add -A && git commit -m x", map[string]string{"a.bin": strings.Repeat("a", 1100), "b.bin": strings.Repeat("b", 3000)}, []string{"b.bin (3 KB); a.bin (2 KB)"}, "program"},
 		{"a file of the limit", "git add -A && git commit -m x", map[string]string{"a.bin": strings.Repeat("a", 1024)}, nil, ""},
-		{"files that a program wrote, over it in all", "git add -A && git commit -m x", map[string]string{"a.go": made, "b.go": made, "c.md": "c"}, []string{"2 KB in 2 files that a program wrote", "a.go"}, "c.md"},
+		{"files that a program wrote, over it in all", "git add -A && git commit -m x", map[string]string{"a.go": made, "b.go": made, "c.md": "c"}, []string{"2 KB in 2 generated or binary files", "a.go"}, "c.md"},
+		{"small recordings, over it in all", "git add -A && git commit -m x", map[string]string{"a.webm": "\x1a\x45\x00" + strings.Repeat("a", 600), "b.webm": "\x1a\x45\x00" + strings.Repeat("a", 600), "c.md": "c"}, []string{"2 KB in 2 generated or binary files"}, "c.md"},
 		{"one of them", "git add a.go && git commit -m x", map[string]string{"a.go": made, "b.go": made}, nil, ""},
 		{"a file that the line does not add", "git commit -m x", map[string]string{"bin/se": elf}, nil, ""},
 	} {
