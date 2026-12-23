@@ -233,16 +233,16 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
 			return a
 		}
-		yes, no := confirmed(x, version, branch, dev.ID, repo)
+		lines := askedLines(items, nil)
+		if out != nil { // the bless is the yes for the places too
+			lines = askedLines(items, places)
+		}
+		yes, no := confirmed(x, version, branch, dev.ID, repo, lines)
 		if no != nil {
 			return *no
 		}
 		if yes == nil {
-			more := items
-			if out != nil { // the bless is the yes for the places too
-				more = append(slices.Clone(items), "after the tag, its files and pages go to: "+strings.Join(places, ", "))
-			}
-			b := ask(x, version, branch, dev.ID, tip, remote, more)
+			b := ask(x, version, branch, dev.ID, tip, remote, lines)
 			b.Warnings = append(a.Warnings, b.Warnings...)
 			return b
 		}

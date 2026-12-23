@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,38 +43,69 @@ func question(version, branch, dev string) vc.Ask {
 	}
 }
 
-// aboutCommit is the commit whose content the issue of a release is about.
-var aboutCommit = regexp.MustCompile(`the content of ([0-9a-f]{40}|[0-9a-f]{64}) passed every check`)
+// askedLines gives the report as the question shows it: the lines of the run, and the places that the yes counts for too. How many
+// tests ran and how many were reused differs between two runs on the same content, so it stands there as one number.
+func askedLines(items, places []string) []string {
+	var out []string
+	for _, l := range items {
+		if m := testCounts.FindStringSubmatch(l); m != nil {
+			ran, _ := strconv.Atoi(m[1])
+			reused, _ := strconv.Atoi(m[2])
+			l = fmt.Sprintf("tests: %d passed", ran+reused)
+		}
+		out = append(out, l)
+	}
+	if len(places) > 0 {
+		out = append(out, "after the tag, its files and pages go to: "+strings.Join(places, ", "))
+	}
+	for i, l := range out { // a setting can hold any text: a tag in it would fold or hide what comes after it
+		out[i] = strings.ReplaceAll(l, "<", "&lt;")
+	}
+	return out
+}
 
-// questionOf gives the commit that the text of the issue asks about: the text has each line of the question, once and as SE writes it, and
-// nothing that GitHub hides from the reader. false for any other text.
-func questionOf(body, version, branch string) (string, bool) {
-	body = strings.ReplaceAll(body, "\r\n", "\n")
-	about := aboutCommit.FindAllStringSubmatch(body, -1)
-	if len(about) != 1 || strings.Contains(body, "<!--") {
-		return "", false
+var testCounts = regexp.MustCompile(`^tests: (\d+) run, (\d+) reused`)
+
+var (
+	// aboutCommit is the commit whose content the issue of a release is about, askedID its ID and askedDay its day.
+	aboutCommit = regexp.MustCompile(`the content of ([0-9a-f]{40}|[0-9a-f]{64}) passed every check`)
+	askedID     = regexp.MustCompile(`\A---\ntemplate: step\nid: (\S+)\n`)
+	askedDay    = regexp.MustCompile(`(?m)^\| v1 \| (\d{4}-\d{2}-\d{2}) \|`)
+	askedReport = regexp.MustCompile(`\n### Report\n\n((?:- .*\n)+)\n`)
+)
+
+// questionOf gives the commit that the text of the issue asks about. whole says that the text is the question of the version as SE
+// writes it, all of it: SE writes it anew and compares the two, so nothing that the person reads can say something else. now says
+// that its report is the one of now too: lines.
+func questionOf(body, version, branch string, lines []string) (from string, whole, now bool) {
+	body = strings.TrimSpace(strings.ReplaceAll(body, "\r\n", "\n"))
+	about, id, day, report := aboutCommit.FindStringSubmatch(body), askedID.FindStringSubmatch(body), askedDay.FindStringSubmatch(body), askedReport.FindStringSubmatch(body+"\n")
+	if about == nil || id == nil || day == nil || report == nil {
+		return "", false, false
 	}
-	q := question(version, branch, about[0][1])
-	id, _, _ := strings.Cut(strings.TrimPrefix(body, "---\ntemplate: step\nid: "), "\n")
-	if q.ID = id; id != q.Step && !strings.HasPrefix(id, q.Step+".") {
-		return "", false
+	q := question(version, branch, about[1])
+	at, err := time.Parse("2006-01-02", day[1])
+	if err != nil || id[1] != q.Step && !strings.HasPrefix(id[1], q.Step+".") {
+		return "", false, false
 	}
-	have := strings.Split(body, "\n")
-	for _, l := range strings.Split(q.Text(time.Time{}), "\n") {
-		if strings.HasPrefix(l, "| v1 |") || l == "" { // the day; the flow adds its own lines
-			continue
-		}
-		if !slices.Contains(have, l) {
-			return "", false
-		}
+	same := func(lines []string) bool {
+		q.ID, q.Lines = id[1], lines
+		return strings.TrimSpace(q.Text(at)) == body
 	}
-	return about[0][1], true
+	if same(lines) {
+		return about[1], true, true
+	}
+	var had []string
+	for l := range strings.Lines(report[1]) {
+		had = append(had, strings.TrimPrefix(strings.TrimSuffix(l, "\n"), "- "))
+	}
+	return about[1], same(had), false
 }
 
 // confirmed gives who blessed on GitHub the release of the version, for the content that the dev branch has at the commit dev: the
 // answer of the owner. The merge of the issue is a commit of its own, so the content counts and not the commit. no is why a
-// named issue is no yes; both nil: no issue is named, or the content is another one now, so the person is asked.
-func confirmed(x sio.IO, version, branch, dev, repo string) (yes *work.SavedComment, no *cli.Answer) {
+// named issue is no yes; both nil: no issue is named, or the content or the report (lines) is another one now, so the person is asked.
+func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes *work.SavedComment, no *cli.Answer) {
 	refuse := func(id errid.ID, cause, remedy string) (*work.SavedComment, *cli.Answer) {
 		a := cli.Refuse(id, "no tag: "+cause, remedy)
 		return nil, &a
@@ -95,8 +127,8 @@ func confirmed(x sio.IO, version, branch, dev, repo string) (yes *work.SavedComm
 	if err != nil {
 		return refuse(errid.LandRemoteSilent, "GitHub did not say who blessed "+version+" ("+err.Error()+")", "se release again when it answers, or "+terminal)
 	}
-	from, ok := questionOf(issue.Body, version, branch)
-	if !ok {
+	from, whole, now := questionOf(issue.Body, version, branch, lines)
+	if !whole {
 		return refuse(errid.ProcessPersonOnly, fmt.Sprintf("the text of issue #%d is not the question of %s as SE writes it", issue.Number, step), terminal)
 	}
 	said, err := issue.Blessed()
@@ -110,7 +142,7 @@ func confirmed(x sio.IO, version, branch, dev, repo string) (yes *work.SavedComm
 	if err != nil {
 		return refuse(errid.VcGit, "cannot compare "+dev+" with what the person saw ("+vcs.Line(err)+")", "se release again")
 	}
-	if len(changed) > 0 {
+	if len(changed) > 0 || !now {
 		return nil, nil
 	}
 	return &said, nil

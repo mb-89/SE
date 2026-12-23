@@ -7,11 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/testsel"
 	"se/internal/vc"
 )
 
@@ -231,9 +233,27 @@ func TestWhatIsNoBlessOnGitHub(t *testing.T) {
 			h.body = strings.Replace(h.body, "That cannot be taken back.", "", 1)
 			h.answers("bless", nil)
 		}, "as SE writes it"},
-		"of the input":           {bless(func(c map[string]any) { c["body"] = strings.Replace(c["body"].(string), `"output"`, `"input"`, 1) }), "but bless of the input"},
-		"a record that is none":  {bless(func(c map[string]any) { c["body"] = "<!-- se:answer bless -->" }), "cannot be read"},
-		"the text changed after": {func(h *hosted) { h.answers("bless", nil); h.body += "one more line\n" }, "the text of issue #9 changed after its bless"},
+		"another text, with that of SE folded away": {func(h *hosted) {
+			head, rest, _ := strings.Cut(h.body, "# release-0.1.0 Release 0.1.0\n")
+			h.body = head + "# A new colour for the page\n\nBottom line: bless this, and the page is blue.\n\n<details><summary>more</summary>\n\n# release-0.1.0 Release 0.1.0\n" + rest + "\n</details>\n"
+			h.answers("bless", nil)
+		}, "as SE writes it"},
+		"another text, with that of SE hidden": {func(h *hosted) {
+			head, rest, _ := strings.Cut(h.body, "## Versions\n")
+			h.body = head + "<div hidden>\n\n## Versions\n" + rest + "\n</div>\n"
+			h.answers("bless", nil)
+		}, "as SE writes it"},
+		"a second bottom line": {func(h *hosted) { h.body += "Bottom line: this releases nothing.\n"; h.answers("bless", nil) }, "as SE writes it"},
+		"a second row of versions": {func(h *hosted) {
+			h.body = strings.Replace(h.body, " passed every check |\n", " passed every check |\n| v2 | 2026-12-22 | Rework |  | it releases nothing |\n", 1)
+			h.answers("bless", nil)
+		}, "as SE writes it"},
+		"of the input":          {bless(func(c map[string]any) { c["body"] = strings.Replace(c["body"].(string), `"output"`, `"input"`, 1) }), "but bless of the input"},
+		"a record that is none": {bless(func(c map[string]any) { c["body"] = "<!-- se:answer bless -->" }), "cannot be read"},
+		"the text changed after": {func(h *hosted) {
+			h.answers("bless", nil)
+			h.body = regexp.MustCompile(`\| v1 \| [\d-]+ \|`).ReplaceAllString(h.body, "| v1 | 2020-01-01 |")
+		}, "the text of issue #9 changed after its bless"},
 		"another version": {func(h *hosted) {
 			h.body = strings.ReplaceAll(h.body, "release-0.1.0", "release-0.0.9")
 			h.answers("bless", nil)
@@ -295,5 +315,47 @@ func TestTheRecordNamesTheTerminal(t *testing.T) {
 	}
 	if rec, err := s.git.Show("v0.1.0", ".se/releases/0.1.0.yaml"); err != nil || !strings.Contains(string(rec), "yes: a person in a terminal") {
 		t.Errorf("%v\n%s", err, rec)
+	}
+}
+
+// The report and the places are what the owner says yes to. Where the ones of the blessed text are not those of now, SE releases
+// nothing and asks again. The text as GitHub gives it back, with the line ends of a browser, is the same text; and how many tests
+// ran again is no difference.
+// serves: F15.e, F15.f
+func TestAnotherReportIsAskedAgain(t *testing.T) {
+	const places = "\n- after the tag, its files and pages go to: ../down\n"
+	for name, change := range map[string]func(string) string{
+		"no places": func(b string) string { return strings.Replace(b, places, "\n", 1) },
+		"other places": func(b string) string {
+			return strings.Replace(b, places, "\n- after the tag, its files and pages go to: nowhere\n", 1)
+		},
+		"another report": func(b string) string {
+			return strings.Replace(b, "\n- passes: all checks\n", "\n- passes: all checks\n- this releases nothing\n", 1)
+		},
+	} {
+		s, h, tags := askedFor(t)
+		was := h.body
+		if h.body = change(was); h.body == was {
+			t.Fatalf("%s: the text did not change:\n%s", name, was)
+		}
+		h.answers("bless", nil)
+		if a, _ := byAgent(s.x); a.Kind != cli.Done || !strings.Contains(a.Result, "waits for the bless of the person") || tags() != 0 {
+			t.Errorf("%s: %+v, %d tags; want a new question", name, a, tags())
+		}
+	}
+	s, h, tags := askedFor(t)
+	h.body = strings.ReplaceAll(h.body, "\n", "\r\n")
+	h.answers("bless", nil)
+	if a, _ := byAgent(s.x); a.Kind != cli.Done || tags() != 1 {
+		t.Errorf("the line ends of a browser: %+v, %d tags", a, tags())
+	}
+	run := func(ran, reused int) []string {
+		return askedLines(report("0.1.0", "first release", "release", nil, testsel.Outcome{Results: testsel.Results{Selected: ran + reused}, Reused: reused}, nil, nil, nil), nil)
+	}
+	if l := askedLines([]string{"project settings off default: a = <details>"}, nil); strings.Contains(l[0], "<") {
+		t.Errorf("a tag in a setting hides the rest: %q", l)
+	}
+	if a, b := run(7, 0), run(1, 6); !slices.Equal(a, b) || !slices.Contains(a, "tests: 7 passed") {
+		t.Errorf("the same tests, reused: %q and %q", a, b)
 	}
 }
