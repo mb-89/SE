@@ -1,0 +1,11 @@
+[
+  {"fault": "nobody says what happens when it fails",
+   "patch": [{"op": "remove", "path": "/contracts/0/when_it_fails"}],
+   "errors": [{"path": "/contracts", "rule": "doc-120", "says": "written here"}]},
+  {"fault": "a contract that stands twice",
+   "patch": [{"op": "add", "path": "/contracts/1/in_code", "value": "src/lamp/lamp.h"}],
+   "errors": [{"path": "/contracts", "rule": "doc-120", "says": "never both"}]},
+  {"fault": "a module with no ID",
+   "patch": [{"op": "replace", "path": "/contracts/0/from", "value": "Sensor"}],
+   "errors": [{"path": "/contracts/0/from", "rule": "doc-101", "says": ""}]}
+]

@@ -193,6 +193,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if a := refuseRelease(open, suite); a.Kind != cli.Done {
 		return a
 	}
+	p, rec, wrong := checkedRecord(version, branch, items)
+	if wrong != nil { // before the branch moves and the person is asked
+		return *wrong
+	}
 	a := testsel.Tell(cli.Result(""), suite)
 	if err := x.VCS.FastForward(branch, tip); err != nil { // the release branch is prepared, also for a no (F15)
 		return stuck(branch, err, "se release")
@@ -231,8 +235,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return a
 	}
 	name := "v" + version
-	p := releases + version + ".yaml"
-	id, rec := tip, record(version, branch, items)
+	id := tip
 	if b, err := x.VCS.Show("HEAD", p); err != nil || !bytes.Equal(b, rec) { // else a release that was ended made it
 		way.At, way.Making = tip, "release "+version
 		if err := errors.Join(mark(x, way), x.Files.Write(p, rec, owner)); err != nil {
@@ -462,6 +465,16 @@ func record(version, branch string, items []string) []byte {
 		Report  []string `yaml:"report"`
 	}{"release/1", version, branch, items})
 	return b
+}
+
+// checkedRecord gives the release record and its path, or a refusal when it is not what its template allows (F44.d).
+func checkedRecord(version, branch string, items []string) (string, []byte, *cli.Answer) {
+	p, b := releases+version+".yaml", record(version, branch, items)
+	if bad := checks.ReleaseProblems(p, b); len(bad) > 0 {
+		a := cli.Refuse(errid.ReleaseRecord, "no tag: the release record is wrong: "+bad[0].Cause, bad[0].Remedy)
+		return p, b, &a
+	}
+	return p, b, nil
 }
 
 func orNone(items []string, sep string) string {

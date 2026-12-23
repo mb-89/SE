@@ -1,0 +1,131 @@
+{
+  "title": "Which bike light we build",
+  "criteria": [
+    {
+      "key": "always-lit",
+      "label": "Always lit",
+      "weight": 3,
+      "judged_by": "dark rides without a light",
+      "from": "F1"
+    },
+    {
+      "key": "no-work",
+      "label": "No work",
+      "weight": 2,
+      "judged_by": "times that a rider touches it",
+      "from": "F2"
+    },
+    {
+      "key": "fits-any-bike",
+      "label": "Fits any bike",
+      "weight": 3,
+      "judged_by": "bikes that need no new part",
+      "from": "F4"
+    },
+    {
+      "key": "price",
+      "label": "Price",
+      "weight": 1,
+      "judged_by": "cost of the parts",
+      "from": "Q4"
+    }
+  ],
+  "candidates": [
+    {
+      "key": "today",
+      "label": "Today",
+      "what": "The clip-on light with a switch.",
+      "marks": {
+        "always-lit": {
+          "mark": 0
+        },
+        "no-work": {
+          "mark": 0
+        },
+        "fits-any-bike": {
+          "mark": 0
+        },
+        "price": {
+          "mark": 0
+        }
+      }
+    },
+    {
+      "key": "sensor",
+      "label": "Sensor light",
+      "what": "Two sensors, a battery with a USB plug and a rubber strap.",
+      "marks": {
+        "always-lit": {
+          "mark": 1,
+          "because": "nothing to forget, but the battery can run empty"
+        },
+        "no-work": {
+          "mark": 1,
+          "because": "one charge a month"
+        },
+        "fits-any-bike": {
+          "mark": 0
+        },
+        "price": {
+          "mark": -1,
+          "because": "two sensors"
+        }
+      }
+    },
+    {
+      "key": "dynamo",
+      "label": "Dynamo light",
+      "what": "A hub dynamo behind a screw.",
+      "marks": {
+        "always-lit": {
+          "mark": 2,
+          "because": "it never runs empty"
+        },
+        "no-work": {
+          "mark": 2,
+          "because": "it never needs a plug"
+        },
+        "fits-any-bike": {
+          "mark": -2,
+          "because": "a new wheel"
+        },
+        "price": {
+          "mark": -2,
+          "because": "the wheel"
+        }
+      }
+    },
+    {
+      "key": "sensor-screw",
+      "label": "Sensor and screw",
+      "what": "The sensor light on the screw of the dynamo light.",
+      "combines": [
+        "sensor",
+        "dynamo"
+      ],
+      "marks": {
+        "always-lit": {
+          "mark": 1,
+          "because": "as the sensor light"
+        },
+        "no-work": {
+          "mark": 2,
+          "because": "the mount covers the plug, so there is no cap to close"
+        },
+        "fits-any-bike": {
+          "mark": 0
+        },
+        "price": {
+          "mark": -1,
+          "because": "two sensors"
+        }
+      }
+    }
+  ],
+  "datum": "today",
+  "winner": {
+    "candidate": "sensor-screw",
+    "because": "It has the most points, and it needs no new wheel.",
+    "changes_if": "The weight of \"Fits any bike\" falls from 3 to 1: then the dynamo light draws level."
+  }
+}
