@@ -16,6 +16,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -40,6 +41,9 @@ type Starter func(f sio.Files) ([]string, error)
 // terminal t, or the yes that the person gave the agent.
 func New(x sio.IO, t cli.Term, yes bool, args []string, starters ...Starter) cli.Answer {
 	if len(args) == 0 {
+		if !InRepo(x.VCS) && empty(x.Files) { // as with a name: the project is made in the empty folder, and has its name
+			return Make(x, projectName(x), true, starters...)
+		}
 		return here(x, t, yes, starters)
 	}
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
@@ -149,7 +153,7 @@ func Choice(f sio.Files, g wstate.Git) string {
 // the version last: what stops before it is found again by the next session.
 func here(x sio.IO, t cli.Term, yes bool, starters []Starter) cli.Answer {
 	if !InRepo(x.VCS) {
-		return cli.Refuse(errid.VcNoRepository, "not in a Git repository", "se new <name> makes a new project in a new folder")
+		return cli.Refuse(errid.VcNoRepository, "not in a Git repository, and this folder is not empty", "se new <name> makes a new project in a new folder")
 	}
 	name := projectName(x)
 	mark, err := x.Files.Read(projectFile)
@@ -294,9 +298,9 @@ func marked(old []byte, name string) ([]byte, error) {
 func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string, error) {
 	var paths []string
 	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
-		b, err := marked(b, name)
+		now, err := marked(b, name)
 		if err == nil {
-			err = f.Write(projectFile, b, settings.ModuleName)
+			err = keep.Replace(f, projectFile, settings.ModuleName, b, now)
 		}
 		if err != nil {
 			return nil, err
@@ -331,7 +335,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 		if len(junk) > 0 {
 			text += "# files that a build or a test run makes\n" + strings.Join(junk, "\n") + "\n"
 		}
-		if err := f.Write(".gitignore", []byte(text), owner); err != nil {
+		if err := keep.Replace(f, ".gitignore", owner, old, []byte(text)); err != nil {
 			return nil, err
 		}
 		paths = append(paths, ".gitignore")

@@ -42,7 +42,7 @@ func noFormat(formats map[string]string, p string, b []byte) []Finding {
 	return []Finding{{Line: 1, Cause: "no format line; " + f + " required", Remedy: "add the format line of " + f + " at the top of " + p}}
 }
 
-// stored gives for each path that chk-112 reads the function that names what is wrong in the file.
+// stored gives for each path that chk-115 reads the function that names what is wrong in the file.
 func stored() map[string]func(b []byte) ([]learn.Problem, error) {
 	return map[string]func(b []byte) ([]learn.Problem, error){
 		learn.RaidPath: func(b []byte) ([]learn.Problem, error) { return learn.RaidProblems(b, RaidGate) },
@@ -62,7 +62,7 @@ func RaidGate(inst map[string]any) ([]learn.Wrong, error) {
 	return out, nil
 }
 
-// wrongStored is chk-112: each wrong entry of a stored file. A template that SE cannot read is a finding too: the entries of
+// wrongStored is chk-115: each wrong entry of a stored file. A template that SE cannot read is a finding too: the entries of
 // the file are not checked then.
 func wrongStored(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
 	ps, err := stored()[p](b)

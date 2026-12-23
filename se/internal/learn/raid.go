@@ -16,6 +16,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 )
 
 const (
@@ -161,10 +162,41 @@ func insertRow(b []byte, row string) []byte {
 			break
 		}
 	}
-	if at == len(lines) && !strings.HasSuffix(string(b), "\n") {
-		row = "\n" + row
+	return insert(lines, at, row)
+}
+
+// insert puts the line l before lines[at] and changes nothing else: l has the line end of the file, and a file with none at
+// its end keeps none.
+func insert(lines []string, at int, l string) []byte {
+	eol := keep.EOL(strings.Join(lines, ""))
+	if at > 0 && !strings.HasSuffix(lines[at-1], "\n") { // behind the last line
+		l = eol + strings.ReplaceAll(l, "\n", eol)
+	} else {
+		l = strings.ReplaceAll(l, "\n", eol) + eol
 	}
-	return []byte(strings.Join(lines[:at], "") + row + "\n" + strings.Join(lines[at:], ""))
+	return []byte(strings.Join(lines[:at], "") + l + strings.Join(lines[at:], ""))
+}
+
+// insertClosed puts the line of a closed entry behind the last one of the list of closed entries, which is made at the end
+// of the file when there is none.
+func insertClosed(b []byte, l string) []byte {
+	lines := strings.SplitAfter(string(b), "\n")
+	at := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == closedHead })
+	if at < 0 {
+		for at = len(lines); at > 0 && strings.TrimSpace(lines[at-1]) == ""; at-- {
+		}
+		return insert(lines, at, "\n"+closedHead+"\n\n"+l)
+	}
+	last := -1
+	for i := at + 1; i < len(lines) && !strings.HasPrefix(lines[i], "## "); i++ {
+		if strings.HasPrefix(lines[i], "- ") || last >= 0 && strings.HasPrefix(lines[i], "  ") { // an entry, or its next line
+			last = i
+		}
+	}
+	if last < 0 {
+		return insert(lines, at+1, "\n"+l)
+	}
+	return insert(lines, last+1, l)
 }
 
 // closeRaid is `se raid close <id> --reason "<why>"` (C09 error 2): the entry is closed, with the date, the caller
@@ -199,12 +231,7 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 			refusal = cli.Refuse(errid.LearnRaidClosed, id+" is closed already", "nothing to do")
 			return nil, nil
 		}
-		s := strings.TrimRight(string(old), "\n") + "\n"
-		if !slices.Contains(strings.Split(s, "\n"), closedHead) {
-			s += "\n" + closedHead + "\n\n"
-		}
-		line := fmt.Sprintf("- %s closed %s by %s: %s\n", id, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)
-		return []byte(s + line), nil
+		return insertClosed(old, fmt.Sprintf("- %s closed %s by %s: %s", id, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)), nil
 	})
 	if id, cause, remedy, ok := api.AsRefusal(err); ok {
 		return cli.Refuse(id, cause, remedy)
@@ -310,17 +337,16 @@ func filedRaid(f sio.Files) ([]entry, map[string]bool, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		front, ok := strings.CutPrefix(string(b), "---\n")
-		front, body, end := strings.Cut(front, "\n---\n")
-		if !ok || !end {
+		c, ok := keep.Cut(b)
+		if !ok {
 			continue
 		}
 		var v struct{ ID, Type, Probability, Impact, Tripwire, Fallback, From, Check, State string }
-		if err := yaml.Unmarshal([]byte(front), &v); err != nil {
+		if err := yaml.Unmarshal([]byte(c.Head), &v); err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", p, err)
 		}
 		v.ID = cmp.Or(v.ID, id)
-		text, _, _ := strings.Cut(strings.TrimSpace(body), "\n\n")
+		text, _, _ := strings.Cut(strings.TrimSpace(keep.LF(c.Body)), "\n\n")
 		rows = append(rows, entry{v.ID, v.Type, strings.Join(strings.Fields(text), " "), v.Probability, v.Impact, v.Tripwire,
 			v.Fallback, v.From, v.Check})
 		closed[v.ID] = v.State != "" && v.State != "open" && v.State != "accepted"

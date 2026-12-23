@@ -12,6 +12,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 
@@ -70,8 +71,9 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 	}
 	var done, left []string
 	err = o.Files.Update(ProjectFile, ModuleName, func(b []byte) ([]byte, error) {
-		b, done, left = l.renewed(b)
-		return b, nil
+		var err error
+		b, done, left, err = l.renewed(b)
+		return b, err
 	})
 	if err != nil {
 		return nil, err
@@ -94,7 +96,9 @@ func Renewed(b []byte) (out []byte, done, left []string, err error) {
 	if err != nil {
 		return b, nil, nil, err
 	}
-	out, done, left = l.renewed(b)
+	if out, done, left, err = l.renewed(b); err != nil {
+		return b, nil, nil, err
+	}
 	return out, done, slices.DeleteFunc(left, func(s string) bool { return strings.HasSuffix(s, noKey) }), nil
 }
 
@@ -108,7 +112,7 @@ const noKey = " stays: SE has no key for it"
 
 // renewed gives the project's settings file b, which the layers were read from, with its old keys renewed. done and left are the
 // lines of the keys that moved and of those that stay.
-func (l layers) renewed(b []byte) (out []byte, done, left []string) {
+func (l layers) renewed(b []byte) (out []byte, done, left []string, err error) {
 	params := map[string]Param{}
 	for _, p := range l.params {
 		params[p.Key] = p
@@ -148,9 +152,12 @@ func (l layers) renewed(b []byte) (out []byte, done, left []string) {
 		done = append(done, fmt.Sprintf("%s is %s now, with the value %s", key, strings.Join(names, " and "), value))
 	}
 	if len(done) == 0 {
-		return b, nil, left
+		return b, nil, left, nil
 	}
-	return encode(doc), done, left
+	if out, err = keep.YAML(b, doc); err != nil {
+		return nil, nil, nil, unkept(ProjectFile, err)
+	}
+	return out, done, left, nil
 }
 
 // where gives the place of the key of module in se.yaml.

@@ -84,3 +84,20 @@ func TestARaidEntryIsRead(t *testing.T) {
 		t.Errorf("%+v", ds)
 	}
 }
+
+// A matrix on a page of requirements takes none of them away: a requirement with no test would vanish from the trace.
+// serves: F31.b
+func TestAMatrixLeavesTheRequirements(t *testing.T) {
+	page := []byte("# Requirements\n\n- F1: It pumps.\n\n```pugh\ncriteria: []\n```\n\n- F2: It stops.\n")
+	for p, needs := range map[string][]string{"docs/requirements.md": nil, "docs/needs/pump.md": {"docs/needs/"}} {
+		var got []string
+		for _, d := range Definitions(p, page, needs...) {
+			if d.Listed && d.Kind == KindRequirement {
+				got = append(got, d.ID)
+			}
+		}
+		if strings.Join(got, " ") != "F1 F2" {
+			t.Errorf("%s: the requirements %q; want F1 and F2", p, got)
+		}
+	}
+}

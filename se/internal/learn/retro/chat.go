@@ -26,8 +26,9 @@ type Call struct {
 	Verb, Text  string
 	Took, Share time.Duration
 	Failed      bool
-	Refused     string // the guard that refused it, or ""
-	Cause       string // what that guard said
+	Refused     string        // the guard that refused it, or ""
+	Cause       string        // what that guard said
+	Lost        time.Duration // of a refused call: its share, and the time of the agent until its next call starts
 }
 
 // Work is the session's time without the wait for messages.
@@ -224,6 +225,17 @@ func readChat(id string, lines []string, clean func(string) string) Chat {
 		}
 	}
 	c.divide(ms, done)
+	for k := range c.Calls {
+		if call := &c.Calls[k]; call.Refused != "" {
+			call.Lost = call.Share
+			for n := k + 1; n < len(c.Calls); n++ {
+				if gap := start[n].Sub(done[k]); gap >= 0 { // else it ran beside the refused one
+					call.Lost += gap
+					break
+				}
+			}
+		}
+	}
 	return c
 }
 

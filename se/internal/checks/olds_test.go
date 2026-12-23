@@ -59,7 +59,7 @@ func TestAnOldPlaceStopsNoPush(t *testing.T) {
 	}
 }
 
-// chk-112 is a rule of one line: what the row says is its place, so a row that moves is as old as it was.
+// chk-115 is a rule of one line: what the row says is its place, so a row that moves is as old as it was.
 func TestStoredFileOldPlaces(t *testing.T) {
 	const (
 		p    = "docs/raid.md"
@@ -78,7 +78,7 @@ func TestStoredFileOldPlaces(t *testing.T) {
 		"its words changed":          {head + strings.Replace(old, "Big", "Bigger", 1), "{}\n", "error", 1},
 		"a new wrong row beside it":  {head + old + "| R2 | risk | New | 9 | 1 |  |  | person |  |\n", "{}\n", "warning error", 1},
 		"a new row with the same ID": {head + old + "| R1 | risk | Other | 1 | 1 |  |  | person |  |\n", "{}\n", "warning error", 1},
-		"the person set the level":   {head + old, "rule.chk-112.level: error\n", "error", 1},
+		"the person set the level":   {head + old, "rule.chk-115.level: error\n", "error", 1},
 		"it is right now":            {head + good, "{}\n", "", 0},
 	} {
 		x := ruleWorld(t, map[string]string{p: head + old, "se.yaml": "{}\n"})

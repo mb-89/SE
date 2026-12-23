@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"path/filepath"
 	"slices"
@@ -28,6 +29,10 @@ import (
 // RecordFile is the install record of the components (S3), which the installer (IN1.8) writes.
 const RecordFile = "components.json"
 
+// OwnModules is the folder of a project with the record of the modules that it has from folders of this machine (ST1.7).
+// The hub looks there itself for each workspace whose top folder it knows.
+const OwnModules = ".se/modules"
+
 // Component is one entry of the install record.
 type Component struct {
 	Name         string   `json:"name"`
@@ -41,6 +46,9 @@ type Component struct {
 
 	parts []string // the modules whose parts the program runs: the hub forwards their operations (forward)
 }
+
+// key names the module version: one process runs for it.
+func (c Component) key() string { return c.Name + "@" + c.Version }
 
 // Record is the install record components.json.
 type Record struct {
@@ -164,6 +172,8 @@ type run struct {
 // wsState is one registered workspace: its account, its own module folder and the hub's connection into it.
 type wsState struct {
 	modules string
+	record  string          // the text of the record in modules, "" for none: another text is another set of modules
+	own     map[string]bool // the module versions that it has from there
 	conn    Conn
 }
 
@@ -183,7 +193,7 @@ func (s *Supervisor) Start() {
 
 // ensure gives the state of the module version of comp; the first time, it makes its account and starts it.
 func (s *Supervisor) ensure(comp Component) (*mod, error) {
-	key := comp.Name + "@" + comp.Version
+	key := comp.key()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if m, ok := s.mods[key]; ok {
@@ -198,7 +208,11 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := conn.Subscribe(module.HelloSubject, func(b []byte) []byte { s.hello(m, b); return nil }); err != nil {
+	_, err = conn.Subscribe(module.HelloSubject, func(b []byte) []byte { s.hello(m, b); return nil })
+	if err == nil { // the server knows it now: a module says hello once, and one that nobody hears is lost
+		err = conn.Flush()
+	}
+	if err != nil {
 		conn.Close()
 		return nil, err
 	}
@@ -359,10 +373,22 @@ func recent(ts []time.Time, now time.Time) []time.Time {
 }
 
 // Register answers the module names in workspace's account. modules is the folder of the workspace's own module
-// builds, or "" (S6): for those modules the workspace uses its own version, which the hub starts now.
+// builds, or "" (S6): for those modules the workspace uses its own version, which the hub starts now. A folder with no
+// record has none. A record that changed is read again, and a version that no workspace has any more ends.
 func (s *Supervisor) Register(workspace, account, modules string) error {
+	var record []byte
+	if modules != "" {
+		var err error
+		if record, err = s.c.Read(filepath.Join(modules, RecordFile)); errors.Is(err, fs.ErrNotExist) || errors.Is(err, sio.ErrNotFound) {
+			record = nil
+		} else if err != nil {
+			return refused(errid.HubModulesNone, "the record of the workspace's module folder "+modules+" cannot be read: "+err.Error(),
+				"a workspace in editable mode names a folder with the install record of its own builds",
+				"RUNME setup install in the project builds its modules again")
+		}
+	}
 	s.mu.Lock()
-	if w, ok := s.wss[workspace]; ok && w.modules == modules {
+	if w, ok := s.wss[workspace]; ok && w.modules == modules && w.record == string(record) {
 		s.mu.Unlock()
 		return nil
 	}
@@ -381,19 +407,15 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 	for _, c := range s.c.Record.Components {
 		add(c)
 	}
-	if modules != "" {
-		b, err := s.c.Read(filepath.Join(modules, RecordFile))
-		if err != nil {
-			return refused(errid.HubModulesNone, "the workspace's module folder "+modules+" has no "+RecordFile+": "+err.Error(),
-				"a workspace in editable mode names a folder with the install record of its own builds",
-				"build the workspace's modules into "+modules+", or register without a module folder")
-		}
-		own, err := ReadRecord(b)
+	ours := map[string]bool{}
+	if len(record) > 0 {
+		own, err := ReadRecord(record)
 		if err != nil {
 			return refused(errid.HubModulesBroken, "the record of "+modules+" is broken: "+err.Error(),
-				"an install record as the installer writes it", "build the workspace's modules again")
+				"an install record as the installer writes it", "RUNME setup install in the project builds its modules again")
 		}
 		for _, c := range own.Components {
+			ours[c.key()] = true
 			add(c)
 		}
 	}
@@ -430,12 +452,43 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 	}
 	s.mu.Lock()
 	old := s.wss[workspace]
-	s.wss[workspace] = &wsState{modules: modules, conn: conn}
+	s.wss[workspace] = &wsState{modules: modules, record: string(record), own: ours, conn: conn}
+	unused := s.unused(old)
 	s.mu.Unlock()
 	if old != nil {
 		old.conn.Close()
 	}
+	for _, m := range unused {
+		if m.run != nil && m.run.proc != nil {
+			m.run.proc.Kill()
+		}
+		m.conn.Close()
+	}
 	return nil
+}
+
+// unused takes out the module versions that the workspace had from its own folder before, as old, and that no workspace and
+// no record of the machine has now (s.mu held). Their exit is no fault.
+func (s *Supervisor) unused(old *wsState) (out []*mod) {
+	if old == nil {
+		return nil
+	}
+	for key := range old.own {
+		used := slices.ContainsFunc(s.c.Record.Components, func(c Component) bool { return c.key() == key })
+		for _, w := range s.wss {
+			used = used || w.own[key]
+		}
+		m := s.mods[key]
+		if used || m == nil {
+			continue
+		}
+		delete(s.mods, key)
+		if m.run != nil {
+			m.run.stopping = true
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 // forward gives an ask of workspace on name to the module m and gives its reply, or a refusal of the hub: the
@@ -622,17 +675,22 @@ func workspaceClients(users []string) int {
 	return n
 }
 
-// registered reads a register ask and its reply: the workspace, its own module folder and the token given.
+// registered reads a register ask and its reply: the workspace, its own module folder, which is the one below its top folder
+// when the ask names no other, and the token given.
 func registered(ask, reply []byte) (workspace, modules, token string, ok bool) {
 	var a struct {
 		Workspace string `json:"workspace"`
 		Modules   string `json:"modules"`
+		Top       string `json:"top"`
 	}
 	var r msg.Reply
 	if json.Unmarshal(ask, &a) != nil || json.Unmarshal(reply, &r) != nil || r.Refused != nil {
 		return "", "", "", false
 	}
 	token, _ = r.Answer.(string)
+	if a.Modules == "" && a.Top != "" {
+		a.Modules = filepath.Join(a.Top, filepath.FromSlash(OwnModules))
+	}
 	return a.Workspace, a.Modules, token, token != ""
 }
 

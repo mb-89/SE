@@ -8,6 +8,7 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/module/world"
 	"se/internal/settings"
@@ -18,7 +19,7 @@ import (
 // than Look, so each slow look of the band reads them.
 const notesEvery = Look / 2
 
-// bandNotes gives, for the workspace at top, the band's notes (AB5.7): a due retro, and the port
+// bandNotes gives, for the workspace at top, the band's notes (AB5.7): a due retro, a due release, and the port
 // that door gives. The first is read at most once per notesEvery and kept between; one workspace does not wait for
 // the disk of another. A foreign project has none of them.
 func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock, door func() int) func(top string) func() statusbar.Notes {
@@ -26,7 +27,7 @@ func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock, door func(
 		var mu sync.Mutex
 		var at time.Time
 		var n statusbar.Notes
-		var pushes learn.Pushes
+		var kept keptNotes
 		var x sio.IO // one for all reads: its git module knows the repository
 		var known bool
 		return func() statusbar.Notes {
@@ -36,7 +37,7 @@ func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock, door func(
 				if !known {
 					x, known = notesIO(mem, env, top)
 				}
-				n, at = readNotes(x, &pushes), c.Now()
+				n, at = readNotes(x, &kept), c.Now()
 			}
 			now := n
 			now.Door = door()
@@ -53,8 +54,14 @@ func notesIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool
 	return x, ok
 }
 
-// readNotes reads the notes of the workspace of x; pushes is what its last call kept.
-func readNotes(x sio.IO, pushes *learn.Pushes) statusbar.Notes {
+// keptNotes is what the last read of the notes keeps for the next one: the history is read after a new commit only.
+type keptNotes struct {
+	pushes  learn.Pushes
+	waiting land.Waiting
+}
+
+// readNotes reads the notes of the workspace of x; kept is what its last call kept.
+func readNotes(x sio.IO, kept *keptNotes) statusbar.Notes {
 	if x.Files == nil {
 		return statusbar.Notes{}
 	}
@@ -74,6 +81,7 @@ func readNotes(x sio.IO, pushes *learn.Pushes) statusbar.Notes {
 			every = int(v)
 		}
 	}
-	due, _ := pushes.RetroDue(x, every)
-	return statusbar.Notes{RetroDue: due, Date: install.Date(x)}
+	due, _ := kept.pushes.RetroDue(x, every)
+	release, _ := kept.waiting.ReleaseDue(x)
+	return statusbar.Notes{RetroDue: due, ReleaseDue: release, Date: install.Date(x)}
 }

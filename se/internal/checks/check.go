@@ -2,6 +2,7 @@
 package checks
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -28,11 +29,14 @@ import (
 // path is the working folder's. A path outside the repository, or one that is not there, is refused (a file that is
 // gone with open findings is checked: they close). A folder stands for the files below it, and the ID of a rule
 // narrows the answer to its findings: of every file, or of the paths named with it. Many findings come as a count per rule
-// (grouped). `se check --trace` tells what each requirement stands at (traceCheck). One path that no check reads is not built yet.
+// (grouped). `se check --trace` tells what each requirement stands at (traceCheck), and `se check --cost` what each rule costs (Costs). One path that no check reads is not built yet.
 func Check(x sio.IO, args []string) cli.Answer {
-	const usage = "se check <path>, se check <rule> [<path>], se check --changed, se check --all [--release] or se check --trace"
+	const usage = "se check <path>, se check <rule> [<path>], se check --changed, se check --all [--release], se check --trace or se check --cost"
 	if len(args) > 0 && args[0] == "--trace" {
 		return traceCheck(x, args[1:])
+	}
+	if len(args) == 1 && args[0] == "--cost" {
+		return Costs(x)
 	}
 	var paths, rules []string
 	var changed, all, release, folder bool
@@ -487,7 +491,7 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 	}
 	in := t.layers(chat)
 	found := []Finding{}
-	for _, f := range Prose(b) {
+	for _, f := range t.costs.timed(proseGroup(), func() []Finding { return Prose(b) }) {
 		if severity, on := level(in, f.Rule, ""); on {
 			f.Path, f.Severity = p, severity
 			found = append(found, f)
@@ -620,7 +624,7 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 		if !on {
 			continue
 		}
-		fs := r.find(t.x, t, p, b)
+		fs := t.costs.timed(r.id, func() []Finding { return r.find(t.x, t, p, b) })
 		old := t.old(r, severity, p, b, fs)
 		for i, f := range fs {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
@@ -639,9 +643,12 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 // issueRefs is the rule of the package issuerefs (VC3.3, IF6): the findings of one of its rules for the Markdown
 // file p. The package reads no issue and no forge.
 func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
-	return func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
+	return func(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+		if t.refs.path != p || !bytes.Equal(t.refs.text, b) { // the two rules read the file in one go
+			t.refs.path, t.refs.text, t.refs.found = p, b, issuerefs.Check(p, b)
+		}
 		var out []Finding
-		for _, f := range issuerefs.Check(p, b) {
+		for _, f := range t.refs.found {
 			if f.Rule == rule {
 				out = append(out, Finding{Line: f.Line, Cause: f.Cause, Remedy: f.Remedy})
 			}

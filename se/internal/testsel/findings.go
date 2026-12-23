@@ -7,6 +7,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -21,6 +22,8 @@ const (
 	AffectedRule = string(errid.TestAffected)
 	// FlakyRule is the rule of a test that gave a pass and a fail on the same inputs: a note, no error.
 	FlakyRule = string(errid.TestFlaky)
+	// BudgetRule is the rule of a test that passed over its budget of cost: a note, for the overhaul.
+	BudgetRule = string(errid.TestBudget)
 )
 
 // The end of the cause of each finding, after the name of the test: idOf takes it off.
@@ -28,6 +31,7 @@ const (
 	failed     = " failed"
 	noPass     = " has no pass since a change it builds from"
 	twoResults = " gave a pass and a fail on the same inputs"
+	overCost   = " is over its budget: "
 )
 
 // notMeasured starts the reason with which a test, or a case of one, skips itself because the machine cannot measure
@@ -80,17 +84,24 @@ func measuredBy(f api.Finding) string {
 func Waits(rule string) bool { return rule == TestRule || rule == AffectedRule }
 
 // Judged says whether a run of the tests judges the findings of the rule.
-func Judged(rule string) bool { return Waits(rule) || rule == FlakyRule }
+func Judged(rule string) bool { return Waits(rule) || rule == FlakyRule || rule == BudgetRule }
 
-// AllPass closes the findings that wait for a pass, and keeps the pass for the trace: the test command of the project ran,
-// and the tests passed.
-func AllPass(x sio.IO) error {
-	if err := holdAll(x); err != nil {
-		return err
+// AllPass closes the findings that wait for a pass, and keeps the pass for the trace: the test command of the project ran on
+// the code with the hash code, and the tests passed. When the code is another one now, it keeps nothing and says so.
+func AllPass(x sio.IO, code string) (*cli.Note, error) {
+	now, err := Code(x)
+	if err != nil {
+		return nil, err
+	}
+	if now != code {
+		return &cli.Note{Cause: "a file of the code changed while the project's tests ran, so their pass is not kept", Remedy: "run them again"}, nil
+	}
+	if err := holdAll(x, code); err != nil {
+		return nil, err
 	}
 	open, err := checks.Open(x)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var closed []api.Finding
 	for _, f := range open.Findings {
@@ -99,19 +110,20 @@ func AllPass(x sio.IO) error {
 		}
 	}
 	if len(closed) == 0 {
-		return nil
+		return nil, nil
 	}
-	return checks.Apply(x, closed)
+	return nil, checks.Apply(x, closed)
 }
 
-// holdAll keeps for the files as they are now that each test which serves a requirement passed and did not run here: SE sees
-// no single test of the command. A test that se test saw fail on the same code stays failed.
-func holdAll(x sio.IO) error {
+// holdAll keeps for the files as they are now, whose code has the hash code, that each test which serves a requirement passed
+// and did not run here: SE sees no single test of the command. Where se test saw a test on the same code, its result counts: a
+// test that failed stays failed, and one that was skipped or stopped is no pass.
+func holdAll(x sio.IO, code string) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
-	_, serving, err := checks.Served(x)
-	if err != nil || len(serving) == 0 {
+	s, err := sees(x, code)
+	if err != nil || len(s.tests) == 0 {
 		return err
 	}
 	changed, err := x.VCS.Changed("HEAD")
@@ -122,45 +134,41 @@ func holdAll(x sio.IO) error {
 	if err != nil {
 		return err
 	}
-	code, err := codeHash(x)
-	if err != nil {
-		return err
-	}
 	r, err := ResultsFor(x.Files, tree)
 	if err != nil {
 		r = Results{Tree: tree}
 	}
-	known := map[string]bool{} // the tests with a result on this code: the newest counts
+	known := map[string]string{} // the result of each test on this code: the newest counts
 	for _, k := range runs(x.Files) {
 		if k.Code != code {
 			continue
 		}
 		for _, t := range k.Tests {
-			if !known[t.ID] && t.Result == "fail" {
-				delete(serving, t.ID)
-				if !slices.ContainsFunc(r.Tests, func(o Result) bool { return o.ID == t.ID }) {
-					r.Tests = append(r.Tests, t)
-				}
+			if known[t.ID] != "" {
+				continue
 			}
-			known[t.ID] = true
+			known[t.ID] = t.Result
+			if t.Result == "fail" && s.tests[t.ID] != "" && !slices.ContainsFunc(r.Tests, func(o Result) bool { return o.ID == t.ID }) {
+				r.Tests = append(r.Tests, t)
+			}
 		}
 	}
-	for id := range serving {
-		if !slices.Contains(r.Held, id) {
+	for id := range s.tests {
+		if (known[id] == "" || known[id] == "pass") && !slices.Contains(r.Held, id) {
 			r.Held = append(r.Held, id)
 		}
 	}
 	slices.Sort(r.Held)
-	return keepResults(x, r)
+	return keepSeen(x, r, &s)
 }
 
-// findings gives the findings of the tests that ran: the three rules closed on each test file, then the findings of each
+// findings gives the findings of the tests that ran: their rules closed on each test file, then the findings of each
 // test.
 func findings(tests []Result) []api.Finding {
 	var out []api.Finding
 	for _, t := range tests {
 		if file, _, _ := strings.Cut(t.ID, "::"); !slices.ContainsFunc(out, func(f api.Finding) bool { return f.Path == file }) {
-			out = append(out, api.Closed(TestRule, file), api.Closed(AffectedRule, file), api.Closed(FlakyRule, file))
+			out = append(out, api.Closed(TestRule, file), api.Closed(AffectedRule, file), api.Closed(FlakyRule, file), api.Closed(BudgetRule, file))
 		}
 	}
 	for _, t := range tests {
@@ -177,11 +185,14 @@ func findings(tests []Result) []api.Finding {
 		if t.Flaky {
 			add(FlakyRule, "info", twoResults, "find why, and make the test give one result for its inputs; then se test")
 		}
+		if t.over != "" {
+			add(BudgetRule, "info", overCost+t.over, "make it cheaper, or change its budget and say why; it stops no push and no release")
+		}
 	}
 	return out
 }
 
-// leveled gives fs with the two rules of CK3.4 at the levels that the project sets (rule.<id>.level); one that is off is
+// leveled gives fs with the rules of the tests, but a failed test, at the levels that the project sets (rule.<id>.level); one that is off is
 // left out.
 func leveled(x sio.IO, fs []api.Finding) []api.Finding {
 	var out []api.Finding

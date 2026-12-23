@@ -15,10 +15,10 @@ commands:
     needs-agent: true # the run is longer than a hook waits, so the typed /se:release goes to the agent
   - name: check
     purpose: check files
-    help: With --trace it says what to look at again, and what each requirement stands at.
+    help: With --trace it says what to look at again, and what each requirement stands at. With --cost it gives the time and the findings of each rule, and keeps nothing.
     places:
       shell: prints the findings of the files, or what a requirement stands at
-    words: '<file or folder> | <rule> [<file or folder>] | --changed | --all | --trace [<requirement>...]'
+    words: '<file or folder> | <rule> [<file or folder>] | --changed | --all | --trace [<requirement>...] | --cost'
     replaces: ["look for faults in the files yourself"]
   - name: findings
     purpose: list the open findings
@@ -83,6 +83,9 @@ parameters:
   - key: tests.exit
     schema: '*"off" | "on"'
     help: whether the exit code tells also that tests did not run, for a CI job. off - se test ends with 1 for a failed test only, and se check --trace with 0 and a warning. on - se test ends with 5 for tests that did not run, and se check --trace with 1 for a requirement that is not fine
+  - key: tests.baseline
+    schema: '*"off" | "on"'
+    help: whether passed tests travel with the history, so a new checkout runs only what changed. on - se push writes them as Git notes (refs/notes/se-results) beside the pushed commit, and se test reads the notes of its history (a project setting)
 sentinel:
   - name: no-example
     help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
@@ -501,6 +504,12 @@ errors:
     remedy: do what the line says, then run se release again
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: chk-112
+    name: land.release.unpushed
+    description: The release would not hold your newest work. A release takes what is on the default branch, and this work is not there yet.
+    remedy: run se push, then se release again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
   - id: chk-064
     name: land.release.findings
     description: A release needs a clean project, and some findings are still open. Warnings count too.
@@ -594,7 +603,7 @@ errors:
   - id: chk-079
     name: testsel.stopped
     description: The tests could not run, so nobody knows whether they pass.
-    remedy: make them run as the line says, or name your own test command with se config set tests.command
+    remedy: make them run as the line says, or name your own test command with se cfg set tests.command
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: chk-080
@@ -787,7 +796,19 @@ errors:
     remedy: add the link to what serves it, or drop the requirement, or put it into the backlog
     level: warning
     expects: each requirement is served by a design, by code or by a test
-  - id: chk-112
+  - id: chk-114
+    name: test.budget
+    description: A test that counts the cost of an operation passes also when the operation runs over its budget. The note names the test, what it counted and the budget. A budget advises, and it stops no push and no release. The overhaul lists the open notes.
+    remedy: make the operation cheaper, or change the budget of the test and say why
+    level: info
+    expects: each operation with a budget of cost stays within it
+  - id: chk-113
+    name: report.answer
+    description: A research report answers first and asks after it. A report is a document with template research in its front matter. The finding names a report whose first paragraph is a question, or one that asks more than three questions in its sections of questions.
+    remedy: open with the answer that the evidence gives; keep at most three questions that stop the work, and answer the others yourself
+    level: warning
+    expects: a research report opens with its answer and asks at most three questions
+  - id: chk-115
     name: stored.entry
     description: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
     remedy: correct the entry as the finding says, or let se raid write it

@@ -200,6 +200,57 @@ func Guards(chats []Chat, op []OpLine) (refusals, overrides, unseen []Guard) {
 	return r.sorted(), o.sorted(), u.sorted()
 }
 
+// Worth is what the refusals of one guard cost, and whether they changed what the agent did.
+type Worth struct {
+	Name     string
+	Refusals int
+	Same     int           // refused calls that ran later in the same chat in the same words: the refusal kept nothing away
+	Again    int           // refusals of a chat whose next call the same guard refused: the agent did not learn from it
+	Lost     time.Duration // the time from the refused call to the start of the next one
+}
+
+// Costs says whether the guard costs more than it saves: it refused often, and at least half of the refused calls ran
+// later all the same. A guard is never switched off for it: its pattern takes too much, or its state comes too late.
+func (w Worth) Costs() bool { return w.Refusals >= RepeatMin && w.Same*2 >= w.Refusals }
+
+// Worths gives for each guard what its refusals of the agent's calls cost, the dearest first. The permission check of the
+// harness is none of SE's, and a person can have said yes after it, so it is left out.
+func Worths(chats []Chat) []Worth {
+	by := map[string]*Worth{}
+	for _, c := range chats {
+		ran := map[string]bool{} // the calls that ran after the one at hand, by their words
+		next := ""               // the guard that refused the call after it
+		for _, k := range slices.Backward(c.Calls) {
+			if k.Refused == "" {
+				ran[k.Text], next = true, ""
+				continue
+			}
+			if k.Refused != Permission {
+				w := by[k.Refused]
+				if w == nil {
+					w = &Worth{Name: k.Refused}
+					by[k.Refused] = w
+				}
+				w.Refusals++
+				w.Lost += k.Lost
+				if ran[k.Text] && strings.Contains(k.Text, " ") { // else the call shows no words of its own
+					w.Same++
+				}
+				if next == k.Refused {
+					w.Again++
+				}
+			}
+			next = k.Refused
+		}
+	}
+	var out []Worth
+	for _, n := range slices.Sorted(maps.Keys(by)) {
+		out = append(out, *by[n])
+	}
+	slices.SortStableFunc(out, func(a, b Worth) int { return cmp.Compare(b.Lost, a.Lost) })
+	return out
+}
+
 type tally map[string]*Guard
 
 func (t tally) add(name, sample string) {

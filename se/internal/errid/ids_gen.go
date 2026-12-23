@@ -207,7 +207,7 @@ const (
 	HubModuleUnknown known = "hub-033"
 	// HubModulesBroken: The install record of the workspace's own modules does not read.
 	HubModulesBroken known = "hub-047"
-	// HubModulesNone: The folder with the workspace's own modules has no install record.
+	// HubModulesNone: The install record of the project's own modules is there and cannot be read.
 	HubModulesNone known = "hub-046"
 	// HubNameClient: A program that is a client of the hub wants to answer a request. Only the modules that the hub runs answer.
 	HubNameClient known = "hub-082"
@@ -279,6 +279,8 @@ const (
 	InstallComponentUnknown known = "ins-008"
 	// InstallDoor: SE cannot write the file that tells the agent how to reach it.
 	InstallDoor known = "ins-011"
+	// InstallEditable: SE cannot use a component from its folder on this machine. The build that the project had stays in use.
+	InstallEditable known = "ins-016"
 	// InstallNone: SE is not installed on this machine.
 	InstallNone known = "ins-001"
 	// InstallPackageFailed: A program that SE needs did not install.
@@ -379,6 +381,8 @@ const (
 	LandReleaseFindings known = "chk-064"
 	// LandReleaseNothing: Nothing changed since the last release.
 	LandReleaseNothing known = "chk-062"
+	// LandReleaseUnpushed: The release would not hold your newest work. A release takes what is on the default branch, and this work is not there yet.
+	LandReleaseUnpushed known = "chk-112"
 	// LandRemoteMoved: Somebody else pushed in the meantime, so the release was not pushed.
 	LandRemoteMoved known = "chk-061"
 	// LandRemoteNone: The project has no remote, so your work is on this machine only.
@@ -613,6 +617,8 @@ const (
 	ReleaseRecord known = "chk-106"
 	// ReleaseRunning: A release runs already.
 	ReleaseRunning known = "chk-087"
+	// ReportAnswer: A research report answers first and asks after it. A report is a document with template research in its front matter. The finding names a report whose first paragraph is a question, or one that asks more than three questions in its sections of questions.
+	ReportAnswer known = "chk-113"
 	// RequirementExample: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
 	RequirementExample known = "chk-001"
 	// ResolveCommandPlace: A module declares a command and does not say where it can be typed.
@@ -766,11 +772,13 @@ const (
 	// StepOutputTemplate: Each output of a step has the step's template, so that SE can check it.
 	StepOutputTemplate known = "prc-007"
 	// StoredEntry: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
-	StoredEntry known = "chk-112"
+	StoredEntry known = "chk-115"
 	// TemplatesFrozenEdited: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed.
 	TemplatesFrozenEdited known = "itm-010"
 	// TestAffected: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change.
 	TestAffected known = "chk-003"
+	// TestBudget: A test that counts the cost of an operation passes also when the operation runs over its budget. The note names the test, what it counted and the budget. A budget advises, and it stops no push and no release. The overhaul lists the open notes.
+	TestBudget known = "chk-114"
 	// TestFailed: Every test passes before the work is pushed. A test that failed before SE came counts too, once a change reaches it.
 	TestFailed known = "chk-034"
 	// TestFlaky: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
@@ -980,6 +988,8 @@ func Rules() []Entry {
 		{ID: LanguageNew, Name: "language.new", Level: "error", Expects: "each file is in a language that the project names"},
 		{ID: TraceTestNotRequirement, Name: "trace.test-not-requirement", Level: "warning", Expects: "each test names the requirement it verifies"},
 		{ID: TraceUnserved, Name: "trace.unserved", Level: "warning", Expects: "each requirement is served by a design, by code or by a test"},
+		{ID: ReportAnswer, Name: "report.answer", Level: "warning", Expects: "a research report opens with its answer and asks at most three questions"},
+		{ID: TestBudget, Name: "test.budget", Level: "info", Expects: "each operation with a budget of cost stays within it"},
 		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of a stored file holds what its template allows"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
@@ -1151,6 +1161,7 @@ func Errors() []Entry {
 		{ID: LandVersionNone, Name: "land.version.none", Level: "error", Fixed: "nothing says where the new number goes"},
 		{ID: LandVersionUnreadable, Name: "land.version.unreadable", Level: "error", Fixed: "there is no number to count from"},
 		{ID: LandVersionTagged, Name: "land.version.tagged", Level: "error", Fixed: "one version names one release"},
+		{ID: LandReleaseUnpushed, Name: "land.release.unpushed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SeUnexpected, Name: "se.unexpected", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ToolsNotBuilt, Name: "tools.not-built", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ToolsNoGo, Name: "tools.no-go", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1275,6 +1286,7 @@ func Errors() []Entry {
 		{ID: InstallRemove, Name: "install.remove", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallUpdateFolder, Name: "install.update.folder", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallUpdateFailed, Name: "install.update.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: InstallEditable, Name: "install.editable", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ItemsAsk, Name: "items.ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ItemsUnknown, Name: "items.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ItemsPath, Name: "items.path", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

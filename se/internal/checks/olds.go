@@ -55,7 +55,7 @@ func (t *checkRun) old(r rule, severity, p string, b []byte, found []Finding) []
 		}
 		if more == nil {
 			more = map[string]int{}
-			for _, q := range slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(was.x.Files.(before).changed), p)))) {
+			for _, q := range slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(was.before.changed), p)))) {
 				if r.reads(q) && !items.Planted(q) {
 					count(t, q, 1, more)
 					count(was, q, -1, more)
@@ -176,6 +176,7 @@ func (t *checkRun) past() (*checkRun, error) {
 	x := t.x
 	x.Files = f
 	was := newRun(x)
+	was.before = &f
 	was.listed = slices.Compact(slices.Sorted(slices.Values(append(t.tree(), f.changed...)))) // a file that came since does not read
 	t.was[rev] = was
 	return was, nil
