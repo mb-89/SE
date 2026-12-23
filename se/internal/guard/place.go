@@ -127,6 +127,21 @@ func (e *Element) held(at Place, h sio.Holder, gone bool) *line.Entry {
 	return &y
 }
 
+// Calls gives the calls of se in the shell line of a, each with its folder absolute, with the environment env. there says
+// whether an absolute path is a folder; nil: each is.
+func Calls(a *msg.Action, env map[string]string, there func(abs string) bool) []line.Call {
+	l, ok := line.Of(a)
+	if !ok {
+		return nil
+	}
+	x := sio.IO{Dir: a.Cwd}
+	cs := line.Calls(l, env, func(t string) bool { return there == nil || there(x.Path(cmp.Or(t, "."))) })
+	for i := range cs {
+		cs[i].Dir = x.Path(cmp.Or(cs[i].Dir, "."))
+	}
+	return cs
+}
+
 // Where gives the folders and files, absolute, that the action a works in or writes, with the environment env. The project
 // that holds one of them judges the action. there says whether an absolute path is a folder; nil: each is.
 func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []string {
@@ -150,6 +165,11 @@ func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []
 // action writes guards it (#2943), so its settings stay the person's; and nothing private goes to a public host (WQ4.4). The
 // folder has no rules of its own, so any other call passes and nothing is logged (C13). A refusal here has no level: no project of the call could set one.
 func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
+	if x := personAct(a, simple(a, at.Env), at); x != nil { // the flow tool and gh work from any folder, also for another repository
+		v := e.refusal(*x, at)
+		v.Override = ""
+		return v
+	}
 	var writes, gone []string
 	switch l, sh := line.Of(a); {
 	case sh:

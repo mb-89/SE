@@ -68,40 +68,34 @@ func verdicts(g *graph, open []Look) (out []ReqVerdict, tests [][]Node) {
 			}
 		}
 		if len(old) > 0 {
-			v.State, v.Why = StateSuspect, "its text changed after "+few(old)+" last changed"
+			v.State, v.Why = StateSuspect, "its text changed and "+few(old)+" did not"
 		}
 		out, tests = append(out, v), append(tests, ts)
 	}
 	return out, tests
 }
 
-// Served gives what a run of the tests sees, for its kept results: the text of each requirement that a test serves,
-// and the hash of each of these tests. Nil maps: no test names a requirement.
-func Served(x sio.IO) (texts, tests map[string]string, err error) {
-	texts, tests, _, err = Serving(x)
-	return texts, tests, err
-}
-
-// Serving is Served with the ids of the requirements that each test serves.
-func Serving(x sio.IO) (texts, tests map[string]string, serves map[string][]string, err error) {
+// Serving gives what a run of the tests sees, for its kept results: the hash of each test that serves a requirement, and the IDs of
+// these requirements. Nil maps: no test names one.
+func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err error) {
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {
-		return nil, nil, nil, t.broken
+		return nil, nil, t.broken
 	}
 	for i, n := range g.nodes {
 		if n.Kind != kindTest {
 			continue
 		}
 		for _, e := range g.above[i] {
-			if texts == nil {
-				texts, tests, serves = map[string]string{}, map[string]string{}, map[string][]string{}
+			if tests == nil {
+				tests, serves = map[string]string{}, map[string][]string{}
 			}
-			texts[g.nodes[e.to].ID], tests[n.ID] = g.nodes[e.to].Text, n.Hash
+			tests[n.ID] = n.Hash
 			serves[n.ID] = append(serves[n.ID], g.nodes[e.to].ID)
 		}
 	}
-	return texts, tests, serves, nil
+	return tests, serves, nil
 }
 
 // Requirements gives what each requirement of the project stands at, and the ids that a test names and no requirement

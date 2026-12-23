@@ -161,6 +161,43 @@ func (r Real) Read(p string) ([]byte, error) {
 	return b, err
 }
 
+// Look: see sio.Files.
+func (r Real) Look(p string, most int) (int64, []byte, error) {
+	q, a, err := r.rules().where(p)
+	if err != nil {
+		return 0, nil, err
+	}
+	if most == 0 {
+		fi, err := os.Stat(r.full(q, a))
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			return 0, nil, sio.ErrNotFound
+		case err != nil:
+			return 0, nil, err
+		case fi.IsDir():
+			return 0, nil, &sio.Refused{Msg: p + " is a directory"}
+		}
+		return fi.Size(), nil, nil
+	}
+	f, err := os.Open(r.full(q, a))
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil, sio.ErrNotFound
+	}
+	if err != nil {
+		return 0, nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return 0, nil, err
+	}
+	if fi.IsDir() {
+		return 0, nil, &sio.Refused{Msg: p + " is a directory"}
+	}
+	start, err := io.ReadAll(io.LimitReader(f, int64(most)))
+	return fi.Size(), start, err
+}
+
 // target checks a write of p by the element by and gives the file on the disk. It makes no folder: a write that
 // does not happen changes nothing (C43).
 func (r Real) target(p, by string) (string, error) {

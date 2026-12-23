@@ -18,6 +18,8 @@ var (
 	closedValue    = regexp.MustCompile(`\bCLOSED\b`)
 	// inWord is an option written in one word with its value: --field=state=closed, -fstate=closed, -d@body.json.
 	inWord = regexp.MustCompile(`^(?:--[a-z-]+=|-[a-zA-Z])`)
+	// fieldName is the name of a field before its value: query=@file, body=@file.
+	fieldName = regexp.MustCompile(`^[a-zA-Z_\[\]]+=`)
 	// closedState is the state closed in a JSON body; a text inside the body has escaped quotes, so it does not match.
 	closedState = regexp.MustCompile(`"state"\s*:\s*"closed"`)
 )
@@ -79,7 +81,7 @@ func (r Rules) sent(w []string, line string) []string {
 	for i, x := range w {
 		v := strings.TrimPrefix(x, inWord.FindString(x))
 		out = append(out, v)
-		file, isFile := strings.CutPrefix(strings.TrimPrefix(v, "query="), "@")
+		file, isFile := strings.CutPrefix(v[len(fieldName.FindString(v)):], "@")
 		if strings.HasPrefix(x, "--input=") || w[max(i-1, 0)] == "--input" {
 			file, isFile = v, true
 		}

@@ -136,6 +136,30 @@ func (m *Machine) stopHub() bool {
 	return err == nil
 }
 
+// hubTells says what the hub of the machine does, for a test that got no answer: whether it stands and runs, and the last lines
+// of each log below the home.
+func (m *Machine) hubTells() string {
+	r := hub.Real{Dir: filepath.Join(m.Home, "run", "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
+	st, err := r.Standing()
+	out := fmt.Sprintf("the hub: %+v, %v\n", st, err)
+	if ps, err := exec.Command("ps", "-eo", "pid,ppid,etimes,stat,args").Output(); err == nil {
+		for l := range strings.Lines(string(ps)) {
+			if strings.Contains(l, m.Home) {
+				out += l
+			}
+		}
+	}
+	_ = filepath.WalkDir(m.Home, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".log") {
+			b, _ := os.ReadFile(p)
+			ls := strings.Split(strings.TrimSpace(string(b)), "\n")
+			out += p + ":\n  " + strings.Join(ls[max(0, len(ls)-15):], "\n  ") + "\n"
+		}
+		return nil
+	})
+	return out
+}
+
 // stop ends the hub of the machine and removes the home.
 func (m *Machine) stop(t testing.TB) {
 	m.stopHub()

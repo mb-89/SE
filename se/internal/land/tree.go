@@ -219,8 +219,14 @@ func fetched(g sio.VersionControl, branch, remote string) (string, error) {
 
 // holds says whether the commit id is in the history of tip.
 func holds(g sio.VersionControl, tip, id string) (bool, error) {
-	log, err := history(g, tip)
-	return slices.ContainsFunc(log, func(c sio.Commit) bool { return c.ID == id }), err
+	if tip == "" || id == "" {
+		return false, nil
+	}
+	at, err := g.Meet(tip, id)
+	if errors.Is(err, sio.ErrNotFound) {
+		return false, nil
+	}
+	return at == id, err
 }
 
 // publish pushes the commit id to the remote's branch, which was at far. The local branch follows only after it, so a

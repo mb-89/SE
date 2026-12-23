@@ -374,7 +374,7 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 	quiet("code of no requirement", "")
 	_ = tree.Seed("docs/requirements.md", []byte("- R1: a day costs at most 15 euros\n- R2: no test\n"))
 	_ = tree.Seed("tests/test_fee.py", []byte("# serves: R1\ndef test_max():\n    assert fee(24) == 15\n"))
-	if _, err := x.VCS.Commit("fees", nil, []string{"."}); err != nil {
+	if _, err := x.VCS.Commit("fees", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}}, []string{"."}); err != nil { // what is pushed is settled
 		t.Fatal(err)
 	}
 	if got := ask(); got != "" {
