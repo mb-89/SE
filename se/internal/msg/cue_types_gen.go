@@ -345,6 +345,8 @@ type Trace struct {
 
 	Orphans []string `json:"orphans"`
 
+	Bare []string `json:"bare,omitzero"`
+
 	Suspects map[string][]string `json:"suspects"`
 
 	Clipped []string `json:"clipped"`

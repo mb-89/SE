@@ -776,8 +776,8 @@ func TestTheOwnerKeepsTheTrace(t *testing.T) {
 	}
 }
 
-// An item that traces to nothing is an orphan of the trace, and the status counts it in S until it names an item (AB5.6).
-func TestTheTraceHasTheOrphans(t *testing.T) {
+// An item that traces to nothing stands as bare in the trace, and the status counts it in S until it names an item (AB5.6).
+func TestTheTraceHasTheBareFiles(t *testing.T) {
 	const f1, bare = "---\nid: F1\nkind: requirement\ntraces: [UC1]\n---\n\nIt works.\n", "docs/F1.md"
 	w := newOwned(t, map[string]string{"docs/UC1.md": "---\nid: UC1\nkind: story\n---\n\nUse it.\n",
 		bare: strings.Replace(f1, "UC1", "UC9", 1)})
@@ -791,8 +791,8 @@ func TestTheTraceHasTheOrphans(t *testing.T) {
 		if err != nil || len(v.Messages) != 1 {
 			t.Fatalf("%s: the trace on the hub: %+v %v", what, v, err)
 		}
-		if got := v.Messages[0].(*msg.Trace).Orphans; !slices.Equal(got, want) {
-			t.Errorf("%s: the orphans %v; want %v", what, got, want)
+		if got := v.Messages[0].(*msg.Trace).Bare; !slices.Equal(got, want) {
+			t.Errorf("%s: the files that trace to nothing %v; want %v", what, got, want)
 		}
 	}
 	is("a requirement that names no item", bare)

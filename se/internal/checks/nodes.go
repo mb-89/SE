@@ -10,6 +10,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/items"
+	wstate "se/internal/work/state"
 )
 
 // The trace as one graph: a story, a use case, a requirement, an element of the design, a code file and a test are nodes,
@@ -18,18 +19,22 @@ import (
 
 // Node is one thing of the trace.
 type Node struct {
-	ID    string `json:"id"` // of a code file its path, of a test "<file>::<name>"
-	Kind  string `json:"kind"`
-	Path  string `json:"path"`
-	Line  int    `json:"line,omitempty"`
-	Title string `json:"title,omitempty"`
-	Text  string `json:"text,omitempty"` // of an item: what it says, on one line
-	Hash  string `json:"hash"`           // of its text and its links, or of the lines of a test
-	On    []Link `json:"on,omitempty"`
-	Name  string `json:"name,omitempty"` // of a test: its name in its file
-	List  bool   `json:"list,omitempty"` // its place says what it is: it wins from another place that names its ID
-	Own   bool   `json:"own,omitempty"`  // a file of its own holds it
-	part  string // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
+	ID    string   `json:"id"` // of a code file its path, of a test "<file>::<name>"
+	Kind  string   `json:"kind"`
+	Path  string   `json:"path"`
+	Line  int      `json:"line,omitempty"`
+	Title string   `json:"title,omitempty"`
+	Text  string   `json:"text,omitempty"` // of an item: what it says, on one line
+	Hash  string   `json:"hash"`           // of its text and its links, or of the lines of a test
+	On    []Link   `json:"on,omitempty"`
+	Name  string   `json:"name,omitempty"` // of a test: its name in its file
+	Gone  []string `json:"gone,omitempty"` // those of the IDs that it names that nobody has (marks)
+	// Changes are the items that an open change request names. They are no links: a change request is nothing to look at
+	// again.
+	Changes []string `json:"changes,omitempty"`
+	Own     bool     `json:"own,omitempty"`  // of an item: it is the page itself
+	List    bool     `json:"list,omitempty"` // its place says what it is: it wins from another place that names its ID
+	part    string   // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
 }
 
 // says is what the text of the node says, of the named facets alone.
@@ -144,6 +149,17 @@ func planOf(p string, b []byte) []Node {
 	return []Node{n}
 }
 
+// changedBy gives the items that the change request id at p changes while it is open, else none.
+func changedBy(p, id string, b []byte) []string {
+	if !wstate.IsRequest(p) {
+		return nil
+	}
+	if c, _ := wstate.ParseRequest(id, b); c.State == "open" {
+		return c.Changes
+	}
+	return nil
+}
+
 // whyServes is the Why of a link that the node itself names.
 const whyServes = "serves"
 
@@ -192,6 +208,9 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 			}
 			n.rests(r.Under, "stands under")
 			n.Hash = hashOf(plain(r.Text) + "\n" + strings.Join(r.On, ","))
+			if r.Own {
+				n.Changes = changedBy(p, r.ID, b)
+			}
 			out = append(out, n)
 		}
 		return out
@@ -266,6 +285,7 @@ func (n Node) called() string {
 // graph is the nodes of a project, with the links in both directions.
 type graph struct {
 	nodes []Node
+	held  map[string]int // the number of nodes of each file, also of those that another place defines
 	at    map[string]int
 	above [][]edge // of a node: what it rests on
 	below [][]edge // of a node: what rests on it
@@ -285,8 +305,9 @@ type edge struct {
 func newGraph(all []Node) *graph {
 	all = slices.Clone(all)
 	slices.SortStableFunc(all, func(a, b Node) int { return cmp.Or(strings.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line)) })
-	g := &graph{at: map[string]int{}}
+	g := &graph{at: map[string]int{}, held: map[string]int{}}
 	for _, n := range all {
+		g.held[n.Path]++
 		i, ok := g.at[n.ID]
 		switch {
 		case !ok:

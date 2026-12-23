@@ -95,13 +95,20 @@ func (t *checkRun) graph() *graph {
 		}
 	}
 	var all []Node
+	of := map[string][]Node{}
 	for _, p := range t.tree() {
 		if !hasNodes(p) {
 			continue
 		}
 		if b, err := t.read(p); err == nil {
-			all = append(all, nodesOf(p, b, t.needs())...)
+			of[p] = nodesOf(p, b, t.needs())
+			t.texts[p] = b
 		}
+	}
+	t.lookFor(of)
+	for p, ns := range of {
+		t.marks(p, t.texts[p], ns)
+		all = append(all, ns...)
 	}
 	return newGraph(all)
 }

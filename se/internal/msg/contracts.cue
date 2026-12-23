@@ -199,7 +199,8 @@ package msg
 	#Stamp...
 	type:     "trace"
 	links:    {[string]: [...#Text]} @go(,type=map[string][]string)
-	orphans:  [...#Text]             @go(,type=[]string)
+	orphans:  [...#Text]             @go(,type=[]string) // what no requirement needs any more
+	bare?:    [...#Text]             @go(,type=[]string) // the files that trace to nothing
 	suspects: {[string]: [...#Text]} @go(,type=map[string][]string)
 	clipped:  [...#Text]             @go(,type=[]string)
 }
@@ -460,7 +461,7 @@ package msg
 
 #values: "trace/current": {
 	type:      "trace"
-	holds:     "the trace derived from what exists: links, orphans, suspects, clipped branches, per requirement"
+	holds:     "the trace derived from what exists: links, orphans, files that trace to nothing, suspects, clipped branches, per requirement"
 	invariant: #Trace
 	default:   #Unknown
 }

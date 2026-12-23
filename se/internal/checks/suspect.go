@@ -285,7 +285,8 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 			vs = append(vs, all[i])
 		}
 	}
-	if len(all) == 0 && len(open) == 0 {
+	free := unneededLines(unneeded(g))
+	if len(all) == 0 && len(open) == 0 && len(free) == 0 {
 		place := "docs/requirements.md"
 		if at := newRun(x).needs(); len(at) > 0 {
 			place = strings.Join(at, ", ")
@@ -315,6 +316,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		}
 	}
 	if len(names) == 0 {
+		lines = append(lines, free...)
 		lines = append(lines, strange[:min(len(strange), shownReqs)]...)
 		if n := len(strange) - shownReqs; n > 0 {
 			lines = append(lines, fmt.Sprintf("%d more IDs that tests name and nothing defines", n))

@@ -4,10 +4,12 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	sio "se/internal/io"
 )
 
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the project's MCP server flow runs it.
-const FlowTool = ".flow/flow.html"
+const FlowTool = sio.FlowTool
 
 // The words of SE where se-flow manages the project: the flow has the next step, and SE proposes none of its own.
 const (

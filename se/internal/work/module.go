@@ -3,6 +3,7 @@ package work
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -25,6 +26,7 @@ const (
 	itemsName    = "items/changed"
 	minuteName   = "clock/minute"
 	settingsName = "settings/effective"
+	traceName    = "trace/current"
 	notDerived   = "the step states are not derived yet: work/state holds none"
 	waitDerived  = "wait until the Work queue has read the repository, then ask again"
 	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
@@ -436,6 +438,9 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 		a.Handover = m.handover()
 	}
 	if a.Foreign == "" {
+		a.Unneeded = m.unneededText(m.unneeded())
+	}
+	if a.Foreign == "" {
 		a.Due = m.due()
 	}
 	a.Need = m.need()
@@ -451,6 +456,38 @@ func (m *Module) due() string {
 		return ""
 	}
 	return due(*last, state.OpenRequests(m.Files), defs)
+}
+
+// unneeded gives what the trace names as needed by nothing. While a look at a changed text is open it gives none: the rework
+// can give one of these its link back.
+func (m *Module) unneeded() []string {
+	v, err := m.Port.Read(traceName)
+	if err != nil {
+		return nil
+	}
+	for _, x := range v.Messages {
+		if tr, ok := x.(*msg.Trace); ok && len(tr.Suspects) == 0 {
+			return tr.Orphans
+		}
+	}
+	return nil
+}
+
+// unneededText says of the names that no requirement needs them any more, and how they go: with the issue that made them so,
+// whose bless is the person's yes; in a project without the flow tool, after a yes in the chat. "" for no name.
+func (m *Module) unneededText(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	says := strings.Join(names[:min(len(names), shownUnneeded)], ", ")
+	if n := len(names) - shownUnneeded; n > 0 {
+		says += fmt.Sprintf(" and %d more", n)
+	}
+	way := "ask the person, and remove them only on their yes"
+	if m.Files != nil && sio.HasFlow(m.Files) {
+		way = "remove them on the branch of the issue that made them so, and name each in its hand-in"
+	}
+	return "no requirement needs any more: " + says + "; " + way + "; se check --trace says why"
 }
 
 // answer gives the answer from the step definitions and the states.
