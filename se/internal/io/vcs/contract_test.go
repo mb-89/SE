@@ -1337,6 +1337,10 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			if b, _ := g.Branch(); err != nil || len(l) != 1 || b != branch || len(l[0].Files) != 1 || l[0].Files[0] != "se.yaml" {
 				t.Fatalf("%s: %+v %v %s", dir, l, err, b)
 			}
+			r.write(dir+"/.se/op.log", "1\n") // a path of this machine is none for Git there too (C41)
+			if ch, err := g.Changed("HEAD"); err != nil || len(ch) != 0 {
+				t.Errorf("%s: Git sees %v %v", dir, ch, err)
+			}
 		}
 		if _, err := r.g.New("../out"); err == nil {
 			t.Fatal("a repository outside the working folder was made")

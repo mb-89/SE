@@ -915,8 +915,11 @@ func (r *Real) New(dir string) (sio.VersionControl, error) {
 	if _, err := r.git("", "init", "-q", "-b", branch, dir); err != nil {
 		return nil, err
 	}
-	return &Real{Dir: filepath.Join(r.Dir, filepath.FromSlash(dir)), Env: r.Env}, nil
+	return r.on(filepath.Join(r.Dir, filepath.FromSlash(dir))), nil
 }
+
+// on is the port of the working tree dir, with the settings of r: what git said, and its programs, are of one tree and stay behind.
+func (r *Real) on(dir string) *Real { return &Real{Dir: dir, Env: r.Env, Local: r.Local} }
 
 // Init: see sio.VersionControl.
 func (r *Real) Init(branch string) error {
@@ -1127,7 +1130,7 @@ func (r *Real) treeOn(branch string) (*Real, error) {
 		ls := lines(tree)
 		if len(ls) > 0 && slices.Contains(ls, "branch refs/heads/"+branch) &&
 			!slices.ContainsFunc(ls, func(l string) bool { return strings.HasPrefix(l, "prunable") }) {
-			return &Real{Dir: filepath.FromSlash(strings.TrimPrefix(ls[0], "worktree ")), Env: r.Env}, nil
+			return r.on(filepath.FromSlash(strings.TrimPrefix(ls[0], "worktree "))), nil
 		}
 	}
 	return nil, nil

@@ -284,7 +284,7 @@ func TestTheWriterFollowsAChange(t *testing.T) {
 }
 
 // A write of items/changed that names no file of a step asks version control nothing. The log is read once for each head
-// commit.
+// commit. A minute in which nothing changed asks for the head, and works out nothing.
 func TestOnlyAFileOfAStepDerivesAgain(t *testing.T) {
 	r := newRig(t)
 	r.all()
@@ -300,6 +300,12 @@ func TestOnlyAFileOfAStepDerivesAgain(t *testing.T) {
 	x.changed("3.1.md")
 	if want := []string{"head", "changed"}; !slices.Equal(x.vcOps, want) {
 		t.Errorf("a file of a step asked %v; want %v: one comparison for the three checkpoints", x.vcOps, want)
+	}
+	x.vcOps = nil
+	x.minute()
+	x.minute()
+	if want := []string{"head", "head"}; !slices.Equal(x.vcOps, want) {
+		t.Errorf("two quiet minutes asked %v; want %v", x.vcOps, want)
 	}
 }
 

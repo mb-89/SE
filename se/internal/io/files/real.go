@@ -103,7 +103,7 @@ func (r Real) full(q string, a area) string {
 	return filepath.FromSlash(q)
 }
 
-// In is the module of the folder dir of the repository, with the same rules.
+// In is the module of the folder dir of the repository. All but the folder is as in r.
 func (r Real) In(dir string) (sio.Files, error) {
 	q, a, err := r.rules().where(dir)
 	if err == nil && (a != repo || q == ".") {
@@ -112,9 +112,8 @@ func (r Real) In(dir string) (sio.Files, error) {
 	if err != nil {
 		return nil, err
 	}
-	in := Real{Root: r.full(q, a), Rules: r.Rules, Clock: r.Clock}
-	in.Repo = ""
-	return in, nil
+	r.Root, r.Repo = r.full(q, a), ""
+	return r, nil
 }
 
 func (r Real) Rel(p string) (string, error) { return r.rules().rel(p) }
