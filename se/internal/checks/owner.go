@@ -400,7 +400,7 @@ func restsOn(p string) bool {
 
 // reads says whether a rule or the trace reads p.
 func (o *Owner) reads(p string) bool {
-	return !items.Planted(p) && (hasNodes(p) || slices.ContainsFunc(fileRules(o.formats), func(r rule) bool { return r.reads(p) }))
+	return !items.Planted(p) && (hasNodes(p) || slices.ContainsFunc(fileRules(o.formats()), func(r rule) bool { return r.reads(p) }))
 }
 
 // pull asks what changed since the last time, and notes the files that are due for it. The caller holds o.mu.
