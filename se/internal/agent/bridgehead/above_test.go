@@ -155,6 +155,7 @@ func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
 		{"/w/bee", "ls; FOO=1 se next | cat; se note x", "bee", "ls; FOO=1 se --chat s-1 --in bee next | cat; se --chat s-1 --in bee note x"},
 		{"/w/bee", "cd ant && se next", "ant", "cd ant && se --chat s-1 next"}, {"/w/cat", "se next", "", ""},
 		{"/w/bee", "cd $X && se next", "ant bee", "cd $X && se --chat s-1 next"},
+		{"", "$(which se) push", "ant bee", ""}, {"/w/bee", "$SE note x", "ant bee", ""}, // it can be se, so each project judges
 		{"", "sh -c 'se check ant/a.md'", "ant", ""}, {"/w/bee", "sh -c 'se next'", "", ""}, // no option can be put there, so se asks
 	} {
 		b, last, hubs := three(t)

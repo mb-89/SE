@@ -229,8 +229,10 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if x.Hub != nil { // the hub of HUB1.2: the elements open their ports on it; it closes when the command ends
 		defer x.Hub.Close()
 	}
-	if len(args) > 1 && args[0] == "--chat" { // the agent's chat, as the door gives it (CR-13 #815)
-		x.Env, args = harness.WithChat(x.Env, args[1]), args[2:]
+	for i := 0; i+1 < len(args) && (args[i] == "--chat" || args[i] == cli.InOption); i += 2 {
+		if args[i] == "--chat" { // the agent's chat, as the door gives it (CR-13 #815)
+			x.Env = harness.WithChat(x.Env, args[i+1])
+		}
 	}
 	in, args := cli.Options(args)
 	cmd := strings.Join(args, " ")

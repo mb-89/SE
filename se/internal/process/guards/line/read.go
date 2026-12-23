@@ -337,6 +337,9 @@ func (rd *Reading) one(c shell.Simple, k shell.Kind, vars map[string]string, h s
 	if own {
 		rd.git(args, vars)
 	}
+	if len(args) > 0 && strings.Contains(args[0], unknown) { // it can be se: each project below judges it, and no option goes in
+		rd.call(Call{Words: args[1:], Astray: true})
+	}
 	if len(args) > 0 && shell.Program(args[0]) == "se" {
 		end := 0
 		if n := len(c.Words) - len(args); depth == 0 && !split && n >= 0 {

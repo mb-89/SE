@@ -177,3 +177,19 @@ func TestOneProjectBelowIsNoQuestion(t *testing.T) {
 		t.Errorf("se next: %q", errs)
 	}
 }
+
+// The options before the command stand in any order: the chat of the agent is not lost behind the project.
+func TestTheChatBehindTheProjectIsKept(t *testing.T) {
+	said := func(options ...string) string {
+		x, _, _ := aboveWorld(t)
+		_, out, errs := run(x, "", append(options, "config", "set", "guard.git.force-push", "off", "--project", "--reason", "x")...)
+		return out + errs
+	}
+	want := said("--chat", "c1", "--in", "bee")
+	if want == said("--in", "bee") {
+		t.Fatalf("the answer does not tell a chat from a person: %q", want)
+	}
+	if got := said("--in", "bee", "--chat", "c1"); got != want {
+		t.Errorf("the chat behind the project: %q; want %q", got, want)
+	}
+}
