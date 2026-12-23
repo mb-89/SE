@@ -299,6 +299,8 @@ const (
 	IssuerefsDefers known = "chk-021"
 	// ItemsAsk: A part of SE asked for documents of the project in a form that does not work.
 	ItemsAsk known = "itm-016"
+	// ItemsChanged: Somebody else wrote this document at the same moment, so SE changed nothing in it.
+	ItemsChanged known = "itm-026"
 	// ItemsFacet: Each facet of a requirement has its own letter, a name and a text, so that a card or a test can name it, such as F31.a. A requirement of one sentence has one facet with no letter.
 	ItemsFacet known = "itm-025"
 	// ItemsFieldMissing: Every item has the fields that its template requires.
@@ -495,11 +497,11 @@ const (
 	PagesChoice known = "pag-002"
 	// PagesCopies: SE cannot take the copy of a page that you gave back.
 	PagesCopies known = "pag-003"
-	// PagesFormAnswer: An answer of a returned form is missing, or the template does not allow it. SE took the other answers and left this one out.
+	// PagesFormAnswer: An answer of a returned form is missing, or the template does not allow it. SE left it out, and the value from before stays.
 	PagesFormAnswer known = "pag-012"
-	// PagesFormChanged: The document or item changed since the form went out, so SE wrote none of the answers.
+	// PagesFormChanged: Somebody else changed the document or item since the form went out, so SE wrote none of the answers.
 	PagesFormChanged known = "pag-009"
-	// PagesFormFile: The form is for something new, and nobody named the file that it goes into.
+	// PagesFormFile: SE does not know the file for the answers. Nobody named one for something new, or the named one holds something else.
 	PagesFormFile known = "pag-010"
 	// PagesFormGone: The document or item of the form is not there.
 	PagesFormGone known = "pag-011"
@@ -1257,6 +1259,7 @@ func Errors() []Entry {
 		{ID: ItemsFilter, Name: "items.filter", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: ItemsStarting, Name: "items.starting", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ItemsIndex, Name: "items.index", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: ItemsChanged, Name: "items.changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesOp, Name: "notes.op", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesNoContent, Name: "notes.no-content", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesTaken, Name: "notes.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1301,7 +1304,7 @@ func Errors() []Entry {
 		{ID: PagesFormChanged, Name: "pages.form.changed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesFormFile, Name: "pages.form.file", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesFormGone, Name: "pages.form.gone", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "SE took every other answer, and this one stays as it was"},
+		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "the value from before stays, and the first line says how many answers SE took"},
 		{ID: PagesFormOther, Name: "pages.form.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesFormTwice, Name: "pages.form.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

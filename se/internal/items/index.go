@@ -384,11 +384,19 @@ func markdownOf(ps []string) map[string]bool {
 	return out
 }
 
+// hashOf gives the hash of the bytes of a file, and "" for no file.
+func hashOf(b []byte) string {
+	if b == nil {
+		return ""
+	}
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
 // parse reads the bytes of the Markdown file at p into an entry. Bad front matter gives an entry with its
 // problem, so that a check can report it (IT1.5).
 func parse(p string, data []byte) Entry {
-	h := sha256.Sum256(data)
-	e := Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md"), Hash: hex.EncodeToString(h[:])}
+	e := Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md"), Hash: hashOf(data)}
 	head, body, ok := fenced(string(data))
 	e.Body = body
 	e.BodyLine = 1

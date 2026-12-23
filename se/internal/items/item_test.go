@@ -243,7 +243,10 @@ func TestContractItemsPutRefusesNonOwner(t *testing.T) {
 		{"learn out by dots", "learn", put(map[string]any{}, "path", "docs/findings/../requirements/F12.md")},
 		{"learn absolute", "learn", put(map[string]any{}, "path", "/r/docs/findings/a.md")},
 		{"not Markdown", "learn", put(map[string]any{}, "path", "docs/findings/a.txt")},
-		{"pages with a body", "pages", put(map[string]any{"F12": "yes"}, "path", "docs/review/gate-6.md", "body", "x")},
+		{"pages with a body", "pages", put(map[string]any{"F12": "yes"}, "path", "docs/review/gate-6.md", "body", "x", "was", "")},
+		{"pages without what it read", "pages", put(map[string]any{"F12": "yes"}, "path", "docs/review/gate-6.md")},
+		{"a file that is not there now", "learn", put(map[string]any{}, "path", "docs/findings/a.md", "was", "b1")},
+		{"a file that is there now", "pages", put(map[string]any{}, "path", "docs/requirements/F12.md", "was", "")},
 		{"no fields", "learn", &msg.Request{Kind: "items/put", Args: map[string]any{"path": "docs/findings/a.md",
 			"template": "t"}, Actor: "worker"}},
 		{"an unknown arg", "learn", put(map[string]any{}, "path", "docs/findings/a.md", "owner", "process")},
@@ -297,6 +300,8 @@ func TestContractItemsPutTemplateFinding(t *testing.T) {
 	s := newServer(t, map[string]string{p: "---\nid: gate-6\ntemplate: review\n---\nThe review of gate 6.\n"},
 		reviewTemplates(t))
 	ask := contract(t, "items/put", "errors", "an answer the template does not allow")
+	hash := func() string { h, _ := s.x.Hash(p); return h }
+	ask.Args["was"] = hash()
 	it := answered(t)(s.hub.AskAs("pages", "items/put", ask))
 	if it.Path != p || it.Fields["F12"] != "maybe" {
 		t.Errorf("the item: %+v", it)
@@ -314,7 +319,7 @@ func TestContractItemsPutTemplateFinding(t *testing.T) {
 	s.noCalls()
 
 	// A later allowed answer clears the finding.
-	ask.Args["fields"] = map[string]any{"F12": "yes"}
+	ask.Args["fields"], ask.Args["was"] = map[string]any{"F12": "yes"}, hash()
 	answered(t)(s.hub.AskAs("pages", "items/put", ask))
 	if v := s.hub.Read("findings/items"); !v.Provided || len(v.Messages) != 0 {
 		t.Errorf("findings/items after an allowed answer: %+v", v.Messages)
@@ -328,7 +333,7 @@ func TestItemsPutMerges(t *testing.T) {
 		nil)
 	before, _ := s.x.Hash(p)
 	ask := &msg.Request{Kind: "items/put", Args: map[string]any{"path": p, "template": "review",
-		"fields": map[string]any{"F12": "yes", "F13": "no"}}, Actor: "person", Proof: "page button"}
+		"fields": map[string]any{"F12": "yes", "F13": "no"}, "was": before}, Actor: "person", Proof: "page button"}
 	it := answered(t)(s.hub.AskAs("pages", "items/put", ask))
 	want := "---\nid: gate-6\n# the answers\nF12: \"yes\"\ntemplate: review\nF13: \"no\"\n---\nBody.\n"
 	if f := s.file(p); f != want {
@@ -371,7 +376,7 @@ func TestItemsPutSourceIsTheStamp(t *testing.T) {
 func TestAPageMakesANewItem(t *testing.T) {
 	s := newServer(t, nil, nil)
 	ask := func(p string) *msg.Request {
-		return &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": p, "template": "requirement", "fields": map[string]any{"id": "F9"}}}
+		return &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": p, "template": "requirement", "fields": map[string]any{"id": "F9"}, "was": ""}}
 	}
 	if it := answered(t)(s.hub.AskAs("pages", PutName, ask("docs/req/f9.md"))); it.Fields["id"] != "F9" {
 		t.Errorf("the new item: %+v", it)
@@ -384,12 +389,14 @@ func TestAPageMakesANewItem(t *testing.T) {
 // PG2.2: an answer that the person cleared goes out of the item; the null of another caller stays a value.
 func TestAClearedAnswerGoesOut(t *testing.T) {
 	s := newServer(t, map[string]string{"docs/req/f9.md": "---\nid: F9\nrationale: why\ntitle: T\n---\nBody.\n"}, nil)
-	ask := &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": "docs/req/f9.md", "template": "requirement", "fields": map[string]any{"rationale": nil}}}
+	was, _ := s.x.Hash("docs/req/f9.md")
+	ask := &msg.Request{Kind: PutName, Actor: "person", Args: map[string]any{"path": "docs/req/f9.md", "template": "requirement", "fields": map[string]any{"rationale": nil}, "was": was}}
 	it := answered(t)(s.hub.AskAs("pages", PutName, ask))
 	if _, there := it.Fields["rationale"]; there || it.Fields["title"] != "T" || it.Body != "Body.\n" {
 		t.Errorf("%+v", it)
 	}
 	ask.Source = ""
+	delete(ask.Args, "was")
 	it = answered(t)(s.hub.AskAs("process", PutName, ask))
 	if _, there := it.Fields["rationale"]; !there {
 		t.Errorf("a null of process: %+v", it)

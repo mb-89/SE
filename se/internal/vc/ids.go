@@ -455,7 +455,7 @@ func frontKeys(b []byte) iter.Seq2[string, string] {
 		}
 		s, _, _ = strings.Cut(s, "\n---")
 		s = strings.ReplaceAll(s, "\r", "") // the line breaks of Windows
-		own := false // in se:
+		own := false                        // in se:
 		for _, l := range strings.Split(s, "\n") {
 			if !strings.HasPrefix(l, " ") {
 				own = strings.TrimRight(l, " ") == "se:"
