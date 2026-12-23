@@ -202,7 +202,7 @@ func TestEveryTestRunsTheTestCommand(t *testing.T) {
 		if runs != c.runs || red != (c.exit != 0) || !strings.Contains(a.Result, c.tells) {
 			t.Errorf("%q with exit %d: %d runs, %+v", c.command, c.exit, runs, a)
 		}
-		if ran, no, err := RunCommand(x, c.command); c.command != "" && c.exit == 0 && (ran || no != nil || err != nil) {
+		if ran, _, no, err := RunCommand(x, c.command); c.command != "" && c.exit == 0 && (ran || no != nil || err != nil) {
 			t.Errorf("%q: the push runs it again: %v %v %v", c.command, ran, no, err)
 		}
 	}
@@ -220,9 +220,7 @@ func TestAKeptFailStays(t *testing.T) {
 			write("README.md", page)
 		}
 		x.Clock.(*clock.Fake).Advance(time.Minute)
-		if err := AllPass(x); err != nil {
-			t.Fatal(err)
-		}
+		commandPasses(t, x)
 		if got := reqStates(t, x); got != "R1 test failed, R2 fine" {
 			t.Errorf("with the page %q: %s", page, got)
 		}
@@ -232,10 +230,143 @@ func TestAKeptFailStays(t *testing.T) {
 		t.Errorf("the code changed: %s", got)
 	}
 	x.Clock.(*clock.Fake).Advance(time.Minute)
-	if err := AllPass(x); err != nil {
-		t.Fatal(err)
-	}
+	commandPasses(t, x)
 	if got := reqStates(t, x); got != "R1 fine, R2 fine" {
 		t.Errorf("the command passed on the new code: %s", got)
+	}
+}
+
+// commandPasses says to SE that the test command of the project passed on the code as it is.
+func commandPasses(t *testing.T, x sio.IO) {
+	t.Helper()
+	code, err := Code(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if no, err := AllPass(x, code); no != nil || err != nil {
+		t.Fatal(no, err)
+	}
+}
+
+// A test that se test saw skip itself on this code did not run, whatever the test command of the project says after it.
+// serves: F31.b
+func TestASkippedTestIsNotPassedByTheCommand(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	x.Calls = sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}
+	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n"))
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n"))
+	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if args[0] == "list" {
+			return sio.Result{Stdout: goList}
+		}
+		return sio.Result{Stdout: `{"Action":"output","Package":"m/a","Test":"TestA","Output":"    a_test.go:5: needs the pump\n"}
+{"Action":"skip","Package":"m/a","Test":"TestA"}
+{"Action":"pass","Package":"m/a"}
+{"Action":"pass","Package":"m/b","Test":"TestB"}
+{"Action":"pass","Package":"m/b"}
+`}
+	})
+	Test(x, []string{"--all"}, nil)
+	for _, page := range []string{"", "a page\n"} { // a page is no code, and another tree
+		if page != "" {
+			_ = tree.Seed("README.md", []byte(page))
+		}
+		x.Clock.(*clock.Fake).Advance(time.Minute)
+		commandPasses(t, x)
+		if got := reqStates(t, x); got != "R1 not run, R2 fine" {
+			t.Errorf("the command passed after a skip, with the page %q: %s", page, got)
+		}
+	}
+}
+
+// Where the person edits the code while the tests run, nobody knows which code passed: SE keeps no pass, says so, and a push runs
+// the command again.
+// serves: F31.b
+func TestAnEditDuringTheTestsKeepsNoPass(t *testing.T) {
+	x, write, _ := feeWorld(t)
+	write("se.yaml", "components: {se: {config: {checks: {tests.command: \"make check\"}}}}\n")
+	edit := true
+	p := programs.NewFake()
+	p.Missing("pytest")
+	p.TeachProgram("sh", func([]string, string) sio.Result {
+		if edit {
+			write("fee.py", "def fee(h): return 99\n")
+		}
+		return sio.Result{Stdout: "done\n"}
+	})
+	x.Programs = p
+	a := Test(x, []string{"--all"}, nil)
+	if !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "changed while the project's tests ran") }) {
+		t.Errorf("no word of the edit: %+v", a)
+	}
+	if got := reqStates(t, x); got != "R1 not run, R2 not run" {
+		t.Errorf("after an edit during the command: %s", got)
+	}
+	edit = false
+	if ran, _, no, err := RunCommand(x, "make check"); !ran || no != nil || err != nil {
+		t.Errorf("the next run: %v %v %v; want the command to run again", ran, no, err)
+	}
+
+	x, write, _ = feeWorld(t) // the same with a runner of SE
+	p = programs.NewFake()
+	p.TeachProgram("pytest", func([]string, string) sio.Result {
+		write("fee.py", "def fee(h): return 99\n")
+		return sio.Result{Stdout: feeRun}
+	})
+	x.Programs = p
+	Test(x, []string{"--all"}, nil)
+	if got := reqStates(t, x); got != "R1 not run, R2 not run" {
+		t.Errorf("after an edit during pytest: %s", got)
+	}
+}
+
+// In a project whose tests SE cannot run, se test --all counts the pass of the project's test command, at once and in its answer.
+// serves: F31.b
+func TestTheCommandStandsForAMissingRunner(t *testing.T) {
+	x, write, _ := feeWorld(t)
+	write("se.yaml", "components: {se: {config: {checks: {tests.command: \"make check\"}}}}\n")
+	p, exit := programs.NewFake(), 1
+	p.Missing("pytest")
+	p.TeachProgram("sh", func([]string, string) sio.Result { return sio.Result{Exit: exit, Stdout: "done\n"} })
+	x.Programs = p
+	Test(x, []string{"--all"}, nil)
+	if got := reqStates(t, x); got != "R1 not run, R2 not run" {
+		t.Errorf("the command failed: %s", got)
+	}
+	exit = 0
+	x.Clock.(*clock.Fake).Advance(time.Minute)
+	a := Test(x, []string{"--all"}, nil)
+	if got := reqStates(t, x); got != "R1 fine, R2 fine" || !strings.Contains(a.Result, "requirements fine: 2 requirements") {
+		t.Errorf("the command passed: %s\n%s", got, a.Result)
+	}
+}
+
+// counted counts the reads of each file.
+type counted struct {
+	sio.Files
+	reads map[string]int
+}
+
+func (c counted) Read(p string) ([]byte, error) {
+	c.reads[p]++
+	return c.Files.Read(p)
+}
+
+// A slow disk pays for each read: to keep the pass of the command, SE reads a file of the code once for its hash and once for the
+// tests in it.
+func TestAPassReadsTheCodeOnce(t *testing.T) {
+	x, _, _ := feeWorld(t)
+	code, err := Code(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := counted{x.Files, map[string]int{}}
+	x.Files = c
+	if _, err := AllPass(x, code); err != nil {
+		t.Fatal(err)
+	}
+	if n := c.reads["fee.py"]; n > 2 {
+		t.Errorf("fee.py was read %d times; want 2 at most", n)
 	}
 }

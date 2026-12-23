@@ -118,7 +118,7 @@ func failing(x sio.IO, g state.Step, model []state.Step, r state.Review) (cause,
 		if err != nil || want != "pass" || command == "" {
 			continue
 		}
-		if _, no, err := testsel.RunCommand(x, command); err != nil {
+		if _, _, no, err := testsel.RunCommand(x, command); err != nil {
 			return "the tests did not run (" + err.Error() + ")", "se test"
 		} else if no != nil {
 			return no.Cause, no.Remedy
