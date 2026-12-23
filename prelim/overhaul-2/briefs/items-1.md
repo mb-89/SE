@@ -4,7 +4,7 @@ Read first: `play.md` in this folder's parent. It has the rules for each entry. 
 
 - **Repository:** mb-89/SE. **Start at:** `cc12e4c1d`. Name the commit in your last commit.
 - **Your folders:** `se/internal/items`, `se/internal/lsp`. Outside them change only what must follow a change of yours, such as the call of a function.
-- **Your branch:** `provisional/ovh-items-1-<your letter>`. **Wave:** 1. **Time:** one hour.
+- **Your branch:** `provisional/ovh-items-1-<your letter>`. **Wave:** 1. **Time:** two hours.
 
 | Number | At the start | Goal |
 |---|---|---|

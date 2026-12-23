@@ -184,7 +184,9 @@ def old_tests(a, b, name):
                 break
     r = subprocess.run(['se', 'test', *folders], cwd=d, capture_output=True, text=True)
     said = r.stdout + r.stderr
-    red = re.findall(r'(?m)^(\S+::\S+): fail\n?\s*(.*)', said)
+    broken = sorted(set(re.findall(r'(?m)^\s*FAIL\s+(\S+) \[build failed\]', said)))
+    red = [(n, w) for n, w in re.findall(r'(?m)^(\S+::\S+): fail(?:\n[ \t]+(.*))?', said) if not any(n.startswith(x + '/') and '/' not in n[len(x) + 1:].split('::')[0] for x in broken)]
+    away += [(x, 'the old tests of this folder do not build with the program of the entry: read them all') for x in broken]
     print(f'{len(mine)} files of old tests in {len(folders)} folders; exit {r.returncode}')
     print(f'\nred with the program of the entry ({len(red)}): each is a loss')
     print('\n'.join(f'  {n}: {w[:160]}' for n, w in red) or '  none')

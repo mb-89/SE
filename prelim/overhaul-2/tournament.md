@@ -1,7 +1,7 @@
 # The tournament: how the contests run in two days
 
 **In one line:** the contests are cut into 21 groups of folders, 14 entries play at once, and the next group starts while the last one is
-judged. It takes about 18 hours. `briefs/start.md` has each start as one line to press. Nothing starts before the main session says so.
+judged. It takes about 24 hours. `briefs/start.md` has each start as one line to press. Nothing starts before the main session says so.
 
 Why not one contest after the other: that takes five days, and the time for it ends in two. Tokens have no limit, time has.
 
@@ -11,13 +11,17 @@ Why not one contest after the other: that takes five days, and the time for it e
 |---|---|---|---|
 | 0. Start | One commit, the briefs written anew, the judge tries the faults | the judge | 1 to 2 h |
 | 1. The sweep | What is unfinished: 19 lines, one worker each, no contest. It finishes work, so it may start before all else | as many as are free | 1.5 h with joining |
-| 2. The waves | 5 waves. Stage 1 of a group: code and reach. Stage 2, on its winner: not pure and tests | 13 in stage 1, and up to 10 in stage 2 | 2 h 15 for each wave |
+| 2. The waves | 5 waves. Stage 1 of a group: code and reach. Stage 2, on its winner: not pure and tests | 13 in stage 1, and up to 10 in stage 2 | 3 h 15 for each wave, second rounds beside the next |
 | 3. The tests that belong to no group | `cases` and `suite` | 4 | 1.5 h |
 | 4. The end | One full run on both systems, all numbers again, the report | the keeper, the judge | 2 h |
 | Beside it from the start | Time of the check (2 entries), size (1), the look (4) | 7 | to the end of the first day |
 
 - **Waves:** the groups in one wave import each other as little as possible. `start.py` works them out.
-- **A hot group has 3 entries, a small one 2:** 3 from 6,000 lines of code on.
+- **A hot group has 3 entries and two hours, a small one 2 entries and one hour.** Hot is from 6,000 lines of code on.
+- **A second round** on the winner, where the first one brought less than a third. After wave 1 we look whether that pays: in the rehearsal
+  one hour brought 15 %, with half of the time spent on waiting for tests.
+- **Each session needs the fast se** before it starts: a build with 021782f36. With 7.3.0 one small test took 8 minutes here, and with the
+  fast one 17 seconds.
 - **How many at once: 14 is safe.** So many sessions worked side by side today, with one keeper. Up to 24 is my guess, when stage 2 of one
   wave meets stage 1 of the next. The entries are not the limit. The judge and the keeper are: each full run takes 11 to 18 minutes.
   Start stage 2 only when fewer than 5 entries wait for the judge.

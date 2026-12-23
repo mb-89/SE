@@ -1,6 +1,6 @@
 # How to play: the rules for one entry
 
-**In one line:** make your part of the program much smaller in one hour, lose nothing that the owner uses without saying so, and hand in a
+**In one line:** make your part of the program much smaller in the time of your brief, lose nothing that the owner uses without saying so, and hand in a
 branch. You compete with others that you never see.
 
 All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-2` of mb-89/SE, not in your checkout: read them with
@@ -33,6 +33,7 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
   why, a call by a text that hides an import, a function that only looks used, a test that is switched off.
 - **Old faults come back.** The judge puts old faults into your branch. A test that finds one today must find it in yours. You are not
   told which. A fault in something that you cut and named does not count.
+- **Add no start of a program and no read of a file** to a prompt, a call of a tool, a commit or the start of a session: that is refused.
 - **An answer that is kept** needs a check that it follows each of its inputs.
 - **Outside your folders** change only what must follow. What must go there because of your cut costs you nothing.
 
@@ -45,9 +46,9 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
 
 You get one review. Repair what it names and show the proof for each point, or say why not. There is no second one.
 
-**When two tries in a row bring less than 1 %,** do not stop: take the way of another letter for the rest of the hour. In the rehearsal the first
+**When two tries in a row bring less than 1 %,** do not stop: take the way of another letter for the rest of the time. In the rehearsal the first
 entry stopped after 26 minutes with 15 % less. Half needs more than cutting what is loose: it needs one way where there are three.
-**When the hour is over,** hand in what is green. Ask nobody and wait for
+**When the time is over,** hand in what is green. Ask nobody and wait for
 nothing. If a guard refuses something, do not go around it: leave it out and say so.
 
 ## The sweep

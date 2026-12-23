@@ -10,11 +10,13 @@ them into small groups that overlap, so that all fits into two days. A last one 
 3. **One measure.** `debt.py` and `times.py` measure every entry, on the same machine. A number that an entry measured itself does
    not count.
 4. **One judge that took no part.** It wrote no entry and gave no advice. It is the same for all contests of an overhaul.
-5. **The referee's rule.** An entry counts only when all three hold:
+5. **The referee's rule.** An entry counts only when all four hold:
    - Nothing that the owner uses is lost without being named.
    - Every test that stays is green, and each fault that was found before the start is still found.
    - No other measure of the list is more than 3 % worse than at the start of this contest, nor worse than at the start of
      the overhaul. So nothing wins by moving debt from one measure to another.
+   - It adds no start of a program and no read of a file to a prompt, a call of a tool, a commit or the start of a session. On the owner's
+     work machines each of them costs about a hundred times as much as here. An entry that adds one is refused.
 6. **Every cut has a line:** what goes, its lines, the time of its tests, who loses what, and how it comes back.
 7. **No trick counts.** `debt.md` names the known ones for each measure. The judge reads 20 changes of each entry, takes tricks out
    of the number, and names new ones for the list.

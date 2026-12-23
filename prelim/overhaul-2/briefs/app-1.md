@@ -4,7 +4,7 @@ Read first: `play.md` in this folder's parent. It has the rules for each entry. 
 
 - **Repository:** mb-89/SE. **Start at:** the head of `provisional/ovh-joined` when you begin. The numbers below are of cc12e4c1d. Name the commit in your last commit.
 - **Your folders:** `se/internal/app`, `se/internal/cli`, `se/internal/api`, `se/internal/install`, `se/internal/runme`, `se/internal/tools`, `se/cmd/se`, `se/cmd/runme`, `se/cmd/se-hook`, `se/modules.go`. Outside them change only what must follow a change of yours, such as the call of a function.
-- **Your branch:** `provisional/ovh-app-1-<your letter>`. **Wave:** 2. **Time:** one hour.
+- **Your branch:** `provisional/ovh-app-1-<your letter>`. **Wave:** 2. **Time:** two hours.
 
 | Number | At the start | Goal |
 |---|---|---|

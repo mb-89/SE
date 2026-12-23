@@ -4,7 +4,7 @@ Read first: `play.md` in this folder's parent. It has the rules for each entry. 
 
 - **Repository:** mb-89/SE. **Start at:** the head of `provisional/ovh-joined` when you begin. The numbers below are of cc12e4c1d. Name the commit in your last commit.
 - **Your folders:** `se/internal/work`, `se/internal/vc`. Outside them change only what must follow a change of yours, such as the call of a function.
-- **Your branch:** `provisional/ovh-work-1-<your letter>`. **Wave:** 3. **Time:** one hour.
+- **Your branch:** `provisional/ovh-work-1-<your letter>`. **Wave:** 3. **Time:** two hours.
 
 | Number | At the start | Goal |
 |---|---|---|

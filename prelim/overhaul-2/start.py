@@ -74,7 +74,7 @@ Read first: `play.md` in this folder's parent. It has the rules for each entry. 
 
 - **Repository:** mb-89/{g['repo']}. **Start at:** {start}. Name the commit in your last commit.
 - **Your folders:** {where}. Outside them change only what must follow a change of yours, such as the call of a function.
-- **Your branch:** `provisional/ovh-{n}-{stage}-<your letter>`. **Wave:** {wave}. **Time:** one hour.
+- **Your branch:** `provisional/ovh-{n}-{stage}-<your letter>`. **Wave:** {wave}. **Time:** {'two hours' if len(letters(r, stage)) == 3 else 'one hour'}.
 
 | Number | At the start | Goal |
 |---|---|---|

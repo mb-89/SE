@@ -55,7 +55,7 @@ New way to check it: "Test: a sample project gives each measure and its change. 
 >
 > **An entry counts only when:** nothing that the person uses is lost without being named; every test that stays is green, and
 > each fault that the tests found before is still found; no other measure is more than 3 % worse than before this contest, nor worse
-> than before the overhaul.
+> than before the overhaul; and it adds no start of a program and no read of a file to a prompt, a tool call, a commit or a session start.
 >
 > **The judge puts faults in** before the start: real ones, by taking old repairs back, and made ones up to 60. Each entry gets the same
 > set and is not told. An entry that misses one that is found today cannot win. A kept answer is fair only with a check that it
