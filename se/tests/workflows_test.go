@@ -95,6 +95,9 @@ func hasTest(dir, system string, name *regexp.Regexp) bool {
 	return false
 }
 
+// fromCode is the program that gives a step the names of its tests from the code: such a name has its test.
+const fromCode = "./internal/testkit/real/named/cmd"
+
 // Each go test -run in the workflows of this repository runs a test.
 func TestEachRunOfTheWorkflowsHasItsTest(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join(root, ".github", "workflows", "*.y*ml"))
@@ -111,13 +114,13 @@ func TestEachRunOfTheWorkflowsHasItsTest(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", p, err)
 		}
-		all += seen
+		all += seen + strings.Count(string(b), fromCode)
 		for _, e := range empty {
 			t.Errorf("%s: this step runs no test, and is green: %s; name the test that took its place", filepath.Base(p), e)
 		}
 	}
 	if all == 0 {
-		t.Error("no go test -run found in the workflows: this rule checks nothing")
+		t.Error("no go test -run and no " + fromCode + " found in the workflows: this rule checks nothing")
 	}
 }
 

@@ -44,6 +44,7 @@ func shellSmoke() map[string][]string {
 		"pre-push":                  {},
 		"push":                      {},
 		"raid":                      {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},
+		"requirements":              {"kind: functional"},
 		"retro":                     {},
 		"release":                   {},
 		"showcase":                  {},
