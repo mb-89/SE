@@ -756,15 +756,15 @@
   "Why": ""
  },
  {
-  "Key": "rule.chk-112.level",
-  "Value": "info",
+  "Key": "rule.chk-113.level",
+  "Value": "warning",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "rule.chk-113.level",
-  "Value": "warning",
+  "Key": "rule.chk-114.level",
+  "Value": "info",
   "Source": "default",
   "By": "se",
   "Why": ""

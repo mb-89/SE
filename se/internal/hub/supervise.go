@@ -212,10 +212,6 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 		conn.Close()
 		return nil, err
 	}
-	if err := conn.Flush(); err != nil { // the server knows it before the module starts: a hello that nobody hears comes only once
-		conn.Close()
-		return nil, err
-	}
 	m.conn = conn
 	s.mods[key] = m
 	s.start(m)

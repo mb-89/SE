@@ -796,7 +796,7 @@ errors:
     remedy: add the link to what serves it, or drop the requirement, or put it into the backlog
     level: warning
     expects: each requirement is served by a design, by code or by a test
-  - id: chk-112
+  - id: chk-114
     name: test.budget
     description: A test that counts the cost of an operation passes also when the operation runs over its budget. The note names the test, what it counted and the budget. A budget advises, and it stops no push and no release. The overhaul lists the open notes.
     remedy: make the operation cheaper, or change the budget of the test and say why
