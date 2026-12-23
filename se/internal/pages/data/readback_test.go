@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // returned is a snapshot that came back with two comments and a reply, saved by obs-html into its island.
@@ -21,10 +21,10 @@ const returned = `<!doctype html><html><head><meta name="se-snapshot" content="p
 // S-10 (DEC-U64): each comment of a returned snapshot, replies too, becomes one note through notes/add, marked as
 // from outside and unverified, with its author and file. A file without one comment island is refused.
 func TestReturnedCommentsBecomeNotes(t *testing.T) {
-	h := fakehub.New(t, "pages")
-	var script []fakehub.Call
+	h := hubkit.New(t, "pages")
+	var script []hubkit.Call
 	for range 3 {
-		script = append(script, fakehub.Call{Name: "notes/add", Reply: json.RawMessage(`{"answer":{"type":"answer","v":1,"text":"noted","needs_person":false}}`)})
+		script = append(script, hubkit.Call{Name: "notes/add", Reply: json.RawMessage(`{"answer":{"type":"answer","v":1,"text":"noted","needs_person":false}}`)})
 	}
 	h.Script(script...)
 	files := map[string][]byte{"review/status-x.html": []byte(returned), "review/plain.html": []byte("<html></html>")}

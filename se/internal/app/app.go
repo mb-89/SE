@@ -76,7 +76,7 @@ func here(x sio.IO, source string) map[string]cli.Here {
 			return report(x, failed(logged(x, run(args, t), source, name), "se "+name))
 		}
 	}
-	add(newName, "new", x, func(args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
+	add(newName, "new", x, func(args map[string]any, t cli.Term) cli.Answer { return newProject(x, args, t) })
 	add("push/package", "push", x, func(args map[string]any, _ cli.Term) cli.Answer {
 		bump, _ := args["bump"].(string)
 		return land.PushWork(x, schema(), bump)

@@ -73,6 +73,10 @@ parameters:
     core: true
     schema: 'string | *""'
     help: the project's name, as the status bar and se status show it; empty shows no name
+  - key: project.se
+    core: true
+    schema: 'string | *""'
+    help: the version of SE that the files of the project fit; se new writes it, when it brought the project to the SE that is here
   - key: component.release-notes
     schema: '*"on" | "off"'
     help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
@@ -421,6 +425,7 @@ ports:
   get: {port: answer request settings, name: cfg/get}
   set: {port: answer request settings, name: cfg/set}
   renew: {port: answer request answer, name: cfg/renew}
+  move: {port: call request answer, name: doc/move}
   guard: {port: call action verdict, name: guard/check}
   log: {port: call log answer, name: log/append}
 

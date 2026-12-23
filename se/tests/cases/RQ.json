@@ -318,6 +318,12 @@
     }
    },
    {
+    "file": {
+     "path": "se.yaml",
+     "text": "project:\n  name: demo\n  se: 7.1.0\ntests.quiet: 9 # ours\n"
+    }
+   },
+   {
     "commit": "step a\n\nSE-Step: a\nSE-Version: 7.1.0"
    }
   ],
@@ -337,17 +343,27 @@
       "hook_event_name": "SessionStart",
       "source": "startup"
      }
+    },
+    {
+     "cmd": "se new --yes"
     }
    ]
   },
   "want": {
    "exit": 0,
+   "stdout_contains": [
+    "it was on 7.1.0"
+   ],
    "stdout_not_contains": [
     "refused",
     "migrat",
     "a systematic engineering agent"
    ],
+   "files_not_contains": {
+    "se.yaml": "se: 7.1.0"
+   },
    "files": {
+    "se.yaml": "tests.quiet: 9 # ours",
     "{install}/apm.lock": "\"se\": \"{version}\""
    }
   },
@@ -409,6 +425,12 @@
     }
    },
    {
+    "file": {
+     "path": "se.yaml",
+     "text": "project:\n  name: demo\n  se: 99.0.0\ntests.quiet: 9 # ours\n"
+    }
+   },
+   {
     "commit": "step a\n\nSE-Step: a\nSE-Version: {version}"
    }
   ],
@@ -428,17 +450,27 @@
       "hook_event_name": "SessionStart",
       "source": "startup"
      }
+    },
+    {
+     "cmd": "se new --yes"
     }
    ]
   },
   "want": {
    "exit": 0,
+   "stdout_contains": [
+    "it was on 99.0.0"
+   ],
    "stdout_not_contains": [
     "refused",
     "migrat",
     "a systematic engineering agent"
    ],
+   "files_not_contains": {
+    "se.yaml": "se: 99.0.0"
+   },
    "files": {
+    "se.yaml": "tests.quiet: 9 # ours",
     "{install}/apm.lock": "\"se\": \"7.1.0\""
    }
   },

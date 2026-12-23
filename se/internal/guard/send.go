@@ -79,7 +79,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return at.Repo(at.Path(cmpDot(r.Dir)))
 	}
 	made := false
-	for _, r := range line.Read(a.Args[0], at.Env, func(string) (string, bool) { return "", false }, nil, nil).Ran {
+	for _, r := range line.Read(a.Args[0], at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Ran {
 		if r.Makes() {
 			made = true
 		}

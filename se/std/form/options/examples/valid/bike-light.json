@@ -1,0 +1,103 @@
+{
+  "title": "Ways to build the bike light",
+  "box": [
+    {
+      "id": "O1",
+      "function": "Know when",
+      "option": "switch",
+      "source": "today"
+    },
+    {
+      "id": "O2",
+      "function": "Know when",
+      "option": "two sensors",
+      "source": "garden lamps"
+    },
+    {
+      "id": "O3",
+      "function": "Know when",
+      "option": "always on",
+      "source": "city bikes"
+    },
+    {
+      "id": "O4",
+      "function": "Hold power",
+      "option": "coin cells",
+      "source": "today"
+    },
+    {
+      "id": "O5",
+      "function": "Hold power",
+      "option": "battery with USB",
+      "source": "headphones"
+    },
+    {
+      "id": "O6",
+      "function": "Hold power",
+      "option": "hub dynamo",
+      "source": "city bikes"
+    },
+    {
+      "id": "O7",
+      "function": "Stay on",
+      "option": "rubber strap",
+      "source": "today"
+    },
+    {
+      "id": "O8",
+      "function": "Stay on",
+      "option": "screw",
+      "source": "bike bells"
+    },
+    {
+      "id": "O9",
+      "function": "Stay on",
+      "option": "magnet",
+      "source": "phone mounts",
+      "dropped": "It falls off on rough roads (F4)."
+    }
+  ],
+  "do_not_fit": [
+    {
+      "one": "O3",
+      "other": "O4",
+      "why": "The cells are empty in days."
+    }
+  ],
+  "looked_in": [
+    "shops",
+    "patents",
+    "garden lamps"
+  ],
+  "not_in": [
+    "car lights: they have power all the time"
+  ],
+  "candidates": [
+    {
+      "name": "Today",
+      "takes": [
+        "O1",
+        "O4",
+        "O7"
+      ]
+    },
+    {
+      "name": "Sensor light",
+      "takes": [
+        "O2",
+        "O5",
+        "O7"
+      ],
+      "doubt": "A truck that drives by could wake it."
+    },
+    {
+      "name": "Dynamo light",
+      "takes": [
+        "O3",
+        "O6",
+        "O8"
+      ],
+      "doubt": "Most bikes need a new wheel."
+    }
+  ]
+}

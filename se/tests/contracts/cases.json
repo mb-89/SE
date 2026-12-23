@@ -1080,6 +1080,30 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.agent.hub/services.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent hub/services: Takes the answer of example \"se services\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.hub/services.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.agent.ids/take.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "agent ids/take: Takes the answer of example \"two requirement IDs\": the fake responder gives it; the caller does not fail",
@@ -5328,6 +5352,30 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.shell.hub/services.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell hub/services: Takes the answer of example \"se services\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.hub/services.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.shell.ids/take.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "shell ids/take: Takes the answer of example \"two requirement IDs\": the fake responder gives it; the caller does not fail",
@@ -6588,6 +6636,54 @@
   "run": {
    "args": {
     "case": "CT.hub.findings/hub.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.hub.hub/services.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "hub hub/services: Answers example \"se services\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.hub.hub/services.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.hub.hub/services.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "hub hub/services: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.hub.hub/services.2"
    },
    "call": "pending"
   },
@@ -12480,6 +12576,54 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.sedoc.doc/move.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "sedoc doc/move: Answers example \"a project whose documents fit\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.sedoc.doc/move.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.sedoc.doc/move.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "sedoc doc/move: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.sedoc.doc/move.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.sedoc.doc/patch.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "sedoc doc/patch: Answers example \"an agent fixes a mark on its base\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
@@ -13260,6 +13404,30 @@
   "run": {
    "args": {
     "case": "CT.settings.cfg/set.16"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.settings.doc/move.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "settings doc/move: Takes the answer of example \"a project whose documents fit\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.settings.doc/move.1"
    },
    "call": "pending"
   },

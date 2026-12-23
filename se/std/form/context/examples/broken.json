@@ -1,0 +1,11 @@
+[
+  {"fault": "a flow from a stranger",
+   "patch": [{"op": "add", "path": "/flows/-", "value": {"outside": "Moon", "way": "in", "what": "brightness"}}],
+   "errors": [{"path": "/flows/6/outside", "rule": "doc-101", "says": "Rider"}]},
+  {"fault": "a name with no flow",
+   "patch": [{"op": "remove", "path": "/flows/2"}],
+   "errors": [{"path": "/flows", "rule": "doc-120", "says": "flows to or from"}]},
+  {"fault": "one name twice",
+   "patch": [{"op": "replace", "path": "/outside/3/name", "value": "Bike"}, {"op": "remove", "path": "/flows/0"}],
+   "errors": [{"path": "/outside", "rule": "doc-120", "says": "once"}]}
+]

@@ -13,8 +13,8 @@ import (
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
 	"se/internal/testkit/golden"
+	"se/internal/testkit/hubkit"
 )
 
 // dump gives the wiring as text lines: each port with its direction, types, relies and names; each name with its
@@ -60,7 +60,7 @@ func followers(line string) string {
 // T9 of MOD1.2: the plan of the built-in modules with an empty se.yaml is the wiring of wiring.yaml before the
 // move (testdata/wiring.golden.json, first written from it before it went).
 func TestBuiltinPlanEqualsWiring(t *testing.T) {
-	got := dump(fakehub.Contracts(t).Plan())
+	got := dump(hubkit.Contracts(t).Plan())
 	if golden.Renew() {
 		b, _ := json.MarshalIndent(got, "", "  ")
 		if err := os.WriteFile("testdata/wiring.golden.json", append(b, '\n'), 0o644); err != nil {

@@ -1,0 +1,64 @@
+{
+  "title": "Functions of the bike light",
+  "functions": [
+    {
+      "name": "Sense darkness",
+      "in": "daylight",
+      "out": "dark: yes or no",
+      "serves": [
+        "F1"
+      ]
+    },
+    {
+      "name": "Sense motion",
+      "in": "motion",
+      "out": "rides: yes or no",
+      "serves": [
+        "F1",
+        "F2"
+      ]
+    },
+    {
+      "name": "Decide",
+      "in": "dark, rides",
+      "out": "light on or off",
+      "serves": [
+        "F1",
+        "F2"
+      ]
+    },
+    {
+      "name": "Give light",
+      "in": "on or off, power",
+      "out": "light",
+      "serves": [
+        "F1"
+      ]
+    },
+    {
+      "name": "Show the charge",
+      "in": "charge",
+      "out": "sign for the rider",
+      "serves": [
+        "F3"
+      ]
+    }
+  ],
+  "stores": [
+    {
+      "name": "Power",
+      "holds": "power for weeks",
+      "read_by": [
+        "Give light",
+        "Show the charge"
+      ]
+    },
+    {
+      "name": "Last motion",
+      "holds": "the time of the last motion",
+      "read_by": [
+        "Decide"
+      ]
+    }
+  ]
+}

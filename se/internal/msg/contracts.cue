@@ -650,6 +650,14 @@ package msg
 	guarantee: #Answer & {text: =~"^created ", lines: [string]}
 }
 
+#requests: "doc/move": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "names the documents among the paths that are on another template than SE has, one JSON line each; with write, brings each one that fits to the template of now, and keeps its old text in the history (IN1.6)"
+	assume: args: close({paths: [...#DocPath], write?: bool})
+	guarantee: #Answer & {text: =~" documents are on another template than SE has$", lines: [...string]}
+}
+
 #requests: "doc/patch": {
 	asks:     "request"
 	answers:  "answer"
@@ -697,7 +705,7 @@ package msg
 	answers:  "answer"
 	does:     "makes a new SE project: a Git repository with se.yaml and the process's first items"
 	wait:     60 // Git makes the repository and the first commit
-	assume: args: close({name?: #Text, kind?: "project" | "module"}) // no name: the repository of the call becomes an SE project
+	assume: args: close({name?: #Text, kind?: "project" | "module", yes?: bool}) // no name: the repository of the call becomes an SE project, on the SE that is here
 	guarantee: #Answer
 }
 
@@ -857,6 +865,14 @@ package msg
 	does:    "puts a question to the person in the chat and returns the answer"
 	assume: args: close({question: #Text, choices?: [...#Text]})
 	guarantee: #Answer
+}
+
+#requests: "hub/services": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "lists each module that answers in the workspace, its requests, how often each was asked since the hub started, how long an answer took and how many were refused"
+	assume: args: close({})
+	guarantee: #Answer & {text: #Text}
 }
 
 #requests: "pages/open": {

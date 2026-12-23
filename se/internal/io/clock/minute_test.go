@@ -14,7 +14,7 @@ import (
 	. "se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // minuteSuite is the contract suite of clock/minute (verification.md, CL1: 3 tests). It runs on the fake clock
@@ -22,7 +22,7 @@ import (
 // parts that need the minute to turn.
 func minuteSuite(t *testing.T, c sio.Clock, advance func(time.Duration)) {
 	t.Run("writes example 09:12", func(t *testing.T) {
-		h := fakehub.New(t, "clock")
+		h := hubkit.New(t, "clock")
 		before := Minute(c.Now())
 		w, err := Start(c, h.Port())
 		if err != nil {
@@ -45,7 +45,7 @@ func minuteSuite(t *testing.T, c sio.Clock, advance func(time.Duration)) {
 		h.Done()
 	})
 	t.Run("writes within the invariant", func(t *testing.T) {
-		h := fakehub.New(t, "clock")
+		h := hubkit.New(t, "clock")
 		ready := make(chan string, 8)
 		w, err := StartReady(c, h.Port(), func(m string) { ready <- m })
 		if err != nil {
@@ -105,7 +105,7 @@ func TestMinuteContractReal(t *testing.T) {
 
 // M1 on the fake with the exact example value.
 func TestMinuteExample(t *testing.T) {
-	h := fakehub.New(t, "clock")
+	h := hubkit.New(t, "clock")
 	w, err := Start(NewFake(time.Date(2026, 12, 14, 9, 12, 41, 0, time.UTC)), h.Port())
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -146,7 +146,7 @@ func TestMinute(t *testing.T) {
 
 // M7
 func TestMinutePushesAsItTurns(t *testing.T) {
-	h := fakehub.New(t, "clock")
+	h := hubkit.New(t, "clock")
 	f := NewFake(time.Date(2026, 12, 14, 9, 12, 41, 0, time.UTC))
 	ready := make(chan string, 8)
 	w, err := StartReady(f, h.Port(), func(m string) { ready <- m })

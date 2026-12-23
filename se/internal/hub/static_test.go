@@ -89,15 +89,15 @@ func TestStaticChildEnv(t *testing.T) {
 
 // S16: with the hub off, OpenSE starts no hub.
 func TestOpenSEOff(t *testing.T) {
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+	f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
 	top := "/home/p/brake-rig"
 	r := NewStatic(clock.Real{})
-	b, err := OpenSE(f, f.clock, map[string]string{OffEnv: "1"}, top, embedded(t), Options{Static: r})
+	b, err := OpenSE(f, f.Clock, map[string]string{OffEnv: "1"}, top, embedded(t), Options{Static: r})
 	if err != nil {
 		t.Fatalf("OpenSE with the hub off: %v", err)
 	}
 	defer b.Close()
-	same, err := OpenSE(nil, f.clock, map[string]string{OffEnv: "1"}, "/home/p/brake-rig", embedded(t), Options{Static: r})
+	same, err := OpenSE(nil, f.Clock, map[string]string{OffEnv: "1"}, "/home/p/brake-rig", embedded(t), Options{Static: r})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestOpenSEOff(t *testing.T) {
 	if env := b.ChildEnv(); env[OffEnv] != "1" {
 		t.Errorf("hub off: child env %v", env)
 	}
-	child, err := OpenSE(nil, f.clock, b.ChildEnv(), "/tmp/worktree", embedded(t), Options{})
+	child, err := OpenSE(nil, f.Clock, b.ChildEnv(), "/tmp/worktree", embedded(t), Options{})
 	if err != nil || child.Workspace() != Workspace(top) {
 		t.Fatalf("a child with the hub off: %v", err)
 	}

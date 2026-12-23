@@ -35,7 +35,7 @@ func twoTasks() fstest.MapFS {
 		"t2-add-a-flag", "Add the flag --dry to the tool. Check: go test ./... passes.")
 }
 
-// port is a fake hub port of the instance benchmark. It keeps the items it is given in memory.
+// port is a test hub port of the instance benchmark. It keeps the items it is given in memory.
 type port struct {
 	sio.HubPort // an operation the fake does not have ends the test
 	mu          sync.Mutex

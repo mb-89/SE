@@ -3,6 +3,7 @@ package hub
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -43,14 +44,8 @@ func newHostRig(t *testing.T) *hostRig {
 		return module.RunHost(p.Sys(), parts, p.Args[1:],
 			func(stand []byte) { h.orphan <- stand })
 	})
-	c, err := Embedded()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if h.bus, err = Open(h.f, h.c, Workspace(h.top), c, Options{Wait: time.Second}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.bus.Close)
+	h.start()
+	h.bus = ownBus(t, machine{m: h.f, c: h.c}, Workspace(h.top), embedded(t), Options{Wait: time.Second})
 	conn, err := h.sup.c.Dial(ModuleAccount(module.HostName, hostVersion))
 	if err != nil {
 		t.Fatal(err)
@@ -62,7 +57,6 @@ func newHostRig(t *testing.T) *hostRig {
 	}
 	t.Cleanup(f.close)
 	h.fwd = f
-	h.sup.Start()
 	t.Cleanup(f.starter(h.top, keptBus{h.bus}))
 	return h
 }
@@ -180,7 +174,7 @@ func TestForwardedPortActsAsTheInstance(t *testing.T) {
 // no responder at once. Else it would wait for a module that is gone.
 func TestForwardedStopLeavesNoResponder(t *testing.T) {
 	h := newHostRig(t)
-	hb, end, err := Forwarded(h.top, keptBus{h.bus})
+	hb, end, err := newLocal(t, h.c).Forwarded(h.top, keptBus{h.bus})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,25 +233,17 @@ func TestHostReachesNoWorkspace(t *testing.T) {
 		t.Fatalf("the module host's token: %v", err)
 	}
 	defer conn.Close()
-	if a := conn.(*memConn).account; a != ModuleAccount(module.HostName, hostVersion) {
-		t.Fatalf("the module host's token connects to %q; want its own module account", a)
+	_, up := h.f.running()
+	if in := users(up.srv); !slices.Contains(in, moduleUser+ModuleAccount(module.HostName, hostVersion)) {
+		t.Fatalf("the module host's token connects to one of %q; want its own module account", in)
 	}
 	ws := Workspace(h.top)
 	subject, _ := Subject(ws, "ids/take")
 	if _, err := conn.Request(subject, []byte(`{}`), time.Second); !errors.Is(err, ErrNoResponders) {
 		t.Errorf("the module host reached %s: %v", subject, err)
 	}
-	bk, err := conn.Bucket(BucketName(ws), Memory)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if keys, _ := bk.Keys(); len(keys) != 0 {
-		t.Errorf("the module host reads the workspace's values: %v", keys)
-	}
-	if _, err := bk.Put("clock.minute", []byte(`{}`)); err == nil {
-		if v, _ := h.port("checks").Read(clock.Name); v.Messages[0].(*msg.State).Values["minute"] != "2026-01-01T09:30Z" {
-			t.Errorf("the module host's write reached the workspace: %+v", v)
-		}
+	if _, err := conn.Bucket(BucketName(ws), Memory); err == nil {
+		t.Error("the module host opens a bucket: its account keeps no values")
 	}
 	if _, err := conn.Request(module.ListSubject, nil, time.Second); err != nil {
 		t.Errorf("the hub's host subjects do not answer the module host: %v", err)
