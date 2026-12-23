@@ -3,6 +3,7 @@ package settings
 // This file is the card ST1.2: cfg get and cfg set, by key, key pattern or filter.
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -17,8 +18,9 @@ import (
 
 // The requests the owner answers.
 const (
-	GetName = "cfg/get"
-	SetName = "cfg/set"
+	GetName   = "cfg/get"
+	SetName   = "cfg/set"
+	ResetName = "cfg/reset"
 )
 
 func sorted[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
@@ -64,6 +66,11 @@ func like(pattern, key string) bool {
 	return ok && strings.HasSuffix(key, parts[len(parts)-1])
 }
 
+// Keys gives those of the keys that the query of a set names: the key itself, or a pattern with *.
+func Keys(keys []string, query string) []string {
+	return slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return !like(query, k) })
+}
+
 // Match gives the settings of ss that the query matches: a registered key, a key pattern with *, else a filter (IF4.e).
 func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	pick := func(ok func(*msg.Settings) bool) []*msg.Settings {
@@ -87,16 +94,11 @@ func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	return pick(func(s *msg.Settings) bool { ok, err := run.Match(row{s}); return ok && err == nil }), nil
 }
 
-// noKey is the refusal of a query that names no one setting: it gives the keys it can mean (F11.g), or the command of a
-// key that an older part of SE reads.
-func (o *Service) noKey(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Settings) error {
+// notFound is the refusal of a query that names no one setting: it gives the keys it can mean (F11.g).
+func notFound(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Settings) error {
 	const want = "a key that a manifest declares"
 	if r := NoLevel(es, query, "se cfg"); r != nil {
 		return r
-	}
-	if o.Elsewhere != nil && o.Elsewhere(query) {
-		return msg.Refuse(errid.SettingsKeyOld, "se cfg does not have the key "+query+": an older part of SE reads it", want,
-			"run se config show "+query+", or se config set "+query+` <value> --project --reason "<why>" in the shell`)
 	}
 	var keys, names []string
 	for _, s := range ss {
@@ -144,14 +146,17 @@ func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
 		return nil, err
 	}
 	if len(out) == 0 {
-		return nil, o.noKey(l.es, ss, query, nil)
+		return nil, notFound(l.es, ss, query, nil)
 	}
 	return messages(out), nil
 }
 
-// set answers cfg/set. Every refusal comes before the one write, so a refused set changes nothing. Only the person
-// changes settings (C39), and a project setting carries the proof that a person asked for it.
+// set answers cfg/set, and cfg/reset, which takes the value out of the layer, so that the one below it holds again. Every
+// refusal comes before the one write, so a refused set changes nothing. Only the person changes settings (C39), and a project
+// setting carries the proof that a person asked for it.
 func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
+	verb := strings.TrimPrefix(r.Kind, "cfg/")
+	typedAs := strings.TrimSpace("cfg " + verb + " " + fmt.Sprint(cmp.Or(r.Args["key"], any(""))) + " " + fmt.Sprint(cmp.Or(r.Args["value"], any(""))))
 	key, why := strings.TrimSpace(fmt.Sprint(r.Args["key"])), ""
 	if w, ok := r.Args["why"].(string); ok {
 		why = strings.TrimSpace(w)
@@ -162,10 +167,10 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	case project && (r.Actor != "person" || r.Proof == ""):
 		return nil, msg.Refuse(errid.SettingsPersonOnly, "a project setting is set in the shell",
 			"the person sets a project setting",
-			"type se cfg set ... --project in the shell")
+			"type the command in the shell, with --project")
 	case r.Actor != "person":
 		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person changes settings (C39)", "a set that the person typed",
-			fmt.Sprintf(`ask the person to type /se:cfg set %s %v --why "<why>" in this chat, or se cfg set with --project in the shell`, key, r.Args["value"]))
+			`ask the person to type /se:`+typedAs+` --why "<why>" in this chat, or the same with --project in the shell`)
 	case !project && file == "":
 		return nil, msg.Refuse(errid.SettingsNoChat, "the shell has no chat; give --project", "a chat setting comes from a chat",
 			"give --project, or type the command in the chat")
@@ -194,7 +199,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	case err != nil:
 		return nil, err
 	case len(matched) == 0, matched[0].Key != key && keyChars(key) && !strings.Contains(key, "*"):
-		return nil, o.noKey(l.es, ss, key, matched) // a bare word is a filter too, and it names no setting the person means
+		return nil, notFound(l.es, ss, key, matched) // a bare word is a filter too, and it names no setting the person means
 	case len(matched) > 1 && !batch:
 		return nil, msg.Refuse(errid.SettingsKeyMany, fmt.Sprintf("the key matches %d settings and a batch write needs --batch", len(matched)),
 			"a key that matches more than one setting comes with --batch",
@@ -212,6 +217,9 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		if p.Guard && why == "" { // also for the default: the contract gives every guard set its reason
 			return nil, msg.Refuse(errid.SettingsNoReason, "the guard "+s.Key+" needs a reason", "a set of a guard with --why",
 				`type it again with --why "<why>"`)
+		}
+		if verb == "reset" {
+			continue
 		}
 		v, refused := p.take(typed(p, r.Args["value"]), why, "se cfg set")
 		if refused != nil {
@@ -233,7 +241,12 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 				module = p.Module
 			}
 			var err error
-			if b, err = SetKey(b, module, s.Key, values[i]); err != nil {
+			if verb == "reset" {
+				b, err = Unset(b, module, s.Key)
+			} else {
+				b, err = SetKey(b, module, s.Key, values[i])
+			}
+			if err != nil {
 				return nil, unkept(file, err)
 			}
 		}
@@ -308,7 +321,7 @@ func scalarNode(s string) *yaml.Node {
 // log appends the change to the log of its chat; the shell has no chat. A guard's change is an override. The set stands
 // when the log takes no line: its reason is in the file.
 func (o *Service) log(r *msg.Request, key string, guard bool) {
-	e := &msg.Log{Session: r.Session, Kind: "operation", Text: fmt.Sprintf("cfg set %s %v (%v)", key, r.Args["value"], r.Args["scope"])}
+	e := &msg.Log{Session: r.Session, Kind: "operation", Text: strings.Join(strings.Fields(fmt.Sprintf("cfg %s %s %v (%v)", strings.TrimPrefix(r.Kind, "cfg/"), key, cmp.Or(r.Args["value"], any("")), r.Args["scope"])), " ")}
 	if e.Session == "" {
 		e.Session = "shell"
 	}

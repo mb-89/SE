@@ -164,10 +164,8 @@ func keepNote(x sio.IO, words string) string {
 func switchable() []string {
 	var rules []string
 	for k := range checks.Settings() {
-		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") {
-			if id = strings.TrimSuffix(id, ".on"); id != "all" && !checks.OwnFault(id) {
-				rules = append(rules, id)
-			}
+		if id := strings.TrimSuffix(strings.TrimPrefix(k, "rule."), ".level"); !checks.OwnFault(id) {
+			rules = append(rules, id)
 		}
 	}
 	slices.Sort(rules)

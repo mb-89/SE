@@ -29,7 +29,7 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 	if err != nil {
 		return nil, err
 	}
-	keys := state.NewSchema(land.Settings())
+	keys := state.Schema{release.BranchKey: "release"}
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
 		type open struct{ untracked, changed []string }

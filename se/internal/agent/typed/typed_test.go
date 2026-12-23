@@ -215,8 +215,6 @@ func TestScheduledLineRefused(t *testing.T) {
 	if code, _, errs := (harness.Real{}).Answer(a); code != 2 || !strings.Contains(errs, "remedy:") {
 		t.Errorf("t11: the harness gives %d %q, want exit 2 with the remedy", code, errs)
 	}
-	a, ok = Sender(pre(t, "CronCreate", map[string]any{"prompt": "/se-config set rule.chk-031.on false"}))
-	refused(t, "/se-config", a, ok)
 	if a, ok := Sender(pre(t, "CronCreate", map[string]any{"cron": "0 9 * * *", "prompt": "run the tests"})); ok {
 		t.Errorf("a CronCreate with no /se: line: %+v", a)
 	}

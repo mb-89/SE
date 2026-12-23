@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"se/internal/agent/bridgehead"
-	"se/internal/app"
 	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/guard"
@@ -64,7 +63,7 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: app.OwnSettings()}
+	owner := &settings.Service{Port: op, Files: x.Files}
 	stopOwner, err := owner.Serve(clk)
 	if err != nil {
 		t.Fatal(err)

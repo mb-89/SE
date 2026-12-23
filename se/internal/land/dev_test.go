@@ -22,8 +22,10 @@ import (
 	"se/internal/templates"
 )
 
-// schema is the key schema of a push: E6.s settings and E8.s.
-func schema() state.Schema { return state.NewSchema(checks.Settings(), Settings()) }
+// schema is the key schema of a push and a release.
+func schema() state.Schema {
+	return state.NewSchema(checks.Settings(), state.Schema{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""})
+}
 
 // noUsers is a contracts file with one contract that no element uses: a chk-029 error finding.
 const noUsers = `{"contracts": {"C1": {"users": []}}}` + "\n"
@@ -92,7 +94,7 @@ func TestPushDevProse(t *testing.T) {
 	_ = g.Checkout("work")
 	seed := func(p, s string) { _ = tree.Seed(p, []byte(s)) }
 	seed("se.yaml", "rule.chk-011.level: \"error\"\n")
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-011.level=error"}}, []string{"se.yaml"}); err != nil {
+	if _, err := g.Commit("setting", nil, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
 	seed("notes/a.md", "We leverage note two.\n")

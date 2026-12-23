@@ -14,7 +14,6 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/learn/retro"
 )
 
 const (
@@ -173,20 +172,6 @@ func LogCall(x sio.IO, args json.RawMessage) ([]api.Finding, error) {
 	}
 	slices.Sort(details)
 	return Log(x, source, op, result, details...)
-}
-
-// Settings are the settings E9 reads, with their defaults (C04).
-func Settings() map[string]any {
-	l := retro.DefaultLimits()
-	return map[string]any{
-		"learn.retro_every":        20,
-		"learn.overhaul_reach_pct": l.ReachPct,
-		"learn.overhaul_cards":     l.Cards,
-		"learn.overhaul_days":      l.Days,
-		"learn.overhaul_copy_pct":  l.CopyPct,
-		"learn.overhaul_old_words": strings.Join(l.OldWords, ", "),
-		"learn.overhaul_ignore":    "",
-	}
 }
 
 // Hash is the detail that logs a file SE wrote with the file's hash (C04): "<path> sha256=<hex>".

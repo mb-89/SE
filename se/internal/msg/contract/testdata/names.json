@@ -25,6 +25,11 @@
     "Type": "request",
     "Answers": "answer"
   },
+  "cfg/reset": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "settings"
+  },
   "cfg/set": {
     "Kind": "request",
     "Type": "request",

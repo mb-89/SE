@@ -146,7 +146,7 @@ func TestEveryStoryCommandAnswers(t *testing.T) {
 					words[last] = "demo"
 				}
 			}
-			if tool.Name == "cfg set" { // the shell has no chat
+			if tool.Name == "cfg set" || tool.Name == "cfg reset" { // the shell has no chat
 				words = append(words, "--project", "--why", "a big project")
 			}
 			code, out, errs := run(x, "y\n", words...) // a reserved act asks the person

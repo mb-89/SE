@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 12 warnings. 27 values, 49 requests, 15 types, 19 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 13 warnings. 27 values, 50 requests, 15 types, 19 instances, 17 outside things.
 
-Counts: 120 examples, 25 error cases, 751 generated tests (179 responder, 279 caller, 58 writer, 235 reader), and 141 checks that are always on.
+Counts: 122 examples, 25 error cases, 760 generated tests (183 responder, 284 caller, 58 writer, 235 reader), and 143 checks that are always on.
 
 ## Check
 
@@ -13,6 +13,7 @@ A known error stood there before this page read the contracts that SE runs. A ne
 - known error: story-09-develop-and-release-se.md: the command "benchmark" reaches no name
 - known error: story-16-use-a-tool-with-or-without-se.md: the page action "flow: open the file, give a token and the repository of the side project" reaches no name
 - warning: the command "cfg renew" (cfg/renew) is in no story
+- warning: the command "cfg reset" (cfg/reset) is in no story
 - warning: the command "doc create" (doc/create) is in no story
 - warning: the command "doc get" (doc/get) is in no story
 - warning: the command "doc patch" (doc/patch) is in no story
@@ -83,6 +84,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `benchmark/run` | request | request → answer | benchmark | agent, shell | 3 | 0 |
 | `cfg/get` | request | request → settings | settings | agent, pages, process, shell | 2 | 0 |
 | `cfg/renew` | request (act) | request → answer | settings | shell | 1 | 0 |
+| `cfg/reset` | request (act) | request → settings | settings | agent, shell | 2 | 0 |
 | `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
 | `checks/run` | request | request → item | checks | shell | 1 | 1 |
 | `clock/minute` | value | state | clock | checks, work | 1 | 0 |
@@ -157,7 +159,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 109 tests
+### agent (Agent binding): 111 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -177,6 +179,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "one key": the fake responder gives it; the caller does not fail
   - Takes the answer of example "every key": the fake responder gives it; the caller does not fail
+- `cfg/reset`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "a chat setting taken back": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "a project setting": the fake responder gives it; the caller does not fail
 - `cfg/set`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a chat setting": the fake responder gives it; the caller does not fail
@@ -451,7 +457,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 93 tests
+### shell (Command line): 96 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -475,6 +481,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)
   - Takes the answer of example "no old key": the fake responder gives it; the caller does not fail
+- `cfg/reset`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)
+  - Takes the answer of example "a chat setting taken back": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "a project setting": the fake responder gives it; the caller does not fail
 - `cfg/set`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)
@@ -1053,7 +1064,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### settings (Settings): 40 tests
+### settings (Settings): 44 tests
 
 - `cfg/get`
   - Answers example "one key": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1062,6 +1073,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `cfg/renew`
   - Answers example "no old key": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses an agent (F64): example "no old key" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg renew`. Nothing is written
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `cfg/reset`
+  - Answers example "a chat setting taken back": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
+  - Answers example "a project setting": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses an agent (F64): example "a project setting" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg reset`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `cfg/set`
   - Answers example "a chat setting": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
@@ -1410,7 +1426,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Log | log/append |
 | Agent binding | Pages | pages/form, pages/import, pages/open, pages/snapshot |
 | Agent binding | Process steps | guard/check, project/new |
-| Agent binding | Settings | cfg/get, cfg/set |
+| Agent binding | Settings | cfg/get, cfg/reset, cfg/set |
 | Agent binding | Tool files | tool/run |
 | Agent binding | Version control | ids/take |
 | Agent binding | Work queue | next/get, push/package, session/events, session/start (answer) |
@@ -1439,7 +1455,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Command line | Learn | notes/add, notes/list, retro/run |
 | Command line | Pages | pages/form, pages/import, pages/open, pages/snapshot |
 | Command line | Process steps | guard/check, project/new |
-| Command line | Settings | cfg/get, cfg/renew, cfg/set |
+| Command line | Settings | cfg/get, cfg/renew, cfg/reset, cfg/set |
 | Command line | Tool files | tool/run |
 | Command line | Version control | ids/take |
 | Command line | Work queue | next/get, push/package |
@@ -1521,9 +1537,9 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Programs | Checks | programs/run (answer) |
 | Programs | Learn | programs/run (answer) |
 | Programs | Log | log/append |
-| Settings | Agent binding | cfg/get (answer), cfg/set (answer), findings/settings, settings/effective |
+| Settings | Agent binding | cfg/get (answer), cfg/reset (answer), cfg/set (answer), findings/settings, settings/effective |
 | Settings | Checks | findings/settings, settings/effective |
-| Settings | Command line | cfg/get (answer), cfg/renew (answer), cfg/set (answer), findings/settings |
+| Settings | Command line | cfg/get (answer), cfg/renew (answer), cfg/reset (answer), cfg/set (answer), findings/settings |
 | Settings | Documents | doc/move |
 | Settings | Help | settings/effective |
 | Settings | Hub | settings/effective |

@@ -140,8 +140,8 @@ func (s source) rules() []string {
 	named := regexp.MustCompile(`^[rR]ule[A-Z]|[a-z]Rule$`)
 	out := []string{errid.HubPortNone.String(), errid.HubPortTaken.String(), errid.HubPortConfig.String()}
 	for k := range checks.Settings() {
-		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") && id != "all.on" {
-			out = append(out, strings.TrimSuffix(id, ".on"))
+		if id, ok := strings.CutPrefix(k, "rule."); ok {
+			out = append(out, strings.TrimSuffix(id, ".level"))
 		}
 	}
 	for _, fs := range s.files {

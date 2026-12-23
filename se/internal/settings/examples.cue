@@ -108,6 +108,24 @@ package msg
 	}
 }
 
+#requests: "cfg/reset": {
+	commands: ["cfg reset"]
+	examples: "a chat setting taken back": {
+		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
+		before: [{name: "cfg/set", ask: {args: {key: "rule.chk-001.level", value: "warning", scope: "session"}, actor: "person", proof: "typed command", session: "s-41"}}]
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
+		ask:   {args: {key: "rule.chk-001.level", scope: "session"}, actor: "person", proof: "typed command", session: "s-41"}
+		answer: "rule.chk-001.level": {value: "error", was: "warning", source: "default"}
+		writes: "settings/effective": "rule.chk-001.level": {value: "error", source: "default"}
+	}
+	examples: "a project setting": {
+		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
+		ask:  {args: {key: "rule.chk-001.level", scope: "project", why: "the old requirements have their examples"}, actor: "person", proof: "typed command"}
+		acts: true
+		answer: "rule.chk-001.level": {value: "error", source: "default"}
+	}
+}
+
 #requests: "cfg/renew": {
 	commands: ["cfg renew"]
 	examples: "no old key": {

@@ -687,8 +687,6 @@ const (
 	SettingsKeyMany known = "cfg-010"
 	// SettingsKeyMoved: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
 	SettingsKeyMoved known = "cfg-012"
-	// SettingsKeyOld: An older part of SE keeps this setting, and se cfg does not reach it.
-	SettingsKeyOld known = "cfg-009"
 	// SettingsKeyTwice: A settings file sets the same key two times, so nobody can tell which value counts.
 	SettingsKeyTwice known = "cfg-011"
 	// SettingsKeyUnknown: No setting has this name.
@@ -1100,7 +1098,6 @@ func Errors() []Entry {
 		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: SettingsPersonOnly, Name: "settings.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: SettingsQuery, Name: "settings.query", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: SettingsKeyOld, Name: "settings.key.old", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsKeyMany, Name: "settings.key.many", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsParamSchema, Name: "settings.param.schema", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsParamNoDefault, Name: "settings.param.no-default", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

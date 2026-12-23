@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
@@ -36,14 +37,14 @@ func renamed(es []errid.Entry, key string) (e errid.Entry, now []string, ok bool
 		old, part = rest[:i], rest[i+1:]
 	}
 	for _, x := range es {
-		if (old == "" || old != x.Was && old != x.Name) && (finding || old != x.ID.String() || x.Fixed == "") {
+		if (old == "" || old != x.Was && old != x.Name) && (finding || old != x.ID.String() || x.Fixed == "" && part != "on") {
 			continue
 		}
 		if !ok {
 			e, ok = x, true
 		}
 		if x.Fixed == "" && (part == "level" || part == "on") {
-			now = append(now, "rule."+x.ID.String()+"."+part)
+			now = append(now, api.LevelKey(x.ID.String())) // rule.<id>.on of an older SE is the level off
 		}
 	}
 	return e, now, ok
@@ -140,6 +141,11 @@ func (l layers) renewed(b []byte) (out []byte, done, left []string, err error) {
 			left = append(left, key+" stays: "+names[i]+" is set too; keep one of the two")
 			continue
 		}
+		if m, _, i := lookup(top, key); strings.HasSuffix(key, ".on") && i >= 0 && plain(m.Content[i+1]).Value == "true" {
+			take(top, key)
+			done = append(done, key+" is gone: a rule is on until its level is off")
+			continue
+		}
 		value := move(top, at, key, module, names[0])
 		for _, now := range names[1:] { // several rules of now had this one key
 			m, _, i := lookup(top, names[0])
@@ -200,13 +206,19 @@ func move(top *yaml.Node, at, key, to, now string) string {
 
 // spell writes the value v of key as SE spells the level of a rule now, and gives it. A guard keeps its warn.
 func spell(key string, v *yaml.Node) string {
-	if j := index(v, "value"); j >= 0 {
-		v = v.Content[j+1]
-	}
-	if now, old := map[string]string{"warn": "warning", "information": "info"}[v.Value]; old && strings.HasPrefix(key, "rule.") && strings.HasSuffix(key, ".level") {
-		v.Value = now
+	v = plain(v)
+	if now, old := map[string]string{"warn": "warning", "information": "info", "false": "off"}[v.Value]; old && strings.HasPrefix(key, "rule.") && strings.HasSuffix(key, ".level") {
+		v.Value, v.Tag = now, "!!str"
 	}
 	return v.Value
+}
+
+// plain gives the value alone of a value with its reason.
+func plain(v *yaml.Node) *yaml.Node {
+	if j := index(v, "value"); j >= 0 {
+		return v.Content[j+1]
+	}
+	return v
 }
 
 // take takes key out of the map m, and each map that holds nothing more with it.

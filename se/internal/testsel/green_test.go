@@ -161,7 +161,7 @@ func TestGreenPointIsAnIntegrationTestThatPasses(t *testing.T) {
 
 // The levels of the rule hold: off compares for nothing, a warning is no error.
 func TestTheLevelOfTheGreenPoint(t *testing.T) {
-	for level, want := range map[string]string{"rule.chk-107.on: false": "", "rule.chk-107.level: warning": "warning"} {
+	for level, want := range map[string]string{"rule.chk-107.level: \"off\"": "", "rule.chk-107.level: warning": "warning"} {
 		x := planned(t)
 		put(t, x, "se.yaml", fullSize(level))
 		fs, _, err := GreenPoint(x, Outcome{Left: map[string]string{"b/b_test.go::TestB": ReasonPassed}}, nil, false)

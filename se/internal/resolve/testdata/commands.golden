@@ -24,9 +24,9 @@ sedoc|doc render|write the standalone HTML page of an SE document|shell=writes t
 sedoc|trust|trust the code of a template module, by its version and content hash|shell=prints the version and the hash to record
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
 settings|cfg renew|write the old keys of se.yaml as SE names them now|shell=renews the keys and prints each one
+settings|cfg reset|take a setting back, for the chat or the project|session=takes back a setting of this chat, or of the project when the person typed it;shell=takes a project setting back; the shell has no chat
 settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=refuses the agent, because only the person changes settings, and gives the command that the person types
 settings|change|keep an idea for an earlier step as a change request|shell=writes the change request, or lists what it makes suspect
-settings|config|show or set settings of se.yaml|shell=prints the settings, or changes one
 settings|mode|say whether this is an SE project|shell=prints SE or foreign
 settings|state|show the steps done, open and next|shell=prints the steps
 settings|step|mark a step done without its tool|shell=makes the checkpoint of the step, with your reason
