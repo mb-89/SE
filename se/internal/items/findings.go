@@ -224,6 +224,19 @@ func CheckText(p string, text []byte, set *templates.Set, docs *sedoc.Service) [
 	return checkItem(docs, e, name, set.Get(name))
 }
 
+// Choices gives the values that the template ref of an item lists for the field at the path, from the template that CheckText
+// checks the item against (CK6.2). ok is false when it lists none, or when there is no such template.
+func Choices(ref string, path []string, set *templates.Set, docs *sedoc.Service) (templates.Choices, bool) {
+	name := templates.NameOf(ref)
+	if t := set.Get(name); t != nil {
+		return templates.ChoicesOf(t.Value, path)
+	}
+	if docs == nil || !strings.HasPrefix(name, sedoc.Module+"/") {
+		return templates.Choices{}, false
+	}
+	return docs.Choices(strings.TrimSpace(ref), path)
+}
+
 // unreadable is the finding of front matter that cannot be read.
 func unreadable(p, problem string) msg.Finding {
 	return finding(RuleUnreadable, RuleUnreadable+"@"+p, p, "the front matter of "+p+" is not YAML: "+problem,

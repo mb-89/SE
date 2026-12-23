@@ -181,13 +181,13 @@ func TestBadItemShowsFindingBeforeSave(t *testing.T) {
 	e, _ := w.open("a", "file:///w")
 	const uri = "file:///w/docs/F1.md"
 	r := e.post(true, false, text("didOpen", uri, bad, 1))
-	w.want("the bad text", told(r), uri+": 1 0 items.field-missing, 1 2 items.field-value, 1 3 items.field-unknown")
+	w.want("the bad text", told(r), uri+": 1 0 itm-007, 1 2 itm-005, 1 3 itm-006")
 	if s := string(r.Messages[0]); !strings.Contains(s, `"version":1`) || !strings.Contains(s, `"source":"se"`) ||
 		!strings.Contains(s, `"range":{"start":{"line":3,"character":0},"end":{"line":3,"character":10}}`) {
 		t.Errorf("the form of a diagnostic: %s", s)
 	}
 	w.want("the good text", told(e.post(true, false, text("didChange", uri, good, 2))), uri+": ")
-	w.want("no YAML", told(e.post(true, false, text("didChange", uri, "---\nid: [\n---\n", 3))), uri+": 1 0 items.unreadable")
+	w.want("no YAML", told(e.post(true, false, text("didChange", uri, "---\nid: [\n---\n", 3))), uri+": 1 0 itm-003")
 	w.want("closed with no save", told(e.post(true, false, text("didClose", uri, "", 0))), uri+": ")
 }
 
@@ -212,16 +212,16 @@ func TestDaemonFindingShownAndClosed(t *testing.T) {
 func TestTextReplacesSavedItemFindings(t *testing.T) {
 	w := newWorld(t, "/w")
 	w.finds("/w", "findings/checks", finding("doc-003", "info", "docs/F1.md", 7, "long"))
-	w.finds("/w", "findings/items", finding("items.field-missing", "error", "docs/F1.md", 1, "gone"))
+	w.finds("/w", "findings/items", finding("itm-007", "error", "docs/F1.md", 1, "gone"))
 	const uri = "file:///w/docs/F1.md"
 	e, first := w.open("a", "file:///w")
-	w.want("the saved file", first, uri+": 1 0 items.field-missing, 3 6 doc-003")
+	w.want("the saved file", first, uri+": 1 0 itm-007, 3 6 doc-003")
 	w.want("the text is good", told(e.post(true, false, text("didOpen", uri, good, 1))), uri+": 3 6 doc-003")
-	w.want("closed again", told(e.post(true, false, text("didClose", uri, "", 0))), uri+": 1 0 items.field-missing, 3 6 doc-003")
+	w.want("closed again", told(e.post(true, false, text("didClose", uri, "", 0))), uri+": 1 0 itm-007, 3 6 doc-003")
 
 	// The text check leaves an unknown template to the daemon, so what the daemon says of it stays while the file is open.
-	w.finds("/w", "findings/items", finding("items.template-unknown", "error", "docs/F1.md", 5, "pump"))
-	const both = uri + ": 1 4 items.template-unknown, 3 6 doc-003"
+	w.finds("/w", "findings/items", finding("itm-004", "error", "docs/F1.md", 5, "pump"))
+	const both = uri + ": 1 4 itm-004, 3 6 doc-003"
 	w.want("a template that nobody knows", told(e.post(true, false)), both)
 	w.want("the same, open", told(e.post(true, false, text("didOpen", uri, good, 1))), both)
 }
@@ -264,7 +264,7 @@ func TestLifecycle(t *testing.T) {
 	w := newWorld(t, "/w")
 	e := editor{w, "a"}
 	r := e.post(true, false, begin("file:///w"))
-	if want := `{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"completionProvider":{"triggerCharacters":[" ","/","."]}},"serverInfo":{"name":"se","version":"9.9"}}}`; string(r.Messages[0]) != want {
+	if want := `{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"completionProvider":{"triggerCharacters":[" ","/",".","["]}},"serverInfo":{"name":"se","version":"9.9"}}}`; string(r.Messages[0]) != want {
 		t.Errorf("initialize\n got  %s\n want %s", r.Messages[0], want)
 	}
 	for ask, want := range map[string]string{

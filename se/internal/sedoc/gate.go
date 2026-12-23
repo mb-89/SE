@@ -17,6 +17,7 @@ import (
 	"cuelang.org/go/cue/errors"
 
 	"se/internal/errid"
+	"se/internal/templates"
 )
 
 // The states of an instance (D5).
@@ -384,4 +385,16 @@ func (s *Service) CheckOnly(ref string, inst any) ([]Error, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock() // CUE's context is not safe for use by several goroutines
 	return t.Check(inst, Complete), nil
+}
+
+// Choices gives the values that the template reference ref lists for the field at the path (CK6.2); ok is false when it lists
+// none, or when SE does not have the template.
+func (s *Service) Choices(ref string, path []string) (templates.Choices, bool) {
+	t, err := s.template(ref)
+	if err != nil {
+		return templates.Choices{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock() // as in CheckOnly
+	return templates.ChoicesOf(t.schema, path)
 }

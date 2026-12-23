@@ -136,11 +136,11 @@ func TestRealTheLanguageServer(t *testing.T) {
 		t.Fatalf("the first message is no answer to initialize: %+v", m)
 	}
 	say(map[string]any{"method": "initialized", "params": map[string]any{}})
-	until("the finding of a saved file, from no hub", "a.md", "doc-001")
+	until("the finding of a saved file, from no hub", "a.md", "chk-030")
 	doc("didOpen", 1, bad)
-	until("a text that is not saved", "F1.md", "items.field-missing items.field-missing items.field-value")
+	until("a text that is not saved", "F1.md", "itm-007 itm-007 itm-005")
 	doc("didChange", 2, "---\nid: [\n---\n")
-	until("a text that is no YAML", "F1.md", "items.unreadable")
+	until("a text that is no YAML", "F1.md", "itm-003")
 	// A hub that just started can keep a finding open whose file is repaired within about a second. That is a fault of the
 	// background check, also with no editor: this test is about the server, so it lets the start pass.
 	time.Sleep(3 * time.Second)
@@ -149,8 +149,8 @@ func TestRealTheLanguageServer(t *testing.T) {
 
 	kill(t, r.pid())
 	write("docs/a.md", "See [the plan](plan.md).\n")
-	until("a finding after the hub was killed", "a.md", "doc-001")
-	until("the open text after the hub was killed", "F1.md", "items.unreadable")
+	until("a finding after the hub was killed", "a.md", "chk-030")
+	until("the open text after the hub was killed", "F1.md", "itm-003")
 
 	conf := map[string]any{"uri": top + "/se.yaml", "version": 1, "languageId": "yaml", "text": "components:\n  se:\n    connect:\n      work.status: \n"}
 	say(map[string]any{"method": "textDocument/didOpen", "params": map[string]any{"textDocument": conf}})
