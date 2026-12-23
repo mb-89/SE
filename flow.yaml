@@ -3,6 +3,7 @@
 # .flow/flow.html of their checkout (the MCP server flow), and the jobs of GitHub run the same file of main.
 runner_budget_usd: 50
 trace: ch6/i2/trace65.json
+streams: ch6/i2/streams.yaml
 agent_setup: tools/cloud-setup.sh
 
 # How many workers run at once. The default of the flow tool, 3, held ready issues back.

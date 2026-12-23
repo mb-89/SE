@@ -188,7 +188,7 @@ names:
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}
   - {card: "PG6 #2566", names: [plan/bless]}
-  - {card: "PL1.2 #2443", names: [plan/schedule]}
+  - {card: "CLN1.1 #2739", names: [plan/schedule]}
   - {card: "PS3.3 #2510", names: [vc/write]}
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}
