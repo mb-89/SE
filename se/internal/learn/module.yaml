@@ -21,6 +21,7 @@ commands:
         required: true
   - name: note list
     purpose: show the open notes with their text
+    by-hand: {free: "it only reads"}
     replaces: ["open the files of the notes"]
     help: Shows each open note with its number and its text. They are for the person alone, so an agent gets no text. The next retro takes them in.
     places:
