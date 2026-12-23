@@ -12,9 +12,12 @@ var (
 	// recordLine is a line that Git reads as a trailer of SE. An option can stand before it in its word, and a line break can
 	// be written as \n, for printf.
 	recordLine = regexp.MustCompile(`(?m)(?:^|\\n|^-[a-zA-Z]+|^--[a-z-]+=)[ \t"']*(SE-[A-Za-z][A-Za-z-]*)[ \t]*[:=]`)
-	// messages are the commands of Git that write a message.
-	messages = []string{"commit", "commit-tree", "merge", "revert", "cherry-pick", "rebase", "am", "pull", "tag", "notes"}
 )
+
+// messages gives the commands of Git that write a message.
+func messages() []string {
+	return []string{"commit", "commit-tree", "merge", "revert", "cherry-pick", "rebase", "am", "pull", "tag", "notes"}
+}
 
 // byHand is the trailer that a person or an agent writes: the decision of a retro that a commit builds.
 const byHand = "SE-Decision"
@@ -46,7 +49,7 @@ func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) 
 			continue
 		}
 		sub, rest, _ := gitSub(r.Words[1:])
-		if !slices.Contains(messages, sub) {
+		if !slices.Contains(messages(), sub) {
 			continue
 		}
 		piped := sub == "am"
