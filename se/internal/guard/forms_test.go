@@ -97,6 +97,7 @@ func guarded() map[string][]string {
 		"git.dev-branch":        {"git branch -f main HEAD"},
 		"git.flow-merge":        {"gh pr merge 12 --squash"},
 		"git.flow-new":          {"gh issue create --title a", "gh pr create --fill"},
+		"acts.flow":             {"node .flow/flow.html bless", "npx se-flow send-back 12"},
 		"tests.direct":          {"go test ./..."},
 		"settings.files":        {"cp a.txt se.yaml"},
 		"settings.agent-change": {"se cfg set rule.x off"},

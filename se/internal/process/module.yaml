@@ -87,6 +87,11 @@ sentinel:
     expectation: the default branch moves only through se push
     remedy: se push
     flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
+  - name: acts.flow
+    help: "Only you bless, send back, park and mark urgent. An agent that did it would decide in your name, so SE refuses these acts of the flow tool in each folder, also outside a project."
+    level: block
+    expectation: only the person blesses, sends back, parks and marks urgent (F64)
+    remedy: "tell the person what waits: they do it in the cockpit, or in their own terminal"
   - name: git.flow-merge
     help: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
     level: off

@@ -301,6 +301,13 @@ func (g git) DefaultBranch() (r0 string, r1 string, err error) {
 	return g.VersionControl.DefaultBranch()
 }
 
+func (g git) Upstream(b string) (r0 string, r1 string, err error) {
+	if err = g.d.fails("Upstream"); err != nil {
+		return
+	}
+	return g.VersionControl.Upstream(b)
+}
+
 func (g git) Shallow() (r0 bool, err error) {
 	if err = g.d.fails("Shallow"); err != nil {
 		return

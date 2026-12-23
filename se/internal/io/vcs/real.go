@@ -866,6 +866,15 @@ func (r *Real) Cut() (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(b)), err
 }
 
+// Upstream: see sio.VersionControl.
+func (r *Real) Upstream(b string) (string, string, error) {
+	c, err := r.config()
+	if err != nil {
+		return "", "", err
+	}
+	return c.get("branch." + b + ".remote"), strings.TrimPrefix(c.get("branch."+b+".merge"), "refs/heads/"), nil
+}
+
 // DefaultBranch: see sio.VersionControl.
 func (r *Real) DefaultBranch() (string, string, error) {
 	h, err := r.where()

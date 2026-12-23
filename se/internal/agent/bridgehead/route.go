@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -83,6 +84,10 @@ type Bridge struct {
 	At func(cwd string) (Place, bool)
 	// Holder gives the repository that holds a path; nil: each call is of the session's folder.
 	Holder func(abs string) (sio.Holder, bool)
+	// Above is for a session in a folder above several projects; nil: its acts are of no project.
+	Above *Above
+	// Scans says whether SE has projects below the folder, so that the calls of a session there count too (Missed); nil: no.
+	Scans func(cwd string) bool
 	// Folder says whether an absolute path is a folder now; nil: each is.
 	Folder func(abs string) bool
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
@@ -245,7 +250,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 			b.Paths.Delete(m.Session)
 		}
 	}
-	if p.project() {
+	if p.project() || b.Scans != nil && b.Scans(m.Cwd) {
 		b.Missed.scan(m.Record, m.Hook, func(file string) {
 			if p.Work != nil {
 				args, _ := json.Marshal(map[string]string{"file_path": file})
@@ -257,8 +262,30 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		})
 	}
 	places := []Place{p}
-	if ev, err := (harnessio.Real{}).Event(body); err == nil {
-		places = b.places(ev, env, p)
+	input := "" // the input of a tool of SE, with its project
+	ev, err := (harnessio.Real{}).Event(body)
+	if err == nil {
+		q, typed, asks := b.typedAbove(ev, p)
+		if asks != nil {
+			code, out, errs := harnessio.Real{}.Answer(*asks)
+			return httpForm(m.Hook, code, out, errs)
+		}
+		if typed.Args != ev.Args {
+			body = put(body, "command_args", typed.Args)
+		}
+		tops, act := b.acts(ev, env)
+		places = b.places(ev, env, q)
+		for _, top := range tops { // the projects for which the call runs se judge it too
+			if q, ok := b.At(filepath.FromSlash(top)); ok && !slices.ContainsFunc(places, func(o Place) bool { return o.Top != "" && o.Top == q.Top }) {
+				places = append(places, q)
+			}
+		}
+		if act.Args != ev.Args { // the guard judges the call with the answer in it
+			body = put(body, "tool_input", json.RawMessage(act.Args))
+			if _, _, ok := toolOf(ev); ok {
+				_, input, _ = harnessio.Real{}.Answer(sio.Answer{Event: ev.Kind, Input: act.Args})
+			}
+		}
 	}
 	code, out, errs := 0, "", ""
 	for _, q := range places {
@@ -266,6 +293,12 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		c, o, e := RunAt(body, env, q)
 		if code, out, errs = c, both(out, o), e; code == 2 {
 			break // one that refuses is enough
+		}
+	}
+	if code != 2 {
+		out = both(input, out)
+		if err == nil && !p.project() {
+			out = both(out, b.step(ev))
 		}
 	}
 	if m.Hook == "UserPromptSubmit" && p.Prompt != nil {
@@ -291,12 +324,21 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 	var out []Place
 	var tops []string
 	own := false
+	last := "" // the repository that the call works in; the last one, when there are several
+	defer func() {
+		if b.Above != nil && last != "" && ev.Chat != "" {
+			b.Above.Take(ev.Chat, last)
+		}
+	}()
 	for _, abs := range guard.Where(a, env, b.Folder) {
 		if p.Top != "" && strings.HasPrefix(abs+"/", p.Top+"/") && p.project() { // no look at the disk
-			own = true
+			own, last = true, p.Top
 			continue
 		}
 		h, ok := b.Holder(abs)
+		if ok && h.Top != "" {
+			last = h.Top
+		}
 		if !ok || !h.SE || h.Top == p.Top {
 			own = true
 			continue
@@ -316,6 +358,17 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 		out = append([]Place{p}, out...)
 	}
 	return out
+}
+
+// put gives the event body with another value for the key.
+func put[T any](body []byte, key string, value T) []byte {
+	m := map[string]any{}
+	if json.Unmarshal(body, &m) != nil {
+		return body
+	}
+	m[key] = value
+	b, _ := json.Marshal(m)
+	return b
 }
 
 // both gives one answer of a hook out of two that let the call pass: the context of both, and the rest of the second. The
