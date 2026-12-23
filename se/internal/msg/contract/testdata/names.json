@@ -160,6 +160,11 @@
       "values": {}
     }
   },
+  "items/requirements": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "log/append": {
     "Kind": "request",
     "Type": "log",

@@ -104,6 +104,7 @@ func TestAServedFileIsNoSecondTool(t *testing.T) {
 }
 
 // T3 (F66.d): a file with another hash is refused with both hashes, and the other tool stays.
+// serves: F66.d
 func TestAnotherHashIsRefused(t *testing.T) {
 	text := sample(t)
 	f := tree(t, map[string]string{"greeter": text, "other": text})

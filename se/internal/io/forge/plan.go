@@ -1,5 +1,5 @@
 // Package forge is the forge door (DEC-U67): GitHub's REST API, for the issues of the plan (IS1.1 D4). No program opens
-// it: se-flow reads the cards. It is the only code of IS1.1 that meets the network. It keeps no HTTP cache of its own: it sends If-None-Match on lists with the ETag it
+// it but for one thing: the yes of the person to a release (ask.go). se-flow reads the cards. It is the only code of IS1.1 that meets the network. It keeps no HTTP cache of its own: it sends If-None-Match on lists with the ETag it
 // last saw, so an unchanged list costs no rate (SP4), and it reads the body length back after each write, because
 // GitHub cuts a long body silently (SP4 finding 2).
 package forge
@@ -31,12 +31,17 @@ const (
 
 // Real is the forge door on GitHub: the real issues.Host.
 type Real struct {
-	// Base is the API's address: API, or a test server.
-	Base string
+	Web
 	// UploadBase is the address of the file uploads of releases: UploadAPI, or a test server.
 	UploadBase string
-	Token      string
-	Client     *http.Client // with a Timeout: a request that gets no answer must end
+}
+
+// Web sends the requests. By itself it knows no call that writes, so what holds it alone can only read (Asked).
+type Web struct {
+	// Base is the API's address: API, or a test server.
+	Base   string
+	Token  string       // "": no sign-in
+	Client *http.Client // with a Timeout: a request that gets no answer must end
 	// Now is the clock door's time, for the reset time of the rate limit.
 	Now func() time.Time
 
@@ -110,7 +115,7 @@ func (e *Error) Error() string { return fmt.Sprintf("GitHub answered %d: %s", e.
 
 // do sends one request with a JSON body and gives the answer's body. etag, when set, goes as If-None-Match; a 304
 // gives a nil body.
-func (d *Real) do(method, u string, in any, etag string) ([]byte, http.Header, int, error) {
+func (d *Web) do(method, u string, in any, etag string) ([]byte, http.Header, int, error) {
 	var body io.Reader
 	ctype := ""
 	if in != nil {
@@ -124,14 +129,16 @@ func (d *Real) do(method, u string, in any, etag string) ([]byte, http.Header, i
 }
 
 // send sends one request with a body of the content type ctype (none when body is nil).
-func (d *Real) send(method, u string, body io.Reader, ctype, etag string) ([]byte, http.Header, int, error) {
+func (d *Web) send(method, u string, body io.Reader, ctype, etag string) ([]byte, http.Header, int, error) {
 	req, err := http.NewRequest(method, u, body)
 	if err != nil {
 		return nil, nil, 0, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", Version)
-	req.Header.Set("Authorization", "Bearer "+d.Token)
+	if d.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+d.Token)
+	}
 	req.Header.Set("User-Agent", "se")
 	if body != nil {
 		req.Header.Set("Content-Type", ctype)
@@ -165,7 +172,7 @@ func (d *Real) send(method, u string, body io.Reader, ctype, etag string) ([]byt
 }
 
 // limited gives the wait of a refusal for the rate limit: Retry-After, else the reset time of a used-up limit.
-func (d *Real) limited(resp *http.Response) (time.Duration, bool) {
+func (d *Web) limited(resp *http.Response) (time.Duration, bool) {
 	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusTooManyRequests {
 		return 0, false
 	}
@@ -187,7 +194,7 @@ var nextLink = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
 
 // list reads all pages from u on (one page when the answer links no next page), each with the ETag of its
 // last 200.
-func (d *Real) list(u string) ([][]byte, error) {
+func (d *Web) list(u string) ([][]byte, error) {
 	d.listing.Lock()
 	defer d.listing.Unlock()
 	var out [][]byte
@@ -220,7 +227,7 @@ func (d *Real) list(u string) ([][]byte, error) {
 	return out, nil
 }
 
-func (d *Real) repoURL(repo, rest string) string { return d.Base + "/repos/" + repo + rest }
+func (d *Web) repoURL(repo, rest string) string { return d.Base + "/repos/" + repo + rest }
 
 // issues reads the issues of all pages from u on; pull requests are left out.
 func (d *Real) issues(repo, u string) ([]issues.Issue, error) {

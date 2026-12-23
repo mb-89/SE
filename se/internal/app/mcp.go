@@ -61,7 +61,7 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ResolveManifest, err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)")
 	}
-	s := mcp.Server{Tools: line.Tools, Here: here(x, "mcp"), Hub: x.Hub, Clock: x.Clock,
+	s := mcp.Server{Tools: line.Tools, Here: here(x, "mcp"), Used: func(name string) { Used(x, "mcp", name) }, Hub: x.Hub, Clock: x.Clock,
 		Session: x.Harness.Starter(x.Env), Version: releases.This()}
 	if v, ok := x.VCS.(interface{ Top() string }); ok && state.InRepo(x.VCS) {
 		s.Stands = path.Base(filepath.ToSlash(v.Top()))

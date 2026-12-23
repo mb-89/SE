@@ -191,7 +191,7 @@ func typedAnswer(ev sio.Event, p Place) (sio.Answer, bool) {
 		if err != nil {
 			return sio.Answer{Event: ev.Kind, Block: true, Reason: cli.RefusedLine(err)}, true
 		}
-		return typed.Hook{Tools: tools, Hub: p.Hub, Notes: p.Notes}.Typed(ev)
+		return typed.Hook{Tools: tools, Hub: p.Hub, Notes: p.Notes, Used: p.Used}.Typed(ev)
 	case "prompt":
 		return typed.Hook{Notes: p.Notes}.Prompt(ev)
 	case "pre-tool":

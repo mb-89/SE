@@ -44,6 +44,7 @@ type Hook struct {
 	Tools *resolve.Registry
 	Hub   sio.Hub
 	Notes Notes
+	Used  func(name string) // hears the name of each command that it sends, for the op log; nil: nobody
 }
 
 // Typed answers a typed-command event. false: the command goes to the agent unchanged (it needs the agent, or it is
@@ -74,6 +75,9 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 	args, fixes, err := cli.ParseCorrected(t, rest)
 	if err != nil {
 		return block(ev, cli.RefusedLine(err)), true
+	}
+	if h.Used != nil {
+		h.Used(t.Name)
 	}
 	text, warnings, err := h.call(t, args, ev.Chat)
 	if err != nil {
