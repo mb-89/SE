@@ -893,6 +893,16 @@ func TestGuardRefusesACommitThatAddsAPrivateFile(t *testing.T) {
 	if a := commit(); a.Kind == cli.Refusal {
 		t.Fatalf("no private file added: %+v", a)
 	}
+	for _, l := range []string{"git add notes/a.md && git commit -m x", "git commit -m x notes/a.md", "git commit -am x"} { // a draft that no commit takes
+		_ = tree.Seed("retro.md", []byte("mine\n"))
+		_ = tree.Seed("handover.md", []byte("mine\n"))
+		args, _ := json.Marshal(map[string]string{"command": l})
+		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)}); a.Kind == cli.Refusal {
+			t.Errorf("%s: %+v; the line does not take the private files", l, a)
+		}
+	}
+	tree.Delete("retro.md")
+	tree.Delete("handover.md")
 	for p, what := range map[string]string{"docs/handover.md": "a handover", "handover.md": "a handover", "notes/HANDOVER.md": "a handover",
 		"docs/retros/retro-1.md": "a retro", "ch8/retro.md": "a retro"} {
 		_ = tree.Seed(p, []byte("x\n"))

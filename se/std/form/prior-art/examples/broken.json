@@ -1,0 +1,8 @@
+[
+  {"fault": "no source",
+   "patch": [{"op": "remove", "path": "/found/1/source"}],
+   "errors": [{"path": "/found/1/source", "rule": "doc-103", "says": ""}]},
+  {"fault": "nobody says where we looked",
+   "patch": [{"op": "remove", "path": "/looked_in"}],
+   "errors": [{"path": "/looked_in", "rule": "doc-103", "says": ""}]}
+]

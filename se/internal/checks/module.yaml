@@ -714,6 +714,12 @@ errors:
     remedy: raise the version with se push --bump patch, minor or major, then release again
     level: error
     fixed: one version names one release
+  - id: chk-106
+    name: release.record
+    description: The record of each release holds what its template se-std/release allows, so that a later retro can read it.
+    remedy: correct the field that the finding names, or restore the file from Git
+    level: error
+    expects: each release record holds what its template allows
 help:
   - topic: finding
     kind: term

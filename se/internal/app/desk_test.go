@@ -1,6 +1,8 @@
 package app
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"strings"
 	"sync/atomic"
@@ -15,6 +17,12 @@ import (
 type noWrite struct{ sio.Files }
 
 func (noWrite) Write(string, []byte, string) error { return errors.New("the disk is full") }
+
+// seNote is a handover as SE writes it: with the mark of its text. One without it is by hand, and SE keeps that.
+func seNote(body string) []byte {
+	sum := sha256.Sum256([]byte(body))
+	return []byte("---\nformat: handover/1\nsum: " + hex.EncodeToString(sum[:4]) + "\n---\n\n" + body + "\n")
+}
 
 // The daemon answers the events that a hook of the harness brings: the start after a clear has the handover that the end
 // before it wrote. A start whose end met no daemon gets one all the same. An event before the context goes gives the
@@ -35,12 +43,12 @@ func TestDeskKeepsTheHandover(t *testing.T) {
 		t.Errorf("the start after it: %+v; want the note that is there", a)
 	}
 	for _, source := range []string{"clear", "compact"} { // no daemon met the end of these
-		_ = tree.Seed(note, []byte("---\nformat: handover/1\n---\n\nan old note\n"))
+		_ = tree.Seed(note, seNote("an old note"))
 		if a := d.Answer(x, start(source)); strings.Contains(a.Context, "an old note") || strings.Contains(read(tree, note), "an old note") {
 			t.Errorf("a %s with no end: %+v; want a new note", source, a)
 		}
 	}
-	_ = tree.Seed(note, []byte("---\nformat: handover/1\n---\n\nan old note\n"))
+	_ = tree.Seed(note, seNote("an old note"))
 	d.Answer(x, start("startup"))
 	if !strings.Contains(read(tree, note), "an old note") {
 		t.Error("a new session wrote a handover")
@@ -71,7 +79,7 @@ func (h hangs) Head(ref string) (sio.Commit, error) {
 func TestDeskGoesOnPastAnEventThatHangs(t *testing.T) {
 	const note = ".se/handover.md"
 	x, tree := world(t, true)
-	_ = tree.Seed(note, []byte("---\nformat: handover/1\n---\n\nan old note\n"))
+	_ = tree.Seed(note, seNote("an old note"))
 	h := hangs{x.VCS, new(atomic.Bool), make(chan bool), make(chan bool)}
 	x.VCS = h
 	var d Desk
