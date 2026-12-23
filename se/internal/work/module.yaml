@@ -83,7 +83,6 @@ ports:
   backlog: {port: answer request verdict, name: work/backlog}
   unbacklog: {port: answer request answer, name: work/unbacklog}
   plan-bless: {port: answer request verdict, name: plan/bless}
-  verdict: {port: call request verdict, name: checks/verdict}
   guard: {port: call action verdict, name: guard/check}
   start: {port: call request session, name: session/start}
   collect: {port: call request answer, name: notes/collect}

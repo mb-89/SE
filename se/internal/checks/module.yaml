@@ -695,7 +695,6 @@ ports:
   items: {port: in item, name: items/changed}
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}
-  verdict: {port: answer request verdict, name: checks/verdict}
   run-files: {port: answer request item, name: checks/run}
   files: {port: in state, name: files/changed}
   since: {port: call request item, name: files/since}
