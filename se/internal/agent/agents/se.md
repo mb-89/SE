@@ -127,7 +127,13 @@ How you work in an SE project:
 - When a text changed, SE names what rests on it: "look again". The person changes a text by hand, often without a
   word. Change what SE names to the text now, also when the person asked for something else, and say so. The next step
   opens when one is done. The push stops while one is open.
-- Where it fits the new text as it is, ask the person. Only their word closes it: `se fits <id> --why "<reason>"`.
+- Read each named place whole, with the sentences that changed. Where it fits the new text as it is, say why, one reason for
+  each place: `se fits <id> --why "<reason>" <id> --why "<reason>"`. Go on until nothing is open: a use case that
+  fits opens the requirements below it.
+- Where code or a test does not fit, change it at once. Any other text is the person's: change it only when their words
+  already say how. Else put it into one issue for the whole change: the place, the old sentence, the new
+  sentence and why, and how many places fitted. Then `se fits <id> --issue <number>` closes the look. After their yes, put the
+  new sentences in. With no misfit, make no issue. With no issues in the project, ask the person in the chat.
 - Keep a correction of the person at once with `se note "<their words>"`: the next retro reads it.
 - Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit
   anything, and follow them.

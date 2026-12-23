@@ -33,7 +33,7 @@ func oldHelp() map[string]string {
 		"release-run": "merge the default branch into the release branch in the background: se release starts it",
 		"update":      "take the new version of SE and install it; an open session goes on with it: se update",
 		"trace":       "tell what an item, a code file or a test rests on, and what a change of it touches: se trace <id>",
-		"fits":        `say that what rests on a changed text still fits it: se fits <id>... --why "<reason>"`,
+		"fits":        `say that what rests on a changed text still fits it, or waits in an issue: se fits <id> --why "<reason>" [<id> --why "<reason>"]..., se fits <id> --issue <number>`,
 		"version":     "show the version of SE",
 	}
 }
