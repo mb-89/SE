@@ -270,11 +270,17 @@ func FrontMatter(b []byte) (map[string]string, string) {
 		return keys, string(b)
 	}
 	for _, l := range strings.Split(keep.LF(f.Head), "\n") {
-		if k, v, ok := strings.Cut(l, ":"); ok {
-			keys[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		if k, v, ok := keyOf(l); ok {
+			keys[k] = v
 		}
 	}
 	return keys, keep.LF(f.Body)
+}
+
+// keyOf gives the key and the value of a line of a front matter. An indented line belongs to the key above it: it is none.
+func keyOf(l string) (key, value string, ok bool) {
+	key, value, ok = strings.Cut(l, ":")
+	return strings.TrimSpace(key), strings.TrimSpace(value), ok && l[0] != ' ' && l[0] != '\t'
 }
 
 // withKeys gives the Markdown file b with the front matter lines "key: value" in the place of those with the same key, or
@@ -285,7 +291,7 @@ func withKeys(b []byte, keys ...string) []byte {
 	at := len(lines) - 1 // the last is the empty text behind the last line end
 	for _, kv := range keys {
 		key, _, _ := strings.Cut(kv, ":")
-		if i := slices.IndexFunc(lines, func(l string) bool { k, _, ok := strings.Cut(l, ":"); return ok && strings.TrimSpace(k) == key }); i >= 0 {
+		if i := slices.IndexFunc(lines, func(l string) bool { k, _, ok := keyOf(l); return ok && k == key }); i >= 0 {
 			_, why, noted := strings.Cut(strings.TrimRight(lines[i], "\r\n"), " #")
 			if lines[i], at = kv+eol, i+1; noted {
 				lines[i] = kv + " #" + why + eol
