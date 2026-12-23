@@ -167,7 +167,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		Down: ph.down,
 		Up: func(name string) {
 			ph.up(name)
-			if name == module.HostName {
+			if name == module.HostName || name == module.GuardName {
 				ph.stands() // a new process knows nothing yet
 			}
 		}})
@@ -242,6 +242,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	parted := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
+	var tells []func(l Left)
 	for _, x := range rec.Components {
 		if len(x.parts) == 0 {
 			continue
@@ -262,13 +263,22 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		switch x.Name {
 		default: // the workspaces whose project names the module
 			f.wants = func(top string) bool { return names(d.Files(top, nil), x.Name) }
-		case module.GuardName:
-		case module.HostName:
-			ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
+		case module.GuardName, module.HostName: // each of them starts a hub again after a crash, and one of the hubs stays
+			tells = append(tells, func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
 		}
 		defer f.close()
 		fwd.add(x.Name, f)
+		if installed == "" {
+			if err := fwd.hands(f, c); err != nil {
+				return err
+			}
+		}
 	}
+	ph.setTell(func(l Left) {
+		for _, tell := range tells {
+			tell(l)
+		}
+	})
 	for _, r := range contracts.Installed.Broken {
 		ph.finding(unfit(r))
 	}

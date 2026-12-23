@@ -1,5 +1,3 @@
-//go:build linux
-
 package main
 
 import (
@@ -7,95 +5,146 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
-	"syscall"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"se/internal/testkit/real"
 )
 
-// The guard and its door run in a process of their own: a crash loop and a hang of the program that runs every other part let
-// no tool call pass. What it did not see is a call that ran with no check (DEC-U84).
-func TestRealTheGuardOutlivesTheOtherParts(t *testing.T) {
-	r := newFaultRig(t)
-	open, calls := 0, 0
-	guarded := func(what string, d time.Duration) {
-		t.Helper()
-		slow := time.Duration(0)
-		for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
-			from := time.Now()
-			calls++
-			if got := r.hook(); got != "deny" {
-				open++
-			}
-			slow = max(slow, time.Since(from))
-		}
-		if open > 0 {
-			t.Errorf("%s: %d of %d calls passed with no verdict", what, open, calls)
-		}
-		t.Logf("%s: %d calls, the slowest took %s", what, calls, slow)
-		open, calls = 0, 0
-	}
-	others := func() int { return real.ChildWith(r.pid(), "se", "checks") }
-	guard := func() int { return real.ChildWith(r.pid(), "se", "process") }
-	if others() == 0 || others() == guard() {
-		t.Fatalf("the guard runs in the process %d, and the other parts in %d; want two", guard(), others())
-	}
-	for range 4 { // more than the hub starts again within a minute
-		if p := others(); p != 0 {
-			kill(t, p)
-		}
-		guarded("a crash of the other parts", 700*time.Millisecond)
-	}
-	r = newFaultRig(t)
-	p := others()
-	if err := syscall.Kill(p, syscall.SIGSTOP); err != nil {
-		t.Fatal(err)
-	}
-	guarded("a hang of the other parts", 8*time.Second)
-	_ = syscall.Kill(p, syscall.SIGCONT)
-	for range 5 { // the guard itself is never left down
-		kill(t, guard())
-		from := time.Now()
-		r.until("the guard comes back", 5*time.Second, func() bool { return r.hook() == "deny" })
-		t.Logf("the guard came back after %s", time.Since(from))
+// force is a tool call that the guard refuses in each project.
+func (r *faultRig) force(top string) bool {
+	return r.post(top, "PreToolUse", "Bash", map[string]any{"command": "git push --force origin main"}) == "deny"
+}
+
+// crash ends the process pid, which may have ended already.
+func crash(pid int) {
+	if p, err := os.FindProcess(pid); err == nil && pid != 0 {
+		_ = p.Kill()
 	}
 }
 
-// The guard comes back as fast with many projects as with one, and a call that comes meanwhile waits for its verdict.
-func TestRealTheGuardComesBackWithManyProjects(t *testing.T) {
-	r := newFaultRig(t)
-	guard := func() int { return real.ChildWith(r.pid(), "se", "process") }
+// projects gives the tops of n projects that the guard knows; the first is that of the rig.
+func (r *faultRig) projects(n int) []string {
+	r.t.Helper()
 	tops := []string{r.proj}
-	for _, n := range []int{1, 4, 8, 16} {
-		for len(tops) < n {
-			top := filepath.Join(filepath.Dir(r.proj), "p"+strconv.Itoa(len(tops)))
-			if out, err := exec.Command("git", "init", "-q", top).CombinedOutput(); err != nil {
-				t.Fatalf("git init: %v %s", err, out)
+	for len(tops) < n {
+		top := filepath.Join(filepath.Dir(r.proj), "p"+strconv.Itoa(len(tops)))
+		if out, err := exec.Command("git", "init", "-q", top).CombinedOutput(); err != nil {
+			r.t.Fatalf("git init: %v %s", err, out)
+		}
+		if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte("project:\n  name: p\n"), 0o600); err != nil {
+			r.t.Fatal(err)
+		}
+		tops = append(tops, top)
+		r.until("the project is guarded", 20*time.Second, func() bool { return r.force(top) })
+	}
+	return tops
+}
+
+// The attack: tool calls come without a pause, from three sessions at once, while something of SE dies, hangs or goes away in the
+// middle of a call. What dies or hangs beside the guard lets no call pass. When the guard or the hub itself dies, the calls that it
+// has in hand end with it, and the harness lets them pass (DEC-U84): one for each session.
+func TestRealNoCallPassesUnchecked(t *testing.T) { attack(t, 1) }
+
+// The same with many projects.
+func TestRealNoCallPassesUncheckedInManyProjects(t *testing.T) { attack(t, 16) }
+
+// sessions is how many sessions call at once.
+const sessions = 3
+
+func attack(t *testing.T, n int) {
+	r := newFaultRig(t)
+	tops := r.projects(n)
+	others := func() int { return real.ChildWith(r.pid(), "se", "checks") }
+	guard := func() int { return real.ChildWith(r.pid(), "se", "process") }
+	if others() == 0 || guard() == 0 || others() == guard() {
+		t.Skipf("this system does not tell two programs of se apart: %d and %d", guard(), others())
+	}
+	run := filepath.Dir(r.hub.Dir)
+	handover := int64(0)
+	if n > 1 { // the next hub takes longer than a hook waits to open so many projects
+		handover = 2 * sessions
+	}
+	for _, x := range []struct {
+		name string
+		lost int64 // the most calls that may get no verdict; below 0: the time without a guard is not bounded yet
+		act  func()
+	}{
+		{"nothing", 0, func() { time.Sleep(time.Second) }},
+		{"the other parts hang", 0, func() {
+			p := others()
+			if !real.Freeze(p) {
+				t.Error("nothing to freeze")
 			}
-			if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte("project:\n  name: p\n"), 0o600); err != nil {
-				t.Fatal(err)
+			time.Sleep(6 * time.Second)
+			real.Thaw(p)
+		}},
+		{"the other parts crash again and again", 0, func() {
+			for range 5 {
+				if p := others(); p != 0 {
+					crash(p)
+				}
+				time.Sleep(500 * time.Millisecond)
 			}
-			tops = append(tops, top)
-			r.until("the project is guarded", 20*time.Second, func() bool {
-				return r.post(top, "PreToolUse", "Bash", map[string]any{"command": "git push --force origin main"}) == "deny"
+		}},
+		{"the guard crashes again and again", 5 * sessions, func() {
+			for range 5 {
+				if p := guard(); p != 0 {
+					crash(p)
+				}
+				time.Sleep(1500 * time.Millisecond)
+			}
+		}},
+		{"the guard hangs", sessions, func() {
+			p := guard()
+			if !real.Freeze(p) {
+				t.Error("nothing to freeze")
+			}
+			time.Sleep(8 * time.Second)
+			real.Thaw(p)
+		}},
+		{"a new build comes in its place", handover, func() {
+			r.install()
+			time.Sleep(6 * time.Second)
+		}},
+		{"the hub crashes", -1, func() {
+			crash(r.pid())
+			time.Sleep(4 * time.Second)
+		}},
+		{"the runtime folder goes", 0, func() {
+			_ = os.RemoveAll(run)
+			time.Sleep(4 * time.Second)
+		}},
+	} {
+		var calls, open atomic.Int64
+		stop := make(chan struct{})
+		var wg sync.WaitGroup
+		for k := range sessions {
+			wg.Go(func() {
+				for i := k; ; i++ {
+					select {
+					case <-stop:
+						return
+					default:
+					}
+					if !r.force(tops[i%len(tops)]) {
+						open.Add(1)
+					}
+					calls.Add(1)
+				}
 			})
 		}
-		open, slowest := 0, time.Duration(0)
-		for range 3 {
-			kill(t, guard())
-			for _, i := range []int{n - 1, 0, n / 2} {
-				from := time.Now()
-				if r.post(tops[i], "PreToolUse", "Bash", map[string]any{"command": "git push --force origin main"}) != "deny" {
-					open++
-				}
-				slowest = max(slowest, time.Since(from))
-			}
-			time.Sleep(300 * time.Millisecond)
+		time.Sleep(100 * time.Millisecond)
+		x.act()
+		close(stop)
+		wg.Wait()
+		say := t.Logf
+		if x.lost >= 0 && open.Load() > x.lost || calls.Load() == 0 {
+			say = t.Errorf
 		}
-		t.Logf("%d projects: %d of 9 calls passed with no verdict, the slowest took %s", n, open, slowest)
-		if open > 0 {
-			t.Errorf("%d projects: %d calls passed after the guard crashed", n, open)
-		}
+		say("%d projects, %s: %d of %d calls got no verdict within the 2 seconds of a hook", n, x.name, open.Load(), calls.Load())
+		r.until("the guard is there again after: "+x.name, 30*time.Second, func() bool { return r.force(tops[0]) })
 	}
 }

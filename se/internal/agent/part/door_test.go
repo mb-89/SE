@@ -18,7 +18,7 @@ func TestUntilYes(t *testing.T) {
 
 // DEC-U84: the calls with no verdict are a machine finding, so se status shows their number.
 func TestUnansweredFinding(t *testing.T) {
-	f := unanswered(3)
+	f := unanswered(3, "")
 	if f.Rule != "prc-008" || f.ID == "" || f.Severity != "warning" || !strings.HasSuffix(f.Cause, ": 3") || !strings.Contains(f.Remedy, "(3 calls ") || f.Link == "" {
 		t.Errorf("%+v", f)
 	}

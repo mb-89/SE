@@ -130,15 +130,57 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		cause = r.broke.Error()
 	case <-late:
 	}
+	if event != "PreToolUse" {
+		return Unfinished(harness, event, cause, body)
+	}
 	if harness != "claude" {
 		return pass()
 	}
-	a := unfinished(event, cause, body)
-	if event == "PreToolUse" {
-		a = unchecked("pre-tool", cause, missed)
-	}
+	a := unchecked("pre-tool", cause, missed)
 	code, out, errs := harnessio.Real{}.Answer(a)
 	return httpForm(event, code, out, errs)
+}
+
+// Unfinished is the answer to a hook whose work did not end, because of cause (unfinished).
+func Unfinished(harness, event, cause string, body []byte) []byte {
+	if harness != "claude" {
+		return pass()
+	}
+	code, out, errs := harnessio.Real{}.Answer(unfinished(event, cause, body))
+	return httpForm(event, code, out, errs)
+}
+
+// Follow does for a tool call, which another program judges, what else belongs to it: the look at the folder of its session, and
+// the first read of the transcript.
+func (b Bridge) Follow(harness string, body []byte) {
+	var m struct {
+		Cwd     string `json:"cwd"`
+		Session string `json:"session_id"`
+		Record  string `json:"transcript_path"`
+	}
+	if harness != "claude" || json.Unmarshal(body, &m) != nil || m.Cwd == "" {
+		return
+	}
+	if b.Seen != nil {
+		b.Seen("PreToolUse", m.Cwd)
+	}
+	if p, ok := b.At(m.Cwd); ok && p.project() {
+		b.scan(harness, m.Record, "PreToolUse", m.Session, m.Cwd, b.Env, p)
+	}
+}
+
+// scan counts the calls of the transcript that got no answer, and gives the checks each file that such an edit wrote.
+func (b Bridge) scan(harness, transcript, event, session, cwd string, env map[string]string, p Place) {
+	b.Missed.scan(transcript, event, func(file string) {
+		if p.Work == nil {
+			return
+		}
+		args, _ := json.Marshal(map[string]string{"file_path": file})
+		ev := sio.Event{Kind: "post-tool", Dialect: harness, Name: "Edit", Args: string(args), Chat: session, Cwd: cwd, Raw: []byte(`{}`)}
+		for _, q := range b.places(ev, env, p) {
+			q.work(ev, env)
+		}
+	})
 }
 
 // unfinished is the answer of a hook whose work did not end in time, or broke. Silence would look like an edit with no
@@ -238,15 +280,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		}
 	}
 	if p.project() {
-		b.Missed.scan(m.Record, m.Hook, func(file string) {
-			if p.Work != nil {
-				args, _ := json.Marshal(map[string]string{"file_path": file})
-				ev := sio.Event{Kind: "post-tool", Dialect: harness, Name: "Edit", Args: string(args), Chat: m.Session, Cwd: m.Cwd, Raw: []byte(`{}`)}
-				for _, q := range b.places(ev, env, p) {
-					q.work(ev, env)
-				}
-			}
-		})
+		b.scan(harness, m.Record, m.Hook, m.Session, m.Cwd, env, p)
 	}
 	places := []Place{p}
 	if ev, err := (harnessio.Real{}).Event(body); err == nil {

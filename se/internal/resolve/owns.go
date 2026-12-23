@@ -29,8 +29,8 @@ type Table struct {
 	// Parts are the modules with a part: the module host runs them (MOD1.9.2). A module comes after those whose requests it
 	// asks, as it may ask them at its start.
 	Parts []string
-	// Hosts gives the parts of each program that runs parts, by its name in the manifests (Manifest.Host), in the order of Parts.
-	Hosts map[string][]string
+	// Guards are the modules with a part in the program that checks each tool call (Manifest.Guard).
+	Guards []string
 }
 
 // Owns merges the modules' owns:, door: and outside: entries. A path owned twice gives a refusal that names both
@@ -83,10 +83,11 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 		}
 	}
 	slices.Sort(t.Local)
-	t.Parts, t.Hosts = partsInOrder(ms), map[string][]string{}
-	for _, name := range t.Parts {
-		m := ms[slices.IndexFunc(ms, func(m *Manifest) bool { return m.Element == name })]
-		t.Hosts[m.Host] = append(t.Hosts[m.Host], name)
+	t.Parts = partsInOrder(ms)
+	for _, m := range ms {
+		if m.Guard {
+			t.Guards = append(t.Guards, m.Element)
+		}
 	}
 	return t, errs
 }

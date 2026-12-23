@@ -347,7 +347,7 @@ owns:
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/process, internal/guard, process]
 part: true
-host: guard # a fault of another part must never leave a tool call unchecked
+guard: true # what checks a tool call; a fault of another part must never leave one unchecked
 
 # Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:

@@ -46,6 +46,11 @@ type Host struct {
 	// Last runs start once every part of the process has started, and its stop before the stop of any part: a door that
 	// takes calls from outside, for the others answer them. nil in the daemon, whose parts take none (MOD1.12).
 	Last func(start func() (stop func(), err error))
+	// Hand gives data to the program to, which runs other parts of SE, and gives its answer (Take). It waits at most limit, and
+	// for a program that starts again as long as that takes; the end of the program ends the wait. nil in the daemon.
+	Hand func(to string, data []byte, limit time.Duration) ([]byte, error)
+	// Take answers what another program hands to this one. One part of a program takes it. nil in the daemon.
+	Take func(fn func(data []byte) []byte) error
 	// Env is the environment of the part's process (MOD1.9.2).
 	Env map[string]string
 	// Memory is what the process remembers of the files of the projects; nil: nothing.
@@ -84,6 +89,9 @@ const (
 	// StopSubject asks the module host to stop its parts, and is answered once they have: the hub is about to end, and what
 	// a part took from outside gets its answer first (MOD1.12).
 	StopSubject = "host.stop"
+	// HandSubject carries a Handed to the hub, and TakeSubject its data to the program that it names.
+	HandSubject = "host.hand"
+	TakeSubject = "host.take"
 )
 
 // The operations on a workspace's bus: host.<op>.<workspace>.
@@ -177,6 +185,13 @@ type Opened struct {
 	Each      []string                 `json:"each,omitempty"` // the requests whose asks run beside each other
 }
 
+// Handed is what one program of SE hands to another (Host.Hand). It is of no workspace: a hook can come from any folder.
+type Handed struct {
+	To    string        `json:"to"`
+	Data  []byte        `json:"data"`
+	Limit time.Duration `json:"limit"`
+}
+
 // Session is the message on SessionSubject.
 type Session struct {
 	ID   string `json:"id"`
@@ -264,8 +279,23 @@ func Remote(l Link, env map[string]string) Host {
 			_, _ = l.Request(SessionSubject, mustJSON(Session{ID: id, Open: open}), HostWait)
 		},
 		Each: r.each,
+		Hand: r.hand,
+		Take: func(fn func([]byte) []byte) error { _, err := SubscribeEach(l, TakeSubject, fn); return err },
 		Env:  env,
 	}
+}
+
+// hand asks the hub to give data to the program to.
+func (r *remote) hand(to string, data []byte, limit time.Duration) ([]byte, error) {
+	b, err := r.l.Request(HandSubject, mustJSON(Handed{To: to, Data: data, Limit: limit}), limit+HostWait)
+	if err != nil {
+		return nil, err
+	}
+	var a OpReply
+	if err := json.Unmarshal(b, &a); err != nil {
+		return nil, err
+	}
+	return a.Data, a.Err()
 }
 
 // remote is the module host's side of Host.

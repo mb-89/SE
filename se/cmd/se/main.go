@@ -52,12 +52,10 @@ func main() {
 		os.Exit(core.Serve(coreProgram(env)))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == core.HostCommand { // the module host that the hub starts (MOD1.9.2)
-		revive := core.Revive(self())
-		if env[module.NameEnv] != module.HostName { // one of them does it
-			revive = nil
+		if env[module.NameEnv] == module.GuardName {
+			os.Exit(module.MainHost(guardParts(&localdoor.Socket{File: programs.Process{}.Door()}), os.Args[2:], core.Revive(self())))
 		}
-		parts := hostParts(&localdoor.Socket{File: programs.Process{}.Door()}, env[module.NameEnv]+"-")
-		os.Exit(module.MainHost(parts, os.Args[2:], revive))
+		os.Exit(module.MainHost(hostParts(), os.Args[2:], core.Revive(self())))
 	}
 	if isLSP(os.Args[1:]) { // the editor starts it, and it stays as long as the editor
 		os.Exit(serveLSP(env))

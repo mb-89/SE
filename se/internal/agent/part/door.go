@@ -14,9 +14,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/harness"
-	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
@@ -29,13 +27,13 @@ import (
 	"se/internal/state"
 )
 
-// openDoor runs SE's local door (AB1.5) with the agent's hook route and the route of the language server, on socket, and
-// gives its stop.
-func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statusbar.Above) (func(), error) {
+// bridge gives the hook route of the module host: it does all that a hook needs, but for the verdict of a tool call. door gives
+// the port of the local door.
+func (c Commands) bridge(h module.Host, door func() int, above *statusbar.Above) bridgehead.Bridge {
 	env := h.Env
 	var mu sync.Mutex
 	// the band's notes, also when a hook writes the feed (AB5.7)
-	notes := bandNotes(h.Memory, env, clock.Real{}, socket.Port)
+	notes := bandNotes(h.Memory, env, clock.Real{}, door)
 	places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 	tops := map[string]string{}             // by cwd, also for a folder of no workspace
 	desks := map[string]Desk{}              // by top folder: the sessions of a project share it
@@ -47,10 +45,6 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		}
 		return desks[top]
 	}
-	// The manifests load once, at the first call from a folder of no SE project.
-	foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
-		return c.Foreign(sio.IO{Files: world.Disk(h.Memory, env, ""), Env: env})
-	})
 	at := func(cwd string) (bridgehead.Place, bool) {
 		if cwd == "" {
 			return bridgehead.Place{}, false
@@ -87,7 +81,6 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 			return x
 		})
 		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
-			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }, Mark: c.Mark,
 			Work: func(ev sio.Event, env map[string]string) sio.Answer {
 				y := x()
 				y.Env, y.Dir = env, ev.Cwd
@@ -111,16 +104,9 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		mu.Unlock()
 		return p, true
 	}
-	b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
-		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
+	return bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
+		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n, "")) }},
 		Holder: world.Disk(h.Memory, env, "").Holder, Folder: world.Disk(h.Memory, env, "").Folder, At: at}
-	editors := languageServer(h)
-	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, h.Touch,
-		func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
-	return func() { // first the posts that wait for a finding: the door waits for each post in hand
-		editors.Close()
-		stop()
-	}, err
 }
 
 // machineFinding gives the critical machine finding of the door's refusal r (HUB1.9 F7): a taken port or a broken
@@ -135,10 +121,11 @@ func machineFinding(r *msg.Refusal) msg.Finding {
 }
 
 // unanswered gives the machine finding of n tool calls that ran with no verdict of the sentinel. Its remedy holds the
-// count too, for se status lists a finding with its remedy only.
-func unanswered(n int) msg.Finding {
+// count too, for se status lists a finding with its remedy only. by names the program that counted, "" for the module host: each
+// counts its own.
+func unanswered(n int, by string) msg.Finding {
 	const id = string(errid.GuardUnanswered)
-	return msg.Finding{ID: id, Rule: id, Severity: "warning",
+	return msg.Finding{ID: id + by, Rule: id, Severity: "warning",
 		Cause:       fmt.Sprintf("tool calls that ran with no verdict of the sentinel, for SE gave no answer in time: %d", n),
 		Expectation: "the sentinel judges each tool call of an SE project",
 		Remedy:      fmt.Sprintf("read what these calls changed (%d calls with no verdict); se status starts SE when it is down", n), Link: "se help " + id}

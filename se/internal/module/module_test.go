@@ -212,27 +212,32 @@ func TestTheDoorWaitsForItsOwnProjectAlone(t *testing.T) {
 	defer close(never)
 	l := &lists{link: link{served: map[string]func([]byte) []byte{}, open: []Opened{{Top: "/w/hung", Workspace: "hung", Run: 1}, {Top: "/w/slow", Workspace: "slow", Run: 1}}}}
 	h := Remote(l, nil)
-	from := time.Now()
 	var ran atomic.Bool
-	h.Each(func(top string, _ sio.Hub) func() {
-		if top == "/w/hung" {
-			<-never
+	within := func(d time.Duration, what string, fn func()) {
+		t.Helper()
+		if !AtMost(d, fn) {
+			t.Fatalf("%s takes longer than %s", what, d)
 		}
-		<-slow
-		ran.Store(true)
-		return nil
-	})
-	if d := time.Since(from); d > time.Second {
-		t.Errorf("the door waits %s for the projects", d)
 	}
+	within(HostWait/2, "the door", func() {
+		h.Each(func(top string, _ sio.Hub) func() {
+			if top == "/w/hung" {
+				<-never
+			}
+			<-slow
+			ran.Store(true)
+			return nil
+		})
+	})
 	go func() { time.Sleep(50 * time.Millisecond); close(slow) }()
 	if _, ok := h.Workspace("/w/slow"); !ok || !ran.Load() {
 		t.Errorf("the workspace is given out: %v, and its parts started: %v; want both", ok, ran.Load())
 	}
-	from = time.Now()
-	if _, ok := h.Workspace("/w/hung"); !ok || time.Since(from) > HostWait {
-		t.Errorf("a project that hangs: %v after %s; a hook waits 2 s in all", ok, time.Since(from))
-	}
+	within(2*time.Second, "a project that hangs", func() { // a hook waits that long in all
+		if _, ok := h.Workspace("/w/hung"); !ok {
+			t.Error("a project that hangs has no workspace")
+		}
+	})
 }
 
 // lists is a link whose hub opens a workspace under the name of its folder.

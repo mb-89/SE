@@ -77,9 +77,9 @@ func Serve(p Program) int {
 	doors.Procs = door
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
-	hosts := resolve.BuiltinTable().Hosts
-	doors.ModuleHost = append([]string{start, HostCommand}, hosts[""]...)
-	doors.Guard = append([]string{start, HostCommand}, hosts[module.GuardName]...)
+	table := resolve.BuiltinTable()
+	doors.ModuleHost = append([]string{start, HostCommand}, table.Parts...)
+	doors.Guard = append([]string{start, HostCommand}, table.Guards...)
 	err := hub.Serve(p.Dir, idle, done, doors, record)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(osdoor.Real{}.Environ())

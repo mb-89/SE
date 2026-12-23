@@ -147,7 +147,7 @@ owns:
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/agent, internal/mcp, cmd/se-hook]
 part: true
-host: guard # a fault of another part must never leave a tool call unchecked
+guard: true # what checks a tool call; a fault of another part must never leave one unchecked
 shows: [session, tool] # it asks the requests of their commands, whatever module brings them
 
 # The agent binding's hook duties (MOD1.7): rows of the hook table H. {install} is the installation folder; door:

@@ -73,9 +73,9 @@ type Manifest struct {
 	Agents []string `yaml:"agents,omitempty" json:"agents,omitempty"`
 	// Part says that the module has a part, Run(h module.Host), which the module host runs (MOD1.9.2).
 	Part bool `yaml:"part,omitempty" json:"part,omitempty"`
-	// Host names the program that runs the part: "guard" for the parts that check each tool call, which no fault of another part
-	// may stop. "": the program of all other parts.
-	Host string `yaml:"host,omitempty" json:"host,omitempty"`
+	// Guard says that the module also has a part in the program that checks each tool call. That program runs nothing else, so
+	// no fault of another part stops it.
+	Guard bool `yaml:"guard,omitempty" json:"guard,omitempty"`
 
 	// Shows are the places whose commands the module offers to a person or an agent: it may ask the request of each command
 	// that any module declares there (MOD1.15).

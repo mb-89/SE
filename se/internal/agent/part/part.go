@@ -1,17 +1,15 @@
-// Package part is the part of the Agent module (MOD1.12): the local door, which takes the hook events of the harness, and
-// the feed of the status band. It is a package of its own: the command line uses the agent package.
+// Package part holds the parts of the Agent module (MOD1.12). Door runs in the program of the guard: the local door, which takes
+// the hook events of the harness, and judges a tool call there. Run runs in the module host: all other work of a hook, the feed
+// of the status band and the language server. It is a package of its own: the command line uses the agent package.
 package part
 
 import (
-	"se/internal/agent/doors"
 	"se/internal/agent/statusbar"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/localdoor"
 	"se/internal/module"
 	"se/internal/module/world"
-	"se/internal/msg"
 )
 
 // Commands is what the part needs of the command line, which answers the hook events of a session with the commands of
@@ -24,10 +22,6 @@ type Commands struct {
 	// Prompt gives the text that SE adds to a prompt of the person in the chat; false: none. open gives the I/O modules of
 	// the project.
 	Prompt func(open func() sio.IO, chat, prompt string) (string, bool)
-	// Foreign gives the judge of a call from a folder of no SE project.
-	Foreign func(x sio.IO) func(a *msg.Action) *msg.Verdict
-	// Mark reads the mark of the backlog on a page (F53.a).
-	Mark doors.Reader
 }
 
 // Desk answers the start and the end of a session, a compaction and an edit in one project.
@@ -35,19 +29,19 @@ type Desk interface {
 	Answer(x sio.IO, ev sio.Event) sio.Answer
 }
 
-// Run gives the part. socket is that of the door, with the handle that the hub gave. The door opens last, for its first
-// hook asks the sentinel, and closes first.
-func Run(c Commands, socket *localdoor.Socket) module.Part {
+// Run gives the part of the module host. The door runs in the program of the guard, and hands over what it does not judge.
+func Run(c Commands, news func(h module.Host) func()) module.Part {
 	return func(h module.Host) (func(), error) {
 		x := world.Installation(h.Env)
-		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
+		port := doorOf(h)
+		above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: port, Same: files.Same,
 			Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) },
-			News: socket.News}
-		h.Last(func() (func(), error) {
-			stop, err := c.openDoor(h, socket, above)
-			band(h, socket.Port, above)                  // after the door: the feed names the one that opened
-			return func() { stop(); socket.Free() }, err // the hub holds the socket; one that this part opened itself is free then
-		})
-		return func() {}, nil
+			News: news(h)}
+		b, editors := c.bridge(h, port, above), languageServer(h)
+		if err := h.Take(taker(b, editors.Route)); err != nil {
+			return nil, err
+		}
+		band(h, port, above)
+		return editors.Close, nil
 	}
 }

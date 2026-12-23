@@ -7,21 +7,27 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Child gives the process of the program name that the process parent started; 0: none. name has no ending.
-func Child(parent int, name string) int { return ChildWith(parent, name, "") }
-
-// ChildWith is Child for a process with the word arg in its command line, which this system does not tell: it gives the first.
-func ChildWith(parent int, name, _ string) int {
+// Children gives the processes of the program name that the process parent started. name has no ending.
+func Children(parent int, name string) (out []int) {
 	h, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
-		return 0
+		return nil
 	}
 	defer windows.CloseHandle(h)
 	e := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
 	for err = windows.Process32First(h, &e); err == nil; err = windows.Process32Next(h, &e) {
 		if int(e.ParentProcessID) == parent && strings.EqualFold(windows.UTF16ToString(e.ExeFile[:]), name+".exe") {
-			return int(e.ProcessID)
+			out = append(out, int(e.ProcessID))
 		}
 	}
-	return 0
+	return out
 }
+
+// ChildWith is Child for a process with a word in its command line. This system does not tell the line: it gives the first.
+func ChildWith(parent int, name, _ string) int { return Child(parent, name) }
+
+// Freeze says that this system cannot stop a process for a while.
+func Freeze(int) bool { return false }
+
+// Thaw does nothing: Freeze stops none.
+func Thaw(int) {}

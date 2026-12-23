@@ -482,6 +482,7 @@ type opened struct {
 	stamp string     // the stamp of the top folder that the starters saw
 	ran   int        // how many of starts.fns ran
 	stops []func()
+	ready bool // the parts of the program have started there
 }
 
 // run runs the starters that did not run for o since its last stop (o.mu held).
