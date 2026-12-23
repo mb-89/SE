@@ -1,17 +1,16 @@
-# Requirements that no test can check as they are written
+# Requirements that no test of SE names
 
 For the walk-over of the requirements. Each sentence in quotes is a proposal. No requirement is changed.
 
 ## Streams: F58
 
-SE makes no streams today. The packages of a version are issues, and the flow hands them out. Nothing of this requirement is built.
+The flow tool has all three parts, on `provisional/dev` of se-flow (849726b), not blessed yet. Its file `test/streams.test.js` has a test for each part:
 
-- In place of a and c: "Two issues that do not wait for each other can be in work at the same time. An issue that waits for others starts only when each of them is merged."
-  - Test: the third of three issues waits for the other two. Those two can be claimed together. The third is refused until both are merged.
-- In place of b: "SE shows for each version how many of its issues are left, and the day on which they end at the measured pace. It shows the deadline of the person beside it, if there is one."
-  - Test: with a given history, the day is the one computed by hand. With no history, SE says that it does not know the day.
+- a: an issue that waits for a gate, or for another iteration, is refused.
+- b: a stream ends after its issues left times their measured time, with a deadline and without one. The command writes nothing.
+- c: a fast stream waits at a sync point. There, an issue stands after the one of the other stream that it waits for.
 
-The other way: the requirement goes to the backlog until streams are wanted again.
+So the requirement can be tested as it is written. The trace of SE still says "no test", for it reads no other repository. No new sentence is needed. The person decides one thing: how the trace of SE counts a test that lives in se-flow.
 
 ## Teams calls: IF8
 
@@ -38,9 +37,9 @@ The two limits are a guess, for the person to set. Today the benchmark gives the
 
 ## Lean code: Q22
 
-No rewrite target names a package now, and the count script is a text in a research note. So nothing says when this is broken. A test can check two sentences:
+No rewrite target names a package now, and the count script of the requirement is a text in a research note. So nothing says when this is broken. A test can check two sentences:
 
 - "No package holds more production lines than its number in the list of the counts. Whoever needs more raises the number in the same change, with the reason."
-  - Test: the count of each package against the list.
+  - Test: the count of each package against the list. The script `prelim/overhaul-2/count.py` on `provisional/overhaul-2` can make that list.
 - "A change that removes a test names it, with the reason."
   - Test: a change that takes a test away without a word is refused.
