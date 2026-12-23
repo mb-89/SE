@@ -31,26 +31,14 @@ type bus struct{ b *hub.Bus }
 func (h bus) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
 func (h bus) Close()                             {}
 
-// SE is what the daemon reads of SE at its start: the contracts and the manifests. A test that makes many calls reads it
-// once (Read), so that a table of a hundred calls costs a hundred verdicts.
-type SE struct {
-	contracts hub.Contracts
-	manifests []*resolve.Manifest
-	items     []*msg.Item
-	elsewhere func(key string) bool
-}
+// SE is what the daemon reads of SE at its start: the contracts. A test that makes many calls reads it once (Read), so that a
+// table of a hundred calls costs a hundred verdicts.
+type SE struct{ contracts hub.Contracts }
 
 // Read reads SE.
 func Read() (*SE, error) {
 	c, err := hub.Embedded()
-	if err != nil {
-		return nil, err
-	}
-	ms, err := resolve.Load(resolve.Builtin())
-	if err != nil {
-		return nil, err
-	}
-	return &SE{contracts: c, manifests: ms, items: resolve.Items(ms), elsewhere: app.OwnSettings()}, nil
+	return &SE{c}, err
 }
 
 // Hook answers one event with an SE of its own (SE.Hook).
@@ -88,8 +76,8 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	if err != nil {
 		t.Fatal(err)
 	}
-	ms := s.manifests
-	if x.Modules != nil { // with the modules that the project installed, as the daemon reads them
+	var ms []*resolve.Manifest // nil: SE's own
+	if x.Modules != nil {      // with the modules that the project installed, as the daemon reads them
 		project, _ := x.Files.Read(sio.ProjectFile)
 		if ms, _, err = resolve.OfProject(x.Modules, project); err != nil {
 			t.Fatal(err)
@@ -100,7 +88,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: s.elsewhere, Builtin: func() ([]*msg.Item, error) { return s.items, nil }}
+	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: app.OwnSettings()}
 	stopOwner, err := owner.Serve(clk)
 	if err != nil {
 		t.Fatal(err)
@@ -132,7 +120,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	defer stop()
 	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
 	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: processpart.Foreign(ms, x), Mark: items.Mark, Missed: missed})
+		Foreign: processpart.Foreign(x), Mark: items.Mark, Missed: missed})
 	return code, out, errs, log
 }
 

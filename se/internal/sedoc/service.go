@@ -113,6 +113,9 @@ func (s *Service) template(ref string) (*Template, error) {
 		if t, _ := (archive{s.Files}).load(ref0(mod, name)+"@"+version, s.Std); t != nil {
 			return t, nil
 		}
+		if t := older(name, version, s.Std); t != nil && mod == Module {
+			return t, nil
+		}
 	}
 	if mod == Module {
 		t, err := s.standard(name)

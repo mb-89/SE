@@ -137,9 +137,9 @@ func element(port sio.HubPort, ms []*resolve.Manifest) (*guard.Element, error) {
 }
 
 // Foreign gives the judge of a call from a folder of no SE project (guard.Foreign), with the I/O parts x: nil when the
-// call passes. The folder of the action is the folder of the call. ms are the manifests with the rules; nil: SE's own.
-func Foreign(ms []*resolve.Manifest, x sio.IO) func(a *msg.Action) *msg.Verdict {
-	e, err := element(nil, ms)
+// call passes. The folder of the action is the folder of the call.
+func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
+	e, err := guard.New(nil, guard.Instance)
 	if err != nil {
 		// The manifests built into se do not load: then no guard works, and the sentinel says so.
 		return func(*msg.Action) *msg.Verdict { return nil }
