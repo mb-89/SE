@@ -198,7 +198,7 @@ func TestARuleOfSEsProjectsIsForThemAlone(t *testing.T) {
 			heading = next
 		}
 	}
-	if !strings.Contains(strings.Join(strings.Fields(body), " "), "it stands on the branch that is checked out, also when that is the default branch") {
+	if !strings.Contains(strings.Join(strings.Fields(body), " "), "commit on the branch that is checked out, also when it is the default branch") {
 		t.Error("the agent file does not say where a commit stands in a project that is not SE's")
 	}
 }
