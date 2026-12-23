@@ -16,6 +16,7 @@ import (
 	"se/internal/learn/notes"
 	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/work"
 )
@@ -37,7 +38,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	case judged:
 		r, err = learn.AddFindings(x, findings)
 	default:
-		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Live: liveAsk(x)})
+		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x)})
 	}
 	var refused *msg.Refusal
 	switch {
@@ -161,6 +162,47 @@ func keepNote(x sio.IO, words string) string {
 		return "It is no note yet: " + err.Error()
 	}
 	return "It is a private note, too."
+}
+
+// droppable gives the commands that this project can drop: those of its tool files, those of a module that its se.yaml names,
+// and those of a module whose source it holds, as SE's own repository does. In any other project, SE's own commands are not its
+// to drop. Each has the file that brought it, and a text that stands there since then.
+func droppable(x sio.IO) []learn.Command {
+	ms, err := manifests(x)
+	own, err2 := resolve.Load(resolve.Builtin())
+	if errors.Join(err, err2) != nil {
+		return nil
+	}
+	if tools := x.Calls["toolfile.shell"]; tools != nil {
+		if got, err := tools(x, nil); err == nil && got != nil {
+			ms = append(ms, got.(ownTools).Manifests()...)
+		}
+	}
+	mine, answered := commands(), here(x, "")
+	var out []learn.Command
+	for _, m := range ms {
+		source, installed := m.Path(), false
+		if slices.ContainsFunc(own, func(o *resolve.Manifest) bool { return o.Element == m.Element }) {
+			if _, err := x.Files.Read(source); err != nil {
+				continue
+			}
+		} else if b, err := x.Files.Read(source); err != nil || len(b) == 0 {
+			source, installed = sio.ProjectFile, true
+		} else if source == sio.ProjectFile { // a tool file that SE refuses: its remedy says what to do
+			continue
+		}
+		for _, c := range m.Commands {
+			since := ""
+			switch {
+			case installed:
+				since = m.Element
+			case strings.HasSuffix(source, "/module.yaml"):
+				since = "name: " + c.Name + "\n"
+			}
+			out = append(out, learn.Command{Name: c.Name, Sent: mine[c.Name] == nil && answered[c.Request] == nil, Source: source, Since: since})
+		}
+	}
+	return out
 }
 
 // switchable gives the ids of the rules a person may switch off: the project's rules, not SE's own failures (se-...).

@@ -310,7 +310,7 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 		}
 	}
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), Own: own(x),
-		Theirs: func() bool { return state.Theirs(x) }}
+		Used: func(name string) { Used(x, "cli", name) }, Theirs: func() bool { return state.Theirs(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
 		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
 	}
@@ -406,6 +406,16 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 	found, _ := learn.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
 	a.Logged = true
 	return a.Report(found...)
+}
+
+// Used writes into the op log that a command came in from source, which another part answers: its name alone, as its words may
+// be private. What every command left there tells the overhaul which one nobody uses (F22.g).
+func Used(x sio.IO, source, name string) {
+	if state.Mode(x) != "SE" {
+		return
+	}
+	found, _ := learn.Log(x, source, "se "+name, "asked")
+	report(x, cli.Answer{Findings: found})
 }
 
 // report keeps and closes the findings the command met (C05); a failure is a warning.

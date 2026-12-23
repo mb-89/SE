@@ -49,7 +49,15 @@ type Element struct {
 	follow   func() error
 	does     map[string][]resolve.Command // the commands that do the act which the rule refuses by hand (ByHand), or its step of tools.replaced
 	unless   func(s Step, at Place) string
+	instead  func(rule string, words []string, at Place) string
 	place    func(a *msg.Action) (Place, func())
+}
+
+// Instead gives the element the line of SE that does what a refused command does, ready to copy, or "". It stands in the remedy of the
+// refusal. words are the simple command.
+func (e *Element) Instead(f func(rule string, words []string, at Place) string) *Element {
+	e.instead = f
+	return e
 }
 
 // Step is an act by hand that a rule is about to refuse: the entry that it meets, and the commands that do the act,
@@ -379,6 +387,11 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	for _, r := range runs {
 		for _, c := range e.commands {
 			if x, ok := c.Meets(r.Words, r.Vars); ok {
+				if e.instead != nil {
+					if l := e.instead(c.Rule, r.Words, at); l != "" {
+						x.Remedy = l
+					}
+				}
 				add(x)
 			}
 		}
