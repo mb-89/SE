@@ -93,9 +93,13 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 		if h.moved {
 			on = h.on
 		}
+		names := make([]string, len(h.names))
+		for i, n := range h.names {
+			names[i] = pulled(g, n, on)
+		}
 		cmd := shown(strings.Join(h.words, " "))
 		switch {
-		case h.branch == relBranch && slices.ContainsFunc(h.names, func(n string) bool {
+		case h.branch == relBranch && slices.ContainsFunc(names, func(n string) bool {
 			// a pattern (--all, --mirror, a glob) writes the release branch only when it is there
 			return writesBranch(n, rel, on) && (!strings.ContainsAny(n, "*?[") || hasBranch(g, rel))
 		}):
@@ -103,7 +107,7 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 			out = append(out, h)
 		case h.branch == devBranch:
 			i := slices.IndexFunc(defs, func(def string) bool {
-				return slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) })
+				return slices.ContainsFunc(names, func(n string) bool { return writesBranch(n, def, on) })
 			})
 			if i >= 0 {
 				h.Cause += ": " + cmd + " writes " + defs[i] + ", the default branch"

@@ -338,7 +338,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 			out = append(out, e.refusal(x, at))
 		}
 	}
-	if x := personAct(runs); x != nil { // first: the agent hears why, and no other rule sends it to another way
+	if x := personAct(runs, at.files(a)); x != nil { // first: the agent hears why, and no other rule sends it to another way
 		add(*x)
 	}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
@@ -373,11 +373,16 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	return out
 }
 
-// personAct gives the entry for an act that only the person does with the flow tool; nil: none of runs does one.
-func personAct(runs []shell.Run) *line.Entry {
+// personAct gives the entry for an act that only the person does with the flow tool, or whose mark on GitHub is written by
+// hand; nil: none of runs does one. read gives a file that the line names.
+func personAct(runs []shell.Run, read func(name string) ([]byte, error)) *line.Entry {
+	rules := shell.Rules{Read: read}
 	for _, r := range runs {
 		if act := line.PersonAct(r.Words); act != "" {
 			return &line.Entry{Rule: flowActs, Cause: act + " in the flow tool is an act of the person"}
+		}
+		if mark := rules.Blessing(r.Words, r.Line); mark != "" {
+			return &line.Entry{Rule: flowActs, Cause: "the command writes " + mark + " on GitHub by hand; it is the yes of the person"}
 		}
 	}
 	return nil

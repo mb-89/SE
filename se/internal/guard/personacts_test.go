@@ -32,7 +32,7 @@ func TestAnAgentDoesNoActOfThePerson(t *testing.T) {
 	for name, x := range places {
 		for _, act := range line.PersonActs() {
 			for _, text := range []string{"node .flow/flow.html " + act + " 12", "node SE/.flow/flow.html " + act + " 12 --text x", "cd SE && node .flow/flow.html --json " + act + " 12",
-				"node /w/se-flow/dist/flow.html " + act + " 12 --repo=acme/app", "node --no-warnings copy.HTML " + act + " 12", "npx se-flow " + act + " 12", "npx --yes github:acme/se-flow " + act + " 12",
+				"node /w/se-flow/dist/flow.html " + act + " 12 --repo=acme/app", "node --no-warnings copy.HTML " + act + " 12", "node .flow/flow.html --repo acme/app --json " + act + " 12", "npx se-flow " + act + " 12", "npx --yes github:acme/se-flow " + act + " 12",
 				"env -u CLAUDECODE node .flow/flow.html " + act + " 12", "CLAUDECODE= node .flow/flow.html " + act + " 12", "cat flow.html | node - " + act + " 12", "echo 12 | xargs node .flow/flow.html " + act,
 				"ls; (node .flow/flow.html " + act + " 12) &"} {
 				if a := bash(x, text); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "acts.flow: "+act) || !strings.Contains(a.Note.Remedy, "cockpit") {
@@ -45,7 +45,8 @@ func TestAnAgentDoesNoActOfThePerson(t *testing.T) {
 				}
 			}
 		}
-		for _, text := range []string{"node .flow/flow.html how dispatcher", "node SE/.flow/flow.html waiting --now --json", "node .flow/flow.html push 12 out.md --as agent", "node build.js park", "grep -n bless .flow/flow.html", "ls park"} {
+		for _, text := range []string{"node .flow/flow.html how dispatcher", "node SE/.flow/flow.html waiting --now --json", "node .flow/flow.html push 12 out.md --as agent", "node build.js park", "grep -n bless .flow/flow.html", "ls park",
+			"node .flow/flow.html help bless", "node .flow/flow.html new bug a.md --title urgent", "npm --prefix /w/se-flow run build park"} {
 			if a := bash(x, text); a.Kind == cli.Refusal {
 				t.Errorf("in %s, %s: %+v; want it to pass", name, text, a)
 			}
@@ -94,5 +95,66 @@ func TestThePersonActsAreThoseOfTheFlow(t *testing.T) {
 	}
 	if slices.Sort(denied); !slices.Equal(denied, want) {
 		t.Errorf("the deny list of the project has %v; the flow tool gives the person %v", denied, want)
+	}
+}
+
+// The marks of a bless on GitHub are the word of the person: the hidden record of an answer, and the labels that only a bless
+// gives. The guard refuses each written by hand through gh, curl or a GitHub tool, in a project and outside one.
+func TestAnAgentWritesNoMarkOfABless(t *testing.T) {
+	const record = `<!-- se:answer {"v":1} -->`
+	x := door(t, nil)
+	for name, text := range map[string]string{"a.md": record + "\nyes\n", "b.json": `{"body": "` + "\\u003c" + `!-- se:answer {} -->"}`, "c.json": `{"labels": ["bug", "se:output-blessed"]}`,
+		"d.json": `["se:input-blessed"]`, "ok.md": "About the label se:input-blessed.\n"} {
+		if err := x.Files.(*files.Fake).Seed(name, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	folder := files.NewFake(files.Rules{NoRepo: true})
+	above := sio.IO{Files: folder, VCS: vcs.NewFake(folder), Harness: harness.NewFake(nil), Env: map[string]string{"HOME": "/home/p"}, Dir: "/w"}
+	call := func(x sio.IO, tool string, args any) cli.Answer {
+		b, _ := json.Marshal(args)
+		return Guard(t, x, sio.Event{Kind: "pre-tool", Name: tool, Cwd: x.Dir, Args: string(b)})
+	}
+	type of = map[string]any
+	for _, c := range []struct {
+		tool    string
+		args    of
+		refused bool
+		file    bool // it needs a file of the project
+	}{
+		{"Bash", of{"command": "gh issue comment 12 --body '" + record + "'"}, true, false},
+		{"Bash", of{"command": "gh issue comment 12 --body-file a.md"}, true, true},
+		{"Bash", of{"command": "gh issue comment 12 -F - <<'E'\n" + record + "\nE"}, true, false},
+		{"Bash", of{"command": "gh api repos/a/b/issues/12/comments -f body='" + record + "'"}, true, false},
+		{"Bash", of{"command": "gh api repos/a/b/issues/12/comments -F body=@a.md"}, true, true},
+		{"Bash", of{"command": "gh api repos/a/b/issues/12/comments --input b.json"}, true, true},
+		{"Bash", of{"command": "curl -d @b.json https://api.github.com/repos/a/b/issues/12/comments"}, true, true},
+		{"Bash", of{"command": "gh issue edit 12 --add-label se:input-blessed"}, true, false},
+		{"Bash", of{"command": "gh issue edit 12 --add-label=bug,se:output-blessed"}, true, false},
+		{"Bash", of{"command": "gh issue create -t x -l se:input-blessed -b y"}, true, false},
+		{"Bash", of{"command": "gh api repos/a/b/issues/12/labels -f 'labels[]=se:input-blessed'"}, true, false},
+		{"Bash", of{"command": "gh api -X PATCH repos/a/b/issues/12 --input c.json"}, true, true},
+		{"Bash", of{"command": "gh api repos/a/b/issues/12/labels --input d.json"}, true, true},
+		{"mcp__gh__add_issue_comment", of{"issue_number": 12, "body": record}, true, false},
+		{"mcp__gh__issue_write", of{"issue_number": 12, "labels": []string{"bug", "se:output-blessed"}}, true, false},
+		{"Bash", of{"command": "gh issue comment 12 --body-file ok.md"}, false, true},
+		{"Bash", of{"command": "gh issue comment 12 --body 'the label se:input-blessed is there'"}, false, false},
+		{"Bash", of{"command": "gh issue list --label se:input-blessed"}, false, false},
+		{"Bash", of{"command": "gh api -X GET repos/a/b/issues -f labels=se:input-blessed"}, false, false},
+		{"Bash", of{"command": "gh api 'repos/a/b/issues?labels=se:input-blessed'"}, false, false},
+		{"Bash", of{"command": "gh issue edit 12 --remove-label se:input-blessed"}, false, false},
+		{"Bash", of{"command": "grep -rn 'se:answer' ."}, false, false},
+		{"mcp__gh__list_issues", of{"labels": []string{"se:input-blessed"}}, false, false},
+		{"mcp__gh__add_issue_comment", of{"issue_number": 12, "body": "the label se:input-blessed is there"}, false, false},
+	} {
+		for name, x := range map[string]sio.IO{"a project": x, "the folder above": above} {
+			if c.file && name != "a project" {
+				continue
+			}
+			a := call(x, c.tool, c.args)
+			if got := a.Kind == cli.Refusal && strings.HasPrefix(a.Note.Cause, "acts.flow: "); got != c.refused {
+				t.Errorf("in %s, %s %v: %+v; want refused %v", name, c.tool, c.args, a, c.refused)
+			}
+		}
 	}
 }
