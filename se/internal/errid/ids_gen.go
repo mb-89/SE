@@ -599,8 +599,6 @@ const (
 	ProseSte known = "chk-017"
 	// ProseTable: Each table has a header row, and a table of keys and values names its columns Key and Value, so that a reader knows what a column holds (F32.d).
 	ProseTable known = "chk-031"
-	// ProseVale: SE checks prose with Vale and SE's style (DEC-8c).
-	ProseVale known = "chk-024"
 	// ProseWords: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
 	ProseWords known = "chk-011"
 	// ReleaseBadAsk: A part of SE asked for a release in a form that does not work.
@@ -1136,7 +1134,6 @@ func Errors() []Entry {
 		{ID: ProseParagraph, Name: "prose.paragraph", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseGuess, Name: "prose.guess", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseEnumeration, Name: "prose.enumeration", Level: "warning", Fixed: "no program checks this rule yet"},
-		{ID: ProseVale, Name: "prose.vale", Level: "critical", Fixed: "no program checks this rule yet"},
 		{ID: LandPushBlocked, Name: "land.push.blocked", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LandNothing, Name: "land.nothing", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LandApart, Name: "land.apart", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

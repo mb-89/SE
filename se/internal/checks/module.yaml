@@ -128,7 +128,7 @@ sentinel:
     remedy: copy the file into the repository, or leave it where it is
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-gone: [112]
+gone: [24, 112]
 errors:
   - id: chk-001
     name: requirement.example
@@ -266,12 +266,6 @@ errors:
     level: error
     expects: each error of SE has an ID that a manifest declares, and a remedy
     was: err.shape
-  - id: chk-024
-    name: prose.vale
-    description: SE checks prose with Vale and SE's style (DEC-8c).
-    remedy: install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH
-    level: critical
-    fixed: no program checks this rule yet
   - id: chk-025
     name: id.twice
     description: Each ID names one item, so that a trace and a link reach the item they mean. Two branches can draw one ID while they are apart; the finding shows when their work meets, on the newer file.

@@ -41,9 +41,6 @@ func (n *Notes) count() {
 	}
 }
 
-// Serve answers notes/local on the port of the instance log until stop.
-func (n *Notes) Serve(p sio.HubPort) (stop func(), err error) { return p.Answer(NotesName, n.Local) }
-
 // Local answers one ask of notes/local. keep stores the note and answers it without its text; the same note again
 // is answered again, another note under its id is refused (N4, N5). return gives the whole note. delete removes it
 // and answers its id and session, also when it is gone already (N6). list gives each kept note without its text (LN1.6).

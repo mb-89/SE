@@ -154,12 +154,8 @@ waiting:
   # From the packages that only this branch holds.
   - card: "none yet"
     parts:
-      - internal/process/vale
-      - internal/log.Notes.Serve
       - internal/msg.Wiring.NamesOf
       - internal/msg.Wiring.Port
-      - internal/resolve.CompileSchema
-      - internal/resolve.Schema.Source
       - internal/sedoc.Registry.Code
       - internal/sedoc.SetTrust
       - internal/sedoc.Template.Accepts
