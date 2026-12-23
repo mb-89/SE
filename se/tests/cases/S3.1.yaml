@@ -259,7 +259,7 @@
   want:
     exit: 2
     stderr_contains: [only the person changes settings]
-    remedy: /se-config set rule.chk-035.level warning
+    remedy: /se:cfg set rule.chk-035.level warning
     unchanged: [.se/op.log, '{hub}/findings/checks']
   status: ready
   wave: 2
@@ -313,7 +313,7 @@
   want:
     exit: 2
     stderr_contains: [se.yaml]
-    remedy: /se-config
+    remedy: /se:cfg
     unchanged: [.se/op.log, '{hub}/findings/checks']
   status: ready
   note: 'The files module''s shell block list refuses a write of se.yaml by a shell command (C36 notes, C29). The write by the Write tool is F12.vb (lookback-1 #13).'

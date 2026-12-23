@@ -67,6 +67,25 @@ func saidOf(head string) string {
 	return strings.Join(parts, " ")
 }
 
+// Facet is a lettered facet of a requirement: the words that begin it in the text of the requirement ("a. Design:"), and the
+// IDs that it rests on: those that it names, else those of the requirement.
+type Facet struct {
+	Letter string   `json:"letter"`
+	Begins string   `json:"begins"`
+	On     []string `json:"on,omitempty"`
+}
+
+// lettered gives the lettered facets of a requirement item, each with the IDs that it names itself.
+func lettered(head string) (out []Facet) {
+	_, fs := unitsOf(head)
+	for _, f := range fs {
+		if f.Letter != "" {
+			out = append(out, Facet{f.Letter, plain(f.Letter + ". " + f.Name + ":"), f.Traces})
+		}
+	}
+	return out
+}
+
 // tracedOf gives what the facets of a requirement item name as their own source.
 func tracedOf(head string) (on []string) {
 	_, fs := unitsOf(head)
