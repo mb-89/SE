@@ -69,7 +69,7 @@ const (
 	ChecksFindingTwice known = "chk-077"
 	// ChecksFindings: SE cannot read or keep the list of its findings.
 	ChecksFindings known = "chk-067"
-	// ChecksFitsNoReason: You say that something still fits, and others need to know why.
+	// ChecksFitsNoReason: Somebody says that a place still fits, and others need to know why. An agent gives each place that rests on the changed text a reason of its own.
 	ChecksFitsNoReason known = "chk-073"
 	// ChecksFitsNothingOpen: Nobody asked for a look at this item, so there is nothing to close.
 	ChecksFitsNothingOpen known = "chk-074"

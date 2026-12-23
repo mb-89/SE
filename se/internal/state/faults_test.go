@@ -12,6 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/testkit/faults"
+	wstate "se/internal/work/state"
 )
 
 // Whatever call of a door fails during a command that writes, the person reads it, and the same command again does the
@@ -97,7 +98,7 @@ func TestCommandsWithAFault(t *testing.T) {
 			}},
 		"a change request that is dropped": {
 			given: func(tree *files.Fake, _ *vcs.Fake) {
-				_ = tree.Seed("docs/changes/CR-4.md", changeRequest{ID: "CR-4", Enters: "kickoff", State: "open", Idea: "an idea"}.text())
+				_ = tree.Seed("docs/changes/CR-4.md", wstate.Request{ID: "CR-4", Enters: "kickoff", State: "open", Idea: "an idea"}.Text())
 			},
 			command: func(x sio.IO) cli.Answer {
 				return Change(x, []string{"drop", "CR-4", "--reason", "too late"}, items)

@@ -40,7 +40,7 @@ func modulesFolder(env map[string]string) string {
 }
 
 // startSteps writes the steps of the project whose files and history f and g reach on h at once, then after each items/changed that
-// names a file of the model, when the item index starts, and when the project sets another process.size.
+// names a file of the model or a change request, when the item index starts, and when the project sets another process.size.
 // findings/process says why a model gives no steps. It also writes registry/manifests where se.yaml names a module that is
 // installed below the folder installed. It gives the stop.
 func startSteps(f sio.Files, g wstate.Git, h sio.Hub, installed string) func() {
@@ -91,7 +91,7 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub, installed string) func() {
 		}
 		if slices.ContainsFunc(v.Messages, func(m msg.Message) bool {
 			it, ok := m.(*msg.Item)
-			return ok && process.ModelFile(it.Path)
+			return ok && (process.ModelFile(it.Path) || wstate.IsRequest(it.Path))
 		}) {
 			write(true)
 		}

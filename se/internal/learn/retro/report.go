@@ -1,6 +1,7 @@
 package retro
 
 import (
+	"cmp"
 	"encoding/csv"
 	"fmt"
 	"path"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/learn/live"
 	"se/internal/learn/principles"
 )
 
@@ -38,10 +40,12 @@ type Report struct {
 	CameTrue    []string
 	MissedTests []string
 	SwitchedOff []string
-	Corrections []string  // the person's corrections that no check holds
-	Leftover    []string  // the branches whose every commit the default branch holds
-	Squashed    []string  // the branches whose content it holds without their commits, as after a merge by squash
-	Overhaul    *Overhaul // nil: this retro is no overhaul
+	Corrections []string    // the person's corrections that no check holds
+	Leftover    []string    // the branches whose every commit the default branch holds
+	Squashed    []string    // the branches whose content it holds without their commits, as after a merge by squash
+	Scripts     []Script    // the ad hoc scripts that came since the last retro
+	Overhaul    *Overhaul   // nil: this retro is no overhaul
+	Live        []live.Test // the live tests of an overhaul
 }
 
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
@@ -97,6 +101,9 @@ func Vault(r Report) map[string]string {
 	notes := []note{b.actions(Facts(r), Classes(r))}
 	if r.Overhaul != nil {
 		notes = append(notes, b.overhaul(*r.Overhaul)...)
+	}
+	if len(r.Live) > 0 {
+		notes = append(notes, b.live(r.Live))
 	}
 	if len(r.Noted) > 0 {
 		notes = append(notes, b.noted(r))
@@ -171,6 +178,11 @@ func Count(cs []Class) string {
 // Facts gives the sentences of the bottom line that the findings do not change.
 func Facts(r Report) string {
 	var out []string
+	for _, t := range r.Live {
+		if t.Result == live.Fail {
+			out = append(out, "The live test "+t.Name+" failed.")
+		}
+	}
 	if o := r.Overhaul; o != nil {
 		var central []string
 		for _, h := range o.Hotspots {
@@ -223,6 +235,29 @@ func Facts(r Report) string {
 		out = append(out, count(len(r.NotChecked), "part was", "parts were")+" not checked.")
 	}
 	return strings.Join(out, " ")
+}
+
+// live is the chapter of the live tests: each with its result, what it measured and its limit.
+func (b *book) live(ts []live.Test) note {
+	n := map[string]int{}
+	var rows [][]string
+	for _, t := range ts {
+		n[t.Result]++
+		record := "-" // a test that did not start has none
+		if t.Record != "" {
+			record = code(t.Record)
+		}
+		rows = append(rows, []string{t.Name, t.Result, cmp.Or(cell(t.Measured), "-"), t.Limit, cmp.Or(cell(t.Cause), "-"), record})
+	}
+	var says []string
+	for _, k := range []string{live.Pass, live.Fail, live.NotRun} {
+		if n[k] > 0 {
+			says = append(says, fmt.Sprintf("%d %s", n[k], map[string]string{live.Pass: "passed", live.Fail: "failed", live.NotRun: "did not run"}[k]))
+		}
+	}
+	return note{slug: "live-tests", title: "Live tests", body: bluf(fmt.Sprintf("Of %d live tests %s.", len(ts), strings.Join(says, " and "))) +
+		"Each one starts your own agent in a new scratch project. `se bench --live` runs them again.\n\n" +
+		b.table("", []string{"Test", "Result", "Measured", "Limit", "Cause", "Record"}, rows)}
 }
 
 // noted is the chapter of the open notes. They are closed once the report is stored, so it holds each one whole.
