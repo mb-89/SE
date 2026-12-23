@@ -190,7 +190,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})
 				startSteps(disk(mem, env, top), gitOf(mem, top), b)
-				_, _ = hub.ServeServices(b, releases.This())
+				_, _ = hub.ServeServices(b, releases.This(), nil)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range app.Answerers() {
 					startAnswers(mem, env, top, b, a)

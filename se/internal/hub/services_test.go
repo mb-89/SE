@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/nats-io/nats.go/micro"
 
 	sio "se/internal/io"
@@ -178,6 +179,75 @@ func TestAnyClientListsTheServices(t *testing.T) {
 		if s.Version != "7.3.0" || !slices.Equal(names, want) {
 			t.Errorf("%s: version %s, %v; want 7.3.0 and %v", service, s.Version, names, want)
 		}
+	}
+}
+
+// A responder that is too slow loses messages, and its module still answers once it goes on.
+func TestAServiceOutlivesASlowResponder(t *testing.T) {
+	f, c := localMachine(t)
+	b := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{})
+	conn := b.conn.(natsConn)
+	free, held := make(chan struct{}), make(chan struct{}, 1000)
+	const subject = "se.ws-one.test.slow"
+	if _, err := conn.Answer(Endpoint{Service: "vc", Name: "ids/take", Subject: subject}, func([]byte) []byte {
+		held <- struct{}{}
+		<-free
+		return []byte("yes")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	lost := make(chan struct{}, 1000)
+	before := conn.nc.ErrorHandler()
+	conn.nc.SetErrorHandler(func(nc *nats.Conn, s *nats.Subscription, err error) {
+		if before != nil {
+			before(nc, s, err)
+		}
+		lost <- struct{}{}
+	})
+	if err := conn.nc.Publish(subject, nil); err != nil {
+		t.Fatal(err)
+	}
+	<-held
+	big := make([]byte, 1<<20) // the client keeps 64 MB for a subscription, and drops what comes then
+	for range 70 {
+		if err := conn.nc.Publish(subject, big); err != nil {
+			t.Fatal(err)
+		}
+	}
+	<-lost
+	close(free)
+	var got []byte
+	var err error
+	for range 50 { // an ask that comes before the responder worked off its 64 MB is lost too
+		if got, err = conn.Request(subject, nil, 100*time.Millisecond); !errors.Is(err, nats.ErrTimeout) {
+			break
+		}
+	}
+	if err != nil || string(got) != "yes" {
+		t.Errorf("an ask after the loss: %q, %v", got, err)
+	}
+}
+
+// The connection ended while a line of the log waited for its answer: nobody knows if it was written, so it is not
+// ErrClosed, after which it would be written again.
+func TestALineThatWasSentIsNotWrittenAgain(t *testing.T) {
+	f, c := localMachine(t)
+	b := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{})
+	nc := b.conn.(natsConn).nc
+	js, err := jetstream.New(nc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const subject = "se.ws-one.test.line"
+	if _, err := nc.Subscribe(subject, func(*nats.Msg) { go nc.Close() }); err != nil { // it hears the line, and answers nothing
+		t.Fatal(err)
+	}
+	s := jsStream{js: js}
+	if _, err := s.Append(subject, "x"); !errors.Is(err, errCut) {
+		t.Errorf("cut while it waited: %v; want %v", err, errCut)
+	}
+	if _, err := s.Append(subject, "x"); !errors.Is(err, ErrClosed) {
+		t.Errorf("on an ended connection: %v; want %v", err, ErrClosed)
 	}
 }
 
