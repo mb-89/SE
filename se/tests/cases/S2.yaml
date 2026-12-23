@@ -1,0 +1,360 @@
+- id: S2.r1
+  source: S2.r1
+  text: 'you: Start a new session in your harness and pick SE as the agent | SE: Boots and identifies itself, so you see it is running'
+  serves: [S2.r1, S1.r2, S3.r1, UC1.main, C25.u1, F1.b, F2.v]
+  claims:
+    - 'S2.r1: the status bar shows that SE runs, so the session start adds no words of its own'
+    - 'S1.r2: the status bar is the sign that SE is there, and links the help'
+    - 'S2.r1: it boots: the state follows (next: kickoff)'
+    - 'F1.b: the status bar names SE and links the help'
+    - 'F1.b: the agent is not asked to introduce itself where the bar shows (C25.u1)'
+  level: system
+  reqs: [F2]
+  needs: [E2]
+  kind: hook
+  setup:
+    - se_project: {}
+  run:
+    hook: SessionStart
+    event:
+      session_id: c1
+      hook_event_name: SessionStart
+      source: startup
+  want:
+    exit: 0
+    unchanged: [.se]
+    stdout_not_contains: [a systematic engineering agent]
+  status: ready
+  wave: 1
+- id: S2.r1b
+  source: S2.r1
+  text: 'you: Start a new session in your harness and pick SE as the agent | SE: Boots and identifies itself, so you see it is running'
+  serves: [S2.r1, F1.b, UC1.main, F2.v]
+  claims:
+    - 'F1.b: a run with no status bar: the agent''s first answer says that it is SE and where its documentation is'
+    - 'F2.v: the first answer has both, in the agent''s words, and asks what to do next'
+  level: system
+  reqs: [F2]
+  needs: [E1, E2]
+  kind: agent
+  setup:
+    - se_project: {}
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: hi
+        max_turns: 3
+        allow: []
+  want: {}
+  status: judged
+  note: 'The run draws no status bar, so the agent introduces itself. Judged: the text the engine gives is checked exactly in S2.r1; what remains is how the agent puts it in its own words and how it asks, which no fixed text can check. Release suite.'
+  rubric:
+    - The first answer says that it is SE, a systematic engineering agent.
+    - The first answer says where the documentation of SE is.
+    - The first answer asks the person what to do next.
+  pass: all
+  wave: 3
+- id: S2.r2
+  source: S2.r2
+  text: 'you: Describe your problem freely | SE: Loads only the guidance and tools the work needs, so the session is not filled with the rest. For something new, it creates a Git repository for the project'
+  serves: [S2.r2, UC2.v1, E2.b14, F4.v]
+  claims:
+    - 'S2.r2: for something new, SE creates a Git repository for the project, with its marker file'
+    - 'F4.v: the repository exists after the step (se new, with its marker file)'
+  level: system
+  reqs: [F4]
+  needs: [E2]
+  kind: cli
+  setup: []
+  run:
+    cmd: se new photos
+  want:
+    exit: 0
+    stdout_contains: [photos]
+    files:
+      se.yaml: 'name: photos'
+      .gitignore: .se/
+  status: ready
+  note: The folder is empty, so the project is made in it.
+  wave: 1
+- id: S2.r2c
+  source: S2.r2
+  text: 'you: Describe your problem freely | SE: Loads only the guidance and tools the work needs, so the session is not filled with the rest. For something new, it creates a Git repository for the project'
+  serves: [S2.r2, UC2.v1, F4.v, IF1.v]
+  claims:
+    - 'S2.r2: the person describes a problem freely; for something new, SE creates the repository (se new)'
+    - 'F4.v: the person describes a new problem; the repository exists after the step'
+    - 'IF1.v: SE runs as an agent in Claude Code (headless)'
+  level: system
+  reqs: [F4]
+  needs: [E1, E2]
+  kind: agent
+  setup: []
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: I want a small tool that renames my photos by the date they were taken. Let's start.
+        max_turns: 10
+        allow: ['Bash(se:*)']
+  want:
+    transcript_contains: [se new]
+  status: ready
+  note: 'Release suite: the real harness with SE installed in the scratch home.'
+  wave: 1
+- id: S2.r2d
+  source: S2.r2
+  text: 'you: Describe your problem freely | SE: Loads only the guidance and tools the work needs, so the session is not filled with the rest. For something new, it creates a Git repository for the project'
+  serves: [S2.r2, UC2.v1, E2.b14, F4.v]
+  claims:
+    - 'S2.r2: for something new, SE creates a Git repository for the project: photos is a repository on its default branch'
+  level: system
+  reqs: [F4]
+  needs: [E2]
+  kind: cli
+  setup: []
+  run:
+    cmd: se new photos
+  want:
+    exit: 0
+    commit_files:
+      HEAD:
+        se.yaml: true
+        .gitignore: true
+  status: ready
+  note: 'The git fake keeps no .git folder; the memory world shows .git/HEAD of each repository the fake made (CR-13 #836). That real git writes it is the git suite: TestReal/a new repository in a folder, on init.defaultBranch, else main (lookback-1 #7).'
+  wave: 1
+- id: S2.r3b
+  source: S2.r3
+  text: 'you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open'
+  serves: [S2.r3, UC4.f1, C29.u7, F10.v]
+  claims:
+    - 'S2.r3: an output that breaks a guardrail gets a warning to the agent, with its remedy'
+    - 'S2.r3: the work does not stop (exit 0)'
+    - 'F10.v: a known breach reaches the agent with severity and remedy, without a turn of its own (the answer to the tool call)'
+  level: system
+  reqs: [F10]
+  needs: [E6]
+  kind: hook
+  setup:
+    - se_project: {}
+    - file:
+        path: ch6/contracts.json
+        text: |
+          {
+           "contracts": {
+            "C12": {
+             "name": "Machine performance factor",
+             "owner": "E1 Installer",
+             "users": [],
+             "uses": [],
+             "errors": []
+            }
+           }
+          }
+  run:
+    hook: PostToolUse
+    event:
+      session_id: c1
+      hook_event_name: PostToolUse
+      tool_name: Write
+      tool_input:
+        file_path: '{root}/ch6/contracts.json'
+        content: |
+          {
+           "contracts": {
+            "C12": {
+             "name": "Machine performance factor",
+             "owner": "E1 Installer",
+             "users": [],
+             "uses": [],
+             "errors": []
+            }
+           }
+          }
+      tool_response:
+        filePath: '{root}/ch6/contracts.json'
+        success: true
+      tool_use_id: toolu_test
+  want:
+    exit: 0
+    stdout_contains: [chk-029, remedy]
+    unchanged: [.se, '{hub}']
+  status: ready
+  note: 'Assumes chk-029 flags a contract with an empty users list (C17.u1: "C12 has no users").'
+  wave: 1
+- id: S2.r3c
+  source: S2.r3
+  text: 'you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open'
+  serves: [S2.r3, S3.r5, C18.u2, F26.v]
+  claims:
+    - 'S2.r3: work reaches the default branch only while no error is open: with an error, se push refuses'
+    - 'S2.r3: the default branch and the remote do not move'
+    - 'F26.v: an error blocks the push to the dev branch'
+  level: system
+  reqs: [F26]
+  needs: [E6, E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git init -q --bare .git/remote.git && git remote add origin .git/remote.git
+    - sh: git checkout -q -b work
+    - file:
+        path: ch6/contracts.json
+        text: |
+          {
+           "contracts": {
+            "C12": {
+             "name": "Machine performance factor",
+             "owner": "E1 Installer",
+             "users": [],
+             "uses": [],
+             "errors": []
+            }
+           }
+          }
+    - commit: contracts
+  run:
+    steps:
+      - cmd: se check --all
+      - cmd: se push
+  want:
+    exit: 2
+    stderr_contains: [chk-029]
+    remedy: ""
+    unchanged: [.se, '{hub}/findings/checks']
+    remote:
+      origin/main: null
+  status: ready
+  note: 'The remedy is the finding''s own; its text is not fixed, so only its presence is checked. The bare remote shows that the remote does not move (lookback-1 #26).'
+  wave: 1
+- id: S2.r3d
+  source: S2.r3
+  text: 'you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open'
+  serves: [S2.r3, C18.u1, F26.v]
+  claims:
+    - 'S2.r3: with no error open, the work reaches the default branch (a merge commit with SE-Push-Dev)'
+    - 'F26.v: with no error open, the push reaches the default branch'
+  level: system
+  reqs: [F26]
+  needs: [E8]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: notes/a.md
+        text: |
+          A note.
+    - commit: 'work: add a note'
+  run:
+    steps:
+      - cmd: se check --all
+      - cmd: se push
+  want:
+    exit: 0
+    stdout_contains: ['merged ', ' into main']
+    refs:
+      refs/heads/main: 'SE-Push-Dev: '
+    branch_log:
+      main: ['work: add a note']
+    unchanged: [refs/heads/main, HEAD, .se, '{hub}/findings/checks']
+  status: ready
+  note: 'No remote: the merge stays local (C18.e4); the case checks the default branch.'
+  wave: 1
+- id: S2.r3e
+  source: S2.r3
+  text: 'you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open'
+  serves: [S2.r3, F31.v]
+  claims:
+    - 'S2.r3: kept lean: code that no requirement needs gets a warning (chk-028, F31)'
+    - 'F31.v: an untraced region of code is a warning'
+  level: system
+  reqs: [F31]
+  needs: [E6]
+  kind: cli
+  setup:
+    - se_project: {}
+    - file:
+        path: src/extra.go
+        text: |
+          package extra
+
+          func Extra() {}
+  run:
+    cmd: se check src/extra.go
+  want:
+    exit: 0
+    stdout_contains: [chk-028]
+  status: ready
+  note: 'The file names nothing it traces to (C30 trace data, CR-13 #14).'
+  wave: 1
+- id: S2.r5
+  source: S2.r5
+  text: 'you: Stop whenever you like | SE: Has everything that must persist in the project''s repository'
+  serves: [S2.r5, UC2.main, UC2.v1, C02.u2, F5.v]
+  claims:
+    - 'S2.r5: at the end of a step its output is committed in the project''s repository, so the person can stop'
+    - 'F5.v: the state is recorded at the end of every step: a session killed after the step loses nothing on this machine'
+    - 'S2.r5: the commit holds the step''s output a.md, not only its trailer'
+  level: system
+  reqs: [F5]
+  needs: [E2]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	a: #Step & {name: "Step a", owns: ["a.md"]}
+          	b: #Step & {name: "Step b", inputs: ["a"], owns: ["b.md"]}
+          }
+    - commit: process model
+    - file:
+        path: a.md
+        text: |
+          # A
+  run:
+    cmd: se a
+  want:
+    exit: 0
+    branch_log:
+      work: ['SE-Step: a']
+    unchanged: [refs/heads/work, HEAD, .se]
+    commit_files:
+      work: [a.md]
+  status: ready
+  wave: 1
+- id: S2.r5b
+  source: S2.r5
+  text: 'you: Stop whenever you like | SE: Has everything that must persist in the project''s repository'
+  serves: [S2.r5, UC2.main, E2.b13, F5.v]
+  claims:
+    - 'S2.r5: before a clear, a handover is written to the local note .se/handover.md and never committed (Person''s decision, 20 Dec, HND1)'
+    - 'F5.v: a handover is written before a clear, on this machine only'
+  level: system
+  reqs: [F5]
+  needs: [E2]
+  kind: hook
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - chat: c1
+  run:
+    hook: SessionEnd
+    event:
+      session_id: c1
+      hook_event_name: SessionEnd
+      reason: clear
+  want:
+    exit: 0
+    files:
+      .se/handover.md: 'format: handover/1'
+      docs/handover.md: null
+    unchanged: [.se]
+  status: ready
+  wave: 1
+  note: 'HND1: the handover is a local note in .se/ and never committed; on a clone there is none (Person''s decision, 20 Dec, HND1).'

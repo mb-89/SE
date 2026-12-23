@@ -222,14 +222,37 @@ func TestTheBarIsTheSignOfSEAsStory1Says(t *testing.T) {
 	}
 }
 
-// F8.h, story 3: SE gets to the point. The person reads the point first, then what they need to act on it.
+// Q4.b: the first session opens in the folder where the person typed the install line, mostly the home folder. It is no
+// repository and it is not empty: the walk of the newcomer got a loose script there, and no project.
+func TestTheHomeFolderIsAPlaceForANewProject(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "A folder in no Git repository, such as the home folder, counts as an empty folder, also with files in it") {
+		t.Error("the agent file does not say what a task in the home folder is")
+	}
+}
+
+// F8.c, F8.h, story 3: SE gets to the point, explains nothing nobody asked for, and asks only what is the person's to say, last.
 func TestTheAgentLeadsWithThePoint(t *testing.T) {
 	b, err := os.ReadFile("../agents/se.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "The first sentence of each answer is its point: the result, the verdict or the one question") {
-		t.Error("the agent file does not make the agent lead with the point")
+	text := strings.Join(strings.Fields(string(b)), " ")
+	for _, want := range []string{
+		"The first sentence of each answer is its point: the answer, the result or the verdict",
+		"Explain nothing that the person did not ask for",
+		"Short is the answer, not the check",
+		"What does not fit, or what you did not check, the person always needs",
+		"Do not ask what a file or a record answers, or what you can decide",
+		"ask for an example of it: a sample, a sketch or a thing they like",
+		"A question stands at the very end",
+	} {
+		if n := strings.Count(text, want); n != 1 {
+			t.Errorf("the agent file says %q %d times; want once", want, n)
+		}
 	}
 }
 
@@ -241,5 +264,43 @@ func TestTheAgentAsksForAnExample(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Never make up an example of your own and go on") {
 		t.Error("the agent file does not make the agent ask for the example of a requirement")
+	}
+}
+
+// F8.b, F8.c, F8.e, F8.h, F13.c: SE does its own work and owns its output. Each rule stands once, and the section names no
+// agent program, so that another program can take it as it is (Q13).
+func TestTheAgentOwnsItsWork(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	for _, want := range []string{
+		"When the person asks a question, the first sentence of your answer answers it",
+		"What you can do with a tool, you do",
+		"When work was interrupted, go on with it",
+		"Start no session, no worker and no other work that the person did not ask for",
+		"say in one or two sentences what happened and why. Repair the cause, and say what you changed",
+		"or two rules of the project differ, ask the person before you act on it",
+		// These stood there before.
+		"`se push` checks the committed work and pushes it to the remote",
+		"write nothing that depends on it until the person answers",
+		"When the person corrects you, follow it for the rest of the session",
+		"Keep a correction of the person at once with `se note",
+		"name exactly one thing",
+	} {
+		if n := strings.Count(flat(string(b)), want); n != 1 {
+			t.Errorf("the agent file says %q %d times; want once", want, n)
+		}
+	}
+	_, section, _ := strings.Cut(string(b), "\nWhat you own, in every project:\n")
+	section, _, _ = strings.Cut(section, "\n\n")
+	if section == "" {
+		t.Fatal("the agent file has no section on what the agent owns")
+	}
+	for _, name := range []string{"Claude", "CLAUDE.md", "Copilot", "AGENTS.md", "Agent tool", "Bash"} {
+		if strings.Contains(section, name) {
+			t.Errorf("the section names %q, which is of one agent program", name)
+		}
 	}
 }

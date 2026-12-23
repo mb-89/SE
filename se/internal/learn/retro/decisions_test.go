@@ -12,8 +12,8 @@ import (
 func three() []Decision {
 	return []Decision{
 		{ID: "decision-01", Title: "Steps that repeat", Says: "Fix every instance of it: build one tool for it.",
-			Findings: []Finding{{"`git add` → `git commit`", "5 times", "build one tool for it"}, {"`gh api` → `jq`", "4 times", "build one tool for it"}}},
-		{ID: "decision-02", Title: "Slow checks", Says: "The check runs less often.", Options: []Option{{"A", "check what changed"}, {"B", "check at night"}}, Suggest: "A"},
+			Findings: []Finding{plan("`git add` → `git commit`", "5 times", "build one tool for it"), plan("`gh api` → `jq`", "4 times", "build one tool for it")}},
+		{ID: "decision-02", Title: "Slow checks", Says: "The check runs less often.", Options: []Option{{ID: "A", Text: "check what changed"}, {ID: "B", Text: "check at night"}}, Suggest: "A"},
 		{ID: AnythingElse, Title: "Anything else?", Says: "This report read no source."},
 	}
 }
@@ -32,25 +32,16 @@ func answer(t *testing.T, ds []Decision, id string, a Answer) string {
 	return said
 }
 
-// serves: F22.e
-// Each class whose fix changes the project is one decision, and the last question ends the list. What only names a thing to do
-// on this machine asks nobody.
-func TestDecisionsAreWhatThePersonDecides(t *testing.T) {
-	r := sample(false)
-	r.Leftover, r.SwitchedOff = []string{"done"}, []string{"doc-003"}
-	ds := Decisions(r)
-	var titles []string
-	for _, d := range ds {
-		titles = append(titles, d.Title)
+// serves: F22.d, F22.e
+// SE finds one good way for each finding: that is a plan, and it asks nobody. So a retro that no agent judged asks only the last
+// question.
+func TestSEItselfAsksNothing(t *testing.T) {
+	v := Vault(sample(true))
+	if s := v["the-person-decides.md"]; !strings.Contains(s, "Nothing waits for your decision.") || strings.Contains(s, "decision-01") || !strings.Contains(s, "- [[anything-else|Anything else?]]: open\n") {
+		t.Errorf("the last chapters:\n%s", s)
 	}
-	all := strings.Join(titles, ", ")
-	if strings.Contains(all, leftBranches) || strings.Contains(all, missingLogs) || !strings.Contains(all, "Rules that are switched off") || ds[len(ds)-1].ID != AnythingElse || ds[0].ID != "decision-01" {
-		t.Errorf("%s", all)
-	}
-	v := Vault(r)
-	if !strings.Contains(v["what-we-change.md"], "\n## Leftover branches\n") || strings.Contains(v["what-we-change.md"], "nothing to decide") ||
-		!strings.Contains(v["the-person-decides.md"], "- [[decision-01|1. "+ds[0].Title+"]]: open\n") || !strings.Contains(v["decision-01.md"], ds[0].Findings[0].Evidence) {
-		t.Errorf("the chapters:\n%s\n%s\n%s", v["what-we-change.md"], v["the-person-decides.md"], v["decision-01.md"])
+	if s := v["what-we-change.md"]; !strings.Contains(s, "each with one action.") || strings.Contains(s, "nothing to decide") {
+		t.Errorf("the first chapter:\n%s", s)
 	}
 }
 
@@ -164,11 +155,8 @@ func TestBriefComesFromTheBlessedDecision(t *testing.T) {
 // serves: F22.e
 // A person names a decision by its number, which stands before its title, in the list and at the decision.
 func TestReportNumbersItsDecisions(t *testing.T) {
-	r := sample(false)
-	ds, v := Decisions(r), Vault(r)
-	if len(ds) < 3 {
-		t.Fatalf("%d decisions", len(ds))
-	}
+	ds := three()
+	v := Renewed("", "The facts.", 3, nil, ds)
 	for i, d := range ds[:len(ds)-1] {
 		title := strconv.Itoa(i+1) + ". " + d.Title
 		if !strings.Contains(v[d.ID+".md"], "\n# "+title+"\n") || !strings.Contains(v["the-person-decides.md"], "|"+title+"]]: open\n") || !strings.Contains(v["manifest.md"], "|"+title+"]]") {

@@ -1,0 +1,56 @@
+- id: S6.u1.e1
+  source: stories/story-06-remove-se.md
+  text: 'shell: se/RUNME setup remove # expect: exit 0'
+  serves: [S6.r1]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-06-remove-se
+    look:
+      - ran: 1
+      - ran: 3
+  want:
+    stdout_contains:
+      - removed every SE component
+      - SE's settings, logs and notes
+      - SE is not installed; nothing of it is left
+  status: ready
+  note: 'With nobody at a terminal the command needs --yes; at one it says what goes and asks. A command that fails stops the walk. The line runs again on a machine with no SE: it is no error.'
+- id: S6.u1.e2
+  source: stories/story-06-remove-se.md
+  text: 'shell: se/RUNME setup remove # expect: nothing of SE is left on the machine; the harnesses no longer list SE'
+  serves: [S6.r1]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-06-remove-se
+    look:
+      - ran: 2
+      - cmd: ls -A ..
+  want:
+    stdout_contains: [no SE component installed, p]
+    stdout_not_contains:
+      - claude;
+      - |
+        .se
+  status: ready
+  note: 'The test compares each file and folder of the home with those before the install: none of SE is left but the person''s Git identity, and no program of SE runs.'
+- id: S6.u1.e3
+  source: stories/story-06-remove-se.md
+  text: 'shell: se/RUNME setup remove # expect: the projects keep every file'
+  serves: [S6.r1]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-06-remove-se
+    look:
+      - cmd: git status --short
+      - cmd: git log --format=%s
+      - cmd: cat se.yaml docs/a.md
+  want:
+    stdout_contains: [se new p, '# A page']
+  status: ready
+  note: The test compares each file of the project with the one before the command.
