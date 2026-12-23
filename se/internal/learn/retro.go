@@ -139,16 +139,17 @@ func retroNumbers(names []string) []int {
 	return slices.Compact(out)
 }
 
-// Pushes keeps the pushes to dev after the last retro, for who asks often whether a retro is due: the log is read only
+// Pushes keeps the pushes to dev after the last retro, for who asks often whether a retro is due: Git is asked only
 // after a new commit or a new retro.
 type Pushes struct {
 	head string
 	last time.Time
+	of   int // how many are enough: no more are read
 	n    int
 }
 
-// RetroDue says whether a retro is due (F22, E9 b6): `every` pushes to dev or more came after the last retro. It
-// reads the history from the last retro on.
+// RetroDue says whether a retro is due (F22, E9 b6): `every` pushes to dev or more came after the last retro. Git
+// searches these pushes, and the newest ones tell.
 func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 	if every <= 0 {
 		return false, nil
@@ -164,12 +165,12 @@ func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if c.ID != p.head || !last.At.Equal(p.last) {
-		log, err := x.VCS.LogSince(c.ID, last.At)
+	if c.ID != p.head || !last.At.Equal(p.last) || every != p.of {
+		log, err := sio.WithTrailer(x.VCS, c.ID, "SE-Push-Dev", every)
 		if err != nil {
 			return false, err
 		}
-		*p = Pushes{c.ID, last.At, pushesAfter(log, last.At)}
+		*p = Pushes{c.ID, last.At, every, pushesAfter(log, last.At)}
 	}
 	return p.n >= every, nil
 }
@@ -1135,7 +1136,6 @@ func Blessed(x sio.IO) []string {
 	}
 	type open struct{ name, brief string }
 	var found []open
-	var from time.Time
 	for _, n := range retroNumbers(names) { // unbatched: a small file of this machine for each retro
 		r, err := readRecord(x.Files, n)
 		if err != nil {
@@ -1144,16 +1144,13 @@ func Blessed(x sio.IO) []string {
 		for _, d := range r.Decisions {
 			if b := retro.Brief(n, d); b != "" {
 				found = append(found, open{retro.Name(n, d.ID), b})
-				if from.IsZero() || d.Answer.At.Before(from) {
-					from = d.Answer.At
-				}
 			}
 		}
 	}
 	if len(found) == 0 {
 		return nil
 	}
-	log, _ := x.VCS.LogSince("HEAD", from) // with no log, each one still stands
+	log, _ := sio.WithTrailer(x.VCS, "HEAD", retro.Trailer, 0) // with no answer, each one still stands
 	var out []string
 	for _, o := range found {
 		if !slices.ContainsFunc(log, func(c sio.Commit) bool {

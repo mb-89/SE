@@ -78,18 +78,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
 	}
 	if start != main && start != branch && !wstate.HasFlow(x.Files) { // the branches of the cards are no work of the person's
-		mine, err := x.VCS.Log("HEAD")
+		mine, err := x.VCS.Log(main + "..HEAD")
 		if err != nil {
 			return cli.Fail(errid.VcGit, "cannot read "+start+" ("+vcs.Line(err)+")", "se release again")
 		}
-		onMain, err := x.VCS.Log(main)
-		if err != nil {
-			return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
-		}
-		if n := leaves(mine, onMain); n != 0 {
-			if n < 0 {
-				n = len(mine)
-			}
+		if n := len(mine); n > 0 {
 			return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("%d %s of %s not on %s, so the release would lack them", n,
 				map[bool]string{true: "commit", false: "commits"}[n == 1], start+map[bool]string{true: " is", false: " are"}[n == 1], main),
 				"se push, then se release; to release without them: git checkout "+main+", then se release")

@@ -201,8 +201,8 @@ func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) 
 		if msg == "" {
 			msg = strings.TrimSpace(o.String())
 		}
-		if msg == "" {
-			msg = err.Error()
+		if msg == "" { // the exit code alone is the answer, as of merge-base
+			return o.String(), err
 		}
 		return o.String(), errors.New(msg)
 	}
@@ -433,6 +433,40 @@ func blob(id string) string {
 		return ""
 	}
 	return id
+}
+
+// Meet: see sio.VersionControl. One git merge-base for two commits, and none for a commit with itself.
+func (r *Real) Meet(a, b string) (string, error) {
+	x, err := r.Tip(a)
+	if err != nil {
+		return "", err
+	}
+	y, err := r.Tip(b)
+	if err != nil || x == y {
+		return y, err
+	}
+	cut, err := r.Cut()
+	if err != nil {
+		return "", err
+	}
+	k, asked := r.facts(), asking([]string{"merge-base"}, x+" "+y, cut, nil)
+	if said, ok := k.answered(asked); ok {
+		return said, nil
+	}
+	return shared(r, asked, func() (string, error) {
+		said, err := r.git("", "merge-base", x, y)
+		if e := (*exec.ExitError)(nil); errors.As(err, &e) && e.ExitCode() == 1 {
+			return "", fmt.Errorf("%s and %s: %w", a, b, sio.ErrNotFound)
+		}
+		if err != nil {
+			return "", err
+		}
+		said = strings.TrimSpace(said)
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		k.told = append(k.told[max(0, len(k.told)-toldMost+1):], answer{asked, said})
+		return said, nil
+	})
 }
 
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a

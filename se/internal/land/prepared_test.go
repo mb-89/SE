@@ -42,7 +42,7 @@ func TestAPreparedLookStopsOnlyAPushThatNobodyBlesses(t *testing.T) {
 		if err := g.CheckoutNew("work/P1"); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := checks.Line(x); err != nil { // SE looked at the project here first
+		if _, err := checks.Looks(x); err != nil { // SE looked at the project here first
 			t.Fatal(err)
 		}
 		seed("docs/use-cases.md", "- UC1: a person sleeps beside the pump\n")
