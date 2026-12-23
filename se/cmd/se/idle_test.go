@@ -39,7 +39,6 @@ func busy() map[string]struct {
 		most uint64
 		why  string
 	}{
-		"agent":    {150_000, "the status band looks each minute: for the age of what it shows, and for a project that went"},
 		"clock":    {50_000, "it writes the minute, which the checks and the work wait for"},
 		"settings": {8_000, "it looks at the settings files each minute, for a system that follows no files"},
 		"checks":   {6_000, "it asks again each minute for the item index, which is not here"},
@@ -48,6 +47,7 @@ func busy() map[string]struct {
 }
 
 // serves: Q17.f
+// The door of the agent module and its status band start last, on a real socket: they are not in here.
 // A module that is started and that nobody uses does nothing. Each part runs alone in a project that is open, for an hour of a clock that
 // jumps from one timer to the next. What wakes in this hour takes memory, and that is counted.
 func TestAModuleThatNobodyUsesDoesNothing(t *testing.T) {

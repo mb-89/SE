@@ -125,7 +125,9 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	got := make(chan result, 1)
 	missed := sync.OnceFunc(func() {
 		b.Missed.add(1)
-		b.passed(body)
+		if b.Missed != nil { // no answer waits for the line, and none breaks with it
+			b.Missed.scans.Go(func() { _ = module.Caught(func() { b.passed(body) }) })
+		}
 	})
 	go func() {
 		var r result

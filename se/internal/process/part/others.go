@@ -23,7 +23,7 @@ type others struct {
 const (
 	logRoom  = 1000                   // the lines that wait for a log that does not answer; more are lost
 	lookWait = 300 * time.Millisecond // how long a verdict waits for the owner of the settings
-	readWait = time.Second            // the same after a start of SE, when no settings are written yet
+	readWait = 500 * time.Millisecond // the same after a start of SE, when no settings are written yet: then the defaults hold
 	lateFor  = 5 * time.Second        // how long no verdict asks an owner that did not answer in time
 )
 
