@@ -229,6 +229,20 @@ func TestStartInAForeignProject(t *testing.T) {
 	if a := Start(x, schema, startEvent("startup")); a.Result != want {
 		t.Fatalf("no repository: %+v", a)
 	}
+	// A folder above the checkouts, as a session with several repositories starts.
+	for _, c := range []struct{ add, names, run string }{
+		{"rig", "rig", "rig"},
+		{"pump", "pump, rig", "<checkout>"},
+	} {
+		_ = tree.Seed("plain/README.md", nil)
+		_ = tree.Seed(".hidden/.flow/flow.html", nil)
+		_ = tree.Seed(c.add+"/.flow/flow.html", nil)
+		a := Start(x, schema, startEvent("startup"))
+		if !strings.Contains(a.Result, "checkouts in this folder: "+c.names+"\n") || !strings.Contains(a.Result, "run node "+c.run+"/.flow/flow.html how dispatcher in the shell") ||
+			strings.Contains(a.Result, "se new") {
+			t.Fatalf("above %s: %q", c.names, a.Result)
+		}
+	}
 }
 
 // unread is a repository whose history cannot be read.

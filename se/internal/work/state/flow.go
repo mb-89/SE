@@ -3,6 +3,7 @@ package state
 import (
 	"path"
 	"slices"
+	"strings"
 )
 
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the project's MCP server flow runs it.
@@ -15,15 +16,43 @@ const (
 	FlowRole = "in a shell: node " + FlowTool + " how dispatcher; a worker or an integrator of the flow goes on with its own role"
 )
 
+// lister lists the names in a folder.
+type lister interface {
+	List(dir string) ([]string, error)
+}
+
+// FlowBelow is the word of SE in a folder above the checkouts, as a session with several repositories starts: it names the
+// checkouts that se-flow manages, and how an agent goes on with one from there. "" where there is none. It looks one folder
+// deep, starts no program, and is for a folder that is no repository.
+func FlowBelow(f lister) string {
+	if f == nil {
+		return ""
+	}
+	names, _ := f.List(".") // a folder that cannot be listed has no checkout to name
+	var found []string
+	for _, n := range names {
+		if !strings.HasPrefix(n, ".") && hasFlow(f, n) {
+			found = append(found, n)
+		}
+	}
+	if len(found) == 0 {
+		return ""
+	}
+	at := "<checkout>"
+	if len(found) == 1 {
+		at = found[0]
+	}
+	return "flow: se-flow manages these checkouts in this folder: " + strings.Join(found, ", ") + "\nnext: a session in this folder " +
+		"has no server flow. When the person wants to go on with one of them, run node " + at + "/" + FlowTool +
+		" how dispatcher in the shell, from this folder. Follow it, and ask no question before it"
+}
+
 // HasFlow says whether the working tree has the tool of the flow, so that a session here has the server flow. It asks the
 // folder and starts no git: a hook may ask it. Whether a push or a merge belongs to the flow is another question, which the
 // history answers (se/internal/state, Flow).
-func HasFlow(f interface {
-	List(dir string) ([]string, error)
-}) bool {
-	if f == nil {
-		return false
-	}
-	names, err := f.List(path.Dir(FlowTool))
+func HasFlow(f lister) bool { return f != nil && hasFlow(f, ".") }
+
+func hasFlow(f lister, dir string) bool {
+	names, err := f.List(path.Join(dir, path.Dir(FlowTool)))
 	return err == nil && slices.Contains(names, path.Base(FlowTool))
 }
