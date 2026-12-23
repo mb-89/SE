@@ -120,6 +120,11 @@ func Check(x sio.IO, args []string) cli.Answer {
 	if len(paths) > 0 || all { // no path stands for every path
 		res, err = run(x, chat, paths)
 	}
+	if err == nil && len(paths) > 0 && !all && !changed { // named files: what the rules of the whole trace find in them too
+		var more []Finding
+		more, err = onTrace(x, chat, paths)
+		res.Found = append(slices.Clone(res.Found), more...)
+	}
 	var nw state.Newer
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && !changed && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
@@ -373,19 +378,10 @@ func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, err
 // looked adds the open looks and the findings of the rules of the graph to those of a check of the whole tree, and gives
 // what to keep of them: those of each file, and none of a file that had one.
 func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
-	in, rules := t.layers(chat), append(graphIDs(), lookRule)
-	now := []Finding{}
-	if slices.ContainsFunc(rules, func(id string) bool { _, on := level(in, id, ""); return on }) {
-		g := t.graph()
-		g.inModule = t.inModule
-		if _, on := level(in, lookRule, ""); on {
-			open, _, err := looks(t, g)
-			if err != nil {
-				return nil, err
-			}
-			now = lookFound(open)
-		}
-		now = atLevel(in, append(now, g.judged()...))
+	rules := append(graphIDs(), lookRule)
+	now, err := t.onTrace(chat, rules)
+	if err != nil {
+		return nil, err
 	}
 	fs, err := graphChanges(t.x, rules, now)
 	if err != nil {
@@ -393,6 +389,34 @@ func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
 	}
 	res.Found = append(res.Found, now...)
 	return keptGraph(rules, fs)
+}
+
+// onTrace gives the open looks and the findings of the rules of the graph, at the levels in force in the chat.
+func (t *checkRun) onTrace(chat string, rules []string) ([]Finding, error) {
+	in, now := t.layers(chat), []Finding{}
+	if !slices.ContainsFunc(rules, func(id string) bool { _, on := level(in, id, ""); return on }) {
+		return now, nil
+	}
+	g := t.graph()
+	g.inModule = t.inModule
+	if _, on := level(in, lookRule, ""); on {
+		open, _, err := looks(t, g)
+		if err != nil {
+			return nil, err
+		}
+		now = lookFound(open)
+	}
+	return atLevel(in, append(now, g.judged()...)), nil
+}
+
+// onTrace gives what looked finds in the files ps, and keeps nothing: a check of these files alone does not see the whole trace.
+func onTrace(x sio.IO, chat string, ps []string) ([]Finding, error) {
+	t := newRun(x)
+	if !t.se() {
+		return nil, nil
+	}
+	fs, err := t.onTrace(chat, append(graphIDs(), lookRule))
+	return slices.DeleteFunc(fs, func(f Finding) bool { return !slices.Contains(ps, f.Path) }), err
 }
 
 // checkAll runs the checks of ps, and keeps nothing before a flush.

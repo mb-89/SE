@@ -430,6 +430,22 @@ func TestRealPatientReaderOpensANewFileOnce(t *testing.T) {
 	}
 }
 
+// A hurried reader does not wait for a file that changed just now, whoever made it patient. It reads the bytes of now, and they count
+// for that read only: the next change in the same tick is not missed.
+func TestRealHurriedReaderWaitsForNothing(t *testing.T) {
+	top, file := project(t)
+	f := Hurried(Patient(Real{Root: top, Memory: NewMemory()})).(Real)
+	if f.patient {
+		t.Error("the hurried reader is patient")
+	}
+	for _, text := range []string{"two", "six", "ten"} { // of one size, faster than the clock of the files
+		put(t, file, text)
+		if b, err := f.Read("a.md"); err != nil || string(b) != text {
+			t.Fatalf("%q %v; want %q", b, err, text)
+		}
+	}
+}
+
 // The stop writes nothing, so a big change is kept soon: after a switch of the branch, a restart does not open each file
 // again. An edit waits.
 func TestMemoryIsWrittenWhenItIsWorthIt(t *testing.T) {

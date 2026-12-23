@@ -54,7 +54,7 @@ func TestWhyTheProjectsTestsDoNotRun(t *testing.T) {
 		}
 		x.Programs = programs.Real{Dir: dir, Env: []string{"PATH=" + dir}}
 		write("web/a.test.js", "test('a', () => {});\n")
-		o, err := Select(x, "HEAD", []string{"web/a.test.js"}, "HEAD")
+		o, err := Select(x, "HEAD", []string{"web/a.test.js"}, "HEAD", nil)
 		if err != nil || len(o.Stopped) > 0 || len(o.Notes) != 1 {
 			t.Fatalf("%+v, %v; want one warning, and nothing that stops a push", o, err)
 		}

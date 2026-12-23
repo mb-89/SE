@@ -69,6 +69,13 @@ func (g git) Newest(ref string, n int) (r0 []sio.Commit, err error) {
 	return g.VersionControl.Newest(ref, n)
 }
 
+func (g git) Upstream(b string) (r0 string, r1 string, err error) {
+	if err = g.may(Call{"vcs", "Upstream", false}); err != nil {
+		return
+	}
+	return g.VersionControl.Upstream(b)
+}
+
 func (g git) Search(ref string, line string, most int) (r0 []sio.Commit, err error) {
 	if err = g.may(Call{"history", "Search", false}); err != nil {
 		return

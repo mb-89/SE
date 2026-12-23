@@ -18,6 +18,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/msg"
 )
 
@@ -153,7 +154,7 @@ func (w *Watcher) Fresh() error {
 			w.moved.Store(true)
 		}
 	}
-	return w.flush(nil, true).Err
+	return w.flush(nil, true, false).Err
 }
 
 // reached ends the wait of the Fresh that asked for the mark n.
@@ -200,7 +201,7 @@ func (w *Watcher) run() {
 		}
 		src = opened(w.o.Open)
 		w.use(src)
-		if b := w.flush(nil, true); w.o.OnBurst != nil {
+		if b := w.flush(nil, true, false); w.o.OnBurst != nil {
 			w.o.OnBurst(b)
 		}
 	}
@@ -241,11 +242,11 @@ func (w *Watcher) follow(source sio.Watcher) {
 			w.o.armed <- struct{}{}
 		}
 	}
-	flush := func() error {
+	flush := func(waited bool) error {
 		if timer == nil { // nothing came since the last burst
 			return nil
 		}
-		b := w.flush(pending, lost)
+		b := w.flush(pending, lost, waited)
 		// No later event tells what a burst with an error missed: the next one reads all that differs. It comes in a minute at
 		// the latest, once; a door that keeps failing gets no more asks than the files change.
 		again := b.Err != nil && !failed
@@ -278,7 +279,7 @@ func (w *Watcher) follow(source sio.Watcher) {
 				return
 			}
 			if c.Mark > 0 { // a Fresh waits: the burst ends now
-				w.reached(c.Mark, flush())
+				w.reached(c.Mark, flush(true))
 				continue
 			}
 			add(c)
@@ -300,7 +301,7 @@ func (w *Watcher) follow(source sio.Watcher) {
 					break drain
 				}
 			}
-			err := flush()
+			err := flush(len(marks) > 0)
 			for _, n := range marks {
 				w.reached(n, err)
 			}
@@ -309,8 +310,13 @@ func (w *Watcher) follow(source sio.Watcher) {
 	}
 }
 
-// flush reads the paths of a burst, puts them in the index with one derive and writes items/changed.
-func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
+// flush reads the paths of a burst, puts them in the index with one derive and writes items/changed. waited says that
+// somebody waits for it.
+func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
+	tree := w.o.Tree
+	if waited {
+		tree = files.Hurried(tree)
+	}
 	w.flushing.Lock()
 	defer w.flushing.Unlock()
 	var b Burst
@@ -372,7 +378,7 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	var put []Entry
 	var fresh []Entry // paths not in the index: Git decides whether they are items (not ignored)
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
-		data, err := w.o.Tree.Read(p)
+		data, err := tree.Read(p)
 		_, known := w.x.Get(p)
 		if errors.Is(err, sio.ErrNotFound) {
 			if known {
@@ -427,7 +433,7 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 		items = append(items, answer(e)) // a file with no template is an item too (IT3.2)
 	}
 	for _, p := range slices.Sorted(maps.Keys(also)) {
-		data, err := w.o.Tree.Read(p) // a file that is gone has the hash of no bytes
+		data, err := tree.Read(p) // a file that is gone has the hash of no bytes
 		h := sha256.Sum256(data)
 		at := hex.EncodeToString(h[:])
 		if err == nil && w.seen[p] == at {

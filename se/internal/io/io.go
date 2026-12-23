@@ -58,6 +58,9 @@ type Files interface {
 	// in one step, so callers at the same time make it once and no line comes before it. It reads no more of the
 	// file than its first line.
 	Head(path, first, by string) (string, error)
+	// Look gives the size of the file and its first bytes, at most most of them; it reads no more of the file. With most 0 it does not open the
+	// file.
+	Look(path string, most int) (size int64, start []byte, err error)
 	List(dir string) ([]string, error)
 	// Linked says whether p itself is a link to another place: a symbolic link, or a junction of Windows. List and Read
 	// follow it.
@@ -250,6 +253,9 @@ type VersionControl interface {
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
+	// Upstream gives what a pull with no words takes into the local branch b: the remote and the branch there; "" and "":
+	// b has none set.
+	Upstream(b string) (remote, branch string, err error)
 	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
 	Shallow() (bool, error)
 	// Cut gives a mark of where a shallow clone is cut, "" for a whole repository. A fetch that brings older commits

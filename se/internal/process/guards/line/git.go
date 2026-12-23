@@ -282,8 +282,8 @@ func landGrammar(sub string) grammar {
 }
 
 // landed gives the branches a git command writes by hand (C29 use 10), as named: "HEAD" for the branch checked
-// out, "*" for every branch. A push writes the branches it names on the remote (each destination of a refspec;
-// --all and --mirror every branch; no refspec the branch checked out); a commit, merge, pull, rebase, cherry-pick,
+// out, "*" for every branch, "<r b" for the branch checked out that takes in b of the remote r. A push writes the branches it names on the remote (each destination of a refspec;
+// --all and --mirror every branch; no refspec the branch checked out); a commit, merge, rebase, cherry-pick,
 // revert, am and a reset to a commit write the branch checked out (a rebase with a branch, that branch); git branch
 // -f, -m, -c, update-ref, checkout -B, switch -C and a fetch into a local branch move the branch they name.
 func landed(sub string, rest []string) []string {
@@ -311,8 +311,21 @@ func landed(sub string, rest []string) []string {
 			}
 		}
 		return out
-	case "commit", "merge", "pull", "cherry-pick", "revert", "am":
+	case "commit", "merge", "cherry-pick", "revert", "am":
 		return []string{"HEAD"}
+	case "pull": // from its own branch of the remote it only catches up; from another one it takes in work by hand
+		if len(plain) < 2 {
+			return []string{taken + strings.Join(plain, "") + " "} // what the settings of git name (pulled)
+		}
+		var out []string
+		for _, r := range plain[1:] {
+			src, dst, _ := strings.Cut(strings.TrimPrefix(r, "+"), ":")
+			out = append(out, taken+plain[0]+" "+src)
+			if dst != "" {
+				out = append(out, dst)
+			}
+		}
+		return out
 	case "rebase":
 		if len(plain) > 1 {
 			return plain[1:2] // git checks out the branch first
@@ -446,10 +459,35 @@ func tagText(name string) string {
 	return "the tag " + strings.TrimPrefix(strings.TrimPrefix(name, tagRefs), "tags/")
 }
 
+// taken starts the name of a branch of a remote that the branch checked out takes in (landed): the remote, a space, the
+// branch there. Where the command names none, pulled fills it in.
+const taken = "<"
+
+// pulled gives the name n with what git takes in where the command names no remote or no branch: the upstream of the branch
+// on that is checked out. A branch with none takes in nothing.
+func pulled(g sio.VersionControl, n, on string) string {
+	remote, src, _ := strings.Cut(strings.TrimPrefix(n, taken), " ")
+	if !strings.HasPrefix(n, taken) || src != "" {
+		return n
+	}
+	r, b, err := g.Upstream(on)
+	if err != nil || r == "" || b == "" {
+		return taken + "origin " + on
+	}
+	if remote == "" {
+		remote = r
+	}
+	return taken + remote + " " + b
+}
+
 // writesBranch says whether the name a git command writes (as landed gives it) is the branch def, with cur the
 // branch checked out: a full ref under refs/heads/ is its branch, another full ref no branch; a name may hold the
 // patterns of a refspec.
 func writesBranch(name, def, cur string) bool {
+	if src, ok := strings.CutPrefix(name, taken); ok {
+		remote, b, _ := strings.Cut(src, " ") // the same branch of origin: the pull only catches up
+		return cur == def && (remote != "origin" || strings.TrimPrefix(b, "refs/heads/") != def)
+	}
 	if name == "HEAD" || name == "@" {
 		name = cur
 	}

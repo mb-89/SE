@@ -1195,3 +1195,23 @@ func TestAFitOfOneTestLeavesTheOthers(t *testing.T) {
 		}
 	}
 }
+
+// A use case with a page of its own, whose title names its ID again: its text opens what rests on it, and a change of its text closes
+// the look at it.
+func TestAUseCaseWithAPageOfItsOwnRipples(t *testing.T) {
+	x, write, commit := chain(t)
+	uc := func(text string) string {
+		return "---\nkind: use-case\nid: UC9\ntraces: [Story 9]\n---\n\n# UC9 Pay by card\n\n" + text + "\n"
+	}
+	write("stories/story-9.md", "---\nkind: story\nid: Story 9\n---\n\n# Story 9: pay\n\nThe driver pays with coins.\n")
+	write("use-cases/UC09.md", uc("The machine takes coins."))
+	write("docs/card/requirements.md", "# Requirements\n\n- R90: the machine takes coins\n  serves: UC9\n")
+	commit("cards")
+	pushed(t, x)
+	write("stories/story-9.md", "---\nkind: story\nid: Story 9\n---\n\n# Story 9: pay\n\nThe driver pays with a card.\n")
+	commit("the story")
+	wantOpen(t, x, "the story changed", "UC9<Story 9")
+	write("use-cases/UC09.md", uc("The machine takes cards."))
+	commit("the use case")
+	wantOpen(t, x, "the use case followed", "R90<UC9")
+}
