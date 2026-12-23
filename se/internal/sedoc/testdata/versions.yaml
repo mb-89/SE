@@ -2,6 +2,7 @@
 # A row never changes: a changed template gets a new version.
 se-std/form/kickoff@1.0.0: b1aee807cc174b53
 se-std/form/prior-art@1.0.0: 18b415e502938814
+se-std/form/scope@1.0.0: aab7f7aa9e35239e
 se-std/form/value-propositions@1.0.0: 86bde0c1a745d0b3
 se-std/form/vision@1.0.0: 93cfbe8690c7974b
 se-std/form@1.0.0: d69d98cda45dd70a
