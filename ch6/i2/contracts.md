@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 8 known errors, 15 warnings. 27 values, 51 requests, 15 types, 18 instances, 15 outside things.
 
-Counts: 125 examples, 25 error cases, 785 generated tests (185 responder, 290 caller, 60 writer, 250 reader), and 146 checks that are always on.
+Counts: 125 examples, 25 error cases, 789 generated tests (185 responder, 294 caller, 60 writer, 250 reader), and 147 checks that are always on.
 
 ## Check
 
@@ -98,7 +98,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `findings/se` | value | finding | checks | agent, checks, pages, shell, work | 1 | 0 |
 | `findings/settings` | value | finding | settings | agent, checks, pages, shell, work | 1 | 0 |
 | `findings/toolfile` | value | finding | toolfile | agent, checks, pages, shell, work | 1 | 0 |
-| `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 2 | 2 |
+| `guard/check` | request | action → verdict | process | agent, checks, sedoc, settings, shell, work | 2 | 2 |
 | `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
 | `host/issues` | request | request → item | vc | learn, work | 3 | 1 |
 | `hub/services` | request | request → answer | hub | agent, process, shell | 1 | 0 |
@@ -1054,7 +1054,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### sedoc (Documents): 19 tests
+### sedoc (Documents): 23 tests
 
 - `doc/create`
   - Answers example "an agent creates the transport matrix": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1078,6 +1078,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "the person asks for the hash of a company module": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses an agent (F64): example "the person asks for the hash of a company module" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se trust`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `guard/check`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "a force push by the agent": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "a bless by the agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "an unknown actor or a missing proof": its cause, expectation and remedy reach the output unchanged (Q5)
+  - Passes on the refusal of error case "a missing proof": its cause, expectation and remedy reach the output unchanged (Q5)
 - `vc/read`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "the remotes": the fake responder gives it; the caller does not fail
@@ -1489,6 +1495,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Documents | Agent binding | doc/create (answer), doc/get (answer), doc/patch (answer), doc/render (answer) |
 | Documents | Command line | doc/create (answer), doc/get (answer), doc/patch (answer), doc/render (answer), doc/trust (answer) |
 | Documents | Pages | doc/create (answer), doc/get (answer), doc/patch (answer) |
+| Documents | Process steps | guard/check |
 | Documents | Settings | doc/create (answer), doc/get (answer), doc/move (answer), doc/patch (answer) |
 | Documents | Version control | vc/read |
 | Help | Agent binding | help/ask (answer) |
@@ -1551,6 +1558,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Process steps | Agent binding | findings/process, guard/check (answer), project/new (answer), steps/resolved |
 | Process steps | Checks | findings/process, guard/check (answer) |
 | Process steps | Command line | findings/process, guard/check (answer), project/new (answer) |
+| Process steps | Documents | guard/check (answer) |
 | Process steps | Hub | hub/services |
 | Process steps | Items | items/put, items/query, steps/resolved |
 | Process steps | Learn | notes/collect |
@@ -1598,14 +1606,14 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Process steps | guard/check, work/state |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
-New against 5.5 (74), from each element to the elements listed:
+New against 5.5 (76), from each element to the elements listed:
 
 - Agent binding to Documents, Hub, Tool files
 - Benchmark to Command line, Items
 - Checks to Benchmark, Command line, Log
 - Clock to Checks, Work queue
 - Command line to Benchmark, Checks, Documents, Help, Hub, Items, Learn, Pages, Process steps, Settings, Tool files, Version control, Work queue
-- Documents to Agent binding, Command line, Pages, Settings, Version control
+- Documents to Agent binding, Command line, Pages, Process steps, Settings, Version control
 - Help to Command line, Items
 - Hub to Agent binding, Checks, Command line, Pages, Process steps, Work queue
 - Installation to Command line, Settings, Version control
@@ -1613,7 +1621,7 @@ New against 5.5 (74), from each element to the elements listed:
 - Learn to Command line, Log
 - Log to Settings
 - Pages to Command line, Documents
-- Process steps to Command line, Hub, Items, Version control
+- Process steps to Command line, Documents, Hub, Items, Version control
 - Settings to Command line, Documents, Hub, Learn, Log, Tool files
 - Tool files to Agent binding, Checks, Command line, Help, Pages, Settings, Work queue
 - Version control to Agent binding, Command line, Documents, Installation, Learn, Log

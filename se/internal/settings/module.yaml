@@ -497,6 +497,10 @@ help:
     kind: term
     text: A change request is an idea that belongs to an earlier step. SE keeps it at once, and the work goes on. You say whether it goes in now or at the next gate. What rests on the changed text is then out of date, and only that is worked on again.
     see: [change]
+  - topic: backlog
+    kind: topic
+    text: "What waits for later is in the backlog: a feature, a requirement or another item that you postpone. Only you put it there, never an agent. In a project with the flow tool, ask an agent to do it on the branch of an issue: your bless of that issue is the yes. In another project, write two lines into the front matter of the item yourself: state: backlogged and reason: <why>. SE then leaves the item and all below it out of the trace, the reviews and the next steps. A link to it from the work is an error (chk-047). A gate asks you of each: keep it there, or work on it? se requirements \"state: backlogged\" lists the requirements that wait. To take an item back, take both lines out."
+    see: [requirements]
   - topic: component
     kind: term
     text: A component adds commands, steps or checks to SE. Only you add or remove one, in a terminal, never a session. An installed component is on; cfg set component.<name> off switches it off. se help add component says how you add one.

@@ -3,6 +3,7 @@ package sedoc
 import (
 	"errors"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -30,11 +31,29 @@ func start(mem *files.Memory, env map[string]string, top string, h sio.Hub) func
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	fs := files.Real{Root: top, Rules: files.Rules{Owners: Owners(files.Owners(owned.Owners)), Local: owned.Local,
 		Temp: sio.Temp(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}, Memory: mem}
-	stop, err := (&Service{Files: fs, Top: top, Clock: clock.Real{}, Std: std.FS, Changed: func() ([]string, error) { return changed(p) }}).Serve(p)
+	stop, err := (&Service{Files: fs, Top: top, Clock: clock.Real{}, Std: std.FS, Changed: func() ([]string, error) { return changed(p) },
+		Permit: func(a *msg.Action) error { return permitted(p, a) }}).Serve(p)
 	if err != nil {
 		return func() {}
 	}
 	return stop
+}
+
+// permitted asks the sentinel for the action a, and gives its refusal.
+func permitted(p sio.HubPort, a *msg.Action) error {
+	ms, err := p.Call("guard/check", a)
+	if err != nil {
+		return err
+	}
+	if len(ms) == 1 {
+		if v, ok := ms[0].(*msg.Verdict); ok {
+			if v.Allow {
+				return nil
+			}
+			return msg.Refuse(errid.ProcessPersonOnly, v.Cause, v.Expectation, v.Remedy)
+		}
+	}
+	return errors.New("guard/check gave no verdict")
 }
 
 // changed asks vc for the files that differ from the last commit: a new file that is not among them is ignored.
