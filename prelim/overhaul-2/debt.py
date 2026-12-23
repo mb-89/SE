@@ -11,8 +11,9 @@ It reads the commit that is checked out (HEAD), and changes nothing. --places ad
                 in all that import them, directly or not; then the mean. A module is a Go package, or a file of JavaScript or Python
   not_pure      functions of program that name something outside by themselves: files, programs, net, clock, chance, page, output
   unfinished    what the repository itself lists as begun: parts that no program reaches, commands not moved, names that nobody
-                answers, known faults, requirements without a test, and acceptance cases that run nothing. With --issues in three:
-                planned (an open card of the iteration holds it), later (its card is in the backlog), owed (no open card). Only owed is debt.
+                answers, known faults, requirements without a test, and acceptance cases that run nothing. With --issues in four:
+                planned (an open card of the iteration holds it), later (its card is in the backlog), maybe (its card is closed, and another open
+                one names the same file), owed (no open card). Only owed is debt.
                 A function that the list does not name itself goes with the card that has the most parts of its package
 The time of the check is no part of this: times.py and the tab Statistics have it.
 
@@ -159,6 +160,8 @@ def not_pure(d, files):
 
 def owner(card, issues):
     """planned, later or owed: where the card stands that a list names."""
+    if card.split(': ')[0] in ('owed', 'maybe'):
+        return card.split(': ')[0]
     m = re.search(r'#(\d+)', card) if not card.startswith('none') else None
     o = issues.get(int(m[1])) if m else next((i for i in issues.values() if card.split(',')[0].split()[0] == i['title'].split()[0]), None)
     if not o or o['state'] != 'open':
@@ -166,15 +169,29 @@ def owner(card, issues):
     return 'later' if 'se:backlog' in o['labels'] else 'planned'
 
 
+def named(d, part, issues):
+    """maybe when an open card names the file of the part and its package, though the list names another card; else owed."""
+    pkg, _, name = part.partition('.')
+    folder, last = os.path.join(d, 'se', pkg), name.split('.')[-1]
+    if not name or not os.path.isdir(folder):
+        return 'owed'
+    at = next((f for f in sorted(os.listdir(folder)) if f.endswith('.go') and not f.endswith('_test.go') and
+               re.search(r'(?m)^func (?:\([^)]*\) )?' + re.escape(last) + r'\b', open(os.path.join(folder, f), encoding='utf-8').read())), None)
+    says = [o for o in issues.values() if at and o['state'] == 'open' and re.search(r'(?<![\w-])' + re.escape(at) + r'\b', o['body'] or '') and
+            re.search(r'\b' + re.escape(pkg.split('/')[-1]) + r'\b', o['body'])]
+    return 'maybe' if says else 'owed'
+
+
 def split(d, y, parts, pending, cases, rest, issues):
     """Whose each unfinished entry is: planned, later or owed, by kind."""
-    out = {k: collections.Counter() for k in ('planned', 'later', 'owed')}
+    out = {k: collections.Counter() for k in ('planned', 'later', 'maybe', 'owed')}
     pkgs = {p for p, _ in parts}
     of = collections.defaultdict(collections.Counter)
     for g in y['waiting']:
         for q in g.get('parts') or []:
             pkg = max((p for p in pkgs if q == p or q.startswith(p + '.')), key=len, default=None)
-            of[pkg][g['card']] += 1000 if q == pkg else 1   # a whole package takes what is left
+            card = g['card'] if owner(g['card'], issues) != 'owed' else named(d, q, issues) + ': ' + g['card']
+            of[pkg][card] += 1000 if q == pkg else 1   # a whole package takes what is left
     for p, n in parts:
         left = int(n)
         for card, k in of[p].items():

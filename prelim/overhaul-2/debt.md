@@ -10,7 +10,7 @@ Measured at `provisional/dev` on 23 December, 18:30 UTC: SE 82cd2410d, the flow 
 
 | # | Measure | What we owe | SE | Flow tool | obs | obs-html | Goal for SE |
 |---|---|---|---|---|---|---|---|
-| 1 | **Unfinished** | It was begun, no program does it, and no open card holds it | 268 | 0 | 0 | 0 | 134 |
+| 1 | **Unfinished** | It was begun, no program does it, and no open card holds it | 230 to 268 | 0 | 0 | 0 | 134 |
 | 2 | **Code**, lines | Each line is read and kept right at each change near it | 128,979 | 22,749 | 9,743 | 33,578 | 64,500 |
 | 3 | **Reach** of a change | One change can break this share of the code | 40 % | 37 % | 37 % | 38 % | 20 % |
 | 4 | **Not pure**, functions | They cannot be tested or kept without the real world | 704 | 385 | 115 | 387 | 352 |
@@ -64,7 +64,8 @@ words of the commits, and about 3 in 10 of these were wrong.
 
 ## What each number is made of
 
-- **Unfinished, SE:** only what no open card holds is owed: 268 of 489. The other 175 are the plan of this iteration, and 46 are
+- **Unfinished, SE:** only what no open card holds is owed: 268 of 489. For 38 of them another open card names the same file, so it may
+  hold them: the sweep found four such parts. That leaves 230 for sure. The other 175 are the plan of this iteration, and 46 are
   in the backlog. Owed are 131 functions that no program reaches, 108 acceptance cases that run nothing, 16 faults of contracts, 8 names
   and 5 requirements. For many of the functions the card was closed and the part stayed. The most functions that nothing reaches, plan
   included, are in `internal/pages/review` (39 functions), `internal/vc` (32), `internal/io/forge` (31),
