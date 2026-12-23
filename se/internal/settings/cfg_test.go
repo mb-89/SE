@@ -315,23 +315,33 @@ func TestProjectSetThatWouldLoseSomething(t *testing.T) {
 	}
 }
 
-// The log tells an override of a guard, with its reason, from an ordinary set: the retro lists the overrides by it. A set
-// of the shell that touches no guard is in se.yaml and needs no line.
+// The log has each change of a setting (F11.c): the key, the new value, who, the value before and the reason. It tells an
+// override of a guard from an ordinary change: the retro lists the overrides by it. The value before is the one of the layer
+// that changes, and a batch names it for each key.
 func TestSetIsLoggedByItsKind(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: ""})
-	guard := map[string]any{"key": "guard.git.force-push", "value": "off", "scope": "session", "why": "a spike"}
+	with := func(args map[string]any, key string, value any) map[string]any { args[key] = value; return args }
 	for _, c := range []struct {
-		chat string
-		args map[string]any
-		want string // session, kind and text of the line; "" for none
+		chat, name string
+		args       map[string]any
+		want       string // session, kind and text of the line
 	}{
-		{"s-1", session("finding.level", "warn"), "s-1 operation cfg set finding.level warn (session)"},
-		{"s-1", guard, "s-1 override cfg set guard.git.force-push off (session): a spike"},
-		{"", toProject("tests.quiet", "3"), ""},
-		{"", toProject("guard.git.force-push", "warn"), "shell override cfg set guard.git.force-push warn (project): because"},
+		{"s-1", SetName, session("finding.level", "warn"), "s-1 operation cfg set finding.level warn (session, by person, was error)"},
+		{"s-1", SetName, with(session("guard.git.force-push", "off"), "why", "a spike"),
+			"s-1 override cfg set guard.git.force-push off (session, by person, was block): a spike"},
+		{"", SetName, toProject("tests.quiet", "3"), "shell operation cfg set tests.quiet 3 (project, by person, was 5): because"},
+		{"", SetName, toProject("tests.quiet", "4"), "shell operation cfg set tests.quiet 4 (project, by person, was 3): because"},
+		{"", SetName, toProject("plan.deadline", "2027-03-01"),
+			`shell operation cfg set plan.deadline 2027-03-01 (project, by person, was ""): because`},
+		{"s-1", SetName, toProject("finding.level", "off"), "s-1 operation cfg set finding.level off (project, by person, was error): because"},
+		{"", SetName, with(toProject("*.level", "warn"), "batch", true),
+			"shell operation cfg set *.level warn (project, by person, finding.level was off, rule.links.level was error): because"},
+		{"", ResetName, toProject("tests.quiet", nil), "shell operation cfg reset tests.quiet (project, by person, was 4): because"},
+		{"", SetName, toProject("guard.git.force-push", "warn"),
+			"shell override cfg set guard.git.force-push warn (project, by person, was block): because"},
 	} {
 		before := len(x.h.Made())
-		if _, err := x.ask(c.chat, SetName, c.args); err != nil {
+		if _, err := x.ask(c.chat, c.name, c.args); err != nil {
 			t.Fatal(err)
 		}
 		got := ""

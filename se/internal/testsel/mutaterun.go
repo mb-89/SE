@@ -185,7 +185,8 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 		disk: disk, deps: map[string][]string{}, built: map[string][]string{}, tests: map[string][]goTest{}, only: map[string][]goTest{},
 		copied: map[string][]byte{}}
 	data := testdata(x, selection{changed: changed}, dirs)
-	w.loose, _ = treeHashes(x)
+	now, _ := x.VCS.Changed("HEAD")
+	w.loose, _ = treeHashes(x, now)
 	committed, err := x.VCS.Files("HEAD")
 	if err != nil {
 		return nil, err

@@ -152,6 +152,7 @@ const (
 	Outside  = "files.outside"
 	link     = "files.link-outside"
 	home     = "templates.home"
+	flowActs = "acts.flow"
 	record   = "git.record"
 	document = "docs.by-hand"
 	replaced = "tools.replaced"
@@ -371,6 +372,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 			out = append(out, e.refusal(x, at))
 		}
 	}
+	if x := personAct(a, runs, at); x != nil { // first: the agent hears why, and no other rule sends it to another way
+		add(*x)
+	}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
 		for _, v := range e.shellRules(at).CheckAll(a) {
 			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
@@ -417,6 +421,24 @@ func (e *Element) free(x line.Entry, a *msg.Action, at Place) bool {
 		e.log("override", x.Rule, " ("+x.Match+": "+why+")", a)
 	}
 	return why != ""
+}
+
+// personAct gives the entry for an act that only the person does with the flow tool, or whose mark on GitHub is written by
+// hand; nil: none of runs does one.
+func personAct(a *msg.Action, runs []shell.Run, at Place) *line.Entry {
+	rules := shell.Rules{Read: at.file}
+	if !shell.Shell(a.Tool) { // a tool's own words hold its texts, which runs lacks (quietly)
+		runs = []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
+	}
+	for _, r := range runs {
+		if act := line.PersonAct(r.Words); act != "" {
+			return &line.Entry{Rule: flowActs, Cause: act + " in the flow tool is an act of the person"}
+		}
+		if mark := rules.Blessing(r.Words, r.Line); mark != "" {
+			return &line.Entry{Rule: flowActs, Cause: "the command writes " + mark + " on GitHub by hand; it is the yes of the person"}
+		}
+	}
+	return nil
 }
 
 // shellRules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the

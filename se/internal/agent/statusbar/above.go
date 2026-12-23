@@ -73,6 +73,13 @@ func (a *Above) Looks(folder, own string, ended bool) bool {
 	return !known || ended && (len(ps) == 0 || own != "" && !slices.ContainsFunc(ps, func(p Below) bool { return p.Name == own }))
 }
 
+// OfSE says whether this daemon knows a project of SE below the folder.
+func (a *Above) OfSE(folder string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.ContainsFunc(a.folders[folder], func(p Below) bool { return p.Step != Flow })
+}
+
 // New gives those of names, all that is in the folder now, that a tool call has to look at: the ones that Without did not
 // keep. A folder can hold many checkouts of others, and a tool call must not open each one again.
 func (a *Above) New(folder string, names []string) []string {
