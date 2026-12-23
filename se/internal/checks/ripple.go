@@ -165,8 +165,12 @@ func lastPush(x sio.IO) (id string, doubt, err error) {
 			doubt = noBranch // no branch is checked out, as while se push checks its merge, or this is the dev branch and Git did not say so
 		}
 		base, err := g.Meet(far, head)
-		if errors.Is(err, sio.ErrNotFound) {
-			return head, err, nil
+		if errors.Is(err, sio.ErrNotFound) { // a shallow clone without it: the oldest commit of the work that it has
+			_, from, no := g.Trailed(dev+"..HEAD", FitsTrailer)
+			if no != nil || len(from) == 0 {
+				return head, err, no
+			}
+			return from[0], err, nil
 		}
 		if err != nil || base == head { // the dev branch has it all
 			return base, doubt, err
@@ -193,21 +197,29 @@ const lineFile = ".se/results/looks-from.txt"
 
 // looksFrom gives the commit from which a project looks that was no SE project before: the first one of ref that says so, as
 // that of se new does, else the one at which SE first looked here. What changed before it opens nothing, and nobody moves it with
-// a later commit.
+// a later commit. A commit that Git has no more, as after a rebase, counts as not said: SE looks from now on.
 func looksFrom(x sio.IO, ref, head string) (string, error) {
 	cs, err := sio.WithTrailer(x.VCS, ref, state.LookLine, 0)
 	if err != nil {
 		return "", err
 	}
+	var said []string
 	if len(cs) > 0 {
 		first := cs[len(cs)-1]
 		if v := first.Trailers.Get(state.LookLine); v != state.Here {
-			return v, nil
+			said = append(said, v)
+		} else {
+			return first.ID, nil
 		}
-		return first.ID, nil
 	}
 	if b, err := x.Files.Read(lineFile); err == nil {
-		return strings.TrimSpace(string(b)), nil
+		said = append(said, strings.TrimSpace(string(b)))
+	}
+	for _, v := range said {
+		id, err := x.VCS.Tip(v)
+		if v != "" && !errors.Is(err, sio.ErrNotFound) {
+			return id, err
+		}
 	}
 	return head, x.Files.Write(lineFile, []byte(head+"\n"), owner)
 }

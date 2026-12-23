@@ -2,6 +2,7 @@ package checks
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -342,6 +343,28 @@ func TestWhereTheLooksBegin(t *testing.T) {
 	wantOpen(t, x, "a second line moves nothing", "R1<UC1 R2<UC1")
 	change("a push", "a fee of 40 euros", "a fee of 50 euros", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}})
 	wantOpen(t, x, "a push settles it", "")
+}
+
+// A commit from which SE looks can go from Git: the person rewrites the history, and Git tidies up. No check stops for it: SE looks from
+// now on, and notes that commit.
+func TestTheLineIsGoneFromGit(t *testing.T) {
+	const gone = "9d0c98d5000000000000000000000000000000aa"
+	for name, tr := range map[string]sio.Trailers{"the file of this machine": nil, "an old push": {{Key: state.LookLine, Value: gone}}, "a word that is no commit": {{Key: state.LookLine, Value: "soon"}}} {
+		x := ruleWorld(t, map[string]string{"docs/use-cases.md": useCases, "docs/requirements.md": chainReq})
+		if _, err := x.VCS.CommitEmpty("a commit", tr); err != nil {
+			t.Fatal(err)
+		}
+		if err := x.Files.(*files.Fake).Seed(lineFile, []byte(gone+"\n")); err != nil {
+			t.Fatal(err)
+		}
+		wantOpen(t, x, name+": now", "")
+		head, _ := x.VCS.Tip("HEAD")
+		if b, err := x.Files.Read(lineFile); err != nil || string(b) != head+"\n" {
+			t.Errorf("%s: the file says %q %v; want %s", name, b, err, head)
+		}
+		_ = x.Files.(*files.Fake).Seed("docs/use-cases.md", []byte(strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1)))
+		wantOpen(t, x, name+": a change after it", "R1<UC1 R2<UC1")
+	}
 }
 
 // A project that becomes an SE project on a branch looks from there, and not from what the dev branch has.
@@ -716,6 +739,22 @@ func TestAPlaceThatChangedInTheSameWorkIsClosed(t *testing.T) {
 	wantOpen(t, x, "a change after it", "test_sunday<R5")
 	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1)+"- R5: Sunday costs 1 euro\n")
 	wantOpen(t, x, "and back again", "")
+}
+
+// A shallow clone can be cut after the last push: then the oldest commit that it has of the work stands for it. What came after still
+// opens, and SE does not take the newest commit for the last push.
+func TestTheLastPushIsNotInTheClone(t *testing.T) {
+	x, write, commit := chain(t)
+	if err := x.VCS.(*vcs.Fake).Init("cut"); err != nil { // a history that shares nothing with main
+		t.Fatal(err)
+	}
+	commit("the oldest commit here")
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	commit("the price")
+	wantOpen(t, x, "after it", "R1<UC1 R2<UC1")
+	if _, doubt, err := lastPush(x); err != nil || !errors.Is(doubt, sio.ErrNotFound) {
+		t.Errorf("SE is sure of the last push: %v %v", doubt, err)
+	}
 }
 
 // Nobody asks Git for a word about a look while none is open, and once for all of them when one is.

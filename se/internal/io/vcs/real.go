@@ -435,37 +435,59 @@ func blob(id string) string {
 	return id
 }
 
-// Meet: see sio.VersionControl. One git merge-base for two commits, and none for a commit with itself.
+// Meet: see sio.VersionControl. No program starts for a commit with itself or with its parent, and one git merge-base for others.
 func (r *Real) Meet(a, b string) (string, error) {
 	x, err := r.Tip(a)
 	if err != nil {
 		return "", err
 	}
 	y, err := r.Tip(b)
-	if err != nil || x == y {
-		return y, err
+	if err != nil || x == y || r.childOf(y, x) {
+		return x, err
 	}
-	cut, err := r.Cut()
+	if r.childOf(x, y) {
+		return y, nil
+	}
+	ids, err := r.bases(x, y)
+	if err == nil && len(ids) == 0 {
+		err = fmt.Errorf("%s and %s: %w", a, b, sio.ErrNotFound)
+	}
 	if err != nil {
 		return "", err
 	}
-	k, asked := r.facts(), asking([]string{"merge-base"}, x+" "+y, cut, nil)
-	if said, ok := k.answered(asked); ok {
-		return said, nil
+	return ids[0], nil
+}
+
+// childOf says whether the commit id has the parent up, as the commit itself says. Where it does not read, nobody knows.
+func (r *Real) childOf(id, up string) bool {
+	_, _, b, err := r.ask("contents", id)
+	head, _, _ := strings.Cut(string(b), "\n\n")
+	return err == nil && slices.Contains(strings.Split(head, "\n"), "parent "+up)
+}
+
+// bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept: it
+// changes only with where the history is cut.
+func (r *Real) bases(ids ...string) ([]string, error) {
+	cut, err := r.Cut()
+	if err != nil {
+		return nil, err
 	}
-	return shared(r, asked, func() (string, error) {
-		said, err := r.git("", "merge-base", x, y)
-		if e := (*exec.ExitError)(nil); errors.As(err, &e) && e.ExitCode() == 1 {
-			return "", fmt.Errorf("%s and %s: %w", a, b, sio.ErrNotFound)
+	if len(ids) == 2 { // for two the order says nothing, and for more it does
+		ids = slices.Sorted(slices.Values(ids))
+	}
+	k, asked := r.facts(), asking([]string{"merge-base"}, strings.Join(ids, " "), cut, nil)
+	if said, ok := k.answered(asked); ok {
+		return strings.Fields(said), nil
+	}
+	return shared(r, asked, func() ([]string, error) {
+		said, err := r.git("", append([]string{"merge-base", "--all"}, ids...)...)
+		if e := (*exec.ExitError)(nil); err != nil && !(errors.As(err, &e) && e.ExitCode() == 1) {
+			return nil, err
 		}
-		if err != nil {
-			return "", err
-		}
-		said = strings.TrimSpace(said)
 		k.mu.Lock()
 		defer k.mu.Unlock()
 		k.told = append(k.told[max(0, len(k.told)-toldMost+1):], answer{asked, said})
-		return said, nil
+		return strings.Fields(said), nil
 	})
 }
 
