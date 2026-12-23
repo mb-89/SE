@@ -347,9 +347,13 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 		return msg.Refuse(errid.CliUsage, cause, usage, "se "+t.Name+" -h gives the inputs")
 	}
 	var loose []string
+	last := "" // the flag after which each positional input has its word already: more words were meant for the flag
 	for i := 0; i < len(words); i++ {
 		w := words[i]
 		if !strings.HasPrefix(w, "--") || len(w) == 2 {
+			if last != "" {
+				return nil, nil, bad(last + ` takes one word, and "` + w + `" comes after it; put a text of several words in quotes`)
+			}
 			loose = append(loose, w)
 			continue
 		}
@@ -386,6 +390,9 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 				return nil, nil, err
 			}
 			word = txt
+			if len(loose) >= len(pos) {
+				last = w
+			}
 		}
 		v, fix, err := corrected(in, w, word)
 		if err != nil {

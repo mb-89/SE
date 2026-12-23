@@ -580,6 +580,12 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		!strings.Contains(out, "next: cd demo") {
 		t.Fatalf("se new demo beside other files: %d %q %q", code, out, errs)
 	}
+	bare := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	y := x // stories 3.2 and 4, played: in an empty folder no name is needed
+	y.Files, y.VCS, y.Dir = bare, vcs.NewFake(bare), "/work/pump"
+	if code, out, errs := run(y, "", "new"); code != 0 || !strings.Contains(out, "pump in this folder: se.yaml") {
+		t.Fatalf("se new with no name in an empty folder: %d %q %q", code, out, errs)
+	}
 	if code, _, errs := run(x, "", "new"); code != 2 || !strings.Contains(errs, "not in a Git repository") {
 		t.Fatalf("se new with no name and no repository: %d %q", code, errs)
 	}

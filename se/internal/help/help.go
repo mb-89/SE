@@ -185,25 +185,58 @@ func Answer(es []Entry, question string) *msg.Answer {
 	if size > 0 && !tie {
 		return one(matching(es, func(e Entry) bool { return e.Topic == best }))
 	}
-	var inTopic, inText []string
-	for _, e := range es {
-		line := fmt.Sprintf("%s (%s): %s", e.Topic, e.Kind, sentence(e.Text))
-		switch {
-		case meets(words(e.Topic), qw):
-			inTopic = append(inTopic, line)
-		case meets(words(e.Text), qw):
-			inText = append(inText, line)
+	if near := nearest(es, qw); len(near) > 0 {
+		a := &msg.Answer{Text: fmt.Sprintf("no exact help entry for %q; %d entries match", q, len(near))}
+		if len(near) > most {
+			a.Text += fmt.Sprintf(", the nearest %d are here; se help <topic> gives one whole", most)
+			near = near[:most]
 		}
-	}
-	if lines := append(inTopic, inText...); len(lines) > 0 {
-		return &msg.Answer{Lines: lines,
-			Text: fmt.Sprintf("no exact help entry for %q; %d entries match", q, len(lines))}
+		for _, e := range near {
+			a.Lines = append(a.Lines, fmt.Sprintf("%s (%s): %s", e.Topic, e.Kind, sentence(e.Text)))
+		}
+		return a
 	}
 	if l := strings.TrimRight(q, "0123456789?*"); len(l) == 1 && l != q && l == strings.ToUpper(l) {
 		return Answer(es, l) // a count of the status bar, such as N01: its letter
 	}
 	return &msg.Answer{
 		Text: fmt.Sprintf("no help entry for %q; se help lists the commands, se help <word> searches the entries", q)}
+}
+
+// most is how many entries an answer lists: nobody reads more.
+const most = 12
+
+// everyday are words of a question that say nothing of its matter.
+var everyday = words("how what where when which who why do does did is are can could should would i my me we you it its the this that to of in on for from with and or not get make use work se")
+
+// nearest gives the entries that share a word with the question, the best first: a word in the topic counts more than one in
+// the text. A question of nothing but everyday words is taken as it is.
+func nearest(es []Entry, qw []string) []Entry {
+	if rest := slices.DeleteFunc(slices.Clone(qw), func(w string) bool { return slices.Contains(everyday, w) }); len(rest) > 0 {
+		qw = rest
+	}
+	score := map[string]int{}
+	points := func(e Entry) int {
+		topic, text, n := words(e.Topic), words(e.Text), 0
+		for _, w := range qw {
+			switch {
+			case slices.Contains(topic, w):
+				n += 1000
+			case slices.Contains(text, w):
+				n++
+			}
+		}
+		return n
+	}
+	var out []Entry
+	for _, e := range es {
+		if n := points(e); n > 0 {
+			score[e.Kind+" "+e.Topic] = n
+			out = append(out, e)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Entry) int { return score[b.Kind+" "+b.Topic] - score[a.Kind+" "+a.Topic] })
+	return out
 }
 
 // guard starts the topic of a guard, before its name.

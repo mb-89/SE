@@ -121,16 +121,16 @@ sentinel:
       - {pattern: se.yaml, cause: only se config changes the settings (C04)}
       - {pattern: .se/sessions/, cause: only se config changes the settings (C04)}
     expectation: a settings file changes only through se config
-    remedy: tell the person to type /se-config set <key> <value>
+    remedy: tell the person to type /se:cfg set <key> <value> --why "<why>"
   - name: settings.agent-change
     help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
     match:
       - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
       - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
-      - {pattern: se config set, cause: "only the person changes settings: type /se-config set {args}", remedy: "/se-config set {args}"}
+      - {pattern: se config set, cause: "only the person changes settings: type /se:cfg set with the key and the value", remedy: "tell the person to type /se:cfg set <key> <value>, with --project for the project"}
       - {pattern: se config reset, cause: "only the person changes settings: type /se-config reset {args}", remedy: "/se-config reset {args}"}
     expectation: the person changes settings
-    remedy: tell the person to type /se-config
+    remedy: tell the person to type /se:cfg set <key> <value>
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
