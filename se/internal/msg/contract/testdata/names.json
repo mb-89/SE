@@ -350,11 +350,6 @@
     "Type": "request",
     "Answers": "answer"
   },
-  "work/backlog": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
   "work/bless": {
     "Kind": "request",
     "Type": "request",
@@ -389,10 +384,5 @@
         "C": "?"
       }
     }
-  },
-  "work/unbacklog": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   }
 }

@@ -116,6 +116,10 @@ func TestTheIssueOfAGate(t *testing.T) {
 	if b, err := x.Files.Read(".se/issues/gate-5.2.md"); err != nil || !strings.HasPrefix(string(b), "---\ntemplate: step\nid: gate-5.2\nstep: gate-5\nestimate_min: 15\n---\n# gate-5.2 ") {
 		t.Errorf("%v, the text of the second issue:\n%s", err, b)
 	}
+	if err := x.VCS.(*vcs.Fake).AddRemote("upstream", "/far"); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, x, "", "gate-5", "hand it in: git push upstream main:work/gate-5.2, ") // the remote as this clone names it
 }
 
 // serves: F61.d, Q9.b

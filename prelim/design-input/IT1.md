@@ -3,7 +3,7 @@ id: IT1
 title: Items and the warm index
 status: preliminary
 element: Items
-serves: [Q21, IF3.a, IF3.b, F4.f, DEC-4a, C10, C11]
+serves: [Q21, IF3.a, IF3.b, F4.f, DEC29, C10, C11]
 in: [HUB1, VC1]
 review: person
 ---
