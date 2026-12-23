@@ -92,7 +92,7 @@
    {
     "releases": {
      "se": [
-      "7.4.0"
+      "{version}"
      ],
      "git": [
       "2.43",
@@ -122,7 +122,7 @@
    ]
   },
   "status": "ready",
-  "note": "The OS door's fake names the packages already on the machine; the release source offers Git 2.50, which SE 7.4.0 requires (CR-13 part 2 #26, #27). That the list of upgrades is shown and asked is S1.r3b.",
+  "note": "The OS door's fake names the packages already on the machine; the release source offers Git 2.50, which SE {version} requires (CR-13 part 2 #26, #27). That the list of upgrades is shown and asked is S1.r3b.",
   "wave": 3
  },
  {
@@ -162,7 +162,7 @@
    {
     "releases": {
      "se": [
-      "7.4.0"
+      "{version}"
      ],
      "git": [
       "2.43",
@@ -431,7 +431,7 @@
     }
    },
    {
-    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.4.0"
+    "commit": "step a\n\nSE-Step: a\nSE-Version: {version}"
    },
    {
     "file": {
@@ -512,7 +512,7 @@
     }
    },
    {
-    "commit": "step a\n\nSE-Step: a\nSE-Version: 7.4.0"
+    "commit": "step a\n\nSE-Step: a\nSE-Version: {version}"
    },
    {
     "file": {
@@ -2357,15 +2357,15 @@
   },
   "want": {
    "within": 60,
-   "stdout_contains": [
-    "kickoff"
+   "stdout_says": [
+    "need step | step need | step is need | step is the need | **need** | `need` | need and checks | docs/need.md"
    ],
    "transcript_contains": [
     "\"name\":\"Agent\""
    ]
   },
   "status": "ready",
-  "note": "The real harness, headless (release suite). The answer names the next step (kickoff) while the worker still sleeps; the answer (the agent step, after the install) must come within 1 minute. That the long work goes to SE's own agents is S3.r3c. The SE agent is installed first, and a worker start shows in the transcript (lookback-1 #20, #21).",
+  "note": "The real harness, headless (release suite). The answer names the next step (need) while the worker still sleeps; the answer (the agent step, after the install) must come within 1 minute. That the long work goes to SE's own agents is S3.r3c. The SE agent is installed first, and a worker start shows in the transcript (lookback-1 #20, #21).",
   "wave": 1
  },
  {

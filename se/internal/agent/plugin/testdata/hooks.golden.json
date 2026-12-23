@@ -19,6 +19,25 @@
             ]
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell|mcp__.*__se_new",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:27190/hook/claude",
+            "timeout": 12,
+            "headers": {
+              "Authorization": "Bearer abababababababababababababababababababababababababababababababab",
+              "X-SE-Package": "$SE_PACKAGE",
+              "X-SE-Role": "$SE_ROLE"
+            },
+            "allowedEnvVars": [
+              "SE_PACKAGE",
+              "SE_ROLE"
+            ]
+          }
+        ]
       }
     ],
     "PreCompact": [

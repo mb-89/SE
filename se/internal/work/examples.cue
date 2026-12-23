@@ -15,13 +15,6 @@ package msg
 	}
 }
 
-#values: "findings/*": {
-	examples: "a waiting item with two state labels": {
-		member: "findings/work"
-		then: "work.item.problem@WP-12": #Q5Finding & {rule: "work.item.problem", severity: "warning", remedy: "keep one state label on acme/app#12"}
-	}
-}
-
 #values: "plan/schedule": {
 	actions:   ["open the progress map"]
 	examples: "the progress map": {

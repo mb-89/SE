@@ -107,6 +107,22 @@ type Commit struct {
 	Files    []string
 }
 
+// Sent is a commit of a push with the lines that it adds. Its Files are not read.
+type Sent struct {
+	Commit
+	Adds []Added
+}
+
+// Added are lines that stand together in the file at the path, the first at Line.
+type Added struct {
+	Path string
+	Line int
+	Text string
+}
+
+// ErrTooMuch says that there is more to read than the caller wants to read.
+var ErrTooMuch = errors.New("more text than the limit")
+
 // VersionControl is the one version control port (C37, VC1, DEC28): no other code runs git. The machine-local
 // paths of C41 count as ignored, with or without a .gitignore: no answer names them and no commit takes them. Its
 // calls fall in five groups: record, read, branch, combine and exchange (VC1 D1).
@@ -172,6 +188,13 @@ type VersionControl interface {
 	// Unpushed gives the ids of the commits of branch that base does not hold, oldest first: a commit base holds,
 	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
 	Unpushed(base, branch string) ([]string, error)
+
+	// Outgoing gives what a push of ref to the remote sends (WQ4.4): the addresses that git pushes to, and each commit of ref
+	// that no branch of the remote has here, newest first, with the lines that it adds. Of a merge these are the lines that
+	// no parent has. A name that is no remote is an address: what the remotes with that address have counts as there. A tag
+	// with a message comes first, as a commit of its own. More than most bytes of text give ErrTooMuch; most 0: no limit.
+	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
+	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
 
 	// Branch.
 
@@ -515,6 +538,10 @@ type IO struct {
 	// At gives the modules of the repository that holds the folder dir (the working folder of a hook event, C39),
 	// rooted at its top folder; nil keeps these.
 	At func(dir string) IO
+	// Folder gives the files port of any folder of the machine, and Repository its Git port: the places that a release goes to
+	// (CK5.6). The folder is the root; it need not be there yet. nil where the caller hands none.
+	Folder     func(dir string) Files
+	Repository func(dir string) VersionControl
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
 	Calls Calls
 	// Copy is the folder of the copy of SE that runs (absolute): the folder above the folder of the se program. Its

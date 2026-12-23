@@ -126,6 +126,13 @@
   "Why": "the old requirements have no examples yet"
  },
  {
+  "Key": "guard.private.send",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.settings.agent-change",
   "Value": "block",
   "Source": "default",
@@ -245,10 +252,45 @@
   "Why": ""
  },
  {
+  "Key": "release.artifacts",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "release.branch",
   "Value": "next",
   "Source": "session",
   "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "release.build",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "release.pages",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "release.places",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "release.version-file",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
   "Why": ""
  },
  {
@@ -658,14 +700,14 @@
   "Why": ""
  },
  {
-  "Key": "rule.chk-101.level",
+  "Key": "rule.chk-106.level",
   "Value": "error",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
-  "Key": "rule.chk-102.level",
+  "Key": "rule.chk-107.level",
   "Value": "error",
   "Source": "default",
   "By": "se",
