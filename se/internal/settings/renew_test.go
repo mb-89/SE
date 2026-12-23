@@ -84,15 +84,16 @@ func TestRenewKeepsTheSecondOfTwo(t *testing.T) {
 	}
 }
 
-// A comment beside the value of an old key goes with it to its new place, once; one that stands above the key keeps its place.
+// The comments above an old key and beside its value go with it to its new place, once; those of the other keys keep theirs.
 func TestRenewTakesTheCommentAlong(t *testing.T) {
 	for _, eol := range []string{"\n", "\r\n"} {
-		in := strings.ReplaceAll("project:\n  name: demo\n# above\ntests.quiet: 9   # ours\nx: 1 # mine\n", "\n", eol)
+		in := strings.ReplaceAll("project:\n  name: demo\n# mine too\ny: 2\n# far\n\n# above\n# it\ntests.quiet: 9   # ours\nx: 1 # mine\n", "\n", eol)
 		was := strings.Clone(in)
 		b := []byte(in)
 		out, done, _, err := Renewed(b)
-		if err != nil || len(done) != 1 || strings.Count(string(out), "# ours") != 1 || !strings.Contains(string(out), "        tests.quiet: 9 # ours"+eol) ||
-			!strings.Contains(string(out), "  name: demo"+eol+"# above"+eol) || !strings.Contains(string(out), "x: 1 # mine"+eol) {
+		if err != nil || len(done) != 1 || strings.Count(string(out), "# ours") != 1 || strings.Count(string(out), "# above") != 1 ||
+			!strings.Contains(string(out), "        # above"+eol+"        # it"+eol+"        tests.quiet: 9 # ours"+eol) ||
+			!strings.Contains(string(out), "  name: demo"+eol+"# mine too"+eol+"y: 2"+eol+"# far"+eol) || !strings.Contains(string(out), "x: 1 # mine"+eol) {
 			t.Errorf("%v %v\n%s", done, err, out)
 		}
 		if string(b) != was {
