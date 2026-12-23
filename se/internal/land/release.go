@@ -73,10 +73,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
 			"commit them and se push, or stash them, then se release")
 	}
-	if ps := unkept(x, untracked); len(ps) > 0 {
-		return cli.Refuse(errid.LandUncommitted, "the output of the steps is in no commit yet ("+testsel.Brief(ps)+"), so the release would lack it",
-			"se state names the steps; end each, se push, then se release")
-	}
+	drafts := unkept(x, untracked) // the release tree does not show them
 	start, err := x.VCS.Branch()
 	if err != nil {
 		return cli.Refuse(errid.VcBranchNone, vcs.Line(err), "check out a branch, then se release")
@@ -213,6 +210,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			items = append(items, "tested on: "+name)
 		}
 	}
+	if len(drafts) > 0 {
+		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
+	}
 	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
 	if a := refuseRelease(open, suite); a.Kind != cli.Done {
 		return a
@@ -302,7 +302,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	return a
 }
 
-// unkept gives the untracked files that a step of the process wrote: what the end of the step commits.
+// unkept gives the untracked files that a step of the process wrote and that its end would commit. They stop no release: a
+// draft can wait. The person reads them before the question.
 func unkept(x sio.IO, untracked []string) []string {
 	st, err := state.ReadStatus(x)
 	if err != nil || len(untracked) == 0 { // a state that does not read has its own answer in se state

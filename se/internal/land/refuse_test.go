@@ -245,8 +245,8 @@ func TestReleaseStopsAtUncommittedChanges(t *testing.T) {
 	}
 }
 
-// Story 5, played: a release takes what the default branch holds. The work of the branch of the call that is not there, or that a
-// step wrote and nobody committed, stops it; from the default branch the person releases without that work.
+// Story 5, played: a release takes what the default branch holds. The work of the branch of the call that is not there
+// stops it; from the default branch the person releases without that work. What a step wrote and nobody committed is named.
 // serves: F15.e
 func TestReleaseStopsWhenTheWorkIsNotOnMain(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
@@ -271,14 +271,9 @@ func TestReleaseStopsWhenTheWorkIsNotOnMain(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tree.Seed("docs/need.md", []byte("# Need\n"))
-	if a, out = release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "in no commit yet (docs/need.md)") || out != "" {
-		t.Errorf("a step that nobody ended: %+v, said %q", a, out)
-	}
-	if err := tree.Remove("docs/need.md", ""); err != nil {
-		t.Fatal(err)
-	}
-	if a, _ = release(x, "y\n"); !strings.HasPrefix(a.Result, "tagged v0.1.0") {
-		t.Errorf("from main, with the other work left out: %+v", a)
+	if a, out = release(x, "y\n"); !strings.HasPrefix(a.Result, "tagged v0.1.0") ||
+		!strings.Contains(out, "not in it, for no step has ended with it: docs/need.md\nPush and tag?") {
+		t.Errorf("from main, with a step that nobody ended: %+v, said %q", a, out)
 	}
 }
 

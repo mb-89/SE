@@ -206,13 +206,16 @@ func Answer(es []Entry, question string) *msg.Answer {
 // most is how many entries an answer lists: nobody reads more.
 const most = 12
 
-// everyday are words of a question that say nothing of its matter.
-var everyday = words("how what where when which who why do does did is are can could should would i my me we you it its the this that to of in on for from with and or not get make use work se")
+// everyday gives the words of a question that say nothing of its matter.
+func everyday() []string {
+	return words("how what where when which who why do does did is are can could should would i my me we you it its the this that to of in on for from with and or not get make use work se")
+}
 
 // nearest gives the entries that share a word with the question, the best first: a word in the topic counts more than one in
 // the text. A question of nothing but everyday words is taken as it is.
 func nearest(es []Entry, qw []string) []Entry {
-	if rest := slices.DeleteFunc(slices.Clone(qw), func(w string) bool { return slices.Contains(everyday, w) }); len(rest) > 0 {
+	plain := everyday()
+	if rest := slices.DeleteFunc(slices.Clone(qw), func(w string) bool { return slices.Contains(plain, w) }); len(rest) > 0 {
 		qw = rest
 	}
 	score := map[string]int{}
@@ -367,9 +370,4 @@ func subset(a, b []string) bool {
 		}
 	}
 	return true
-}
-
-// meets says whether a and b share a word.
-func meets(a, b []string) bool {
-	return slices.ContainsFunc(a, func(w string) bool { return slices.Contains(b, w) })
 }

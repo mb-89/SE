@@ -127,7 +127,7 @@ sentinel:
     match:
       - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
       - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
-      - {pattern: se config set, cause: "only the person changes settings: type /se:cfg set with the key and the value", remedy: "tell the person to type /se:cfg set <key> <value>, with --project for the project"}
+      - {pattern: se config set, cause: "only the person changes settings: type /se:cfg set {args}", remedy: "/se:cfg set {args}"}
       - {pattern: se config reset, cause: "only the person changes settings: type /se-config reset {args}", remedy: "/se-config reset {args}"}
     expectation: the person changes settings
     remedy: tell the person to type /se:cfg set <key> <value>
