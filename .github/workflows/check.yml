@@ -1,6 +1,7 @@
 # The check that main requires (the ruleset of main names the status check "check").
-# The job "work" runs the same gate as each merge: gofmt, go vet on Linux and Windows, the full go test, and the
-# plan check verify65.py. The job "real" runs the tests that meet the real modules (SE_REAL=1) on Linux and Windows.
+# The job "work" runs the same gate as each merge: gofmt, go vet on Linux and Windows, the full go test with the
+# cost tests counted, and the plan check verify65.py. The job "real" runs the tests that meet the real modules
+# (SE_REAL=1) on Linux and Windows.
 # The job "check" passes only when "work" and the Linux part of "real" ran and passed.
 # It runs on each push to main, on each pull request and by hand.
 name: check
@@ -39,6 +40,9 @@ jobs:
       - name: go mod tidy changes nothing
         working-directory: se
         run: go mod tidy -diff
+      # Without Valgrind each cost test skips itself, and no step shows it (internal/testkit/cost).
+      - name: Valgrind, which counts the instructions of the cost tests
+        run: sudo apt-get update -q && sudo apt-get install -y -q valgrind && valgrind --version
       - name: Tests
         working-directory: se
         run: go test -count=1 ./...
@@ -89,6 +93,9 @@ jobs:
           echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
           pin() { sed -n "s/^\t$1 *= \"\(.*\)\"$/\1/p" internal/process/vale/vale.go; } # the one place that names the version
           go install "$(pin Module)@$(pin Version)"
+      - name: Valgrind, which counts the instructions of the cost tests
+        if: ${{ runner.os == 'Linux' }}
+        run: sudo apt-get update -q && sudo apt-get install -y -q valgrind && valgrind --version
       - name: The tests of the real modules
         run: |
           pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/(real|faults)' . | xargs -n1 dirname | sort -u)
