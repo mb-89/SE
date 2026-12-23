@@ -1,0 +1,29 @@
+- id: C30.e1b
+  source: C30 error 1
+  text: se trace G7, where ch6/goals.md has the line G1 and nothing has the id G7 -> refused; the remedy names the item's form (front matter id)
+  serves: [C30.e1]
+  claims:
+    - 'C30.e1: an unknown id names how an item gets an id: the front matter of a Markdown file'
+  level: contract
+  reqs: []
+  needs: [E6]
+  kind: cli
+  setup:
+    - se_project: {}
+    - sh: git checkout -b work
+    - file:
+        path: ch6/goals.md
+        text: |
+          # Goals
+
+          - G1: count the words of a file.
+    - commit: goals
+  run:
+    cmd: se trace G7
+    by: agent
+  want:
+    exit: 2
+    remedy: 'id: G7'
+    stderr_contains: [front matter]
+  status: ready
+  wave: 3

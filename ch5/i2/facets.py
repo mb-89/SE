@@ -2,22 +2,22 @@
 # traces: F54.e
 """5.1 facet engine: best option per facet that fits the box.
 
-Reads ch4/i2/box/box.json, ch5/i2/criteria.json and every ch5/i2/facets/g*.json (the fresh scorers' marks).
+Reads ch4/i2/box/box.yaml, ch5/i2/criteria.yaml and every ch5/i2/facets/g*.yaml (the fresh scorers' marks).
 Scores each option as the sum of weight times mark against its facet's datum (line A's option), picks the best of
 each facet, then resolves the box's excluded pairs and conditions by searching the top options of the facets they
 touch, losing as little as possible. Prints the optimal line, conflicts, close facets and ties; writes optimal.json.
 Same input, same output.
 """
-import glob, itertools, json, os
+import glob, itertools, json, os, yaml
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 D = os.path.join(ROOT, 'ch5', 'i2')
-box = json.load(open(os.path.join(ROOT, 'ch4', 'i2', 'box', 'box.json')))
-W = {c['name']: c['weight'] for c in json.load(open(os.path.join(D, 'criteria.json')))}
+box = yaml.safe_load(open(os.path.join(ROOT, 'ch4', 'i2', 'box', 'box.yaml')))
+W = {c['name']: c['weight'] for c in yaml.safe_load(open(os.path.join(D, 'criteria.yaml')))}
 facets = {name.split()[0]: (mod, name, opts) for mod, fs in box['rows'] for name, opts in fs}
 A = box['lines']['A Baseline: old SE on the hub']
 marks = {}
-for p in sorted(glob.glob(os.path.join(D, 'facets', 'g*.json'))):
-    g = json.load(open(p))
+for p in sorted(glob.glob(os.path.join(D, 'facets', 'g*.yaml'))):
+    g = yaml.safe_load(open(p))
     for k, v in g.items():
         if k in facets: marks[k] = v
 missing = sorted(set(facets) - set(marks))

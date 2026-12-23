@@ -113,6 +113,9 @@ func TestClasses(t *testing.T) {
 			t.Errorf("%s: %+v; want one finding with %q", class, fs, want)
 		}
 	}
+	if fs := Classes(Report{Notes: -1, Squashed: []string{"sq"}}); len(fs) != 1 || fs[0].Findings[0].Action != "`git branch -D sq`" {
+		t.Errorf("a branch merged by squash: %+v; want the command that git does not refuse", fs)
+	}
 	if fs := Classes(Report{Notes: -1}); len(fs) != 0 {
 		t.Errorf("an empty report has findings: %+v", fs)
 	}

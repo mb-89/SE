@@ -1,0 +1,27 @@
+- id: UC2.f1
+  source: UC2.f1
+  text: 'the repository cannot be created, or its state is incomplete or conflicting: SE says what is wrong, and how to recover.'
+  serves: [UC2.f1, C37.u10, Q5.v]
+  claims:
+    - 'UC2.f1: the repository cannot be created (the name is a file): SE says what is wrong, and how to recover'
+    - 'UC2.f1: nothing is created'
+    - 'Q5.v: the failure names its cause and a remedy'
+  level: system
+  reqs: [Q5]
+  needs: [E2]
+  kind: cli
+  setup:
+    - file:
+        path: demo
+        text: |
+          A file, not a folder.
+  run:
+    cmd: se new demo
+  want:
+    exit: 2
+    stderr_contains: [demo]
+    remedy: ""
+    unchanged: true
+  status: ready
+  note: 'A name that is a file is wrong input: a refusal (C43.u2). The incomplete and conflicting states are C42.e2 and C42.e4.'
+  wave: 2
