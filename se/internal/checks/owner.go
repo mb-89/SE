@@ -272,7 +272,7 @@ func (o *Owner) judge() error {
 }
 
 // look keeps the open looks as findings and writes the trace, when no file is due and what they rest on changed: a node, a
-// commit, what the dev branch has, or a run of the tests. It reads no file of the tree. The caller holds o.mu.
+// commit, or what the dev branch has. It reads no file of the tree. The caller holds o.mu.
 func (o *Owner) look() error {
 	if len(o.due) > 0 || len(o.bad) > 0 {
 		return nil
@@ -283,18 +283,13 @@ func (o *Owner) look() error {
 	if err := o.judge(); err != nil {
 		return err
 	}
-	base, err := settled(o.x)
+	base, _, err := lastPush(o.x)
 	if err != nil {
 		return err
 	}
 	head, _ := o.x.VCS.Tip("HEAD")
-	h := &past{x: o.x}
 	revs := base + " " + head
-	at := revs
-	if rs := h.runs(); len(rs) > 0 {
-		at += " " + rs[0].Time.String()
-	}
-	if at == o.looked {
+	if revs == o.looked {
 		return nil
 	}
 	g := o.trace
@@ -329,7 +324,7 @@ func (o *Owner) look() error {
 		err = publishTrace(o.x, g, open)
 	}
 	if err == nil {
-		o.open, o.looked = open, at
+		o.open, o.looked = open, revs
 	}
 	return err
 }

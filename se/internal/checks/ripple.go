@@ -1,13 +1,14 @@
 package checks
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
+	"sync"
 
 	"se/internal/api"
 	"se/internal/atonce"
@@ -22,9 +23,10 @@ import (
 // again. Only what rests on it directly is open: when a requirement follows its use case, its own text changed, and that
 // opens the look at its design, its code and its tests. When it still fits, the ripple ends there.
 //
-// Only a change since the last push counts, so the history of a project is quiet. Nothing is stored: Git tells what the
-// texts were, and the word "it still fits" is a commit. An agent gives it too, with a reason for each place that it read. A
-// place that does not fit goes into an issue for the person, and the commit names the issue.
+// Two states count, and none between them: the last push, and now. A place that rests on a changed text is open while the place
+// itself is what it was at the last push. So a place that changed before the text did, in the same work, counts as looked at. Nothing
+// is stored: Git has both states, and the word "it still fits" is a commit. An agent gives it too, with a reason for each place that
+// it read. A place that does not fit goes into an issue for the person, and the commit names the issue.
 
 // lookRule is the rule of an open look.
 const lookRule = string(errid.TraceLook)
@@ -41,7 +43,7 @@ const IssueTrailer = "SE-Fits-Issue"
 // of the person closes a look. The one of an agent prepares it, and the look stays open.
 const SaidBy = "SE-Fits-By"
 
-// Look is one open look: At rests on On, whose text was Was when At got its present form.
+// Look is one open look: At rests on On, whose text was Was at the last push.
 type Look struct {
 	At  Node   `json:"at"`
 	On  Node   `json:"on"`
@@ -52,14 +54,6 @@ type Look struct {
 	// number of the issue in which the new text waits, where the agent says that At does not fit.
 	Prepared string `json:"prepared,omitempty"`
 	Issue    string `json:"issue,omitempty"`
-}
-
-// Seen is what one kept run of se test saw (E7.seen): the text of each requirement that a test serves, and the hash of
-// each of these tests. The runs come newest first.
-type Seen struct {
-	Time  time.Time
-	Texts map[string]string
-	Tests map[string]string
 }
 
 // textHash is the short hash of a text, as the trailer names it.
@@ -78,6 +72,14 @@ func looksIn(x sio.IO) (*graph, []Look, error) {
 	t := newRun(x)
 	if !t.se() {
 		return nil, nil, nil
+	}
+	base, _, err := lastPush(x)
+	if err != nil || base == "" {
+		return nil, nil, err
+	}
+	changed, err := t.since(base)
+	if err != nil || !slices.ContainsFunc(changed, func(p string) bool { return path.Ext(p) == ".md" }) {
+		return nil, nil, err // no text changed since the last push: no file is opened
 	}
 	g := t.graph()
 	if t.broken != nil {
@@ -117,42 +119,33 @@ func (t *checkRun) graph() *graph {
 	return newGraph(all)
 }
 
-// past reads what the project was: at the base, the state of the last push, and at each commit since.
+// past is the project as it was at the base, the state of the last push.
 type past struct {
 	x       sio.IO
-	needs   func() []string // the places of the requirements, as the process of today has them (checkRun.needs)
 	base    string
-	changed []string // the files that differ from the base now
-	log     []sio.Commit
-	logRead bool
-	seen    []Seen
-	files   map[string][]Node // "<commit>:<file>" -> its nodes then
-	place   map[string]string // an ID -> the page that changed since and held it at the base
-
-	places  map[string]int               // the place of each commit in the log
-	touched map[string][]int             // the places of the commits that name a file, the newest first
-	classes []map[class]bool             // for each commit of the log, the classes of the changed files that it names
-	known   map[string]class             // the class of a file, worked out once
-	moved   map[string]map[trait][2]Node // the answers of elsewhere, by commit
-	births  map[[3]string]int            // the answers of born, by ID, file and hash
+	changed map[string]bool              // the files that differ from the base now
+	texts   map[string]Node              // the texts of these files at the base, by ID
+	others  func() others                // their tests and their code at the base, read when a look asks for them
+	words   func() ([]sio.Commit, error) // what somebody said of the looks since the base
 }
 
 // lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
-// the remote or, without one, here. On the dev branch itself with no remote it is the last merge of se push, else the
-// commit that made the repository an SE project. "" with no commit. A remote with no dev branch yet got no push: the dev
-// branch here counts then, and not the merge that se push is about to send. sure is false where Git did not answer on the way:
-// the commit can then be too new.
-func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
+// the remote or, without one, here. On the dev branch itself with no remote it is the last merge of se push, else the commit
+// of se new. Where the project was no SE project there, it is the commit from which SE looks (looksFrom). "" with no commit. A
+// remote with no dev branch yet got no push: the dev branch here counts then, and not the merge that se push is about to send. doubt says
+// why the commit can be too new: Git did not answer on the way, or does not have the common commit.
+func lastPush(x sio.IO) (id string, doubt, err error) {
+	g := x.VCS
 	head, err := g.Tip("HEAD")
 	if errors.Is(err, sio.ErrNotFound) {
-		return "", true, nil
+		return "", nil, nil
 	}
 	if err != nil {
-		return "", false, err
+		return "", nil, err
 	}
 	branch, noBranch := g.Branch()
 	main, remote, noMain := g.DefaultBranch()
-	sure = noMain == nil
+	doubt = noMain
 	var devs []string
 	if noMain == nil && remote != "" {
 		devs = append(devs, "refs/remotes/"+remote+"/"+main)
@@ -163,109 +156,60 @@ func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
 	for _, dev := range devs {
 		far, err := g.Tip(dev)
 		if err != nil {
-			sure = sure && errors.Is(err, sio.ErrNotFound)
+			if !errors.Is(err, sio.ErrNotFound) {
+				doubt = cmp.Or(doubt, err)
+			}
 			continue
 		}
 		if noBranch != nil && far == head && dev == "refs/heads/"+main {
-			sure = false // no branch is checked out, as while se push checks its merge, or this is the dev branch and Git did not say so
+			doubt = noBranch // no branch is checked out, as while se push checks its merge, or this is the dev branch and Git did not say so
 		}
-		_, from, err := g.Trailed(far+"..HEAD", FitsTrailer)
+		base, err := g.Meet(far, head)
+		if errors.Is(err, sio.ErrNotFound) {
+			return head, err, nil
+		}
+		if err != nil || base == head { // the dev branch has it all
+			return base, doubt, err
+		}
+		is, err := had(g, base)
+		if err != nil || is {
+			return base, doubt, err
+		}
+		id, err := looksFrom(x, base+"..HEAD", head)
+		return id, doubt, err
+	}
+	if cs, err := sio.WithTrailer(g, "HEAD", "SE-Push-Dev", 1); err != nil || len(cs) > 0 {
 		if err != nil {
-			return "", false, err
+			return "", nil, err
 		}
-		if len(from) == 0 {
-			return head, sure, nil // the dev branch has it all
-		}
-		id, err := newest(g, from)
-		return id, sure, err
+		return cs[0].ID, doubt, nil
 	}
-	log, err := g.Log("HEAD")
-	if err != nil {
-		return "", false, err
-	}
-	for i, c := range log {
-		if c.Trailers.Get("SE-Push-Dev") != "" {
-			return c.ID, sure, nil
-		}
-		if !slices.Contains(c.Files, sio.ProjectFile) {
-			continue
-		}
-		is, err := had(g, c.ID)
-		was := false
-		if is && err == nil && i+1 < len(log) {
-			was, err = had(g, log[i+1].ID)
-		}
-		if err != nil || is && !was {
-			return c.ID, sure, err
-		}
-	}
-	return head, sure, nil // se.yaml is not committed yet
+	id, err = looksFrom(x, "HEAD", head)
+	return id, doubt, err
 }
 
-// newest gives the commit of ids that has the others behind it: where a branch began, and what it merged since.
-func newest(g sio.VersionControl, ids []string) (string, error) {
-	best := ids[0]
-	for _, id := range ids[1:] {
-		more, err := g.Log(best + ".." + id)
-		if err != nil {
-			return "", err
-		}
-		less, err := g.Log(id + ".." + best)
-		if err != nil {
-			return "", err
-		}
-		if len(more) > len(less) {
-			best = id
-		}
-	}
-	return best, nil
-}
-
-// lineFile keeps the line on this machine until a push records it in the history: the commit at which SE first looked.
+// lineFile keeps on this machine the commit at which SE first looked, for a project that SE did not make and that no push settled.
 const lineFile = ".se/results/looks-from.txt"
 
-// Line gives the commit from which the project looks again: what changed before it opens nothing. The oldest commit that
-// names it holds, so nobody moves it with a new one. While none does, it is the commit at which SE first looked here.
-func Line(x sio.IO) (id string, recorded bool, err error) {
-	cs, _, err := x.VCS.Trailed("HEAD", state.LookLine)
+// looksFrom gives the commit from which a project looks that was no SE project before: the first one of ref that says so, as
+// that of se new does, else the one at which SE first looked here. What changed before it opens nothing, and nobody moves it with
+// a later commit.
+func looksFrom(x sio.IO, ref, head string) (string, error) {
+	cs, err := sio.WithTrailer(x.VCS, ref, state.LookLine, 0)
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
 	if len(cs) > 0 {
 		first := cs[len(cs)-1]
 		if v := first.Trailers.Get(state.LookLine); v != state.Here {
-			return v, true, nil
+			return v, nil
 		}
-		return first.ID, true, nil
+		return first.ID, nil
 	}
 	if b, err := x.Files.Read(lineFile); err == nil {
-		return strings.TrimSpace(string(b)), false, nil
+		return strings.TrimSpace(string(b)), nil
 	}
-	head, err := x.VCS.Tip("HEAD")
-	if err != nil {
-		return "", false, err
-	}
-	return head, false, x.Files.Write(lineFile, []byte(head+"\n"), owner)
-}
-
-// settled gives the commit up to which nothing is open: the last push, or the line where that is newer. "" with no commit.
-func settled(x sio.IO) (string, error) {
-	if _, err := x.VCS.Tip("HEAD"); errors.Is(err, sio.ErrNotFound) {
-		return "", nil
-	}
-	line, _, err := Line(x) // first: it reads the whole history, which then tells where the work leaves the dev branch
-	if err != nil {
-		return "", err
-	}
-	base, _, err := lastPush(x.VCS)
-	if err != nil || base == "" || line == base {
-		return base, err
-	}
-	since, err := x.VCS.Log(base + "..HEAD")
-	if slices.ContainsFunc(since, func(c sio.Commit) bool { return c.ID == line }) {
-		base = line
-	}
-	return base, err
+	return head, x.Files.Write(lineFile, []byte(head+"\n"), owner)
 }
 
 // had says whether the project was an SE project at the commit.
@@ -278,56 +222,72 @@ func had(g sio.VersionControl, rev string) (bool, error) {
 }
 
 // looks gives the open looks of the graph g. still says that no text of the graph is another one than before: then no
-// change of a test or of code can open a look. Where nothing has a text, it asks Git only for the line, and that once.
+// change of a test or of code can open a look. Where nothing has a text, nothing can be open.
 func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
-	x := t.x
-	if !slices.ContainsFunc(g.nodes, Node.wants) {
-		if _, err := x.Files.Read(lineFile); err != nil {
-			if _, err := x.VCS.Tip("HEAD"); err != nil { // no commit yet
-				return nil, false, nil
-			}
-			if _, _, err := Line(x); err != nil {
-				return nil, false, err
-			}
-		}
-		return nil, true, nil
+	texts := slices.ContainsFunc(g.nodes, Node.wants)
+	base, _, err := lastPush(t.x) // also with no text: a project that SE did not make gets its line at the first look
+	if err != nil || base == "" || !texts {
+		return nil, err == nil && base != "", err
 	}
-	base, err := settled(x)
-	if err != nil || base == "" {
+	h, err := t.at(base)
+	if err != nil {
 		return nil, false, err
-	}
-	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{},
-		known: map[string]class{}, moved: map[string]map[trait][2]Node{}, births: map[[3]string]int{}}
-	if h.changed, err = x.VCS.Changed(base); err != nil {
-		return nil, false, err
-	}
-	was, held := map[string]string{}, map[string]Node{} // the texts of the pages that changed, at the base
-	for _, p := range h.changed {
-		if path.Ext(p) != ".md" {
-			continue
-		}
-		for _, n := range h.at(base, p) {
-			if o, ok := held[n.ID]; !ok || n.beats(o) {
-				held[n.ID], was[n.ID], h.place[n.ID] = n, n.Text, p
-			}
-		}
 	}
 	moved := map[int]bool{} // the nodes whose text changed since the base, or that came since
 	still = true
 	for i, n := range g.nodes {
-		if !n.wants() {
+		if !n.wants() || !h.changed[n.Path] {
 			continue
 		}
-		other := h.ran(n)
-		if slices.Contains(h.changed, n.Path) {
-			text, ok := was[n.ID]
-			other = other || !ok || plain(text) != plain(n.Text)
-		}
+		was, ok := h.texts[n.ID]
+		other := !ok || plain(was.Text) != plain(n.Text)
 		moved[i] = other && len(g.below[i]) > 0
 		still = still && !other
 	}
 	open, err = h.open(g, moved)
 	return open, still, err
+}
+
+// at gives the project as it was at the commit base. Only the files that changed since are read there.
+func (t *checkRun) at(base string) (*past, error) {
+	ps, err := t.since(base)
+	if err != nil {
+		return nil, err
+	}
+	h := &past{x: t.x, base: base, changed: map[string]bool{}, texts: map[string]Node{}}
+	nodes := func(p string) []Node {
+		b, err := t.x.VCS.Show(base, p)
+		if err != nil { // the file came since
+			return nil
+		}
+		return nodesOf(p, b, t.needs())
+	}
+	for _, p := range ps {
+		h.changed[p] = true
+		if path.Ext(p) != ".md" {
+			continue
+		}
+		for _, n := range nodes(p) {
+			if o, ok := h.texts[n.ID]; !ok || n.beats(o) {
+				h.texts[n.ID] = n
+			}
+		}
+	}
+	h.others = sync.OnceValue(func() others {
+		out := others{}
+		for _, p := range ps {
+			if path.Ext(p) == ".md" {
+				continue
+			}
+			for _, n := range nodes(p) {
+				k := traitOf(n)
+				out[k] = append(out[k], n)
+			}
+		}
+		return out
+	})
+	h.words = sync.OnceValues(func() ([]sio.Commit, error) { return sio.WithTrailer(t.x.VCS, base+"..HEAD", FitsTrailer, 0) })
+	return h, nil
 }
 
 // wants says whether the node is a text that others can rest on, and no code or test.
@@ -342,7 +302,10 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 		if !moved[on] {
 			continue
 		}
-		itself, err := h.said(g.nodes[on], g.nodes[on], -1)
+		if !slices.ContainsFunc(g.below[on], func(e edge) bool { return h.was(g.nodes[e.to], g.nodes[on].as(e)) != "" }) {
+			continue // each place changed with it: nobody has to say a word
+		}
+		itself, err := h.said(g.nodes[on], g.nodes[on])
 		if err != nil {
 			return nil, err
 		}
@@ -430,181 +393,45 @@ func (h *past) step(g *graph, on, from int, done map[int]bool) (open []Look, fit
 	return open, fit, nil
 }
 
-// ran says whether a kept run of se test saw the node with another text: the change of a text that is not committed yet.
-func (h *past) ran(on Node) bool {
-	return slices.ContainsFunc(h.runs(), func(s Seen) bool {
-		was, ok := s.Texts[on.ID]
-		return ok && plain(was) != plain(on.Text)
-	})
-}
-
-// runs gives the kept runs of se test, read once.
-func (h *past) runs() []Seen {
-	if h.seen == nil {
-		got, _ := api.Call(h.x, "E7.seen", nil) // none: Git alone tells
-		h.seen, _ = got.([]Seen)
-		if h.seen == nil {
-			h.seen = []Seen{}
-		}
-	}
-	return h.seen
-}
-
-// at gives the nodes of the file p at the commit rev.
-func (h *past) at(rev, p string) []Node {
-	k := rev + ":" + p
-	ns, ok := h.files[k]
-	if !ok {
-		if b, err := h.x.VCS.Show(rev, p); err == nil {
-			ns = nodesOf(p, b, h.needs())
-		}
-		h.files[k] = ns
-	}
-	return ns
-}
-
-// class is the kind of a file: a test or a piece of code moves only to another file of its class.
-type class struct {
-	ext  string
-	test bool
-}
-
-func (h *past) classOf(p string) class {
-	c, ok := h.known[p]
-	if !ok {
-		c = class{path.Ext(p), IsTest(p)}
-		h.known[p] = c
-	}
-	return c
-}
-
 // trait is what a test or a piece of code keeps when it moves to another file: the name of the test, or the hash of the code.
 type trait struct {
-	class class
-	kind  string
-	is    string
+	kind, is, ext string
+	test          bool
 }
 
-func (h *past) traitOf(n Node) trait {
+func traitOf(n Node) trait {
+	t := trait{kind: n.Kind, is: n.Hash, ext: path.Ext(n.Path), test: IsTest(n.Path)}
 	if n.Kind == kindTest {
-		return trait{h.classOf(n.Path), kindTest, n.Name}
+		t.is = n.Name
 	}
-	return trait{h.classOf(n.Path), kindCode, n.Hash}
+	return t
 }
 
-// follows says whether the node is a test or code: it is looked for in other files too.
-func (n Node) follows() bool { return n.Kind == kindTest || n.Kind == kindCode }
+// others are the tests and the code of the files that changed since, by what they keep in a move.
+type others map[trait][]Node
 
-// then gives the node n as it was at the commit rev: on its file of today, or on another that changed since the base.
-// exact reads its file of today at rev itself, for a commit that two lines of work can disagree on.
-func (h *past) then(rev string, n Node, exact bool) (Node, bool) {
-	own := rev
-	if !exact {
-		own = h.version(rev, n.Path)
-	}
-	is := func(o Node) bool {
-		return o.ID == n.ID || n.Kind == kindTest && o.Kind == kindTest && o.Name == n.Name || n.Kind == kindCode && o.Kind == kindCode && o.Hash == n.Hash
-	}
-	ns := h.at(own, n.Path)
-	if i := slices.IndexFunc(ns, is); i >= 0 {
-		return ns[i], true
-	}
-	if n.follows() {
-		return h.elsewhere(rev, n)
-	}
-	if p := h.place[n.ID]; p != "" && p != n.Path && h.classOf(p) == h.classOf(n.Path) {
-		ns := h.at(h.version(rev, p), p)
-		if i := slices.IndexFunc(ns, is); i >= 0 {
-			return ns[i], true
-		}
-	}
-	return Node{}, false
-}
-
-// elsewhere gives the test or the code n as another file that changed since the base held it at the commit rev: the first one. The
-// files of a commit are read once for all that is looked for there.
-func (h *past) elsewhere(rev string, n Node) (Node, bool) {
-	all, ok := h.moved[rev]
-	if !ok {
-		all = map[trait][2]Node{}
-		for _, p := range h.changed {
-			for _, o := range h.at(h.version(rev, p), p) {
-				if !o.follows() {
-					continue
-				}
-				k := h.traitOf(o)
-				two := all[k] // the second is for a node whose own file has the first
-				switch {
-				case two[0].ID == "":
-					two[0] = o
-				case two[1].ID == "" && two[0].Path != p:
-					two[1] = o
-				}
-				all[k] = two
-			}
-		}
-		h.moved[rev] = all
-	}
-	for _, o := range all[h.traitOf(n)] {
-		if o.ID != "" && o.Path != n.Path {
-			return o, true
-		}
-	}
-	return Node{}, false
-}
-
-// version gives the commit that made the file p what it is at rev, so that one version of a file is read once.
-func (h *past) version(rev, p string) string {
-	from, ok := h.places[rev]
-	if !ok {
-		return rev
-	}
-	at := h.touched[p]
-	if i, _ := slices.BinarySearch(at, from); i < len(at) {
-		return h.log[at[i]].ID
-	}
-	return h.base
-}
-
-// names says whether the commit at the place i of the log names a file that can hold the node n.
-func (h *past) names(i int, n Node) bool {
-	if n.follows() && h.classes[i][h.classOf(n.Path)] {
+// same says whether the node is what it was at the base, also in another file.
+func (h *past) same(n Node) bool {
+	if !h.changed[n.Path] {
 		return true
 	}
-	for _, p := range h.log[i].Files {
-		if p == n.Path || !n.follows() && p == h.place[n.ID] && h.classOf(p) == h.classOf(n.Path) {
-			return true
-		}
+	if n.wants() {
+		was, ok := h.texts[n.ID]
+		return ok && was.Hash == n.Hash
 	}
-	return false
+	return slices.ContainsFunc(h.others()[traitOf(n)], func(o Node) bool { return o.Hash == n.Hash })
 }
 
-// commits gives the commits since the base, the newest first, read once, and notes where each file stands in them.
-func (h *past) commits() ([]sio.Commit, error) {
-	if !h.logRead {
-		var err error
-		if h.log, err = h.x.VCS.Log(h.base + "..HEAD"); err != nil {
-			return nil, err
-		}
-		changed := map[string]bool{}
-		for _, p := range h.changed {
-			changed[p] = true
-		}
-		h.places, h.touched, h.classes = make(map[string]int, len(h.log)), map[string][]int{}, make([]map[class]bool, len(h.log))
-		for i, c := range h.log {
-			h.places[c.ID], h.classes[i] = i, map[class]bool{}
-			for _, p := range c.Files {
-				if at := h.touched[p]; len(at) == 0 || at[len(at)-1] != i {
-					h.touched[p] = append(at, i)
-				}
-				if changed[p] {
-					h.classes[i][h.classOf(p)] = true
-				}
-			}
-		}
-		h.logRead = true
+// was gives the text that on had at the base, when it is another one now and the node at is still what it was; else "".
+func (h *past) was(at, on Node) string {
+	old, ok := h.texts[on.ID]
+	if !ok || !h.changed[on.Path] {
+		return ""
 	}
-	return h.log, nil
+	if was := old.as(edge{part: on.part}).says(); plain(was) != plain(on.says()) && h.same(at) {
+		return was
+	}
+	return ""
 }
 
 // lookWord is what somebody said of a node and the changed text that it rests on; "" for nothing.
@@ -622,47 +449,24 @@ type lookSaid struct {
 	prepared, issue string
 }
 
-// fits says whether the node at was last changed for the text that on has now: was is "" when it was, or when somebody said
-// that it still fits or waits in an issue; else the text that it was written for, also while an agent only prepared the word.
+// fits says whether the node at fits the text that on has now: was is "" when nothing asks for a look, or when somebody said that it
+// still fits or waits in an issue; else the text of on at the last push, also while an agent only prepared the word.
 func (h *past) fits(at, on Node) (was string, said lookSaid, err error) {
-	log, err := h.commits()
-	if err != nil {
-		return "", lookSaid{}, err
-	}
-	born := h.born(at, log)
-	if born >= 0 {
-		rev := h.base
-		if born < len(log) {
-			rev = log[born].ID
-		}
-		if old, ok := h.then(rev, on, true); ok && plain(old.as(edge{part: on.part}).says()) != plain(on.says()) {
-			was = old.as(edge{part: on.part}).says()
-		}
-	}
-	if was == "" && at.Kind == kindTest {
-		if was = h.tested(at, on); was != "" {
-			born = len(log)
-		}
-	}
-	if was == "" {
+	if was = h.was(at, on); was == "" {
 		return "", lookSaid{}, nil
 	}
-	if said, err = h.said(at, on, born); said.what != "" && said.prepared == "" {
+	if said, err = h.said(at, on); said.what != "" && said.prepared == "" {
 		was = ""
 	}
 	return was, said, err
 }
 
-// said gives the newest word about at and the text that on has now, in the first n commits of the log: a word from before
-// the last change of at is about another form of it. n under 0 stands for every commit. The word of the person counts before the
-// one of an agent, whichever is newer.
-func (h *past) said(at, on Node, n int) (lookSaid, error) {
-	log, err := h.commits()
+// said gives the newest word about at and the text that on has now. The word of the person counts before the one of an agent,
+// whichever is newer.
+func (h *past) said(at, on Node) (lookSaid, error) {
+	log, err := h.words()
 	if err != nil {
 		return lookSaid{}, err
-	}
-	if n >= 0 {
-		log = log[:n]
 	}
 	want := fitsValue(at.ID, on)
 	var agents lookSaid
@@ -704,64 +508,6 @@ func reasonIn(message string, at Node) string {
 
 // fitsValue is the value of FitsTrailer for the node with the ID at, and the text that on has now.
 func fitsValue(at string, on Node) string { return at + " " + on.ID + " " + textHash(on.says()) }
-
-// born gives the place in log of the commit that gave the node its present form: len(log) is the base, and -1 stands for a
-// form that is not committed. Only a commit that names a file of the node can be it, so the others are not read. The
-// newest of these can be of a side branch that has another form: the search begins at the first with this one. It is the same
-// for each text that the node rests on, so it is looked for once.
-func (h *past) born(n Node, log []sio.Commit) int {
-	k := [3]string{n.ID, n.Path, n.Hash}
-	i, ok := h.births[k]
-	if !ok {
-		i = h.birth(n, log)
-		h.births[k] = i
-	}
-	return i
-}
-
-func (h *past) birth(n Node, log []sio.Commit) int {
-	head := h.base
-	if len(log) > 0 {
-		head = log[0].ID
-	}
-	if now, ok := h.then(head, n, true); !ok || now.Hash != n.Hash {
-		return -1
-	}
-	born := -1
-	for i := 0; i <= len(log); i++ {
-		rev := h.base
-		if i < len(log) {
-			if rev = log[i].ID; !h.names(i, n) {
-				continue
-			}
-		}
-		if old, ok := h.then(rev, n, false); ok && old.Hash == n.Hash {
-			born = i
-		} else if born >= 0 {
-			break
-		}
-	}
-	return max(born, 0)
-}
-
-// tested gives the text of on that the kept runs of se test saw first with the test in its present form, when it is not
-// the text now. They tell the order of two changes that are not committed.
-func (h *past) tested(at, on Node) string {
-	was := ""
-	for _, s := range h.runs() {
-		sum, ok := s.Tests[at.ID]
-		if ok && sum != at.Hash {
-			break
-		}
-		if text, ok2 := s.Texts[on.ID]; ok && ok2 {
-			was = on.facetsOf(text)
-		}
-	}
-	if plain(was) == plain(on.says()) {
-		return ""
-	}
-	return was
-}
 
 // apart gives the words in which two texts differ, each with the few words around it.
 func apart(was, now string) (string, string) {

@@ -101,7 +101,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	var err error
 	switch {
 	case changed:
-		paths, err = sinceCheckpoint(x.VCS)
+		paths, err = sinceCheckpoint(x)
 	case all:
 		paths, err = Tree(x.VCS)
 	}
@@ -237,18 +237,23 @@ func exists(f sio.Files, p string) bool {
 	return !errors.Is(err, sio.ErrNotFound)
 }
 
-// sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer
-// (C02), else the first commit.
-func sinceCheckpoint(g sio.VersionControl) ([]string, error) {
-	log, err := g.Log("HEAD")
+// sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer (C02). With none,
+// it gives those changed since the last push.
+func sinceCheckpoint(x sio.IO) ([]string, error) {
+	cs, err := sio.WithTrailer(x.VCS, "HEAD", "SE-Step", 1)
 	if err != nil {
 		return nil, err
 	}
-	base := log[len(log)-1].ID
-	if i := slices.IndexFunc(log, func(c sio.Commit) bool { return c.Trailers.Get("SE-Step") != "" }); i >= 0 {
-		base = log[i].ID
+	base := ""
+	if len(cs) > 0 {
+		base = cs[0].ID
+	} else if base, _, err = lastPush(x); err != nil {
+		return nil, err
 	}
-	return g.Changed(base)
+	if base == "" { // no commit yet
+		return Tree(x.VCS)
+	}
+	return x.VCS.Changed(base)
 }
 
 // Result is what a run of the checks found: Read counts the paths a check read, and Missed names the rules that did not
