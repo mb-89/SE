@@ -56,7 +56,8 @@ func TestGuardFlow(t *testing.T) {
 	}
 	for _, c := range []struct{ line, want string }{
 		{"git push origin HEAD:work/12", "allow"},
-		{"git pull && git push origin HEAD:main", "refuse"}, // the refusal wins over the warning
+		{"git pull origin work && git push origin HEAD:main", "refuse"}, // the refusal wins over the warning
+		{"git pull", "allow"},
 		{"gh pr merge 12 --squash", "refuse"},
 		{"gh pr view 12", "allow"},
 		{"gh api -X PUT repos/o/r/pulls/12/merge", "refuse"},
@@ -145,6 +146,39 @@ func TestGuardToolsOfGitHub(t *testing.T) {
 				if !strings.HasPrefix(got, want) {
 					t.Errorf("%s of %s %s, flow %v: %s, want %s", c.tool, server, c.args, managed, got, want)
 				}
+			}
+		}
+	}
+}
+
+// The file of a message counts from the folder in which git runs: after a cd, with -C, and from a folder above.
+func TestARecordInAFileOfAnyFolder(t *testing.T) {
+	x := flowProject(t, "work", "{}\n", false)
+	for p, text := range map[string]string{"m.txt": "x\n\nSE-Blessed: kim\n", "sub/n.txt": "x\n\nSE-Blessed: kim\n", "sub/fine.txt": "x\n"} {
+		if err := x.Files.(*files.Fake).Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for line, want := range map[string]cli.Kind{
+		"git commit -F m.txt": cli.Refusal, "cd sub && git commit -F n.txt": cli.Refusal, "git -C sub commit -F n.txt": cli.Refusal,
+		"(cd sub; git commit -F ../m.txt)": cli.Refusal, "cd sub && cat n.txt | git commit -F -": cli.Refusal, "git commit -F /w/proj/sub/n.txt": cli.Refusal,
+		"cd sub && git commit -F fine.txt": cli.Done, "git commit -F sub/fine.txt": cli.Done,
+	} {
+		args, _ := json.Marshal(map[string]string{"command": line})
+		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)}); a.Kind != want {
+			t.Errorf("%s: %+v", line, a)
+		}
+	}
+}
+
+// A tool of GitHub that works on another repository is no act on this project; one that names this project, or none, is.
+func TestGuardToolsOfAnotherRepository(t *testing.T) {
+	x := flowProject(t, "work", "{}\n", true) // its origin is /r/origin.git
+	for args, want := range map[string]cli.Kind{`{"owner": "r", "repo": "origin", "branch": "main"}`: cli.Refusal, `{"owner": "R", "repo": "Origin", "branch": "main"}`: cli.Refusal,
+		`{"branch": "main"}`: cli.Refusal, `{"owner": "r", "branch": "main"}`: cli.Refusal, `{"owner": "r", "repo": "other", "branch": "main"}`: cli.Done} {
+		for _, tool := range []string{"push_files", "merge_pull_request"} {
+			if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__x__" + tool, Cwd: "/w/proj", Args: args}); a.Kind != want {
+				t.Errorf("%s %s: %+v", tool, args, a)
 			}
 		}
 	}

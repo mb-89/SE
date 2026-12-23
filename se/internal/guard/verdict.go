@@ -73,12 +73,48 @@ type Place struct {
 
 func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
 
-// file reads the file that a command names.
-func (p Place) file(name string) ([]byte, error) {
-	if p.Files == nil {
-		return nil, sio.ErrNotFound
+// owns says whether repo, OWNER/REPO, is the repository of the project: "" is. Where Git does not tell the name of the project's own,
+// each one can be it.
+func (p Place) owns(repo string) bool {
+	if repo == "" || p.VCS == nil {
+		return true
 	}
-	return p.Files.Read(p.Path(name))
+	rs, err := p.VCS.Remotes()
+	i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == "origin" })
+	if err != nil || i < 0 {
+		return true
+	}
+	parts := strings.FieldsFunc(strings.TrimSuffix(rs[i].URL, ".git"), func(r rune) bool { return r == '/' || r == ':' })
+	return len(parts) < 2 || strings.EqualFold(repo, strings.Join(parts[len(parts)-2:], "/"))
+}
+
+// files gives the reader of the files that the commands of a name. A name counts from each folder in which the line may stand by then;
+// where it fits several files, the reader gives them all, one after the other.
+func (p Place) files(a *msg.Action) func(name string) ([]byte, error) {
+	var folders []string
+	return func(name string) ([]byte, error) {
+		if p.Files == nil {
+			return nil, sio.ErrNotFound
+		}
+		if folders == nil {
+			folders = append([]string{p.Path(".")}, Where(a, p.Env, p.Files.Folder)...)
+		}
+		var all []byte
+		seen := map[string]bool{}
+		for _, d := range folders {
+			x := sio.IO{Dir: d}
+			if f := x.Path(name); !seen[f] {
+				seen[f] = true
+				if b, err := p.Files.Read(f); err == nil {
+					all = append(append(all, '\n'), b...)
+				}
+			}
+		}
+		if all == nil {
+			return nil, sio.ErrNotFound
+		}
+		return all, nil
+	}
 }
 
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
@@ -100,6 +136,7 @@ const (
 	link     = "files.link-outside"
 	handover = "git.handover"
 	home     = "templates.home"
+	flowActs = "acts.flow"
 	record   = "git.record"
 	replaced = "tools.replaced"
 )
@@ -177,7 +214,7 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	found := e.verdicts(a, runs, at)
-	if b := standsFor(a); b != nil { // a tool of GitHub meets the rules of the command that does the same
+	if b := standsFor(a); b != nil && at.owns(line.Repository(a.Args)) { // a tool of GitHub meets the rules of the command that does the same
 		for _, v := range e.verdicts(b, simple(b, at.Env), at) {
 			if !slices.ContainsFunc(found, func(o *msg.Verdict) bool { return o.Guard == v.Guard }) {
 				found = append(found, v)
@@ -301,6 +338,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 			out = append(out, e.refusal(x, at))
 		}
 	}
+	if x := personAct(runs); x != nil { // first: the agent hears why, and no other rule sends it to another way
+		add(*x)
+	}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
 		for _, v := range e.shellRules(at).CheckAll(a) {
 			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
@@ -326,11 +366,21 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		add(x)
 	}
 	if shell.Shell(a.Tool) {
-		if n := line.Record(runs, strings.Join(a.Args, "\n"), at.file); n != "" {
+		if n := line.Record(runs, strings.Join(a.Args, "\n"), at.files(a)); n != "" {
 			add(line.Entry{Rule: record, Cause: "the command writes " + n + " into a commit by hand"})
 		}
 	}
 	return out
+}
+
+// personAct gives the entry for an act that only the person does with the flow tool; nil: none of runs does one.
+func personAct(runs []shell.Run) *line.Entry {
+	for _, r := range runs {
+		if act := line.PersonAct(r.Words); act != "" {
+			return &line.Entry{Rule: flowActs, Cause: act + " in the flow tool is an act of the person"}
+		}
+	}
+	return nil
 }
 
 // shellRules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the
