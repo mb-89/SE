@@ -12,9 +12,9 @@ func TestTheFormOfATextFile(t *testing.T) {
 	})
 	for p, want := range map[string]string{
 		"a/right.md": "", "a/win.md": "", "a/tool.ps1": "", "a/testdata/mark.md": "", "a/none.md": "",
-		"a/mark.yaml":  "chk-106:a/mark.yaml starts with a byte order mark, which no reader sees",
-		"a/wide.txt":   "chk-106:a/wide.txt is UTF-16, so most tools cannot read it",
-		"a/mixed.json": "chk-106:a/mixed.json mixes two kinds of line ends, LF and CRLF",
+		"a/mark.yaml":  "chk-107:a/mark.yaml starts with a byte order mark, which no reader sees",
+		"a/wide.txt":   "chk-107:a/wide.txt is UTF-16, so most tools cannot read it",
+		"a/mixed.json": "chk-107:a/mixed.json mixes two kinds of line ends, LF and CRLF",
 	} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q; want %q", p, got, want)

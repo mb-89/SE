@@ -252,6 +252,13 @@
   "Why": ""
  },
  {
+  "Key": "project.se",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "release.artifacts",
   "Value": "",
   "Source": "default",
@@ -714,6 +721,13 @@
   "Why": ""
  },
  {
+  "Key": "rule.chk-108.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.doc-101.level",
   "Value": "error",
   "Source": "default",
@@ -736,6 +750,13 @@
  },
  {
   "Key": "rule.doc-104.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.doc-120.level",
   "Value": "error",
   "Source": "default",
   "By": "se",

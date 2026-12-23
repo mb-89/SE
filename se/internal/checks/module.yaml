@@ -718,12 +718,18 @@ errors:
     level: error
     fixed: one version names one release
   - id: chk-106
+    name: release.record
+    description: The record of each release holds what its template se-std/release allows, so that a later retro can read it.
+    remedy: correct the field that the finding names, or restore the file from Git
+    level: error
+    expects: each release record holds what its template allows
+  - id: chk-107
     name: file.form
     description: A text file is UTF-8 with no byte order mark, and has one kind of line end. A file in another form looks the same to a reader, and breaks each tool that compares its bytes.
     remedy: write the file again in this form
     level: error
     expects: "a text file is UTF-8 with no byte order mark, and has one kind of line end"
-  - id: chk-107
+  - id: chk-108
     name: language.new
     description: A file is in a language that the project names in checks.languages. A new language brings a compiler or a runtime to each machine that builds the project, so a person decides it.
     remedy: write it in a language of the project, or let the person add the language to checks.languages
