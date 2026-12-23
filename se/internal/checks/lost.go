@@ -189,8 +189,8 @@ func thingsOf(p string, b []byte, needs []string) (out []thing) {
 			out = append(out, thing{"case", n.Name})
 		default:
 			out = append(out, thing{kindName(n.Kind), n.ID})
-			for i := range facetsAt(n.Text) {
-				out = append(out, thing{"facet", n.ID + "." + string(rune('a'+i))})
+			for _, l := range n.letters() {
+				out = append(out, thing{"facet", n.ID + "." + string(l)})
 			}
 		}
 	}

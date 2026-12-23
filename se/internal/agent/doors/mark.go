@@ -8,6 +8,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/msg"
 	"se/internal/process/guards/line"
 )
 
@@ -38,8 +39,8 @@ func Mark(f sio.Files, ev sio.Event) string {
 		p, err := f.Rel(t)
 		return p, err == nil && strings.HasSuffix(p, ".md")
 	}
-	if shells()[ev.Name] != "" {
-		return marked(f, in.Command, rel)
+	if a, ok := Action(ev); ok && shells()[ev.Name] != "" {
+		return marked(f, a, rel)
 	}
 	p, ok := rel(in.File)
 	if in.File == "" || !ok {
@@ -91,16 +92,17 @@ func (c change) on(s string) string {
 
 // marked gives the act of a shell line that names the mark and writes a page: of an item, or any page when the line holds
 // the whole mark.
-func marked(f sio.Files, command string, rel func(string) (string, bool)) string {
-	if !strings.Contains(command, "backlogged") {
+func marked(f sio.Files, a *msg.Action, rel func(string) (string, bool)) string {
+	l, ok := line.Of(a)
+	if !ok || !strings.Contains(l.Text, "backlogged") {
 		return ""
 	}
-	for _, t := range line.Read(command, nil, rel, nil, nil, nil).Targets {
+	for _, t := range line.Read(l, nil, rel, nil, nil, nil).Targets {
 		p, ok := rel(t)
 		if !ok {
 			continue
 		}
-		if b, err := f.Read(p); err == nil && items.IsItem(b) || aMark.MatchString(command) {
+		if b, err := f.Read(p); err == nil && items.IsItem(b) || aMark.MatchString(l.Text) {
 			return moveMark
 		}
 	}
