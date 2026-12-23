@@ -1,0 +1,23 @@
+{
+  "title": "Ride in the dark",
+  "id": "UC1",
+  "main_path": [
+    "The rider rides off.",
+    "It gets dark.",
+    "The light comes on, and stays on until the bike stands for four minutes."
+  ],
+  "variations": [
+    "It is dark from the start: the light comes on when the bike moves.",
+    "A tunnel by day: the light comes on, and goes off after it."
+  ],
+  "failures": [
+    "The battery is low: the light blinks when the bike stops.",
+    "A sensor fails: the light stays on."
+  ],
+  "from": [
+    "S1"
+  ],
+  "relies_on": [
+    "A1"
+  ]
+}
