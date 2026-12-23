@@ -690,7 +690,9 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	if severity, on := level(state.Read(o.x, Settings(), r.Session), lookRule, ""); all && on {
 		for _, l := range o.open {
 			f := l.finding()
-			f.Severity = severity
+			if l.Prepared == "" {
+				f.Severity = severity
+			}
 			res.Found = append(res.Found, f)
 		}
 	}

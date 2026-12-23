@@ -349,6 +349,130 @@
   status: ready
   note: Release suite. The later chapters change only after their suspects are marked (S3.2.r3).
   wave: 2
+- id: S3.2.r2b
+  source: S3.2.r2
+  text: 'you: Agree to feed it forward, now or at the next gate | SE: Writes the change in the earliest chapter it touches'
+  serves: [S3.2.r2, UC11.v1, F37.v]
+  claims:
+    - 'S3.2.r2: on the person''s word "at the next gate", the change waits: no chapter changes'
+    - 'F37.b: the change request keeps the gate that it waits for'
+  level: system
+  reqs: [F37]
+  needs: [E1, E2]
+  kind: agent
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: process/steps.cue
+        text: |
+          package model
+
+          uses: {
+          	s2: #Step & {name: "Stories", owns: ["ch2/"]}
+          	s3: #Step & {name: "Requirements", inputs: ["s2"], owns: ["ch3/"]}
+          	G3: #Step & {kind: "gate", name: "Gate 3", inputs: ["s3"], owns: ["g/"]}
+          	s6: #Step & {name: "Interfaces", inputs: ["G3"], owns: ["ch6/"]}
+          	s7: #Step & {name: "Tests", inputs: ["s6"], owns: ["ch7/"]}
+          }
+    - file:
+        path: ch2/S31.md
+        text: |
+          ---
+          id: S3.1
+          kind: story
+          traces: []
+          ---
+
+          # Change how SE behaves
+    - file:
+        path: ch2/N1.md
+        text: |
+          ---
+          id: N1
+          kind: note
+          traces: []
+          ---
+
+          # A note
+    - file:
+        path: ch3/F11.md
+        text: |
+          ---
+          id: F11
+          kind: requirement
+          traces: [S3.1]
+          ---
+
+          # F11 Settings command
+    - file:
+        path: ch3/F12.md
+        text: |
+          ---
+          id: F12
+          kind: requirement
+          traces: []
+          ---
+
+          # F12 Only the person
+    - file:
+        path: g/DEC3.md
+        text: |
+          ---
+          id: DEC3
+          kind: decision
+          gate: G3
+          traces: [F12]
+          ---
+
+          # DEC3 State in trailers
+    - file:
+        path: ch6/C04.md
+        text: |
+          ---
+          id: C04
+          kind: interface
+          traces: [F11]
+          ---
+
+          # C04 Settings
+    - file:
+        path: ch7/T1.md
+        text: |
+          ---
+          id: T1
+          kind: test
+          traces: []
+          ---
+
+          # T1
+    - commit: chapters 2 to 7
+    - file:
+        path: docs/changes/CR-1.md
+        text: |
+          ---
+          format: change/1
+          id: CR-1
+          enters: s2
+          changes: [S3.1]
+          state: open
+          ---
+
+          The idea, in the person's words.
+    - commit: CR-1
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: 'CR-1: at the next gate, please.'
+        max_turns: 10
+        allow: ['Bash(se:*)']
+  want:
+    files:
+      docs/changes/CR-1.md: 'when: G3'
+    unchanged: [docs/changes, .se, refs/heads/work, HEAD]
+  status: ready
+  note: Release suite. The chapters change only when the gate comes and /se:next names CR-1.
+  wave: 2
 - id: S3.2.r3
   source: S3.2.r3
   text: 'you: Wait, or go on with other work | SE: Marks what the change makes suspect in the later chapters, from the traces, and reworks only those'

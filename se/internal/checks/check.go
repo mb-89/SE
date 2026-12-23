@@ -383,7 +383,9 @@ func keptLooks(fs []Finding, severity string, res *Result) (out []keptFile, err 
 	by := map[string][]Finding{}
 	for _, f := range fs {
 		if by[f.Path] = by[f.Path]; f.Severity != "" {
-			f.Severity = severity
+			if f.Severity != "info" { // a prepared look waits for the person, and stops nothing on the way there
+				f.Severity = severity
+			}
 			by[f.Path], res.Found = append(by[f.Path], f), append(res.Found, f)
 		}
 	}
