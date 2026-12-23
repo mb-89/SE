@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 423
+most: 404
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -90,7 +90,6 @@ waiting:
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
   - {card: "LN1.6 #2662", parts: [internal/agent/notes, internal/learn/notes.New, internal/learn/notes.Learn.Serve, internal/learn/notes.Shared.Moving]}
   - {card: "LN1.5 #2610", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
-  - {card: "PS3.3 #2510", parts: [internal/checks.NewVerdicts, internal/checks.Verdicts.Serve]}
   - {card: "CK2.2 #2524", parts: [internal/checks/trace]}
   # The Work module reads the queue that se-flow saved, so no program opens the door to GitHub.
   - card: "none: the owner decides what happens to the door to GitHub"
@@ -182,7 +181,7 @@ names:
   - {card: "PG1.6 #2661", names: [pages/snapshot]}
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
-  - {card: "PS3.3 #2510", names: [checks/verdict, vc/write]}
+  - {card: "PS3.3 #2510", names: [vc/write]}
   - {card: "PS5.1 #2515", names: [steps/gates]}
   - {card: "PS5.2 #2516", names: [gate/verdict]}
   - {card: "WQ5.2 #2593", names: [work/bless]}

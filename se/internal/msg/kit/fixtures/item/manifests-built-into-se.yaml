@@ -1679,10 +1679,6 @@
         name:
           - vc/write
         port: call request answer
-      verdict:
-        name:
-          - checks/verdict
-        port: answer request verdict
     sentinel:
       - expectation: each requirement has an example before a push
         help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
@@ -1716,7 +1712,7 @@
         remedy: copy the file into the repository, or leave it where it is
     short: chk
     title: Checks
-  hash: 4f9d88532ed6
+  hash: 7994bb53efbc
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -4904,10 +4900,6 @@
         key: process.size
         schema: '*"small" | "full"'
     ports:
-      checks:
-        name:
-          - checks/verdict
-        port: call request verdict
       collect:
         name:
           - notes/collect
@@ -5158,7 +5150,7 @@
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     short: prc
     title: Process steps
-  hash: aa57a866db65
+  hash: 86ffc40798f0
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -6979,14 +6971,10 @@
         name:
           - vc/write
         port: call request answer
-      verdict:
-        name:
-          - checks/verdict
-        port: call request verdict
     sentinel: []
     short: wrk
     title: Work queue
-  hash: 81d6828b45de
+  hash: 566c49d2b0e8
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

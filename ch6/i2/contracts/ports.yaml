@@ -154,7 +154,6 @@ process:
     verdict: answer request verdict
     new: answer request answer
     collect: call request answer
-    checks: call request verdict
     query: call request item
     put: call request item
     vc-write: call request answer
@@ -173,7 +172,6 @@ checks:
     items: in item
     settings: in settings
     clock: in state
-    verdict: answer request verdict
     start: answer request answer
     confirm: answer request verdict
     guard: call action verdict
@@ -232,7 +230,6 @@ work:
     unbacklog: answer request answer
     plan-bless: answer request verdict
     publish: answer request answer
-    verdict: call request verdict
     guard: call action verdict
     start: call request session
     collect: call request answer

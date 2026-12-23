@@ -35,11 +35,6 @@
     "Type": "request",
     "Answers": "item"
   },
-  "checks/verdict": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
   "clock/minute": {
     "Kind": "value",
     "Type": "state",

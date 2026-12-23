@@ -848,6 +848,8 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   push (DEC26). The pre-push hook asks for the same verdict and reuses it for the same tree.
 - **Why:** PS3, Story 3 and WQ4 named two flows and two owners (C62-13). One verdict per tree runs the slow part
   once (R22).
+- **Now:** The push asks the checks in its own process (`checks.Blocking`), and a Git hook asks the same. The request
+  is gone: nothing answered it.
 - **Applies to:** DEC26, DEC-U10, PS3, WQ4, CK1.
 
 ### DEC-U25 The command line is an actor element

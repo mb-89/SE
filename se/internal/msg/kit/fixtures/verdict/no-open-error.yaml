@@ -1,8 +1,0 @@
-# checks/verdict, the answer to "the merged tree of WP-12": no finding blocks dev.
-type: verdict
-v: 1
-allow: true
-cause: ""
-expectation: ""
-remedy: ""
-reason: "4f2a1c: no open critical or error finding for dev (no findings)"

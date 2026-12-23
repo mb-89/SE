@@ -725,14 +725,6 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "checks/verdict": {
-	asks:    "request"
-	answers: "verdict"
-	does:    "the verdict for a tree and a target (CK1 D3): dev refuses on any open error or critical finding; release also on a warning; a verdict for the same tree is reused"
-	assume: args: close({tree: #Text, target: "dev" | "release"})
-	guarantee: #Verdict
-}
-
 #requests: "checks/run": {
 	asks:     "request"
 	answers:  "item"
