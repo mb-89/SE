@@ -6,7 +6,7 @@ commands:
   - name: release
     purpose: start a release - run every check at full strictness, then ask to release
     replaces: ["merge into the release branch, tag and push by hand"]
-    help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
+    help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags. When release.places names a place, it builds the files and the pages first, and sends them there after the tag.
     places:
       shell: runs the release; it is refused while anything fails, then asks y/N
       session: runs the release and lists what passes and what fails
@@ -17,6 +17,18 @@ parameters:
   - key: release.branch
     schema: 'string | *"release"'
     help: the branch se release merges the default branch into; only the project's value counts, never a chat's
+  - key: release.build
+    schema: 'string | *""'
+    help: the command that makes the files and the pages of a release, such as npm run build; se release runs it only when release.places names a place; only the project's value counts
+  - key: release.artifacts
+    schema: 'string | *""'
+    help: the folder with the finished files of a release, such as dist; empty for none; only the project's value counts
+  - key: release.pages
+    schema: 'string | *""'
+    help: the folder with the documentation pages, such as site; empty for none; only the project's value counts
+  - key: release.places
+    schema: 'string | *""'
+    help: where the files and the pages of a release go after your yes, separated by commas - a folder outside the project, or a branch of a Git remote as <remote>#<branch>, such as origin#pages, ../downloads, but never the default branch or the release branch; empty for nowhere; only the project's value counts
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
@@ -669,6 +681,18 @@ errors:
     remedy: take the file out with git rm --cached
     level: error
     expects: a retro report and its times stay out of the repository (F57.h)
+  - id: chk-101
+    name: land.publish.place
+    description: A place in the setting release.places cannot take the release. Nothing was released.
+    remedy: correct the setting release.places, or make the place answer, then run se release again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-102
+    name: land.publish.build
+    description: The build of the release failed, or it did not make what the project declares. Nothing was released.
+    remedy: do what the line says, then run se release again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: finding
     kind: term

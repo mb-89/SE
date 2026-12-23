@@ -19,12 +19,15 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/learn"
+	"se/internal/private"
 	"se/internal/state"
 	"se/internal/testsel"
 )
 
 // Settings are the settings E8 reads, with their defaults (C04).
-func Settings() map[string]any { return map[string]any{"release.branch": "release"} }
+func Settings() map[string]any {
+	return map[string]any{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""}
+}
 
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
 const owner = checks.ModuleName
@@ -39,7 +42,8 @@ const releases = ".se/releases/"
 // shows the report. Any open warning, error or critical finding (tests that did not run are the warning chk-042), or
 // a failed test, gives no push and no tag (F16). Else it moves the release branch to the tree and asks the person;
 // on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
-// notes in the tag's message (notes), and pushes the tag. At the end the branch of the call is checked out again.
+// notes in the tag's message (notes), and pushes the tag. What the project declares for its places is built before the question
+// and sent after the tag (publish.go). At the end the branch of the call is checked out again.
 func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	x = NoChat(x)
 	if state.Mode(x) != "SE" {
@@ -114,6 +118,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	last, since := lastTag(tags, log)
 	if last != "" && len(since) == 0 {
+		if a := publishAgain(x, schema, t, last, log, tags, dev.ID, log[0].ID, way); a != nil { // a place lacks it
+			return *a
+		}
 		fix := "se push, then se release"
 		if remote != "" { // a release that was ended before its last push
 			fix += "; if " + remote + " lacks the tag, a person runs git push " + remote + " " + last
@@ -175,6 +182,17 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
 		return a
 	}
+	out, places := declared(x, schema)
+	if out != nil {
+		defer out.close()
+		if no := out.open(places); no != nil {
+			return *no
+		}
+		if no := out.make("v"+version, told("v"+version, notes(since), items), dev.ID, tip, way); no != nil {
+			return *no
+		}
+		fmt.Fprintln(t.Out, out.line())
+	}
 	if !t.Confirm("Push and tag?") {
 		a.Result = "no push, no tag"
 		return a
@@ -191,7 +209,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			return cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
 		}
 	}
+	message := "release " + version + "\n\n" + notes(since) + strings.Join(items, "\n") + "\n"
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
+		if no := kept(x, remote, id, "se release", private.Text{At: "the message of the tag " + name, Body: message}); no != nil {
+			return *no
+		}
 		if cause, moved := publish(x.VCS, remote, branch, id, far); moved {
 			return cli.Refuse(errid.LandRemoteMoved, "no tag: "+branch+" not pushed: "+cause, "se release")
 		} else if cause != "" {
@@ -201,14 +223,21 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := x.VCS.FastForward(branch, id); err != nil {
 		return stuck(branch, err, "se release")
 	}
-	if err := x.VCS.Tag(name, "release "+version+"\n\n"+notes(since)+strings.Join(items, "\n")+"\n"); err != nil {
+	if err := x.VCS.Tag(name, message); err != nil {
 		return cli.Fail(errid.VcGit, "cannot tag "+name+" ("+vcs.Line(err)+")", "se release again")
 	}
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
 	if remote == "" {
 		a.Result = fmt.Sprintf("tagged %s on %s; not pushed: no remote", name, branch)
 	} else if err := x.VCS.Push(remote, name); err != nil {
-		a = a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), "a person runs git push "+remote+" "+name)
+		fix := "a person runs git push " + remote + " " + name
+		if out != nil {
+			fix += ", then se release"
+		}
+		return a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), fix)
+	}
+	if out != nil {
+		a = out.page(out.send(a), remote)
 	}
 	return a
 }
