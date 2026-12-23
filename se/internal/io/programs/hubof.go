@@ -2,18 +2,17 @@ package programs
 
 import "path/filepath"
 
-// The program of the hub is se-hub, beside the program se (MOD2). A copy of SE that has none runs the hub in se.
+// The programs of SE stand in one folder (MOD2): se, which sends each command to the hub; se-hub, the hub; se-modules, the
+// module host, which runs the parts of the modules and the commands; and se-hook, which hands over an event of the harness.
 
-// HubBeside gives the path of se-hub beside the program se.
-func HubBeside(se string) string { return filepath.Join(filepath.Dir(se), Real{}.File("se-hub")) }
+// Beside gives the path of SE's program name beside the program at path.
+func Beside(path, name string) string { return filepath.Join(filepath.Dir(path), Real{}.File(name)) }
 
-// SEBeside gives the path of se beside the program at path.
-func SEBeside(path string) string { return filepath.Join(filepath.Dir(path), Real{}.File("se")) }
+// HubOf gives the program of the hub for the program of SE at path.
+func HubOf(path string) string { return Beside(path, "se-hub") }
 
-// HubOf gives the command that starts the hub of the program se.
-func HubOf(se string) (exe string, args []string) {
-	if core := HubBeside(se); StampOf(core) != "" {
-		return core, nil
-	}
-	return se, []string{"hub"}
-}
+// ModulesOf gives the program of the module host for the program of SE at path.
+func ModulesOf(path string) string { return Beside(path, "se-modules") }
+
+// SEOf gives the program se for the program of SE at path.
+func SEOf(path string) string { return Beside(path, "se") }

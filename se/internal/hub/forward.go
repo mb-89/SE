@@ -138,6 +138,17 @@ func newForward(conn Conn, h Host, modules []string) (*forward, error) {
 	return f, conn.Flush()
 }
 
+// rests says whether each program may end now for a new version: no command runs in it. A program that does not answer has
+// nothing that would be lost.
+func (s *forwards) rests() bool {
+	for _, f := range s.all() {
+		if b, err := f.conn.Request(module.RestSubject, nil, time.Second); err == nil && string(b) == "no" {
+			return false
+		}
+	}
+	return true
+}
+
 // stopParts asks the module host to stop its parts, and waits at most limit for it. With no module host the ask ends at once.
 func (f *forward) stopParts(limit time.Duration) {
 	_, _ = f.conn.Request(module.StopSubject, nil, limit)
@@ -149,7 +160,7 @@ func (f *forward) list() []module.Opened {
 	defer f.mu.Unlock()
 	out := make([]module.Opened, 0, len(f.wss))
 	for ws, o := range f.wss {
-		out = append(out, module.Opened{Top: o.top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(o.h)})
+		out = append(out, module.Opened{Top: o.top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(o.h), Together: togetherOf(o.h)})
 	}
 	return out
 }
@@ -164,7 +175,7 @@ func (f *forward) openTop(b []byte) []byte {
 	if !ok {
 		return mustJSON(module.Opened{})
 	}
-	return mustJSON(module.Opened{Top: o.Top, Workspace: Workspace(o.Top), Waits: waitsOf(h)})
+	return mustJSON(module.Opened{Top: o.Top, Workspace: Workspace(o.Top), Waits: waitsOf(h), Together: togetherOf(h)})
 }
 
 // waitsOf gives the waits that the contracts of the hub h declare, by request.
@@ -177,6 +188,18 @@ func waitsOf(h sio.Hub) map[string]time.Duration {
 	for name, n := range k.b.names {
 		if n.Wait > 0 {
 			out[name] = n.Wait
+		}
+	}
+	return out
+}
+
+// togetherOf gives the requests of the hub h whose responder answers several asks at the same time.
+func togetherOf(h sio.Hub) (out []string) {
+	if k, ok := h.(keptBus); ok {
+		for name, n := range k.b.names {
+			if n.Together {
+				out = append(out, name)
+			}
 		}
 	}
 	return out
@@ -207,7 +230,7 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	f.wss[ws] = &opened{top: top, h: h}
 	f.subs[ws] = stops
 	f.runs[ws]++
-	o := module.Opened{Top: top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(h)}
+	o := module.Opened{Top: top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(h), Together: togetherOf(h)}
 	f.mu.Unlock()
 	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(o), module.HostWait)
 	return func() {

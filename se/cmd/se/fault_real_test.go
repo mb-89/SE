@@ -159,7 +159,7 @@ func (r *faultRig) put(p string, b []byte) {
 // install puts a new build in the place of the programs of SE.
 func (r *faultRig) install() {
 	r.t.Helper()
-	for _, p := range []string{programs.HubBeside(r.se), r.se} {
+	for _, p := range []string{programs.HubOf(r.se), programs.ModulesOf(r.se), r.se} {
 		b, err := os.ReadFile(p)
 		if err != nil {
 			r.t.Fatal(err)
@@ -277,7 +277,7 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 // and failed to start it. It gives the way back to the whole file.
 func (r *faultRig) part(n int) (whole func()) {
 	r.t.Helper()
-	core := programs.HubBeside(r.se)
+	core := programs.HubOf(r.se)
 	b, err := os.ReadFile(core)
 	if err != nil {
 		r.t.Fatal(err)
@@ -316,13 +316,14 @@ func TestRealASlowInstallEndsNoHub(t *testing.T) {
 func TestRealAProgramThatIsAwayForItsInstallIsNotRemoved(t *testing.T) {
 	r := newFaultRig(t)
 	old := r.pid()
-	next, away := filepath.Join(filepath.Dir(r.se), "."+filepath.Base(r.se)+".tmp-1"), r.se+".old"
-	b, err := os.ReadFile(r.se)
+	core := programs.HubOf(r.se)
+	next, away := filepath.Join(filepath.Dir(core), "."+filepath.Base(core)+".tmp-1"), core+".old"
+	b, err := os.ReadFile(core)
 	if err == nil {
 		err = os.WriteFile(next, b, 0o700)
 	}
 	if err == nil {
-		err = os.Rename(r.se, away)
+		err = os.Rename(core, away)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -331,11 +332,11 @@ func TestRealAProgramThatIsAwayForItsInstallIsNotRemoved(t *testing.T) {
 	if r.hook() != "deny" || r.pid() != old {
 		t.Error("the hub took the install for a removal")
 	}
-	if err := os.Rename(next, r.se); err != nil {
+	if err := os.Rename(next, core); err != nil {
 		t.Fatal(err)
 	}
 	r.until("the new build stands", 10*time.Second, func() bool { p := r.pid(); return p != old && p != 0 && r.hook() == "deny" })
-	if err := os.Rename(r.se, away+"2"); err != nil {
+	if err := os.Rename(core, away+"2"); err != nil {
 		t.Fatal(err)
 	}
 	r.until("the hub of a removed SE ends", 10*time.Second, func() bool { return r.pid() == 0 })
@@ -363,13 +364,13 @@ func TestRealAHubThatWaitsForItsFileCanBeStopped(t *testing.T) {
 	}
 }
 
-// The critical finding of a module host that stays down counts in se status: the writer of the counts is down with it.
-func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
+// Every command runs in the module host. When that stays down, a command says so with its remedy.
+func TestRealACommandSaysThatTheModuleHostIsDown(t *testing.T) {
 	r := newFaultRig(t)
 	r.until("the counts are there", 20*time.Second, func() bool { return strings.Contains(r.run("status"), " C 0") })
 	for last, n := 0, 0; n < 3; n++ {
 		r.until("a module host runs", 5*time.Second, func() bool {
-			p := real.Child(r.pid(), "se")
+			p := real.Child(r.pid(), "se-modules")
 			if p == 0 || p == last {
 				return false
 			}
@@ -378,7 +379,7 @@ func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
 		})
 		kill(t, last)
 	}
-	r.until("se status counts it", 5*time.Second, func() bool { return strings.Contains(r.run("status"), " C 1") })
+	r.until("se says it", 5*time.Second, func() bool { return strings.Contains(r.run("status"), "its modules do not") })
 	// The door is down with it (MOD1.12). Its port is closed, so a hook ends at once: it does not wait for nobody (DEC-3b).
 	port, _ := strconv.Atoi(strings.TrimSuffix(r.url[strings.LastIndex(r.url, ":")+1:], "/hook/claude"))
 	r.until("the port of the door is closed", 5*time.Second, func() bool { return !localdoor.Answers(port) })
@@ -389,12 +390,12 @@ func TestRealTheModuleHostComesBack(t *testing.T) {
 	r := newFaultRig(t)
 	answered := func() bool { return strings.Contains(r.run("doc", "get", "nope.md"), "nope.md") }
 	r.until("the documents part answers", 10*time.Second, answered)
-	host := real.Child(r.pid(), "se")
+	host := real.Child(r.pid(), "se-modules")
 	if host == 0 {
 		t.Fatal("no module host under the daemon")
 	}
 	kill(t, host)
-	r.until("another module host runs", 5*time.Second, func() bool { p := real.Child(r.pid(), "se"); return p != 0 && p != host })
+	r.until("another module host runs", 5*time.Second, func() bool { p := real.Child(r.pid(), "se-modules"); return p != 0 && p != host })
 	r.until("the documents part answers after the crash", 5*time.Second, answered)
 }
 
@@ -406,7 +407,7 @@ func TestRealTheHubDropsTheTokenOfItsClient(t *testing.T) {
 	r.env = append(r.env, hub.TokenEnv+"="+r.token, hub.WorkspaceEnv+"=another-1a2b3c4d")
 	r.run("status")
 	host := 0
-	r.until("a module host runs", 10*time.Second, func() bool { host = real.Child(r.pid(), "se"); return host != 0 })
+	r.until("a module host runs", 10*time.Second, func() bool { host = real.Child(r.pid(), "se-modules"); return host != 0 })
 	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(host), "environ"))
 	if err != nil {
 		t.Skip("the system does not show the environment of a process")

@@ -448,6 +448,36 @@ type Note struct {
 	Op string `json:"op,omitzero"`
 }
 
+// A step of a command that runs in the module host for a caller (MOD2): what the command wrote since the step before, what it
+// waits for, and its end. The caller asks for step after step.
+type Run struct {
+	Type string `json:"type"`
+
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
+
+	Run string `json:"run"`
+
+	Out string `json:"out,omitzero"`
+
+	Err string `json:"err,omitzero"`
+
+	Needs string `json:"needs,omitzero"`
+
+	Program string `json:"program,omitzero"`
+
+	Words []string `json:"words,omitzero"`
+
+	Dir string `json:"dir,omitzero"`
+
+	Done bool `json:"done"`
+
+	Exit int `json:"exit"`
+}
+
 type Refusal struct {
 	ID errid.ID `json:"id,omitzero"`
 

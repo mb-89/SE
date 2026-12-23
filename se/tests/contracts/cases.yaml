@@ -4238,6 +4238,54 @@
       written: true
   status: ready
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.shell.shell/run.1
+  source: se/internal/msg/contracts.cue
+  text: 'shell shell/run: Answers example "a command that prints a line": the answer meets guarantee and the example; the calls are the scripted ones, in order'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.shell.shell/run.1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.shell.shell/run.2
+  source: se/internal/msg/contracts.cue
+  text: 'shell shell/run: Refuses error case "SE started again while the command ran": a refusal with Q5 that meets the case. Nothing is written'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.shell.shell/run.2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: CT.shell.shell/run.3
+  source: se/internal/msg/contracts.cue
+  text: 'shell shell/run: Refuses a newer major version: the first example''s ask with v: 2; a refusal with Q5 (MSG1 G2)'
+  serves: [Q11.b]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: CT.shell.shell/run.3
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.shell.work/state.1
   source: se/internal/msg/contracts.cue
   text: 'shell work/state: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail'

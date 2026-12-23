@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -68,6 +69,38 @@ type Real struct {
 	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program that joins the hub gets
 	// them in place of inherited ones (HUB1.2 finding, PR1 P6).
 	Hub func() map[string]string
+	// Cut, when it closes, ends each program that still runs, with what it started. nil: a program ends by itself.
+	Cut <-chan struct{}
+}
+
+// EnvOf gives env as Real.Env takes it.
+func EnvOf(env map[string]string) []string {
+	out := []string{} // an empty environment is one too
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		out = append(out, k+"="+env[k])
+	}
+	return out
+}
+
+// tend runs the program c to its end, or until r.Cut.
+func (r Real) tend(c *exec.Cmd) error {
+	if r.Cut == nil {
+		return c.Run()
+	}
+	lead(c)
+	if err := c.Start(); err != nil {
+		return err
+	}
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-r.Cut:
+			end(c, done)
+		case <-done:
+		}
+	}()
+	return c.Wait()
 }
 
 // On gives r with the PATH path: its programs are found on it, and get it.
@@ -163,7 +196,7 @@ func (r Real) Tool(path string, args []string, stdin io.Reader, stdout, stderr i
 	c.Dir = "" // the caller's own folder: a side tool runs where the person called it (F62.a)
 	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
 	c.WaitDelay = time.Second // a reader that is no file may give nothing more, and hold the end of the program
-	return exitOf(c.Run())
+	return exitOf(r.tend(c))
 }
 
 // inCache refuses a path that is not a file below the tool cache: a relative path, a path that climbs out with ..,
@@ -337,10 +370,11 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
-	if err := c.Start(); err != nil { // no right to run it, or its interpreter is not there
+	err = r.tend(c)
+	if c.Process == nil { // no right to run it, or its interpreter is not there
 		return sio.Result{}, noStart{fmt.Errorf("%s does not start: %w", name, err)}
 	}
-	exit, err := exitOf(c.Wait())
+	exit, err := exitOf(err)
 	return sio.Result{Exit: exit, Stdout: o.String(), Stderr: e.String()}, err
 }
 

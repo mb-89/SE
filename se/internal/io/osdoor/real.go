@@ -81,6 +81,18 @@ func (Real) Env(key string) (string, bool, error) {
 	return v, ok, nil
 }
 
+// With is the door for a caller whose environment is Vars, and not that of this process.
+type With struct {
+	Real
+	Vars map[string]string
+}
+
+// Env gives the variable of the caller.
+func (w With) Env(key string) (string, bool, error) {
+	v, ok := w.Vars[key]
+	return v, ok, nil
+}
+
 // Environ gives this process's environment as key=value pairs; Pid gives its id (a module program's start,
 // HUB1.4, through the door since AT1.5).
 func (Real) Environ() []string { return os.Environ() }

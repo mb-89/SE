@@ -345,6 +345,11 @@
     "Type": "request",
     "Answers": "item"
   },
+  "shell/run": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "run"
+  },
   "vc/write": {
     "Kind": "request",
     "Type": "request",

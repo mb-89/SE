@@ -15,7 +15,7 @@
 package msg
 
 // ---------------------------------------------------------------------------------------------------------------
-// The 15 message types (MSG1). Every message carries `type`, `v`, `at` and `source`. A reader refuses a newer
+// The 16 message types (MSG1). Every message carries `type`, `v`, `at` and `source`. A reader refuses a newer
 // major version with cause, expectation and remedy (MSG1 D2).
 
 #Stamp: {type: string, v: 1 @go(,type=int), at?: string, source?: string}
@@ -263,6 +263,22 @@ package msg
 	op?:          "keep" | "return" | "delete" | "list"          // an ask to a note store
 }
 
+// A step of a command that runs in the module host for a caller (MOD2): what the command wrote since the step before, what it
+// waits for, and its end. The caller asks for step after step.
+#Run: {
+	#Stamp...
+	type:     "run"
+	run:      #Text @go(,type=string) // names the command to the asks that follow
+	out?:     string                  // standard output since the last step, as base64: it can be any bytes
+	err?:     string                  // standard error since the last step, as base64
+	needs?:   "input" | "program"     // input: more of the caller's standard input; program: the caller runs a program in its terminal
+	program?: #Text       @go(,type=string)
+	words?:   [...string] @go(,type=[]string) // of the program
+	dir?:     #Text       @go(,type=string)   // where the program runs
+	done:     bool // the command ended with the code exit
+	exit:     int  @go(,type=int)
+}
+
 // The rules of a type that its Go type cannot hold live here, not in the type: cue exp gengotypes makes a Go
 // type of a plain definition only (MSG1.4 C3).
 #types: {
@@ -290,6 +306,7 @@ package msg
 	package: #Package
 	log:     #Log
 	note:    #Note | #NoteQuery
+	run:     #Run
 } @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -329,6 +346,7 @@ package msg
 	reserved: *false | true
 	wait?:    int & >0 // seconds a caller waits for the answer, for a request whose work takes longer than the hub's wait
 	stuck?:   int & >0 // seconds after its wait at which a responder that has not come back is ended and started again; else 30
+	together: *false | true // the responder answers several asks at the same time; else one after the other
 	act:      _
 	if !reserved {act: null}
 	if reserved {act: {...}}
@@ -700,6 +718,30 @@ package msg
 	does:     "gives 1 to 100 new IDs of a prefix, unique on this machine and its branches, with no network (VC2.5, VC2.6); a new prefix needs for, what it names"
 	assume: args: close({prefix: #Text, n?: int & >=1 & <=100, for?: #Text})
 	guarantee: #Answer & {lines: [_, ...]}
+}
+
+// Every command of SE takes this way (MOD2): the program se sends its words, its folder and its environment, and writes what
+// comes back. The first ask has words; each one after it has run, and brings input, the end of a program, or stop.
+#requests: "shell/run": {
+	asks:     "request"
+	answers:  "run"
+	does:     "runs a command of the command line in the module host, as the caller typed it, and gives step after step what it writes until it ends"
+	wait:     30 // a step comes at once when there is something to say, else after some seconds
+	together: true
+	assume: args: close({
+		words!:   [...string] // the command, without se
+		dir!:     #Text       // the folder of the caller
+		env!:     {[string]: string}
+		terminal: *false | true // the caller's standard input is the terminal of a person
+	}) | close({
+		run!:   #Text
+		input?: string // more of the standard input, as base64
+		end?:   true   // no more input comes
+		exit?:  int    // the program that the command asked for ended with this code
+		fault?: #Text  // or did not start, and why
+		stop?:  true   // the caller ends the command, as Ctrl-C does
+	})
+	guarantee: #Run
 }
 
 #requests: "project/new": {
@@ -1094,6 +1136,7 @@ requests: {for n, r in #requests {
 		reserved: r.reserved
 		if r.wait != _|_ {wait: r.wait}
 		if r.stuck != _|_ {stuck: r.stuck}
+		if r.together {together: true}
 	}
 }}
 

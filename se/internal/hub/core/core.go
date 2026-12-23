@@ -1,6 +1,5 @@
 // Package core is the program of the hub (MOD2): the hub, the start of the modules, their descriptions and contracts, and
-// the socket of the local door. It names no module and runs no part of one. The program se-hub is this package; a copy of
-// SE that has no se-hub beside se runs it as se hub.
+// the socket of the local door. It names no module and runs no part of one. The program se-hub is this package.
 package core
 
 import (
@@ -32,24 +31,22 @@ const IdleEnv = "SE_HUB_IDLE"
 
 // Program is the program that runs the hub.
 type Program struct {
-	SE   string            // the path of the program se, which runs the parts of the modules
-	Hub  string            // the path of se-hub; "": se itself runs the hub
+	Path string            // of se-hub; se-modules, which runs the parts of the modules, stands beside it
 	Dir  string            // the runtime folder of the hub
 	Env  map[string]string // its environment, which Serve takes the hub's own variables out of
 	Done <-chan struct{}   // closes when a person ends the hub
 	Errs io.Writer
 }
 
-// Machine is the machine as a client of the hub needs it, which may start the hub: se is the path of its program.
-func Machine(se, dir string, env map[string]string) (hub.Real, error) {
-	exe, args := programs.HubOf(se)
-	return hub.ForSE(dir, exe, args, env, doorsOf(se, env))
+// Machine is the machine as a client of the hub needs it, which may start the hub: path is the path of a program of SE.
+func Machine(path, dir string, env map[string]string) (hub.Real, error) {
+	return hub.ForSE(dir, programs.HubOf(path), nil, env, doorsOf(path, env))
 }
 
 // Serve runs the machine's hub until a signal ends it or it stands idle (hub.IdleStop), and gives the exit code. se starts
 // it, detached, on first use.
 func Serve(p Program) int {
-	env, start, done := p.Env, p.SE, p.Done
+	env, done := p.Env, p.Done
 	runs := p.stamp()                                                                                       // first: a new install can take the file at any time
 	b, handle, _ := programs.Process{}.Left()                                                               // what the daemon left whose place this one takes (hub.HandsOver)
 	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the module host serves it
@@ -70,14 +67,14 @@ func Serve(p Program) int {
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
 	}
-	doors := doorsOf(start, env)
+	doors := doorsOf(p.Path, env)
 	doors.Runs, doors.Env = runs, env
 	doors.Left = left
 	doors.Store = hubStore(env)
 	doors.Procs = door
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
-	doors.ModuleHost = append([]string{start, HostCommand}, resolve.BuiltinTable().Parts...)
+	doors.ModuleHost = append([]string{programs.ModulesOf(p.Path)}, resolve.BuiltinTable().Parts...)
 	err := hub.Serve(p.Dir, idle, done, doors, record)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(osdoor.Real{}.Environ())
@@ -87,8 +84,7 @@ func Serve(p Program) int {
 		b, _ := json.Marshal(left)
 		socket := door.Take()
 		m := &nextHub{Real: hub.Real{Dir: p.Dir, Doors: doors}, start: func() error {
-			exe, args := programs.HubOf(start) // the new build may be the first one with a se-hub
-			return programs.Process{}.Successor(exe, args, next, b, socket, done)
+			return programs.Process{}.Successor(p.Path, nil, next, b, socket, done)
 		}}
 		file := ""
 		for range 4 { // a file that is still written does not start; the start claim outlasts these tries
@@ -128,25 +124,18 @@ func Serve(p Program) int {
 	return 0
 }
 
-// HostCommand is the command of the module host: se modules <module>... runs the parts of the modules named (MOD1.9.2 P2).
-const HostCommand = "modules"
-
 // stamp gives the stamp of the build that this program runs. Its own file can be a newer one from the first moment on.
 func (p Program) stamp() string {
-	own := programs.Process{}.Stamp()
-	if p.Hub == "" {
-		return build(own, programs.StampOf(programs.HubBeside(p.SE)))
-	}
-	return build(programs.StampOf(p.SE), own)
+	return build(programs.Process{}.Stamp(), p.Path)
 }
 
-// build gives the stamp of a build whose se and se-hub have these stamps; core is "" where there is no se-hub. "": se is
-// gone.
-func build(se, core string) string {
-	if se == "" || core == "" {
-		return se
+// build gives the stamp of a build: that of its se-hub, and of the se-modules beside path. "": one of them is not there.
+func build(core, path string) string {
+	parts := programs.StampOf(programs.ModulesOf(path))
+	if core == "" || parts == "" {
+		return ""
 	}
-	return se + " " + core
+	return core + " " + parts
 }
 
 // nextHub is the machine on which a hub that leaves starts the next one, which gets what it left.
@@ -165,11 +154,10 @@ func (n *nextHub) Spawn() error {
 // Revive gives what starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
 // no check. Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
 // their values again. A client that starts one at the same moment is no matter: one hub gets the lock.
-func Revive(se string) func(stand []byte) {
+func Revive(path string) func(stand []byte) {
 	return func(stand []byte) {
 		if env, ok := hub.AgainEnv(osdoor.Real{}.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
-			exe, args := programs.HubOf(se)
-			_ = programs.Process{}.Successor(exe, args, env, stand, nil, nil)
+			_ = programs.Process{}.Successor(programs.HubOf(path), nil, env, stand, nil, nil)
 		}
 	}
 }
@@ -188,15 +176,15 @@ func hubStore(env map[string]string) string {
 	return filepath.Join(root, "jetstream")
 }
 
-// doorsOf are the real doors of the hub (DEC-U63) for the program se. The hub follows the files that it runs from (HUB1.10):
-// se, and se-hub beside it. On Windows a new install moves a running file aside (HUB1.12), so the running image's own name
+// doorsOf are the real doors of the hub (DEC-U63) for the program of SE at path. The hub follows the files that it runs from
+// (HUB1.10): se-hub, and se-modules beside it. On Windows a new install moves a running file aside (HUB1.12), so the running image's own name
 // would show no change.
-func doorsOf(se string, env map[string]string) hub.Doors {
+func doorsOf(path string, env map[string]string) hub.Doors {
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
 		Modules: hub.ModulesIn(world.ModulesDir(env), world.Modules(env), programs.Real{}.File, programs.StampOf),
-		Program: func() string { return build(programs.StampOf(se), programs.StampOf(programs.HubBeside(se))) },
-		Gone:    func() bool { return files.Gone(se) }}
+		Program: func() string { return build(programs.StampOf(programs.HubOf(path)), path) },
+		Gone:    func() bool { return files.Gone(programs.HubOf(path)) }}
 }
 
 // folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, the installed modules that the project

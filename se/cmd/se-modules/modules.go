@@ -1,8 +1,6 @@
 package main
 
 import (
-	"time"
-
 	agentpart "se/internal/agent/part"
 	"se/internal/app"
 	sio "se/internal/io"
@@ -26,7 +24,7 @@ func hostParts(door *localdoor.Socket) map[string]module.Part {
 	keeps := remembers(files.NewMemory())
 	parts := map[string]module.Part{"agent": agentpart.Run(agentCommands(), door), "checks": part.Run, "help": answers(helpAnswers()), "install": updatesPart,
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedoc.Run,
-		"settings": settingsPart, "shell": answers(app.Answerers()...), "vc": vcPart, "work": work.Run}
+		"settings": settingsPart, "shell": both(answers(app.Answerers()...), commands), "vc": vcPart, "work": work.Run}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
@@ -38,6 +36,6 @@ func hostParts(door *localdoor.Socket) map[string]module.Part {
 func agentCommands() agentpart.Commands {
 	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Foreign: processpart.Foreign,
 		IO: func(mem *files.Memory, env map[string]string, top string) sio.IO {
-			return modules(top, env, new([]*vcs.Real), nil, mem, time.Time{})
+			return modules(top, env, new([]*vcs.Real), func(string) sio.Hub { return nil }, mem)
 		}}
 }

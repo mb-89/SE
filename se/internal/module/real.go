@@ -77,11 +77,22 @@ func (e *natsEnds) Closed() <-chan struct{} { return e.closed }
 func (e *natsEnds) Close() { e.nc.Close() }
 
 func (e *natsEnds) Subscribe(subject string, fn func(data []byte) []byte) (func(), error) {
-	sub, err := e.nc.Subscribe(subject, func(m *nats.Msg) {
-		if b := fn(m.Data); b != nil && m.Reply != "" {
-			_ = m.Respond(b)
-		}
-	})
+	return e.subscribe(subject, func(m *nats.Msg) { respond(m, fn) })
+}
+
+func (e *natsEnds) SubscribeEach(subject string, fn func(data []byte) []byte) (func(), error) {
+	return e.subscribe(subject, func(m *nats.Msg) { go respond(m, fn) })
+}
+
+// respond answers m with what fn gives for it.
+func respond(m *nats.Msg, fn func(data []byte) []byte) {
+	if b := fn(m.Data); b != nil && m.Reply != "" {
+		_ = m.Respond(b)
+	}
+}
+
+func (e *natsEnds) subscribe(subject string, fn nats.MsgHandler) (func(), error) {
+	sub, err := e.nc.Subscribe(subject, fn)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,6 @@
 // Command se-hub is SE's core program (MOD1 D2, MOD1.9.1, MOD2): the hub, the configuration, the catalog and the resolver.
 // It names no module. It runs the machine's hub until a signal ends it or it stands idle. The parts of the modules run in
-// the module host, se modules, and in a program for each installed module.
+// the module host, se-modules, and in a program for each installed module.
 package main
 
 import (
@@ -34,6 +34,6 @@ func run(env map[string]string) int {
 	done, sig := make(chan struct{}), make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	return core.Serve(core.Program{SE: programs.SEBeside(self), Hub: self, Dir: statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir()),
+	return core.Serve(core.Program{Path: self, Dir: statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir()),
 		Env: env, Done: done, Errs: os.Stderr})
 }

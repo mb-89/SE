@@ -143,7 +143,7 @@ func owned(x sio.IO, name string) []string {
 	return out
 }
 
-// binaries are the programs in the installation: se (CR-13 #812), the hub se-hub (MOD2) and the hook client se-hook
+// binaries are the programs in the installation: se (CR-13 #812), the hub se-hub and the module host se-modules (MOD2), and the hook client se-hook
 // (AB1.2), side by side.
 // The release source gives them. It maps each path to the program's name; the file name is the system's (CI1.2).
 func binaries(x sio.IO) map[string]string {
@@ -155,7 +155,7 @@ func binaries(x sio.IO) map[string]string {
 }
 
 // programNames are the names of the installed programs.
-func programNames() []string { return []string{"se-hub", "se", "se-hook"} }
+func programNames() []string { return []string{"se-modules", "se-hub", "se", "se-hook"} }
 
 // Program gives the path in the installation of the program name: bin/<name>, with .exe on Windows (CI1.2).
 func Program(x sio.IO, name string) string {

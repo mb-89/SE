@@ -1,4 +1,4 @@
-// Package msg holds SE's message types: the 15 records of 6.3 that cross the hub (#types of contracts.cue). An
+// Package msg holds SE's message types: the 16 records of 6.3 that cross the hub (#types of contracts.cue). An
 // element depends on a record here, never on the element that writes it (MSG1 D1). The package holds records and
 // their codec only; it has no code of any producer.
 //
@@ -20,7 +20,7 @@ import (
 //go:embed contracts.cue
 var ContractsCUE string
 
-// Message is one of the 15 message types.
+// Message is one of the 16 message types.
 type Message interface{ message() }
 
 func (*Session) message()  {}
@@ -37,6 +37,7 @@ func (*Trace) message()    {}
 func (*Result) message()   {}
 func (*Package) message()  {}
 func (*Log) message()      {}
+func (*Run) message()      {}
 func (*Note) message()     {}
 
 // StampOf gives the stamp fields of m: its type, its version, and the hub's time and source (#Stamp).

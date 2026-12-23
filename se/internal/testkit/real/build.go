@@ -25,10 +25,11 @@ func JSON(s string) string {
 	return string(b)
 }
 
-// BuildSE builds the programs se and se-hub in the folder dir and gives the path of se. A test of the real SE takes both, as
-// the installation has them.
+// BuildSE builds the programs se, se-hub and se-modules in the folder dir and gives the path of se. A test of the real SE
+// takes the three, as the installation has them.
 func BuildSE(t testing.TB, dir string) string {
 	t.Helper()
 	Build(t, dir, "se-hub", "se/cmd/se-hub")
+	Build(t, dir, "se-modules", "se/cmd/se-modules")
 	return Build(t, dir, "se", "se/cmd/se")
 }

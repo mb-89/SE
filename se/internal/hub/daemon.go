@@ -192,7 +192,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	ph.starts.each(servicesPart(d.Version))
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
-	if _, err := (natsConn{nc: nc}).subscribeEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
+	if _, err := (natsConn{nc: nc}).SubscribeEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
 		reply := ph.register(ask)
 		if reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
@@ -290,6 +290,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
+	var waits time.Time                              // since when a new version waits for a command
 	pw := newProgramWatch(d.Runs, d.Program, d.Gone) // a new install replaces the program: this daemon stops (HUB1.10)
 	for {
 		select {
@@ -310,11 +311,18 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 				idled = true
 				return nil
 			}
-			if stop, err := pw.check(); stop {
-				return err
+			stop, err := pw.check()
+			if !stop && d.Modules.now() != modules {
+				stop, err = true, ErrReplaced
 			}
-			if d.Modules.now() != modules {
-				return ErrReplaced
+			if stop && err != nil && !fwd.rests() { // a command runs: the new version waits for its end, but not for ever
+				if waits.IsZero() {
+					waits = c.Now()
+				}
+				stop = c.Now().Sub(waits) > restWait
+			}
+			if stop {
+				return err
 			}
 		}
 		broken = slices.DeleteFunc(broken, stuck.recovered)
@@ -329,6 +337,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 }
+
+// restWait is how long a new version of SE waits for the commands that run. Then they end with the old one.
+const restWait = 30 * time.Minute
 
 // into gives the hub's own connection into account: it counts as no client (S14).
 func into(s *server.Server, a *auth, account string) (Conn, error) {

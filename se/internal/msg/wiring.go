@@ -74,6 +74,8 @@ type Name struct {
 	// Stuck is how much longer than Wait the responder of a request may take before it counts as stuck; 0: the hub's
 	// rule.
 	Stuck time.Duration
+	// Together says that the responder of a request answers several asks at the same time; else one after the other.
+	Together bool
 	// Group is the field that groups the members of a set, and Count the field whose values are counted: the hub
 	// keeps such a set as one entry per group and its counts. "" for any other value.
 	Group, Count string

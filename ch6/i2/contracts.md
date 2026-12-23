@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 11 warnings. 25 values, 50 requests, 15 types, 18 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 12 warnings. 25 values, 51 requests, 16 types, 18 instances, 17 outside things.
 
-Counts: 118 examples, 25 error cases, 734 generated tests (181 responder, 279 caller, 54 writer, 220 reader), and 138 checks that are always on.
+Counts: 119 examples, 26 error cases, 737 generated tests (184 responder, 279 caller, 54 writer, 220 reader), and 138 checks that are always on.
 
 ## Check
 
@@ -23,6 +23,7 @@ A known error stood there before this page read the contracts that SE runs. A ne
 - warning: the command "services" (hub/services) is in no story
 - warning: the command "snapshot" (pages/snapshot) is in no story
 - warning: the command "trust" (doc/trust) is in no story
+- warning: shell/run: no reader or caller
 - known error: benchmark/history example "the history": from "se benchmark history" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
 - known error: benchmark/history example "the last three runs": from "se benchmark history --head 3" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
 - known error: benchmark/history example "a filter": from "se benchmark history status: released and model: opus*" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
@@ -141,6 +142,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
 | `session/start` | request | request → session | agent | work | 1 | 0 |
 | `settings/effective` | value | settings | settings | agent, checks, help, hub, items, learn, pages, process, work | 1 | 0 |
+| `shell/run` | request | request → run | shell |  | 1 | 1 |
 | `steps/gates` | value | step | process | pages, work | 3 | 0 |
 | `steps/resolved` | value | step | process | agent, items, pages, work | 2 | 0 |
 | `trace/current` | value | trace | checks | pages, work | 2 | 0 |
@@ -439,7 +441,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 90 tests
+### shell (Command line): 93 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -584,6 +586,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `retro/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "/se:retro": the fake responder gives it; the caller does not fail
+- `shell/run`
+  - Answers example "a command that prints a line": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses error case "SE started again while the command ran": a refusal with Q5 that meets the case. Nothing is written
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `work/state`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "se status" (MSG1 `Expects`)

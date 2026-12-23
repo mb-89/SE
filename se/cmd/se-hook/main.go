@@ -31,8 +31,7 @@ func spawn(env []string) func() error {
 		if err != nil {
 			return err
 		}
-		hub, args := programs.HubOf(exe)
-		return programs.Process{}.Detached(hub, args, env)
+		return programs.Process{}.Detached(programs.HubOf(exe), nil, env)
 	}
 }
 

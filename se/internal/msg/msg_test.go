@@ -44,6 +44,7 @@ func samples() map[string]Message {
 			OutputHash: "h", Since: "s", Stream: "hub", Reviewer: "r", SyncPoints: []string{"x"}, GreenPoints: []string{"y"}},
 		"log":  &Log{At: at, Source: src, Session: "s1", Kind: "operation", Text: "ran", Step: "7.2", Tokens: intp(0)},
 		"note": &Note{At: at, Source: src, ID: "n1", Session: "s1", Step: "7.2", Path: "p", Text: "t", Disposition: "applied", Op: "keep"},
+		"run":  &Run{At: at, Source: src, Run: "r1", Out: "b3V0", Err: "ZXJy", Needs: "program", Program: "claude", Words: []string{"-p"}, Dir: "/w", Done: true, Exit: 1},
 	}
 }
 
@@ -123,8 +124,8 @@ func TestRoundTrip(t *testing.T) {
 func TestEveryTypeHasASample(t *testing.T) {
 	s := samples()
 	types := Types()
-	if len(types) != 15 {
-		t.Errorf("Types gives %d types, want 15: %v", len(types), types)
+	if len(types) != 16 {
+		t.Errorf("Types gives %d types, want 16: %v", len(types), types)
 	}
 	for _, name := range types {
 		m, ok := New(name)

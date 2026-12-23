@@ -1,0 +1,7 @@
+# shell/run, example "a command that prints a line": its last step. out is the line "1.2.3" with its end, as base64.
+type: run
+v: 1
+run: r-1
+out: MS4yLjMK
+done: true
+exit: 0

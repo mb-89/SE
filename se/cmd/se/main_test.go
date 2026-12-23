@@ -5,7 +5,6 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -14,48 +13,9 @@ import (
 	"time"
 
 	"se/internal/hub"
-	"se/internal/io/clock"
 	"se/internal/io/localdoor"
-	"se/internal/io/vcs"
-	"se/internal/msg/kit"
-	"se/internal/state"
+	"se/internal/resolve"
 )
-
-// Finding 4 of the wave 2 review (C13): se in a subfolder of a project, and a hook event from one, work on the
-// repository's top folder.
-func TestSubfolder(t *testing.T) {
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("real modules: set SE_REAL=1")
-	}
-	top := t.TempDir()
-	if out, err := exec.Command("git", "init", "-q", top).CombinedOutput(); err != nil {
-		t.Fatalf("%v %s", err, out)
-	}
-	sub := filepath.Join(top, "ch6", "designs")
-	if err := os.MkdirAll(sub, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte("{}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	other, marked := t.TempDir(), t.TempDir() // marked: se.yaml in no repository is foreign (C13 error 1)
-	if err := os.WriteFile(filepath.Join(marked, "se.yaml"), []byte("{}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	for dir, want := range map[string]string{top: "SE", sub: "SE", other: "foreign", marked: "foreign"} {
-		var opened []*vcs.Real
-		x := modules(other, nil, &opened, hub.NewStatic(clock.Real{}), nil, time.Time{}).At(dir)
-		defer closeAll(opened)
-		if m := state.Mode(x); m != want {
-			t.Errorf("%s: %s", dir, m)
-		}
-		if want == "SE" {
-			if p, err := x.Files.Rel(filepath.Join(top, "notes", "a.md")); err != nil || p != "notes/a.md" {
-				t.Errorf("%s: %q %v", dir, p, err)
-			}
-		}
-	}
-}
 
 // Finding 17 of the wave 2 review and finding 18 of the wave 3 review: no global mutable state. No package fills a
 // table in init, and no package has a variable at package level, exported or not, but a sentinel error, a compiled
@@ -127,41 +87,6 @@ func fixed(d *ast.GenDecl, v *ast.ValueSpec, i int) bool {
 	return false
 }
 
-func closeAll(gs []*vcs.Real) {
-	for _, g := range gs {
-		_ = g.Close()
-	}
-}
-
-// HUB1.3 S19: with SE_HUB_OFF=1, se starts and joins no hub, and every lazy hub of the process (one per folder of
-// At) routes on one static router.
-func TestHubOffStartsNoHub(t *testing.T) {
-	dir, run := t.TempDir(), t.TempDir()
-	var opened []*vcs.Real
-	x := modules(dir, map[string]string{hub.OffEnv: "1", hub.DirEnv: run}, &opened, hub.NewStatic(clock.Real{}), nil, time.Time{})
-	defer closeAll(opened)
-	defer x.Hub.Close()
-	y := x.At(dir)
-	defer y.Hub.Close()
-	work, err := x.Hub.Port("work")
-	if err != nil {
-		t.Fatalf("Port with the hub off: %v", err)
-	}
-	if err := work.Write("work/state", kit.Load(t, "state/se-status.yaml")...); err != nil {
-		t.Fatal(err)
-	}
-	agent, err := y.Hub.Port("agent")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if v, err := agent.Read("work/state"); err != nil || !v.Provided {
-		t.Errorf("a second lazy hub of the process: %+v %v; want the value", v, err)
-	}
-	if files, _ := os.ReadDir(run); len(files) != 0 {
-		t.Errorf("the hub's runtime folder has %d files with the hub off", len(files))
-	}
-}
-
 // Each hook of the agent has its own short time, however long a hub takes to start; a command waits for the hub.
 func TestAHookHasItsOwnTime(t *testing.T) {
 	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
@@ -178,5 +103,38 @@ func TestAHookHasItsOwnTime(t *testing.T) {
 		if end := hookEnd(strings.Fields(x.args), now); !end.Equal(x.end) {
 			t.Errorf("se %s waits until %v, want %v", x.args, end, x.end)
 		}
+	}
+}
+
+// Q17.d: the programs that a person, the harness and an editor start are ways into the hub and do nothing themselves. So none
+// of them can do an act of a module another way: they hold no code of a module, but the way itself.
+// serves: Q17
+func TestTheWaysIntoSEHoldNoModule(t *testing.T) {
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ways := []string{"se/cmd/se", "se/cmd/se-hook"}
+	out, err := exec.Command("go", append([]string{"list", "-deps"}, ways...)...).Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	free := append(ways, "se/internal/cli/route")
+	seen := 0
+	for _, p := range strings.Fields(string(out)) {
+		if slices.Contains(free, p) {
+			seen++
+			continue
+		}
+		for _, m := range ms {
+			for _, d := range m.Code {
+				if m.Element != hub.ModuleName && (p == "se/"+d || strings.HasPrefix(p, "se/"+d+"/")) && !strings.HasPrefix(p, "se/internal/io/") {
+					t.Errorf("se or se-hook depends on %s, code of the module %s: send its request", p, m.Element)
+				}
+			}
+		}
+	}
+	if seen != len(free) {
+		t.Errorf("%d of %v are in the list of go", seen, free)
 	}
 }

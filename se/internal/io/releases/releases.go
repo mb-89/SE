@@ -34,7 +34,7 @@ func (Real) Package(name string) (string, error) {
 	return "", fmt.Errorf("%s: %w", name, sio.ErrNotFound)
 }
 
-// Program reads the program name (se, se-hub, se-hook) next to the running program: RUNME and these are built side by side.
+// Program reads the program name (se, se-hub, se-modules, se-hook) next to the running program: RUNME and these are built side by side.
 func (Real) Program(name string) ([]byte, error) {
 	self, err := os.Executable()
 	if err != nil {

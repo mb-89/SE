@@ -89,6 +89,8 @@ const (
 	CliCommandUnknown known = "cli-006"
 	// CliDeclined: SE asked for a yes and did not get one, so nothing changed.
 	CliDeclined known = "cli-010"
+	// CliHostDown: The program that runs the commands of SE is not there. SE starts it with the hub, and again when it ends.
+	CliHostDown known = "cli-018"
 	// CliInputTwice: Two parts of the command want to read the same input, and it can be read only once.
 	CliInputTwice known = "cli-011"
 	// CliInputUnreadable: SE cannot read the text that you gave as a file or from another program.
@@ -97,6 +99,8 @@ const (
 	CliNotBuilt known = "cli-008"
 	// CliPlace: The command exists, but not in this place. Some commands work only in the shell, some only in the chat.
 	CliPlace known = "cli-007"
+	// CliRunGone: SE ended while your command ran, so the command ended too. SE does so when a new version takes its place, or after a fault.
+	CliRunGone known = "cli-017"
 	// CliTerminal: Only a person may do this, and SE can ask you for your yes only in a terminal.
 	CliTerminal known = "cli-009"
 	// CliUsage: SE does not understand the words after the command.
@@ -1150,6 +1154,8 @@ func Errors() []Entry {
 		{ID: AppReleasePlace, Name: "app.release.place", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseAgent, Name: "app.showcase.agent", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseFolder, Name: "app.showcase.folder", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: CliRunGone, Name: "cli.run.gone", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: CliHostDown, Name: "cli.host.down", Level: "critical", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: DocRefused, Name: "doc.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: DocTemplate, Name: "doc.template", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: DocTemplateConflict, Name: "doc.template.conflict", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

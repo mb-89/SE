@@ -268,8 +268,8 @@ func (c natsConn) Answer(e Endpoint, fn func([]byte) []byte) (func(), error) {
 	return stop, closed(err)
 }
 
-// subscribeEach is Subscribe with each message in a goroutine of its own: one that takes long holds no other.
-func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
+// SubscribeEach is Subscribe with each message in a goroutine of its own: one that takes long holds no other.
+func (c natsConn) SubscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
 	return c.subscribe(subject, fn, true)
 }
 

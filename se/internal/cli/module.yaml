@@ -107,6 +107,18 @@ errors:
     remedy: check that the temp folder of your machine has room, then run se showcase again
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: cli-018
+    name: cli.host.down
+    description: The program that runs the commands of SE is not there. SE starts it with the hub, and again when it ends.
+    remedy: run the command again in a moment; if it fails again, run RUNME setup repair
+    level: critical
+    fixed: the command stopped here, and nothing after it ran
+  - id: cli-017
+    name: cli.run.gone
+    description: SE ended while your command ran, so the command ended too. SE does so when a new version takes its place, or after a fault.
+    remedy: look what the command did, then run it again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -148,6 +160,7 @@ ports:
   id: {port: call request answer, name: ids/take}
   check: {port: call request item, name: checks/run}
   guard: {port: call action verdict, name: guard/check}
+  run: {port: answer request run, name: shell/run}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:

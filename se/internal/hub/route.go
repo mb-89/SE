@@ -731,14 +731,14 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 		return nil, refused(errid.HubResponderTwice, p.instance+" answers "+name+" twice", "one responder per request",
 			"stop the first responder before a second one answers")
 	}
-	var one sync.Mutex // the asks of this process come one after the other, as those of the hub do
+	var one sync.Mutex // the asks of this process come one after the other, as those of the hub do, but for a request that takes several together
 	answer := func(outside bool) func([]byte) []byte {
 		return func(data []byte) []byte {
 			if !b.begin(outside) {
 				return leavesReply()
 			}
 			defer b.end()
-			if !outside {
+			if !outside && !n.Together {
 				one.Lock()
 				defer one.Unlock()
 			}
@@ -746,7 +746,7 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 		}
 	}
 	forget := func() { b.mu.Lock(); delete(b.answering, name); b.mu.Unlock() }
-	e := Endpoint{Service: p.instance, Name: name, Subject: subject, Stats: func() any { return b.servedOf(name) }}
+	e := Endpoint{Service: p.instance, Name: name, Subject: subject, Each: n.Together, Stats: func() any { return b.servedOf(name) }}
 	stop, err := b.conn.Answer(e, answer(true))
 	if err != nil {
 		forget()
@@ -983,6 +983,15 @@ func (l *Lazy) ChildEnv() map[string]string {
 // another folder then still uses the subjects of its workspace.
 const WorkspaceEnv = sio.HubWorkspaceEnv
 
+// inSubject refuses a workspace of WorkspaceEnv that is no subject part.
+func inSubject(workspace string) error {
+	if _, err := Subject(workspace, "a/b"); err != nil {
+		return refused(errid.HubWorkspaceInvalid, "the workspace in "+WorkspaceEnv+" is not a workspace: "+err.Error(),
+			"se gives its programs the workspace name and its token", "start this program from se")
+	}
+	return nil
+}
+
 // OpenSE gives the bus of an se process in the project whose top folder is top. With the hub off (Off), it gives a
 // bus on the static router of o.Static and uses no machine (m may be nil). A program that se started joins with the
 // inherited token and workspace (env); any other se process starts or joins the hub for the workspace of top. It
@@ -996,9 +1005,8 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		ws = Workspace(top)
 	}
 	b, err := prepare(clock, ws, c, o)
-	if bad := (badWorkspace{}); errors.As(err, &bad) {
-		return nil, refused(errid.HubWorkspaceInvalid, "the workspace in "+WorkspaceEnv+" is not a workspace: "+bad.Error(),
-			"se gives its programs the workspace name and its token", "start this program from se")
+	if errors.As(err, new(badWorkspace)) {
+		return nil, inSubject(ws)
 	}
 	if err != nil {
 		return nil, err

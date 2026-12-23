@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -78,6 +79,17 @@ func within(limit time.Duration, c *exec.Cmd) (done func() (late bool)) {
 func Bound() []string {
 	return []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
 		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX", "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE", "GIT_CONFIG_PARAMETERS"}
+}
+
+// EnvOf gives env as Real.Env takes it: git works as in the shell with that environment. SE sets the language itself.
+func EnvOf(env map[string]string) []string {
+	var out []string
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		if k != "LANGUAGE" {
+			out = append(out, k+"="+env[k])
+		}
+	}
+	return out
 }
 
 // The folders of this door in the temp folder: a copy of the index, and a commit of a remote.

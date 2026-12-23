@@ -588,9 +588,9 @@ func (s *Supervisor) Faults(name, version string) int {
 // so a slow one does not hold those behind it.
 func subscribeEach(c Conn, subject string, fn func([]byte) []byte) (func(), error) {
 	if e, ok := c.(interface {
-		subscribeEach(string, func([]byte) []byte) (func(), error)
+		SubscribeEach(string, func([]byte) []byte) (func(), error)
 	}); ok {
-		return e.subscribeEach(subject, fn)
+		return e.SubscribeEach(subject, fn)
 	}
 	return c.Subscribe(subject, fn)
 }

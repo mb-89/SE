@@ -32,7 +32,7 @@ func TestRealAHookPassesTheSentinelWithTheCoreAsHub(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	core := programs.HubBeside(real.BuildSE(t, bin))
+	core := programs.HubOf(real.BuildSE(t, bin))
 	if err := os.WriteFile(filepath.Join(proj, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

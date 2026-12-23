@@ -117,7 +117,7 @@ func TestRealGuardDoesNotWaitForTheKeptMemory(t *testing.T) {
 	kept := ""
 	r.until("SE keeps what it read", 30*time.Second, func() bool {
 		_ = filepath.WalkDir(filepath.Dir(r.proj), func(p string, d fs.DirEntry, err error) error {
-			if err == nil && d.Name() == memoryFile {
+			if err == nil && d.Name() == "files.gob" {
 				kept = p
 			}
 			return nil

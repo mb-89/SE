@@ -45,6 +45,9 @@ type Host struct {
 	// Last runs start once every part of the process has started, and its stop before the stop of any part: a door that
 	// takes calls from outside, for the others answer them. nil in the daemon, whose parts take none (MOD1.12).
 	Last func(start func() (stop func(), err error))
+	// Rest gives the module host a question that it asks before a new version takes its place: may the part end now? A part
+	// that says yes takes no new work for a moment. nil in the daemon.
+	Rest func(may func() bool)
 	// Env is the environment of the part's process (MOD1.9.2).
 	Env map[string]string
 	// Memory is what the process remembers of the files of the projects; nil: nothing.
@@ -79,6 +82,8 @@ const (
 	// StopSubject asks the module host to stop its parts, and is answered once they have: the hub is about to end, and what
 	// a part took from outside gets its answer first (MOD1.12).
 	StopSubject = "host.stop"
+	// RestSubject asks whether the parts may end now for a new version (Host.Rest): "yes" or "no".
+	RestSubject = "host.rest"
 )
 
 // The operations on a workspace's bus: host.<op>.<workspace>.
@@ -163,12 +168,14 @@ type OpReply struct {
 
 // Opened names a workspace: its top folder and its name. Run counts the starts of its parts: a higher one starts them
 // again, as the folder or the values of the workspace are new. Waits are the waits that the contracts declare for the
-// requests of the workspace, by name; a request that declares none is not in it.
+// requests of the workspace, by name; a request that declares none is not in it. Together are the requests whose responder
+// answers several asks at the same time.
 type Opened struct {
 	Top       string                   `json:"top"`
 	Workspace string                   `json:"workspace"`
 	Run       int                      `json:"run,omitempty"`
 	Waits     map[string]time.Duration `json:"waits,omitempty"`
+	Together  []string                 `json:"together,omitempty"`
 }
 
 // Session is the message on SessionSubject.
@@ -182,6 +189,11 @@ type Link interface {
 	Publish(subject string, data []byte) error
 	Subscribe(subject string, fn func(data []byte) []byte) (stop func(), err error)
 	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
+}
+
+// eachLink is a Link that can also run each message in a goroutine of its own.
+type eachLink interface {
+	SubscribeEach(subject string, fn func(data []byte) []byte) (stop func(), err error)
 }
 
 // EncodeAll writes ms as raw JSON messages.
@@ -483,8 +495,11 @@ func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message,
 // for undo and ends the subscription.
 func (p remotePort) serve(name, op, undo string, subject func(id string) string,
 	handle func([]byte) []byte) (func(), error) {
-	id := p.r.newID()
-	stopSub, err := p.r.l.Subscribe(subject(id), handle)
+	id, subscribe := p.r.newID(), p.r.l.Subscribe
+	if e, ok := p.r.l.(eachLink); ok && op == OpAnswer && slices.Contains(p.ws.Together, name) {
+		subscribe = e.SubscribeEach
+	}
+	stopSub, err := subscribe(subject(id), handle)
 	if err != nil {
 		return nil, err
 	}
@@ -537,6 +552,8 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 		h := Remote(l, s.Env)
 		var last []func() (func(), error)
 		h.Last = func(start func() (func(), error)) { last = append(last, start) }
+		var mays []func() bool
+		h.Rest = func(may func() bool) { mays = append(mays, may) }
 		var stops []func()
 		stopAll := sync.OnceFunc(func() {
 			for _, stop := range slices.Backward(stops) {
@@ -558,6 +575,16 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 			if err := add(start()); err != nil {
 				return nil, err
 			}
+		}
+		if _, err := l.Subscribe(RestSubject, func([]byte) []byte {
+			for _, may := range mays {
+				if !may() {
+					return []byte("no")
+				}
+			}
+			return []byte("yes")
+		}); err != nil {
+			return stopAll, err
 		}
 		if _, err := l.Subscribe(StopSubject, func([]byte) []byte { stopAll(); return []byte("{}") }); err != nil {
 			return stopAll, err

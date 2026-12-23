@@ -20,8 +20,7 @@ func isLSP(args []string) bool {
 func serveLSP(env map[string]string) int {
 	start := self()
 	err := localdoor.ForwardLSP(localdoor.RealLSPWorld(env, func() error {
-		exe, args := programs.HubOf(start)
-		return programs.Process{}.Detached(exe, args, os.Environ())
+		return programs.Process{}.Detached(programs.HubOf(start), nil, os.Environ())
 	}), os.Stdin, os.Stdout)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "the language server of SE ends:", err)

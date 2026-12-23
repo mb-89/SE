@@ -18,7 +18,7 @@ const Contracts = "se/internal/msg/contracts.cue"
 
 // typeNames are the names of the message types, sorted. A function, not a table: SE keeps no package state.
 func typeNames() []string {
-	return []string{"action", "answer", "finding", "item", "log", "note", "package", "request", "result", "session",
+	return []string{"action", "answer", "finding", "item", "log", "note", "package", "request", "result", "run", "session",
 		"settings", "state", "step", "trace", "verdict"}
 }
 
@@ -55,6 +55,8 @@ func newEmpty(name string) Message {
 		return &Log{}
 	case "note":
 		return &Note{}
+	case "run":
+		return &Run{}
 	}
 	return nil
 }

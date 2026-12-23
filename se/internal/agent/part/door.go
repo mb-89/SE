@@ -156,21 +156,9 @@ func untilYes(ask func() bool) func() bool {
 	}
 }
 
-// envOS is the operating system with the environment env, the one SE was given.
-type envOS struct {
-	osdoor.Real
-	env map[string]string
-}
-
-// Env gives the variable of env.
-func (o envOS) Env(name string) (string, bool, error) {
-	v, ok := o.env[name]
-	return v, ok, nil
-}
-
 // stateNotes opens the state folder of the project at top for the agent's note (AB6 T5); nil when it cannot.
 func stateNotes(env map[string]string, top string) typed.Notes {
-	root, err := statedir.Root(envOS{env: env}, hub.Workspace(top))
+	root, err := statedir.Root(osdoor.With{Vars: env}, hub.Workspace(top))
 	if err != nil {
 		return nil
 	}
