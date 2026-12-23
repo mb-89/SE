@@ -37,6 +37,8 @@ type Left struct {
 	// Open are the top folders of the open workspaces. The next daemon opens them, so that their writers write their
 	// values again: with no hook and no command nobody else would.
 	Open []string `json:"open"`
+	// Build is the build of the daemon that left this. Its values are of its rules: another build makes its own.
+	Build Build `json:"build"`
 }
 
 // The variables of a hub that starts again by itself.
@@ -172,8 +174,12 @@ func leave(wss []string, open func(ws string) (Conn, error), stand Left) Left {
 	return k
 }
 
-// take writes the values that the last daemon left into the buckets of this one that nobody has opened yet.
-func (k Left) take(open func(ws string) (Conn, error)) {
+// take writes the values that the last daemon left into the buckets of this one, of the build mine, that nobody has opened
+// yet. After a daemon of another build it starts at the defaults, as after a crash.
+func (k Left) take(mine Build, open func(ws string) (Conn, error)) {
+	if !k.Build.same(mine) {
+		return
+	}
 	for ws, es := range k.Values {
 		c, err := open(ws)
 		if err != nil {

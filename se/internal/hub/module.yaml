@@ -481,6 +481,12 @@ errors:
     remedy: open the port of a module that the module host runs, or give the module a part of its own
     level: error
     fixed: the part that answers cannot go on
+  - id: hub-081
+    name: hub.build.other
+    description: The hub of this machine is of another build of SE than this program. Its answer can be wrong for this program, so it gives none.
+    remedy: run the command again; if it is refused again, run RUNME setup install
+    level: error
+    fixed: the part that answers cannot go on
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"

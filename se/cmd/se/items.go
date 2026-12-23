@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -94,7 +95,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	}
 	fs, local := files.Patient(disk(mem, env, top)), resolve.BuiltinTable().Local
 	owned, stopSteps := followSteps(p)
-	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
+	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top, Build: cmp.Or(ownID(), mine().Stamp)}, Clock: clock.Real{},
 		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },
 		// The record of a se push tells the parts that wait for its end.
 		Local: func(p string) bool { return p != state.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}

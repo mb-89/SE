@@ -11,16 +11,17 @@ import (
 	sio "se/internal/io"
 )
 
-// Follow keeps the MCP server of an open session the one of the installed SE. The harness starts `se mcp` once and keeps
-// it as long as the session. So when an update puts another program in its place, this process starts that one behind the
-// same pipe, hands the client's messages to it, and tells the client that the tools changed. Until then it serves itself.
+// Follow keeps the MCP server of an open session of the build that the hub is of. The harness starts `se mcp` once and keeps
+// it as long as the session. So when another build takes over, this process starts its program behind the same pipe, hands
+// the client's messages to it, and tells the client that the tools changed. Until then it serves itself. It looks before
+// each call of a tool, for a hub answers its own build only, and else now and then.
 type Follow struct {
-	Stamp func() string // of the installed program; "" while it is away
-	Runs  string        // the stamp of the build that this process runs
-	Every time.Duration // how often it looks
+	Now   func() (stamp, program string) // the program that must serve now, and its stamp; "" while it is away
+	Runs  string                         // the stamp of the build that this process runs
+	Every time.Duration                  // how often it looks
 	Clock sio.Clock
-	// Start runs the installed program as a server on in and out, until in ends.
-	Start func(in io.Reader, out io.Writer) error
+	// Start runs the program as a server on in and out, until in ends.
+	Start func(program string, in io.Reader, out io.Writer) error
 }
 
 // ready is how long a new server may take for its first answer.
@@ -92,12 +93,38 @@ func (f Follow) Serve(in io.Reader, out io.Writer, own func(in io.Reader, out io
 	now := start(own, false)
 	runs := f.Runs
 	var hello [][]byte // the client's initialize and its notification that it is ready: a new server gets them again
+	follow := func() {
+		s, program := f.Now()
+		if s == "" || s == runs || len(hello) == 0 {
+			return
+		}
+		runs = s // a program that does not start is tried once: the next install has another stamp
+		next := start(func(in io.Reader, out io.Writer) error { return f.Start(program, in, out) }, true)
+		go func() { _, _ = next.in.Write(append(bytes.Clone(hello[0]), '\n')) }()
+		select {
+		case <-next.first:
+		case <-next.ended:
+			return
+		case <-f.Clock.After(ready):
+			_ = next.in.Close()
+			return
+		}
+		for _, line := range hello[1:] {
+			_, _ = next.in.Write(append(bytes.Clone(line), '\n'))
+		}
+		_ = now.in.Close() // it ends its last answer, which still goes to the client
+		now = next
+		say([]byte(`{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}`))
+	}
 	look := f.Clock.After(f.Every)
 	for {
 		select {
 		case line := <-lines:
-			if m := method(line); m == "initialize" || m == "notifications/initialized" {
+			switch method(line) {
+			case "initialize", "notifications/initialized":
 				hello = append(hello, line)
+			case "tools/call":
+				follow()
 			}
 			if _, err := now.in.Write(append(line, '\n')); err != nil {
 				return <-now.ended
@@ -110,27 +137,7 @@ func (f Follow) Serve(in io.Reader, out io.Writer, own func(in io.Reader, out io
 			return err
 		case <-look:
 			look = f.Clock.After(f.Every)
-			s := f.Stamp()
-			if s == "" || s == runs || len(hello) == 0 {
-				continue
-			}
-			runs = s // a program that does not start is tried once: the next install has another stamp
-			next := start(f.Start, true)
-			go func() { _, _ = next.in.Write(append(bytes.Clone(hello[0]), '\n')) }()
-			select {
-			case <-next.first:
-			case <-next.ended:
-				continue
-			case <-f.Clock.After(ready):
-				_ = next.in.Close()
-				continue
-			}
-			for _, line := range hello[1:] {
-				_, _ = next.in.Write(append(bytes.Clone(line), '\n'))
-			}
-			_ = now.in.Close() // it ends its last answer, which still goes to the client
-			now = next
-			say([]byte(`{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}`))
+			follow()
 		}
 	}
 }

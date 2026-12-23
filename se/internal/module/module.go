@@ -29,6 +29,7 @@ const (
 	TokenEnv   = "SE_MODULE_TOKEN"   // the token of its account
 	URLEnv     = "SE_MODULE_URL"     // where the hub listens
 	LocksEnv   = "SE_MODULE_LOCKS"   // the folder of the version locks
+	BuildEnv   = "SE_MODULE_BUILD"   // the stamp of the hub's build (hub.Build)
 )
 
 // Hello is the message on HelloSubject: the module says which protocol, module, version and names it serves.

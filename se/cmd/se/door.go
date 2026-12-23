@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -31,7 +32,7 @@ import (
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
 // hands it to hub.Serve; the hub names neither (DEC-U88).
-func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar.Above) hub.Part {
+func localDoor(env map[string]string, socket *localdoor.Socket, makes func(hub.Build) bool, above *statusbar.Above) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		var mu sync.Mutex
 		// the band's notes, also when a hook writes the feed (AB5.7)
@@ -112,6 +113,10 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			return p, true
 		}}
 		return localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
+			func(build string) bool {
+				var b hub.Build
+				return json.Unmarshal([]byte(build), &b) == nil && makes(b)
+			},
 			func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 	}
 }

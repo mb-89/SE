@@ -45,8 +45,14 @@ type Doors struct {
 	// which on Windows leaves none for a moment. nil: it was removed.
 	Gone func() bool
 	// Runs is the stamp of the build that this process runs (programs.Process.Stamp): the file can be a newer one from the
-	// first moment on.
-	Runs string
+	// first moment on. Path is where its file was at the start. "": the process stands for no build (Meets).
+	Runs, Path string
+	// ID gives the ID of the build b (programs.BuildID); "" when b's file is another one now. nil: nobody knows it.
+	ID func(b Build) string
+	// StampOf gives the stamp of the program file at path.
+	StampOf func(path string) string
+	// Place takes the newer build that asks for the place of this hub, also from a part (Makes). nil: the hub has its own.
+	Place chan Build
 	// Folder gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
 	// becomes or stops being an SE project; "" when it is gone. nil: the daemon does not follow the folders.
 	Folder func(top string) string

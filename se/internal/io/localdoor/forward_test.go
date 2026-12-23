@@ -126,6 +126,15 @@ func TestStartWaitsForTheHub(t *testing.T) {
 	}
 }
 
+// HUB1.10: a hub that makes place for the build of this start brings the next one itself: the start waits and starts none.
+func TestAStartWaitsForTheHubOfItsBuild(t *testing.T) {
+	r := &rig{config: Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes(), err: errBusy,
+		answer: []byte(`{"systemMessage":"SE"}`), upAt: time.Second}
+	if out := r.run("claude", startEv, nil); out != `{"systemMessage":"SE"}`+"\n" || r.spawned != 0 {
+		t.Errorf("stdout %q, %d hub starts; want the answer of the next hub and no start", out, r.spawned)
+	}
+}
+
 // A hub that hangs still takes the connection, and another one could not start beside it: the start says so after a short
 // ask, and not after the time that a slow answer may take. An answer that does not come is not asked for again.
 func TestAHubThatHangsCostsTheStartAMoment(t *testing.T) {

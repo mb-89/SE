@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -46,6 +47,16 @@ func direct(in []byte) string {
 	return out.String()
 }
 
+// build gives the build of the se program beside se-hook, as hub.Build in JSON.
+func build() string {
+	exe, err := beside("se")
+	if err != nil {
+		return ""
+	}
+	b, _ := json.Marshal(map[string]string{"program": exe, "stamp": programs.StampOf(exe)})
+	return string(b)
+}
+
 // shell puts the folder of se on the PATH of the agent's shell.
 func shell(env map[string]string) func() error {
 	return func() error {
@@ -71,5 +82,7 @@ func main() {
 			env[k] = v
 		}
 	}
-	os.Stdout.WriteString(localdoor.Forward(localdoor.RealWorld(dialect, env, spawn(os.Environ()), direct, shell(env)), in))
+	w := localdoor.RealWorld(dialect, env, spawn(os.Environ()), direct, shell(env))
+	w.Build = build
+	os.Stdout.WriteString(localdoor.Forward(w, in))
 }

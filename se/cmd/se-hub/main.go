@@ -52,7 +52,9 @@ func cutEnv(kv string) (string, string, bool) {
 
 // run serves the hub with no module part and gives the exit code.
 func run(env map[string]string) int {
-	runs := programs.Process{}.Stamp() // first: a new install can take the file at any time
+	start := self()
+	se := hostProgram(start) // the build of an SE is the one of its se
+	runs := programs.StampOf(se)
 	for _, k := range hub.ClientEnv() {
 		osdoor.Real{}.Forget(k)
 	}
@@ -69,15 +71,19 @@ func run(env map[string]string) int {
 		idle = d
 	}
 	dir := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
-	start := self()
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
-		Runs: runs, Program: func() string { return programs.StampOf(start) },
-		Gone: func() bool { return files.Gone(start) }, Env: env,
-		ModuleHost: append([]string{hostProgram(start), "modules"}, resolve.BuiltinTable().Parts...)}
+		Runs: runs, Path: se, StampOf: programs.StampOf, ID: func(b hub.Build) string { return programs.BuildID(b.Program, b.Stamp) },
+		Program: func() string { return programs.StampOf(se) }, Gone: func() bool { return files.Gone(se) }, Env: env,
+		ModuleHost: append([]string{se, "modules"}, resolve.BuiltinTable().Parts...)}
 	err := hub.Serve(dir, idle, done, doors, record)
 	if hub.HandsOver(err) { // the next hub takes over (HUB1.10)
-		if err := (programs.Process{}).Detached(start, nil, os.Environ()); err != nil {
+		var args []string
+		next := hub.Next(err, start)
+		if next != start { // the se of a newer build
+			args = []string{"hub"}
+		}
+		if err := (programs.Process{}).Detached(next, args, os.Environ()); err != nil {
 			fmt.Fprintln(os.Stderr, notStarted(err))
 			return 1
 		}

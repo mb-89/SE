@@ -28,7 +28,9 @@ type Fake struct {
 	locks   map[string]bool // the OS locks of the machine (osdoor.TryLock): the hub lock
 	refused []error         // the daemons that stopped at the hub lock
 	sup     *Supervisor
-	files   *memDisk // the file storage of the machine's disk: streams and buckets that outlive a hub (LOG1.4 L6)
+	// Doors hold the build of the programs on this machine (Runs, Path, ID).
+	Doors Doors
+	files *memDisk // the file storage of the machine's disk: streams and buckets that outlive a hub (LOG1.4 L6)
 }
 
 // tryLock is the machine's TryLock: a lock is held until its unlock.
@@ -149,12 +151,29 @@ func (f *Fake) Spawn() error {
 			return nil
 		}, sup)
 	}}}
+	doors := f.Doors // of the build that this hub is of
+	place := make(chan Build, 1)
+	h.subs[adminAccount+" "+placeSubject] = []*sub{{fn: func(ask []byte) []byte {
+		b := doors.makesPlace(ask, place)
+		if len(place) > 0 { // the real one hands over; here the asker starts the next one
+			f.mu.Lock()
+			f.standing = nil
+			f.mu.Unlock()
+			h.end()
+		}
+		return b
+	}}}
 	f.hubs = append(f.hubs, h)
 	if !f.Silent {
-		f.standing = &Standing{URL: h.url, Pid: 1000 + f.spawns, Admin: h.accounts.admin}
+		f.standing = &Standing{URL: h.url, Pid: 1000 + f.spawns, Admin: h.accounts.admin, Build: f.Doors.Mine()}
 	}
 	return nil
 }
+
+// Mine and Meets are the ones of the doors.
+func (f *Fake) Mine() Build { return f.Doors.Mine() }
+
+func (f *Fake) Meets(o Build) Meeting { return f.Doors.Meets(o) }
 
 func (f *Fake) Dial(url, token string) (Conn, error) {
 	f.mu.Lock()

@@ -64,6 +64,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer unlock()
+	mine := d.known(d.Mine())
 	b, _ := files.Read(bookFile)
 	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), imported: map[string]bool{}}
 	// JetStream keeps the values in memory and the records (the log, the local notes) on disk (HUB1.5, LOG1.4 L5). The
@@ -115,6 +116,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
 			*d.Left = leave(a.filled(), values, stand)
+			d.Left.Build = mine
 		}
 	}()
 	a.mu.Lock()
@@ -128,7 +130,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	known := false      // known: something tells which sessions are open
 	var reopen []string // what the hub before this one had open
 	if d.Left != nil {
-		d.Left.take(values)
+		d.Left.take(mine, values)
 		known = d.Left.Handed || d.Left.Sessions != nil
 		ph.sessions.take(d.Left.Sessions)
 		reopen = d.Left.Open
@@ -141,7 +143,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	var fwd atomic.Pointer[forward] // the parts of the module host
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
-		URL: s.ClientURL(), Locks: dir, Read: d.read,
+		URL: s.ClientURL(), Locks: dir, Read: d.read, Runs: d.Runs,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
 		Gone: func(name string) {
 			if f := fwd.Load(); f != nil && name == module.HostName {
@@ -187,6 +189,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
 	if _, err := (natsConn{nc: nc}).answerEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
+		if other := d.foreign(ask); other != nil {
+			return other
+		}
 		reply := ph.register(ask)
 		if reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
@@ -203,7 +208,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if json.Unmarshal(b, &k) != nil {
 			return nil
 		}
-		k.take(values)
+		k.take(mine, values)
 		ph.sessions.take(k.Sessions)
 		if k.Why != "" {
 			again(k.Why, k.Sessions != nil)
@@ -213,10 +218,17 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}); err != nil {
 		return err
 	}
+	place := d.Place
+	if place == nil {
+		place = make(chan Build, 1)
+	}
+	if _, err := (natsConn{nc: nc}).Subscribe(placeSubject, func(ask []byte) []byte { return d.makesPlace(ask, place) }); err != nil {
+		return err
+	}
 	if err := nc.Flush(); err != nil {
 		return err
 	}
-	me := Standing{URL: s.ClientURL(), Pid: d.Process.Pid(), Admin: a.admin}
+	me := Standing{URL: s.ClientURL(), Pid: d.Process.Pid(), Admin: a.admin, Build: mine}
 	defer func() { // remove the standing file only while it is still this hub's
 		if st, err := m.Standing(); err == nil && st == me {
 			_ = files.Remove(standingFile, owner)
@@ -281,6 +293,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		select {
 		case <-done:
 			return nil
+		case b := <-place:
+			return placed{b}
 		case s := <-ph.again:
 			broken = append(broken, s)
 		case <-c.After(tick):

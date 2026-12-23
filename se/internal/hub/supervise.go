@@ -97,6 +97,7 @@ type SuperviseConfig struct {
 	Record Record
 	URL    string // where the hub listens, for the module programs
 	Locks  string // the folder of the module version locks
+	Runs   string // the stamp of the hub's build, which the module host compares with its own
 	// Gone is called when a process of a module ended by itself, before the next one starts: what it served on the
 	// hub ends with it. nil: nothing to end.
 	Gone func(name string)
@@ -215,7 +216,7 @@ func (s *Supervisor) start(m *mod) {
 	r := &run{started: s.c.Clock.Now(), ready: make(chan struct{}), gone: make(chan struct{})}
 	m.run, m.retry = r, false
 	env := map[string]string{module.NameEnv: m.comp.Name, module.VersionEnv: m.comp.Version,
-		module.TokenEnv: m.token, module.URLEnv: s.c.URL, module.LocksEnv: s.c.Locks}
+		module.TokenEnv: m.token, module.URLEnv: s.c.URL, module.LocksEnv: s.c.Locks, module.BuildEnv: s.c.Runs}
 	p, err := s.c.Procs.Start(m.comp.Program, m.comp.Args, env, func(code int, text string) { s.exited(m, r, code, text) })
 	if err != nil {
 		m.run = nil

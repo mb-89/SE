@@ -44,6 +44,36 @@ func TestStampIsOfTheBuildThatRuns(t *testing.T) {
 	}
 }
 
+// HUB1.10: a program and its copy have one build ID, the one that go tool buildid says. A file that is another one than the
+// stamp says has none, and so has a file that is no program.
+func TestBuildID(t *testing.T) {
+	said, err := exec.Command("go", "tool", "buildid", os.Args[0]).Output()
+	if err != nil {
+		t.Skipf("go tool buildid: %v", err)
+	}
+	want := strings.TrimSpace(string(said))
+	b, err := os.ReadFile(os.Args[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	copied, text := filepath.Join(dir, "copy"), filepath.Join(dir, "text")
+	if err := errors.Join(os.WriteFile(copied, b, 0o700), os.WriteFile(text, []byte("no program"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct{ what, got, want string }{
+		{"this program", Process{}.BuildID(Process{}.Stamp()), want},
+		{"a copy", BuildID(copied, StampOf(copied)), want},
+		{"a file that changed", BuildID(copied, "1 1"), ""},
+		{"no program", BuildID(text, StampOf(text)), ""},
+		{"no file", BuildID(filepath.Join(dir, "none"), ""), ""},
+	} {
+		if x.got != x.want || want == "" {
+			t.Errorf("%s: %q; want %q", x.what, x.got, x.want)
+		}
+	}
+}
+
 // A daemon outlives the folder of the shell that started it: it runs in the temp folder.
 func TestDetachedLeavesTheCallersFolder(t *testing.T) {
 	if _, err := os.Stat("/bin/sh"); err != nil {

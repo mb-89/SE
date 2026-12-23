@@ -163,6 +163,8 @@ const (
 	HubAgain known = "hub-004"
 	// HubAskInvalid: A request to the hub lacks a field that it needs.
 	HubAskInvalid known = "hub-018"
+	// HubBuildOther: The hub of this machine is of another build of SE than this program. Its answer can be wrong for this program, so it gives none.
+	HubBuildOther known = "hub-081"
 	// HubClaimUnanswered: The hub did not count the users of a resource.
 	HubClaimUnanswered known = "hub-020"
 	// HubClaimUnknown: The hub cannot tell which workspace uses the resource.
@@ -1168,6 +1170,7 @@ func Errors() []Entry {
 		{ID: MsgRuleAbsent, Name: "msg.rule.absent", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubBuildOther, Name: "hub.build.other", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

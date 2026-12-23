@@ -25,6 +25,7 @@ func (r *faultRig) values() map[string]bool {
 	}
 	m := r.hub
 	m.Doors.Process, m.Doors.Lock, m.Exe = programs.Process{}, osdoor.Real{}.TryLock, "/no/such/program"
+	m.Runs = programs.StampOf(r.se)
 	b, err := hub.Open(m, clock.Real{}, hub.Workspace(r.proj), c, hub.Options{Wait: time.Second})
 	if err != nil {
 		return nil // no hub now

@@ -81,6 +81,7 @@ type Options struct {
 	Store   Store       // the saved index
 	Root    string      // the repository's path, kept in the saved index
 	Session string      // the session of the asks; "" gives "se"
+	Build   string      // the build of this SE: a saved index of another one is built again, as its rules may be others
 }
 
 // Stats tell what a start did.
@@ -95,6 +96,7 @@ type Stats struct {
 // saved is the index on disk.
 type saved struct {
 	Version int      `json:"version"`
+	Build   string   `json:"build,omitempty"`
 	Root    string   `json:"root"`
 	Base    string   `json:"base"`    // the commit the files were read at
 	Working []string `json:"working"` // the paths read from the working tree
@@ -209,6 +211,8 @@ func (c *client) load() (*Index, Stats, error) {
 	switch {
 	case sv.Version != Version:
 		return rebuild(fmt.Sprintf("the saved index has format %d, not %d", sv.Version, Version))
+	case sv.Build != c.o.Build:
+		return rebuild("the saved index is of another build of SE")
 	case sv.Root != c.o.Root:
 		return rebuild("the saved index is of " + sv.Root + ", not " + c.o.Root)
 	case sv.Base == "":
@@ -312,7 +316,7 @@ func (c *client) fromTree(x *Index, p string) error {
 }
 
 func (c *client) save(x *Index) error {
-	sv := saved{Version: Version, Root: c.o.Root, Base: x.base, Working: slices.Sorted(maps.Keys(x.working)),
+	sv := saved{Version: Version, Build: c.o.Build, Root: c.o.Root, Base: x.base, Working: slices.Sorted(maps.Keys(x.working)),
 		Names: slices.Sorted(maps.Keys(x.others)), Entries: x.All()}
 	data, err := json.Marshal(sv)
 	if err != nil {

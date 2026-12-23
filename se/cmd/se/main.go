@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -48,14 +50,21 @@ func main() {
 		dir = "."
 	}
 	env := environ()
+	mine()                                        // first: a new install can take the file at any time
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(serveHub(env))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
-		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self())))
+		os.Exit(module.MainHost(hostParts(), os.Args[2:], mine().Stamp, reviveHub(mine().Program)))
 	}
-	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
-		go guardHub(env)
+	serves := len(os.Args) == 2 && os.Args[1] == "mcp" // it stays as long as the session
+	var guard *hub.Guard
+	if !hub.Off(env) {
+		if serves {
+			guard = guardHub(env)
+		} else if code, done := instead(env); done {
+			os.Exit(code)
+		}
 	}
 	mem := files.NewMemory()
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
@@ -65,8 +74,8 @@ func main() {
 		code = app.Run(os.Args[1:], in, out, os.Stderr, x)
 		return nil
 	}
-	if len(os.Args) == 2 && os.Args[1] == "mcp" {
-		if err := follow().Serve(os.Stdin, os.Stdout, run); err != nil && code == 0 {
+	if serves {
+		if err := follow(guard).Serve(os.Stdin, os.Stdout, run); err != nil && code == 0 {
 			fmt.Fprintln(os.Stderr, cli.RefusedLine(err))
 			code = 1
 		}
@@ -80,13 +89,54 @@ func main() {
 	os.Exit(code)
 }
 
-// follow keeps the MCP server of an open session the one of the installed SE (mcp.Follow).
-func follow() mcp.Follow {
-	start := self()
-	door := programs.Real{Tools: filepath.Dir(start)}
-	return mcp.Follow{Runs: programs.Process{}.Stamp(), Stamp: func() string { return programs.StampOf(start) }, Every: 2 * time.Second, Clock: clock.Real{},
-		Start: func(in io.Reader, out io.Writer) error {
-			_, err := door.Tool(start, []string{"mcp"}, in, out, os.Stderr)
+// mine is the build of this program. Its first caller is main, before anything else.
+var mine = sync.OnceValue(func() hub.Build { return hub.Build{Program: self(), Stamp: programs.Process{}.Stamp()} })
+
+// seen is the standing file of the hub as this command read it at its start: its first use of the hub reads it no second
+// time.
+var seen atomic.Pointer[hub.Standing]
+
+// machine is the real machine that takes what is seen.
+type machine struct{ hub.Real }
+
+func (m machine) Standing() (hub.Standing, error) {
+	if st := seen.Swap(nil); st != nil {
+		return *st, nil
+	}
+	return m.Real.Standing()
+}
+
+// instead runs this command with the program of the hub, when that one is of a newer build (hub.Build): done, with its
+// exit code. The person reads which program it was.
+func instead(env map[string]string) (code int, done bool) {
+	m, err := hub.ForSE(hubDir(env), env, hubDoors())
+	if err != nil {
+		return 0, false
+	}
+	st, program := m.Instead()
+	if program == "" {
+		seen.Store(st)
+		return 0, false
+	}
+	fmt.Fprintln(os.Stderr, "se: this se is of an older build than the hub: "+program+" runs the command")
+	code, err = programs.Real{Tools: filepath.Dir(program)}.Tool(program, os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
+	return code, err == nil
+}
+
+// follow keeps the MCP server of an open session the one of the hub, or of the installed SE while no hub stands
+// (mcp.Follow).
+func follow(g *hub.Guard) mcp.Follow {
+	return mcp.Follow{Runs: mine().Stamp, Every: 2 * time.Second, Clock: clock.Real{},
+		Now: func() (stamp, program string) {
+			if g != nil {
+				if b := g.Now(); b.Stamp != "" {
+					return b.Stamp, b.Program
+				}
+			}
+			return programs.StampOf(mine().Program), mine().Program
+		},
+		Start: func(program string, in io.Reader, out io.Writer) error {
+			_, err := programs.Real{Tools: filepath.Dir(program)}.Tool(program, []string{"mcp"}, in, out, os.Stderr)
 			return err
 		}}
 }
@@ -198,7 +248,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 		if err != nil {
 			return nil, err
 		}
-		return hub.OpenSE(m, clock.Real{}, env, top, c, hub.Options{Until: until})
+		return hub.OpenSE(machine{m}, clock.Real{}, env, top, c, hub.Options{Until: until})
 	})
 }
 
@@ -207,7 +257,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 const IdleEnv = "SE_HUB_IDLE"
 
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
-func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
+func daemonParts(env map[string]string, socket *localdoor.Socket, makes func(hub.Build) bool, keeps func(hub.Part) hub.Part) []hub.Part {
 	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
 	for _, a := range answerers() {
 		parts = append(parts, answers(env, a))
@@ -215,7 +265,7 @@ func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub
 	x := installed(env)
 	above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
 		Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
-	parts = append(parts, localDoor(env, socket, above), band(env, socket.Port, above)) // the band names the door that opened
+	parts = append(parts, localDoor(env, socket, makes, above), band(env, socket.Port, above)) // the band names the door that opened
 	for i, p := range parts {
 		parts[i] = keeps(p)
 	}
@@ -225,8 +275,8 @@ func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
 // of the registry: se starts it, detached, on first use.
 func serveHub(env map[string]string) int {
-	start, runs := self(), programs.Process{}.Stamp() // first: a new install can take the file at any time
-	b, handle, _ := programs.Process{}.Left()         // what the daemon left whose place this one takes (hub.HandsOver)
+	start := mine().Program
+	b, handle, _ := programs.Process{}.Left() // what the daemon left whose place this one takes (hub.HandsOver)
 	socket := &localdoor.Socket{File: handle}
 	left := hub.LeftOf(b, env)
 	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
@@ -249,14 +299,15 @@ func serveHub(env map[string]string) int {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
 	}
 	doors := hubDoors()
-	doors.Runs, doors.Env = runs, env
+	doors.Place, doors.Env = make(chan hub.Build, 1), env
 	doors.Left = left
 	doors.Store = hubStore(env)
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
 	go lookForUpdates(env, done)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, daemonParts(env, socket, remembers(mem))...)
+	err := hub.Serve(hubDir(env), idle, done, doors, record, daemonParts(env, socket,
+		func(b hub.Build) bool { return doors.Makes(b, doors.Place) }, remembers(mem))...)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
 		if errors.Is(err, hub.ErrStuck) {
@@ -266,6 +317,13 @@ func serveHub(env map[string]string) int {
 		m := &nextHub{Real: hub.Real{Dir: hubDir(env), Doors: doors}, start: func() error {
 			return programs.Process{}.Successor(start, []string{"hub"}, next, b, socket.File, done)
 		}}
+		if next := hub.Next(err, start); next != start { // a newer build; this one goes on when it does not start
+			own := start
+			if start = next; m.Spawn() == nil {
+				return 0
+			}
+			start = own
+		}
 		file := ""
 		for range 4 { // a file that is still written does not start; the start claim outlasts these tries
 			file = doors.Program()
@@ -356,18 +414,19 @@ func reviveHub(start string) func(stand []byte) {
 	}
 }
 
-// guardHub keeps a hub on the machine while this program runs (hub.Guard).
-func guardHub(env map[string]string) {
+// guardHub keeps a hub on the machine while this program runs (hub.Guard); nil when it cannot.
+func guardHub(env map[string]string) *hub.Guard {
 	m, err := hub.ForSE(hubDir(env), env, hubDoors())
 	if err != nil {
-		return
+		return nil
 	}
-	g := hub.Guard{Machine: m, Clock: clock.Real{}, Program: m.Program, Gone: m.Gone, Again: func(why string) (hub.Machine, bool) {
+	g := &hub.Guard{Machine: m, Clock: clock.Real{}, Program: m.Program, Gone: m.Gone, Again: func(why string) (hub.Machine, bool) {
 		next, ok := hub.AgainEnv(m.Env, why, clock.Real{}.Now())
 		m.Env = next
 		return m, ok
 	}}
-	g.Run(nil)
+	go g.Run(nil)
+	return g
 }
 
 // hubDir is the hub's runtime folder on this machine.
@@ -413,11 +472,22 @@ func hubStore(env map[string]string) string {
 // hubDoors are the real doors of the hub (DEC-U63). The daemon follows the file it started from (HUB1.10): on
 // Windows a new install moves the running file aside (HUB1.12), so the running image's own name would show no change.
 func hubDoors() hub.Doors {
-	start := self()
+	start := mine().Program
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{},
+		Runs: mine().Stamp, Path: start, StampOf: programs.StampOf, ID: buildID,
 		Program: func() string { return programs.StampOf(start) }, Gone: func() bool { return files.Gone(start) }}
 }
+
+// buildID is hub.Doors.ID.
+func buildID(b hub.Build) string {
+	if b.Stamp == mine().Stamp {
+		return ownID()
+	}
+	return programs.BuildID(b.Program, b.Stamp)
+}
+
+var ownID = sync.OnceValue(func() string { return programs.Process{}.BuildID(mine().Stamp) })
 
 // folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, and the time at which git made the
 // repository. That is the time of a file that git writes at its init or clone only: the description, or the file .git
