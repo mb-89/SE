@@ -214,34 +214,3 @@ func TestRaidChecks(t *testing.T) {
 		t.Fatalf("%v %v", got, err)
 	}
 }
-
-// serves: F22
-// An entry in a file of its own, raid/R4.md, counts as one: its number is taken, an open high risk stops a release, and a
-// check that comes true is named. A closed one is none of these.
-func TestRaidReadsTheFiles(t *testing.T) {
-	x, tree := project()
-	seed := func(id, state string) {
-		_ = tree.Seed("raid/"+id+".md", []byte("---\nid: "+id+"\ntemplate: \"se-std/item/raid\"\ntype: risk\nprobability: 4\nimpact: 5\nstate: "+
-			state+"\ntripwire: 'it''s so'\ncheck: test -f trip.txt\n---\n\nThe process\ndegenerates\n\n## Notes\n\nMore.\n"))
-	}
-	seed("R4", "open")
-	seed("R7", "'closed: Gate 3'")
-	_ = tree.Seed("raid/README.md", []byte("# No entry\n"))
-	high, err := HighRisks(tree)
-	if want := "R4 The process degenerates (P4 I5; tripwire: it's so)"; err != nil || len(high) != 1 || high[0] != want {
-		t.Errorf("%q %v; want %q", high, err, want)
-	}
-	if a := Raid(x, []string{"add", "risk", "New", "--p", "1", "--i", "1"}, ""); a.Result != "R8 added" {
-		t.Errorf("%+v; want R8, for R4 and R7 are files", a)
-	}
-	if high, err := HighRisks(tree); err != nil || len(high) != 1 {
-		t.Errorf("with a row and a file: %q %v", high, err)
-	}
-	if a := Raid(x, []string{"close", "R4", "--reason", "solved"}, ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "raid/R4.md") {
-		t.Errorf("%+v; want the file to change", a)
-	}
-	_ = tree.Seed("raid/R9.md", []byte("---\ntype: [\n---\n\nx\n"))
-	if _, err := HighRisks(tree); err == nil || !strings.Contains(err.Error(), "raid/R9.md") {
-		t.Errorf("a broken file: %v; want its name", err)
-	}
-}

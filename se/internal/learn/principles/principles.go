@@ -63,10 +63,6 @@ func Names(text string) []string {
 	return out
 }
 
-// Own are the principles by which SE itself is built, those that have a measure, in the order of its PRINCIPLES.md. They hold in each
-// project that names none of its own.
-const Own = "- **Many by default.**\n- **Batch by default.**\n- **Read once, share the answer.**\n- **Pure functions.**\n- **Locality.**\n"
-
 // measure is the check of one principle on the model.
 type measure func(m *model, s Source) Table
 

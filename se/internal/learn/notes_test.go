@@ -40,7 +40,7 @@ func noteStore(t *testing.T) hub.Bucket {
 	t.Helper()
 	conn := hub.NewStatic(clock.Real{}).Conn()
 	t.Cleanup(conn.Close)
-	b, err := conn.Bucket(log.NotesBucket("proj-0000abcd"), hub.File)
+	b, err := log.OpenNotes(conn, "proj-0000abcd")
 	if err != nil {
 		t.Fatal(err)
 	}

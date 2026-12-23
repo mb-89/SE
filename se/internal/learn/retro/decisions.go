@@ -42,22 +42,15 @@ type Criterion struct {
 	Weight int    `yaml:"weight"`
 }
 
-// Who an answer comes from: the person themselves, on the issue that asks it, or a session that says what the person said in
-// its chat.
-const (
-	ByPerson  = "person"
-	BySession = "session"
-)
-
 // Answer is what the person said to one version of a decision, on the issue that asks it (PG12). Source is the address of
-// their comment; an answer that came through a session has none. With no act it is a comment alone.
+// their comment. With no act it is a comment alone.
 type Answer struct {
 	Act     string    `yaml:"act,omitempty"`
 	Option  string    `yaml:"option,omitempty"`
 	Text    string    `yaml:"text,omitempty"`
 	Version string    `yaml:"version"`
 	By      string    `yaml:"by"`
-	Source  string    `yaml:"source,omitempty"`
+	Source  string    `yaml:"source"`
 	At      time.Time `yaml:"at"`
 }
 
@@ -193,7 +186,7 @@ func Brief(retro int, d Decision) string {
 		helps += ", and F22.e, for it builds a tool"
 		s.WriteString("\nThe tool names this step under `replaces:` in its manifest.")
 	}
-	fmt.Fprintf(&s, "\nWrite one issue for all of it. It names %s. "+
+	fmt.Fprintf(&s, "\nWrite one issue for all of it: node .flow/flow.html new work-item <file>. It names %s. "+
 		"It says: find and fix all of them, and any further one. No measured time goes into it."+
 		"\nThe commit that builds it ends with the trailer %s: %s", helps, Trailer, Name(retro, d.ID))
 	return s.String()
@@ -243,9 +236,6 @@ func decide(retro int, ds []Decision) []note {
 			}
 			if a.Source != "" {
 				s.WriteString(" ([on the issue](" + a.Source + "))")
-			}
-			if a.By == BySession {
-				s.WriteString(" (through the session)")
 			}
 			s.WriteString("\n")
 		}

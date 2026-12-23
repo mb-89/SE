@@ -49,19 +49,17 @@ commands:
     words: 'add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>'
     replaces: ["edit the list of risks by hand"]
   - name: retro answer
-    purpose: write the person's answers into the report of the retro
+    purpose: write the person's answers from the issue into the report of the retro
     replaces: ["copy the answers of the person into the report of the retro"]
-    help: Writes what the person answered on the issue of the newest retro into its report, each answer with its source. It takes the number of the issue and no answer - SE reads the answers from the issue, as se-flow read it last. Only a key that the person pressed there, or a comment that they wrote, counts. What an agent wrote is no answer. A project without se-flow has no such issue. There it takes the words of the person from the chat, and the report says that they came through the session. It gives what the issue of each blessed decision must say.
+    help: Writes what the person answered on the issue of the newest retro into its report, each answer with its source. It takes the number of the issue and no answer - SE reads the answers from the issue, as se-flow read it last. Only a key that the person pressed there, or a comment that they wrote, counts. What an agent wrote is no answer. It gives what the issue of each blessed decision must say.
     places:
-      tool: writes the answers of the person into the report, names what is still open, and gives what each new issue must say
+      tool: writes the answers of the person from the issue into the report, and gives what each new issue must say
     request: retro/decide
     inputs:
       - name: issue
         type: int
         help: the number of the issue in which the person decides
-      - name: words
-        type: text
-        help: only in a project without se-flow - the words of the person, a line for each decision, such as 1 yes
+        required: true
 parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'

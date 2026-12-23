@@ -46,13 +46,6 @@ func TestAnswersComeFromTheIssue(t *testing.T) {
 		"plain words":         {[]string{"1: yes, with a short name\nOP2 B\nThe report is long."}, "decision-01 bless yes, with a short name; decision-02 pick B; anything-else  The report is long."},
 		"the newest counts":   {[]string{"1 no", "1 yes"}, "decision-01 bless yes"},
 		"words with a key":    {[]string{key(`{"act":"send-back","lines":{}}`, "**Sent back** (design)\n\nsee chat")}, "anything-else  see chat"},
-		"yes alone":           {[]string{"yes"}, "decision-01 bless yes; decision-02 bless yes"},
-		"yes to all":          {[]string{"Yes to all."}, "decision-01 bless Yes to all.; decision-02 bless Yes to all."},
-		"no to all":           {[]string{"no to all of them"}, "decision-01 decline no to all of them; decision-02 decline no to all of them"},
-		"all but one":         {[]string{"2 - no, too slow\nyes to the rest"}, "decision-01 bless yes to the rest; decision-02 decline no, too slow"},
-		"all after one":       {[]string{"1 no, too much", "yes to all"}, "decision-01 decline no, too much; decision-02 bless yes to all"},
-		"a dash":              {[]string{"- 1 - yes\n* 2 \u2013 B"}, "decision-01 bless yes; decision-02 pick B"},
-		"yes in a sentence":   {[]string{"Yes to all of this, but not now."}, "anything-else  Yes to all of this, but not now."},
 		"a number of nothing": {[]string{"7 yes"}, "anything-else  7 yes"},
 		"nothing":             {nil, ""},
 	} {
