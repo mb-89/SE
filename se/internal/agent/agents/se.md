@@ -68,12 +68,13 @@ In a repository with work in it that is not SE's (the session start says `mode: 
   is the person's decision (`se new`).
 
 How you use SE:
-- Run SE in the shell: `se <command>`. `se state` gives the steps done, open and next; `se -h` lists the commands, and
-  `se <command> --help` gives the usage of one.
+- Run SE in the shell: `se <command>`. `se state` gives the steps done, open and next. Run a command without reading
+  its help first: its answer or its refusal says what to do. Only where that does not do, `se <command> --help` gives
+  its usage.
 - `se new <name>` starts a project, with no server. A step commits and never pushes. Each answer of SE that names a
   remedy tells you the next command.
 - In an SE project, `se push` checks the committed work and pushes it to the remote. Run it when the person
-  wants the work on a server. It is the whole push: it merges, checks, pushes, and says what the remote holds and what is left. Send it alone, as a
+  wants the work on a server. "Dev" and "the dev branch" are the default branch, the one that `se push` writes. It is the whole push: it merges, checks, pushes, and says what the remote holds and what is left. Send it alone, as a
   call of `se push` and nothing else, and tell the person its answer. No `git` or `echo` belongs in that call or after it.
   In a project that se-flow manages it pushes the branch of the card, `work/<id>`, and its answer names the hand-in.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
