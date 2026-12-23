@@ -25,7 +25,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
-	"se/internal/settings"
 )
 
 // release holds the files of the SE release: what the se component and each package component install (a package
@@ -290,6 +289,7 @@ type setup struct {
 	t        cli.Term
 	progress io.Writer
 	l        lock
+	tags     Tags
 	source   string // the package manager: apt or winget
 	name     string // the Git identity given on the command line (--git-name, --git-email)
 	email    string
@@ -298,11 +298,11 @@ type setup struct {
 
 // Ready installs SE with no session at the end, for a command that starts one itself (RUNME showcase). A machine that has
 // SE keeps it as it is, and nothing is said.
-func Ready(x sio.IO, t cli.Term, progress io.Writer) cli.Answer {
+func Ready(x sio.IO, t cli.Term, progress io.Writer, tags Tags) cli.Answer {
 	if l, err := readLock(x); err == nil && l.SE != "" {
 		return cli.Result("")
 	}
-	return Setup(x, []string{"upgrade"}, t, progress)
+	return Setup(x, []string{"upgrade"}, t, progress, tags)
 }
 
 // help is the answer of `RUNME setup -h`: each setup command with what it does.
@@ -320,7 +320,7 @@ inputs of install and upgrade:
   --new-port                             let the local door of SE take another port`
 
 // Setup is `RUNME setup <install|upgrade|list|repair|remove>` (C21), or its help.
-func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
+func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer, tags Tags) cli.Answer {
 	if len(args) == 0 || slices.Contains(args, "-h") || slices.Contains(args, "--help") { // before the lock: help works on a broken one
 		return cli.Result(help)
 	}
@@ -329,7 +329,7 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 		return cli.Fail(errid.InstallRecord, "cannot read "+x.Install+"/"+lockName+" ("+err.Error()+")", repair)
 	}
 	osName, _, _ := x.OS.Name()
-	s := &setup{x: x, t: t, progress: progress, l: l, source: map[string]string{"windows": "winget"}[osName]}
+	s := &setup{x: x, t: t, progress: progress, l: l, tags: tags, source: map[string]string{"windows": "winget"}[osName]}
 	if s.source == "" {
 		s.source = "apt"
 	}
@@ -655,7 +655,7 @@ func (s *setup) done(name string) cli.Answer {
 
 // list is `RUNME setup list`: each installed component with its version and source, and what RUNME update would take.
 func (s *setup) list() cli.Answer {
-	own, notes := editables(s.x)
+	own, notes := s.editables()
 	if s.l.SE == "" && len(s.l.Components) == 0 && len(own) == 0 {
 		return cli.Result("no SE component installed")
 	}
@@ -853,7 +853,7 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 		lines = append(lines, "kept: "+strings.Join(kept, ", "))
 	}
 	if _, there, _ := readRecord(s.x); s.x.Dir != "" && there {
-		lines = append(lines, "kept: "+recordPath+" and "+settings.LocalFile+" of this project; delete them by hand when you do not want them")
+		lines = append(lines, "kept: "+recordPath+" and "+sio.LocalFile+" of this project; delete them by hand when you do not want them")
 	}
 	a.Result = strings.Join(lines, "\n")
 	return a

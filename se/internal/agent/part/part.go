@@ -25,6 +25,8 @@ type Commands struct {
 	Prompt func(open func() sio.IO, chat, prompt string) (string, bool)
 	// Foreign gives the judge of a call from a folder of no SE project.
 	Foreign func(x sio.IO) func(a *msg.Action) *msg.Verdict
+	// ReleaseDue gives, for one workspace, the question whether a release is due there (F7.e). It keeps what it read.
+	ReleaseDue func() func(x sio.IO) (bool, error)
 }
 
 // Desk answers the start and the end of a session, a compaction and an edit in one project.
@@ -42,7 +44,7 @@ func Run(c Commands, socket *localdoor.Socket) module.Part {
 			News: socket.News}
 		h.Last(func() (func(), error) {
 			stop, err := c.openDoor(h, socket, above)
-			band(h, socket.Port, above)                  // after the door: the feed names the one that opened
+			c.band(h, socket.Port, above)                // after the door: the feed names the one that opened
 			return func() { stop(); socket.Free() }, err // the hub holds the socket; one that this part opened itself is free then
 		})
 		return func() {}, nil

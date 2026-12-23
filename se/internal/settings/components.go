@@ -25,7 +25,7 @@ import (
 // The files of the components (DEC-U11).
 const (
 	// LocalFile is the clone's own file: the editable tags. Git never takes it (files.Local).
-	LocalFile = "se.local.yaml"
+	LocalFile = sio.LocalFile
 	// LockFile holds the release each pin chose. It is committed.
 	LockFile = "se.lock"
 	// MarkFile marks a release, or a working copy, as a component.
