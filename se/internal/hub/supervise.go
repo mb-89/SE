@@ -437,7 +437,8 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 				return err
 			}
 			n := n
-			if _, err := answerEach(conn, subject, func(ask []byte) []byte { return s.forward(workspace, n, comp, m, ask) }); err != nil {
+			e := Endpoint{Service: comp.Name, Name: n, Subject: subject, Each: true} // one slow module does not hold the asks behind it
+			if _, err := conn.Answer(e, func(ask []byte) []byte { return s.forward(workspace, n, comp, m, ask) }); err != nil {
 				conn.Close()
 				return err
 			}
@@ -634,15 +635,15 @@ func (s *Supervisor) Faults(name, version string) int {
 	return len(recent(m.faults, s.c.Clock.Now()))
 }
 
-// answerEach answers subject with fn; on a connection that can, each message runs in a goroutine of its own,
-// so one slow module does not hold the asks behind it.
-func answerEach(c Conn, subject string, fn func([]byte) []byte) (func(), error) {
+// subscribeEach subscribes to subject with fn; on a connection that can, each message runs in a goroutine of its own,
+// so a slow one does not hold those behind it.
+func subscribeEach(c Conn, subject string, fn func([]byte) []byte) (func(), error) {
 	if e, ok := c.(interface {
-		answerEach(string, func([]byte) []byte) (func(), error)
+		subscribeEach(string, func([]byte) []byte) (func(), error)
 	}); ok {
-		return e.answerEach(subject, fn)
+		return e.subscribeEach(subject, fn)
 	}
-	return c.Answer(subject, fn)
+	return c.Subscribe(subject, fn)
 }
 
 // idleWatch is the hub's idle stop (HUB1.1): only workspace connections count as clients (S14).

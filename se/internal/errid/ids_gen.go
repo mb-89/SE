@@ -131,6 +131,8 @@ const (
 	DocPullPushonly known = "doc-116"
 	// DocRefused: The document does not say everything that its form asks for, or says it in a wrong way.
 	DocRefused known = "doc-105"
+	// DocRule: Each field of the document is right, but two of them do not fit together.
+	DocRule known = "doc-120"
 	// DocState: The state of a document is draft or complete.
 	DocState known = "doc-104"
 	// DocTemplate: SE cannot use the form that the document names.
@@ -201,6 +203,8 @@ const (
 	HubModulesBroken known = "hub-047"
 	// HubModulesNone: The install record of the project's own modules is there and cannot be read.
 	HubModulesNone known = "hub-046"
+	// HubNameClient: A program that is a client of the hub wants to answer a request. Only the modules that the hub runs answer.
+	HubNameClient known = "hub-080"
 	// HubNameFamily: A module wrote a whole family of values. It writes one member.
 	HubNameFamily known = "hub-030"
 	// HubNameKind: The name is of another kind than the operation, such as a value that is called like a request.
@@ -399,6 +403,8 @@ const (
 	LearnRetroFailed known = "lrn-016"
 	// LearnRetroNone: There is no retro on this machine, so there is no decision to answer.
 	LearnRetroNone known = "lrn-017"
+	// LearnRetroUnanswered: The person did not answer the decisions of the retro on this issue yet. An answer that an agent writes is none.
+	LearnRetroUnanswered known = "lrn-020"
 	// LinkBroken: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises.
 	LinkBroken known = "chk-030"
 	// LinksMissing: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has.
@@ -585,10 +591,12 @@ const (
 	ReleaseNewerStatus known = "chk-090"
 	// ReleaseNoStart: The release could not start.
 	ReleaseNoStart known = "chk-088"
+	// ReleaseRecord: The record of each release holds what its template se-std/release allows, so that a later retro can read it.
+	ReleaseRecord known = "chk-106"
 	// ReleaseRunning: A release runs already.
 	ReleaseRunning known = "chk-087"
 	// ReportAnswer: A research report answers first and asks after it. A report is a document with template research in its front matter. The finding names a report whose first paragraph is a question, or one that asks more than three questions in its sections of questions.
-	ReportAnswer known = "chk-107"
+	ReportAnswer known = "chk-108"
 	// RequirementExample: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
 	RequirementExample known = "chk-001"
 	// ResolveCommandPlace: A module declares a command and does not say where it can be typed.
@@ -746,7 +754,7 @@ const (
 	// TestAffected: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change.
 	TestAffected known = "chk-003"
 	// TestBudget: A test that counts the cost of an operation passes also when the operation runs over its budget. The note names the test, what it counted and the budget. A budget advises, and it stops no push and no release. The overhaul lists the open notes.
-	TestBudget known = "chk-106"
+	TestBudget known = "chk-107"
 	// TestFailed: Every test passes before the work is pushed. A test that failed before SE came counts too, once a change reaches it.
 	TestFailed known = "chk-034"
 	// TestFlaky: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
@@ -881,6 +889,8 @@ const (
 	VcRefUnknown known = "vc-016"
 	// WorkAsk: A part of SE asked for the next step in a form that does not work.
 	WorkAsk known = "wrk-001"
+	// WorkIssue: SE cannot find the issue with its comments in the copy that se-flow keeps on this machine.
+	WorkIssue known = "wrk-002"
 )
 
 // Rules gives each entry of the register whose level the person sets, by ID.
@@ -944,12 +954,14 @@ func Rules() []Entry {
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
+		{ID: ReleaseRecord, Name: "release.record", Level: "error", Expects: "each release record holds what its template allows"},
 		{ID: TestBudget, Name: "test.budget", Level: "info", Expects: "each operation with a budget of cost stays within it"},
 		{ID: ReportAnswer, Name: "report.answer", Level: "warning", Expects: "a research report opens with its answer and asks at most three questions"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
 		{ID: DocState, Name: "doc.state", Level: "error"},
+		{ID: DocRule, Name: "doc.rule", Level: "error"},
 		{ID: HubPartPanic, Name: "hub.part.panic", Level: "critical"},
 		{ID: HubPartStuck, Name: "hub.part.stuck", Level: "critical"},
 		{ID: HubModuleDown, Name: "hub.module.down", Level: "critical"},
@@ -1220,6 +1232,7 @@ func Errors() []Entry {
 		{ID: MsgRuleKind, Name: "msg.rule.kind", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleAbsent, Name: "msg.rule.absent", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1276,6 +1289,7 @@ func Errors() []Entry {
 		{ID: LearnRetroNone, Name: "learn.retro.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroDecision, Name: "learn.retro.decision", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroAnswer, Name: "learn.retro.answer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LearnRetroUnanswered, Name: "learn.retro.unanswered", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesUnknown, Name: "pages.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesCopies, Name: "pages.copies", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1331,5 +1345,6 @@ func Errors() []Entry {
 		{ID: PrivateSend, Name: "private.send", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PrivateUnread, Name: "private.unread", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: WorkAsk, Name: "work.ask", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: WorkIssue, Name: "work.issue", Level: "error", Fixed: "what the command needs is not there"},
 	}
 }

@@ -496,7 +496,7 @@ func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []b
 		if !ok {
 			return nil, errors.New("the connection of the module host is no Link")
 		}
-		if _, err := l.Subscribe(StandSubject, func(b []byte) []byte { stand.Store(&b); return nil }); err != nil {
+		if _, err := l.Subscribe(StandSubject, func(b []byte) []byte { stand.Store(&b); return []byte("{}") }); err != nil {
 			return nil, err
 		}
 		h := Remote(l, s.Env)

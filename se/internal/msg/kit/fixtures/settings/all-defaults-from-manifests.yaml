@@ -205,6 +205,12 @@
   v: 1
   value: ""
 - by: se
+  key: project.se
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: release.artifacts
   source: default
   type: settings
@@ -593,9 +599,15 @@
   source: default
   type: settings
   v: 1
-  value: info
+  value: error
 - by: se
   key: rule.chk-107.level
+  source: default
+  type: settings
+  v: 1
+  value: info
+- by: se
+  key: rule.chk-108.level
   source: default
   type: settings
   v: 1
@@ -620,6 +632,12 @@
   value: error
 - by: se
   key: rule.doc-104.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.doc-120.level
   source: default
   type: settings
   v: 1

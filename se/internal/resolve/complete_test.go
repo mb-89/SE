@@ -6,13 +6,13 @@ import (
 	"testing"
 
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // T1 of MOD1.14 (card): for a port, only catalog names of its kind and type are offered; a name of another type
 // is not.
 func TestCompleteOffersOnlyMatchingTypes(t *testing.T) {
-	names, err := fakehub.Contracts(t).Checker.Names()
+	names, err := hubkit.Contracts(t).Checker.Names()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestCompleteOffersLinks(t *testing.T) {
 
 // T3 of MOD1.14: each value offered, put in connect:, passes Check.
 func TestCompleteValuesPassCheck(t *testing.T) {
-	names, err := fakehub.Contracts(t).Checker.Names()
+	names, err := hubkit.Contracts(t).Checker.Names()
 	if err != nil {
 		t.Fatal(err)
 	}

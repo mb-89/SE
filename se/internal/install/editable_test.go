@@ -289,18 +289,18 @@ func TestNeededByAnotherStays(t *testing.T) {
 func TestOlderFolderWarns(t *testing.T) {
 	for _, verb := range []string{"install", "upgrade"} {
 		x, _ := machine(t)
-		x.Releases = releases.NewFake([]string{"7.4.0"}, nil)
+		x.Releases = releases.NewFake([]string{"2.4.0"}, nil)
 		run(x, "", "install")
-		x.Releases = releases.NewFake([]string{"7.3.0"}, nil)
+		x.Releases = releases.NewFake([]string{"2.3.0"}, nil)
 		a, said := run(x, "n\n", verb)
-		if a.Kind != cli.Done || !strings.Contains(said, "7.3.0, older than the installed 7.4.0") || a.Result != "SE 7.4.0 stays; nothing changed" ||
-			!warned(a, "the older SE 7.3.0", "RUNME.cmd update") {
+		if a.Kind != cli.Done || !strings.Contains(said, "2.3.0, older than the installed 2.4.0") || a.Result != "SE 2.4.0 stays; nothing changed" ||
+			!warned(a, "the older SE 2.3.0", "RUNME.cmd update") {
 			t.Errorf("%s, no: %+v %q", verb, a, said)
 		}
 		if a, _ := run(x, "y\n", verb); a.Kind != cli.Done {
 			t.Errorf("%s, yes: %+v", verb, a)
 		}
-		if l, _ := readLock(x); l.SE != "7.3.0" {
+		if l, _ := readLock(x); l.SE != "2.3.0" {
 			t.Errorf("%s: after a yes SE is %s", verb, l.SE)
 		}
 	}

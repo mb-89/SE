@@ -1,1 +1,1 @@
-{"format": "retro/1", "retro": 1, "at": "x", "overhaul": false, "decisions": [{"id": "decision-01", "title": "t", "says": "s", "answer": {"act": "decline", "version": "v", "by": "session:s-41", "at": "x"}}]}
+{"format": "retro/1", "retro": 1, "at": "x", "overhaul": false, "decisions": [{"id": "decision-01", "title": "t", "says": "s", "answer": {"act": "decline", "version": "v", "by": "person", "source": "https://github.com/acme/app/issues/41#issuecomment-1", "at": "x"}}]}

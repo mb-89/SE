@@ -72,6 +72,11 @@
     "Type": "request",
     "Answers": "item"
   },
+  "doc/move": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "doc/trust": {
     "Kind": "request",
     "Type": "request",
@@ -99,6 +104,11 @@
     "Kind": "request",
     "Type": "request",
     "Answers": "item"
+  },
+  "hub/services": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
   },
   "ids/take": {
     "Kind": "request",

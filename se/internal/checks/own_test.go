@@ -42,9 +42,8 @@ func inOwn(t *testing.T, has func(p string) bool, fn func(p string, b []byte)) {
 func noTestYet() map[string]string {
 	return map[string]string{
 		"F58": "the plan is issues now, and SE makes no streams of them",
-		"F60": "not built: it needs the audio devices of Windows",
 		"F66": "not built: its design waits for the person",
-		"IF8": "not built: it is the audio of F60",
+		"IF8": "a person shows it: speech that people understand, in a test call",
 		"Q1":  "an analysis of benchmark runs, which cost money",
 		"Q22": "no rewrite target names a package now",
 	}
