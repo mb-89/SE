@@ -25,7 +25,7 @@ of what nobody may cut without the owner.
 - **The stops they rely on:** no force push, no push of an agent straight to the main branch, no write outside the project, red
   tests stop a push.
 - The requirements that they blessed, and the words of a user story.
-- A module of the hub may shrink, but "each module starts once and stays" holds.
+- A module of the hub may shrink, but none is loaded twice. The owner still answers how long it runs (Q17.f, in the walk-over).
 
 An entry that wants to cut one of these writes it on a list for the owner and leaves it in.
 
