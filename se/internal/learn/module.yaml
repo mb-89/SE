@@ -309,7 +309,6 @@ ports:
   issues: {port: call request item, name: host/issues}
   put: {port: call request item, name: items/put}
   ask: {port: call request answer, name: person/ask}
-  run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

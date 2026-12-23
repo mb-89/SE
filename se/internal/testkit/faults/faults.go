@@ -420,20 +420,6 @@ func (g git) Tag(name string, message string) (err error) {
 	return g.VersionControl.Tag(name, message)
 }
 
-func (g git) AddWorktree(dir string, branch string, base string) (err error) {
-	if err = g.d.fails("AddWorktree"); err != nil {
-		return
-	}
-	return g.VersionControl.AddWorktree(dir, branch, base)
-}
-
-func (g git) RemoveWorktree(dir string) (err error) {
-	if err = g.d.fails("RemoveWorktree"); err != nil {
-		return
-	}
-	return g.VersionControl.RemoveWorktree(dir)
-}
-
 func (g git) RemoteTags(url string) (r0 []sio.Tag, err error) {
 	if err = g.d.fails("RemoteTags"); err != nil {
 		return

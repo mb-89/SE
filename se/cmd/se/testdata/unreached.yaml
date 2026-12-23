@@ -18,7 +18,6 @@ waiting:
   - card: "RD1.2 #2801"
     parts:
       - internal/io/harness.Load
-      - internal/io/programs.Runner.RunRaw
       - internal/io/vcs.Real.BranchDelete
       - internal/io/vcs.Real.keptPid
   - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.ReadInstallRaw]}
@@ -90,15 +89,6 @@ waiting:
       - internal/io/forge.Real.NewLabel
       - internal/io/forge.Real.Unlink
       - internal/io/forge.Real.Update
-  - card: "CK5.2 #2537"
-    parts:
-      - internal/io/vcs.Real.AddWorktree
-      - internal/io/vcs.Real.RemoveWorktree
-      - internal/io/programs.NewRunner
-      - internal/io/programs.Runner.Serve
-      - internal/release.Starter.Serve
-      - internal/testsel.SelectAsk
-      - internal/testsel.ViaHub
   - card: "WQ1.5 #2580"
     parts:
       - internal/vc.Commit
@@ -129,7 +119,7 @@ waiting:
       - internal/pages/view.resolve
       - internal/pages/view.text
       - internal/pages/view.title
-  - {card: "PG3.3 #2562", parts: [internal/pages/review.Importer.Serve, internal/pages/review.Intake.Take, internal/pages/review.View, internal/pages/review.parse, internal/pages/review/comments.Checker.Defines]}
+  - {card: "PG3.3 #2562", parts: [internal/pages/review.Importer.Serve, internal/pages/review.Intake.Take, internal/pages/review.View, internal/pages/review.parse]}
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
       - internal/io/forge.Real.Attach
@@ -154,12 +144,8 @@ waiting:
   # From the packages that only this branch holds.
   - card: "none yet"
     parts:
-      - internal/process/vale
-      - internal/log.Notes.Serve
       - internal/msg.Wiring.NamesOf
       - internal/msg.Wiring.Port
-      - internal/resolve.CompileSchema
-      - internal/resolve.Schema.Source
       - internal/sedoc.Registry.Code
       - internal/sedoc.SetTrust
       - internal/sedoc.Template.Accepts
@@ -169,7 +155,6 @@ names:
   - {card: "AB2.1 #2547", names: [session/start]}
   - {card: "AB3.2 #2551", names: [person/ask]}
   - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run]}
-  - {card: "CK5.2 #2537", names: [programs/run]}
   - {card: "CK5.4 #2539", names: [release/confirm]}
   - {card: "PS5.3 #2517", names: [notes/collect]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
