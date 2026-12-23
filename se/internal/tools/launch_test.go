@@ -3,6 +3,7 @@ package tools
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -18,12 +19,9 @@ import (
 	"se/internal/testkit/cost"
 )
 
-// copyDir is the folder of SE's copy as the system writes a full path: on Windows with a drive, for the programs door takes a
-// tool from no other path.
-func copyDir() string {
-	p, _ := filepath.Abs("/opt/se") // it fails only for a relative path
-	return filepath.ToSlash(p)
-}
+// copyDir is the folder of the copy, with the drive that a path needs on Windows: with none it names no fixed place, and the
+// programs door refuses it.
+func copyDir() string { return filepath.VolumeName(os.TempDir()) + "/opt/se" }
 
 // rig is SE's copy in memory: the source of the tools demo and call-listener, a fake go and the fake Programs door.
 type rig struct {

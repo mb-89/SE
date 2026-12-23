@@ -2,8 +2,6 @@
 package learn
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,7 +13,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
-	"se/internal/learn/retro"
 )
 
 const (
@@ -116,21 +113,6 @@ func checkFormat(first string) error {
 	return nil
 }
 
-// last gives the sha256 of the last write of p that the log names, or "", and whether a gap line follows it.
-func last(x sio.IO, p string) (hash string, gap bool, err error) {
-	lines, err := logLines(x)
-	for i := len(lines) - 1; i >= 0; i-- {
-		fields := strings.Split(lines[i], "\t")
-		for _, f := range fields {
-			if h, ok := strings.CutPrefix(f, p+" sha256="); ok {
-				return h, gap, nil
-			}
-		}
-		gap = gap || len(fields) > 2 && fields[1] == gapSource && fields[2] == gapOperation
-	}
-	return "", gap, err
-}
-
 // write appends lines of fields to the log; a new log gets the format line first, made in one step with the file
 // (C41). It reads only the log's first line. A log in a newer major format is not written (C41 use 2).
 func write(x sio.IO, add ...[]string) error {
@@ -176,29 +158,6 @@ func LogCall(x sio.IO, args json.RawMessage) ([]api.Finding, error) {
 	return Log(x, source, op, result, details...)
 }
 
-// Settings are the settings E9 reads, with their defaults (C04).
-func Settings() map[string]any {
-	l := retro.DefaultLimits()
-	return map[string]any{
-		"learn.retro_every":        20,
-		"learn.overhaul_reach_pct": l.ReachPct,
-		"learn.overhaul_cards":     l.Cards,
-		"learn.overhaul_days":      l.Days,
-		"learn.overhaul_copy_pct":  l.CopyPct,
-		"learn.overhaul_old_words": strings.Join(l.OldWords, ", "),
-		"learn.overhaul_ignore":    "",
-	}
-}
-
-// Hash is the detail that logs a file SE wrote with the file's hash (C04): "<path> sha256=<hex>".
-func Hash(p string, data []byte) string { return p + " sha256=" + SHA256(data) }
-
-// Logged gives the sha256 (hex) of the last write of the file p that the log names, or "" (C06 logged).
-func Logged(x sio.IO, p string) (string, error) {
-	h, _, err := last(x, p)
-	return h, err
-}
-
 // transcriptDetail names the transcript of a chat in the line of its session start (C39: the chats of the project
 // lie next to it).
 const transcriptDetail = "transcript="
@@ -217,27 +176,4 @@ func Transcript(x sio.IO) string {
 		}
 	}
 	return ""
-}
-
-// SHA256 is the hex sha256 of data, as Hash and Logged name it.
-func SHA256(data []byte) string {
-	h := sha256.Sum256(data)
-	return hex.EncodeToString(h[:])
-}
-
-// LoggedCall is the call E9.logged: {"path"} -> {"sha256": hex}, or {"sha256": null} when the log names none.
-func LoggedCall(x sio.IO, args json.RawMessage) (any, error) {
-	var a struct{ Path string }
-	if err := json.Unmarshal(args, &a); err != nil || a.Path == "" {
-		return nil, errors.New("logged needs a path")
-	}
-	var h *string
-	s, err := Logged(x, a.Path)
-	if err != nil {
-		return nil, err
-	}
-	if s != "" {
-		h = &s
-	}
-	return map[string]*string{"sha256": h}, nil
 }

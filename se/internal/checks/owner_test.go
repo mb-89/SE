@@ -340,11 +340,11 @@ func TestOwnerReadsTheTreeAgain(t *testing.T) {
 	if got := w.open(); !slices.Equal(got, []string{"chk-028 src/f.go", "chk-030 docs/a.md"}) {
 		t.Fatalf("at the start: %v", got)
 	}
-	w.edit("se.yaml", "rule.chk-030.on: false\n")
+	w.edit("se.yaml", "rule.chk-030.level: \"off\"\n")
 	if got := w.open(); !slices.Equal(got, []string{"chk-028 src/f.go"}) {
 		t.Errorf("with chk-030 off: %v", got)
 	}
-	if got := w.edit("se.yaml", "rule.chk-030.on: false\n"); got != nil {
+	if got := w.edit("se.yaml", "rule.chk-030.level: \"off\"\n"); got != nil {
 		t.Errorf("the settings with the same bytes: checked %v", got)
 	}
 	w.edit("modules.yaml", "format: modules/1\nmodule:\n  - {name: src, folder: src}\n")

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"se/internal/agent/bridgehead"
-	"se/internal/app"
 	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/guard"
@@ -20,6 +19,7 @@ import (
 	selog "se/internal/log"
 	"se/internal/msg"
 	processpart "se/internal/process/part"
+	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/state"
 )
@@ -75,18 +75,25 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	if err != nil {
 		t.Fatal(err)
 	}
+	var ms []*resolve.Manifest // nil: SE's own
+	if x.Modules != nil {      // with the modules that the project installed, as the daemon reads them
+		project, _ := x.Files.Read(sio.ProjectFile)
+		if ms, _, err = resolve.OfProject(x.Modules, project); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// The owner of the settings, as the daemon starts it (cmd/se/settings.go): the levels of the rules come from it.
 	op, err := b.Port(settings.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: app.OwnSettings()}
+	owner := &settings.Service{Port: op, Files: x.Files}
 	stopOwner, err := owner.Serve(clk)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer stopOwner()
-	e, err := processpart.Sentinel(p, nil, func(cwd string) (sio.IO, func()) {
+	e, err := processpart.Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
 		y := x
 		if cwd != "" {
 			if x.At != nil {

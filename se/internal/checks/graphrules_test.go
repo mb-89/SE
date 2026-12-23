@@ -121,7 +121,7 @@ func TestTheWarningGoesWithItsCause(t *testing.T) {
 	want("the ID is there")
 	w.edit("tests/test_a.py", bare)
 	want("and goes", both...)
-	w.edit("se.yaml", "rule."+testRule+".on: false\nrule."+servedRule+".level: error\n")
+	w.edit("se.yaml", "rule."+testRule+".level: \"off\"\nrule."+servedRule+".level: error\n")
 	want("one rule off", both[1])
 	if o, _ := Open(w.x); len(o.Findings) != 1 || o.Findings[0].Severity != "error" {
 		t.Errorf("the level of the project: %+v", o.Findings)

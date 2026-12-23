@@ -31,7 +31,7 @@ func TestRealOneGuardForEachToolCall(t *testing.T) {
 		"git push --no-verify":        true,
 		"echo x > se.yaml":            true,
 		"cp a.txt .se/sessions/c.txt": true,
-		"se config set tests.quiet 1": true,
+		"se cfg set tests.quiet 1":    true,
 		"se hook prompt":              true,
 		"echo x > '" + target + "'":   true,
 		"ln -s '" + target + "' b":    true,

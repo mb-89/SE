@@ -67,17 +67,17 @@
   text: 'page: cockpit: open the queue # expect: WP-12 is gone from the queue while its agent works'
   serves: [S10.r5]
   level: system
-  kind: api
+  kind: installed
   setup: []
   run:
-    args:
-      case: S10.u5.e1
-    call: pending
+    story: story-10-bless-a-work-item
+    look:
+      - ran: 4
   want:
-    result:
-      written: true
+    stdout_contains: ['#2524 Issue 2524: review wait-input']
+    stdout_not_contains: ['#2445 ']
   status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+  note: 'WP-12 is the issue 2445 of the stand-in for GitHub: the walk fails where it does not wait before the bless. The command waiting gives the queue of the cockpit.'
 - id: S10.u6.e1
   source: stories/story-10-bless-a-work-item.md
   text: 'page: cockpit: in the queue, open WP-12 # expect: the agent''s checklist, SE''s own test run as evidence, and the deviations'

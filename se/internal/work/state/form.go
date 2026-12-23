@@ -28,26 +28,19 @@ type Document struct {
 // Documents gives the documents at p, a file or a folder, and says whether a text of any other kind stands there too.
 func Documents(f sio.Files, p string) (docs []Document, other bool, err error) {
 	err = eachText(f, p, func(p, text string) {
-		cut, ok := head(text)
-		if !ok {
+		f, ok := keep.Cut([]byte(text))
+		if !ok || !strings.HasPrefix(keep.LF(f.Head), "se:\n") {
 			other = other || strings.TrimSpace(text) != ""
 			return
 		}
-		var f struct {
+		var head struct {
 			SE struct{ Template, State string }
 		}
-		_ = yaml.Unmarshal([]byte(cut.Head), &f) // a broken head names no template
-		name, _, _ := strings.Cut(f.SE.Template, "@")
-		docs = append(docs, Document{Path: p, Template: name, Draft: f.SE.State != "complete"})
+		_ = yaml.Unmarshal([]byte(f.Head), &head) // a broken head names no template
+		name, _, _ := strings.Cut(head.SE.Template, "@")
+		docs = append(docs, Document{Path: p, Template: name, Draft: head.SE.State != "complete"})
 	})
 	return docs, other, err
-}
-
-// head cuts text at its front matter, with the line ends of any system. ok is false for a text that is no document that SE
-// keeps: the front matter of each starts with the key se.
-func head(text string) (f keep.Front, ok bool) {
-	f, ok = keep.Cut([]byte(text))
-	return f, ok && strings.HasPrefix(keep.LF(f.Head), "se:\n")
 }
 
 // FieldName gives the name of a field in words: why_now is "Why now".
@@ -62,8 +55,8 @@ func FieldName(k string) string {
 // formText gives the text of the home of a document that SE keeps: a heading for each field, and a line for each item of a
 // list. A document with an ID is one item itself. ok is false for any other text.
 func formText(text string) (string, bool) {
-	f, ok := head(text)
-	if !ok {
+	f, ok := keep.Cut([]byte(text))
+	if !ok || !strings.HasPrefix(keep.LF(f.Head), "se:\n") {
 		return "", false
 	}
 	_, block, _ := strings.Cut("\n"+keep.LF(f.Body), "\n```se:")
