@@ -98,8 +98,6 @@ Need: routine by hand.
 SE: a tool.
 Measure: time.
 
-| R1 | Risk | It dies | 1 | 5 | F9 | open |
-| R2 | Risk | Nobody names it | 1 | 5 | F9 | open |
 '''
 NEEDS = [
     need('F9', [facet('a', 'Eat', 'the cat eats.'), facet('b', 'Two', state='backlogged')], ['UC1', 'UC2', 'UC3', 'Tools', 'R1'],
@@ -110,6 +108,8 @@ FILES = {
     'uc/2.md': '---\nkind: use-case\nid: UC2\ntitle: "Pet"\ntraces: [Story 1]\n---\nMain path, only at home: pet it.\n',
     'uc/3.md': '---\nkind: use-case\nid: UC3\nstate: backlogged\ntitle: "Later"\n---\n',
     's/1.md': '---\nkind: story\nid: Story 1\ntitle: "keep a cat"\ntraces: [Tools]\n---\n**Want**\n\nAs a user, I want a cat.\nThe goal is joy.\n\nMore.\n',
+    'raid/R1.md': '---\nid: R1\ntemplate: se-std/item/raid\ntype: risk\nstate: open\n---\n\nIt dies\n',
+    'raid/R2.md': '---\nid: R2\ntemplate: se-std/item/raid\ntype: risk\nstate: open\n---\n\nNobody names it\n',
     's/README.md': 'no front matter\n',
 }
 
@@ -127,7 +127,7 @@ class Chain(unittest.TestCase):
                                        'why': 'It lives', 'path': 'requirements/F9.md', 'up': ['UC1', 'UC2', 'Tools', 'R1'],
                                        'way': ['UC1', 'Story 1', 'Tools']})
         self.assertEqual(items['F9.a'], {'title': 'Eat', 'text': 'The cat eats.', 'up': ['F9'], 'way': ['UC1', 'Story 1', 'Tools']})
-        self.assertEqual((items['Q7']['title'], items['R1']['path']), ('Fast enough', 'w.md'))
+        self.assertEqual((items['Q7']['title'], items['R1']['path'], items['R1']['kind'], items['Tools']['path']), ('Fast enough', 'raid/R1.md', 'risk', 'w.md'))
         self.assertEqual((items['UC1']['text'], items['UC2']['text']), ('Open the tin.', 'Pet it.'))
         self.assertEqual(items['Story 1']['text'], 'As a user, I want a cat.\nThe goal is joy.')
 

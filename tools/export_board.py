@@ -37,8 +37,8 @@ def table(d):
     return '\n'.join(lines)
 
 
-# Where the rows of a table of the board live now, by the head of the table: the export leaves it out (BD1.1).
-MOVED = {'| ID | Requirement |': 'requirements/'}
+# Where the rows of a table of the board live now, by the head of the table: the export leaves it out (BD1.1, BD1.2).
+MOVED = {'| ID | Requirement |': 'requirements/', '| ID | Type | Entry |': 'raid/'}
 
 
 def text(d):

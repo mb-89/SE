@@ -114,6 +114,9 @@ def _item(kind, title, text, up, path='', why=''):
                               ('why', why.replace('<br>', '\n')), ('path', path), ('up', up)) if v or k == 'up'}
 
 
+RAID = 'se-std/item/raid'   # the template of an entry of the RAID register
+
+
 def _quality(names):
     """The qualities of a requirement as one name: "Flexibility: adaptability and installability"."""
     of, _, first = names[0].partition(': ')
@@ -123,15 +126,11 @@ def _quality(names):
 
 def items_of(reqs, work, files, work_path='board-export/work.md'):
     """The chain as (items, errors). `reqs` are the fields of the requirements, `work` is the text of work.md, `files` maps
-    the path of each use case and story to its text. An item is {kind, title, text, why, path, up}: `up` names the items it
-    serves. A facet has no kind, its `up` is its requirement, and what it traces to itself. Each item goes up by the
+    the path of each use case, story and RAID entry to its text. An item is {kind, title, text, why, path, up}: `up` names
+    the items it serves. A facet has no kind, its `up` is its requirement, and what it traces to itself. Each item goes up by the
     `traces` of its front matter. The word EVERY there marks what holds for every issue. A risk, a decision and the like is
     an item only where a requirement traces to it."""
     out, errors, raid, off = {}, [], {}, set()
-    for line in work.split('\n'):
-        m = re.match(r'\| ([A-Z]+\d+) \| (Risk|Assumption|Issue|Dependency|Decision|Debt) \| (.*?) \| ', line)
-        if m:
-            raid[m.group(1)] = _item(m.group(2).lower(), '', m.group(3), [], work_path)
     for r in reqs:
         rid = r['id']
         out[rid] = _item(LEVELS[0], r['title'], r['statement'], list(r['traces']), f'requirements/{rid}.md', r['why'])
@@ -146,6 +145,8 @@ def items_of(reqs, work, files, work_path='board-export/work.md'):
     for path, text in sorted(files.items()):
         m = re.match(r'---\n(.*?)\n---\n(.*)', text, re.S)
         front = yaml.safe_load(m.group(1)) if m else {}
+        if front.get('template') == RAID:
+            raid[front['id']] = _item(front['type'], '', m.group(2), [], path)
         if front.get('kind') not in FILES:
             continue
         if front.get('state') == 'backlogged':
@@ -259,7 +260,7 @@ def main():
     Y, P, errors = load_plan(open(os.path.join(D, 'packages.yaml')).read())
     # the chain up from the requirements
     facets = trace_of(ver)
-    files = {f'{d}/{f}': open(os.path.join(R, d, f)).read() for d in ('use-cases', 'stories')
+    files = {f'{d}/{f}': open(os.path.join(R, d, f)).read() for d in ('use-cases', 'stories', 'raid')
              for f in os.listdir(os.path.join(R, d)) if f.endswith('.md')}
     items, wrong = items_of(reqs, work, files)
     errors += wrong + [f'{u}: has a verification sentence, and is no requirement and no facet of one'

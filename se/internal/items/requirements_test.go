@@ -76,3 +76,11 @@ func TestARequirementItemIsRead(t *testing.T) {
 		t.Error("a change of a facet does not change the text of the requirement")
 	}
 }
+
+// An entry of the RAID register in a file of its own is what its type says, and rests on what it comes from (BD1.2).
+func TestARaidEntryIsRead(t *testing.T) {
+	ds := Definitions("raid/R9.md", []byte("---\nid: R9\ntemplate: se-std/item/raid\ntype: risk\nstate: open\nfrom: Story 7, UC9; 5.6 walk\n---\n\nIt breaks\n"))
+	if len(ds) != 1 || ds[0].Kind != "risk" || ds[0].Listed || ds[0].Text != "It breaks" || !slices.Contains(ds[0].On, "UC9") || !slices.Contains(ds[0].On, "Story 7") {
+		t.Errorf("%+v", ds)
+	}
+}
