@@ -100,7 +100,7 @@ func hasTest(dir, system string, name *regexp.Regexp) bool {
 }
 
 // fromCode is the program that gives a step the names of its tests from the code: such a name has its test.
-const fromCode = "./internal/testkit/real/named/cmd"
+const fromCode = "./internal/testkit/parts/cmd"
 
 // Each go test -run in the workflows of this repository runs a test.
 func TestEachRunOfTheWorkflowsHasItsTest(t *testing.T) {
@@ -187,9 +187,9 @@ func theChecks(t *testing.T) []aCheck {
 	return list.Checks
 }
 
-// The job "work" runs the checks of the one list and none of its own: a check that stands in the workflow alone is one that nobody
-// hears of before the push.
-func TestTheJobWorkRunsTheOneList(t *testing.T) {
+// The job "still" runs the checks of the one list and none of its own: a check that stands in the workflow alone is one that nobody
+// hears of before the push. The step with se check --all is no such check: se push runs it itself.
+func TestTheJobStillRunsTheOneList(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "check.yml"))
 	if err != nil {
 		t.Fatal(err)
@@ -203,15 +203,15 @@ func TestTheJobWorkRunsTheOneList(t *testing.T) {
 		t.Fatal(err)
 	}
 	runs := 0
-	for _, s := range w.Jobs["work"].Steps {
+	for _, s := range w.Jobs["still"].Steps {
 		if strings.Contains(s.Run, "test --checks") {
 			runs++
-		} else if s.Run != "" && !strings.HasPrefix(s.Run, "git config --global ") {
-			t.Errorf("the job work has the step %q of its own; write it into %s, which the job runs", s.Name, testsel.ListPath)
+		} else if s.Run != "" && !strings.HasPrefix(s.Run, "git remote set-head ") && !strings.Contains(s.Run, "check --all") {
+			t.Errorf("the job still has the step %q of its own; write it into %s, which the job runs", s.Name, testsel.ListPath)
 		}
 	}
 	if runs != 1 {
-		t.Errorf("the job work runs the list %d times; want once", runs)
+		t.Errorf("the job still runs the list %d times; want once", runs)
 	}
 }
 

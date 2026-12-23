@@ -102,14 +102,14 @@ func TestARedCheckIsARedRun(t *testing.T) {
 
 // se test --checks runs the whole list for the job of the host, and a red check hides none after it.
 func TestTheWholeListRunsToItsEnd(t *testing.T) {
-	x, tree, ran := listWorld(t, "a/a.go", map[string]int{"format": 1, "suite": 2})
+	x, tree, ran := listWorld(t, "a/a.go", map[string]int{"format": 1, "plan": 2})
 	a := Test(x, []string{"--checks"}, nil)
-	if a.Exit != exitFailed || !slices.Equal(*ran, []string{"format", "vet", "suite", "plan"}) || len(a.Warnings) != 2 || !strings.Contains(a.Result, "vet: passed") || !strings.Contains(a.Result, "the suite is wrong") {
-		t.Errorf("%+v, ran %q; want all but the walks, which the suite holds", a, *ran)
+	if a.Exit != exitFailed || !slices.Equal(*ran, []string{"format", "vet", "plan"}) || len(a.Warnings) != 2 || !strings.Contains(a.Result, "vet: passed") || !strings.Contains(a.Result, "the plan is wrong") {
+		t.Errorf("%+v, ran %q; want all but the tests, which have jobs of their own", a, *ran)
 	}
 	*ran = nil
-	if a := Test(x, []string{"--checks", "walks"}, nil); a.Exit != 0 || !slices.Equal(*ran, []string{"walks"}) {
-		t.Errorf("one by name: %+v, ran %q", a, *ran)
+	if a := Test(x, []string{"--checks", "suite", "walks"}, nil); a.Exit != 0 || !slices.Equal(*ran, []string{"suite", "walks"}) {
+		t.Errorf("by name: %+v, ran %q", a, *ran)
 	}
 	if a := Test(x, []string{"--checks", "nix"}, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "format, vet, suite, walks, plan") {
 		t.Errorf("an unknown name: %+v", a)

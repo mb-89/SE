@@ -227,8 +227,8 @@ func quoted(name string) string {
 	return name
 }
 
-// runList is `se test --checks [<name>...]`: it runs each check of the list, or the named ones, to the end. A red one hides none
-// after it.
+// runList is `se test --checks [<name>...]`: it runs each check of the list but the tests, or the named ones, to the end. A red one
+// hides none after it.
 func runList(x sio.IO, names []string, progress io.Writer) cli.Answer {
 	const usage = "se test --checks [<name>...]"
 	list, err := listOf(x)
@@ -250,7 +250,7 @@ func runList(x sio.IO, names []string, progress io.Writer) cli.Answer {
 	var lines []string
 	var red []cli.Note
 	for _, c := range list {
-		if len(names) == 0 && c.Within != "" || len(names) > 0 && !slices.Contains(names, c.Name) {
+		if len(names) == 0 && (c.Suite || c.Within != "") || len(names) > 0 && !slices.Contains(names, c.Name) {
 			continue
 		}
 		start := x.Clock.Now()
