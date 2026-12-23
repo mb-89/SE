@@ -10,26 +10,107 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
-// fake is the audio of a computer in memory.
+// fake is a computer in memory: its audio, and the place where two calls of the tool meet.
 type fake struct {
-	ds     []device
-	err    error
-	closed int
+	ds        []device
+	mic, call string // the devices for calls, by id
+	err       error
+	refuses   map[string]error // a device that does not open, by id
+	muted     string           // the id of a device that is muted
+	closed    int
+	heard     map[string]*recording
+	out       *speaker
+
+	mu    sync.Mutex
+	text  string
+	stop  chan struct{}
+	stuck bool // the one that runs does not end
 }
 
 func (f *fake) devices() ([]device, error) { return f.ds, f.err }
 func (f *fake) close()                     { f.closed++ }
+func (f *fake) usual() (string, string)    { return f.mic, f.call }
+func (f *fake) silent(d device) bool       { return d.id == f.muted }
 
-// call runs the tool on Windows with the audio s.
-func call(s sound, args ...string) (code int, stdout, stderr string) {
+func (f *fake) record(d device) (source, error) {
+	if err := f.refuses[d.id]; err != nil {
+		return nil, err
+	}
+	if f.heard == nil {
+		f.heard = map[string]*recording{}
+	}
+	f.heard[d.id] = &recording{hz: map[bool]float64{true: 440, false: 1000}[d.records], words: true, each: steady(480)}
+	return f.heard[d.id], nil
+}
+
+func (f *fake) play(d device) (sink, error) {
+	if err := f.refuses[d.id]; err != nil {
+		return nil, err
+	}
+	f.out = &speaker{}
+	return f.out, nil
+}
+
+func (f *fake) enter(text string) (<-chan struct{}, func(), bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.stop != nil {
+		return nil, nil, false, nil
+	}
+	f.text, f.stop = text, make(chan struct{})
+	return f.stop, func() { f.mu.Lock(); f.stop = nil; f.mu.Unlock() }, true, nil
+}
+
+func (f *fake) look() (string, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.text, f.stop != nil
+}
+
+func (f *fake) end(time.Duration) bool {
+	if f.stuck {
+		return false
+	}
+	f.mu.Lock()
+	close(f.stop)
+	f.mu.Unlock()
+	for _, runs := f.look(); runs; _, runs = f.look() {
+		runtime.Gosched()
+	}
+	return true
+}
+
+// machine gives the computer to run, with a turn whenever the tool waits for one.
+func (f *fake) machine() machine {
+	return machine{goos: "windows", open: func() (sound, error) { return f, nil }, station: f, breaks: make(chan struct{}),
+		ticks: func() (<-chan time.Time, func()) {
+			tick, end := make(chan time.Time), make(chan struct{})
+			go func() {
+				for {
+					select {
+					case tick <- time.Time{}:
+					case <-end:
+						return
+					}
+				}
+			}()
+			return tick, func() { close(end) }
+		}}
+}
+
+// call runs the tool on the computer s.
+func call(s *fake, args ...string) (code int, stdout, stderr string) {
 	var out, errs strings.Builder
-	code = run("windows", args, func() (sound, error) { return s, nil }, &out, &errs)
+	code = run(s.machine(), args, &out, &errs)
 	return code, out.String(), errs.String()
 }
 
@@ -38,7 +119,7 @@ func TestOtherSystemSaysWindowsOnly(t *testing.T) {
 	for _, goos := range []string{"linux", "darwin"} {
 		for _, args := range [][]string{nil, {"check"}, {"start"}, {"stop"}, {"nothing"}} {
 			var out, errs strings.Builder
-			code := run(goos, args, func() (sound, error) { t.Error("the devices are read"); return nil, nil }, &out, &errs)
+			code := run(machine{goos: goos, open: func() (sound, error) { t.Error("the devices are read"); return nil, nil }}, args, &out, &errs)
 			want := "call-listener: error call-listener.unsupported-system: the call listener runs on Windows only, and this system is " + goos +
 				"; it records the Windows audio devices. Remedy: run it on a Windows computer.\n"
 			if code != 2 || out.String() != "" || errs.String() != want {
@@ -89,11 +170,16 @@ func TestErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{&fake{}, []string{"start"}, "call-listener.not-built: the call microphone is not built yet. Remedy: "},
-		{&fake{}, []string{"stop"}, "call-listener.not-built: "},
-		{&fake{}, nil, "call-listener.unknown-word: no word is given. Remedy: use start, stop or check."},
-		{&fake{}, []string{"chekc"}, `call-listener.unknown-word: "chekc" is no word of the call listener. Remedy: use start, stop or check.`},
-		{&fake{}, []string{"check", "now"}, `call-listener.unknown-word: "check now" is no word`},
+		{&fake{}, nil, "call-listener.unknown-word: no word is given. Remedy: use start, stop, status or check;"},
+		{&fake{}, []string{"chekc"}, `call-listener.unknown-word: "chekc" is no word of the call listener. Remedy: use start, stop, status or check;`},
+		{&fake{}, []string{"check", "now"}, `call-listener.unknown-word: check does not take "now"`},
+		{&fake{}, []string{"start", "--mic"}, `call-listener.unknown-word: start does not take "--mic"`},
+		{&fake{}, []string{"start", "--mic=a", "--loud=b"}, `call-listener.unknown-word: start does not take "--loud=b"`},
+		{&fake{ds: board(), mic: "hmic", call: "hear", refuses: map[string]error{"hmic": errBlocked}}, []string{"start"}, `call-listener.device-refused: Windows does not let programs use "Headset (Jabra)". Remedy: Settings, Privacy`},
+		{&fake{ds: board(), mic: "hmic", call: "hear", refuses: map[string]error{"hear": errHeld}}, []string{"start"}, "call-listener.device-refused: another program has"},
+		{&fake{ds: board(), mic: "hmic", call: "hear", refuses: map[string]error{"speaker": errGone}}, []string{"start"}, "call-listener.device-lost: "},
+		{&fake{stop: make(chan struct{}), text: "it hears x"}, []string{"start"}, "call-listener.runs: the call listener runs already: it hears x. Remedy: run se tool call-listener stop"},
+		{&fake{stop: make(chan struct{}), stuck: true}, []string{"stop"}, "call-listener.does-not-stop: "},
 		{&fake{err: errors.New("no service\nmore")}, []string{"check"}, "call-listener.list-failed: the audio devices cannot be listed: no service. Remedy: "},
 	} {
 		code, out, errs := call(c.s, c.args...)
@@ -103,8 +189,75 @@ func TestErrors(t *testing.T) {
 	}
 }
 
-// source gives the Go files of the tool without its tests, by name.
-func source(t *testing.T) map[string]string {
+// T1 without Windows (F60.a, F60.c): start names the device to select, plays both sides into it until stop, and closes each
+// stream. status tells of it, and a second start is refused.
+func TestACall(t *testing.T) {
+	s := &fake{ds: board(vb()...), mic: "hmic", call: "hear", muted: "cout"}
+	var out, errs strings.Builder
+	end := make(chan int)
+	go func() { end <- run(s.machine(), []string{"start"}, &out, &errs) }()
+	for _, runs := s.look(); !runs; _, runs = s.look() {
+		runtime.Gosched()
+	}
+	if code, said, _ := call(s, "status"); code != 0 || said != "running: it hears \"Headset (Jabra)\" and what \"Kopfhörer (Jabra)\" plays; the dictation app records \"CABLE Output (VB-Audio Virtual Cable)\"\n" {
+		t.Errorf("status: %d %q", code, said)
+	}
+	if code, _, said := call(s, "start"); code != 2 || !strings.Contains(said, "call-listener.runs") {
+		t.Errorf("a second start: %d %q", code, said)
+	}
+	time.Sleep(50 * time.Millisecond) // some turns
+	if code, said, _ := call(s, "stop"); code != 0 || !strings.HasPrefix(said, "stopped; every audio default and level is as before") {
+		t.Errorf("stop: %d %q", code, said)
+	}
+	if code := <-end; code != 0 || errs.String() != "" {
+		t.Fatalf("start: %d %q", code, errs.String())
+	}
+	want := "Select \"CABLE Output (VB-Audio Virtual Cable)\" as the microphone in your dictation app.\n" +
+		"It hears you at \"Headset (Jabra)\" and the others at \"Kopfhörer (Jabra)\".\n" +
+		"\"CABLE Output (VB-Audio Virtual Cable)\" is muted or at zero, so nothing arrives: sound settings, Recording, its properties, Levels.\n" +
+		"It runs until you press Ctrl+C or run se tool call-listener stop.\n" + reminder + "\nstopped\n"
+	if out.String() != want {
+		t.Errorf("start says\n%s\nwant\n%s", out.String(), want)
+	}
+	if s.closed != 1 || !s.out.closed || len(s.heard) != 2 || !s.heard["hmic"].closed || !s.heard["hear"].closed {
+		t.Errorf("not every device is closed: %+v", s)
+	}
+	if n, f := strength(s.out.played, 440), strength(s.out.played, 1000); n < 0.3 || f < 0.3 {
+		t.Errorf("the device got near %.2f and far %.2f", n, f)
+	}
+	for word, want := range map[string]string{"stop": "not running\n", "status": "stopped\n"} {
+		if code, said, _ := call(s, word); code != 0 || said != want {
+			t.Errorf("%s with none: %d %q", word, code, said)
+		}
+	}
+}
+
+// With Stereo Mix, start says how to keep the speaker silent; when the call plays on the same card, only the near side is
+// played, for the others are in the recording device already. A device that goes away ends the tool with its name.
+func TestStereoMixAndALostDevice(t *testing.T) {
+	for call, want := range map[string]string{"hear": "\"Lautsprecher (Realtek(R) Audio)\" plays the call aloud. Plug something", "speaker": "you will hear your own voice"} {
+		s := &fake{ds: board(), mic: "hmic", call: call}
+		m := s.machine()
+		breaks := make(chan struct{})
+		m.breaks = breaks
+		close(breaks) // Ctrl+C
+		var out, errs strings.Builder
+		if code := run(m, []string{"start"}, &out, &errs); code != 0 || !strings.Contains(out.String(), want) || !strings.Contains(out.String(), "Select \"Stereomix") {
+			t.Errorf("%s: %d %q %q", call, code, out.String(), errs.String())
+		}
+		if _, both := s.heard[call]; both != (call == "hear") {
+			t.Errorf("the call on %s: its device is recorded: %v", call, both)
+		}
+	}
+	near := &part{name: "Headset", from: &recording{hz: 1, each: steady(480), fails: 3}}
+	var l lost
+	if err := turns(t, 10, near, &part{}, &speaker{}); !errors.As(err, &l) || l.device != "Headset" || !errors.Is(l.err, errGone) {
+		t.Errorf("the lost device: %v", err)
+	}
+}
+
+// code gives the Go files of the tool without its tests, by name.
+func code(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
 	err := filepath.WalkDir(".", func(p string, d os.DirEntry, err error) error {
@@ -125,7 +278,7 @@ func source(t *testing.T) map[string]string {
 // program, and none calls what writes.
 func TestWritesAndSendsNothing(t *testing.T) {
 	writes := []string{"Create", "CreateTemp", "WriteFile", "OpenFile", "Mkdir", "MkdirAll", "MkdirTemp", "Rename", "Remove", "RemoveAll", "Link", "Symlink", "Truncate"}
-	for p, text := range source(t) {
+	for p, text := range code(t) {
 		f, err := parser.ParseFile(token.NewFileSet(), p, text, 0)
 		if err != nil {
 			t.Fatal(err)
@@ -150,10 +303,10 @@ func TestWritesAndSendsNothing(t *testing.T) {
 	}
 }
 
-// T3 (F60.b): the tool needs no administrator rights: it only reads the devices. Its code names no call of Windows that sets
+// T3 (F60.b, F60.c): the tool needs no administrator rights, and after a stop or a killed process nothing is to be restored. Its code names no call of Windows that sets
 // a device, a default or a level.
 func TestSetsNothing(t *testing.T) {
-	for p, text := range source(t) {
+	for p, text := range code(t) {
 		if m := regexp.MustCompile(`(?i)"(set\w*(default|volume|mute|level)\w*|runas)"|PolicyConfig|setMute|setMaster|setDefault|setChannel`).FindString(text); m != "" {
 			t.Errorf("%s: %s", p, m)
 		}
@@ -163,7 +316,7 @@ func TestSetsNothing(t *testing.T) {
 // T8 (DEC-U81): each ID stands once in the code of the tool.
 func TestToolIDsWrittenOnce(t *testing.T) {
 	seen := map[string]int{}
-	for _, text := range source(t) {
+	for _, text := range code(t) {
 		for _, id := range regexp.MustCompile(`"call-listener\.[a-z-]+"`).FindAllString(text, -1) {
 			seen[id]++
 		}

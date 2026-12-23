@@ -3,7 +3,6 @@
 package main
 
 import (
-	"slices"
 	"strings"
 )
 
@@ -25,13 +24,8 @@ const (
 	unplugged
 )
 
-// A route is a way that brings what is played on this computer into a recording device, so that a dictation app can record
-// it. Neither way needs administrator rights at the time of the call.
-type route struct {
-	kind   string
-	device device // its recording device; the zero device when the computer has none
-}
-
+// The routes: the ways that bring what is played on this computer into a recording device, so that a dictation app can
+// record it. None needs administrator rights at the time of the call.
 const (
 	stereoMix = "Stereo Mix"
 	cable     = "Virtual cable"
@@ -47,13 +41,23 @@ func marks(kind string) []string {
 	}[kind]
 }
 
+// marked gives the part of the device's name that tells the route, "" for none.
+func marked(kind string, d device) string {
+	name := strings.ToLower(d.name)
+	for _, m := range marks(kind) {
+		if strings.Contains(name, m) {
+			return m
+		}
+	}
+	return ""
+}
+
 // find gives the recording device of a route, one that is on before one that is not; false when the computer has none.
 func find(kind string, ds []device) (device, bool) {
 	var best device
 	found := false
 	for _, d := range ds {
-		name := strings.ToLower(d.name)
-		if !d.records || !slices.ContainsFunc(marks(kind), func(m string) bool { return strings.Contains(name, m) }) {
+		if !d.records || marked(kind, d) == "" {
 			continue
 		}
 		if !found || best.state != isOn && d.state == isOn {
