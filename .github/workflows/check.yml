@@ -1,5 +1,5 @@
 # The check that main requires (the ruleset of main names the status check "check").
-# The job "still" looks at the files: gofmt, go vet on Linux and Windows, go mod tidy, the plan check verify65.py and se check --all.
+# The job "still" looks at the files: each check of .github/checks.yaml but the tests, and se check --all.
 # The jobs "tests" run the tests, shared out over several machines by the times of the last run (se/internal/testkit/parts):
 #   plain    each test with no real program, on Linux
 #   real     each test that asks for the real modules (SE_REAL=1), on Linux
@@ -33,22 +33,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Format
-        working-directory: se
-        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-      - name: Vet on Linux and Windows
-        working-directory: se
-        run: go vet ./... && GOOS=windows go vet ./...
-      # A test runs the same with no network, so this step also fetches each module that go mod tidy reads.
-      - name: go mod tidy changes nothing
-        working-directory: se
-        run: go mod tidy -diff
-      - name: CUE for the plan check
-        run: go install cuelang.org/go/cmd/cue@v0.18.1
-      - name: Plan check
-        run: pip install -q pyyaml && python3 ch6/i2/verify65.py | tail -1 | tee /dev/stderr | grep -q "errors 0"
-      - name: The trace is current (remedy - run ch6/i2/verify65.py and commit ch6/i2/trace65.json)
-        run: git diff --exit-code ch6/i2/trace65.json
+      # The checks stand in .github/checks.yaml, and se test and se push read the same list: a new one goes there. A red one hides
+      # none after it. The tests of the list run in the jobs "tests".
+      - name: The checks of .github/checks.yaml
+        run: |
+          pip install -q pyyaml
+          (cd se && go build -o "$RUNNER_TEMP/" ./cmd/se ./cmd/se-hub)
+          "$RUNNER_TEMP/se" test --checks || { tail -n +1 .se/results/check.*.output.txt; exit 1; }
       # The checkout does not say which branch is the default one, and se then takes an older state for the last push.
       - name: Main is the state of the last push
         env:

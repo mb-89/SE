@@ -60,7 +60,8 @@ func TestSubfolder(t *testing.T) {
 // Finding 17 of the wave 2 review and finding 18 of the wave 3 review: no global mutable state. No package fills a
 // table in init, and no package has a variable at package level, exported or not, but a sentinel error, a compiled
 // regular expression or replacer, and an embedded file held as a string or an embed.FS: main and app build the rest and pass it in.
-// One value more, by its name: what is worked out once from an embedded file can change as little as the file.
+// One value more, by its name: what is worked out once from an embedded file can change as little as the file. No name joins it:
+// once SE can declare a value as pure and computed once, this one is declared so, and the exception goes.
 func TestNoGlobalState(t *testing.T) {
 	workedOut := map[string]bool{"../../internal/resolve/manifest.go builtin": true} // the manifests of SE: to decode them again took half the time of the case tables
 	fset := token.NewFileSet()
