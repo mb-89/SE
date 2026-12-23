@@ -46,20 +46,26 @@ type Below struct {
 	Counts          map[string]int
 }
 
-// Known says whether this daemon keeps the feed of the folder already.
-func (a *Above) Known(folder string) bool {
+// Looks says whether a tool call has to look for the projects below the folder. It does when this daemon does not know the
+// folder yet. A call that ended (ended) can also have made a project: it looks while the folder has none, and when it came
+// from the project own, one folder down, that the last look did not find ("": from none). Else a tool call reads no folder.
+func (a *Above) Looks(folder, own string, ended bool) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	_, ok := a.folders[folder]
-	return ok
+	ps, known := a.folders[folder]
+	return !known || ended && (len(ps) == 0 || own != "" && !slices.ContainsFunc(ps, func(p Below) bool { return p.Name == own }))
 }
 
-// Names gives the names under which feeds of the folder stand, also those of the daemon before: a session asks by the name
-// that it started with. With look it asks the disk whether another name is of the same folder.
+// Names gives the names under which this daemon knows the folder, or a feed of it stands, also of the daemon before: a
+// session asks by the name that it started with. With look it asks the disk whether another name is of the same folder.
 func (a *Above) Names(folder string, look bool) []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return slices.DeleteFunc(slices.Sorted(maps.Keys(a.read())), func(k string) bool {
+	names := maps.Clone(a.read())
+	for k := range a.folders { // one with no project yet has no feed
+		names[k] = Feed{}
+	}
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(names)), func(k string) bool {
 		return k == "" || filepath.ToSlash(k) != filepath.ToSlash(folder) && !(look && a.Same != nil && a.Same(k, folder))
 	})
 }

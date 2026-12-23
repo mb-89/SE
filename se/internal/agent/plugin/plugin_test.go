@@ -120,7 +120,7 @@ func TestTheHookTable(t *testing.T) {
 		"UserPromptExpansion": {"|http " + url},
 		"UserPromptSubmit":    {"|http " + url},
 		"PreToolUse":          {"|http " + url}, // T4 (PS3.7): every tool posts
-		"PostToolUse":         {"Write|Edit|MultiEdit|http " + url},
+		"PostToolUse":         {"Write|Edit|MultiEdit|http " + url, "Bash|PowerShell|mcp__.*__se_new|http " + url},
 		"PreCompact":          {"|http " + url},
 		"SessionEnd":          {"|http " + url},
 	}

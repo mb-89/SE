@@ -177,6 +177,9 @@
         event: PostToolUse
         matcher: Write|Edit|MultiEdit
       - door: true
+        event: PostToolUse
+        matcher: Bash|PowerShell|mcp__.*__se_new
+      - door: true
         event: PreCompact
       - door: true
         event: SessionEnd
@@ -344,7 +347,7 @@
     sentinel: []
     short: agt
     title: Agent binding
-  hash: 3b048b5d54d1
+  hash: a2d321b4918a
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item

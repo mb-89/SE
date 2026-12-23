@@ -151,6 +151,7 @@ hooks:
   - {event: UserPromptExpansion, door: true}
   - {event: UserPromptSubmit, door: true}
   - {event: PostToolUse, matcher: "Write|Edit|MultiEdit", door: true}
+  - {event: PostToolUse, matcher: "Bash|PowerShell|mcp__.*__se_new", door: true} # it can have made a project, which the bar shows then
   - {event: PreCompact, door: true}
   - {event: SessionEnd, door: true}
 # The agent files of the module (E5), from its folder.
