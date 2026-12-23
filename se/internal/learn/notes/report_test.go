@@ -2,6 +2,7 @@ package notes
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -291,4 +292,20 @@ func TestNoArtifactsStillDeletesLocal(t *testing.T) {
 		t.Fatalf("File: %v", err)
 	}
 	h.Done()
+}
+
+// The agent fills the draft with an editor of Windows: the report reads as the same one, and its text for the issue is the same.
+func TestReportWithWindowsLineEnds(t *testing.T) {
+	file := fullReport(workerNotes()).Render()
+	win := strings.ReplaceAll(file, "\n", "\r\n")
+	was, err := Parse(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if now, err := Parse(win); err != nil || !reflect.DeepEqual(now, was) {
+		t.Errorf("the report is %+v, %v; want %+v", now, err, was)
+	}
+	if a, b := reportBody(file), reportBody(win); a != b || !strings.Contains(a, "### n-3") {
+		t.Errorf("the text for the issue is %q; want %q", b, a)
+	}
 }

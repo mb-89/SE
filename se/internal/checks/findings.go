@@ -197,7 +197,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 			continue
 		}
 		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
-			if err := keep(x, f.Path, nil, nil); err != nil {
+			if err := keepFindings(x, f.Path, nil, nil); err != nil {
 				return r, err
 			}
 			continue
@@ -466,9 +466,9 @@ func critical(x sio.IO) ([]Finding, error) {
 	return out, nil
 }
 
-// keep puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
+// keepFindings puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
 // for every rule.
-func keep(x sio.IO, p string, ids []string, found []Finding) error {
+func keepFindings(x sio.IO, p string, ids []string, found []Finding) error {
 	shaped, err := ShapeAll(found)
 	if err != nil {
 		return err
