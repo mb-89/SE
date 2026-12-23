@@ -17,6 +17,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/learn/principles"
 	"se/internal/learn/retro"
 	"se/internal/resolve"
 )
@@ -317,8 +318,15 @@ func TestOverhaulWithoutTheGoTool(t *testing.T) {
 	}
 	x.Programs.(*programs.Fake).TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stderr: "no network\nmore"} })
 	r := mustRetro(t, x, Ask{Overhaul: true}).Report
-	if !names(r.NotChecked, "the reach of the files", "go list in app: no network") || !names(r.NotChecked, "the design principles", "no PRINCIPLES.md") {
+	if !names(r.NotChecked, "the reach of the files", "go list in app: no network") {
 		t.Errorf("not checked: %+v", r.NotChecked)
+	}
+	var by []string // the project names no principles of its own, so those of SE hold
+	for _, p := range r.Overhaul.Principles {
+		by = append(by, p.Name)
+	}
+	if !slices.Equal(by, principles.Names(principles.Own)) {
+		t.Errorf("a project with no PRINCIPLES.md is measured by %q", by)
 	}
 	if len(r.Overhaul.Hotspots) != 1 || r.Overhaul.Hotspots[0].Reach != -1 {
 		t.Errorf("%+v", r.Overhaul.Hotspots)
@@ -526,10 +534,10 @@ func TestAnAnswerFromTheIssue(t *testing.T) {
 		t.Fatalf("%d %+v %v", n, ds, err)
 	}
 	body, said := retro.Rows(1, ds), []retro.Said{{URL: "https://x/1", Body: "1 yes, in " + "/root/a", At: c.Now()}}
-	if out, page, err := Decide(x, body, nil); err == nil || !strings.Contains(err.Error(), "no answer of the person") || page != "" || len(out) != 0 {
+	if out, page, err := Decide(x, retro.ByPerson, body, nil); err == nil || !strings.Contains(err.Error(), "no answer of the person") || page != "" || len(out) != 0 {
 		t.Errorf("nobody answered: %+v %q %v", out, page, err)
 	}
-	out, page, err := Decide(x, body, said)
+	out, page, err := Decide(x, retro.ByPerson, body, said)
 	if err != nil || len(out) != 1 || out[0].Text != "Blessed." || out[0].Refusal != nil || page == "" {
 		t.Fatalf("an answer: %+v %v", out, err)
 	}
@@ -546,7 +554,7 @@ func TestAnAnswerFromTheIssue(t *testing.T) {
 	if r := mustRetro(t, x, Ask{}); r.Report.Number != 2 || !strings.Contains(r.Text, "blessed: retro-1/decision-01, the texts\nthe chosen option: Two: none") {
 		t.Errorf("the next retro: %d %q", r.Report.Number, r.Text)
 	}
-	if out, _, err := Decide(x, body, said); err == nil {
+	if out, _, err := Decide(x, retro.ByPerson, body, said); err == nil {
 		t.Errorf("an answer to the older retro: %+v %v", out, err)
 	}
 	if _, err := g.CommitEmpty("build it", sio.Trailers{{Key: retro.Trailer, Value: "retro-1/decision-01"}}); err != nil {
