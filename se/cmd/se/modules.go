@@ -11,6 +11,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/vcs"
+	"se/internal/items"
 	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/log"
@@ -30,7 +31,7 @@ func hostParts(door *localdoor.Socket) map[string]module.Part {
 	keeps := remembers(mem)
 	parts := map[string]module.Part{"agent": agentpart.Run(agentCommands(), door), "checks": part.Run, "help": answers(helpAnswers()), "install": func(h module.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedoc.Run,
-		"settings": settingsPart, "shell": answers(app.Answerers()...), "vc": vcPart, "work": work.Run}
+		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Run}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
@@ -40,7 +41,7 @@ func hostParts(door *localdoor.Socket) map[string]module.Part {
 
 // agentCommands gives the hook door the commands of the command line that answer the events of a session.
 func agentCommands() agentpart.Commands {
-	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Foreign: processpart.Foreign,
+	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Foreign: processpart.Foreign, Mark: items.Mark,
 		ReleaseDue: func() func(x sio.IO) (bool, error) { return new(land.Waiting).ReleaseDue },
 		IO: func(mem *files.Memory, env map[string]string, top string) sio.IO {
 			return modules(top, env, new([]*vcs.Real), nil, mem, time.Time{})

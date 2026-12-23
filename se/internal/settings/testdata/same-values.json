@@ -770,6 +770,13 @@
   "Why": ""
  },
  {
+  "Key": "rule.chk-115.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.doc-101.level",
   "Value": "error",
   "Source": "default",
@@ -1016,6 +1023,13 @@
  },
  {
   "Key": "rule.prc-008.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.tlf-001.level",
   "Value": "warning",
   "Source": "default",
   "By": "se",

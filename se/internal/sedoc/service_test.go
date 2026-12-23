@@ -221,6 +221,22 @@ func TestTheAnswerNamesTheNextField(t *testing.T) {
 	}
 }
 
+// A draft with every field filled in can still break a rule over several fields. The answer then names the rule, and not the
+// step that would be refused.
+func TestTheAnswerNamesARuleThatStillFails(t *testing.T) {
+	s, _ := service(t)
+	inst := map[string]any{"title": "The ways", "box": []any{map[string]any{"id": "O1", "function": "light", "option": "lamp", "source": "us"},
+		map[string]any{"id": "O2", "function": "hold", "option": "clip", "source": "us"}}, "looked_in": []any{"shops"},
+		"candidates": []any{map[string]any{"name": "One", "takes": []any{"O1"}}}}
+	a, err := s.Create(req("doc/create", map[string]any{"template": "se-std/form/options", "path": "docs/o.md", "instance": inst}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(a.Text, "nothing is open") || !strings.Contains(a.Text, "each candidate takes one option for each function") {
+		t.Errorf("%q; want the rule that still fails", a.Text)
+	}
+}
+
 // A patch that cannot be written around what a person wrote changes nothing: it names the lines and the way on.
 func TestAPatchThatCannotKeepTheTextIsRefused(t *testing.T) {
 	s, fs := service(t)

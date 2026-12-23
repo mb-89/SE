@@ -260,3 +260,14 @@ func TestThePluginBringsNoGuardOfItsOwn(t *testing.T) {
 		}
 	}
 }
+
+// TF2: the session command of a tool file is known by its text, which depends on its name alone.
+func TestToolSkill(t *testing.T) {
+	p, b := ToolSkill("greeter")
+	if p != "skills/greeter/SKILL.md" || !strings.Contains(string(b), "se_tool_greeter_<command>") || !strings.HasPrefix(string(b), "---\nname: greeter\n") {
+		t.Errorf("%s:\n%s", p, b)
+	}
+	if !IsToolSkill(p, b) || IsToolSkill("skills/other/SKILL.md", b) || IsToolSkill(p, append(b, 'x')) || IsToolSkill("hooks/hooks.json", b) {
+		t.Error("IsToolSkill knows only the text of its own name")
+	}
+}

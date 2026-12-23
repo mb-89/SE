@@ -87,7 +87,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 			return x
 		})
 		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
-			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) },
+			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }, Mark: c.Mark,
 			Work: func(ev sio.Event, env map[string]string) sio.Answer {
 				y := x()
 				y.Env, y.Dir = env, ev.Cwd

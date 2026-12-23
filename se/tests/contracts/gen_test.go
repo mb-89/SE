@@ -70,6 +70,7 @@ func TestFamilyReaderCases(t *testing.T) {
 		`Reads example "the project needs SE 0.10" (MSG1 ` + "`Expects`)",
 		`Reads example "bad YAML in F12" (MSG1 ` + "`Expects`)",
 		`Reads example "an output of step 6.3 is missing" (MSG1 ` + "`Expects`)",
+		`Reads example "a tool file with another hash" (MSG1 ` + "`Expects`)",
 		"Refuses a newer major version: the example message with v: 2; a refusal with Q5",
 	}
 	for _, r := range []string{"agent", "pages", "work"} {
@@ -77,7 +78,7 @@ func TestFamilyReaderCases(t *testing.T) {
 			t.Errorf("%s reads findings/*: %q\nwant %q", r, g, reads)
 		}
 	}
-	for w, ex := range map[string]string{"checks": "a link that names no item", "items": "bad YAML in F12",
+	for w, ex := range map[string]string{"checks": "a link that names no item", "items": "bad YAML in F12", "toolfile": "a tool file with another hash",
 		"process": "an output of step 6.3 is missing", "install": "the project needs SE 0.10"} {
 		g := got[w+" findings/"+w]
 		if len(g) != 2 || !strings.Contains(g[0], `"`+ex+`"`) {
