@@ -39,6 +39,8 @@ const (
 	BenchmarkBadAsk known = "bmk-001"
 	// BenchmarkEmptySuite: The benchmark has no tasks.
 	BenchmarkEmptySuite known = "bmk-003"
+	// BenchmarkHarnessFault: The same fault of the agent hit three jobs of the benchmark, so SE stopped the run. The fault is not in the tasks.
+	BenchmarkHarnessFault known = "bmk-009"
 	// BenchmarkNoOutcomes: This copy of SE cannot tell whether a task was solved.
 	BenchmarkNoOutcomes known = "bmk-005"
 	// BenchmarkNoSession: The benchmark could not start a session of the agent.
@@ -1022,6 +1024,7 @@ func Errors() []Entry {
 		{ID: BenchmarkNoSession, Name: "benchmark.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: BenchmarkRecording, Name: "benchmark.recording", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: BenchmarkReplay, Name: "benchmark.replay", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: BenchmarkHarnessFault, Name: "benchmark.harness-fault", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoProject, Name: "settings.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoChat, Name: "settings.no-chat", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},
