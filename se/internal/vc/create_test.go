@@ -61,7 +61,7 @@ func initAsk(t *testing.T, name string) []byte {
 func refusal(t *testing.T, err error, id string) *msg.Refusal {
 	t.Helper()
 	var r *msg.Refusal
-	if !errors.As(err, &r) || r.ID != id {
+	if !errors.As(err, &r) || r.ID.String() != id {
 		t.Fatalf("want the refusal %s, got %v", id, err)
 	}
 	if r.Cause == "" || r.Expectation == "" || r.Remedy == "" {

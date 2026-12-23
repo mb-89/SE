@@ -38,7 +38,7 @@ func handover(t *testing.T, f *Fake, ws string) {
 }
 
 // A command that works while a new daemon takes over goes on with it: its reads, its writes, its changes of a set
-// that began in the old hub, its watches, its own responders and its asks.
+// that began in the old hub, its watches, its own responders, its asks and its claims (C10).
 func TestACommandOutlastsItsHub(t *testing.T) {
 	f, c := fakeMachine()
 	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
@@ -57,6 +57,8 @@ func TestACommandOutlastsItsHub(t *testing.T) {
 	if _, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { return line("REQ-7K3MQ") }); err != nil {
 		t.Fatal(err)
 	}
+	claims := b.Claims("log")
+	mustClaim(t, claims, "module:log:1.2.0", 1)
 	err = checks.Change(findingsSet, []string{"b.md"}, func([]msg.Message) ([]msg.Message, error) {
 		if f.Spawns() == 1 {
 			handover(t, f, "ws-one") // between the read of the set and its write
@@ -77,6 +79,9 @@ func TestACommandOutlastsItsHub(t *testing.T) {
 	}
 	if err := portOf(t, b, "clock").Write(clock.Name, clock.Message(c.Now())); err != nil {
 		t.Errorf("a write after the handover: %v", err)
+	}
+	if err := waitFor(func() bool { n, _ := claims.Count("module:log:1.2.0"); return n == 1 }); err != nil {
+		t.Error("the next hub does not know what the command claimed")
 	}
 }
 

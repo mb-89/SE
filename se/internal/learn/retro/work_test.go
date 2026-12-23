@@ -85,7 +85,8 @@ func TestRefusedBy(t *testing.T) {
 		"PreToolUse:Bash hook error: [se-hook]: guard.force-push: no force":                 "guard.force-push",
 		"PreToolUse:Edit hook error: the file is owned":                                     "hook: the file is owned",
 		"PreToolUse:Bash hook error: [command hook]: se: refused: /x is outside the repository; remedy: write inside; guard.files.outside switches the rule to warn or off": "guard.files.outside",
-		"Permission to use Bash with command rm has been denied.": Permission,
+		"PreToolUse:Bash hook error: [command hook]: se: refused: hub.none: no hub in this run; remedy: run it again":                                                       "hub.none", // ER1.5: the ID says what refused
+		"Permission to use Bash with command rm has been denied.":                                                                                                           Permission,
 		"Exit code 1": "",
 	} {
 		if got, _ := refusedBy(true, text); got != want {

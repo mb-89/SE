@@ -1,6 +1,8 @@
 package state
 
 import (
+	"errors"
+	"se/internal/errid"
 	"se/internal/testkit/fivesteps"
 	"slices"
 	"strconv"
@@ -145,6 +147,32 @@ func TestStartAddsNoReport(t *testing.T) {
 	}
 }
 
+// Story 3: on the default branch of a project with a remote, the first commit by hand would stand where only se push writes.
+// The start says so before it, with the remedy; on a work branch, or with no remote, it says nothing.
+func TestStartNamesTheWorkBranchBeforeTheFirstCommit(t *testing.T) {
+	for _, src := range []string{"startup", "resume", "clear"} {
+		x, tree, g := project(t, "main")
+		_ = tree.Seed("se.yaml", []byte("{}\n"))
+		_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
+		if a := Start(x, schema, startEvent(src)); strings.Contains(a.Result, "default branch") {
+			t.Errorf("%s with no remote: %q", src, a.Result)
+		}
+		if err := g.AddRemote("origin", "/o"); err != nil {
+			t.Fatal(err)
+		}
+		const want = "main is the default branch; only se push writes it: before the first commit, switch to a work branch (git checkout -b <name>)"
+		if a := Start(x, schema, startEvent(src)); !strings.Contains(a.Result, want) {
+			t.Errorf("%s on main: %q; want %q", src, a.Result, want)
+		}
+		if err := g.CheckoutNew("work"); err != nil {
+			t.Fatal(err)
+		}
+		if a := Start(x, schema, startEvent(src)); strings.Contains(a.Result, "default branch") {
+			t.Errorf("%s on a work branch: %q", src, a.Result)
+		}
+	}
+}
+
 // AB5.5 (F6): after a compaction or a clear the agent lost its context, so the start gives the state and the next
 // step again, with no identity line.
 func TestStartRestatesAfterCompactAndClear(t *testing.T) {
@@ -159,15 +187,39 @@ func TestStartRestatesAfterCompactAndClear(t *testing.T) {
 	}
 }
 
-// Finding 16 of the wave 3 review (F13, F14), after AB5.5: in a foreign project the session start says the mode
-// and the next step, with no identity line (the band shows SE), and nothing is written in the repository.
+// Finding 16 of the wave 3 review (F13, F14), after AB5.5: in a foreign project the session start says the mode, no next
+// step, and the house rules (F13.a), with no identity line (the band shows SE), and nothing is written in the
+// repository. A chat that goes on has the rules, and an empty repository has none.
 func TestStartInAForeignProject(t *testing.T) {
+	own, _, _ := project(t, "work")
+	if a := Start(own, schema, startEvent("startup")); strings.Contains(a.Result, "house rules") || strings.Contains(a.Result, "source vault") {
+		t.Fatalf("an SE project gets the rules of a foreign one: %+v", a)
+	}
 	x, tree, _ := project(t, "work")
+	_ = tree.Seed("AGENTS.md", []byte("x"))
 	tree.Delete("se.yaml")
-	a := Start(x, schema, startEvent("startup"))
-	want := "mode: foreign project: SE follows the house rules and writes nothing of its own here\nnext: se new (makes it an SE project)"
-	if a.Kind != cli.Done || a.Result != want || len(a.Warnings) > 0 {
-		t.Fatalf("got %+v, want %q", a, want)
+	const mode = "mode: foreign project: SE follows the house rules and writes nothing of its own here"
+	want := mode + "\nse new makes it an SE project, when the person wants that"
+	for _, src := range []string{"startup", "clear", "compact"} {
+		if a := Start(x, schema, startEvent(src)); a.Kind != cli.Done || len(a.Warnings) > 0 ||
+			!strings.HasPrefix(a.Result, want+"\nThis project is foreign. Its house rules come first, over SE's guidance.\nRead and follow AGENTS.md.\n") {
+			t.Fatalf("%s: got %+v, want %q and the house rules", src, a, want)
+		}
+	}
+	if a := Start(x, schema, startEvent("resume")); a.Result != want {
+		t.Fatalf("a chat that goes on: got %+v, want %q", a, want)
+	}
+	empty, bare, _ := project(t, "work")
+	bare.Delete("se.yaml")
+	bare.Delete(fivesteps.Path)
+	want = mode + "\nnext: se new (makes it an SE project)" // no rules are there that a step leads away from
+	if a := Start(empty, schema, startEvent("startup")); a.Result != want {
+		t.Fatalf("an empty repository: got %+v, want %q", a, want)
+	}
+	x.VCS = unread{x.VCS}
+	if a := Start(x, schema, startEvent("startup")); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "git broke") ||
+		!strings.Contains(a.Result, "AGENTS.md") {
+		t.Fatalf("a history that does not read: got %+v, want the other rules and a warning", a)
 	}
 	if _, err := tree.Read(".se/op.log"); err == nil {
 		t.Fatal("an op log in a foreign project")
@@ -177,7 +229,26 @@ func TestStartInAForeignProject(t *testing.T) {
 	if a := Start(x, schema, startEvent("startup")); a.Result != want {
 		t.Fatalf("no repository: %+v", a)
 	}
+	// A folder above the checkouts, as a session with several repositories starts.
+	for _, c := range []struct{ add, names, run string }{
+		{"rig", "rig", "rig"},
+		{"pump", "pump, rig", "<checkout>"},
+	} {
+		_ = tree.Seed("plain/README.md", nil)
+		_ = tree.Seed(".hidden/.flow/flow.html", nil)
+		_ = tree.Seed(c.add+"/.flow/flow.html", nil)
+		a := Start(x, schema, startEvent("startup"))
+		if !strings.Contains(a.Result, "checkouts in this folder: "+c.names+"\n") || !strings.Contains(a.Result, "run node "+c.run+"/.flow/flow.html how dispatcher in the shell") ||
+			strings.Contains(a.Result, "se new") {
+			t.Fatalf("above %s: %q", c.names, a.Result)
+		}
+	}
 }
+
+// unread is a repository whose history cannot be read.
+type unread struct{ sio.VersionControl }
+
+func (unread) Newest(string, int) ([]sio.Commit, error) { return nil, errors.New("git broke") }
 
 // AB5.5: where SE cannot run, the start says so: the critical line of a broken installation, with its remedy.
 func TestStartSaysWhenSECannotRun(t *testing.T) {
@@ -185,7 +256,7 @@ func TestStartSaysWhenSECannotRun(t *testing.T) {
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed(fivesteps.Path, []byte(fivesteps.CUE))
 	x.Install, tree.Install = "/h/.se", "/h/.se"
-	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.2.0", "components": {}, "files": {"bin/se": "00"}}`)); err != nil {
+	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.3.0", "components": {}, "files": {"bin/se": "00"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	a := Start(x, schema, startEvent("startup"))
@@ -418,14 +489,15 @@ func TestConfigNamesTheWrongWord(t *testing.T) {
 	x, _, _ := project(t, "work")
 	for _, c := range []struct {
 		args          []string
+		id            errid.ID
 		cause, remedy string
 	}{
-		{[]string{"show", "--help"}, "unknown option --help for show", "show, with nothing after it"},
-		{[]string{"show", "all"}, "no setting all; closest: rule.doc-003.on or rule.tst-002.level", "se config show rule.doc-003.on or se config show rule.tst-002.level"},
-		{[]string{"list"}, "unknown verb list", "show, set <key> <value> or reset <key>"},
-		{nil, "no verb", "show, set <key> <value> or reset <key>"},
+		{[]string{"show", "--help"}, errid.CliUsage, "unknown option --help for show", "show, with nothing after it"},
+		{[]string{"show", "all"}, errid.SettingsKeyUnknown, "no setting all; closest: rule.doc-003.on or rule.tst-002.level", "se config show rule.doc-003.on or se config show rule.tst-002.level"},
+		{[]string{"list"}, errid.CliUsage, "unknown verb list", "show, set <key> <value> or reset <key>"},
+		{nil, errid.CliUsage, "no verb", "show, set <key> <value> or reset <key>"},
 	} {
-		if a := Config(x, schema, c.args); a.Kind != cli.Refusal || a.Note != (cli.Note{Cause: c.cause, Remedy: c.remedy}) {
+		if a := Config(x, schema, c.args); a.Kind != cli.Refusal || a.Note != (cli.Note{ID: c.id, Cause: c.cause, Remedy: c.remedy}) {
 			t.Errorf("%v: %+v", c.args, a)
 		}
 	}

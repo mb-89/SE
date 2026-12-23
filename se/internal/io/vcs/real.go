@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -347,6 +348,24 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	if !since.IsZero() {
 		args = append(args, "--since="+since.UTC().Format(time.RFC3339))
 	}
+	return r.commits(ref, args...)
+}
+
+// Newest: see sio.VersionControl. One git log -<n>, which reads no tree.
+func (r *Real) Newest(ref string, n int) ([]sio.Commit, error) {
+	if _, err := r.tip(ref); errors.Is(err, errMissing) {
+		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	cs, err := r.commits(ref, "log", "-"+strconv.Itoa(n), "--format=%x1e"+format, "-z")
+	if err != nil {
+		return nil, noCommit(ref, err)
+	}
+	return cs, nil
+}
+
+// commits gives the commits of ref that the git log command args names: each starts with \x1e, has the fields of format,
+// and then the names of its files, if the command asks for them.
+func (r *Real) commits(ref string, args ...string) ([]sio.Commit, error) {
 	out, err := r.history(ref, args...)
 	if err != nil {
 		return nil, err
@@ -520,11 +539,7 @@ func (r *Real) Tip(ref string) (string, error) {
 func (r *Real) head(ref, at string) (sio.Commit, error) {
 	out, err := r.git("", "log", "-1", "--format="+format, at, "--")
 	if err != nil {
-		if s := err.Error(); errors.Is(err, ErrNoRepo) || strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
-			strings.Contains(s, "ambiguous argument") || strings.Contains(s, "does not have any commits") {
-			return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
-		}
-		return sio.Commit{}, err
+		return sio.Commit{}, noCommit(ref, err)
 	}
 	f := strings.Split(out, "\x1f")
 	if len(f) < 5 {
@@ -538,6 +553,15 @@ func (r *Real) head(ref, at string) (sio.Commit, error) {
 		k.heads[ref] = c
 	}
 	return c, err
+}
+
+// noCommit gives ErrNotFound for the error of a git log that says that ref has no commit; any other error stays.
+func noCommit(ref string, err error) error {
+	if s := err.Error(); errors.Is(err, ErrNoRepo) || strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
+		strings.Contains(s, "ambiguous argument") || strings.Contains(s, "does not have any commits") {
+		return fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	return err
 }
 
 // trailers reads "Key: value" lines, in their order.
@@ -635,6 +659,13 @@ func (r *Real) Changed(base string) ([]string, error) {
 		}
 		u, free = n.untracked, err
 	}
+	// A new file goes from the untracked ones to the index and to HEAD, and somebody can add it between two starts of git. SE
+	// asks in the same order: the untracked files, then the index, and Files after Changed. So no list misses it.
+	if free != nil {
+		if u, err = r.Untracked(); err != nil {
+			return nil, err
+		}
+	}
 	git, copied, done := r.ownIndex(index)
 	defer done()
 	diff := func() ([]string, error) {
@@ -646,11 +677,6 @@ func (r *Real) Changed(base string) ([]string, error) {
 	d, err := diff()
 	if err != nil {
 		return nil, err
-	}
-	if free != nil {
-		if u, err = r.Untracked(); err != nil {
-			return nil, err
-		}
 	}
 	// git diff calls a file gone that the index does not hold. In the copy of the index it is there, so git compares it.
 	both := func(p string) bool { _, ok := slices.BinarySearch(d, p); return ok }
@@ -693,9 +719,28 @@ func (r *Real) Tag(name, message string) error {
 	return r.run(message, "tag", "-a", "-F", "-", name)
 }
 
+// Untracked: see sio.VersionControl.
 func (r *Real) Untracked() ([]string, error) {
-	u, err := r.git("", append([]string{"ls-files", "-z", "--others", "--exclude-standard"}, r.all()...)...)
-	return names(u), err
+	args := []string{"ls-files", "-z", "--others", "--exclude-standard"}
+	if _, err := r.tip("HEAD"); errors.Is(err, errMissing) {
+		args = append(args, "--cached")
+	}
+	out, err := r.git("", append(args, r.all()...)...)
+	u := names(out)
+	sort.Strings(u) // with --cached git gives two lists
+	return u, err
+}
+
+func (r *Real) Staged() ([]string, error) {
+	index, err := r.index()
+	if err != nil {
+		return nil, err // git diff itself would read its arguments as files, with no repository
+	}
+	if n, err := r.look(index); err == nil && n.sure || errors.Is(err, ErrLate) {
+		return n.staged, err
+	}
+	d, err := r.git("", append([]string{"diff", "--cached", "--name-only", "--no-renames", "-z"}, r.all()...)...)
+	return names(d), err
 }
 
 func (r *Real) Unmerged() ([]string, error) {

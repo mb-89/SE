@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -194,7 +195,7 @@ func (h *Hub) Ask(name string, ask msg.Message) ([]msg.Message, error) {
 	h.t.Helper()
 	p := h.other(name)
 	if p == nil {
-		return nil, fmt.Errorf("fakehub: no caller of %s in the wiring", name)
+		return nil, broken("no module of the wiring calls " + name)
 	}
 	return p.Call(name, ask)
 }
@@ -204,7 +205,7 @@ func (h *Hub) Ask(name string, ask msg.Message) ([]msg.Message, error) {
 func (h *Hub) AskAs(caller, name string, ask msg.Message) ([]msg.Message, error) {
 	h.t.Helper()
 	if caller == h.instance {
-		return nil, fmt.Errorf("fakehub: %s is the instance under test, not a caller", caller)
+		return nil, broken(caller + " is the instance under test, not a caller")
 	}
 	p, err := h.bus.Port(caller)
 	if err != nil {
@@ -282,8 +283,8 @@ func (h *Hub) answer(name string, ask msg.Message) ([]msg.Message, error) {
 	if i < 0 {
 		h.t.Errorf("fakehub: %s called %s, which is not in the script at this place (next: %s)", h.instance, name,
 			h.expected())
-		return nil, &msg.Refusal{Cause: "the call " + name + " is not in the script of this test",
-			Expectation: "the calls of the example, in order", Remedy: "script the call, or fix the element"}
+		return nil, msg.Refuse(errid.TestkitScript, "the call "+name+" is not in the script of this test",
+			"the calls of the example, in order", "script the call, or fix the element")
 	}
 	if diff := differs(c.Ask, sent); diff != "" {
 		h.t.Errorf("fakehub: %s called %s with an ask that differs from the script: %s", h.instance, name, diff)
@@ -326,6 +327,11 @@ func (h *Hub) expected() string {
 	return "none"
 }
 
+// broken is the refusal of a test that uses this hub wrong.
+func broken(cause string) error {
+	return msg.Refuse(errid.TestkitHub, cause, "a caller of the wiring, and a reply as #Reply defines it", "correct the test")
+}
+
 // reply gives the scripted reply (#Reply) as the answer or the refusal of a responder.
 func reply(name string, raw json.RawMessage) ([]msg.Message, error) {
 	var r struct {
@@ -333,7 +339,7 @@ func reply(name string, raw json.RawMessage) ([]msg.Message, error) {
 		Refused *msg.Refusal    `json:"refused"`
 	}
 	if err := json.Unmarshal(raw, &r); err != nil {
-		return nil, fmt.Errorf("fakehub: the scripted reply of %s: %w", name, err)
+		return nil, broken("the scripted reply of " + name + ": " + err.Error())
 	}
 	if r.Refused != nil {
 		return nil, r.Refused
@@ -342,14 +348,14 @@ func reply(name string, raw json.RawMessage) ([]msg.Message, error) {
 	if t := strings.TrimSpace(string(r.Answer)); strings.HasPrefix(t, "[") {
 		parts = nil
 		if err := json.Unmarshal(r.Answer, &parts); err != nil {
-			return nil, fmt.Errorf("fakehub: the scripted reply of %s: %w", name, err)
+			return nil, broken("the scripted reply of " + name + ": " + err.Error())
 		}
 	}
 	out := make([]msg.Message, 0, len(parts))
 	for _, p := range parts {
 		m, err := msg.Decode(p)
 		if err != nil {
-			return nil, fmt.Errorf("fakehub: the scripted reply of %s: %w", name, err)
+			return nil, broken("the scripted reply of " + name + ": " + err.Error())
 		}
 		out = append(out, m)
 	}
@@ -406,8 +412,8 @@ type only struct{ h *Hub }
 
 func (o only) Port(instance string) (sio.HubPort, error) {
 	if instance != o.h.instance {
-		return nil, &msg.Refusal{Cause: "the element opens the port of " + instance + " in the test of " + o.h.instance,
-			Expectation: "an element opens only its own port", Remedy: "open the port of " + o.h.instance}
+		return nil, msg.Refuse(errid.TestkitPort, "the element opens the port of "+instance+" in the test of "+o.h.instance,
+			"an element opens only its own port", "open the port of "+o.h.instance)
 	}
 	return o.h.port, nil
 }

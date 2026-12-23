@@ -288,7 +288,7 @@ func TestMain(m *testing.M) {
 // realDoors are the real doors of the hub, as se's main builds them.
 func realDoors() Doors {
 	return Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{}, Redial: programs.Redial}
+		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{}}
 }
 
 // realMachine is a real machine with its own runtime folder; the daemon is this test binary.

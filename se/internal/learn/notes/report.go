@@ -13,6 +13,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/private"
@@ -273,8 +274,8 @@ func parseRefusal(line int, what string) error {
 	if line > 0 {
 		where = fmt.Sprintf("line %d of the notes report body", line)
 	}
-	return &msg.Refusal{Cause: where + " " + what, Expectation: "the file as SE drafted it, with the values filled",
-		Remedy: "keep the headings of the draft; write one \"key: value\" line per field"}
+	return msg.Refuse(errid.NotesReportForm, where+" "+what, "the file as SE drafted it, with the values filled",
+		"keep the headings of the draft; write one \"key: value\" line per field")
 }
 
 // Reporter files field reports on port. List is the private check (PC1); Learn, when set, loses the reported notes
@@ -334,8 +335,8 @@ func (rp Reporter) issue(number int, body string) error {
 	}
 	it, ok := answerOf(a).(*msg.Item)
 	if !ok {
-		return &msg.Refusal{Cause: fmt.Sprintf("host/issues answered the read of issue %d with no item", number),
-			Expectation: "host/issues answers a read with the issue", Remedy: "check the forge door (VC3.1)"}
+		return msg.Refuse(errid.NotesReportIssue, fmt.Sprintf("host/issues answered the read of issue %d with no item", number),
+			"host/issues answers a read with the issue", "check the forge door (VC3.1)")
 	}
 	old, _, _ := strings.Cut(it.Body, "\n\n"+ReportHeading+"\n")
 	old = strings.TrimRight(old, "\n")

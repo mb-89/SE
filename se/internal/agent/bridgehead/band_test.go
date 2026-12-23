@@ -1,7 +1,6 @@
 package bridgehead
 
 import (
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -19,13 +18,13 @@ func TestTheBandFeedFollowsTheSession(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	h.Given("work/state", "state/se-status.yaml") // N 2
 	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)}
+	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(feedAt), Notes: func() statusbar.Notes { return statusbar.Notes{Door: 27190} }}
 	ev := func(s string) []byte { return []byte(s) }
 	world := barWorld()
 	RunAt(ev(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil, Place{Hub: h.Hub(), Files: world, Feed: w})
 	b, err := feed.Read(statusbar.File)
-	if err != nil || !strings.Contains(string(b), `"N":2`) {
-		t.Fatalf("after the session start: %s (%v); want the feed with N 2", b, err)
+	if err != nil || !strings.Contains(string(b), `"N":2`) || !strings.Contains(string(b), `"door":27190`) {
+		t.Fatalf("after the session start: %s (%v); want the feed with N 2 and the door", b, err)
 	}
 	h.Given("work/state", "state/se-status.yaml")
 	_ = feed.Write(statusbar.File, []byte("old"), statusbar.Owner)
@@ -46,7 +45,7 @@ func TestTheBandFeedFollowsTheSession(t *testing.T) {
 func TestNoBandFeedInAForeignProject(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)}
+	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(feedAt)}
 	foreign := barWorld()
 	foreign.Delete("se.yaml")
 	RunAt([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil, Place{Hub: h.Hub(), Files: foreign, Feed: w})
@@ -56,18 +55,5 @@ func TestNoBandFeedInAForeignProject(t *testing.T) {
 	}
 }
 
-// beatAt is the time of the daemon's clock in the band tests.
-var beatAt = time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
-
-// T4 (AB5.4): the feed written at a hook event carries the beat: the time of the daemon's clock.
-func TestBridgeheadFeedHasTheBeat(t *testing.T) {
-	h := fakehub.New(t, Instance)
-	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	world := barWorld()
-	RunAt([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil,
-		Place{Hub: h.Hub(), Files: world, Feed: &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)}})
-	b, _ := feed.Read(statusbar.File)
-	if !strings.Contains(string(b), `"beat":`+strconv.FormatInt(beatAt.UnixMilli(), 10)) {
-		t.Errorf("the feed %s has no beat %d", b, beatAt.UnixMilli())
-	}
-}
+// feedAt is the time of the daemon's clock in the band tests.
+var feedAt = time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)

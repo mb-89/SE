@@ -2,8 +2,8 @@ package hub
 
 // The hub's side of the module host (MOD1.9.2 P1): in the module host's own account, the hub serves the subjects
 // of package module and does each operation on the workspace's bus, as the instance the ask names. That instance is a
-// module that the module host runs (MOD1.9.3). The bus checks each operation against the wiring, as it does for a part in the daemon. The module host reaches no workspace
-// account (HUB1.4).
+// module that the module host runs (MOD1.9.3). The bus checks each operation against the wiring, as it does for a part in
+// the daemon. The module host reaches no workspace account (HUB1.4).
 
 import (
 	"encoding/json"
@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module"
 	"se/internal/msg"
@@ -171,7 +172,7 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 		return module.OpReply{}, nil
 	}
 	if !slices.Contains(f.modules, o.Instance) { // no part speaks for another module
-		return module.OpReply{}, refused("the module host runs no module "+o.Instance,
+		return module.OpReply{}, refused(errid.HubModuleOther, "the module host runs no module "+o.Instance,
 			"a forwarded operation acts as a module of the module host: "+strings.Join(f.modules, ", "),
 			"open the port of a module that the module host runs, or give the module a part (module.yaml part: true)")
 	}
@@ -275,7 +276,7 @@ func (f *forward) ask(subject string, b []byte, limit time.Duration, gone chan s
 	case r := <-got:
 		return r.b, r.err
 	case <-gone:
-		return nil, refused("the module stopped while it answered; ask again", "a module answers each ask it takes",
+		return nil, refused(errid.HubModuleStopped, "the module stopped while it answered; ask again", "a module answers each ask it takes",
 			"ask again; the hub starts the module again")
 	}
 }

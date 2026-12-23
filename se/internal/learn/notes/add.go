@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -219,16 +220,16 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 	}
 	text, _ := r.Args["text"].(string)
 	if strings.TrimSpace(text) == "" {
-		return nil, &msg.Refusal{Cause: "the note has no text", Expectation: "a note with a text",
-			Remedy: "write the note after the command: /se:note <text>"}
+		return nil, msg.Refuse(errid.NotesNoText, "the note has no text", "a note with a text",
+			"write the note after the command: /se:note <text>")
 	}
 	session := r.Session
 	if session == "" && r.Actor == "person" { // the person's own shell has no session: the note is theirs all the same
 		session = ShellSession
 	}
 	if session == "" {
-		return nil, &msg.Refusal{Cause: "the note comes from no session", Expectation: "a note with its session",
-			Remedy: "send the note from a session: /se:note in the agent, or se note in a session's shell"}
+		return nil, msg.Refuse(errid.NotesNoSession, "the note comes from no session", "a note with its session",
+			"send the note from a session: /se:note in the agent, or se note in a session's shell")
 	}
 	note := &msg.Note{ID: ID(session, text), Session: session}
 
@@ -291,9 +292,9 @@ func answerOf(a []msg.Message) msg.Message {
 func kept(m msg.Message) (*msg.Note, error) {
 	n, ok := m.(*msg.Note)
 	if !ok || n.ID == "" {
-		return nil, &msg.Refusal{Cause: "notes/local answered the keep with no note id",
-			Expectation: "notes/local answers a keep with the kept note's id",
-			Remedy:      "check the Log element's notes store (LOG1.3), then send the note again"}
+		return nil, msg.Refuse(errid.NotesNoId, "notes/local answered the keep with no note id",
+			"notes/local answers a keep with the kept note's id",
+			"check the Log element's notes store (LOG1.3), then send the note again")
 	}
 	return n, nil
 }

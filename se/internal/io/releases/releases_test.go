@@ -12,9 +12,9 @@ import (
 )
 
 func TestFake(t *testing.T) {
-	var f sio.Releases = NewFake([]string{"7.2.0", "7.1.0"}, map[string][]string{"git": {"2.50", "2.43"}})
+	var f sio.Releases = NewFake([]string{"7.3.0", "7.1.0"}, map[string][]string{"git": {"2.50", "2.43"}})
 	var _ sio.Releases = Real{}
-	if se, _ := f.SE(); !slices.Equal(se, []string{"7.1.0", "7.2.0"}) {
+	if se, _ := f.SE(); !slices.Equal(se, []string{"7.1.0", "7.3.0"}) {
 		t.Fatalf("se %v", se)
 	}
 	if v, err := f.Package("git"); err != nil || v != "2.50" {

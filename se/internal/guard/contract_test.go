@@ -108,9 +108,9 @@ func TestContractRefusesAMissingProof(t *testing.T) {
 	a.Act = "work/bless"
 	_, err := h.Ask(Name, a)
 	r := kit.Refused(t, err)
-	want := msg.Refusal{Cause: "a reserved act without the proof of a person",
-		Expectation: "a reserved act carries a page button, a shell prompt or a typed command",
-		Remedy:      "press the button on the page, or answer the shell prompt"}
+	want := *msg.Refuse(nil, "a reserved act without the proof of a person",
+		"a reserved act carries a page button, a shell prompt or a typed command",
+		"press the button on the page, or answer the shell prompt")
 	if r != nil && (r.Cause != want.Cause || r.Expectation != want.Expectation || r.Remedy != want.Remedy) {
 		t.Errorf("the refusal: %+v; want %+v", r, want)
 	}

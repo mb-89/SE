@@ -8,6 +8,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
@@ -106,7 +107,7 @@ func Requirements(x sio.IO) ([]ReqVerdict, []Look, []string, error) {
 	var open []Look
 	var err error
 	if t.se() {
-		if open, _, err = looks(x, g); err != nil {
+		if open, _, err = looks(t, g); err != nil {
 			return nil, nil, nil, err
 		}
 	}
@@ -232,13 +233,13 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	var names []string
 	for _, a := range args {
 		if strings.HasPrefix(a, "-") {
-			return cli.Refuse("unknown option "+a, usage)
+			return cli.Refuse(errid.CliUsage, "unknown option "+a, usage)
 		}
 		names = append(names, strings.TrimSuffix(a, ","))
 	}
 	all, open, strange, err := Requirements(x)
 	if err != nil {
-		return cli.Fail("cannot check the requirements ("+err.Error()+")", "se check --trace")
+		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
 	vs := all
 	if len(names) > 0 {
@@ -246,14 +247,18 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		for _, n := range names {
 			i := slices.IndexFunc(all, func(v ReqVerdict) bool { return v.Req.ID == n })
 			if i < 0 {
-				return cli.Refuse("no requirement "+n, "se check --trace names the requirements; se trace "+n+" tells of any other item")
+				return cli.Refuse(errid.ChecksTraceUnknown, "no requirement "+n, "se check --trace names the requirements; se trace "+n+" tells of any other item")
 			}
 			vs = append(vs, all[i])
 		}
 	}
 	if len(all) == 0 && len(open) == 0 {
+		place := "docs/requirements.md"
+		if at := newRun(x).needs(); len(at) > 0 {
+			place = strings.Join(at, ", ")
+		}
 		return cli.Result("no requirement found: SE reads the lines, table rows and headings with an ID on the Markdown pages of " +
-			"requirements (docs/requirements.md: - R1: <text>), and each ID that a test names in a comment line serves: <id>")
+			"requirements (" + place + ": - R1: <text>), and each ID that a test names in a comment line serves: <id>")
 	}
 	var lines []string
 	if len(names) == 0 {
@@ -281,7 +286,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		if state.Mode(x) == "SE" {
 			said, err := AgentFits(x)
 			if err != nil {
-				return cli.Fail("cannot read who closed the looks ("+err.Error()+")", "se check --trace")
+				return cli.Fail(errid.ChecksTraceUnread, "cannot read who closed the looks ("+err.Error()+")", "se check --trace")
 			}
 			if said != "" {
 				lines = append(lines, said)

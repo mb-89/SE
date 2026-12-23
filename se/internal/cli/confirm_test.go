@@ -38,7 +38,7 @@ func TestReservedActNeedsThePrompt(t *testing.T) {
 			t.Errorf("%q: stderr %q; want the prompt", answer, errs)
 		}
 		if !yes {
-			if code != 2 || len(h.Made()) != 0 || !strings.Contains(errs, "se: refused: the person did not confirm se cfg set") {
+			if code != 2 || len(h.Made()) != 0 || !strings.Contains(errs, "se: refused: cli.declined: the person did not confirm se cfg set") {
 				t.Errorf("%q: %d %q %q, %d calls; want a refusal and no call", answer, code, out, errs, len(h.Made()))
 			}
 			continue

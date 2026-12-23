@@ -91,6 +91,11 @@ SE plans the build. Agents work the design front and the build front; a colleagu
 
 Full story: [[story-11-build-your-product-on-two-fronts|Story 11: build your product on two fronts]]
 
+**Story 3.3: let the flow go on with one sentence**
+You open a new session and say that you go on. The agents work, and you read what waits for you.
+
+Full story: [[story-03.3-let-the-flow-go-on|Story 3.3: let the flow go on with one sentence]]
+
 **Story 10: bless a work item**
 Your review queue holds work items. You bless the design input of each, then its output.
 

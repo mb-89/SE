@@ -6,6 +6,7 @@ package resolve
 
 import (
 	"list"
+	"path"
 	"strings"
 	"struct"
 )
@@ -23,6 +24,9 @@ import (
 	commands?:   [...#Cmd]
 	parameters?: [...#Parameter]
 	sentinel?:   [...#Rule]
+	errors?:     [...#Error & {
+		id!: =~"^(\(strings.Join(_words, "|")))\\." @remedy("write id as <module>.<what> (a-z, 0-9, -); the first word is the element, the last folder of a path in code, or that of a request the module answers")
+	}]
 	help?:       [...#Entry]
 
 	// The module's place in the wiring (MOD1.2).
@@ -41,8 +45,14 @@ import (
 	agents?: [...string]
 	part?:   bool
 
-	// Each command is declared once, and each setting key: a parameter's key or guard. and a rule's name.
+	// The words that start the IDs of the module's errors: its element, the last folder of each path of its code, and the
+	// first word of each request that it answers, such as notes of notes/add.
+	_words: [*element | "", for c in *code | [] {path.Base(c, "unix")},
+		for p in *ports | {} if p.port =~ "^\\s*answer\\s" for n in p.name {strings.Split(n, "/")[0]}]
+
+	// Each command is declared once, each error, and each setting key: a parameter's key or guard. and a rule's name.
 	"command names": list.UniqueItems() & [for c in *commands | [] {c.name}]                                                                @remedy("declare each command once")
+	"error IDs":     list.UniqueItems() & [for e in *errors | [] {e.id}]                                                                    @remedy("declare each error once")
 	"setting keys":  list.UniqueItems() & list.Concat([[for p in *parameters | [] {p.key}], [for r in *sentinel | [] {"guard.\(r.name)"}]]) @remedy("declare each parameter key and sentinel rule once")
 }
 
@@ -117,6 +127,13 @@ import (
 		expectation!: #Text @remedy("give expectation a text")
 		remedy!:      #Text @remedy("give remedy a text")
 	}
+}
+
+// #Error is an error of the module: its ID <module>.<what>, what is wrong, and what helps.
+#Error: {
+	id!:          =~"^[a-z0-9-]+(\\.[a-z0-9-]+)+$" @remedy("write id as <module>.<what> (a-z, 0-9, -); the first word is the element, the last folder of a path in code, or that of a request the module answers")
+	description!: #Text                            @remedy("give description a text")
+	remedy!:      #Text                            @remedy("give remedy a text")
 }
 
 #Pattern: {
