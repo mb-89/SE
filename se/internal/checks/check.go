@@ -596,7 +596,7 @@ func Settings() map[string]any {
 func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok bool, err error) {
 	var rules []rule
 	var ids []string
-	for _, r := range fileRules(t.formats) {
+	for _, r := range fileRules(t.formats()) {
 		if r.reads(p) && !items.Planted(p) && (tree || !r.tree) {
 			rules, ids = append(rules, r), append(ids, r.id)
 		}

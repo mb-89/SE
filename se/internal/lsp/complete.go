@@ -8,13 +8,13 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/templates"
+	"se/internal/sedoc"
 )
 
 // The offers of the server in an item: the values that its template lists for the field at the cursor (CK6.2, F44.e).
 
 // choices gives the values that the template lists for the field at the path; false for a field with no list of values.
-type choices func(template string, path []string) (templates.Choices, bool)
+type choices func(template string, path []string) (sedoc.Choices, bool)
 
 // fieldValue is the value of a field of the front matter in which the cursor stands. Of a list it is one element.
 type fieldValue struct {

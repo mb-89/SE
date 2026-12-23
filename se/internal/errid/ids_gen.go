@@ -161,8 +161,6 @@ const (
 	GuardUnanswered known = "prc-008"
 	// HelpQuestion: SE takes one question at a time.
 	HelpQuestion known = "hlp-001"
-	// HelpTemplates: SE cannot read the forms of its documents, so it cannot explain their fields.
-	HelpTemplates known = "hlp-002"
 	// HubAgain: SE's hub ended by itself, or a part of it was stuck, and it started again. The finding says why, and whether the values of SE were lost; SE makes them again as you work.
 	HubAgain known = "hub-004"
 	// HubAskInvalid: A request to the hub lacks a field that it needs.
@@ -1223,7 +1221,6 @@ func Errors() []Entry {
 		{ID: DocWrite, Name: "doc.write", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
 		{ID: DocDerived, Name: "doc.derived", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: HelpQuestion, Name: "help.question", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: HelpTemplates, Name: "help.templates", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: HubNone, Name: "hub.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: HubUnanswered, Name: "hub.unanswered", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: HubRuns, Name: "hub.runs", Level: "error", Fixed: "the part that answers cannot go on"},

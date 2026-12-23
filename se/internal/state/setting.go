@@ -208,7 +208,8 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	}
 	entries, _ := settings.ParseProject(b)
 	mods := map[string]string{}
-	if scope == "project" { // a module's key at the top of se.yaml does not apply (MOD1.13, settings.key.moved)
+	atTop := func(e settings.Entry) bool { return e.Module == "" }
+	if scope == "project" && slices.ContainsFunc(slices.Collect(maps.Values(entries)), atTop) { // a module's key at the top of se.yaml does not apply (MOD1.13, settings.key.moved)
 		mods = keyModules()
 	}
 	for k, e := range entries {

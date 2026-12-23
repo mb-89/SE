@@ -145,7 +145,7 @@ func TestAPersonReadsWords(t *testing.T) {
 		for _, x := range markup.Split(string(page), -1) {
 			say("the page", html.UnescapeString(x))
 		}
-		fields, err := widgets.Fields(k.schema, map[string]any{})
+		fields, err := widgets.Fields(k.Schema(), map[string]any{})
 		if err != nil {
 			t.Fatal(err)
 		}

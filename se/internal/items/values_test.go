@@ -43,7 +43,7 @@ func uses(t *testing.T, it *msg.Item) map[string]map[string]any {
 // V-1 (the card, F63.a, F63.b): a named value shows in two documents.
 // serves: F63.a, F63.b
 func TestValueShowsInTwoDocuments(t *testing.T) {
-	s := newServer(t, valueProject(), nil)
+	s := newServer(t, valueProject(), false)
 	for _, p := range []string{"docs/A.md", "docs/B.md"} {
 		it := s.get(p)
 		u, ok := uses(t, it)["F12#max-pressure"]
@@ -70,7 +70,7 @@ func TestValueShowsInTwoDocuments(t *testing.T) {
 
 // V-8 (bless): items/get shows each use as the number, linking to the named value, with the name as title.
 func TestShownUseIsTheNumberAsLink(t *testing.T) {
-	s := newServer(t, valueProject(), nil)
+	s := newServer(t, valueProject(), false)
 	it := s.get("docs/A.md")
 	want := "A holds [300 bar](docs/F12.md#max-pressure \"F12#max-pressure\").\n"
 	if it.Fields["se.shown"] != want {
@@ -84,7 +84,7 @@ func TestShownUseIsTheNumberAsLink(t *testing.T) {
 // findingsOf gives the index findings of a project, by id.
 func findingsOf(t *testing.T, project map[string]string) map[string]msg.Finding {
 	t.Helper()
-	s := newServer(t, project, nil)
+	s := newServer(t, project, false)
 	out := map[string]msg.Finding{}
 	for _, f := range IndexFindings(s.x) {
 		out[f.ID] = f
@@ -137,7 +137,7 @@ func TestBadDefinitionKeepsOthersInItems(t *testing.T) {
 		t.Fatalf("findings %v; want one itm-013", fs)
 	}
 	q5(t, &f)
-	s := newServer(t, p, nil)
+	s := newServer(t, p, false)
 	if u := uses(t, s.get("docs/A.md"))["F12#good"]; u["shown"] != "7 kg" {
 		t.Errorf("the good value: %v", u)
 	}
@@ -145,7 +145,7 @@ func TestBadDefinitionKeepsOthersInItems(t *testing.T) {
 
 // V-6: a put of a derived field is refused; nothing is written.
 func TestPutRefusesDerivedField(t *testing.T) {
-	s := newServer(t, nil, nil)
+	s := newServer(t, nil, false)
 	ask := &msg.Request{Kind: PutName, Args: map[string]any{"path": "docs/findings/x.md", "template": "finding",
 		"fields": map[string]any{"se.values": []any{}}}, Actor: "agent"}
 	_, err := s.hub.AskAs("learn", PutName, ask)
@@ -164,7 +164,7 @@ func TestHeadingLinksStillWork(t *testing.T) {
 	if fs := findingsOf(t, p); len(fs) != 0 {
 		t.Errorf("findings %v; want none", fs)
 	}
-	s := newServer(t, p, nil)
+	s := newServer(t, p, false)
 	if it := s.get("docs/D.md"); it.Fields["se.values"] != nil {
 		t.Errorf("heading links gave uses: %v", it.Fields["se.values"])
 	}

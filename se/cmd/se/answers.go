@@ -24,7 +24,7 @@ func pagesAnswers() app.Answerer {
 
 // helpAnswers gives the answers of the module help.
 func helpAnswers() app.Answerer {
-	return app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })
+	return app.On(help.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })
 }
 
 // answers is the part that runs the answers as in each workspace the hub opens. They run once, whatever number of sessions
