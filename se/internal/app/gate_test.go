@@ -18,7 +18,7 @@ func TestCheckpointCommandIsGone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if code, _, errs := run(x, "", "checkpoint", "--step", "kickoff"); code != 2 ||
-		!strings.HasPrefix(errs, "se: refused: cli.command.unknown: unknown command checkpoint") {
+		!strings.HasPrefix(errs, "se: refused: cli-006: unknown command checkpoint") {
 		t.Fatalf("se checkpoint: %d %q", code, errs)
 	}
 }

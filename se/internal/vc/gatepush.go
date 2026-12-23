@@ -3,6 +3,7 @@ package vc
 import (
 	"errors"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -10,12 +11,12 @@ import (
 // The rules of the gate push finding, one per cause (DEC-U81: an ID a code search finds). A gate has at most one
 // such finding: its id is FindingID(gate).
 const (
-	RuleNoRemote  = "vc/gate-not-pushed/no-remote"  // the repository has no remote
-	RuleMoved     = "vc/gate-not-pushed/moved"      // the remote's branch moved again during the push
-	RuleNotMerged = "vc/gate-not-pushed/not-merged" // the remote's branch holds commits this branch lacks
-	RuleRefused   = "vc/gate-not-pushed/refused"    // the remote refused the push (its reason in the cause)
-	RuleFailed    = "vc/gate-not-pushed/failed"     // the branch or the remote cannot be read
-	RuleMissing   = "vc/gate-not-pushed/missing"    // derived: the remote does not hold the gate's commit
+	RuleNoRemote  = string(errid.VcGateNoRemote)  // the repository has no remote
+	RuleMoved     = string(errid.VcGateMoved)     // the remote's branch moved again during the push
+	RuleNotMerged = string(errid.VcGateNotMerged) // the remote's branch holds commits this branch lacks
+	RuleRefused   = string(errid.VcGateRefused)   // the remote refused the push (its reason in the cause)
+	RuleFailed    = string(errid.VcGateFailed)    // the branch or the remote cannot be read
+	RuleMissing   = string(errid.VcGateMissing)   // derived: the remote does not hold the gate's commit
 )
 
 // FindingID is the id of the gate push finding of a gate.

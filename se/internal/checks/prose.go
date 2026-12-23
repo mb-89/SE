@@ -7,14 +7,18 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"se/internal/errid"
 )
 
 // The prose rules of E6 (F32, CR-13 #829): SE checks the rules that a tool can decide itself. Simple technical English
 // after ASD-STE100: sentences of at most 25 words, and common words in place of the words of its list. Each table has a
 // header row (F32.d).
 
-// proseRule is the rule of each break of the prose rules (F32).
-const proseRule = "doc-003"
+// proseRules are the prose rules (F32), each with its own level.
+func proseRules() []string {
+	return []string{string(errid.ProseSentence), string(errid.ProseWords), string(errid.ProseTable)}
+}
 
 // maxWords is the most words a sentence has (ASD-STE100).
 const maxWords = 25
@@ -115,7 +119,7 @@ type at struct {
 
 // Prose gives the breaks of the prose rules in a Markdown text, by line: a sentence of more than 25 words (on the
 // line where it starts), each word of SE's list, and a table without its header row (on its first line). Code is not
-// prose. The findings have no rule and no severity (the level in force sets it).
+// prose. The findings have their rule and no severity (the level in force sets it).
 func Prose(b []byte) []Finding {
 	lines, ok := codeless(b, true)
 	found := tables(strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n"), lines, ok)
@@ -125,7 +129,7 @@ func Prose(b []byte) []Finding {
 		for _, w := range compileWords() {
 			for _, m := range w.re.FindAllStringIndex(l, -1) {
 				match := l[m[0]:m[1]]
-				found = append(found, at{Finding{Line: i + 1,
+				found = append(found, at{Finding{Rule: string(errid.ProseWords), Line: i + 1,
 					Cause:  fmt.Sprintf("SE.Words: Use the common word '%s', not '%s' (ASD-STE100).", w.use, match),
 					Remedy: fmt.Sprintf("replace %q with %q", match, w.use)}, m[0]})
 			}
@@ -194,7 +198,7 @@ func tables(raw, lines []string, ok []bool) []at {
 		default:
 			continue
 		}
-		out = append(out, at{Finding{Line: i + 1, Cause: cause, Remedy: remedy}, 0})
+		out = append(out, at{Finding{Rule: string(errid.ProseTable), Line: i + 1, Cause: cause, Remedy: remedy}, 0})
 	}
 	return out
 }
@@ -214,7 +218,7 @@ func sentences(lines []string, ok []bool) []at {
 			}
 		}
 		if n > maxWords {
-			out = append(out, at{Finding{Line: line, Cause: "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).",
+			out = append(out, at{Finding{Rule: string(errid.ProseSentence), Line: line, Cause: "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).",
 				Remedy: "split this sentence into shorter ones"}, col})
 		}
 		n, quote = 0, ""

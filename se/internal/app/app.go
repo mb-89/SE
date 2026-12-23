@@ -205,6 +205,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if len(args) == 0 {
 		return cli.Refuse(errid.CliUsage, "no command", "se -h lists the commands").Write(cmd, stdout, stderr)
 	}
+	if ps := below(x, args); len(ps) > 0 {
+		return each(args, ps, stdin, stdout, stderr, x)
+	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
 		return hooked(y, a, strings.Join(args[:min(2, len(args))], " ")).Hook(y.Harness, kind, cmd, stdout, stderr)
@@ -468,7 +471,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	return out
 }
 
-// Suspects tells the agent the open looks with the person's prompt (trc-002): the person changed a text by hand, and asks
+// Suspects tells the agent the open looks with the person's prompt (chk-027): the person changed a text by hand, and asks
 // for something else. "" for none.
 func Suspects(x sio.IO) string {
 	if state.Mode(x) != "SE" {

@@ -48,7 +48,7 @@ func switchable() []string {
 	var rules []string
 	for k := range checks.Settings() {
 		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") {
-			if id = strings.TrimSuffix(id, ".on"); id != "all" && !strings.HasPrefix(id, "se-") {
+			if id = strings.TrimSuffix(id, ".on"); id != "all" && !checks.OwnFault(id) {
 				rules = append(rules, id)
 			}
 		}

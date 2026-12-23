@@ -1,6 +1,6 @@
 package items
 
-// This file answers items/ids: which IDs the project's items hold. The rules ids-001 and trc-001 and the ID service
+// This file answers items/ids: which IDs the project's items hold. The rules chk-025 and chk-028 and the ID service
 // ask it, so no other element reads the project's files for its IDs.
 
 import (

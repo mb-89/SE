@@ -89,8 +89,11 @@ func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 
 // noKey is the refusal of a query that names no one setting: it gives the keys it can mean (F11.g), or the command of a
 // key that an older part of SE reads.
-func (o *Service) noKey(ss []*msg.Settings, query string, near []*msg.Settings) error {
+func (o *Service) noKey(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Settings) error {
 	const want = "a key that a manifest declares"
+	if r := NoLevel(es, query, "se cfg"); r != nil {
+		return r
+	}
 	if o.Elsewhere != nil && o.Elsewhere(query) {
 		return msg.Refuse(errid.SettingsKeyOld, "se cfg does not have the key "+query+": an older part of SE reads it", want,
 			"run se config show "+query+", or se config set "+query+` <value> --project --reason "<why>" in the shell`)
@@ -141,7 +144,7 @@ func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
 		return nil, err
 	}
 	if len(out) == 0 {
-		return nil, o.noKey(ss, query, nil)
+		return nil, o.noKey(l.es, ss, query, nil)
 	}
 	return messages(out), nil
 }
@@ -191,7 +194,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	case err != nil:
 		return nil, err
 	case len(matched) == 0, matched[0].Key != key && keyChars(key) && !strings.Contains(key, "*"):
-		return nil, o.noKey(ss, key, matched) // a bare word is a filter too, and it names no setting the person means
+		return nil, o.noKey(l.es, ss, key, matched) // a bare word is a filter too, and it names no setting the person means
 	case len(matched) > 1 && !batch:
 		return nil, msg.Refuse(errid.SettingsKeyMany, fmt.Sprintf("the key matches %d settings and a batch write needs --batch", len(matched)),
 			"a key that matches more than one setting comes with --batch",

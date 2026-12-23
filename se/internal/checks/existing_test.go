@@ -26,20 +26,20 @@ func TestTheFirstCheckOfAnOldProject(t *testing.T) {
 	x := ruleWorld(t, oldFiles())
 	a := Check(x, []string{"--all"})
 	ls := strings.Split(a.Result, "\n")
-	if a.Kind != cli.Done || len(ls) > 25 || ls[0] != "checked 62 files: 63 findings, 2 rules not checked" || !strings.HasPrefix(ls[1], "60 doc-003 warning in 30 files; ") {
+	if a.Kind != cli.Done || len(ls) > 25 || ls[0] != "checked 62 files: 63 findings, 2 rules not checked" || !strings.HasPrefix(ls[1], "60 chk-009 warning in 30 files; ") {
 		t.Fatalf("%d lines:\n%s", len(ls), a.Result)
 	}
-	for _, want := range []string{"  where: docs/guide 40, docs/api 20", "1 doc-001 warning; se help", "1 se-002 warning; se help",
-		"1 trc-001 warning; se help", "30 code files with no serves line, such as src/f00.go", "for example: se check doc-003 docs/api", "a release needs every finding closed"} {
+	for _, want := range []string{"  where: docs/guide 40, docs/api 20", "1 chk-030 warning; se help", "1 chk-038 warning; se help",
+		"1 chk-028 warning; se help", "30 code files with no serves line, such as src/f00.go", "for example: se check chk-009 docs/api", "a release needs every finding closed"} {
 		if !strings.Contains(a.Result, want) {
 			t.Errorf("no %q in:\n%s", want, a.Result)
 		}
 	}
 	for _, c := range []struct{ args, first, has string }{
-		{"doc-003 docs/api", "checked 10 files: 20 findings", "docs/api/p02.md:1: doc-003 warning"},
-		{"docs/decisions", "checked 1 files: 1 finding", "docs/decisions/0001-use-go.md:1: se-002 warning"},
-		{"se-002", "checked 62 files: 1 finding", "se-002 warning"},
-		{"mod-001 src", "checked 30 files: 0 findings, 1 rule not checked", ""},
+		{"chk-009 docs/api", "checked 10 files: 20 findings", "docs/api/p02.md:1: chk-009 warning"},
+		{"docs/decisions", "checked 1 files: 1 finding", "docs/decisions/0001-use-go.md:1: chk-038 warning"},
+		{"chk-038", "checked 62 files: 1 finding", "chk-038 warning"},
+		{"chk-033 src", "checked 30 files: 0 findings, 1 rule not checked", ""},
 	} {
 		a := Check(x, strings.Fields(c.args))
 		if first, _, _ := strings.Cut(a.Result, "\n"); a.Kind != cli.Done || first != c.first || !strings.Contains(a.Result, c.has) {
@@ -55,7 +55,7 @@ func TestTheFirstCheckOfAnOldProject(t *testing.T) {
 func TestACommentThatIsNoTrace(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"docs/S1.md": "---\nid: S1\nkind: story\n---\n", "a/a.go": "// serves: static files\npackage a\n",
 		"a/b.go": "// serves: R9\npackage a\n"})
-	for p, want := range map[string]string{"a/a.go": "trc-001:a/a.go has no serves line", "a/b.go": "trc-001:a/b.go serves nothing (no item R9)"} {
+	for p, want := range map[string]string{"a/a.go": "chk-028:a/a.go has no serves line", "a/b.go": "chk-028:a/b.go serves nothing (no item R9)"} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q; want %q", p, got, want)
 		}
@@ -66,7 +66,7 @@ func TestACommentThatIsNoTrace(t *testing.T) {
 func TestModulesYamlOfAnotherTool(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"modules.yaml": "modules:\n  - src: a.wasm\n", "a.go": "package a\n"})
 	a := Check(x, []string{"--all"})
-	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "mod-001, tst-003 not checked") ||
+	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "chk-033, chk-036 not checked") ||
 		!strings.Contains(a.Warnings[0].Cause, "of another tool") || strings.Contains(a.Result, "modules.yaml") {
 		t.Errorf("%+v; want an answer with one warning, and no finding on the file", a)
 	}
@@ -78,8 +78,8 @@ func TestAPictureHasNoFormatLine(t *testing.T) {
 	if got := rulesOf(t, x, "docs/decisions/a.png"); got != "" {
 		t.Errorf("the picture: %q; want nothing", got)
 	}
-	if got := rulesOf(t, x, "docs/decisions/a.md"); !strings.HasPrefix(got, "se-002:") {
-		t.Errorf("the page: %q; want se-002", got)
+	if got := rulesOf(t, x, "docs/decisions/a.md"); !strings.HasPrefix(got, "chk-038:") {
+		t.Errorf("the page: %q; want chk-038", got)
 	}
 }
 
@@ -94,9 +94,9 @@ func TestPagesOfADocsSite(t *testing.T) {
 		"README.md":              "[no ending](site/docs/intro) [gone](docs/none.md) [gone too](/site/none.md) [and this](none)\n",
 	})
 	for p, want := range map[string]string{"site/docs/intro.md": "", "site/docs/guide/b.md": "",
-		"site/v1/docs/intro.md": "doc-001:the link guide/gone.md does not resolve: no site/v1/docs/guide/gone.md",
-		"README.md": "doc-001:the link docs/none.md does not resolve: no docs/none.md; " +
-			"doc-001:the link /site/none.md does not resolve: no site/none.md; doc-001:the link none does not resolve: no none"} {
+		"site/v1/docs/intro.md": "chk-030:the link guide/gone.md does not resolve: no site/v1/docs/guide/gone.md",
+		"README.md": "chk-030:the link docs/none.md does not resolve: no docs/none.md; " +
+			"chk-030:the link /site/none.md does not resolve: no site/none.md; chk-030:the link none does not resolve: no none"} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q; want %q", p, got, want)
 		}
@@ -109,12 +109,12 @@ func TestAnEditThatReachesManyTests(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"a/a.go": "package a\n"})
 	many := func(sio.IO, string, string) (fs []Finding, line string) {
 		for i := range 279 {
-			fs = append(fs, Finding{Rule: "tst-001", Path: fmt.Sprintf("a/a%d_test.go", i), Severity: "error", Cause: "TestA has no pass", Remedy: "se test"})
+			fs = append(fs, Finding{Rule: "chk-034", Path: fmt.Sprintf("a/a%d_test.go", i), Severity: "error", Cause: "TestA has no pass", Remedy: "se test"})
 		}
 		return fs, "tests: 279 open"
 	}
 	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "a/a.go"}`}, many)
-	if n := strings.Count(a.Result, "\n"); n > 8 || !strings.Contains(a.Result, "and 274 more of tst-001; remedy: se test\ntests: 279 open") {
+	if n := strings.Count(a.Result, "\n"); n > 8 || !strings.Contains(a.Result, "and 274 more of chk-034; remedy: se test\ntests: 279 open") {
 		t.Errorf("%d lines:\n%s", n, a.Result)
 	}
 	if o, err := Open(x); err != nil || len(o.Findings) != 279 {

@@ -22,20 +22,20 @@ func TestRealACheckSeesTheSettingOfNow(t *testing.T) {
 		}
 	}
 	level := func(l string) {
-		put("se.yaml", "project:\n  name: proj\ncomponents: {se: {config: {checks: {finding.no-example: "+l+"}}}}\n")
+		put("se.yaml", "project:\n  name: proj\ncomponents: {se: {config: {checks: {rule.chk-001.level: "+l+"}}}}\n")
 	}
 	put("docs/need.md", "# Need\n\n## Checks\n\n- R1: It holds the pressure. Check: look whether the rig holds the pressure.\n")
-	level("warn")
+	level("warning")
 	r.commit()
 	r.run("check", "--all")
 	for i := range 6 {
 		l, want := "off", false
 		if i%2 == 1 {
-			l, want = "warn", true
+			l, want = "warning", true
 		}
 		level(l)
 		if got := r.run("check", "docs/need.md"); strings.Contains(got, "R1 has no example") != want {
-			t.Errorf("edit %d, no-example is %s: %q", i, l, got)
+			t.Errorf("edit %d, chk-001 is %s: %q", i, l, got)
 		}
 	}
 }

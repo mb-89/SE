@@ -3,6 +3,7 @@ package main
 import (
 	"path"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/vcs"
 	"se/internal/work"
 	wstate "se/internal/work/state"
 )
@@ -31,9 +33,7 @@ func band(env map[string]string, door func() int, above *statusbar.Above) hub.Pa
 		notes := bandNotes(h.Memory, env, clock.Real{}, door)
 		h.Each(func(top string, hb sio.Hub) func() {
 			fs := disk(h.Memory, env, top) // once, not at each look: it parses the manifests of the modules
-			// below names a project with slashes, the hub as the system does
-			took := func(top string, f statusbar.Feed) error { return above.Take(filepath.ToSlash(top), f) }
-			return feeder(clock.Real{}, notes, feedOf(fs), took)(top, hb)
+			return feeder(clock.Real{}, notes, feedOf(fs), above.Take)(top, hb)
 		})
 		_ = above.Start()
 		return func() {}, nil
@@ -47,13 +47,16 @@ func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event
 	fs := disk(h.Memory, env, "")
 	var queues sync.Map // the reader of the queue of each project that is not of SE, by its top folder
 	return func(event, cwd string) {
-		folder := cwd
-		at, in := fs.Holder(cwd)
-		if in { // the session's shell went into a checkout
+		look := event == "SessionStart" || event == "UserPromptSubmit"
+		folder, names := cwd, []string{cwd}
+		if at, in := fs.Holder(cwd); in { // the session's shell went into a checkout
 			folder = path.Dir(at.Top)
+			names = above.Names(folder, look)
 		}
-		holds, known := above.Holds(folder)
-		if known && event != "SessionStart" && event != "UserPromptSubmit" || in && !holds {
+		if !look {
+			names = slices.DeleteFunc(names, above.Known)
+		}
+		if len(names) == 0 {
 			return
 		}
 		list := files.Real{Root: folder, Memory: h.Memory}
@@ -63,9 +66,10 @@ func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event
 			top := path.Join(filepath.ToSlash(folder), n)
 			x, ok := fs.Holder(top)
 			switch {
-			case !ok || path.Base(x.Top) != n || x.Path != ".":
+			case !ok || x.Path != ".":
 			case x.SE:
-				ps, se = append(ps, statusbar.Below{Top: x.Top, Name: n}), append(se, x.Top)
+				hubs := vcs.In(h.Memory, filepath.FromSlash(x.Top)).Dir // the name that git gives, by which the hub knows a project
+				ps, se = append(ps, statusbar.Below{Top: hubs, Name: n}), append(se, hubs)
 			case wstate.FlowIn(list, n):
 				b := statusbar.Below{Top: x.Top, Name: n, Step: statusbar.Flow}
 				queue, _ := queues.LoadOrStore(x.Top, work.SavedQueue(h.Memory, env, filepath.FromSlash(x.Top)))
@@ -75,9 +79,11 @@ func below(h hub.Host, env map[string]string, above *statusbar.Above) func(event
 				ps = append(ps, b)
 			}
 		}
-		_ = above.Watch(folder, ps)
+		for _, n := range names {
+			_ = above.Watch(n, ps)
+		}
 		for _, top := range se {
-			_, _ = h.Workspace(filepath.FromSlash(top)) // its band gives the feed
+			_, _ = h.Workspace(top) // its band gives the feed
 		}
 	}
 }
