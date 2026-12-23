@@ -112,6 +112,7 @@ func blocked(event, answer, line string) string {
 //
 // serves: F11.b
 func TestATypedSettingOutlastsTheMachine(t *testing.T) {
+	schema := NewSchema(schema, map[string]any{"guard.files.outside": "block"})
 	const fits = "learn.retro_every = 9 (session, person)"
 	for name, c := range map[string]struct {
 		log  []string
@@ -122,6 +123,12 @@ func TestATypedSettingOutlastsTheMachine(t *testing.T) {
 			map[string]Value{"rule.chk-035.level": {"warning", "chat"}}},
 		"the last one holds": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9"),
 			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 4")}, map[string]Value{"learn.retro_every": {4, "chat"}}},
+		"for this session, in a short word":   {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --session")}, map[string]Value{"learn.retro_every": {9, "chat"}}},
+		"for this session, before the key":    {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set --session learn.retro_every 9")}, map[string]Value{"learn.retro_every": {9, "chat"}}},
+		"with quotes and a reason in the way": {[]string{blocked("UserPromptExpansion", fits, `/se:cfg  set 'learn.retro_every' "9" --why "a b" --scope session`)}, map[string]Value{"learn.retro_every": {9, "chat"}}},
+		"with a word that SE corrected":       {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --Scope Session")}, map[string]Value{"learn.retro_every": {9, "chat"}}},
+		"a guard that is on again": {[]string{blocked("UserPromptExpansion", fits, "/se:cfg set guard.files.outside off --why x"),
+			blocked("UserPromptExpansion", fits, "/se:cfg set guard.files.outside block --session")}, map[string]Value{"guard.files.outside": {"block", "chat"}}},
 		"a pattern":  {[]string{blocked("UserPromptExpansion", "two settings", "/se:cfg set learn.retro_* 6 --batch")}, map[string]Value{"learn.retro_every": {6, "chat"}}},
 		"/se-config": {[]string{blocked("UserPromptSubmit", fits, "/se-config set learn.retro_every 9")}, map[string]Value{"learn.retro_every": {9, "chat"}}},
 		"no change": {[]string{
@@ -129,6 +136,7 @@ func TestATypedSettingOutlastsTheMachine(t *testing.T) {
 			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --project --why r"),
 			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --scope project --why r"),
 			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --scope=project --why r"),
+			blocked("UserPromptExpansion", fits, "/se:cfg set learn.retro_every 9 --scope=session"), // the command refuses this form
 			blocked("UserPromptExpansion", "usage", "/se:cfg set learn.retro_every 9 -h"),
 			blocked("UserPromptExpansion", fits, "/se:cfg get learn.retro_every"),
 			blocked("PreToolUse", fits, "/se:cfg set learn.retro_every 9"),
