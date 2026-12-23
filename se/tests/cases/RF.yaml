@@ -2428,7 +2428,7 @@
       tool_use_id: toolu_test
   want:
     exit: 2
-    stderr_contains: [push to dev by hand]
+    stderr_contains: [push to the default branch by hand]
     remedy: se push
     unchanged: [.se]
   status: ready
@@ -2457,7 +2457,7 @@
       tool_use_id: toolu_test
   want:
     exit: 2
-    stderr_contains: [push to dev by hand]
+    stderr_contains: [push to the default branch by hand]
     remedy: se push
     unchanged: [.se]
   status: ready

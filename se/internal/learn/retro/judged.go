@@ -20,12 +20,33 @@ import (
 // judged is one finding as an agent gives it: with an action, or with a decision when two or more ways are good (F22.d).
 type judged struct {
 	Class, What, Evidence, Action string
+	Note                          string // the id of the open note that it answers; alone with what, no finding is needed for that note
 	Issue                         int
 	Decision                      *struct {
 		Today    string
 		Criteria []Criterion
 		Ways     []way
 	}
+}
+
+// dropped says whether it only tells why a note needs no finding.
+func (j judged) dropped() bool {
+	return j.Note != "" && j.Class == "" && j.Evidence == "" && j.Action == "" && j.Decision == nil && j.Issue == 0
+}
+
+// Became gives, by the id of a note, what became of it in findings that Judge took (F54.c).
+func Became(text string, clean func(string) string) map[string]string {
+	var in []judged
+	_ = yaml.Unmarshal([]byte(text), &in) // Judge named each fault
+	out := map[string]string{}
+	for _, j := range in {
+		if says := clean(strings.Join(strings.Fields(j.What), " ")); j.Note != "" && j.dropped() {
+			out[j.Note] = "no finding: " + says
+		} else if j.Note != "" {
+			out[j.Note] = "a finding of " + clean(j.Class) + ": " + says
+		}
+	}
+	return out
 }
 
 // filed says whether the finding only names the issue of what the report has already.
@@ -197,6 +218,7 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 	open, end := slices.Clone(ds[:last]), ds[last:]
 	one := func(s *string) { *s = clean(strings.Join(strings.Fields(*s), " ")) }
 	var faults []string
+	none := 0
 	for i := range in {
 		j := &in[i]
 		for _, s := range []*string{&j.Class, &j.What, &j.Evidence, &j.Action} {
@@ -211,6 +233,12 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 				one(&d.Ways[k].Name)
 				one(&d.Ways[k].Action)
 			}
+		}
+		if j.dropped() {
+			if none++; j.What == "" {
+				faults = append(faults, fmt.Sprintf("finding %d: no what: why does the note %s need no finding?", i+1, j.Note))
+			}
+			continue
 		}
 		if j.filed() {
 			if !j.file(out) {
@@ -256,7 +284,7 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 	if len(faults) > 0 {
 		return nil, nil, 0, refuse(strings.Join(faults, "; "))
 	}
-	return out, append(open, end...), len(in), nil
+	return out, append(open, end...), len(in) - none, nil
 }
 
 // next gives the number after the highest of the decisions ds.

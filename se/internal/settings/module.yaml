@@ -16,7 +16,7 @@ commands:
     inputs:
       - name: query
         type: text
-        help: a key, a pattern with *, or a filter; * gives every setting
+        help: "a key, a pattern with *, or a filter such as by: person or source: project; * gives every setting"
         positional: true
         required: true
   - name: cfg set
@@ -435,6 +435,25 @@ errors:
     remedy: take the setting out; the line says why the level is fixed
     level: warning
 help:
+  - topic: add flow tool
+    kind: topic
+    text: "se-flow shows the issues of a project and lets agents work them. Take its one file, flow.html, into a folder outside the project. Run node flow.html setup in the project: it lists each step, and setup --write puts the tool, its workflows and its agents there. It is no dependency in se.yaml; its settings stand there under components: flow:."
+  - topic: reset setting
+    kind: topic
+    text: "Type /se-config reset <key> in the session: the setting of the chat goes, and the one of the project or the default counts again. For the project, set the value that you want with se cfg set <key> <value> --project --why \"<why>\" in a terminal."
+    see: [cfg get, cfg set]
+  - topic: switch guard
+    kind: topic
+    text: "Type /se:cfg set guard.<name> off --why \"<why>\" in the session. guard.* with --batch takes all guards. It holds for this chat only. Only you can do it."
+    see: [cfg set, cfg get]
+  - topic: finding level
+    kind: topic
+    text: "Type /se:cfg set rule.<id>.level off, info, warning or error in the session, such as rule.chk-030.level. It holds for this chat, and a push of this chat takes it. A release counts only the settings of the project: add --project and --why for that, in a terminal."
+    see: [cfg set]
+  - topic: add component
+    kind: topic
+    text: "se/RUNME.cmd setup list names the installed components and those that can be added. se/RUNME.cmd setup install <name> adds one."
+    see: [cfg set]
   - topic: source
     kind: term
     text: The source of a setting tells where its value comes from. It is the chat, the project (se.yaml) or the default of SE. The chat wins over the project, and the project wins over the default.

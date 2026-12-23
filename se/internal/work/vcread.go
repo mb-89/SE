@@ -46,6 +46,13 @@ func (h HubGit) Files(ref string) ([]string, error) {
 	return out, unheld(err)
 }
 
+// Behind gives what the remote's default branch had more at the last fetch, in words; "" for nothing.
+func (h HubGit) Behind() (string, error) {
+	var out string
+	err := h.decode(map[string]any{"op": "behind"}, "behind", &out)
+	return out, err
+}
+
 // Log gives the commits of ref with their files, newest first; a range "a..b" gives the commits of b that a lacks.
 func (h HubGit) Log(ref string) ([]sio.Commit, error) {
 	var out []sio.Commit

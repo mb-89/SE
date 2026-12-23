@@ -440,7 +440,7 @@
     exit: 2
     stdout_contains:
       - 'project settings off default: rule.chk-031.on = false'
-      - 'pushes to dev under chat settings since the last tag: 1'
+      - 'pushes to main under chat settings since the last tag: 1'
     stderr_contains: [chk-030]
     remedy: ""
     branch_log:

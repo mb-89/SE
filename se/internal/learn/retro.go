@@ -62,6 +62,7 @@ type record struct {
 	Facts     string           `yaml:"facts,omitempty"`   // the bottom line without the count of the findings (LN2.11)
 	Classes   []retro.Class    `yaml:"classes,omitempty"` // what we change
 	Decisions []retro.Decision `yaml:"decisions,omitempty"`
+	Notes     []retro.Noted    `yaml:"notes,omitempty"` // the notes that were open, each with what became of it
 }
 
 // lastRetros reads the store: the record of the newest retro, and how many retros ran since the last overhaul. It
@@ -213,7 +214,7 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1}
 	r.NotChecked = append(r.NotChecked, retro.Missing{What: "the field reports", Why: "each one stands in the issue of its work, and SE does not read GitHub",
 		Remedy: "read the last chapter of each issue that is done"})
-	taken := readNotes(x, &r, clean)
+	readNotes(x, &r, clean)
 	for _, p := range bad {
 		r.Missing = append(r.Missing, retro.Missing{What: "the record " + p, Why: "it cannot be read", Remedy: "remove the folder of that retro"})
 	}
@@ -239,10 +240,24 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 		r.Overhaul = overhaul(x, ask, why, now, &r)
 	}
 	out, err := store(x, r, now, clean)
-	if err != nil || len(taken) == 0 {
-		return out, err // with no report, each note stays open
+	if err == nil && len(r.Noted) > 0 {
+		out.Text += "\n" + stay(r.Noted)
 	}
-	return closeNotes(x, out, taken), nil
+	return out, err
+}
+
+// stay says which notes are open, and how one closes.
+func stay(ns []retro.Noted) string {
+	var ids []string
+	for _, n := range ns {
+		if n.Became == "" {
+			ids = append(ids, n.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return "each note has its answer, and none is open"
+	}
+	return count(len(ids), "note stays", "notes stay") + " open until a finding says what became of it, with note: <id>: " + strings.Join(ids, ", ")
 }
 
 // readLogs reads the sessions' transcripts, the operation log and the step measures since the last retro. Each log
@@ -419,20 +434,20 @@ func loose(f sio.Files) (out []string, err error) {
 	return out, nil
 }
 
-// readNotes puts the open notes into r, without private data, and gives them.
-func readNotes(x sio.IO, r *retro.Report, clean func(string) string) []notes.Open {
+// readNotes puts the open notes into r, without private data.
+func readNotes(x sio.IO, r *retro.Report, clean func(string) string) {
 	not := func(what string, err error, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: cause(err), Remedy: remedy})
 	}
 	p, err := learnPort(x)
 	if err != nil {
 		not("the open notes", err, "run se retro again; se status N counts them")
-		return nil
+		return
 	}
 	open, unread, err := notes.Read(p)
 	if err != nil {
 		not("the open notes", err, "run se retro again; se status N counts them")
-		return nil
+		return
 	}
 	r.Notes = len(open) + len(unread)
 	for _, id := range slices.Sorted(maps.Keys(unread)) {
@@ -441,20 +456,20 @@ func readNotes(x sio.IO, r *retro.Report, clean func(string) string) []notes.Ope
 	for _, n := range open {
 		r.Noted = append(r.Noted, retro.Noted{ID: n.ID, Session: n.Session, Text: clean(n.Text)})
 	}
-	return open
 }
 
-// closeNotes closes the notes that the stored report took, and says so in the answer.
-func closeNotes(x sio.IO, r Retro, taken []notes.Open) Retro {
-	p, err := learnPort(x)
-	if err == nil {
-		err = notes.Taken(p, taken)
+// settle writes into ns what became of each note, and gives those that close now. A note that the retro does not have is refused.
+func settle(ns []retro.Noted, became map[string]string) (closing []notes.Open, err error) {
+	for _, id := range slices.Sorted(maps.Keys(became)) {
+		i := slices.IndexFunc(ns, func(n retro.Noted) bool { return n.ID == id })
+		if i < 0 {
+			return nil, msg.Refuse(errid.LearnRetroFinding, "the findings are not added: this retro has no note "+id,
+				"the id of a note in the chapter Your notes", "correct the id, and give all of them again")
+		}
+		ns[i].Became = became[id]
+		closing = append(closing, notes.Open{ID: id, Session: ns[i].Session})
 	}
-	r.Text += "\nyour " + count(len(taken), "note is", "notes are") + " in it"
-	if err != nil {
-		r.Text += ", and not each of them is closed: " + cause(err)
-	}
-	return r
+	return closing, nil
 }
 
 // learnPort gives the port of this module on the hub of x.
@@ -848,6 +863,7 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	for _, d := range retro.Decisions(r) {
 		doc.Decisions = append(doc.Decisions, d.Each(clean))
 	}
+	doc.Notes = r.Noted
 	if err := writeRecord(x.Files, out.Dir, doc); err != nil {
 		return Retro{}, err
 	}
@@ -954,15 +970,36 @@ func AddFindings(x sio.IO, text string) (Retro, error) {
 	if err != nil {
 		return Retro{}, err
 	}
+	closing, err := settle(last.Notes, retro.Became(text, clean))
+	if err != nil {
+		return Retro{}, err
+	}
 	last.Classes, last.Decisions = cs, ds
 	if err := writeRecord(x.Files, dir, last); err != nil {
 		return Retro{}, err
 	}
-	if err := writeAll(x.Files, dir, retro.Renewed(string(manifest), last.Facts, n, cs, ds)); err != nil {
+	files := retro.Renewed(string(manifest), last.Facts, n, cs, ds)
+	if len(last.Notes) > 0 {
+		maps.Copy(files, retro.Settled(last.Notes))
+	}
+	if err := writeAll(x.Files, dir, files); err != nil {
 		return Retro{}, err
 	}
 	page, how := buildPage(x, dir)
-	return Retro{Dir: dir, Page: page, Text: fmt.Sprintf("%s added to retro #%d. %s\n%s", count(added, "finding is", "findings are"), n, retro.Count(cs), how)}, nil
+	out := Retro{Dir: dir, Page: page, Text: fmt.Sprintf("%s added to retro #%d. %s\n%s", count(added, "finding is", "findings are"), n, retro.Count(cs), how)}
+	if len(last.Notes) > 0 {
+		out.Text += "\n" + stay(last.Notes)
+	}
+	if len(closing) > 0 { // the report has the words and the answer: only now the note goes
+		p, err := learnPort(x)
+		if err == nil {
+			err = notes.Taken(p, closing)
+		}
+		if err != nil {
+			out.Text += "; not each of them is closed: " + cause(err)
+		}
+	}
+	return out, nil
 }
 
 // unfiled names each retro before the retro n that has findings with no issue.

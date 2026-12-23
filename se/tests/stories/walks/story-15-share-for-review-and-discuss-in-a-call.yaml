@@ -1,0 +1,22 @@
+- person: Make a decision matrix for the pump, and export it so that two colleagues can review it.
+  agent:
+    - tool: mcp__plugin_se_se__se_doc_create
+      input: {template: pugh, path: docs/pump.md, instance: '{"title":"Which pump?","criteria":[{"key":"margin","label":"Margin","weight":3}]}'}
+    - tool: mcp__plugin_se_se__se_snapshot
+      input: {page: form-se-std-pugh, choices: 'item=docs/pump.md'}
+    - says: The page is one HTML file. Send it to both; each saves a copy with their answers and a comment.
+- person: the two colleagues fill their copies, with no SE and no network
+  run: |
+    f=$(ls review/form-se-std-pugh*.html); mkdir -p back
+    sed '/id="se-answers"/s/"Which pump?"/"Which pump of the two?"/' "$f" > back/ann.html
+    sed -e '/id="se-answers"/s/"weight":3/"weight":5/' -e '/id="se-answers"/s/"Which pump?"/"The pump"/' -e 's#\(<textarea id="se-comment"[^>]*>\)#\1The 200 bar pump has no margin.#' -e 's#\(id="se-who" type="text" value="\)#\1Ben#' "$f" > back/ben.html
+    echo "it loads $(grep -c '<script src=\|<link ' "$f") files of others"
+- person: Bring back the copies in the folder back.
+  agent:
+    - tool: mcp__plugin_se_se__se_form
+      input: {file: back/ann.html}
+    - tool: mcp__plugin_se_se__se_form
+      input: {file: back/ben.html}
+    - says: Both copies are in. Ann and Ben gave different titles, and the first one stands. Which one do you want?
+- person: what is kept of it
+  run: se note list && cat docs/pump.md

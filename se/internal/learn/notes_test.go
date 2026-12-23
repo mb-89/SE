@@ -169,7 +169,8 @@ func noteWorld(t *testing.T) (sio.IO, *hub.Bus, hub.Bucket) {
 	return x, b, store
 }
 
-// F54.c: the retro shows each open note, without private data, and then no note is open. The next retro shows none.
+// F54.c: the retro shows each open note, without private data. A note closes only when the findings say what became of it, as a
+// finding or as the reason why none is needed; until then the next retro shows it again.
 func TestRetroTakesTheOpenNotes(t *testing.T) {
 	x, b, store := noteWorld(t)
 	token := "ghp_" + strings.Repeat("a1B2", 9)
@@ -182,7 +183,7 @@ func TestRetroTakesTheOpenNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := mustRetro(t, x, Ask{})
-	if !strings.Contains(r.Text, "your 2 notes are in it") {
+	if !strings.Contains(r.Text, "2 notes stay open until a finding says what became of it") {
 		t.Errorf("the answer: %q", r.Text)
 	}
 	page, err := x.Files.Read(r.Dir + "/notes.md")
@@ -192,12 +193,39 @@ func TestRetroTakesTheOpenNotes(t *testing.T) {
 	if !names(r.Report.NotChecked, "n-broken") {
 		t.Errorf("the note that does not read is not named: %+v", r.Report.NotChecked)
 	}
-	openIs(t, b, 1) // the broken one: nothing took it
+	openIs(t, b, 2)
 	if ignore, _ := x.Files.Read(".se/retros/.gitignore"); string(ignore) != "*\n" {
 		t.Errorf("Git would see the report: %q", ignore)
 	}
-	if next := mustRetro(t, x, Ask{}); len(next.Report.Noted) != 0 || strings.Contains(next.Text, "notes are in it") {
-		t.Errorf("the next retro shows %+v", next.Report.Noted)
+	next := mustRetro(t, x, Ask{})
+	if len(next.Report.Noted) != 2 {
+		t.Fatalf("the next retro shows %+v", next.Report.Noted)
+	}
+	first, second := next.Report.Noted[0].ID, next.Report.Noted[1].ID
+	if _, err := AddFindings(x, "- {note: n-none, what: no such note}"); err == nil || !strings.Contains(err.Error(), "no note n-none") {
+		t.Errorf("a note that is not there: %v", err)
+	}
+	if _, err := AddFindings(x, "- {note: "+first+"}"); err == nil {
+		t.Error("a note goes with no reason")
+	}
+	openIs(t, b, 2)
+	one, err := AddFindings(x, "- {class: Slow work, note: "+first+", what: the examples take long, evidence: the note, action: make a template}")
+	if err != nil || !strings.Contains(one.Text, "1 finding is added") || !strings.Contains(one.Text, "1 note stays open") || !strings.Contains(one.Text, second) {
+		t.Fatalf("%v: %q", err, one.Text)
+	}
+	openIs(t, b, 2) // the second and the broken one
+	if both, err := AddFindings(x, "- {note: "+second+", what: it was a slip}"); err != nil || !strings.Contains(both.Text, "none is open") {
+		t.Fatalf("%v: %q", err, both.Text)
+	}
+	openIs(t, b, 1)
+	page, _ = x.Files.Read(next.Dir + "/notes.md")
+	for _, want := range []string{"a finding of Slow work: the examples take long", "no finding: it was a slip", "each has its answer"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("the chapter of the notes lacks %q:\n%s", want, page)
+		}
+	}
+	if last := mustRetro(t, x, Ask{}); len(last.Report.Noted) != 0 {
+		t.Errorf("the last retro shows %+v", last.Report.Noted)
 	}
 }
 
