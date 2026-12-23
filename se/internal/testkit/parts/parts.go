@@ -21,10 +21,10 @@ import (
 	"se/internal/testkit/real/named"
 )
 
-// The kinds of the parts. Work is every test with no real program, on Linux, without those that Real runs whole. Real is
+// The kinds of the parts. Plain is every test with no real program, on Linux, without those that Real runs whole. Real is
 // each test that asks for the real modules, on Linux. Windows is every test of the packages of Real, since no other job runs there.
 const (
-	Work    = "work"
+	Plain   = "plain"
 	Real    = "real"
 	Windows = "windows"
 )
@@ -40,14 +40,14 @@ type Kind struct {
 
 // kinds gives the kinds of parts of the workflow. GitHub gives this account 20 machines at a time.
 func kinds() []Kind {
-	return []Kind{{Work, "linux", 4, 4}, {Real, "linux", 5, 1}, {Windows, "windows", 7, 1}}
+	return []Kind{{Plain, "linux", 4, 4}, {Real, "linux", 5, 1}, {Windows, "windows", 7, 1}}
 }
 
 // alsoOnWindows has tests that ask for no real module, but its sockets and locks are the system's own.
 const alsoOnWindows = "internal/io/localdoor"
 
 // walks has the walks through the stories. They ask for the real modules only to take a real agent, and the machines of GitHub have
-// none: there they would do in Real what they did in Work.
+// none: there they would do in Real what they did in Plain.
 const walks = "tests/stories"
 
 const (
@@ -107,12 +107,12 @@ func Make(files map[string][]byte, times map[string]float64, windows bool) (Plan
 			return Plan{}, err
 		}
 		tests := map[string][]string{}
-		if k.Name == Work {
+		if k.Name == Plain {
 			tests = all
 		}
 		for _, r := range real {
 			switch k.Name {
-			case Work:
+			case Plain:
 				tests[r.Dir] = slices.DeleteFunc(tests[r.Dir], func(n string) bool { return slices.Contains(r.Faults, n) })
 			case Real: // a test in a file of another system is in the code, and not on this machine
 				if r.Dir == walks {
@@ -267,7 +267,7 @@ func (u Unit) Read(kind, out string) (results []Result, why string) {
 type Verdict struct {
 	Red, Beside []string
 	Skipped     []string // each test that did not run where it should, with its reason
-	Twice       []string // each test of Work and of Real that passed in both, and took time: one of the two may be for nothing
+	Twice       []string // each test of Plain and of Real that passed in both, and took time: one of the two may be for nothing
 	Ran         int
 	Times       map[string]float64 // of this run, and of the last one for a kind that did not run now
 }
@@ -311,12 +311,12 @@ func (p Plan) Judge(results []Result, passed []string) Verdict {
 					continue
 				case r.Outcome == "fail":
 					bad(u.Dir + " " + t + " failed")
-				case r.Outcome == "skip" && part.Kind != Work && strings.Contains(r.Why, "SE_REAL=1"):
+				case r.Outcome == "skip" && part.Kind != Plain && strings.Contains(r.Why, "SE_REAL=1"):
 					bad(u.Dir + " " + t + " ran without the real modules: " + r.Why)
-				case r.Outcome == "skip" && part.Kind != Work:
+				case r.Outcome == "skip" && part.Kind != Plain:
 					v.Skipped = append(v.Skipped, k+": "+r.Why)
 				}
-				if w := got[key(Work, u.Dir, t)]; part.Kind == Real && w.Outcome == "pass" && r.Outcome == "pass" && w.Seconds >= 1 {
+				if w := got[key(Plain, u.Dir, t)]; part.Kind == Real && w.Outcome == "pass" && r.Outcome == "pass" && w.Seconds >= 1 {
 					v.Twice = append(v.Twice, fmt.Sprintf("%s %s: %.0f s and %.0f s", u.Dir, t, w.Seconds, r.Seconds))
 				}
 				v.Ran++
@@ -327,7 +327,7 @@ func (p Plan) Judge(results []Result, passed []string) Verdict {
 			bad(fmt.Sprintf("%d tests in all have no result", none))
 		}
 	}
-	for _, k := range []string{Work, Real} { // a plan with nothing in it is no green one
+	for _, k := range []string{Plain, Real} { // a plan with nothing in it is no green one
 		if !slices.ContainsFunc(p.Parts, func(x Part) bool { return x.Kind == k && len(x.Units) > 0 }) {
 			v.Red = append(v.Red, "the plan has no test of the kind "+k)
 		}

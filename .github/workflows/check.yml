@@ -1,7 +1,7 @@
 # The check that main requires (the ruleset of main names the status check "check").
 # The job "still" looks at the files: gofmt, go vet on Linux and Windows, go mod tidy, the plan check verify65.py and se check --all.
 # The jobs "tests" run the tests, shared out over several machines by the times of the last run (se/internal/testkit/parts):
-#   work     each test with no real program, on Linux
+#   plain    each test with no real program, on Linux
 #   real     each test that asks for the real modules (SE_REAL=1), on Linux
 #   windows  each test of the packages of "real", when the job "select" says that the change reaches them (CI1.6)
 # The job "check" compares the results with the plan: a test that failed, or that has no result, makes it red. A red Windows part holds up
@@ -161,13 +161,13 @@ jobs:
         run: git remote set-head origin "$MAIN"
       - name: The browser and Vale of an earlier run
         id: tools
-        if: ${{ matrix.part.kind != 'work' }}
+        if: ${{ matrix.part.kind != 'plain' }}
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/tools
           key: tools-${{ runner.os }}-${{ env.PLAYWRIGHT }}-${{ hashFiles('se/internal/process/vale/vale.go') }}
       - name: A browser and Vale
-        if: ${{ matrix.part.kind != 'work' }}
+        if: ${{ matrix.part.kind != 'plain' }}
         env:
           FOUND: ${{ steps.tools.outputs.cache-hit }}
         run: |
@@ -193,7 +193,7 @@ jobs:
           PART: ${{ matrix.part.name }}
           KIND: ${{ matrix.part.kind }}
         run: |
-          if [ "$KIND" != work ]; then export SE_REAL=1; fi
+          if [ "$KIND" != plain ]; then export SE_REAL=1; fi
           limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
           go build -o "$RUNNER_TEMP/parts.exe" ./internal/testkit/parts/cmd
           "$RUNNER_TEMP/parts.exe" run "$RUNNER_TEMP/plan.json" "$PART" "$RUNNER_TEMP/results.json" "$limit"
@@ -212,7 +212,7 @@ jobs:
           if [ -n "$left" ]; then echo "$left"; echo "::error::a test wrote into the checkout. Remedy: give it a folder of its own (t.TempDir)"; exit 1; fi
       # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
       - name: No hub is left behind
-        if: ${{ !cancelled() && matrix.part.kind != 'work' }}
+        if: ${{ !cancelled() && matrix.part.kind != 'plain' }}
         run: if [ "$RUNNER_OS" = Windows ]; then ! tasklist | grep -iE '^se(-hub)?\.exe'; else ! pgrep -af '( hub|/se-hub)$'; fi
       # The result of the whole job "tests" is red for a Windows part too, so each Linux part says for itself that it passed.
       - name: Linux passed

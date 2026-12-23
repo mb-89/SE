@@ -1,6 +1,5 @@
-// Package named says which tests the job "real" of .github/workflows/check.yml runs, so that no test
-// runs twice on Linux: the job "work" runs all of them with no real program, and "real" only those that ask for one. On Windows
-// "real" is the only job, so it runs each test of these packages.
+// Package named finds the tests that ask for the real modules (SE_REAL=1) in the code. Package parts shares them out over the machines of
+// .github/workflows/check.yml, so that no test runs twice on Linux.
 package named
 
 import (
