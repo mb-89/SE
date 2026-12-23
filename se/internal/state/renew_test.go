@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io/fs"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -36,6 +37,16 @@ func (d *docs) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	return []msg.Message{a}, err
 }
 
+// shipped is the version of the template pugh of this SE.
+func shipped(t *testing.T) string {
+	t.Helper()
+	b, err := fs.ReadFile(std.FS, "pugh/content.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return regexp.MustCompile(`version: "([^"]+)"`).FindStringSubmatch(string(b))[1]
+}
+
 // pughs is se-std with the version of the template pugh, whose weight of a criterion has the form weight.
 func pughs(t *testing.T, version, weight string) fs.FS {
 	t.Helper()
@@ -51,7 +62,7 @@ func pughs(t *testing.T, version, weight string) fs.FS {
 		t.Fatal(err)
 	}
 	c := out["pugh/content.cue"]
-	c.Data = bytes.Replace(bytes.Replace(c.Data, []byte(`version: "1.0.0"`), []byte(`version: "`+version+`"`), 1), []byte("weight!: int & >=1 & <=5"), []byte(weight), 1)
+	c.Data = bytes.Replace(bytes.Replace(c.Data, []byte(`version: "`+shipped(t)+`"`), []byte(`version: "`+version+`"`), 1), []byte("weight!: int & >=1 & <=5"), []byte(weight), 1)
 	return out
 }
 
@@ -63,7 +74,7 @@ const (
 )
 
 // older is a project of SE 7.1.0 with a document, a setting at its old place, and a section of another tool. SE here has the
-// template pugh 1.1.0, whose weight has the form.
+// template pugh 1.99.0, whose weight has the form.
 func older(t *testing.T, weight string) (sio.IO, *files.Fake, *docs) {
 	t.Helper()
 	x, tree, g := project(t, "work")
@@ -81,7 +92,7 @@ func older(t *testing.T, weight string) (sio.IO, *files.Fake, *docs) {
 	if _, err := g.CommitAll("all", false); err != nil {
 		t.Fatal(err)
 	}
-	h := &docs{s: &sedoc.Service{Files: tree, Clock: x.Clock, Std: pughs(t, "1.1.0", weight)}}
+	h := &docs{s: &sedoc.Service{Files: tree, Clock: x.Clock, Std: pughs(t, "1.99.0", weight)}}
 	x.Hub, x.Dir = h, "/w/demo"
 	return x, tree, h
 }
@@ -126,7 +137,7 @@ func TestUpToDateAsksOnce(t *testing.T) {
 	before := tree.Snapshot()
 	var out bytes.Buffer
 	a := New(x, cli.Term{In: strings.NewReader("n\n"), Out: &out}, false, nil)
-	for _, want := range []string{doc + ": se-std/pugh@1.0.0 is se-std/pugh@1.1.0 now\n", "tests.quiet is components.se.config.checks: tests.quiet now, with the value 9\n"} {
+	for _, want := range []string{doc + ": se-std/pugh@" + shipped(t) + " is se-std/pugh@1.99.0 now\n", "tests.quiet is components.se.config.checks: tests.quiet now, with the value 9\n"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the question lacks %q: %q", want, out.String())
 		}
@@ -148,7 +159,7 @@ func TestUpToDateAsksOnce(t *testing.T) {
 			t.Errorf("se.yaml lacks %q:\n%s", want, yaml)
 		}
 	}
-	if !strings.Contains(textOf(t, tree, doc), "pugh@1.1.0") || !strings.Contains(textOf(t, tree, sedoc.HistoryPath(doc)), "pugh@1.0.0") || Behind(x) != "" {
+	if !strings.Contains(textOf(t, tree, doc), "pugh@1.99.0") || !strings.Contains(textOf(t, tree, sedoc.HistoryPath(doc)), "pugh@"+shipped(t)) || Behind(x) != "" {
 		t.Errorf("the document:\n%s", textOf(t, tree, doc))
 	}
 	for _, p := range []string{"se.yaml", doc, sedoc.HistoryPath(doc)} {
