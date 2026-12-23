@@ -2,13 +2,13 @@
 
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
-- **Repository:** mb-89/SE. **Start at:** the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of cc12e4c1d, before stage 1. Name the commit in your last commit.
+- **Repository:** mb-89/SE. **Start at:** the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of 83fe70dd3, before stage 1. Name the commit in your last commit.
 - **Your folders:** `se/tests`, `se/internal/testkit`. Outside them change only what must follow a change of yours, such as the call of a function.
 - **Your branch:** `provisional/ovh-cases-2-<your letter>`. **Wave:** after the last. **Time:** one hour.
 
 | Number | At the start | Goal |
 |---|---|---|
-| Lines of tests | 14,610 | 7,305 |
+| Lines of tests | 15,174 | 7,587 |
 
 **Ways:** each entry takes its own.
 

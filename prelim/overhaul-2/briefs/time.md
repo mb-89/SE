@@ -2,7 +2,7 @@
 
 Read first: `play.md` in this folder's parent, then the part "6. Half the time of the check" of `contests.md` beside it. Then work, and ask nobody.
 
-- **Repository:** mb-89/SE. **Start at:** `cc12e4c1d`.
+- **Repository:** mb-89/SE. **Start at:** `83fe70dd3`.
 - **Your branch:** `provisional/ovh-time-<your letter>`. **Time:** until the end of the first day.
 - Change how tests run, not what they test: the groups change that at the same time. The job `real` no longer runs a test twice on Linux on `provisional/dev`, so measure first what that brought.
 

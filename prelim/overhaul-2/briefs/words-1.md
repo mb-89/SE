@@ -2,14 +2,14 @@
 
 Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
 
-- **Repository:** mb-89/SE. **Start at:** the head of `provisional/ovh-joined` when you begin. The numbers below are of cc12e4c1d. Name the commit in your last commit.
+- **Repository:** mb-89/SE. **Start at:** the head of `provisional/ovh-joined` when you begin. The numbers below are of 83fe70dd3. Name the commit in your last commit.
 - **Your folders:** `se/internal/msg`, `se/internal/log`, `se/internal/private`, `se/internal/errid`, `se/internal/atonce`. Outside them change only what must follow a change of yours, such as the call of a function.
 - **Your branch:** `provisional/ovh-words-1-<your letter>`. **Wave:** 5. **Time:** one hour.
 
 | Number | At the start | Goal |
 |---|---|---|
-| Lines of code | 4,683 | 2,342 |
-| Reach: share of the code that a change here can break | 36.9 % | 18 % |
+| Lines of code | 4,701 | 2,350 |
+| Reach: share of the code that a change here can break | 18.7 % | 9 % |
 
 **Ways:** each entry takes its own.
 
