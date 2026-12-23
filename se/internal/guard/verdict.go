@@ -82,6 +82,14 @@ func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
 
 func (p Place) card() bool { return p.Card != nil && p.Card() }
 
+// file reads the file that a command names.
+func (p Place) file(name string) ([]byte, error) {
+	if p.Files == nil {
+		return nil, sio.ErrNotFound
+	}
+	return p.Files.Read(p.Path(name))
+}
+
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
 func (e *Element) In(place func(a *msg.Action) (Place, func())) *Element {
 	e.place = place
@@ -100,6 +108,7 @@ const (
 	Outside  = "files.outside"
 	link     = "files.link-outside"
 	home     = "templates.home"
+	record   = "git.record"
 	replaced = "tools.replaced"
 )
 
@@ -330,6 +339,11 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	}
 	if x := e.sends(a, at); x != nil {
 		add(*x)
+	}
+	if shell.Shell(a.Tool) {
+		if n := line.Record(runs, strings.Join(a.Args, "\n"), at.file); n != "" {
+			add(line.Entry{Rule: record, Cause: "the command writes " + n + " into a commit by hand"})
+		}
 	}
 	return out
 }
