@@ -1,0 +1,154 @@
+package retro
+
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// This file carries the decisions of a retro to the person and their answers back (PG12). The person decides in an issue, as
+// they do for everything else: the issue has a row for each decision, and a key or a comment there is the answer.
+
+// Said is a comment that the person wrote on the issue.
+type Said struct {
+	URL, Body string
+	At        time.Time
+}
+
+// Reply is an answer to one decision of the newest retro.
+type Reply struct {
+	ID string
+	Answer
+}
+
+// Ref names the decision of the retro with its text as it is now. The issue holds it, so an answer to an older text is none.
+func (d Decision) Ref(retro int) string { return Name(retro, d.ID) + "@" + d.Version(retro) }
+
+// Rows gives the open points of the issue in which the person decides: a row for each decision. What was measured stays in
+// the report on this machine, for the issue can be public.
+func Rows(retro int, ds []Decision) string {
+	cell := strings.NewReplacer("|", "/", "\n", " ")
+	var s strings.Builder
+	s.WriteString("| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+	for i, d := range ds {
+		if d.ID == AnythingElse || d.Decided() {
+			continue
+		}
+		var found, ways []string
+		for _, f := range d.Findings {
+			found = append(found, f.What)
+		}
+		for _, o := range d.Options {
+			way := o.ID + ": " + o.Text
+			if o.ID == d.Suggest {
+				way += " (recommended)"
+			}
+			ways = append(ways, way)
+		}
+		fmt.Fprintf(&s, "| OP%d | %s | Found: %s. The retro names it %s. | decision | The retro only proposes; what SE changes is the person's to decide. | %s | |\n",
+			i+1, cell.Replace(d.Title), cell.Replace(strings.Join(found, ", ")), d.Ref(retro), cell.Replace(strings.Join(append([]string{d.Says}, ways...), " ")))
+	}
+	return s.String()
+}
+
+var (
+	answerMark = regexp.MustCompile(`(?s)<!--\s*se:answer\s*(\{.*?\})\s*-->`)
+	numbers    = regexp.MustCompile(`(?i)^\s*(?:decision\s+|OP)?(\d+)\s*[:.)]?\s+(\S.*)$`)
+	listed     = regexp.MustCompile(`^(?:\*\*.*\*\*.*|- [A-Z]+\d+: .*)$`) // the head and the rows that the cockpit writes under its mark
+)
+
+// Answers reads what the person said on the issue with the text body: for each decision that the issue asks, its newest
+// answer. What names no decision answers the last question.
+func Answers(retro int, ds []Decision, body string, said []Said) []Reply {
+	if !slices.ContainsFunc(ds, func(d Decision) bool { return d.ID != AnythingElse && strings.Contains(body, d.Ref(retro)) }) {
+		return nil // the issue of another retro, or of something else
+	}
+	got := map[string]Answer{}
+	for _, c := range slices.SortedStableFunc(slices.Values(said), func(a, b Said) int { return a.At.Compare(b.At) }) {
+		put := func(i int, a Answer) {
+			if i < 0 || i >= len(ds) || ds[i].ID != AnythingElse && !strings.Contains(body, ds[i].Ref(retro)) {
+				return // the issue does not ask it
+			}
+			a.At, a.Source, a.Version = c.At, c.URL, ds[i].Version(retro)
+			got[ds[i].ID] = a
+		}
+		var key struct {
+			Act   string
+			Lines map[string]string
+			Notes map[string]string
+		}
+		text := c.Body
+		if m := answerMark.FindStringSubmatch(text); m != nil && json.Unmarshal([]byte(m[1]), &key) == nil {
+			text = answerMark.ReplaceAllString(text, "")
+			for i, d := range ds {
+				id := "OP" + strconv.Itoa(i+1)
+				act, named := key.Lines[id]
+				if !named && key.Act == Bless {
+					act = Bless
+				}
+				note := strings.TrimSpace(key.Notes[id])
+				switch {
+				case d.ID == AnythingElse:
+				case act == Bless && note == "":
+					put(i, Answer{Act: Bless})
+				case act == Bless:
+					a := d.word(note)
+					if a.Act != Pick {
+						a = Answer{Act: Bless, Text: note}
+					}
+					put(i, a)
+				case act != "" && note == "":
+					put(i, Answer{Act: AskBack, Text: "sent back without words"})
+				case act != "":
+					put(i, d.word(note))
+				}
+			}
+		}
+		var rest []string
+		for _, l := range strings.Split(text, "\n") {
+			l = strings.TrimSpace(l)
+			if m := numbers.FindStringSubmatch(l); m != nil && key.Act == "" {
+				if n, _ := strconv.Atoi(m[1]); n >= 1 && n < len(ds) {
+					put(n-1, ds[n-1].word(m[2]))
+					continue
+				}
+			}
+			if l != "" && !(key.Act != "" && listed.MatchString(l)) {
+				rest = append(rest, l)
+			}
+		}
+		if len(rest) > 0 {
+			put(len(ds)-1, Answer{Text: strings.Join(rest, "\n")})
+		}
+	}
+	var out []Reply
+	for _, d := range ds {
+		if a, ok := got[d.ID]; ok {
+			out = append(out, Reply{d.ID, a})
+		}
+	}
+	return out
+}
+
+// word reads the words of the person on the decision: yes, no, or one of its options at the start. Anything else is a word
+// back to the session, and the decision stays open.
+func (d Decision) word(text string) Answer {
+	text = strings.TrimSpace(text)
+	first := strings.Trim(strings.ToLower(strings.Fields(text + " .")[0]), ",.;:!")
+	for _, o := range d.Options {
+		if first == strings.ToLower(o.ID) {
+			return Answer{Act: Pick, Option: o.ID, Text: text}
+		}
+	}
+	switch first {
+	case "yes", "bless", "blessed":
+		return Answer{Act: Bless, Text: text}
+	case "no", "decline", "declined":
+		return Answer{Act: Decline, Text: text}
+	}
+	return Answer{Act: AskBack, Text: text}
+}

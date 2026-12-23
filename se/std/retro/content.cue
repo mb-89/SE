@@ -4,20 +4,23 @@
 
 template: {name: "retro", version: "1.0.0", ancestry: []}
 
-// What the person said to one version of a decision, as the session wrote it down. With no act it is a comment alone.
+// What the person said to one version of a decision, on the issue that asks it. With no act it is a comment alone.
 #Answer: close({
 	act?: "bless" | "decline" | "ask" | "pick"
 	// The option of a pick.
 	option?: string & !=""
-	// The words of the person.
-	text!: string & !=""
+	// The words of the person. A no, a question and a comment need them.
+	text?: string & !=""
 	// The version of the decision that the person read.
 	version!: string & !=""
-	// The session that wrote the answer down.
-	by!: string & !=""
+	by!: "person"
+	// The address of their comment.
+	source!: =~"^https://"
 	at!:      string & !=""
+	if act == _|_ {text!: string}
 	if act != _|_ {
 		if act == "pick" {option!: string}
+		if act == "decline" || act == "ask" {text!: string}
 	}
 })
 
