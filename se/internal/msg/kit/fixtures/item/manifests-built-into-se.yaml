@@ -3638,6 +3638,11 @@
         level: error
         name: items.index
         remedy: do what the line says, then run the command again
+      - description: Each facet of a requirement has its own letter, a name and a text, so that a card or a test can name it, such as F31.a. A requirement of one sentence has one facet with no letter.
+        id: itm-025
+        level: error
+        name: items.facet
+        remedy: give the facet the next letter, never one that was used before, and write its name and its text
     help:
       - kind: rule
         text: 'Every link names an item that exists, so that a reader and the trace reach what the link promises. Remedy: correct the link, or add the item.'
@@ -3759,6 +3764,11 @@
         topic: itm-024
         was:
           - items.index
+      - kind: rule
+        text: 'Each facet of a requirement has its own letter, a name and a text, so that a card or a test can name it, such as F31.a. A requirement of one sentence has one facet with no letter. Remedy: give the facet the next letter, never one that was used before, and write its name and its text.'
+        topic: itm-025
+        was:
+          - items.facet
     io:
       - project-files
       - state-folder
@@ -3820,7 +3830,7 @@
     sentinel: []
     short: itm
     title: Items
-  hash: 327a9251e6c2
+  hash: 7f55825110a4
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
