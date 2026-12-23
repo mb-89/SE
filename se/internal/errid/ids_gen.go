@@ -349,6 +349,10 @@ const (
 	ItemsUnknown known = "itm-017"
 	// ItemsUnreadable: The front matter of every item is YAML; SE cannot read the fields of an item that breaks it.
 	ItemsUnreadable known = "itm-003"
+	// JoinLost: A join keeps what both sides brought. When a conflict is solved by hand, an item, a test, a case or an entry of a module can go without a word, and its tests go with it. A push compares each of its joins with the parents.
+	JoinLost known = "chk-115"
+	// JoinNumber: Each number of a register, such as that of an error or of a requirement, means one thing. Two branches can take the same next number while they are apart, and Git joins both without a conflict. A push looks at each of its joins for that.
+	JoinNumber known = "chk-117"
 	// LandApart: Your branch and the one on the remote both have commits that the other lacks.
 	LandApart known = "chk-050"
 	// LandBranchCard: This project works with cards, and the work of a card is pushed from its own branch.
@@ -407,6 +411,8 @@ const (
 	LearnRaidClosed known = "lrn-015"
 	// LearnRaidEntry: The entry for the list of risks lacks something, or has a wrong value.
 	LearnRaidEntry known = "lrn-013"
+	// LearnRaidTemplate: SE cannot read its own form of an entry for the list of risks.
+	LearnRaidTemplate known = "lrn-022"
 	// LearnRaidUnknown: The list of risks has no entry of this number.
 	LearnRaidUnknown known = "lrn-014"
 	// LearnReportIncomplete: The report on the notes still has empty fields, so the retro cannot use it.
@@ -769,6 +775,8 @@ const (
 	StepOutputSays known = "prc-001"
 	// StepOutputTemplate: Each output of a step has the step's template, so that SE can check it.
 	StepOutputTemplate known = "prc-007"
+	// StoredEntry: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
+	StoredEntry known = "chk-116"
 	// TemplatesFrozenEdited: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed.
 	TemplatesFrozenEdited known = "itm-010"
 	// TestAffected: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change.
@@ -817,6 +825,34 @@ const (
 	TestselUnknown known = "chk-081"
 	// ToolMissing: A check tool that a rule needs did not run, so the rule checked nothing.
 	ToolMissing known = "chk-037"
+	// ToolfileAnswer: The process of a tool file ended, or its answer is no JSON.
+	ToolfileAnswer known = "tlf-012"
+	// ToolfileCommand: The tool file has no such command.
+	ToolfileCommand known = "tlf-009"
+	// ToolfileEntry: An entry of a tool file in se.yaml is not whole.
+	ToolfileEntry known = "tlf-005"
+	// ToolfileHash: A tool file is another one than the file whose hash se.yaml names.
+	ToolfileHash known = "tlf-002"
+	// ToolfileLate: A command of a tool file did not end in 10 minutes, so SE ended it.
+	ToolfileLate known = "tlf-013"
+	// ToolfileMissing: The tool file that se.yaml names is not there.
+	ToolfileMissing known = "tlf-007"
+	// ToolfileName: A tool file has the name of a command or of a tool of SE.
+	ToolfileName known = "tlf-006"
+	// ToolfileNode: A tool file needs Node, and this machine has none.
+	ToolfileNode known = "tlf-014"
+	// ToolfileNone: The project has no tool file of this name.
+	ToolfileNone known = "tlf-008"
+	// ToolfileRefused: SE does not take a tool file that se.yaml names. The finding says which rule it breaks. The other tools of the project go on.
+	ToolfileRefused known = "tlf-001"
+	// ToolfileRule: A file that se.yaml names as a tool file breaks a rule of tool files.
+	ToolfileRule known = "tlf-003"
+	// ToolfileSaid: The tool itself refused the call. The line is its own word.
+	ToolfileSaid known = "tlf-011"
+	// ToolfileVersion: The version of a tool file is another one than se.yaml says.
+	ToolfileVersion known = "tlf-004"
+	// ToolfileWho: An agent asks for a command of a tool file that only the person runs.
+	ToolfileWho known = "tlf-010"
 	// ToolsBuildFailed: Go could not build the source of the side tool.
 	ToolsBuildFailed known = "cli-004"
 	// ToolsNoGo: SE builds a side tool with Go on its first call, and Go cannot run.
@@ -986,6 +1022,9 @@ func Rules() []Entry {
 		{ID: TraceUnserved, Name: "trace.unserved", Level: "warning", Expects: "each requirement is served by a design, by code or by a test"},
 		{ID: ReportAnswer, Name: "report.answer", Level: "warning", Expects: "a research report opens with its answer and asks at most three questions"},
 		{ID: TestBudget, Name: "test.budget", Level: "info", Expects: "each operation with a budget of cost stays within it"},
+		{ID: JoinLost, Name: "join.lost", Level: "error", Expects: "a join has what each parent added, or a message of the push names what goes"},
+		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of a stored file holds what its template allows"},
+		{ID: JoinNumber, Name: "join.number", Level: "error", Expects: "each registered number stands for one thing"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
@@ -1022,6 +1061,7 @@ func Rules() []Entry {
 		{ID: StepOutputMissing, Name: "step.output-missing", Level: "warning"},
 		{ID: StepOutputTemplate, Name: "step.output-template", Level: "warning"},
 		{ID: GuardUnanswered, Name: "guard.unanswered", Level: "warning"},
+		{ID: ToolfileRefused, Name: "toolfile.refused", Level: "warning"},
 		{ID: VcGateNoRemote, Name: "vc.gate.no-remote", Level: "warning", Was: "vc/gate-not-pushed/no-remote"},
 		{ID: VcGateMoved, Name: "vc.gate.moved", Level: "warning", Was: "vc/gate-not-pushed/moved"},
 		{ID: VcGateNotMerged, Name: "vc.gate.not-merged", Level: "warning", Was: "vc/gate-not-pushed/not-merged"},
@@ -1325,6 +1365,7 @@ func Errors() []Entry {
 		{ID: LearnRetroAnswer, Name: "learn.retro.answer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroUnanswered, Name: "learn.retro.unanswered", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroFinding, Name: "learn.retro.finding", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: LearnRaidTemplate, Name: "learn.raid.template", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: PagesUnknown, Name: "pages.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesCopies, Name: "pages.copies", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1348,6 +1389,19 @@ func Errors() []Entry {
 		{ID: ProgramsAskInvalid, Name: "programs.ask.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsAskNewer, Name: "programs.ask.newer", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsRunFailed, Name: "programs.run.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileHash, Name: "toolfile.hash", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileRule, Name: "toolfile.rule", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: ToolfileVersion, Name: "toolfile.version", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileEntry, Name: "toolfile.entry", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: ToolfileName, Name: "toolfile.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileMissing, Name: "toolfile.missing", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: ToolfileNone, Name: "toolfile.none", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: ToolfileCommand, Name: "toolfile.command", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: ToolfileWho, Name: "toolfile.who", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileSaid, Name: "toolfile.said", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileAnswer, Name: "toolfile.answer", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: ToolfileLate, Name: "toolfile.late", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: ToolfileNode, Name: "toolfile.node", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: VcGit, Name: "vc.git", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: VcOwner, Name: "vc.owner", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: VcNoRepository, Name: "vc.no-repository", Level: "error", Fixed: "what the command needs is not there"},

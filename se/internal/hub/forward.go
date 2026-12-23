@@ -149,7 +149,7 @@ func (f *forward) list() []module.Opened {
 	defer f.mu.Unlock()
 	out := make([]module.Opened, 0, len(f.wss))
 	for ws, o := range f.wss {
-		out = append(out, module.Opened{Top: o.top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(o.h)})
+		out = append(out, module.Opened{Top: o.top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(o.h), Each: eachOf(o.h)})
 	}
 	return out
 }
@@ -164,7 +164,7 @@ func (f *forward) openTop(b []byte) []byte {
 	if !ok {
 		return mustJSON(module.Opened{})
 	}
-	return mustJSON(module.Opened{Top: o.Top, Workspace: Workspace(o.Top), Waits: waitsOf(h)})
+	return mustJSON(module.Opened{Top: o.Top, Workspace: Workspace(o.Top), Waits: waitsOf(h), Each: eachOf(h)})
 }
 
 // waitsOf gives the waits that the contracts of the hub h declare, by request.
@@ -182,6 +182,21 @@ func waitsOf(h sio.Hub) map[string]time.Duration {
 	return out
 }
 
+// eachOf gives the requests of the hub h whose asks run beside each other.
+func eachOf(h sio.Hub) []string {
+	k, ok := h.(keptBus)
+	if !ok {
+		return nil
+	}
+	var out []string
+	for name, n := range k.b.names {
+		if n.Each {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 // starter serves the operations of the workspace of top on its bus h, then names the workspace to the module host
 // and waits for its starters. With no module host the ask ends at once.
 func (f *forward) starter(top string, h sio.Hub) func() {
@@ -194,7 +209,7 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 		serve := f.conn.Subscribe
 		if op == module.OpCall || op == module.OpRecord { // a call can take minutes: it does not hold the calls behind it
 			serve = func(subject string, fn func([]byte) []byte) (func(), error) {
-				return subscribeEach(f.conn, subject, fn)
+				return module.SubscribeEach(f.conn, subject, fn)
 			}
 		}
 		stop, err := serve(module.OpSubject(op, ws), f.handler(op, ws, h))
@@ -207,7 +222,7 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	f.wss[ws] = &opened{top: top, h: h}
 	f.subs[ws] = stops
 	f.runs[ws]++
-	o := module.Opened{Top: top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(h)}
+	o := module.Opened{Top: top, Workspace: ws, Run: f.runs[ws], Waits: waitsOf(h), Each: eachOf(h)}
 	f.mu.Unlock()
 	_, _ = f.conn.Request(module.WorkspacesSubject, mustJSON(o), module.HostWait)
 	return func() {

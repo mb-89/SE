@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/items"
+	"se/internal/msg"
 	"se/internal/process/guards/line"
 )
 
@@ -18,9 +18,13 @@ const moveMark = "item/backlog"
 // aMark is the line of the mark, as a shell line may write it.
 var aMark = regexp.MustCompile(`state["']?\s*:\s*["'\\]*backlogged\b`)
 
+// Reader reads the text of a page: whether it is an item, whether that is in the backlog, and why. The module of the items knows
+// it (items.Mark), and the program that joins the modules gives it.
+type Reader func(page []byte) (item bool, reason string, parked bool)
+
 // Mark gives the reserved act that the tool call ev does on an item of the project with the files f: item/backlog, or "" for
 // none. It reads the file that the call writes, and no other.
-func Mark(f sio.Files, ev sio.Event) string {
+func Mark(f sio.Files, ev sio.Event, read Reader) string {
 	var in struct {
 		Command string  `json:"command"`
 		File    string  `json:"file_path"`
@@ -38,8 +42,8 @@ func Mark(f sio.Files, ev sio.Event) string {
 		p, err := f.Rel(t)
 		return p, err == nil && strings.HasSuffix(p, ".md")
 	}
-	if shells()[ev.Name] != "" {
-		return marked(f, in.Command, rel)
+	if a, ok := Action(ev); ok && shells()[ev.Name] != "" {
+		return marked(f, a, rel, read)
 	}
 	p, ok := rel(in.File)
 	if in.File == "" || !ok {
@@ -62,8 +66,8 @@ func Mark(f sio.Files, ev sio.Event) string {
 	default:
 		return ""
 	}
-	was, before := items.Backlog(old)
-	is, after := items.Backlog([]byte(text))
+	_, was, before := read(old)
+	_, is, after := read([]byte(text))
 	if before != after || is != was {
 		return moveMark
 	}
@@ -91,17 +95,23 @@ func (c change) on(s string) string {
 
 // marked gives the act of a shell line that names the mark and writes a page: of an item, or any page when the line holds
 // the whole mark.
-func marked(f sio.Files, command string, rel func(string) (string, bool)) string {
-	if !strings.Contains(command, "backlogged") {
+func marked(f sio.Files, a *msg.Action, rel func(string) (string, bool), read Reader) string {
+	l, ok := line.Of(a)
+	if !ok || !strings.Contains(l.Text, "backlogged") {
 		return ""
 	}
-	for _, t := range line.Read(command, nil, rel, nil, nil, nil).Targets {
+	for _, t := range line.Read(l, nil, rel, nil, nil, nil).Targets {
 		p, ok := rel(t)
 		if !ok {
 			continue
 		}
-		if b, err := f.Read(p); err == nil && items.IsItem(b) || aMark.MatchString(command) {
+		if aMark.MatchString(l.Text) {
 			return moveMark
+		}
+		if b, err := f.Read(p); err == nil {
+			if item, _, _ := read(b); item {
+				return moveMark
+			}
 		}
 	}
 	return ""

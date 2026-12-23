@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -166,10 +167,10 @@ func writers(t *testing.T) []writer {
 		})
 	})
 	add("se raid add", "docs/raid.md", raid, "| me | |\n", "| me | |\n| I2 | issue | two |  |  |  |  | you |  |\n", func(x sio.IO) error {
-		return said(learn.Raid(x, []string{"add", "issue", "two", "--source", "you"}, ""))
+		return said(learn.Raid(x, []string{"add", "issue", "two", "--source", "you"}, "", checks.RaidGate))
 	})
 	add("se raid close", "docs/raid.md", raid, "by me: done\n", "by me: done\n- I1 closed 2026-12-23 by person: over\n", func(x sio.IO) error {
-		return said(learn.Raid(x, []string{"close", "I1", "--reason", "over"}, ""))
+		return said(learn.Raid(x, []string{"close", "I1", "--reason", "over"}, "", checks.RaidGate))
 	})
 	add("se change enter", "docs/changes/CR-1.md", strings.Replace(change, "enters: s2", "enters: 6.1", 1), "mine: 'x'\n", "mine: 'x'\nwhen: now\n", func(x sio.IO) error {
 		return said(state.Change(x, []string{"enter", "CR-1", "now"}, nil))

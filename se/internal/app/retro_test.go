@@ -309,3 +309,18 @@ func TestAProjectDropsItsOwnCommandsOnly(t *testing.T) {
 		t.Error("se cfg get: its module has no source here")
 	}
 }
+
+// serves: F22.g
+// The tool file of a project is its own to drop.
+func TestAProjectDropsItsToolFiles(t *testing.T) {
+	x, _ := withSample(t)
+	got := droppable(x)
+	if len(got) == 0 {
+		t.Fatal("no command of the tool file")
+	}
+	for _, c := range got {
+		if _, err := x.Files.Read(c.Source); err != nil || !strings.HasPrefix(c.Name, "tool greeter") || !c.Sent {
+			t.Errorf("%+v %v; want a command of the tool file, with its file", c, err)
+		}
+	}
+}

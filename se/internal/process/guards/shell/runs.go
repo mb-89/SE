@@ -16,6 +16,7 @@ type Run struct {
 
 	c      command
 	called bool // PowerShell's call operator runs it
+	ps     bool // a line of PowerShell holds it
 }
 
 const (
@@ -27,9 +28,9 @@ const (
 // a shell with -c, eval, xargs and find -exec. A word that is a variable of the line, or of env, is its value; with no
 // quotes its parts are words of their own. What the guard cannot read stays as it is written ($X). Subshells do not end
 // a variable here: the sentinel reads more, not less. An error: the line, or one inside it, cannot be read.
-func Runs(line string, pwsh bool, env map[string]string) ([]Run, error) {
-	rd := reader{ps: pwsh, env: env, turns: map[string][]word{}}
-	rd.line(line, map[string]string{}, 0)
+func Runs(line string, k Kind, env map[string]string) ([]Run, error) {
+	rd := reader{env: env, turns: map[string][]word{}, named: map[string][]string{}}
+	rd.line(line, k, map[string]string{}, 0)
 	return rd.out, rd.err
 }
 
@@ -37,13 +38,20 @@ func Runs(line string, pwsh bool, env map[string]string) ([]Run, error) {
 type reader struct {
 	ps    bool
 	env   map[string]string
-	turns map[string][]word // the values of the variable of each loop
+	turns map[string][]word   // the values of the variable of each loop
+	named map[string][]string // the aliases that the line made, in small letters
 	out   []Run
 	err   error
 }
 
-// line reads a line with the variables vars, which its assignments change.
-func (rd *reader) line(s string, vars map[string]string, depth int) {
+// line reads a line of the language k with the variables vars, which its assignments change.
+func (rd *reader) line(s string, k Kind, vars map[string]string, depth int) {
+	was := rd.ps
+	defer func() { rd.ps = was }()
+	rd.ps = k == Pwsh
+	if k == Cmd {
+		s = fromCmd(s)
+	}
 	if depth > maxDepth {
 		rd.err = errUnparsed
 		return
@@ -56,7 +64,7 @@ func (rd *reader) line(s string, vars map[string]string, depth int) {
 	for _, c := range l.commands {
 		for _, w := range c {
 			for _, in := range w.subs { // the shell runs the substitutions first
-				rd.line(in, maps.Clone(vars), depth+1)
+				rd.line(in, k, maps.Clone(vars), depth+1)
 			}
 		}
 		if len(c) > 3 && (c[0].text == "for" || c[0].text == "select") && c[2].text == "in" {
@@ -86,15 +94,15 @@ func (rd *reader) line(s string, vars map[string]string, depth int) {
 func (rd *reader) command(c command, vars map[string]string, s string, depth int) {
 	if rd.ps && len(c) > 0 && !c[0].quoted && strings.HasPrefix(c[0].text, "$") { // $p = 'git', and $x = git push
 		if n, v, ok := strings.Cut(c[0].text, "="); ok && varName(n) != "" {
-			vars[varName(n)] = v
+			vars[strings.ToLower(varName(n))] = v
 			return
 		}
-		if n := varName(c[0].text); n != "" && len(c) > 1 && c[1].text == "=" {
+		if n := strings.ToLower(varName(c[0].text)); n != "" && len(c) > 1 && c[1].text == "=" {
 			delete(vars, n)
 			if len(c) == 3 {
 				vars[n] = c[2].text
 			}
-			rd.out = append(rd.out, Run{Words: wordsOf(c), Vars: maps.Clone(vars), Line: s, c: c})
+			rd.out = append(rd.out, Run{Words: wordsOf(c), Vars: maps.Clone(vars), Line: s, c: c, ps: rd.ps})
 			if c = c[2:]; len(c) < 2 {
 				return
 			}
@@ -112,6 +120,13 @@ func (rd *reader) command(c command, vars map[string]string, s string, depth int
 			maps.Copy(vars, local)
 			return
 		}
+		if as, ok := rd.named[strings.ToLower(c[0].text)]; ok {
+			c = append(wordsAs(as), c[1:]...)
+		}
+		if as := Started(wordsOf(c)); rd.ps && as[0] != c[0].text {
+			c = wordsAs(as)
+			continue
+		}
 		was := c[0].text
 		if c = rd.valued(c, local); len(c) > 0 && c[0].text == was {
 			break
@@ -127,16 +142,45 @@ func (rd *reader) command(c command, vars map[string]string, s string, depth int
 				vars[n] = rd.value(v, local)
 			}
 		}
+	case "alias", "set-alias", "new-alias", "sal", "nal":
+		rd.alias(wordsOf(c)[1:])
 	case "read", "mapfile", "readarray": // their words name variables that get a value from outside the line
 		for _, w := range c[1:] {
 			delete(vars, w.text)
 		}
 	}
-	r := Run{Words: wordsOf(c), Vars: local, Line: s, c: c, called: called}
+	r := Run{Words: wordsOf(c), Vars: local, Line: s, c: c, called: called, ps: rd.ps}
 	rd.out = append(rd.out, r)
-	if in, ok := Wrapped(r.Words); ok {
-		rd.line(in, maps.Clone(local), depth+1)
+	if in, k, ok := Wrapped(r.Words); ok {
+		if k == "" {
+			k = map[bool]Kind{true: Pwsh, false: Bash}[rd.ps]
+		}
+		rd.line(in, k, maps.Clone(local), depth+1)
 	}
+}
+
+// alias keeps the aliases that the arguments of alias or of Set-Alias make.
+func (rd *reader) alias(args []string) {
+	if rd.ps {
+		if p := params(args, "name", "value"); len(p["name"]) > 0 && len(p["value"]) > 0 {
+			rd.named[strings.ToLower(p["name"][0])] = p["value"][:1]
+		}
+		return
+	}
+	for _, a := range args {
+		if n, v, ok := strings.Cut(a, "="); ok && len(strings.Fields(v)) > 0 {
+			rd.named[strings.ToLower(n)] = strings.Fields(v)
+		}
+	}
+}
+
+// wordsAs gives the texts as words without quotes.
+func wordsAs(ts []string) command {
+	var c command
+	for _, t := range ts {
+		c = append(c, word{text: t})
+	}
+	return c
 }
 
 // valued gives the words of c with the value of each word that is only a variable. The parts of a value without quotes
@@ -176,6 +220,9 @@ func (rd *reader) lookup(n string, vars map[string]string) (string, bool) {
 	if v, ok := vars[n]; ok {
 		return v, true
 	}
+	if v, ok := vars[strings.ToLower(n)]; ok && rd.ps { // PowerShell ignores the case of a name
+		return v, true
+	}
 	v, ok := rd.env[n]
 	return v, ok
 }
@@ -200,11 +247,73 @@ func varName(w string) string {
 	return ""
 }
 
-// Wrapped gives the line that the command args runs: that of a shell with -c, of eval, of trap, or of find -exec.
-func Wrapped(args []string) (string, bool) {
+// Wrapped gives the line that the command args runs, and its language ("" for that of the line that holds the command): that of a
+// shell with -c, of PowerShell with -Command or -EncodedCommand, of cmd with /c, of eval, of trap, or of find -exec.
+func Wrapped(args []string) (line string, k Kind, ok bool) {
+	switch prog := Program(args[0]); prog {
+	case "pwsh", "powershell":
+		line, ok = commandOf(prog, args[1:])
+		return line, Pwsh, ok
+	case "cmd":
+		for i, a := range args[1:] {
+			if a = strings.ToLower(strings.TrimLeft(a, "/")); a == "c" || a == "k" { // Git Bash needs //c
+				return joined(args[i+2:]), Cmd, len(args) > i+2
+			}
+		}
+		return "", "", false
+	case "sh", "bash", "zsh", "dash", "ksh", "ash", "mksh":
+		line, ok = script(args)
+		return line, Bash, ok
+	}
+	line, ok = held(args)
+	return line, "", ok
+}
+
+// joined gives the arguments as one line; one with spaces beside others stands in quotes.
+func joined(args []string) string {
+	if len(args) == 1 {
+		return args[0]
+	}
+	var out []string
+	for _, a := range args {
+		if strings.ContainsAny(a, " \t") {
+			a = `"` + a + `"`
+		}
+		out = append(out, a)
+	}
+	return strings.Join(out, " ")
+}
+
+// commandOf gives the command that PowerShell gets in its arguments; a file that it runs is none.
+func commandOf(prog string, args []string) (string, bool) {
+	for i := 0; i < len(args); i++ {
+		switch t := strings.ToLower(args[i]); {
+		case pwshValued(t):
+			i++
+		case t == "-e" || t == "-ec" || t == "-enc" || prefixOf(t, "-encodedcommand", 4):
+			if i+1 < len(args) {
+				s := encoded(args[i+1])
+				return s, s != ""
+			}
+		case t == "-c" || t == "/c" || t == "/command" || prefixOf(t, "-command", 4):
+			return strings.Join(args[i+1:], " "), i+1 < len(args)
+		case t == "-f" || prefixOf(t, "-file", 3):
+			return "", false
+		case !strings.HasPrefix(t, "-") && !strings.HasPrefix(t, "/"):
+			return strings.Join(args[i:], " "), prog == "powershell" // pwsh takes a bare argument as a file
+		}
+	}
+	return "", false
+}
+
+// held gives the line that eval, trap or find -exec runs.
+func held(args []string) (string, bool) {
 	prog := Program(args[0])
 	switch {
-	case prog == "eval" || strings.EqualFold(prog, "iex") || strings.EqualFold(prog, "Invoke-Expression"):
+	case prog == "eval" || prog == "iex" || prog == "invoke-expression":
+		if len(args) > 1 && prefixOf(strings.ToLower(args[1]), "-command", 2) {
+			args = args[1:]
+		}
 		return strings.Join(args[1:], " "), len(args) > 1
 	case prog == "trap":
 		if len(args) > 2 && !strings.HasPrefix(args[1], "-") {
@@ -213,9 +322,12 @@ func Wrapped(args []string) (string, bool) {
 		return "", false
 	case prog == "find":
 		return executed(args)
-	case !slices.Contains(strings.Fields("sh bash zsh dash ksh ash mksh"), prog):
-		return "", false
 	}
+	return "", false
+}
+
+// script gives the line that a shell of Unix gets with -c.
+func script(args []string) (string, bool) {
 	c := false
 	for i := 1; i < len(args); i++ {
 		a := args[i]
@@ -286,11 +398,11 @@ var element = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=`)
 // Unread says what of the command the guard cannot read, "" when it reads what runs: the program, the command of a
 // program that the rules watch, or the script that a shell reads from its input. An argument that it cannot read, such
 // as the branch in git push origin $B, hides no command.
-func (r Run) Unread(ps bool) string {
+func (r Run) Unread() string {
 	hidden := func(w string) bool { return strings.ContainsAny(w, "$`\x00") || w == "{}" }
 	prog := Program(r.Words[0])
 	switch {
-	case element.MatchString(r.Words[0]), ps && !r.called && strings.HasPrefix(r.Words[0], "$"): // an assignment, or a value
+	case element.MatchString(r.Words[0]), r.ps && !r.called && strings.HasPrefix(r.Words[0], "$"): // an assignment, or a value
 		return ""
 	case hidden(prog):
 		return r.Words[0]
