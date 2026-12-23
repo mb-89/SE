@@ -70,6 +70,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.flow-new",
+  "Value": "off",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.git.force-push",
   "Value": "block",
   "Source": "default",
@@ -758,6 +765,20 @@
  {
   "Key": "rule.chk-109.level",
   "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-110.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-111.level",
+  "Value": "warning",
   "Source": "default",
   "By": "se",
   "Why": ""

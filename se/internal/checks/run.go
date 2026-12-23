@@ -30,6 +30,7 @@ type checkRun struct {
 	asked map[string]bool     // the IDs that the index was asked for
 	known map[string]bool     // those that the project holds
 	twice map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
+	kinds map[string]bool     // the letters of the IDs that were asked for and that an ID of the project has (items.Letters)
 	index error               // why the index did not answer; nil: it did
 	ages  map[string]int      // the first commit of each file, read once per run and only for an ID that two items name
 	kept  []keptFile          // the findings the run keeps, written once at its end (flush)
@@ -75,6 +76,7 @@ type project struct {
 // rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
 type rests struct {
 	ids   []string // the IDs that the index was asked for
+	kinds []string // the letters of the IDs that no item has
 	twice string   // its own ID, in the normal form
 	links []string // the paths that it links to
 	suite string   // the I/O module that holds it
@@ -93,7 +95,7 @@ type Missed struct {
 
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
-	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{},
+	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{}, kinds: map[string]bool{},
 		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, project: newProject()}
 }
 
@@ -192,7 +194,7 @@ func (t *checkRun) gather(ps []string) {
 			ids = append(ids, vc.ItemID(b))
 		}
 		_, to := tracesOf(p, b)
-		ids = append(ids, traceIDs(to)...)
+		ids = append(append(ids, traceIDs(to)...), wholeIDs(to)...)
 	}
 	t.look(ids)
 }
@@ -213,7 +215,7 @@ func (t *checkRun) look(ids []string) {
 		if t.index != nil {
 			return
 		}
-		known, twice, err := items.AskIDs(t.x.Hub, ModuleName, part)
+		got, err := items.AskIDs(t.x.Hub, ModuleName, part)
 		if err != nil && !t.se() { // no program keeps an index there: to run it again gives the same
 			t.index = sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
 			return
@@ -223,10 +225,13 @@ func (t *checkRun) look(ids []string) {
 			t.index = sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err)}
 			return
 		}
-		for _, id := range known {
+		for _, id := range got.Known {
 			t.known[id] = true
 		}
-		for id, ps := range twice {
+		for _, k := range got.Kinds {
+			t.kinds[k] = true
+		}
+		for id, ps := range got.Twice {
 			t.twice[id] = ps
 		}
 	}

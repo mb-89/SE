@@ -37,6 +37,7 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 			u, c, err := x.VCS.Uncommitted()
 			return open{u, c}, err
 		})
+		flow := sync.OnceValue(func() bool { return state.Flow(x.VCS) })
 		return guard.Place{IO: x,
 			Release: func() string {
 				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
@@ -70,7 +71,11 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 			},
 			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
 			Document: documents(x),
-			Flow:     sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
+			Flow:     flow,
+			Card: func() bool {
+				branch, err := x.VCS.Branch()
+				return err == nil && state.CardBranch(branch) && flow()
+			}}, done
 	}), nil
 }
 

@@ -83,7 +83,7 @@ func TestTraces(t *testing.T) {
 			"it is planted here to show that the checks do not read the test data of a project as prose of the project.\n",
 		"modules.yaml": "format: modules/1\nmodule:\n  - {name: m, folder: m, io: false, suite: m/m_test.go, blocks: []}\n",
 	})
-	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "design/D3.md": "", "design/D5.md": "", "design/D6.md": "",
+	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "chk-028:design/D1.md: traces to R9, and no item has the ID R9", "design/D3.md": "chk-028:design/D3.md: traces to F99.b, and no item has the ID F99.b", "design/D5.md": "", "design/D6.md": "",
 		"docs/pump.md": "chk-028:pump traces to nothing", "docs/tank.md": "", "docs/hose.md": "",
 		"design/D4.md": "chk-028:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "raid/A1.md": "", "reqs/F7.md": "chk-028:F7 traces to nothing (no item none)", "uc/U1.md": "", "m/m.go": "",
 		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",

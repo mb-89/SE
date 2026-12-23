@@ -420,9 +420,10 @@ errors:
     level: error
   - id: chk-047
     name: trace.clipped
-    description: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on.
-    remedy: take the requirement out of the backlog, or remove the link
+    description: What is in the backlog is out of the work, and so is all that serves it alone. The finding names a link into the backlog from work that goes on.
+    remedy: take the item out of the backlog, or remove the link, or put into the backlog what names it
     level: error
+    expects: nothing outside a backlogged branch links into it
   - id: chk-048
     name: land.push.blocked
     description: More than one error stops the push. Nothing was pushed.
@@ -793,6 +794,18 @@ errors:
     remedy: write it in a language of the project, or let the person add the language to checks.languages
     level: error
     expects: "each file is in a language that the project names"
+  - id: chk-110
+    name: trace.test-not-requirement
+    description: A test names the requirement it verifies, so that you see for each requirement whether it holds. The finding names the test file and its tests without one. A file with no such line at all has the finding chk-028.
+    remedy: write the comment line serves, a colon and the ID of the requirement above each test
+    level: warning
+    expects: each test names the requirement it verifies
+  - id: chk-111
+    name: trace.unserved
+    description: Each requirement is served by a design, by code or by a test, so that nothing you ask for is forgotten. The finding names the page and the requirements that nothing serves. It waits until the first requirement of the project is served.
+    remedy: add the link to what serves it, or drop the requirement, or put it into the backlog
+    level: warning
+    expects: each requirement is served by a design, by code or by a test
 help:
   - topic: finding
     kind: term

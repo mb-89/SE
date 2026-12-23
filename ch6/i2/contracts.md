@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 11 warnings. 25 values, 50 requests, 15 types, 18 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 11 warnings. 25 values, 48 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 118 examples, 25 error cases, 735 generated tests (181 responder, 280 caller, 54 writer, 220 reader), and 139 checks that are always on.
+Counts: 117 examples, 25 error cases, 728 generated tests (177 responder, 277 caller, 54 writer, 220 reader), and 137 checks that are always on.
 
 ## Check
 
@@ -146,12 +146,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `trace/current` | value | trace | checks | pages, work | 2 | 0 |
 | `vc/read` | request | request → item | vc | checks, install, items, sedoc, work | 2 | 1 |
 | `vc/write` | request | request → answer | vc | checks, process, work | 2 | 4 |
-| `work/backlog` | request (act) | request → verdict | work | pages | 1 | 0 |
-| `work/bless` | request (act) | request → verdict | work | pages | 5 | 0 |
+| `work/bless` | request (act) | request → verdict | work | pages | 6 | 0 |
 | `work/packages` | value | package | work | pages, work | 2 | 0 |
 | `work/send-back` | request | request → answer | work | pages | 1 | 0 |
 | `work/state` | value | state | work | agent, pages, shell | 1 | 0 |
-| `work/unbacklog` | request (act) | request → answer | work | pages | 1 | 0 |
 
 ## Contract tests per instance
 
@@ -774,7 +772,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a session without artifact tools": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### pages (Pages): 108 tests
+### pages (Pages): 105 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -907,15 +905,12 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "F12 has 2 suspects" (MSG1 `Expects`)
   - Reads example "the trace after CR-4" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `work/backlog`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (page button)
-  - Takes the answer of example "backlog F12": the fake responder gives it; the caller does not fail
 - `work/bless`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Sends proof for an act: an ask that meets act carries proof (page button)
   - Takes the answer of example "the design input of WP-12": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the output of WP-12": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "the issue that puts F12 into the backlog": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the issue of gate 6": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the architecture": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the inputs of WP-15 to WP-19": the fake responder gives it; the caller does not fail
@@ -931,10 +926,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `work/unbacklog`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (page button)
-  - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
 ### process (Process steps): 47 tests
 
@@ -1136,7 +1127,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### work (Work queue): 101 tests
+### work (Work queue): 97 tests
 
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -1242,21 +1233,19 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "no GitHub token": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
-- `work/backlog`
-  - Answers example "backlog F12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses an agent (F64): example "backlog F12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Backlog"". Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `work/bless`
   - Answers example "the design input of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
   - Answers example "the output of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
+  - Answers example "the issue that puts F12 into the backlog": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "the issue of gate 6": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "the architecture": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
   - Answers example "the inputs of WP-15 to WP-19": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
-  - Refuses an agent (F64): example "the design input of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "the output of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "the issue of gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "the architecture" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
-  - Refuses an agent (F64): example "the inputs of WP-15 to WP-19" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "the design input of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "the output of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "the issue that puts F12 into the backlog" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "the issue of gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "the architecture" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "the inputs of WP-15 to WP-19" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "press "Backlog"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `work/packages`
   - Writes example "WP-12 output waiting": the value holds a message that meets then and the invariant
@@ -1274,10 +1263,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes example "se status": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
-- `work/unbacklog`
-  - Answers example "work on F12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses an agent (F64): example "work on F12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Work on it"". Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
 ### clock (Clock): 2 tests
 
@@ -1332,7 +1317,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Fixtures
 
-The examples name 36 fixture files (MSG1 D4). They are written with the kit.
+The examples name 34 fixture files (MSG1 D4). They are written with the kit.
 
 - `finding/i2-w1.yaml`
 - `item/clean-tree.yaml`
@@ -1367,8 +1352,6 @@ The examples name 36 fixture files (MSG1 D4). They are written with the kit.
 - `step/plan-with-wp-12.yaml`
 - `step/plan-with-wp-15-to-wp-19-input-waiting.yaml`
 - `trace/cr-4-suspects.yaml`
-- `trace/f12-backlogged.yaml`
-- `trace/f12-with-its-branch.yaml`
 - `trace/four-issues.yaml`
 
 ## Element pairs against 5.5
@@ -1479,7 +1462,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Pages | Learn | notes/add, notes/list |
 | Pages | Log | log/append |
 | Pages | Settings | cfg/get, cfg/set |
-| Pages | Work queue | plan/bless, work/backlog, work/bless, work/send-back, work/unbacklog |
+| Pages | Work queue | plan/bless, work/bless, work/send-back |
 | Process steps | Agent binding | findings/process, guard/check (answer), project/new (answer), registry/manifests, steps/resolved |
 | Process steps | Checks | findings/process, guard/check (answer) |
 | Process steps | Command line | findings/process, guard/check (answer), project/new (answer), registry/manifests |
@@ -1522,7 +1505,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Items | items/query |
 | Work queue | Learn | notes/collect |
 | Work queue | Log | log/append |
-| Work queue | Pages | plan/bless (answer), plan/schedule, work/backlog (answer), work/bless (answer), work/packages, work/send-back (answer), work/state, work/unbacklog (answer) |
+| Work queue | Pages | plan/bless (answer), plan/schedule, work/bless (answer), work/packages, work/send-back (answer), work/state |
 | Work queue | Process steps | guard/check |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 

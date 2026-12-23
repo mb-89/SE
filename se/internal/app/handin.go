@@ -62,12 +62,16 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the branch ("+err.Error()+")", "se "+s.ID+" again")
 	}
+	_, remote, err := x.VCS.DefaultBranch()
+	if err != nil || remote == "" { // no remote yet: the name that Git gives the first one
+		remote = "origin"
+	}
 	add := ""
 	if !s.Judged() {
 		add = "add a row to its table Choices for each choice, with what stood against it and why\n"
 	}
 	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + vc.AskPath(id) + "\n" + add +
-		"hand it in: git push origin " + branch + ":work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
+		"hand it in: git push " + remote + " " + branch + ":work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
 		"the bless of the person comes back with the merge of the branch; a send back is work on this branch")
 }
 
