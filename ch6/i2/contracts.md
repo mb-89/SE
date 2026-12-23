@@ -77,6 +77,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 2 | 2 |
 | `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
 | `host/issues` | request | request → item | vc | learn, work | 3 | 1 |
+| `hub/services` | request | request → answer | hub | agent, shell | 1 | 0 |
 | `ids/take` | request | request → answer | vc | agent, shell | 1 | 1 |
 | `install/record` | value | item | install | agent, process, settings | 1 | 0 |
 | `items/changed` | value | item | items | checks, pages, process, work | 1 | 0 |
@@ -126,7 +127,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 121 tests
+### agent (Agent binding): 122 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -211,6 +212,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "what is DSM, in the shell": the fake responder gives it; the caller does not fail
   - Takes the answer of example "gate has no exact entry": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what do we do next": the fake responder gives it; the caller does not fail
+- `hub/services`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "se services": the fake responder gives it; the caller does not fail
 - `ids/take`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "two requirement IDs": the fake responder gives it; the caller does not fail
@@ -493,7 +497,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends proof for an act: an ask that meets act carries proof (page button)
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### shell (Command line): 101 tests
+### shell (Command line): 102 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -591,6 +595,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "what is DSM, in the shell": the fake responder gives it; the caller does not fail
   - Takes the answer of example "gate has no exact entry": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what do we do next": the fake responder gives it; the caller does not fail
+- `hub/services`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "se services": the fake responder gives it; the caller does not fail
 - `ids/take`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "two requirement IDs": the fake responder gives it; the caller does not fail
@@ -1313,12 +1320,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a worker for WP-12": the fake responder gives it; the caller does not fail
 
-### hub (Hub): 5 tests
+### hub (Hub): 7 tests
 
 - `findings/hub`
   - Writes example "the port of the local door is taken": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
+- `hub/services`
+  - Answers example "se services": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `settings/effective`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
@@ -1406,6 +1416,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Checks | release/start |
 | Agent binding | Documents | doc/create, doc/get, doc/patch, doc/render |
 | Agent binding | Help | help/ask |
+| Agent binding | Hub | hub/services |
 | Agent binding | Learn | notes/add, notes/artifact (answer), notes/list, notes/mirror, person/ask (answer), retro/decide, retro/run, session/events |
 | Agent binding | Log | log/append |
 | Agent binding | Pages | pages/open, pages/snapshot |
@@ -1434,6 +1445,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Command line | Checks | release/confirm, release/start |
 | Command line | Documents | doc/create, doc/get, doc/patch, doc/render |
 | Command line | Help | help/ask |
+| Command line | Hub | hub/services |
 | Command line | Learn | notes/add |
 | Command line | Pages | pages/open, pages/snapshot |
 | Command line | Process steps | guard/check, project/new |

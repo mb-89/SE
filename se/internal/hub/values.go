@@ -2,8 +2,7 @@ package hub
 
 // Values in KV (HUB1.5, DEC-U73): every value of a workspace lives in one key-value bucket in the hub's memory,
 // seeded with the defaults of contracts.json. A value outlives its writer while the hub runs; a stopped hub starts
-// at the defaults. The real hub keeps the bucket in JetStream (real.go); the fake machine and the static router keep
-// it in memory here.
+// at the defaults. The hub keeps the bucket in JetStream (real.go); the static router keeps it in memory here.
 
 import (
 	"bytes"
@@ -124,7 +123,7 @@ func seed(bk Bucket, contracts string, defaults map[string]json.RawMessage) erro
 	return err
 }
 
-// memBuckets are the buckets of a hub in memory: the fake hub's and the static router's.
+// memBuckets are the buckets of a static router.
 type memBuckets struct {
 	mu sync.Mutex
 	m  map[string]*memBucket

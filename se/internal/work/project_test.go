@@ -14,9 +14,7 @@ func (x *bus) settings(name string) {
 		&msg.Settings{Type: "settings", V: msg.Version("settings"), Key: "project.name", Value: name,
 			Source: "project", By: "se"},
 	}
-	if err := x.port("settings").Write("settings/effective", ms...); err != nil {
-		x.t.Fatal(err)
-	}
+	x.write("settings", "settings/effective", ms...)
 }
 
 // values gives the values of work/state.
