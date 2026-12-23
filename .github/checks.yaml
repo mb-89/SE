@@ -40,12 +40,12 @@ checks:
   - name: offers
     run: cd se && SE_REAL=1 go test -count=1 -run TestRealOffersAnswer ./cmd/se/
     touches: ["*.go", module.yaml]
-  # The plan check writes the trace and its report: one that it changes was not current.
+  # The plan check writes the trace: one that it changes was not current.
   - name: plan
     run: >-
-      made="ch6/i2/trace65.json ch6/i2/verification.md"; before=$(git hash-object $made); out=$(python3 ch6/i2/verify65.py | tail -1); echo "$out";
+      made=ch6/i2/trace65.json; before=$(git hash-object $made); out=$(python3 ch6/i2/verify65.py | tail -1); echo "$out";
       case "$out" in *"errors 0") ;; *) exit 1 ;; esac;
-      [ "$before" = "$(git hash-object $made)" ] || { echo "$made were not current; commit them"; exit 1; }
+      [ "$before" = "$(git hash-object $made)" ] || { echo "$made was not current; commit it"; exit 1; }
     touches: [ch6/i2/, ch5/i2/fit/, board-export/, use-cases/, stories/, raid/, requirements/, module.yaml, "*.cue"]
     can: python3 -c "import yaml"
     with: push
