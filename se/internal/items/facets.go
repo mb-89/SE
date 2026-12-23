@@ -23,9 +23,10 @@ const RuleFacet = string(errid.ItemsFacet)
 
 // facet is one unit of a requirement as the front matter has it; Letter is "" where the requirement is one sentence.
 type facet struct {
-	Letter string `yaml:"letter"`
-	Name   string `yaml:"name"`
-	Text   string `yaml:"text"`
+	Letter string   `yaml:"letter"`
+	Name   string   `yaml:"name"`
+	Text   string   `yaml:"text"`
+	Traces []string `yaml:"traces"`
 }
 
 // unitsOf gives the statement and the facets of the front matter head of a requirement item; none for any other item and for
@@ -64,6 +65,15 @@ func saidOf(head string) string {
 		}
 	}
 	return strings.Join(parts, " ")
+}
+
+// tracedOf gives what the facets of a requirement item name as their own source.
+func tracedOf(head string) (on []string) {
+	_, fs := unitsOf(head)
+	for _, f := range fs {
+		on = append(on, f.Traces...)
+	}
+	return on
 }
 
 // facetFindings gives a finding for each facet of the entry that breaks a rule between the facets: the letters go up, a

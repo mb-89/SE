@@ -59,14 +59,14 @@ func TestTheIndexKnowsTheRequirements(t *testing.T) {
 // the statement with the facets, and each lettered facet is an ID of the page.
 func TestARequirementItemIsRead(t *testing.T) {
 	const page = "---\nid: F44\ntitle: Templates\ntemplate: requirement@708ee71f\nkind: functional\nstatement: SE shall check every item\n" +
-		"facets:\n  - letter: a\n    name: Derive\n    text: a person derives a template\n  - letter: d\n    name: Check\n    text: %s\ntraces: [UC2, UC10]\n---\n"
+		"facets:\n  - letter: a\n    name: Derive\n    text: a person derives a template\n  - letter: d\n    name: Check\n    text: %s\n    traces: [UC4]\ntraces: [UC2, UC10]\n---\n"
 	b := []byte(fmt.Sprintf(page, "a wrong field is an error"))
 	rs := Requirements("docs/F44.md", b)
 	if len(rs) != 1 {
 		t.Fatalf("%+v; want one requirement", rs)
 	}
 	if r := rs[0]; r.Kind != KindRequirement || !r.Listed || r.Text != "SE shall check every item a. Derive: a person derives a template d. Check: a wrong field is an error" ||
-		!slices.Contains(r.On, "UC2") {
+		!slices.Equal(r.On, []string{"UC2", "UC10", "UC4"}) {
 		t.Errorf("%+v", r)
 	}
 	if got := parse("docs/F44.md", b).Parts; !slices.Equal(got, []string{"F44.a", "F44.d"}) {

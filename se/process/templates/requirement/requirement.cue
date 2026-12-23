@@ -25,8 +25,11 @@ package templates
 	facets!: [...#Facet] & [_, ...]
 	// Why the requirement exists, in one sentence.
 	why!: string & !=""
-	// The IDs it comes from: use cases, stories, assumptions, value propositions.
+	// What it comes from: the IDs of use cases, stories and entries of the RAID register, and the names of value
+	// propositions; the main one first. The word "every" says that it holds for every issue.
 	traces!: [...string & !=""] & [_, ...]
+	// Set where the requirement waits: nothing serves it until the mark goes.
+	state?: "backlogged"
 	// What it adds, in a few words.
 	adds?: string & !=""
 }
@@ -39,6 +42,10 @@ package templates
 	name?: string & !=""
 	// What the facet states. Written with a letter.
 	text?: string & !=""
+	// What this facet comes from, where that differs from the requirement.
+	traces?: [...string & !=""] & [_, ...]
+	// Set where this facet waits, and the others do not.
+	state?: "backlogged"
 	// How the unit is verified.
 	verification!: #Verification
 }

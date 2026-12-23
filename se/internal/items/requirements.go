@@ -166,7 +166,11 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			at++
 		}
 		head, _, _ := fenced(string(b))
-		add(id, at, saidOf(head))
+		said := saidOf(head)
+		if said != "" {
+			at = 1 // its text is in the front matter
+		}
+		add(id, at, said)
 		item = 0
 		out[0].Kind, out[0].Title, out[0].Own, out[0].On = kind, title, true, on
 		out[0].Listed = kind == KindRequirement || kind == KindUseCase || kind == KindStory
@@ -340,5 +344,5 @@ func itemHead(b []byte) (id, kind, state, title string, on []string) {
 	if template == KindRequirement { // its field kind says which kind of requirement it is
 		kind = ""
 	}
-	return vc.ItemID(b), cmp.Or(kind, template), state, title, on
+	return vc.ItemID(b), cmp.Or(kind, template), state, title, append(on, tracedOf(head)...)
 }
