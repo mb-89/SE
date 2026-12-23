@@ -29,11 +29,22 @@ type Report struct {
 func Resume(g sio.VersionControl, fetch bool) (Report, error) {
 	var r Report
 	tip, err := g.Tip("HEAD")
+	var cs, after []sio.Commit
 	if err == nil {
-		err = r.last(g)
+		cs, err = sio.WithTrailer(g, "HEAD", TrailerVersion, 0)
+	}
+	for _, c := range cs {
+		if cp, ok := Read(c); ok {
+			r.Found, r.Last, r.ID = true, cp, c.ID
+			after, err = g.Log(c.ID + "..HEAD")
+			break
+		}
 	}
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return Report{}, fmt.Errorf("resume: the last checkpoint cannot be read: %w", err)
+	}
+	for _, c := range after {
+		r.After = append(r.After, title(c.Message))
 	}
 	if tip == "" { // no commit yet: every file is new
 		r.Changed, err = g.Untracked()
@@ -79,24 +90,6 @@ func (r *Report) remote(g sio.VersionControl, fetch bool) {
 			return
 		}
 	}
-}
-
-// last notes the newest checkpoint, and the titles of the commits after it.
-func (r *Report) last(g sio.VersionControl) error {
-	cs, err := sio.WithTrailer(g, "HEAD", TrailerVersion, 0)
-	for _, c := range cs {
-		cp, ok := Read(c)
-		if !ok {
-			continue
-		}
-		r.Found, r.Last, r.ID = true, cp, c.ID
-		after, err := g.Log(c.ID + "..HEAD")
-		for _, a := range after {
-			r.After = append(r.After, title(a.Message))
-		}
-		return err
-	}
-	return err
 }
 
 // Short gives the status bar words (R7): "3.2 done, next 3.3", then the markers "after it: …", "remote has …, pull
