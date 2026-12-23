@@ -17,8 +17,10 @@ func TestAToolAboveProjects(t *testing.T) {
 	reply := json.RawMessage(`{"answer":{"type":"answer","v":1,"text":"noted","needs_person":false}}`)
 	h.Script(hubkit.Call{Name: "notes/add", Reply: reply}, hubkit.Call{Name: "notes/add", Reply: reply})
 	last := ""
-	s := mcp.Server{Tools: tools(t), Session: "s-1", Project: func(name string) (mcp.Project, error) {
+	s := mcp.Server{Tools: tools(t), Session: "s-1", Project: func(name string, words []string) (mcp.Project, error) {
 		switch {
+		case words[0] == "id":
+			return mcp.Project{}, nil
 		case name != "":
 			return mcp.Project{Name: name, Hub: h.Hub()}, nil
 		case last != "":

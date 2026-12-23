@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -21,95 +19,46 @@ import (
 type part struct {
 	project sio.Checkout
 	args    []string
-	named   bool // a file of the call decided it: the paths of the call count from the folder of the call
 }
 
 // below gives the projects one folder down that answer the command args, in a folder that is no repository: a session with
-// several repositories starts there. A file that the command names decides; se status, and a check of all, are for each
-// project; any other act is for one (sio.Pick), and why says why this one. The answer is a refusal when nobody knows which.
-// No parts and no answer: the command works where it stands, as in a project.
-func below(x sio.IO, args []string) (ps []part, why string, asks *cli.Answer) {
-	if x.At == nil || x.Files == nil || cli.Anywhere(args[0]) || internalStarts()[args[0]].run != nil || args[0] == "hook" ||
-		slices.ContainsFunc(args, cli.HelpWord) || state.InRepo(x.VCS) {
-		return nil, "", nil
+// several repositories starts there (cli.ActOf). in names the project, as the hook of the agent wrote it after the guard of
+// that project judged the call. The words of a project are its own: a path counts from its top. alone: the command is for one
+// project, and why says why this one. The answer is a refusal when nobody knows which. No parts and no answer: the command
+// works where it stands, as in a project.
+func below(x sio.IO, in string, args []string) (ps []part, alone bool, why string, asks *cli.Answer) {
+	refuse := func(cause string, all []string, remedy string) (ps []part, alone bool, why string, asks *cli.Answer) {
+		a := cli.Refuse(errid.CliProjectWhich, cause+strings.Join(all, ", ")+", and se "+args[0]+" is for one of them", remedy)
+		return nil, false, "", &a
+	}
+	if x.At == nil || x.Files == nil || in == "" && !cli.Placed(args[0]) || state.InRepo(x.VCS) {
+		if in != "" {
+			a := cli.Refuse(errid.CliUsage, cli.InOption+" "+in+" in a folder that is not above projects", "se "+cli.Join(args))
+			return nil, false, "", &a
+		}
+		return nil, false, "", nil
 	}
 	all := sio.ProjectsBelow(x.Files)
-	if !slices.ContainsFunc(all, func(c sio.Checkout) bool { return c.SE }) {
-		return nil, "", nil // the flow's own word names its checkouts (state.FlowBelow)
+	words := args
+	if in != "" {
+		words = slices.Concat([]string{cli.InOption, in}, args)
 	}
-	if ps = ofFiles(x, args, all); len(ps) == 1 || len(ps) > 1 && args[0] == "check" {
-		return ps, "", nil
-	} else if len(ps) > 1 {
-		all = nil
-		for _, p := range ps {
-			all = append(all, p.project)
+	act := cli.ActOf(words, x.Dir, all, "", files.Same)
+	if act.Ask {
+		first := act.Projects[0]
+		return refuse("this folder has the projects ", act.Projects, "cd "+first+" && se "+args[0]+", with the folder of the one you mean")
+	}
+	for _, c := range all {
+		if slices.Contains(act.Projects, c.Name) {
+			ps = append(ps, part{c, cli.Within(args, x.Dir, c.Name, all)})
 		}
-		return nil, "", which(args[0], "the command names files of the projects ", all)
 	}
-	words := slices.ContainsFunc(args[1:], func(a string) bool { return !strings.HasPrefix(a, "-") })
-	if args[0] == "status" || slices.Contains([]string{"check", "findings"}, args[0]) && !words {
-		ps = nil
-		for _, c := range all {
-			if c.SE || args[0] == "status" {
-				ps = append(ps, part{project: c, args: args})
-			}
-		}
-		return ps, "", nil
-	}
-	name, why := pick(x, all)
-	i := slices.IndexFunc(all, func(c sio.Checkout) bool { return c.Name == name })
-	if i < 0 {
-		return nil, "", which(args[0], "this folder has the projects ", all)
-	}
-	return []part{{project: all[i], args: args}}, why, nil
+	alone = in != "" || act.Why != "" || len(ps) == 1 && args[0] != "status"
+	return ps, alone, act.Why, nil
 }
 
-// pick gives the project of all for an act of the caller of x that names none, and why this one; "" when nobody knows.
-func pick(x sio.IO, all []sio.Checkout) (name, why string) {
-	b, _ := x.Files.Read(x.Install + "/" + sio.WorkedFile) // none: nobody knows
-	chat := ""
-	if x.Harness != nil {
-		chat = x.Harness.Caller(x.Env).Chat
-	}
-	return sio.Pick(all, x.Dir, sio.WorkedIn(b, chat), files.Same)
-}
-
-// which is the refusal of an act that is for one project, when nobody knows which of ps.
-func which(command, cause string, ps []sio.Checkout) *cli.Answer {
-	a := cli.Refuse(errid.CliProjectWhich, cause+sio.Names(ps)+", and se "+command+" is for one of them", "cd "+ps[0].Name+" && se "+command+", with the folder of the one you mean")
-	return &a
-}
-
-// ofFiles gives the projects of ps that hold what args name, each with its own of them and with every other word.
-func ofFiles(x sio.IO, args []string, ps []sio.Checkout) []part {
-	of := func(a string) int {
-		if a == "" || strings.HasPrefix(a, "-") || strings.ContainsAny(a, " \t\n") {
-			return -1
-		}
-		p := path.Clean(filepath.ToSlash(x.Path(a)))
-		return slices.IndexFunc(ps, func(c sio.Checkout) bool {
-			top := path.Join(filepath.ToSlash(x.Dir), c.Name)
-			return p == top || strings.HasPrefix(p, top+"/")
-		})
-	}
-	var out []part
-	for i, c := range ps {
-		if !slices.ContainsFunc(args[1:], func(a string) bool { return of(a) == i }) {
-			continue
-		}
-		mine := []string{args[0]}
-		for _, a := range args[1:] {
-			if at := of(a); at == i || at < 0 {
-				mine = append(mine, a)
-			}
-		}
-		out = append(out, part{project: c, args: mine, named: true})
-	}
-	return out
-}
-
-// each runs the parts ps, with the name of the project on each line of the answer when there are several, or when the call
-// is for all. It gives the highest exit code.
+// each runs the parts ps, with the name of the project on each line of the answer, but for one alone. It gives the highest
+// exit code.
 func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, alone bool) int {
 	code := 0
 	for _, p := range ps {
@@ -126,9 +75,6 @@ func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, alone 
 		}
 		y := x.At(x.Path(p.project.Name))
 		y.Env = x.Env // with the chat of the call
-		if p.named {
-			y.Dir = x.Dir
-		}
 		code = max(code, Run(p.args, stdin, out, errs, y))
 		end()
 	}

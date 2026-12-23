@@ -111,8 +111,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		mu.Unlock()
 		return p, true
 	}
-	x := world.Installation(env)
-	w := &worked{files: x.Files, path: x.Install + "/" + sio.WorkedFile}
+	w := &worked{}
 	b := bridgehead.Bridge{Env: env, Scans: above.OfSE,
 		Above: &bridgehead.Above{Take: w.Take, Last: w.Last, Same: files.Same, Below: func(folder string) []sio.Checkout {
 			return sio.ProjectsBelow(files.Real{Root: folder, Memory: h.Memory})

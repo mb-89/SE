@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -250,6 +251,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		})
 	}
 	places := []Place{p}
+	input := "" // the input of a tool of SE, with its project
 	ev, err := (harnessio.Real{}).Event(body)
 	if err == nil {
 		q, typed, asks := b.typedAbove(ev, p)
@@ -258,9 +260,21 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 			return httpForm(m.Hook, code, out, errs)
 		}
 		if typed.Args != ev.Args {
-			body = withArgs(body, typed.Args)
+			body = put(body, "command_args", typed.Args)
 		}
+		tops, act := b.acts(ev, env)
 		places = b.places(ev, env, q)
+		for _, top := range tops { // the projects for which the call runs se judge it too
+			if q, ok := b.At(filepath.FromSlash(top)); ok && !slices.ContainsFunc(places, func(o Place) bool { return o.Top != "" && o.Top == q.Top }) {
+				places = append(places, q)
+			}
+		}
+		if act.Args != ev.Args { // the guard judges the call with the answer in it
+			body = put(body, "tool_input", json.RawMessage(act.Args))
+			if _, _, ok := toolOf(ev); ok {
+				_, input, _ = harnessio.Real{}.Answer(sio.Answer{Event: ev.Kind, Input: act.Args})
+			}
+		}
 	}
 	code, out, errs := 0, "", ""
 	for _, q := range places {
@@ -270,8 +284,11 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 			break // one that refuses is enough
 		}
 	}
-	if err == nil && code != 2 && !p.project() {
-		out = both(out, b.step(ev))
+	if code != 2 {
+		out = both(input, out)
+		if err == nil && !p.project() {
+			out = both(out, b.step(ev))
+		}
 	}
 	if m.Hook == "UserPromptSubmit" && p.Prompt != nil {
 		if text, ok := p.Prompt(m.Session, m.Prompt); ok { // the prompt goes on: the transcript keeps it for C04 error 4
@@ -332,13 +349,13 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 	return out
 }
 
-// withArgs gives the event body with other words after the typed command.
-func withArgs(body []byte, args string) []byte {
+// put gives the event body with another value for the key.
+func put[T any](body []byte, key string, value T) []byte {
 	m := map[string]any{}
 	if json.Unmarshal(body, &m) != nil {
 		return body
 	}
-	m["command_args"] = args
+	m[key] = value
 	b, _ := json.Marshal(m)
 	return b
 }

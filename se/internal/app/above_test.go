@@ -1,16 +1,17 @@
 package app
 
 import (
-	"encoding/json"
+	"maps"
 	"path"
 	"slices"
 	"strings"
 	"testing"
 
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // aboveWorld gives the folder /w, which is no repository, with the SE projects ant and bee and the project cat, which only
@@ -51,70 +52,84 @@ func aboveWorld(t *testing.T, without ...string) (x sio.IO, projects map[string]
 	return x, projects, func() []string { out := tops; tops = nil; return out }
 }
 
-// worked says that the session c1 worked last in the repository at top.
-func worked(t *testing.T, x *sio.IO, top string) {
-	t.Helper()
-	b, _ := json.Marshal([]sio.Worked{{Chat: "c0", Top: "/w/ant"}, {Chat: "c1", Top: top}})
-	if err := x.Files.(*files.Fake).Seed(x.Install+"/"+sio.WorkedFile, b); err != nil {
-		t.Fatal(err)
-	}
-	x.Env = harness.WithChat(x.Env, "c1")
-}
-
-// An act that names no project, in a folder above several: it takes the one where the session worked last, and says which.
-// With none known it names the choices in one line, and opens none of them.
+// An act that names no project, in a folder above several, names the choices in one line and opens none of them. With the
+// project that the hook wrote into the call it is for that one, and says so.
 func TestAnActAboveProjects(t *testing.T) {
-	for _, args := range [][]string{{"next"}, {"note", "a gap"}, {"cfg", "get", "project.name"}, {"check", "chk-035"}} {
+	for _, args := range [][]string{{"next"}, {"note", "a gap"}, {"cfg", "set", "process.size", "full"}, {"check", "chk-035"}, {"config", "set", "guard.x", "off", "--project", "--reason", "bee"}} {
 		x, _, opened := aboveWorld(t)
 		code, out, errs := run(x, "", args...)
 		if code == 0 || out != "" || strings.Count(errs, "\n") != 1 || !strings.Contains(errs, "ant, bee, cat") || !strings.Contains(errs, "cd ant && se "+args[0]) {
-			t.Errorf("se %v with no project known: %d %q %q; want one line with the choices", args, code, out, errs)
+			t.Errorf("se %v: %d %q %q; want one line with the choices", args, code, out, errs)
 		}
 		if got := opened(); len(got) != 0 {
 			t.Errorf("se %v opened %v to ask", args, got)
 		}
-		worked(t, &x, "/w/bee")
-		_, _, errs = run(x, "", args...)
-		if got := opened(); len(got) != 1 || got[0] != "bee" {
-			t.Errorf("se %v works in %v; want bee, where the session worked last", args, got)
+		_, _, errs = run(x, "", slices.Concat([]string{"--chat", "c1", "--in", "bee"}, args)...)
+		if got := opened(); !slices.Equal(got, []string{"bee"}) || !strings.HasPrefix(errs, "se: in bee\n") {
+			t.Errorf("se --in bee %v works in %v and says %q", args, got, errs)
 		}
-		if !strings.Contains(errs, "in bee: this session worked there last") {
-			t.Errorf("se %v does not say which project it took: %q", args, errs)
+	}
+	x, _, opened := aboveWorld(t)
+	for _, in := range []string{"gnu", "../bee", "/w/bee"} {
+		if code, _, errs := run(x, "", "--in", in, "next"); code == 0 || len(opened()) != 0 || !strings.Contains(errs, "ant, bee, cat") {
+			t.Errorf("se --in %s, which is no project here: %d %q", in, code, errs)
 		}
-		worked(t, &x, "/w/gnu") // since then it worked in a repository that is no project
-		if _, _, errs = run(x, "", args...); !strings.Contains(errs, "ant, bee, cat") {
-			t.Errorf("se %v after work elsewhere: %q; want the choices", args, errs)
-		}
-		opened()
+	}
+	y, _ := world(t, true)
+	y.At = x.At
+	if code, _, errs := run(y, "", "--in", "bee", "next"); code == 0 || len(opened()) != 0 {
+		t.Errorf("se --in in a project: %d %q; want a refusal", code, errs)
 	}
 }
 
-// The note stands in the project that the act was for, and in no other.
-func TestANoteAboveProjectsStandsInItsProject(t *testing.T) {
-	x, projects, _ := aboveWorld(t)
-	worked(t, &x, "/w/bee")
-	size := func(f *files.Fake) int { return len(read(f, "docs/raid.md")) }
-	before := map[string]int{}
-	for n, tree := range projects {
-		before[n] = size(tree)
+// What needs no project works where it stands, and a word that is no command says so.
+func TestWhatNeedsNoProjectAsksNothing(t *testing.T) {
+	x, _, opened := aboveWorld(t)
+	for _, args := range [][]string{{"cfg", "get", "process.size"}, {"id", "REQ"}, {"mode"}, {"version"}, {"help"}, {"nxt"}, {"next", "--help"}} {
+		if _, _, errs := run(x, "", args...); len(opened()) != 0 || strings.Contains(errs, "ant, bee") {
+			t.Errorf("se %v asks for a project: %q", args, errs)
+		}
 	}
-	if code, _, errs := run(x, "", "raid", "add", "issue", "The hall is taken"); code != 0 {
+}
+
+// Each command of the shell has its place in the table of cli.ActOf: a new one works above projects only when the table says how.
+func TestEachCommandHasItsPlaceAboveProjects(t *testing.T) {
+	reg, err := resolve.Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := slices.Collect(maps.Keys(commands()))
+	for _, c := range reg.In(resolve.PlaceShell) {
+		names = append(names, strings.Fields(c.Name)[0])
+	}
+	for _, n := range names {
+		if !cli.Placed(n) {
+			t.Errorf("se %s has no place in the table of internal/cli/above.go", n)
+		}
+	}
+}
+
+// The entry stands in the project that the act was for, and in no other.
+func TestAnActAboveProjectsStandsInItsProject(t *testing.T) {
+	x, projects, _ := aboveWorld(t)
+	if code, _, errs := run(x, "", "--in", "bee", "raid", "add", "issue", "The hall is taken"); code != 0 {
 		t.Fatal(errs)
 	}
-	if size(projects["bee"]) == before["bee"] || size(projects["ant"]) != before["ant"] {
+	if !strings.Contains(read(projects["bee"], "docs/raid.md"), "The hall is taken") || read(projects["ant"], "docs/raid.md") != "" {
 		t.Error("the entry does not stand in bee alone")
 	}
 }
 
-// A file that the command names decides its project, whatever the session worked in last. Files of two projects go to both.
+// A file that the command names decides its project, and the project gets the path from its own top. Files of two projects go
+// to both.
 func TestAFileAboveProjectsIsOfItsProject(t *testing.T) {
 	x, projects, opened := aboveWorld(t)
 	for _, n := range []string{"ant", "bee"} {
 		_ = projects[n].Seed("ch6/contracts.json", []byte(`{"contracts": {"C12": {"users": []}}}`))
 	}
-	worked(t, &x, "/w/bee")
 	for _, c := range []struct{ args, want string }{
-		{"ant/ch6/contracts.json", "ant"}, {"./ant/ch6/contracts.json", "ant"}, {"/w/ant/ch6/contracts.json", "ant"}, {"ant", "ant"}, {"ant/ch6/contracts.json bee/ch6/contracts.json", "ant bee"},
+		{"ant/ch6/contracts.json", "ant"}, {"./ant/ch6/contracts.json", "ant"}, {"/w/ant/ch6/contracts.json", "ant"}, {"ant", "ant"},
+		{"ant/ch6/contracts.json bee/ch6/contracts.json", "ant bee"},
 	} {
 		_, out, errs := run(x, "", append([]string{"check"}, strings.Fields(c.args)...)...)
 		if got := strings.Join(opened(), " "); got != c.want {
@@ -148,10 +163,5 @@ func TestOneProjectBelowIsNoQuestion(t *testing.T) {
 	x, _, opened := aboveWorld(t, "bee", "cat")
 	if _, _, errs := run(x, "", "next"); len(opened()) != 1 || !strings.Contains(errs, "in ant: it is the only project here") {
 		t.Errorf("se next: %q", errs)
-	}
-	for _, args := range [][]string{{"version"}, {"help"}, {"next", "--help"}} {
-		if _, _, errs := run(x, "", args...); len(opened()) != 0 || strings.Contains(errs, "ant") {
-			t.Errorf("se %v is of no project: %q", args, errs)
-		}
 	}
 }

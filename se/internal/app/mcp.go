@@ -2,10 +2,12 @@ package app
 
 import (
 	"slices"
+	"strings"
 
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/mcp"
@@ -13,21 +15,22 @@ import (
 	"se/internal/state"
 )
 
-// projectOf gives the project of a call of the agent in the folder of x, above several: the one called name, else the one
-// that pick gives. open keeps those that a call opened: each has one hub for the session.
-func projectOf(x sio.IO, name string, open map[string]mcp.Project) (mcp.Project, error) {
-	all, why := sio.ProjectsBelow(x.Files), "" // read at each call: the agent can make a project
-	is := func(c sio.Checkout) bool { return c.Name == name }
-	if name == "" {
-		name, why = pick(x, all)
+// projectOf gives the project of a call of the agent for the command words, in the folder of x above several: the one called
+// name, as the call or the hook says, else the one that cli.ActOf gives with no memory of the session. open keeps those that a
+// call opened: each has one hub for the session.
+func projectOf(x sio.IO, name string, words []string, open map[string]mcp.Project) (mcp.Project, error) {
+	if name != "" {
+		words = slices.Concat([]string{cli.InOption, name}, words)
 	}
-	if len(all) == 0 {
-		return mcp.Project{}, msg.Refuse(errid.CliProjectWhich, "this folder has no project any more", "", "make one: se new <name>")
+	act := cli.ActOf(words, x.Dir, sio.ProjectsBelow(x.Files), "", files.Same) // read at each call: the agent can make a project
+	switch {
+	case act.Ask || len(act.Projects) > 1:
+		return mcp.Project{}, msg.Refuse(errid.CliProjectWhich, "this folder has the projects "+strings.Join(act.Projects, ", ")+", and the tool is for one of them", "",
+			"call the tool again with project: "+act.Projects[0]+", or the name of the one you mean")
+	case len(act.Projects) == 0:
+		return mcp.Project{}, nil
 	}
-	if !slices.ContainsFunc(all, is) {
-		return mcp.Project{}, msg.Refuse(errid.CliProjectWhich, "this folder has the projects "+sio.Names(all)+", and the tool is for one of them", "",
-			"call the tool again with project: "+all[0].Name+", or the name of the one you mean")
-	}
+	name = act.Projects[0]
 	p, ok := open[name]
 	if !ok {
 		y := x.At(x.Path(name))
@@ -35,7 +38,7 @@ func projectOf(x sio.IO, name string, open map[string]mcp.Project) (mcp.Project,
 		p = mcp.Project{Name: name, Here: here(y, "mcp"), Hub: y.Hub}
 		open[name] = p
 	}
-	p.Why = why
+	p.Why = act.Why
 	return p, nil
 }
 
@@ -68,7 +71,7 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 			}
 		}()
 		if slices.ContainsFunc(sio.ProjectsBelow(x.Files), func(c sio.Checkout) bool { return c.SE }) {
-			s.Project = func(name string) (mcp.Project, error) { return projectOf(x, name, open) }
+			s.Project = func(name string, words []string) (mcp.Project, error) { return projectOf(x, name, words, open) }
 		}
 	}
 	if err := s.Serve(t.In, t.Out); err != nil {

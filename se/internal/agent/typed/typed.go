@@ -97,11 +97,10 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 }
 
 // Asks says whether the typed command name asks SE for something of a project: it is one of the session commands of tools
-// (nil: SE's own) that SE answers itself, and not one that works in each folder.
+// (nil: SE's own) that SE answers itself.
 func Asks(name string, tools func() (*resolve.Registry, error)) bool {
 	name, ok := strings.CutPrefix(name, prefix)
-	words := strings.Fields(name)
-	if !ok || len(words) == 0 || cli.Anywhere(words[0]) {
+	if !ok || name == "" {
 		return false
 	}
 	if tools == nil {

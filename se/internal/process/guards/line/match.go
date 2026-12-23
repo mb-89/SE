@@ -51,8 +51,8 @@ func Match(m string, args []string, vars map[string]string) (ok bool, branch str
 		return false, "", nil
 	}
 	rest, words = args[1:], words[1:]
-	if shell.Program(args[0]) == "se" && len(rest) > 1 && rest[0] == "--chat" { // se's own option before the command
-		rest = rest[2:]
+	if shell.Program(args[0]) == "se" { // without se's own options before the command
+		_, rest = cli.Options(rest)
 	}
 	if shell.Program(args[0]) == "git" {
 		sub, after, configs := gitSub(rest)

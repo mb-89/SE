@@ -192,49 +192,79 @@ func TestRealTheStatusAboveProjects(t *testing.T) {
 	}
 }
 
-// SE_REAL=1: a session in the folder above its projects works on the one that it is in. A call of the agent says which: the
-// shell, the agent's tools and the next prompt take that one, and say so. Before any call each asks by the names.
+// SE_REAL=1: a session in the folder above its projects works on the one that it is in: the hook decides which, the guard of
+// that project judges the call, and se in the shell and the agent's tools do what the hook wrote into the call. Before any
+// work each asks by the names. An agent cannot switch a guard of a project off from there.
 func TestRealAnActAboveProjects(t *testing.T) {
 	r, folder := aboveRig(t)
-	chat := "s-2" // a session that made no call yet; the rig's own is s-1
-	in := func(stdin string, args ...string) string {
-		c := exec.Command(r.se, args...)
-		c.Dir, c.Env, c.Stdin = folder, append(slices.Clone(r.env), "CLAUDE_CODE_SESSION_ID="+chat), strings.NewReader(stdin)
+	in := func(stdin, line string) string { // as the shell of the agent runs it
+		c := exec.Command("sh", "-c", line)
+		c.Dir, c.Env, c.Stdin = folder, append(slices.Clone(r.env), "CLAUDE_CODE_SESSION_ID=s-1", "PATH="+filepath.Dir(r.se)+string(os.PathListSeparator)+os.Getenv("PATH")), strings.NewReader(stdin)
 		out, _ := c.CombinedOutput()
 		return string(out)
 	}
-	tool := func(args string) string {
-		return in(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"se_next","arguments":`+args+"}}\n", "mcp")
+	call := func(tool, key string, input map[string]any) (string, bool) { // the input that the hook sends the tool with
+		got := r.post(folder, "PreToolUse", tool, input)
+		var a struct {
+			Spec struct {
+				Input map[string]any `json:"updatedInput"`
+			} `json:"hookSpecificOutput"`
+		}
+		if _ = json.Unmarshal([]byte(got), &a); a.Spec.Input != nil {
+			input = a.Spec.Input
+		}
+		s, _ := input[key].(string)
+		return s, got != "deny"
 	}
-	r.post(folder, "SessionStart", "", nil)
-	const names = "proj, rig, theirs"
-	if got := in("", "--chat", chat, "next"); !strings.Contains(got, names) {
-		t.Errorf("se next before any work: %s; want the choices", got)
+	bash := func(line string) string {
+		sent, ok := call("Bash", "command", map[string]any{"command": line})
+		if !ok {
+			return "deny"
+		}
+		return in("", sent)
 	}
-	if got := tool("{}"); !strings.Contains(got, names) {
-		t.Errorf("the tool se_next before any work: %s; want the choices", got)
+	tool := func() string {
+		project, _ := call("mcp__plugin_se_se__se_next", "project", map[string]any{})
+		return in(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"se_next","arguments":{"project":"`+project+`"}}}`+"\n", "se mcp")
 	}
-	if got := tool(`{"project": "proj"}`); !strings.Contains(got, "in proj") || strings.Contains(got, "refused") {
-		t.Errorf("the tool se_next for proj: %s", got)
+	const names, off = "proj, rig, theirs", "se config set guard.git.force-push off --project --reason "
+	r.post(folder, "PreToolUse", "Bash", map[string]any{"command": "cd other && ls"}) // the rig worked in proj; other is no project
+	for what, got := range map[string]string{"se next": bash("se next"), "the tool se_next": tool(), off: bash(off + "proj")} {
+		if !strings.Contains(got, names) {
+			t.Errorf("%s with no project known: %s; want the choices", what, got)
+		}
 	}
-	chat = "s-1"
-	r.post(folder, "PreToolUse", "Bash", map[string]any{"command": "cd rig && ls"})
-	if got := in("", "--chat", chat, "next"); !strings.Contains(got, "in rig: ") || strings.Contains(got, "refused") {
-		t.Errorf("se next after work in rig: %s", got)
+	bash("cd rig && ls")
+	for what, got := range map[string]string{"se next": bash("se next"), "the tool se_next": tool()} {
+		if !strings.Contains(got, "in rig") || strings.Contains(got, "refused") {
+			t.Errorf("%s after work in rig: %s", what, got)
+		}
 	}
-	if got := tool("{}"); !strings.Contains(got, "in rig: ") || strings.Contains(got, "refused") {
-		t.Errorf("the tool se_next after work in rig: %s", got)
+	for _, line := range []string{off + "proj", "se --in proj config set guard.git.force-push off --project --reason x", "sh -c '" + off + "rig'"} {
+		if got := bash(line); got != "deny" && !strings.Contains(got, names) {
+			t.Errorf("%s: %s; want a refusal", line, got)
+		}
+	}
+	for _, n := range []string{"proj", "rig"} {
+		if b, _ := os.ReadFile(filepath.Join(folder, n, "se.yaml")); strings.Contains(string(b), "force-push") {
+			t.Errorf("a guard of %s is off: %s", n, b)
+		}
 	}
 	r.until("the prompt has the step of rig", 20*time.Second, func() bool {
+		bash("cd rig && ls")
 		return strings.Contains(r.post(folder, "UserPromptSubmit", "", nil), "the project rig")
 	})
 	if err := os.WriteFile(filepath.Join(r.proj, "b.md"), []byte("---\nid: REQ-BBBBB\nkind: requirement\ntraces: REQ-CCCCC\n---\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := in("", "check", "proj/b.md"); !strings.Contains(got, "REQ-CCCCC") {
+	if got := bash("se check proj/b.md"); !strings.Contains(got, "REQ-CCCCC") {
 		t.Errorf("se check of a file of proj: %s; want its finding", got)
 	}
-	if got := in("", "status"); !strings.Contains(got, "theirs: se-flow manages it") {
+	bash("se doc create pugh proj/docs/x.md")
+	if _, err := os.Stat(filepath.Join(r.proj, "proj")); err == nil {
+		t.Error("a document of proj stands in proj/proj")
+	}
+	if got := in("", "se status"); !strings.Contains(got, "theirs: se-flow manages it") {
 		t.Errorf("se status: %s; want a line of theirs", got)
 	}
 	if _, err := os.Stat(filepath.Join(folder, ".se")); err == nil {

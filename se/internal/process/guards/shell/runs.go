@@ -303,7 +303,7 @@ func (r Run) Unread(ps bool) string {
 	case "git", "gh", "go", "npx", "se":
 		for i := 1; i < len(r.Words); i++ {
 			w := r.Words[i]
-			if slices.Contains([]string{"-C", "-c", "-R", "--repo", "--git-dir", "--work-tree", "--chat"}, w) {
+			if slices.Contains([]string{"-C", "-c", "-R", "--repo", "--git-dir", "--work-tree", "--chat", "--in"}, w) {
 				i++
 				continue
 			}

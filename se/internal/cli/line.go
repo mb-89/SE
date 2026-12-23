@@ -65,11 +65,6 @@ const instance = ModuleName
 // findingsName is the findings family the status reads: every writer present (CK3.4).
 const findingsName = "findings/*"
 
-// Anywhere says whether the command, by its first word, is of no project: it works in each folder.
-func Anywhere(command string) bool {
-	return slices.Contains([]string{"cockpit", "help", "new", "services", "showcase", "update", "version"}, command)
-}
-
 // HelpWord says whether the word asks for help: a flag of the line itself, not of a manifest.
 func HelpWord(w string) bool { return w == "-h" || w == "--help" }
 

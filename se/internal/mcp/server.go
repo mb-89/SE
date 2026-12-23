@@ -41,9 +41,10 @@ type Server struct {
 	Clock resolve.Timer
 	// Session is the agent's session (its chat), as the harness names it; "" when it names none.
 	Session string
-	// Project gives the project that a call is for, in a folder above several: the one that the call names, "" for none
-	// named. nil: the session stands in a project.
-	Project func(name string) (Project, error)
+	// Project gives the project that a call of the command words is for, in a folder above several (cli.ActOf). name is the one
+	// that the call names, "" for none. A project with no name: the call works where the server stands. nil: the session
+	// stands in a project.
+	Project func(name string, words []string) (Project, error)
 	// Version is SE's version, for serverInfo.
 	Version string
 }
@@ -58,21 +59,24 @@ type Project struct {
 // projectKey is the argument of each tool that names the project, in a folder above several.
 const projectKey = "project"
 
-// of says whether a call of the tool is for a project.
-func of(t resolve.Tool) bool { return !cli.Anywhere(strings.Fields(t.Name)[0]) }
+// of says whether a call of the tool can be for a project.
+func of(t resolve.Tool) bool { return cli.OfProject(strings.Fields(t.Name)) }
 
 // above gives the server for one call of t in a folder above several projects, the args without the project, and the line
 // that says which project it is.
 func (s Server) above(t resolve.Tool, given map[string]any) (Server, map[string]any, string, error) {
-	if s.Project == nil || !of(t) {
+	if !of(t) {
 		return s, given, "", nil
 	}
 	given = maps.Clone(given)
 	name, _ := given[projectKey].(string)
-	delete(given, projectKey)
-	p, err := s.Project(name)
-	if err != nil {
-		return s, nil, "", err
+	delete(given, projectKey) // in a project too: the hook may have named the project that the server stands in
+	if s.Project == nil {
+		return s, given, "", nil
+	}
+	p, err := s.Project(name, strings.Fields(t.Name))
+	if err != nil || p.Name == "" {
+		return s, given, "", err
 	}
 	s.Here, s.Hub, s.Project = p.Here, p.Hub, nil
 	line := "in " + p.Name

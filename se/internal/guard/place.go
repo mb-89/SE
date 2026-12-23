@@ -112,6 +112,21 @@ func (e *Element) held(h sio.Holder) *line.Entry {
 	return &y
 }
 
+// Calls gives the calls of se in the shell line of a, each with its folder absolute, with the environment env. there says
+// whether an absolute path is a folder; nil: each is.
+func Calls(a *msg.Action, env map[string]string, there func(abs string) bool) []line.Call {
+	text, ok := lineOf(a)
+	if !ok {
+		return nil
+	}
+	x := sio.IO{Dir: a.Cwd}
+	cs := line.Calls(text, env, func(t string) bool { return there == nil || there(x.Path(cmp.Or(t, "."))) })
+	for i := range cs {
+		cs[i].Dir = x.Path(cmp.Or(cs[i].Dir, "."))
+	}
+	return cs
+}
+
 // Where gives the folders and files, absolute, that the action a works in or writes, with the environment env. The project
 // that holds one of them judges the action. there says whether an absolute path is a folder; nil: each is.
 func Where(a *msg.Action, env map[string]string, there func(abs string) bool) []string {

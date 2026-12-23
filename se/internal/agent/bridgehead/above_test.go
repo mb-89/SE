@@ -8,6 +8,7 @@ import (
 	"se/internal/agent"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
 
@@ -123,5 +124,89 @@ func TestATypedCommandAboveProjects(t *testing.T) {
 	last["s-1"] = ""
 	if got := typed("help", ""); strings.Contains(got, "ant") {
 		t.Errorf("the help is of no project: %s", got)
+	}
+}
+
+// sent gives the input that the answer of a tool call puts in place of the call's own; "" for none.
+func sent(t *testing.T, answer, key string) string {
+	t.Helper()
+	var a struct {
+		Spec struct {
+			Input map[string]any `json:"updatedInput"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal([]byte(answer), &a); err != nil {
+		t.Fatalf("%s: %v", answer, err)
+	}
+	s, _ := a.Spec.Input[key].(string)
+	return s
+}
+
+// A call of se from the folder above is judged by the guard of the project that it is for, with that answer in the call, and
+// by no other. A call that nobody can place is judged by each. se then does what the call says.
+func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
+	const off = "se config set guard.git.force-push off --project --reason "
+	for _, c := range []struct{ last, line, judges, sent string }{
+		{"/w/bee", "se next", "bee", "se --chat s-1 --in bee next"},
+		{"/w/bee", off + "ant", "bee", ""}, {"", off + "ant", "", ""}, {"/w/bee", "se --in ant config set guard.x off", "ant", ""},
+		{"/w/bee", "se check ant/a.md", "ant", "se --chat s-1 --in ant check ant/a.md"},
+		{"", "se check ant/a.md bee/b.md", "ant bee", "se --chat s-1 check ant/a.md bee/b.md"},
+		{"", "se status", "ant bee", "se --chat s-1 status"}, {"", "se next", "", ""}, {"/w/bee", "se version", "", ""},
+		{"/w/bee", "ls; FOO=1 se next | cat; se note x", "bee", "ls; FOO=1 se --chat s-1 --in bee next | cat; se --chat s-1 --in bee note x"},
+		{"/w/bee", "cd ant && se next", "ant", "cd ant && se --chat s-1 next"}, {"/w/cat", "se next", "", ""},
+		{"/w/bee", "cd $X && se next", "ant bee", "cd $X && se --chat s-1 next"},
+		{"", "sh -c 'se check ant/a.md'", "ant", ""}, {"/w/bee", "sh -c 'se next'", "", ""}, // no option can be put there, so se asks
+	} {
+		b, last, hubs := three(t)
+		last["s-1"] = c.last
+		v := allow()
+		if strings.Contains(c.line, "config set") {
+			v = &msg.Verdict{Guard: "settings", Cause: "only the person changes settings", Remedy: "type it"}
+		}
+		for _, h := range hubs {
+			h.Script(hubkit.Call{Name: "guard/check", Reply: reply(v)})
+		}
+		got := b.post(t, "PreToolUse", map[string]any{"tool_name": "Bash", "tool_input": map[string]any{"command": c.line}})
+		var judges []string
+		for _, n := range []string{"ant", "bee"} {
+			if len(hubs[n].Made()) > 0 {
+				judges = append(judges, n)
+			}
+		}
+		if strings.Join(judges, " ") != c.judges || sent(t, got, "command") != c.sent {
+			t.Errorf("%s after work in %q: judged by %v, sent %q; want %s and %q", c.line, c.last, judges, sent(t, got, "command"), c.judges, c.sent)
+		}
+		if strings.Contains(c.line, "config set") && c.judges != "" && !strings.Contains(got, "deny") {
+			t.Errorf("%s: %s; want a refusal", c.line, got)
+		}
+	}
+}
+
+// A tool of SE's server is for one project too: its guard judges the call, and the call names it.
+func TestTheGuardOfTheProjectJudgesATool(t *testing.T) {
+	for _, c := range []struct{ last, tool, project, judges, sent string }{
+		{"/w/bee", "mcp__plugin_se_se__se_next", "", "bee", "bee"}, {"/w/bee", "mcp__plugin_se_se__se_cfg_set", "ant", "ant", ""},
+		{"", "mcp__plugin_se_se__se_next", "", "", ""}, {"/w/bee", "mcp__plugin_se_se__se_help", "", "", ""},
+		{"/w/bee", "mcp__github__se_next", "", "", ""}, {"/w/bee", "mcp__se__se_push", "", "bee", "bee"},
+	} {
+		b, last, hubs := three(t)
+		last["s-1"] = c.last
+		for _, h := range hubs {
+			h.Script(hubkit.Call{Name: "guard/check", Reply: reply(allow())})
+		}
+		in := map[string]any{"text": "x"}
+		if c.project != "" {
+			in["project"] = c.project
+		}
+		got := b.post(t, "PreToolUse", map[string]any{"tool_name": c.tool, "tool_input": in})
+		judges := ""
+		for n, h := range hubs {
+			if len(h.Made()) > 0 {
+				judges += n
+			}
+		}
+		if judges != c.judges || sent(t, got, "project") != c.sent || c.sent != "" && sent(t, got, "text") != "x" {
+			t.Errorf("%s for %q after work in %q: judged by %q, sent %s; want %q and %q", c.tool, c.project, c.last, judges, got, c.judges, c.sent)
+		}
 	}
 }
