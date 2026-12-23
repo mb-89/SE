@@ -150,11 +150,3 @@ func TestBriefComesFromTheBlessedDecision(t *testing.T) {
 		t.Error("a declined decision has a brief")
 	}
 }
-
-// LN2.4: until the person can answer in the report (#2572), the report has no chapter of the decisions.
-func TestDecisionsStayHidden(t *testing.T) {
-	v := Vault(Report{Number: 3})
-	if _, ok := v[decideSlug+".md"]; ok || strings.Contains(v["manifest.md"], decideSlug) || !strings.Contains(v[AnythingElse+".md"], "Nothing else") {
-		t.Errorf("the report:\n%s\n%s", v["manifest.md"], v[AnythingElse+".md"])
-	}
-}
