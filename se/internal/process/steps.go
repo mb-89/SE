@@ -33,14 +33,17 @@ func SizeOf(f sio.Files, g wstate.Git) string {
 	return Small
 }
 
-// sizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml.
+// sizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml. A size at another place than the one
+// of the module's settings, or of another name, is not in force: the owner of the settings says so, and the size is then none.
 func sizeSet(f sio.Files) (size string, project bool) {
 	b, err := f.Read(settings.ProjectFile)
 	if err != nil {
 		return "", false
 	}
 	es, _ := settings.ParseProject(b)
-	size, _ = es[SizeKey].Value.(string)
+	if e := es[SizeKey]; e.Module == ModuleName && (e.Value == Small || e.Value == Full) {
+		size, _ = e.Value.(string)
+	}
 	return size, true
 }
 
@@ -56,7 +59,7 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 		return false
 	}
 	full, _ := Load(processfiles.Full) // no id of it is one of the small process
-	return slices.ContainsFunc(marks, func(c sio.Commit) bool {
+	return slices.ContainsFunc(vc.Marks(marks), func(c sio.Commit) bool {
 		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
 		if i < 0 {
 			return false
@@ -116,14 +119,14 @@ func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
 		if hasError(fs) {
 			return nil, fs
 		}
-		return r.Steps(nil), nil
+		return r.Steps(), nil
 	}
 	m, fs := Load(project)
 	if hasError(fs) {
 		return nil, fs
 	}
 	r, _ := Resolve(m, project)
-	return r.Steps(nil), nil
+	return r.Steps(), nil
 }
 
 // ProjectGuidance gives the process of the project whose files and history f and g reach, with the installed notes that the tags of its

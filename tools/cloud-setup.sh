@@ -41,6 +41,9 @@ setup() {
 		say "no RUNME.cmd in $branch; SE is not installed"
 	elif (cd "$src" && sh RUNME.cmd setup install </dev/null); then # sh can read this script from its input
 		say "SE from $branch ($(git -C "$src" rev-parse --short HEAD)) is installed"
+		if [ -f "$src/se/go.mod" ]; then # the modules that a test with no network reads; without them it is not run, and says so
+			(cd "$src/se" && GOTOOLCHAIN=auto go mod tidy -diff) >/dev/null 2>&1 || say "the Go modules for the tests are not fetched"
+		fi
 		return 0
 	else
 		say "the install of SE from $branch failed; the session starts without SE"

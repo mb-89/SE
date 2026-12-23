@@ -114,6 +114,7 @@ func TestBacklinksAreCopies(t *testing.T) {
 
 // K5, the card: links both ways within half the Q21 budget at 50,000 items, counted in instructions
 // (internal/testkit/cost). The wall time is in overhaul_test.go.
+// serves: Q21.b, Q21.c
 func TestLinksBothWaysAtFiftyThousand(t *testing.T) {
 	if testing.Short() {
 		t.Skip("50,000 items: not in -short")

@@ -2,6 +2,7 @@ package guard
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -88,6 +89,7 @@ func TestShellRulesFirst(t *testing.T) {
 
 // V4: a rule switched off in the session lets its actions through with one override line in the log; the other
 // rules still refuse.
+// serves: F51.c, F51.d, Q10
 func TestSwitchedOffGuardLetsThrough(t *testing.T) {
 	h := served(t, "")
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "session",
@@ -159,6 +161,7 @@ sentinel:
 
 // V9: a rule at warn lets the action through and tells the agent why, with one finding line in the log.
 // git.no-verify ships at block (PS3.7, the person); a project lowers it to warn, so that a push stays possible.
+// serves: F51.b
 func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 	h := served(t, "")
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.no-verify", Value: "warn", Source: "project", By: "person"})
@@ -176,6 +179,7 @@ func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 }
 
 // V10: the setting guard.<name> overrides the level of the manifest both ways; a value that is no level blocks.
+// serves: F51.b
 func TestLevelSettingOverrides(t *testing.T) {
 	for _, c := range []struct {
 		key, value string
@@ -275,6 +279,46 @@ commands:
 	if v := verdict(t, h, action("agent", "hook", "bash", "go vet ./...")); v.Allow || v.Remedy != "se vet-build" {
 		t.Errorf("at block: %+v; want refused with the tool as its remedy", v)
 	}
+}
+
+// F8.b: a hand step of a built-in manifest that begins as a command is one that the guard can meet, never prose about it such as
+// "git push by the agent". A step in plain words is for the help alone. A sample manifest shows that the check tells them apart.
+func TestEachHandStepIsReal(t *testing.T) {
+	built := manifests(t)
+	for _, step := range unreal(t, built, built) {
+		t.Errorf("a built-in manifest replaces %q: the guard never meets it; remedy: name the command, or give the step a sentinel rule", step)
+	}
+	sample := &resolve.Manifest{Element: "sample", Commands: []resolve.Command{{Name: "vet-build",
+		Places: map[string]string{resolve.PlaceShell: "vets"}, Replaces: []string{"go vet ./...", "edit se.yaml by hand", "git push by the agent"}}}}
+	if got := unreal(t, built, []*resolve.Manifest{sample}); !slices.Equal(got, sample.Commands[0].Replaces[2:]) {
+		t.Errorf("the steps that are no command: %q", got)
+	}
+}
+
+// unreal gives the hand steps of the manifests ms that begin with a program which a rule of the built-in manifests watches, and that
+// no command line of an agent meets: a word is prose (by hand, by the agent), or the step does not meet its own entry.
+func unreal(t *testing.T, built, ms []*resolve.Manifest) []string {
+	t.Helper()
+	programs := map[string]bool{}
+	for _, m := range built {
+		for _, r := range m.Sentinel {
+			for _, p := range r.Match {
+				programs[strings.Fields(p.Pattern)[0]] = true
+			}
+		}
+	}
+	var out []string
+	_, commands, _ := Join(ms)
+	for _, c := range commands {
+		if c.Rule != replaced {
+			continue
+		}
+		words := strings.Fields(c.Match)
+		if _, ok := c.Meets(words, nil); programs[words[0]] && (!ok || slices.Contains(words, "by")) {
+			out = append(out, c.Match)
+		}
+	}
+	return out
 }
 
 // The switches of the sentinel are read anew for each rule that matches: an edit of se.yaml a moment ago holds. When the

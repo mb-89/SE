@@ -2,8 +2,10 @@ package process
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -262,4 +264,29 @@ func TestResolveCost(t *testing.T) {
 		t.Errorf("s3 notes = %d, want 10", n)
 	}
 	cost.AtMost(t, "resolve 200 uses and 100 notes", 300*time.Millisecond, func() { Resolve(m, files) })
+}
+
+// The guidance that SE ships names no harness, so another one needs no change of it.
+// serves: Q13
+func TestGuidanceNamesNoHarness(t *testing.T) {
+	harness := regexp.MustCompile(`(?i)\b(?:claude|copilot|codex|cursor|gemini|chatgpt)\b`)
+	n := 0
+	err := fs.WalkDir(processfiles.Guidance, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(processfiles.Guidance, p)
+		n++
+		if m := harness.Find(b); m != nil {
+			t.Errorf("%s names %s", p, m)
+		}
+		return err
+	})
+	if err != nil || n == 0 {
+		t.Fatalf("%d files: %v", n, err)
+	}
+	agents, err := os.ReadFile("../agent/guidance.cue")
+	if m := harness.Find(agents); err != nil || m != nil {
+		t.Errorf("the guidance of the agent names %s: %v", m, err)
+	}
 }

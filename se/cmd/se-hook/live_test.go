@@ -125,7 +125,7 @@ func pluginDir(t *testing.T, install string, port int, token string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: releases.This, Install: install,
+	files, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: releases.This(), Install: install,
 		Door: plugin.Door{Port: localdoor.First, Token: token}, Hooks: resolve.BuiltinTable().Hooks})
 	if err != nil {
 		t.Fatal(err)

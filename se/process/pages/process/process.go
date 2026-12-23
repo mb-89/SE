@@ -5,7 +5,6 @@ package process
 import (
 	"cmp"
 	"fmt"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,7 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/pages/data"
-	"se/internal/pages/sheet"
+	"se/internal/pages/frame"
 	steps "se/internal/process"
 )
 
@@ -54,19 +53,18 @@ type Step struct {
 	Now             bool     // the step in work
 	Chapter         string   // "" for a step of no chapter
 	Waits           []string // the inputs that hold it up
-	Writes          []string // the files that it owns
 	Changes         []string // the change requests placed in it
 }
 
 // Page gives the entry of the page list.
 func Page(p sio.HubPort) data.Page {
-	return data.Page{Name: Name, Kind: data.Ready, Rule: data.HoldsAll{},
-		Bytes: func(data.Ask, map[string]string) ([]byte, error) {
+	return data.Page{Name: Name, Kind: data.Vault, Rule: data.HoldsAll{},
+		Content: func(data.Ask) (frame.Page, error) {
 			m, err := Read(p)
 			if err != nil {
-				return nil, err
+				return frame.Page{}, err
 			}
-			return Content(m).HTML(), nil
+			return Content(m), nil
 		}}
 }
 
@@ -97,7 +95,7 @@ func Read(p sio.HubPort) (Model, error) {
 	}
 	for _, d := range defs {
 		s := Step{ID: d.ID, Name: d.Name, State: at[d.ID], Now: !m.Flow && d.ID == text(of["step"]),
-			Chapter: chapter(d), Writes: d.Owns, Changes: d.Changes}
+			Chapter: chapter(d), Changes: d.Changes}
 		if s.State == unknown || s.State == notReady {
 			for _, in := range d.Inputs {
 				if v := at[in]; v != green && v != passed && v != asNeeded {
@@ -226,86 +224,118 @@ func (m Model) head() (title, id string) {
 	return "Every step is green", ""
 }
 
-// Content gives the page.
-func Content(m Model) sheet.Page {
+// Content gives the page as Markdown notes. The first one has the title, the chapter of the step that the title is about, and how
+// far each chapter is; then comes a note for each chapter.
+func Content(m Model) frame.Page {
 	title, about := m.head()
-	p := sheet.Page{Title: title}
-	if m.Foreign != "" || !m.Known && len(m.Steps) == 0 {
-		return p
-	}
-	count := map[string]int{}
+	now := frame.Note{Slug: Name, Title: title}
+	page := frame.Page{Title: title}
 	var order []string
 	parts := map[string][]Step{}
-	for _, s := range m.Steps {
-		count[s.State]++
-		if _, ok := parts[s.Chapter]; !ok && s.Chapter != "" {
-			order = append(order, s.Chapter)
-		}
-		parts[s.Chapter] = append(parts[s.Chapter], s)
-	}
-	for _, s := range []string{outOfDate, unknown} {
-		if count[s] > 0 {
-			p.Under = append(p.Under, fmt.Sprintf("%d %s", count[s], s))
-		}
-	}
-	if len(parts[""]) > 0 {
-		order = append(order, "")
-	}
-	names := slices.Collect(maps.Keys(parts))
-	for _, c := range order {
-		ss := parts[c]
-		part := sheet.Part{Slug: "chapter-" + c, Title: "Chapter " + c}
-		if c == "" {
-			part.Slug, part.Title = "other-steps", "Other steps"
-			if len(names) == 1 {
-				part.Title = "Steps"
+	count := map[string]int{}
+	at := ""
+	if m.Foreign == "" {
+		for _, s := range m.Steps {
+			if _, ok := parts[s.Chapter]; !ok {
+				order = append(order, s.Chapter)
+			}
+			parts[s.Chapter] = append(parts[s.Chapter], s)
+			count[s.State]++
+			if s.ID == about {
+				at = s.Chapter
 			}
 		}
-		done := 0
-		for _, s := range ss {
-			if s.done() {
-				done++
-			}
-			// The chapter of the title is open, and one with a step that asks for something.
-			part.Open = part.Open || s.ID == about || s.Now || s.State == open
-			part.Rows = append(part.Rows, m.row(s))
-		}
-		part.Count = fmt.Sprintf("%d/%d", done, len(ss))
-		p.Parts = append(p.Parts, part)
-	}
-	return p
-}
-
-// row gives the row of one step.
-func (m Model) row(s Step) sheet.Row {
-	tones := map[string]string{green: sheet.OK, passed: sheet.OK, outOfDate: sheet.Warn, open: sheet.Now}
-	r := sheet.Row{Slug: "step-" + s.ID, Name: s.label(), Text: s.held(), State: s.State, Tone: tones[s.State]}
-	if s.Now {
-		r.Mark = "in work"
 	}
 	var b strings.Builder
-	fact := func(name string, values []string, show func(string) string) {
-		if len(values) == 0 {
-			return
+	var facts []string
+	for _, s := range []string{outOfDate, unknown} {
+		if count[s] > 0 {
+			facts = append(facts, fmt.Sprintf("%d %s", count[s], s))
 		}
-		out := make([]string, len(values))
-		for i, v := range values {
-			out[i] = show(v)
-		}
-		b.WriteString("<p><span class=\"how\">" + name + "</span> " + strings.Join(out, ", ") + "</p>\n")
 	}
-	if s.State == open {
+	if len(facts) > 0 {
+		b.WriteString(strings.Join(facts, " · ") + "\n\n")
+	}
+	if s, ok := m.first(func(s Step) bool { return s.State == open && s.ID == about }); ok {
 		if m.Flow {
-			fact("Bless it in", []string{"cockpit"}, func(string) string { return "<a href=\"" + api.Cockpit + "\">the cockpit</a>" })
+			b.WriteString("Bless it in [the cockpit](" + api.Cockpit + ").\n\n")
 		} else {
-			fact("Type in your terminal", []string{"se " + s.ID}, code)
+			b.WriteString("Type in your terminal: `se " + s.ID + "`\n\n")
 		}
 	}
-	fact("Waits for", s.Waits, func(id string) string { return "<a href=\"#step-" + sheet.Text(id) + "\">" + sheet.Text(id) + "</a>" })
-	fact("Changes", s.Changes, sheet.Text)
-	fact("Writes", s.Writes, code)
-	r.Body = b.String()
-	return r
+	if len(order) == 1 {
+		b.WriteString(table(parts[order[0]]))
+	} else if len(order) > 1 {
+		if about != "" {
+			b.WriteString("## " + chapterTitle(at) + "\n\n" + table(parts[at]) + "\n## Chapters\n\n")
+		}
+		b.WriteString("| Chapter | Done |\n|---|:-:|\n")
+		for _, c := range order {
+			done := 0
+			for _, s := range parts[c] {
+				if s.done() {
+					done++
+				}
+			}
+			fmt.Fprintf(&b, "| [[%s\\|%s]] | %d/%d |\n", chapterSlug(c), chapterTitle(c), done, len(parts[c]))
+		}
+	}
+	now.Body = b.String()
+	page.Views = []frame.View{{Note: now}}
+	if len(order) > 1 {
+		for _, c := range order {
+			page.Views = append(page.Views, frame.View{Note: frame.Note{Slug: chapterSlug(c), Title: chapterTitle(c), Body: table(parts[c])}})
+		}
+	}
+	return page
 }
 
-func code(s string) string { return "<code>" + sheet.Text(s) + "</code>" }
+func chapterTitle(c string) string {
+	if c == "" {
+		return "Other steps"
+	}
+	return "Chapter " + c
+}
+
+func chapterSlug(c string) string {
+	return strings.ToLower(strings.ReplaceAll(chapterTitle(c), " ", "-"))
+}
+
+// table gives the steps as a table of two columns, so that it fits a phone.
+func table(steps []Step) string {
+	var b strings.Builder
+	b.WriteString("| Step | State |\n|---|---|\n")
+	for _, s := range steps {
+		name := cell(s.label())
+		if s.Now {
+			name = "**" + name + "**" // the step in work
+		}
+		state := dot(s.State) + " " + s.State
+		if w := s.held(); w != "" {
+			state += ", " + cell(w)
+		}
+		if len(s.Changes) > 0 {
+			state += ", changed by " + cell(strings.Join(s.Changes, ", "))
+		}
+		b.WriteString("| " + name + " | " + state + " |\n")
+	}
+	return b.String()
+}
+
+// dot gives the coloured dot of a state. The word stands beside it, so no state is a colour alone.
+func dot(state string) string {
+	switch state {
+	case green, passed:
+		return "🟢"
+	case outOfDate:
+		return "🟠"
+	case open:
+		return "🔵"
+	}
+	return "⚪"
+}
+
+// cell writes a text so that a table shows it as it is.
+func cell(s string) string {
+	return strings.NewReplacer("|", "\\|", "<", "\\<", "*", "\\*", "_", "\\_", "`", "\\`", "[", "\\[").Replace(s)
+}

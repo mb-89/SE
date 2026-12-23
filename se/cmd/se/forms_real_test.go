@@ -45,7 +45,7 @@ func TestRealFormIntoAnItem(t *testing.T) {
 	set, _ := templates.Load(templates.Default())
 	form := filepath.Join(tmp, "back.html")
 	page := fmt.Sprintf("<!doctype html><html><head><meta name=\"se-template\" content=\"%s\"><meta name=\"se-hash\" content=\"%s\"></head><body>"+
-		"<script type=\"application/json\" id=\"se-answers\">{\"id\":\"F1\",\"title\":\"The road\",\"verification\":\"guess\",\"status\":\"review\"}</script>"+
+		"<script type=\"application/json\" id=\"se-answers\">{\"id\":\"F1\",\"title\":\"The road\",\"kind\":\"guess\",\"status\":\"review\"}</script>"+
 		"<script type=\"application/json\" id=\"se-instance\">{}</script></body></html>", set.Get("requirement").Version, sedoc.Hash(map[string]any{}))
 	if err := os.WriteFile(form, []byte(page), 0o600); err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestRealFormIntoAnItem(t *testing.T) {
 	c := exec.Command(se, "form", form, "--to", "docs/req/f1.md")
 	c.Dir, c.Env = proj, append(os.Environ(), hub.DirEnv+"="+run)
 	out, err := c.CombinedOutput()
-	if err != nil || !strings.Contains(string(out), "Saved 3 answers in docs/req/f1.md. 1 answer needs a look:") || !strings.Contains(string(out), "verification:") {
+	if err != nil || !strings.Contains(string(out), "Saved 3 answers in docs/req/f1.md. 6 answers need a look:") || !strings.Contains(string(out), "kind: \"guess\" is not allowed here. Allowed: one of functional") {
 		t.Errorf("%v: %s", err, out)
 	}
 	if b, _ := os.ReadFile(filepath.Join(proj, "docs", "req", "f1.md")); !strings.Contains(string(b), "id: F1") || strings.Contains(string(b), "guess") {

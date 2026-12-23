@@ -22,7 +22,7 @@ import (
 // /w/flow, a second SE project /w/other and the working folder /w/doc of the session (#2943).
 func outsideWorld(t *testing.T, project string) (sio.IO, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local,
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Home: "/home/p",
 		Repo: "/w/proj", Temp: "/tmp/se"})
 	tree.Repos = map[string]bool{"/w/flow": false, "/w/other": true}
 	if err := tree.Seed("se.yaml", []byte(project)); err != nil {
@@ -196,6 +196,7 @@ func TestOutsideIsASentinelRule(t *testing.T) {
 }
 
 // F64: through the hook, an agent that closes an issue by hand is refused, and the refusal says where the person does it.
+// serves: C1.b, F64.c
 func TestAgentIsToldWhereToCloseAnIssue(t *testing.T) {
 	x, _ := outsideWorld(t, "{}\n")
 	a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "for n in 7 8; do gh issue close $n; done"}`})

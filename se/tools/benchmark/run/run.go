@@ -22,6 +22,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/vc"
 	"se/tools/benchmark"
 )
 
@@ -88,6 +89,9 @@ type Options struct {
 	Outcomes Outcomes
 	// Lines gives the lines of SE's code outside tests changed since a version; nil when not known.
 	Lines func(since string) (int, error)
+	// Blessed says whether the person blessed the issue of the step (Ask). Where it is given, a run that no act of a person
+	// started needs that bless; nil: the program has no such issues.
+	Blessed func(step string) (bool, error)
 }
 
 // Benchmark is the element instance benchmark on its hub port.
@@ -151,11 +155,44 @@ func (b *Benchmark) Run(ask msg.Message) ([]msg.Message, error) {
 	if r.Args["no_ask"] != true {
 		return []msg.Message{&msg.Answer{Text: "Run the benchmark on " + b.o.Version + "?", NeedsPerson: true}}, nil
 	}
+	if b.o.Blessed != nil && (r.Actor != "person" || r.Proof == "") {
+		switch yes, err := b.o.Blessed(b.step()); {
+		case err != nil:
+			return nil, err
+		case !yes:
+			return nil, refusal(errid.ProcessPersonOnly, "nobody blessed the benchmark run on "+b.o.Version, "a run starts only on the yes of the person",
+				"hand in the issue "+b.step()+", and run again after its bless")
+		}
+	}
 	a, err := b.run()
 	if err != nil {
 		return nil, err
 	}
 	return []msg.Message{a}, nil
+}
+
+// step names the question of a run on this version.
+func (b *Benchmark) step() string { return vc.AskBenchmark + b.o.Version }
+
+// Ask gives the issue that asks the person for a run on this version (F55.a): the recommendation with its reasons, and what the
+// last run was. It starts nothing. The bless is the yes; for a no the person closes the issue.
+func (b *Benchmark) Ask() (vc.Ask, error) {
+	rs, err := b.records()
+	if err != nil {
+		return vc.Ask{}, err
+	}
+	advice, err := b.advice(rs)
+	if err != nil {
+		return vc.Ask{}, err
+	}
+	last := "no earlier run is recorded"
+	if len(rs) > 0 {
+		last = fmt.Sprintf("the last run was on %s with %s: %s", rs[0].Version, rs[0].Model, rs[0].summary())
+	}
+	return vc.Ask{ID: b.step(), Step: b.step(), Name: "Benchmark run on " + b.o.Version, Event: "a release asks for it",
+		Outcome: "the benchmark runs once on " + b.o.Version + ", each task with SE and without it, and the result is in the history.",
+		Result:  advice, Check: last,
+		Bottom: advice + " A bless starts the run, which costs model calls; close the issue to skip it."}, nil
 }
 
 // LoadSuite reads the tasks of the suite, sorted by id, and the suite's hash: the hash of the sorted task hashes.
@@ -536,7 +573,16 @@ func (b *Benchmark) Advise() error {
 	if err != nil {
 		return err
 	}
-	text := ""
+	text, err := b.advice(rs)
+	if err != nil {
+		return err
+	}
+	return b.port.Write(AdviceName, &msg.Answer{Type: "answer", V: msg.Version("answer"),
+		Text: text, NeedsPerson: true})
+}
+
+// advice gives the recommendation with its reasons, from the runs so far: run or skip.
+func (b *Benchmark) advice(rs []record) (text string, err error) {
 	same := ofModel(rs, b.o.Model)
 	switch {
 	case len(same) == 0:
@@ -547,7 +593,7 @@ func (b *Benchmark) Advise() error {
 	default:
 		n, err := b.o.Lines(same[0].Version)
 		if err != nil {
-			return err
+			return "", err
 		}
 		verb, rule := "Run", fmt.Sprintf("%d or more", Threshold)
 		if n < Threshold {
@@ -556,6 +602,5 @@ func (b *Benchmark) Advise() error {
 		text = fmt.Sprintf("%s the benchmark on %s: %d lines of SE's code outside tests changed since the last "+
 			"run (%s on %s), %s.", verb, b.o.Version, n, same[0].Version, b.o.Model, rule)
 	}
-	return b.port.Write(AdviceName, &msg.Answer{Type: "answer", V: msg.Version("answer"),
-		Text: text, NeedsPerson: true})
+	return text, nil
 }

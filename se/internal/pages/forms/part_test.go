@@ -10,9 +10,11 @@ import (
 	"testing"
 
 	"se/internal/errid"
+	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/pages/data"
 	"se/internal/pages/forms/widgets"
+	"se/internal/pages/frame"
 	"se/internal/sedoc"
 	"se/process/pages/form"
 )
@@ -52,6 +54,10 @@ func TestSnapshotOfAnItem(t *testing.T) {
 // project. PG8: se snapshot process makes the process view. An unknown page names those that there are.
 func TestSnapshotOfAPageThatShows(t *testing.T) {
 	w := newWorld(t, map[string]string{"stories/README.md": "---\nkind: learning-path\n---\n\n# Path\n\nThe first day.\n"})
+	w.pages.Build = func(p frame.Page) ([]byte, error) { // the notes, as obs gets them
+		files, err := frame.Vault(p)
+		return []byte("<html><head></head><body>" + strings.Join(slices.Sorted(maps.Values(files)), "\n") + "</body></html>"), err
+	}
 	stop, err := w.pages.Serve()
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +71,7 @@ func TestSnapshotOfAPageThatShows(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := w.tree.Read(ms[0].(*msg.Answer).Link)
-	for _, want := range []string{"The first day.", ` id="chk-001"`, ` id="requirement.status"`, "One of: review, done. Required.", "Static snapshot of docs"} {
+	for _, want := range []string{"The first day.", "## chk-001\n", "## requirement.status\n", "One of: review, done. Required.", "Static snapshot of docs"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("the page lacks %q", want)
 		}
@@ -73,11 +79,31 @@ func TestSnapshotOfAPageThatShows(t *testing.T) {
 	if ms, err = ask("process"); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := w.tree.Read(ms[0].(*msg.Answer).Link); !strings.Contains(string(b), "<h1>SE does not know the step states yet</h1>") {
+	if b, _ := w.tree.Read(ms[0].(*msg.Answer).Link); !strings.Contains(string(b), "# SE does not know the step states yet") {
 		t.Errorf("the process view: %.300s", b)
 	}
 	if _, err := ask("nosuch"); err == nil || !strings.Contains(err.Error(), "docs") {
 		t.Errorf("an unknown page: %v", err)
+	}
+}
+
+// PG15: without obs, obs-html or the style of the pages, no page is made, and the refusal says how to get them.
+func TestAPageNeedsObs(t *testing.T) {
+	tree := files.NewFake(files.Rules{Temp: "/tmp"})
+	for _, name := range []string{"style.css", "assets.json"} {
+		if err := tree.Seed("/tmp/style/"+name, []byte("x")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for want, c := range map[string]struct{ has, style string }{
+		"obs-document is not on the PATH": {"obs-html", "/tmp/style"}, "obs-html is not on the PATH": {"obs-document", "/tmp/style"}, "the folder /none holds no style": {"obs-document obs-html", "/none"}} {
+		_, err := builder(frame.Frame{Files: tree, Style: c.style, Temp: "/tmp"}, func(p string) bool { return slices.Contains(strings.Fields(c.has), p) })(frame.Page{})
+		if r, ok := err.(*msg.Refusal); !ok || r.ID != errid.PagesObs || r.Cause != want || !strings.Contains(r.Remedy, "uv tool install") {
+			t.Errorf("%v; want %q", err, want)
+		}
+	}
+	if s := styleOf(map[string]string{"HOME": "/h"}); s != "/h/.se/obs-style" {
+		t.Errorf("the style is %s", s)
 	}
 }
 

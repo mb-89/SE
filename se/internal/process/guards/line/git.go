@@ -119,7 +119,7 @@ func gitTargets(args []string, vars map[string]string) []string {
 	case sub == "config" && !configWrites(rest):
 		targets = nil
 	case sub == "config" && c.has("global"):
-		if f := cmp.Or(vars["GIT_CONFIG_GLOBAL"], path.Join(vars["HOME"], ".gitconfig")); path.IsAbs(f) {
+		if f := cmp.Or(vars["GIT_CONFIG_GLOBAL"], path.Join(vars["HOME"], ".gitconfig")); isAbs(f) {
 			targets = append(targets, f)
 		}
 	case sub == "config" && c.has("system"):

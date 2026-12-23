@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
 )
@@ -41,8 +42,8 @@ func answer(t *testing.T, ms []msg.Message, err error) *msg.Answer {
 	return a
 }
 
-// pages/open: "se cockpit" and "/se:cockpit" are answered with se-flow's link; no server starts and the element
-// makes no call.
+// pages/open: "se cockpit" and "/se:cockpit" are answered with se-flow's link; the element makes
+// no call.
 func TestContractOpenAnswersTheExamples(t *testing.T) {
 	h, _ := served(t)
 	for _, session := range []string{"", "s-41"} {
@@ -59,17 +60,25 @@ func TestContractOpenAnswersTheExamples(t *testing.T) {
 	}
 }
 
-// SE serves no page: pages/open refuses each name but the cockpit's.
+// IF4.c: SE serves no page. The cockpit, by its name or by none, is a link; each other page is refused, also one that has a
+// snapshot.
 func TestAnotherPageIsRefused(t *testing.T) {
 	h, _ := served(t)
-	ask := &msg.Request{Kind: OpenName, Args: map[string]any{"page": "cockpit"}, Actor: "person", Proof: "typed command"}
-	ms, err := h.Ask(OpenName, ask)
-	if a := answer(t, ms, err); a.Link == "" {
-		t.Errorf("%+v; want the link of the cockpit", a)
+	ask := func(page any) ([]msg.Message, error) {
+		return h.Ask(OpenName, &msg.Request{Kind: OpenName, Args: map[string]any{"page": page}, Actor: "person", Proof: "typed command"})
 	}
-	ask.Args["page"] = "status"
-	_, err = h.Ask(OpenName, ask)
-	refusal(t, err, "no page status")
+	ms, err := ask("cockpit")
+	if a := answer(t, ms, err); a.Link == "" {
+		t.Errorf("cockpit: %+v; want the link", a)
+	}
+	for _, page := range []string{"plan", "status"} {
+		_, err := ask(page)
+		refusal(t, err, page)
+		var r *msg.Refusal
+		if errorsAs(err, &r) && r.ID != errid.PagesUnknown {
+			t.Errorf("%s: refused with %s; want pages.unknown", page, r.ID)
+		}
+	}
 }
 
 // pages/snapshot: "se snapshot status" is answered with a link into review/.

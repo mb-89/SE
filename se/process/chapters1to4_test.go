@@ -221,6 +221,7 @@ func TestStepModelRowsInOneStep(t *testing.T) {
 }
 
 // P-3 (F43): the kickoff is defined once and used per chapter with its own folder and tag.
+// serves: F43
 func TestKickoffDefinedOnce(t *testing.T) {
 	var hashes []string
 	for _, u := range chapters1to4(t) {

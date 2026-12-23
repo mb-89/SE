@@ -96,12 +96,11 @@ for u in missing_units:
     errors.append(f'{u}: served by no package')
 known_units = {u for u, _ in units} | {u.split('.')[0] for u, _ in units}
 records = open(os.path.join(R, 'ch5', 'i2', 'records.md')).read()
-work = open(os.path.join(R, 'board-export', 'work.md')).read()
 decisions = sorted(set(re.findall(r'\bDEC-\d+[a-z]\b', records)))
 missing_decs = [d for d in decisions if d not in served]
 for d in missing_decs:
     errors.append(f'{d}: decision served by no package')
-known_decs = set(decisions) | set(re.findall(r'\bDEC-U\d+\b', records)) | set(re.findall(r'\| (DEC\d+) \|', work))
+known_decs = set(decisions) | set(re.findall(r'\bDEC-U\d+\b', records)) | {f[:-3] for f in os.listdir(os.path.join(R, 'raid')) if f.startswith('DEC')}
 for s, ps in served.items():
     if s.startswith('DEC'):
         if s not in known_decs:

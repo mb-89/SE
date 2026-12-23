@@ -78,8 +78,8 @@ func request(ask msg.Message, name string) (*msg.Request, error) {
 	return r, nil
 }
 
-// AnswerOpen answers pages/open: the link of the cockpit for the repository owner/name, "" for none. The cockpit is
-// se-flow's page; SE serves no page, so any other name is refused.
+// AnswerOpen is the one answer of pages/open: the link of the cockpit, se-flow's page, for the repository owner/name.
+// SE serves no page (DEC-U90), so each other name is refused.
 func AnswerOpen(repo string, ask msg.Message) ([]msg.Message, error) {
 	r, err := request(ask, OpenName)
 	if err != nil {
@@ -87,7 +87,7 @@ func AnswerOpen(repo string, ask msg.Message) ([]msg.Message, error) {
 	}
 	name, _ := r.Args["page"].(string)
 	if name = strings.TrimSpace(name); name != "" && name != "cockpit" {
-		return nil, msg.Refuse(errid.PagesUnknown, "no page "+name+" to open", "the page cockpit", "se cockpit; for a form, se snapshot "+name)
+		return nil, msg.Refuse(errid.PagesUnknown, "SE opens no page "+name, "the page cockpit", "se cockpit")
 	}
 	link := CockpitLink(repo)
 	return []msg.Message{&msg.Answer{Text: "the cockpit is se-flow's page: " + link, Link: link}}, nil

@@ -122,7 +122,7 @@ func copied(prog string, c command) effect {
 				link = path.Join(dest, path.Base(s))
 			}
 			to := s
-			if symbolic && !path.IsAbs(to) {
+			if symbolic && !isAbs(to) {
 				to = path.Join(path.Dir(link), to) // a symbolic link's relative target is taken from its folder
 			}
 			ef.links = append(ef.links, [2]string{link, to})
@@ -322,10 +322,10 @@ func found(args []string) effect {
 
 // join gives the path t taken from the folder dir ("" for the call's folder); an absolute t stays as it is.
 func join(dir, t string) string {
-	if path.IsAbs(t) {
-		return path.Clean(t)
+	if isAbs(t) {
+		return clean(t)
 	}
-	return path.Join(dir, t)
+	return path.Join(dir, clean(t))
 }
 
 // sed reads a sed command: the files -i/--in-place changes (all but the script, when no -e or -f gives it), and the

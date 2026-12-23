@@ -59,18 +59,18 @@ package msg
 		given: "settings/effective": #Fixture & {fixture: "settings/all-defaults-from-manifests.yaml"}
 		calls: [
 			{name: "log/read", ask: {args: {}}, reply: answer: [{type: "log", v: 1, session: "s-41", kind: "override", text: "guard.no-example off"}]},
-			{name: "items/put", ask: {source: "learn", args: {path: "docs/retro/retro-3.md", template: "retro-report"}}, reply: answer: {path: "docs/retro/retro-3.md", template: "retro-report", hash: "b2", fields: {}, body: ""}},
+			{name: "items/put", ask: {source: "learn", args: {path: ".se/retros/retro-3.md", template: "retro-report"}}, reply: answer: {path: ".se/retros/retro-3.md", template: "retro-report", hash: "b2", fields: {}, body: ""}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
 		answer: link: #Text
 	}
 }
 
-#requests: "retro/accept": {
-	actions: ["on proposal 2, press \"Accept\""]
-	examples: "accept proposal 2": {
-		from:  {story: "story-07-se-learns-from-its-own-work", line: "retro report: on proposal 2, press \"Accept\""}
-		calls: [{name: "programs/run", ask: {args: {program: "go", args: ["build", ...]}}, reply: answer: {text: "", needs_person: false}}]
-		ask:   {args: proposal: 2, actor: "person", proof: "page button"}
+#requests: "retro/decide": {
+	commands: ["retro answer"]
+	examples: "bless decision 2": {
+		from: {story: "story-07-se-learns-from-its-own-work", line: "bless decision 2 of the retro, with the short name"}
+		ask: {args: answers: #"[{"decision": "2", "version": "1f2e3d4c5b6a7988", "act": "bless", "text": "with the short name"}]"#, actor: "agent", session: "s-41"}
+		answer: text: =~"Blessed"
 	}
 }

@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"path"
+	"slices"
 	"strings"
 
 	"se/internal/api"
@@ -66,7 +67,24 @@ func handoverText(st Status, head string) string {
 	return "---\n" + front + "---\n\n" + handoverBody(st) + "\n"
 }
 
-// handoverBody gives the open step, what was done and what is next.
+// handoverParts are what a handover must hold for the next session: each is a line of its own, "Next: 6.1.". The help entry
+// handover (se/internal/work/module.yaml) says what each is for. More text may stand beside them.
+func handoverParts() []string { return []string{"Open step", "Done", "Next"} }
+
+// handoverLacks gives the parts that the handover text does not say.
+func handoverLacks(text string) (out []string) {
+	for _, p := range handoverParts() {
+		if !slices.ContainsFunc(strings.Split(text, "\n"), func(l string) bool {
+			said, ok := strings.CutPrefix(strings.TrimSpace(l), p+":")
+			return ok && strings.Trim(said, " .") != ""
+		}) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// handoverBody gives the open step, what was done and what is next (handoverParts).
 func handoverBody(st Status) string {
 	open := "none"
 	if len(st.Open) > 0 {

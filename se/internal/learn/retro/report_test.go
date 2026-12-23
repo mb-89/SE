@@ -51,7 +51,7 @@ func TestCoverAndLastChapter(t *testing.T) {
 		}
 		body := v["anything-else.md"]
 		if !strings.Contains(body, "This report read 1 session log and 2 commits. Missing: the log of session s-3.") ||
-			!strings.Contains(body, "The answer is **Nothing else**, unless you write a comment") || strings.Contains(body, "note") || strings.Contains(body, "operation log") {
+			!strings.Contains(body, "The answer is **Nothing else**, unless you say more") || strings.Contains(body, "note") || strings.Contains(body, "operation log") {
 			t.Errorf("the last chapter:\n%s", body)
 		}
 	}
@@ -159,5 +159,16 @@ func TestBottomLineSaysWhatIsNotWhole(t *testing.T) {
 	r.NotChecked = []Missing{{What: "the commits", Why: "there is none", Remedy: "commit"}, {What: "the reach", Why: "no go", Remedy: "install go"}}
 	if got := BottomLine(r); !strings.HasSuffix(got, "2 parts were not checked.") {
 		t.Errorf("two parts not checked: %q", got)
+	}
+}
+
+// F57.h: which files are the report of a retro, with its report on the notes.
+func TestIsFile(t *testing.T) {
+	for p, want := range map[string]bool{"docs/retros/x.md": true, "docs/retros/retro-1.md": true, "ch7/i2/night1/retro.md": true, "a\\Retro-12.MD": true,
+		"retro.md": true, ".se/retros/retro-2.md": false, ".se/retros/retro-2/manifest.md": false, "docs/retro/notes-3.md": true, ".se/retros/notes-3.md": false,
+		"docs/retro-notes.md": false, "se/internal/learn/retro.go": false, "retro-a.md": false} {
+		if got := IsFile(p); got != want {
+			t.Errorf("%s: %v, want %v", p, got, want)
+		}
 	}
 }

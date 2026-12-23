@@ -122,7 +122,7 @@
  {
   "id": "S7.u5.e1",
   "source": "stories/story-07-se-learns-from-its-own-work.md",
-  "text": "page: retro report: on proposal 2, press \"Accept\" # expect: the proposal is accepted; the tool is built, and the step runs through it from then on",
+  "text": "session: bless decision 2 of the retro, with the short name # expect: the report shows \"Blessed.\" with your words; one issue of it waits for your bless, and once it is built the step runs through the tool",
   "serves": [
    "S7.r5"
   ],
@@ -132,30 +132,6 @@
   "run": {
    "args": {
     "case": "S7.u5.e1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "S7.u5.e2",
-  "source": "stories/story-07-se-learns-from-its-own-work.md",
-  "text": "session: accept proposal 2 of the retro # expect: the same, through the chat",
-  "serves": [
-   "S7.r5"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "S7.u5.e2"
    },
    "call": "pending"
   },

@@ -3,13 +3,18 @@ package process
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
+	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/msg"
-	"se/internal/pages/sheet"
+	"se/internal/pages/frame"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/real"
 	kit "se/tests/pages"
 )
 
@@ -39,7 +44,7 @@ func states(values map[string]any) *msg.State {
 }
 
 // shows gives the page of the process with the values of work/state; nil: nobody wrote it.
-func shows(t *testing.T, values map[string]any) (Model, sheet.Page) {
+func shows(t *testing.T, values map[string]any) (Model, frame.Page) {
 	t.Helper()
 	h := fakehub.New(t, "pages")
 	h.GivenMessages(stepsName, process()...)
@@ -60,45 +65,40 @@ func late() map[string]any {
 		"gates": map[string]any{"gate-1": "passed", "gate-2": "not ready"}}
 }
 
-func shown(p sheet.Page) map[string]sheet.Row {
-	out := map[string]sheet.Row{}
-	for _, c := range p.Parts {
-		for _, r := range c.Rows {
-			out[strings.TrimPrefix(r.Slug, "step-")] = r
+// row gives the row of the page in the note slug that starts with name.
+func row(t *testing.T, p frame.Page, slug, name string) string {
+	t.Helper()
+	for _, v := range p.Views {
+		for _, l := range strings.Split(v.Body, "\n") {
+			if v.Slug == slug && strings.HasPrefix(l, "| "+name) {
+				return l
+			}
 		}
 	}
-	return out
+	t.Errorf("the note %s has no row %s", slug, name)
+	return ""
 }
 
 // F7.b: a changed step is out of date, the step that reads from it is unknown and names it, and the rest is green. Two reads
 // give the same page.
 func TestStatesOnThePage(t *testing.T) {
 	_, p := shows(t, late())
-	rows := shown(p)
-	for id, want := range map[string]string{"1.1": "green", "1.2": "green", "gate-1": "passed", "2.1": "out of date", "2.2": "unknown", "gate-2": "not ready", "notes": "green"} {
-		if rows[id].State != want {
-			t.Errorf("%s is %q; want %q", id, rows[id].State, want)
+	for _, want := range []string{"| 1.1 Vision | 🟢 green |", "| Gate 1 | 🟢 passed |"} {
+		if !strings.Contains(p.Views[1].Body, want+"\n") {
+			t.Errorf("chapter 1 lacks %q:\n%s", want, p.Views[1].Body)
 		}
 	}
-	if !strings.Contains(rows["2.2"].Body, `Waits for</span> <a href="#step-2.1">2.1</a></p>`) || rows["2.1"].Mark != "in work" || rows["2.1"].Name != "2.1 User stories" ||
-		rows["2.2"].Text != "waits for 2.1" || rows["gate-2"].Name != "Gate 2" || rows["gate-2"].Text != "waits for 2.1 and 1 more" {
-		t.Errorf("2.2: %q, 2.1: %+v", rows["2.2"].Body, rows["2.1"])
+	two := "| Step | State |\n|---|---|\n| **2.1 User stories** | 🟠 out of date |\n| 2.2 Use cases | ⚪ unknown, waits for 2.1 |\n" +
+		"| Gate 2 | ⚪ not ready, waits for 2.1 and 1 more |\n"
+	if p.Views[2].Body != two {
+		t.Errorf("chapter 2:\n%s\nwant:\n%s", p.Views[2].Body, two)
 	}
-	if strings.Join(p.Under, ", ") != "1 out of date, 1 unknown" {
-		t.Errorf("under the title: %q", p.Under)
+	first := "1 out of date · 1 unknown\n\n## Chapter 2\n\n" + two + "\n## Chapters\n\n| Chapter | Done |\n|---|:-:|\n" +
+		"| [[chapter-1\\|Chapter 1]] | 3/3 |\n| [[chapter-2\\|Chapter 2]] | 0/3 |\n| [[other-steps\\|Other steps]] | 1/1 |\n"
+	if p.Views[0].Body != first {
+		t.Errorf("the first note:\n%s\nwant:\n%s", p.Views[0].Body, first)
 	}
-	var parts []string
-	for _, c := range p.Parts {
-		fold := " folded"
-		if c.Open {
-			fold = " open"
-		}
-		parts = append(parts, c.Title+" "+c.Count+fold)
-	}
-	if got := strings.Join(parts, "; "); got != "Chapter 1 3/3 folded; Chapter 2 0/3 open; Other steps 1/1 folded" {
-		t.Errorf("the chapters: %s", got)
-	}
-	if _, again := shows(t, late()); string(again.HTML()) != string(p.HTML()) {
+	if _, again := shows(t, late()); !reflect.DeepEqual(again, p) {
 		t.Error("two reads give two pages")
 	}
 }
@@ -106,15 +106,13 @@ func TestStatesOnThePage(t *testing.T) {
 // A step whose state nobody gave shows "?", never green.
 func TestUnknownIsNeverGreen(t *testing.T) {
 	_, p := shows(t, nil)
-	for id, r := range shown(p) {
-		if r.State != "?" {
-			t.Errorf("no state is known, and %s is %q", id, r.State)
-		}
+	if got := p.Views[1].Body + p.Views[2].Body; strings.Contains(got, "🟢") || strings.Count(got, "⚪ ? |") != 6 {
+		t.Errorf("no state is known:\n%s", got)
 	}
 	v := late()
 	delete(v["steps"].(map[string]any), "1.1")
-	if _, p := shows(t, v); shown(p)["1.1"].State != "?" {
-		t.Errorf("1.1 has no state, and shows %q", shown(p)["1.1"].State)
+	if _, p := shows(t, v); row(t, p, "chapter-1", "1.1") != "| 1.1 Vision | ⚪ ? |" {
+		t.Errorf("1.1 has no state: %s", row(t, p, "chapter-1", "1.1"))
 	}
 }
 
@@ -143,12 +141,12 @@ func TestTitleNamesTheOneThing(t *testing.T) {
 			t.Errorf("the title is %q; want %q", p.Title, want)
 		}
 	}
-	if _, p := shows(t, map[string]any{"foreign": "tool"}); len(p.Parts) != 0 {
+	if _, p := shows(t, map[string]any{"foreign": "tool"}); len(p.Views) != 1 || p.Views[0].Body != "" {
 		t.Error("a project that is not SE's shows steps")
 	}
 }
 
-// The page only shows: nothing on it acts. An open gate names where the person blesses it.
+// The page only shows. An open gate names where the person blesses it, and nothing else does.
 func TestThePageOnlyShows(t *testing.T) {
 	for _, state := range []string{"not ready", "open", "passed"} {
 		for _, flow := range []bool{false, true} {
@@ -158,37 +156,34 @@ func TestThePageOnlyShows(t *testing.T) {
 				v["flow"] = true
 			}
 			_, p := shows(t, v)
-			got := string(p.HTML())
-			for _, acts := range []string{"data-se-action", "<button", "<form", "<input"} {
-				if strings.Contains(got, acts) {
-					t.Errorf("a gate that is %s: the page has %s", state, acts)
-				}
-			}
-			body := shown(p)["gate-2"].Body
-			if cockpit, line := strings.Contains(body, "the cockpit</a>"), strings.Contains(body, "<code>se gate-2</code>"); cockpit != (state == "open" && flow) || line != (state == "open" && !flow) {
-				t.Errorf("a gate that is %s, flow %v: %q", state, flow, body)
+			got := p.Views[0].Body
+			if cockpit, line := strings.Contains(got, "[the cockpit]("), strings.Contains(got, "`se gate-2`"); cockpit != (state == "open" && flow) || line != (state == "open" && !flow) {
+				t.Errorf("a gate that is %s, flow %v:\n%s", state, flow, got)
 			}
 		}
 	}
 }
 
-// F7.b: the page passes the page test kit at the width of a phone and of a desktop, light and dark.
+// F7.b: obs-html makes one file of the page, which passes the page test kit at the width of a phone and of a desktop.
 func TestProcessPageKit(t *testing.T) {
-	free := func(string) (bool, string) { return true, "" }
+	style := real.Obs(t)
 	_, p := shows(t, late())
-	b := p.HTML()
-	for _, f := range kit.Static(b, free) {
-		t.Error(f)
-	}
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("real module: set SE_REAL=1")
-	}
-	b = []byte(strings.ReplaceAll(string(b), "<details ", "<details open "))
-	file := filepath.Join(t.TempDir(), "process.html")
-	if err := os.WriteFile(file, b, 0o600); err != nil {
+	dir := t.TempDir()
+	f := frame.Frame{Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
+		Files: files.Real{Rules: files.Rules{Temp: os.TempDir()}}, Clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)), Style: style, Temp: dir}
+	out := filepath.Join(dir, "process.html")
+	if err := f.Build(p, out); err != nil {
 		t.Fatal(err)
 	}
-	if r := (kit.Kit{Programs: programs.Real{}}).Check(file, b, free, nil); len(r.Findings) > 0 || r.Stage != 2 {
-		t.Error(r)
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := kit.Kit{Programs: programs.Real{}}.Check(out, b, func(string) (bool, string) { return true, "" }, nil)
+	for _, x := range r.Findings {
+		// These two are obs-html's own: the small breadcrumb beside its tabs, and a long row, which opens with a tap.
+		if crumb := x.Where == "a" && strings.HasPrefix(x.Msg, `"`+p.Title+`" is `); !crumb && x.Where != "div.pipe-table-box" {
+			t.Error(x)
+		}
 	}
 }

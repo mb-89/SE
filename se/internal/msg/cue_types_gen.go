@@ -230,8 +230,8 @@ type Step struct {
 
 	Name string `json:"name,omitzero"`
 
-	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
-	// its gate state here until PS5.1. The rule per kind is in #types.
+	// A step carries no state, and SE writes none for a gate: the Work queue derives both (WQ1.1, DEC-6c, PS5.1) and writes
+	// them in work/state. The rule per kind is in #types.
 	State string `json:"state,omitzero"`
 
 	Inputs []string `json:"inputs,omitzero"`
@@ -257,13 +257,34 @@ type Step struct {
 
 	Templates map[string]string `json:"templates"`
 
-	OpenPoints *int `json:"open_points,omitzero"`
+	OpenPoints []OpenPoint `json:"open_points,omitzero"`
 
 	Changes []string `json:"changes,omitzero"`
 
 	Fixes []string `json:"fixes,omitzero"`
 
 	Holds []Hold `json:"holds,omitzero"`
+}
+
+// What a piece of work could not settle, in the one shape of the issues, the notes and the gates (PS2.12). Its table is in
+// openpoint.go.
+type OpenPoint struct {
+	ID string `json:"id"`
+
+	Point string `json:"point"`
+
+	Problem string `json:"problem"`
+
+	Needs string `json:"needs"`
+
+	WhyNot string `json:"why_not"`
+
+	Proposal string `json:"proposal"`
+
+	Criticality string `json:"criticality"`
+
+	// Where it goes: an issue, a later chapter, the backlog, or the person, who still has to say it. None: nowhere yet.
+	Disposition string `json:"disposition,omitzero"`
 }
 
 // One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
