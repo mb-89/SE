@@ -1,6 +1,7 @@
 # The check that main requires (the ruleset of main names the status check "check").
-# The job "work" runs the same gate as each merge: every check of .github/checks.yaml, the one list, which se test reads too. The job "real" runs the tests that meet the real modules (SE_REAL=1) on Linux, and on Windows
-# when the job "select" says that the change reaches them (CI1.6).
+# The job "work" runs the same gate as each merge: every check of .github/checks.yaml, the one list, which se test reads
+# too. The job "real" runs the tests that meet the real modules (SE_REAL=1) on Linux, and on Windows when the job
+# "select" says that the change reaches them (CI1.6).
 # The job "check" passes only when "work" and the Linux part of "real" ran and passed.
 # It runs on each push to main, on each pull request and by hand.
 name: check
