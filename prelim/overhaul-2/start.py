@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+# traces: F22.g
+"""Writes what the start of the tournament needs (tournament.md): one brief for each group and stage, the sweep of what is unfinished, and
+the order with one line for each entry to press.
+
+Usage: start.py --se <checkout at the start> --flow <the same of se-flow> --issues <file, as for debt.py> [--out briefs]
+Run it again at the start: the numbers in the briefs are those of the two commits. It replaces the folder."""
+import collections, os, shutil, subprocess, sys, yaml, json
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import count, debt, judge
+
+ENTRIES = 'abc'
+WAY = {1: {'a': 'Cut first: what nobody needs, what stands twice, what no program reaches. Rewrite nothing that you can remove.',
+           'b': 'Write it new: read what the callers and the tests ask for, and write the smallest thing that gives it.',
+           'c': 'Order first: decide what the callers may see, hide the rest, and cut what then has no use.'},
+       2: {'a': 'Pure first: hand the content in, keep the doors at the edge, then make the tests small.',
+           'b': 'Tests first: one table in place of many tests, one proof in place of three, then make pure what still needs a set-up.',
+           'c': ''}}
+A_WAVE = 5   # groups at once
+
+
+def waves(groups, links):
+    """Groups that lean on each other much do not play at the same time: the biggest first, each into the wave where it is linked least."""
+    n = -(-len(groups) // A_WAVE)
+    out = [[] for _ in range(n)]
+    for g in sorted(groups, key=lambda g: (-groups[g], g)):
+        free = [w for w in out if len(w) < A_WAVE]
+        min(free, key=lambda w: (sum(links[g, x] + links[x, g] for x in w), len(w))).append(g)
+    return out
+
+
+def facts(dirs, flow):
+    """name -> the numbers of each group, and (group, group) -> how many modules of the first import one of the second."""
+    rows, links, gs = {}, collections.Counter(), judge.groups()
+    for repo, d in dirs.items():
+        files, log = debt.program(d), debt.commits(d)
+        each = json.loads(debt.run('node', os.path.join(HERE, 'debt.js'), 'lines', flow, d, 'each'))
+        pure = None
+        if repo == 'SE':
+            pure = {k.strip(): v for k, v in judge.walk(yaml.safe_load(debt.run(judge.reach_tool(), os.path.join(d, 'se')))['pure'])}
+        else:
+            fns = [(p, f) for p, f in debt.not_pure(d, files)[2] if f['out']]
+        mine = {n: g for n, g in gs.items() if g['repo'] == repo}
+        for n, g in mine.items():
+            lines = lambda k: sum(v for p, (x, v) in each.items() if x == k and judge.inside(g, p))
+            np = sum(v['functions'][2] for k, v in pure.items() if isinstance(v, dict) and judge.inside(g, k)) if pure else sum(1 for p, _ in fns if judge.inside(g, p))
+            rows[n] = {'code': lines('code'), 'tests': lines('tests'), 'not_pure': np, 'reach': debt.reach(d, files, log, lambda p: judge.inside(g, p))[0] if 1 in g['stages'] else 0}
+        who = lambda p: next((n for n, g in mine.items() if judge.inside(g, p)), None)
+        for a, to in debt.imports(files).items():
+            for b in to:
+                if who(a) and who(b) and who(a) != who(b):
+                    links[who(a), who(b)] += 1
+    return rows, links
+
+
+def brief(n, g, r, stage, base, wave):
+    half = lambda x: round(x / 2)
+    goals = judge.goals({'reach_pct': r['reach'], 'not_pure': r['not_pure']}, g, stage)
+    where = ', '.join(f'`{f}`' for f in g['folders']) + (' without ' + ', '.join(f'`{f}`' for f in g['but']) if g.get('but') else '')
+    if stage == 1:
+        table = f"| Lines of code | {r['code']:,} | {half(r['code']):,} |" + (f"\n| Reach: share of the code that a change here can break | {r['reach']} % | {half(r['reach'])} % |" if 'reach_pct' in goals else '')
+        title = 'half the code, half the reach' if 'reach_pct' in goals else 'half the code'
+    else:
+        table = (f"| Functions that are not pure | {r['not_pure']} | {half(r['not_pure'])} |\n" if 'not_pure' in goals else '') + f"| Lines of tests | {r['tests']:,} | {half(r['tests']):,} |"
+        title = 'half the functions that are not pure, half the tests' if 'not_pure' in goals else 'half the tests'
+    hints = ''.join(f'\n- {h}' for h in g.get('hints', []))
+    first = stage == 1 and wave == 1
+    start = f'`{base[:9]}`' if first else f'the head of `provisional/ovh-joined` when you begin. The numbers below are of {base[:9]}' if stage == 1 else f"the commit that the keeper names for this group; it holds the winner of stage 1. The numbers below are of {base[:9]}, before stage 1"
+    return f"""# {n}, stage {stage}: {title}
+
+Read first: `play.md` in this folder's parent. It has the rules for each entry. Then work, and ask nobody.
+
+- **Repository:** mb-89/{g['repo']}. **Start at:** {start}. Name the commit in your last commit.
+- **Your folders:** {where}. Outside them change only what must follow a change of yours, such as the call of a function.
+- **Your branch:** `provisional/ovh-{n}-{stage}-<your letter>`. **Wave:** {wave}. **Time:** one hour.
+
+| Number | At the start | Goal |
+|---|---|---|
+{table}
+
+**Ways:** each entry takes its own.
+""" + ''.join(f'\n- **{l}:** {WAY[stage][l]}' for l in letters(r, stage)) + (f"\n\n**Seen by others, checked by nobody:**\n{hints}\n" if hints else '\n')
+
+
+# What runs beside the waves. Their rules are the parts of contests.md with the same name.
+BESIDE = {
+    'time': ('Half the time of the check', 'SE', '6. Half the time of the check', 'until the end of the first day',
+             {'a': 'The workflow on GitHub: what runs side by side, what is built once, what runs only when its door changed.',
+              'b': 'The run itself, here and there: the longest tests first, one start in place of many, memory in place of a program.'},
+             'Change how tests run, not what they test: the groups change that at the same time. The job `real` no longer runs a test twice on Linux on `provisional/dev`, so measure first what that brought.'),
+    'size': ('Half the size of the files', 'SE', '7. Half the size', 'three hours',
+             {'a': 'Pictures and old records first. Keep each file that a text or a test names, or change the text.'},
+             'The biggest: `.flow/flow.html` 1.5 MB, which the flow tool writes and which stays; `ch4/i2/box/box.png` 1.3 MB; `se/tests/contracts/cases.yaml`; the folders `ch4` to `ch7`.'),
+    'look': ('A new look', 'SE', '8. A new look', 'until the end of the first day',
+             {'a': "Today's look, repaired: the same colours and forms, one set of values, all faults gone.",
+              'b': 'Paper: nearly no colour and no frames, order comes from letters and space alone.',
+              'c': 'Instrument: dense and quiet, made for a glance, the state of each thing at the same place.',
+              'd': 'Conversation: one question at a time, big and calm, the rest folded away.'},
+             'Hand in pages to look at, no change of the program.'),
+}
+
+
+def beside(n, base):
+    title, repo, part, time, ways, more = BESIDE[n]
+    return f"""# {n}: {title.lower()}
+
+Read first: `play.md` in this folder's parent, then the part "{part}" of `contests.md` beside it. Then work, and ask nobody.
+
+- **Repository:** mb-89/{repo}. **Start at:** `{base[:9]}`.
+- **Your branch:** `provisional/ovh-{n}-<your letter>`. **Time:** {time}.
+- {more}
+
+**Ways:** each entry takes its own.
+""" + ''.join(f'\n- **{l}:** {w}' for l, w in ways.items()) + '\n'
+
+
+def letters(r, stage):
+    return ENTRIES[:3] if stage == 1 and r['code'] > 6000 else ENTRIES[:2]
+
+
+def owed(d, issues):
+    """The groups with what no open card holds: [(what, why)], by the group that has its folder; the cases by their file."""
+    y = yaml.safe_load(open(os.path.join(d, 'se/cmd/se/testdata/unreached.yaml'), encoding='utf-8'))
+    gs, out = judge.groups(), collections.defaultdict(list)
+    for w in y['waiting']:
+        if debt.owner(w['card'], issues) == 'owed':
+            for q in w.get('parts') or []:
+                p = 'se/' + q
+                g = next((n for n, g in gs.items() if g['repo'] == 'SE' and any(p == f or p.startswith((f + '/', f + '.')) for f in g['folders']) and not any(p == f or p.startswith((f + '/', f + '.')) for f in g.get('but', []))), 'no group')
+                out[g].append((q, w['card']))
+    for w in y['names']:
+        if debt.owner(w['card'], issues) == 'owed':
+            out['words'] += [(f'the name {n} of the hub, which nobody answers', w['card']) for n in w['names']]
+    cases = collections.Counter()
+    for p in count.git(d, 'ls-files', 'se/tests/cases').decode().splitlines():
+        for c in (yaml.safe_load(open(os.path.join(d, p), encoding='utf-8')) or []) if p.endswith('.yaml') else []:
+            if isinstance(c, dict) and (c.get('todo') or (c.get('run') or {}).get('call') == 'pending'):
+                cases[p] += 1
+    return out, cases
+
+
+def main(a):
+    opt = lambda n, v=None: a[a.index(n) + 1] if n in a else v
+    dirs = {'SE': os.path.abspath(opt('--se')), 'se-flow': os.path.abspath(opt('--flow'))}
+    issues = {o['number']: o for o in map(json.loads, open(opt('--issues'), encoding='utf-8'))}
+    base = {r: count.git(d, 'rev-parse', 'HEAD').decode().strip() for r, d in dirs.items()}
+    out = os.path.join(HERE, opt('--out', 'briefs'))
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    put = lambda name, text: open(os.path.join(out, name), 'w', encoding='utf-8').write(text.rstrip() + '\n')
+    rows, links = facts(dirs, dirs['se-flow'])
+    gs = judge.groups()
+    ws = waves({n: rows[n]['code'] for n in rows if 1 in gs[n]['stages']}, links)
+    press, total = [], 0
+    say = lambda n, s, l: f'Read prelim/overhaul-2/play.md and prelim/overhaul-2/briefs/{n}-{s}.md on origin/provisional/overhaul-2 of mb-89/SE. You are entry {l}. Work to the end and ask nobody.'
+    for i, w in enumerate(ws, 1):
+        press.append(f'\n## Wave {i}: {", ".join(w)}\n')
+        for stage in (1, 2):
+            press.append(f'\n**Stage {stage}**' + (', each group as soon as the keeper has joined its stage 1:\n' if stage == 2 else ', all at once:\n'))
+            for n in w:
+                put(f'{n}-{stage}.md', brief(n, gs[n], rows[n], stage, base[gs[n]['repo']], i))
+                for l in letters(rows[n], stage):
+                    total += 1
+                    press.append(f'- `{n}-{stage}-{l}`: {say(n, stage, l)}')
+    side = ['\n## Beside the waves, from the start\n']
+    for n, x in BESIDE.items():
+        put(f'{n}.md', beside(n, base[x[1]]))
+        side += [f'- `{n}-{l}`: {say(n, "", l)}'.replace(f'{n}-.md', f'{n}.md') for l in x[4]]
+    late = [n for n in rows if gs[n]['stages'] == (2,)]
+    press.append(f'\n## After the last wave: {", ".join(late)}\n')
+    for n in late:
+        put(f'{n}-2.md', brief(n, gs[n], rows[n], 2, base[gs[n]['repo']], 'after the last'))
+        for l in letters(rows[n], 2):
+            total += 1
+            press.append(f'- `{n}-2-{l}`: {say(n, 2, l)}')
+    parts, cases = owed(dirs['SE'], issues)
+    sweep = ['# The sweep of what is unfinished', '', 'Read first: the part "The sweep" in `play.md`. One worker takes one line, and there is no contest: each entry gets its answer.', '',
+             f'Repository: mb-89/SE. Start at: `{base["SE"][:9]}`. Branch: `provisional/ovh-unfinished-<name>`.', '', '## Parts that no program reaches, and no open card holds', '']
+    for g in sorted(parts, key=lambda g: (-len(parts[g]), g)):
+        sweep += [f'- **{g}** ({len(parts[g])}):'] + [f'  - {c}: ' + ', '.join(f'`{q}`' for q, d in parts[g] if d == c) for c in sorted({c for _, c in parts[g]})]
+    sweep += ['', '## Acceptance cases that run nothing', '', 'Each line is one worker. The number holds all cases of the file that run nothing. A few of them belong to an open card: leave those.', '']
+    sweep += [f'- `{p}`: {n}' for p, n in sorted(cases.items(), key=lambda x: (-x[1], x[0]))]
+    sweep += ['', '## The rest', '', '- **lists**: the lines of `se/tests/contracts/known.txt`, and `noTestYet` in `se/internal/checks/own_test.go`']
+    put('unfinished.md', '\n'.join(sweep))
+    put('start.md', f"""# To press, in this order
+
+`start.py` writes this file. {total} entries in {len(ws)} waves; `tournament.md` says when. SE starts at `{base['SE']}`, the flow tool at `{base['se-flow']}`.
+Each line is the whole prompt of one session.
+
+## First: what is unfinished
+
+- One session for each line of `unfinished.md`: Read prelim/overhaul-2/play.md, the part "The sweep", and prelim/overhaul-2/briefs/unfinished.md
+  on origin/provisional/overhaul-2 of mb-89/SE. Your line is <name>. Work to the end and ask nobody.
+""" + '\n'.join(side + press))
+    print(f'{total} entries, {len(ws)} waves: ' + ' | '.join(' '.join(w) for w in ws))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

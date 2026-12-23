@@ -1,11 +1,11 @@
 # The contests of the overhaul
 
-**In one line:** one contest for each measure of `debt.md`, each with half as its goal, one after the other, under one rule for the
-judge. A last one gives a new look. Nothing starts before the owner says so.
+**In one line:** one contest for each measure of `debt.md`, each with half as its goal, under one rule for the judge. `tournament.md` cuts
+them into small groups that overlap, so that all fits into two days. A last one gives a new look. Nothing starts before the owner says so.
 
 ## Rules for all
 
-1. **Same start.** Each entry begins at the commit that the judge names, on a branch of its own: `overhaul/<contest>-<entry>`.
+1. **Same start.** Each entry begins at the commit that the judge names, on a branch of its own.
 2. **Nobody looks at the others** until every entry is handed in or its time is over. The judge gives no hints in between.
 3. **One measure.** `debt.py` and `times.py` measure every entry, on the same machine. A number that an entry measured itself does
    not count.
@@ -59,18 +59,19 @@ An entry that wants to cut one of these writes it on a list for the owner and le
 
 ## The order
 
+This is what depends on what. In the tournament each group of folders goes through 2 to 5 by itself: 2 with 3, then 4 with 5.
+
 | # | Contest | Starts at | Why here | Entries | Where |
 |---|---|---|---|---|---|
-| 1 | Unfinished | the still commit | What goes here needs no shortening, no test and no speed later | 2 | SE |
+| 1 | Unfinished | the still commit | What goes here needs no shortening, no test and no speed later | a sweep, no contest | SE |
 | 2 | Code | winner of 1 | Nobody makes order in code that goes | 3 | SE, flow tool |
 | 3 | Reach | winner of 2 | Structure before purity: it says where the doors stand | 2 | SE, flow tool |
 | 4 | Not pure | winner of 3 | A pure function needs a smaller test, and its answer can be kept | 2 | SE, flow tool |
 | 5 | Tests | winner of 4 | Only now it is clear which code stays and how it is tested | 2 | SE, flow tool |
-| 6 | Check time | winner of 5 | Nobody makes a test fast that goes | 2 | SE, flow tool |
+| 6 | Check time | beside them | It changes how tests run, not what they test. Its number is taken again at the end | 2 | SE, flow tool |
 | 7 | Size | beside 1 to 6 | It touches other files: pictures, recordings, old records | 1, and the judge | SE |
 | 8 | A new look | beside 1 to 6 | It touches only the look | 4 | all pages |
 
-- **When it takes too long:** 1, 2, 5 and 6 are the ones the owner asked for by name. 3 and 4 can wait for the next overhaul. Then 5 is harder.
 - **obs and obs-html** have their own overhaul. Their contests are 2, 3, 4 and 5, and for obs-html also 6 and 7. obs needs no contest on time:
   all its tests take 15 seconds.
 - A measure that is small needs no contest. The judge says so in one line.
@@ -81,12 +82,9 @@ An entry that wants to cut one of these writes it on a list for the owner and le
   iteration, and 46 wait in the backlog. These two are not debt, and the contest leaves them alone.
 - **The list is worked out again at the start** with the cards of that day. A card that is closed without its part makes debt, and a new
   card written only to hide an entry is a trick.
-- **Three ways to close an entry:** connect it so that somebody can use it, delete it with its tests, or write the acceptance case so
-  that it runs. Each has one line that says which way and why.
+- **Three answers:** it goes, it works after a few lines, or it is still wanted and becomes a card. `play.md` has them.
 - **A closed card stands behind many of them.** The entry says for each what the card wanted and why its part stayed. The owner decides
   in the one issue of the retro where somebody would miss it.
-- **Wins:** the most entries closed. Of two that are close, the one with fewer lines of code after it.
-- **Limit:** half a day.
 
 ## 2. Half the lines of code
 
@@ -105,7 +103,6 @@ An entry that wants to cut one of these writes it on a list for the owner and le
   take A and B and leave C.
 - **Wins:** the most lines away at the same loss. Of two that are equal, the one that a new reader understands sooner: two
   fresh agents each get the same small task in it, and the time and the errors count.
-- **Limit:** one day.
 
 ## 3. Half the reach of a change
 
@@ -117,7 +114,6 @@ An entry that wants to cut one of these writes it on a list for the owner and le
   repository.
 - **Wins:** the lowest number. 3 of 10 changes from the history are done again in each entry by a fresh agent: the files that it touches
   and its time decide between two that are close.
-- **Limit:** one day.
 
 ## 4. Half the functions that are not pure
 
@@ -128,7 +124,6 @@ An entry that wants to cut one of these writes it on a list for the owner and le
   judge first names the files that are that layer, the same for all entries, and counts again without them. That number is the start.
 - **A function whose answer is kept** needs its key: all that it reads. The judge changes each input once and looks whether the answer
   follows.
-- **Limit:** one day.
 
 ## 5. Half the lines of tests
 
@@ -137,7 +132,6 @@ An entry that wants to cut one of these writes it on a list for the owner and le
   test data that nothing needs. The table of 9,725 lines that compares with a program that is gone goes first.
 - **Not allowed:** a sentence of a requirement that loses its last test.
 - **Wins:** the fewest lines with every fault still found.
-- **Limit:** one day.
 
 ## 6. Half the time of the check
 
@@ -147,7 +141,6 @@ An entry that wants to cut one of these writes it on a list for the owner and le
   when its door changed, a pure function whose answer is kept within the run.
 - **Not allowed:** a test that is switched off, a longer time limit, a result of an earlier run, a bigger machine.
 - **Wins:** the shortest run with every fault still found. A run that fails by chance in ten runs is out.
-- **Limit:** one day.
 
 ## 7. Half the size
 
@@ -157,7 +150,6 @@ An entry that wants to cut one of these writes it on a list for the owner and le
 - **The history** is no contest, and it stays as it is unless the owner says otherwise. The compiled program in SE's history, 21.7 of
   58 MB, is counted apart. Taking it out needs a force push, new names for all commits, and new clones for everybody. Agents
   can clone only the newest state: 6 MB.
-- **Limit:** half a day.
 
 ## 8. A new look
 

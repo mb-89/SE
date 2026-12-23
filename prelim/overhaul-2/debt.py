@@ -80,7 +80,14 @@ def imports(files):
     return g
 
 
-def reach(d, files):
+def commits(d, n=200):
+    """The files of each of the last n commits."""
+    log = count.git(d, 'log', '--no-merges', f'-{n}', '--name-only', '--no-renames', '--format=%x01').decode('utf-8', 'replace').split('\x01')[1:]
+    return [[p for p in c.split('\n') if p] for c in log]
+
+
+def reach(d, files, log=None, only=None):
+    """log: the commits to use, for a contest those before its start. only: count what they touched for the modules that it says yes to."""
     g = imports(files)
     users = collections.defaultdict(set)
     for n in g:
@@ -96,15 +103,14 @@ def reach(d, files):
         if module(p) in g:
             lines[module(p)] += count.code(p, t)
     every, share, hits = sum(lines.values()), [], collections.Counter()
-    log = count.git(d, 'log', '--no-merges', '-200', '--name-only', '--no-renames', '--format=%x01').decode('utf-8', 'replace').split('\x01')[1:]
-    for c in log:
-        t = {module(p) for p in c.split('\n') if p in files and module(p) in g}
+    for c in commits(d) if log is None else log:
+        t = {module(p) for p in c if p in files and module(p) in g and (only is None or only(p))}
         if t:
             hits.update(t)
             share.append(sum(lines[x] for x in set().union(*(users[m] for m in t))) / every)
     far = {m: round(100 * sum(lines[x] for x in users[m]) / every) for m in g}
     places = [f'{m}: {hits[m]} commits, {far[m]} %' for m in sorted(g, key=lambda m: (-hits[m] * far[m], m))[:8]]
-    return round(100 * sum(share) / len(share), 1), places
+    return round(100 * sum(share) / max(1, len(share)), 1), places
 
 
 OUT_NAMES = re.compile(r'^(os|subprocess|shutil|socket|ssl|urllib\.request|http|tempfile|time|random|secrets|sys|glob|webbrowser|playwright|ftplib|smtplib|select|signal)(\.|$)')

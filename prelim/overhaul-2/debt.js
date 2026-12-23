@@ -1,6 +1,6 @@
 // traces: F22.g
 // The part of debt.py that reads JavaScript. Two ways:
-//   node debt.js lines <se-flow> <checkout>          the lines of code and of tests, by the same functions as the tab Statistics
+//   node debt.js lines <se-flow> <checkout> [each]   the lines of code and of tests, by the same functions as the tab Statistics
 //   node --expose-internals debt.js outside <file>   for each function: its own lines, and whether it names something outside
 'use strict';
 const fs = require('fs');
@@ -9,16 +9,17 @@ const [, , way, a, b] = process.argv;
 if (way === 'lines') {
   const N = require(a + '/src/statistics.js');
   const git = (...x) => require('child_process').execFileSync('git', ['-C', b, ...x], { maxBuffer: 1e9 }).toString();
-  const out = { code: 0, tests: 0, number_of_tests: 0 };
+  const out = { code: 0, tests: 0, number_of_tests: 0 }, each = {};
   for (const l of git('ls-tree', '-r', 'HEAD').trim().split('\n')) {
     const [head, path] = l.split('\t');
     const kind = N.kindOf(path);
     if (!kind) continue;
     const text = git('cat-file', 'blob', head.split(' ')[2]);
     out[kind === 'test' ? 'tests' : 'code'] += N.linesOf(text);
+    each[path] = [kind === 'test' ? 'tests' : 'code', N.linesOf(text)];
     if (kind === 'test' && N.hasTests(path)) out.number_of_tests += N.testsOf(path, text);
   }
-  console.log(JSON.stringify(out));
+  console.log(JSON.stringify(process.argv[5] === 'each' ? each : out));
 } else {
   const { parse } = require('internal/deps/acorn/acorn/dist/acorn');
   const PURE = /^(node:)?(path|assert|util|url|querystring|string_decoder|module)$/;
