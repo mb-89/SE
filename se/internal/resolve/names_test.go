@@ -60,7 +60,6 @@ func playsAnother() map[string]string {
 	const test = "test support that plays the module on purpose"
 	return map[string]string{
 		"cmd/se/items.go items":                          daemon,
-		"cmd/se/process.go process":                      daemon,
 		"cmd/se/settings.go settings":                    daemon,
 		"cmd/se/vcread.go vc":                            daemon,
 		"internal/testkit/itemindex/itemindex.go items":  test,

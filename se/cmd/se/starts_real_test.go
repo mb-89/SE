@@ -244,7 +244,7 @@ func TestRealProgramStarts(t *testing.T) {
 	check([]row{
 		{"a session start", event("SessionStart", "", `,"source":"startup"`), 1},
 		// The parts of the daemon look at each minute, for a new release, a due retro and the queue.
-		{"a minute with no work", func() int { time.Sleep(notesEvery + 10*time.Second); return 0 }, 0},
+		{"a minute with no work", func() int { time.Sleep(40 * time.Second); return 0 }, 0},
 		{"a prompt", event("UserPromptSubmit", "", `,"prompt":"go on"`), 0},
 		{"a tool call", bash("git status"), 0},
 		// The guard has 1.8 s for each: a git that it waits for can let the call through as not checked.

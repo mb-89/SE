@@ -17,7 +17,6 @@ import (
 	"syscall"
 	"time"
 
-	"se/internal/agent/statusbar"
 	"se/internal/app"
 	"se/internal/cli"
 	"se/internal/hub"
@@ -35,6 +34,8 @@ import (
 	"se/internal/log"
 	"se/internal/mcp"
 	"se/internal/module"
+	"se/internal/module/world"
+	processpart "se/internal/process/part"
 	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/tools"
@@ -52,7 +53,7 @@ func main() {
 		os.Exit(serveHub(env))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
-		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self())))
+		os.Exit(module.MainHost(hostParts(programs.Process{}.Door()), os.Args[2:], reviveHub(self())))
 	}
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
@@ -149,7 +150,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Copy:     copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
-		Hub:     &fresh{Hub: h, clock: clock.Real{}},
+		Hub:     settings.Fresh(h, cli.ModuleName, clock.Real{}),
 		Answers: localdoor.Answers,
 	}
 }
@@ -184,7 +185,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})
-				startSteps(disk(mem, env, top), gitOf(mem, top), b)
+				processpart.Steps(disk(mem, env, top), gitOf(mem, top), b)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range answerers() {
 					startAnswers(mem, env, top, b, a)
@@ -207,15 +208,11 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 const IdleEnv = "SE_HUB_IDLE"
 
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
-func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
-	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
+func daemonParts(env map[string]string, keeps func(hub.Part) hub.Part) []hub.Part {
+	parts := []hub.Part{settingsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
 	for _, a := range answerers() {
 		parts = append(parts, answers(env, a))
 	}
-	x := installed(env)
-	above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
-		Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
-	parts = append(parts, localDoor(env, socket, above), band(env, socket.Port, above)) // the band names the door that opened
 	for i, p := range parts {
 		parts[i] = keeps(p)
 	}
@@ -227,7 +224,7 @@ func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub
 func serveHub(env map[string]string) int {
 	start, runs := self(), programs.Process{}.Stamp() // first: a new install can take the file at any time
 	b, handle, _ := programs.Process{}.Left()         // what the daemon left whose place this one takes (hub.HandsOver)
-	socket := &localdoor.Socket{File: handle}
+	door := heldDoor(env, handle)
 	left := hub.LeftOf(b, env)
 	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
 	// The call that started this daemon may be a hook of git, or of an agent that joined another workspace.
@@ -252,19 +249,21 @@ func serveHub(env map[string]string) int {
 	doors.Runs, doors.Env = runs, env
 	doors.Left = left
 	doors.Store = hubStore(env)
+	doors.Procs = door
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
 	go lookForUpdates(env, done)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, daemonParts(env, socket, remembers(mem))...)
+	err := hub.Serve(hubDir(env), idle, done, doors, record, daemonParts(env, remembers(mem))...)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
 		if errors.Is(err, hub.ErrStuck) {
 			next, _ = hub.AgainEnv(next, err.Error(), clock.Real{}.Now())
 		}
 		b, _ := json.Marshal(left)
+		socket := door.Take()
 		m := &nextHub{Real: hub.Real{Dir: hubDir(env), Doors: doors}, start: func() error {
-			return programs.Process{}.Successor(start, []string{"hub"}, next, b, socket.File, done)
+			return programs.Process{}.Successor(start, []string{"hub"}, next, b, socket, done)
 		}}
 		file := ""
 		for range 4 { // a file that is still written does not start; the start claim outlasts these tries
@@ -280,9 +279,9 @@ func serveHub(env map[string]string) int {
 		// The file takes longer. Others may start a hub now, and a hook gets an error at once: it does not wait in a socket
 		// that nobody serves.
 		m.Release()
-		if socket.File != nil {
-			_ = socket.File.Close()
-			socket.File = nil
+		if socket != nil {
+			_ = socket.Close()
+			socket = nil
 		}
 		g := hub.Guard{Machine: m, Clock: doors.Clock, Program: doors.Program, Gone: doors.Gone,
 			Again: func(string) (hub.Machine, bool) { return m, true }}
@@ -304,15 +303,20 @@ func serveHub(env map[string]string) int {
 	return 0
 }
 
+// heldDoor holds the socket of the local door, which the module host serves; file is the one of the last hub, nil: none.
+func heldDoor(env map[string]string, file *os.File) *localdoor.Held {
+	return localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate,
+		Modules: func(door *os.File) localdoor.Starter { return programs.Modules{Door: door} },
+		Runs:    func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, file)
+}
+
+// disk is the files port of the repository at top, or of no repository when top is "".
+func disk(mem *files.Memory, env map[string]string, top string) sio.Files {
+	return world.Disk(mem, env, top)
+}
+
 // updatesEvery is how often the hub asks RUNME for a new version of SE, after the one time at its start.
 const updatesEvery = time.Hour
-
-// installed is the I/O of the installation.
-func installed(env map[string]string) sio.IO {
-	home := sio.Home(env)
-	return sio.IO{Install: home + "/.se", Programs: programs.Real{},
-		Files: files.Real{Root: home, Rules: files.Rules{Install: home + "/.se", Home: home}, Clock: clock.Real{}}}
-}
 
 // lookForUpdates asks RUNME for a new version of SE until done, for the star on the band. A test or development hub
 // (SE_HUB_DIR) has no installation.
@@ -320,7 +324,8 @@ func lookForUpdates(env map[string]string, done <-chan struct{}) {
 	if env[hub.DirEnv] != "" {
 		return
 	}
-	x := installed(env)
+	x := world.Installation(env)
+	x.Programs = programs.Real{}
 	<-clock.Real{}.After(5 * time.Second) // the install that started this hub writes its record last
 	for {
 		_ = install.Look(x)

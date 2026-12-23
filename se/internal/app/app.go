@@ -471,6 +471,16 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	return out
 }
 
+// PromptText gives what SE adds to a prompt that the person typed in the chat (agent/part.Commands): the answer of a
+// /se-config command (Prompt), else the open looks (Suspects); false: nothing.
+func PromptText(open func() sio.IO, chat, prompt string) (string, bool) {
+	if text, ok := Prompt(open, chat, prompt); ok {
+		return text, true
+	}
+	text := Suspects(open())
+	return text, text != ""
+}
+
 // Suspects tells the agent the open looks with the person's prompt (chk-027): the person changed a text by hand, and asks
 // for something else. "" for none.
 func Suspects(x sio.IO) string {
