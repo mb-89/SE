@@ -60,11 +60,14 @@ func TestRedoneLeavesOut(t *testing.T) {
 		}
 		return c
 	}
+	begin := did("c1", "A1 fix a", "a.go", "", "1")
+	begin.Cut = true
 	for name, cs := range map[string][]Change{
-		"a commit on two branches": {did("c1", "A1 x", "a.go", "1", "2"), did("c2", "A2 y", "a.go", "2", "3"), did("c3", "A1 x", "a.go", "1", "2")},
-		"a bulk change":            {bulk("c1", "1", "2"), bulk("c2", "2", "1")},
-		"made and removed":         {did("c1", "A1 a", "a.go", "", "1"), did("c2", "A2 b", "a.go", "1", "")},
-		"the mode alone":           {did("c1", "A1 fix a", "a.go", "1", "1"), did("c2", "A2 fix b", "a.go", "1", "1")},
+		"the begin of a shallow clone": {begin, did("c2", "A2 fix b", "a.go", "1", "2")},
+		"a commit on two branches":     {did("c1", "A1 x", "a.go", "1", "2"), did("c2", "A2 y", "a.go", "2", "3"), did("c3", "A1 x", "a.go", "1", "2")},
+		"a bulk change":                {bulk("c1", "1", "2"), bulk("c2", "2", "1")},
+		"made and removed":             {did("c1", "A1 a", "a.go", "", "1"), did("c2", "A2 b", "a.go", "1", "")},
+		"the mode alone":               {did("c1", "A1 fix a", "a.go", "1", "1"), did("c2", "A2 fix b", "a.go", "1", "1")},
 	} {
 		if got := RedoneIn(newestFirst(cs...)); len(got) > 0 {
 			t.Errorf("%s: %+v", name, got)

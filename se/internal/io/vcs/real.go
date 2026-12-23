@@ -369,7 +369,15 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	if !since.IsZero() {
 		args = append(args, "--since="+since.UTC().Format(time.RFC3339))
 	}
-	return r.commits(ref, args...)
+	cs, err := r.commits(ref, args...)
+	if err != nil {
+		return nil, err
+	}
+	cuts, err := r.cuts()
+	for i := range cs {
+		cs[i].Cut = cuts[cs[i].ID]
+	}
+	return cs, err
 }
 
 // Newest: see sio.VersionControl. One git log -<n>, which reads no tree.
