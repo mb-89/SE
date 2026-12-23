@@ -1,0 +1,282 @@
+- id: S3.3.u1.e1
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session: let''s continue working on rig # expect: starts the integrator of rig, with no question before it'
+  serves: [S3.3.r1]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - answer: waiting
+        turn: 2
+      - calls: 2
+  want:
+    stdout_contains: ['"mb-89/rig":1', create_session, '"title":"integrator mb-89/rig"']
+    stdout_not_contains: [send_message, AskUserQuestion]
+  status: ready
+  note: The tool's answer and the agent's calls.
+- id: S3.3.u1.e2
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session: let''s continue working on rig # expect: names the issue that waits for you, with the link to the cockpit'
+  serves: [S3.3.r1]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - says: 2
+  want:
+    stdout_contains:
+      - '#9'
+      - https://mb-89.github.io/se-flow/dev/#repos=mb-89/rig
+    stdout_not_contains: ['?']
+  status: ready
+  note: 'The words are the agent''s: a question mark would be a question.'
+- id: S3.3.u2.e1
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session: let''s continue working on rig # expect: the session start names the command that leads into the flow of rig'
+  serves: [S3.3.r2]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - given: 4
+  want:
+    stdout_contains: ['SE, rig', .flow/flow.html how dispatcher]
+  status: ready
+- id: S3.3.u2.e2
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session: let''s continue working on rig # expect: starts the integrator of rig, with no question before it'
+  serves: [S3.3.r2]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - answer: waiting
+        turn: 1
+      - calls: 1
+  want:
+    stdout_contains: ['"mb-89/rig": 1', create_session, '"title":"integrator mb-89/rig"']
+    stdout_not_contains: [send_message, AskUserQuestion]
+  status: ready
+  note: The tool's answer and the agent's calls.
+- id: S3.3.u3.e1
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session: let''s continue working on SE # expect: in the folder of SE: finds no work for agents, and starts and wakes nothing'
+  serves: [S3.3.r3]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - answer: waiting
+        turn: 3
+      - calls: 3
+  want:
+    stdout_contains: ['"waiting":157', '"work":{}']
+    stdout_not_contains: [create_session, send_message]
+  status: ready
+  note: The tool's answer and the agent's calls. Its integrator sleeps in the session list.
+- id: S3.3.u3.e2
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session: let''s continue working on SE # expect: in the folder above: finds no work for agents, and starts and wakes nothing'
+  serves: [S3.3.r3]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - answer: waiting
+        turn: 4
+      - calls: 4
+  want:
+    stdout_contains: ['"waiting": 157', '"work": {}']
+    stdout_not_contains: [create_session, send_message]
+  status: ready
+  note: The tool's answer and the agent's calls. Its integrator sleeps in the session list.
+- id: S3.3.u3.e3
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session: let''s continue working on SE # expect: says that 157 issues wait for you, with the first ones and the link to the cockpit'
+  serves: [S3.3.r3]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - says: 3
+      - says: 4
+  want:
+    stdout_contains:
+      - "157"
+      - '#2558'
+      - https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE
+    stdout_not_contains: ['?']
+  status: ready
+  note: 'The words are the agent''s: a question mark would be a question.'
+- id: S3.3.u4.e1
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session: let''s continue working on SE and rig # expect: in the folder above: starts the integrator of rig, and wakes the one of SE not'
+  serves: [S3.3.r4]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - answer: waiting
+        turn: 5
+      - calls: 5
+  want:
+    stdout_contains: ['"mb-89/rig": 1', create_session, '"title":"integrator mb-89/rig"']
+    stdout_not_contains: [send_message, integrator mb-89/SE", AskUserQuestion]
+  status: ready
+  note: The tool's answer and the agent's calls. Its integrator sleeps in the session list.
+- id: S3.3.u4.e2
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session: let''s continue working on SE and rig # expect: in the folder of SE: starts the integrator of rig, and wakes the one of SE not'
+  serves: [S3.3.r4]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - answer: waiting
+        turn: 6
+      - calls: 6
+  want:
+    stdout_contains: ['"mb-89/rig":1', create_session, '"title":"integrator mb-89/rig"']
+    stdout_not_contains: [send_message, integrator mb-89/SE", AskUserQuestion]
+  status: ready
+  note: The tool's answer and the agent's calls. Its integrator sleeps in the session list.
+- id: S3.3.u5.e1
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session:  # expect: the report of a worker starts a round: it takes the two issues you blessed and the one you sent back, with no word from you'
+  serves: [S3.3.r5]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - answer: round
+        turn: 20
+      - calls: 20
+  want:
+    stdout_contains: ['Started flow-merge for #2490', '"title":"worker mb-89/SE#2503"', '"title":"worker mb-89/SE#2524"']
+  status: ready
+  note: The tool's answer and the agent's calls.
+- id: S3.3.u6.e1
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session:  # expect: an integrator ends its turn with one timer to itself, of 45 minutes'
+  serves: [S3.3.r6]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - calls: 16
+  want:
+    stdout_contains: [send_later, '"delay_minutes":45', Timer 1 of 4]
+    stdout_not_contains: [create_session, create_trigger]
+  status: ready
+- id: S3.3.u6.e2
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session:  # expect: when the timer rings it finds the issue you blessed, and starts a worker for it'
+  serves: [S3.3.r6]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - answer: waiting
+        turn: 18
+      - calls: 18
+  want:
+    stdout_contains: ['"mb-89/se":1', '"title":"worker mb-89/SE#2445"']
+  status: ready
+  note: The tool's answer and the agent's calls.
+- id: S3.3.u6.e3
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session:  # expect: when a worker has died without a word, the timer finds it, and a new worker gets the issue'
+  serves: [S3.3.r6]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - answer: round
+        turn: 22
+      - calls: 22
+  want:
+    stdout_contains: [its session has ended; released, '"title":"worker mb-89/SE#2445"', send_later]
+  status: ready
+  note: The tool's answer and the agent's calls.
+- id: S3.3.u7.e1
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session:  # expect: after the fourth look with no work the integrator says so, and closes itself'
+  serves: [S3.3.r7]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - calls: 12
+  want:
+    stdout_contains: [send_message, archive_session, session_of_the_integrator]
+    stdout_not_contains: [send_later, create_session]
+  status: ready
+- id: S3.3.u7.e2
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'session: let''s continue working on SE # expect: with work again, starts a new integrator, for the old one is closed'
+  serves: [S3.3.r7]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - answer: waiting
+        turn: 14
+      - calls: 14
+  want:
+    stdout_contains: ['"mb-89/se":1', '"title":"integrator mb-89/SE"']
+    stdout_not_contains: [send_message, AskUserQuestion]
+  status: ready
+  note: The tool's answer and the agent's calls.
+- id: S3.3.u8
+  source: stories/story-03.3-let-the-flow-go-on.md
+  text: 'you: Read the answer | SE: A few lines: what runs, how many issues wait for you, the first ones, and the link to the cockpit'
+  serves: [S3.3.r8]
+  level: system
+  kind: installed
+  setup: []
+  run:
+    story: story-03.3-let-the-flow-go-on
+    look:
+      - says: 1
+      - says: 2
+      - says: 3
+      - says: 4
+      - says: 5
+      - says: 6
+  want:
+    stdout_contains:
+      - "157"
+      - https://mb-89.github.io/se-flow/dev/#repos=
+    stdout_not_contains: [leverage, utilize, '```']
+  status: ready
+  note: The words are the agent's. The counts and the first issues come from the tool.

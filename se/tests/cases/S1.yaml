@@ -1,0 +1,343 @@
+- id: S1.r2
+  source: S1.r1
+  text: 'you: Copy the line for your system from SE''s README on GitHub | SE: -'
+  serves: [S1.r1, S1.r2, UC1.main, UC1.v1, C21.u1, F1.v, IF1.v, IF2.v, Q12.v]
+  claims:
+    - 'S1.r1: the line for Linux runs RUNME setup install after its git clone (C21.u1); the case runs what the line runs'
+    - 'S1.r2: with only Git, every missing component is installed (setup list names se and git; CR-13 #828, #829: Git is the one package)'
+    - 'S1.r2: SE registers for the harness it finds (claude) and not for one that is missing (copilot)'
+    - 'S1.r2: a session with the SE agent starts (the harness program is called with --agent se, C21.u1)'
+    - 'F1.v: with only Git, every missing dependency is installed and a session with the agent starts (Linux, fake OS door)'
+    - 'IF1.v: SE registers in Claude Code and starts its session'
+    - 'IF2.v: a Linux machine with only its package manager and Git: every other dependency is installed from there'
+    - 'Q12.v: SE installs on Linux (the OS door plays Ubuntu)'
+  level: system
+  reqs: [F1, IF1, IF2]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - cmd: RUNME setup list
+  want:
+    exit: 0
+    stdout_contains: ['se ', git, claude]
+    stdout_not_contains: [copilot]
+    files:
+      .fake/claude.log: --agent se
+  status: ready
+  note: 'The clone of the README line is git''s work; the case starts at RUNME setup install (CR-13 #2). The OS door''s fake plays Linux with only git; the harness found is the fake claude. The output wants read the list after the install; the call of claude is the session start (CR-13 #1). What shows first is S2.r1; with no status bar, S2.r1b.'
+  wave: 1
+- id: S1.r2b
+  source: S1.r2
+  text: 'you: Run it, with only Git installed | SE: Clones itself, installs what is missing, and starts a session with your agent, Claude or Copilot. The status bar shows that SE is there, says what comes next, and has a link to the help'
+  serves: [S1.r2, UC1.v1, IF1.v]
+  claims:
+    - 'S1.r2: Copilot as the person''s agent: SE registers for copilot only and starts its session'
+    - 'IF1.v: SE registers in Copilot and starts its session (Copilot itself is paused, CR-11 K7)'
+  level: system
+  reqs: [F1, IF1]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os: linux
+    - fake: copilot
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - cmd: RUNME setup list
+  want:
+    exit: 0
+    stdout_contains: ['se ', copilot]
+    stdout_not_contains: [claude]
+    files:
+      .fake/copilot.log: --agent se
+  status: ready
+  wave: 1
+- id: S1.r3
+  source: S1.r3
+  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  serves: [S1.r3, UC1.v1, C21.u2, F3.v]
+  claims:
+    - 'S1.r3: the same line again skips what is installed, with no line for an installed component (F3)'
+    - 'F3.v: a second run prints no install lines'
+    - 'C21.u2: the install line again then starts the session (a second --agent se call)'
+  level: system
+  reqs: [F3]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - cmd: RUNME setup install
+        stdin: |
+          n
+  want:
+    exit: 0
+    stdout_not_contains: [git]
+    count:
+      .fake/claude.log:
+        --agent se: 2
+  status: ready
+  note: 'Row wording after CR-11 K5 is CR-13 #3: the same line lists the upgrades, SE among them, and applies them once the person confirms. Here nothing newer exists, so nothing is asked.'
+  wave: 1
+- id: S1.r3b
+  source: S1.r3
+  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  serves: [S1.r3, UC1.v1, C21.u2, C22.u2, F3.v]
+  claims:
+    - 'S1.r3: the same line again lists the upgrade of SE and asks before it applies it'
+    - 'F3.v: an upgrade waits for confirmation'
+  level: system
+  reqs: [F3]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+    - releases:
+        se: [7.1.0, 7.4.0]
+  run:
+    steps:
+      - cmd: RUNME setup install --version 7.1.0
+      - cmd: RUNME setup install
+        stdin: |
+          n
+  want:
+    exit: 0
+    stdout_contains: [7.1.0 -> 7.4.0, 'Go on? [y/N]']
+  status: ready
+  note: 'The fake source offers SE 7.1.0 and 7.4.0 (C22 fake, CR-13 #5). The person answers no.'
+  wave: 1
+- id: S1.r3f
+  source: S1.r3
+  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  serves: [S1.r3, UC1.v1, C21.u2, C22.u2, F3.v]
+  claims:
+    - 'S1.r3: on no, the upgrade is not applied: SE stays at 7.1.0'
+    - 'F3.v: an upgrade waits for confirmation: without it nothing moves'
+  level: system
+  reqs: [F3]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+    - releases:
+        se: [7.1.0, 7.4.0]
+  run:
+    steps:
+      - cmd: RUNME setup install --version 7.1.0
+      - cmd: RUNME setup install
+        stdin: |
+          n
+      - cmd: RUNME setup list
+  want:
+    exit: 0
+    stdout_contains: [se 7.1.0]
+    stdout_not_contains: [se 7.4.0]
+  status: ready
+  note: 'The question and its text are S1.r3b; here the list after the no (lookback-1 #6, lookback-2 B11). A pending upgrade shows as "upgrades: se 7.1.0 -> 7.4.0" (C21.u3), which holds "7.4.0" but not "se 7.4.0".'
+  wave: 1
+- id: S1.r3g
+  source: S1.r3
+  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  serves: [S1.r3, C21.u11, C22.u2, F3.v]
+  claims:
+    - 'S1.r3: on no, the fallback is not applied: SE stays at 7.4.0'
+    - 'F3.v: a downgrade waits for confirmation: without it nothing moves'
+  level: system
+  reqs: [F3]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+    - releases:
+        se: [7.1.0, 7.4.0]
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - cmd: RUNME setup install --version 7.1.0
+        stdin: |
+          n
+      - cmd: RUNME setup list
+  want:
+    exit: 0
+    stdout_contains: [se 7.4.0]
+    stdout_not_contains: [se 7.1.0]
+  status: ready
+  note: 'The warning and the question are S1.r3e; here the list after the no (lookback-1 #6, lookback-2 B11).'
+  wave: 1
+- id: S1.r3c
+  source: S1.r3
+  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  serves: [S1.r3, UC1.v1, C21.u2, C22.u2, F3.v]
+  claims:
+    - 'S1.r3: on yes, SE is updated to the latest release'
+    - 'F3.v: SE updates itself to the latest version once confirmed'
+  level: system
+  reqs: [F3]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+    - releases:
+        se: [7.1.0, 7.4.0]
+  run:
+    steps:
+      - cmd: RUNME setup install --version 7.1.0
+      - cmd: RUNME setup install
+        stdin: |
+          y
+      - cmd: RUNME setup list
+  want:
+    exit: 0
+    stdout_contains: [se 7.4.0]
+  status: ready
+  wave: 1
+- id: S1.r3d
+  source: S1.r3
+  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  serves: [S1.r3, UC1.v1, C21.u11, C22.u2, F3.v]
+  claims:
+    - 'S1.r3: name a version: SE moves to the version named'
+    - 'F3.v: SE moves to the version the person names'
+  level: system
+  reqs: [F3]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+    - releases:
+        se: [7.1.0, 7.4.0]
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - cmd: RUNME setup install --version 7.1.0
+        stdin: |
+          y
+      - cmd: RUNME setup list
+  want:
+    exit: 0
+    stdout_contains: [se 7.1.0]
+  status: ready
+  wave: 1
+- id: S1.r3e
+  source: S1.r3
+  text: 'you: Later: run the same line again, or name a version | SE: Skips what is installed, updates SE silently or moves it to the version you named, and starts the session'
+  serves: [S1.r3, C21.u11, C22.u2, F3.v]
+  claims:
+    - 'S1.r3: before it moves to an older version, SE warns that this is a fallback and asks (F3)'
+    - 'F3.v: a downgrade warns first that it is a fallback'
+  level: system
+  reqs: [F3]
+  needs: [E1, E10]
+  kind: cli
+  setup:
+    - os: linux
+    - fake: claude
+    - releases:
+        se: [7.1.0, 7.4.0]
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - cmd: RUNME setup install --version 7.1.0
+        stdin: |
+          n
+  want:
+    exit: 0
+    stdout_contains: [7.1.0 is older than 7.4.0, fallback, 'Go on? [y/N]']
+  status: ready
+  wave: 1
+- id: S1.r4
+  source: S1.r4
+  text: 'you: Start SE on an operating system its release was not tested on | SE: Tests itself there in the background and reports the result, without stopping you'
+  serves: [S1.r4, UC1.v1, E2.b19, C25.u4, F40.v]
+  claims:
+    - 'S1.r4: on an operating system the installed release was not tested on, SE runs its OS tests in the background and reports the result as a finding (chk-044)'
+    - 'S1.r4: without stopping you: the session start answers with the state, exit 0'
+    - 'F40.v: on an operating system the release was not tested on, the OS tests run in the background and the result is a finding; work goes on'
+  level: system
+  reqs: [F40]
+  needs: [E2, E7, E10]
+  kind: hook
+  setup:
+    - se_project: {}
+    - os: windows
+  run:
+    hook: SessionStart
+    event:
+      session_id: c1
+      hook_event_name: SessionStart
+      source: startup
+  want:
+    exit: 0
+    files:
+      '{hub}/findings/checks': chk-044
+    stdout_not_contains: [a systematic engineering agent]
+  status: ready
+  note: 'The OS door''s fake plays Windows; the installed release of the fakes lists linux only (C01.u4). With the fake, the background suite ends before the session start returns (C44 fake, CR-13 #6). Info or warning is not checked: the row asks only that the result is reported.'
+  wave: 1
+- id: S1.r4b
+  source: S1.r4
+  text: 'you: Start SE on an operating system its release was not tested on | SE: Tests itself there in the background and reports the result, without stopping you'
+  serves: [S1.r4, UC1.v1, E2.b19, C25.u4, F40.v]
+  claims:
+    - 'S1.r4: the result of the OS tests is reported: a pass is the finding chk-044 at the info level (F40, E7.b2)'
+  level: system
+  reqs: [F40]
+  needs: [E2, E7, E10]
+  kind: hook
+  setup:
+    - se_project: {}
+    - os: windows
+  run:
+    steps:
+      - hook: SessionStart
+        event:
+          session_id: c1
+          hook_event_name: SessionStart
+          source: startup
+      - cmd: se findings --open
+  want:
+    exit: 0
+    stdout_contains: [chk-044, info]
+  status: ready
+  note: 'se findings --open waits for the background checks and names the rule and the severity of each open finding (C05.u2). The order of the fields on the line is not fixed (lookback-2 B10), so the level is read as a word of the answer; the fixture has no other finding. lookback-1 #10.'
+  wave: 1
+- id: S1.r4c
+  source: S1.r4
+  text: 'you: Start SE on an operating system its release was not tested on | SE: Tests itself there in the background and reports the result, without stopping you'
+  serves: [S1.r4, UC1.v1, E2.b19, C25.u4, F40.v]
+  claims:
+    - 'S1.r4: on an operating system the release was tested on (linux), the OS tests do not run: no chk-044'
+  level: system
+  reqs: [F40]
+  needs: [E2, E7, E10]
+  kind: hook
+  setup:
+    - se_project: {}
+    - os: linux
+  run:
+    hook: SessionStart
+    event:
+      session_id: c1
+      hook_event_name: SessionStart
+      source: startup
+  want:
+    exit: 0
+    files_not_contains:
+      '{hub}/findings/checks': chk-044
+    stdout_not_contains: [a systematic engineering agent]
+  status: ready
+  note: 'The installed release of the fakes lists linux (C01.u4). lookback-1 #10.'
+  wave: 1

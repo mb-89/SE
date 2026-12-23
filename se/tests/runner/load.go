@@ -1,10 +1,13 @@
 package runner
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // Reader reads the case tables; files.Real fits it (AT1.1 A6).
@@ -13,7 +16,23 @@ type Reader interface {
 	Read(path string) ([]byte, error)
 }
 
-// Load reads the cases of the tables (*.json) in dir that the mode runs, sorted by id: status ready or judged.
+// Decode reads a YAML file of the tests into v by v's JSON names: a run and its event stay JSON for the program under
+// test.
+func Decode(b []byte, v any) error {
+	var doc any
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		return err
+	}
+	var j bytes.Buffer
+	e := json.NewEncoder(&j)
+	e.SetEscapeHTML(false)
+	if err := e.Encode(doc); err != nil {
+		return err
+	}
+	return json.Unmarshal(j.Bytes(), v)
+}
+
+// Load reads the cases of the tables (*.yaml) in dir that the mode runs, sorted by id: status ready or judged.
 // Any other status is an error (R2: no case needs a person), as is a table that does not read.
 func Load(r Reader, dir string, m Mode) ([]Case, []error) {
 	names, err := r.List(dir)
@@ -23,7 +42,7 @@ func Load(r Reader, dir string, m Mode) ([]Case, []error) {
 	var all []Case
 	var errs []error
 	for _, n := range names {
-		if !strings.HasSuffix(n, ".json") || (len(m.Cases) > 0 && !m.Cases[strings.TrimSuffix(n, ".json")]) {
+		if !strings.HasSuffix(n, ".yaml") || (len(m.Cases) > 0 && !m.Cases[strings.TrimSuffix(n, ".yaml")]) {
 			continue
 		}
 		b, err := r.Read(dir + "/" + n)
@@ -32,7 +51,7 @@ func Load(r Reader, dir string, m Mode) ([]Case, []error) {
 			continue
 		}
 		var cs []Case
-		if err := json.Unmarshal(b, &cs); err != nil {
+		if err := Decode(b, &cs); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", n, err))
 			continue
 		}

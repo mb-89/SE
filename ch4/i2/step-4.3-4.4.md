@@ -30,7 +30,7 @@ Rows 1 (hub) and 5 (installation) and the call listener are fixed blocks: one op
 
 ## 4.4 Morphological box
 
-The box: `box/box.png` (source `box/box.py`, `box/box.json`). Its rows are the modules of 4.1 (agent runtime, cockpit,
+The box: `box/box.png` (source `box/box.py`, `box/box.yaml`). Its rows are the modules of 4.1 (agent runtime, cockpit,
 quality gate, merge queue, small tools on the bus; `v2/clustering-study.md`). The 47 sub-problems are their facets,
 numbered by the subject group that searched them. 170 alternatives, 5 candidate lines. One pair of cells is excluded. Six cells carry a
 condition that a line picking them must meet (box.png, below the box). `box.py` runs the fit check: no line holds

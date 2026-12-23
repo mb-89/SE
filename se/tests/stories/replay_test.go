@@ -16,13 +16,14 @@ import (
 	"time"
 
 	"se/internal/msg"
+	"se/tests/runner"
 )
 
 // The replay of the learning path (stories/replay.md): an agent plays the person and has only what that person knows; the
 // session with SE is the real agent; another agent judges the screens and the projects against the story. Every run
 // costs model calls, so it belongs to the release tier.
 
-// leg is one story of the path (path.json): Has is what the person has in hand, Prepare what others made before.
+// leg is one story of the path (path.yaml): Has is what the person has in hand, Prepare what others made before.
 // Rules decide the rows that need no judge.
 type leg struct {
 	Story, Prepare, Has string
@@ -97,18 +98,31 @@ func TestReplayTheLearningPath(t *testing.T) {
 	r.keep("table.md", out)
 }
 
-// path gives the stories in the order of path.json.
+// path gives the stories in the order of path.yaml.
 func path(t *testing.T) []leg {
 	t.Helper()
 	var legs []leg
-	b, err := os.ReadFile("path.json")
+	b, err := os.ReadFile("path.yaml")
 	if err == nil {
-		err = json.Unmarshal(b, &legs)
+		err = runner.Decode(b, &legs)
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
 	return legs
+}
+
+// PS2.14: the path reads, and each of its stories is a story of the repository.
+func TestPathNamesStories(t *testing.T) {
+	legs := path(t)
+	if len(legs) == 0 {
+		t.Fatal("the path is empty")
+	}
+	for _, l := range legs {
+		if _, err := os.Stat("../../../stories/" + l.Story + ".md"); err != nil || l.Has == "" {
+			t.Errorf("%q: %v; want a story of stories/, with what the person has in hand", l.Story, err)
+		}
+	}
 }
 
 // keep writes what a person reads after the run.

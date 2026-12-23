@@ -1,4 +1,4 @@
-// Command write writes the table of the contract test cases (AT1.4), se/tests/contracts/cases.json, from
+// Command write writes the table of the contract test cases (AT1.4), se/tests/contracts/cases.yaml, from
 // ch6/i2/contracts. Run it in se/: go run ./tests/contracts/write. It keeps each written case whose text is the
 // same, puts a changed case back to pending, and removes the cases that are gone (AT1.2's rules).
 package main

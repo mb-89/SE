@@ -1,0 +1,38 @@
+- id: C18.e2
+  source: C18 error 2
+  text: An error or critical finding open -> refused (F26)
+  serves: [C18.e2, F26.v]
+  claims:
+    - 'C18.e2: an open critical finding refuses the push, wherever it sits (here on a file the push does not change)'
+    - 'C18.e2: main does not move'
+  level: contract
+  reqs: [F26]
+  needs: [E8, E6, E4]
+  kind: cli
+  wave: 1
+  setup:
+    - se_project: {}
+    - sh: git checkout -q -b work
+    - file:
+        path: notes/a.md
+        text: |
+          A note.
+    - commit: 'work: add a note'
+  run:
+    steps:
+      - cmd: se check --all
+      - call: E6.report_finding
+        args:
+          rule: chk-043
+          path: README.md
+          line: 1
+          severity: critical
+          cause: the shell door is not in force
+          remedy: RUNME setup repair
+      - cmd: se push
+  want:
+    exit: 2
+    stderr_contains: [refused, chk-043]
+    remedy: RUNME setup repair
+    unchanged: [.se, '{hub}/findings/checks']
+  status: ready
