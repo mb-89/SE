@@ -34,7 +34,7 @@ func samples() map[string]Message {
 			Fields: map[string]any{"id": "F12", "tags": []any{"a"}}, Body: "text"},
 		"state":    &State{At: at, Source: src, Kind: "status", Values: map[string]any{"green": 3.0}},
 		"settings": &Settings{At: at, Key: "k", Value: "v", Source: "project", By: "person", Why: "w", Was: 1.0, Session: "s1"},
-		"step": &Step{At: at, Source: src, ID: "6.3", Kind: "gate", State: "open", Guidance: []string{"g"}, Tools: []string{"t"}, Inputs: []string{"6.2"}, Owns: []string{"docs/"}, DefHash: "8a7e61c0f5d2", Repeatable: true, RenamedFrom: []string{"6.2b"},
+		"step": &Step{At: at, Source: src, ID: "6.3", Kind: "gate", Name: "Contracts", State: "open", Guidance: []string{"g"}, Tools: []string{"t"}, Inputs: []string{"6.2"}, Owns: []string{"docs/"}, DefHash: "8a7e61c0f5d2", Repeatable: true, RenamedFrom: []string{"6.2b"},
 			Parameters: map[string]any{"p": true}, Templates: map[string]string{"feature": "1"}, OpenPoints: []OpenPoint{},
 			Changes: []string{"CR-1"}, Fixes: []string{"fix"}, Model: map[string][]string{"why": {"w"}}, Texts: map[string]string{"g": "text"}, Holds: []Hold{{In: "docs/a.md"}}},
 		"trace": &Trace{At: at, Source: src, Links: map[string][]string{"F1": {"Q1"}}, Orphans: []string{"F2"},

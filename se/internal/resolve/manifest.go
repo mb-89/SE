@@ -175,6 +175,8 @@ type Input struct {
 	Positional bool     `yaml:"positional,omitempty" json:"positional,omitempty"`
 	Values     []string `yaml:"values,omitempty" json:"values,omitempty"`
 	Default    any      `yaml:"default,omitempty" json:"default,omitempty"`
+	// Path marks a text that names a file: a command takes it from the folder where it runs, as each other program does.
+	Path bool `yaml:"path,omitempty" json:"path,omitempty"`
 }
 
 // Parameter is one setting the element reads. Its schema is one CUE expression (ST1.8): the type, the allowed

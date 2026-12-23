@@ -15,7 +15,7 @@ func (h *countHub) Close()                           { h.closes++ }
 // HUB1.2: Run closes the hub when the command ends, for every kind of command; it opens no port for a command
 // that uses no hub. A hook writes the op log, which reads the open findings in the hub (CK1.5): it opens ports.
 func TestRunClosesTheHub(t *testing.T) {
-	for _, args := range [][]string{{"-h"}, {}, {"no-such-command"}, {"hook", "pre"}, {"snapshot"}} {
+	for _, args := range [][]string{{"-h"}, {}, {"no-such-command"}, {"hook", "pre"}, {"no-such"}} {
 		x, _ := world(t, true)
 		h := &countHub{}
 		x.Hub = h

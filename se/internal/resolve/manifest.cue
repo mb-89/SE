@@ -98,10 +98,12 @@ import (
 	help!:       #Text @remedy("give help a text")
 	required?:   bool
 	positional?: bool
+	path?:       bool // the text names a file: a command takes it from the folder where it runs
 	type!:    "text" | "bool" | "int" | "number" | "list" | "any" @remedy("give one of text, bool, int, number, list, any")
 	values?:  [...string]
 	default?: _                                                   @remedy("give a default of the declared type, and one of values where values are given")
 	if type == "text" {default?: string}
+	if path != _|_ if path {type: "text" @remedy("give an input that names a file the type text")}
 	if type == "bool" {default?: bool}
 	if type == "int" {default?: int}
 	if type == "number" {default?: number}
