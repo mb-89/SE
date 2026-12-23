@@ -7,7 +7,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The contract tests of CK5.1 as the instance checks: release/start refuses a newer ask; the reader of
@@ -32,7 +32,7 @@ func TestContractStartRefusesNewer(t *testing.T) {
 //
 // Contract: CT.checks.release/status.3
 func TestContractPhaseReadsTheDefault(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	v, err := h.Port().Read(StatusName)
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)

@@ -13,8 +13,8 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
 	"se/internal/testkit/filtertable"
+	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 )
 
@@ -40,7 +40,7 @@ func TestOneFilterLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	bus, err := hub.Open(hub.NewFake(c), c, "filters", fakehub.Contracts(t), hub.Options{})
+	bus, err := hubkit.Machine(t, c).Own(c, "filters", hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

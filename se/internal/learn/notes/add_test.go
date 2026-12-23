@@ -7,7 +7,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // A-1, the card: a note mid-step is recorded with its source (the session), and notes/open lists it without its
@@ -182,7 +182,7 @@ func (f *fakeStore) Keep(n *msg.Note) (Kept, error) {
 // A-8: the store is behind one interface: another store gets the note, notes/local is not called, and the log line
 // names the store.
 func TestStoreBehindOneInterface(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	f := &fakeStore{}
 	stop, err := NewWith(h.Port(), f, nil).Serve()
 	if err != nil {

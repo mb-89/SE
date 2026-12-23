@@ -12,7 +12,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 const (
@@ -238,9 +238,9 @@ func TestSameRepository(t *testing.T) {
 
 // B7 and B8: the reset sends one log/append within assume and takes the answer of example "an operation".
 func TestContractLogAppend(t *testing.T) {
-	h := fakehub.New(t, "vc")
+	h := hubkit.New(t, "vc")
 	appended, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "answer/a-log-line-appended.yaml")[0]})
-	h.Script(fakehub.Call{Name: "log/append", Ask: json.RawMessage(`{"session": "s-41", "kind": "operation"}`), Reply: appended})
+	h.Script(hubkit.Call{Name: "log/append", Ask: json.RawMessage(`{"session": "s-41", "kind": "operation"}`), Reply: appended})
 	w := newWorld(t, sandboxURL)
 	o := w.options()
 	o.Port, o.Session = h.Port(), "s-41"
@@ -272,8 +272,8 @@ func TestContractLogAppend(t *testing.T) {
 	}
 
 	t.Run("a refused log/append gives a warning", func(t *testing.T) {
-		h := fakehub.New(t, "vc")
-		h.Script(fakehub.Call{Name: "log/append", Reply: json.RawMessage(
+		h := hubkit.New(t, "vc")
+		h.Script(hubkit.Call{Name: "log/append", Reply: json.RawMessage(
 			`{"refused": {"cause": "the disk is full", "expectation": "the log takes the line", "remedy": "free space"}}`)})
 		w := newWorld(t, sandboxURL)
 		o := w.options()

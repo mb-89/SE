@@ -10,7 +10,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The instance of the background element in the wiring (checks.settings, checks.clock).
@@ -21,7 +21,7 @@ const sessionSetting = "settings/a-session-setting.yaml"
 
 // settings/effective, reads the default: no writer answers; the element reads the default, not provided: off, 5 min, and says it.
 func TestContractSettingsReadsTheDefault(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	v, err := h.Port().Read(SettingsName)
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)
@@ -35,7 +35,7 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 // settings/effective, reads example "a session setting" (MSG1 Expects): a session value of another key leaves the
 // mode at its defaults.
 func TestContractSettingsReadsTheExample(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Given(SettingsName, sessionSetting)
 	v, err := h.Port().Read(SettingsName)
 	if err != nil {
@@ -73,7 +73,7 @@ func TestBackgroundStartOnTheHub(t *testing.T) {
 	tried := make(chan []string, 4)
 	x.Programs = signal{failing{p}, tried}
 	reported := make(chan []api.Finding, 4)
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.GivenMessages(SettingsName, settingsOf(BackgroundKey, "on", "project").Messages...)
 	stop, err := NewBackground(x).Start(h.Port(), func(fs []api.Finding) { reported <- fs })
 	if err != nil {
@@ -103,7 +103,7 @@ const minuteExample = "state/09-12.yaml"
 // clock/minute, reads the default: no writer answers; the element reads the default, not provided, and a look on it
 // does not fail.
 func TestContractMinuteReadsTheDefault(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	v, err := h.Port().Read(MinuteName)
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)
@@ -118,7 +118,7 @@ func TestContractMinuteReadsTheDefault(t *testing.T) {
 // clock/minute, reads example "09:12" (MSG1 Expects): the element takes each write as a turn of the minute and relies
 // on no field of it.
 func TestContractMinuteReadsTheExample(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	x, _, _, _ := goWorld(t)
 	looked := make(chan struct{}, 4)
 	stop, err := h.Port().Watch(MinuteName, func(sio.Value) { looked <- struct{}{} })
