@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -389,6 +390,25 @@ func TestTheHubWaitsForAModuleAsTheContractSays(t *testing.T) {
 			t.Errorf("the hub waits %s for the module; want %s", waits[subject], want)
 		}
 		delete(declared, "echo/ask")
+	}
+}
+
+// se services lists also the requests that a module program answers, with its asks and refusals.
+func TestTheServicesHoldAModuleProgram(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	r.start()
+	conn := r.client("ws-a", "")
+	answered(t, conn, "ws-a", "echo/ask", `"hi"`)
+	ask(t, conn, "ws-a", "echo/ask", `"crash"`)
+	i := slices.IndexFunc(r.sup.Services("ws-a"), func(s Served) bool { return s.Name == "echo/ask" })
+	if i < 0 {
+		t.Fatalf("echo/ask is not in %+v", r.sup.Services("ws-a"))
+	}
+	if s := r.sup.Services("ws-a")[i]; s.Module != "echo" || s.Asks != 2 || s.Refused != 1 {
+		t.Errorf("%+v; want echo with 2 asks and 1 refused", s)
+	}
+	if ss := r.sup.Services("ws-other"); len(ss) != 0 {
+		t.Errorf("a workspace that nobody opened: %+v", ss)
 	}
 }
 

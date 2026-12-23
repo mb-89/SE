@@ -187,7 +187,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if why := d.Env[WhyEnv]; why != "" {
 		again(why, known)
 	}
-	ph.starts.each(servicesPart(d.Version))
+	ph.starts.each(servicesPart(d.Version, sup))
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
 	if _, err := (natsConn{nc: nc}).SubscribeEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other

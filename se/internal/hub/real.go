@@ -467,9 +467,15 @@ type jsStream struct {
 func (s jsStream) Append(subject, data string) (uint64, error) {
 	c, cancel := ctx()
 	defer cancel()
+	if s.js.Conn().IsClosed() {
+		return 0, ErrClosed
+	}
 	ack, err := s.js.Publish(c, subject, []byte(data))
+	if errors.Is(err, nats.ErrConnectionClosed) {
+		return 0, errCut // the line may be in the log: it is not written again
+	}
 	if err != nil {
-		return 0, closed(err)
+		return 0, err
 	}
 	return ack.Sequence, nil
 }
