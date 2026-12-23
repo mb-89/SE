@@ -50,7 +50,7 @@ func TestRefusals(t *testing.T) {
 		cause, remedy string
 	}{
 		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git"},
-		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: " + releases.This()},
+		{[]string{"install", "--version", "6.0.0"}, "this folder holds SE " + releases.This() + ", not 6.0.0", "take that version in the clone of SE: git switch --detach v6.0.0, then RUNME setup install in a terminal; git switch - goes back"},
 		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup remove removes all of SE"},
 		{[]string{"remove", "git", "se"}, "RUNME setup remove takes one component at most", "RUNME setup remove"},
 		{[]string{"frobnicate"}, "unknown setup command: frobnicate", "RUNME setup install, upgrade, list, repair or remove"},

@@ -429,7 +429,8 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	target := offered[len(offered)-1]
 	if version != "" {
 		if !slices.Contains(offered, version) {
-			return cli.Refuse(errid.InstallReleaseUnknown, version+" is not a release of SE", "one of: "+strings.Join(offered, ", "))
+			return cli.Refuse(errid.InstallReleaseUnknown, "this folder holds SE "+strings.Join(offered, ", ")+", not "+version,
+				"take that version in the clone of SE: git switch --detach v"+version+", then RUNME setup install in a terminal; git switch - goes back")
 		}
 		target = version
 	}
