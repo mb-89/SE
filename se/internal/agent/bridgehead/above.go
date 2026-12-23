@@ -85,7 +85,7 @@ func (b Bridge) acts(ev sio.Event, env map[string]string) (tops []string, out si
 		dir, ps := b.above(c.Dir)
 		if c.Astray { // the guard cannot follow the cd: each project judges it
 			dir, ps = b.above(ev.Cwd)
-			tops = append(tops, below(dir, ps, nil)...)
+			tops = append(tops, below(dir, ps, func(string) bool { return true })...)
 			continue
 		}
 		known := last
@@ -96,7 +96,7 @@ func (b Bridge) acts(ev sio.Event, env map[string]string) (tops []string, out si
 		if act.Ask {
 			continue
 		}
-		tops = append(tops, below(dir, ps, act.Projects)...)
+		tops = append(tops, below(dir, ps, func(n string) bool { return slices.Contains(act.Projects, n) })...)
 		if in, _ := cli.Options(c.Words); in == "" && len(act.Projects) == 1 && len(ps) > 1 {
 			of[i] = act.Projects[0]
 			b.Above.Take(ev.Chat, path.Join(dir, act.Projects[0]))
@@ -119,10 +119,10 @@ func (b Bridge) above(dir string) (string, []sio.Checkout) {
 	return dir, b.Above.Below(dir)
 }
 
-// below gives the top folders of the projects of SE in ps, below dir, with one of the names; nil: with each name.
-func below(dir string, ps []sio.Checkout, names []string) (out []string) {
+// below gives the top folders of the projects of SE in ps, below dir, that is says yes to by the name.
+func below(dir string, ps []sio.Checkout, is func(name string) bool) (out []string) {
 	for _, c := range ps {
-		if c.SE && (names == nil || slices.Contains(names, c.Name)) {
+		if c.SE && is(c.Name) {
 			out = append(out, path.Join(dir, c.Name))
 		}
 	}
@@ -158,7 +158,7 @@ func (b Bridge) toolActs(ev sio.Event, words []string, project string) ([]string
 		return nil, ev
 	}
 	b.Above.Take(ev.Chat, path.Join(dir, act.Projects[0]))
-	return below(dir, ps, act.Projects), withInput(ev, "project", act.Projects[0])
+	return below(dir, ps, func(n string) bool { return slices.Contains(act.Projects, n) }), withInput(ev, "project", act.Projects[0])
 }
 
 // withInput gives the event with the value for the key of its tool's input.

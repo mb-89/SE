@@ -56,6 +56,13 @@ func TestAToolAboveProjects(t *testing.T) {
 		}
 	}
 	s.Project = nil // in a project, as before
+	s.Stands = "ant"
+	h.Script(hubkit.Call{Name: "notes/add", Reply: reply})
+	got, _ = serve(t, s, call(6, "se_note", map[string]any{"text": "x", "project": "ant"}), call(7, "se_note", map[string]any{"text": "x", "project": "bee"}))
+	if got[0].Result.IsError || !got[1].Result.IsError {
+		t.Errorf("a server in ant: for ant %q, for bee %q; want a refusal for bee alone", text(got[0]), text(got[1]))
+	}
+	h.Done()
 	got, _ = serve(t, s, `{"jsonrpc":"2.0","id":5,"method":"tools/list"}`)
 	for _, tl := range got[0].Result.Tools {
 		if _, has := tl.InputSchema["properties"].(map[string]any)["project"]; has {

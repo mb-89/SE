@@ -45,6 +45,9 @@ type Server struct {
 	// that the call names, "" for none. A project with no name: the call works where the server stands. nil: the session
 	// stands in a project.
 	Project func(name string, words []string) (Project, error)
+	// Stands is the folder name of the project in which the session stands: a call may name it too, since the hook names the
+	// project where the shell is above it. Another project is refused: its guard judged the call, and this server works here.
+	Stands string
 	// Version is SE's version, for serverInfo.
 	Version string
 }
@@ -68,9 +71,12 @@ func (s Server) above(t resolve.Tool, given map[string]any) (Server, map[string]
 	if !of(t) {
 		return s, given, "", nil
 	}
-	given = maps.Clone(given)
 	name, _ := given[projectKey].(string)
-	delete(given, projectKey) // in a project too: the hook may have named the project that the server stands in
+	if s.Project == nil && name != s.Stands {
+		return s, given, "", nil // Args refuses the word
+	}
+	given = maps.Clone(given)
+	delete(given, projectKey)
 	if s.Project == nil {
 		return s, given, "", nil
 	}

@@ -161,7 +161,7 @@ func TestTheGuardOfTheProjectJudgesSe(t *testing.T) {
 		last["s-1"] = c.last
 		v := allow()
 		if strings.Contains(c.line, "config set") {
-			v = &msg.Verdict{Guard: "settings", Cause: "only the person changes settings", Remedy: "type it"}
+			v = &msg.Verdict{Guard: "settings", Cause: "only the person changes settings", Expectation: "a person", Reason: "no", Remedy: "type it"}
 		}
 		for _, h := range hubs {
 			h.Script(hubkit.Call{Name: "guard/check", Reply: reply(v)})

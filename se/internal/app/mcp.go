@@ -1,6 +1,8 @@
 package app
 
 import (
+	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -61,6 +63,9 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 	}
 	s := mcp.Server{Tools: line.Tools, Here: here(x, "mcp"), Hub: x.Hub, Clock: x.Clock,
 		Session: x.Harness.Starter(x.Env), Version: releases.This()}
+	if v, ok := x.VCS.(interface{ Top() string }); ok && state.InRepo(x.VCS) {
+		s.Stands = path.Base(filepath.ToSlash(v.Top()))
+	}
 	if x.At != nil && x.Files != nil && !state.InRepo(x.VCS) {
 		open := map[string]mcp.Project{}
 		defer func() {
