@@ -585,6 +585,8 @@ const (
 	ReleaseNoStart known = "chk-088"
 	// ReleaseRunning: A release runs already.
 	ReleaseRunning known = "chk-087"
+	// ReportAnswer: A research report answers first and asks after it. A report is a document with template research in its front matter. The finding names a report whose first paragraph is a question, or one that asks more than three questions in its sections of questions.
+	ReportAnswer known = "chk-107"
 	// RequirementExample: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
 	RequirementExample known = "chk-001"
 	// ResolveCommandPlace: A module declares a command and does not say where it can be typed.
@@ -741,6 +743,8 @@ const (
 	TemplatesFrozenEdited known = "itm-010"
 	// TestAffected: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change.
 	TestAffected known = "chk-003"
+	// TestBudget: A test that counts the cost of an operation passes also when the operation runs over its budget. The note names the test, what it counted and the budget. A budget advises, and it stops no push and no release. The overhaul lists the open notes.
+	TestBudget known = "chk-106"
 	// TestFailed: Every test passes before the work is pushed. A test that failed before SE came counts too, once a change reaches it.
 	TestFailed known = "chk-034"
 	// TestFlaky: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
@@ -938,6 +942,8 @@ func Rules() []Entry {
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
+		{ID: TestBudget, Name: "test.budget", Level: "info", Expects: "each operation with a budget of cost stays within it"},
+		{ID: ReportAnswer, Name: "report.answer", Level: "warning", Expects: "a research report opens with its answer and asks at most three questions"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

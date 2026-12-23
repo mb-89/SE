@@ -1,6 +1,7 @@
 package cost
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -72,6 +73,27 @@ func TestAtMostHoldsTheBudget(t *testing.T) {
 	AtMost(t, "within", need, func() { work(1) })
 	if n <= Budget(need/4) {
 		t.Errorf("a budget of a quarter holds %d instructions: %d", Budget(need/4), n)
+	}
+}
+
+// told keeps what check says.
+type told struct{ lines []string }
+
+func (o *told) Helper()         {}
+func (o *told) Log(args ...any) { o.lines = append(o.lines, fmt.Sprint(args...)) }
+func (o *told) Logf(format string, args ...any) {
+	o.lines = append(o.lines, fmt.Sprintf(format, args...))
+}
+
+// A budget advises: a count over it is told in a line that se test reads, and one within it is not. check has no way to
+// fail the test.
+func TestOverTheBudgetIsTold(t *testing.T) {
+	limit := Budget(time.Millisecond)
+	var within, above told
+	check(&within, limit, time.Millisecond)
+	check(&above, limit+1, time.Millisecond)
+	if len(within.lines) != 1 || len(above.lines) != 2 || !strings.HasPrefix(above.lines[1], Over+group(limit+1)+" instructions, at most "+group(limit)) {
+		t.Errorf("within: %q; over: %q", within.lines, above.lines)
 	}
 }
 

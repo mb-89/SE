@@ -226,6 +226,11 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if len(langs) == 0 {
 		return o, keepResults(x, o.Results)
 	}
+	if slices.Contains(langs, "go") {
+		if n := readBaseline(x); n != nil {
+			o.Notes = append(o.Notes, *n)
+		}
+	}
 	before := runs(x.Files)
 	if s.fresh || s.reuse {
 		s.passed = passedIn(before)
