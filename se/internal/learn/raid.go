@@ -263,7 +263,7 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 	}
 	lines := strings.Split(string(b), "\n")
 	format := ""
-	if strings.TrimSpace(lines[0]) == "---" {
+	if strings.TrimSpace(strings.TrimPrefix(lines[0], keep.BOM)) == "---" {
 		for _, l := range lines[1:] {
 			if strings.TrimSpace(l) == "---" {
 				break
