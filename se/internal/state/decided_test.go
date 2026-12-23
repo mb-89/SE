@@ -65,7 +65,7 @@ func TestAStepWithThePersonNeedsTheirYes(t *testing.T) {
 	if a := CommitStep(x, "5.3"); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	_ = tree.Seed("se.yaml", []byte("project: {}\nprocess.with-person: 0\n"))
+	_ = tree.Seed("se.yaml", []byte("project: {}\ncomponents: {se: {config: {process: {process.with-person: 0}}}}\n"))
 	_ = tree.Seed("ch1/a/a.md", []byte("# Vision\n\nA rig that tests old brakes.\n"))
 	if a := CommitStep(x, "1.1"); a.Kind != cli.Done {
 		t.Errorf("with the setting at 0: %+v", a)
@@ -113,7 +113,7 @@ func TestAStepWithYouIsNamedInAProjectOfTheFlow(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	tree.Delete(fivesteps.Path)
 	_ = tree.Seed(".flow/flow.html", []byte("the flow tool"))
-	for yaml, want := range map[string]bool{"process:\n  size: full\n": true, "process:\n  size: full\n  with-person: 0\n": false, "project: {}\n": false} {
+	for yaml, want := range map[string]bool{"components: {se: {config: {process: {process.size: full}}}}\n": true, "components: {se: {config: {process: {process.size: full, process.with-person: 0}}}}\n": false, "project: {}\n": false} {
 		_ = tree.Seed("se.yaml", []byte("project: {}\n"+strings.TrimPrefix(yaml, "project: {}\n")))
 		st, err := ReadStatus(x)
 		if err != nil {

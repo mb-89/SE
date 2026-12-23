@@ -6,7 +6,7 @@ import (
 	"os"
 	"se/internal/errid"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"slices"
 	"strings"
 	"testing"
@@ -293,8 +293,8 @@ func TestItemCarriesTheManifest(t *testing.T) {
 
 // M6: each manifest names a module of the wiring and only requests of contracts.cue that list the command.
 func TestManifestsMatchContracts(t *testing.T) {
-	instances := fakehub.Contracts(t).Wiring.Instances()
-	cb, err := fakehub.ContractsJSON(t), error(nil)
+	instances := hubkit.Contracts(t).Wiring.Instances()
+	cb, err := hubkit.ContractsJSON(t), error(nil)
 	if err != nil {
 		t.Fatal(err)
 	}

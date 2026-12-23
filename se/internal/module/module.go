@@ -50,6 +50,7 @@ type Endpoints interface {
 	Publish(subject string, data []byte) error
 	// Closed is closed when the connection ends.
 	Closed() <-chan struct{}
+	Close()
 }
 
 // Sys is what Run needs of the machine: the variables, the lock, the dial and the process id.

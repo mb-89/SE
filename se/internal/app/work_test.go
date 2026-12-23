@@ -2,7 +2,7 @@ package app
 
 import (
 	"encoding/json"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"strings"
 	"testing"
 	"time"
@@ -12,7 +12,7 @@ import (
 	sio "se/internal/io"
 )
 
-// hubWorld gives an SE project with the remote origin on GitHub and an in-memory hub.
+// hubWorld gives an SE project with the remote origin on GitHub and a hub in this process.
 func hubWorld(t *testing.T) sio.IO {
 	t.Helper()
 	x, _ := world(t, true)
@@ -20,7 +20,7 @@ func hubWorld(t *testing.T) sio.IO {
 	if err := x.VCS.(remoter).AddRemote("origin", "git@github.com:acme/app.git"); err != nil {
 		t.Fatal(err)
 	}
-	b, err := hub.Open(hub.NewFake(x.Clock), x.Clock, "test", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	b, err := hubkit.Machine(t, x.Clock).Own(x.Clock, "test", hubkit.Contracts(t), hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

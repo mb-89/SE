@@ -392,7 +392,7 @@ func TestRealTheHubWithTheHandoverComesFirst(t *testing.T) {
 // workspace that has none there. That is no crash, so there is no finding of one.
 func TestRealAHandoverReachesTheHubThatStands(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	old := openOn(t, machine{m: NewFake(c), c: c}, "a", embedded(t))
+	old := openOn(t, machine{m: newLocal(t, c), c: c}, "a", embedded(t))
 	if err := portOf(t, old, "clock").Write(clock.Name, clock.Message(c.Now())); err != nil {
 		t.Fatal(err)
 	}

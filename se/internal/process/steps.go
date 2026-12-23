@@ -41,15 +41,16 @@ const WithKey = "process.with-person"
 // withPerson is the value of WithKey that no project set.
 const withPerson = 4
 
-// WithPerson gives the last chapter whose every step is done with the person, as se.yaml sets it. A session cannot change it.
+// WithPerson gives the last chapter whose every step is done with the person, as se.yaml sets it at the place of the module's
+// settings (sizeSet). A session cannot change it.
 func WithPerson(f sio.Files) int {
 	b, err := f.Read(settings.ProjectFile)
 	if err != nil {
 		return withPerson
 	}
 	es, _ := settings.ParseProject(b)
-	e, ok := es[WithKey]
-	if n, err := strconv.Atoi(fmt.Sprint(e.Value)); ok && err == nil {
+	e := es[WithKey]
+	if n, err := strconv.Atoi(fmt.Sprint(e.Value)); e.Module == ModuleName && err == nil && n >= 0 && n <= 7 {
 		return n
 	}
 	return withPerson

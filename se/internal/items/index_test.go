@@ -24,11 +24,11 @@ import (
 	"se/internal/msg/kit"
 	"se/internal/resolve"
 	"se/internal/testkit/cost"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"se/internal/vc"
 )
 
-// world is a project on the git fake, the real bus on the fake machine, with the vc element answering vc/read
+// world is a project on the git fake, the real bus on the local machine, with the vc element answering vc/read
 // and a log stand-in answering log/append. It records every ask.
 type world struct {
 	t     *testing.T
@@ -56,7 +56,7 @@ func newWorldWith(t *testing.T, owners files.Owners) *world {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	b, err := hub.Open(hub.NewFake(c), c, "test", fakehub.Contracts(t), hub.Options{Wait: 5 * time.Second})
+	b, err := hubkit.Machine(t, c).Own(c, "test", hubkit.Contracts(t), hub.Options{Wait: 5 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -458,10 +458,10 @@ func TestContractVcReadSendsWithinAssume(t *testing.T) {
 
 // T2: the answer of example "the remotes" does not fail the start.
 func TestContractVcReadTakesTheRemotes(t *testing.T) {
-	h := fakehub.New(t, "items")
+	h := hubkit.New(t, "items")
 	remotes, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "item/the-remotes.yaml")[0]})
-	h.Script(fakehub.Call{Name: "vc/read", Reply: remotes},
-		fakehub.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "changed", "ref": "HEAD"}}`),
+	h.Script(hubkit.Call{Name: "vc/read", Reply: remotes},
+		hubkit.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "changed", "ref": "HEAD"}}`),
 			Reply: vcAnswer(t, map[string]any{"changed": []any{}})})
 	x, s, err := Start(Options{Port: h.Port(), Tree: files.NewFake(files.Rules{}), Store: statedir.NewFake(), Root: "/r"})
 	if err != nil || x == nil {
@@ -483,15 +483,15 @@ func vcAnswer(t *testing.T, fields map[string]any) []byte {
 	return []byte(`{"answer": ` + string(it) + `}`)
 }
 
-// script is the vc/read answers of a project with one item, for the fake hub. It gives the working tree.
-func script(t *testing.T, h *fakehub.Hub) sio.Files {
+// script is the vc/read answers of a project with one item, for the test hub. It gives the working tree.
+func script(t *testing.T, h *hubkit.Hub) sio.Files {
 	t.Helper()
 	h.Script(
-		fakehub.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "head", "ref": "HEAD"}}`),
+		hubkit.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "head", "ref": "HEAD"}}`),
 			Reply: vcAnswer(t, map[string]any{"head": map[string]any{"id": "c1"}})},
-		fakehub.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "files", "ref": "c1"}}`),
+		hubkit.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "files", "ref": "c1"}}`),
 			Reply: vcAnswer(t, map[string]any{"files": []any{"a.md", "b.txt"}})},
-		fakehub.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "changed", "ref": "c1"}}`),
+		hubkit.Call{Name: "vc/read", Ask: json.RawMessage(`{"args": {"op": "changed", "ref": "c1"}}`),
 			Reply: vcAnswer(t, map[string]any{"changed": []any{}})},
 	)
 	tree := files.NewFake(files.Rules{})
@@ -503,10 +503,10 @@ func script(t *testing.T, h *fakehub.Hub) sio.Files {
 
 // T3 and T4: the start sends one log/append within assume and takes the answer of example "an operation".
 func TestContractLogAppend(t *testing.T) {
-	h := fakehub.New(t, "items")
+	h := hubkit.New(t, "items")
 	tree := script(t, h)
 	appended, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "answer/a-log-line-appended.yaml")[0]})
-	h.Script(fakehub.Call{Name: "log/append", Ask: json.RawMessage(`{"session": "s-41", "kind": "operation"}`), Reply: appended})
+	h.Script(hubkit.Call{Name: "log/append", Ask: json.RawMessage(`{"session": "s-41", "kind": "operation"}`), Reply: appended})
 	x, s, err := Start(Options{Port: h.Port(), Tree: tree, Store: statedir.NewFake(), Root: "/r", Session: "s-41"})
 	if err != nil || x.Len() != 1 || s.Warning != "" {
 		t.Fatalf("Start: %v, stats %+v; want 1 item and no warning", err, s)
@@ -532,9 +532,9 @@ func TestContractLogAppend(t *testing.T) {
 	}
 
 	t.Run("a refused log/append does not fail the start", func(t *testing.T) {
-		h := fakehub.New(t, "items")
+		h := hubkit.New(t, "items")
 		tree := script(t, h)
-		h.Script(fakehub.Call{Name: "log/append", Reply: json.RawMessage(
+		h.Script(hubkit.Call{Name: "log/append", Reply: json.RawMessage(
 			`{"refused": {"cause": "the disk is full", "expectation": "the log takes the line", "remedy": "free space"}}`)})
 		x, s, err := Start(Options{Port: h.Port(), Tree: tree, Store: statedir.NewFake(), Root: "/r"})
 		if err != nil || x.Len() != 1 || !strings.Contains(s.Warning, "the disk is full") {
