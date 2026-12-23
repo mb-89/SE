@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	stdio "io"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"strings"
@@ -26,6 +27,14 @@ var (
 	// ErrNotMerged: a push with a lease whose expected id is not in the local branch. The push would overwrite
 	// that commit on the remote (SP10), so it does not start: fetch, merge, retest (VC1.2).
 	ErrNotMerged = errors.New("the branch does not hold the remote's commit: fetch and merge first")
+)
+
+// The folders of the one-off scripts of a session (F54.e). ScratchDir is where a session writes and runs them, with their
+// output: each checkout has its own, and Git ignores it. ScriptsDir is where se push commits them. No check
+// and no test run reads that folder: a script stays as it ran.
+const (
+	ScratchDir = ".se/scratch/"
+	ScriptsDir = "docs/scripts/"
 )
 
 // Refused is the error of a module that will not do what was asked (an owned path, a program not on the list).
@@ -71,6 +80,8 @@ type Files interface {
 	// a path in it, and whether it is an SE project (its se.yaml marks it, C13). ok is false when no repository holds
 	// p. Paths are compared as real paths, as Rel does.
 	Holder(p string) (r Holder, ok bool)
+	// Folder says whether the absolute path p is a folder now, in this repository or not. It tells nothing of what is in it.
+	Folder(p string) bool
 }
 
 // Holder is a Git repository that holds a path outside this repository (Files.Holder).
@@ -106,6 +117,22 @@ type Commit struct {
 	Trailers Trailers
 	Files    []string
 }
+
+// Sent is a commit of a push with the lines that it adds. Its Files are not read.
+type Sent struct {
+	Commit
+	Adds []Added
+}
+
+// Added are lines that stand together in the file at the path, the first at Line.
+type Added struct {
+	Path string
+	Line int
+	Text string
+}
+
+// ErrTooMuch says that there is more to read than the caller wants to read.
+var ErrTooMuch = errors.New("more text than the limit")
 
 // VersionControl is the one version control port (C37, VC1, DEC28): no other code runs git. The machine-local
 // paths of C41 count as ignored, with or without a .gitignore: no answer names them and no commit takes them. Its
@@ -173,6 +200,13 @@ type VersionControl interface {
 	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
 	Unpushed(base, branch string) ([]string, error)
 
+	// Outgoing gives what a push of ref to the remote sends (WQ4.4): the addresses that git pushes to, and each commit of ref
+	// that no branch of the remote has here, newest first, with the lines that it adds. Of a merge these are the lines that
+	// no parent has. A name that is no remote is an address: what the remotes with that address have counts as there. A tag
+	// with a message comes first, as a commit of its own. More than most bytes of text give ErrTooMuch; most 0: no limit.
+	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
+	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
+
 	// Branch.
 
 	Branch() (string, error)
@@ -206,6 +240,9 @@ type VersionControl interface {
 	// branch already gives its tip. On a conflict nothing changes, and it answers the conflicting paths. It needs Git
 	// 2.38 or later (git merge-tree --write-tree).
 	MergeInto(branch, into, message string, trailers Trailers) (id string, conflicts []string, err error)
+	// SameContent says whether a merge of branch into base would change no file: base has the content of branch, whatever
+	// its commits, as after a merge by squash. A conflict gives false. It changes no branch, and needs Git 2.38 or later.
+	SameContent(base, branch string) (bool, error)
 	// FastForward moves a branch that is not checked out to id, when id descends from it; a missing branch starts at id.
 	FastForward(branch, id string) error
 
@@ -244,6 +281,11 @@ type VersionControl interface {
 	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
 	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
 	ShowRemote(url, tag, path string) ([]byte, error)
+	// Hooks gives the folder of hooks that the clone names (core.hooksPath), "" for none, and whether a hook
+	// pre-push stands where Git looks now.
+	Hooks() (folder string, there bool, err error)
+	// SetHooks names the folder of hooks for this clone, and lets Git run the hooks in it.
+	SetHooks(folder string) error
 	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
 	Tracked(path string) (bool, error)
 }
@@ -284,6 +326,13 @@ type Result struct {
 // Proc is a started module program of the hub (HUB1.4 S17).
 type Proc interface {
 	Kill()
+}
+
+// Procs is the port that starts the module programs of the hub (S17): os/exec in the door, goroutines in the fake.
+type Procs interface {
+	// Start runs program with the variables env. exited is called once, when the process ends, with its exit
+	// code and the last lines it wrote to its error stream.
+	Start(program string, args []string, env map[string]string, exited func(code int, text string)) (Proc, error)
 }
 
 // Process is this program as a process (C38, DEC-U63): its path and id, and the start of a program that outlives
@@ -487,7 +536,7 @@ type Releases interface {
 	SE() ([]string, error)
 	// Package gives the newest version of the package on offer: the version an SE release requires.
 	Package(name string) (string, error)
-	// Program gives a program of the release on offer: se (CR-13 #812) or se-hook (AB1.2).
+	// Program gives a program of the release on offer: se (CR-13 #812), se-hub (MOD2) or se-hook (AB1.2).
 	Program(name string) ([]byte, error)
 }
 
@@ -505,7 +554,9 @@ type IO struct {
 	Home, Install string
 	// Own are the absolute folders of SE beside Install: its state, its settings and the runtime folder of its hub.
 	Own []string
-	Env map[string]string // the process environment: the harness module reads it, the guard expands it
+	// Modules is the folder of the installed modules beside SE's own (resolve.ReadInstalled); nil where the caller hands none.
+	Modules fs.FS
+	Env     map[string]string // the process environment: the harness module reads it, the guard expands it
 	// Dir is the working folder of the call (absolute): the process's for a CLI call, the event's cwd for a hook.
 	// "" takes a relative path from the repository root.
 	Dir string
@@ -515,6 +566,10 @@ type IO struct {
 	// At gives the modules of the repository that holds the folder dir (the working folder of a hook event, C39),
 	// rooted at its top folder; nil keeps these.
 	At func(dir string) IO
+	// Folder gives the files port of any folder of the machine, and Repository its Git port: the places that a release goes to
+	// (CK5.6). The folder is the root; it need not be there yet. nil where the caller hands none.
+	Folder     func(dir string) Files
+	Repository func(dir string) VersionControl
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
 	Calls Calls
 	// Copy is the folder of the copy of SE that runs (absolute): the folder above the folder of the se program. Its
@@ -574,6 +629,43 @@ type Hub interface {
 	// Close ends the connection to the hub. The values this process writes are then no longer read.
 	Close()
 }
+
+// RecordNames name what a module keeps on the disk of the hub in one workspace, past a stopped hub (LOG1.4): a bucket of
+// entries by key, and a stream of lines on Subjects, whose oldest lines go past MaxBytes.
+type RecordNames struct {
+	Bucket   string   `json:"bucket,omitempty"`
+	Stream   string   `json:"stream,omitempty"`
+	Subjects []string `json:"subjects,omitempty"`
+	MaxBytes int64    `json:"maxBytes,omitempty"`
+}
+
+// Recorder is a Hub that keeps records for a module. The hub of a workspace that the daemon opened is one, in the daemon
+// and in the programs that run parts.
+type Recorder interface {
+	// Bucket opens the bucket of n, or makes it. instance is the module that asks.
+	Bucket(instance string, n RecordNames) (Bucket, error)
+	// Stream opens the stream of n, or makes it.
+	Stream(instance string, n RecordNames) (Stream, error)
+}
+
+// Bucket holds entries by key. A write gives the number of the entry.
+type Bucket interface {
+	Get(key string) (data []byte, revision uint64, err error) // ErrNoKey: there is none
+	Put(key string, data []byte) (revision uint64, err error)
+	Delete(key string) error
+	Keys() ([]string, error)
+}
+
+// Stream is an ordered record of lines, each on a subject.
+type Stream interface {
+	// Append adds data on subject, waits until the hub keeps it, and gives its number.
+	Append(subject, data string) (seq uint64, err error)
+	// Read calls fn with each line on subject that the stream holds now, in order. An error of fn ends the read with it.
+	Read(subject string, fn func(data string) error) error
+}
+
+// ErrNoKey is the error of Bucket.Get for a key that the bucket does not hold.
+var ErrNoKey = errors.New("the bucket holds no such key")
 
 // HubPort is one element instance's port on the hub. It works by standard name (contracts.cue); the wiring decides
 // what the instance may do with each name. Every refusal is a *msg.Refusal.

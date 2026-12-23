@@ -370,7 +370,7 @@ func (c *Checker) Names() (msg.Names, error) {
 		if err != nil {
 			return nil, msg.Refuse(errid.MsgContractNames, "the "+part+" of the contracts do not read: "+err.Error(),
 				"every "+part+" entry of contracts.cue is concrete",
-				"run cue vet on ch6/i2/contracts and fix what it names").See(msg.Contracts)
+				"fix it in se/internal/msg/contracts.cue, or in the examples.cue the cause names").See(msg.Contracts)
 		}
 	}
 	out := msg.Names{}

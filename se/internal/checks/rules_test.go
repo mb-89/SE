@@ -59,7 +59,7 @@ func TestTraces(t *testing.T) {
 		"reqs/R1.md":   "---\nid: R1\nkind: requirement\ntraces: [S1]\n---\n",
 		"story/S1.md":  "---\nid: S1\nkind: story\ntraces: []\n---\n",
 		"story/2.md":   "---\nid: Story 2\nkind: story\n---\n",
-		"raid/A1.md":   "---\nid: A1\ntemplate: se-std/item/raid\ntype: assumption\nstate: open\n---\n\nIt holds.\n",
+		"raid/A1.md":   "---\nid: A1\ntemplate: \"se-std/item/raid\"\ntype: assumption\nstate: open\n---\n\nIt holds.\n",
 		"reqs/F7.md":   "---\nid: F7\ntemplate: requirement\nfacets:\n  - letter: a\n    state: backlogged\ntraces: [none]\n---\n",
 		"docs/pump.md": "---\nse:\n  template: se-std/pugh@1.0.0\n  id: pump\n  state: draft\n---\n", // a document of SE has its fields below se:
 		"docs/tank.md": "---\nse:\n  template: se-std/pugh@1.0.0\n  id: tank\n  state: backlogged\n---\n",
@@ -245,7 +245,8 @@ func TestARetroReportInTheRepository(t *testing.T) {
 	if _, err := x.VCS.(*vcs.Fake).CommitAll("a retro", true); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Blocking(x, []string{"ch7/retro.md", "ch8/retro.md"}) // the one of ch7 stood there before
+	_ = x.Files.(*files.Fake).Seed("ch7/retro.md", []byte("# Retro\n\nOne line more.\n"))
+	r, err := Blocking(x, []string{"ch7/retro.md", "ch8/retro.md"}) // the one of ch7 stood there before, also when it changes
 	if err != nil || len(r.Blocking) != 1 || r.Blocking[0].Rule != "chk-100" || r.Blocking[0].Path != "ch8/retro.md" {
 		t.Errorf("a push: %+v %v; want chk-100 for the new retro alone", r.Blocking, err)
 	}

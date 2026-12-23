@@ -12,41 +12,42 @@ import (
 )
 
 // Part is the part of the Log module (MOD1.9.2 H2, LN1.6): in each SE workspace the hub opens, it answers notes/local
-// on the notes bucket of the workspace, so Learn can keep, list and return the local notes live. It runs in the hub's
-// daemon, not in the module host: the bucket is JetStream's (LOG1.4), and only a daemon's bus gives its connection.
+// on the notes bucket of the workspace, so Learn can keep, list and return the local notes live. The hub keeps the records
+// (sio.Recorder).
 //
-// open learns how many notes of the workspace at top are kept, at the start and after each change; nil: nobody asks.
-func Part(open func(top string, n int)) module.Part {
-	return func(h module.Host) (func(), error) { return run(h, open) }
+// open gives, for the environment of the process, who learns how many notes of the workspace at top are kept, at the start
+// and after each change; nil: nobody asks.
+func Part(open func(env map[string]string) func(top string, n int)) module.Part {
+	return func(h module.Host) (func(), error) { return run(h, open(h.Env)) }
 }
 
 func run(host module.Host, told func(top string, n int)) (func(), error) {
-	host.Each(Starter(told, func(top string, h sio.Hub) (hub.Bucket, bool) {
-		c, ok := h.(interface{ Conn() hub.Conn })
+	host.Each(Starter(told, func(top string, h sio.Hub) (sio.Bucket, bool) {
+		r, ok := h.(sio.Recorder)
 		if !ok || !host.IsProject(top) {
 			return nil, false
 		}
-		b, err := OpenNotes(c.Conn(), hub.Workspace(top))
+		b, err := r.Bucket(ModuleName, Records(hub.Workspace(top)))
 		return b, err == nil
 	}))
 	host.Each(func(top string, h sio.Hub) func() {
-		c, ok := h.(interface{ Conn() hub.Conn })
+		r, ok := h.(sio.Recorder)
 		if !ok || !host.IsProject(top) {
 			return func() {}
 		}
-		return serveLog(h, c.Conn(), hub.Workspace(top))
+		s, err := r.Stream(ModuleName, Records(hub.Workspace(top)))
+		if err != nil {
+			return func() {}
+		}
+		return serveLog(h, s)
 	})
 	return func() {}, nil
 }
 
-// serveLog answers log/append and log/read on h, over the log stream of the workspace (LOG1.4), and gives the stop. A
+// serveLog answers log/append and log/read on h, over the log stream s of the workspace (LOG1.4), and gives the stop. A
 // stream that does not open leaves them unanswered: the caller of a line is told so.
-func serveLog(h sio.Hub, conn hub.Conn, workspace string) func() {
+func serveLog(h sio.Hub, s sio.Stream) func() {
 	p, err := h.Port(ModuleName)
-	if err != nil {
-		return func() {}
-	}
-	s, err := OpenStream(conn, workspace)
 	if err != nil {
 		return func() {}
 	}
@@ -60,7 +61,7 @@ func serveLog(h sio.Hub, conn hub.Conn, workspace string) func() {
 // Starter gives the starter of the notes store: in the workspace at top, where open gives a bucket, it answers
 // notes/local on the bucket until its stop. Where open gives none (a foreign workspace), it refuses, and asks open again at
 // the next ask: se new makes a workspace a project while its sessions stay open.
-func Starter(told func(top string, n int), open func(top string, h sio.Hub) (hub.Bucket, bool)) func(string, sio.Hub) func() {
+func Starter(told func(top string, n int), open func(top string, h sio.Hub) (sio.Bucket, bool)) func(string, sio.Hub) func() {
 	return func(top string, h sio.Hub) func() {
 		p, err := h.Port(ModuleName)
 		if err != nil {

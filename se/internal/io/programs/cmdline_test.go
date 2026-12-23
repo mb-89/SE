@@ -221,3 +221,24 @@ func TestAProgramThatDoesNotStart(t *testing.T) {
 		t.Errorf("an argument that no program can get: %v", err)
 	}
 }
+
+// An agent that SE starts is a session of its own: it gets no variable that says which session, and which surface, SE itself
+// runs in. Any other program keeps them.
+func TestAnAgentIsItsOwnSession(t *testing.T) {
+	r := Real{Env: []string{"PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=s1", "CLAUDE_CODE_ENTRYPOINT=remote", "CLAUDE_CONFIG_DIR=/c"},
+		Hub: func() map[string]string { return map[string]string{"SE_WORKSPACE": "w"} }}
+	for name, want := range map[string][]string{
+		"claude":  {"PATH=/bin", "CLAUDE_CONFIG_DIR=/c", "SE_WORKSPACE=w"},
+		"copilot": {"PATH=/bin", "CLAUDE_CONFIG_DIR=/c", "SE_WORKSPACE=w"},
+		"go":      {"PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=s1", "CLAUDE_CODE_ENTRYPOINT=remote", "CLAUDE_CONFIG_DIR=/c"},
+	} {
+		c, err := r.command(name, "/bin/"+name, nil, nil, joins(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := slices.DeleteFunc(slices.Clone(c.Env), func(kv string) bool { return strings.HasPrefix(strings.ToUpper(kv), "SYSTEMROOT=") })
+		if !slices.Equal(got, want) {
+			t.Errorf("%s gets %q; want %q", name, got, want)
+		}
+	}
+}

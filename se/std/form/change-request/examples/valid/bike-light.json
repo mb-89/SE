@@ -1,0 +1,22 @@
+{
+  "title": "The light waits for eight minutes",
+  "requested_by": "tester",
+  "reason": "At a long railway gate, the light went off while the rider stood on the road.",
+  "changes": [
+    {
+      "item": "F2",
+      "now": "off after four minutes",
+      "after": "off after eight minutes",
+      "effect": "The battery lasts two days less."
+    }
+  ],
+  "must_follow": [
+    "S1",
+    "T2"
+  ],
+  "shown_by": [
+    "T2 with eight minutes"
+  ],
+  "decision": "open",
+  "because": "It waits for the measured charge of one week."
+}

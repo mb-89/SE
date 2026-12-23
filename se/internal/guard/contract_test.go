@@ -9,7 +9,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/settings"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The contract tests of the instance process for PS3.1 (verification.md: guard/check 4, log/append 2,
@@ -17,10 +17,10 @@ import (
 
 const session = "s-41"
 
-// served gives the element on a fake hub; given names the fixture of settings/effective ("" for none).
-func served(t *testing.T, given string) *fakehub.Hub {
+// served gives the element on a test hub; given names the fixture of settings/effective ("" for none).
+func served(t *testing.T, given string) *hubkit.Hub {
 	t.Helper()
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	if given != "" {
 		h.Given(SettingsName, given)
 	}
@@ -42,7 +42,7 @@ func action(actor, via, tool string, args ...string) *msg.Action {
 }
 
 // verdict asks guard/check and gives the one verdict.
-func verdict(t *testing.T, h *fakehub.Hub, a *msg.Action) *msg.Verdict {
+func verdict(t *testing.T, h *hubkit.Hub, a *msg.Action) *msg.Verdict {
 	t.Helper()
 	ms, err := h.Ask(Name, a)
 	if err != nil || len(ms) != 1 {
@@ -59,7 +59,7 @@ func verdict(t *testing.T, h *fakehub.Hub, a *msg.Action) *msg.Verdict {
 }
 
 // logs gives the log/append asks the instance made.
-func logs(t *testing.T, h *fakehub.Hub) []*msg.Log {
+func logs(t *testing.T, h *hubkit.Hub) []*msg.Log {
 	t.Helper()
 	var out []*msg.Log
 	for _, c := range h.Made() {
@@ -129,7 +129,7 @@ func TestContractRefusesNewer(t *testing.T) {
 // C5, C6, log/append: the ask of a refusal is within assume; the instance takes the answer of "an operation".
 func TestContractLogAppend(t *testing.T) {
 	h := served(t, "")
-	h.Script(fakehub.Call{Name: LogName, Ask: json.RawMessage(`{"session":"s-41","kind":"finding"}`),
+	h.Script(hubkit.Call{Name: LogName, Ask: json.RawMessage(`{"session":"s-41","kind":"finding"}`),
 		Reply: json.RawMessage(`{"answer":{"text":"","needs_person":false}}`)})
 	v := verdict(t, h, action("agent", "hook", "git", "push", "--force", "origin", "main"))
 	if v.Allow {

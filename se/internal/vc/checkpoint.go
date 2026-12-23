@@ -176,7 +176,7 @@ func (c Checkpoint) message() string {
 func (c Checkpoint) trailers() sio.Trailers {
 	v := c.Version
 	if v == "" {
-		v = releases.This
+		v = releases.This()
 	}
 	var ts sio.Trailers
 	if c.Step != "" {

@@ -2,8 +2,7 @@ package hub
 
 // Values in KV (HUB1.5, DEC-U73): every value of a workspace lives in one key-value bucket in the hub's memory,
 // seeded with the defaults of contracts.json. A value outlives its writer while the hub runs; a stopped hub starts
-// at the defaults. The real hub keeps the bucket in JetStream (real.go); the fake machine and the static router keep
-// it in memory here.
+// at the defaults. The hub keeps the bucket in JetStream (real.go); the static router keeps it in memory here.
 
 import (
 	"bytes"
@@ -15,11 +14,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	sio "se/internal/io"
 )
 
 // Bucket is one key-value bucket of the hub. Each key holds its last entry only.
 type Bucket interface {
-	// Get gives the entry of key and its revision; ErrNoKey when the bucket holds no such key.
+	// Get gives the entry of key and its revision; sio.ErrNoKey when the bucket holds no such key.
 	Get(key string) (data []byte, revision uint64, err error)
 	// Put writes the entry of key and gives its revision.
 	Put(key string, data []byte) (revision uint64, err error)
@@ -36,9 +37,6 @@ type Bucket interface {
 	// Watch calls fn with each entry put on key after the call, once and in order. A delete is not delivered.
 	Watch(key string, fn func(data []byte)) (stop func(), err error)
 }
-
-// ErrNoKey is the error of Bucket.Get for a key the bucket does not hold.
-var ErrNoKey = errors.New("the bucket holds no such key")
 
 // ErrMoved is the error of Bucket.Swap when the entry has another revision.
 var ErrMoved = errors.New("another writer wrote the key")
@@ -88,7 +86,7 @@ func written(data []byte) bool {
 // (V6), deletes the keys that are no value, and writes the seed last.
 func seed(bk Bucket, contracts string, defaults map[string]json.RawMessage) error {
 	b, _, err := bk.Get(seedKey)
-	if err != nil && !errors.Is(err, ErrNoKey) {
+	if err != nil && !errors.Is(err, sio.ErrNoKey) {
 		return err
 	}
 	was, now := string(b), seedOf(defaults, contracts)
@@ -124,7 +122,7 @@ func seed(bk Bucket, contracts string, defaults map[string]json.RawMessage) erro
 	return err
 }
 
-// memBuckets are the buckets of a hub in memory: the fake hub's and the static router's.
+// memBuckets are the buckets of a static router.
 type memBuckets struct {
 	mu sync.Mutex
 	m  map[string]*memBucket
@@ -172,7 +170,7 @@ func (v memView) Get(key string) ([]byte, uint64, error) {
 	defer v.b.mu.Unlock()
 	e, ok := v.b.entries[key]
 	if !ok {
-		return nil, 0, ErrNoKey
+		return nil, 0, sio.ErrNoKey
 	}
 	return slices.Clone(e.data), e.rev, nil
 }

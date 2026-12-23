@@ -98,21 +98,8 @@ type item struct {
 
 // itemOf reads the front matter of a Markdown file; false when it is no item (vc.ItemID).
 func itemOf(b []byte) (item, bool) {
-	s, ok := strings.CutPrefix(string(b), "---\n")
-	if !ok {
-		return item{}, false
-	}
-	s, _, ok = strings.Cut(s, "\n---")
 	var it item
-	top := "" // the last key with no indent
-	for _, l := range strings.Split(s, "\n") {
-		k, v, _ := strings.Cut(l, ":")
-		v = strings.TrimSpace(v)
-		if k = strings.TrimRight(k, " "); strings.TrimLeft(k, " ") == k {
-			top = k
-		} else if top == "se" { // a document of SE has its own fields there; any other indented line is about a part, such as a facet
-			k = strings.TrimLeft(k, " ")
-		}
+	for k, v := range vc.FrontKeys(b) {
 		switch k {
 		case "id":
 			it.id = v
@@ -123,10 +110,10 @@ func itemOf(b []byte) (item, bool) {
 		case "template":
 			it.template = v
 		case "traces", "serves":
-			it.traces = append(it.traces, state.List(v)...)
+			it.traces = append(it.traces, wstate.List(v)...)
 		}
 	}
-	return it, ok && vc.ItemID(b) != ""
+	return it, vc.ItemID(b) != ""
 }
 
 // ids splits a list of ids: "R1, R2" or "R1 R2", quotes taken off.

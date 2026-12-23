@@ -8,25 +8,26 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
+	"se/internal/testkit/hubkit"
 )
 
-// rig is a fake machine with a hub that a test stops and starts again (LOG1.4 G2, G4). The log stream and the notes
+// rig is a local machine with a hub that a test stops and starts again (LOG1.4 G2, G4). The log stream and the notes
 // bucket of the workspace "ws-log" are opened on a connection to the hub that runs.
 type rig struct {
 	t    *testing.T
-	m    *hub.Fake
+	m    *hub.Local
 	conn hub.Conn
 }
 
 // newRig gives a rig with a hub that runs.
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	r := &rig{t: t, m: hub.NewFake(clock.NewFake(at))}
+	r := &rig{t: t, m: hubkit.Machine(t, clock.NewFake(at))}
 	r.start()
 	return r
 }
 
-// start connects to the hub, which the fake machine starts when none runs.
+// start connects to the hub, which the local machine starts when none runs.
 func (r *rig) start() {
 	r.t.Helper()
 	conn, _, err := hub.Start(r.m, clock.NewFake(at), "ws-log")
@@ -56,7 +57,7 @@ func (r *rig) stream() *store {
 
 func (r *rig) notes() hub.Bucket {
 	r.t.Helper()
-	b, err := OpenNotes(r.conn, "ws-log")
+	b, err := r.conn.Bucket(NotesBucket("ws-log"), hub.File)
 	if err != nil {
 		r.t.Fatalf("OpenNotes: %v", err)
 	}

@@ -1,6 +1,7 @@
 package stories
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"os"
@@ -11,6 +12,18 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	"se/internal/app"
+	"se/internal/install"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/harness"
+	"se/internal/io/programs"
+	"se/internal/io/vcs"
+	"se/internal/resolve"
+	"se/internal/runme"
 )
 
 // folder gives a new empty folder with a short name, as a person makes one for their idea.
@@ -332,4 +345,94 @@ func TestHelpAnswersWithNoHub(t *testing.T) {
 	if out, code := m.Run(t, m.Home, "", "se", "help", "status", "bar"); code != 0 || !strings.Contains(out, "the open notes (N)") {
 		t.Errorf("se help with no hub: %d %s", code, out)
 	}
+}
+
+// "Start here" of the learning path works as written (Q4.b): each command is one of SE, in the form of the README, and each
+// link leads to a file. A bare se is none: the setup does not put it on the PATH of a shell.
+func TestStartHereWorksAsWritten(t *testing.T) {
+	path := page(t, "stories/README.md")
+	_, start, found := strings.Cut(path, "\n## Start here\n")
+	start, _, ends := strings.Cut(start, "\n## ")
+	if !found || !ends {
+		t.Fatal("the learning path has no part Start here")
+	}
+	if n := strings.Count(start, "\n"); n > 25 {
+		t.Errorf("Start here has %d lines, want 25 at most", n)
+	}
+	front := page(t, "README.md")
+	if !strings.Contains(front, "\n## Install\n") || !strings.Contains(front, "se/RUNME.cmd setup install") {
+		t.Error("the README has no install line under Install, and Start here sends the reader there")
+	}
+	fsys, root := resolve.Builtin()
+	ms, err := resolve.Load(fsys, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	codes := regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(start, -1)
+	if len(codes) == 0 {
+		t.Error("Start here names no command")
+	}
+	for _, c := range codes {
+		if why := typed(ms, c[1]); why != "" {
+			t.Errorf("Start here says %q: %s", c[1], why)
+		}
+	}
+	for _, bad := range []string{"se new", "se/RUNME setup install", "se/RUNME.cmd setup mend", "se/RUNME.cmd parade", "/se:halp", "claude --agent sf"} {
+		if typed(ms, bad) == "" {
+			t.Errorf("%q passes, and no reader can type it", bad)
+		}
+	}
+	for _, l := range link.FindAllStringSubmatch(path, -1) {
+		to := l[2]
+		if l[1] != "" {
+			to = l[1] + ".md"
+		}
+		if to == "https" { // an address outside
+			continue
+		}
+		if _, err := os.Stat(filepath.Join("..", "..", "..", "stories", filepath.FromSlash(to))); err != nil {
+			t.Errorf("the link %s of the learning path leads nowhere", l[0])
+		}
+	}
+	if !strings.Contains(path, "](#start-here)") {
+		t.Error("Story 1 sends nobody without a teammate to Start here")
+	}
+}
+
+// typed says why a newcomer cannot type the line; "" when they can.
+func typed(ms []*resolve.Manifest, line string) string {
+	if name, ok := strings.CutPrefix(line, "/se:"); ok {
+		for _, m := range ms {
+			for _, c := range m.Commands {
+				if _, in := c.Places["session"]; in && c.Name == name {
+					return ""
+				}
+			}
+		}
+		return "SE has no such command in a session"
+	}
+	words := strings.Fields(line)
+	switch words[0] {
+	case "claude":
+		if len(words) == 1 || len(words) == 3 && words[1] == "--agent" && (words[2] == "se" || words[2] == install.Agent("claude")) {
+			return ""
+		}
+		return "SE's agent has another name"
+	case "se/RUNME.cmd":
+		var out bytes.Buffer
+		tree := files.NewFake(files.Rules{})
+		x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+		if len(words) == 3 && words[1] == "setup" { // the help of the setup lists its commands
+			if runme.Run([]string{"setup", "-h"}, strings.NewReader(""), &out, &out, x); !strings.Contains(out.String(), "\n  "+words[2]+" ") {
+				return "the setup has no such command: " + out.String()
+			}
+			return ""
+		}
+		// RUNME gives any other word to se, after an install: here only se is asked.
+		if code := app.Run(append(words[1:], "-h"), strings.NewReader(""), &out, &out, x); code != 0 {
+			return "SE has no such command: " + out.String()
+		}
+		return ""
+	}
+	return "it is no line of the README's form, no claude and no command of a session"
 }

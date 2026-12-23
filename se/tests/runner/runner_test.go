@@ -3,15 +3,17 @@ package runner
 import (
 	"errors"
 	"fmt"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/agent"
 	"se/internal/api"
 	"se/internal/hub"
 	"se/internal/io/clock"
 	"se/internal/msg"
+	"se/internal/testkit/cost"
 )
 
 // cli gives a cli case with the want.
@@ -36,7 +38,7 @@ func world(files map[string]string) *State {
 func noResponder(t *testing.T) error {
 	t.Helper()
 	b, err := hub.OpenStatic(hub.NewStatic(clock.Real{}), clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)), "ws-at11",
-		fakehub.Contracts(t), hub.Options{})
+		hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatalf("OpenStatic: %v", err)
 	}
@@ -306,8 +308,8 @@ func (m mapReader) Read(p string) ([]byte, error) {
 // T8: the loader takes ready and judged cases; another status is an error; SE_CASES and SE_WAVE filter.
 func TestLoad(t *testing.T) {
 	r := mapReader{
-		"cases/S1.json":  `[{"id": "S1.r2", "status": "ready", "wave": 2}, {"id": "S1.r1", "status": "ready", "wave": 1}]`,
-		"cases/UC1.json": `[{"id": "UC1.main", "status": "judged", "wave": 1}, {"id": "UC1.f1", "status": "draft"}]`,
+		"cases/S1.yaml":  "- {id: S1.r2, status: ready, wave: 2}\n- {id: S1.r1, status: ready, wave: 1}\n",
+		"cases/UC1.yaml": "- {id: UC1.main, status: judged, wave: 1}\n- {id: UC1.f1, status: draft}\n",
 		"cases/notes.md": `not a table`,
 	}
 	ids := func(cs []Case) string {
@@ -330,7 +332,7 @@ func TestLoad(t *testing.T) {
 	if cs, _ := Load(r, "cases", Mode{Wave: 1}); ids(cs) != "S1.r1 UC1.main" {
 		t.Errorf("SE_WAVE=1: %q", ids(cs))
 	}
-	if _, errs := Load(mapReader{"cases/B.json": `{`}, "cases", Mode{Wave: -1}); len(errs) != 1 {
+	if _, errs := Load(mapReader{"cases/B.yaml": `{`}, "cases", Mode{Wave: -1}); len(errs) != 1 {
 		t.Errorf("a broken table: %v; want one error", errs)
 	}
 }
@@ -391,5 +393,34 @@ func TestTallyNamesEverySkip(t *testing.T) {
 	}
 	if l.Failed() {
 		t.Error("skips fail the run")
+	}
+}
+
+// Q2.v: the time of an agent run counts without the model's, and a slow run names its slowest step.
+func TestCountedWithin(t *testing.T) {
+	c := cli(map[string]any{"counted_within": float64(300)})
+	of := func(wall, model int) Result {
+		return Result{Agent: &cost.AgentRun{Wall: time.Duration(wall) * time.Second, Model: time.Duration(model) * time.Second,
+			Steps: []cost.AgentStep{{Call: agent.Call{Tool: "Bash", Command: "se push"}, Tool: 200 * time.Second}}}}
+	}
+	if got := Check(c, world(nil), world(nil), of(400, 200)); len(got) != 0 {
+		t.Errorf("200 s: %q", got)
+	}
+	if got := Check(c, world(nil), world(nil), of(400, 50)); len(got) != 1 || !strings.Contains(got[0], "took 5m50s") || !strings.Contains(got[0], "se push") {
+		t.Errorf("350 s: %q", got)
+	}
+	if got := Check(c, world(nil), world(nil), Result{}); len(got) != 1 {
+		t.Errorf("no record: %q", got)
+	}
+}
+
+// IF1.v: guidance that the work does not need fails the case, with its step.
+func TestGuidanceOnly(t *testing.T) {
+	r := Result{Agent: &cost.AgentRun{Steps: []cost.AgentStep{{}, {Guidance: "skill se:help"}}}}
+	if got := Check(cli(map[string]any{"guidance_only": []any{}}), world(nil), world(nil), r); len(got) != 1 || !strings.Contains(got[0], "step 2: skill se:help") {
+		t.Errorf("%q", got)
+	}
+	if got := Check(cli(map[string]any{"guidance_only": []any{"skill se:help"}}), world(nil), world(nil), r); len(got) != 0 {
+		t.Errorf("%q", got)
 	}
 }

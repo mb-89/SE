@@ -51,7 +51,7 @@ func TestCoverAndLastChapter(t *testing.T) {
 		}
 		body := v["anything-else.md"]
 		if !strings.Contains(body, "This report read 1 session log and 2 commits. Missing: the log of session s-3.") ||
-			!strings.Contains(body, "The answer is **Nothing else**, unless you say more") || strings.Contains(body, "note") || strings.Contains(body, "operation log") {
+			!strings.Contains(body, "The answer is **Nothing else**, unless you write more") || strings.Contains(body, "note") || strings.Contains(body, "operation log") {
 			t.Errorf("the last chapter:\n%s", body)
 		}
 	}
@@ -112,6 +112,9 @@ func TestClasses(t *testing.T) {
 		if fs := got[class]; len(fs) != 1 || !strings.Contains(fs[0].What+" "+fs[0].Evidence, want) || fs[0].Action == "" {
 			t.Errorf("%s: %+v; want one finding with %q", class, fs, want)
 		}
+	}
+	if fs := Classes(Report{Notes: -1, Squashed: []string{"sq"}}); len(fs) != 1 || fs[0].Findings[0].Action != "`git branch -D sq`" {
+		t.Errorf("a branch merged by squash: %+v; want the command that git does not refuse", fs)
 	}
 	if fs := Classes(Report{Notes: -1}); len(fs) != 0 {
 		t.Errorf("an empty report has findings: %+v", fs)

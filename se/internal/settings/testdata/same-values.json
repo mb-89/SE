@@ -7,6 +7,13 @@
   "Why": ""
  },
  {
+  "Key": "checks.languages",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "component.release-notes",
   "Value": "on",
   "Source": "default",
@@ -110,6 +117,13 @@
   "Source": "project",
   "By": "project",
   "Why": "the old requirements have no examples yet"
+ },
+ {
+  "Key": "guard.private.send",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
  },
  {
   "Key": "guard.settings.agent-change",
@@ -224,6 +238,13 @@
   "Why": ""
  },
  {
+  "Key": "process.with-person",
+  "Value": 4,
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "project.name",
   "Value": "Sample",
   "Source": "project",
@@ -231,10 +252,52 @@
   "Why": ""
  },
  {
+  "Key": "project.se",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "release.artifacts",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "release.branch",
   "Value": "next",
   "Source": "session",
   "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "release.build",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "release.pages",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "release.places",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "release.version-file",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
   "Why": ""
  },
  {
@@ -644,6 +707,34 @@
   "Why": ""
  },
  {
+  "Key": "rule.chk-106.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-107.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-108.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-109.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.doc-101.level",
   "Value": "error",
   "Source": "default",
@@ -666,6 +757,13 @@
  },
  {
   "Key": "rule.doc-104.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.doc-120.level",
   "Value": "error",
   "Source": "default",
   "By": "se",
@@ -702,6 +800,13 @@
  {
   "Key": "rule.hub-061.level",
   "Value": "info",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.hub-081.level",
+  "Value": "warning",
   "Source": "default",
   "By": "se",
   "Why": ""

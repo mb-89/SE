@@ -128,6 +128,7 @@ ports:
   history: {port: call request answer, name: benchmark/history}
   push: {port: call request verdict, name: push/package}
   cockpit: {port: call request answer, name: pages/open}
+  services: {port: call request answer, name: hub/services}
   snapshot: {port: call request answer, name: pages/snapshot}
   review-import: {port: call request answer, name: pages/import}
   doc-create: {port: call request answer, name: doc/create}
@@ -144,6 +145,8 @@ owns:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/agent, internal/mcp, cmd/se-hook]
+part: true
+shows: [session, tool] # it asks the requests of their commands, whatever module brings them
 
 # The agent binding's hook duties (MOD1.7): rows of the hook table H. {install} is the installation folder; door:
 # true posts the event to the local door (AB1.5).
@@ -152,6 +155,7 @@ hooks:
   - {event: UserPromptExpansion, door: true}
   - {event: UserPromptSubmit, door: true}
   - {event: PostToolUse, matcher: "Write|Edit|MultiEdit", door: true}
+  - {event: PostToolUse, matcher: "Bash|PowerShell|mcp__.*__se_new", door: true} # it can have made a project, which the bar shows then
   - {event: PreCompact, door: true}
   - {event: SessionEnd, door: true}
 # The agent files of the module (E5), from its folder.

@@ -36,9 +36,9 @@ type Use struct {
 // each use once, all timed by the clock (C40), and gives each time on the reference task's scale: "overhead per use
 // (limit): hook 0.01 s (0.2), ...". A use over its limit, or one that failed, is a warning; a use not built yet is
 // only named in the result. The run is kept in .se/bench/ (bench/1), for the retro. `se bench --agent` (C31 use 4)
-// is benchAgent. Only in an SE project: outside one, foreign is the se new that makes the place one
+// is benchAgent, and `se bench --live` runs the live tests of an overhaul (Live). Only in an SE project: outside one, foreign is the se new that makes the place one
 // (state.NewRemedy); "" in an SE project.
-func Bench(x sio.IO, args []string, foreign string, uses []Use) cli.Answer {
+func Bench(x sio.IO, args []string, foreign string, uses []Use, ask LiveAsk) cli.Answer {
 	switch {
 	case len(args) == 1 && args[0] == "--agent" && foreign == "":
 		line, err := benchAgent(x)
@@ -46,8 +46,10 @@ func Bench(x sio.IO, args []string, foreign string, uses []Use) cli.Answer {
 			return cli.Fail(errid.LearnBenchFailed, "the reference task was not timed ("+err.Error()+")", "repair the harness, then se bench --agent")
 		}
 		return cli.Result(line)
-	case len(args) > 0 && args[0] != "--agent":
-		return cli.Refuse(errid.CliUsage, "unknown argument "+args[0], "se bench, or se bench --agent")
+	case len(args) == 1 && args[0] == "--live" && foreign == "":
+		return benchLive(x, ask)
+	case len(args) > 0 && args[0] != "--agent" && args[0] != "--live":
+		return cli.Refuse(errid.CliUsage, "unknown argument "+args[0], "se bench, se bench --agent or se bench --live")
 	case foreign != "":
 		return cli.Refuse(errid.StateForeign, "foreign project: SE keeps no bench here", foreign)
 	}

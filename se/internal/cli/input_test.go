@@ -11,7 +11,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The tests of RG1.7: every text input of a shell command takes @<file> or - (stdin) (DEC-U28).
@@ -128,9 +128,9 @@ func TestFileAndStdinRules(t *testing.T) {
 // I3: the shell sends the text of the file, and of stdin.
 func TestShellSendsTheFileText(t *testing.T) {
 	for _, w := range []string{"@note.md", "-"} {
-		h := fakehub.New(t, "shell")
+		h := hubkit.New(t, "shell")
 		reply, _ := sample(t, "answer")
-		h.Script(fakehub.Call{Name: "notes/add", Reply: reply})
+		h.Script(hubkit.Call{Name: "notes/add", Reply: reply})
 		l := cli.Line{Tools: tools(t), Hub: h.Hub(),
 			Stdin: strings.NewReader(longText + "\n"), ReadFile: disk(map[string]string{"note.md": longText + "\n"})}
 		code, out, errs := run(l, "note", w)
@@ -156,5 +156,16 @@ func TestHelpNamesTheRoute(t *testing.T) {
 	other := reg.In(resolve.PlaceShell)[i]
 	if h := cli.Help(other); strings.Contains(h, "@<file>") {
 		t.Errorf("se %s -h names @<file>, and it has no text input", other.Name)
+	}
+}
+
+// PG2.2: a command takes the file that an input names from the folder where it runs, and no other input.
+func TestAFileInputIsFromTheFolder(t *testing.T) {
+	form := resolve.Tool{Command: resolve.Command{Name: "form", Inputs: []resolve.Input{
+		{Name: "file", Type: "text", Positional: true, Required: true, Path: true}, {Name: "to", Type: "text", Path: true}, {Name: "note", Type: "text"}}}}
+	src := cli.Input{Path: func(p string) string { return "docs/" + p }}
+	got, _, err := src.Parse(form, []string{"back.html", "--note", "x"})
+	if err != nil || got["file"] != "docs/back.html" || got["note"] != "x" || got["to"] != nil {
+		t.Errorf("%v %v", got, err)
 	}
 }

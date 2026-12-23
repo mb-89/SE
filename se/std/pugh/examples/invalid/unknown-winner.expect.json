@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/winner/candidate",
+    "rule": "doc-101",
+    "observed": "\"magnet\"",
+    "allowed": "\"today\", \"sensor\", \"dynamo\", \"sensor-screw\""
+  }
+]

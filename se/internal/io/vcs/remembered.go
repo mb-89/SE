@@ -210,8 +210,12 @@ func writeTold(file, asked, said string) {
 	_ = files.WritePrivate(file, append(sum[:], text...)) // else the next program asks git
 }
 
-// sweepKept removes the answers in the folder dir that nobody wrote for some weeks.
-func sweepKept(dir string, now time.Time) {
+// Tidy removes the answers that Keep keeps for mem and that nobody wrote for some weeks.
+func Tidy(mem *files.Memory, now time.Time) {
+	dir, _ := mem.Beside(keptHomes, nil).(string)
+	if dir == "" {
+		return
+	}
 	es, _ := os.ReadDir(dir)
 	for _, e := range es {
 		if fi, err := e.Info(); err == nil && now.Sub(fi.ModTime()) > keptWeeks {

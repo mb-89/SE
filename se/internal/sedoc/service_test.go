@@ -182,11 +182,40 @@ func TestHistoryLine(t *testing.T) {
 		if err := json.Unmarshal([]byte(l), &sn); err != nil {
 			t.Fatal(err)
 		}
-		if sn.Hash != want[i][0] || sn.Parent != want[i][1] || sn.Cause != want[i][2] || sn.Actor != "agent" || sn.Template != "se-std/pugh@1.0.0" {
+		if sn.Hash != want[i][0] || sn.Parent != want[i][1] || sn.Cause != want[i][2] || sn.Actor != "agent" || sn.Template != "se-std/pugh@1.1.0" {
 			t.Errorf("line %d: %+v; want %v", i+1, sn, want[i])
 		}
 	}
 	if last, _ := s.last("docs/transport.md"); last.State != Complete {
 		t.Errorf("the last state is %s", last.State)
+	}
+}
+
+// The answer to a write of a draft names the next open field, with what the template allows there, so a document is filled in
+// from the answers alone. When nothing is open, the answer names the step that ends it.
+func TestTheAnswerNamesTheNextField(t *testing.T) {
+	s, _ := service(t)
+	a, err := s.Create(req("doc/create", map[string]any{"template": "se-std/pugh", "path": "docs/m.md", "instance": map[string]any{}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]any{"/title": "Which way?", "/criteria": []any{map[string]any{"key": "cost", "label": "Cost", "weight": 2}},
+		"/candidates": []any{map[string]any{"key": "car", "label": "Car", "marks": map[string]any{"cost": map[string]any{"mark": 0}}}}, "/datum": "car"}
+	for range len(values) {
+		_, rest, ok := strings.Cut(a.Text, "; next: ")
+		field, allowed, _ := strings.Cut(rest, ", which takes ")
+		if !ok || values[field] == nil || allowed == "" {
+			t.Fatalf("the answer %q; want the next open field with what it takes", a.Text)
+		}
+		if a, err = s.Patch(req("doc/patch", map[string]any{"path": "docs/m.md", "patch": []any{map[string]any{"op": "add", "path": field, "value": values[field]}}})); err != nil {
+			t.Fatalf("%s: %v", field, err)
+		}
+		delete(values, field)
+	}
+	if !strings.HasSuffix(a.Text, "; nothing is open: doc/patch with the state complete ends it") {
+		t.Errorf("a filled draft: %q", a.Text)
+	}
+	if a, err = s.Patch(req("doc/patch", map[string]any{"path": "docs/m.md", "state": "complete", "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "Which?"}}})); err != nil || strings.Contains(a.Text, "open") {
+		t.Errorf("a complete document: %+v %v", a, err)
 	}
 }

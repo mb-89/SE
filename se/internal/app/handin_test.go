@@ -185,3 +185,60 @@ func review(word string, points ...string) string {
 	}
 	return "The review.\n\n## Open points\n\n" + msg.PointTable(ps) + "\n## Verdict\n\nVerdict: " + word + ", by the reviewer\n"
 }
+
+// aGateWithDecisions is a process whose first chapter is done with the person, and whose step 5.1 is a real choice of theirs.
+const aGateWithDecisions = `package model
+uses: {
+	"1.1": #Step & {name: "Vision", tags: "chapter-1": true, owns: ["ch1/a/"]}
+	"1.2": #Step & {name: "Gate preparation", tags: {"chapter-1": true, "gate-prep": true}, inputs: ["1.1"], owns: ["ch1/gate-prep/"]}
+	"gate-1": #Step & {kind: "gate", tags: "chapter-1": true, inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}
+	"5.1": #Step & {name: "Pugh matrix", tags: {"chapter-5": true, asks: true}, inputs: ["1.1"], owns: ["ch5/a/"]}
+}
+`
+
+// serves: F61.d, F8.d
+// The issue of a gate lists each thing that the person decided in the chapter, with their words, and only the bless of that issue
+// passes the gate: a yes that an agent wrote down does not. After the chapter of the setting, a step with a real choice is an
+// issue of its own.
+func TestTheGateListsEachDecision(t *testing.T) {
+	x, write := gates(t, nil, true)
+	write(fivesteps.Path, aGateWithDecisions)
+	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	x.Env["SE_CHAT"] = "c1"
+	yes := func(step, what, words, out string) {
+		t.Helper()
+		if code, got, errs := run(x, "", step, "--decided", what, "--yes", words); code != 0 || !strings.Contains(got, out) {
+			t.Fatalf("se %s: %d %q %q; want %q", step, code, got, errs, out)
+		}
+	}
+	if code, out, _ := run(x, "", "1.1"); code != 0 || !strings.Contains(out, `this step is done with the person`) || !strings.Contains(out, `se 1.1 --decided "<what>" --yes "<their words>"`) {
+		t.Errorf("before its output: %d %q", code, out)
+	}
+	write("ch1/a/a.md", "a rig that tests brakes")
+	refuses(t, x, "", "1.1", "step 1.1 waits for the yes of the person")
+	yes("1.1", "the vision", "good, take it", "committed")
+	write("ch1/gate-prep/p.md", "the chapter is handed over")
+	yes("1.2", "the chapter is ready", "yes, let them read it", "committed")
+	write("ch1/gate/r.md", review("passed"))
+	ends(t, x, "", "gate-1", ":work/gate-1, then new step .se/issues/gate-1.md with the flow tool")
+	b, err := x.Files.Read(".se/issues/gate-1.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{`| CH1 | 1.1 Vision: the vision | another answer: send back, and name it | "good, take it" (session:`, `| CH2 | 1.2 Gate preparation: the chapter is ready |`} {
+		if !strings.Contains(string(b), w) {
+			t.Errorf("the text lacks %q:\n%s", w, b)
+		}
+	}
+	if st, _ := state.ReadStatus(x); st.Gate["gate-1"] != "open" {
+		t.Errorf("the gate is %q with a yes that an agent wrote down", st.Gate["gate-1"])
+	}
+	blesses(t, x, "gate-1")
+	write("ch5/a/a.md", "the matrix says that the local store wins")
+	ends(t, x, "", "5.1", "add a row to its table Choices")
+	if b, err := x.Files.Read(".se/issues/5.1.md"); err != nil || !strings.HasPrefix(string(b), "---\ntemplate: step\nid: \"5.1\"\nstep: \"5.1\"\n") || !strings.Contains(string(b), "the output is in ch5/a/") {
+		t.Errorf("%v, the text of the step:\n%s", err, b)
+	}
+}

@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strconv"
 	"sync"
 
 	"se/internal/io/files"
@@ -35,28 +34,18 @@ type Above struct {
 	// other separators, a short name of Windows, another case, or through a link. nil: no two are.
 	Same func(a, b string) bool
 	On   func() bool // SE is installed: else no bar reads the file, and it is written for a folder above projects only
-	Born string      // tells this daemon from the one before (Mark)
+	News func()      // hears that a file changed which a band reads: a feed, or that of the folders. nil: nobody asks
 
 	mu      sync.Mutex
 	feeds   map[string]Feed // by the top folder of a project, with slashes
 	folders map[string][]Below
 	written map[string]Feed // what stands in the file; nil: not read yet. Only the daemon writes it
-	news    int             // how often a file that a band reads changed
 }
 
-// Mark names the state of all files that a band reads: the feeds, FoldersFile and what RUNME would take. While it stays, a
-// band opens none of them. The local door gives it (localdoor.Alive).
-func (a *Above) Mark() string {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.Born + "-" + strconv.Itoa(a.news)
-}
-
-// News says that a file that a band reads changed by another hand than Take and Watch.
-func (a *Above) News() {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.news++
+func (a *Above) changed() {
+	if a.News != nil {
+		a.News()
+	}
 }
 
 // Left says that the project at top has no feed any more.
@@ -64,7 +53,7 @@ func (a *Above) Left(top string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	delete(a.feeds, filepath.ToSlash(top))
-	a.news++
+	a.changed()
 }
 
 // Below is a project below a folder: its top folder, and what its band says when SE has no feed of it.
@@ -73,20 +62,26 @@ type Below struct {
 	Counts          map[string]int
 }
 
-// Known says whether this daemon keeps the feed of the folder already.
-func (a *Above) Known(folder string) bool {
+// Looks says whether a tool call has to look for the projects below the folder. It does when this daemon does not know the
+// folder yet. A call that ended (ended) can also have made a project: it looks while the folder has none, and when it came
+// from the project own, one folder down, that the last look did not find ("": from none). Else a tool call reads no folder.
+func (a *Above) Looks(folder, own string, ended bool) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	_, ok := a.folders[folder]
-	return ok
+	ps, known := a.folders[folder]
+	return !known || ended && (len(ps) == 0 || own != "" && !slices.ContainsFunc(ps, func(p Below) bool { return p.Name == own }))
 }
 
-// Names gives the names under which feeds of the folder stand, also those of the daemon before: a session asks by the name
-// that it started with. With look it asks the disk whether another name is of the same folder.
+// Names gives the names under which this daemon knows the folder, or a feed of it stands, also of the daemon before: a
+// session asks by the name that it started with. With look it asks the disk whether another name is of the same folder.
 func (a *Above) Names(folder string, look bool) []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return slices.DeleteFunc(slices.Sorted(maps.Keys(a.read())), func(k string) bool {
+	names := maps.Clone(a.read())
+	for k := range a.folders { // one with no project yet has no feed
+		names[k] = Feed{}
+	}
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(names)), func(k string) bool {
 		return k == "" || filepath.ToSlash(k) != filepath.ToSlash(folder) && !(look && a.Same != nil && a.Same(k, folder))
 	})
 }
@@ -121,7 +116,7 @@ func (a *Above) Take(top string, f Feed) error {
 	}
 	top = filepath.ToSlash(top) // the hub names it as the system does
 	if old, ok := a.feeds[top]; !ok || !reflect.DeepEqual(old, f) {
-		a.news++
+		a.changed()
 	}
 	a.feeds[top] = f
 	return a.write()
@@ -159,13 +154,13 @@ func (a *Above) write() error {
 		return err // the next write tries again
 	}
 	a.written = all
-	a.news++
+	a.changed()
 	return nil
 }
 
 // sum gives the feed of a folder above the projects ps. A project that SE has not read yet is not in the counts.
 func (a *Above) sum(ps []Below) Feed {
-	out := Feed{V: 1, Version: releases.This, Date: a.Date(), Door: a.Door(), Counts: map[string]int{}}
+	out := Feed{V: 1, Version: releases.This(), Date: a.Date(), Door: a.Door(), Counts: map[string]int{}}
 	for _, p := range ps {
 		f, ok := a.feeds[p.Top]
 		if !ok {

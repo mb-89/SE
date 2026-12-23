@@ -73,6 +73,10 @@ type Manifest struct {
 	// Part says that the module has a part, Run(h module.Host), which the module host runs (MOD1.9.2).
 	Part bool `yaml:"part,omitempty" json:"part,omitempty"`
 
+	// Shows are the places whose commands the module offers to a person or an agent: it may ask the request of each command
+	// that any module declares there (MOD1.15).
+	Shows []string `yaml:"shows,omitempty" json:"shows,omitempty"`
+
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file
 }
@@ -143,14 +147,17 @@ func (n *Names) UnmarshalYAML(v *yaml.Node) error {
 
 // Command is one command: the words after `se`, its purpose (C5) and what it does in each place it declares.
 type Command struct {
-	Name     string            `yaml:"name" json:"name"`
-	Purpose  string            `yaml:"purpose" json:"purpose"`
-	Help     string            `yaml:"help,omitempty" json:"help,omitempty"`
-	Places   map[string]string `yaml:"places" json:"places"`
-	Request  string            `yaml:"request,omitempty" json:"request,omitempty"`
-	Inputs   []Input           `yaml:"inputs,omitempty" json:"inputs,omitempty"`
-	Replaces []string          `yaml:"replaces,omitempty" json:"replaces,omitempty"`
-	Needs    []string          `yaml:"needs,omitempty" json:"needs,omitempty"`
+	Name    string            `yaml:"name" json:"name"`
+	Purpose string            `yaml:"purpose" json:"purpose"`
+	Help    string            `yaml:"help,omitempty" json:"help,omitempty"`
+	Places  map[string]string `yaml:"places" json:"places"`
+	Request string            `yaml:"request,omitempty" json:"request,omitempty"`
+	Inputs  []Input           `yaml:"inputs,omitempty" json:"inputs,omitempty"`
+	// Words is what the usage line shows after the name of a command that reads its words itself. Such a command runs in
+	// the shell only, in the process of the caller: it has no inputs and sends no request.
+	Words    string   `yaml:"words,omitempty" json:"words,omitempty"`
+	Replaces []string `yaml:"replaces,omitempty" json:"replaces,omitempty"`
+	Needs    []string `yaml:"needs,omitempty" json:"needs,omitempty"`
 	// Reserved holds the conditions under which the command is a reserved act (F64, RG1.6): each maps an input to a
 	// value, or to a prefix that ends in *. One condition met is enough.
 	Reserved []map[string]string `yaml:"reserved,omitempty" json:"reserved,omitempty"`
@@ -168,6 +175,8 @@ type Input struct {
 	Positional bool     `yaml:"positional,omitempty" json:"positional,omitempty"`
 	Values     []string `yaml:"values,omitempty" json:"values,omitempty"`
 	Default    any      `yaml:"default,omitempty" json:"default,omitempty"`
+	// Path marks a text that names a file: a command takes it from the folder where it runs, as each other program does.
+	Path bool `yaml:"path,omitempty" json:"path,omitempty"`
 }
 
 // Parameter is one setting the element reads. Its schema is one CUE expression (ST1.8): the type, the allowed
@@ -214,6 +223,9 @@ type Rule struct {
 	Writes      []Pattern `yaml:"writes,omitempty" json:"writes,omitempty"`
 	Expectation string    `yaml:"expectation" json:"expectation"`
 	Remedy      string    `yaml:"remedy" json:"remedy"`
+	// PartOf names the rule that held this one's patterns before: a project that set the level of that rule, and none of this one,
+	// keeps it here.
+	PartOf string `yaml:"part-of,omitempty" json:"part-of,omitempty"`
 	// Flow is what the rule has instead in a project that se-flow manages (state.Flow).
 	Flow *InFlow `yaml:"flow,omitempty" json:"flow,omitempty"`
 }
@@ -340,6 +352,18 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		}
 		ms = append(ms, m)
 	}
+	if err := together(ms); err != nil {
+		errs = append(errs, err)
+	}
+	if len(errs) > 0 {
+		return nil, errors.Join(errs...)
+	}
+	return ms, nil
+}
+
+// together checks that the manifests ms fit together: each thing is declared once, and each `see` names a command.
+func together(ms []*Manifest) error {
+	var errs []error
 	owner := map[string]string{} // what is declared -> the path of the manifest that declares it
 	clash := func(m *Manifest, what, name string) {
 		key := what + " " + name
@@ -383,10 +407,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 			}
 		}
 	}
-	if len(errs) > 0 {
-		return nil, errors.Join(errs...)
-	}
-	return ms, nil
+	return errors.Join(errs...)
 }
 
 // Items gives the item of each manifest: the value registry/manifests. The fields hold element, commands,

@@ -2,6 +2,7 @@ package hub
 
 import (
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -10,10 +11,10 @@ import (
 	"se/internal/msg"
 )
 
-// handover ends the hub of the fake machine as a daemon that hands over does, and starts the next one with its values.
-func handover(t *testing.T, f *Fake, ws string) {
+// handover ends the hub of the machine as a daemon that hands over does, and starts the next one with its values.
+func handover(t *testing.T, f *Local, ws string) {
 	t.Helper()
-	c, _, err := Start(f, f.clock, ws)
+	c, _, err := Start(f, f.Clock, ws)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +27,7 @@ func handover(t *testing.T, f *Fake, ws string) {
 		t.Fatal(err)
 	}
 	f.Kill()
-	if c, _, err = Start(f, f.clock, ws); err != nil {
+	if c, _, err = Start(f, f.Clock, ws); err != nil {
 		t.Fatal(err)
 	}
 	if bk, err = c.Bucket(BucketName(ws), Memory); err != nil {
@@ -38,9 +39,9 @@ func handover(t *testing.T, f *Fake, ws string) {
 }
 
 // A command that works while a new daemon takes over goes on with it: its reads, its writes, its changes of a set
-// that began in the old hub, its watches, its own responders, its asks and its claims (C10).
+// that began in the old hub, its watches, its asks and its claims (C10).
 func TestACommandOutlastsItsHub(t *testing.T) {
-	f, c := fakeMachine()
+	f, c := localMachine(t)
 	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
@@ -50,11 +51,8 @@ func TestACommandOutlastsItsHub(t *testing.T) {
 	if err := checks.Write(findingsSet, found("a.md", 1, "error")); err != nil {
 		t.Fatal(err)
 	}
-	seen := 0
-	if _, err := portOf(t, b, "pages").Watch(findingsSet, func(sio.Value) { seen++ }); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { return line("REQ-7K3MQ") }); err != nil {
+	var seen atomic.Int32
+	if _, err := portOf(t, b, "pages").Watch(findingsSet, func(sio.Value) { seen.Add(1) }); err != nil {
 		t.Fatal(err)
 	}
 	claims := b.Claims("log")
@@ -71,8 +69,12 @@ func TestACommandOutlastsItsHub(t *testing.T) {
 	if v, err := checks.Count(findingsSet); err != nil || v.Counts["error"] != 1 || v.Counts["warning"] != 1 {
 		t.Errorf("the counts after the handover: %v %v; want 1 error, 1 warning", v.Counts, err)
 	}
-	if seen == 0 {
+	if err := waitFor(func() bool { return seen.Load() > 0 }); err != nil {
 		t.Error("the watch does not hear the new hub")
+	}
+	next := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{})
+	if _, err := portOf(t, next, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { return line("REQ-7K3MQ") }); err != nil {
+		t.Fatal(err)
 	}
 	if ms, err := portOf(t, b, "agent").Call("ids/take", takeID()); err != nil || len(ms) != 1 {
 		t.Errorf("an ask after the handover: %v %v", ms, err)
@@ -130,16 +132,13 @@ func TestAHubThatLeavesAnswersWhatItTook(t *testing.T) {
 
 // An ask that the hub had when it ended is not asked again: the responder may have done it.
 func TestAnAskThatWasCutIsNotAskedTwice(t *testing.T) {
-	f, c := fakeMachine()
+	f, c := localMachine(t)
 	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
-	other, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	other := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{Wait: time.Second})
 	n := 0
 	if _, err := portOf(t, other, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
 		n++
@@ -148,22 +147,10 @@ func TestAnAskThatWasCutIsNotAskedTwice(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	last := b.conn.(*lasting)
-	last.mu.Lock()
-	last.conn = cutConn{last.conn}
-	last.mu.Unlock()
 	_, err = portOf(t, b, "agent").Call("ids/take", takeID())
 	if err == nil || !strings.Contains(err.Error(), "it may still do the request") || n != 1 {
 		t.Errorf("a cut ask: %v, done %d times; want one refusal that says it may be done", err, n)
 	}
-}
-
-// cutConn gives the error of a real connection that ends while an ask waits.
-type cutConn struct{ Conn }
-
-func (c cutConn) Request(s string, d []byte, w time.Duration) ([]byte, error) {
-	_, _ = c.Conn.Request(s, d, w)
-	return nil, errCut
 }
 
 func errText(err error) string {
@@ -175,7 +162,7 @@ func errText(err error) string {
 
 // A client whose next hub does not come refuses each operation, and goes on once a hub answers again.
 func TestAClientOutlastsAHubThatDoesNotCome(t *testing.T) {
-	f, c := fakeMachine()
+	f, c := localMachine(t)
 	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
@@ -201,14 +188,15 @@ func TestAClientOutlastsAHubThatDoesNotCome(t *testing.T) {
 
 // A start that fails on the next hub is tried again, and holds no other: each watch hears that hub in the end.
 func TestAWatchThatDoesNotStartIsTriedAgain(t *testing.T) {
-	f, c := fakeMachine()
+	f, c := localMachine(t)
 	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
 	last := b.conn.(*lasting)
-	starts, seen := 0, 0
+	starts := 0
+	var seen atomic.Int32
 	if _, err := last.keep(func() (func(), error) {
 		if starts++; starts == 2 {
 			return nil, errCut
@@ -217,7 +205,7 @@ func TestAWatchThatDoesNotStartIsTriedAgain(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	stop, err := portOf(t, b, "checks").Watch(clock.Name, func(sio.Value) { seen++ })
+	stop, err := portOf(t, b, "checks").Watch(clock.Name, func(sio.Value) { seen.Add(1) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,22 +213,16 @@ func TestAWatchThatDoesNotStartIsTriedAgain(t *testing.T) {
 	for i := range 2 {
 		_ = portOf(t, b, "clock").Write(clock.Name, clock.Message(c.Now().Add(time.Duration(i)*time.Minute)))
 	}
-	if starts != 3 || seen == 0 {
-		t.Errorf("the start that failed ran %d times, the other watch heard %d writes; want 3 and 1 or more", starts, seen)
+	if err := waitFor(func() bool { return seen.Load() > 0 }); err != nil || starts != 3 {
+		t.Errorf("the start that failed ran %d times, the other watch heard %d writes; want 3 and 1 or more", starts, seen.Load())
 	}
 	stop()
 }
 
-// A command that answers its own ask needs no hub for it: the end of the hub does not cut the ask.
+// A part that answers an ask of its own daemon needs no hub for it: the end of the hub does not cut the ask.
 func TestAnOwnAnswerOutlastsTheHub(t *testing.T) {
-	f, c := fakeMachine()
-	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(b.Close)
-	last := b.conn.(*lasting)
-	last.conn = cutConn{last.conn}
+	f, c := localMachine(t)
+	b := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{Wait: time.Second})
 	if _, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
 		f.Kill()
 		return line("REQ-7K3MQ")
@@ -255,17 +237,13 @@ func TestAnOwnAnswerOutlastsTheHub(t *testing.T) {
 // A hub is there before the parts of its module host are, also when that host starts again. A command that asks in this
 // moment waits for the responder: nobody had the ask. With no responder at all it gets its refusal soon.
 func TestAnAskWaitsForAResponderThatStarts(t *testing.T) {
-	f, c := fakeMachine()
+	f, c := localMachine(t)
 	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
-	other, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Minute})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(other.Close)
+	other := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{Wait: time.Minute})
 	began := c.Now()
 	if _, err := portOf(t, b, "agent").Call("ids/take", takeID()); !strings.Contains(errText(err), "no responder answers ids/take") {
 		t.Errorf("an ask that nobody answers: %v", err)
@@ -300,7 +278,7 @@ func (c lateConn) Request(s string, d []byte, w time.Duration) ([]byte, error) {
 
 // The stored buckets and streams go on with the next hub too, beside the values, and the values keep their defaults.
 func TestStoredRecordsOutlastTheHub(t *testing.T) {
-	f, c := fakeMachine()
+	f, c := localMachine(t)
 	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)

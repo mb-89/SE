@@ -112,6 +112,7 @@ func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refus
 			d.Ports = append(d.Ports, msg.PortDecl{Name: local, Spec: pt.Port, Relies: pt.Relies, Names: ns,
 				Optional: pt.Optional})
 		}
+		d.Ports = append(d.Ports, shown(m, d, modules, names)...)
 		decls = append(decls, d)
 	}
 	w, err := msg.BuildWiring(decls, names)
@@ -126,6 +127,27 @@ func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refus
 		return nil, errs
 	}
 	return &Plan{Wiring: w, Modules: cands, Info: info}, nil
+}
+
+// shown gives the ports by which the module m, declared as d, asks the requests of the commands that it shows
+// (Manifest.Shows), without those that it has a port for. So a new command needs no change of the modules that show it.
+func shown(m *Manifest, d msg.Decl, modules []*Manifest, names msg.Names) []msg.PortDecl {
+	var out []msg.PortDecl
+	has := func(ps []msg.PortDecl, request string) bool {
+		return slices.ContainsFunc(ps, func(p msg.PortDecl) bool { return slices.Contains(p.Names, request) })
+	}
+	for _, x := range modules {
+		for _, c := range x.Commands {
+			n, ok := names[c.Request]
+			if !ok || n.Kind != msg.KindRequest || !slices.ContainsFunc(m.Shows, func(place string) bool { _, in := c.Places[place]; return in }) ||
+				has(d.Ports, c.Request) || has(out, c.Request) {
+				continue
+			}
+			out = append(out, msg.PortDecl{Name: "command-" + strings.ReplaceAll(c.Request, "/", "-"),
+				Spec: string(msg.DirCall) + " " + n.Type + " " + n.Answers, Names: []string{c.Request}, Optional: true})
+		}
+	}
+	return out
 }
 
 // fault gives the refusal of one fault of the wiring, with the resolver's ID.

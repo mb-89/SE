@@ -45,17 +45,48 @@ func TestClaudeStopsAtAnswer(t *testing.T) {
 // An agent run picks the SE agent when SE is installed in the scratch home, and only then.
 func TestAgentArgs(t *testing.T) {
 	home := t.TempDir()
-	if a := agentArgs(home, "hi", "", 3, nil); strings.Contains(strings.Join(a, " "), "--agent") {
+	if a := agentArgs(home, "hi", "", 3, nil, false); strings.Contains(strings.Join(a, " "), "--agent") {
 		t.Fatalf("no SE: %q", a)
 	}
 	_ = os.MkdirAll(filepath.Join(home, ".claude", "skills", "se", "agents"), 0o755)
 	_ = os.WriteFile(filepath.Join(home, ".claude", "skills", "se", "agents", "se.md"), []byte("x"), 0o644)
-	a := strings.Join(agentArgs(home, "hi", "", 3, []string{"Write", "Bash(se:*)"}), " ")
+	a := strings.Join(agentArgs(home, "hi", "", 3, []string{"Write", "Bash(se:*)"}, false), " ")
 	if a != "--agent se:se -p hi --max-turns 3 --output-format stream-json --verbose --allowedTools Write,Bash(se:*)" {
 		t.Fatalf("%q", a)
 	}
 	// CR-13 #835: an agent step that names a model passes it to the harness.
-	if a := strings.Join(agentArgs(home, "hi", "sonnet", 3, nil), " "); a != "--agent se:se -p hi --model sonnet --max-turns 3 --output-format stream-json --verbose" {
+	if a := strings.Join(agentArgs(home, "hi", "sonnet", 3, nil, false), " "); a != "--agent se:se -p hi --model sonnet --max-turns 3 --output-format stream-json --verbose" {
 		t.Fatalf("model: %q", a)
+	}
+	// The person's next message goes into the session of the step before it.
+	if a := strings.Join(agentArgs(home, "yes", "", 3, nil, true), " "); a != "--agent se:se --continue -p yes --max-turns 3 --output-format stream-json --verbose" {
+		t.Fatalf("goes on: %q", a)
+	}
+}
+
+// The record of an agent run comes from the transcript that the harness keeps in its home, and from SE's load ledger. With no
+// transcript there is none, and the wants of the record fail.
+func TestAgentRecordOfARun(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	stream := `{"type":"system","subtype":"init","session_id":"s-1"}
+{"type":"result","session_id":"s-1","duration_api_ms":3000,"result":"DONE"}
+`
+	if r, err := agentRecord(home, dir, stream, 5*time.Second); err == nil || r != nil {
+		t.Errorf("no transcript: %+v %v", r, err)
+	}
+	write := func(p, text string) {
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(home, ".claude", "projects", "-w", "s-1.jsonl"), `{"type":"user","timestamp":"2026-12-21T10:00:00Z","message":{"content":"go"}}
+{"type":"assistant","timestamp":"2026-12-21T10:00:03Z","message":{"id":"m1","content":[{"type":"tool_use","name":"Bash","input":{"command":"se push"}}]}}
+{"type":"user","timestamp":"2026-12-21T10:00:05Z","message":{"content":[]}}
+`)
+	write(filepath.Join(dir, ".se", "load-ledger"), "# format: ledger/1\ns-1\tbuild\trule\ttst-001\tthe step\tse\n")
+	r, err := agentRecord(home, dir, stream, 5*time.Second)
+	if err != nil || r.Counted() != 2*time.Second || len(r.Steps) != 1 || r.Steps[0].Tool != 2*time.Second || strings.Join(r.Loaded, "") != "rule tst-001 (step build)" {
+		t.Errorf("%+v %v", r, err)
 	}
 }

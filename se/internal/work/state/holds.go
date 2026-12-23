@@ -138,6 +138,30 @@ func ItemTexts(h msg.Hold, text string) []ItemText {
 	return out
 }
 
+// Item is an item that an output defines, with what stands after each of its labels.
+type Item struct {
+	ItemText
+	Labels map[string]string
+}
+
+// Items gives the items that the output of a hold defines, in their order; none for an output that is not there or says
+// that it was skipped.
+func Items(h msg.Hold, f sio.Files) ([]Item, error) {
+	text, err := textOf(f, h.In)
+	if err != nil || h.Skip && says(line(text, "Skipped")) {
+		return nil, err
+	}
+	var out []Item
+	for _, t := range ItemTexts(h, text) {
+		i := Item{t, map[string]string{}}
+		for _, l := range h.Items.Labels {
+			i.Labels[l.Name] = strings.TrimSpace(label(t.Text, l.Name, h.Items.Labels))
+		}
+		out = append(out, i)
+	}
+	return out, nil
+}
+
 // itemFaults gives the faults of the items a hold defines.
 func itemFaults(h msg.Hold, text string) []string {
 	i := h.Items
@@ -247,7 +271,11 @@ func textOf(f sio.Files, p string) (string, error) {
 		if slices.Contains(b, 0) {
 			return "", nil // no text
 		}
-		return strings.ReplaceAll(string(b), "\r\n", "\n"), nil
+		text := strings.ReplaceAll(string(b), "\r\n", "\n")
+		if form, ok := formText(text); ok {
+			return form, nil
+		}
+		return text, nil
 	}
 	names, lerr := f.List(strings.TrimSuffix(p, "/"))
 	if lerr != nil {

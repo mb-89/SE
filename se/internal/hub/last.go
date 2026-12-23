@@ -269,7 +269,7 @@ func (l *lasting) keep(start func() (func(), error)) (func(), error) {
 
 // again says that an operation which gives the same when it is done twice goes to the next hub.
 func (l *lasting) again(err error) bool {
-	if errors.Is(err, ErrNoKey) || errors.Is(err, ErrMoved) {
+	if errors.Is(err, sio.ErrNoKey) || errors.Is(err, ErrMoved) {
 		return false
 	}
 	return errors.Is(err, ErrClosed) || errors.Is(err, errCut) || l.moved()
@@ -283,9 +283,7 @@ func (l *lasting) Subscribe(subject string, fn func([]byte) []byte) (func(), err
 	return l.keep(func() (func(), error) { return l.conn.Subscribe(subject, fn) })
 }
 
-func (l *lasting) Answer(subject string, fn func([]byte) []byte) (func(), error) {
-	return l.keep(func() (func(), error) { return l.conn.Answer(subject, fn) })
-}
+func (l *lasting) Answer(Endpoint, func([]byte) []byte) (func(), error) { return nil, errNoServer }
 
 func (l *lasting) Request(subject string, data []byte, timeout time.Duration) (raw []byte, err error) {
 	err = l.do(func(c Conn, _ int) (err error) {

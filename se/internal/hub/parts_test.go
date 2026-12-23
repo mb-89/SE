@@ -89,12 +89,19 @@ func TestASessionIsToldAgainEachHour(t *testing.T) {
 	}
 }
 
-// machineRig is a part host on the fake machine (HUB1.9): each workspace bus it opens is a bus of the fake hub,
-// and each register goes into its book as the daemon's does.
+// machineRig is a part host (HUB1.9) whose workspace buses are those of one machine, and each register goes into its
+// book as the daemon's does.
 type machineRig struct {
 	ph      *partHost
 	mu      sync.Mutex     // the workspaces start at the same time
 	started map[string]int // the starts of a part's starter, by top folder
+}
+
+// starts gives how often the starter ran for the workspace of top.
+func (r *machineRig) starts(top string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.started[top]
 }
 
 func newMachineRig(t *testing.T) *machineRig {
@@ -104,7 +111,10 @@ func newMachineRig(t *testing.T) *machineRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := &auth{accounts: newAccounts(book{})}
+	a, m := &auth{accounts: newAccounts(book{})}, newLocal(t, c)
+	if err := m.Spawn(); err != nil { // the hub runs: two workspaces that open at once do not both start one on the clock of a test
+		t.Fatal(err)
+	}
 	r := &machineRig{started: map[string]int{}}
 	r.ph = &partHost{a: a, buses: map[string]*Bus{}, c: contracts,
 		register: func(ask []byte) []byte {
@@ -113,7 +123,9 @@ func newMachineRig(t *testing.T) *machineRig {
 			reply, _ := a.book.register(ask, newToken)
 			return reply
 		},
-		open: func(ws string) (*Bus, error) { return Open(NewFake(c), c, ws, contracts, Options{Wait: time.Second}) }}
+		open: func(ws string) (*Bus, error) {
+			return Open(m, c, ws, contracts, Options{Wait: time.Second})
+		}}
 	r.ph.once.Do(func() {})
 	r.ph.starts.each(r.ph.machine.starter)
 	r.ph.starts.each(func(top string, _ sio.Hub) func() {
@@ -158,9 +170,9 @@ var portTaken = msg.Finding{ID: "hub-048", Rule: "hub-048", Severity: "critical"
 // change, so the daemon starts the writers of that workspace again; the build with the same defaults starts none.
 func TestAResetStartsTheWritersAgain(t *testing.T) {
 	r := newMachineRig(t)
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)))
+	f := newLocal(t, clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)))
 	opens := func(ws string, c Contracts) *Bus {
-		b, err := Open(f, f.clock, ws, c, Options{Wait: time.Second})
+		b, err := Open(f, f.Clock, ws, c, Options{Wait: time.Second})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +189,7 @@ func TestAResetStartsTheWritersAgain(t *testing.T) {
 		want  int // the starts of a writer in /w/a so far
 	}{{"the same build", embedded(t), 1}, {"other defaults", otherDefaults(t), 2}, {"the first defaults again", embedded(t), 3}} {
 		opens(Workspace("/w/a"), c.build)
-		if r.started["/w/a"] != c.want || r.started["/w/b"] != 1 {
+		if err := waitFor(func() bool { return r.starts("/w/a") == c.want }); err != nil || r.starts("/w/b") != 1 {
 			t.Errorf("%s: the starts are %v; want %d for /w/a and 1 for /w/b", c.what, r.started, c.want)
 		}
 		if got := r.findings(t, "/w/a"); len(got) != 1 {

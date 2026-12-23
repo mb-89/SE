@@ -2,7 +2,6 @@ package shell
 
 import (
 	"maps"
-	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -203,7 +202,7 @@ func varName(w string) string {
 
 // Wrapped gives the line that the command args runs: that of a shell with -c, of eval, of trap, or of find -exec.
 func Wrapped(args []string) (string, bool) {
-	prog := path.Base(args[0])
+	prog := Program(args[0])
 	switch {
 	case prog == "eval" || strings.EqualFold(prog, "iex") || strings.EqualFold(prog, "Invoke-Expression"):
 		return strings.Join(args[1:], " "), len(args) > 1

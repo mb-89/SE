@@ -142,7 +142,7 @@ func TestTheSectionStartsSE(t *testing.T) {
 		lock, want string
 		exit       int
 	}{
-		{`{"format": "apm-lock/1", "se": "` + releases.This + `", "components": {}, "files": {}}`, "another build; replaced ", 0},
+		{`{"format": "apm-lock/1", "se": "` + releases.This() + `", "components": {}, "files": {}}`, "another build; replaced ", 0},
 		{`{`, "RUNME setup repair", 2},
 	} {
 		if err := os.WriteFile(lock, []byte(c.lock), 0o600); err != nil {
@@ -155,7 +155,7 @@ func TestTheSectionStartsSE(t *testing.T) {
 			t.Errorf("RUNME install with the lockfile %s: exit %d, %q; want exit %d and %q", c.lock, exit, out, c.exit, c.want)
 		}
 	}
-	for _, p := range []string{"runme", "se", "se-hook"} {
+	for _, p := range []string{"runme", "se", "se-hub", "se-hook"} {
 		if _, err := os.Stat(filepath.Join(top, ".build", programs.Real{}.File(p))); err != nil {
 			t.Errorf("no build of %s: %v", p, err)
 		}

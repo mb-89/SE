@@ -2,8 +2,7 @@ package hub
 
 // Streams in JetStream (LOG1.4, DEC-U73): the log of a workspace is one stream with a subject per session, kept on
 // disk. A stream and a bucket choose their storage: values stay in memory, records (the log, the local notes) go to
-// the disk. The real hub keeps them in JetStream (real.go); the fake machine and the static router keep them in
-// memory here, and the fake machine keeps those of file storage across a stopped hub.
+// the disk. The hub keeps them in JetStream (real.go); the static router keeps them in memory here.
 
 import (
 	"errors"
@@ -34,7 +33,7 @@ type Stream interface {
 	Read(subject string, fn func(data string) error) error
 }
 
-// memStreams are the streams of one place in memory, by account and name.
+// memStreams are the streams of a static router, by name.
 type memStreams struct {
 	mu sync.Mutex
 	m  map[string]*memStream
@@ -55,13 +54,6 @@ func (s *memStreams) get(name string, l StreamLimits) *memStream {
 	st.limit = l.MaxBytes
 	st.mu.Unlock()
 	return st
-}
-
-// memDisk is what the fake machine keeps on its disk: the file storage of buckets and streams. A router made without
-// one has its own, and loses it with the router.
-type memDisk struct {
-	buckets memBuckets
-	streams memStreams
 }
 
 // memStream is a stream in memory.

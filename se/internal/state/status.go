@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/process"
 	wstate "se/internal/work/state"
@@ -229,8 +230,15 @@ func (st Status) Lines() []string {
 	switch {
 	case st.Flow:
 		lines = []string{wstate.FlowNext, wstate.FlowRole, strings.Join(parts, "; ")}
+		if w := st.withYou(); w != "" {
+			lines = append(lines, w)
+		}
 	case st.Next != nil:
-		lines = append([]string{strings.Join(append(parts, "next: "+st.Next.Label()), "; ")}, st.Early...)
+		next := "next: " + st.Next.Label()
+		if w := st.Waits[st.Next.ID]; w != "" {
+			next += ": " + w
+		}
+		lines = append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	default:
 		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+changeLine(st)), "; ")}, st.Early...)
 	}
@@ -246,6 +254,25 @@ func (st Status) Lines() []string {
 		lines = append(lines, fmt.Sprintf("%s changed after its last checkpoint: %s", id, strings.Join(st.Changed[id], ", ")))
 	}
 	return lines
+}
+
+// withYou names the next step of a project of the flow when the person ends it: no worker of the flow takes it. "" for any other,
+// and for a project that did not take the full process.
+func (st Status) withYou() string {
+	if len(st.OutOfDate) == 0 || st.Size != process.Full { // Next is nil in a project of the flow
+		return ""
+	}
+	next, _ := findStep(st.Model, st.OutOfDate[0])
+	if next.End != process.EndYes {
+		return ""
+	}
+	in := ""
+	for _, g := range st.Model {
+		if g.Gate && g.Chapter == next.Chapter {
+			in = ", in the issue of " + g.ID
+		}
+	}
+	return "next, with you: " + next.Label() + in + WithYou(next)
 }
 
 // ranges joins the steps ids; a run of two or more steps next to each other in the model, in one chapter (the id
@@ -299,7 +326,7 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	var a cli.Answer
 	if len(args) == 1 {
 		// one open step is a string, more than one a list (C03, CR-6 E8)
-		v := map[string]any{"done": st.Green, "open": strings.Join(st.Open, ""), "next": "", "se_version": Version}
+		v := map[string]any{"done": st.Green, "open": strings.Join(st.Open, ""), "next": "", "se_version": releases.This()}
 		if len(st.Open) > 1 {
 			v["open"] = st.Open
 		}

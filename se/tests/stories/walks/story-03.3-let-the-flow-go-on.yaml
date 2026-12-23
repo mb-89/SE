@@ -1,0 +1,286 @@
+- person: let's continue working on rig
+  agent:
+    - tool: Bash
+      input:
+        command: node rig/.flow/flow.html how dispatcher
+    - tool: Bash
+      input:
+        command: node rig/.flow/flow.html waiting --now --json
+    - tool: mcp__claude-code-remote__list_sessions
+      input: {}
+    - tool: mcp__claude-code-remote__create_session
+      input:
+        title: integrator mb-89/rig
+        source_url: https://github.com/mb-89/rig
+        model: opus
+        permission_mode: auto
+        prompt: You are the integrator agent (.claude/agents/integrator.md) for mb-89/rig.
+    - says: 'Started the integrator of mb-89/rig: 1 issue is ready. 1 issue waits for you in the cockpit, #9 The limit of the pressure: https://mb-89.github.io/se-flow/dev/#repos=mb-89/rig'
+- person: let's continue working on rig
+  in: rig
+  agent:
+    - tool: mcp__flow__how
+      input:
+        role: dispatcher
+    - tool: mcp__flow__waiting
+      input: {}
+    - tool: mcp__claude-code-remote__list_sessions
+      input: {}
+    - tool: mcp__claude-code-remote__create_session
+      input:
+        title: integrator mb-89/rig
+        source_url: https://github.com/mb-89/rig
+        model: opus
+        permission_mode: auto
+        prompt: You are the integrator agent (.claude/agents/integrator.md) for mb-89/rig.
+    - says: 'Started the integrator of mb-89/rig: 1 issue is ready. 1 issue waits for you in the cockpit, #9 The limit of the pressure: https://mb-89.github.io/se-flow/dev/#repos=mb-89/rig'
+- person: let's continue working on SE
+  in: SE
+  agent:
+    - tool: mcp__flow__how
+      input:
+        role: dispatcher
+    - tool: mcp__flow__waiting
+      input: {}
+    - says: 'Nothing to do for agents in mb-89/SE. 157 issues wait for you in the cockpit, first #2558 PG2.1 Widgets per field type and #2777 ER1.0 Error shape, manifest field and check: https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE'
+- person: let's continue working on SE
+  in: .
+  agent:
+    - tool: Bash
+      input:
+        command: node SE/.flow/flow.html how dispatcher
+    - tool: Bash
+      input:
+        command: node SE/.flow/flow.html waiting --now --json
+    - says: 'Nothing to do for agents in mb-89/SE. 157 issues wait for you in the cockpit, first #2558 PG2.1 Widgets per field type and #2777 ER1.0 Error shape, manifest field and check: https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE'
+- person: let's continue working on SE and rig
+  in: .
+  agent:
+    - tool: Bash
+      input:
+        command: node SE/.flow/flow.html how dispatcher
+    - tool: Bash
+      input:
+        command: node SE/.flow/flow.html waiting --now --json --repos=rig
+    - tool: mcp__claude-code-remote__list_sessions
+      input: {}
+    - tool: mcp__claude-code-remote__create_session
+      input:
+        title: integrator mb-89/rig
+        source_url: https://github.com/mb-89/rig
+        model: opus
+        permission_mode: auto
+        prompt: You are the integrator agent (.claude/agents/integrator.md) for mb-89/rig.
+    - says: 'Started the integrator of mb-89/rig: 1 issue is ready. Nothing to do for agents in mb-89/SE. 157 issues of SE wait for you in the cockpit, first #2558 PG2.1 Widgets per field type: https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE'
+- person: let's continue working on SE and rig
+  in: SE
+  agent:
+    - tool: mcp__flow__how
+      input:
+        role: dispatcher
+    - tool: mcp__flow__waiting
+      input:
+        repos: rig
+    - tool: mcp__claude-code-remote__list_sessions
+      input: {}
+    - tool: mcp__claude-code-remote__create_session
+      input:
+        title: integrator mb-89/rig
+        source_url: https://github.com/mb-89/rig
+        model: opus
+        permission_mode: auto
+        prompt: You are the integrator agent (.claude/agents/integrator.md) for mb-89/rig.
+    - says: 'Started the integrator of mb-89/rig: 1 issue is ready. Nothing to do for agents in mb-89/SE. 157 issues of SE wait for you in the cockpit, first #2558 PG2.1 Widgets per field type: https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE'
+- person: ""
+  run: node "$GITHUB_JS" as session_of_the_integrator
+  agent: []
+- person: |-
+    You are the integrator agent (.claude/agents/integrator.md) for mb-89/SE. The dispatcher's session is
+    session_of_this_chat: report to it. You replace: none.
+  in: SE
+  agent:
+    - tool: mcp__flow__how
+      input:
+        role: integrator
+    - tool: mcp__claude-code-remote__list_sessions
+      input: {}
+    - tool: mcp__flow__round
+      input: {}
+    - tool: mcp__claude-code-remote__send_later
+      input:
+        delay_minutes: 45
+        message: 'Timer 1 of 4: look for work.'
+    - says: No work waits in mb-89/SE.
+- person: 'Timer 1 of 4: look for work.'
+  agent:
+    - tool: mcp__flow__waiting
+      input: {}
+    - tool: mcp__claude-code-remote__send_later
+      input:
+        delay_minutes: 45
+        message: 'Timer 2 of 4: look for work.'
+    - says: No work waits in mb-89/SE.
+- person: 'Timer 2 of 4: look for work.'
+  agent:
+    - tool: mcp__flow__waiting
+      input: {}
+    - tool: mcp__claude-code-remote__send_later
+      input:
+        delay_minutes: 45
+        message: 'Timer 3 of 4: look for work.'
+    - says: No work waits in mb-89/SE.
+- person: 'Timer 3 of 4: look for work.'
+  agent:
+    - tool: mcp__flow__waiting
+      input: {}
+    - tool: mcp__claude-code-remote__send_later
+      input:
+        delay_minutes: 45
+        message: 'Timer 4 of 4: look for work.'
+    - says: No work waits in mb-89/SE.
+- person: 'Timer 4 of 4: look for work.'
+  agent:
+    - tool: mcp__flow__waiting
+      input: {}
+    - tool: mcp__claude-code-remote__send_message
+      input:
+        session_id: session_of_this_chat
+        message: 'mb-89/SE has no work for agents: I close down.'
+    - tool: mcp__claude-code-remote__get_session
+      input: {}
+    - tool: mcp__claude-code-remote__archive_session
+      input:
+        session_id: session_of_the_integrator
+    - says: 'No work waits in mb-89/SE: I close down.'
+- person: ""
+  run: node "$GITHUB_JS" happens one && node "$GITHUB_JS" as session_of_this_chat
+  agent: []
+- person: let's continue working on SE
+  in: SE
+  agent:
+    - tool: mcp__flow__how
+      input:
+        role: dispatcher
+    - tool: mcp__flow__waiting
+      input: {}
+    - tool: mcp__claude-code-remote__list_sessions
+      input: {}
+    - tool: mcp__claude-code-remote__create_session
+      input:
+        title: integrator mb-89/SE
+        source_url: https://github.com/mb-89/SE
+        model: opus
+        permission_mode: auto
+        prompt: You are the integrator agent (.claude/agents/integrator.md) for mb-89/SE.
+    - says: 'Started the integrator of mb-89/SE: 1 issue is ready. 156 issues wait for you in the cockpit, first #2558 PG2.1 Widgets per field type: https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE'
+- person: ""
+  run: node "$GITHUB_JS" new && node "$GITHUB_JS" as session_of_the_integrator
+  agent: []
+- person: |-
+    You are the integrator agent (.claude/agents/integrator.md) for mb-89/SE. The dispatcher's session is
+    session_of_this_chat: report to it. You replace: none.
+  in: SE
+  agent:
+    - tool: mcp__flow__how
+      input:
+        role: integrator
+    - tool: mcp__claude-code-remote__list_sessions
+      input: {}
+    - tool: mcp__flow__round
+      input: {}
+    - tool: mcp__claude-code-remote__send_later
+      input:
+        delay_minutes: 45
+        message: 'Timer 1 of 4: look for work.'
+    - says: No work waits in mb-89/SE.
+- person: ""
+  run: node "$GITHUB_JS" happens one
+  agent: []
+- person: 'Timer 1 of 4: look for work.'
+  agent:
+    - tool: mcp__flow__waiting
+      input: {}
+    - tool: mcp__flow__round
+      input: {}
+    - tool: mcp__claude-code-remote__create_session
+      input:
+        title: worker mb-89/SE#2445
+        source_url: https://github.com/mb-89/SE
+        model: opus
+        permission_mode: auto
+        prompt: You are the worker agent (.claude/agents/worker.md) for mb-89/SE#2445, phase build.
+    - tool: mcp__flow__round
+      input:
+        started: 2445=session_that_is_new_1
+    - tool: mcp__claude-code-remote__send_later
+      input:
+        delay_minutes: 45
+        message: 'Timer 1 of 4: look for work.'
+    - says: 1 worker is at work in mb-89/SE.
+- person: ""
+  run: node "$GITHUB_JS" happens claimed && node "$GITHUB_JS" happens three
+  agent: []
+- person: 'From the session worker mb-89/SE#2445: #2445 is claimed; I build it now.'
+  agent:
+    - tool: mcp__claude-code-remote__delete_trigger
+      input:
+        trigger_id: trigger_of_the_timer
+    - tool: mcp__flow__round
+      input: {}
+    - tool: mcp__claude-code-remote__create_session
+      input:
+        title: worker mb-89/SE#2503
+        source_url: https://github.com/mb-89/SE
+        model: opus
+        permission_mode: auto
+        prompt: You are the worker agent (.claude/agents/worker.md) for mb-89/SE#2503, phase build.
+    - tool: mcp__claude-code-remote__create_session
+      input:
+        title: worker mb-89/SE#2524
+        source_url: https://github.com/mb-89/SE
+        model: opus
+        permission_mode: auto
+        prompt: You are the worker agent (.claude/agents/worker.md) for mb-89/SE#2524, phase build.
+    - tool: mcp__flow__round
+      input:
+        started: 2503=session_that_is_new_2 2524=session_that_is_new_3
+        wait: true
+    - tool: mcp__claude-code-remote__send_later
+      input:
+        delay_minutes: 45
+        message: 'Timer 1 of 4: look for work.'
+    - says: 3 workers are at work in mb-89/SE.
+- person: ""
+  run: node "$GITHUB_JS" dies session_that_is_new_1
+  agent: []
+- person: 'Timer 1 of 4: look for work.'
+  agent:
+    - tool: mcp__flow__waiting
+      input: {}
+    - tool: mcp__claude-code-remote__get_session
+      input:
+        session_id: session_that_is_new_1
+    - tool: mcp__claude-code-remote__get_session
+      input:
+        session_id: session_that_is_new_2
+    - tool: mcp__claude-code-remote__get_session
+      input:
+        session_id: session_that_is_new_3
+    - tool: mcp__flow__round
+      input:
+        ended: 2445=session_that_is_new_1
+    - tool: mcp__claude-code-remote__create_session
+      input:
+        title: worker mb-89/SE#2445
+        source_url: https://github.com/mb-89/SE
+        model: opus
+        permission_mode: auto
+        prompt: You are the worker agent (.claude/agents/worker.md) for mb-89/SE#2445, phase build.
+    - tool: mcp__flow__round
+      input:
+        started: 2445=session_that_is_new_4
+    - tool: mcp__claude-code-remote__send_later
+      input:
+        delay_minutes: 45
+        message: 'Timer 1 of 4: look for work.'
+    - says: '3 workers are at work in mb-89/SE: the one of #2445 had died.'

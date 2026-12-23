@@ -6,16 +6,18 @@ import (
 	"errors"
 	"fmt"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
 	"se/internal/testkit/fivesteps"
+	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/api"
 	"se/internal/app"
 	"se/internal/checks"
+	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -25,6 +27,8 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/pages"
+	"se/internal/pages/data"
 	"se/internal/runme"
 	"se/internal/settings"
 	"se/tests/sandbox"
@@ -50,7 +54,7 @@ type memory struct {
 	os *osdoor.Fake
 	// releases is the fake release source (C22): what the case names, else its defaults
 	releases *releases.Fake
-	// hub is the hub on a fake machine: each command closes its bus, the values stay (HUB1.5, CK1.5)
+	// hub is the hub on a local machine: each command closes its bus, the values stay (HUB1.5, CK1.5)
 	hub *hub.Lazy
 	// settings is the owner of settings/effective, on a bus that stays open as the daemon's does
 	settings *settings.Service
@@ -71,12 +75,12 @@ func newMemory(t *testing.T) *memory {
 	m.git.Clock = m.clock
 	m.setOS(osdoor.NewFake("linux"))
 	m.releases = releases.NewFake(nil, nil)
-	machine := hub.NewFake(m.clock)
+	machine := hubkit.Machine(t, m.clock)
 	m.hub = hub.NewLazy(func() (*hub.Bus, error) {
-		return hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
+		return hubkit.Open(t, machine, m.clock)
 	})
 	t.Cleanup(m.hub.Close)
-	daemon, err := hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
+	daemon, err := machine.Own(m.clock, "test", hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +137,9 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 func (m *memory) answer(x sio.IO) {
 	m.quiet()
 	x.Hub = hub.Kept(m.daemon)
-	for _, a := range app.Answerers() {
+	for _, a := range append(app.Answerers(), // and those that the daemon adds
+		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
+		app.On(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) })) {
 		if a.Module == checks.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
 			continue
 		}
@@ -164,7 +170,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		}
 		if step == "se_project" {
 			_ = m.files.Seed(fivesteps.Path, []byte(fivesteps.CUE)) // the cases name its steps
-			if err := m.files.Seed("se.yaml", []byte("project: {}\n")); err != nil {
+			if err := m.files.Seed("se.yaml", []byte("project: {se: "+releases.This()+"}\n")); err != nil {
 				return err
 			}
 			_, err := m.git.CommitAll("se project", false)
@@ -396,7 +402,7 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 				return result{}
 			})
 		}
-		v, err := app.Call(m.io(c, vars), r.Call, r.Args)
+		v, err := api.Call(app.WithCalls(m.io(c, vars)), r.Call, r.Args)
 		return result{Value: v, Err: err}
 	case r.Agent != "":
 		t.Skip("agent run: real mode only")

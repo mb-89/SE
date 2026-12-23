@@ -23,7 +23,7 @@ import (
 // contracts changed; the defaults of the new build, when they changed. A part of the values counts as nothing.
 func TestValuesComeOver(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	old := openOn(t, machine{m: NewFake(c), c: c}, "a", embedded(t))
+	old := openOn(t, machine{m: newLocal(t, c), c: c}, "a", embedded(t))
 	if err := portOf(t, old, "clock").Write(clock.Name, clock.Message(c.Now())); err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestValuesComeOver(t *testing.T) {
 		values bool
 	}{{"the same build", embedded(t), all, true}, {"other contracts, the same defaults", otherShape(t), all, true},
 		{"other defaults", otherDefaults(t), all, false}, {"a part of the values", embedded(t), part, false}} {
-		f := NewFake(c)
+		f := newLocal(t, c)
 		next := machine{m: f, c: c}
 		if err := f.Spawn(); err != nil {
 			t.Fatal(err)
@@ -123,8 +123,8 @@ func TestTheHubStartsAgainThreeTimesAMinute(t *testing.T) {
 func TestAStuckPartIsEnded(t *testing.T) {
 	r := newMachineRig(t)
 	var ended []string
-	r.ph.hosted = func(_, name string) bool { return name == "doc/get" }
-	r.ph.endHost = func() { ended = append(ended, "modules") }
+	r.ph.hosted = func(_, name string) string { return map[string]string{"doc/get": "modules"}[name] }
+	r.ph.endHost = func(program string) { ended = append(ended, program) }
 	r.ph.again = make(chan stuck, 1)
 	r.findings(t, "/w/a")
 	ws := Workspace("/w/a")
@@ -257,7 +257,11 @@ func TestAFreshHubOpensWhatTheCrashedOneHad(t *testing.T) {
 	h := newHostRig(t)
 	h.part()
 	old := newMachineRig(t).ph
-	old.setTell(func(l Left) { _ = h.fwd.conn.Publish(module.StandSubject, mustJSON(l)) })
+	old.setTell(func(l Left) { // a request, so that the module host has it before the crash
+		if _, err := h.fwd.conn.Request(module.StandSubject, mustJSON(l), 5*time.Second); err != nil {
+			t.Error(err)
+		}
+	})
 	for _, top := range []string{"/w/a", "/w/gone", "/w/b"} {
 		if _, ok := old.workspace(top); !ok {
 			t.Fatal(top)
@@ -403,7 +407,7 @@ func TestAProjectThatDoesNotOpenIsTold(t *testing.T) {
 // A lock that a hub holds while it ends is taken once it is free; a hub that stands is left alone.
 func TestAStartWaitsForAHubThatEnds(t *testing.T) {
 	c := &tickClock{Fake: clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC))}
-	f := NewFake(c)
+	f := newLocal(t, c)
 	unlock, err := lockHub(f.tryLock, "/run")
 	if err != nil {
 		t.Fatal(err)

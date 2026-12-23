@@ -51,14 +51,15 @@ type checkRun struct {
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
 // keeps it from run to run, until a file that it is read from changes (restsOn).
 type project struct {
-	mode    string // state.Mode; "" while nobody asked
-	chat    string // the chat of in
-	in      *state.Layers
-	formats map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	mods    []Module                                       // the elements with a manifest: a module for each folder of their code
-	errs    map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
-	built   bool                                           // mods and errs are read
-	doors   map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
+	languages []string // that the project names (languages.go); nil: not read
+	mode      string   // state.Mode; "" while nobody asked
+	chat      string   // the chat of in
+	in        *state.Layers
+	formats   map[string]string                              // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	mods      []Module                                       // the elements with a manifest: a module for each folder of their code
+	errs      map[string]bool                                // the constants (errid) of the errors that the manifests register, read with mods
+	built     bool                                           // mods and errs are read
+	doors     map[string]map[string]map[string]errshape.Door // what err.shape asked of the Go files: folder -> file -> its doors
 	// pushed is the commit up to which the project is settled, as seen from the commit pushedAt; "" where nobody knows it
 	pushed   string
 	pushedAt string

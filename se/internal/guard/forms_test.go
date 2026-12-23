@@ -11,8 +11,9 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/private"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // form is a way to write a command in a shell line; quoted says that it takes a command with double quotes in it.
@@ -91,6 +92,7 @@ func guarded() map[string][]string {
 		"git.push-dev":          {"git push origin HEAD:main"},
 		"git.dev-branch":        {"git branch -f main HEAD"},
 		"git.flow-merge":        {"gh pr merge 12 --squash"},
+		"git.flow-new":          {"gh issue create --title a", "gh pr create --fill"},
 		"tests.direct":          {"go test ./..."},
 		"settings.files":        {"cp a.txt se.yaml"},
 		"settings.agent-change": {"se config set rule.x off"},
@@ -98,6 +100,7 @@ func guarded() map[string][]string {
 		"files.link-outside":    {"ln -s /etc/hosts hosts"},
 		"card.direct-write":     {"gh issue edit 7 --body-file card.md"},
 		"acts.reserved":         {"gh issue close 7", "gh api graphql -F query=@close.graphql"},
+		"private.send":          {"gh issue comment 7 -b AKIAQZ7M2XW9KD4RTB6P"},
 		"shell.nested":          {"bash -c ls"},
 		"shell.inline-code":     {`python3 -c "print(1)"`},
 		"shell.long-text":       {"git commit -m \"a\nb\""},
@@ -120,7 +123,7 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 	if _, err := g.CommitAll("first", true); err != nil {
 		t.Fatal(err)
 	}
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	h.Given(SettingsName, "settings/all-defaults-from-manifests.yaml")
 	e, err := New(h.Port(), session)
 	if err != nil {
@@ -128,7 +131,8 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 	}
 	e.In(func(*msg.Action) (Place, func()) {
 		return Place{IO: sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Dir: "/w/proj", Env: map[string]string{"HOME": "/home/p"}},
-			Release: func() string { return "release" }, Flow: func() bool { return true }}, func() {}
+			Release: func() string { return "release" }, Flow: func() bool { return true },
+			Private: func() (*private.List, error) { return private.Public(), nil }}, func() {}
 	})
 	read := 0
 	for name, cmds := range guarded() {

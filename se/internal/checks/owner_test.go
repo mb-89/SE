@@ -20,7 +20,7 @@ import (
 	"se/internal/msg/kit"
 	"se/internal/settings"
 	"se/internal/state"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 )
 
@@ -410,7 +410,7 @@ func TestCommandsAskTheOwner(t *testing.T) {
 	if !strings.Contains(a.Result, "chk-028") {
 		t.Errorf("the hook gives %+v; want the finding of the trace rule", a)
 	}
-	if a := Check(w.x, []string{"--all"}); !strings.HasPrefix(a.Result, "checked 3 files: 1 finding\ndocs/a.md") {
+	if a := Check(w.x, []string{"--all"}); !strings.HasPrefix(a.Result, "checked 4 files: 1 finding\ndocs/a.md") {
 		t.Errorf("se check --all: %+v", a)
 	}
 	if r := w.reads.reads; r["docs/a.md"] != 1 || r["docs/b.md"] > 1 || r["docs/c.md"] != 0 { // the edit of docs/b.md can still be due
@@ -435,7 +435,7 @@ func TestCheckAllAsksUntilNothingIsDue(t *testing.T) {
 	if a := Check(w.x, []string{"docs/1.md"}); !strings.Contains(a.Result, "chk-030 error") { // at the new level at once
 		t.Errorf("se check of one file: %+v; want the finding at the level of the new settings", a)
 	}
-	want := fmt.Sprintf("checked %d files: %d findings", len(fs), len(fs))
+	want := fmt.Sprintf("checked %d files: %d findings", len(fs)+1, len(fs)) // se.yaml is one more
 	if a := Check(w.x, []string{"--all"}); !strings.HasPrefix(a.Result, want) {
 		t.Errorf("se check --all: %.100s; want %s", a.Result, want)
 	}
@@ -711,8 +711,8 @@ func TestContractRun(t *testing.T) {
 
 // checks/run, refuses error case "the item index does not answer": the caller then checks the files itself.
 func TestContractRunRefuses(t *testing.T) {
-	h := fakehub.New(t, Instance)
-	refused := fakehub.Call{Name: items.SinceName, Reply: json.RawMessage(
+	h := hubkit.New(t, Instance)
+	refused := hubkit.Call{Name: items.SinceName, Reply: json.RawMessage(
 		`{"refused": {"cause": "the index starts", "expectation": "an index that runs", "remedy": "ask again"}}`)}
 	h.Script(refused, refused) // to the owner at its start, and for the ask
 	x := ruleWorld(t, nil)

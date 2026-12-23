@@ -67,8 +67,10 @@ func (b *Bare) Accept() { b.refused, b.reason = false, "" }
 // is dated by Clock, or with no Clock at 1 Jan 2026, 00:00 UTC. It takes calls at the same time, as git does: SE reads the
 // history in the background too. A test touches its open fields, and those of a Bare, while no call runs.
 type Fake struct {
-	Tree  *files.Fake
-	Clock sio.Clock
+	hooks   string // core.hooksPath
+	ownHook bool
+	Tree    *files.Fake
+	Clock   sio.Clock
 	// Global holds the writes to Git's global settings (SetIdentity); identity is the identity Git commits with.
 	Global map[string]string
 	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
@@ -91,6 +93,7 @@ type Fake struct {
 	worktrees map[string]string   // the working trees: folder -> branch
 	occupied  map[string]bool     // folders that are there (Occupy)
 	index     []string            // the paths Stage named
+	tagged    map[string]string   // tag -> its message
 }
 
 // NewFake is a folder that is not yet a repository.
@@ -98,7 +101,7 @@ func NewFake(tree *files.Fake) *Fake {
 	return &Fake{Tree: tree, mu: &sync.Mutex{}, Global: map[string]string{}, identity: &[2]string{"SE Test", "test@example.invalid"},
 		graph: &graph{commits: map[string]*commit{}}, refs: map[string]string{}, remotes: map[string]string{},
 		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{},
-		worktrees: map[string]string{}, occupied: map[string]bool{}}
+		worktrees: map[string]string{}, occupied: map[string]bool{}, tagged: map[string]string{}}
 }
 
 // lock holds the fake until the function it gives is called: defer f.lock()(). A call that holds it calls no exported
@@ -113,6 +116,15 @@ func (f *Fake) machine(tree *files.Fake, branch string) *Fake {
 	g := NewFake(tree)
 	g.Clock, g.Global, g.identity, g.graph, g.mu = f.Clock, f.Global, f.identity, f.graph, f.mu
 	g.repo, g.head = true, branch
+	return g
+}
+
+// Beside gives the port of another folder on this machine, whose files are tree: no repository yet, and the same remotes can be
+// reached.
+func (f *Fake) Beside(tree *files.Fake) *Fake {
+	defer f.lock()()
+	g := f.machine(tree, "main")
+	g.repo, g.bares = false, f.bares
 	return g
 }
 
@@ -551,8 +563,8 @@ func (f *Fake) Tags() ([]sio.Tag, error) {
 	return tagList(f.under("refs/tags/"), nil), nil
 }
 
-// Tag keeps the tag's commit; the fake keeps no message.
-func (f *Fake) Tag(name, _ string) error {
+// Tag keeps the tag's commit and its message.
+func (f *Fake) Tag(name, message string) error {
 	defer f.lock()()
 	id, err := f.resolve("HEAD")
 	if err != nil {
@@ -561,7 +573,7 @@ func (f *Fake) Tag(name, _ string) error {
 	if _, ok := f.refs["refs/tags/"+name]; ok {
 		return fmt.Errorf("fatal: tag '%s' already exists", name)
 	}
-	f.refs["refs/tags/"+name] = id
+	f.refs["refs/tags/"+name], f.tagged[name] = id, message
 	return nil
 }
 
@@ -1020,6 +1032,21 @@ func (f *Fake) MergeInto(branch, into, message string, trailers sio.Trailers) (s
 	return id, nil, nil
 }
 
+// SameContent: see sio.VersionControl.
+func (f *Fake) SameContent(base, branch string) (bool, error) {
+	defer f.lock()()
+	ours, err := f.resolve(base)
+	if err != nil {
+		return false, err
+	}
+	theirs, err := f.resolve(branch)
+	if err != nil {
+		return false, err
+	}
+	tree, conflicts := f.merged(ours, theirs)
+	return len(conflicts) == 0 && maps.EqualFunc(tree, f.treeOf(ours), bytes.Equal), nil
+}
+
 // merged merges the trees of the commits ours and theirs from their newest common ancestor, by whole files: it
 // gives the merged tree, or the paths that both sides changed.
 func (f *Fake) merged(ours, theirs string) (map[string][]byte, []string) {
@@ -1267,3 +1294,12 @@ func (f *Fake) Occupy(dir string) {
 func (f *Fake) inWorktree(branch string) bool {
 	return slices.Contains(slices.Collect(maps.Values(f.worktrees)), branch)
 }
+
+// SetOwnHook puts an active hook pre-push into .git/hooks, as a person does.
+func (f *Fake) SetOwnHook() { f.ownHook = true }
+
+// Hooks: see sio.VersionControl.
+func (f *Fake) Hooks() (string, bool, error) { return f.hooks, f.hooks == "" && f.ownHook, nil }
+
+// SetHooks: see sio.VersionControl.
+func (f *Fake) SetHooks(folder string) error { f.hooks = folder; return nil }

@@ -122,6 +122,7 @@ func old(f msg.Finding) Finding {
 type Report struct {
 	Result
 	Blocking []Finding
+	Waits    string // the looks that wait for the yes of the person, with what the agent says of each; "" for none
 }
 
 // Count gives the number of findings of the severity.
@@ -175,9 +176,16 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	if err != nil {
 		return r, err
 	}
+	if head, rows := preparedLines(open); len(rows) > 0 {
+		r.Waits = head + ": " + strings.Join(rows, "; ")
+	}
 	if severity, on := level(state.Read(x, Settings(), chat), lookRule, ""); on {
 		for _, l := range open {
 			f := l.finding()
+			if l.Prepared != "" { // it waits for the person, who reads it with the work
+				r.Found = append(r.Found, f)
+				continue
+			}
 			f.Severity = severity
 			if severity == "error" || severity == "critical" {
 				r.Blocking = append(r.Blocking, f)
@@ -234,6 +242,23 @@ func ReportFinding(x sio.IO, f Finding) error {
 // one.
 func Apply(x sio.IO, fs []Finding) error { return apply(x, x.Harness.Caller(x.Env).Chat, fs) }
 
+// InForce gives fs at the levels in force in the chat (rule.<id>), as Apply keeps them, for a finding that is told and
+// not kept; one of a rule that is off is left out.
+func InForce(x sio.IO, fs []Finding) []Finding {
+	if len(fs) == 0 {
+		return nil
+	}
+	in := state.Read(x, Settings(), x.Harness.Caller(x.Env).Chat)
+	var out []Finding
+	for _, f := range fs {
+		if severity, on := level(in, f.Rule, f.Severity); on {
+			f.Severity = severity
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // apply is Apply at the levels in force in the chat ("" for a release: the project settings and the defaults).
 func apply(x sio.IO, chat string, fs []Finding) error {
 	if len(fs) == 0 || state.Mode(x) != "SE" {
@@ -271,7 +296,9 @@ func merge(in state.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, er
 			if !on {
 				continue
 			}
-			f.Severity = severity
+			if f.Rule != lookRule || f.Severity != "info" { // a prepared look waits for the person, at no other level
+				f.Severity = severity
+			}
 			s, err := Shape(f)
 			if err != nil {
 				return nil, err

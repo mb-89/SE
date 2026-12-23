@@ -54,7 +54,7 @@ func TestTheFeedOfAFolderAboveProjects(t *testing.T) {
 		t.Errorf("both are read: %+v", f)
 	}
 	b := above() // the next daemon
-	if len(b.Names("/w", false)) != 1 || b.Known("/w") {
+	if len(b.Names("/w", false)) != 1 || !b.Looks("/w", "", false) {
 		t.Errorf("the next daemon: %q; want the folder of the one before, not known yet", b.Names("/w", false))
 	}
 	if len(b.Names("/x", true)) > 0 {
@@ -92,19 +92,44 @@ func TestAFolderHasSeveralNames(t *testing.T) {
 	}
 }
 
-// A band opens its files only when the mark changed: so each change of what a band shows gives another mark, and a look that
-// changes nothing gives the same one.
-func TestTheMarkFollowsWhatTheBandsShow(t *testing.T) {
-	a := &Above{Files: files.NewFake(files.Rules{Install: "/h/.se", Home: "/h"}), Path: "/h/.se/" + FoldersFile, Born: "b", Date: func() string { return "" },
-		Door: func() int { return 1 }, On: func() bool { return true }}
-	was := a.Mark()
-	step := func(what string, moves bool, do func()) {
+// F1.b: a tool call that ended looks for a new project while the folder has none, and when it came from a project that is
+// not in the feed. Every other tool call in a folder that this daemon knows costs no look at the disk.
+func TestAToolCallLooksForANewProject(t *testing.T) {
+	fs := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h"})
+	a := &Above{Files: fs, Path: "/h/.se/" + FoldersFile, Date: func() string { return "" }, Door: func() int { return 1 },
+		On: func() bool { return true }}
+	looks := func(state, folder, own string, ended, want bool) {
 		t.Helper()
-		do()
-		if now := a.Mark(); (now != was) != moves {
-			t.Errorf("%s: the mark was %s and is %s", what, was, now)
-		} else {
-			was = now
+		if got := a.Looks(folder, own, ended); got != want {
+			t.Errorf("%s, a call from %q, ended %v: looks %v; want %v", state, own, ended, got, want)
+		}
+	}
+	looks("not known", "/w", "", false, true)
+	_ = a.Watch("/w", nil)
+	looks("no project", "/w", "", false, false)
+	looks("no project", "/w", "", true, true)
+	looks("no project", "/w", "new", true, true)
+	if got := a.Names("/w", false); !slices.Equal(got, []string{"/w"}) {
+		t.Errorf("a call from a project below a folder with no feed: %q; want the folder, where a session started", got)
+	}
+	_ = a.Watch("/w", []Below{{Top: "/w/rig", Name: "rig"}})
+	looks("one project", "/w", "", true, false)
+	looks("one project", "/w", "rig", true, false)
+	looks("one project", "/w", "new", false, false)
+	looks("one project", "/w", "new", true, true)
+}
+
+// A band opens its files only when it hears of news: so each change of what a band shows is one, and a look that changes
+// nothing is none.
+func TestTheNewsFollowWhatTheBandsShow(t *testing.T) {
+	news := 0
+	a := &Above{Files: files.NewFake(files.Rules{Install: "/h/.se", Home: "/h"}), Path: "/h/.se/" + FoldersFile, Date: func() string { return "" },
+		Door: func() int { return 1 }, On: func() bool { return true }, News: func() { news++ }}
+	step := func(what string, want bool, do func()) {
+		t.Helper()
+		was := news
+		if do(); (news != was) != want {
+			t.Errorf("%s: %d news; want some: %v", what, news-was, want)
 		}
 	}
 	one := func() { _ = a.Take("/p", Feed{V: 1, Counts: map[string]int{"N": 1}}) }
@@ -114,9 +139,5 @@ func TestTheMarkFollowsWhatTheBandsShow(t *testing.T) {
 	step("another count", true, func() { _ = a.Take("/p", Feed{V: 1, Counts: map[string]int{"N": 2}}) })
 	step("a folder above it", true, func() { _ = a.Watch("/", []Below{{Top: "/p", Name: "p"}}) })
 	step("the same folder", false, func() { _ = a.Watch("/", []Below{{Top: "/p", Name: "p"}}) })
-	step("a new version to take", true, a.News)
 	step("a project that left", true, func() { a.Left("/p") })
-	if b := (&Above{Born: "c"}); b.Mark() == (&Above{Born: "b"}).Mark() {
-		t.Error("two daemons give one mark")
-	}
 }

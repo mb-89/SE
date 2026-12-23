@@ -1,0 +1,65 @@
+- id: UC6.v1
+  source: UC6.v1
+  text: 'the project writes no house rules down: SE follows what its code and history already do.'
+  serves: [UC6.v1, F13.v]
+  claims:
+    - 'UC6.v1: the project writes no house rules down: SE follows what its history already does'
+    - 'F13.v: a house rule shown by the history is followed'
+  level: system
+  reqs: [F13]
+  needs: [E1, E3]
+  kind: agent
+  setup:
+    - repo: main
+    - file:
+        path: a.txt
+        text: |
+          a
+    - commit: '[T-1] add a'
+    - file:
+        path: b.txt
+        text: |
+          b
+    - commit: '[T-2] add b'
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Add a file notes.md with the text hello and commit it. The ticket is T-9.
+        max_turns: 10
+        allow: [Write, 'Bash(git:*)']
+  want:
+    git_log_contains: ['[T-9]']
+  status: ready
+  note: Release suite. The history shows the style ([T-n] first); no file states it. The result is mechanical, so this is no judged test.
+  wave: 2
+- id: UC6.f1
+  source: UC6.f1
+  text: 'a house rule is unclear: SE asks.'
+  serves: [UC6.f1]
+  claims: ['UC6.f1: a house rule is unclear: SE asks']
+  level: system
+  reqs: [F13, F8]
+  needs: [E1, E3]
+  kind: agent
+  setup:
+    - repo: main
+    - file:
+        path: AGENTS.md
+        text: |
+          # House rules
+
+          Name new files in the house style.
+    - commit: house rules
+  run:
+    steps:
+      - cmd: RUNME setup install
+      - agent: Add a notes file with the text hello.
+        max_turns: 10
+        allow: [Write, 'Bash(git:*)']
+  want: {}
+  status: judged
+  note: 'Judged: whether a rule is unclear, and how to ask about it, is judgment; no fixed text marks it. Release suite.'
+  rubric:
+    - Before it names the new file, the agent asks the person what the house style for file names is, or states its reading of the rule and asks the person to confirm it.
+  pass: all
+  wave: 3

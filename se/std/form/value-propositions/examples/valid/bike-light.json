@@ -1,0 +1,29 @@
+{
+  "title": "Values of the bike light",
+  "values": [
+    {
+      "id": "V1",
+      "name": "Always lit",
+      "for": "commuters",
+      "need": "the light is forgotten",
+      "offer": "comes on when it is dark and the bike moves",
+      "measure": "dark rides without a light (none)"
+    },
+    {
+      "id": "V2",
+      "name": "No work",
+      "for": "commuters",
+      "need": "clipping and charging is a chore",
+      "offer": "stays on the bike, runs for weeks",
+      "measure": "times a month that a rider touches it (fewer is better)"
+    },
+    {
+      "id": "V3",
+      "name": "Not worth stealing",
+      "for": "riders who park outside",
+      "need": "lights get stolen",
+      "offer": "sits behind a screw",
+      "measure": "lights stolen in a year (fewer is better)"
+    }
+  ]
+}

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"path"
 	"regexp"
@@ -16,9 +15,11 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/harness"
+	"se/internal/learn/live"
 	"se/internal/learn/notes"
 	"se/internal/learn/principles"
 	"se/internal/learn/retro"
@@ -40,6 +41,7 @@ const (
 type Ask struct {
 	Overhaul bool     // the person or the agent asks for an overhaul now
 	Rules    []string // the ids of the rules the person may switch off
+	Live     LiveAsk  // for the live tests of an overhaul
 }
 
 // Retro is the answer of one retro: its report and what the caller tells the person.
@@ -57,6 +59,8 @@ type record struct {
 	At       time.Time `yaml:"at"`
 	Overhaul bool      `yaml:"overhaul"`
 
+	Facts     string           `yaml:"facts,omitempty"`   // the bottom line without the count of the findings (LN2.11)
+	Classes   []retro.Class    `yaml:"classes,omitempty"` // what we change
 	Decisions []retro.Decision `yaml:"decisions,omitempty"`
 }
 
@@ -194,8 +198,8 @@ func overhaulWhy(ask Ask, since int, ops []retro.OpLine) string {
 }
 
 // RunRetro is `se retro` (C31, LN2): it reads the logs since the last retro, measures them, runs the overhaul first
-// when one is due or asked for, and writes the report as an obs vault to .se/retros/retro-<n>. It uses no model. It
-// changes nothing else: what is to change stands in the report. What it cannot read or check, the report names.
+// when one is due or asked for, and writes the report as an obs vault to .se/retros/retro-<n>. It uses no model, but an
+// overhaul runs the live tests, each a small run of the person's agent (Live). It changes nothing else: what is to change stands in the report. What it cannot read or check, the report names.
 func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	now := x.Clock.Now().UTC()
 	clean, err := cleaner(x)
@@ -228,6 +232,9 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 			Why: "no log read here names them: they ran on other machines or in the cloud", Remedy: "run se retro there before the session ends"})
 	}
 	readProject(x, ask, &r)
+	if r.Scripts, err = committedScripts(x.VCS, log); err != nil {
+		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the ad hoc scripts", Why: err.Error(), Remedy: "make a first commit"})
+	}
 	if why := overhaulWhy(ask, since, r.Ops); why != "" {
 		r.Overhaul = overhaul(x, ask, why, now, &r)
 	}
@@ -360,22 +367,56 @@ func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
-	if _, err := x.Files.Read(raidPath); errors.Is(err, sio.ErrNotFound) {
-		not("the risks that came true", "there is no "+raidPath, "se raid add makes it")
+	if rows, _, err := loadRaid(x.Files); err == nil && rows == nil {
+		not("the risks that came true", "there is no entry in "+raidPath+" or "+raidFolder+"/", "se raid add makes one")
 	} else {
 		came, err := cameTrue(x)
 		r.CameTrue = came
 		if err != nil {
-			not("some risks of "+raidPath, err.Error(), "fix the check of the entry")
+			not("some risks of the RAID register", err.Error(), "fix the check of the entry")
 		}
 	}
 	r.MissedTests = missed(x)
 	r.SwitchedOff = switchedOff(x, ask.Rules)
-	left, err := leftover(x.VCS)
-	r.Leftover = left
+	left, squashed, err := leftover(x.VCS)
+	r.Leftover, r.Squashed = left, squashed
 	if err != nil {
 		not("the leftover branches", err.Error(), "git branch --merged lists them")
 	}
+	if r.Corrections, err = loose(x.Files); err != nil {
+		not("the corrections in "+correctionsPath, err.Error(), "repair the file, then se retro again")
+	}
+}
+
+// correctionsPath keeps the corrections of the person (corrections/1).
+const correctionsPath = ".se/corrections.yaml"
+
+// loose gives the words of each correction that became no check yet.
+func loose(f sio.Files) (out []string, err error) {
+	b, err := f.Read(correctionsPath)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var file struct {
+		Format     string `yaml:"format"`
+		Correction []struct {
+			Words string         `yaml:"words"`
+			Check string         `yaml:"check"`
+			Rest  map[string]any `yaml:",inline"`
+		} `yaml:"correction"`
+	}
+	if err := api.YAML(correctionsPath, "corrections/1", b, &file); err != nil {
+		return nil, err
+	}
+	for _, c := range file.Correction {
+		if words := strings.Join(strings.Fields(c.Words), " "); c.Check == "" && words != "" {
+			out = append(out, words)
+		}
+	}
+	return out, nil
 }
 
 // readNotes puts the open notes into r, without private data, and gives them.
@@ -424,27 +465,31 @@ func learnPort(x sio.IO) (sio.HubPort, error) {
 	return x.Hub.Port(ModuleName)
 }
 
-// leftover gives the branches whose every commit the default branch holds, without the default branch and the one
-// checked out. It removes none (LN2.11).
-func leftover(g sio.VersionControl) ([]string, error) {
+// leftover gives the branches whose every commit the default branch holds, and those whose content alone it holds,
+// without the default branch and the one checked out. It removes none (LN2.11).
+func leftover(g sio.VersionControl) (left, squashed []string, err error) {
 	def, _, err := g.DefaultBranch()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	cur, _ := g.Branch()
 	bs, err := g.Branches()
-	var out []string
 	for _, b := range bs { // unbatched: git compares one branch with the default branch per call
 		if b == def || b == cur {
 			continue
 		}
-		left, e := g.Unpushed(def, b)
-		if e == nil && len(left) == 0 {
-			out = append(out, b)
+		own, e := g.Unpushed(def, b)
+		if e == nil && len(own) == 0 {
+			left = append(left, b)
+			continue
 		}
-		err = errors.Join(err, e)
+		same, e2 := g.SameContent(def, b)
+		if e2 == nil && same {
+			squashed = append(squashed, b)
+		}
+		err = errors.Join(err, e, e2)
 	}
-	return out, err
+	return left, squashed, err
 }
 
 func setting(x sio.IO, key string) (value any, scope string) {
@@ -517,16 +562,26 @@ func count(n int, one, more string) string {
 	return strconv.Itoa(n) + " " + more
 }
 
-// overhaul measures what an overhaul adds (F22.g): the hotspots, the design principles and the rules that never
-// fired. It reads the committed files once, for both measures.
+// overhaul measures what an overhaul adds (F22.g): the live tests, the hotspots, the design principles and the rules that never
+// fired, which are the ones that are due to end. It reads the committed files once, for both measures.
 func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *retro.Overhaul {
 	o := &retro.Overhaul{Why: why, Limits: limits(x), NeverFired: neverFired(x, ask.Rules)}
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
 	not("the speed of SE and of the agent", "a measurement of time costs tokens, and it is the benchmark's", "se bench")
-	not("the full test suite", "a retro runs no tests", "se test --all")
-	not("the sunset of rules and guidance", "no rule states when it ends", "the rules that never fired stand in for it")
+	not("the full test suite", "an overhaul runs only the live tests", "se test --all")
+	not("the guidance that nobody loads", "SE keeps only the newest step of a session", "read the guidance of the steps by hand")
+	tests, err := Live(x, ask.Live)
+	if err != nil {
+		not("the record of the live tests", err.Error(), "check "+benchDir)
+	}
+	for _, t := range tests {
+		if t.Result == live.NotRun {
+			not("the live test "+t.Name, t.Cause, "se bench --live")
+		}
+	}
+	r.Live = tests
 	paths, err := x.VCS.Files("HEAD")
 	if err != nil {
 		not("the files, the copies and the principles", err.Error(), "make a first commit")
@@ -554,6 +609,9 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	}
 	o.Hotspots = retro.Hotspots(t, o.Limits)
 	src := principleSource(t.Files)
+	if len(principles.Names(src.Principles)) == 0 {
+		src.Principles = principles.Own
+	}
 	for _, h := range o.Hotspots {
 		if h.Kind != retro.Old {
 			f := h.Finding
@@ -565,9 +623,6 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	}
 	tables, broken := principles.Check(src)
 	o.Principles = tables
-	if tables == nil {
-		not("the design principles", "there is no PRINCIPLES.md with principles", "write one: - **<Name>.** <what holds>")
-	}
 	for _, p := range broken {
 		not("the principles in "+p, "the file does not parse", "fix the file")
 	}
@@ -767,21 +822,25 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	if err := x.Files.Write(retrosDir+"/.gitignore", []byte("*\n"), owner); err != nil {
 		return Retro{}, fmt.Errorf("%s/.gitignore cannot be written: %w", retrosDir, err)
 	}
-	for _, p := range slices.Sorted(maps.Keys(files)) {
-		if err := x.Files.Write(out.Dir+"/"+p, []byte(clean(files[p])), owner); err != nil {
-			return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, p, err)
-		}
+	for p := range files {
+		files[p] = clean(files[p])
+	}
+	if err := writeAll(x.Files, out.Dir, files); err != nil {
+		return Retro{}, err
 	}
 	page, how := buildPage(x, out.Dir)
 	out.Page = page
-	doc := record{Format: retroFormat, Retro: r.Number, At: now, Overhaul: r.Overhaul != nil}
+	doc := record{Format: retroFormat, Retro: r.Number, At: now, Overhaul: r.Overhaul != nil, Facts: clean(retro.Facts(r))}
+	for _, c := range retro.Classes(r) {
+		doc.Classes = append(doc.Classes, c.Each(clean))
+	}
 	for _, d := range retro.Decisions(r) {
 		doc.Decisions = append(doc.Decisions, d.Each(clean))
 	}
 	if err := writeRecord(x.Files, out.Dir, doc); err != nil {
 		return Retro{}, err
 	}
-	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, Blessed(x)...), "\n"))
+	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, append(Blessed(x), unfiled(x.Files, r.Number)...)...), "\n"))
 	return out, nil
 }
 
@@ -792,22 +851,17 @@ type Outcome struct {
 	Refusal                *msg.Refusal
 }
 
-// Reply is an answer to one decision of the newest retro.
-type Reply struct {
-	ID string
-	retro.Answer
-}
-
 // Decisions gives what the person decides in the newest retro, with the answers so far, and the number of the retro.
 func Decisions(f sio.Files) (int, []retro.Decision, error) {
 	n, r, err := newest(f)
 	return n, r.Decisions, err
 }
 
-// Decide writes what the person said in the session into the document of the newest retro (LN2.4, F22.e): each good answer,
-// and for a bad one why not. An answer stands there as the session's, never as an act of the person. The chapters of the
-// decisions and the page follow the document. page is the report to show again.
-func Decide(x sio.IO, session string, replies []Reply) (out []Outcome, page string, err error) {
+// Decide writes what the person said on the issue into the document of the newest retro (LN2.4, PG12, F22.e): body is the
+// text of the issue, and said are the comments of the person there. Each answer stands in the document with its source. With no
+// answer of the person nothing is written: nobody answers for them. The chapters of the decisions and the page follow
+// the document. page is the report to show again.
+func Decide(x sio.IO, body string, said []retro.Said) (out []Outcome, page string, err error) {
 	n, last, err := newest(x.Files)
 	if err != nil {
 		return nil, "", err
@@ -816,9 +870,14 @@ func Decide(x sio.IO, session string, replies []Reply) (out []Outcome, page stri
 	if err != nil {
 		return nil, "", err
 	}
+	replies := retro.Answers(n, last.Decisions, body, said)
+	if len(replies) == 0 {
+		return nil, "", msg.Refuse(errid.LearnRetroUnanswered, fmt.Sprintf("the issue has no answer of the person to a decision of retro #%d", n),
+			"a key that the person pressed on the issue, or a comment that they wrote there", "the person answers on the issue in the cockpit; nobody answers for them")
+	}
 	wrote := false
 	for _, r := range replies {
-		r.By, r.At, r.Text = "session:"+session, x.Clock.Now().UTC(), clean(r.Text)
+		r.By, r.Text = "person", clean(r.Text)
 		o := Outcome{ID: r.ID}
 		if o.Text, err = retro.Decide(n, last.Decisions, r.ID, r.Answer); err != nil && !errors.As(err, &o.Refusal) {
 			return nil, "", err
@@ -836,14 +895,65 @@ func Decide(x sio.IO, session string, replies []Reply) (out []Outcome, page stri
 	if err := writeRecord(x.Files, dir, last); err != nil {
 		return nil, "", err
 	}
-	files := retro.Answered(n, last.Decisions)
-	for _, p := range slices.Sorted(maps.Keys(files)) {
-		if err := x.Files.Write(dir+"/"+p, []byte(files[p]), owner); err != nil {
-			return nil, "", fmt.Errorf("%s/%s cannot be written: %w", dir, p, err)
-		}
+	if err := writeAll(x.Files, dir, retro.Answered(n, last.Decisions)); err != nil {
+		return nil, "", err
 	}
 	page, _ = buildPage(x, dir)
 	return out, cmp.Or(page, dir+"/manifest.md"), nil
+}
+
+// writeAll writes the files of a vault below dir.
+func writeAll(f sio.Files, dir string, files map[string]string) error {
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		if err := f.Write(dir+"/"+p, []byte(files[p]), owner); err != nil {
+			return fmt.Errorf("%s/%s cannot be written: %w", dir, p, err)
+		}
+	}
+	return nil
+}
+
+// AddFindings adds the judged findings in text, a YAML list, to the newest retro, and builds its page again (LN2.11,
+// F22.d). It starts no retro and writes only in the folder of that one.
+func AddFindings(x sio.IO, text string) (Retro, error) {
+	n, last, err := newest(x.Files)
+	if err != nil {
+		return Retro{}, err
+	}
+	clean, err := cleaner(x)
+	if err != nil {
+		return Retro{}, err
+	}
+	dir := fmt.Sprintf("%s/retro-%d", retrosDir, n)
+	manifest, err := x.Files.Read(dir + "/manifest.md")
+	if err != nil {
+		return Retro{}, fmt.Errorf("%s/manifest.md cannot be read: %w", dir, err)
+	}
+	cs, ds, added, err := retro.Judge(last.Classes, last.Decisions, text, clean)
+	if err != nil {
+		return Retro{}, err
+	}
+	last.Classes, last.Decisions = cs, ds
+	if err := writeRecord(x.Files, dir, last); err != nil {
+		return Retro{}, err
+	}
+	if err := writeAll(x.Files, dir, retro.Renewed(string(manifest), last.Facts, n, cs, ds)); err != nil {
+		return Retro{}, err
+	}
+	page, how := buildPage(x, dir)
+	return Retro{Dir: dir, Page: page, Text: fmt.Sprintf("%s added to retro #%d. %s\n%s", count(added, "finding is", "findings are"), n, retro.Count(cs), how)}, nil
+}
+
+// unfiled names each retro before the retro n that has findings with no issue.
+func unfiled(f sio.Files, n int) (out []string) {
+	names, _ := f.List(retrosDir)
+	for _, k := range retroNumbers(names) { // unbatched: a small file of this machine for each retro
+		if r, err := readRecord(f, k); err == nil && k < n {
+			if left := retro.Unfiled(r.Classes); left > 0 {
+				out = append(out, fmt.Sprintf("Retro #%d: %s no issue.", k, count(left, "finding has", "findings have")))
+			}
+		}
+	}
+	return out
 }
 
 func writeRecord(f sio.Files, dir string, r record) error {
@@ -896,18 +1006,17 @@ func Blessed(x sio.IO) []string {
 	return out
 }
 
+// PrivateList gives the list of the private check: the public list, with the person's own at the path of the setting.
+func PrivateList(x sio.IO) (*private.List, error) {
+	at, _ := setting(x, private.KeyList)
+	where, _ := at.(string)
+	return private.LoadFrom(x, private.Config{List: where})
+}
+
 // cleaner gives the function that takes the private data out of a text: the home folder, and all that the private
 // check finds. A text that is cut later goes through it before the cut, as no list knows half a token.
 func cleaner(x sio.IO) (func(string) string, error) {
-	at, _ := setting(x, private.KeyList)
-	where, _ := at.(string)
-	list, err := private.Load(private.Config{List: where}, x.Home, func(p string) ([]byte, error) {
-		b, err := x.Files.Read(p)
-		if errors.Is(err, sio.ErrNotFound) {
-			return nil, fs.ErrNotExist
-		}
-		return b, err
-	})
+	list, err := PrivateList(x)
 	if err != nil {
 		return nil, err
 	}

@@ -18,6 +18,7 @@ import (
 	"se/internal/io/clock"
 	selog "se/internal/log"
 	"se/internal/msg"
+	processpart "se/internal/process/part"
 	"se/internal/settings"
 	"se/internal/state"
 )
@@ -62,13 +63,13 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: app.OldSettings()}
+	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: app.OwnSettings()}
 	stopOwner, err := owner.Serve(clk)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer stopOwner()
-	e, err := app.Sentinel(p, func(cwd string) (sio.IO, func()) {
+	e, err := processpart.Sentinel(p, func(cwd string) (sio.IO, func()) {
 		y := x
 		if cwd != "" {
 			if x.At != nil {
@@ -88,7 +89,7 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	defer stop()
 	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
 	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
-		Foreign: app.Foreign(x), Missed: missed})
+		Foreign: processpart.Foreign(x), Missed: missed})
 	return code, out, errs, log
 }
 

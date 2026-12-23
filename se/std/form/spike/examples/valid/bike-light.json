@@ -1,0 +1,10 @@
+{
+  "title": "The light knows a ride from a truck",
+  "id": "SP1",
+  "claim": "Two sensors can tell a ride from a truck that drives by.",
+  "prediction": "On 20 rides, the light comes on. In one night at a main road, it stays off.",
+  "refuted_if": "The light comes on while the bike stands.",
+  "budget": "one sensor board, two evenings",
+  "result": "Held, with a condition. A truck woke it twice. When it waits for three shakes, it stays off.",
+  "changed": "The mark \"Always lit\" of the sensor light is now measured. The function \"Decide\" waits for three shakes."
+}

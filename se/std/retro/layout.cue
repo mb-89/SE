@@ -5,6 +5,7 @@ layout: #Document & {
 	title: "/retro"
 	children: [
 		{node: "field", label: "At", at: "/at"},
+		{node: "field", label: "What we change", at: "/classes"},
 		{node: "field", label: "The person decides", at: "/decisions"},
 	]
 }

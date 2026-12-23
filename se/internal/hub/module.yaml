@@ -3,6 +3,17 @@ template: manifest/1
 element: hub
 short: hub # the prefix of all that the module registers
 
+commands:
+  - name: services
+    purpose: list the modules of SE that run, and what each answers
+    replaces: ["search the logs for the part that is slow or does not answer"]
+    help: Shows for each module of SE in this project the requests that it answers, how often each was asked since the hub started, how long an answer took on average and how many it refused. It is for the moment when SE is slow or does not answer.
+    places:
+      shell: prints the list
+      session: shows the list in the chat
+      tool: gives the agent the list
+    request: hub/services
+
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -475,16 +486,35 @@ errors:
     remedy: run RUNME setup install, so that all parts of SE have one version; if you sent the message yourself, leave out the field
     level: error
     fixed: the request lacks what SE needs to do it
+  - id: hub-080
+    name: hub.name.client
+    description: A program that is a client of the hub wants to answer a request. Only the modules that the hub runs answer.
+    remedy: answer the request in a part of the module, which the hub runs
+    level: error
+    fixed: the part that answers cannot go on
+  - id: hub-081
+    name: hub.module.unfit
+    description: An installed module does not fit SE or another module, so SE runs without it.
+    remedy: correct the module, or remove its folder
+    level: warning
+    expects: each installed module has a module.yaml and a contract.cue that SE reads, and names that no other module has
+  - id: hub-082
+    name: hub.module.other
+    description: A part of SE acted as a module that its program does not run.
+    remedy: open the port of a module that the module host runs, or give the module a part of its own
+    level: error
+    fixed: the part that answers cannot go on
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Hub"
 note: "the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)"
 io: ["local-door"]
 outside:
-  local-door: {what: "the loopback port of SE's local door, from hook.json, that the hub daemon listens on (AB1.5)"}
+  local-door: {what: "the loopback port of SE's local door, from hook.json: the hub holds its socket, and the module host answers on it (AB1.5)"}
 ports:
   findings: {port: out finding, name: findings/hub}
   settings: {port: in settings, name: settings/effective}
+  services: {port: answer request answer, name: hub/services}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/hub, cmd/se-hub, internal/api, internal/errid, internal/io, internal/module, internal/msg, internal/resolve]

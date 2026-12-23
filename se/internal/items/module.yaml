@@ -138,8 +138,14 @@ errors:
   - id: itm-025
     name: items.facet
     description: Each facet of a requirement has its own letter, a name and a text, so that a card or a test can name it, such as F31.a. A requirement of one sentence has one facet with no letter.
-    remedy: give a new facet the next letter, and never one that was used before
+    remedy: give the facet the next letter, never one that was used before, and write its name and its text
     level: error
+  - id: itm-026
+    name: items.changed
+    description: Somebody else wrote this document at the same moment, so SE changed nothing in it.
+    remedy: run the command again; it reads the document as it is now
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Items"
@@ -163,3 +169,4 @@ ports:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/items]
+part: true

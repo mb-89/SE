@@ -252,7 +252,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err != nil || v.Provided || len(v.Messages) != 1 || v.Messages[0].(*msg.State).Values["Q"] != 0.0 {
 			t.Fatalf("work/state after a contract change: %+v %v; want the new default, not provided", v, err)
 		}
-		if _, _, err := bucketOf(t, newer).Get("old-name"); !errors.Is(err, ErrNoKey) {
+		if _, _, err := bucketOf(t, newer).Get("old-name"); !errors.Is(err, sio.ErrNoKey) {
 			t.Errorf("a key that is no standard name stays after the reset: %v", err)
 		}
 	})
@@ -636,10 +636,10 @@ func standingURL(m Machine) string {
 	return st.URL
 }
 
-func TestValuesFake(t *testing.T) {
+func TestValuesLocal(t *testing.T) {
 	newMachine := func(t *testing.T) machine {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-		return machine{m: f, c: f.clock, kill: f.Kill}
+		f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.Clock, kill: f.Kill}
 	}
 	valueSuite(t, newMachine)
 	restartSuite(t, newMachine, func(machine) string { return "" })
