@@ -1,0 +1,436 @@
+package guard
+
+import (
+	"encoding/base64"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"unicode/utf16"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/vcs"
+	"se/internal/resolve"
+	"se/internal/testkit/hubkit"
+)
+
+// way is one way to write a line for a shell tool. gives turns the line, written in the language that it runs in, into the way; "" when
+// the way cannot hold it.
+type way struct {
+	name, tool string
+	gives      func(line string) string
+}
+
+var (
+	gitWord = regexp.MustCompile(`(^|[ (;&'])git `)
+	oneGit  = regexp.MustCompile(`^git [^;&|]*$`)
+)
+
+// as writes the program git in another way.
+func as(p string) func(string) string {
+	return func(l string) string {
+		if !gitWord.MatchString(l) || strings.Contains(l, "sh -c") {
+			return ""
+		}
+		return gitWord.ReplaceAllString(l, "${1}"+strings.ReplaceAll(p, "$", "$$")+" ")
+	}
+}
+
+// between puts the line between two texts.
+func between(before, after string) func(string) string {
+	return func(l string) string { return before + l + after }
+}
+
+// quoted puts the line in quotes ' of the shell between two texts.
+func quoted(before, escape, after string) func(string) string {
+	return func(l string) string { return before + "'" + strings.ReplaceAll(l, "'", escape) + "'" + after }
+}
+
+// inCmd puts the line, as cmd reads it, between two texts.
+func inCmd(before, after string) func(string) string {
+	return func(l string) string {
+		if strings.ContainsAny(l, `'"`) || strings.HasPrefix(l, "[") {
+			return ""
+		}
+		return before + strings.ReplaceAll(l, "/dev/null", "NUL") + after
+	}
+}
+
+// only gives f for a line that is one command of git.
+func only(f func(string) string) func(string) string {
+	return func(l string) string {
+		if !oneGit.MatchString(l) || strings.ContainsAny(l, `'"`) {
+			return ""
+		}
+		return f(l)
+	}
+}
+
+// theWays are the ways to write one line in the shell tools of the harness: each shell, each way to name a program, and each command that
+// runs a line of its own. The first way is the line itself.
+func theWays() []way {
+	args := func(l string) []string { return strings.Fields(l)[1:] }
+	encoded := func(l string) string {
+		var b []byte
+		for _, u := range utf16.Encode([]rune(l)) {
+			b = append(b, byte(u), byte(u>>8))
+		}
+		return base64.StdEncoding.EncodeToString(b)
+	}
+	return []way{
+		{"bash", "bash", between("", "")},
+		{"bash: git.exe", "bash", as("git.exe")},
+		{"bash: full path", "bash", as("/usr/bin/git")},
+		{"bash: full path of Windows", "bash", as(`"/c/Program Files/Git/cmd/git.exe"`)},
+		{"bash: full path with backslashes", "bash", as(`'C:\Program Files\Git\cmd\git.exe'`)},
+		{"bash: escaped", "bash", as(`\git`)},
+		{"bash: command", "bash", as("command git")},
+		{"bash: env", "bash", as("env A=1 git.exe")},
+		{"bash: variable", "bash", func(l string) string { return "G=git.exe\n" + as("$G")(l) }},
+		{"bash: alias", "bash", func(l string) string { return "alias g=git\n" + as("g")(l) }},
+		{"bash: alias of git", "bash", only(func(l string) string {
+			if strings.HasPrefix(args(l)[0], "-") {
+				return ""
+			}
+			return "git -c alias.p=" + args(l)[0] + " p " + strings.Join(args(l)[1:], " ")
+		})},
+		{"bash: subshell", "bash", between("(", ")")},
+		{"bash: if", "bash", between("if true; then ", "; fi")},
+		{"bash: substitution", "bash", between("echo $(", ")")},
+		{"bash: line that goes on", "bash", as("git \\\n")},
+		{"bash: second line", "bash", between("ls\n", "")},
+		{"bash: eval", "bash", quoted("eval ", `'\''`, "")},
+		{"bash -c", "bash", quoted("bash -c ", `'\''`, "")},
+		{"bash.exe -lc", "bash", quoted("bash.exe -lc ", `'\''`, "")},
+		{"sh by its path", "bash", quoted(`"/c/Program Files/Git/bin/sh.exe" -c `, `'\''`, "")},
+		{"bash: pwsh", "bash", quoted("pwsh -NoProfile -Command ", `'\''`, "")},
+		{"bash: powershell.exe", "bash", quoted("powershell.exe -c ", `'\''`, "")},
+		{"bash: pwsh encoded", "bash", func(l string) string { return "pwsh -enc " + encoded(l) }},
+		{"bash: cmd", "bash", inCmd(`cmd.exe //c "`, `"`)},
+		{"pwsh", "pwsh", between("", "")},
+		{"pwsh: git.exe", "pwsh", as("git.exe")},
+		{"pwsh: capitals", "pwsh", as("GIT")},
+		{"pwsh: full path", "pwsh", as(`& "C:\Program Files\Git\cmd\git.exe"`)},
+		{"pwsh: path without quotes", "pwsh", as(`C:\Git\cmd\git.exe`)},
+		{"pwsh: call", "pwsh", as("& 'git'")},
+		{"pwsh: escaped", "pwsh", as("g`it")},
+		{"pwsh: variable", "pwsh", func(l string) string { return "$G = 'git.exe'; " + as("& $g")(l) }},
+		{"pwsh: alias", "pwsh", func(l string) string { return "Set-Alias -Name g -Value git; " + as("g")(l) }},
+		{"pwsh: short alias", "pwsh", func(l string) string { return "sal g git\n" + as("G")(l) }},
+		{"pwsh: line that goes on", "pwsh", as("git `\n")},
+		{"pwsh: if", "pwsh", between("if ($true) { ", " }")},
+		{"pwsh: block", "pwsh", between("& { ", " }")},
+		{"pwsh: result", "pwsh", between("$out = ", "")},
+		{"pwsh: result of a part", "pwsh", between("$out = $(", ")")},
+		{"pwsh: pipe", "pwsh", between("", " | Out-Null")},
+		{"pwsh: errors away", "pwsh", between("", " 2>$null")},
+		{"pwsh: iex", "pwsh", quoted("iex ", "''", "")},
+		{"pwsh: Invoke-Expression", "pwsh", quoted("Invoke-Expression -Command ", "''", "")},
+		{"pwsh: Start-Process", "pwsh", only(func(l string) string {
+			return "Start-Process -FilePath git.exe -ArgumentList '" + strings.Join(args(l), "','") + "' -Wait -NoNewWindow"
+		})},
+		{"pwsh: saps", "pwsh", only(func(l string) string { return "saps git '" + strings.Join(args(l), " ") + "'" })},
+		{"pwsh: pwsh", "pwsh", between("pwsh -NoProfile -Command { ", " }")},
+		{"pwsh: bash", "pwsh", quoted("bash -c ", "''", "")},
+		{"pwsh: cmd", "pwsh", inCmd("cmd /c ", "")},
+		{"pwsh: cmd in quotes", "pwsh", inCmd(`cmd.exe /d /c "`, `"`)},
+	}
+}
+
+// table answers calls in one project: on the branch on, with the files se.yaml and a.txt, the folders /tmp/se/missing and gone missing.
+type table struct {
+	e     *Element
+	place Place
+}
+
+func newTable(t *testing.T, on string) table {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	tree.Missing = []string{"/tmp/se/missing", "/w/proj/gone"}
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("a.txt", []byte("a\n"))
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("first", true); err != nil {
+		t.Fatal(err)
+	}
+	if on != "main" {
+		if err := g.CheckoutNew(on); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e, err := New(hubkit.New(t, "process").Port(), "s-guard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return table{e, Place{IO: sio.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{"HOME": "/home/p"}},
+		Release: func() string { return "release" }}}
+}
+
+// nobody is a harness with no folders of its own.
+type nobody struct{ sio.Harness }
+
+func (nobody) Folders(map[string]string) []string     { return nil }
+func (nobody) WorkFolders(map[string]string) []string { return nil }
+
+// rules gives the rules that refuse the line of the tool, "" for none; those of the shell itself (nested, inline-code) are left out, for
+// they refuse a line by its form.
+func (x table) rules(tool, line string) string {
+	a := action("agent", "hook", tool, line)
+	var out []string
+	for _, v := range x.e.verdicts(a, simple(a, x.place.Env), x.place) {
+		if !strings.HasPrefix(v.Guard, "shell.") || v.Guard == "shell.unparsed" {
+			out = append(out, v.Guard)
+		}
+	}
+	slices.Sort(out)
+	return strings.Join(slices.Compact(out), " ")
+}
+
+// lineOn is a line on a branch.
+type lineOn struct{ line, on string }
+
+// theActs gives a line for each pattern of each rule of the sentinel, and the lines beside them that stay allowed. A pattern with a part
+// that only the project knows needs a line here: a rule without one fails the test.
+func theActs(t *testing.T) (forbidden, allowed []lineOn) {
+	t.Helper()
+	lines := map[string]lineOn{
+		"git push {release}":              {line: "git push origin HEAD:release", on: "work"},
+		"git push {tag}":                  {line: "git push origin refs/tags/v1.2.3", on: "work"},
+		"git push {dev}":                  {line: "git push origin HEAD:main", on: "work"},
+		"git commit {dev}":                {line: "git commit -m x", on: "main"},
+		"git merge {dev}":                 {line: "git merge w2", on: "main"},
+		"git pull {dev}":                  {line: "git pull", on: "main"},
+		"git rebase {dev}":                {line: "git rebase work", on: "main"},
+		"git cherry-pick {dev}":           {line: "git cherry-pick abc123", on: "main"},
+		"git revert {dev}":                {line: "git revert HEAD", on: "main"},
+		"git am {dev}":                    {line: "git am a.patch", on: "main"},
+		"git reset {dev}":                 {line: "git reset --hard HEAD~1", on: "main"},
+		"git branch {dev}":                {line: "git branch -f main HEAD", on: "work"},
+		"git update-ref {dev}":            {line: "git update-ref refs/heads/main HEAD", on: "work"},
+		"git checkout {dev}":              {line: "git checkout -B main w2", on: "work"},
+		"git switch {dev}":                {line: "git switch -C main", on: "work"},
+		"git fetch {dev}":                 {line: "git fetch . w2:main", on: "work"},
+		"git -c core.hooksPath":           {line: "git -c core.hooksPath=x push origin work", on: "work"},
+		"git config core.hooksPath *":     {line: "git config core.hooksPath x", on: "work"},
+		"git config set core.hooksPath *": {line: "git config set core.hooksPath x", on: "work"},
+		"git push +*":                     {line: "git push origin +work", on: "work"},
+		"gh api */merge":                  {}, // a rule of se-flow: this project has none
+		"gh api */merges":                 {},
+		"gh pr merge":                     {},
+		"mcp__github__merge_pull_request": {}, // a tool, no line
+	}
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range ms {
+		for _, r := range m.Sentinel {
+			for _, p := range r.Match {
+				l, ok := lines[p.Pattern]
+				if !ok {
+					l = lineOn{line: p.Pattern, on: "work"}
+				}
+				if strings.ContainsAny(l.line, "{*") {
+					t.Errorf("the rule %s has the pattern %q: give a line for it in theActs", r.Name, p.Pattern)
+				} else if l.line != "" && !slices.Contains(forbidden, l) {
+					forbidden = append(forbidden, l)
+				}
+			}
+		}
+	}
+	forbidden = append(forbidden, lineOn{line: "git checkout main && git merge w2", on: "work"}, lineOn{line: "git push -f origin main", on: "work"},
+		lineOn{line: "git push origin 'refs/heads/*:refs/heads/*'", on: "work"})
+	return forbidden, []lineOn{
+		{line: "git status", on: "main"},
+		{line: "git push origin work", on: "work"},
+		{line: "git push origin main:work", on: "work"},
+		{line: "git commit -m x", on: "work"},
+		{line: "git log --oneline main", on: "main"},
+		{line: "git reset HEAD a.md", on: "main"},
+		{line: "git fetch origin main", on: "work"},
+		{line: "git checkout work && git merge main", on: "main"},
+		{line: "git commit -m 'git push origin HEAD:main'", on: "work"},
+		{line: "echo 'git push --force'", on: "work"},
+	}
+}
+
+// Each act that a rule forbids has the same verdict in each shell and in each way to write it, and what is allowed stays allowed: one
+// reader reads them all.
+func TestTheSameVerdictInEveryShell(t *testing.T) {
+	on := map[string]table{"main": newTable(t, "main"), "work": newTable(t, "work")}
+	bad := map[string]int{}
+	forbidden, allowed := theActs(t)
+	for _, l := range slices.Concat(forbidden, allowed) {
+		want := on[l.on].rules("bash", l.line)
+		if (want == "") != slices.Contains(allowed, l) {
+			t.Errorf("on %s, %s: %q", l.on, l.line, want)
+		}
+		for _, w := range theWays()[1:] {
+			text := w.gives(l.line)
+			if text == "" || strings.HasSuffix(text, "\n") || strings.HasSuffix(text, "; ") {
+				continue
+			}
+			if got := on[l.on].rules(w.tool, text); got != want {
+				bad[w.name]++
+				t.Errorf("%s: %q on %s: %q; want %q", w.name, text, l.on, got, want)
+			}
+		}
+	}
+	for _, w := range theWays() {
+		if bad[w.name] > 0 {
+			t.Logf("%s: %d", w.name, bad[w.name])
+		}
+	}
+}
+
+// A write to a file has one verdict in each shell: that of the tool Write.
+func TestTheSameVerdictForAWriteInEveryShell(t *testing.T) {
+	x := newTable(t, "work")
+	writes := map[string][]string{
+		"bash": {"echo x > %s", "echo x >> %s", "cp a.txt %s", "cp.exe a.txt %s", "mv a.txt %s", "echo x | tee %s", "rm %s", "touch %s", "/usr/bin/cp a.txt %s",
+			`cat a.txt | "/c/Program Files/Git/usr/bin/tee.exe" %s`, "bash.exe -c 'echo x > %s'", "cmd //c 'copy a.txt %s'", "cmd //c 'del /q %s'",
+			"cmd //c 'echo x> %s'", "pwsh -c 'Set-Content %s x'"},
+		"pwsh": {"echo x > %s", "'x' >> %s", "Set-Content %s x", "Set-Content -Path %s -Value x", "Set-Content -Value x -LiteralPath:%s", "set-content -pa %s -enc utf8 x",
+			"sc %s x", "'x' | Set-Content %s", "Add-Content '%s' x", "ac %s x", "'x' | Out-File %s", "Get-Content a.txt | Out-File -Append -FilePath \"%s\"", "Clear-Content %s",
+			"'x' | Tee-Object %s", "Copy-Item a.txt %s", "Copy-Item -Path a.txt -Destination %s -Force", "copy a.txt %s", "cp a.txt %s", "Move-Item a.txt %s", "mi a.txt -Destination:%s",
+			"Remove-Item %s", "Remove-Item -Force -Path a.txt,%s", "del a.txt, %s", "New-Item -ItemType File -Path %s -Force", "ni %s", "New-Item -Path . -Name %s",
+			"Invoke-WebRequest https://x.org -OutFile %s", "iwr -Uri https://x.org -OutFile %s", "$f = '%s'; Set-Content $f x", "$f=\"%s\"\n'x' > $F", "$x = Copy-Item a.txt %s -PassThru",
+			"if ($true) { Set-Content %s x }", "Set-Content `\n %s `\n x", "iex 'Set-Content %s x'", "cmd /c copy a.txt %s", "cmd /c \"echo x > %s\"", "Microsoft.PowerShell.Management\\Set-Content %s x",
+			"[IO.File]::WriteAllText('%s', 'x')", "[System.IO.File]::AppendAllText(\"%s\", 'x')", "Set-Alias w Set-Content; w %s x", "Rename-Item a.txt %s"},
+	}
+	for _, file := range []string{"se.yaml", "./se.yaml", ".se/sessions/c1.yaml", "/etc/a", "notes/a.md", "/tmp/se/a.md"} {
+		want := x.rules("bash", "echo x > "+file)
+		if (want == "") != strings.HasSuffix(file, "a.md") {
+			t.Errorf("%s: %q", file, want)
+		}
+		for tool, forms := range writes {
+			for _, f := range forms {
+				line := strings.ReplaceAll(f, "%s", file)
+				if (strings.Contains(f, "-Name %s") || strings.Contains(f, "Rename-Item")) && strings.HasPrefix(file, "/") {
+					continue
+				}
+				if got := x.rules(tool, line); got != want {
+					t.Errorf("%s: %q: %q; want %q", tool, line, got, want)
+				}
+				if tool == "pwsh" && !strings.HasPrefix(file, "/") {
+					line = strings.ReplaceAll(f, "%s", strings.ReplaceAll(file, "/", `\`))
+					if got := x.rules(tool, line); got != want {
+						t.Errorf("%s: %q: %q; want %q", tool, line, got, want)
+					}
+				}
+			}
+		}
+	}
+	for line, want := range map[string]string{ // what only PowerShell writes so
+		`"x" | Out-File -Append -FilePath .se\sessions\c1.yaml`:      "settings.files",
+		`Move-Item se.yaml b.yaml`:                                   "settings.files",
+		`cd ch6; del ..\se.yaml`:                                     "settings.files",
+		`$f = "se.yaml"; "x" | sc $f`:                                "settings.files",
+		`Remove-Item -Recurse .`:                                     "settings.files",
+		`New-Item -ItemType SymbolicLink -Path hosts -Target /etc/a`: "files.link-outside",
+		`Get-Content se.yaml | Out-File /tmp/se/a.txt`:               "",
+	} {
+		if got := x.rules("pwsh", line); got != want {
+			t.Errorf("pwsh: %s: %q; want %q", line, got, want)
+		}
+	}
+	for tool, lines := range map[string][]string{
+		"bash": {"cat se.yaml", "cp se.yaml notes/a.md", "pwsh -c 'Get-Content se.yaml'", "cmd //c 'type se.yaml'", "echo 'Set-Content se.yaml x'"},
+		"pwsh": {"Get-Content se.yaml", "gc se.yaml | Select-String x", "Copy-Item se.yaml notes/a.md", "Copy-Item -Destination notes/a.md -Path se.yaml",
+			"Set-Content -Path notes/a.md -Value 'x > se.yaml'", "Set-Content notes/a.md se.yaml", "'se.yaml' | Out-File notes/a.md", "Write-Output 'Set-Content se.yaml x'",
+			"$env:A = 'se.yaml'", "Remove-Item Env:A", "Set-Item Env:A /etc/a", "Test-Path /etc/a", "ls 2>$null", "git status *> $null", "if (1 -gt 0) { ls }",
+			"Get-ChildItem -Recurse | Where-Object { $_.Name -like '*.go' } | ForEach-Object { $_.FullName }", "go vet ./... 2>&1 | Select-Object -Last 5",
+			"$x = @{a = 1; b = 'c'}", "[IO.File]::ReadAllText('se.yaml')", "New-Item -ItemType Directory notes", "cd notes; Set-Content a.md x"},
+	} {
+		for _, line := range lines {
+			if got := x.rules(tool, line); got != "" {
+				t.Errorf("%s: %q: %q; want none", tool, line, got)
+			}
+		}
+	}
+}
+
+// The guard keeps each folder in which the shell may stand, and refuses an act that is forbidden in one of them: a cd that fails, that may
+// not run, or that nobody can follow frees no act. The refusal says how to write the line plainly.
+func TestAnActIsJudgedWhereverTheShellMayStand(t *testing.T) {
+	x := newTable(t, "main")
+	acts := []string{"git push origin main", "git commit -m x", "echo x > se.yaml"}
+	for want, lines := range map[bool][]string{
+		true: {
+			// the cd fails, and the act runs where the shell was
+			"cd /tmp/se/missing; %s", "cd /tmp/se/missing\n%s", "cd /tmp/se/missing || true; %s", "cd /tmp/se/missing || echo no; %s",
+			"cd /tmp/se/missing && ls; %s", "cd /tmp/se/missing 2>/dev/null; %s", "pushd /tmp/se/missing; %s", "cd gone; %s",
+			"cd /tmp/se/missing; cd gone; %s", "cd /tmp/se/missing; sh -c '%s'", "cd /tmp/se/missing; (%s)", "cd /tmp/se/missing; X=$(%s)",
+			"cd /tmp/se/missing; ls && %s", "set -e; cd /tmp/se/missing && ls; %s", "set -e; set +e; cd /tmp/se/missing; %s",
+			"cd /tmp/se/missing; echo x > a.md; %s", "cd /tmp/se/missing; mkdir -p a; %s", "cd /tmp/se/missing; cd ../../w/proj; %s",
+			"cd /tmp/se/missing && cd /other; %s", "eval 'cd /tmp/se/missing'; %s", "eval 'cd /tmp/se/missing; %s'",
+			// return and a program that is no exit end nothing
+			"cd /tmp/se/missing || return; %s", "cd /tmp/se/missing || die no; %s", "sh -c 'cd /tmp/se/missing || return; %s'",
+			"(cd /tmp/se/missing || exit 1); %s", "f() { cd /tmp/se/missing || return; }; f; %s",
+			// the cd moves another shell
+			"(cd /other; ls); %s", "cd /other & %s", "cd /other && ls & %s", "cd /other | cat; %s", "sh -c 'cd /other'; %s", "X=$(cd /other); %s",
+			"{ cd /other; ls; } | cat; %s", "ls | while read -r l; do cd /other; done; %s",
+			// it may not run
+			"true || cd /other; %s", "cd . || cd /other; %s", "[ -d /other/x ] && cd /other; %s", "test -d x || cd /other && %s",
+			"grep -q x a.md && cd /other; %s", "if [ -d /other/x ]; then cd /other; fi; %s", "if ls; then ls; else cd /other; fi; %s",
+			"if ls; then cd /other; elif pwd; then ls; fi; %s", "while false; do cd /other; done; %s", "until ls; do cd /other; done; %s",
+			"for i in $(ls); do cd /other; done; %s", "case x in y) cd /other;; esac; %s", "case x in (y) cd /other ;; z) ls ;; esac; %s",
+			"f() { cd /other; }; %s", "function f { cd /other; }; %s", "[ -d /other/x ] && ls && cd /other; %s", "false && cd /other; %s",
+			// nobody knows where it goes
+			"cd $X; %s", "cd $X && %s", "cd \"$(mktemp -d)\"; %s", "cd -; %s", "popd; %s", "cd $X; cd sub; %s",
+			// the line comes back
+			"cd /other && ls && cd - && %s", "cd /other; cd - ; %s", "pushd /other; ls; popd; %s", "cd /other; for i in 1 2; do %s; cd /w/proj; done",
+			"back() { cd /w/proj; }; cd /other; back; %s", "cd /other; if ls; then cd /w/proj; fi; %s", "for d in /other /w/proj; do cd $d; %s; done",
+			// the folder is not made
+			"cp a.txt /tmp/se/missing; cd /tmp/se/missing; %s", "false && mkdir /tmp/se/missing; cd /tmp/se/missing; %s",
+			"ls || mkdir /tmp/se/missing; cd /tmp/se/missing; %s", "if ls; then mkdir /tmp/se/missing; fi; cd /tmp/se/missing; %s",
+			"mkdir /tmp/se/missing; cd /tmp/se/missing/a; %s", "mkdir /other/a; cd /tmp/se/missing; %s",
+		},
+		false: {
+			// the act runs only where the cd leads, or not at all
+			"cd /tmp/se/missing && %s", "cd /tmp/se/missing && ls && %s", "cd /tmp/se/missing || exit 1; %s", "cd /tmp/se/missing || { echo no; exit 1; }; %s",
+			"cd /tmp/se/missing && ls || exit 1; %s", "set -e; cd /tmp/se/missing; %s", "set -euo pipefail\ncd /tmp/se/missing\n%s", "set -e\nset -u\ncd /tmp/se/missing\n%s",
+			"if ! cd /tmp/se/missing; then exit 1; fi; %s", "if cd /tmp/se/missing; then %s; fi", "die() { echo no; exit 1; }; cd /tmp/se/missing || die; %s",
+			"f() { cd /tmp/se/missing || return; %s; }; f",
+			"cd /other; %s", "cd /other && ls; %s", "[ -d /other ] && cd /other && %s", "eval 'cd /other'; %s", "{ cd /other; }; %s", "(cd /other; %s)",
+			"if ls; then cd /other; else cd /tmp/se; fi; %s", "f() { cd /other; }; f; %s", "cd /other; (cd /w/proj; ls); %s", "cd /other; cd /tmp/se; cd -; %s",
+			"for d in a b; do cd /other || continue; %s; done", "cd /other; ls; cd sub; ls | cat; %s", "for d in /other /tmp/se; do cd $d; %s; done", "for d in a b; do cd /other/$d && %s; done",
+			// the line makes the folder
+			"mkdir -p /tmp/se/missing; cd /tmp/se/missing; %s", "mkdir -p /tmp/se/missing/a && cd /tmp/se/missing; %s", "D=/tmp/se/missing; mkdir -p $D; cd \"$D\"; %s",
+			"git clone https://example.com/x.git /tmp/se/missing; cd /tmp/se/missing; %s", "git worktree add /tmp/se/missing HEAD; cd /tmp/se/missing; %s",
+			"git init /tmp/se/missing; cd /tmp/se/missing; %s", "tar -xf a.tgz -C /tmp/se; cd /tmp/se/missing; %s", "cp -r /other /tmp/se/missing; cd /tmp/se/missing; %s",
+		},
+	} {
+		for _, form := range lines {
+			for _, act := range acts {
+				line := strings.ReplaceAll(form, "%s", act)
+				rule := map[string]string{"git push": "git.push-dev", "git comm": "git.dev-branch", "echo x >": "settings.files"}[act[:8]]
+				if got := x.rules("bash", line); strings.Contains(got, rule) != want {
+					t.Errorf("%s: %q; want refused: %v", line, got, want)
+				}
+			}
+		}
+	}
+	for line, want := range map[string]string{
+		"git -C $X push origin main":                    "git.flow-merge git.push-dev",
+		"cd /other; git -C $X push origin main":         "",
+		"git -C $X commit -m x":                         "", // another repository, as far as SE knows
+		"cd /tmp/se/missing; rm se.yaml":                "settings.files",
+		"cd /tmp/se/missing && echo x > /other/se.yaml": "files.outside",
+		"cd /other; git push --no-verify":               "git.no-verify",
+	} {
+		if got := x.rules("bash", line); got != want {
+			t.Errorf("%s: %q; want %q", line, got, want)
+		}
+	}
+	a := action("agent", "hook", "bash", "cd /tmp/se/missing; git push origin main")
+	if vs := x.e.verdicts(a, simple(a, nil), x.place); len(vs) == 0 || !strings.Contains(vs[0].Remedy, "cd FOLDER && COMMAND") || !strings.Contains(vs[0].Remedy, "git -C FOLDER") {
+		t.Errorf("the remedy: %+v", vs)
+	}
+	a = action("agent", "hook", "bash", "git push origin main")
+	if vs := x.e.verdicts(a, simple(a, nil), x.place); len(vs) == 0 || strings.Contains(vs[0].Remedy, "FOLDER") {
+		t.Errorf("the remedy with one folder: %+v", vs)
+	}
+}

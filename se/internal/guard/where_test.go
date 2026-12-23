@@ -95,7 +95,7 @@ func TestWhereACallWorksAfterACdThatFails(t *testing.T) {
 		"cd proj && cd /missing; git push":                true,
 		"cd proj; cd $X; git push":                        true,
 		"cd proj; cd $X && git push":                      true,
-		"cd proj; cd -; git push":                         true,
+		"cd proj; cd -; git push":                         false, // back
 		"cd proj; git -C $X push":                         true,
 		"cd /a/b; cd /missing; cd ../../w/proj; git push": true,
 		"cd proj; cd /flow | cat; git push":               true,

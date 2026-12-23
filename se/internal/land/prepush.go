@@ -116,6 +116,7 @@ func unchecked(err error) cli.Answer {
 // judge gives the verdict on the lines of a push to the remote: the first refusal, or nothing. What each line sends is read for
 // private data, and the findings count for the branches main and release.
 func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
+	said := cli.Result("")
 	for _, l := range lines {
 		f := strings.Fields(l)
 		if len(f) != 4 {
@@ -132,6 +133,13 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 			return *no
 		}
 		branch, isBranch := strings.CutPrefix(f[2], "refs/heads/")
+		if isBranch {
+			a := losses(x, remote, main, f[1], f[3])
+			if a.Kind != cli.Done {
+				return a
+			}
+			said.Warnings = append(said.Warnings, a.Warnings...)
+		}
 		if !isBranch || branch != main && branch != release {
 			continue
 		}
@@ -139,7 +147,30 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 			return a
 		}
 	}
-	return cli.Result("")
+	return said
+}
+
+// losses refuses the push of the commit id to a branch, which the remote has at far, when one of its joins lost something. Of
+// a branch that the remote does not have, the commits count that its default branch main lacks.
+func losses(x sio.IO, remote, main, id, far string) cli.Answer {
+	if _, err := x.VCS.Head(far); strings.Trim(far, "0") == "" || err != nil {
+		c, err := x.VCS.Head("refs/remotes/" + remote + "/" + main)
+		if err != nil { // nothing to compare with
+			return cli.Result("")
+		}
+		far = c.ID
+	}
+	fs, unseen, err := checks.LostInJoins(x, remote, far, id)
+	if err != nil {
+		return unchecked(err)
+	}
+	if fs = slices.DeleteFunc(fs, func(f checks.Finding) bool { return f.Severity != "error" }); len(fs) == 0 {
+		if unseen > 0 {
+			return cli.Result("").Warn(checks.NotCompared(unseen, remote))
+		}
+		return cli.Result("")
+	}
+	return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then push again", blocking(fs))
 }
 
 // verdict judges the push of the commit id to the branch, which the remote has at far. SE looks at the files in the folder,

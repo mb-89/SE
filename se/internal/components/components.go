@@ -175,6 +175,9 @@ func readList(data []byte, where string) ([]Spec, []*msg.Refusal) {
 		if name == self { // SE's own ports and settings, and no component that the project asks for
 			continue
 		}
+		if _, file := raw.Components[name]["sha256"]; file { // a tool file, which the module toolfile reads
+			continue
+		}
 		ok := true
 		for _, f := range slices.Sorted(maps.Keys(raw.Components[name])) {
 			switch f {
