@@ -10,14 +10,15 @@ value propositions are the same as in `main`.
 
 | Place | What changed | Answer | Why | Proposal |
 |---|---|---|---|---|
-| Q17.f itself | A module started when something asked for it. Now each installed and enabled module starts with SE and stays. | doubt | The value Modularity counts "loaded parts the work does not use" (less is better). You said since: on demand is fine, loaded only once is a must, and a module does nothing until something uses it. The new text asks for more than that. | The text below, which says exactly this. The program fits it as it is. |
+| Q17.f itself | A module started when something asked for it. Now each installed and enabled module starts with SE and stays. | doubt | The value Modularity counts "loaded parts the work does not use" (less is better). You said since: on demand is fine, loaded only once is a must, and a module does nothing until something uses it. The new text asks for more than that. | The text below, which says exactly this. |
 | Test Q17.vc | the same | doubt, older than this change | Q17 and Modularity say that you can *order* the components. The note of the test says "Components have no order". So nothing tests an order. | Take "reorder" out of Q17, or say what order means. |
 | UC9 | Story 7 now has two yeses: you answer the retro on its issue, then you bless each issue that comes from it. | does not fit | It still says: "It then proposes tools and changes. On your yes it builds them." | "It then proposes tools and changes on an issue. Each one that you take becomes an issue of its own, and SE builds it after your bless." |
 | The plan, HUB1.4 (`ch6/i2/packages.yaml`) | Q17.f, as above | does not fit | It says: "Start each module program per workspace on its first request". One program for each workspace is loaded more than once. | "Start each module program once for all workspaces, on its first request at the latest." |
 
 ### The smallest change for each
 
-In each, change the **text**. The program can stay as it is.
+In each, change the **text**. The program starts each module once for all workspaces already. Not measured: whether a module that nothing
+uses does no work at all. The new test for Q17.f would show it.
 
 **Q17.f** (`requirements/Q17.md`), the text of the part and its test:
 
