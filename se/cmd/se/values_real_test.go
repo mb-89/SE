@@ -13,12 +13,12 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/log"
 	"se/internal/msg"
 )
 
-// values gives how each value of the wiring stands in the hub that runs: true when its writer wrote it. It asks as
-// no client that names a folder, so the hub opens no workspace for it.
-func (r *faultRig) values() map[string]bool {
+// bus joins the hub that runs, as a client that starts none, and gives its contracts too; nil when no hub answers.
+func (r *faultRig) bus() (*hub.Bus, hub.Contracts) {
 	c, err := hub.Embedded()
 	if err != nil {
 		r.t.Fatal(err)
@@ -27,6 +27,16 @@ func (r *faultRig) values() map[string]bool {
 	m.Doors.Process, m.Doors.Lock, m.Exe = programs.Process{}, osdoor.Real{}.TryLock, "/no/such/program"
 	b, err := hub.Open(m, clock.Real{}, hub.Workspace(r.proj), c, hub.Options{Wait: time.Second})
 	if err != nil {
+		return nil, c
+	}
+	return b, c
+}
+
+// values gives how each value of the wiring stands in the hub that runs: true when its writer wrote it. It asks as
+// no client that names a folder, so the hub opens no workspace for it.
+func (r *faultRig) values() map[string]bool {
+	b, c := r.bus()
+	if b == nil {
 		return nil // no hub now
 	}
 	defer b.Close()
@@ -103,4 +113,49 @@ func count(m map[string]bool) (n int) {
 		}
 	}
 	return n
+}
+
+// LOG1.4 (SE_REAL=1): the daemon of the built se answers log/append and log/read. Each session reads its own lines, in
+// order, and they are still there after the daemon was killed and another one started.
+func TestRealTheLogOutlastsTheHub(t *testing.T) {
+	r := newFaultRig(t)
+	ask := func(module, name string, m msg.Message) []msg.Message {
+		t.Helper()
+		b, _ := r.bus()
+		if b == nil {
+			t.Fatal("no hub answers")
+		}
+		defer b.Close()
+		p, err := b.Port(module)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ms, err := p.Call(name, m)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return ms
+	}
+	add := func(session, text string) {
+		t.Helper()
+		ask("process", log.Name, &msg.Log{Type: "log", V: msg.Version("log"), Kind: "operation", Session: session, Text: text})
+	}
+	add("s-1", "one")
+	add("s-2", "other")
+	add("s-1", "two")
+	old := r.pid()
+	kill(t, old)
+	r.run("status")
+	r.until("another daemon runs", 10*time.Second, func() bool { p := r.pid(); return p != 0 && p != old })
+	add("s-1", "three")
+	for session, want := range map[string]string{"s-1": "one, two, three", "s-2": "other"} {
+		var got []string
+		for _, m := range ask("learn", log.ReadName, &msg.Request{Type: "request", V: msg.Version("request"), Kind: log.ReadName,
+			Args: map[string]any{"session": session}, Actor: "agent", Session: session}) {
+			got = append(got, m.(*msg.Log).Text)
+		}
+		if strings.Join(got, ", ") != want {
+			t.Errorf("the log of %s: %q; want %q", session, got, want)
+		}
+	}
 }
