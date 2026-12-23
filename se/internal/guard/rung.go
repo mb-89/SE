@@ -1,6 +1,8 @@
 package guard
 
 import (
+	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -124,7 +126,7 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 		}
 	case closes(runs, at):
 		r = below(a.Actor, CloseIssue)
-	case slices.ContainsFunc(runs, writesBless):
+	case writesBless(runs, at):
 		r = below(a.Actor, "work/bless")
 	}
 	if r == nil {
@@ -133,11 +135,75 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 	return &line.Entry{Rule: Reserved, Cause: r.Cause, Remedy: r.Remedy}, nil
 }
 
-// writesBless says whether the command makes a commit with the trailer of a bless by hand: only the flow tool writes it, when
-// it merges what the person blessed (F61.d).
-func writesBless(r shell.Run) bool {
-	return shell.Program(r.Words[0]) == "git" && (slices.Contains(r.Words, "commit") || slices.Contains(r.Words, "commit-tree")) &&
-		(strings.Contains(r.Line, vc.TrailerBlessed) || strings.Contains(strings.Join(r.Words, "\n"), vc.TrailerBlessed))
+// writesBless says whether one of the commands makes a commit with the trailer of a bless by hand: only the flow tool writes it,
+// when it merges what the person blessed (F61.d). It reads the message in the words of the command, and in a file that the command
+// names. A message that an editor writes later is not seen here.
+func writesBless(runs []shell.Run, at Place) bool {
+	written := slices.ContainsFunc(runs, func(r shell.Run) bool { return blessLine.MatchString(r.Line) }) // the call can write the file first
+	for _, r := range runs {
+		if shell.Program(r.Words[0]) != "git" || !slices.ContainsFunc(r.Words, func(w string) bool { return slices.Contains([]string{"commit", "commit-tree", "merge"}, w) }) {
+			continue
+		}
+		if strings.Contains(r.Line, vc.TrailerBlessed) || strings.Contains(strings.Join(r.Words, "\n"), vc.TrailerBlessed) {
+			return true
+		}
+		names := messageFiles(r.Words)
+		if len(names) == 0 {
+			continue
+		}
+		if written {
+			return true
+		}
+		if slices.Contains(names, "-") { // what comes in can be a file that this call names
+			for _, o := range runs {
+				names = append(names, strings.FieldsFunc(o.Line, func(c rune) bool { return strings.ContainsRune(" \t\n<>|;&\"'", c) })...)
+			}
+		}
+		dir := ""
+		if i := slices.Index(r.Words, "-C"); i >= 0 && i+1 < len(r.Words) {
+			dir = r.Words[i+1]
+		}
+		for _, n := range names {
+			if at.Files == nil || n == "-" {
+				continue
+			}
+			for _, p := range []string{n, path.Join(dir, n)} {
+				if b, err := at.Files.Read(at.Path(p)); err == nil && blessLine.Match(b) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// blessLine is the trailer of a bless in a message, and not its name in a sentence.
+var blessLine = regexp.MustCompile(`(?:^|\n|\\n|["'])[ \t]*` + vc.TrailerBlessed + `[ \t]*[:=]`)
+
+// messageFiles gives the files from which a commit of the words takes its message: -F, --file, -t and --template. "-" is what
+// comes in.
+func messageFiles(words []string) (out []string) {
+	for i, w := range words {
+		next := func() {
+			if i+1 < len(words) {
+				out = append(out, words[i+1])
+			}
+		}
+		name, value, given := strings.Cut(w, "=")
+		switch {
+		case (name == "--file" || name == "--template") && given:
+			out = append(out, value)
+		case w == "--file" || w == "--template":
+			next()
+		case len(w) > 1 && w[0] == '-' && w[1] != '-':
+			if k := strings.IndexAny(w, "Ft"); k == len(w)-1 { // the last of its short options, as in -qaF
+				next()
+			} else if k > 0 {
+				out = append(out, w[k+1:])
+			}
+		}
+	}
+	return out
 }
 
 // closes says whether one of the commands runs closes an issue by hand.
