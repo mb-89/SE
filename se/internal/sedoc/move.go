@@ -17,7 +17,7 @@ const MoveName = "doc/move"
 const (
 	MoveWhole = "whole" // every answer fits the template of now
 	MoveDraft = "draft" // the template asks something that nobody answered: the document becomes a draft
-	MoveStays = "stays" // an answer that is there does not fit any more: a person decides, and the document stays as it is
+	MoveStays = "stays" // an answer that is there does not fit any more, or a text beside the answers would go: a person decides
 )
 
 // Move is a document whose template SE has in another form now.
@@ -30,7 +30,7 @@ type Move struct {
 }
 
 // Move answers doc/move {paths, write}: the documents among the paths that are not on the template that SE has. With write, each
-// one that can move moves, and the text that it had stays in its history. A file that is no document is left alone.
+// one that can move moves, and the answers that it had stay in its history. One that holds more than its answers stays as it is. A file that is no document is left alone.
 func (s *Service) Move(r *msg.Request) (*msg.Answer, error) {
 	a, err := args(r)
 	if err != nil {
@@ -100,10 +100,13 @@ func (s *Service) move(p string, write bool, actor string) (*Move, error) {
 		}
 		next.State = Draft
 	}
+	if more := besides(b); more != "" && m.Result != MoveStays {
+		m.Result, m.Why = MoveStays, "it holds "+more+", which its template does not keep; put that into a file of its own, then run se new"
+	}
 	if !write || m.Result == MoveStays {
 		return m, nil
 	}
-	if edited { // the history has each text that a write takes away
+	if edited { // the history has the answers before each write
 		parent := ""
 		if last != nil {
 			parent = last.Hash
