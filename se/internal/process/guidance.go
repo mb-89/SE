@@ -16,6 +16,7 @@ import (
 	"cuelang.org/go/encoding/yaml"
 
 	"se/internal/errid"
+	"se/internal/keep"
 	"se/internal/msg"
 	processfiles "se/process"
 )
@@ -248,15 +249,11 @@ func duplicates(v cue.Value, notes map[string]noteFile) []string {
 
 // splitFront splits a note into its YAML front matter and its body, with the blank lines before the body dropped.
 func splitFront(s string) (front, body string, ok bool) {
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	if !strings.HasPrefix(s, "---\n") {
-		return "", "", false
-	}
-	front, body, ok = strings.Cut(s[4:], "\n---\n")
+	f, ok := keep.Cut([]byte(s))
 	if !ok {
 		return "", "", false
 	}
-	return front, strings.TrimLeft(body, "\n"), true
+	return strings.TrimSuffix(keep.LF(f.Head), "\n"), strings.TrimLeft(keep.LF(f.Body), "\n"), true
 }
 
 // mustRead gives an embedded file of the schema; the build embeds it, so a miss is a broken build.
