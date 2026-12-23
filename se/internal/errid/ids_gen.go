@@ -39,6 +39,8 @@ const (
 	BenchmarkBadAsk known = "bmk-001"
 	// BenchmarkEmptySuite: The benchmark has no tasks.
 	BenchmarkEmptySuite known = "bmk-003"
+	// BenchmarkHarnessFault: The same fault of the agent hit three jobs of the benchmark, so SE stopped the run. The fault is not in the tasks.
+	BenchmarkHarnessFault known = "bmk-009"
 	// BenchmarkNoOutcomes: This copy of SE cannot tell whether a task was solved.
 	BenchmarkNoOutcomes known = "bmk-005"
 	// BenchmarkNoSession: The benchmark could not start a session of the agent.
@@ -55,6 +57,8 @@ const (
 	BoundaryGit known = "chk-006"
 	// BoundaryImport: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
 	BoundaryImport known = "chk-005"
+	// BuildDeparts: The program stays the one that was designed. When an integration test passes, a push compares the code with the elements of step 5.5. A finding names a use that the elements do not allow, or code that belongs to no element.
+	BuildDeparts known = "chk-107"
 	// ChecksAsk: A part of SE asked for a check in a form that does not work.
 	ChecksAsk known = "chk-070"
 	// ChecksFailed: The checks could not run to their end.
@@ -513,6 +517,8 @@ const (
 	PagesFormTemplate known = "pag-008"
 	// PagesFormTwice: Two templates give a form of the same name, so SE makes no form.
 	PagesFormTwice known = "pag-014"
+	// PagesObs: This page needs obs and obs-html, which are not on this machine.
+	PagesObs known = "pag-015"
 	// PagesSnapshotBroken: The file is not the copy of the page that SE made.
 	PagesSnapshotBroken known = "pag-005"
 	// PagesSnapshotLoads: The copy of the page would load something from the network, and a copy must work without it.
@@ -953,6 +959,7 @@ func Rules() []Entry {
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
 		{ID: ReleaseRecord, Name: "release.record", Level: "error", Expects: "each release record holds what its template allows"},
+		{ID: BuildDeparts, Name: "build.departs", Level: "error", Expects: "the build has the structure of step 5.5 (F57.f)"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
@@ -1022,6 +1029,7 @@ func Errors() []Entry {
 		{ID: BenchmarkNoSession, Name: "benchmark.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: BenchmarkRecording, Name: "benchmark.recording", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: BenchmarkReplay, Name: "benchmark.replay", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: BenchmarkHarnessFault, Name: "benchmark.harness-fault", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoProject, Name: "settings.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoChat, Name: "settings.no-chat", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},
@@ -1301,6 +1309,7 @@ func Errors() []Entry {
 		{ID: PagesFormAnswer, Name: "pages.form.answer", Level: "error", Fixed: "the value from before stays, and the first line says how many answers SE took"},
 		{ID: PagesFormOther, Name: "pages.form.other", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesFormTwice, Name: "pages.form.twice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: PagesObs, Name: "pages.obs", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: ProcessRefused, Name: "process.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessPersonOnly, Name: "process.person-only", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
