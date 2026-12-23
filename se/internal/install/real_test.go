@@ -21,6 +21,8 @@ type built struct{ dir string }
 
 func (built) SE() ([]string, error)                 { return []string{releases.This()}, nil }
 func (built) Package(string) (string, error)        { return "2.43", nil }
+func (built) Tools() ([]string, error)              { return nil, nil }
+func (built) Tool(string) ([]byte, error)           { return nil, os.ErrNotExist }
 func (b built) Program(name string) ([]byte, error) { return os.ReadFile(filepath.Join(b.dir, name)) }
 
 // initLine is the init line of a Claude Code stream: what the session loaded.

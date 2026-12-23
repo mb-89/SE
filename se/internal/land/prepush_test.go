@@ -250,9 +250,10 @@ func TestHookOfARealPush(t *testing.T) {
 	if out, _ := run(nil, "git", "ls-files", "-s", ".githooks"); !strings.HasPrefix(out, "100755 ") {
 		t.Errorf("Git does not know that the script can run: %s", out)
 	}
-	answers := func(help, code string) { // the exit codes of se pre-push -h, and of the question
+	said := filepath.ToSlash(filepath.Join(dir, "said")) // sh takes a backslash away
+	answers := func(help, code string) {                 // the exit codes of se pre-push -h, and of the question
 		text := "#!/bin/sh\nif [ \"$*\" = 'pre-push -h' ]; then exit " + help + "; fi\n" +
-			"echo \"$@\" > " + dir + "/said\ncat >> " + dir + "/said\necho 'se: refused' >&2\nexit " + code + "\n"
+			"echo \"$@\" > '" + said + "'\ncat >> '" + said + "'\necho 'se: refused' >&2\nexit " + code + "\n"
 		if err := os.WriteFile(filepath.Join(bin, "se"), []byte(text), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -270,9 +271,9 @@ func TestHookOfARealPush(t *testing.T) {
 	if out, err := run(path, "git", "push", "-q", "origin", "main"); err == nil || !strings.Contains(out, "se: refused") {
 		t.Errorf("a refusal: %v %s", err, out)
 	}
-	said, _ := os.ReadFile(filepath.Join(dir, "said"))
-	if !strings.HasPrefix(string(said), "pre-push origin --refs -\nrefs/heads/main ") || !strings.Contains(string(said), " refs/heads/main "+none) {
-		t.Errorf("se got %q", said)
+	told, _ := os.ReadFile(said)
+	if !strings.HasPrefix(string(told), "pre-push origin --refs -\nrefs/heads/main ") || !strings.Contains(string(told), " refs/heads/main "+none) {
+		t.Errorf("se got %q", told)
 	}
 	if out, err := run(append(path, "SE_PUSH=1"), "git", "push", "-q", "origin", "main:own"); err != nil {
 		t.Errorf("SE's own push: %s", out)

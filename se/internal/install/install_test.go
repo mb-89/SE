@@ -83,16 +83,11 @@ func TestRepair(t *testing.T) {
 // has no more goes at the next install, a repair brings a lost one back, and a removal leaves none.
 func TestSideToolsAreInstalled(t *testing.T) {
 	x, _ := machine(t)
-	x.Env = map[string]string{"here": "/h/src/se"}
-	tree := x.Files.(*files.Fake)
-	for p, text := range map[string]string{"listener/go.mod": "module listener\n", "listener/main.go": "package main\n", "listener/sub/a.go": "package sub\n", "script.sh": "no tool\n"} {
-		if err := tree.Seed("/h/src/se/tools/"+p, []byte(text)); err != nil {
-			t.Fatal(err)
-		}
-	}
+	tree, side := x.Files.(*files.Fake), map[string]string{"listener/go.mod": "module listener\n", "listener/main.go": "package main\n", "listener/sub/a.go": "package sub\n"}
+	x.Releases.(*releases.Fake).Side = side
 	there := func(p string) bool { _, err := x.Files.Read("/h/.se/tools/" + p); return err == nil }
 	run(x, "", "install")
-	if !there("listener/go.mod") || !there("listener/sub/a.go") || there("script.sh") {
+	if !there("listener/go.mod") || !there("listener/sub/a.go") {
 		t.Fatalf("the installed tools: %v", tree.Snapshot())
 	}
 	if err := errors.Join(tree.Remove("/h/.se/tools/listener/main.go", files.Installer)); err != nil {
@@ -101,10 +96,8 @@ func TestSideToolsAreInstalled(t *testing.T) {
 	if a, _ := run(x, "", "repair"); !strings.Contains(a.Result, "tools/listener/main.go") || !there("listener/main.go") {
 		t.Errorf("the repair: %+v", a)
 	}
-	tree.Delete("/h/src/se/tools/listener/sub/a.go")
-	if err := tree.Seed("/h/src/se/tools/listener/main.go", []byte("package main // new\n")); err != nil {
-		t.Fatal(err)
-	}
+	delete(side, "listener/sub/a.go")
+	side["listener/main.go"] = "package main // new\n"
 	run(x, "", "install")
 	if b, _ := x.Files.Read("/h/.se/tools/listener/main.go"); string(b) != "package main // new\n" || there("listener/sub/a.go") {
 		t.Errorf("after the next install: %q; the old file is there: %v", b, there("listener/sub/a.go"))
