@@ -171,7 +171,6 @@ waiting:
       - internal/sedoc.Registry.Code
       - internal/sedoc.SetTrust
       - internal/sedoc.Template.Accepts
-      - internal/sedoc.mapValue
 
 # A request or a value of the hub that a manifest declares and no part of a program gives.
 names:

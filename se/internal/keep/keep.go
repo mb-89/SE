@@ -1,0 +1,138 @@
+// Package keep writes a changed file so that only the change is written: what a person wrote around the fields stays, byte
+// for byte and at its place. Every writer of SE that reads a file into fields and writes it again goes through it. Where
+// a change cannot be written so, nothing is written and the error names the lines.
+package keep
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// ErrChanged says that the file is no longer the one the change was made from.
+var ErrChanged = errors.New("the file changed since SE read it; nothing is written")
+
+// Lost says which lines a change cannot keep.
+type Lost struct {
+	Lines []Line
+	Cause string
+}
+
+// Line is one line of a text, by its number from 1.
+type Line struct {
+	N    int
+	Text string
+}
+
+// Below gives l for a text that stands n lines deeper in its file.
+func (l Lost) Below(n int) Lost {
+	l.Lines = slices.Clone(l.Lines)
+	for i := range l.Lines {
+		l.Lines[i].N += n
+	}
+	return l
+}
+
+func (l Lost) Error() string {
+	at := ""
+	for i, x := range l.Lines {
+		at += fmt.Sprintf("%sline %d: %s", []string{"; ", " ("}[max(0, 1-i)], x.N, x.Text)
+	}
+	if at != "" {
+		at += ")"
+	}
+	return l.Cause + at + "; nothing is written: change these lines by hand"
+}
+
+// updater is the part of the files port that changes a file under its lock.
+type updater interface {
+	Update(path, by string, change func(old []byte) ([]byte, error)) error
+}
+
+// Replace writes now at p while the file there is still was, the bytes that the change was made from; nil: no file is
+// there, or an empty one.
+// Else it gives ErrChanged and writes nothing.
+func Replace(f updater, p, by string, was, now []byte) error {
+	return f.Update(p, by, func(is []byte) ([]byte, error) {
+		if !bytes.Equal(is, was) {
+			return nil, ErrChanged
+		}
+		if now == nil {
+			now = []byte{} // an empty file, not "no change"
+		}
+		return now, nil
+	})
+}
+
+// Front is a Markdown file cut at its front matter. The parts together are the file.
+type Front struct {
+	Open  string // the line ---
+	Head  string // the YAML, with its last line end
+	Close string // the line that ends the front matter, with all that stands on it
+	Body  string
+}
+
+// Cut cuts a Markdown file at its front matter; ok says whether it has one. Without one, Body is the whole file.
+func Cut(b []byte) (f Front, ok bool) {
+	lines := split(string(b), "\n")
+	if len(lines) < 3 || strings.TrimSuffix(strings.TrimSuffix(lines[0], "\n"), "\r") != "---" {
+		return Front{Body: string(b)}, false
+	}
+	for i := 2; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "---") {
+			return Front{lines[0], strings.Join(lines[1:i], ""), lines[i], strings.Join(lines[i+1:], "")}, true
+		}
+	}
+	return Front{Body: string(b)}, false
+}
+
+// Bytes gives the file of the parts.
+func (f Front) Bytes() []byte { return []byte(f.Open + f.Head + f.Close + f.Body) }
+
+// LF gives a text with the line ends of a YAML value.
+func LF(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
+
+// EOL gives the line end of a text: that of its first line, "\n" for a text without one.
+func EOL(s string) string {
+	if i := strings.IndexByte(s, '\n'); i > 0 && s[i-1] == '\r' {
+		return "\r\n"
+	}
+	return "\n"
+}
+
+// Like gives a text of SE with the line ends of the file it goes into.
+func Like(file, s string) string {
+	if EOL(file) == "\n" {
+		return s
+	}
+	return strings.ReplaceAll(LF(s), "\n", "\r\n")
+}
+
+// split cuts a text after each of the line ends given; the last line may have none.
+func split(s string, ends ...string) []string {
+	var out []string
+	from := 0
+	for i := 0; i < len(s); {
+		n := 0
+		for _, e := range ends {
+			if strings.HasPrefix(s[i:], e) {
+				n = len(e)
+				break
+			}
+		}
+		if n == 0 {
+			i++
+			continue
+		}
+		i += n
+		out, from = append(out, s[from:i]), i
+	}
+	if from < len(s) {
+		out = append(out, s[from:])
+	}
+	return out
+}
+
+func numbered(i int, line string) Line { return Line{i + 1, strings.TrimSpace(line)} }

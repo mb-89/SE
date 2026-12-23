@@ -1152,7 +1152,7 @@
   want:
     exit: 2
     stderr_contains: [se.yaml]
-    remedy: /se-config
+    remedy: /se:cfg
     unchanged: [.se]
   status: ready
   note: The sentinel rule settings.files refuses the agent's writes to se.yaml (C29.u5). The same change typed by the person is S3.1.r4.

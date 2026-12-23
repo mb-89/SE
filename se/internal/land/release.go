@@ -22,6 +22,7 @@ import (
 	"se/internal/private"
 	"se/internal/state"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
 // Settings are the settings E8 reads, with their defaults (C04).
@@ -64,13 +65,15 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := Machinery(x); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se release again")
 	}
-	switch _, dirty, err := local(x.VCS); { // every refusal that needs no check comes first: it changes nothing
+	untracked, dirty, err := local(x.VCS)
+	switch { // every refusal that needs no check comes first: it changes nothing
 	case err != nil:
 		return cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
 	case len(dirty) > 0:
 		return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
 			"commit them and se push, or stash them, then se release")
 	}
+	drafts := unkept(x, untracked) // the release tree does not show them
 	start, err := x.VCS.Branch()
 	if err != nil {
 		return cli.Refuse(errid.VcBranchNone, vcs.Line(err), "check out a branch, then se release")
@@ -78,6 +81,24 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	dev, err := x.VCS.Head(main)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
+	}
+	if start != main && start != branch && !wstate.HasFlow(x.Files) { // the branches of the cards are no work of the person's
+		mine, err := x.VCS.Log("HEAD")
+		if err != nil {
+			return cli.Fail(errid.VcGit, "cannot read "+start+" ("+vcs.Line(err)+")", "se release again")
+		}
+		onMain, err := x.VCS.Log(main)
+		if err != nil {
+			return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
+		}
+		if n := leaves(mine, onMain); n != 0 {
+			if n < 0 {
+				n = len(mine)
+			}
+			return cli.Refuse(errid.LandReleaseUnpushed, fmt.Sprintf("%d %s of %s not on %s, so the release would lack them", n,
+				map[bool]string{true: "commit", false: "commits"}[n == 1], start+map[bool]string{true: " is", false: " are"}[n == 1], main),
+				"se push, then se release; to release without them: git checkout "+main+", then se release")
+		}
 	}
 	base, far, apart, err := level(x.VCS, branch, remote)
 	switch {
@@ -189,6 +210,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			items = append(items, "tested on: "+name)
 		}
 	}
+	if len(drafts) > 0 {
+		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
+	}
 	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
 	if a := refuseRelease(open, suite); a.Kind != cli.Done {
 		return a
@@ -262,6 +286,24 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		a = out.page(out.send(a), remote)
 	}
 	return a
+}
+
+// unkept gives the untracked files that a step of the process wrote and that its end would commit. They stop no release: a
+// draft can wait. The person reads them before the question.
+func unkept(x sio.IO, untracked []string) []string {
+	st, err := state.ReadStatus(x)
+	if err != nil || len(untracked) == 0 { // a state that does not read has its own answer in se state
+		return nil
+	}
+	var out []string
+	for _, id := range st.Open {
+		for _, p := range st.Changed[id] {
+			if slices.Contains(untracked, p) {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
 }
 
 // NoChat gives x as a release sees it: the caller has no chat, so no level and no on/off of any rule, SE's own

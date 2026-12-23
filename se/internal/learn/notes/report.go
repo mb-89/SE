@@ -15,6 +15,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/private"
 )
@@ -247,6 +248,55 @@ func (r Report) Render() string {
 	return b.String()
 }
 
+// With gives the file of a report with an empty entry for each of the notes ids, before the table of the open points. All that
+// stands in the file stays byte for byte; an empty file is the draft of r.
+func (r Report) With(file []byte, ids []string) ([]byte, error) {
+	if len(file) == 0 {
+		for _, id := range ids {
+			r.Entries = append(r.Entries, Entry{Note: id})
+		}
+		return []byte(r.Render()), nil
+	}
+	f, _ := keep.Cut(file)
+	var head yaml.Node
+	if err := yaml.Unmarshal([]byte(f.Head), &head); err != nil || len(head.Content) != 1 || head.Content[0].Kind != yaml.MappingNode {
+		return nil, parseRefusal(0, "has a front matter that is no map")
+	}
+	m := head.Content[0]
+	i := 0
+	for ; i < len(m.Content) && m.Content[i].Value != "notes"; i += 2 {
+	}
+	if i == len(m.Content) {
+		m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "notes"}, nil)
+	}
+	list := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	if n := m.Content[i+1]; n != nil && n.Kind == yaml.SequenceNode {
+		list = n
+	}
+	text := ""
+	for _, id := range ids {
+		list.Content = append(list.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: id})
+		text += "## " + id + "\n\ndisposition:\n\n"
+	}
+	m.Content[i+1] = list
+	h, err := keep.YAML([]byte(f.Head), &head)
+	if err != nil {
+		return nil, err
+	}
+	f.Head = string(h)
+	lines, eol := strings.SplitAfter(f.Body, "\n"), keep.EOL(f.Open)
+	text = keep.Like(f.Open, text)
+	if at := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "## "+msg.PointsHeading }); at >= 0 {
+		f.Body = strings.Join(lines[:at], "") + text + strings.Join(lines[at:], "")
+	} else {
+		if f.Body != "" && !strings.HasSuffix(f.Body, "\n") {
+			f.Body += eol
+		}
+		f.Body += eol + strings.TrimSuffix(text, eol)
+	}
+	return f.Bytes(), nil
+}
+
 // fieldOrder gives the fields of e: those its disposition needs, in the table's order, then the others, sorted.
 func fieldOrder(e Entry) []string {
 	var out []string
@@ -270,18 +320,17 @@ func fieldOrder(e Entry) []string {
 // Parse reads a report file that Render wrote and the agent filled. A line under a note that is not "key: value"
 // is refused.
 func Parse(text string) (Report, error) {
-	rest, ok := strings.CutPrefix(text, "---\n")
-	fm, body, ok2 := strings.Cut(rest, "\n---\n")
-	if !ok || !ok2 {
+	c, ok := keep.Cut([]byte(text))
+	if !ok {
 		return Report{}, parseRefusal(0, "has no front matter")
 	}
 	var f front
-	if err := yaml.Unmarshal([]byte(fm), &f); err != nil {
+	if err := yaml.Unmarshal([]byte(c.Head), &f); err != nil {
 		return Report{}, parseRefusal(0, "has a front matter that is not YAML")
 	}
 	r := Report{Package: f.Package, At: f.At}
 	var cur *Entry
-	for i, line := range strings.Split(body, "\n") {
+	for i, line := range strings.Split(keep.LF(c.Body), "\n") {
 		if strings.TrimSpace(line) == "## "+msg.PointsHeading { // SE makes this part from the entries
 			break
 		}

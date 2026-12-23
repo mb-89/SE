@@ -190,3 +190,57 @@ func TestCheckWithoutWriting(t *testing.T) {
 		t.Error("another version gave no error")
 	}
 }
+
+// A patch of a body writes over the lines of its section alone: the other sections, their headings, the empty lines and
+// what no field holds stay byte for byte.
+func TestABodyKeepsWhatDidNotChange(t *testing.T) {
+	const old = "---\nid: X1 # mine\ntitle:  'T'\ntemplate: se-std/item/card@1.0.0\n---\n\n\n  Lead.\n\n\n##  A  \nText a.\n### A1\n\n\nSub.  \n\n" +
+		"~~~\ncode\n~~~\n\n\n## B\n\n\n- one\n\n\n- two\n## B\nAgain.\n\n\n"
+	set := func(path ...string) func(map[string]any, any) {
+		return func(m map[string]any, v any) {
+			for _, k := range path[:len(path)-1] {
+				m = m[k].(map[string]any)
+			}
+			if m[path[len(path)-1]] = v; v == nil {
+				delete(m, path[len(path)-1])
+			}
+		}
+	}
+	type step struct {
+		at func(map[string]any, any)
+		v  any
+	}
+	part := map[string]any{"lead": "New.", "outline": "", "sections": map[string]any{}}
+	for _, c := range []struct {
+		name     string
+		steps    []step
+		old, now string
+	}{
+		{"nothing", nil, "", ""},
+		{"a field", []step{{set("title"), "N"}}, "title:  'T'", "title: 'N'"},
+		{"the lead", []step{{set("body", "lead"), "First.\n\nMore."}}, "  Lead.\n", "First.\n\nMore.\n"},
+		{"a section in a section", []step{{set("body", "sections", "A", "sections", "A1", "lead"), "Other."}}, "Sub.  \n\n~~~\ncode\n~~~\n", "Other.\n"},
+		{"the second of a name", []step{{set("body", "sections", "B (2)", "lead"), "Third."}}, "Again.\n", "\nThird.\n"},
+		{"a new section", []step{{set("body", "outline"), "A\nC\nB\nB (2)"}, {set("body", "sections", "C"), part}}, "~~~\n\n\n## B\n", "~~~\n\n\n## C\n\nNew.\n\n## B\n"},
+		{"a section gone", []step{{set("body", "outline"), "A\nB (2)"}, {set("body", "sections", "B"), nil}}, "## B\n\n\n- one\n\n\n- two\n", ""},
+	} {
+		for _, form := range []func(string) string{func(s string) string { return s },
+			func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }} {
+			home := []byte(form(old))
+			was, err := ReadHome(home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := was
+			d.Instance = clone(was.Instance)
+			for _, s := range c.steps {
+				s.at(d.Instance.(map[string]any), s.v)
+			}
+			got, err := card(t).Over(home, was, d)
+			want := form(strings.Replace(old, c.old, c.now, 1))
+			if err != nil || string(got) != want {
+				t.Errorf("%s: %v\n%q\nwant\n%q", c.name, err, got, want)
+			}
+		}
+	}
+}

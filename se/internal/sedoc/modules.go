@@ -21,6 +21,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/io/files"
+	"se/internal/keep"
 )
 
 // Trust is the person's record that a module version may bring code: its version and the hash of its tree (M6).
@@ -303,7 +304,7 @@ func SetTrust(seYAML []byte, module string, tr Trust) ([]byte, error) {
 	} else {
 		entry.Content = append(entry.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: "trust"}, &n)
 	}
-	return yaml.Marshal(&root)
+	return keep.YAML(seYAML, &root)
 }
 
 func mapValue(m *yaml.Node, key string) *yaml.Node {

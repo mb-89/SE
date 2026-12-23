@@ -67,7 +67,11 @@ func pytestRan(stdout string) ran {
 			if res != "fail" {
 				why = ""
 			}
-			out.tests = append(out.tests, Result{ID: id, Result: res, out: why})
+			t := Result{ID: id, Result: res, out: why}
+			if _, name, ok := strings.Cut(id, "["); ok { // the ID of its parameters: "test_case[empty]"
+				t.Cases = map[string]string{strings.TrimSuffix(name, "]"): res}
+			}
+			out.tests = append(out.tests, t)
 		} else if word == "SKIPPED" {
 			place, why, _ := strings.Cut(id, ": ")
 			_, place, _ = strings.Cut(place, "] ") // "[1] tests/test_s.py:3"
@@ -115,8 +119,8 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 		TestResults   []struct {
 			Name, Status, Message string
 			AssertionResults      []struct {
-				FullName, Status string
-				FailureMessages  []string
+				FullName, Title, Status string
+				FailureMessages         []string
 			}
 		}
 	}
@@ -138,7 +142,11 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 			if res == "" { // pending, skipped, todo
 				res, out.skipped[id] = "skip", a.Status+" in its file"
 			}
-			out.tests = append(out.tests, Result{ID: id, Result: res, out: strings.Join(a.FailureMessages, "\n")})
+			t := Result{ID: id, Result: res, out: strings.Join(a.FailureMessages, "\n")}
+			if a.Title != "" {
+				t.Cases = map[string]string{a.Title: res}
+			}
+			out.tests = append(out.tests, t)
 		}
 		if !named {
 			out.total++

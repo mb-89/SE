@@ -18,6 +18,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/templates"
 )
@@ -276,8 +277,7 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 		return nil, err
 	}
 	if _, err := s.Files.Read(p); err == nil {
-		return nil, refuse(errid.DocExists, p+" exists", "doc/create makes a new document",
-			"change it with doc/patch, or give another path")
+		return nil, exists(p)
 	}
 	inst := clone(a.Instance)
 	if errs := t.Check(inst, a.State); len(errs) > 0 {
@@ -285,7 +285,11 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 	}
 	d := Doc{Template: t.Ref(), ID: idOf(p), State: a.State, Instance: inst}
 	t.seal(&d)
-	h, err := s.write(t, p, &d, "", r.Actor, "create")
+	b, err := t.Home(d)
+	if err != nil {
+		return nil, err
+	}
+	h, err := s.write(t, p, nil, b, &d, "", r.Actor, "create")
 	if err != nil {
 		return nil, err
 	}
@@ -319,6 +323,10 @@ func (t *Template) next(d Doc) string {
 	return text
 }
 
+func exists(p string) *msg.Refusal {
+	return refuse(errid.DocExists, p+" exists", "doc/create makes a new document", "change it with doc/patch, or give another path")
+}
+
 // Patch applies a JSON Patch through the gate, all or nothing: doc/patch {path, patch, state}. A test of /_hash
 // checks the base; state moves the document to draft or complete.
 func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
@@ -336,10 +344,12 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 		return nil, refuse(errid.DocArgs, "the patch is no list of operations", "a JSON Patch (RFC 6902)",
 			`give [{"op": "replace", "path": "/title", "value": "..."}]`)
 	}
-	p, d, t, err := s.read(a.Path, r.Actor)
+	p, old, d, t, err := s.read(a.Path, r.Actor)
 	if err != nil {
 		return nil, err
 	}
+	was := d
+	was.Instance = clone(d.Instance) // seal changes the instance of d in place
 	base := Hash(d.Instance)
 	inst, err := Apply(d.Instance, ops, base)
 	if err != nil {
@@ -355,7 +365,16 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 	}
 	d.Instance, d.State = inst, state
 	t.seal(&d)
-	h, err := s.write(t, p, &d, base, r.Actor, "patch")
+	b, err = t.Over(old, was, d)
+	var lost keep.Lost
+	if errors.As(err, &lost) {
+		return nil, refuse(errid.DocWrite, p+": "+err.Error(), "a patch keeps what a person wrote around the fields",
+			"change these lines in "+p+" by hand, or patch another field; doc/get then reads the document")
+	}
+	if err != nil {
+		return nil, err
+	}
+	h, err := s.write(t, p, old, b, &d, base, r.Actor, "patch")
 	if err != nil {
 		return nil, err
 	}
@@ -385,7 +404,7 @@ func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
 		}
 		return answer("read "+a.From, d, Hash(d.Instance)), nil
 	}
-	p, d, _, err := s.read(a.Path, r.Actor)
+	p, _, d, _, err := s.read(a.Path, r.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -398,7 +417,7 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	p, d, t, err := s.read(a.Path, r.Actor)
+	p, _, d, t, err := s.read(a.Path, r.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -460,29 +479,29 @@ func (s *Service) adapterOf(p string) *Adapter {
 	return nil
 }
 
-// read reads the home at the path given through the gate, and gives its path in the project. An edit that a
+// read reads the home at the path given through the gate, and gives its path in the project and its bytes. An edit that a
 // person made and that passes is kept as a snapshot.
-func (s *Service) read(given, actor string) (string, Doc, *Template, error) {
+func (s *Service) read(given, actor string) (string, []byte, Doc, *Template, error) {
 	p, err := s.home(given)
 	if err != nil {
-		return "", Doc{}, nil, err
+		return "", nil, Doc{}, nil, err
 	}
 	b, err := s.Files.Read(p)
 	if err != nil {
-		return "", Doc{}, nil, refuse(errid.DocMissingHome, "no document "+p+": "+err.Error(), "a document that doc/create made",
+		return "", nil, Doc{}, nil, refuse(errid.DocMissingHome, "no document "+p+": "+err.Error(), "a document that doc/create made",
 			"create it with doc/create")
 	}
 	last, _ := s.last(p)
 	d, err := ReadHome(b)
 	if err != nil {
-		return "", Doc{}, nil, refusedHome(p, err.Error(), last)
+		return "", nil, Doc{}, nil, refusedHome(p, err.Error(), last)
 	}
 	t, err := s.template(d.Template)
 	if err != nil {
-		return "", Doc{}, nil, err
+		return "", nil, Doc{}, nil, err
 	}
 	if errs := t.Check(d.Instance, d.State); len(errs) > 0 {
-		return "", Doc{}, nil, refused(p, t, errs, last)
+		return "", nil, Doc{}, nil, refused(p, t, errs, last)
 	}
 	if h := Hash(d.Instance); last == nil || last.Hash != h || last.State != d.State {
 		parent := ""
@@ -490,13 +509,13 @@ func (s *Service) read(given, actor string) (string, Doc, *Template, error) {
 			parent = last.Hash
 		}
 		if err := s.keep(t, &d); err != nil {
-			return "", Doc{}, nil, err
+			return "", nil, Doc{}, nil, err
 		}
 		if err := s.snapshot(p, d, h, parent, orPerson(actor), "edit"); err != nil {
-			return "", Doc{}, nil, err
+			return "", nil, Doc{}, nil, err
 		}
 	}
-	return p, d, t, nil
+	return p, b, d, t, nil
 }
 
 func orPerson(actor string) string {
@@ -506,16 +525,19 @@ func orPerson(actor string) string {
 	return actor
 }
 
-// write writes the home of d and its snapshot, and gives the hash.
-func (s *Service) write(t *Template, p string, d *Doc, parent, actor, cause string) (string, error) {
-	b, err := t.Home(*d)
-	if err != nil {
-		return "", err
-	}
+// write writes b, the home of d, in the place of was (nil: a new one) with its snapshot, and gives the hash.
+func (s *Service) write(t *Template, p string, was, b []byte, d *Doc, parent, actor, cause string) (string, error) {
 	if err := s.keep(t, d); err != nil {
 		return "", err
 	}
-	if err := s.Files.Write(p, b, Owner); err != nil {
+	err := keep.Replace(s.Files, p, Owner, was, b)
+	if errors.Is(err, keep.ErrChanged) && was == nil {
+		return "", exists(p)
+	}
+	if errors.Is(err, keep.ErrChanged) {
+		return "", refuse(errid.DocWrite, p+": "+err.Error(), "a patch changes the document that it read", "send the patch again: it reads "+p+" anew")
+	}
+	if err != nil {
 		return "", refuse(errid.DocWrite, p+" cannot be written: "+err.Error(), "SE writes the document's home",
 			"give a path that SE may write")
 	}
