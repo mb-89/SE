@@ -148,8 +148,13 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 				Remedy: "name the file in " + doc + ", with what it does and the requirement it serves; or delete it; a script for once goes into .se/scratch/"}}
 		}
 		remedy := "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"
-		if len(t.modules("")) == 0 && len(t.elements()) == 0 && !t.anItem() {
-			remedy = noItem
+		if len(t.modules("")) == 0 && len(t.elements()) == 0 {
+			switch some, ok := t.anItem(string(errid.TraceNothing)); {
+			case !ok:
+				return nil
+			case !some:
+				remedy = noItem
+			}
 		}
 		return []Finding{{Cause: p + " has no serves line", Remedy: remedy}}
 	}

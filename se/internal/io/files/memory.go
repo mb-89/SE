@@ -373,9 +373,9 @@ func (m *Memory) of(p place, end <-chan struct{}) (now kept, ok bool) {
 
 // save writes what the memory holds of the project of p to its place, with what another process kept there. It writes
 // nothing when that is there already, or when end closed. It holds the lock of the file for the write only: the look at
-// each file can take long.
+// each file can take long. Where others write all the time it gives up after a few tries: the memory only spares reads.
 func (m *Memory) save(p place, end <-chan struct{}) error {
-	for again := true; again; {
+	for again, tries := true, 3; again && tries > 0; tries-- {
 		b, err := p.box.Read(p.name)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return err
