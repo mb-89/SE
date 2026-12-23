@@ -141,7 +141,7 @@ func Classes(r Report) []Class {
 
 	fs = nil
 	for _, d := range Dispositions(r.Scripts) {
-		fs = append(fs, plan(code(d.Path), d.Reason, d.action()))
+		fs = append(fs, d.finding())
 	}
 	add(scriptsClass, fs)
 
