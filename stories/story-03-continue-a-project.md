@@ -130,11 +130,11 @@ git push
 ```
 
 ### Work on the first chapters with SE
-```shell
-se 1.1
-# expect: with the vision written: refused, step 1.1 waits for your yes; no commit
-se 1.1 --decided "the vision" --yes "good, take it"
+```session
+let's write the vision
+# expect: asks what it lacks and shows the text; step 1.1 waits for your yes, and nothing is committed
+good, take it
 # expect: ends step 1.1, and keeps your words with the time and the session
 ```
-Your agent runs these commands; you only say your yes. The setting `process.with-person` names the last chapter that is done so,
+You press nothing: your words end the step. The setting `process.with-person` names the last chapter that is done so,
 4 by default.

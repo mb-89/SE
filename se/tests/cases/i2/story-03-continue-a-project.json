@@ -589,7 +589,7 @@
  {
   "id": "S3.u10.e1",
   "source": "stories/story-03-continue-a-project.md",
-  "text": "shell: se 1.1 # expect: with the vision written: refused, step 1.1 waits for your yes; no commit",
+  "text": "session: let's write the vision # expect: asks what it lacks and shows the text; step 1.1 waits for your yes, and nothing is committed",
   "serves": [
    "S3.r10"
   ],
@@ -646,7 +646,7 @@
  {
   "id": "S3.u10.e2",
   "source": "stories/story-03-continue-a-project.md",
-  "text": "shell: se 1.1 --decided \"the vision\" --yes \"good, take it\" # expect: ends step 1.1, and keeps your words with the time and the session",
+  "text": "session: good, take it # expect: ends step 1.1, and keeps your words with the time and the session",
   "serves": [
    "S3.r10"
   ],

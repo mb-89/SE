@@ -23,11 +23,10 @@ import (
 func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
 	said, ok := state.Said(args)
 	if !ok {
-		remedy := "se " + s.ID
 		if s.End == process.EndYes {
-			remedy = state.YesForm(s)
+			return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes only the yes of the person", state.YesForm(s))
 		}
-		return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes no such arguments", remedy)
+		return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes no arguments", "se "+s.ID)
 	}
 	st, err := state.ReadStatus(x)
 	if err != nil {
