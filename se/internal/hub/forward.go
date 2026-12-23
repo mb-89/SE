@@ -153,13 +153,16 @@ func newForward(conn Conn, h Host, modules []string, installed string) (*forward
 			return nil
 		},
 		module.FindingSubject: func(b []byte) []byte {
-			var x msg.Finding
-			if json.Unmarshal(b, &x) == nil && x.ID != "" {
-				h.Finding(x)
+			var x module.Told
+			switch {
+			case json.Unmarshal(b, &x) != nil:
+			case x.Clear != "":
+				h.Clear(x.Clear)
+			case x.Finding.ID != "":
+				h.Finding(x.Finding)
 			}
 			return nil
 		},
-		module.ClearSubject: func(b []byte) []byte { h.Clear(string(b)); return nil },
 		module.SessionSubject: func(b []byte) []byte {
 			var s module.Session
 			if json.Unmarshal(b, &s) == nil && s.ID != "" {

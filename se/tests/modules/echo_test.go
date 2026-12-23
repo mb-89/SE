@@ -83,16 +83,32 @@ func (r *rig) in(project string, args ...string) string {
 	return string(out)
 }
 
-// install puts the module echo in its folder of the installation, as an installer does: beside it, and then at its place.
-// change changes a file of it by its name.
+// install puts the module echo in its folder of the installation, as an installer does: beside it, and then file by file at
+// its place, the manifest last. Windows moves no folder in which a program runs, but it moves the file of that program.
+// change changes a file of the module by its name.
 func (r *rig) install(change map[string]func(string) string) {
 	r.t.Helper()
 	at := filepath.Join(r.home, ".se", resolve.ModulesFolder)
-	next := filepath.Join(at, ".echo.new")
-	if err := os.MkdirAll(next, 0o700); err != nil {
+	next, to := filepath.Join(at, ".echo.new"), filepath.Join(at, "echo")
+	aside, err := os.MkdirTemp(r.home, "old")
+	if err != nil {
 		r.t.Fatal(err)
 	}
-	for _, f := range []string{"module.yaml", "contract.cue"} {
+	for _, d := range []string{next, to} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+	real.Build(r.t, next, "echo", echoDir)
+	built, err := os.ReadDir(next)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	var names []string
+	for _, e := range built {
+		names = append(names, e.Name())
+	}
+	for _, f := range []string{"contract.cue", "module.yaml"} {
 		b, err := os.ReadFile(filepath.Join(echoDir, f))
 		if err != nil {
 			r.t.Fatal(err)
@@ -101,14 +117,17 @@ func (r *rig) install(change map[string]func(string) string) {
 			b = []byte(fn(string(b)))
 		}
 		r.write(filepath.Join(next, f), string(b))
+		names = append(names, f)
 	}
-	real.Build(r.t, next, "echo", echoDir)
-	old := filepath.Join(at, "echo")
-	_ = os.Rename(old, filepath.Join(at, ".echo.old"))
-	if err := os.Rename(next, old); err != nil {
+	for _, f := range names {
+		_ = os.Rename(filepath.Join(to, f), filepath.Join(aside, f)) // none at the first install
+		if err := os.Rename(filepath.Join(next, f), filepath.Join(to, f)); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+	if err := os.Remove(next); err != nil {
 		r.t.Fatal(err)
 	}
-	_ = os.RemoveAll(filepath.Join(at, ".echo.old")) // Windows keeps the program that still runs
 }
 
 // until waits for the answer of se in the project to have want.

@@ -80,8 +80,7 @@ const (
 	ListSubject       = "host.list"    // the workspaces open now
 	OpenSubject       = "host.open"    // opens the workspace of a top folder
 	TouchSubject      = "host.touch"   // Host.Touch
-	FindingSubject    = "host.finding" // Host.Finding
-	ClearSubject      = "host.clear"   // Host.Clear
+	FindingSubject    = "host.finding" // Host.Finding and Host.Clear, as Told
 	SessionSubject    = "host.session" // Host.Session
 	// StandSubject carries what the hub has open: the module host keeps the last one, and gives it to the hub that it
 	// starts after a crash. It means nothing to the module host.
@@ -192,6 +191,13 @@ type Handed struct {
 	Limit time.Duration `json:"limit"`
 }
 
+// Told is a finding that a part tells, or the id of one that it clears. Both go over one subject: over two, a clear could
+// arrive before its finding, which then stays.
+type Told struct {
+	Finding msg.Finding `json:"finding,omitzero"`
+	Clear   string      `json:"clear,omitempty"`
+}
+
 // Session is the message on SessionSubject.
 type Session struct {
 	ID   string `json:"id"`
@@ -273,8 +279,8 @@ func Remote(l Link, env map[string]string) Host {
 	return Host{
 		Workspace: r.workspace,
 		Touch:     func() { _ = l.Publish(TouchSubject, nil) },
-		Finding:   func(f msg.Finding) { b, _ := json.Marshal(f); _ = l.Publish(FindingSubject, b) },
-		Clear:     func(id string) { _ = l.Publish(ClearSubject, []byte(id)) },
+		Finding:   func(f msg.Finding) { _ = l.Publish(FindingSubject, mustJSON(Told{Finding: f})) },
+		Clear:     func(id string) { _ = l.Publish(FindingSubject, mustJSON(Told{Clear: id})) },
 		Session: func(id string, open bool) { // with an answer: a hub that ends knows of it before the parts have stopped
 			_, _ = l.Request(SessionSubject, mustJSON(Session{ID: id, Open: open}), HostWait)
 		},
@@ -430,8 +436,7 @@ func (r *remote) guarded(top, does string, fn func()) {
 	if err == nil {
 		return
 	}
-	b, _ := json.Marshal(Broke(does, top, err))
-	_ = r.l.Publish(FindingSubject, b)
+	_ = r.l.Publish(FindingSubject, mustJSON(Told{Finding: Broke(does, top, err)}))
 }
 
 // Broke gives the finding of a part that broke with err at what it does in the project at top.
