@@ -13,6 +13,38 @@ commands:
       tool: runs the release for the agent up to the person's yes
     request: release/start
     needs-agent: true # the run is longer than a hook waits, so the typed /se:release goes to the agent
+  - name: check
+    purpose: check files
+    help: With --trace it says what to look at again, and what each requirement stands at.
+    places:
+      shell: prints the findings of the files, or what a requirement stands at
+    words: '<file or folder> | <rule> [<file or folder>] | --changed | --all | --trace [<requirement>...]'
+    replaces: ["look for faults in the files yourself"]
+  - name: findings
+    purpose: list the open findings
+    places:
+      shell: prints each open finding with its remedy
+    words: '--open'
+    replaces: ["read the output of each check again"]
+  - name: fits
+    purpose: say that what rests on a changed text still fits it
+    places:
+      shell: keeps your reason, and the look at the text is no longer open
+    words: '<id>... --why "<reason>"'
+    replaces: ["keep in mind which text you looked at"]
+  - name: test
+    purpose: run the tests
+    help: With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system.
+    places:
+      shell: runs the tests, and prints what failed and what did not run
+    words: '(what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>]'
+    replaces: ["pick the tests of a change yourself"]
+  - name: trace
+    purpose: tell what an item, a code file or a test rests on, and what a change of it touches
+    places:
+      shell: prints both lists
+    words: '<id>'
+    replaces: ["search the files for an ID"]
 parameters:
   - key: release.branch
     schema: 'string | *"release"'

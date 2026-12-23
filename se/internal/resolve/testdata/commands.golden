@@ -1,6 +1,14 @@
+checks|check|check files|shell=prints the findings of the files, or what a requirement stands at
+checks|findings|list the open findings|shell=prints each open finding with its remedy
+checks|fits|say that what rests on a changed text still fits it|shell=keeps your reason, and the look at the text is no longer open
 checks|release|start a release - run every check at full strictness, then ask to release|session=runs the release and lists what passes and what fails;shell=runs the release; it is refused while anything fails, then asks y/N;tool=runs the release for the agent up to the person's yes
+checks|test|run the tests|shell=runs the tests, and prints what failed and what did not run
+checks|trace|tell what an item, a code file or a test rests on, and what a change of it touches|shell=prints both lists
 help|help|answer a question about SE from the help entries|session=the agent shows the matching entry, or answers from the project and says that no entry exists;shell=searches the entries and prints the match or the list; starts no agent;tool=gives the agent the entries that match the question
+install|update|take the new version of SE and install it|shell=installs the new version and says what is new
+learn|bench|time SE's overhead per use against its limits|shell=prints each time beside its limit
 learn|note|record a note with its source, and go on|session=records the note from this chat and says "noted";shell=records the note from the shell;tool=records a note for the agent
+learn|raid|add or close an entry of the RAID register docs/raid.md|shell=writes the entry
 learn|retro|run the retro, and the overhaul first when one is due|session=runs the retro and gives the link to the report;shell=writes the report and prints its bottom line and its place;tool=runs the retro for the agent
 pages|cockpit|open the cockpit|session=gives the link of the cockpit in the chat;shell=prints the link of the cockpit;tool=gives the agent the link of the cockpit
 pages|form|take the answers of a form that came back|shell=saves the good answers and prints a line for each bad one;tool=saves the good answers and names each bad one
@@ -13,7 +21,15 @@ sedoc|trust|trust the code of a template module, by its version and content hash
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
 settings|cfg renew|write the old keys of se.yaml as SE names them now|shell=renews the keys and prints each one
 settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=refuses the agent, because only the person changes settings, and gives the command that the person types
+settings|change|record a change of the requirements|shell=writes the change request, or lists what it makes suspect
+settings|config|show or set settings of se.yaml|shell=prints the settings, or changes one
+settings|mode|say whether this is an SE project|shell=prints SE or foreign
+settings|state|show the steps done, open and next|shell=prints the steps
+settings|step|mark a step done without its tool|shell=makes the checkpoint of the step, with your reason
+settings|version|show the version of SE|shell=prints the version
+shell|showcase|show SE at work - a scratch project in the temp folder, and your agent with the SE agent on a small goal|shell=makes the project and starts your agent in it
 vc|id|take new unique IDs of a prefix, such as REQ or RSK|shell=prints the new IDs, one per line;tool=gives the agent new IDs of the prefix
+vc|pre-push|say whether a push by hand may go|shell=prints what stops the push, or nothing
 work|next|propose the next step toward the goal, with its reason|session=gives the answer - a yes starts the step it proposes; where the flow has the next step, make the call that the answer names;shell=prints the proposed step and its reason;tool=gives the agent the next step for its role; in a project that se-flow manages, the call that gives it
 work|push|push the committed work, once the checks pass|shell=checks the committed work and pushes it to the remote;tool=checks the committed work and pushes it to the remote; in a project that se-flow manages, pushes the branch of the card; the answer says what the remote holds and what is left, so no Git command is needed after it
 work|status|print the status summary, or the counts and items a filter selects|session=shows the status summary, or the counts and items the filter selects;shell=prints the status summary as one line; with a filter, one line per count and item

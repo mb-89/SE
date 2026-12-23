@@ -44,7 +44,7 @@ func Answerers() []Answerer {
 // serveFirst checks a small project once when its workspace opens, beside the other work: a new hub knows no findings.
 func serveFirst(x sio.IO) (stop func(), err error) {
 	if x.Hub != nil && x.Files != nil && x.VCS != nil {
-		go func() { _ = checks.First(withCalls(x), checks.SmallTree) }()
+		go func() { _ = checks.First(WithCalls(x), checks.SmallTree) }()
 	}
 	return func() {}, nil
 }

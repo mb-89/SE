@@ -151,10 +151,6 @@ const (
 	FormatMissing known = "chk-038"
 	// GuardUnanswered: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions.
 	GuardUnanswered known = "prc-008"
-	// GuidanceBroken: SE cannot read the guidance that came with it.
-	GuidanceBroken known = "prc-014"
-	// GuidanceNoStep: No step is open, so there is no guidance to explain.
-	GuidanceNoStep known = "prc-015"
 	// HelpQuestion: SE takes one question at a time.
 	HelpQuestion known = "hlp-001"
 	// HelpTemplates: SE cannot read the forms of its documents, so it cannot explain their fields.
@@ -1272,8 +1268,6 @@ func Errors() []Entry {
 		{ID: ProcessAct, Name: "process.act", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessGate, Name: "process.gate", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProcessModuleName, Name: "process.module.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: GuidanceBroken, Name: "guidance.broken", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: GuidanceNoStep, Name: "guidance.no-step", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: ProgramsAskInvalid, Name: "programs.ask.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsAskNewer, Name: "programs.ask.newer", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsRunFailed, Name: "programs.run.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

@@ -14,6 +14,7 @@ commands:
     request: pages/open
   - name: form
     purpose: take the answers of a form that came back
+    replaces: ["copy the answers of a form into a file yourself"]
     help: Reads a filled form page. Each good answer goes into the document or item that the form was made for, and each bad one is named with what is allowed there. A form for something new needs --to with its file. When the file changed since the form went out, nothing is written.
     places:
       shell: saves the good answers and prints a line for each bad one

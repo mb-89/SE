@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"io/fs"
 	"iter"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -251,8 +252,6 @@ func TestEachCommandOfARemedyRuns(t *testing.T) {
 						}
 					}
 				}
-			} else if i := slices.IndexFunc(oldTools(), func(o oldTool) bool { return o.Name == name }); i >= 0 {
-				usage = oldTools()[i].Help
 			}
 			for _, f := range flag.FindAllString(c[1], -1) {
 				if !strings.Contains(usage, f) {
@@ -287,8 +286,9 @@ func prose() []string {
 }
 
 // deadCommand gives why the command that a text names does not run, "" when it does. A command of the manifests must
-// declare the place; a word after one that takes no words must be prose.
-func deadCommand(line cli.Line, old []string, sign, first, rest string) string {
+// declare the place; a word after one that takes no words must be prose. A step of the process and an
+// internal start (others) are commands too.
+func deadCommand(line cli.Line, others []string, sign, first, rest string) string {
 	words := append([]string{first}, strings.Fields(rest)...)
 	place := resolve.PlaceShell
 	if sign != "se " {
@@ -305,7 +305,7 @@ func deadCommand(line cli.Line, old []string, sign, first, rest string) string {
 		return ""
 	}
 	switch {
-	case !ok && place == resolve.PlaceShell && slices.Contains(old, first):
+	case !ok && place == resolve.PlaceShell && slices.Contains(others, first):
 		return ""
 	case !ok && slices.ContainsFunc(line.Tools.In(place), func(t resolve.Tool) bool { return strings.HasPrefix(t.Name, first+" ") }):
 		return "" // the group: se cfg
@@ -317,7 +317,7 @@ func deadCommand(line cli.Line, old []string, sign, first, rest string) string {
 	switch {
 	case !t.In(place):
 		return "the command is not offered there"
-	case len(after) > 0 && !slices.Contains(prose(), after[0]) &&
+	case len(after) > 0 && t.Words == "" && !slices.Contains(prose(), after[0]) &&
 		!slices.ContainsFunc(t.Inputs, func(in resolve.Input) bool { return in.Positional }):
 		return "the command takes no word " + after[0]
 	}
@@ -333,22 +333,19 @@ func TestTheCommandsOfTheTextsExist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var old []string
-	for _, c := range oldTools() {
-		old = append(old, strings.Fields(c.Name)[0])
-	}
+	others := slices.Collect(maps.Keys(internalStarts())) // SE's own texts name them, as mcp in a refusal of se mcp
 	small, probs := process.Installed(process.Small)
 	if len(probs) > 0 {
 		t.Fatal(probs)
 	}
 	for _, u := range small.Uses() { // the agent file names the steps of a new project
-		old = append(old, u.ID)
+		others = append(others, u.ID)
 	}
 	seen := 0
 	check := func(where, text string) {
 		for _, m := range inText.FindAllStringSubmatch(text, -1) {
 			seen++
-			if why := deadCommand(line, old, m[2], m[3], m[4]); why != "" {
+			if why := deadCommand(line, others, m[2], m[3], m[4]); why != "" {
 				t.Errorf("%s names %q: %s", where, strings.TrimSpace(m[2]+m[3]+m[4]), why)
 			}
 		}

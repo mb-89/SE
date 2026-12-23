@@ -238,6 +238,13 @@ errors:
 # changes it with components.se.connect.<element>.<port>.
 title: "Version control"
 commands:
+  - name: pre-push
+    purpose: say whether a push by hand may go
+    replaces: ["check your work before a push by hand"]
+    help: With --on Git asks SE before each push of this clone. Only a person switches it on.
+    places:
+      shell: prints what stops the push, or nothing
+    words: '[<remote>] [--refs -] | --on'
   - name: id
     purpose: take new unique IDs of a prefix, such as REQ or RSK
     replaces: ["look for the last ID in the files and add one"]
