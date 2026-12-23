@@ -219,7 +219,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	for _, l := range wants(x, last) { // the person reads what the release will promise before the question
 		fmt.Fprintln(t.Out, l)
 	}
-	fmt.Fprintln(t.Out, strings.Join(items, "\n"))  // what passes and what does not, also when it stops (S5)
+	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
 	if a := refuseRelease(open, suite); a.Kind != cli.Done {
 		return a
 	}
