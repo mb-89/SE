@@ -6,7 +6,6 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/releases"
 )
 
 // F7.e: a release is due when a major change waits and the last release is a week old. The history is read after a new
@@ -16,7 +15,7 @@ func TestReleaseDue(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
 	g.Clock, x.Clock = c, c
 	commit(t, tree, g, "a.txt", "feat!: the first shape")
-	var kept releases.Waiting
+	var kept Waiting
 	due := func(want bool, when string) {
 		t.Helper()
 		if got, err := kept.ReleaseDue(x); got != want || err != nil {
@@ -39,7 +38,7 @@ func TestReleaseDue(t *testing.T) {
 	}
 	commit(t, tree, g, "e.txt", "fix!: a third shape")
 	due(false, "the last release is new")
-	c.Advance(releases.DueAfter - time.Minute)
+	c.Advance(dueAfter - time.Minute)
 	due(false, "a minute before the week is over")
 	x.VCS = noHistory{x.VCS}
 	c.Advance(time.Minute)

@@ -49,7 +49,7 @@
           Test command: `go test ./tests/`
     - tool: Bash
       input:
-        command: se shape
+        command: se shape --decided "one command that prints the force of one piston" --yes "yes"
     - says: The shape is written and committed; the tests come next. Nothing is needed from you.
 - person: 'One more thing that you must know: the rig must hold 200 bar.'
   agent:

@@ -5,6 +5,7 @@ package sedoc
 // the remedy name each wrong field with the allowed values, and detail.errors holds the list.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,12 +17,12 @@ import (
 	"sync"
 	"time"
 
-	"se/internal/components"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/keep"
 	"se/internal/msg"
+	"se/internal/settings"
 	"se/internal/templates"
 )
 
@@ -170,7 +171,7 @@ func splitRef(ref string) (mod, name, version string) {
 // templates are read again.
 func (s *Service) registry() (*Registry, error) {
 	b, _ := s.Files.Read("se.yaml")
-	local, _ := s.Files.Read(components.LocalFile) // the folders that stand for a component in this clone (ST1.7)
+	local, _ := s.Files.Read(settings.LocalFile) // the folders that stand for a component in this clone (ST1.7)
 	record, _ := s.Files.Read(ownRecord)
 	src := string(b) + "\x00" + string(local) + "\x00" + string(record)
 	if s.reg != nil && s.regSrc == src {
@@ -180,7 +181,7 @@ func (s *Service) registry() (*Registry, error) {
 	if err != nil {
 		return nil, refuse(errid.SettingsComponentList, err.Error(), "a se.yaml whose components are modules", "repair se.yaml")
 	}
-	if tags, bad := components.Tags(sio.IO{Files: s.Files}); len(bad) == 0 {
+	if tags, bad := settings.Tags(sio.IO{Files: s.Files}); len(bad) == 0 {
 		for name, p := range tags {
 			if c, ok := cs[name]; ok {
 				if !filepath.IsAbs(filepath.FromSlash(p)) && s.Top != "" {
@@ -488,6 +489,24 @@ func (s *Service) adapterOf(p string) *Adapter {
 		}
 	}
 	return nil
+}
+
+// Patches says whether doc/patch can change the data of the file p: a document with its data in one block, which holds good
+// values. Any other file changes by an edit alone. It writes nothing.
+func (s *Service) Patches(p string) bool {
+	if !strings.HasSuffix(p, ".md") { // before the read: a log can be long
+		return false
+	}
+	b, err := s.Files.Read(p)
+	if err != nil || !bytes.Contains(b, []byte("\n```se:")) {
+		return false
+	}
+	d, err := ReadHome(b)
+	if err != nil {
+		return false
+	}
+	t, err := s.template(d.Template)
+	return err == nil && t.HomeForm != HomeFrontMatter && len(t.Check(d.Instance, d.State)) == 0
 }
 
 // read reads the home at the path given through the gate, and gives its path in the project and its bytes. An edit that a

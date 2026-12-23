@@ -1,7 +1,7 @@
 package app
 
 import (
-	"se/internal/io/vcs"
+	sio "se/internal/io"
 	"strings"
 	"testing"
 
@@ -34,7 +34,7 @@ func TestCockpitToolGivesTheSeFlowLink(t *testing.T) {
 // With no origin on GitHub the link is the bare page, which shows the person's stored list.
 func TestCockpitWithoutOrigin(t *testing.T) {
 	x, _ := world(t, true)
-	repo, err := vcs.Origin(x.VCS)
+	repo, err := sio.Origin(x.VCS)
 	if err != nil {
 		t.Fatal(err)
 	}

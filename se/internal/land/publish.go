@@ -17,7 +17,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/learn"
 	"se/internal/private"
@@ -169,7 +168,7 @@ func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cl
 			a := cli.Fail(errid.VcGit, "cannot compare the release with the version in work ("+vcs.Line(err)+")", "se release again")
 			return &a
 		}
-		apart = slices.ContainsFunc(diff, func(p string) bool { return !strings.HasPrefix(p, releasesDir) })
+		apart = slices.ContainsFunc(diff, func(p string) bool { return !strings.HasPrefix(p, releases) })
 	}
 	var no *cli.Answer
 	if apart {
@@ -404,14 +403,14 @@ func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string
 		a := cli.Refuse(errid.LandPublishPlace, last+" is released, but not published to "+strings.Join(o.names(), ", "), o.again())
 		return &a
 	}
-	_, since := lastTag(slices.DeleteFunc(slices.Clone(tags), func(g sio.Tag) bool { return g.ID == log[0].ID }), log)
+	before, since := lastTag(slices.DeleteFunc(slices.Clone(tags), func(g sio.Tag) bool { return g.ID == log[0].ID }), log)
 	var rec struct {
 		Report []string `yaml:"report"`
 	}
-	if b, err := x.VCS.Show("HEAD", releasesDir+releases.Format(releases.MustSemver(last))+".yaml"); err == nil {
+	if b, err := x.VCS.Show("HEAD", releases+format(mustSemver(last))+".yaml"); err == nil {
 		_ = yaml.Unmarshal(b, &rec) // a tag that a person made has no record: its notes are those of its commits
 	}
-	if no := o.make(last, told(last, notes(since), rec.Report), dev, tip, way); no != nil {
+	if no := o.make(last, told(last, notes(since, wants(x, before)), rec.Report), dev, tip, way); no != nil {
 		return no
 	}
 	fmt.Fprintln(t.Out, last+" is released; "+o.line())

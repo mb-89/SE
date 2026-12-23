@@ -5,7 +5,9 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -15,7 +17,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/learn"
 	"se/internal/private"
@@ -33,7 +34,7 @@ func Settings() map[string]any {
 const owner = checks.ModuleName
 
 // releases is the folder of the release records.
-const releasesDir = ".se/releases/"
+const releases = ".se/releases/"
 
 // Release is `se release` (C32). It reads the project settings and the defaults only, never a chat's (Q9).
 // It merges the committed dev branch into the release branch (`release.branch`) in a temporary tree (its commit,
@@ -94,7 +95,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			if n < 0 {
 				n = len(mine)
 			}
-			return cli.Refuse(errid.LandReleaseUnpushed, fmt.Sprintf("%d %s of %s not on %s, so the release would lack them", n,
+			return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("%d %s of %s not on %s, so the release would lack them", n,
 				map[bool]string{true: "commit", false: "commits"}[n == 1], start+map[bool]string{true: " is", false: " are"}[n == 1], main),
 				"se push, then se release; to release without them: git checkout "+main+", then se release")
 		}
@@ -156,7 +157,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		if own, err = versionAt(x.VCS, tip, file); err != nil {
 			return unreadable(file, tip, err, "se release")
 		}
-		if no := tagged(tags, releases.Format(own)); no != nil {
+		if no := tagged(tags, format(own)); no != nil {
 			return *no
 		}
 	}
@@ -196,11 +197,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return stopped(err, "read the RAID register")
 	}
-	version, kind := releases.Next(last, since)
+	version, kind := nextVersion(last, since)
 	if file != "" {
-		version, kind = releases.Format(own), "first release"
+		version, kind = format(own), "first release"
 		if last != "" {
-			kind = releases.Bump(releases.MustSemver(last), own)
+			kind = bump(mustSemver(last), own)
 		}
 	}
 	items := report(version, kind, branch, since, suite, settings, risks, open)
@@ -209,8 +210,14 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			items = append(items, "tested on: "+name)
 		}
 	}
+	if left := undone(x); len(left) > 0 {
+		items = append(items, "steps not done: "+strings.Join(left, ", ")+"; the release may not do what the need says")
+	}
 	if len(drafts) > 0 {
 		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
+	}
+	for _, l := range wants(x, last) { // the person reads what the release will promise before the question
+		fmt.Fprintln(t.Out, l)
 	}
 	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
 	if a := refuseRelease(open, suite); a.Kind != cli.Done {
@@ -234,7 +241,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		if no := out.open(places); no != nil {
 			return *no
 		}
-		if no := out.make("v"+version, told("v"+version, notes(since), items), dev.ID, tip, way); no != nil {
+		if no := out.make("v"+version, told("v"+version, notes(since, wants(x, last)), items), dev.ID, tip, way); no != nil {
 			return *no
 		}
 		fmt.Fprintln(t.Out, out.line())
@@ -254,7 +261,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			return cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", "se release again")
 		}
 	}
-	message := "release " + version + "\n\n" + notes(since) + strings.Join(items, "\n") + "\n"
+	message := "release " + version + "\n\n" + notes(since, wants(x, last)) + strings.Join(items, "\n") + "\n"
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
 		if no := kept(x, remote, id, "se release", private.Text{At: "the message of the tag " + name, Body: message}); no != nil {
 			return *no
@@ -355,7 +362,7 @@ func lastTag(tags []sio.Tag, log []sio.Commit) (string, []sio.Commit) {
 	for i, c := range log {
 		best := ""
 		for _, t := range tags {
-			if v, ok := releases.Semver(t.Name); t.ID == c.ID && ok && (best == "" || releases.Less(releases.MustSemver(best), v)) {
+			if v, ok := semver(t.Name); t.ID == c.ID && ok && (best == "" || less(mustSemver(best), v)) {
 				best = t.Name
 			}
 		}
@@ -364,6 +371,59 @@ func lastTag(tags []sio.Tag, log []sio.Commit) (string, []sio.Commit) {
 		}
 	}
 	return "", log
+}
+
+// semver reads "v1.2.3" or "1.2.3".
+func semver(s string) ([3]int, bool) {
+	m := regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)$`).FindStringSubmatch(strings.TrimSpace(s))
+	if m == nil {
+		return [3]int{}, false
+	}
+	var v [3]int
+	for i := range v {
+		v[i], _ = strconv.Atoi(m[i+1])
+	}
+	return v, true
+}
+
+func mustSemver(s string) [3]int { v, _ := semver(s); return v }
+
+func less(a, b [3]int) bool { return slices.Compare(a[:], b[:]) < 0 }
+
+// nextVersion gives the version of the release of a project that names no version file (Semantic Versioning 2.0) and the kind of the bump, from the Conventional
+// Commits 1.0 types of the commits since the last tag: a breaking change ("!" or a BREAKING CHANGE footer) is major, feat
+// minor, anything else patch. With no tag the first release is 0.1.0.
+func nextVersion(last string, since []sio.Commit) (string, string) {
+	if last == "" {
+		return "0.1.0", "first release"
+	}
+	from := mustSemver(last)
+	// the header of a Conventional Commits 1.0 message: "type(scope)!: description"
+	conventional := regexp.MustCompile(`^(\w+)(\([^)]*\))?(!)?: `)
+	level := 2 // 0 major, 1 minor, 2 patch
+	for _, c := range since {
+		m := conventional.FindStringSubmatch(c.Message)
+		switch {
+		case m != nil && m[3] == "!" || strings.Contains(c.Message, "\nBREAKING CHANGE: ") || strings.Contains(c.Message, "\nBREAKING-CHANGE: "):
+			level = 0
+		case m != nil && m[1] == "feat":
+			level = min(level, 1)
+		}
+	}
+	v := raised(from, level)
+	return format(v), bump(from, v)
+}
+
+func format(v [3]int) string { return fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]) }
+
+// bump names the kind of the step from a to b.
+func bump(a, b [3]int) string {
+	for i, kind := range []string{"major", "minor", "patch"} {
+		if a[i] != b[i] {
+			return kind
+		}
+	}
+	return "no change"
 }
 
 // report gives the lines of the report the person confirms, which the record keeps (C32): the version on the
@@ -443,7 +503,7 @@ func record(version, branch string, items []string) []byte {
 
 // checkedRecord gives the release record and its path, or a refusal when it is not what its template allows (F44.d).
 func checkedRecord(version, branch string, items []string) (string, []byte, *cli.Answer) {
-	p, b := releasesDir+version+".yaml", record(version, branch, items)
+	p, b := releases+version+".yaml", record(version, branch, items)
 	if bad := checks.ReleaseProblems(p, b); len(bad) > 0 {
 		a := cli.Refuse(errid.ReleaseRecord, "no tag: the release record is wrong: "+bad[0].Cause, bad[0].Remedy)
 		return p, b, &a

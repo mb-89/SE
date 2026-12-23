@@ -8,6 +8,7 @@ commands:
     purpose: list the modules of SE that run, and what each answers
     replaces: ["search the logs for the part that is slow or does not answer"]
     help: Shows for each module of SE in this project the requests that it answers, how often each was asked since the hub started, how long an answer took on average and how many it refused. It is for the moment when SE is slow or does not answer.
+    by-hand: {free: "it only reads"}
     places:
       shell: prints the list
       session: shows the list in the chat

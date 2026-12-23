@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"se/internal/api"
-	"se/internal/components"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -275,7 +274,7 @@ func (o *Service) layers(files []file) (layers, error) {
 				f.path+" is readable", "check the file's rights; until then the layer below applies"))
 			continue
 		}
-		es, probs := components.Parse(f.path, f.data)
+		es, probs := parse(f.path, f.data)
 		l.probs = append(l.probs, probs...)
 		for k, e := range es {
 			if o.Elsewhere != nil && o.Elsewhere(k) && !slices.ContainsFunc(l.params, func(p Param) bool { return p.Key == k }) {

@@ -1,4 +1,4 @@
-package components
+package settings
 
 import (
 	"slices"
@@ -36,7 +36,7 @@ func newWorld(t *testing.T, seYAML string) *world {
 		}
 	}
 	w := &world{t: t, tree: tree, g: g, x: sio.IO{Files: tree, VCS: g}}
-	w.write(sio.ProjectFile, seYAML)
+	w.write(ProjectFile, seYAML)
 	return w
 }
 
@@ -52,7 +52,7 @@ func (w *world) write(p, s string) {
 func (w *world) release(owner, name, version, deps string) string {
 	fs := map[string]string{MarkFile: "name: " + name + "\nhelp: the " + name + " component\n"}
 	if deps != "" {
-		fs[sio.ProjectFile] = deps
+		fs[ProjectFile] = deps
 	}
 	return w.g.Release("/srv/"+owner+"/"+name+".git", "v"+version, fs)
 }
@@ -61,7 +61,7 @@ func (w *world) release(owner, name, version, deps string) string {
 func (w *world) workingCopy(dir, name, deps string) {
 	w.write("/w/"+dir+"/"+MarkFile, "name: "+name+"\n")
 	if deps != "" {
-		w.write("/w/"+dir+"/"+sio.ProjectFile, deps)
+		w.write("/w/"+dir+"/"+ProjectFile, deps)
 	}
 }
 
@@ -279,7 +279,7 @@ func TestLockMetIsNotResolvedAgain(t *testing.T) {
 	if p := w.pin(); w.lock().Components["obs"].Commit != id {
 		t.Fatalf("lock moved to %+v; the pin ^4.0 met 4.0.0 already", p.Items)
 	}
-	w.write(sio.ProjectFile, "components:\n  obs: {version: \"^4.1\"}\n")
+	w.write(ProjectFile, "components:\n  obs: {version: \"^4.1\"}\n")
 	w.pin()
 	if got := w.lock().Components["obs"]; got.Version != "4.2.0" || got.Commit != newer {
 		t.Fatalf("lock %+v, want 4.2.0: the new pin ^4.1 does not admit 4.0.0", got)
@@ -390,15 +390,15 @@ func TestEditableOnlyInLocalFile(t *testing.T) {
 		want            []string
 	}{
 		{name: "editable in se.yaml", se: "components:\n  obs: {version: \"^4.0\", editable: ../obs}\n",
-			want: []string{sio.ProjectFile, "editable", LocalFile}},
+			want: []string{ProjectFile, "editable", LocalFile}},
 		{name: "another key in se.local.yaml", local: "rule:\n  links: off\n",
-			want: []string{LocalFile, "rule", sio.ProjectFile}},
+			want: []string{LocalFile, "rule", ProjectFile}},
 		{name: "another field in se.local.yaml", local: "components:\n  obs: {editable: ../obs, version: \"^5\"}\n",
 			want: []string{LocalFile, "version"}},
 		{name: "tracked se.local.yaml", local: "components:\n  obs: {editable: ../obs}\n", commit: true,
 			want: []string{LocalFile, "git rm --cached"}},
 		{name: "a name outside the tree", local: "components:\n  vale: {editable: ../vale}\n",
-			want: []string{"vale", sio.ProjectFile}},
+			want: []string{"vale", ProjectFile}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			se := c.se
@@ -495,7 +495,7 @@ func TestLockFileShape(t *testing.T) {
 
 // TF2: an entry with a hash is a tool file, which the module toolfile reads: it is no component to install and no fault.
 func TestAToolFileIsNoComponentToInstall(t *testing.T) {
-	list, probs := readList([]byte("components:\n  flow: {source: .flow/flow.html, version: 0.1.0, sha256: ab}\n  a: {version: ^1.0}\n"), sio.ProjectFile)
+	list, probs := readList([]byte("components:\n  flow: {source: .flow/flow.html, version: 0.1.0, sha256: ab}\n  a: {version: ^1.0}\n"), ProjectFile)
 	if len(probs) != 0 || len(list) != 1 || list[0].Name != "a" {
 		t.Errorf("%+v %v; want a alone, and no problem", list, probs)
 	}

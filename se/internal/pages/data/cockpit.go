@@ -2,7 +2,6 @@ package data
 
 import (
 	sio "se/internal/io"
-	"se/internal/io/vcs"
 	"se/internal/msg"
 )
 
@@ -10,7 +9,7 @@ import (
 // until stop.
 func ServeCockpit(p sio.HubPort, vc sio.VersionControl) (stop func(), err error) {
 	return p.Answer(OpenName, func(ask msg.Message) ([]msg.Message, error) {
-		repo, _ := vcs.Origin(vc) // with no answer of git the link has no repository
+		repo, _ := sio.Origin(vc) // with no answer of git the link has no repository
 		return AnswerOpen(repo, ask)
 	})
 }

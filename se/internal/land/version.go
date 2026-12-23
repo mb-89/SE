@@ -9,7 +9,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/state"
 )
@@ -33,11 +32,20 @@ func versionAt(g sio.VersionControl, ref, p string) ([3]int, error) {
 	if err != nil {
 		return [3]int{}, err
 	}
-	v, ok := releases.Semver(string(b))
+	v, ok := semver(string(b))
 	if !ok {
 		return v, fmt.Errorf("it holds %.20q, no number such as 1.2.3", strings.TrimSpace(string(b)))
 	}
 	return v, nil
+}
+
+// raised gives v with its part raised by one, and the parts after it at 0.
+func raised(v [3]int, part int) [3]int {
+	v[part]++
+	for i := part + 1; i < len(v); i++ {
+		v[i] = 0
+	}
+	return v
 }
 
 // raise raises the version by the word of se push --bump and commits its file on the branch work, which is checked out. ""
@@ -66,18 +74,23 @@ func raise(x sio.IO, schema state.Schema, work, base, word string) (string, *cli
 	if err != nil {
 		return stop(unreadable(p, from, err, "se push --bump "+word))
 	}
-	next := releases.Raised(old, part)
-	if now, err := versionAt(x.VCS, work, p); err == nil && !releases.Less(now, next) {
-		return releases.Format(now), nil
+	next := raised(old, part)
+	if now, err := versionAt(x.VCS, work, p); err == nil && !less(now, next) {
+		return format(now), nil
+	}
+	if _, dirty, err := local(x.VCS); err != nil {
+		return stop(cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se push again"))
+	} else if slices.Contains(dirty, p) { // the raise would write over it
+		return stop(cli.Refuse(errid.LandUncommitted, p+" has a change that is not committed", "commit it, or take it back, then se push --bump "+word))
 	}
 	// by "": it is a file of the project, and the door refuses one that belongs to a module of SE
-	if err := x.Files.Write(p, []byte(releases.Format(next)+"\n"), ""); err != nil {
+	if err := x.Files.Write(p, []byte(format(next)+"\n"), ""); err != nil {
 		return stop(cli.Fail(errid.StateWrite, "cannot write "+p+" ("+err.Error()+")", "se push again"))
 	}
-	if _, err := x.VCS.Commit("raise the version to "+releases.Format(next), nil, []string{p}); err != nil {
+	if _, err := x.VCS.Commit("raise the version to "+format(next), nil, []string{p}); err != nil {
 		return stop(cli.Fail(errid.VcGit, "cannot commit "+p+" ("+vcs.Line(err)+")", "se push again"))
 	}
-	return releases.Format(next), nil
+	return format(next), nil
 }
 
 // saysVersion adds the number of a raise to the answer of the push. A push that stops keeps the commit of the raise.

@@ -16,7 +16,6 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
-	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/state"
@@ -201,7 +200,7 @@ func TestNextVersion(t *testing.T) {
 		{msgs("feat!: drop c", "fix: a"), "2.0.0", "major"},
 		{msgs("fix: a\n\nBREAKING CHANGE: the flag is gone"), "2.0.0", "major"},
 	} {
-		if v, kind := releases.Next("v1.2.3", c.since); v != c.want || kind != c.kind {
+		if v, kind := nextVersion("v1.2.3", c.since); v != c.want || kind != c.kind {
 			t.Errorf("%v: %s %s", c.since, v, kind)
 		}
 	}

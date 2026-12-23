@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"se/internal/api"
-	"se/internal/components"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -27,9 +26,9 @@ func register(manifests sio.Value) ([]errid.Entry, error) {
 		}
 		for _, raw := range list(it.Fields["errors"]) {
 			e, _ := raw.(map[string]any)
-			if id := components.Text(e["id"]); id != "" {
-				out = append(out, errid.Entry{ID: errid.Read(id), Name: components.Text(e["name"]), Level: components.Text(e["level"]),
-					Fixed: components.Text(e["fixed"]), Was: components.Text(e["was"])})
+			if id := text(e["id"]); id != "" {
+				out = append(out, errid.Entry{ID: errid.Read(id), Name: text(e["name"]), Level: text(e["level"]),
+					Fixed: text(e["fixed"]), Was: text(e["was"])})
 			}
 		}
 	}

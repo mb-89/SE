@@ -12,10 +12,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
+
+	"go.yaml.in/yaml/v3"
 
 	"se/internal/api"
 	"se/internal/cli"
-	"se/internal/components"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -34,6 +36,11 @@ const (
 	FromProject = "project"
 	FromSession = "session"
 )
+
+// skipped gives the top keys of se.yaml that are no parameters of this package: per-step overrides (steps:), the
+// template mark, the components list (components.go), the section of the start file RUNME.cmd, and the one that says
+// that the project is a module (PS6.1).
+func skipped() []string { return []string{"steps", "template", "components", "runme", "module"} }
 
 // Param is one registered parameter: its key and its schema, one CUE expression that holds the type, the allowed
 // values, the range and (with the * mark) the default (ST1.8). Go keeps only which layer wins and where a value
@@ -81,7 +88,14 @@ type Override struct {
 }
 
 // Entry is one value of se.yaml, with the reason and the setter of its long form.
-type Entry = components.Entry
+type Entry struct {
+	Value any
+	Why   string
+	By    string
+	// Module is the module whose entry of se.yaml holds the key, components.se.config.<module> (MOD1.13); "" at
+	// the top of the file.
+	Module string
+}
 
 // Params gives the registered parameters: those of the manifests (parameters, guard.<name> for each sentinel rule, and
 // rule.<id>.level for each rule of the register), then one component.<name> for each installed component that no manifest declares.
@@ -104,28 +118,28 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 		}
 		for _, raw := range list(it.Fields["parameters"]) {
 			p, _ := raw.(map[string]any)
-			key := components.Text(p["key"])
+			key := text(p["key"])
 			if key == "" {
 				continue
 			}
 			core, _ := p["core"].(bool)
-			if _, err := schemas.Compile(components.Text(p["schema"])); err != nil {
+			if _, err := schemas.Compile(text(p["schema"])); err != nil {
 				return nil, schemaRefusal(key, err)
 			}
-			add(Param{Key: key, Schema: components.Text(p["schema"]), Guard: IsGuard(key),
-				Module: components.Text(it.Fields["element"]), Core: core})
+			add(Param{Key: key, Schema: text(p["schema"]), Guard: IsGuard(key),
+				Module: text(it.Fields["element"]), Core: core})
 		}
 		for _, raw := range list(it.Fields["sentinel"]) { // the sentinel rules (PS3.1): guard.<name> is the level
 			r, _ := raw.(map[string]any)
-			name := components.Text(r["name"])
+			name := text(r["name"])
 			if name == "" {
 				continue
 			}
-			def := components.Text(r["level"])
+			def := text(r["level"])
 			if def == "" {
 				def = "block"
 			}
-			add(Param{Key: "guard." + name, Schema: levelSchema(def), Guard: true, Module: components.Text(it.Fields["element"])})
+			add(Param{Key: "guard." + name, Schema: levelSchema(def), Guard: true, Module: text(it.Fields["element"])})
 		}
 	}
 	es, err := register(manifests)
@@ -185,9 +199,81 @@ func item(name string, m msg.Message) (*msg.Item, error) {
 	return it, nil
 }
 
-// ParseProject reads the bytes of se.yaml into dotted keys (components.Parse).
-func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) {
-	return components.Parse(ProjectFile, data)
+// ParseProject reads the bytes of se.yaml into dotted keys. A nested map adds its key to the path; a map with the
+// field value is the long form {value, why, by}. Problems are refusals with Q5; what can be read is kept.
+func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) { return parse(ProjectFile, data) }
+
+// parse is ParseProject for the settings file name.
+func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
+	out := map[string]Entry{}
+	var top map[string]any
+	if err := yaml.Unmarshal(data, &top); err != nil {
+		return out, []*msg.Refusal{msg.Refuse(errid.SettingsFileForm,
+			name+" is no YAML map: "+api.YAMLCause(err),
+			name+" holds settings as key-value pairs in YAML (DEC-U13)",
+			"fix the line the cause names in "+name+"; until then the defaults apply")}
+	}
+	var probs []*msg.Refusal
+	module := "" // the module whose entry walk reads; "" at the top
+	var walk func(prefix string, m map[string]any)
+	walk = func(prefix string, m map[string]any) {
+		for _, k := range slices.Sorted(maps.Keys(m)) {
+			key := k
+			if prefix != "" {
+				key = prefix + "." + k
+			}
+			if prefix == "" && slices.Contains(skipped(), k) {
+				continue
+			}
+			v := m[k]
+			if key == "project" && v == nil {
+				continue // the mark alone (sio.MarkOf)
+			}
+			sub, isMap := v.(map[string]any)
+			switch {
+			case isMap && hasValue(sub):
+				e := Entry{Value: sub["value"], Why: text(sub["why"]), By: text(sub["by"]), Module: module}
+				for f := range sub {
+					if f != "value" && f != "why" && f != "by" {
+						probs = append(probs, msg.Refuse(errid.SettingsFileField,
+							fmt.Sprintf("%s: the long form of %s has the field %s", name, key, f),
+							"the long form of a setting has the fields value, why and by",
+							"remove the field "+f+" from "+key+" in "+name))
+					}
+				}
+				put(name, out, key, e, &probs)
+			case isMap:
+				walk(key, sub)
+			default:
+				put(name, out, key, Entry{Value: v, Module: module}, &probs)
+			}
+		}
+	}
+	walk("", top)
+	// each module's settings, under its entry (MOD1.13): components.se.config.<module>: {<key>: <value>}
+	comps, _ := top["components"].(map[string]any)
+	se, _ := comps["se"].(map[string]any)
+	config, _ := se["config"].(map[string]any)
+	for _, m := range slices.Sorted(maps.Keys(config)) {
+		sub, _ := config[m].(map[string]any)
+		module = m
+		walk("", sub)
+	}
+	return out, probs
+}
+
+func hasValue(m map[string]any) bool { _, ok := m["value"]; return ok }
+
+// put adds one entry; a key written twice (nested and dotted) is a problem, and the first one stays.
+func put(name string, out map[string]Entry, key string, e Entry, probs *[]*msg.Refusal) {
+	if _, ok := out[key]; ok {
+		*probs = append(*probs, msg.Refuse(errid.SettingsKeyTwice,
+			name+" sets "+key+" twice",
+			"each key once, nested or dotted",
+			"keep one of the two lines of "+key+" in "+name))
+		return
+	}
+	out[key] = e
 }
 
 // Resolve gives the effective value of each parameter, sorted by key, and the values it could not apply. The first
@@ -341,6 +427,27 @@ func IsGuard(key string) bool { return strings.HasPrefix(key, "guard.") }
 // default def comes with one.
 func NeedsReason(key string, v, def any, why string) bool {
 	return IsGuard(key) && fmt.Sprint(v) != fmt.Sprint(def) && strings.TrimSpace(why) == ""
+}
+
+// scalar gives a YAML scalar as text: a date as YYYY-MM-DD, a number or a bool as written.
+func scalar(v any) (string, bool) {
+	switch x := v.(type) {
+	case string:
+		return x, true
+	case time.Time:
+		if x.Equal(x.Truncate(24 * time.Hour)) {
+			return x.Format(time.DateOnly), true
+		}
+		return x.Format(time.RFC3339), true
+	case int, float64, bool:
+		return fmt.Sprint(x), true
+	}
+	return "", false
+}
+
+func text(v any) string {
+	s, _ := scalar(v)
+	return s
 }
 
 func list(v any) []any {

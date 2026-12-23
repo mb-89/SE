@@ -43,7 +43,7 @@ func written(p string) bool {
 type Rules struct {
 	Written      []string // the files with written rules
 	Conventional bool     // the subjects have the form type(scope): subject
-	SubjectMax   int      // the length that nine of ten subjects keep; 0: no history
+	SubjectMax   int      // the length that nine of ten subjects keep; 0: too few to tell
 	Trailers     []string // the trailers that a person puts on nearly each commit (trailers)
 	Examples     []string // the newest subjects
 	Branches     []string // the prefixes that at least two branches share, such as feature/
@@ -52,8 +52,8 @@ type Rules struct {
 // newest is how many commits show the style of the history.
 const newest = 50
 
-// conventional is the subject of a conventional commit.
-var conventional = regexp.MustCompile(`^[a-z]+(\([^)]*\))?!?: `)
+// conventional is the subject of a conventional commit. Its types are a closed list: "pump: ..." names a part of the project.
+var conventional = regexp.MustCompile(`^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^)]*\))?!?: `)
 
 // Read reads the house rules of the project of t and h; h is nil in no Git repository. A project with none gives none.
 // The error names each read that failed; the rules hold what the others gave.
@@ -95,9 +95,6 @@ func Read(t Tree, h History) (Rules, error) {
 
 // commits reads the style of the commits cs, the newest first.
 func (r *Rules) commits(cs []sio.Commit) {
-	if len(cs) == 0 {
-		return
-	}
 	var lengths []int
 	form := 0
 	for i, c := range cs {
@@ -110,6 +107,9 @@ func (r *Rules) commits(cs []sio.Commit) {
 			form++
 		}
 	}
+	if len(cs) < fewest { // the examples show what there is; it is no habit yet
+		return
+	}
 	slices.Sort(lengths)
 	r.SubjectMax = lengths[(len(lengths)*9+9)/10-1]
 	r.Conventional = form*10 >= len(cs)*8
@@ -119,7 +119,7 @@ func (r *Rules) commits(cs []sio.Commit) {
 // byATool is the subject of a merge or a release: a tool writes it, with trailers of its own.
 var byATool = regexp.MustCompile(`^(?i:merge|integrate|release|bump|revert)\b`)
 
-// fewest is how many commits of a person show a habit.
+// fewest is how many commits show a habit.
 const fewest = 5
 
 // trailers gives the trailers for a person's next commit: three of four of their commits carry them. A key whose value
@@ -165,12 +165,14 @@ func (r Rules) Text() string {
 	if len(r.Written) > 0 {
 		lines = append(lines, "Read and follow "+strings.Join(r.Written, ", ")+".")
 	}
-	if r.SubjectMax > 0 {
+	if len(r.Examples) > 0 {
 		var style []string
 		if r.Conventional {
 			style = append(style, "type(scope): subject")
 		}
-		style = append(style, fmt.Sprintf("up to %d characters", r.SubjectMax))
+		if r.SubjectMax > 0 {
+			style = append(style, fmt.Sprintf("up to %d characters", r.SubjectMax))
+		}
 		if len(r.Trailers) > 0 {
 			style = append(style, "with the trailer "+strings.Join(r.Trailers, " and "))
 		}
@@ -178,7 +180,14 @@ func (r Rules) Text() string {
 		for _, e := range r.Examples {
 			quoted = append(quoted, `"`+e+`"`)
 		}
-		lines = append(lines, "Write a commit subject as the history does: "+strings.Join(style, ", ")+", such as "+strings.Join(quoted, ", ")+".")
+		as := "Write a commit subject as the history does"
+		if len(r.Written) > 0 { // what the project wrote down counts more than what SE reads from its history
+			as = "Where they say nothing of commits, write a subject as the history does"
+		}
+		if len(style) > 0 {
+			as += ": " + strings.Join(style, ", ")
+		}
+		lines = append(lines, as+", such as "+strings.Join(quoted, ", ")+".")
 	}
 	if len(r.Branches) > 0 {
 		lines = append(lines, "Name a branch as the others: "+strings.Join(r.Branches, ", ")+".")

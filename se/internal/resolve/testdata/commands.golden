@@ -8,6 +8,7 @@ help|help|answer a question about SE from the help entries|session=the agent sho
 hub|services|list the modules of SE that run, and what each answers|session=shows the list in the chat;shell=prints the list;tool=gives the agent the list
 install|update|take the new version of SE and install it|shell=installs the new version and says what is new
 learn|bench|time SE's overhead per use against its limits|shell=prints each time beside its limit
+learn|note list|show the open notes with their text|shell=prints a line for each open note
 learn|note|record a note with its source, and go on|session=records the note from this chat and says "noted";shell=records the note from the shell;tool=records a note for the agent
 learn|raid|add or close an entry of the RAID register docs/raid.md|shell=writes the entry
 learn|retro answer|write the person's answers into the report of the retro|tool=writes the answers of the person into the report, names what is still open, and gives what each new issue must say

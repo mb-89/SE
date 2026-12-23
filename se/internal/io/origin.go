@@ -1,10 +1,6 @@
-package vcs
+package io
 
-import (
-	"regexp"
-
-	sio "se/internal/io"
-)
+import "regexp"
 
 // The forms of a GitHub remote URL: the one of GitHub, SSH or HTTPS, and the one of the Git proxy of a cloud session,
 // http://<proxy>/git/<owner>/<name>.
@@ -25,7 +21,7 @@ func RepoOf(url string) (string, bool) {
 }
 
 // Origin gives owner/name of the remote origin of g on GitHub; "" for none. An error says that git did not answer.
-func Origin(g interface{ Remotes() ([]sio.Remote, error) }) (string, error) {
+func Origin(g interface{ Remotes() ([]Remote, error) }) (string, error) {
 	if g == nil {
 		return "", nil
 	}

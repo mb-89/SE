@@ -106,6 +106,7 @@ func TestTheEdges(t *testing.T) {
 		{"a:\n- x\n- y # c\n", "a: [x, z]", "a:\n- x\n- z # c\n"},
 		{"a: # c\n  b: 1\n  # d\n  c: 2\n", "a: 1", "a: 1 # c\n# d\n"},
 		{"a: 1 # c\n", "a: \"x\\ny\\n\"", "a: | # c\n  x\n  y\n"},
+		{"\ufeffa: 1 # c\nb: 2\n", "a: 3\nb: 2", "\ufeffa: 3 # c\nb: 2\n"},
 		{"é: {ü: 1} # ö\nb: 2\n", "é: {ü: 2}\nb: 2", "é: {ü: 2} # ö\nb: 2\n"},
 	} {
 		if got, err := YAML([]byte(c.from), tree(t, c.to)); err != nil || string(got) != c.want {
@@ -248,6 +249,22 @@ func TestCut(t *testing.T) {
 		if string(f.Bytes()) != s || ok != (strings.Count(s, "---") == 2 && strings.Contains(s, "a: 1")) {
 			t.Errorf("%q: %+v, %v", s, f, ok)
 		}
+	}
+}
+
+// A map that takes values of another by << keeps that line, whatever else changes. Where the values taken change, it is refused.
+func TestAMergeKeyStays(t *testing.T) {
+	const from = "base: &b {x: 1}\nm:\n  <<: *b # shared\n  y: 1\n"
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(from), &doc); err != nil {
+		t.Fatal(err)
+	}
+	doc.Content[0].Content[3].Content[3].Value = "2"
+	if got, err := YAML([]byte(from), &doc); err != nil || string(got) != strings.Replace(from, "y: 1", "y: 2", 1) {
+		t.Errorf("%v\n%s", err, got)
+	}
+	if got, err := YAML([]byte(from), tree(t, "base: {x: 1}\nm: {x: 1, y: 2}")); err == nil {
+		t.Errorf("the line << is gone:\n%s", got)
 	}
 }
 

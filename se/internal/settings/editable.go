@@ -1,4 +1,4 @@
-package components
+package settings
 
 import (
 	"errors"
@@ -71,6 +71,14 @@ func DropEditable(x sio.IO, name string) (bool, *msg.Refusal) {
 // Tags gives the editable tags of the clone: the name of each component, with its folder as the tag writes it.
 func Tags(x sio.IO) (map[string]string, []*msg.Refusal) { return readLocal(x) }
 
+// On says whether the project has the component name switched on: the setting component.<name>.
+func On(x sio.IO, name string) bool {
+	b, _ := x.Files.Read(ProjectFile)
+	es, _ := ParseProject(b)
+	v := es["component."+name].Value
+	return v != "off" && v != false
+}
+
 func unwritten(err error) *msg.Refusal {
 	return msg.Refuse(errid.SettingsFileUnreadable, LocalFile+" cannot be written: "+err.Error(), LocalFile+" at the top of the project can be written",
 		"check the rights of the folder, then the same command again")
@@ -106,12 +114,12 @@ func writeTag(x sio.IO, name, written string) error {
 // RunOf gives the program and its first words that start the component in the folder dir, absolute, from the line run: of its
 // section runme:, as its RUNME.cmd reads it. ok is false for a folder with no such section: it has only content.
 func RunOf(x sio.IO, dir string) (words []string, ok bool, refused *msg.Refusal) {
-	b, err := x.Files.Read(dir + "/" + sio.ProjectFile)
+	b, err := x.Files.Read(dir + "/" + ProjectFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, false, nil
 	}
 	bad := func(cause, remedy string) ([]string, bool, *msg.Refusal) {
-		return nil, true, msg.Refuse(errid.SettingsComponentCopy, sio.ProjectFile+" of "+dir+": "+cause, "a section runme: whose line run: is one program with its first words", remedy)
+		return nil, true, msg.Refuse(errid.SettingsComponentCopy, ProjectFile+" of "+dir+": "+cause, "a section runme: whose line run: is one program with its first words", remedy)
 	}
 	var top struct {
 		Runme *struct {

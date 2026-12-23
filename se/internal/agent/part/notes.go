@@ -8,7 +8,6 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/module/world"
 	"se/internal/settings"
@@ -22,26 +21,26 @@ const notesEvery = Look / 2
 // bandNotes gives, for the workspace at top, the band's notes (AB5.7): a due retro, a due release, and the port
 // that door gives. The first is read at most once per notesEvery and kept between; one workspace does not wait for
 // the disk of another. A foreign project has none of them.
-func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock, door func() int) func(top string) func() statusbar.Notes {
+func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Clock, door func() int) func(top string) func() statusbar.Notes {
 	return func(top string) func() statusbar.Notes {
 		var mu sync.Mutex
 		var at time.Time
 		var n statusbar.Notes
-		var kept keptNotes
+		kept := keptNotes{release: c.ReleaseDue()}
 		var x sio.IO // one for all reads: its git module knows the repository
 		var known bool
 		return func() statusbar.Notes {
 			mu.Lock()
 			defer mu.Unlock()
-			if at.IsZero() || c.Now().Sub(at) >= notesEvery && !(known && (&state.Merges{Files: x.Files, Git: x.VCS}).Now()) {
+			if at.IsZero() || now.Now().Sub(at) >= notesEvery && !(known && (&state.Merges{Files: x.Files, Git: x.VCS}).Now()) {
 				if !known {
 					x, known = notesIO(mem, env, top)
 				}
-				n, at = readNotes(x, &kept), c.Now()
+				n, at = readNotes(x, &kept), now.Now()
 			}
-			now := n
-			now.Door = door()
-			return now
+			out := n
+			out.Door = door()
+			return out
 		}
 	}
 }
@@ -57,7 +56,7 @@ func notesIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool
 // keptNotes is what the last read of the notes keeps for the next one: the history is read after a new commit only.
 type keptNotes struct {
 	pushes  learn.Pushes
-	waiting releases.Waiting
+	release func(x sio.IO) (bool, error)
 }
 
 // readNotes reads the notes of the workspace of x; kept is what its last call kept.
@@ -82,6 +81,6 @@ func readNotes(x sio.IO, kept *keptNotes) statusbar.Notes {
 		}
 	}
 	due, _ := kept.pushes.RetroDue(x, every)
-	release, _ := kept.waiting.ReleaseDue(x)
+	release, _ := kept.release(x)
 	return statusbar.Notes{RetroDue: due, ReleaseDue: release, Date: install.Date(x)}
 }

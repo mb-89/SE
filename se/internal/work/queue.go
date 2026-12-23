@@ -53,7 +53,7 @@ func waitingIn(data []byte) Waiting {
 func originOf(mem *files.Memory, top string) (string, error) {
 	g := &vcs.Real{Dir: top, Memory: mem}
 	defer func() { _ = g.Close() }()
-	return vcs.Origin(g)
+	return sio.Origin(g)
 }
 
 // gitSettings gives a mark of the repository's own Git settings at top, which hold its remotes: each change of them
