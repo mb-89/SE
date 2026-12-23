@@ -93,4 +93,52 @@ How far to trust it:
   of people who build SE, not of its users. The transcripts of the other sessions were not read. Step 5 reads them, and then "not seen" gets its real meaning.
 - Several features were built on 23 December. Nobody could use them yet.
 - The time of a package is shared among its features by the lines of their tests. It is a guess, not a measurement.
-- Single commands and rules have no line of their own. They stand in the feature that holds them. The flow tool has only its lines.
+- For the flow tool the time of each feature's tests is not known. All its tests take 5 minutes.
+
+## The flow tool (`features-flow.yaml`)
+
+21 features in 49,456 lines. It holds no foreign library.
+
+| Level | Features | Lines | Share |
+|---|---|---|---|
+| 2: a few would miss it | 6 | 2,215 | 4 % |
+| 3: some would | 5 | 9,102 | 18 % |
+| 4: most would | 1 | 583 | 1 % |
+| 5: the core | 9 | 37,556 | 76 % |
+
+- The runs on API credits are the one big piece outside the core: 6,427 lines. They ran 20 times, with 7 sweeps.
+- `src/page/cockpit.js` alone has 3,070 lines. It counts here by its parts.
+- The tests of the page in a browser have 6,747 lines.
+
+## Commands and rules (`reach.go.txt`, `entries.py`, `entries.yaml`)
+
+A graph of the calls gives two numbers for each: the lines that it uses, and the lines that nothing else uses.
+
+- **45 commands** have 14,447 lines of their own, of about 70,000 lines outside the I/O modules. The biggest are `retro` with 3,816,
+  `release` with 1,404, `push` with 1,322, `test` with 1,306, `next` with 1,254 and `form` with 1,049.
+- **19 rules of `se check`** have 723 lines of their own. The biggest has 176.
+- **34 rules of the guard** are entries in manifests, 220 lines together. The program behind them is shared: `guard/check` has 1,373
+  lines of its own.
+- **No sign of use:** 16 commands. Five are of the call listener, three make or change documents for the agent, and the others are
+  `retro answer`, `pre-push`, `services`, `note list`, `showcase`, `mode`, `trust` and `cfg renew`. A Git hook can run `pre-push`.
+
+**What it means:** a command or a rule that goes takes few lines along. The lines are in what they share.
+
+The graph follows no call through the hub, so each request of the hub is counted for itself. Where one service answers several
+commands, such as `doc`, there is no number.
+
+## Pure functions (`reach.go.txt`)
+
+The owner wants every function outside the I/O modules to be pure. Counted without tests and kits:
+
+| Outside the I/O modules | Functions | Lines |
+|---|---|---|
+| Pure | 3,072 | 42,919 |
+| Not pure, for it calls one that is not | 611 | 10,421 |
+| Not pure by itself | 652 | 17,479 |
+
+- So 29 % of the functions and 39 % of the lines are not pure. The I/O modules themselves have 8,950 lines.
+- **Why:** 232 functions use the files, 136 Git, 132 the hub, 57 the clock. About 15 go around a door to Go's own library.
+- **Where most of it is:** `testsel` 2,216 lines, `learn` 1,619, `checks` 1,524, `state` 1,392, `land` 1,374, `hub` 1,235.
+- "Not pure by itself" means that it calls a door, asks Go for the clock, chance or the system, or writes a variable of its package.
+  A function that only hands a door on is in the middle row.

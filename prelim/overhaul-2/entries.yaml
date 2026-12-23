@@ -1,0 +1,256 @@
+# Each command and rule of SE with its lines and its signs of use. entries.py writes it; its head says what each field means.
+commands:
+  retro answer: {does: write the person's answers into the report of the retro, uses: 2263, alone: 347, manifest: 15, here: 0, other: false, named: 0, issues: 0}
+  pre-push: {does: say whether a push by hand may go, uses: 10017, alone: 242, manifest: 8, here: 0, other: false, named: 0, issues: 0}
+  services: {does: 'list the modules of SE that run, and what each answers', uses: 93, alone: 156, manifest: 11, here: 0, other: false, named: 0, issues: 0}
+  note list: {does: show the open notes with their text, uses: 1314, alone: 92, manifest: 8, here: 0, other: false, named: 0, issues: 0}
+  showcase: {does: 'show SE at work - a scratch project in the temp folder, and your agent with the SE agent on a small goal', uses: 2557, alone: 21, manifest: 6, here: 0,
+    other: false, named: 0, issues: 0}
+  mode: {does: say whether this is an SE project, uses: 28, alone: 1, manifest: 6, here: 0, other: false, named: 0, issues: 0}
+  tool call-listener stop: {does: stop the call listener after the call, uses: null, alone: null, manifest: 7, here: 0, other: false, named: 0, issues: 0}
+  tool call-listener status: {does: 'say whether the call listener runs, and with which devices', uses: null, alone: null, manifest: 7, here: 0, other: false, named: 0, issues: 0}
+  tool call-listener map: {does: map what was said in the call to the open items, uses: null, alone: null, manifest: 7, here: 0, other: false, named: 0, issues: 0}
+  tool call-listener tasks: {does: 'print the editor tasks that start, stop and check the call listener', uses: null, alone: null, manifest: 7, here: 0, other: false, named: 0,
+    issues: 0}
+  tool call-listener check: {does: see which audio route the call listener can use, uses: null, alone: null, manifest: 7, here: 0, other: false, named: 0, issues: 0}
+  doc create: {does: 'create an SE document from a template, through the write gate', uses: null, alone: null, manifest: 29, here: 0, other: false, named: 0, issues: 0}
+  doc patch: {does: 'change an SE document by a JSON Patch, all or nothing', uses: null, alone: null, manifest: 23, here: 0, other: false, named: 0, issues: 0}
+  doc render: {does: write the standalone HTML page of an SE document, uses: null, alone: null, manifest: 23, here: 0, other: false, named: 0, issues: 0}
+  trust: {does: 'trust the code of a template module, by its version and content hash', uses: null, alone: null, manifest: 17, here: 0, other: false, named: 0, issues: 0}
+  cfg renew: {does: write the old keys of se.yaml as SE names them now, uses: null, alone: null, manifest: 16, here: 0, other: false, named: 0, issues: 0}
+  step: {does: mark a step done without its tool, uses: 7271, alone: 78, manifest: 7, here: 0, other: false, named: 1, issues: 0}
+  bench: {does: time SE's overhead per use against its limits, uses: 13203, alone: 164, manifest: 8, here: 0, other: false, named: 0, issues: 2}
+  doc get: {does: read an SE document with its hash, uses: null, alone: null, manifest: 17, here: 0, other: false, named: 0, issues: 2}
+  state: {does: 'show the steps done, open and next', uses: 3772, alone: 47, manifest: 7, here: 0, other: false, named: 3, issues: 0}
+  update: {does: take the new version of SE and install it, uses: 221, alone: 34, manifest: 7, here: 0, other: false, named: 3, issues: 0}
+  cockpit: {does: open the cockpit, uses: 80, alone: 22, manifest: 10, here: 0, other: false, named: 3, issues: 0}
+  tool call-listener start: {does: let your dictation app hear both sides of a call, uses: null, alone: null, manifest: 7, here: 0, other: false, named: 0, issues: 3}
+  next: {does: 'propose the next step toward the goal, with its reason', uses: 4003, alone: 1254, manifest: 11, here: 0, other: false, named: 3, issues: 2}
+  id: {does: 'take new unique IDs of a prefix, such as REQ or RSK', uses: 480, alone: 452, manifest: 22, here: 0, other: true, named: 0, issues: 0}
+  raid: {does: add or close an entry of the RAID register docs/raid.md, uses: 1390, alone: 206, manifest: 7, here: 0, other: true, named: 0, issues: 0}
+  config: {does: show or set settings of se.yaml, uses: 2475, alone: 13, manifest: 7, here: 0, other: true, named: 1, issues: 0}
+  cfg get: {does: show settings with their value and source, uses: null, alone: null, manifest: 16, here: 0, other: true, named: 1, issues: 0}
+  release: {does: 'start a release - run every check at full strictness, then ask to release', uses: 13845, alone: 1404, manifest: 11, here: 0, other: false, named: 3, issues: 5}
+  new: {does: make a new SE project, uses: 9952, alone: 25, manifest: 23, here: 2, other: false, named: 6, issues: 0}
+  note: {does: 'record a note with its source, and go on', uses: 1927, alone: 260, manifest: 16, here: 0, other: true, named: 3, issues: 1}
+  fits: {does: 'say that what rests on a changed text still fits it, or waits in an issue', uses: 5552, alone: 235, manifest: 8, here: 1, other: true, named: 3, issues: 0}
+  trace: {does: 'tell what an item, a code file or a test rests on, and what a change of it touches', uses: 4030, alone: 184, manifest: 7, here: 2, other: true, named: 2, issues: 0}
+  snapshot: {does: make a page of SE as one file, uses: null, alone: null, manifest: 18, here: 0, other: true, named: 2, issues: 2}
+  status: {does: 'print the status summary, or the counts and items a filter selects', uses: null, alone: null, manifest: 14, here: 2, other: true, named: 1, issues: 1}
+  change: {does: keep an idea for an earlier step as a change request, uses: 5836, alone: 386, manifest: 7, here: 2, other: false, named: 4, issues: 4}
+  version: {does: show the version of SE, uses: 64, alone: 7, manifest: 6, here: 5, other: true, named: 0, issues: 0}
+  cfg set: {does: change a setting for the chat or the project, uses: null, alone: null, manifest: 35, here: 0, other: true, named: 5, issues: 0}
+  help: {does: answer a question about SE from the help entries, uses: 2328, alone: 760, manifest: 17, here: 0, other: true, named: 6, issues: 0}
+  form: {does: take the answers of a form that came back, uses: 1167, alone: 1049, manifest: 20, here: 0, other: false, named: 0, issues: 12}
+  retro: {does: 'run the retro, and the overhaul first when one is due', uses: 8629, alone: 3816, manifest: 18, here: 0, other: true, named: 1, issues: 8}
+  findings: {does: list the open findings, uses: 1713, alone: 36, manifest: 7, here: 8, other: true, named: 1, issues: 0}
+  check: {does: check files, uses: 8988, alone: 528, manifest: 8, here: 6, other: true, named: 7, issues: 9}
+  push: {does: 'push the committed work, once the checks pass', uses: 14277, alone: 1322, manifest: 14, here: 1, other: true, named: 11, issues: 16}
+  test: {does: run the tests, uses: 10219, alone: 1306, manifest: 8, here: 66, other: true, named: 7, issues: 14}
+rules of se check:
+  chk-023: {name: err.shape, level: error, uses: 436, alone: 176, manifest: 7}
+  chk-028: {name: trace.nothing, level: warning, uses: 2756, alone: 102, manifest: 7}
+  chk-030: {name: link.broken, level: warning, uses: 252, alone: 81, manifest: 7}
+  chk-025: {name: id.twice, level: error, uses: 1529, alone: 67, manifest: 7}
+  chk-026: {name: id.by-hand, level: warning, uses: 354, alone: 44, manifest: 7}
+  chk-001: {name: requirement.example, level: warning, uses: 2173, alone: 42, manifest: 7}
+  chk-035: {name: test.missing, level: error, uses: 208, alone: 42, manifest: 7}
+  chk-032: {name: step.heading, level: warning, uses: 2121, alone: 31, manifest: 7}
+  chk-109: {name: language.new, level: error, uses: 1124, alone: 28, manifest: 6}
+  chk-033: {name: module.block, level: error, uses: 355, alone: 27, manifest: 7}
+  chk-036: {name: test.real-old, level: error, uses: 357, alone: 22, manifest: 7}
+  chk-029: {name: contract.unused, level: error, uses: 25, alone: 18, manifest: 7}
+  chk-108: {name: file.form, level: error, uses: 16, alone: 16, manifest: 6}
+  chk-038: {name: format.missing, level: error, uses: 28, alone: 12, manifest: 7}
+  chk-116: {name: stored.entry, level: error, uses: 1061, alone: 11, manifest: 6}
+  chk-100: {name: retro.tracked, level: error, uses: 3, alone: 3, manifest: 6}
+  chk-106: {name: release.record, level: error, uses: 859, alone: 1, manifest: 6}
+  chk-021: {name: issuerefs.defers, level: warning, uses: 258, alone: 0, manifest: 7}
+  chk-022: {name: issuerefs.bare, level: warning, uses: 258, alone: 0, manifest: 7}
+rules of the guard:
+  git.push-release: {manifest: 7, forms: 2, level: block}
+  release.record: {manifest: 6, forms: 0, level: block}
+  no-example: {manifest: 4, forms: 0, level: block}
+  tests.direct: {manifest: 8, forms: 3, level: block}
+  files.outside: {manifest: 4, forms: 0, level: block}
+  files.link-outside: {manifest: 4, forms: 0, level: block}
+  retro.report: {manifest: 6, forms: 0, level: block}
+  git.retro: {manifest: 4, forms: 0, level: block}
+  git.force-push: {manifest: 13, forms: 4, level: block}
+  git.no-verify: {manifest: 8, forms: 1, level: block}
+  git.hooks-path: {manifest: 10, forms: 3, level: block}
+  git.dev-branch: {manifest: 20, forms: 13, level: warn}
+  git.flow-merge: {manifest: 14, forms: 4, level: false}
+  git.flow-new: {manifest: 9, forms: 0, level: false}
+  git.handover: {manifest: 4, forms: 0, level: block}
+  git.record: {manifest: 4, forms: 0, level: block}
+  tools.replaced: {manifest: 5, forms: 0, level: block}
+  shell.nested: {manifest: 4, forms: 0, level: block}
+  shell.inline-code: {manifest: 4, forms: 0, level: block}
+  shell.ps-expanding: {manifest: 4, forms: 0, level: block}
+  shell.here-string: {manifest: 4, forms: 0, level: block}
+  shell.long-text: {manifest: 4, forms: 0, level: block}
+  shell.wrong-shell: {manifest: 4, forms: 0, level: block}
+  shell.old-shell: {manifest: 4, forms: 0, level: block}
+  acts.reserved: {manifest: 7, forms: 1, level: block}
+  card.direct-write: {manifest: 4, forms: 0, level: block}
+  private.send: {manifest: 4, forms: 0, level: block}
+  shell.unparsed: {manifest: 4, forms: 0, level: block}
+  docs.by-hand: {manifest: 4, forms: 0, level: block}
+  templates.home: {manifest: 5, forms: 0, level: block}
+  settings.files: {manifest: 7, forms: 0, level: block}
+  settings.agent-change: {manifest: 9, forms: 4, level: block}
+  ids.ledger: {manifest: 6, forms: 0, level: block}
+  git.push-dev: {manifest: 12, forms: 1, level: block}
+requests of the hub, also those behind a command:
+  request guard/check: {uses: 6619, alone: 1373}
+  request pages/import: {uses: 1167, alone: 1049}
+  request next/get: {uses: 4003, alone: 627}
+  request help/ask: {uses: 2328, alone: 380}
+  request vc/read: {uses: 587, alone: 324}
+  request notes/collect: {uses: 2384, alone: 230}
+  request ids/take: {uses: 480, alone: 226}
+  request log/read: {uses: 760, alone: 215}
+  request notes/add: {uses: 1927, alone: 130}
+  request notes/local: {uses: 809, alone: 127}
+  request checks/run: {uses: 8840, alone: 118}
+  request tool/run: {uses: 3044, alone: 100}
+  request notes/artifact: {uses: 134, alone: 84}
+  request hub/services: {uses: 93, alone: 78}
+  request log/append: {uses: 426, alone: 56}
+  request release/start: {uses: 98, alone: 47}
+  request notes/list: {uses: 1314, alone: 46}
+pure:
+  all:
+    functions: [3072, 611, 652]
+    lines: [42919, 10421, 17479]
+  lines of the I/O modules: 8950
+  why not pure by itself: {door Files: 231, door VersionControl: 136, door HubPort: 91, door Clock: 60, door Hub: 38, door Harness: 24, door Programs: 19, 'Go: os': 12, door OS: 10,
+    door Bucket: 6, 'Go: crypto/rand': 4, door Identity: 3, door Lines: 3, door Proc: 3}
+  modules:
+    se/internal/testsel:
+      functions: [134, 41, 75]
+      lines: [1606, 582, 2216]
+    se/internal/learn:
+      functions: [261, 28, 65]
+      lines: [4484, 462, 1619]
+    se/internal/checks:
+      functions: [264, 102, 59]
+      lines: [3763, 1984, 1524]
+    se/internal/state:
+      functions: [100, 37, 45]
+      lines: [1074, 616, 1392]
+    se/internal/land:
+      functions: [43, 20, 38]
+      lines: [421, 337, 1374]
+    se/internal/hub:
+      functions: [290, 108, 43]
+      lines: [2670, 1523, 1235]
+    se/internal/install:
+      functions: [19, 25, 45]
+      lines: [92, 428, 1014]
+    se/internal/vc:
+      functions: [65, 6, 23]
+      lines: [654, 86, 762]
+    se/internal/settings:
+      functions: [78, 9, 26]
+      lines: [982, 130, 741]
+    se/internal/items:
+      functions: [269, 27, 20]
+      lines: [4066, 437, 651]
+    se/internal/app:
+      functions: [22, 41, 27]
+      lines: [160, 799, 574]
+    se/internal/work:
+      functions: [92, 53, 25]
+      lines: [1156, 839, 565]
+    se/internal/sedoc:
+      functions: [147, 11, 17]
+      lines: [2476, 238, 482]
+    se/internal/agent:
+      functions: [108, 25, 18]
+      lines: [1378, 673, 400]
+    se/internal/process:
+      functions: [263, 11, 13]
+      lines: [5285, 163, 390]
+    se/internal/release:
+      functions: [15, 11, 19]
+      lines: [91, 97, 362]
+    se/internal/guard:
+      functions: [28, 5, 12]
+      lines: [220, 163, 323]
+    se/internal/log:
+      functions: [19, 3, 13]
+      lines: [214, 18, 283]
+    se/internal/pages:
+      functions: [193, 7, 15]
+      lines: [3641, 158, 247]
+    se/internal/toolfile:
+      functions: [18, 4, 9]
+      lines: [221, 65, 220]
+    se/cmd/se:
+      functions: [17, 17, 10]
+      lines: [118, 189, 206]
+    se/internal/cli:
+      functions: [69, 0, 4]
+      lines: [809, 0, 185]
+    se/internal/lsp:
+      functions: [33, 8, 6]
+      lines: [412, 211, 155]
+    se/internal/mcp:
+      functions: [14, 2, 2]
+      lines: [216, 81, 154]
+    se/internal/tools:
+      functions: [7, 0, 3]
+      lines: [31, 0, 90]
+    se/internal/templates:
+      functions: [50, 2, 3]
+      lines: [1019, 7, 72]
+    se/cmd/runme:
+      functions: [0, 0, 4]
+      lines: [0, 0, 66]
+    se/internal/help:
+      functions: [32, 0, 2]
+      lines: [512, 0, 45]
+    se/internal/private:
+      functions: [36, 0, 3]
+      lines: [418, 0, 35]
+    se/internal/module:
+      functions: [68, 3, 2]
+      lines: [539, 60, 29]
+    se/process/pages:
+      functions: [31, 2, 2]
+      lines: [375, 48, 26]
+    se/cmd/se-hub:
+      functions: [0, 0, 2]
+      lines: [0, 0, 20]
+    se/cmd/se-hook:
+      functions: [4, 0, 1]
+      lines: [35, 0, 16]
+    se/internal/delegate:
+      functions: [1, 2, 1]
+      lines: [1, 13, 6]
+    se/internal/errid:
+      functions: [8, 0, 0]
+      lines: [503, 0, 0]
+    se/internal/msg:
+      functions: [94, 0, 0]
+      lines: [965, 0, 0]
+    se/internal/issues:
+      functions: [54, 0, 0]
+      lines: [483, 0, 0]
+    se/internal/runme:
+      functions: [0, 1, 0]
+      lines: [0, 14, 0]
+    se/internal/resolve:
+      functions: [78, 0, 0]
+      lines: [1145, 0, 0]
+    se/internal/keep:
+      functions: [33, 0, 0]
+      lines: [585, 0, 0]
+    se/process/templates:
+      functions: [1, 0, 0]
+      lines: [1, 0, 0]
+    se/internal/api:
+      functions: [14, 0, 0]
+      lines: [98, 0, 0]

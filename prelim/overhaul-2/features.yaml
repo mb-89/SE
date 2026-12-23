@@ -1,4 +1,4 @@
-# What each feature of SE costs, from "nobody would miss it" (miss: 1) to the core (miss: 5). features.py counts it.
+# What each feature costs, from "nobody would miss it" (miss: 1) to the core (miss: 5). features.py counts it.
 at: 406f75125
 features:
 - name: 'Test: the refusals as a program that is gone gave them'
@@ -13,6 +13,7 @@ features:
   serves: IF1, once
   seen: a test alone
   loss: 'Nothing: the program that it compares with went.'
+  takes: 2
   files:
   - ^se/internal/msg/contract/testdata/refusals\.json$
 - name: Scripts and data of the old plan (chapters 4 to 8)
@@ -27,6 +28,7 @@ features:
   serves: none; the chapters are records
   seen: cannot say
   loss: The trace reads some of the packages in ch6; that part needs a small home first.
+  takes: 1
   files:
   - ^ch[4-8]/
   - ^prelim/
@@ -43,6 +45,7 @@ features:
   serves: F54.c
   seen: not seen; the store of the machine is used
   loss: A note does not travel to another machine by itself.
+  takes: 3
   files:
   - ^se/internal/agent/notes/
 - name: Register of risks by command (se raid)
@@ -57,6 +60,7 @@ features:
   serves: F61, C10
   seen: not seen; the risks are files in raid/ now
   loss: A risk is written by hand into its file, as now.
+  takes: 4
   files:
   - ^se/internal/learn/raid
 - name: Copy for review, with comments that come back
@@ -71,6 +75,7 @@ features:
   serves: F59, IF5
   seen: not seen; the owner answers on issues
   loss: A colleague without GitHub cannot comment on a page.
+  takes: 15
   files:
   - ^se/internal/pages/review/
   - ^se/internal/pages/data/(readback|dictate|marker)
@@ -86,6 +91,7 @@ features:
   serves: F60, IF8
   seen: not seen; built on 23 December
   loss: Feedback from a call is written by hand.
+  takes: 6
   files:
   - ^tools/call-listener/
   - ^se/internal/tools/
@@ -101,6 +107,7 @@ features:
   serves: F55, IF7, Q1
   seen: not seen since the owner asked for it by hand
   loss: No numbers on whether SE helps, unless another project gives them.
+  takes: 8
   files:
   - ^se/tools/
   - ^se/internal/learn/bench
@@ -116,6 +123,7 @@ features:
   serves: F44, IF4
   seen: not seen; built on 22 December
   loss: An editor shows no finding; se check does.
+  takes: 7
   files:
   - ^se/internal/lsp/
   - ^se/internal/io/localdoor/lsp
@@ -132,6 +140,7 @@ features:
   serves: F32
   seen: 'seen: findings on sentences in this work'
   loss: Long sentences pass; the reviewer of prose still reads them.
+  takes: 13
   files:
   - ^se/internal/process/vale/
   - ^se/internal/checks/(prose|issuerefs/|document)
@@ -147,6 +156,7 @@ features:
   serves: F7, IF4
   seen: not seen; built on 23 December
   loss: The process is read in the cockpit and the help in the shell.
+  takes: 16
   files:
   - ^se/process/pages/
   - ^se/internal/pages/sheet/
@@ -163,6 +173,7 @@ features:
   serves: Q11
   seen: not seen
   loss: Nobody hears that a test proves nothing. Contest 2 needs it for its planted faults.
+  takes: 9
   files:
   - ^se/internal/testsel/mutat
 - name: Principles measured by command
@@ -177,6 +188,7 @@ features:
   serves: F22.g
   seen: not seen
   loss: An agent reads the code for them. The sweep of the overhaul does that anyway.
+  takes: 14
   files:
   - ^se/internal/learn/principles/
 - name: Named values and derivations
@@ -191,6 +203,7 @@ features:
   serves: F63, C11
   seen: cannot say
   loss: A value that follows from others is written by hand.
+  takes: 12
   files:
   - ^se/internal/items/values/
 - name: Moving a project to a newer SE
@@ -205,6 +218,7 @@ features:
   serves: Q6, F1.e
   seen: not seen; against a word of the owner (walk-over, 1)
   loss: The agent ports old files.
+  takes: 11
   files:
   - ^se/internal/state/renew
   - ^se/internal/sedoc/move
@@ -221,6 +235,7 @@ features:
   serves: Q17, Story 9
   seen: not seen; built on 23 December
   loss: Whoever builds a component installs it after each change.
+  takes: 10
   files:
   - ^se/internal/(app|state|install|settings)/editable
 - name: Showcase
@@ -235,6 +250,7 @@ features:
   serves: Q2, Q4
   seen: the tests alone; it is in the README
   loss: A newcomer needs a project of their own for a first look.
+  takes: 5
   files:
   - ^se/internal/app/showcase
   - ^se/internal/cli/showcase
@@ -251,6 +267,7 @@ features:
   serves: F44, IF4
   seen: 12 mentions in issues; built on 23 December
   loss: Documents are plain Markdown, and their shape is not checked.
+  takes: 21
   files:
   - ^se/internal/pages/forms/
   - ^se/internal/sedoc/
@@ -258,16 +275,17 @@ features:
   - ^se/std/
 - name: Retro and overhaul
   miss: 3
-  all: 11634
+  all: 10676
   lines:
-    program: 6925
-    tests: 4352
+    program: 6428
+    tests: 3891
     data: 357
-  seconds: 20
+  seconds: 18
   with all above: 25 %
   serves: F22, F55
   seen: 8 mentions in issues; no run seen here
   loss: No measured look back.
+  takes: 20
   files:
   - ^se/internal/learn/
 - name: 'Pages: frame and view'
@@ -282,6 +300,7 @@ features:
   serves: IF4
   seen: the parts above need it
   loss: The pages above go too.
+  takes: 22
   files:
   - ^se/internal/pages/
 - name: Small rules on code (imports, languages, line ends, copies, error form)
@@ -296,6 +315,7 @@ features:
   serves: Q22, C10
   seen: 'seen: findings in this work'
   loss: Each fault is found by a reader, or never.
+  takes: 23
   files:
   - ^se/internal/checks/(boundary|deps|errshape|datalang)/
   - ^se/internal/checks/(twice|languages|formats|cost|form)
@@ -311,6 +331,7 @@ features:
   serves: F61, F47
   seen: not seen; the flow leads this project
   loss: Nobody who did not write a chapter checks it.
+  takes: 25
   files:
   - ^se/internal/state/(review|verdict|decided)
   - ^se/internal/app/(gateprep|review|followed|handin|target|answers)
@@ -326,6 +347,7 @@ features:
   serves: F4, IF1
   seen: seen in each session on a computer; the cloud shows none
   loss: The state is asked for.
+  takes: 26
   files:
   - ^se/internal/agent/statusbar/
 - name: Tool files and their modules
@@ -340,6 +362,7 @@ features:
   serves: F65 to F67
   seen: not seen; built on 23 December
   loss: A foreign tool needs a module of its own.
+  takes: 17
   files:
   - ^se/internal/toolfile/
 - name: Late ideas and backlog
@@ -350,10 +373,11 @@ features:
     tests: 323
     data: 0
   seconds: 10
-  with all above: 30 %
+  with all above: 29 %
   serves: F37, F53
   seen: 'se change: 2 calls here, 4 mentions in issues'
   loss: A late idea becomes a plain issue.
+  takes: 19
   files:
   - ^se/internal/state/(change|dropped)
   - ^se/internal/work/state/changes
@@ -370,21 +394,23 @@ features:
   serves: F4, F8.e
   seen: 'seen: at each compaction here'
   loss: An agent starts again from the transcript.
+  takes: 24
   files:
   - ^se/internal/(state|checks)/handover
   - ^se/internal/agent/start/
 - name: Scripts of a session are kept
   miss: 3
-  all: 0
+  all: 958
   lines:
-    program: 0
-    tests: 0
+    program: 497
+    tests: 461
     data: 0
-  seconds: 0
+  seconds: 2
   with all above: 30 %
   serves: F54.e, F22.i
   seen: 'seen: one fault in it found by hand'
   loss: How a number was made is lost with the session.
+  takes: 18
   files:
   - ^se/internal/learn/scripts
   - ^se/internal/learn/retro/scripts
@@ -400,6 +426,7 @@ features:
   serves: F29, Q11
   seen: 'seen: 66 calls here'
   loss: 'Each change runs all tests: 18 minutes in place of seconds.'
+  takes: 28
   files:
   - ^se/internal/testsel/
 - name: Trace and looks at what rests on a changed text
@@ -414,6 +441,7 @@ features:
   serves: F31, C5
   seen: 'seen: many lines at each se test, 375 open looks; one real fault found by it is not known'
   loss: Nobody hears that a changed requirement left its test behind.
+  takes: 27
   files:
   - ^se/internal/checks/(ripple|suspect|traces|nodes|lost|olds|graphrules|unneeded|requirements|cases|example|ids|links)
   - ^se/internal/checks/trace/
@@ -429,6 +457,7 @@ features:
   serves: IF4, C5
   seen: 2 calls in issues; each refusal leads to it
   loss: A refusal does not say why.
+  takes: 29
   files:
   - ^se/internal/help/
 - name: Test kits and cases of the stories
@@ -443,6 +472,7 @@ features:
   serves: C6, Q11
   seen: each run of the tests
   loss: No proof that a story still works. Half of its lines are tables.
+  takes: 42
   files:
   - ^se/tests/
   - ^se/internal/testkit/
@@ -458,6 +488,7 @@ features:
   serves: IF1, Q17, Q21
   seen: 'seen: it answers each hook'
   loss: The parts do not meet. It may shrink, but it stays.
+  takes: 33
   files:
   - ^se/internal/(hub|module|api|keep|msg|resolve|errid)/
   - ^se/cmd/se-(hub|hook)/
@@ -474,38 +505,60 @@ features:
   serves: IF10, IF6, C6
   seen: 'seen: each command'
   loss: No SE.
+  takes: 34
   files:
   - ^se/internal/io/
 - name: Steps, state and the next step
   miss: 5
-  all: 25437
+  all: 18489
   lines:
-    program: 14105
-    tests: 8538
+    program: 8586
+    tests: 7109
     data: 2794
-  seconds: 107
-  with all above: 76 %
+  seconds: 93
+  with all above: 73 %
   serves: F7, F8, F43, F56
   seen: 4 calls here
   loss: No process.
+  takes: 35
   files:
   - ^se/internal/(process|work|state|delegate|issues)/
   - ^se/process/
 - name: Command line
   miss: 5
-  all: 14281
+  all: 14043
   lines:
-    program: 3188
-    tests: 10888
+    program: 3088
+    tests: 10750
     data: 205
-  seconds: 1881
-  with all above: 81 %
+  seconds: 1843
+  with all above: 78 %
   serves: IF4
   seen: 'seen: each command'
   loss: No SE in the shell.
+  takes: 40
   files:
   - ^se/internal/(cli|app)/
   - ^se/cmd/
+- name: Guard of the agent, with the private check
+  miss: 5
+  all: 13912
+  lines:
+    program: 7665
+    tests: 6247
+    data: 0
+  seconds: 535
+  with all above: 83 %
+  serves: F51, IF1, Q8
+  seen: 'seen: 8 refusals here'
+  loss: 'What the owner relies on: see what nobody may cut.'
+  takes: 30
+  files:
+  - ^se/internal/guard/
+  - ^se/internal/process/guards/
+  - ^se/internal/private/
+  - ^se/internal/process/foreign/
+  - ^se/internal/land/(prepush|send|byhand)
 - name: Items, their index and the one filter
   miss: 5
   all: 11093
@@ -514,10 +567,11 @@ features:
     tests: 4835
     data: 272
   seconds: 62
-  with all above: 84 %
+  with all above: 87 %
   serves: F44, F31, Q18
   seen: the trace and the pages need it
   loss: No trace and no list.
+  takes: 38
   files:
   - ^se/internal/items/
 - name: Push and release
@@ -528,10 +582,11 @@ features:
     tests: 4248
     data: 0
   seconds: 896
-  with all above: 87 %
+  with all above: 89 %
   serves: F15, F26, C13
   seen: 16 mentions in issues, 1 call here
   loss: What the owner relies on.
+  takes: 31
   files:
   - ^se/internal/land/
   - ^se/internal/release/
@@ -543,10 +598,11 @@ features:
     tests: 3782
     data: 390
   seconds: 47
-  with all above: 89 %
+  with all above: 92 %
   serves: IF1, F51
   seen: 'seen: each session'
   loss: The agent does not know SE.
+  takes: 37
   files:
   - ^se/internal/(agent|mcp)/
 - name: Findings, checks and their run
@@ -557,30 +613,13 @@ features:
     tests: 3030
     data: 910
   seconds: 212
-  with all above: 92 %
+  with all above: 94 %
   serves: F10, F26
   seen: 14 calls here
   loss: No finding stops a push.
+  takes: 36
   files:
   - ^se/internal/checks/
-- name: Guard of the agent, with the private check
-  miss: 5
-  all: 6964
-  lines:
-    program: 2146
-    tests: 4818
-    data: 0
-  seconds: 522
-  with all above: 94 %
-  serves: F51, IF1, Q8
-  seen: 'seen: 8 refusals here'
-  loss: 'What the owner relies on: see what nobody may cut.'
-  files:
-  - ^se/internal/guard/
-  - ^se/internal/process/guards/
-  - ^se/internal/private/
-  - ^se/internal/process/foreign/
-  - ^se/internal/land/(prepush|send|byhand)
 - name: IDs, history and the log
   miss: 5
   all: 6484
@@ -593,6 +632,7 @@ features:
   serves: F31, Q14, F4
   seen: 'seen: each command'
   loss: No trace of what ran.
+  takes: 41
   files:
   - ^se/internal/(vc|log)/
 - name: Settings
@@ -607,20 +647,22 @@ features:
   serves: F11
   seen: the guard and the checks read them
   loss: Nothing can be changed or switched off.
+  takes: 39
   files:
   - ^se/internal/settings/
 - name: Installation
   miss: 5
-  all: 3595
+  all: 3833
   lines:
-    program: 1532
-    tests: 1914
+    program: 1632
+    tests: 2052
     data: 149
-  seconds: 142
+  seconds: 180
   with all above: 100 %
   serves: F1, F17, Q7, C14
   seen: 'seen: each machine'
   loss: No SE.
+  takes: 32
   files:
   - ^se/internal/install/
   - ^se/internal/runme/
@@ -637,6 +679,7 @@ features:
   serves: '-'
   seen: each session
   loss: '-'
+  takes: 43
   files:
   - ^\.
   - ^se\.yaml$
@@ -649,4 +692,4 @@ features:
   - ^[^/]*$
 sum:
   lines: 289529
-  seconds: 6842
+  seconds: 6841

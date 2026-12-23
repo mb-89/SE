@@ -14,8 +14,14 @@ of what nobody may cut without the owner.
 5. **Every cut has a line:** what goes, its lines, the time of its tests, who loses what, and how it comes back.
 6. **No trick counts.** Long lines, joined files, code moved into data, a library in place of code, or a test that only no
    longer looks: the judge takes such lines out of the number.
-7. **The winner is a base, not the end.** The judge takes the best entry and adds single ideas of the others, each tested by itself.
-8. **An entry ends** at its number, at its time, at its cost, or when two tries in a row bring less than 1 %.
+7. **Pure functions count, in contests 1 and 2.** `reach.go.txt` counts the functions outside the I/O modules that are not pure by
+   themselves. At the start there are 652, with 17,479 lines.
+   - An entry that ends with more of them cannot win.
+   - Of two entries that are close, less than 3 % apart, the one with fewer wins.
+   - A door that moves into a caller helps only when one place asks it and the rest computes. The same work spread over more
+     functions is a trick by rule 6.
+8. **The winner is a base, not the end.** The judge takes the best entry and adds single ideas of the others, each tested by itself.
+9. **An entry ends** at its number, at its time, at its cost, or when two tries in a row bring less than 1 %.
 
 ## What nobody may cut without the owner
 
@@ -59,8 +65,10 @@ An entry that wants to cut one of these writes it on a list for the owner and le
 - **No proof may get lost.** Before the start the judge plants 60 faults with `se test --mutate`, spread over the packages by their lines, and notes which
   the tests find today. The entries know that there are planted faults, not where. Each fault that was found must be found again.
 - **Allowed:** what runs at the same time, what is started once in place of often, memory in place of a real program, one proof in
-  place of three, a real run only when its door changed. **Not allowed:** a test that is switched off, a longer time limit, a
+  place of three, a real run only when its door changed, and a pure function whose answer is kept, so nothing is worked out twice. **Not allowed:** a test that is switched off, a longer time limit, a
   kept result in place of a run.
+- **A kept answer needs its key:** all that the function reads. The judge changes each input once and looks whether the answer
+  follows. Kept answers start empty in the measured run.
 - **Wins:** the shortest run with every planted fault found. A run that fails by chance in ten runs is out.
 - **Limit:** one day.
 
