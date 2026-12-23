@@ -1267,6 +1267,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   function can be overwritten by whatever is snapshotted… saying generally, that we always store everything, that's
   not true… the only thing that they all share is the mechanisms, but the details… need to be specific to whatever
   we are doing."
+- **Now:** SE serves no page (DEC-U90 replaces "served first"). The one snapshot mechanism stays.
 - **Applies to:** PG1.2 (reworked), PG1.4 (the standalone mode is served. Its snapshot is per template), PG3.1 (the
   review copy is a document snapshot), PG1.3 (save in place writes into a snapshot).
 
@@ -1730,3 +1731,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   bless."
 - **Applies to:** the cockpit, `check.cjs`, `tools/cards.py`, SE's issue writer, the design output check, the worker
   brief, `HANDOVER.md`, the integrator.
+
+### DEC-U90 SE serves no page
+
+- **Change:** SE has no web server for pages and opens no browser. This replaces "served first" in DEC-U54, and the
+  served half of DEC-U55 and DEC-U56.
+  - What waits for the person is an issue, and the cockpit of se-flow shows it. `se cockpit` gives its link.
+  - A page of SE is a file. `pages/snapshot` makes it, with the one mechanism for all pages, and the page saves itself.
+  - The one HTTP server of SE is the local port for the hooks (DEC-U86). It shows no page.
+- **Why:** The person: "if everything becomes issues, then we don't need a web server anymore ... You can remove the
+  web server."
+- **Applies to:** Pages, PG1.2, PG1.3, PG1.6, PG2.2, DEP6.

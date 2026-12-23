@@ -3227,22 +3227,6 @@
   v: 1
 - body: ""
   fields:
-    commands: []
-    door:
-      leads:
-        - browser
-    element: browser
-    help: []
-    parameters: []
-    sentinel: []
-    short: brw
-  hash: 22ee6b64fdf4
-  path: se/internal/io/browser/module.yaml
-  template: manifest/1
-  type: item
-  v: 1
-- body: ""
-  fields:
     code:
       - internal/io/clock
     commands: []
@@ -4418,9 +4402,10 @@
       - browser
     outside:
       browser:
+        nodoor: SE starts no browser; a page saves itself
         what: the browser and its File System Access
       obs:
-        what: obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)
+        what: obs, obs-html and obs-html-style-generic (DEP6)
     parameters: []
     ports:
       accept:
@@ -4563,7 +4548,7 @@
     sentinel: []
     short: pag
     title: Pages
-  hash: 4e2288a21c50
+  hash: 8b9684fac887
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

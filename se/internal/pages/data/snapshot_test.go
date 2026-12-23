@@ -145,11 +145,9 @@ func TestMarkerInEverySnapshot(t *testing.T) {
 	}
 }
 
-// S-7: a snapshot never goes live: no obs-live, no obs-answers, no server address, even with the page served.
+// S-7: a snapshot never goes live: no obs-live, no obs-answers, no server address.
 func TestSnapshotNeverGoesLive(t *testing.T) {
 	w := newWorld(t)
-	_, err := Open(w.list, w.open(), Ask{Workspace: "ws"}, "status")
-	must(t, err)
 	r, err := Snapshot(w.list, w.doors(), Ask{Workspace: "ws"}, "status", nil)
 	must(t, err)
 	got := string(w.files[r.Path])
@@ -182,21 +180,5 @@ func TestSnapshotGoesToReviewOutOfGit(t *testing.T) {
 	}
 	if strings.Join(w.git.lines, ",") != "review/" {
 		t.Errorf(".git/info/exclude: %v; want review/ once", w.git.lines)
-	}
-}
-
-// S-9: pages/open serves the page without the marker.
-func TestServedPageHasNoMarker(t *testing.T) {
-	w := newWorld(t)
-	_, err := Open(w.list, w.open(), Ask{Workspace: "ws"}, "status")
-	must(t, err)
-	files := w.vaults["/state/pages/ws/status"]
-	if len(files) == 0 {
-		t.Fatalf("vaults %v; want the vault of status", w.vaults)
-	}
-	for name, body := range files {
-		if strings.Contains(body, "Static snapshot") || strings.Contains(body, "se-snapshot") {
-			t.Errorf("the served %s holds the marker", name)
-		}
 	}
 }

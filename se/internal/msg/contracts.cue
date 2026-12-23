@@ -859,7 +859,7 @@ package msg
 #requests: "pages/open": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "gives the link of a page, the cockpit by default, and starts its server if needed"
+	does:     "gives the link of the cockpit, se-flow's page; SE serves no page of its own, so another page is refused"
 	assume: args: close({page?: #Text})
 	guarantee: #Answer & {link: #Text}
 }
