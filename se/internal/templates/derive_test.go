@@ -247,8 +247,8 @@ func TestSchemaAcceptedWithDescriptions(t *testing.T) {
 		tmpl, item string
 		errs       int
 	}{
-		{"Requirement", `{"id": "F43", "title": "Steps", "status": "review", "verification": "test", "rationale": "r"}`, 0},
-		{"Requirement", `{"id": "F44", "title": "Templates", "status": 3, "verfication": "test"}`, 3},
+		{"Requirement", `{"id": "F43", "title": "Steps", "status": "review", "statement": "s", "kind": "functional", "phases": ["5a"], "facets": [{"verification": {"methods": ["test"], "pass": "p"}}], "why": "w", "traces": ["UC1"]}`, 0},
+		{"Requirement", `{"id": "F44", "title": "Templates", "status": 3, "statment": "s", "kind": "functional", "phases": ["5a"], "facets": [{"verification": {"methods": ["test"], "pass": "p"}}], "why": "w", "traces": ["UC1"]}`, 3},
 		{"StepItem", `{"id": "S1", "title": "Design review", "role": "reviewer", "sipoc": {"suppliers": ["designer"], "inputs": ["design input"], "process": "", "outputs": [], "customers": ["builder"], "owner": "me"}}`, 3},
 	}
 	for _, c := range cases {

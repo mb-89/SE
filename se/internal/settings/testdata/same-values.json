@@ -791,6 +791,13 @@
   "Why": ""
  },
  {
+  "Key": "rule.itm-025.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.lrn-001.level",
   "Value": "error",
   "Source": "default",
