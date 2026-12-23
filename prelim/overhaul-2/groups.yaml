@@ -3,7 +3,7 @@
 SE:
   hub:       {folders: [se/internal/hub, se/internal/module, se/internal/toolfile, se/cmd/se-hub]}
   checks:    {folders: [se/internal/checks], hints: ["the rule chk-028 says that parts such as F54.e are not there, though they are"]}
-  learn:     {folders: [se/internal/learn, se/tools/benchmark], hints: ["learn/notes has 27 functions that no program reaches", "the retro alone has 3,816 lines of its own"]}
+  learn:     {folders: [se/internal/learn, se/tools/benchmark], hints: ["learn/notes has 27 functions that no program reaches", "the retro and the overhaul have 11,400 lines, the second biggest place in SE"]}
   # guards waits: a trial lets Git's own hooks judge a push and a commit (provisional/act-hooks). If it holds, most of that folder goes without a contest.
   guard:     {folders: [se/internal/process, se/internal/guard], but: [se/internal/process/guards], hints: ["process/guidance.go has its own way to split front matter, beside keep.Cut"]}
   items:     {folders: [se/internal/items, se/internal/lsp], hints: ["items/put stands beside doc/patch of sedoc: two stores"]}

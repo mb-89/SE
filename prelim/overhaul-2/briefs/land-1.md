@@ -12,5 +12,5 @@ Read first: `play.md` in this folder's parent. It has the rules for each entry. 
 
 **Ways:** each entry takes its own.
 
-- **a:** Cut first: what nobody needs, what stands twice, what no program reaches. Rewrite nothing that you can remove.
+- **a:** Join first: what stands twice, what only hands on, what no program reaches. Rewrite nothing that you can remove.
 - **b:** Write it new: read what the callers and the tests ask for, and write the smallest thing that gives it.

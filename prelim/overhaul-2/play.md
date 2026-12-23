@@ -14,19 +14,19 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
    **Tests are your bottleneck:** in the rehearsal cutting took 26 of 48 minutes. So note how long each folder takes, run the test that a cut
    touches and not the folder, and work on in a second clone while one run goes.
 2. Read your folders, their module manifest, and who calls them. Read `RULES.md`, `PRINCIPLES.md` and `CLAUDE.md` of the repository.
-3. Take the way of your letter. Be bold: the goal is half, and a careful tenth does not win.
+3. Take the way of your letter. Be bold: the goal is half, by writing the same thing in a simpler way.
 
 ## What holds for each cut
 
-- **Name it.** One small file for each cut, `cuts/<name>.md` at the root: what goes, how many lines, who loses what, how it comes back.
+- **Name it.** One small file for each cut that changes anything somebody can see, `cuts/<name>.md` at the root: what is different, for whom, how it comes back.
   With one file for all, no cut can be taken back alone.
   A user would not notice it? Say so. A cut that is not named counts against you.
-- **Features may go.** `features.yaml` beside this file (and `features-flow.yaml`) has them with a level. From level 1 to 3 all may go, each
-  named with its loss. The owner says yes or no to each one later, so give each feature a commit of its own that builds and is green.
-  Its acceptance cases go with it. The words of the requirement and of the story stay: name in the cut which sentence no longer holds.
-- **A feature that the list does not name** counts as level 3: it may go when you name it.
+- **No feature goes.** The features that nobody needs went before the contests (`features.md`). What a user, an agent or a later developer can do
+  today, they can do after you, with the same words. You win by a simpler way to the same: what stands twice, what no program reaches, a layer that only
+  hands on, three ways where one is enough, fewer starts of programs, fewer functions that touch the world, less time of tests.
+- You found a feature that should go? One paragraph for the list of the owner. Leave it in.
 - **What must follow in other folders and in the shared lists** stands in one last commit, "What follows". So only the whole branch has to be green
-  everywhere, and each feature commit builds and is green in your folders.
+  everywhere, and each other commit builds and is green in your folders.
 - **How it is counted:** lines of code are all lines, comments and empty ones too, as the tab Statistics counts. A moved file keeps its old commits for the
   reach, and a deleted one drops out. You may split a package when its callers then need less.
 - **Never cut these. Write them on your list for the owner:**
@@ -37,17 +37,18 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
 - **No tricks:** long lines, joined files, code moved into data, into a library or into another folder, comments thrown away that explain
   why, a call by a text that hides an import, a function that only looks used, a test that is switched off.
 - **Old faults come back.** The judge puts old faults into your branch. A test that finds one today must find it in yours. You are not
-  told which. A fault in something that you cut and named does not count.
+  told which.
 - **Add no start of a program and no read of a file** to a prompt, a call of a tool, a commit or the start of a session: that is refused.
 - **An answer that is kept** needs a check that it follows each of its inputs.
 - **Outside your folders** change only what must follow. What must go there because of your cut costs you nothing.
 
 **The judge's honest limit:** of three new tricks of a fresh agent it named one, pointed at one and missed one. So it does not find everything. That
-is why a loss that you name costs you little, and one that comes out later takes your whole entry back.
+is why a doubt that you name costs you little, and a loss that comes out later takes your whole entry back.
 
 ## Handing in
 
-1. All tests of your folders are green, and of those that use them. The full run is the judge's.
+1. **A full run at your last commit is green:** `se test --all`, or `npm test` in the flow tool. Without it the entry does not count. It takes 10 to 20 minutes, so
+   start it in time, in a second clone.
 2. Push to `provisional/ovh-<group>-<stage>-<your letter>`, at least once in 30 minutes. Never force, and never to another branch.
 3. The last commit has the numbers before and after, "What the owner sees:" in one line, and "Provisional decisions:" with one line each.
 4. Send the head to the session that started you, with one line: how much less, and what the owner would miss. Then stop.
@@ -55,7 +56,8 @@ is why a loss that you name costs you little, and one that comes out later takes
 You get one review. Repair what it names and show the proof for each point, or say why not. There is no second one.
 
 **When two tries in a row bring less than 1 %,** do not stop: take the way of another letter for the rest of the time. In the rehearsal the first
-entry stopped after 26 minutes with 15 % less. The second one went on through all ways and had fast tests: 40 % after 42 minutes.
+entry stopped after 26 minutes with 15 % less. The second one went on through all ways and had fast tests: 40 % after 42 minutes. But nearly all of
+that were features. What went with no loss was about 100 of 4,937 lines. So the goal of half is very hard now, and a tenth that loses nothing is a good result.
 **When the time is over,** hand in what is green. Ask nobody and wait for
 nothing. If a guard refuses something, do not go around it: leave it out and say so.
 

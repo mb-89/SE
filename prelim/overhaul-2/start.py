@@ -12,9 +12,9 @@ sys.path.insert(0, HERE)
 import count, debt, judge
 
 ENTRIES = 'abc'
-WAY = {1: {'a': 'Cut first: what nobody needs, what stands twice, what no program reaches. Rewrite nothing that you can remove.',
+WAY = {1: {'a': 'Join first: what stands twice, what only hands on, what no program reaches. Rewrite nothing that you can remove.',
            'b': 'Write it new: read what the callers and the tests ask for, and write the smallest thing that gives it.',
-           'c': 'Order first: decide what the callers may see, hide the rest, and cut what then has no use.'},
+           'c': 'Order first: decide what the callers may see, hide the rest, and take out what then has no use.'},
        2: {'a': 'Pure first: hand the content in, keep the doors at the edge, then make the tests small.',
            'b': 'Tests first: one table in place of many tests, one proof in place of three, then make pure what still needs a set-up.',
            'c': ''}}

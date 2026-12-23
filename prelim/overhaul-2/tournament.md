@@ -44,8 +44,8 @@ If only one thing can be done, it is the sweep: it makes all later work smaller.
 2. `python3 prelim/overhaul-2/start.py --se <checkout> --flow <checkout> --issues <file>` writes the briefs with the numbers of that day.
 3. The judge makes the list of the faults, outside the repository: `faults.py`, then `se test --mutate` for the groups that have none:
    guard, items, pages, agent, settings, app, words and the flow tool. 60 in all. `judge.py faults` says which ones are found at the start.
-4. **The owner says which features may go,** before anything is pressed. In the rehearsal more than nine tenths of the 40 % were features of level 1 to 3
-   and the second command for the settings. Only a few per cent went with no loss. Where the owner says no afterwards, the cut comes back.
+4. **The features go first,** once and by one agent, each in a commit of its own (`features.md`). In the rehearsal more than nine tenths of the 40 % were
+   features. If three entries for each group cut the same ones, that is work done three times. The start commit is taken after that, and the numbers too.
 5. Press the lines of `briefs/start.md` from the top. Each line is a whole prompt. The brief has the rest: commit, folders, goals, way, time.
 
 ## The judge
@@ -55,7 +55,8 @@ One session that took no part decides. Two more machines may run its program. Fo
 1. `python3 judge.py measure <start> <entry> --flow <flow tool> --group <name> --stage <n>` for each entry. The start is
    the commit where the branch of the entry begins: `git merge-base`.
 2. The best score first. An entry that breaks the rule is out: the program says why.
-3. `python3 tricks.py look <start> <entry> --group <name>` for the best two. It lists nine kinds of places where a loss can hide. Read each
+3. `python3 tricks.py look <start> <entry> --group <name>` for the best two. **One more agent reads,** for a big entry has hundreds of lines there. No feature goes
+   in a contest, so each sentence that the program no longer says, and each old test that is red, is a loss until the entry shows where it went. It lists nine kinds of places where a loss can hide. Read each
    place against the folder `cuts/`: what is not named there counts as hidden. Then `tricks.py old-tests`, which runs the tests of the start
    on the entry. Take tricks out of the number.
    **How good is that?** In a first trial the judge's own list named all of nine tricks, but it was written with the answers known. Then a
@@ -65,7 +66,7 @@ One session that took no part decides. Two more machines may run its program. Fo
 4. `python3 judge.py faults <entry> <list> --group <name> --seen <answers of the start>`. One that was found and is unseen now: out, or
    repaired in the one review. **A big entry has written the code anew, so most old faults no longer fit** (2 of 3 in the rehearsal). Then the judge
    puts the same fault into the new code by hand, or takes a made one there. Else an entry looks safe only because nothing was tried.
-5. The full run, `se test --all`, only for the winner.
+5. No entry counts without a green full run at its last commit. The judge runs it again only for the winner.
 6. One review to the winner, 30 minutes for the repair. Single ideas of the others go to the keeper as a list, not as a new round.
 
 **The score** is the sum of the two numbers of the stage, each as less in per cent, and none counts for more than 60. Under 3 points apart,

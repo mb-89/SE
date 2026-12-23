@@ -19,4 +19,4 @@ Read first: `play.md` in this folder's parent. It has the rules for each entry. 
 **Seen by others, checked by nobody:**
 
 - learn/notes has 27 functions that no program reaches
-- the retro alone has 3,816 lines of its own
+- the retro and the overhaul have 11,400 lines, the second biggest place in SE

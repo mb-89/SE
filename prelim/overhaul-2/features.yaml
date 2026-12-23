@@ -1,5 +1,5 @@
 # What each feature costs, from "nobody would miss it" (miss: 1) to the core (miss: 5). features.py counts it.
-at: 406f75125
+at: 83fe70dd3
 features:
 - name: 'Test: the refusals as a program that is gone gave them'
   miss: 1
@@ -18,11 +18,11 @@ features:
   - ^se/internal/msg/contract/testdata/refusals\.json$
 - name: Scripts and data of the old plan (chapters 4 to 8)
   miss: 1
-  all: 8837
+  all: 8806
   lines:
-    program: 2469
+    program: 2444
     tests: 307
-    data: 6061
+    data: 6055
   seconds: 0
   with all above: 6 %
   serves: none; the chapters are records
@@ -50,9 +50,9 @@ features:
   - ^se/internal/agent/notes/
 - name: Register of risks by command (se raid)
   miss: 1
-  all: 1022
+  all: 1041
   lines:
-    program: 627
+    program: 646
     tests: 395
     data: 0
   seconds: 2
@@ -65,13 +65,13 @@ features:
   - ^se/internal/learn/raid
 - name: Copy for review, with comments that come back
   miss: 2
-  all: 3892
+  all: 4111
   lines:
-    program: 2059
-    tests: 1654
-    data: 179
+    program: 2230
+    tests: 1694
+    data: 187
   seconds: 4
-  with all above: 9 %
+  with all above: 8 %
   serves: F59, IF5
   seen: not seen; the owner answers on issues
   loss: A colleague without GitHub cannot comment on a page.
@@ -81,13 +81,13 @@ features:
   - ^se/internal/pages/data/(readback|dictate|marker)
 - name: Call listener
   miss: 2
-  all: 3362
+  all: 3388
   lines:
-    program: 1850
-    tests: 1476
+    program: 1851
+    tests: 1501
     data: 36
   seconds: 1
-  with all above: 10 %
+  with all above: 9 %
   serves: F60, IF8
   seen: not seen; built on 23 December
   loss: Feedback from a call is written by hand.
@@ -103,7 +103,7 @@ features:
     tests: 1229
     data: 148
   seconds: 6
-  with all above: 11 %
+  with all above: 10 %
   serves: F55, IF7, Q1
   seen: not seen since the owner asked for it by hand
   loss: No numbers on whether SE helps, unless another project gives them.
@@ -113,13 +113,13 @@ features:
   - ^se/internal/learn/bench
 - name: Language server for editors
   miss: 2
-  all: 2814
+  all: 2787
   lines:
-    program: 1627
-    tests: 1187
+    program: 1609
+    tests: 1178
     data: 0
-  seconds: 57
-  with all above: 12 %
+  seconds: 56
+  with all above: 11 %
   serves: F44, IF4
   seen: not seen; built on 22 December
   loss: An editor shows no finding; se check does.
@@ -128,31 +128,15 @@ features:
   - ^se/internal/lsp/
   - ^se/internal/io/localdoor/lsp
   - ^se/cmd/se/lsp
-- name: Prose rules and Vale
-  miss: 2
-  all: 2127
-  lines:
-    program: 1122
-    tests: 937
-    data: 68
-  seconds: 22
-  with all above: 12 %
-  serves: F32
-  seen: 'seen: findings on sentences in this work'
-  loss: Long sentences pass; the reviewer of prose still reads them.
-  takes: 13
-  files:
-  - ^se/internal/process/vale/
-  - ^se/internal/checks/(prose|issuerefs/|document)
 - name: Process view and documentation page (se snapshot)
   miss: 2
-  all: 1615
+  all: 1652
   lines:
     program: 120
-    tests: 748
-    data: 747
+    tests: 784
+    data: 748
   seconds: 8
-  with all above: 13 %
+  with all above: 12 %
   serves: F7, IF4
   seen: not seen; built on 23 December
   loss: The process is read in the cockpit and the help in the shell.
@@ -168,8 +152,8 @@ features:
     program: 1226
     tests: 364
     data: 0
-  seconds: 37
-  with all above: 13 %
+  seconds: 35
+  with all above: 12 %
   serves: Q11
   seen: not seen
   loss: Nobody hears that a test proves nothing. Contest 2 needs it for its planted faults.
@@ -184,7 +168,7 @@ features:
     tests: 310
     data: 0
   seconds: 0
-  with all above: 14 %
+  with all above: 13 %
   serves: F22.g
   seen: not seen
   loss: An agent reads the code for them. The sweep of the overhaul does that anyway.
@@ -199,7 +183,7 @@ features:
     tests: 406
     data: 48
   seconds: 6
-  with all above: 14 %
+  with all above: 13 %
   serves: F63, C11
   seen: cannot say
   loss: A value that follows from others is written by hand.
@@ -208,13 +192,13 @@ features:
   - ^se/internal/items/values/
 - name: Moving a project to a newer SE
   miss: 2
-  all: 1164
+  all: 1269
   lines:
-    program: 602
-    tests: 562
+    program: 660
+    tests: 609
     data: 0
-  seconds: 14
-  with all above: 15 %
+  seconds: 13
+  with all above: 14 %
   serves: Q6, F1.e
   seen: not seen; against a word of the owner (walk-over, 1)
   loss: The agent ports old files.
@@ -223,6 +207,22 @@ features:
   - ^se/internal/state/renew
   - ^se/internal/sedoc/move
   - ^se/internal/settings/renew
+- name: Prose rules and Vale
+  miss: 2
+  all: 1043
+  lines:
+    program: 631
+    tests: 412
+    data: 0
+  seconds: 19
+  with all above: 14 %
+  serves: F32
+  seen: 'seen: findings on sentences in this work'
+  loss: Long sentences pass; the reviewer of prose still reads them.
+  takes: 13
+  files:
+  - ^se/internal/process/vale/
+  - ^se/internal/checks/(prose|issuerefs/|document)
 - name: Editable mode
   miss: 2
   all: 978
@@ -230,8 +230,8 @@ features:
     program: 649
     tests: 329
     data: 0
-  seconds: 24
-  with all above: 15 %
+  seconds: 23
+  with all above: 14 %
   serves: Q17, Story 9
   seen: not seen; built on 23 December
   loss: Whoever builds a component installs it after each change.
@@ -240,9 +240,9 @@ features:
   - ^se/internal/(app|state|install|settings)/editable
 - name: Showcase
   miss: 2
-  all: 101
+  all: 105
   lines:
-    program: 101
+    program: 105
     tests: 0
     data: 0
   seconds: 0
@@ -257,12 +257,12 @@ features:
   - ^se/cmd/se/showcase
 - name: Forms and documents by template
   miss: 3
-  all: 17921
+  all: 18225
   lines:
-    program: 8200
-    tests: 8327
-    data: 1394
-  seconds: 379
+    program: 7671
+    tests: 8248
+    data: 2306
+  seconds: 372
   with all above: 21 %
   serves: F44, IF4
   seen: 12 mentions in issues; built on 23 December
@@ -275,11 +275,11 @@ features:
   - ^se/std/
 - name: Retro and overhaul
   miss: 3
-  all: 10676
+  all: 11822
   lines:
-    program: 6428
-    tests: 3891
-    data: 357
+    program: 6993
+    tests: 4413
+    data: 416
   seconds: 18
   with all above: 25 %
   serves: F22, F55
@@ -290,11 +290,11 @@ features:
   - ^se/internal/learn/
 - name: 'Pages: frame and view'
   miss: 3
-  all: 2909
+  all: 2916
   lines:
-    program: 1230
+    program: 1233
     tests: 1425
-    data: 254
+    data: 258
   seconds: 1
   with all above: 26 %
   serves: IF4
@@ -303,13 +303,29 @@ features:
   takes: 22
   files:
   - ^se/internal/pages/
+- name: Gates and reviews of late changes
+  miss: 3
+  all: 2874
+  lines:
+    program: 1645
+    tests: 1229
+    data: 0
+  seconds: 103
+  with all above: 27 %
+  serves: F61, F47
+  seen: not seen; the flow leads this project
+  loss: Nobody who did not write a chapter checks it.
+  takes: 25
+  files:
+  - ^se/internal/state/(review|verdict|decided)
+  - ^se/internal/app/(gateprep|review|followed|handin|target|answers)
 - name: Small rules on code (imports, languages, line ends, copies, error form)
   miss: 3
-  all: 2791
+  all: 2790
   lines:
     program: 1608
     tests: 1148
-    data: 35
+    data: 34
   seconds: 16
   with all above: 27 %
   serves: Q22, C10
@@ -319,22 +335,6 @@ features:
   files:
   - ^se/internal/checks/(boundary|deps|errshape|datalang)/
   - ^se/internal/checks/(twice|languages|formats|cost|form)
-- name: Gates and reviews of late changes
-  miss: 3
-  all: 2766
-  lines:
-    program: 1544
-    tests: 1222
-    data: 0
-  seconds: 111
-  with all above: 28 %
-  serves: F61, F47
-  seen: not seen; the flow leads this project
-  loss: Nobody who did not write a chapter checks it.
-  takes: 25
-  files:
-  - ^se/internal/state/(review|verdict|decided)
-  - ^se/internal/app/(gateprep|review|followed|handin|target|answers)
 - name: Status bar
   miss: 3
   all: 1599
@@ -343,7 +343,7 @@ features:
     tests: 487
     data: 639
   seconds: 2
-  with all above: 29 %
+  with all above: 28 %
   serves: F4, IF1
   seen: seen in each session on a computer; the cloud shows none
   loss: The state is asked for.
@@ -352,10 +352,10 @@ features:
   - ^se/internal/agent/statusbar/
 - name: Tool files and their modules
   miss: 3
-  all: 1460
+  all: 1493
   lines:
-    program: 766
-    tests: 554
+    program: 771
+    tests: 582
     data: 140
   seconds: 0
   with all above: 29 %
@@ -367,10 +367,10 @@ features:
   - ^se/internal/toolfile/
 - name: Late ideas and backlog
   miss: 3
-  all: 1090
+  all: 1134
   lines:
-    program: 767
-    tests: 323
+    program: 793
+    tests: 341
     data: 0
   seconds: 10
   with all above: 29 %
@@ -382,14 +382,30 @@ features:
   - ^se/internal/state/(change|dropped)
   - ^se/internal/work/state/changes
   - ^se/internal/checks/backlog
+- name: Scripts of a session are kept
+  miss: 3
+  all: 1050
+  lines:
+    program: 589
+    tests: 461
+    data: 0
+  seconds: 2
+  with all above: 29 %
+  serves: F54.e, F22.i
+  seen: 'seen: one fault in it found by hand'
+  loss: How a number was made is lost with the session.
+  takes: 18
+  files:
+  - ^se/internal/learn/scripts
+  - ^se/internal/learn/retro/scripts
 - name: Handover and look back after a compaction
   miss: 3
-  all: 974
+  all: 1036
   lines:
-    program: 399
-    tests: 575
+    program: 393
+    tests: 643
     data: 0
-  seconds: 8
+  seconds: 10
   with all above: 30 %
   serves: F4, F8.e
   seen: 'seen: at each compaction here'
@@ -398,30 +414,14 @@ features:
   files:
   - ^se/internal/(state|checks)/handover
   - ^se/internal/agent/start/
-- name: Scripts of a session are kept
-  miss: 3
-  all: 958
-  lines:
-    program: 497
-    tests: 461
-    data: 0
-  seconds: 2
-  with all above: 30 %
-  serves: F54.e, F22.i
-  seen: 'seen: one fault in it found by hand'
-  loss: How a number was made is lost with the session.
-  takes: 18
-  files:
-  - ^se/internal/learn/scripts
-  - ^se/internal/learn/retro/scripts
 - name: Choice of tests by proof
   miss: 4
-  all: 9650
+  all: 10536
   lines:
-    program: 5082
-    tests: 4568
+    program: 5721
+    tests: 4815
     data: 0
-  seconds: 465
+  seconds: 467
   with all above: 33 %
   serves: F29, Q11
   seen: 'seen: 66 calls here'
@@ -431,12 +431,12 @@ features:
   - ^se/internal/testsel/
 - name: Trace and looks at what rests on a changed text
   miss: 4
-  all: 6953
+  all: 7046
   lines:
-    program: 4030
+    program: 4119
     tests: 2799
-    data: 124
-  seconds: 198
+    data: 128
+  seconds: 193
   with all above: 36 %
   serves: F31, C5
   seen: 'seen: many lines at each se test, 375 open looks; one real fault found by it is not known'
@@ -447,11 +447,11 @@ features:
   - ^se/internal/checks/trace/
 - name: Help and explanations
   miss: 4
-  all: 1687
+  all: 1836
   lines:
-    program: 716
-    tests: 880
-    data: 91
+    program: 758
+    tests: 992
+    data: 86
   seconds: 69
   with all above: 36 %
   serves: IF4, C5
@@ -462,10 +462,10 @@ features:
   - ^se/internal/help/
 - name: Test kits and cases of the stories
   miss: 5
-  all: 32456
+  all: 34283
   lines:
     program: 0
-    tests: 32456
+    tests: 34283
     data: 0
   seconds: 929
   with all above: 48 %
@@ -478,11 +478,11 @@ features:
   - ^se/internal/testkit/
 - name: Hub, modules and their contracts
   miss: 5
-  all: 29425
+  all: 29857
   lines:
-    program: 13784
-    tests: 12776
-    data: 2865
+    program: 13883
+    tests: 13089
+    data: 2885
   seconds: 247
   with all above: 58 %
   serves: IF1, Q17, Q21
@@ -495,11 +495,11 @@ features:
   - ^se/modules.go
 - name: Doors to the outside (Git, files, programs, GitHub, clock)
   miss: 5
-  all: 26254
+  all: 26554
   lines:
-    program: 13665
-    tests: 12446
-    data: 143
+    program: 13875
+    tests: 12571
+    data: 108
   seconds: 296
   with all above: 67 %
   serves: IF10, IF6, C6
@@ -510,12 +510,12 @@ features:
   - ^se/internal/io/
 - name: Steps, state and the next step
   miss: 5
-  all: 18489
+  all: 19015
   lines:
-    program: 8586
-    tests: 7109
-    data: 2794
-  seconds: 93
+    program: 8969
+    tests: 7370
+    data: 2676
+  seconds: 91
   with all above: 73 %
   serves: F7, F8, F43, F56
   seen: 4 calls here
@@ -526,12 +526,12 @@ features:
   - ^se/process/
 - name: Command line
   miss: 5
-  all: 14043
+  all: 14823
   lines:
-    program: 3088
-    tests: 10750
-    data: 205
-  seconds: 1843
+    program: 3233
+    tests: 11382
+    data: 208
+  seconds: 1851
   with all above: 78 %
   serves: IF4
   seen: 'seen: each command'
@@ -542,12 +542,12 @@ features:
   - ^se/cmd/
 - name: Guard of the agent, with the private check
   miss: 5
-  all: 13912
+  all: 14007
   lines:
-    program: 7665
-    tests: 6247
+    program: 7693
+    tests: 6314
     data: 0
-  seconds: 535
+  seconds: 533
   with all above: 83 %
   serves: F51, IF1, Q8
   seen: 'seen: 8 refusals here'
@@ -561,11 +561,11 @@ features:
   - ^se/internal/land/(prepush|send|byhand)
 - name: Items, their index and the one filter
   miss: 5
-  all: 11093
+  all: 11702
   lines:
-    program: 5986
-    tests: 4835
-    data: 272
+    program: 6169
+    tests: 5233
+    data: 300
   seconds: 62
   with all above: 87 %
   serves: F44, F31, Q18
@@ -576,12 +576,12 @@ features:
   - ^se/internal/items/
 - name: Push and release
   miss: 5
-  all: 7390
+  all: 7853
   lines:
-    program: 3142
-    tests: 4248
+    program: 3362
+    tests: 4491
     data: 0
-  seconds: 896
+  seconds: 898
   with all above: 89 %
   serves: F15, F26, C13
   seen: 16 mentions in issues, 1 call here
@@ -592,11 +592,11 @@ features:
   - ^se/internal/release/
 - name: Doors of the agent (hooks, tools, session start)
   miss: 5
-  all: 7357
+  all: 7522
   lines:
-    program: 3185
-    tests: 3782
-    data: 390
+    program: 3240
+    tests: 3890
+    data: 392
   seconds: 47
   with all above: 92 %
   serves: IF1, F51
@@ -607,12 +607,12 @@ features:
   - ^se/internal/(agent|mcp)/
 - name: Findings, checks and their run
   miss: 5
-  all: 7329
+  all: 7521
   lines:
-    program: 3389
-    tests: 3030
-    data: 910
-  seconds: 212
+    program: 3432
+    tests: 3175
+    data: 914
+  seconds: 217
   with all above: 94 %
   serves: F10, F26
   seen: 14 calls here
@@ -622,13 +622,13 @@ features:
   - ^se/internal/checks/
 - name: IDs, history and the log
   miss: 5
-  all: 6484
+  all: 6594
   lines:
-    program: 2836
-    tests: 3130
-    data: 518
+    program: 2879
+    tests: 3196
+    data: 519
   seconds: 18
-  with all above: 97 %
+  with all above: 96 %
   serves: F31, Q14, F4
   seen: 'seen: each command'
   loss: No trace of what ran.
@@ -637,12 +637,12 @@ features:
   - ^se/internal/(vc|log)/
 - name: Settings
   miss: 5
-  all: 4774
+  all: 5146
   lines:
-    program: 2111
-    tests: 2057
-    data: 606
-  seconds: 22
+    program: 2244
+    tests: 2217
+    data: 685
+  seconds: 21
   with all above: 98 %
   serves: F11
   seen: the guard and the checks read them
@@ -652,12 +652,12 @@ features:
   - ^se/internal/settings/
 - name: Installation
   miss: 5
-  all: 3833
+  all: 3951
   lines:
-    program: 1632
-    tests: 2052
+    program: 1690
+    tests: 2112
     data: 149
-  seconds: 180
+  seconds: 181
   with all above: 100 %
   serves: F1, F17, Q7, C14
   seen: 'seen: each machine'
@@ -669,11 +669,11 @@ features:
   - ^se/cmd/runme/
 - name: Settings of the repository
   miss: 5
-  all: 1306
+  all: 1403
   lines:
     program: 200
     tests: 0
-    data: 1106
+    data: 1203
   seconds: 0
   with all above: 100 %
   serves: '-'
@@ -691,5 +691,5 @@ features:
   - ^raid/
   - ^[^/]*$
 sum:
-  lines: 289529
-  seconds: 6841
+  lines: 297806
+  seconds: 6828

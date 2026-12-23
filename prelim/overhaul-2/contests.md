@@ -95,19 +95,11 @@ This is what depends on what. In the tournament each group of folders goes throu
 ## 2. Half the lines of code
 
 - **Number:** `code`. At the start 128,979 in SE and 22,749 in the flow tool. `count.py` shows beside it what is data.
-- **Each entry goes through the same steps** and hands in after each one:
-
-| Step | Goal | What is allowed |
-|---|---|---|
-| A | -10 % | Nothing that a user could notice: dead code, old plans, things kept twice (`debt.md`) |
-| B | -25 % | One way in place of several: one table for many small rules, one page maker, one command for the settings |
-| C | -40 % | Features of level 1 and 2 in `features.yaml` go, each with its cost and its loss |
-| D | -50 % and more | Features of level 3 go too; for each one the owner decides later |
-
-- **Features alone do not reach it.** Levels 1 to 3 are 30 % of all lines, tests included. `baseline.md` has the numbers.
-- **Judged by:** the cases of the user stories that are left pass, and each step can be built by itself, so the owner can
-  take A and B and leave C.
-- **Wins:** the most lines away at the same loss. Of two that are equal, the one that a new reader understands sooner: two
+- **No feature goes in the contest.** Those that nobody needs went before, once, by one agent (`features.md`). So the number at the start is taken after that.
+- **Allowed:** what stands twice, what no program reaches, one table for many small rules, one page maker, one kit, a layer that only hands on, a library of
+  Go in place of our own code.
+- **Judged by:** all cases of the user stories pass as before, and a full run at the last commit is green.
+- **Wins:** the most lines away with no loss. Of two that are equal, the one that a new reader understands sooner: two
   fresh agents each get the same small task in it, and the time and the errors count.
 
 ## 3. Half the reach of a change

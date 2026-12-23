@@ -37,8 +37,10 @@ New way to check it: "Test: a sample project gives each measure and its change. 
 >    and what may the contests cost?
 > 2. Count each measure below. Show today's number, the number of the last overhaul, and half of today's.
 > 3. Leave out a contest when its number is small already. Say so in one line, with the number.
-> 4. Hold the contests in the order of the list, one after the other. Each starts at the winner of the one before.
-> 5. Give the result to `se_retro` as findings. Each cut that the person would notice becomes a decision.
+> 4. Before the contests, list the features with their lines, their use, and who loses what. The person or you choose which go. One agent takes them out once,
+>    each in a commit of its own. In a contest no feature goes.
+> 5. Hold the contests in the order of the list, one after the other. Each starts at the winner of the one before.
+> 6. Give the result to `se_retro` as findings. Each cut that the person would notice becomes a decision.
 >
 > | # | Measure | What the project owes |
 > |---|---|---|
