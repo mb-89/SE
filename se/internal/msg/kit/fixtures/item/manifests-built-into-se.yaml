@@ -353,6 +353,7 @@
   fields:
     code:
       - internal/checks
+      - internal/lsp
       - internal/release
       - internal/testsel
       - internal/land
@@ -1541,6 +1542,11 @@
           - cfg get
         text: A finding is what a check or a monitor reports - its rule, its severity, its cause, the expectation and the remedy. The severity is information, warning, error or critical.
         topic: finding
+      - kind: topic
+        see:
+          - cfg get
+        text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
+        topic: lsp
       - kind: term
         see:
           - release
@@ -1556,7 +1562,6 @@
     note: the language server is the one I/O module of Checks; the rest of Checks is pure
     outside:
       editor:
-        nodoor: the editor talks to SE's language server, which is not built
         what: the editor, through SE's language server (8b)
     owns:
       - path: .se/faults
@@ -1659,6 +1664,10 @@
         name:
           - settings/effective
         port: in settings
+      shown:
+        name:
+          - findings/*
+        port: in finding
       since:
         name:
           - files/since
@@ -1716,7 +1725,7 @@
         remedy: copy the file into the repository, or leave it where it is
     short: chk
     title: Checks
-  hash: 4f9d88532ed6
+  hash: 51ee4c7d89a1
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -3332,12 +3341,13 @@
       leads:
         - harness
         - local-door
+        - editor
     element: localdoor
     help: []
     parameters: []
     sentinel: []
     short: ldr
-  hash: 85773e7b6e5a
+  hash: 13c7d8e138c6
   path: se/internal/io/localdoor/module.yaml
   template: manifest/1
   type: item
