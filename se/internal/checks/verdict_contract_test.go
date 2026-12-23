@@ -6,7 +6,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The contract tests of checks/verdict for its responder, the instance checks (verification.md, CK1.2: 3).
@@ -14,9 +14,9 @@ import (
 const askFixture = "request/the-merged-tree-of-wp-12.yaml"
 
 // served gives the element on a fake hub as the instance checks, with items/changed given by fixture.
-func served(t *testing.T, items string) *fakehub.Hub {
+func served(t *testing.T, items string) *hubkit.Hub {
 	t.Helper()
-	h := fakehub.New(t, "checks")
+	h := hubkit.New(t, "checks")
 	h.Given(ItemsName, items)
 	stop, err := NewVerdicts().Serve(h.Port())
 	if err != nil {
@@ -30,7 +30,7 @@ func served(t *testing.T, items string) *fakehub.Hub {
 func exampleAsk(t *testing.T) *msg.Request { return kit.Load(t, askFixture)[0].(*msg.Request) }
 
 // verdictOf asks h and gives the one verdict of the answer.
-func verdictOf(t *testing.T, h *fakehub.Hub, ask *msg.Request) *msg.Verdict {
+func verdictOf(t *testing.T, h *hubkit.Hub, ask *msg.Request) *msg.Verdict {
 	t.Helper()
 	a, err := h.Ask(VerdictName, ask)
 	if err != nil || len(a) != 1 {

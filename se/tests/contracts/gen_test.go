@@ -247,13 +247,13 @@ const claimOne = `package settings
 import (
 	"testing"
 
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // TestRead reads.
 //
 // Contract: CT.pages.item/changed.1
-func TestRead(t *testing.T) { _ = fakehub.New }
+func TestRead(t *testing.T) { _ = hubkit.New }
 `
 
 // A-3: a case claimed by one Go test passes; claimed by two it is an error that names both.
@@ -344,7 +344,7 @@ func TestElementTestsImportNoOtherElement(t *testing.T) {
 	if f := ImportFaults(ok, elems); len(f) != 0 {
 		t.Errorf("stand-ins only: %v", f)
 	}
-	badSrc := strings.Replace(claimOne, `"se/internal/testkit/fakehub"`, `"se/internal/hub/fakehub"
+	badSrc := strings.Replace(claimOne, `"se/internal/testkit/hubkit"`, `"se/internal/hub/fakehub"
 	"se/internal/items"
 	"se/internal/hub"`, 1)
 	bad := claims(t, map[string]string{"se/internal/settings/read_test.go": badSrc})

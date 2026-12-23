@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"strings"
 	"testing"
 	"time"
@@ -55,8 +55,8 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: goList})
 	p.Teach(programs.Line("go", goBuildArgs([]string{"m/c"})), sio.Result{Stdout: `{"ImportPath": "m/c"}`}) // no test compiles c
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	m := hub.NewFake(c) // the open findings live in the hub (CK1.5)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	m := hubkit.Machine(t, c) // the open findings live in the hub (CK1.5)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hubkit.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
 	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h}, tree, p, c
 }

@@ -19,7 +19,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The tests of RG1.2: the se commands generated from the registry.
@@ -261,8 +261,8 @@ func shellExamples(t *testing.T) []example {
 			}
 		}
 	}
-	c := fakehub.Contracts(t)
-	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
+	c := hubkit.Contracts(t)
+	if err := json.Unmarshal(hubkit.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
 	names, err := c.Checker.Names()
@@ -375,9 +375,9 @@ func TestShellTakesTheAnswer(t *testing.T) {
 	reg := tools(t)
 	for _, ex := range offered(t) {
 		t.Run(ex.request+"/"+ex.name, func(t *testing.T) {
-			h := fakehub.New(t, "shell")
+			h := hubkit.New(t, "shell")
 			reply, answer := sample(t, ex.answers)
-			h.Script(fakehub.Call{Name: ex.request, Reply: reply})
+			h.Script(hubkit.Call{Name: ex.request, Reply: reply})
 			// RG1.6: a reserved act asks y/N on a terminal, and the person answers y.
 			l := cli.Line{Tools: reg, Hub: h.Hub(),
 				Stdin: strings.NewReader("y\n"), Terminal: func(io.Reader) bool { return true }}
@@ -421,8 +421,8 @@ func TestShellTakesTheAnswer(t *testing.T) {
 
 // The refusal of a responder reaches the output unchanged (Q5), exit 2.
 func TestShellPassesOnTheRefusal(t *testing.T) {
-	h := fakehub.New(t, "shell")
-	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"a chat setting from the shell",` +
+	h := hubkit.New(t, "shell")
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"a chat setting from the shell",` +
 		`"expectation":"the shell sets project settings","remedy":"add --project and --why"}}`)})
 	l := cli.Line{Tools: tools(t), Hub: h.Hub()}
 	code, out, errs := run(l, "cfg", "set", "rule.chk-001.level", "warn")
@@ -436,13 +436,13 @@ func TestShellPassesOnTheRefusal(t *testing.T) {
 // L6 (contracts.md, work/state): se status reads the default, marked as not provided, and the example.
 func TestStatusReadsWorkState(t *testing.T) {
 	reg := tools(t)
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	l := cli.Line{Tools: reg, Hub: h.Hub()}
 	code, out, errs := run(l, "status")
 	if code != 0 || out != "Q ? N ? S ? I ? W ? E ? C ?\n" || !strings.Contains(errs, "not checked: work/state is missing") {
 		t.Errorf("the default: %d %q %q", code, out, errs)
 	}
-	h = fakehub.New(t, "shell")
+	h = hubkit.New(t, "shell")
 	h.Given("work/state", "state/se-status.yaml")
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status")
 	if code != 0 || errs != "" || out != "brake-test-rig, step 6.3: Q 0 N 2 S 0 I 1 W 1 E 0 C 0\n" {
@@ -459,7 +459,7 @@ func TestStatusReadsWorkState(t *testing.T) {
 // Under I, W, E and C come their findings (CK3.4): the rule, the place, the cause and the remedy.
 func TestStatusFilter(t *testing.T) {
 	reg := tools(t)
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	h.Given("work/state", "state/se-status.yaml") // Q 0 N 2 S 0 I 1 W 1 E 0 C 0
 	h.GivenMessages("findings/checks", &msg.Finding{ID: "f-1", Rule: "chk-002", Severity: "warning",
 		Path: "docs/plan.md", Line: 14, Cause: "a link has no target", Expectation: "each link has a target",
@@ -503,7 +503,7 @@ func TestStatusFilter(t *testing.T) {
 		!strings.Contains(errs, "DEC-U5") {
 		t.Errorf("a filter that is not complete: %d %q %q", code, out, errs)
 	}
-	h = fakehub.New(t, "shell") // the default: every count is not known
+	h = hubkit.New(t, "shell") // the default: every count is not known
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "C")
 	_, q, _ := run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "Q")
 	if q != "Q??  items wait for you; more: /se:cockpit (the queue)\n"+unknownQ {
@@ -519,7 +519,7 @@ func TestStatusFilter(t *testing.T) {
 // CK3.4 T1 and T2: with the port taken, se status C lists hub.port.taken with its place, cause and remedy; with no
 // findings, it says there are none.
 func TestStatusListsTheFindings(t *testing.T) {
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0}}) // its writer can be down
 	h.GivenMessages("findings/hub", &msg.Finding{ID: "hub.port.taken", Rule: "hub.port.taken", Severity: "critical",
 		Cause: "port 4222 is taken", Expectation: "the local door has its port",
@@ -530,7 +530,7 @@ func TestStatusListsTheFindings(t *testing.T) {
 	if code != 0 || out != want || errs != "" {
 		t.Errorf("a taken port: %d %q %q; want %q", code, out, errs, want)
 	}
-	h = fakehub.New(t, "shell")
+	h = hubkit.New(t, "shell")
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0}})
 	h.GivenMessages("findings/hub")
 	if code, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "C"); code != 0 ||
@@ -541,7 +541,7 @@ func TestStatusListsTheFindings(t *testing.T) {
 
 // A count that is not whole says so beside the numbers: work/state gives the words.
 func TestStatusSaysThatItsCountIsNotWhole(t *testing.T) {
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"I": 0, "W": 3, "E": 0, "C": 0, "part": "2 rules not checked"}})
 	if _, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status"); out != "Q ? N ? S ? I 0 W 3 E 0 C 0 (2 rules not checked)\n" {
 		t.Errorf("%q", out)
@@ -553,7 +553,7 @@ const unknownQ = "     not known: SE found no saved queue of se-flow for the Git
 
 // In a foreign project SE counts no queue, whatever se-flow saved: no command helps, and the line names none.
 func TestStatusQInAForeignProject(t *testing.T) {
-	h := fakehub.New(t, "shell")
+	h := hubkit.New(t, "shell")
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"Q": "?", "foreign": "other"}})
 	if _, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "Q"); !strings.HasSuffix(out, "\n     not known: this is a foreign project: SE counts no queue there\n") {
 		t.Errorf("%q", out)
@@ -575,7 +575,7 @@ func TestStatusSaysHowOldQIs(t *testing.T) {
 		if w.queued != "" {
 			vs = map[string]any{"Q": 2, "queued": w.queued}
 		}
-		h := fakehub.New(t, "shell")
+		h := hubkit.New(t, "shell")
 		h.GivenMessages("work/state", &msg.State{Kind: "status", Values: vs})
 		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Clock: c}
 		if _, out, _ := run(l, "status"); out != w.line {

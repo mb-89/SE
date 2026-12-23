@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"maps"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
 	"se/internal/testkit/fivesteps"
+	"se/internal/testkit/hubkit"
 	"slices"
 	"strings"
 	"sync"
@@ -75,8 +75,8 @@ func findingsOf(x sio.IO) string {
 // which keeps the values (HUB1.5), so findings outlive a command (CK1.5).
 func fakeHub(t *testing.T, c *clock.Fake) sio.Hub {
 	t.Helper()
-	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	m := hubkit.Machine(t, c)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hubkit.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
 	machines.Store(h, machine{m, c})
 	return h
@@ -84,7 +84,7 @@ func fakeHub(t *testing.T, c *clock.Fake) sio.Hub {
 
 // machine is the fake machine of a test's hub, for the daemon's parts (daemon).
 type machine struct {
-	m *hub.Fake
+	m *hub.Local
 	c *clock.Fake
 }
 
@@ -100,7 +100,7 @@ func busOf(t *testing.T, x sio.IO) sio.Hub {
 		return x.Hub
 	}
 	mc := v.(machine)
-	own, err := hub.Open(mc.m, mc.c, "test", fakehub.Contracts(t), hub.Options{})
+	own, err := hub.Open(mc.m, mc.c, "test", hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

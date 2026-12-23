@@ -7,7 +7,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The contract tests of next/get for its responder, the instance work (contracts.md). Each example gives only
@@ -21,7 +21,7 @@ func nextAsk(actor, session string) *msg.Request {
 }
 
 // contract asks next/get on the fake hub as caller and checks the guarantee: one answer with a text.
-func contract(t *testing.T, h *fakehub.Hub, caller string, ask *msg.Request) string {
+func contract(t *testing.T, h *hubkit.Hub, caller string, ask *msg.Request) string {
 	t.Helper()
 	m := &Module{Port: h.Port()}
 	stop, err := m.Serve()
@@ -45,7 +45,7 @@ func contract(t *testing.T, h *fakehub.Hub, caller string, ask *msg.Request) str
 //
 // Contract: CT.work.next/get.1
 func TestContractNextInStory3(t *testing.T) {
-	h := fakehub.New(t, "work")
+	h := hubkit.New(t, "work")
 	h.Given("steps/resolved", "step/brake-test-rig-iteration-2-step-3.2.yaml")
 	text := contract(t, h, "agent", nextAsk("person", "s-41"))
 	if !strings.HasPrefix(text, "broken: the step states are not derived yet") || strings.Contains(text, "next:") {
@@ -57,7 +57,7 @@ func TestContractNextInStory3(t *testing.T) {
 //
 // Contract: CT.work.next/get.2
 func TestContractSeNext(t *testing.T) {
-	h := fakehub.New(t, "work")
+	h := hubkit.New(t, "work")
 	h.Given("steps/resolved", "step/brake-test-rig-iteration-2-step-3.2.yaml")
 	contract(t, h, "shell", nextAsk("person", ""))
 }
@@ -66,7 +66,7 @@ func TestContractSeNext(t *testing.T) {
 //
 // Contract: CT.work.next/get.3
 func TestContractNextWithCR4(t *testing.T) {
-	h := fakehub.New(t, "work")
+	h := hubkit.New(t, "work")
 	h.Given("steps/resolved", "step/cr-4-at-chapter-3.yaml")
 	h.Given("trace/current", "trace/cr-4-suspects.yaml")
 	contract(t, h, "agent", nextAsk("person", "s-41"))

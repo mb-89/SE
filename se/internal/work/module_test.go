@@ -14,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
+	"se/internal/testkit/hubkit"
 	"se/internal/vc"
 	"se/internal/work/state"
 )
@@ -41,7 +42,7 @@ func newBus(t *testing.T, r *rig) *bus {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := hub.Open(hub.NewFake(c), c, "test", contracts, hub.Options{Wait: time.Second})
+	b, err := hub.Open(hubkit.Machine(t, c), c, "test", contracts, hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

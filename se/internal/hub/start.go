@@ -1,7 +1,7 @@
 // Package hub is the machine's hub door (HUB1): an embedded NATS server in a detached `se hub` daemon, with one
 // account per workspace. Start starts the hub or joins the one that runs; Join lets a program that se started join
-// with the workspace token it inherits. The start logic runs against a Machine: the real machine (real.go,
-// daemon.go) in the door suite, the fake (fake.go) in memory.
+// with the workspace token it inherits. The start logic runs against a Machine: the real one (real.go, daemon.go), and
+// in the tests one in this process with the same daemon (local.go).
 package hub
 
 import (

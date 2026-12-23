@@ -152,10 +152,10 @@ func TestClaimsAgainAfterANewHub(t *testing.T) {
 
 func TestClaimsFake(t *testing.T) {
 	claimsSuite(t, func(t *testing.T) claimsMachine {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)))
+		f := newLocal(t, clock.NewFake(time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)))
 		return claimsMachine{
 			dial: func(t *testing.T, ws string) Conn {
-				c, _, err := Start(f, f.clock, ws)
+				c, _, err := Start(f, f.Clock, ws)
 				if err != nil {
 					t.Fatal(err)
 				}

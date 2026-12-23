@@ -2,7 +2,7 @@ package checks
 
 import (
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
@@ -26,11 +26,11 @@ import (
 func kvHub(t *testing.T) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	m := hubkit.Machine(t, c)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hubkit.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
 	machines.Store(h, func() sio.Hub { // a bus of the daemon's own, which stays open for the test
-		b, err := hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{})
+		b, err := hub.Open(m, c, "test", hubkit.Contracts(t), hub.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}

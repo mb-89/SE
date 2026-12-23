@@ -1,9 +1,10 @@
-// Package fakehub is the fake hub of the contract tests (ch6/i2/contracts.md, "The rules"). An element's own suite
-// runs the element as one instance of the wiring on it. The fake hub runs the real bus of package hub on HUB1.1's
-// machine in memory, with the real wiring. It gives the element its given values, answers each call the element
-// makes from a script, in order, and fails the test on any other call. It answers log/append for every caller;
-// a scripted log/append must happen. A value that no one gives reads as its default, marked not provided.
-package fakehub
+// Package hubkit is the hub of the contract tests (ch6/i2/contracts.md, "The rules"). An element's own suite runs the
+// element as one instance of the wiring on it. Each kit has a hub of its own: the real daemon with its real NATS server,
+// in this process and with no port (hub.Local). The other elements are scripted: the kit gives the element its given
+// values, answers each call the element makes from a script, in order, and fails the test on any other call. It answers
+// log/append for every caller; a scripted log/append must happen. A value that no one gives reads as its default, marked
+// not provided.
+package hubkit
 
 import (
 	"encoding/json"
@@ -25,7 +26,22 @@ import (
 	"se/internal/msg/kit"
 )
 
-// logAppend is the call the fake hub answers for every caller (contracts.md, "The rules").
+// T is what the kit needs of a test. A hub ends with its test.
+type T interface {
+	kit.T
+	Cleanup(func())
+	TempDir() string
+}
+
+// Machine gives a machine in this process with no hub, on clock c: a start on it runs the real daemon (HUB1.8).
+func Machine(t T, c sio.Clock) *hub.Local {
+	t.Helper()
+	m := hub.NewLocal(c, t.TempDir())
+	t.Cleanup(m.Close)
+	return m
+}
+
+// logAppend is the call the kit answers for every caller (contracts.md, "The rules").
 const logAppend = "log/append"
 
 // Call is one scripted call: the name, the ask it must match (nil: any ask), and the reply (#Reply). It has the
@@ -36,9 +52,10 @@ type Call struct {
 	Reply json.RawMessage `json:"reply"`
 }
 
-// Hub is a fake hub for the instance under test.
+// Hub is the hub of the instance under test.
 type Hub struct {
-	t        kit.T
+	t        T
+	machine  *hub.Local // nil: the hub is off
 	instance string
 	clock    *clock.Fake
 	bus      *hub.Bus
@@ -52,14 +69,14 @@ type Hub struct {
 	made   []Call
 }
 
-// New gives a fake hub for instance, a module of the wiring. Its clock stands at a fixed time.
-func New(t kit.T, instance string) *Hub {
+// New gives a hub for instance, a module of the wiring. Its clock stands at a fixed time.
+func New(t T, instance string) *Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
 	o := hub.Options{
 		Fixtures: func(p string) ([]msg.Message, error) {
 			if !slices.Contains(kit.Fixtures(), p) {
-				t.Errorf("fakehub: the default fixture %s is not recorded in the kit; the package that owns the "+
+				t.Errorf("hubkit: the default fixture %s is not recorded in the kit; the package that owns the "+
 					"value records it (contracts.md, test data)", p)
 				return nil, nil
 			}
@@ -71,29 +88,32 @@ func New(t kit.T, instance string) *Hub {
 	// suites, and no suite is copied.
 	off := hub.Off(map[string]string{hub.OffEnv: os.Getenv(hub.OffEnv)})
 	contracts := Contracts(t)
+	var m *hub.Local
 	var b *hub.Bus
 	var err error
 	if off {
 		b, err = hub.OpenStatic(hub.NewStatic(clock.Real{}), c, "test", contracts, o)
 	} else {
-		b, err = hub.Open(hub.NewFake(c), c, "test", contracts, o)
+		m = Machine(t, c)
+		b, err = hub.Open(m, c, "test", contracts, o)
 	}
 	if err != nil {
-		t.Fatalf("fakehub: %v", err)
+		t.Fatalf("hubkit: %v", err)
 	}
-	h := &Hub{t: t, instance: instance, clock: c, bus: b, off: off, checker: contracts.Checker}
+	t.Cleanup(b.Close)
+	h := &Hub{t: t, machine: m, instance: instance, clock: c, bus: b, off: off, checker: contracts.Checker}
 	if h.port, err = b.Port(instance); err != nil {
-		t.Fatalf("fakehub: %v", err)
+		t.Fatalf("hubkit: %v", err)
 	}
 	w := b.Wiring()
 	for _, name := range h.calls(w) {
 		lead, _ := w.Lead(name)
 		p, err := b.Port(lead.Instance)
 		if err != nil {
-			t.Fatalf("fakehub: %v", err)
+			t.Fatalf("hubkit: %v", err)
 		}
 		if _, err := p.Answer(name, func(ask msg.Message) ([]msg.Message, error) { return h.answer(name, ask) }); err != nil {
-			t.Fatalf("fakehub: the scripted responder of %s: %v", name, err)
+			t.Fatalf("hubkit: the scripted responder of %s: %v", name, err)
 		}
 	}
 	return h
@@ -125,19 +145,21 @@ func (h *Hub) names() map[string]msg.Name {
 func (h *Hub) Port() sio.HubPort { return h.port }
 
 // Forwarded gives the port of the instance under test as a part in the module host has it (MOD1.9.2): through the
-// subjects of the module host, in memory, to this hub.
+// subjects of the module host to this hub.
 func (h *Hub) Forwarded() sio.HubPort {
 	h.t.Helper()
-	hb, stop, err := hub.Forwarded("/work/test", hub.Kept(h.bus))
+	m := h.machine
+	if m == nil { // the bus is off, and the subjects of the module host still need a hub
+		m = Machine(h.t, h.clock)
+	}
+	hb, stop, err := m.Forwarded("/work/test", hub.Kept(h.bus))
 	if err != nil {
-		h.t.Fatalf("fakehub: %v", err)
+		h.t.Fatalf("hubkit: %v", err)
 	}
-	if c, ok := h.t.(interface{ Cleanup(func()) }); ok {
-		c.Cleanup(stop)
-	}
+	h.t.Cleanup(stop)
 	p, err := hb.Port(h.instance)
 	if err != nil {
-		h.t.Fatalf("fakehub: %v", err)
+		h.t.Fatalf("hubkit: %v", err)
 	}
 	return p
 }
@@ -159,7 +181,7 @@ func (h *Hub) GivenMessages(name string, ms ...msg.Message) {
 	h.t.Helper()
 	lead, ok := h.bus.Wiring().Lead(name)
 	if !ok {
-		h.t.Fatalf("fakehub: %s has no writer in the wiring", name)
+		h.t.Fatalf("hubkit: %s has no writer in the wiring", name)
 		return
 	}
 	p, err := h.bus.Port(lead.Instance)
@@ -167,7 +189,7 @@ func (h *Hub) GivenMessages(name string, ms ...msg.Message) {
 		err = p.Write(name, ms...)
 	}
 	if err != nil {
-		h.t.Fatalf("fakehub: the given value of %s: %v", name, err)
+		h.t.Fatalf("hubkit: the given value of %s: %v", name, err)
 	}
 }
 
@@ -184,7 +206,7 @@ func (h *Hub) ScriptJSON(calls []byte) {
 	h.t.Helper()
 	var cs []Call
 	if err := json.Unmarshal(calls, &cs); err != nil {
-		h.t.Fatalf("fakehub: the scripted calls: %v", err)
+		h.t.Fatalf("hubkit: the scripted calls: %v", err)
 		return
 	}
 	h.Script(cs...)
@@ -219,12 +241,12 @@ func (h *Hub) Read(name string) sio.Value {
 	h.t.Helper()
 	p := h.other(name)
 	if p == nil {
-		h.t.Fatalf("fakehub: no reader of %s in the wiring", name)
+		h.t.Fatalf("hubkit: no reader of %s in the wiring", name)
 		return sio.Value{}
 	}
 	v, err := p.Read(name)
 	if err != nil {
-		h.t.Errorf("fakehub: read %s: %v", name, err)
+		h.t.Errorf("hubkit: read %s: %v", name, err)
 	}
 	return v
 }
@@ -260,7 +282,7 @@ func (h *Hub) Done() {
 	defer h.mu.Unlock()
 	for i, c := range h.script {
 		if !h.used[i] {
-			h.t.Errorf("fakehub: the scripted call %d, %s, did not happen", i+1, c.Name)
+			h.t.Errorf("hubkit: the scripted call %d, %s, did not happen", i+1, c.Name)
 		}
 	}
 }
@@ -281,13 +303,13 @@ func (h *Hub) answer(name string, ask msg.Message) ([]msg.Message, error) {
 		return []msg.Message{&msg.Answer{}}, nil
 	}
 	if i < 0 {
-		h.t.Errorf("fakehub: %s called %s, which is not in the script at this place (next: %s)", h.instance, name,
+		h.t.Errorf("hubkit: %s called %s, which is not in the script at this place (next: %s)", h.instance, name,
 			h.expected())
 		return nil, msg.Refuse(errid.TestkitScript, "the call "+name+" is not in the script of this test",
 			"the calls of the example, in order", "script the call, or fix the element")
 	}
 	if diff := differs(c.Ask, sent); diff != "" {
-		h.t.Errorf("fakehub: %s called %s with an ask that differs from the script: %s", h.instance, name, diff)
+		h.t.Errorf("hubkit: %s called %s with an ask that differs from the script: %s", h.instance, name, diff)
 	}
 	return reply(name, c.Reply)
 }
@@ -420,7 +442,7 @@ func (o only) Port(instance string) (sio.HubPort, error) {
 
 func (o only) Close() {}
 
-// Routing says how the fake hub routes: "hub" on HUB1.1's machine in memory, "static" with the hub off (HUB1.3).
+// Routing says how the kit routes: "hub" on the real daemon in this process, "static" with the hub off (HUB1.3).
 func (h *Hub) Routing() string {
 	if h.off {
 		return "static"
@@ -444,7 +466,7 @@ func Contracts(t kit.T) hub.Contracts {
 	t.Helper()
 	c, err := hub.Embedded()
 	if err != nil {
-		t.Fatalf("fakehub: %v", err)
+		t.Fatalf("hubkit: %v", err)
 	}
 	return c
 }
@@ -461,7 +483,7 @@ func ContractsJSON(t kit.T) []byte {
 			return b
 		}
 	}
-	t.Fatalf("fakehub: %v", err)
+	t.Fatalf("hubkit: %v", err)
 	return nil
 }
 
@@ -479,6 +501,6 @@ func ModuleRoot(t kit.T) string {
 		}
 		dir = up
 	}
-	t.Fatalf("fakehub: no go.mod above the working folder")
+	t.Fatalf("hubkit: no go.mod above the working folder")
 	return ""
 }

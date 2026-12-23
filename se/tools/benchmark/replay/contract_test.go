@@ -7,7 +7,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The contract tests of the instance benchmark for BM1.1 (verification.md: log/append 2, log/read 2). The replay
@@ -15,21 +15,21 @@ import (
 
 // scripted gives a fake hub of the instance benchmark whose log/read answers the lines of example "the overrides
 // since the last retro".
-func scripted(t *testing.T) *fakehub.Hub {
+func scripted(t *testing.T) *hubkit.Hub {
 	t.Helper()
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	line := kit.Load(t, "log/the-overrides-since-the-last-retro.yaml")[0]
 	read, _ := json.Marshal(map[string]any{"answer": []msg.Message{line}})
 	appended, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "answer/a-log-line-appended.yaml")[0]})
 	h.Script(
-		fakehub.Call{Name: "log/read", Ask: json.RawMessage(`{"kind": "log/read", "args": {"session": "s-41"}}`), Reply: read},
-		fakehub.Call{Name: "log/append", Ask: json.RawMessage(`{"session": "replay-s-41", "kind": "operation"}`), Reply: appended},
+		hubkit.Call{Name: "log/read", Ask: json.RawMessage(`{"kind": "log/read", "args": {"session": "s-41"}}`), Reply: read},
+		hubkit.Call{Name: "log/append", Ask: json.RawMessage(`{"session": "replay-s-41", "kind": "operation"}`), Reply: appended},
 	)
 	return h
 }
 
 // run replays the recording with the fake hub's port as the replay's own.
-func run(t *testing.T, h *fakehub.Hub) *Report {
+func run(t *testing.T, h *hubkit.Hub) *Report {
 	t.Helper()
 	o, _ := options(guard("guard.test"))
 	o.Port = h.Port()
@@ -37,7 +37,7 @@ func run(t *testing.T, h *fakehub.Hub) *Report {
 }
 
 // asks gives the asks the instance made on name, decoded.
-func asks(t *testing.T, h *fakehub.Hub, name string) []msg.Message {
+func asks(t *testing.T, h *hubkit.Hub, name string) []msg.Message {
 	t.Helper()
 	var out []msg.Message
 	for _, c := range h.Made() {

@@ -1,7 +1,7 @@
 package app
 
 import (
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +13,7 @@ import (
 // branch on the machine's hub and leaves the checkout as it was.
 func TestReleaseRunMerges(t *testing.T) {
 	x, tree := world(t, true)
-	b, err := hub.Open(hub.NewFake(x.Clock), x.Clock, "test", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	b, err := hub.Open(hubkit.Machine(t, x.Clock), x.Clock, "test", hubkit.Contracts(t), hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

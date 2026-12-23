@@ -8,13 +8,13 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 const instance = "work"
 
 // write writes work/state on a fake hub and gives what a reader reads.
-func write(t *testing.T, h *fakehub.Hub, w Writer) *msg.State {
+func write(t *testing.T, h *hubkit.Hub, w Writer) *msg.State {
 	t.Helper()
 	w.Port = h.Port()
 	c, err := ReadCounts(w.Port)
@@ -56,7 +56,7 @@ func values(t *testing.T, s *msg.State) map[string]any {
 //
 // Contract: CT.work.work/state.1
 func TestContractWritesSeStatus(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Given("steps/resolved", "step/brake-test-rig-iteration-2-step-3.2.yaml")
 	h.Given("findings/checks", "finding/i2-w1.yaml")
 	for _, none := range []string{"findings/hub", "findings/process", "findings/settings"} {
@@ -86,11 +86,11 @@ func TestContractWritesSeStatus(t *testing.T) {
 //
 // Contract: CT.work.work/state.2
 func TestContractWritesTheDefault(t *testing.T) {
-	def := fakehub.New(t, instance).Read(Name)
+	def := hubkit.New(t, instance).Read(Name)
 	if def.Provided || len(def.Messages) != 1 {
 		t.Fatalf("the default: %+v", def)
 	}
-	s := write(t, fakehub.New(t, instance), Writer{})
+	s := write(t, hubkit.New(t, instance), Writer{})
 	want := def.Messages[0].(*msg.State)
 	if !reflect.DeepEqual(values(t, s), values(t, want)) || s.Kind != want.Kind {
 		t.Errorf("wrote %+v, the default is %+v", s, want)
@@ -101,7 +101,7 @@ func TestContractWritesTheDefault(t *testing.T) {
 //
 // Contract: CT.work.work/packages.4
 func TestContractQueueReadsTheDefault(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	v, err := h.Port().Read("work/packages")
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)
@@ -144,7 +144,7 @@ func TestContractQueueRefusesNewer(t *testing.T) {
 func TestTheNextStepBetweenTwoSteps(t *testing.T) {
 	for next, want := range map[string]any{"3.2": "3.2", "": nil} {
 		states := States{Next: next, Green: []string{"3.1"}, Of: map[string]string{"3.1": Green}}
-		s := write(t, fakehub.New(t, instance), Writer{States: func() (States, error) { return states, nil }})
+		s := write(t, hubkit.New(t, instance), Writer{States: func() (States, error) { return states, nil }})
 		if got := values(t, s)["step"]; got != want {
 			t.Errorf("next %q: step %v, want %v", next, got, want)
 		}

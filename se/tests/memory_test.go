@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/itemindex"
 	"slices"
@@ -71,12 +71,12 @@ func newMemory(t *testing.T) *memory {
 	m.git.Clock = m.clock
 	m.setOS(osdoor.NewFake("linux"))
 	m.releases = releases.NewFake(nil, nil)
-	machine := hub.NewFake(m.clock)
+	machine := hubkit.Machine(t, m.clock)
 	m.hub = hub.NewLazy(func() (*hub.Bus, error) {
-		return hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
+		return hub.Open(machine, m.clock, "test", hubkit.Contracts(t), hub.Options{})
 	})
 	t.Cleanup(m.hub.Close)
-	daemon, err := hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
+	daemon, err := hub.Open(machine, m.clock, "test", hubkit.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

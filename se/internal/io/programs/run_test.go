@@ -8,7 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // valeOut is what the taught vale writes for the example: one alert, exit 1 as the real vale gives with alerts.
@@ -27,13 +27,13 @@ func (c *counting) Run(name string, args []string, stdin string) (sio.Result, er
 
 // served gives the Programs element on a fake hub as the instance programs, with a fake door that knows the
 // example's vale run.
-func served(t *testing.T) (*fakehub.Hub, *counting) {
+func served(t *testing.T) (*hubkit.Hub, *counting) {
 	t.Helper()
 	f := NewFake()
 	f.List = RunList()
 	f.Teach("vale docs/plan.md", sio.Result{Exit: 1, Stdout: valeOut})
 	door := &counting{Fake: f}
-	h := fakehub.New(t, "programs")
+	h := hubkit.New(t, "programs")
 	stop, err := NewRunner(door).Serve(h.Port())
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
@@ -88,7 +88,7 @@ func TestContractRefusesNewer(t *testing.T) {
 }
 
 // logs gives the log/append asks the element sent.
-func logs(t *testing.T, h *fakehub.Hub) []json.RawMessage {
+func logs(t *testing.T, h *hubkit.Hub) []json.RawMessage {
 	var out []json.RawMessage
 	for _, c := range h.Made() {
 		if c.Name == "log/append" {
@@ -125,7 +125,7 @@ func TestContractLogSendsWithinAssume(t *testing.T) {
 func TestContractLogTakesTheAnswer(t *testing.T) {
 	h, _ := served(t)
 	reply, _ := json.Marshal(map[string]any{"answer": kit.Load(t, "answer/a-log-line-appended.yaml")[0]})
-	h.Script(fakehub.Call{Name: "log/append", Reply: reply})
+	h.Script(hubkit.Call{Name: "log/append", Reply: reply})
 	if a, err := h.Ask(Name, example(t)); err != nil || len(a) != 1 {
 		t.Fatalf("Ask: %v %v", a, err)
 	}
@@ -213,7 +213,7 @@ func TestRunLogLost(t *testing.T) {
 	h, _ := served(t)
 	reply, _ := json.Marshal(map[string]any{"refused": map[string]string{"cause": "the state folder is full",
 		"expectation": "a writable state folder", "remedy": "free space"}})
-	h.Script(fakehub.Call{Name: "log/append", Reply: reply})
+	h.Script(hubkit.Call{Name: "log/append", Reply: reply})
 	a, err := h.Ask(Name, example(t))
 	if err != nil || len(a) != 1 {
 		t.Fatalf("Ask: %v %v", a, err)

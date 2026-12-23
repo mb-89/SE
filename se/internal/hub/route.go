@@ -267,7 +267,7 @@ func (b *Bus) Wiring() *msg.Wiring { return b.wiring }
 func (b *Bus) Workspace() string { return b.workspace }
 
 // Raw sends data as it is to the responder of name and gives the raw reply (#Reply). It is the entry point of the
-// contract test "refuses a newer major version" (fakehub.AskRaw): no port encodes or checks the ask.
+// contract test "refuses a newer major version" (hubkit.AskRaw): no port encodes or checks the ask.
 func (b *Bus) Raw(name string, data []byte) ([]byte, error) {
 	n, ok := b.names[name]
 	if !ok || n.Kind != msg.KindRequest {

@@ -9,7 +9,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // at is the time the element's fake clock starts at.
@@ -17,9 +17,9 @@ var at = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 
 // served gives the Log element on a fake hub as the instance log, with a fake store and its own fake clock (the
 // fake hub's clock moves with each call).
-func served(t *testing.T) (*fakehub.Hub, *store, *clock.Fake) {
+func served(t *testing.T) (*hubkit.Hub, *store, *clock.Fake) {
 	t.Helper()
-	h := fakehub.New(t, "log")
+	h := hubkit.New(t, "log")
 	store := newStore(t)
 	c := clock.NewFake(at)
 	stop, err := New(store, c).Serve(h.Port())

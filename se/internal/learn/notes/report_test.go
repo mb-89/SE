@@ -7,7 +7,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/private"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The notes of a worker in the report tests: the ids and sessions only, as notes/open holds them.
@@ -100,7 +100,7 @@ func TestNoReportForEmptySession(t *testing.T) {
 	if fs := Check(d, workerNotes()); len(fs) == 0 {
 		t.Errorf("a draft with empty entries passes the check; want findings")
 	}
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	rp := Reporter{Port: h.Port(), List: private.Public()}
 	fs, err := rp.File(Report{Package: "WP-12"}, nil, 12)
 	if err != nil || len(fs) != 0 {
@@ -112,45 +112,45 @@ func TestNoReportForEmptySession(t *testing.T) {
 }
 
 // putCall is the scripted items/put of the field report of WP-12, with the reply of the Items element.
-func putCall(t *testing.T) fakehub.Call {
+func putCall(t *testing.T) hubkit.Call {
 	t.Helper()
 	ask, _ := json.Marshal(map[string]any{"args": map[string]any{"path": "docs/findings/field-report-WP-12.md",
 		"template": "finding", "fields": map[string]any{"package": "WP-12"}}})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "item", "v": 1,
 		"path": "docs/findings/field-report-WP-12.md", "template": "finding", "hash": "b1", "fields": map[string]any{},
 		"body": ""}})
-	return fakehub.Call{Name: "items/put", Ask: ask, Reply: reply}
+	return hubkit.Call{Name: "items/put", Ask: ask, Reply: reply}
 }
 
 // issueRead is the scripted read of issue 12 with body.
-func issueRead(t *testing.T, body string) fakehub.Call {
+func issueRead(t *testing.T, body string) hubkit.Call {
 	t.Helper()
 	ask, _ := json.Marshal(map[string]any{"args": map[string]any{"op": "read", "number": 12}})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "item", "v": 1, "path": "issues/12",
 		"template": "issue", "hash": "a1", "fields": map[string]any{}, "body": body}})
-	return fakehub.Call{Name: "host/issues", Ask: ask, Reply: reply}
+	return hubkit.Call{Name: "host/issues", Ask: ask, Reply: reply}
 }
 
 // issueWrite is the scripted write of issue 12 on the hash a1.
-func issueWrite(t *testing.T) fakehub.Call {
+func issueWrite(t *testing.T) hubkit.Call {
 	t.Helper()
 	ask, _ := json.Marshal(map[string]any{"args": map[string]any{"op": "write", "number": 12, "hash": "a1"}})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "item", "v": 1, "path": "issues/12",
 		"template": "issue", "hash": "a2", "fields": map[string]any{}, "body": ""}})
-	return fakehub.Call{Name: "host/issues", Ask: ask, Reply: reply}
+	return hubkit.Call{Name: "host/issues", Ask: ask, Reply: reply}
 }
 
 // deleteCalls are the scripted deletes of a note from both stores.
-func deleteCalls(t *testing.T, id string) []fakehub.Call {
+func deleteCalls(t *testing.T, id string) []hubkit.Call {
 	t.Helper()
 	ask, _ := json.Marshal(map[string]any{"op": "delete", "id": id, "session": "w-12"})
 	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": id,
 		"session": "w-12"}})
-	return []fakehub.Call{{Name: "notes/artifact", Ask: ask, Reply: reply}, {Name: "notes/local", Ask: ask, Reply: reply}}
+	return []hubkit.Call{{Name: "notes/artifact", Ask: ask, Reply: reply}, {Name: "notes/local", Ask: ask, Reply: reply}}
 }
 
 // sent gives the asks of the calls of name that h saw.
-func sent(h *fakehub.Hub, name string) []*msg.Request {
+func sent(h *hubkit.Hub, name string) []*msg.Request {
 	var out []*msg.Request
 	for _, c := range h.Made() {
 		if c.Name != name {
@@ -173,7 +173,7 @@ func TestPrivateTermNeverLeaves(t *testing.T) {
 	notes := workerNotes()[:1]
 	r := fullReport(notes)
 	r.Entries[0].Fields["wrong"] = "the rig of Quokka Labs needs a second sensor"
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Script(putCall(t), issueRead(t, "the package"), issueWrite(t))
 	h.Script(deleteCalls(t, "n-3")...)
 	rp := Reporter{Port: h.Port(), List: list}
@@ -198,7 +198,7 @@ func TestPrivateTermNeverLeaves(t *testing.T) {
 func TestIssueGetsReportOnce(t *testing.T) {
 	notes := workerNotes()[:1]
 	r := fullReport(notes)
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Script(putCall(t), issueRead(t, "the package"), issueWrite(t))
 	h.Script(deleteCalls(t, "n-3")...)
 	rp := Reporter{Port: h.Port(), List: private.Public()}
@@ -214,7 +214,7 @@ func TestIssueGetsReportOnce(t *testing.T) {
 	if !strings.HasPrefix(written, "the package") || strings.Count(written, ReportHeading) != 1 {
 		t.Fatalf("the issue body %q; want the package body and one report section", written)
 	}
-	h2 := fakehub.New(t, instance)
+	h2 := hubkit.New(t, instance)
 	h2.Script(putCall(t), issueRead(t, written))
 	h2.Script(deleteCalls(t, "n-3")...)
 	rp.Port = h2.Port()
@@ -232,7 +232,7 @@ func TestIssueGetsReportOnce(t *testing.T) {
 // L-T6: no forge: the file alone. Issue number 0 means no forge.
 func TestNoForgeFileAlone(t *testing.T) {
 	notes := workerNotes()[:1]
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Script(putCall(t))
 	h.Script(deleteCalls(t, "n-3")...)
 	rp := Reporter{Port: h.Port(), List: private.Public()}
@@ -248,7 +248,7 @@ func TestNoForgeFileAlone(t *testing.T) {
 // L-T7: reported notes are deleted from both stores and from notes/open; a failing report deletes nothing.
 func TestReportedNotesDeleted(t *testing.T) {
 	notes := workerNotes()[:2]
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	l := NewWith(h.Port(), Local{Port: h.Port()}, []msg.Message{notes[0], notes[1], &msg.Note{ID: "n-7",
 		Session: "s-41"}})
 	stop, err := l.Serve()
@@ -280,7 +280,7 @@ func TestReportedNotesDeleted(t *testing.T) {
 // A session with no artifact tools: the refusal of notes/artifact does not stop the local delete.
 func TestNoArtifactsStillDeletesLocal(t *testing.T) {
 	notes := workerNotes()[:1]
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Script(putCall(t))
 	cs := deleteCalls(t, "n-3")
 	cs[0].Reply, _ = json.Marshal(map[string]any{"refused": map[string]any{"id": refusedID(noArtifacts), "cause": noArtifacts,

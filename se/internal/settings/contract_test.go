@@ -12,8 +12,8 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
 	"se/internal/testkit/golden"
+	"se/internal/testkit/hubkit"
 )
 
 // The contract tests of the instance settings for ST1.1 (verification.md: install/record C1-C2, registry/manifests C4-C5,
@@ -27,7 +27,7 @@ const (
 
 // harness is the owner of the settings on a fake hub, with the settings files of one project in memory.
 type harness struct {
-	h    *fakehub.Hub
+	h    *hubkit.Hub
 	tree *files.Fake
 	s    *Service
 }
@@ -35,7 +35,7 @@ type harness struct {
 // owner gives the owner of a project whose files are given by their path; none: a folder that is no SE project.
 func owner(t *testing.T, given map[string]string) *harness {
 	t.Helper()
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	x := &harness{h: h, tree: files.NewFake(files.Rules{Owners: files.Owners{ProjectFile: instance, chats: instance}})}
 	for p, text := range given {
 		x.put(t, p, text)
@@ -87,7 +87,7 @@ func builtinDefaults(t *testing.T) []*msg.Settings {
 
 // C1, install/record: no writer answers; the reader gets the default, not provided, and does not fail.
 func TestContractInstallReadsTheDefault(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	v, err := h.Port().Read("install/record")
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)
@@ -99,7 +99,7 @@ func TestContractInstallReadsTheDefault(t *testing.T) {
 
 // C2, install/record: the reader takes example "an update is out" (MSG1 Expects).
 func TestContractInstallReadsTheExample(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	h.Given("install/record", "item/an-update-is-out.yaml")
 	v, err := h.Port().Read("install/record")
 	if err != nil || !v.Provided {
@@ -117,7 +117,7 @@ func TestContractInstallReadsTheExample(t *testing.T) {
 
 // C4, registry/manifests: the reader gets the default (the built-in manifests), not provided, and does not fail.
 func TestContractManifestsReadsTheDefault(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	v, err := h.Port().Read("registry/manifests")
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)

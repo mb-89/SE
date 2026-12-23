@@ -155,8 +155,8 @@ func recordSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 
 func TestRecordsFake(t *testing.T) {
 	recordSuite(t, func(t *testing.T) machine {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-		return machine{m: f, c: f.clock, kill: f.Kill}
+		f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.Clock, kill: f.Kill}
 	})
 }
 

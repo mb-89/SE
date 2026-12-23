@@ -11,14 +11,14 @@ import (
 	"se/internal/msg/kit"
 	"se/internal/resolve"
 	"se/internal/templates"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // server is the Items element under test: the instance items on the fake hub, on a files fake whose owner table
 // is the owner rule of items/put.
 type server struct {
 	t    *testing.T
-	hub  *fakehub.Hub
+	hub  *hubkit.Hub
 	tree *files.Fake
 	x    *Index
 	s    *Server
@@ -40,7 +40,7 @@ func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, set 
 		es = append(es, parse(p, []byte(text)))
 	}
 	x := fromEntries(es)
-	h := fakehub.New(t, "items")
+	h := hubkit.New(t, "items")
 	s := NewServer(x, tree)
 	if set != nil {
 		rep := NewReporter(h.Port())
@@ -61,7 +61,7 @@ func contract(t *testing.T, name, part, example string) *msg.Request {
 	var c struct {
 		Requests map[string]map[string]json.RawMessage `json:"requests"`
 	}
-	if err := json.Unmarshal(fakehub.ContractsJSON(t), &c); err != nil {
+	if err := json.Unmarshal(hubkit.ContractsJSON(t), &c); err != nil {
 		t.Fatal(err)
 	}
 	var cases map[string]struct {

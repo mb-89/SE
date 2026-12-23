@@ -11,7 +11,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // F64.b: every actor of an action is in the table, and only the person is at the top.
@@ -79,7 +79,7 @@ func TestActsAreTheReservedRequests(t *testing.T) {
 	var doc struct {
 		Requests map[string]struct{ Reserved bool }
 	}
-	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
+	if err := json.Unmarshal(hubkit.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{CloseIssue}
@@ -102,7 +102,7 @@ func TestActsAreTheReservedRequests(t *testing.T) {
 // An agent that closes an issue by hand is refused, until the person switches the rule off. The same line of the person passes, as
 // a call that only reads an issue does.
 func TestAgentClosesNoIssue(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := hubkit.New(t, Instance)
 	e, err := New(h.Port(), session)
 	if err != nil {
 		t.Fatal(err)

@@ -77,7 +77,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 	s, err := server.NewServer(&server.Options{
-		Host: "127.0.0.1", Port: server.RANDOM_PORT, NoLog: true, NoSigs: true,
+		Host: "127.0.0.1", Port: server.RANDOM_PORT, DontListen: d.inside != nil, NoLog: true, NoSigs: true,
 		MaxPayload: 8 << 20, CustomClientAuthentication: a,
 		JetStream: true, StoreDir: store, JetStreamMaxStore: noLimit, JetStreamMaxMemory: noLimit,
 	})
@@ -85,7 +85,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	a.srv = s
-	go s.Start()
+	url := s.ClientURL
+	if d.inside == nil {
+		go s.Start()
+	} else { // with no port to serve, the start comes back when the server is ready
+		s.Start()
+		d.inside.up.Store(&localUp{srv: s, acc: a})
+		url = func() string { return d.inside.url }
+	}
 	defer func() { s.Shutdown(); s.WaitForShutdown() }()
 	if !ready(s, c) {
 		return errors.New("the hub did not get ready in " + startWait.String())
@@ -100,14 +107,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer stopClaims()
-	into := func(account string) (Conn, error) { // the hub's own connection: it counts as no client (S14)
-		c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
-			nats.InProcessServer(s))
-		if err != nil {
-			return nil, err
-		}
-		return natsConn{nc: c}, nil
-	}
+	into := func(account string) (Conn, error) { return into(s, a, account) }
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
 	var stand Left // what the daemon has open at a handover
 	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
@@ -141,7 +141,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	var fwd atomic.Pointer[forward] // the parts of the module host
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
-		URL: s.ClientURL(), Locks: dir, Read: d.read,
+		URL: url(), Locks: dir, Read: d.read,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
 		Gone: func(name string) {
 			if f := fwd.Load(); f != nil && name == module.HostName {
@@ -161,6 +161,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	ph.endHost = func() { sup.End(module.HostName) }
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
+	if d.inside != nil {
+		d.inside.supervises(sup)
+	}
 	sup.Start()
 	ph.register = func(data []byte) []byte {
 		return a.register(data, func(changed bool) error {
@@ -216,7 +219,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if err := nc.Flush(); err != nil {
 		return err
 	}
-	me := Standing{URL: s.ClientURL(), Pid: d.Process.Pid(), Admin: a.admin}
+	me := Standing{URL: url(), Pid: d.Process.Pid(), Admin: a.admin}
 	defer func() { // remove the standing file only while it is still this hub's
 		if st, err := m.Standing(); err == nil && st == me {
 			_ = files.Remove(standingFile, owner)
@@ -228,13 +231,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
 	var hosted func(top string, h sio.Hub) func()
 	if len(d.ModuleHost) > 0 {
-		hc, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+ModuleAccount(module.HostName, hostVersion),
-			a.admin), nats.Name(hubUser), nats.InProcessServer(s))
+		hc, err := into(ModuleAccount(module.HostName, hostVersion))
 		if err != nil {
 			return err
 		}
 		defer hc.Close()
-		f, err := newForward(natsConn{nc: hc}, host)
+		f, err := newForward(hc, host)
 		if err != nil {
 			return err
 		}
@@ -311,6 +313,16 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			}
 		}
 	}
+}
+
+// into gives the hub's own connection into account: it counts as no client (S14).
+func into(s *server.Server, a *auth, account string) (Conn, error) {
+	c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
+		nats.InProcessServer(s))
+	if err != nil {
+		return nil, err
+	}
+	return natsConn{nc: c}, nil
 }
 
 // filled gives the workspaces that have values here, also those that came over and that nobody used since.

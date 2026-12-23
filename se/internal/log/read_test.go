@@ -8,7 +8,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 const readAsk = "request/the-overrides-since-the-last-retro.yaml"
@@ -20,7 +20,7 @@ const file = "2026-12-14T09:12:03.120Z\ts-41\tguard\toperation\tpush dev refused
 	"2026-12-14T09:15:00.500Z\ts-41\tperson\toverride\tguard=push.main why=\"release\"\n"
 
 // readOn gives the Log element on a fake hub with the fake store holding the file of session s-41.
-func readOn(t *testing.T, content string) (*fakehub.Hub, *store) {
+func readOn(t *testing.T, content string) (*hubkit.Hub, *store) {
 	t.Helper()
 	h, store, _ := served(t)
 	store.Tear("s-41", content)
@@ -242,7 +242,7 @@ func TestWhichSession(t *testing.T) {
 }
 
 // askOK asks log/read and fails the test on a refusal.
-func askOK(t *testing.T, h *fakehub.Hub, ask *msg.Request) []msg.Message {
+func askOK(t *testing.T, h *hubkit.Hub, ask *msg.Request) []msg.Message {
 	t.Helper()
 	a, err := h.Ask(ReadName, ask)
 	if err != nil {

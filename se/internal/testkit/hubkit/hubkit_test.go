@@ -1,4 +1,4 @@
-package fakehub
+package hubkit
 
 import (
 	"errors"
@@ -10,8 +10,9 @@ import (
 	"se/internal/msg/kit"
 )
 
-// fake is a kit.T that records failures, so a test sees the fake hub fail an element.
+// fake is a T that records failures, so a test sees the kit fail an element.
 type fake struct {
+	*testing.T
 	errs  []string
 	fatal bool
 }
@@ -27,8 +28,8 @@ func (f *fake) Fatalf(format string, args ...any) {
 }
 
 // run runs body against a fake T and gives what it recorded.
-func run(body func(t kit.T)) *fake {
-	f := &fake{}
+func run(t *testing.T, body func(t T)) *fake {
+	f := &fake{T: t}
 	func() {
 		defer func() {
 			if r := recover(); r != nil && r != f {
@@ -43,14 +44,14 @@ func run(body func(t kit.T)) *fake {
 func passes(t *testing.T, f *fake) {
 	t.Helper()
 	if len(f.errs) > 0 {
-		t.Errorf("the fake hub failed a right element:\n%s", strings.Join(f.errs, "\n"))
+		t.Errorf("the kit failed a right element:\n%s", strings.Join(f.errs, "\n"))
 	}
 }
 
 func fails(t *testing.T, f *fake, want ...string) {
 	t.Helper()
 	if len(f.errs) == 0 {
-		t.Fatal("the fake hub passed a wrong element")
+		t.Fatal("the kit passed a wrong element")
 	}
 	all := strings.Join(f.errs, "\n")
 	for _, w := range want {
@@ -66,7 +67,7 @@ func answerJSON(text string) []byte {
 
 // F1: a reader gets the default, not provided.
 func TestDefaultNotProvided(t *testing.T) {
-	f := run(func(kt kit.T) {
+	f := run(t, func(kt T) {
 		h := New(kt, "agent")
 		v, err := h.Port().Read("work/state")
 		if err != nil || v.Provided || len(v.Messages) != 1 {
@@ -82,7 +83,7 @@ func TestDefaultNotProvided(t *testing.T) {
 
 // F2: a given value is read, provided.
 func TestGivenIsRead(t *testing.T) {
-	f := run(func(kt kit.T) {
+	f := run(t, func(kt T) {
 		h := New(kt, "agent")
 		h.Given("work/state", "state/se-status.yaml")
 		v, err := h.Port().Read("work/state")
@@ -99,7 +100,7 @@ func TestGivenIsRead(t *testing.T) {
 
 // F3: scripted calls are answered in order.
 func TestScriptAnsweredInOrder(t *testing.T) {
-	f := run(func(kt kit.T) {
+	f := run(t, func(kt T) {
 		h := New(kt, "checks")
 		h.Script(Call{Name: "vc/write", Reply: answerJSON("one")}, Call{Name: "programs/run", Reply: answerJSON("FAIL")})
 		p := h.Port()
@@ -122,7 +123,7 @@ func TestScriptAnsweredInOrder(t *testing.T) {
 // F4: a call not in the script fails and is refused.
 func TestUnscriptedCallFails(t *testing.T) {
 	var callErr error
-	f := run(func(kt kit.T) {
+	f := run(t, func(kt T) {
 		h := New(kt, "checks")
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
 		ask.Kind = "vc/write"
@@ -138,7 +139,7 @@ func TestUnscriptedCallFails(t *testing.T) {
 
 // F5: a call out of order fails.
 func TestCallOutOfOrderFails(t *testing.T) {
-	f := run(func(kt kit.T) {
+	f := run(t, func(kt T) {
 		h := New(kt, "checks")
 		h.Script(Call{Name: "vc/write", Reply: answerJSON("")}, Call{Name: "programs/run", Reply: answerJSON("")})
 		ask := kit.Load(kt, "request/se-next-in-story-3.yaml")[0].(*msg.Request)
@@ -153,7 +154,7 @@ func TestCallOutOfOrderFails(t *testing.T) {
 
 // F5b: an ask that differs from the scripted ask fails.
 func TestAskDiffersFails(t *testing.T) {
-	f := run(func(kt kit.T) {
+	f := run(t, func(kt T) {
 		h := New(kt, "checks")
 		h.Script(Call{Name: "vc/write", Ask: []byte(`{"type": "request", "kind": "vc/write", "args": {"op": "push"}}`),
 			Reply: answerJSON("")})
@@ -167,7 +168,7 @@ func TestAskDiffersFails(t *testing.T) {
 
 // F6: a scripted call that never happens fails Done.
 func TestMissingCallFails(t *testing.T) {
-	f := run(func(kt kit.T) {
+	f := run(t, func(kt T) {
 		h := New(kt, "checks")
 		h.Script(Call{Name: "vc/write", Reply: answerJSON("")})
 		h.Done()
@@ -177,8 +178,8 @@ func TestMissingCallFails(t *testing.T) {
 
 // F7: log/append is answered for every caller; a listed log/append must happen.
 func TestLogAppend(t *testing.T) {
-	logLine := func(kt kit.T) msg.Message { return kit.Load(kt, "log/an-operation.yaml")[0] }
-	f := run(func(kt kit.T) {
+	logLine := func(kt T) msg.Message { return kit.Load(kt, "log/an-operation.yaml")[0] }
+	f := run(t, func(kt T) {
 		h := New(kt, "settings")
 		if a, err := h.Port().Call("log/append", logLine(kt)); err != nil || len(a) != 1 {
 			kt.Errorf("an unscripted log/append: %v %v", a, err)
@@ -186,13 +187,13 @@ func TestLogAppend(t *testing.T) {
 		h.Done()
 	})
 	passes(t, f)
-	f = run(func(kt kit.T) {
+	f = run(t, func(kt T) {
 		h := New(kt, "settings")
 		h.Script(Call{Name: "log/append", Reply: answerJSON("")})
 		h.Done()
 	})
 	fails(t, f, "log/append", "did not happen")
-	f = run(func(kt kit.T) {
+	f = run(t, func(kt T) {
 		h := New(kt, "checks")
 		h.Script(Call{Name: "vc/write", Reply: answerJSON("")}, Call{Name: "log/append", Reply: answerJSON("")})
 		_, _ = h.Port().Call("log/append", logLine(kt))
@@ -206,7 +207,7 @@ func TestLogAppend(t *testing.T) {
 
 // F8: Ask drives the instance as a responder.
 func TestAskDrivesTheResponder(t *testing.T) {
-	f := run(func(kt kit.T) {
+	f := run(t, func(kt T) {
 		h := New(kt, "process")
 		stop, err := h.Port().Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
 			return kit.Load(kt, "verdict/a-force-push-refused.yaml"), nil
@@ -228,7 +229,7 @@ func TestAskDrivesTheResponder(t *testing.T) {
 // F10: AskRaw sends bytes as they are: a newer ask is refused with Q5 before the responder sees it; a right ask
 // reaches the responder and its answer comes back.
 func TestAskRaw(t *testing.T) {
-	f := run(func(kt kit.T) {
+	f := run(t, func(kt T) {
 		h := New(kt, "process")
 		got := 0
 		stop, err := h.Port().Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
@@ -258,7 +259,7 @@ func TestAskRaw(t *testing.T) {
 
 // F9: ScriptJSON reads the calls of contracts.cue; the Hub's sio.Hub opens only the instance's port.
 func TestScriptJSONAndHub(t *testing.T) {
-	f := run(func(kt kit.T) {
+	f := run(t, func(kt T) {
 		h := New(kt, "learn")
 		h.ScriptJSON([]byte(`[{"name": "notes/artifact", "reply": {"answer": {"type": "note", "id": "n-3", "session": "w-12",
 			"text": "the rig needs a second sensor", "v": 1}}}, {"name": "host/issues", "reply": {"answer": {"type": "item",
@@ -268,7 +269,7 @@ func TestScriptJSONAndHub(t *testing.T) {
 			kt.Fatalf("Hub().Port: %v", err)
 		}
 		if _, err := h.Hub().Port("work"); err == nil {
-			kt.Errorf("the fake hub opens the port of another instance")
+			kt.Errorf("the kit opens the port of another instance")
 		}
 		note := kit.Load(kt, "note/two-open-notes.yaml")[0]
 		if a, err := p.Call("notes/artifact", note); err != nil || a[0].(*msg.Note).ID != "n-3" {

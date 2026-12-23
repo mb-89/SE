@@ -13,7 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/contract"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 	"se/internal/work"
 )
 
@@ -107,7 +107,7 @@ func TestAStepCostsItsChange(t *testing.T) {
 		x, tree := world(t, true)
 		_ = tree.Seed("notes/a.md", []byte("# A\n\nWe leverage it. See [b](b.md).\n"))
 		c, ck := &cost{}, checker(t)
-		con := fakehub.Contracts(t)
+		con := hubkit.Contracts(t)
 		con.Checker = ck
 		clk, router := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), hub.NewStatic(clock.Real{})
 		bus := func() (*hub.Bus, error) { return hub.NewBus(meter{router.Conn(), c}, clk, "test", con, hub.Options{}) }

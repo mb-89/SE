@@ -5,7 +5,6 @@ import (
 	"errors"
 	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -42,10 +41,14 @@ func testRecord() Record {
 type waitClock struct {
 	*clock.Fake
 	made chan time.Duration
+	tick time.Duration // a wait of this length is not told: the tick of a daemon
 }
 
 func (w waitClock) After(d time.Duration) <-chan time.Time {
 	c := w.Fake.After(d)
+	if d == w.tick {
+		return c
+	}
 	select {
 	case w.made <- d:
 	default:
@@ -55,12 +58,13 @@ func (w waitClock) After(d time.Duration) <-chan time.Time {
 
 type rig struct {
 	t     *testing.T
-	f     *Fake
+	f     *Local
 	c     *clock.Fake
 	wc    waitClock
 	procs *FakeProcs
 	sup   *Supervisor
-	gate  chan struct{} // echo waits for it before it starts, when it is not nil
+	tune  func(c *SuperviseConfig) // changes what the supervisor of the daemon has, before it starts the modules
+	gate  chan struct{}            // echo waits for it before it starts, when it is not nil
 }
 
 // echoMain is the test module echo: it answers with its version and process, crashes on "crash", hangs on
@@ -87,7 +91,7 @@ func (r *rig) echoMain(names []string, hello func(module.Hello) module.Hello) Fa
 			return module.Run(p.Sys(), names, handle)
 		}
 		s := p.Sys()
-		e, err := s.Dial(s.Env[module.URLEnv], s.Env[module.TokenEnv], "", "")
+		e, err := s.Dial(s.Env[module.URLEnv], s.Env[module.TokenEnv], module.Service("echo"), s.Env[module.VersionEnv])
 		if err != nil {
 			return module.ExitNoHub
 		}
@@ -101,24 +105,28 @@ func (r *rig) echoMain(names []string, hello func(module.Hello) module.Hello) Fa
 	}
 }
 
+// newRig gives a machine whose daemon has the install record rec; own are the records of the workspaces' own builds, by
+// path. r.start starts the daemon.
 func newRig(t *testing.T, rec Record, own map[string]Record) *rig {
 	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	r := &rig{t: t, f: NewFake(c), c: c, wc: waitClock{c, make(chan time.Duration, 1)}}
-	if err := r.f.Spawn(); err != nil {
-		t.Fatal(err)
-	}
+	wc := waitClock{Fake: c, made: make(chan time.Duration, 1), tick: time.Second}
+	r := &rig{t: t, f: newLocal(t, wc), c: c, wc: wc}
 	r.procs = NewFakeProcs(r.f)
+	r.f.Procs = r.procs
+	r.f.Record = filepath.Join("/se/modules", RecordFile)
+	r.f.supervises = func(s *Supervisor) {
+		r.sup = s
+		if r.tune != nil {
+			r.tune(&s.c)
+		}
+	}
+	r.seed(r.f.Record, rec)
+	for path, x := range own {
+		r.seed(path, x)
+	}
 	r.procs.Program(echoBin, r.echoMain([]string{"echo/ask"}, nil))
 	r.procs.Program(twinBin, r.echoMain([]string{"twin/ask"}, nil))
 	r.procs.Program(ownBin, r.echoMain([]string{"echo/ask"}, nil))
-	r.sup = r.f.Supervise(SuperviseConfig{Clock: r.wc, Procs: r.procs, Record: rec, Locks: "/run",
-		Read: func(path string) ([]byte, error) {
-			rec, ok := own[path]
-			if !ok {
-				return nil, os.ErrNotExist
-			}
-			return json.Marshal(rec)
-		}})
 	t.Cleanup(func() {
 		if r.gate != nil {
 			select {
@@ -127,9 +135,24 @@ func newRig(t *testing.T, rec Record, own map[string]Record) *rig {
 				close(r.gate)
 			}
 		}
-		r.sup.Stop()
 	})
 	return r
+}
+
+// seed puts the install record x at path.
+func (r *rig) seed(path string, x Record) {
+	r.t.Helper()
+	if err := r.f.Disk(filepath.Dir(path), nil).Seed(filepath.Base(path), mustJSON(x)); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// start starts the daemon, which starts the modules of the record.
+func (r *rig) start() {
+	r.t.Helper()
+	if err := r.f.Spawn(); err != nil {
+		r.t.Fatal(err)
+	}
 }
 
 // client registers workspace ws (with its own module folder modules) and connects to its account.
@@ -186,7 +209,7 @@ func pid(answer string) string {
 // T1: a second daemon on the same folder stops at the hub lock with "another hub runs", also when the start
 // claim counts as left behind; the first hub stays the only one.
 func TestOneHubLock(t *testing.T) {
-	var f Fake
+	f := newLocal(t, clock.Real{})
 	unlock, err := lockHub(f.tryLock, "/run")
 	if err != nil {
 		t.Fatalf("first lock: %v", err)
@@ -202,7 +225,7 @@ func TestOneHubLock(t *testing.T) {
 	}
 
 	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	m := NewFake(c)
+	m := newLocal(t, c)
 	m.Silent = true // the first daemon is slow: it writes no standing file
 	if _, _, err := Start(m, c, "ws-one"); err == nil {
 		t.Fatal("a start with a silent daemon answered")
@@ -221,7 +244,7 @@ func TestOneHubLock(t *testing.T) {
 // are not started, and a request to the disabled one gets "disabled".
 func TestInstalledModulesStartWithHub(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
-	r.sup.Start()
+	r.start()
 	if r.procs.Started(echoBin) != 1 || r.procs.Started(twinBin) != 1 || r.procs.Started("") != 2 {
 		t.Fatalf("started echo %d, twin %d, all %d; want 1, 1, 2", r.procs.Started(echoBin),
 			r.procs.Started(twinBin), r.procs.Started(""))
@@ -241,7 +264,7 @@ func TestInstalledModulesStartWithHub(t *testing.T) {
 func TestStartingAnswersAtOnce(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
 	r.gate = make(chan struct{})
-	r.sup.Start()
+	r.start()
 	conn := r.client("ws-a", "")
 	type result struct {
 		a   string
@@ -267,7 +290,7 @@ func TestOneProcessPerVersion(t *testing.T) {
 	own := map[string]Record{filepath.Join("/ws/c/build", RecordFile): {Components: []Component{
 		{Name: "echo", Version: ownV, Program: ownBin, Hub: true, Names: []string{"echo/ask"}, Enabled: true}}}}
 	r := newRig(t, testRecord(), own)
-	r.sup.Start()
+	r.start()
 	a, b, c := r.client("ws-a", ""), r.client("ws-b", ""), r.client("ws-c", "/ws/c/build")
 	ea, eb := answered(t, a, "ws-a", "echo/ask", `"data a"`), answered(t, b, "ws-b", "echo/ask", `"data b"`)
 	if pid(ea) != pid(eb) || !strings.HasSuffix(ea, `"data a"`) || !strings.HasSuffix(eb, `"data b"`) {
@@ -291,7 +314,7 @@ func TestOneProcessPerVersion(t *testing.T) {
 func TestSecondCopyExits(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
 	r.procs.Hold(module.LockPath("/run", "echo", echoV))
-	r.sup.Start()
+	r.start()
 	<-r.procs.Last(echoBin).Dead()
 	if code := r.procs.Last(echoBin).Code(); code != module.ExitHeld {
 		t.Fatalf("exit %d; want %d", code, module.ExitHeld)
@@ -311,7 +334,7 @@ func TestSecondCopyExits(t *testing.T) {
 func TestAHeldCopyIsTriedLessOften(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
 	r.procs.Hold(module.LockPath("/run", "echo", echoV))
-	r.sup.Start()
+	r.start()
 	for range 60 {
 		<-r.procs.Last(echoBin).Dead()
 		r.c.Advance(time.Second)
@@ -331,7 +354,7 @@ func TestHandshakeMismatch(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			r := newRig(t, testRecord(), nil)
 			r.procs.Program(echoBin, r.echoMain([]string{"echo/ask"}, hello))
-			r.sup.Start()
+			r.start()
 			_, ref := ask(t, r.client("ws-a", ""), "ws-a", "echo/ask", `"hi"`)
 			if ref == nil || !strings.Contains(ref.Cause, what) || !strings.Contains(ref.Remedy, "run the installer again") {
 				t.Fatalf("%+v; want a refusal that names %s, with the remedy run the installer again", ref, what)
@@ -347,14 +370,17 @@ func TestHandshakeMismatch(t *testing.T) {
 // The hub waits for a module as long as the contracts say for the request; a request that declares none waits as before.
 func TestTheHubWaitsForAModuleAsTheContractSays(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
-	waits, dial := map[string]time.Duration{}, r.sup.c.Dial
-	r.sup.c.Dial = func(account string) (Conn, error) {
-		c, err := dial(account)
-		return waitConn{c, waits}, err
-	}
+	waits := map[string]time.Duration{}
 	declared := map[string]time.Duration{"echo/ask": 10 * time.Minute}
-	r.sup.c.Wait = func(name string) time.Duration { return declared[name] }
-	r.sup.Start()
+	r.tune = func(c *SuperviseConfig) {
+		dial := c.Dial
+		c.Dial = func(account string) (Conn, error) {
+			c, err := dial(account)
+			return waitConn{c, waits}, err
+		}
+		c.Wait = func(name string) time.Duration { return declared[name] }
+	}
+	r.start()
 	conn := r.client("ws-a", "")
 	subject := module.Subject("ws-a", "echo/ask")
 	for _, want := range []time.Duration{10 * time.Minute, wait} {
@@ -369,7 +395,7 @@ func TestTheHubWaitsForAModuleAsTheContractSays(t *testing.T) {
 // T7: the module dies during an ask; that ask gets "stopped while it answered" at once; the hub starts it again.
 func TestCrashAnswersInFlight(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
-	r.sup.Start()
+	r.start()
 	conn := r.client("ws-a", "")
 	first := pid(answered(t, conn, "ws-a", "echo/ask", `"hi"`))
 	_, ref := ask(t, conn, "ws-a", "echo/ask", `"crash"`)
@@ -391,7 +417,7 @@ func TestCrashAnswersInFlight(t *testing.T) {
 // T8: three faults within one minute make the module broken for one minute; then the hub starts it again.
 func TestRestartLimit(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
-	r.sup.Start()
+	r.start()
 	conn := r.client("ws-a", "")
 	for range 3 {
 		ask(t, conn, "ws-a", "echo/ask", `"crash"`)
@@ -436,9 +462,9 @@ func TestModulesKeepNoHubAlive(t *testing.T) {
 		t.Error("the hub stopped with a workspace client")
 	}
 	r := newRig(t, testRecord(), nil)
-	r.sup.Start()
+	r.start()
 	answered(t, r.client("ws-a", ""), "ws-a", "echo/ask", `"hi"`)
-	r.sup.Stop()
+	r.f.Close()
 	if n := r.procs.Live(""); n != 0 {
 		t.Errorf("%d modules run after the hub stopped", n)
 	}
@@ -448,7 +474,7 @@ func TestModulesKeepNoHubAlive(t *testing.T) {
 // a module subject.
 func TestModuleReachesNoWorkspace(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
-	r.sup.Start()
+	r.start()
 	ws := r.client("ws-a", "")
 	answered(t, ws, "ws-a", "echo/ask", `"hi"`)
 	p := r.procs.Last(echoBin)

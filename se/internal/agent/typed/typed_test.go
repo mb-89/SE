@@ -12,7 +12,7 @@ import (
 	"se/internal/io/statedir"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // tools gives the registry of the manifests built into SE.
@@ -98,8 +98,8 @@ func shown(t *testing.T, a sio.Answer, ok bool, parts ...string) {
 // Y1 (card): a typed /se:cfg runs with no model turn. SP7's t1 input gives one cfg/set call as the person, with
 // the proof "typed command" and scope project; the hook answers block with the answer's text.
 func TestTypedCfgRunsWithNoModelTurn(t *testing.T) {
-	h := fakehub.New(t, instance)
-	h.Script(fakehub.Call{Name: "cfg/set",
+	h := hubkit.New(t, instance)
+	h.Script(hubkit.Call{Name: "cfg/set",
 		Ask: json.RawMessage(`{"type":"request","kind":"cfg/set","args":{"key":"guard.tests","value":"off",` +
 			`"scope":"project","why":"probe"},"actor":"person","proof":"typed command",` +
 			`"session":"04fbf20d-0d38-42a0-a0ca-4110dbb1cd3f"}`),
@@ -112,8 +112,8 @@ func TestTypedCfgRunsWithNoModelTurn(t *testing.T) {
 
 // Y2: /se:note gives one notes/add call; the reason holds "noted".
 func TestTypedNoteIsNoted(t *testing.T) {
-	h := fakehub.New(t, instance)
-	h.Script(fakehub.Call{Name: "notes/add",
+	h := hubkit.New(t, instance)
+	h.Script(hubkit.Call{Name: "notes/add",
 		Ask: json.RawMessage(`{"type":"request","kind":"notes/add","args":{"text":"check the climate chamber"},` +
 			`"actor":"person","proof":"typed command","session":"s-41"}`),
 		Reply: json.RawMessage(`{"answer":{"type":"answer","v":1,"text":"noted","needs_person":false}}`)})
@@ -129,7 +129,7 @@ func TestTypedNoteIsNoted(t *testing.T) {
 
 // Y3: the commands that need the agent go through the agent: no call and no block.
 func TestAgentCommandsPass(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	hk := Hook{Tools: tools(t), Hub: h.Hub(), Notes: statedir.NewFake()}
 	for _, c := range []string{"se:help", "se:next", "se:retro", "se:release"} {
 		if a, ok := hk.Typed(typedEvent(t, c, "what is a gate")); ok || a != (sio.Answer{}) {
@@ -141,8 +141,8 @@ func TestAgentCommandsPass(t *testing.T) {
 
 // Y4: a refusing cfg/set gives a block whose reason has the cause, the expectation and the remedy.
 func TestRefusalIsShown(t *testing.T) {
-	h := fakehub.New(t, instance)
-	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"guard.tests is no key",` +
+	h := hubkit.New(t, instance)
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"guard.tests is no key",` +
 		`"expectation":"a key of the manifests","remedy":"se cfg get * lists the keys"}}`)})
 	notes := statedir.NewFake()
 	hk := Hook{Tools: tools(t), Hub: h.Hub(), Notes: notes}
@@ -175,8 +175,8 @@ func TestNoHubIsShown(t *testing.T) {
 
 // Y6: after Y1, the next UserPromptSubmit carries the note as context; the one after it does not.
 func TestAgentIsToldOnce(t *testing.T) {
-	h := fakehub.New(t, instance)
-	h.Script(fakehub.Call{Name: "cfg/set", Reply: settingsReply("guard.tests", "off", "project", "probe")})
+	h := hubkit.New(t, instance)
+	h.Script(hubkit.Call{Name: "cfg/set", Reply: settingsReply("guard.tests", "off", "project", "probe")})
 	hk := Hook{Tools: tools(t), Hub: h.Hub(), Notes: statedir.NewFake()}
 	ev := recorded(t, "t1.expansion.json")
 	if _, ok := hk.Typed(ev); !ok {
@@ -246,7 +246,7 @@ func TestSendersListed(t *testing.T) {
 
 // Y9: /se:cfg set with no key gives the parser's refusal; no call is made.
 func TestBadArgs(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	hk := Hook{Tools: tools(t), Hub: h.Hub()}
 	a, ok := hk.Typed(typedEvent(t, "se:cfg", "set"))
 	shown(t, a, ok, "se cfg set needs <key>", "remedy:")
@@ -300,7 +300,7 @@ commands:
 
 // Y11: a project's own command (no se: prefix) gives no message.
 func TestProjectCommandPasses(t *testing.T) {
-	h := fakehub.New(t, instance)
+	h := hubkit.New(t, instance)
 	if a, ok := (Hook{Tools: tools(t), Hub: h.Hub()}).Typed(typedEvent(t, "build", "")); ok || a != (sio.Answer{}) {
 		t.Errorf("/build: got %+v, want no answer", a)
 	}

@@ -9,7 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The contract tests of programs/run for its caller, the instance checks (verification.md, CK3.1: programs/run 2).
@@ -27,17 +27,17 @@ func reply(t *testing.T, text string) json.RawMessage {
 
 // selectOnHub runs a one-file change with the programs of x sent as programs/run on a fake hub, as the instance
 // checks. The door under ViaHub knows no program: every run must go through the hub.
-func selectOnHub(t *testing.T) (*fakehub.Hub, Outcome, error) {
+func selectOnHub(t *testing.T) (*hubkit.Hub, Outcome, error) {
 	t.Helper()
 	x, tree, _, _ := goWorld(t)
-	h := fakehub.New(t, "checks")
+	h := hubkit.New(t, "checks")
 	list, _ := json.Marshal(map[string]any{"args": map[string]any{"program": "go", "args": goListArgs()}})
 	run, _ := json.Marshal(map[string]any{"args": map[string]any{"program": "go",
 		"args": []string{"test", "-json", "-count=1", "-run", "^(TestB)$", "m/b"}}})
 	build, _ := json.Marshal(map[string]any{"args": map[string]any{"program": "go", "args": goBuildArgs([]string{"m/c"})}})
-	h.Script(fakehub.Call{Name: "programs/run", Ask: list, Reply: reply(t, goList)},
-		fakehub.Call{Name: "programs/run", Ask: run, Reply: reply(t, `{"Action":"pass","Package":"m/b","Test":"TestB"}`+"\n")},
-		fakehub.Call{Name: "programs/run", Ask: build, Reply: reply(t, `{"ImportPath": "m/c"}`)})
+	h.Script(hubkit.Call{Name: "programs/run", Ask: list, Reply: reply(t, goList)},
+		hubkit.Call{Name: "programs/run", Ask: run, Reply: reply(t, `{"Action":"pass","Package":"m/b","Test":"TestB"}`+"\n")},
+		hubkit.Call{Name: "programs/run", Ask: build, Reply: reply(t, `{"ImportPath": "m/c"}`)})
 	x.Programs = ViaHub(programs.NewFake(), h.Port())
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
 	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1")
@@ -79,8 +79,8 @@ func TestContractProgramsRunTakesTheAnswer(t *testing.T) {
 	h.Done()
 	// A refusal of programs/run is a note with the refusal's cause: in doubt, no Go test is affected (F29).
 	x, tree, _, _ := goWorld(t)
-	h = fakehub.New(t, "checks")
-	h.Script(fakehub.Call{Name: "programs/run", Reply: json.RawMessage(
+	h = hubkit.New(t, "checks")
+	h.Script(hubkit.Call{Name: "programs/run", Reply: json.RawMessage(
 		`{"refused": {"cause": "go is not installed", "expectation": "go on the PATH", "remedy": "RUNME setup repair"}}`)})
 	x.Programs = ViaHub(programs.NewFake(), h.Port())
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))

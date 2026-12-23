@@ -5,14 +5,14 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The contract tests of trace/current for its writer, the instance checks (verification.md, CK2.1: 4).
 
 func written(t *testing.T, fixture string) *msg.Trace {
 	t.Helper()
-	h := fakehub.New(t, "checks")
+	h := hubkit.New(t, "checks")
 	h.Given("items/changed", fixture)
 	if _, err := Refresh(h.Port()); err != nil {
 		t.Fatalf("Refresh: %v", err)
@@ -48,7 +48,7 @@ func TestContractWritesExampleTheTraceAfterCR4(t *testing.T) {
 
 // C3: the default is unknown until the first write.
 func TestContractDefault(t *testing.T) {
-	h := fakehub.New(t, "checks")
+	h := hubkit.New(t, "checks")
 	if v := h.Read(Name); v.Provided || !v.Unknown {
 		t.Errorf("%s before a write: %+v; want the default, unknown", Name, v)
 	}

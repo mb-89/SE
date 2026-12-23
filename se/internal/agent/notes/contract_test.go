@@ -6,14 +6,14 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The contract tests of the instance agent for AB7 (verification.md, AB7: notes/artifact 3).
 
-func agentOn(t *testing.T, b *Binding) *fakehub.Hub {
+func agentOn(t *testing.T, b *Binding) *hubkit.Hub {
 	t.Helper()
-	h := fakehub.New(t, "agent")
+	h := hubkit.New(t, "agent")
 	stop, err := b.Serve(h.Port())
 	if err != nil {
 		t.Fatalf("Serve: %v", err)

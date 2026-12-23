@@ -13,7 +13,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/resolve"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // The in-memory tests of CK4.1. The real suite (real_test.go) runs Vale itself.
@@ -133,9 +133,9 @@ func TestPrepareSplitsBrCells(t *testing.T) {
 // The check calls programs/run with Vale on the prepared copies of the changed Markdown files, maps the answer,
 // and runs the repeat check on all items.
 func TestCheckRunsValeThroughPrograms(t *testing.T) {
-	h := fakehub.New(t, "checks")
+	h := hubkit.New(t, "checks")
 	text, _ := json.Marshal(strings.ReplaceAll(recorded(t), "/tmp/se-vale-rec/", "/tmp/se-vale-@/"))
-	h.Script(fakehub.Call{Name: "programs/run", Ask: json.RawMessage(`{"args": {"program": "vale"}}`),
+	h.Script(hubkit.Call{Name: "programs/run", Ask: json.RawMessage(`{"args": {"program": "vale"}}`),
 		Reply: json.RawMessage(`{"answer": {"type": "answer", "v": 1, "text": ` + string(text) + `, "needs_person": false}}`)})
 	long := "The hub keeps one copy of each value and gives it to every reader that asks."
 	fw := world(t, map[string]string{"docs/plan.md": "# Plan\n\n| a<br>b |\n", "docs/a.md": long, "docs/b.md": long,
@@ -201,8 +201,8 @@ func TestStyleFiles(t *testing.T) {
 
 // P-5: no Vale is one critical finding naming the Go install line, and the Go check still runs.
 func TestMissingValeIsCritical(t *testing.T) {
-	h := fakehub.New(t, "checks")
-	h.Script(fakehub.Call{Name: "programs/run", Reply: json.RawMessage(`{"refused": {"type": "refusal", "v": 1, ` +
+	h := hubkit.New(t, "checks")
+	h.Script(hubkit.Call{Name: "programs/run", Reply: json.RawMessage(`{"refused": {"type": "refusal", "v": 1, ` +
 		`"cause": "programs/run could not run vale: vale is not installed", "expectation": "x", "remedy": "y"}}`)})
 	long := "The hub keeps one copy of each value and gives it to every reader that asks."
 	fw := world(t, map[string]string{"a.md": long, "b.md": long})

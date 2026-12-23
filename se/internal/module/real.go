@@ -27,15 +27,18 @@ func realSys() Sys {
 	for _, k := range []string{NameEnv, VersionEnv, TokenEnv, URLEnv, LocksEnv} {
 		p.Forget(k)
 	}
-	return Sys{Env: env, TryLock: p.TryLock, Dial: dial, Pid: p.Pid()}
+	return Sys{Env: env, TryLock: p.TryLock, Pid: p.Pid(),
+		Dial: func(url, token, service, version string) (Endpoints, error) {
+			return Dial(url, token, service, version, nats.Timeout(time.Second))
+		}}
 }
 
-// dial connects to the hub with no reconnect: the module ends when its connection closes (S15). Its names are
+// Dial connects to the hub with no reconnect: the module ends when its connection closes (S15). Its names are
 // the endpoints of one micro service (S9).
-func dial(url, token, service, version string) (Endpoints, error) {
+func Dial(url, token, service, version string, o ...nats.Option) (Endpoints, error) {
 	closed := make(chan struct{})
-	nc, err := nats.Connect(url, nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second),
-		nats.ClosedHandler(func(*nats.Conn) { close(closed) }))
+	nc, err := nats.Connect(url, append(o, nats.Token(token), nats.NoReconnect(),
+		nats.ClosedHandler(func(*nats.Conn) { close(closed) }))...)
 	if err != nil {
 		return nil, err
 	}
@@ -70,6 +73,8 @@ func (e *natsEnds) Publish(subject string, data []byte) error {
 }
 
 func (e *natsEnds) Closed() <-chan struct{} { return e.closed }
+
+func (e *natsEnds) Close() { e.nc.Close() }
 
 func (e *natsEnds) Subscribe(subject string, fn func(data []byte) []byte) (func(), error) {
 	sub, err := e.nc.Subscribe(subject, func(m *nats.Msg) {

@@ -9,14 +9,14 @@ import (
 
 	"se/internal/io/clock"
 	"se/internal/msg"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 // LOG1.4 G1 to G4 on a fake hub machine with a hub that stops and starts again: the log and the notes are on the
 // hub's streams, not in files.
 
 // appendOn appends one line of session s with text through the element on a fake hub.
-func appendOn(t *testing.T, h *fakehub.Hub, s, text string) {
+func appendOn(t *testing.T, h *hubkit.Hub, s, text string) {
 	t.Helper()
 	e := example(t)
 	e.Session, e.Text, e.Step, e.Tokens = s, text, "", nil
@@ -34,7 +34,7 @@ func texts(t *testing.T, a []msg.Message) []string {
 	return out
 }
 
-func readOf(t *testing.T, h *fakehub.Hub, s string) []string {
+func readOf(t *testing.T, h *hubkit.Hub, s string) []string {
 	t.Helper()
 	ask := readAskOf(t)
 	ask.Args = map[string]any{"session": s}
@@ -42,9 +42,9 @@ func readOf(t *testing.T, h *fakehub.Hub, s string) []string {
 }
 
 // servedOn gives the Log element on a fake hub over the stream of the rig.
-func servedOn(t *testing.T, st *store) *fakehub.Hub {
+func servedOn(t *testing.T, st *store) *hubkit.Hub {
 	t.Helper()
-	h := fakehub.New(t, "log")
+	h := hubkit.New(t, "log")
 	stop, err := New(st, clock.NewFake(at)).Serve(h.Port())
 	if err != nil {
 		t.Fatalf("Serve: %v", err)

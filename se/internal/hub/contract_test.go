@@ -254,10 +254,18 @@ func waitFor(cond func() bool) error {
 	return nil
 }
 
-func TestFake(t *testing.T) {
+// newLocal gives a machine in this process with no hub (local.go), and ends it with the test.
+func newLocal(t *testing.T, c sio.Clock) *Local {
+	t.Helper()
+	m := NewLocal(c, t.TempDir())
+	t.Cleanup(m.Close)
+	return m
+}
+
+func TestLocal(t *testing.T) {
 	suite(t, func(t *testing.T) machine {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-		return machine{m: f, c: f.clock, kill: f.Kill}
+		f := newLocal(t, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.Clock, kill: f.Kill}
 	})
 }
 

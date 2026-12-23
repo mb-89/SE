@@ -9,15 +9,15 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/testkit/fakehub"
+	"se/internal/testkit/hubkit"
 )
 
 const keepAsk = "note/keep-a-note-locally.yaml"
 
 // notesOn gives the notes store on a fake hub as the instance log, on the fake door store.
-func notesOn(t *testing.T, bucket hub.Bucket) *fakehub.Hub {
+func notesOn(t *testing.T, bucket hub.Bucket) *hubkit.Hub {
 	t.Helper()
-	h := fakehub.New(t, "log")
+	h := hubkit.New(t, "log")
 	stop, err := NewNotes(bucket).Serve(h.Port())
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
@@ -29,7 +29,7 @@ func notesOn(t *testing.T, bucket hub.Bucket) *fakehub.Hub {
 func keepAskOf(t *testing.T) *msg.Note { return kit.Load(t, keepAsk)[0].(*msg.Note) }
 
 // note asks notes/local with op on the note id n-1 of the example, and gives the one note of the answer.
-func note(t *testing.T, h *fakehub.Hub, op string) (*msg.Note, error) {
+func note(t *testing.T, h *hubkit.Hub, op string) (*msg.Note, error) {
 	t.Helper()
 	ask := keepAskOf(t)
 	ask.Op = op

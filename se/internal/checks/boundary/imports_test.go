@@ -159,7 +159,7 @@ func TestTestSupportIsOutOfScope(t *testing.T) {
 		"tests/fake/main.go":         "package main\n\nimport \"os\"\n\nfunc main() { os.ReadFile(\"x\") }\n",
 	}))
 	for p, imp := range map[string]string{
-		"internal/plant/p.go":  "se/internal/testkit/fakehub",
+		"internal/plant/p.go":  "se/internal/testkit/hubkit",
 		"internal/io/x/x.go":   "se/tests/runner",
 		"cmd/se/main.go":       "se/tests",
 		"internal/hub/fake.go": "se/internal/testkit",
