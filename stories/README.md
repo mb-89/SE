@@ -7,16 +7,35 @@ title: "SE learning path: your first two weeks"
 
 SE learning path: your first two weeks
 
-As a developer who joins a team that uses SE, I want to learn SE and the method while I do real work. The goal is that I am productive from the first day. Week 1: you work on the team's project, which a colleague maintains. Week 2: you design and build your own project. Each step links to the story and the chapter where the facts live.
+This page is for a developer who is new to SE: first a running session, then two weeks of real work, day by day.
 
-Each day links to its full story, one file per story in this folder. Each story's "Usage" section shows, per row, how a user would like to use SE. A row shows the command or page action and what it must show. These blocks are the acceptance tests (CR-19, 6.1). Each command declares what it does in each place. The places are: in the shell as `se <command>`, in a session as `/se:<command>`, and as a tool for the agent. A place it declares nothing for, it does not appear in. Usually the shell does the mechanical part, and the session form adds a skill, an agent's judgment. A person has no shell in a cloud session, so every act of a person is also reachable as `/se:<command>` or on a page. Where a page exists, the page is the person's place. The shell keeps what is local to the machine, such as opening a local tool. A reserved act (project setting, guard override, backlog, bless, gate verdict, release confirmation; F64.a) is refused when the agent runs it. Every command and subcommand prints its help with `-h`; a story shows it once, where the command first appears. Every question about SE goes to one help: `/se:help <question>` in a session, `se help <words>` in the shell. There is no separate explain or why command. Every list takes the same filter language, the one of quackitect's log viewer: words, `name: value`, `and`, `or`, `not`, brackets, wildcards and `/regular expressions/`. A command exists only where it has a mechanical part; for the rest, the person tells the agent in plain words. Help only shows help and never runs a command: when a command does what you ask, help names it and shows how to call it. Each code fence names where its lines run. It names `shell`, `session` for an agent session with SE on your machine, or `cloud` for an agent session in the cloud. Or it names `page` for an action on an SE page, written as the page, a colon and the action. A shell line is the same in every shell: what would differ between shells runs through `RUNME`. A story shows what a user does and sees in the main use. A warning or another small reaction is not a story row: the user sees it when it happens. A side story is told from another stakeholder. "New" marks a small idea with no story yet.
+## Start here
+
+1. **What you need.** Git, and Claude Code with an account that works. The setup installs what else SE needs.
+2. **Install SE.** Copy the line under "Install" on [the front page](../README.md) into your shell. The first time takes some
+   minutes. You see "installed for claude", and your agent opens with SE's line at the bottom of the screen. If it does not
+   open, type `claude --agent se:se`.
+3. **Say what you want to build,** in your own words. SE asks you something, or proposes a name and the next step. On your yes
+   it makes the project in a folder of its own.
+4. **Come back later.** Go into the folder of the project and type `claude`. From then on SE's line shows the step you are at.
+
+You are there when your agent is open, SE's line is at the bottom, and SE has proposed or asked for the next step.
+
+To look first, type `se/RUNME.cmd showcase` after step 2, in the folder where you typed the install line. It makes a small
+project and opens your agent in it.
+
+When something does not work, type `se/RUNME.cmd setup repair` in that folder. In a session, ask `/se:help` your question.
+
+## The two weeks
+
+As a developer who joins a team that uses SE, I want to learn SE and the method while I do real work. The goal is that I am productive from the first day. Week 1: you work on the team's project, which a colleague maintains. Week 2: you design and build your own project. Each step links to the story and the chapter where the facts live.
 
 Week 1: the team's project
 
 **Day 1**
 
 **Story 1: install SE and start a session**
-You join the team. A teammate installs SE for you.
+You join the team. A teammate installs SE for you. No teammate? Do it yourself: [Start here](#start-here).
 
 Full story: [[story-01-first-run|Story 1: first run]]
 
@@ -42,7 +61,7 @@ The story switches to the colleague who develops SE. They change it, release it 
 
 **Side story · Story 16: use a tool with or without SE**
 
-Back from the release, the colleague mentions that some of SE's tools run on their own or inside SE. The flow cockpit, for example, runs the work of any project that keeps its work in GitHub issues, also one that SE does not manage. You try it on a side project.
+Back from the release, the colleague mentions that some of SE's tools run on their own or inside SE. The flow cockpit, for example, runs the work of any project that keeps its work in GitHub issues, also one that SE does not manage. You try it on a side project. How the work with issues goes stands on [its own front page](https://github.com/mb-89/se-flow).
 
 Full story: [[story-16-use-a-tool-with-or-without-se|Story 16: use a tool with or without SE]]
 
@@ -140,3 +159,7 @@ As an engineer, I want to design a part in CAD with SE, so that SE shows that it
 - SE's own book is the template for the documentation SE writes for other projects, the learning path included.
 - Open: day 5 (a five-day week; fill it later).
 - Streams and backlogging (Story 12): streams exist only inside chapter 7, planned in step 6.7, with sync points between them. They never run across gates or iterations. Backlogged is an attribute with a reason on any trace item; it clips the item and everything below it.
+
+## For authors of the stories
+
+Each day links to its full story, one file per story in this folder. Each story's "Usage" section shows, per row, how a user would like to use SE. A row shows the command or page action and what it must show. These blocks are the acceptance tests (CR-19, 6.1). Each command declares what it does in each place. The places are: in the shell as `se <command>`, in a session as `/se:<command>`, and as a tool for the agent. A place it declares nothing for, it does not appear in. Usually the shell does the mechanical part, and the session form adds a skill, an agent's judgment. A person has no shell in a cloud session, so every act of a person is also reachable as `/se:<command>` or on a page. Where a page exists, the page is the person's place. The shell keeps what is local to the machine, such as opening a local tool. A reserved act (project setting, guard override, backlog, bless, gate verdict, release confirmation; F64.a) is refused when the agent runs it. Every command and subcommand prints its help with `-h`; a story shows it once, where the command first appears. Every question about SE goes to one help: `/se:help <question>` in a session, `se help <words>` in the shell. There is no separate explain or why command. Every list takes the same filter language, the one of quackitect's log viewer: words, `name: value`, `and`, `or`, `not`, brackets, wildcards and `/regular expressions/`. A command exists only where it has a mechanical part; for the rest, the person tells the agent in plain words. Help only shows help and never runs a command: when a command does what you ask, help names it and shows how to call it. Each code fence names where its lines run. It names `shell`, `session` for an agent session with SE on your machine, or `cloud` for an agent session in the cloud. Or it names `page` for an action on an SE page, written as the page, a colon and the action. A shell line is the same in every shell: what would differ between shells runs through `RUNME`. A story shows what a user does and sees in the main use. A warning or another small reaction is not a story row: the user sees it when it happens. A side story is told from another stakeholder. "New" marks a small idea with no story yet.

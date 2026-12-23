@@ -3,6 +3,7 @@
 package testsel
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -35,8 +36,12 @@ func languages() map[string]string {
 	}
 }
 
-// language gives the language of the file p, or "". go.mod and go.sum are Go's.
+// language gives the language of the file p, or "". go.mod and go.sum are Go's. A one-off script that SE keeps has none: it
+// is no code of the project.
 func language(p string) string {
+	if strings.HasPrefix(p, sio.ScriptsDir) {
+		return ""
+	}
 	if b := path.Base(p); b == "go.mod" || b == "go.sum" {
 		return "go"
 	}
@@ -97,7 +102,7 @@ func adapters() map[string]adapter {
 
 // Outcome is one run of tests: the results kept for the tree (C10), the tests known, what did not run, and the
 // time it took. In the release suite, NotRun names the languages whose tests did not run and Found holds a finding
-// chk-042 for each.
+// chk-042 for each, and one for each test that measured nothing.
 type Outcome struct {
 	Results
 	Total  int
@@ -124,6 +129,8 @@ type Outcome struct {
 	none   []string // the languages that SE has no runner for
 	built  []string // the folders of the packages that were only compiled, and build
 	asked  []string // the tests and files that ran for their open finding
+	// skipped holds the reason of each test, or case of one, that skipped itself.
+	skipped map[string]string
 }
 
 // skip is a language whose tests did not run, and why.
@@ -177,7 +184,7 @@ func noRunner(langs []string) []cli.Note {
 
 // All runs every test of every language of the files (the release suite, F15) and keeps the results for the tree.
 // The tests of a language SE has no runner for, or whose runner did not run, did not run: a note, and a finding
-// chk-042 on the language's first file (C32 error 2).
+// chk-042 on the language's first file (C32 error 2). A test that measured nothing here gives one too (F10.a).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
 	o, err := run(x, langs, selection{all: true, reuse: true}, tree)
@@ -193,6 +200,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 		o.Found = append(o.Found, api.Finding{Rule: NotRunRule, Path: files[i], Severity: "warning",
 			Cause: "tests not run: " + s.cause, Remedy: s.remedy})
 	}
+	o.Found = append(o.Found, measuring(o.Tests, o.skipped)...)
 	return o, err
 }
 
@@ -273,7 +281,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		all.add(r)
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked, o.OverTime = all.built, all.asked, all.overTime
+	o.built, o.asked, o.skipped, o.OverTime = all.built, all.asked, all.skipped, all.overTime
 	o.Selected = len(o.Tests)
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
@@ -307,7 +315,7 @@ const OverTimeRemedy = "run them again when the machine is less busy; GOFLAGS=-t
 
 // Usage names the forms of se test.
 const Usage = "se test, se test --all, se test <test, file or folder>..., each also with --dry-run, se test --update <golden test>..., " +
-	"or se test --mutate [<file, folder or file::Func>...]"
+	"se test --mutate [<file, folder or file::Func>...], or se test --leg <path>... [--since <commit>]"
 
 // listed is the number of passed tests up to which se test names each.
 const listed = 50
@@ -320,11 +328,18 @@ const listed = 50
 // Each test that ran reports to E6 (C05, F27): a failed test is the error finding chk-034; a pass closes it, and chk-003 of a
 // test that had none since a change; a test with two results on the same inputs is the note chk-004. The exit
 // code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
-// in place of that: which of them no test sees (mutaterun.go). --dry-run names the tests that would run, and runs none (preview.go).
+// in place of that: which of them no test sees (mutaterun.go). --leg runs nothing: it says whether the change since
+// --since (HEAD) reaches a platform leg of the named paths (leg.go). --dry-run names the tests that would run, and runs
+// none (preview.go).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
-	ask, update, mutate, dry := AskAll(), false, false, false
-	for _, a := range args {
+	ask, update, mutate, asLeg, dry, since := AskAll(), false, false, false, false, ""
+	for i, a := range args {
 		switch {
+		case i > 0 && args[i-1] == "--since":
+			since = a
+		case a == "--since" && i+1 < len(args):
+		case a == "--leg":
+			asLeg = true
 		case a == "--all":
 			ask.Every = true
 		case a == "--update":
@@ -339,7 +354,12 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			ask = Ask{Names: append(ask.Names, strings.ReplaceAll(a, `\`, "/"))} // a Windows shell completes a path with backslashes
 		}
 	}
-	if dry && (update || mutate) {
+	switch {
+	case asLeg && (len(ask.Names) == 0 || ask.Every || update || mutate), !asLeg && since != "":
+		return cli.Refuse(errid.CliUsage, "--leg takes the paths of the leg, and --since goes with it", "se test --leg <path>... [--since <commit>]")
+	case asLeg:
+		return leg(x, ask.Names, cmp.Or(since, "HEAD"))
+	case dry && (update || mutate):
 		return cli.Refuse(errid.CliUsage, "--dry-run runs nothing, so it does not go with --update or --mutate", Usage)
 	}
 	if update && len(ask.Names) == 0 {

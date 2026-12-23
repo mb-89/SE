@@ -1,0 +1,192 @@
+- id: S15.u1.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: export the architecture as a review copy # expect: one HTML file in the project''s review folder; it opens with the network off'
+  serves: [S15.r1]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u1.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S15.u2.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: bring back the review copies in my downloads # expect: each comment sits at its place in the source as a review comment; no text is changed'
+  serves: [S15.r2]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u2.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S15.u2.e2
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: bring back the review copies in my downloads # expect: one comment on a deleted paragraph is listed with the nearest place'
+  serves: [S15.r2]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u2.e2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S15.u3.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: work in the clear comments # expect: a proposed answer for each; you take it or change it'
+  serves: [S15.r3]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u3.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S15.u4
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'you: Some comments are unclear: invite the two colleagues to a video call | SE: Nothing; the call is outside SE'
+  serves: [S15.r4]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u4
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S15.u5.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'shell: se tool call-listener start # expect: offers one recording device that carries your microphone and the call''s playback'
+  serves: [S15.r5]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u5.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S15.u5.e2
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'shell: se tool call-listener start # expect: reminds you to tell the others on the call that the agent follows it'
+  serves: [S15.r5]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u5.e2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S15.u6.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: follow the call; the three unclear comments are the topic # expect: the agent reads the dictated text as it comes and marks which comment each part is about'
+  serves: [S15.r6]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u6.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S15.u7.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'shell: se tool call-listener stop # expect: every audio default and level is as before the call'
+  serves: [S15.r7]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u7.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S15.u7.e2
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: propose the answers from the call # expect: an answer for each of the three comments, each with the words from the call it comes from'
+  serves: [S15.r7]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u7.e2
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S15.u8.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'session: yes to all three # expect: the agent works the answers in and closes the three review comments'
+  serves: [S15.r8]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u8.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
+- id: S15.u9.e1
+  source: stories/story-15-share-for-review-and-discuss-in-a-call.md
+  text: 'shell: se tool undo # expect: the last operation is undone locally; nothing is pushed; the undo is logged'
+  serves: [S15.r9]
+  level: system
+  kind: api
+  setup: []
+  run:
+    args:
+      case: S15.u9.e1
+    call: pending
+  want:
+    result:
+      written: true
+  status: ready
+  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'

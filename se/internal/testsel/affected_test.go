@@ -363,3 +363,18 @@ func TestEveryKindOfSourceTouches(t *testing.T) {
 		}
 	}
 }
+
+// F54.e: a one-off script that SE keeps in docs/scripts/ is no code of the project: it starts no run, and pytest does not
+// collect it when it has the name of a test.
+func TestKeptScriptsAreNoTests(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	const kept = "docs/scripts/work-LN-9/test_a.py"
+	_ = tree.Seed(kept, []byte("print(1)\n"))
+	if o, err := Select(x, "HEAD", []string{kept}, "t9"); err != nil || o.Selected != 0 || len(o.Notes) != 0 {
+		t.Errorf("a kept script changed: %+v %v", o, err)
+	}
+	p.Teach("pytest --testmon -q -rA --ignore=docs/scripts/", sio.Result{Stdout: "PASSED tests/test_y.py::test_f\n1 passed in 0.01s\n"})
+	if r, err := pyTests(x, selection{ask: AskAll()}); err != nil || len(r.tests) != 1 {
+		t.Errorf("pytest: %+v %v", r, err)
+	}
+}
