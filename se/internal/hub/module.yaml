@@ -285,14 +285,14 @@ errors:
     fixed: SE cannot read what it needs
   - id: hub-046
     name: hub.modules.none
-    description: The folder with the workspace's own modules has no install record.
-    remedy: build the workspace's modules into the folder, or register without a module folder
+    description: The install record of the project's own modules is there and cannot be read.
+    remedy: run RUNME setup install in the project, which builds its modules again
     level: error
     fixed: what the command needs is not there
   - id: hub-047
     name: hub.modules.broken
     description: The install record of the workspace's own modules does not read.
-    remedy: build the workspace's modules again
+    remedy: run RUNME setup install in the project, which builds its modules again
     level: error
     fixed: SE cannot read what it needs
   - id: hub-048
@@ -517,4 +517,4 @@ ports:
   services: {port: answer request answer, name: hub/services}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/hub, cmd/se-hub, internal/api, internal/errid, internal/io, internal/module, internal/msg, internal/resolve]
+code: [internal/hub, cmd/se-hub, internal/api, internal/errid, internal/io, internal/keep, internal/module, internal/msg, internal/resolve]

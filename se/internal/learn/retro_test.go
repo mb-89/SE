@@ -621,6 +621,13 @@ func TestRetroGivesEachScriptADisposition(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("%q", got)
 	}
+	_, ds, err := Decisions(x.Files)
+	if err != nil || len(ds) != 2 || ds[0].ID != "decision-01" || ds[0].Title != "Ad hoc scripts" || len(ds[0].Findings) != 2 {
+		t.Errorf("the scripts that go wait for the yes of the person: %+v %v", ds, err)
+	}
+	if b, _ := tree.Read(".se/retros/retro-2/manifest.md"); strings.Contains(string(b), "no issue yet") {
+		t.Errorf("the agent files what waits for the person: %s", b)
+	}
 	if _, err := tree.Read("docs/scripts/work-A-2/look.sh"); err != nil {
 		t.Error("the retro removed a script")
 	}

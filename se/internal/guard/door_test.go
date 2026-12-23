@@ -52,7 +52,7 @@ func TestDoorAppliesTheModulesRules(t *testing.T) {
 func TestDoorRemedyNamesTheCommand(t *testing.T) {
 	x := door(t, nil)
 	a := call(t, x, "env -u SE_CHAT se config set rule.chk-035.level warning")
-	if a.Kind != cli.Refusal || a.Note.Remedy != "/se-config set rule.chk-035.level warning" {
+	if a.Kind != cli.Refusal || a.Note.Remedy != "/se:cfg set rule.chk-035.level warning" {
 		t.Errorf("%+v", a)
 	}
 }

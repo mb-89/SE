@@ -738,7 +738,7 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 				return leavesReply()
 			}
 			defer b.end()
-			if !outside {
+			if !outside && !n.Each {
 				one.Lock()
 				defer one.Unlock()
 			}
@@ -746,7 +746,7 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 		}
 	}
 	forget := func() { b.mu.Lock(); delete(b.answering, name); b.mu.Unlock() }
-	e := Endpoint{Service: p.instance, Name: name, Subject: subject, Stats: func() any { return b.servedOf(name) }}
+	e := Endpoint{Service: p.instance, Name: name, Subject: subject, Each: n.Each, Stats: func() any { return b.servedOf(name) }}
 	stop, err := b.conn.Answer(e, answer(true))
 	if err != nil {
 		forget()

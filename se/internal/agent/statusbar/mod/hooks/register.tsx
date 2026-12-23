@@ -48,21 +48,28 @@ const two = (v: unknown) =>
 const live = (v: unknown) => typeof v === 'number' && v > 0
 
 // AB5.4: the feed does not say whether the daemon still runs, for each write costs the machine more than a question. So
-// the band asks SE's local door every ASK_MS. No answer for SILENT_MS: the hub does not run, and no sentinel checks the
+// the band asks SE's local door every TICK_MS. No answer for SILENT_MS: the hub does not run, and no sentinel checks the
 // agent's tool calls (DEC-U84 lets them pass). One question without an answer says little: a daemon hands over to the
 // next one, or the machine is busy. A feed with no door says nothing of it, and so does a question that did not reach
 // the door: a rule of the harness or a proxy refused it.
-const ASK_MS = 5_000
+const TICK_MS = 2_000
+const WAIT_MS = 4_000
 const SILENT_MS = 10_000
+// The answer has a mark of all files that a band reads (statusbar.Above.Mark). While it stays, the band opens none of them: a
+// virus scanner can look at each open. REREAD ticks later it reads them all the same, for what a person changes by hand.
+const MARK = 'x-se-mark'
+const REREAD = 30
+const REREAD_SILENT = 5 // no hub runs, so nobody writes them; a new hub on another port writes the feed
 const NO_ANSWER = /ECONNREFUSED|ConnectionRefused|ECONNRESET|no complete answer within/
 const DOWN = 'SE hub not running: tool calls are not checked. Remedy: start a new session.'
-const silent = async ($: any, door: unknown): Promise<boolean> => {
-  if (!Number.isInteger(door)) return false
+const asks = async ($: any, door: unknown): Promise<{ silent: boolean; mark?: string }> => {
+  if (!Number.isInteger(door)) return { silent: false }
   try {
-    await $.http.fetch(`http://127.0.0.1:${door}/alive`, { timeoutMs: ASK_MS - 1_000 })
-    return false
+    const answer = await $.http.fetch(`http://127.0.0.1:${door}/alive`, { timeoutMs: WAIT_MS })
+    const mark = Object.entries(answer?.headers ?? {}).find(([k]) => k.toLowerCase() === MARK)?.[1]
+    return { silent: false, mark: mark ? String(mark) : undefined }
   } catch (e: any) {
-    return NO_ANSWER.test(String(e?.message))
+    return { silent: NO_ANSWER.test(String(e?.message)) }
   }
 }
 const hubDown = atom({ plugin: 'se', key: 'hubDown' } as const, false)
@@ -96,19 +103,9 @@ export const register: Register = on => {
     let first = true
     let door: unknown // of the feed as read last
     let since: number | null = null // when the door first gave no answer; null: it answers
-    let asking = false
-    // ask keeps hubDown. It never holds up the feed: a door that hangs answers late.
-    const ask = async () => {
-      if (asking) return
-      asking = true
-      try {
-        const now = await $.clock.now()
-        if (!(await silent($, door))) since = null
-        else since ??= now
-        const isDown = since !== null && now - since >= SILENT_MS
-        if (isDown !== (await read($, hubDown))) await update($, hubDown, () => isDown) // redraws only on a change
-      } finally { asking = false }
-    }
+    let ticking = false
+    let mark: string | undefined // of the files as read last; undefined: the door gives none
+    let ticks = 0 // since the files were read
     const load = async () => {
       let news: string[] = [] // also in a folder with no feed: SE belongs to the machine
       try { news = String(await $.fs.read(UPDATES)).split('\n').filter(l => l.trim()) } catch { news = [] }
@@ -136,13 +133,30 @@ export const register: Register = on => {
       last = raw
       await update($, status, () => s)
     }
+    // tick keeps hubDown, and reads the files when they can be others. A door that hangs holds it up for WAIT_MS.
+    const tick = async () => {
+      if (ticking) return
+      ticking = true
+      try {
+        const now = await $.clock.now()
+        const answer = await asks($, door)
+        if (!answer.silent) since = null
+        else since ??= now
+        const isDown = since !== null && now - since >= SILENT_MS
+        if (isDown !== (await read($, hubDown))) await update($, hubDown, () => isDown) // redraws only on a change
+        ticks++
+        const same = answer.silent ? ticks < REREAD_SILENT : answer.mark !== undefined && answer.mark === mark && ticks < REREAD
+        if (same) return
+        await load()
+        mark = answer.mark // asked before the read: a write between the two gives another one
+        ticks = 0
+      } finally { ticking = false }
+    }
     await load()
-    $.clock.every(2000, load) // the SessionStart hook can write the file after this hook ran
+    $.clock.every(TICK_MS, tick) // the SessionStart hook can write the file after this hook ran
     $.clock.every(TURN_MS, async () => {
       if (((await read($, status)).projects?.length ?? 0) > 1) await update($, turn, n => n + 1)
     })
-    void ask()
-    $.clock.every(ASK_MS, ask)
     return next(e)
   })
 

@@ -59,6 +59,9 @@ type Files interface {
 	// file than its first line.
 	Head(path, first, by string) (string, error)
 	List(dir string) ([]string, error)
+	// Linked says whether p itself is a link to another place: a symbolic link, or a junction of Windows. List and Read
+	// follow it.
+	Linked(p string) bool
 	// Owner gives the module that owns the path p by the owns: of the modules (MOD1.5), or "" for the person's.
 	Owner(p string) string
 	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
@@ -116,6 +119,14 @@ type Commit struct {
 	Message  string
 	Trailers Trailers
 	Files    []string
+}
+
+// Join is a commit that joins its parents. Bases are the newest commits that its parents have in common; none for histories that
+// never met. Cut are the commits at which this clone cuts the history between the parents and Bases (a shallow clone): with any,
+// Bases can be wrong.
+type Join struct {
+	ID, Message         string
+	Parents, Bases, Cut []string
 }
 
 // Sent is a commit of a push with the lines that it adds. Its Files are not read.
@@ -200,6 +211,12 @@ type VersionControl interface {
 	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
 	Unpushed(base, branch string) ([]string, error)
 
+	// Joins gives the commits of ref with more than one parent, newest first, each with its parents and the commits from which
+	// they went apart. ref may be a range "a..b". No file is read.
+	Joins(ref string) ([]Join, error)
+	// Deepen brings up to by more commits of the history before each of the commits cut, at which this clone cuts it (Join.Cut).
+	Deepen(remote string, by int, cut []string) error
+
 	// Outgoing gives what a push of ref to the remote sends (WQ4.4): the addresses that git pushes to, and each commit of ref
 	// that no branch of the remote has here, newest first, with the lines that it adds. Of a merge these are the lines that
 	// no parent has. A name that is no remote is an address: what the remotes with that address have counts as there. A tag
@@ -262,6 +279,12 @@ type VersionControl interface {
 	// When expect is not in the local branch, it answers ErrNotMerged and does not push. An empty expect: the
 	// remote has no such branch yet.
 	PushWithLease(remote, branch, expect string) error
+	// Annotations gives the notes name that the remote keeps beside the newest n commits of ref, newest first. A commit
+	// with none is left out, and so is a remote with none. No file and no branch changes.
+	Annotations(remote, name, ref string, n int) ([]string, error)
+	// Annotate adds text to the note name of the commit id on the remote. A note is no part of the commit: its id stays.
+	// Text of two machines for one commit is there twice, never lost.
+	Annotate(remote, name, id, text string) error
 	// Tags gives the tags of the repository, each with the commit it names.
 	Tags() ([]Tag, error)
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
@@ -348,6 +371,22 @@ type Process interface {
 	Detached(exe string, args, env []string) error
 }
 
+// Lines is a program that stays and answers one line for each line that it gets (TF2). It starts at the first ask, and
+// again at the next one after it ended.
+type Lines interface {
+	// Ask gives the line that the program answers. A program that ended gives an error with its exit code and its last words,
+	// one that takes longer than limit is ended and gives a *Late.
+	Ask(line []byte, limit time.Duration) ([]byte, error)
+	// End ends the program after the answer that it works on, Kill at once.
+	End()
+	Kill()
+}
+
+// Late is the error of a program that did not answer in time.
+type Late struct{ Limit time.Duration }
+
+func (l *Late) Error() string { return "no answer within " + l.Limit.String() }
+
 // Programs (C38): one adapter per program behind it.
 type Programs interface {
 	Run(name string, args []string, stdin string) (Result, error)
@@ -361,6 +400,9 @@ type Programs interface {
 	// Tool runs a side tool that se tool built (TL1.1 L7) with the terminal handed over, as Interactive does. path
 	// is the built program's absolute path; it must be inside the door's tool cache, else the call is refused.
 	Tool(path string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
+	// Script runs a tool file of the project (TF2), a script at a path of the project, with Node in the caller's folder and
+	// terminal, as Interactive does.
+	Script(file string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
 	// Detach starts SE itself (this program) with the arguments in the background and does not wait for it (F30).
 	Detach(args []string) error
 	// Terminal says whether stdin is a terminal: false headless (a pipe, a file, a benchmark), where no person can
@@ -369,6 +411,9 @@ type Programs interface {
 	// OnPath says whether the program name is found on the PATH that env gives (its PATH variable), as a shell
 	// finds it. Any program: this runs nothing.
 	OnPath(name string, env map[string]string) bool
+	// Where gives the absolute path of the program name on the PATH of this process, as a start finds it; false when it is
+	// not there. This runs nothing.
+	Where(name string) (path string, ok bool)
 	// File gives the file name of the program name on this system: name.exe on Windows, else name (CI1.2). Each
 	// place that names an installed program gets its file name here.
 	File(name string) string
@@ -523,6 +568,9 @@ type OS interface {
 	Install(pkg string) error
 	// Remove removes a package through the system package manager.
 	Remove(pkg string) error
+	// Users gives the other programs that a removal of the package would take along, because they need it. A package
+	// manager that keeps no such list (winget) gives none.
+	Users(pkg string) ([]string, error)
 	// Packages gives the packages on the machine with their versions.
 	Packages() (map[string]string, error)
 }

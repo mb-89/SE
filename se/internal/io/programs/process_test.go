@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -46,23 +45,28 @@ func TestStampIsOfTheBuildThatRuns(t *testing.T) {
 
 // A daemon outlives the folder of the shell that started it: it runs in the temp folder.
 func TestDetachedLeavesTheCallersFolder(t *testing.T) {
-	if _, err := os.Stat("/bin/sh"); err != nil {
-		t.Skip("needs /bin/sh; the folder is set by the same line on each system")
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
 	}
 	t.Chdir(t.TempDir())
 	out := filepath.Join(t.TempDir(), "at")
-	if err := (Process{}).Detached("/bin/sh", []string{"-c", "pwd -P > " + out}, os.Environ()); err != nil {
+	if err := (Process{}).Detached(exe, nil, append(os.Environ(), takerEnv+"="+out, asEnv+"=at")); err != nil {
 		t.Fatal(err)
 	}
 	var got []byte
 	for end := time.Now().Add(5 * time.Second); len(got) == 0 && time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
 		got, _ = os.ReadFile(out)
 	}
-	want, err := filepath.EvalSymlinks(os.TempDir())
+	at, err := os.Stat(string(got))
+	if err != nil {
+		t.Fatalf("the program runs in %q: %v", got, err)
+	}
+	want, err := os.Stat(os.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.TrimSpace(string(got)) != want {
-		t.Errorf("the program runs in %q; want %q", got, want)
+	if !os.SameFile(at, want) { // Windows can write the folder in two ways
+		t.Errorf("the program runs in %q; want %q", got, os.TempDir())
 	}
 }

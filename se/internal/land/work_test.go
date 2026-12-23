@@ -2,6 +2,7 @@ package land
 
 import (
 	"fmt"
+	"path"
 	"strings"
 	"testing"
 	"time"
@@ -76,13 +77,15 @@ func TestPushCommitsTheScripts(t *testing.T) {
 	for p, s := range map[string]string{"test_a.py": "# serves: R99\nprint(1)\n", "test_a.md": long, "test_a.json": "{}\n", "key.py": "open('/home/" + "pat/data.csv')\n"} {
 		_ = tree.Seed(".se/scratch/"+p, []byte(s))
 	}
+	_ = tree.Seed(".se/scratch/in", []byte("x\n")) // the fake lists a link only where something stands
+	tree.Link(path.Join(tree.Rules.Repo, ".se/scratch/in"), path.Join(tree.Rules.Repo, "notes"))
 	a := PushWork(x, schema(), "")
-	for _, want := range []string{"committed first", "Scripts: `docs/scripts/work/scripts.md` (1 script, 1 file stays on this machine)", "every file is committed"} {
+	for _, want := range []string{"committed first", "Scripts: `docs/scripts/work/scripts.md` (1 script, 2 files stay on this machine)", "every file is committed"} {
 		if a.Kind != cli.Done || !strings.Contains(a.Result, want) {
 			t.Errorf("no %q in %+v", want, a)
 		}
 	}
-	if said := fmt.Sprint(a.Warnings); !strings.Contains(said, ".se/scratch/key.py is not committed: line 1 holds a user-profile-path") || !strings.Contains(said, "then se push") {
+	if said := fmt.Sprint(a.Warnings); !strings.Contains(said, ".se/scratch/key.py is not committed: line 1 holds a user-profile-path") || !strings.Contains(said, ".se/scratch/in is left alone: it is a link") || !strings.Contains(said, "then se push") {
 		t.Errorf("no warning names the private script: %s", said)
 	}
 	if ps, _ := g.Files("origin/main"); strings.Contains(strings.Join(ps, " "), "key.py") {

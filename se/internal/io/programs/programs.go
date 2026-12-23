@@ -23,7 +23,8 @@ import (
 // claude and copilot are the harness programs (E5 delegation, E9 retro). sh runs the check lines of the RAID
 // register, which the person writes (F22; the list guards against mistakes, not against the person). obs-document
 // and obs-html make SE's pages (PG1.1 F9). uv and npm install a worktree's dependencies from its lock files
-// (WE1.1 W6). node runs the page test kit's browser script (PG1.5 K2).
+// (WE1.1 W6). node runs the page test kit's browser script (PG1.5 K2)
+// and the tool files of a project (node.go).
 func List() []string {
 	return []string{"apm", "winget", "apt", "contextgit", "pytest", "go", "jest", "claude", "copilot", "sh",
 		"obs-document", "obs-html", "uv", "npm", "node"}
@@ -186,6 +187,15 @@ func inCache(cache, p string) error {
 func (Real) Terminal(stdin io.Reader) bool {
 	f, ok := stdin.(*os.File)
 	return ok && isTerminal(f.Fd())
+}
+
+// Where: see sio.Programs.
+func (r Real) Where(name string) (string, bool) {
+	p, err := r.look(name)
+	if err == nil {
+		p, err = filepath.Abs(p)
+	}
+	return filepath.ToSlash(p), err == nil
 }
 
 // File: see sio.Programs.
@@ -442,6 +452,11 @@ func (f *Fake) Interactive(name string, args []string, _ io.Reader, stdout, stde
 	return r.Exit, nil
 }
 
+// Script answers as the program node does with the file and the arguments, with the stdin Terminal.
+func (f *Fake) Script(file string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+	return f.Interactive(node, append([]string{file}, args...), stdin, stdout, stderr)
+}
+
 // write writes the output of r to the streams; a nil stream takes nothing, as os/exec does.
 func write(r sio.Result, stdout, stderr io.Writer) {
 	if stdout != nil {
@@ -485,6 +500,14 @@ func (f *Fake) OnPath(name string, _ map[string]string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !f.missing[name]
+}
+
+// Where: see sio.Programs; each program that is not missing is in /bin.
+func (f *Fake) Where(name string) (string, bool) {
+	if !f.OnPath(name, nil) {
+		return "", false
+	}
+	return "/bin/" + f.File(name), true
 }
 
 // File: see sio.Programs; the fake's system is GOOS.

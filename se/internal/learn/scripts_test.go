@@ -2,6 +2,7 @@ package learn
 
 import (
 	"errors"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -70,7 +71,7 @@ func TestScriptCommittedAndNamed(t *testing.T) {
 			t.Errorf("no %q in the list:\n%s", want, list)
 		}
 	}
-	if left := scratchFiles(tree, scratchDir); len(left) != 0 {
+	if left, _ := scratchFiles(tree, scratchDir); len(left) != 0 {
 		t.Errorf("left in the scratch folder: %v", left)
 	}
 	if _, err := tree.Read(".se/scratch/clone/b.py"); err != nil { // another repository keeps its own files
@@ -122,7 +123,7 @@ func TestPrivateScriptStays(t *testing.T) {
 			t.Errorf("%s is named in public:\n%s", n, list)
 		}
 	}
-	if left := scratchFiles(tree, scratchDir); len(left) != 2*len(forms)+1 {
+	if left, _ := scratchFiles(tree, scratchDir); len(left) != 2*len(forms)+1 {
 		t.Errorf("left: %v", left)
 	}
 	put(t, tree, map[string]string{"term.py": "who = 'somebody'\n"}) // repaired: the next push takes it, with its output
@@ -163,7 +164,7 @@ func TestHeldFiles(t *testing.T) {
 	if !strings.Contains(string(list), "- `a.png`, not committed: binary\n") {
 		t.Errorf("the list:\n%s", list)
 	}
-	if left := scratchFiles(tree, scratchDir); !slices.Equal(left, []string{"a.log", "a.png"}) {
+	if left, _ := scratchFiles(tree, scratchDir); !slices.Equal(left, []string{"a.log", "a.png"}) {
 		t.Errorf("left: %v", left)
 	}
 	again := recorded(t, x)
@@ -186,7 +187,7 @@ func TestRecordAgainKeepsBoth(t *testing.T) {
 		}
 	}
 	put(t, tree, map[string]string{"a.py": "2\n", "a.txt": "two\n"})
-	if r := recorded(t, x); r.Commit != "" || r.Scripts[0].Name != "a-2.py" || len(scratchFiles(tree, scratchDir)) != 0 {
+	if r := recorded(t, x); r.Commit != "" || r.Scripts[0].Name != "a-2.py" {
 		t.Errorf("the same again: %+v", r)
 	}
 }
@@ -206,7 +207,7 @@ func TestFailedCommitKeepsScratch(t *testing.T) {
 	if _, err := RecordScripts(x); err == nil {
 		t.Fatal("no error")
 	}
-	if left := scratchFiles(tree, scratchDir); !slices.Equal(left, []string{"a.py", "a.txt"}) {
+	if left, _ := scratchFiles(tree, scratchDir); !slices.Equal(left, []string{"a.py", "a.txt"}) {
 		t.Errorf("left: %v", left)
 	}
 	x.VCS = g // the next one goes on where it stopped
@@ -227,5 +228,180 @@ func TestAnswerGivesTheReportLine(t *testing.T) {
 	put(t, tree, map[string]string{"c.py": "1\n"})
 	if r := recorded(t, x); r.Index != "docs/scripts/2026-12-09/scripts.md" {
 		t.Errorf("on the default branch: %s", r.Index)
+	}
+}
+
+// linked is a disk with links from a path to another one, which List, Read and Remove follow, as a disk does.
+type linked struct {
+	*files.Fake
+	to map[string]string
+}
+
+func (l linked) Linked(p string) bool { return l.to[p] != "" }
+
+func (l linked) real(p string) string {
+	for from, to := range l.to {
+		if rest, ok := strings.CutPrefix(p, from); ok && (rest == "" || rest[0] == '/') {
+			return to + rest
+		}
+	}
+	return p
+}
+
+func (l linked) List(dir string) ([]string, error) {
+	names, err := l.Fake.List(l.real(dir))
+	for from := range l.to {
+		if path.Dir(from) == path.Clean(dir) {
+			names = append(names, path.Base(from))
+		}
+	}
+	return names, err
+}
+
+func (l linked) Read(p string) ([]byte, error) { return l.Fake.Read(l.real(p)) }
+
+func (l linked) Remove(p, by string) error {
+	if q := l.real(p); q != p {
+		l.Fake.Delete(q)
+		return nil
+	}
+	return l.Fake.Remove(p, by)
+}
+
+// F54.e: what lies behind a link in the scratch folder is not of it: SE commits none of it and removes none of it.
+func TestScratchFollowsNoLink(t *testing.T) {
+	x, tree := scripted(t, map[string]string{"a.py": "1\n"})
+	for p, s := range map[string]string{"data/m.txt": "measured\n", "notes.txt": "mine\n"} {
+		if err := tree.Seed(p, []byte(s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x.Files = linked{tree, map[string]string{".se/scratch/in": "data", ".se/scratch/notes.txt": "notes.txt"}}
+	r := recorded(t, x)
+	if len(r.Scripts) != 1 || len(r.Other) != 0 || len(r.Held) != 2 || !r.Held[0].Link || r.Held[0].File != "in" || r.Held[1].File != "notes.txt" {
+		t.Errorf("%+v", r)
+	}
+	if b, _ := tree.Read(r.Index); strings.Contains(string(b), "notes.txt") {
+		t.Errorf("the committed list names a link of this machine: %s", b)
+	}
+	for p, s := range map[string]string{"data/m.txt": "measured\n", "notes.txt": "mine\n"} {
+		if b, err := tree.Read(p); err != nil || string(b) != s {
+			t.Errorf("%s: %q %v", p, b, err)
+		}
+	}
+}
+
+// ignoring is a repository whose .gitignore names what ends so.
+type ignoring struct {
+	*vcs.Fake
+	ends string
+}
+
+func (g ignoring) Uncommitted() ([]string, []string, error) {
+	untracked, changed, err := g.Fake.Uncommitted()
+	return slices.DeleteFunc(untracked, func(p string) bool { return strings.HasSuffix(p, g.ends) }), changed, err
+}
+
+// F54.e: a file that Git ignores is in no commit, so it stays in the scratch folder, and the list says that it is not committed.
+func TestIgnoredFileStays(t *testing.T) {
+	x, tree := scripted(t, map[string]string{"count.py": "1\n", "count.log": "one\n"})
+	x.VCS = ignoring{x.VCS.(*vcs.Fake), ".log"}
+	for range 2 {
+		r := recorded(t, x)
+		if left, _ := scratchFiles(tree, scratchDir); !slices.Equal(left, []string{"count.log"}) || len(r.Held) != 1 || r.Held[0].Why != "Git ignores it" {
+			t.Errorf("left %v of %+v", left, r)
+		}
+	}
+	b, _ := tree.Read("docs/scripts/work-LN-9/scripts.md")
+	if s := string(b); strings.Contains(s, ", output:") || strings.Count(s, "- `count.log`, not committed: Git ignores it\n") != 1 || !strings.Contains(s, "- `count.py`\n") {
+		t.Errorf("the list: %s", s)
+	}
+	if _, err := tree.Read("docs/scripts/work-LN-9/count.log"); err == nil {
+		t.Error("a copy that no commit has is left")
+	}
+}
+
+// The list of the scripts is a page that a person can write in: a new entry stands on a line of its own, and all else stays.
+func TestTheListKeepsTheTextOfAPerson(t *testing.T) {
+	const index = "docs/scripts/work-LN-9/scripts.md"
+	for old, want := range map[string]string{
+		"# Mine\n\nNo end of line":   "# Mine\n\nNo end of line\n- `a.sh`\n",
+		"# Mine\r\n\r\n- `b.sh`\r\n": "# Mine\r\n\r\n- `b.sh`\r\n- `a.sh`\r\n",
+		"- `a.sh`\r\nMine.\r\n":      "- `a.sh`\r\nMine.\r\n",
+	} {
+		x, tree := scripted(t, map[string]string{"a.sh": "ls\n"})
+		_ = tree.Seed(index, []byte(old))
+		recorded(t, x)
+		if b, _ := tree.Read(index); string(b) != want {
+			t.Errorf("%q gives %q; want %q", old, b, want)
+		}
+	}
+}
+
+// F54.e: the scratch folder, or the folder that holds it, can itself be a link; then nothing in it is of this project.
+func TestScratchThatIsALink(t *testing.T) {
+	for _, link := range []string{".se/scratch", ".se"} {
+		x, tree := scripted(t, nil)
+		for _, p := range []string{"data/a.py", "data/scratch/a.py"} {
+			if err := tree.Seed(p, []byte("1\n")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		x.Files = linked{tree, map[string]string{link: "data"}}
+		if r := recorded(t, x); r.Commit != "" || len(r.Held) != 1 || !r.Held[0].Link {
+			t.Errorf("%s: %+v", link, r)
+		}
+		for _, p := range []string{"data/a.py", "data/scratch/a.py"} {
+			if _, err := tree.Read(p); err != nil {
+				t.Errorf("%s: %s is gone", link, p)
+			}
+		}
+	}
+}
+
+// meanwhile is a repository where something happens at the commit; other is what Git keeps of each file, "" for its bytes.
+type meanwhile struct {
+	*vcs.Fake
+	at    func()
+	other string
+}
+
+func (g meanwhile) Commit(message string, ts sio.Trailers, paths []string) (string, error) {
+	id, err := g.Fake.Commit(message, ts, paths)
+	g.at()
+	return id, err
+}
+
+func (g meanwhile) Show(ref, p string) ([]byte, error) {
+	if g.other != "" {
+		return []byte(g.other), nil
+	}
+	return g.Fake.Show(ref, p)
+}
+
+// F54.e: a file leaves the scratch folder only when a commit holds the bytes that it has now.
+func TestOnlyWhatACommitHoldsLeavesTheScratch(t *testing.T) {
+	x, tree := scripted(t, map[string]string{"a.py": "1\n", "b.py": "2\n"})
+	git := x.VCS.(*vcs.Fake)
+	x.VCS = meanwhile{Fake: git, at: func() { put(t, tree, map[string]string{"a.py": "3\n"}) }}
+	r := recorded(t, x)
+	left, _ := scratchFiles(tree, scratchDir)
+	if b, _ := tree.Read(".se/scratch/a.py"); string(b) != "3\n" || !slices.Equal(left, []string{"a.py"}) || len(r.Held) != 1 || r.Held[0].File != "a.py" {
+		t.Errorf("a file that changed at the commit: left %v, %q, %+v", left, b, r)
+	}
+	x.VCS = meanwhile{Fake: git, at: func() {}, other: "else"}
+	recorded(t, x)
+	if _, err := tree.Read(".se/scratch/a.py"); err != nil {
+		t.Error("a file is gone, and the commit has other bytes")
+	}
+	x.VCS = git
+	recorded(t, x)
+	if left, _ := scratchFiles(tree, scratchDir); len(left) != 0 {
+		t.Errorf("left %v", left)
+	}
+	for p, s := range map[string]string{"a.py": "1\n", "a-2.py": "3\n", "b.py": "2\n"} {
+		if b, err := git.Show("HEAD", "docs/scripts/work-LN-9/"+p); err != nil || string(b) != s {
+			t.Errorf("%s: %q %v", p, b, err)
+		}
 	}
 }

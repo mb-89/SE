@@ -34,32 +34,59 @@ func runs(f sio.Files) []Results {
 	return out
 }
 
-// noted adds to the results what the run saw: its time, the hash of the code, the requirements and their tests. last are
-// the results kept before for the same tree: the first time it was seen stays.
-func noted(x sio.IO, r Results, last Results) (Results, error) {
-	var err error
-	r.Texts, r.Traced, err = checks.Served(x)
-	cases := map[string]bool{}
-	for id := range r.Traced {
-		cases[checks.CaseOf(id)] = true
+// sight is what a run saw: the text of each requirement that a test serves, the hash of each of these tests, and the hash of the
+// code.
+type sight struct {
+	texts, tests map[string]string
+	code         string
+}
+
+// sees gives what a run on the files as they are now sees. code is the hash of the code; "": it is read here.
+func sees(x sio.IO, code string) (s sight, err error) {
+	if s.texts, s.tests, err = checks.Served(x); err == nil && code == "" && s.texts != nil {
+		code, err = Code(x)
 	}
+	s.code = code
+	return s, err
+}
+
+// noted adds to the results what the run saw: its time, the hash of the code, the requirements and their tests. last are
+// the results kept before for the same tree: the first time it was seen stays. Where r has the hash of the code before the run and
+// the code is another one now, nobody knows which code a test ran on: the results hold for none.
+func noted(x sio.IO, r Results, last Results, s *sight) (Results, error) {
+	if s == nil {
+		now, err := sees(x, "")
+		if err != nil {
+			return r, err
+		}
+		s = &now
+	}
+	r.Texts, r.Traced = s.texts, s.tests
+	tables := reader{x: x, texts: map[string]string{}}
 	for i, t := range r.Tests {
 		if t.Cases != nil {
 			r.Tests = slices.Clone(r.Tests)
-			r.Tests[i].Cases = maps.Clone(t.Cases)
-			maps.DeleteFunc(r.Tests[i].Cases, func(name, _ string) bool { return !cases[name] })
+			r.Tests[i].Cases = tables.casesOf(t, r.Traced)
 		}
 	}
-	if err != nil || r.Texts == nil {
-		return r, err
+	if r.Texts == nil {
+		return r, nil
 	}
 	r.At = x.Clock.Now().UTC().Format(time.RFC3339Nano)
 	if r.First = last.First; r.First == "" {
 		r.First = r.At
 	}
-	r.Code, err = codeHash(x)
-	return r, err
+	if r.Code == "" || r.Code == s.code {
+		r.Code = s.code
+	} else {
+		r.Code = movedCode
+	}
+	return r, nil
 }
+
+// movedCode stands for the hash of the code in the results of a run while which the code changed: it is no hash, so they hold for
+// no code.
+const movedCode = "changed while the tests ran"
 
 // SeenCall is the call E7.seen: what each kept run saw of the requirements, the newest first ([]checks.Seen).
 func SeenCall(x sio.IO, _ json.RawMessage) (any, error) {
@@ -77,13 +104,13 @@ func SeenCall(x sio.IO, _ json.RawMessage) (any, error) {
 
 // HoldsCall is the call E7.holds {tests}: the result of each test that holds for the files as they are now, by its id. A
 // result holds while the code is the one it ran on. A Go test's pass holds for its own inputs too (F15). A case of a YAML
-// table has the result that the Go tests give it: one fail wins, then one pass.
+// table has the result that the tests which run the table give it: one fail wins, then one pass.
 func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	var a struct{ Tests []string }
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("holds needs the ids of the tests")
 	}
-	code, err := codeHash(x)
+	code, err := Code(x)
 	if err != nil {
 		return nil, err
 	}
@@ -96,14 +123,18 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 		for _, t := range r.Tests {
 			if _, ok := out[t.ID]; !ok {
 				out[t.ID] = t.Result
-				for name, res := range t.Cases {
-					cases[name] = worse(cases[name], res)
+				for id, res := range t.Cases {
+					cases[id] = worse(cases[id], res)
 				}
 			}
 		}
 		for _, id := range r.Held {
-			if _, ok := out[id]; !ok {
-				out[id] = "pass"
+			if _, ok := out[id]; ok {
+				continue
+			}
+			out[id] = "pass"
+			if err := keptCases(x, kept, Result{ID: id}, cases); err != nil { // the test that pytest-testmon left out
+				return nil, err
 			}
 		}
 	}
@@ -111,15 +142,15 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 	wants := map[string]bool{}
 	for _, id := range a.Tests {
 		file, _, _ := strings.Cut(id, "::")
-		name := checks.CaseOf(id)
-		wants[name] = name != "" && (cases[name] == "" || cases[name] == "skip")
+		wants[id] = checks.CaseOf(id) != "" && (cases[id] == "" || cases[id] == "skip")
 		if out[id] == "" && language(file) == "go" {
 			open = append(open, id)
 		}
 	}
 	for _, r := range kept {
 		for _, t := range r.Tests {
-			if out[t.ID] == "" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(name string) bool { return wants[name] }) {
+			file, _, _ := strings.Cut(t.ID, "::")
+			if out[t.ID] == "" && language(file) == "go" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
 				open = append(open, t.ID)
 			}
 		}
@@ -140,7 +171,7 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 		}
 	}
 	for _, id := range a.Tests {
-		if res := cases[checks.CaseOf(id)]; res != "" {
+		if res := cases[id]; res != "" {
 			out[id] = res
 		}
 	}
@@ -165,8 +196,8 @@ func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) erro
 		return err
 	}
 	for id, sum := range now {
-		if res := kept[i].Tests[j].Cases[checks.CaseOf(id)]; res != "" && kept[i].Traced[id] == sum {
-			cases[checks.CaseOf(id)] = worse(cases[checks.CaseOf(id)], res)
+		if res := kept[i].Tests[j].Cases[id]; res != "" && kept[i].Traced[id] == sum {
+			cases[id] = worse(cases[id], res)
 		}
 	}
 	return nil
@@ -182,9 +213,9 @@ func worse(a, b string) string {
 	return cmp.Or(a, b)
 }
 
-// codeHash is the hash of the files a test can depend on: every file of the tree but the pages, which hold no code, and
+// Code is the hash of the files a test can depend on: every file of the tree but the pages, which hold no code, and
 // what the tools of the languages leave behind. A page among the tests is their data.
-func codeHash(x sio.IO) (string, error) {
+func Code(x sio.IO) (string, error) {
 	tree, err := checks.Tree(x.VCS)
 	if err != nil {
 		return "", err

@@ -221,3 +221,33 @@ func jsonFile(v any) []byte {
 	b, _ := json.MarshalIndent(v, "", "  ")
 	return append(b, '\n')
 }
+
+// ToolSkill gives the path, below the plugin, and the text of the session command /se:<name> of the tool files that are
+// called name (TF2). The text depends on the name alone: two projects with a tool of one name share the file.
+func ToolSkill(name string) (path string, text []byte) {
+	return "skills/" + name + "/SKILL.md", fmt.Appendf(nil, `---
+name: %[1]s
+description: %[2]s
+---
+The arguments: $ARGUMENTS
+
+%[1]s is a tool of a project: a tool file that its se.yaml names under components. The first argument is the command.
+
+- Call the MCP tool se_tool_%[1]s_<command>, with the other arguments as its list args. Where there is none, run
+  se tool %[1]s with all the arguments in the shell.
+- With no arguments, run se tool %[1]s -h in the shell, which lists the commands.
+- Then show the answer. When SE says that only the person runs the command, tell the person to run it in their own shell.
+- When SE knows no tool %[1]s, say that this project has none.
+`, name, yamlText("SE: run a command of the project's tool "+name))
+}
+
+// IsToolSkill says whether the file at path, below the plugin, is the session command of a tool file.
+func IsToolSkill(path string, text []byte) bool {
+	name, ok := strings.CutPrefix(path, "skills/")
+	name, end := strings.CutSuffix(name, "/SKILL.md")
+	if !ok || !end {
+		return false
+	}
+	_, want := ToolSkill(name)
+	return bytes.Equal(text, want)
+}

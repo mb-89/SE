@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sync"
 
@@ -33,11 +34,26 @@ type Above struct {
 	// other separators, a short name of Windows, another case, or through a link. nil: no two are.
 	Same func(a, b string) bool
 	On   func() bool // SE is installed: else no bar reads the file, and it is written for a folder above projects only
+	News func()      // hears that a file changed which a band reads: a feed, or that of the folders. nil: nobody asks
 
 	mu      sync.Mutex
 	feeds   map[string]Feed // by the top folder of a project, with slashes
 	folders map[string][]Below
 	written map[string]Feed // what stands in the file; nil: not read yet. Only the daemon writes it
+}
+
+func (a *Above) changed() {
+	if a.News != nil {
+		a.News()
+	}
+}
+
+// Left says that the project at top has no feed any more.
+func (a *Above) Left(top string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.feeds, filepath.ToSlash(top))
+	a.changed()
 }
 
 // Below is a project below a folder: its top folder, and what its band says when SE has no feed of it.
@@ -98,7 +114,11 @@ func (a *Above) Take(top string, f Feed) error {
 	if a.feeds == nil {
 		a.feeds = map[string]Feed{}
 	}
-	a.feeds[filepath.ToSlash(top)] = f // the hub names it as the system does
+	top = filepath.ToSlash(top) // the hub names it as the system does
+	if old, ok := a.feeds[top]; !ok || !reflect.DeepEqual(old, f) {
+		a.changed()
+	}
+	a.feeds[top] = f
 	return a.write()
 }
 
@@ -134,6 +154,7 @@ func (a *Above) write() error {
 		return err // the next write tries again
 	}
 	a.written = all
+	a.changed()
 	return nil
 }
 

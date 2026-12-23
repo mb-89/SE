@@ -74,10 +74,14 @@ const idForm = "decision-%02d"
 // AnythingElse is the last decision of every retro.
 const AnythingElse = "anything-else"
 
-// Decisions gives what the person decides in a retro that no agent has judged yet: the last question. SE itself finds one good
-// way for each finding, and that is a plan and no question (LN2.11).
+// Decisions gives what the person decides in a retro that no agent has judged yet: the ad hoc scripts that become a tool or
+// go (F22.i), and the last question. For any other finding SE has one good way, and that is a plan and no question (LN2.11).
 func Decisions(r Report) []Decision {
-	return []Decision{{ID: AnythingElse, Title: "Anything else?", Says: anything(r)}}
+	var out []Decision
+	if fs := moving(r.Scripts); len(fs) > 0 {
+		out = append(out, Decision{ID: fmt.Sprintf(idForm, 1), Title: scriptsClass, Says: "Each script goes the way that stands beside it.", Findings: fs})
+	}
+	return append(out, Decision{ID: AnythingElse, Title: "Anything else?", Says: anything(r)})
 }
 
 // Each gives the decision with f done to each of its texts.

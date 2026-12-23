@@ -1,6 +1,7 @@
 package help
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -125,6 +126,23 @@ func TestSearchRule(t *testing.T) {
 		if !strings.Contains(l, "step") && !strings.HasPrefix(l, "next ") {
 			t.Errorf("se help step lists %q", l)
 		}
+	}
+	var many []Entry // story 2, played: "how does SE work" listed 346 entries
+	for i := range 40 {
+		many = append(many, Entry{Topic: fmt.Sprintf("thing %d", i), Kind: "term", Text: "It does work with a pump."})
+	}
+	many = append(many, Entry{Topic: "pump", Kind: "term", Text: "It moves water."}, Entry{Topic: "red pump", Kind: "term", Text: "A pump."})
+	a = Answer(many, "how does a blue pump-house pump work with SE and a tap")
+	if a.Link == "" {
+		t.Errorf("one topic is a word of the question: %+v", a)
+	}
+	a = Answer(many, "how does the water pump2 work")
+	if len(a.Lines) != 1 || !strings.HasPrefix(a.Lines[0], "pump ") {
+		t.Errorf("the everyday words count: %+v", a)
+	}
+	a = Answer(many[:40], "the red pump")
+	if len(a.Lines) != 12 || !strings.Contains(a.Text, "40 entries match, the nearest 12") {
+		t.Errorf("%d lines, %q", len(a.Lines), a.Text)
 	}
 	if a := Answer(es, "zebra"); a.Link != "" || len(a.Lines) != 0 || !strings.Contains(a.Text, "no help entry") ||
 		a.NeedsPerson {

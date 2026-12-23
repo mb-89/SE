@@ -79,7 +79,10 @@ func versioned(b []byte) ([]byte, error) {
 		return []byte(out), nil
 	}
 	v := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: releases.This()}
-	b = settings.SetKey(b, "", VersionKey, v)
+	b, err := settings.SetKey(b, "", VersionKey, v)
+	if err != nil {
+		return nil, err
+	}
 	if len(b) == 0 {
 		return nil, errors.New("se.yaml does not read as YAML")
 	}
