@@ -52,6 +52,10 @@ help:
     kind: term
     text: The status bar above the prompt shows that SE runs. It has its version, the items that wait for you (Q), the open notes (N) and the specification issues (S). It also has the open findings (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet. SE does not ask GitHub for Q. It shows the queue that se-flow read last on this machine, and says how old it is. Without one, Q is not known.
     see: [status]
+  - topic: handover
+    kind: term
+    text: The note that one session leaves for the next, .se/handover.md. It stays on this machine and out of Git. It has three lines, Open step, Done and Next, each with a colon and its text. More text may stand beside them. SE writes it when you clear the chat, and gives it to the agent after a clear or a compaction. When a line is missing, SE says which one.
+    see: [next]
   - topic: foreign project
     kind: term
     text: A repository with work in it and no marker of SE, the key project in its file se.yaml. SE does not manage it, and its own rules count there. SE keeps no state in it and refuses nothing; se check --all gives advice. se new makes it an SE project.
