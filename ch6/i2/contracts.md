@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 16 known errors, 11 warnings. 26 values, 51 requests, 15 types, 19 instances, 17 outside things.
 
-Counts: 120 examples, 25 error cases, 751 generated tests (183 responder, 280 caller, 56 writer, 232 reader), and 141 checks that are always on.
+Counts: 120 examples, 25 error cases, 750 generated tests (183 responder, 279 caller, 56 writer, 232 reader), and 140 checks that are always on.
 
 ## Check
 
@@ -140,7 +140,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `retro/decide` | request | request → answer | learn | agent | 1 | 0 |
 | `retro/run` | request | request → answer | learn | agent, shell | 1 | 0 |
 | `session/events` | value | session | agent | learn, work | 1 | 0 |
-| `session/start` | request | request → session | agent | benchmark, work | 1 | 0 |
+| `session/start` | request | request → session | agent | work | 1 | 0 |
 | `settings/effective` | value | settings | settings | agent, checks, help, hub, items, learn, pages, process, toolfile, work | 1 | 0 |
 | `steps/gates` | value | step | process | pages, work | 3 | 0 |
 | `steps/resolved` | value | step | process | agent, items, pages, work | 2 | 0 |
@@ -1320,7 +1320,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "vale on the changed prose": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### benchmark (Benchmark): 20 tests
+### benchmark (Benchmark): 19 tests
 
 - `benchmark/advice`
   - Writes example "advice at the release of 0.4.0": the value holds a message that meets then and the invariant
@@ -1354,9 +1354,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a failing release" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
-- `session/start`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a worker for WP-12": the fake responder gives it; the caller does not fail
 
 ## Fixtures
 
@@ -1405,7 +1402,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 
 | From | To | Names |
 |---|---|---|
-| Agent binding | Benchmark | benchmark/history, benchmark/run, session/start (answer) |
+| Agent binding | Benchmark | benchmark/history, benchmark/run |
 | Agent binding | Checks | release/start |
 | Agent binding | Documents | doc/create, doc/get, doc/patch, doc/render |
 | Agent binding | Help | help/ask |
@@ -1418,7 +1415,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Tool files | tool/run |
 | Agent binding | Version control | ids/take |
 | Agent binding | Work queue | next/get, push/package, session/events, session/start (answer) |
-| Benchmark | Agent binding | benchmark/advice, benchmark/history (answer), benchmark/run (answer), session/start |
+| Benchmark | Agent binding | benchmark/advice, benchmark/history (answer), benchmark/run (answer) |
 | Benchmark | Command line | benchmark/advice, benchmark/history (answer), benchmark/run (answer) |
 | Benchmark | Items | items/put, items/query |
 | Benchmark | Log | log/append, log/read |
