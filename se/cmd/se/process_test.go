@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -79,6 +80,17 @@ func TestTheStepsFollowTheSize(t *testing.T) {
 		}
 		if !has(c.step) || has(c.gone) {
 			t.Errorf("size %s: step %s is there: %t, step %s: %t; want the first only", c.size, c.step, has(c.step), c.gone, has(c.gone))
+		}
+		// the gates as they are defined, each with its preparation and the folder of its report (F61.a, F61.c)
+		gates := h.Read("steps/gates").Messages
+		if want := map[string]int{"full": 7}[c.size]; len(gates) != want {
+			t.Errorf("size %s: %d gates; want %d", c.size, len(gates), want)
+		}
+		for i, m := range gates {
+			g, prep := m.(*msg.Step), []string{"1.10", "2.4", "3.5", "4.5", "5.7", "6.9", "7.5"}[i]
+			if n := strconv.Itoa(i + 1); g.ID != "gate-"+n || g.State != "" || !slices.Equal(g.Inputs, []string{prep}) || !slices.Equal(g.Owns, []string{"ch" + n + "/gate/"}) {
+				t.Errorf("gate %d: %+v", i+1, g)
+			}
 		}
 	}
 }
