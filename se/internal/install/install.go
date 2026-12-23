@@ -175,6 +175,11 @@ func content(x sio.IO, p string) ([]byte, error) {
 // write writes a release file into the installation; the programs are executable.
 func write(x sio.IO, p string) ([]byte, error) {
 	b, err := content(x, p)
+	if err == nil && p == Program(x, "se") { // a removal that broke off may have left the mark, and SE is not removed now
+		if err = x.Files.Remove(x.Install+"/"+sio.RemovedMark, files.Installer); errors.Is(err, sio.ErrNotFound) {
+			err = nil
+		}
+	}
 	if err == nil {
 		err = x.Files.Write(x.Install+"/"+p, b, files.Installer)
 	}
@@ -700,6 +705,7 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 		err = drop(s.x, &s.l, "se")
 	}
 	if err != nil {
+		_ = s.x.Files.Remove(mark, files.Installer) // SE is still there, so its hub stays
 		return cli.Fail(errid.InstallRemove, "cannot remove the installation ("+err.Error()+")", "RUNME setup remove")
 	}
 	ended(s.x)

@@ -215,7 +215,7 @@ const IdleEnv = "SE_HUB_IDLE"
 
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
 func daemonParts(env map[string]string, me program, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
-	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env, me)}
+	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env, me), me.keeper(env)), itemsPart(env, me)}
 	for _, a := range answerers() {
 		parts = append(parts, answers(env, a))
 	}
@@ -259,7 +259,7 @@ func serveHub(env map[string]string, me program) int {
 	doors := me.doors()
 	doors.Env = env
 	doors.Left = left
-	doors.Store = hubStore(env)
+	doors.Store = hubStore(env, me)
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	doors.ModuleHost = append([]string{me.path, hostCommand}, resolve.BuiltinTable().Parts...)
@@ -384,13 +384,18 @@ func hubDir(env map[string]string) string {
 }
 
 // openCount keeps how many notes of a project are open in the project's state folder: RUNME setup remove reads it, and
-// starts nothing for it. A test or development hub (SE_HUB_DIR) keeps none.
-func openCount(env map[string]string) func(top string, n int) {
+// starts nothing for it. A test or development hub (SE_HUB_DIR) keeps none. A program beside the installed SE that has a
+// store of its own counts it in a folder of its own.
+func openCount(env map[string]string, me program) func(top string, n int) {
+	own := ""
 	if env[hub.DirEnv] != "" {
-		return nil
+		if hubStore(env, me) == "" {
+			return nil
+		}
+		own = "-" + filepath.Base(me.own)
 	}
 	return func(top string, n int) {
-		dir, err := statedir.Root(osdoor.Real{}, hub.Workspace(top))
+		dir, err := statedir.Root(osdoor.Real{}, hub.Workspace(top)+own)
 		if err != nil {
 			return
 		}
@@ -407,15 +412,24 @@ func openCount(env map[string]string) func(top string, n int) {
 // hubStore is the hub's JetStream store folder: <state>/se/hub/jetstream, where the log and the local notes are kept
 // (LOG1.4 L5). A hub of its own folder (SE_HUB_DIR: a test or development hub) keeps it there instead, so that it
 // never touches the person's records. "": the state folder is unknown; the store is then in the runtime folder.
-func hubStore(env map[string]string) string {
-	if env[hub.DirEnv] != "" {
+// So does a program beside the installed SE, which takes no note (program.keeper). With no installed SE it keeps the notes of
+// the person: its store is in the state folder, by its path, and stays when the program goes. It uses that one from then on.
+func hubStore(env map[string]string, me program) string {
+	if env[hub.DirEnv] != "" && me.own == "" {
 		return ""
 	}
 	root, err := statedir.Root(osdoor.Real{}, "hub")
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(root, "jetstream")
+	if me.own == "" {
+		return filepath.Join(root, "jetstream")
+	}
+	dir := statedir.Own(root, me.path)
+	if me.keeper(env) != "" && files.Gone(dir) {
+		return ""
+	}
+	return filepath.Join(dir, "jetstream")
 }
 
 // folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, and the time at which git made the

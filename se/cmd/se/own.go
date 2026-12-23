@@ -59,6 +59,16 @@ func (p program) kept() string {
 	return cmp.Or(p.id(), p.stamp)
 }
 
+// keeper gives the installed SE, which keeps the notes of the person in place of this program beside it; "" when this one
+// keeps them: it is the installed one, SE_HUB_DIR is set, or no SE is installed.
+func (p program) keeper(env map[string]string) string {
+	se := filepath.FromSlash(sio.InstalledSE(env)) + filepath.Ext(p.path)
+	if p.own == "" || files.Gone(se) {
+		return ""
+	}
+	return se
+}
+
 // outer is env as the programs that this one starts get it: another one finds its own runtime folder by itself.
 func (p program) outer(env map[string]string) map[string]string {
 	if p.own == "" {
