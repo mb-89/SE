@@ -1015,6 +1015,13 @@
   "Why": ""
  },
  {
+  "Key": "rule.tlf-001.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.vc-001.level",
   "Value": "warning",
   "Source": "default",

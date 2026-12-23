@@ -268,8 +268,8 @@ func (c natsConn) Answer(e Endpoint, fn func([]byte) []byte) (func(), error) {
 	return stop, closed(err)
 }
 
-// subscribeEach is Subscribe with each message in a goroutine of its own: one that takes long holds no other.
-func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
+// SubscribeEach is Subscribe with each message in a goroutine of its own: one that takes long holds no other.
+func (c natsConn) SubscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
 	return c.subscribe(subject, fn, true)
 }
 
@@ -512,9 +512,15 @@ type jsStream struct {
 func (s jsStream) Append(subject, data string) (uint64, error) {
 	c, cancel := ctx()
 	defer cancel()
+	if s.js.Conn().IsClosed() {
+		return 0, ErrClosed
+	}
 	ack, err := s.js.Publish(c, subject, []byte(data))
+	if errors.Is(err, nats.ErrConnectionClosed) {
+		return 0, errCut // the line may be in the log: it is not written again
+	}
 	if err != nil {
-		return 0, closed(err)
+		return 0, err
 	}
 	return ack.Sequence, nil
 }

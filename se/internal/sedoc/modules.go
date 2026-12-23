@@ -38,6 +38,7 @@ type Component struct {
 	Dev     bool   `yaml:"dev,omitempty"`
 	Path    string `yaml:"path,omitempty"` // the local folder of a dev module
 	Trust   *Trust `yaml:"trust,omitempty"`
+	SHA256  string `yaml:"sha256,omitempty"` // set: a tool file, which the module toolfile reads
 }
 
 // CodePart is one code part of a module (M1): a program of the given kind, such as an adapter.
@@ -71,6 +72,9 @@ func ReadComponents(seYAML []byte) (map[string]Component, error) {
 		var c Component
 		if err := n.Decode(&c); err != nil {
 			return nil, fmt.Errorf("se.yaml: components.%s: %w", name, err)
+		}
+		if c.SHA256 != "" {
+			continue
 		}
 		out[name] = c
 	}

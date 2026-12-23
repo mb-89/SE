@@ -365,6 +365,22 @@ type Process interface {
 	Detached(exe string, args, env []string) error
 }
 
+// Lines is a program that stays and answers one line for each line that it gets (TF2). It starts at the first ask, and
+// again at the next one after it ended.
+type Lines interface {
+	// Ask gives the line that the program answers. A program that ended gives an error with its exit code and its last words,
+	// one that takes longer than limit is ended and gives a *Late.
+	Ask(line []byte, limit time.Duration) ([]byte, error)
+	// End ends the program after the answer that it works on, Kill at once.
+	End()
+	Kill()
+}
+
+// Late is the error of a program that did not answer in time.
+type Late struct{ Limit time.Duration }
+
+func (l *Late) Error() string { return "no answer within " + l.Limit.String() }
+
 // Programs (C38): one adapter per program behind it.
 type Programs interface {
 	Run(name string, args []string, stdin string) (Result, error)
@@ -378,6 +394,9 @@ type Programs interface {
 	// Tool runs a side tool that se tool built (TL1.1 L7) with the terminal handed over, as Interactive does. path
 	// is the built program's absolute path; it must be inside the door's tool cache, else the call is refused.
 	Tool(path string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
+	// Script runs a tool file of the project (TF2), a script at a path of the project, with Node in the caller's folder and
+	// terminal, as Interactive does.
+	Script(file string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
 	// Detach starts SE itself (this program) with the arguments in the background and does not wait for it (F30).
 	Detach(args []string) error
 	// Terminal says whether stdin is a terminal: false headless (a pipe, a file, a benchmark), where no person can

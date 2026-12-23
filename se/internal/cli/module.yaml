@@ -136,6 +136,7 @@ ports:
   retro: {port: call request answer, name: retro/run}
   cockpit: {port: call request answer, name: pages/open}
   services: {port: call request answer, name: hub/services}
+  tool-run: {port: call request answer, name: tool/run}
   snapshot: {port: call request answer, name: pages/snapshot}
   review-import: {port: call request answer, name: pages/import}
   doc-create: {port: call request answer, name: doc/create}

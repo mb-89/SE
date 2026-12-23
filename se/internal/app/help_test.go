@@ -14,7 +14,7 @@ import (
 // that no person types. No name runs that no list shows.
 func TestEveryCommandIsDeclared(t *testing.T) {
 	x, _ := world(t, true)
-	line, err := commandLine(x)
+	line, err := commandLine(x, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestEveryCommandIsDeclared(t *testing.T) {
 // that SE replaced is as unknown as any other word.
 func TestHelp(t *testing.T) {
 	x, _ := world(t, true)
-	line, err := commandLine(x)
+	line, err := commandLine(x, false)
 	if err != nil {
 		t.Fatal(err)
 	}

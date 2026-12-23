@@ -152,7 +152,9 @@ type Command struct {
 	Help    string            `yaml:"help,omitempty" json:"help,omitempty"`
 	Places  map[string]string `yaml:"places" json:"places"`
 	Request string            `yaml:"request,omitempty" json:"request,omitempty"`
-	Inputs  []Input           `yaml:"inputs,omitempty" json:"inputs,omitempty"`
+	// Fixed are arguments of the request that the caller does not give, as those of a tool file have (TF2).
+	Fixed  map[string]any `yaml:"-" json:"-"`
+	Inputs []Input        `yaml:"inputs,omitempty" json:"inputs,omitempty"`
 	// Words is what the usage line shows after the name of a command that reads its words itself. Such a command runs in
 	// the shell only, in the process of the caller: it has no inputs and sends no request.
 	Words    string   `yaml:"words,omitempty" json:"words,omitempty"`
@@ -280,6 +282,12 @@ func (m *Manifest) Path() string { return m.path }
 
 // Hash gives the first 12 hex digits of the SHA-256 of the manifest's file.
 func (m *Manifest) Hash() string { return m.hash }
+
+// At gives m as one that was read from the file at path with the hash.
+func (m Manifest) At(path, hash string) *Manifest {
+	m.path, m.hash = path, hash
+	return &m
+}
 
 // Builtin gives the manifests built into SE and the module root they are below (MOD1.3).
 func Builtin() (fs.FS, string) { return se.Modules(), "se" }

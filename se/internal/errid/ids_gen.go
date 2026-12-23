@@ -813,6 +813,34 @@ const (
 	TestselUnknown known = "chk-081"
 	// ToolMissing: A check tool that a rule needs did not run, so the rule checked nothing.
 	ToolMissing known = "chk-037"
+	// ToolfileAnswer: The process of a tool file ended, or its answer is no JSON.
+	ToolfileAnswer known = "tlf-012"
+	// ToolfileCommand: The tool file has no such command.
+	ToolfileCommand known = "tlf-009"
+	// ToolfileEntry: An entry of a tool file in se.yaml is not whole.
+	ToolfileEntry known = "tlf-005"
+	// ToolfileHash: A tool file is another one than the file whose hash se.yaml names.
+	ToolfileHash known = "tlf-002"
+	// ToolfileLate: A command of a tool file did not end in 10 minutes, so SE ended it.
+	ToolfileLate known = "tlf-013"
+	// ToolfileMissing: The tool file that se.yaml names is not there.
+	ToolfileMissing known = "tlf-007"
+	// ToolfileName: A tool file has the name of a command or of a tool of SE.
+	ToolfileName known = "tlf-006"
+	// ToolfileNode: A tool file needs Node, and this machine has none.
+	ToolfileNode known = "tlf-014"
+	// ToolfileNone: The project has no tool file of this name.
+	ToolfileNone known = "tlf-008"
+	// ToolfileRefused: SE does not take a tool file that se.yaml names. The finding says which rule it breaks. The other tools of the project go on.
+	ToolfileRefused known = "tlf-001"
+	// ToolfileRule: A file that se.yaml names as a tool file breaks a rule of tool files.
+	ToolfileRule known = "tlf-003"
+	// ToolfileSaid: The tool itself refused the call. The line is its own word.
+	ToolfileSaid known = "tlf-011"
+	// ToolfileVersion: The version of a tool file is another one than se.yaml says.
+	ToolfileVersion known = "tlf-004"
+	// ToolfileWho: An agent asks for a command of a tool file that only the person runs.
+	ToolfileWho known = "tlf-010"
 	// ToolsBuildFailed: Go could not build the source of the side tool.
 	ToolsBuildFailed known = "cli-004"
 	// ToolsNoGo: SE builds a side tool with Go on its first call, and Go cannot run.
@@ -1017,6 +1045,7 @@ func Rules() []Entry {
 		{ID: StepOutputMissing, Name: "step.output-missing", Level: "warning"},
 		{ID: StepOutputTemplate, Name: "step.output-template", Level: "warning"},
 		{ID: GuardUnanswered, Name: "guard.unanswered", Level: "warning"},
+		{ID: ToolfileRefused, Name: "toolfile.refused", Level: "warning"},
 		{ID: VcGateNoRemote, Name: "vc.gate.no-remote", Level: "warning", Was: "vc/gate-not-pushed/no-remote"},
 		{ID: VcGateMoved, Name: "vc.gate.moved", Level: "warning", Was: "vc/gate-not-pushed/moved"},
 		{ID: VcGateNotMerged, Name: "vc.gate.not-merged", Level: "warning", Was: "vc/gate-not-pushed/not-merged"},
@@ -1342,6 +1371,19 @@ func Errors() []Entry {
 		{ID: ProgramsAskInvalid, Name: "programs.ask.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsAskNewer, Name: "programs.ask.newer", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsRunFailed, Name: "programs.run.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileHash, Name: "toolfile.hash", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileRule, Name: "toolfile.rule", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: ToolfileVersion, Name: "toolfile.version", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileEntry, Name: "toolfile.entry", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: ToolfileName, Name: "toolfile.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileMissing, Name: "toolfile.missing", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: ToolfileNone, Name: "toolfile.none", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: ToolfileCommand, Name: "toolfile.command", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: ToolfileWho, Name: "toolfile.who", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileSaid, Name: "toolfile.said", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: ToolfileAnswer, Name: "toolfile.answer", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: ToolfileLate, Name: "toolfile.late", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: ToolfileNode, Name: "toolfile.node", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: VcGit, Name: "vc.git", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: VcOwner, Name: "vc.owner", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: VcNoRepository, Name: "vc.no-repository", Level: "error", Fixed: "what the command needs is not there"},

@@ -30,7 +30,7 @@ func hostParts(door *localdoor.Socket) map[string]module.Part {
 	keeps := remembers(mem)
 	parts := map[string]module.Part{"agent": agentpart.Run(agentCommands(), door), "checks": part.Run, "help": answers(helpAnswers()), "install": func(h module.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedoc.Run,
-		"settings": settingsPart, "shell": answers(app.Answerers()...), "vc": vcPart, "work": work.Run}
+		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Run}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
