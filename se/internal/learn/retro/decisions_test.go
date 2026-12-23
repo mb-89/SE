@@ -46,6 +46,7 @@ func TestDecisionsAreWhatThePersonDecides(t *testing.T) {
 	if strings.Contains(all, leftBranches) || strings.Contains(all, missingLogs) || !strings.Contains(all, "Rules that are switched off") || ds[len(ds)-1].ID != AnythingElse || ds[0].ID != "decision-01" {
 		t.Errorf("%s", all)
 	}
+	r.Answerable = true
 	v := Vault(r)
 	if !strings.Contains(v["what-we-change.md"], "\n## Leftover branches\n") || strings.Contains(v["what-we-change.md"], "nothing to decide") ||
 		!strings.Contains(v["the-person-decides.md"], "- [[decision-01|"+ds[0].Title+"]]: open\n") || !strings.Contains(v["decision-01.md"], ds[0].Findings[0].Evidence) {
@@ -157,5 +158,13 @@ func TestBriefComesFromTheBlessedDecision(t *testing.T) {
 	answer(t, ds, "decision-01", Answer{Act: Decline, Text: "no"})
 	if Brief(3, ds[0]) != "" {
 		t.Error("a declined decision has a brief")
+	}
+}
+
+// LN2.4: until the person can answer in the report (#2572), the report has no chapter of the decisions.
+func TestDecisionsStayHidden(t *testing.T) {
+	v := Vault(Report{Number: 3})
+	if _, ok := v[decideSlug+".md"]; ok || strings.Contains(v["manifest.md"], decideSlug) || !strings.Contains(v[AnythingElse+".md"], "Nothing else") {
+		t.Errorf("the report:\n%s\n%s", v["manifest.md"], v[AnythingElse+".md"])
 	}
 }

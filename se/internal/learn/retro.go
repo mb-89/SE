@@ -16,6 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/learn/notes"
@@ -111,7 +112,7 @@ func newest(f sio.Files) (int, record, error) {
 			return n, r, nil
 		}
 	}
-	return 0, record{}, &msg.Refusal{Cause: "there is no retro on this machine", Expectation: "a retro with decisions", Remedy: "se retro"}
+	return 0, record{}, msg.Refuse(errid.LearnRetroNone, "there is no retro on this machine", "a retro with decisions", "se retro")
 }
 
 var retroName = regexp.MustCompile(`^retro-([0-9]+)$`)
@@ -807,8 +808,8 @@ func Decisions(f sio.Files) (int, []retro.Decision, error) {
 // one why not. Nobody but a person answers. The chapters of the decisions and the page follow the document.
 func Decide(x sio.IO, by Who, replies []Reply) ([]Outcome, error) {
 	if by.Actor != "person" || by.Proof == "" {
-		return nil, &msg.Refusal{Cause: "a decision of a retro is a reserved act of a person", Expectation: "only a person does a reserved act (F64)",
-			Remedy: "the person answers on the page of the retro"}
+		return nil, msg.Refuse(errid.LearnRetroPersonOnly, "a decision of a retro is a reserved act of a person",
+			"only a person does a reserved act (F64)", "the person answers on the page of the retro")
 	}
 	n, last, err := newest(x.Files)
 	if err != nil {

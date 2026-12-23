@@ -313,8 +313,16 @@ const (
 	LearnRaidEntry known = "learn.raid.entry"
 	// LearnRaidUnknown: The list of risks has no entry of this number.
 	LearnRaidUnknown known = "learn.raid.unknown"
+	// LearnRetroAnswer: The answer does not fit the decision, so SE did not write it.
+	LearnRetroAnswer known = "learn.retro.answer"
+	// LearnRetroDecision: The newest retro has no decision of this name.
+	LearnRetroDecision known = "learn.retro.decision"
 	// LearnRetroFailed: The retro could not finish.
 	LearnRetroFailed known = "learn.retro.failed"
+	// LearnRetroNone: There is no retro on this machine, so there is no decision to answer.
+	LearnRetroNone known = "learn.retro.none"
+	// LearnRetroPersonOnly: A decision of a retro is for the person alone. An agent does not answer it.
+	LearnRetroPersonOnly known = "learn.retro.person-only"
 	// LogBadSession: The name of the session holds a character that no session has.
 	LogBadSession known = "log.bad-session"
 	// LogFilter: SE cannot read what you search for in the log.

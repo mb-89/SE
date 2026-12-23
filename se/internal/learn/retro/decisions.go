@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -116,12 +117,12 @@ func (d Decision) Chosen() (Option, bool) {
 func Decide(retro int, ds []Decision, id string, a Answer) (string, error) {
 	i := slices.IndexFunc(ds, func(d Decision) bool { return d.ID == id })
 	if i < 0 {
-		return "", &msg.Refusal{Cause: "the retro has no decision " + id, Expectation: "a decision of the newest retro", Remedy: "open the retro again"}
+		return "", msg.Refuse(errid.LearnRetroDecision, "the retro has no decision "+id, "a decision of the newest retro", "open the retro again")
 	}
 	d := &ds[i]
 	a.Text = strings.TrimSpace(a.Text)
 	no := func(cause, expected, remedy string) (string, error) {
-		return "", &msg.Refusal{Cause: d.Title + ": " + cause, Expectation: expected, Remedy: remedy}
+		return "", msg.Refuse(errid.LearnRetroAnswer, d.Title+": "+cause, expected, remedy)
 	}
 	if d.Answer != nil && d.Answer.Act == a.Act && d.Answer.Option == a.Option && d.Answer.Text == a.Text && d.Answer.Version == a.Version {
 		return d.Answer.said(), nil

@@ -90,6 +90,18 @@ errors:
   - id: learn.retro.failed
     description: The retro could not finish.
     remedy: do what the line says, then run se retro again
+  - id: learn.retro.none
+    description: There is no retro on this machine, so there is no decision to answer.
+    remedy: run se retro
+  - id: learn.retro.person-only
+    description: A decision of a retro is for the person alone. An agent does not answer it.
+    remedy: the person answers on the page of the retro
+  - id: learn.retro.decision
+    description: The newest retro has no decision of this name.
+    remedy: open the retro again
+  - id: learn.retro.answer
+    description: The answer does not fit the decision, so SE did not write it.
+    remedy: do what the line says, then send the answer again
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

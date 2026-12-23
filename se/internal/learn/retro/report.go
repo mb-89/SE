@@ -29,6 +29,10 @@ type Report struct {
 	SwitchedOff []string
 	Leftover    []string
 	Overhaul    *Overhaul // nil: this retro is no overhaul
+
+	// Answerable says that the person can answer in the report: it then has the chapter "The person decides". No program
+	// sets it until the page takes answers (#2572); until then the last chapter is the question "Anything else?".
+	Answerable bool
 }
 
 // Missing is something the retro could not read or check: what, why, and what makes it work next time.
@@ -81,7 +85,11 @@ func Vault(r Report) map[string]string {
 		notes = append(notes, b.noted(r))
 	}
 	notes = append(notes, b.time(r), b.repeats(r), b.guards(r), b.sessions(r), b.unchecked(r))
-	notes = append(notes, decide(r.Number, Decisions(r))...)
+	if r.Answerable {
+		notes = append(notes, decide(r.Number, Decisions(r))...)
+	} else {
+		notes = append(notes, note{slug: AnythingElse, title: "Anything else?", body: anything(r) + "\n"})
+	}
 	var list strings.Builder
 	for _, n := range notes {
 		indent := ""
@@ -189,8 +197,11 @@ func (b *book) actions(r Report, cs []Class) note {
 		s.WriteString("There is nothing to change.\n")
 		return note{slug: "what-we-change", title: "What we change", body: s.String()}
 	}
-	s.WriteString("Each class has one cause. One work item per class finds and fixes every instance of it. " +
-		"This report changed nothing. What waits for you is in [[" + decideSlug + "|The person decides]].\n")
+	next := "No finding has two good options, so there is nothing to decide here. This report changed nothing."
+	if r.Answerable {
+		next = "This report changed nothing. What waits for you is in [[" + decideSlug + "|The person decides]]."
+	}
+	s.WriteString("Each class has one cause. One work item per class finds and fixes every instance of it. " + next + "\n")
 	for _, c := range cs {
 		var rows [][]string
 		for _, f := range c.Findings {
