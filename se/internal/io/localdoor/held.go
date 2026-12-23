@@ -42,17 +42,22 @@ func (h *Held) Start(program string, args []string, env map[string]string, exite
 		return h.Modules(nil).Start(program, args, env, exited)
 	}
 	f, n := h.open()
-	return h.Modules(f).Start(program, args, env, func(code int, text string) {
-		go func() {
-			<-clock.Real{}.After(awayFor)
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			if h.starts == n {
-				h.socket.Free()
-			}
-		}()
+	free := func() {
+		<-clock.Real{}.After(awayFor)
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if h.starts == n {
+			h.socket.Free()
+		}
+	}
+	p, err := h.Modules(f).Start(program, args, env, func(code int, text string) {
+		go free()
 		exited(code, text)
 	})
+	if err != nil { // no process ends, so nothing else would free it
+		go free()
+	}
+	return p, err
 }
 
 // open gives the socket, which it opens when none is open, and the number of the start. nil: it does not open, and the

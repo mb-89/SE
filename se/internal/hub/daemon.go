@@ -140,10 +140,20 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		*d.Left = Left{}
 	}
 	rec := readRecordFile(d, record)
-	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
-		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
-			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, parts: d.ModuleHost[1:]})
+	// The programs that run the parts of SE's own modules (MOD1.9.2 H3), the guard first. What runs in one of them may ask as
+	// any of these modules: a hook runs commands.
+	var own []string
+	for _, x := range [][]string{d.Guard, d.ModuleHost} {
+		own = append(own, x[min(1, len(x)):]...)
 	}
+	host := func(name string, command []string, vital bool) {
+		if len(command) > 0 {
+			rec.Components = append(rec.Components, Component{Name: name, Version: hostVersion, Program: command[0], Args: command[1:],
+				Hub: true, Enabled: true, parts: own, vital: vital})
+		}
+	}
+	host(module.GuardName, d.Guard, true)
+	host(module.HostName, d.ModuleHost, false)
 	rec.Components = append(rec.Components, installed...)
 	var fwd forwards // the programs that run parts
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
@@ -229,7 +239,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}()
 	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
-	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
+	parted := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
 	for _, x := range rec.Components {
@@ -241,13 +251,15 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return err
 		}
 		defer hc.Close()
-		f, err := newForward(hc, host, x.parts)
+		f, err := newForward(hc, parted, x.parts)
 		if err != nil {
 			return err
 		}
-		if x.Name != module.HostName { // the workspaces whose project names the module
+		switch x.Name {
+		default: // the workspaces whose project names the module
 			f.wants = func(top string) bool { return names(d.Files(top, nil), x.Name) }
-		} else {
+		case module.GuardName:
+		case module.HostName:
 			ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
 		}
 		defer f.close()
@@ -272,7 +284,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}()
 	for _, p := range parts {
-		stop, err := p(host)
+		stop, err := p(parted)
 		if err != nil {
 			return err
 		}

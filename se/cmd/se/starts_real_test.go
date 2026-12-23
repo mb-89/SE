@@ -220,7 +220,7 @@ func TestRealProgramStarts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return real.Child(st.Pid, "se")
+		return real.ChildWith(st.Pid, "se", "checks")
 	}
 	const long = "This sentence goes on and on and on and on and on and on and on and on and on and on and on and on until it ends.\n"
 	type row struct {

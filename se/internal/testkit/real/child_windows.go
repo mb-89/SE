@@ -8,7 +8,10 @@ import (
 )
 
 // Child gives the process of the program name that the process parent started; 0: none. name has no ending.
-func Child(parent int, name string) int {
+func Child(parent int, name string) int { return ChildWith(parent, name, "") }
+
+// ChildWith is Child for a process with the word arg in its command line, which this system does not tell: it gives the first.
+func ChildWith(parent int, name, _ string) int {
 	h, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return 0

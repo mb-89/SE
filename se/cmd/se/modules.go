@@ -23,11 +23,12 @@ import (
 )
 
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name. door is the socket
-// of the local door that the hub holds.
-func hostParts(door *localdoor.Socket) map[string]module.Part {
+// of the local door that the hub holds. own goes before the name of the file in which this program keeps its memory: two
+// programs never write one file.
+func hostParts(door *localdoor.Socket, own string) map[string]module.Part {
 	mem := newMemory(environ())
 	vcs.Tidy(mem, clock.Real{}.Now())
-	keeps := remembers(mem)
+	keeps := remembers(mem, own+memoryFile)
 	parts := map[string]module.Part{"agent": agentpart.Run(agentCommands(), door), "checks": part.Run, "help": answers(helpAnswers()), "install": func(h module.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedoc.Run,
 		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Run}

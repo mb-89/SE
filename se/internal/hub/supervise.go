@@ -45,6 +45,7 @@ type Component struct {
 	Dependencies []string `json:"dependencies"`
 	Enabled      bool     `json:"enabled"`
 
+	vital bool     // it is started again at once, however often it ends: the guard
 	parts []string // the modules whose parts the program runs: the hub forwards their operations (forward)
 }
 
@@ -121,7 +122,8 @@ const (
 	faultWindow  = time.Minute            // three faults within it make a module broken
 	brokenFor    = time.Minute            // a broken module waits this long before the next start
 	maxFaults    = 3
-	heldMost     = 10 * time.Second // the longest wait before the next start of a copy that another one holds out
+	vitalWait    = 50 * time.Millisecond // the wait before the next start of a vital program that keeps ending
+	heldMost     = 10 * time.Second      // the longest wait before the next start of a copy that another one holds out
 )
 
 // heldWait gives the wait after held starts in a row that found another copy: each try starts a process, which costs a
@@ -236,6 +238,8 @@ func (s *Supervisor) start(m *mod) {
 	p, err := s.c.Procs.Start(m.comp.Program, m.comp.Args, env, func(code int, text string) { s.exited(m, r, code, text) })
 	if err != nil {
 		m.run = nil
+		m.held++ // the file may be away for a moment, as while an install writes it: it is tried again
+		m.retry, m.next = true, s.c.Clock.Now().Add(heldWait(m.held))
 		m.refusal = refused(errid.HubModuleStart, m.comp.Name+" "+m.comp.Version+" does not start: "+err.Error(),
 			"the program of each installed module runs", "run the installer again to repair "+m.comp.Name)
 		r.close()
@@ -243,7 +247,7 @@ func (s *Supervisor) start(m *mod) {
 		s.tellRefused(m)
 		return
 	}
-	r.proc = p
+	r.proc, m.refusal = p, nil
 }
 
 // tellRefused tells that m stays down until the installer repairs it (s.mu held, so the word goes by itself).
@@ -315,7 +319,7 @@ func (s *Supervisor) exited(m *mod, r *run, code int, text string) {
 func (m *mod) isBroken(s *Supervisor) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.c.Clock.Now().Before(m.broken)
+	return m.retry && m.held == 0 && m.run == nil || s.c.Clock.Now().Before(m.broken)
 }
 
 // ended does the work of exited and gives the exit text of a fault, or nil. The next process starts here, so the
@@ -343,12 +347,30 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 	}
 	m.lastExit = text
 	m.faults = append(recent(m.faults, now), now)
+	if m.comp.vital && len(m.faults) >= maxFaults { // no pause, and no loop that takes the whole machine
+		m.retry, m.next = true, now.Add(vitalWait)
+		s.later(m)
+		return &text
+	}
 	if len(m.faults) >= maxFaults {
 		m.broken = now.Add(brokenFor)
 		return &text
 	}
 	s.start(m)
 	return &text
+}
+
+// later starts m again at its time, which comes before the next Tick (s.mu held).
+func (s *Supervisor) later(m *mod) {
+	wait := s.c.Clock.After(vitalWait)
+	go func() {
+		<-wait
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if !s.stopped && m.run == nil && m.retry {
+			s.start(m)
+		}
+	}()
 }
 
 // End ends the process of the module name, which is stuck: its exit is a fault, so the hub starts it again.
@@ -624,7 +646,7 @@ func (s *Supervisor) Tick() {
 	}
 	now := s.c.Clock.Now()
 	for _, m := range s.mods {
-		if m.run != nil || m.refusal != nil {
+		if m.run != nil || m.refusal != nil && !m.retry {
 			continue
 		}
 		if m.retry {

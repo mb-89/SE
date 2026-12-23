@@ -52,8 +52,8 @@ func Serve(p Program) int {
 	env, start, done := p.Env, p.SE, p.Done
 	runs := p.stamp()                                                                                       // first: a new install can take the file at any time
 	b, handle, _ := programs.Process{}.Left()                                                               // what the daemon left whose place this one takes (hub.HandsOver)
-	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the module host serves it
-		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, handle)
+	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the program of the guard serves it
+		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.GuardName }}, handle)
 	left := hub.LeftOf(b, env)
 	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again
 	// The call that started this daemon may be a hook of git, or of an agent that joined another workspace.
@@ -77,7 +77,9 @@ func Serve(p Program) int {
 	doors.Procs = door
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }
-	doors.ModuleHost = append([]string{start, HostCommand}, resolve.BuiltinTable().Parts...)
+	hosts := resolve.BuiltinTable().Hosts
+	doors.ModuleHost = append([]string{start, HostCommand}, hosts[""]...)
+	doors.Guard = append([]string{start, HostCommand}, hosts[module.GuardName]...)
 	err := hub.Serve(p.Dir, idle, done, doors, record)
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(osdoor.Real{}.Environ())

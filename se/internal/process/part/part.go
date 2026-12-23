@@ -3,8 +3,12 @@
 package part
 
 import (
+	"sync/atomic"
+	"time"
+
 	"se/internal/guard"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
@@ -40,12 +44,14 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	x := sio.IO{Files: world.Disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env}
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
 	x.VCS = g
-	e, err := Sentinel(p, func(cwd string) (sio.IO, func()) {
+	u, quiet := holdNothing(p)
+	e, err := Sentinel(u, func(cwd string) (sio.IO, func()) {
 		y := x
 		y.Dir = cwd
 		return y, func() {}
 	})
 	if err != nil {
+		quiet()
 		return func() {}
 	}
 	if ms != nil {
@@ -53,12 +59,37 @@ func Guard(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	}
 	tests := x // what se test needs to say whether it can run the tests here
 	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
-	stop, err := e.WithSettings(func() error { return settings.Look(p) }).
+	stop, err := e.WithSettings(looker(p)).
 		Unless(func(rule, match string) string { return byHand(tests, rule, match) }).Serve()
 	if err != nil {
+		quiet()
 		return func() {}
 	}
-	return func() { stop(); _ = g.Close() }
+	return func() { stop(); quiet(); _ = g.Close() }
+}
+
+// lookWait is how long the guard waits for the owner of the settings, who runs in another program: a hook waits 2 s in all.
+const lookWait = 300 * time.Millisecond
+
+// looker asks the owner of the settings for a look before a verdict. When it does not answer in time, the verdict takes the
+// settings as they were written last, and for a moment the guard does not ask again.
+func looker(p sio.HubPort) func() error {
+	var late atomic.Int64 // no ask before this time, in Unix nanoseconds
+	return func() error {
+		now := clock.Real{}.Now()
+		if now.UnixNano() < late.Load() {
+			return nil
+		}
+		got := make(chan error, 1)
+		go func() { got <- settings.Look(p) }()
+		select {
+		case err := <-got:
+			return err
+		case <-clock.Real{}.After(lookWait):
+			late.Store(now.Add(5 * time.Second).UnixNano())
+			return nil
+		}
+	}
 }
 
 // byHand gives why a test command by hand passes in the workspace of x now, for the rule tests.direct; "" for any other

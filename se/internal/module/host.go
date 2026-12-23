@@ -63,6 +63,10 @@ type Part func(h Host) (stop func(), err error)
 // HostName is the name of the module host in the install record and in its account (MOD1.9.2).
 const HostName = "modules"
 
+// GuardName is the program that runs the guard and its door (Manifest.Host). It has a process of its own, so that no fault of
+// another part, in whatever project, leaves a tool call unchecked.
+const GuardName = "guard"
+
 // The subjects of the module host, in its own account.
 const (
 	// WorkspacesSubject names each workspace the hub opens, as a request: the module host answers once the starters

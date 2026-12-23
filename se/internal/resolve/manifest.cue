@@ -49,6 +49,7 @@ import (
 	hooks?:  [...#Hook]
 	agents?: [...string]
 	part?:   bool
+	host?:   "guard" // the program that runs the part, when it is not the one of the other parts
 	// The places whose commands it offers, so that it may ask their requests (MOD1.15).
 	shows?: [..."shell" | "session" | "tool"]
 
