@@ -24,25 +24,14 @@ const unknownRule = string(errid.TrailerStep)
 // model (C42). There is no state file. Each step is green, unknown or out of date (C42); a repeatable step is
 // listed only when green.
 type Status struct {
-	Model     []Step
-	Done      []string // steps with a checkpoint, in model order
-	Green     []string // in model order
-	OutOfDate []string
-	Unknown   []string
-	Open      []string            // steps with changed owned files after their checkpoint, in model order
-	Changed   map[string][]string // the changed owned files of each open step
-	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
-	Early     []string            // "5.3 done before its input 5.2"
-	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
-	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
-	HandIn    []string            // the gates whose report is ready for the person
-	Blessed   map[string]wstate.Bless
-	Gate      map[string]string // the state of each gate
-	Size      string            // the size of the installed process: small or full
-	Next      *Step             // the earliest out-of-date step; nil: the work is done
-	Local     string            // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
-	Flow      bool              // se-flow manages the project: it has the next step (wstate.HasFlow)
-	Found     []api.Finding     // the finding of the unknown steps, to keep or to close (C42 error 1)
+	wstate.States // of the steps, each a list in model order; its Next is an ID, and Next here the step
+
+	Model []Step
+	Size  string        // the size of the installed process: small or full
+	Next  *Step         // the earliest out-of-date step; nil: the work is done
+	Local string        // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
+	Flow  bool          // se-flow manages the project: it has the next step (wstate.HasFlow)
+	Found []api.Finding // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
 // ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). The
@@ -53,25 +42,18 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	st := Status{Model: model, Changed: map[string][]string{}, Inputs: map[string]string{}}
+	st := Status{Model: model}
 	var g sio.VersionControl
 	if Mode(x) == "SE" {
 		g, st.Flow = x.VCS, wstate.HasFlow(x.Files)
 	}
-	ws, err := wstate.Read(workSteps(model), g, x.Files)
-	if err != nil {
+	if st.States, err = wstate.Read(workSteps(model), g, x.Files); err != nil {
 		return st, err
 	}
-	st.Done, st.Green, st.OutOfDate, st.Unknown, st.Open = ws.Done, ws.Green, ws.OutOfDate, ws.Unknown, ws.Open
-	st.Changed, st.Inputs = ws.Changed, ws.Inputs
-	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 && !st.Flow {
+	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == st.States.Next }); i >= 0 && !st.Flow {
 		st.Next = &st.Model[i]
 	}
-	st.Missing, st.Waits, st.HandIn, st.Blessed, st.Gate = ws.Missing, ws.Waits, ws.HandIn, ws.Blessed, ws.Gate
 	st.Size = process.SizeOf(x.Files, x.VCS)
-	for _, e := range ws.Early {
-		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
-	}
 	if g == nil {
 		return st, nil
 	}
@@ -88,7 +70,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
 	}
-	st.Found = append([]api.Finding{unknownFinding(ws.Strange)}, outputFindings(st)...)
+	st.Found = append([]api.Finding{unknownFinding(st.Strange)}, outputFindings(st)...)
 	return st, nil
 }
 
@@ -232,21 +214,23 @@ func (st Status) Lines() []string {
 	if len(st.Open) > 0 {
 		parts = append(parts, "open: "+strings.Join(st.Open, ", "))
 	}
-	var lines []string
-	switch {
-	case st.Flow:
+	next := "next: none, the work is done" + ChangeLine(st)
+	if st.Next != nil {
+		next = "next: " + st.Next.Label()
+		if w := st.Waits[st.Next.ID]; w != "" {
+			next += ": " + w
+		}
+	}
+	lines := []string{strings.Join(append(parts, next), "; ")}
+	if st.Flow {
 		lines = []string{wstate.FlowNext, wstate.FlowRole, strings.Join(parts, "; ")}
 		if w := st.WithYou(); w != "" {
 			lines = append(lines, w)
 		}
-	case st.Next != nil:
-		next := "next: " + st.Next.Label()
-		if w := st.Waits[st.Next.ID]; w != "" {
-			next += ": " + w
+	} else {
+		for _, e := range st.Early {
+			lines = append(lines, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
 		}
-		lines = append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
-	default:
-		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+ChangeLine(st)), "; ")}, st.Early...)
 	}
 	if st.Local != "" {
 		lines = append(lines, st.Local)

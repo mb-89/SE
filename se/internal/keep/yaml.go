@@ -343,31 +343,27 @@ func pair(es []entry, n, to *yaml.Node) (was []*yaml.Node, becomes map[int][]ent
 			}
 		}
 	}
-	i, j := 0, 0
-	for i < len(a) || j < len(b) {
-		x, y := i, j
-		for (x < len(a) || y < len(b)) && !(x < len(a) && y < len(b) && a[x] == b[y]) {
+	stay := func(i, j int) { was[i], last = to.Content[j], i }
+	for i, j := 0, 0; i < len(a) || j < len(b); {
+		x, y := i, j // the next two that are the same
+		for (x < len(a) || y < len(b)) && (x == len(a) || y == len(b) || a[x] != b[y]) {
 			if y == len(b) || x < len(a) && long[x+1][y] >= long[x][y+1] {
 				x++
 			} else {
 				y++
 			}
 		}
-		if x-i == y-j {
-			for ; i < x; i, j = i+1, j+1 {
-				was[i], last = to.Content[j], i
-			}
-		} else {
-			if x > i {
-				last = x - 1
-			}
-			for ; j < y; j++ {
-				becomes[last] = append(becomes[last], entry{val: to.Content[j]})
-			}
-			i = x
+		for even := x-i == y-j; even && i < x; i, j = i+1, j+1 {
+			stay(i, j)
+		}
+		if i < x {
+			i, last = x, x-1
+		}
+		for ; j < y; j++ {
+			becomes[last] = append(becomes[last], entry{val: to.Content[j]})
 		}
 		if i < len(a) && j < len(b) {
-			was[i], last = to.Content[j], i
+			stay(i, j)
 			i, j = i+1, j+1
 		}
 	}

@@ -46,7 +46,7 @@ func list(x sio.IO, model []state.Step, step state.Step, later []string) (string
 	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(later, docsDir+n) })
 	docs := map[string]string{} // the link of a document -> its title
 	var order []string
-	add := func(name, title string) {
+	known := func(name, title string) {
 		link, md := strings.CutSuffix(name, ".md")
 		if _, have := docs[link]; md && !have && docsDir+name != manifestPath && slices.Contains(names, name) {
 			docs[link], order = title, append(order, link)
@@ -55,12 +55,12 @@ func list(x sio.IO, model []state.Step, step state.Step, later []string) (string
 	for _, s := range model {
 		for _, p := range s.Owns {
 			if in(p) {
-				add(strings.TrimPrefix(p, docsDir), s.Name)
+				known(strings.TrimPrefix(p, docsDir), s.Name)
 			}
 		}
 	}
 	for _, n := range names {
-		add(n, strings.TrimSuffix(n, ".md"))
+		known(n, strings.TrimSuffix(n, ".md"))
 	}
 	old, err := x.Files.Read(manifestPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -91,21 +91,19 @@ func list(x sio.IO, model []state.Step, step state.Step, later []string) (string
 	for at > 0 && strings.TrimSpace(out[at-1]) == "" {
 		at--
 	}
-	if len(order) > 0 && at > 0 {
-		if l := out[at-1]; !strings.HasSuffix(l, "\n") {
-			out[at-1] = l + eol
-		}
-		if strings.TrimSpace(out[at-1]) == "---" {
-			if at == len(out) || !strings.HasSuffix(out[at], "\n") {
-				out = slices.Insert(out, at, eol)
-			}
-			at++
-		}
-	}
+	var add []string
 	for _, d := range order {
-		out = slices.Insert(out, at, docLine(d, docs[d])+eol)
-		at++
+		add = append(add, docLine(d, docs[d])+eol)
 	}
+	if len(add) > 0 && at > 0 {
+		out[at-1] = strings.TrimRight(out[at-1], "\r\n") + eol
+		if strings.TrimSpace(out[at-1]) == "---" { // an empty line stands behind the front matter
+			if add = slices.Insert(add, 0, eol); at < len(out) && strings.HasSuffix(out[at], "\n") {
+				out = slices.Delete(out, at, at+1)
+			}
+		}
+	}
+	out = slices.Insert(out, at, add...)
 	text := strings.Join(out, "")
 	if text == string(read) {
 		return "", nil

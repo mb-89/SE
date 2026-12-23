@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/state"
+	wstate "se/internal/work/state"
 )
 
 // What SE tells a person or an agent that lost its context. se test --mutate found that no test saw these parts: the
@@ -30,8 +31,8 @@ func TestChatSettingsInForce(t *testing.T) {
 // se state names each open step with its files, what is done, and what is next.
 func TestStateNamesWhatIsOpen(t *testing.T) {
 	model := []state.Step{{ID: "1.1", Name: "Goals"}, {ID: "1.2", Name: "Stories"}, {ID: "2.1", Name: "Context"}}
-	s := state.Status{Model: model, Done: []string{"1.1", "1.2"}, Green: []string{"1.1"}, OutOfDate: []string{"1.2"}, Open: []string{"1.2"},
-		Changed: map[string][]string{"1.2": {"ch1/a.md", "ch1/b.md"}}, Next: &model[2], Local: "not pushed: 2 commits"}
+	s := state.Status{Model: model, States: wstate.States{Done: []string{"1.1", "1.2"}, Green: []string{"1.1"}, OutOfDate: []string{"1.2"}, Open: []string{"1.2"},
+		Changed: map[string][]string{"1.2": {"ch1/a.md", "ch1/b.md"}}}, Next: &model[2], Local: "not pushed: 2 commits"}
 	want := []string{"green: 1.1; out of date: 1.2; open: 1.2; next: 2.1 Context", "not pushed: 2 commits",
 		"1.2 changed after its last checkpoint: ch1/a.md, ch1/b.md"}
 	if got := s.Lines(); !slices.Equal(got, want) {
