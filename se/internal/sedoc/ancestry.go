@@ -36,10 +36,15 @@ func (e *ConflictError) Error() string {
 		errid.DocTemplateConflict, Module, e.Template, e.Field, e.Ancestor, e.Detail)
 }
 
-// defName gives the name of the definition of the template name: item/card gives Card.
+// defName gives the name of the definition of the template name: item/card gives Card, step/prior-art gives PriorArt.
 func defName(name string) string {
-	b := path.Base(name)
-	return strings.ToUpper(b[:1]) + b[1:]
+	var b strings.Builder
+	for _, w := range strings.Split(path.Base(name), "-") {
+		if w != "" {
+			b.WriteString(strings.ToUpper(w[:1]) + w[1:])
+		}
+	}
+	return b.String()
 }
 
 // parsed reads the CUE file p of the module.
@@ -116,7 +121,7 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 			return cue.Value{}, err
 		}
 	}
-	all := &ast.File{Decls: append(append(anc, meta), own...)}
+	all := &ast.File{Decls: importsFirst(append(append(anc, meta), own...))}
 	c := ctx.BuildFile(all)
 	if c.Err() != nil {
 		return cue.Value{}, fmt.Errorf("%s/%s: %w", Module, name, c.Err())
@@ -130,6 +135,20 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 		}
 	}
 	return c, nil
+}
+
+// importsFirst gives the declarations ds with the imports in front, as CUE asks: those of a child come after the fields
+// of its ancestors.
+func importsFirst(ds []ast.Decl) []ast.Decl {
+	var imports, rest []ast.Decl
+	for _, d := range ds {
+		if _, ok := d.(*ast.ImportDecl); ok {
+			imports = append(imports, d)
+		} else {
+			rest = append(rest, d)
+		}
+	}
+	return append(imports, rest...)
 }
 
 // narrows checks each field that the definition of the child sets again: the ancestor's field must subsume the

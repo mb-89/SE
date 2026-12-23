@@ -26,7 +26,7 @@ func (t *Template) Render(d Doc) ([]byte, []Coverage, error) {
 
 // htmlAdapter is the HTML adapter: the layout vocabulary natively, the field table, and one standalone page.
 func htmlAdapter() *Adapter {
-	return &Adapter{Native: map[string]Draw{"se-std/structure/*": drawStructure}, Table: htmlTable, Page: htmlPage}
+	return &Adapter{Native: map[string]Draw{"se-std/structure/*": drawStructure, "se-std/step": drawStep}, Table: htmlTable, Page: htmlPage}
 }
 
 // htmlPage writes the page: metas, inline CSS with the tokens, the body, the coverage report in the footer, and the
@@ -77,6 +77,17 @@ table.pugh-matrix th:first-child, table.pugh-matrix td:first-child { text-align:
 table.se-fields { border-collapse: collapse; margin: var(--size-space) 0; }
 table.se-fields td, table.se-fields th { border: 1px solid var(--color-border); padding: 0.25rem 0.5rem; text-align: left; }
 footer.se-coverage { margin-top: 2rem; color: var(--color-muted); font-size: 0.875rem; }
+.se-step { overflow-wrap: anywhere; }
+.se-step table { border-collapse: collapse; width: 100%; margin: var(--size-space) 0; }
+.se-step th, .se-step td { border: 1px solid var(--color-border); padding: 0.375rem 0.5rem; text-align: left; vertical-align: top; }
+.se-step th { background: var(--color-surface); }
+.se-step td p { margin: 0; } .se-step dd { white-space: pre-line; color: var(--color-text); }
+@media (max-width: 45rem) {
+  .se-step thead { display: none; }
+  .se-step table, .se-step tbody, .se-step tr, .se-step td { display: block; border: 0; padding: 0; }
+  .se-step tr { border: 1px solid var(--color-border); border-radius: var(--size-radius); padding: var(--size-space); margin: 0 0 var(--size-space); }
+  .se-step td::before { content: attr(data-label); display: block; margin-top: 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--color-muted); }
+}
 dt { font-weight: 600; } dd { margin: 0 0 var(--size-space) 1rem; color: var(--color-muted); }
 `
 

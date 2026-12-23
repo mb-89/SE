@@ -112,7 +112,16 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 			return nil, &ContradictionError{Base: base.file, Company: file, Err: err}
 		}
 	}
-	if lb, lerr := read(name + "/layout.cue"); lerr == nil || base == nil {
+	lb, lerr := read(name + "/layout.cue")
+	for _, a := range t.Ancestry { // a template of se-std with no layout has the one of its nearest ancestor
+		if lerr == nil || mod != Module {
+			break
+		}
+		if b, err := read(strings.TrimPrefix(a, Module+"/") + "/layout.cue"); err == nil {
+			lb, lerr = b, nil
+		}
+	}
+	if lerr == nil || base == nil {
 		if lerr != nil {
 			return nil, lerr
 		}
