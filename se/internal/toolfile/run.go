@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -189,7 +190,11 @@ func (x *project) run(m msg.Message) ([]msg.Message, error) {
 	if !c.ForAgent() { // the request comes from an agent only: a person's shell runs the tool itself
 		return nil, t.NotForAgents(c)
 	}
-	line, _ := json.Marshal(map[string]any{"id": 1, "cmd": a.Command, "args": append([]string{}, a.Args...), "stdin": a.Stdin})
+	ask := map[string]any{"id": 1, "cmd": a.Command, "args": append([]string{}, a.Args...)}
+	if a.Stdin != "" || slices.Contains(a.Args, "-") { // a tool refuses a text that no word takes, also an empty one
+		ask["stdin"] = a.Stdin
+	}
+	line, _ := json.Marshal(ask)
 	out, err := x.process(t, r.Session).Ask(line, callLimit)
 	if err != nil {
 		return nil, x.failed(t, a.Command, err)
