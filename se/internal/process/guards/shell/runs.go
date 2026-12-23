@@ -20,9 +20,10 @@ type Run struct {
 }
 
 const (
-	maxDepth = 8    // the shells within shells that the guard reads (sh -c "sh -c '...'")
-	maxTurns = 16   // the turns of a loop that the guard reads
-	maxWork  = 2000 // about one for each command
+	maxDepth = 8       // the shells within shells that the guard reads (sh -c "sh -c '...'")
+	maxTurns = 16      // the turns of a loop that the guard reads
+	maxWork  = 2000    // about one for each command
+	maxGrown = 1 << 18 // the text of all the values that the guard puts into a line: variables can hold variables
 )
 
 // Runs gives each simple command that the line runs, also in a loop, a condition, a function, a subshell, a substitution,
@@ -38,6 +39,7 @@ func Runs(line string, k Kind, env map[string]string) ([]Run, error) {
 // reader reads a line into its runs.
 type reader struct {
 	left  int // the work that the guard still does for the line
+	grown int // the text of the values so far (maxGrown)
 	ps    bool
 	env   map[string]string
 	turns map[string][]word   // the values of the variable of each loop
@@ -190,11 +192,18 @@ func wordsAs(ts []string) command {
 }
 
 // valued gives the words of c with the value of each word that is only a variable. The parts of a value without quotes
-// are words of their own.
+// are words of their own. This is the one place where a line grows, so it counts
+// here: a line that grows too far ends the reading.
 func (rd *reader) valued(c command, vars map[string]string) command {
 	var out command
 	for _, w := range c {
 		v, ok := rd.lookup(varName(w.text), vars)
+		if ok {
+			if rd.grown += len(v) + 1; rd.grown > maxGrown {
+				rd.left, rd.err = -1, errLong
+				return nil
+			}
+		}
 		switch {
 		case !ok:
 			out = append(out, w)

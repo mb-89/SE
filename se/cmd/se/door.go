@@ -49,7 +49,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 		}
 		// The manifests load once, at the first call from a folder of no SE project.
 		foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
-			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
+			return app.Foreign(nil, sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
 		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, Folder: disk(h.Memory, env, "").Folder, At: func(cwd string) (bridgehead.Place, bool) {

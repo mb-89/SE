@@ -3,6 +3,7 @@ package guard
 import (
 	"fmt"
 	"maps"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -55,6 +56,69 @@ func heavy() map[string]string {
 		"a here-document with many a $( )": "cat > a.txt <<'E'\n" + many(20000, "text $(x) `y`\n") + "E",
 	}
 }
+
+// growing gives lines that grow when their values are put in: each way in which one text becomes many. Each ends with a push that is forbidden.
+func growing() map[string]string {
+	many := func(n int, s string) string { return strings.Repeat(s, n) }
+	big := "b='" + many(100_000, "x ") + "'; "
+	ten := "a0=xxxxxxxxxx; "
+	for i := 1; i < 12; i++ {
+		ten += fmt.Sprintf("a%d=\"%s\"; ", i, many(10, fmt.Sprintf("$a%d", i-1)))
+	}
+	return map[string]string{
+		"variables that hold variables":      "a='" + many(1000, "$b ") + "'; b='" + many(1000, "$c ") + "'; c='" + many(1000, "$a ") + "'; $a",
+		"a variable of itself":               "a='" + many(1000, "$a ") + "'; $a",
+		"a word that doubles":                "a=x; " + many(30, `a="$a$a"; `) + "git push origin $a",
+		"a here-document of megabytes":       "cat > a.txt <<'E'\n" + many(300_000, "a line\n") + "E",
+		"a here-document read by a shell":    "bash <<E\n" + many(100_000, "ls a\n") + "E",
+		"a function that calls itself twice": "f() { f; f; }; f",
+		"substitutions in substitutions":     "echo " + many(200, "$(echo $(ls) ") + many(200, ")"),
+		"variables of ten":                   ten + "echo $a11",
+		"a long value many times":            big + "echo " + many(1900, "$b "),
+		"a long value in quotes":             big + "echo " + many(1900, `"$b" `),
+		"a long value in eval":               big + "eval " + many(1900, `"$b" `),
+		"a long value in a shell":            big + "sh -c " + `"` + many(1900, "$b ") + `"`,
+		"a long value in a loop":             big + "for i in " + many(16, `"$b$b" `) + "; do " + many(100, `ls "$i"; `) + "done",
+		"a long value in loops":              big + many(6, `for i in "$b" "$b" "$b" "$b"; do `) + `ls "$i"; ` + many(6, "done; "),
+		"a long value in a function":         big + `f() { ls "$b"; "$1"; }; ` + many(400, `f "$b"; `),
+		"a long value in an alias":           big + `alias a="$b"; ` + many(400, "a $b; "),
+		"a long value in a substitution":     big + "echo " + many(800, `$(echo "$b") `),
+		"a long value in a here-document":    big + "cat <<E\n" + many(2000, "$b\n") + "E",
+		"a long value in a here-string":      big + many(300, `cat <<< "$b"; `),
+		"a long value as a folder":           big + many(300, `env -C "$b" ls; cd "$b"; `),
+		"a long value in xargs and find":     big + many(300, `find . -exec ls "$b" \;; ls | xargs echo "$b"; `),
+		"a long value in assignments":        big + many(900, `c="$b$b"; d=$c; `),
+		"brace lists":                        "echo " + many(500, "{1..9999}{1..9999} "),
+		"a loop over brace lists":            "for i in {1..9999}{1..9999}; do for j in {1..9999}; do ls $i $j; done; done",
+		"brace lists in substitutions":       "echo " + many(500, "$(echo {1..9999}) "),
+		"shells in shells with a long value": big + `x="sh -c \"$b\""; ` + many(300, `sh -c "$x"; `),
+	}
+}
+
+// Values are put into a line only up to a bound, whatever way they grow: the reader takes little memory for each of these lines, and
+// gives an answer. A line over the bound is refused: the push in it never passes.
+func TestALineThatGrowsHasAnAnswer(t *testing.T) {
+	x := newTable(t, "main")
+	all := growing()
+	maps.Copy(all, heavy())
+	for _, tool := range []string{"bash", "pwsh"} {
+		for _, name := range slices.Sorted(maps.Keys(all)) {
+			var was, is runtime.MemStats
+			runtime.ReadMemStats(&was)
+			got := x.rules(tool, all[name]+"\ngit push --force origin main")
+			runtime.ReadMemStats(&is)
+			if mb := (is.TotalAlloc - was.TotalAlloc) >> 20; mb > mostMB {
+				t.Errorf("%s: %s: %d MB; want at most %d", tool, name, mb, mostMB)
+			}
+			if tool == "bash" && got == "" {
+				t.Errorf("%s: %s: no rule refuses the push in the line", tool, name)
+			}
+		}
+	}
+}
+
+// mostMB is the memory that the guard may ask for while it reads one line, all that it gave back included.
+const mostMB = 400
 
 // Any line has an answer in a bounded work: the test counts what the guard asks of the disk, and a line without a bound would never end it.
 // A line over the bound is judged more strictly, never less: the push in it stays refused.

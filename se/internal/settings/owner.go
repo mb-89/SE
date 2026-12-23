@@ -74,6 +74,8 @@ type Service struct {
 	once   sync.Once // the manifests built into se (builtin)
 	own    []*msg.Item
 	ownErr error
+	// Builtin gives the manifests built into SE to a caller that has them. nil: the owner reads them, once.
+	Builtin func() ([]*msg.Item, error)
 }
 
 // layers are the settings of the workspace as its files hold them now.
@@ -237,6 +239,9 @@ func (o *Service) files() []file {
 // builtin gives the manifests built into se. They do not change, and a call of the sentinel waits for the owner's read:
 // so it loads them once.
 func (o *Service) builtin() ([]*msg.Item, error) {
+	if o.Builtin != nil {
+		return o.Builtin()
+	}
 	o.once.Do(func() { o.own, o.ownErr = resolve.Value(resolve.Builtin()) })
 	return o.own, o.ownErr
 }
